@@ -228,8 +228,10 @@ describe("InboxView", () => {
     renderView();
     const list = await openList();
     fireEvent.click(rowFor(list, "!42"));
-    const input = await screen.findByPlaceholderText("Reply…");
+    // The reply box is folded to one line until it is asked for.
+    await screen.findByRole("button", { name: "Reply…" });
     fireEvent.keyDown(list, { key: "m", ctrlKey: true });
+    const input = await screen.findByPlaceholderText("Reply…");
     await waitFor(() => expect(document.activeElement).toBe(input));
   });
 
@@ -237,8 +239,9 @@ describe("InboxView", () => {
     renderView();
     const list = await openList();
     fireEvent.click(rowFor(list, "!42"));
-    const input = await screen.findByPlaceholderText("Reply…");
+    await screen.findByRole("button", { name: "Reply…" });
     fireEvent.keyDown(list, { key: "m" });
+    const input = await screen.findByPlaceholderText("Reply…");
     await waitFor(() => expect(document.activeElement).toBe(input));
     fireEvent.change(input, { target: { value: "Confirmed the null handling." } });
     fireEvent.keyDown(input, { key: "Enter", ctrlKey: true });
@@ -255,6 +258,7 @@ describe("InboxView", () => {
     renderView();
     const list = await openList();
     fireEvent.click(rowFor(list, "!189"));
+    fireEvent.click(await screen.findByRole("button", { name: "Reply…" }));
     const input = await screen.findByPlaceholderText("Reply…");
     expect(screen.getByText(/Ctrl\+Shift\+Enter to post & resolve/)).toBeTruthy();
     fireEvent.change(input, { target: { value: "Added the test." } });
@@ -271,10 +275,13 @@ describe("InboxView", () => {
     renderView();
     const list = await openList();
     fireEvent.click(rowFor(list, "!42"));
+    fireEvent.click(await screen.findByRole("button", { name: "Reply…" }));
     fireEvent.change(await screen.findByPlaceholderText("Reply…"), { target: { value: "For PR 42 only" } });
     fireEvent.click(rowFor(list, "!189"));
     await screen.findByRole("heading", { name: /!189/ });
-    await waitFor(() => expect((screen.getByPlaceholderText("Reply…") as HTMLTextAreaElement).value).toBe(""));
+    // The draft is gone: the next thread's box is folded and empty again.
+    await screen.findByRole("button", { name: "Reply…" });
+    expect(screen.queryByDisplayValue("For PR 42 only")).toBeNull();
   });
 
   it("resolves the selected thread in place and finishes the item", async () => {

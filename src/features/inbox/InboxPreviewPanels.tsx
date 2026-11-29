@@ -85,6 +85,15 @@ export function ThreadPanel({
             key={draft?.key ?? 0}
             initialValue={draft?.text ?? ""}
             autoFocus={!!draft}
+            collapsible
+            // Folding unmounts the focused textarea. When the item stays open (e.g. resolving failed)
+            // nothing else takes focus, so land on the preview instead of <body>; a row leaving the
+            // list moves focus on its own first, which this leaves alone.
+            onSubmitted={() =>
+              window.setTimeout(() => {
+                if (document.activeElement === document.body) focusPrimaryPreview();
+              }, 0)
+            }
             placeholder="Reply…"
             submitLabel="Reply"
             busy={busy}
