@@ -20,6 +20,7 @@ import { ErrorState } from '@/components/StateDisplay';
 import { WorkItemsGrid } from './WorkItemsGrid';
 import { WorkItemFilterBar } from './WorkItemFilterBar';
 import { WorkItemBoard } from './WorkItemBoard';
+import { WorkItemInsights } from './WorkItemInsights';
 import { toMatchTarget } from './workItemMatchTarget';
 import { invalidateWorkItemQueryViews, workItemQueryKeys } from './queryKeys';
 import {
@@ -386,7 +387,7 @@ export function WorkItemViewsPanel({
             />
           ) : null}
 
-          {layout === "board" ? (
+          {layout === "board" || layout === "insights" ? (
           <div className="flex h-7 shrink-0 items-center rounded-md border border-input bg-background px-2 focus-within:ring-2 focus-within:ring-ring">
             <Search className="mr-1.5 h-3.5 w-3.5 shrink-0 text-muted-foreground" aria-hidden="true" />
             <input
@@ -401,7 +402,15 @@ export function WorkItemViewsPanel({
           </div>
           ) : null}
 
-          {layout === "board" ? (
+          {layout === "insights" ? (
+            <WorkItemInsights
+              key={`insights-${selectedView.id}`}
+              results={filteredResults}
+              organizationId={selectedOrganizationId}
+              extraColumns={selectedViewExtraColumns}
+              onExtraColumnsChange={(extraColumns) => updateSelectedView({ extraColumns })}
+            />
+          ) : layout === "board" ? (
             <WorkItemBoard
               key={`board-${selectedView.id}`}
               organizationId={selectedOrganizationId}

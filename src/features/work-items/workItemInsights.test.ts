@@ -1,0 +1,130 @@
+import { describe, expect, it } from "vitest";
+import type { WorkItemSummary } from "@/lib/azdoCommands";
+import {
+  EMPTY_KEY,
+  buildInsightsTable,
+  parseAxisId,
+  axisId,
+  truncatePath,
+  percent,
+  type InsightsAxis,
+} from "./workItemInsights";
+
+const assignee: InsightsAxis = { kind: "builtin", id: "assignedTo" };
+const state: InsightsAxis = { kind: "builtin", id: "state" };
+const tags: InsightsAxis = { kind: "builtin", id: "tags" };
+const rank: InsightsAxis = { kind: "field", referenceName: "Custom.BugRank" };
+const area: InsightsAxis = { kind: "field", referenceName: "System.AreaPath" };
+
+function item(id: number, patch: Partial<WorkItemSummary> = {}): WorkItemSummary {
+  return {
+    organizationId: "org",
+    projectId: "p",
+    projectName: "Web",
+    id,
+    title: `Bug ${id}`,
+    workItemType: "Bug",
+    state: "Active",
+    assignedTo: "Aki <aki@example.com>",
+    changedDate: null,
+    webUrl: null,
+    tags: null,
+    extraFields: [],
+    depth: null,
+    hasActivePullRequest: false,
+    hasDraftPullRequest: false,
+    ...patch,
+  };
+}
+
+describe("buildInsightsTable", () => {
+  it("counts assignee by state and keeps unassigned last", () => {
+    const table = buildInsightsTable(
+      [
+        item(1),
+        item(2, { state: "New" }),
+        item(3, { assignedTo: "Mori" }),
+        item(4, { assignedTo: null }),
+        item(5, { assignedTo: null }),
+        item(6, { assignedTo: null }),
+      ],
+      assignee,
+      state,
+    );
+    expect(table.rows.map((r) => [r.key, r.total])).toEqual([
+      ["Aki", 2],
+      ["Mori", 1],
+      [EMPTY_KEY, 3],
+    ]);
+    expect(table.columnKeys).toEqual(["Active", "New"]);
+    expect(table.rows[0]!.cells.get("New")?.count).toBe(1);
+  });
+
+  it("aggregates a user-defined field case-insensitively", () => {
+    const field = (value: string | null) => [{ referenceName: "custom.bugrank", value }];
+    const table = buildInsightsTable(
+      [
+        item(1, { extraFields: field("A") }),
+        item(2, { extraFields: field("A") }),
+        item(3, { extraFields: field("B") }),
+        item(4),
+      ],
+      rank,
+      state,
+    );
+    expect(table.rows.map((r) => [r.key, r.total])).toEqual([
+      ["A", 2],
+      ["B", 1],
+      [EMPTY_KEY, 1],
+    ]);
+  });
+
+  it("splits tags and counts each tag", () => {
+    const table = buildInsightsTable(
+      [item(1, { tags: "ui; perf" }), item(2, { tags: "ui" })],
+      tags,
+      state,
+    );
+    expect(table.rows.map((r) => [r.key, r.total])).toEqual([
+      ["ui", 2],
+      ["perf", 1],
+    ]);
+    expect(table.itemCount).toBe(2);
+  });
+
+  it("shortens area paths to the requested depth", () => {
+    const field = (value: string) => [{ referenceName: "System.AreaPath", value }];
+    const table = buildInsightsTable(
+      [
+        item(1, { extraFields: field("Web\\Auth\\Login") }),
+        item(2, { extraFields: field("Web\\Auth\\Token") }),
+        item(3, { extraFields: field("Web\\Billing") }),
+      ],
+      area,
+      state,
+      { pathDepth: 2 },
+    );
+    expect(table.rows.map((r) => [r.key, r.total])).toEqual([
+      ["Web\\Auth", 2],
+      ["Web\\Billing", 1],
+    ]);
+    expect(table.maxCell).toBe(2);
+  });
+});
+
+describe("helpers", () => {
+  it("round-trips axis ids and rejects unknown ones", () => {
+    expect(parseAxisId(axisId(rank))).toEqual(rank);
+    expect(parseAxisId(axisId(state))).toEqual(state);
+    expect(parseAxisId("b:nope")).toBeNull();
+    expect(parseAxisId("x")).toBeNull();
+  });
+
+  it("truncates paths and computes percent", () => {
+    expect(truncatePath("A\\B\\C", 2)).toBe("A\\B");
+    expect(truncatePath("A", 2)).toBe("A");
+    expect(truncatePath("A\\B", 0)).toBe("A\\B");
+    expect(percent(1, 3)).toBe(33);
+    expect(percent(1, 0)).toBe(0);
+  });
+});

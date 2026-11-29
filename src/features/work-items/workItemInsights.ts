@@ -1,0 +1,155 @@
+import type { WorkItemSummary } from "@/lib/azdoCommands";
+
+/**
+ * Pure aggregation behind the Work Item View "Insights" layout. An axis is
+ * either a built-in column of the summary or any Azure DevOps field the view
+ * already loads as an extra column (so user-defined fields such as a bug rank
+ * can be aggregated too).
+ */
+export type InsightsAxis =
+  | { kind: "builtin"; id: BuiltinAxisId }
+  | { kind: "field"; referenceName: string };
+
+export type BuiltinAxisId = "assignedTo" | "state" | "workItemType" | "project" | "tags";
+
+export const BUILTIN_AXES: { id: BuiltinAxisId; label: string }[] = [
+  { id: "assignedTo", label: "Assignee" },
+  { id: "state", label: "State" },
+  { id: "workItemType", label: "Type" },
+  { id: "project", label: "Project" },
+  { id: "tags", label: "Tags" },
+];
+
+export const EMPTY_KEY = "(none)";
+
+export function axisId(axis: InsightsAxis): string {
+  return axis.kind === "builtin" ? `b:${axis.id}` : `f:${axis.referenceName}`;
+}
+
+export function parseAxisId(value: string): InsightsAxis | null {
+  if (value.startsWith("b:")) {
+    const id = value.slice(2);
+    return BUILTIN_AXES.some((axis) => axis.id === id)
+      ? { kind: "builtin", id: id as BuiltinAxisId }
+      : null;
+  }
+  if (value.startsWith("f:") && value.length > 2) {
+    return { kind: "field", referenceName: value.slice(2) };
+  }
+  return null;
+}
+
+/** Display name for identity values like "Aki <aki@example.com>". */
+function cleanValue(value: string | null | undefined): string {
+  const trimmed = (value ?? "").trim();
+  if (!trimmed) return EMPTY_KEY;
+  const identity = /^(.*?)\s*<[^>]+>$/.exec(trimmed);
+  return identity && identity[1] ? identity[1].trim() : trimmed;
+}
+
+/** Values an item contributes to an axis (Tags can contribute several). */
+export function axisValues(item: WorkItemSummary, axis: InsightsAxis): string[] {
+  if (axis.kind === "field") {
+    const wanted = axis.referenceName.toLowerCase();
+    const field = item.extraFields.find((f) => f.referenceName.toLowerCase() === wanted);
+    return [cleanValue(field?.value)];
+  }
+  switch (axis.id) {
+    case "assignedTo":
+      return [cleanValue(item.assignedTo)];
+    case "state":
+      return [cleanValue(item.state)];
+    case "workItemType":
+      return [cleanValue(item.workItemType)];
+    case "project":
+      return [cleanValue(item.projectName)];
+    case "tags": {
+      const tags = (item.tags ?? "")
+        .split(";")
+        .map((tag) => tag.trim())
+        .filter(Boolean);
+      return tags.length > 0 ? tags : [EMPTY_KEY];
+    }
+  }
+}
+
+/** Area/Iteration paths are shortened to their first `depth` segments. */
+export function truncatePath(value: string, depth: number): string {
+  if (depth <= 0 || !value.includes("\\")) return value;
+  return value.split("\\").slice(0, depth).join("\\");
+}
+
+export function isPathField(axis: InsightsAxis): boolean {
+  if (axis.kind !== "field") return false;
+  const name = axis.referenceName.toLowerCase();
+  return name === "system.areapath" || name === "system.iterationpath";
+}
+
+export type InsightsCell = { count: number; items: WorkItemSummary[] };
+
+export type InsightsRow = {
+  key: string;
+  total: number;
+  cells: Map<string, InsightsCell>;
+};
+
+export type InsightsTable = {
+  rows: InsightsRow[];
+  columnKeys: string[];
+  /** Largest single cell, used to scale the heat colour. */
+  maxCell: number;
+  /** Distinct items counted (an item with several tags counts once). */
+  itemCount: number;
+};
+
+function compareKeys(a: string, b: string): number {
+  if (a === EMPTY_KEY) return 1;
+  if (b === EMPTY_KEY) return -1;
+  return a.localeCompare(b, undefined, { numeric: true, sensitivity: "base" });
+}
+
+export function buildInsightsTable(
+  items: WorkItemSummary[],
+  rowAxis: InsightsAxis,
+  columnAxis: InsightsAxis,
+  options: { pathDepth?: number } = {},
+): InsightsTable {
+  const depth = options.pathDepth ?? 0;
+  const rowMap = new Map<string, InsightsRow>();
+  const columnTotals = new Map<string, number>();
+  const shorten = (axis: InsightsAxis, value: string) =>
+    isPathField(axis) ? truncatePath(value, depth) : value;
+
+  for (const item of items) {
+    const rowKeys = [...new Set(axisValues(item, rowAxis).map((v) => shorten(rowAxis, v)))];
+    const colKeys = [...new Set(axisValues(item, columnAxis).map((v) => shorten(columnAxis, v)))];
+    for (const rowKey of rowKeys) {
+      let row = rowMap.get(rowKey);
+      if (!row) {
+        row = { key: rowKey, total: 0, cells: new Map() };
+        rowMap.set(rowKey, row);
+      }
+      row.total += 1;
+      for (const colKey of colKeys) {
+        const cell = row.cells.get(colKey) ?? { count: 0, items: [] };
+        cell.count += 1;
+        cell.items.push(item);
+        row.cells.set(colKey, cell);
+        columnTotals.set(colKey, (columnTotals.get(colKey) ?? 0) + 1);
+      }
+    }
+  }
+
+  const rows = [...rowMap.values()].sort(
+    (a, b) => (a.key === EMPTY_KEY ? 1 : 0) - (b.key === EMPTY_KEY ? 1 : 0) || b.total - a.total || compareKeys(a.key, b.key),
+  );
+  const columnKeys = [...columnTotals.keys()].sort(compareKeys);
+  let maxCell = 0;
+  for (const row of rows) for (const cell of row.cells.values()) maxCell = Math.max(maxCell, cell.count);
+  return { rows, columnKeys, maxCell, itemCount: items.length };
+}
+
+/** Share (0-100, rounded) of `part` in `whole`; 0 when `whole` is 0. */
+export function percent(part: number, whole: number): number {
+  return whole > 0 ? Math.round((part / whole) * 100) : 0;
+}
