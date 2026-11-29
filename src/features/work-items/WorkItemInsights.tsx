@@ -6,6 +6,7 @@ import {
   loadInsightsPrefs,
   saveInsightsPrefs,
 } from "./workItemInsightsPrefs";
+import { InsightsTrend } from "./InsightsTrend";
 import { WiFieldColumnsSection } from "./WiFieldColumnsSection";
 import {
   BUILTIN_AXES,
@@ -13,6 +14,7 @@ import {
   axisId,
   buildHighlights,
   buildInsightsTable,
+  buildTrend,
   insightsToMarkdown,
   isPathField,
   parseAxisId,
@@ -123,6 +125,10 @@ export function WorkItemInsights({
     () => buildInsightsTable(results, heatRowAxis, heatColAxis, { pathDepth }),
     [results, heatRowAxis, heatColAxis, pathDepth],
   );
+  const trend = useMemo(
+    () => buildTrend(results, heatRowAxis, { weeks: prefs.weeks, now: Date.now(), pathDepth }),
+    [results, heatRowAxis, prefs.weeks, pathDepth],
+  );
   const maxRowTotal = Math.max(1, ...distribution.rows.map((row) => row.total));
   const colorOf = (key: string) =>
     key === EMPTY_KEY ? PALETTE[PALETTE.length - 1]! : PALETTE[distribution.columnKeys.indexOf(key) % (PALETTE.length - 1)]!;
@@ -149,9 +155,11 @@ export function WorkItemInsights({
   }
 
   function openDrill(event: { currentTarget: HTMLElement }, title: string, cell: InsightsCell | undefined) {
-    if (!cell) return;
+    if (cell) openItems(event, title, cell.items);
+  }
+  function openItems(event: { currentTarget: HTMLElement }, title: string, items: WorkItemSummary[]) {
     drillOriginRef.current = event.currentTarget;
-    setDrill({ title, items: cell.items });
+    setDrill({ title, items });
   }
 
   useEffect(() => {
@@ -368,6 +376,16 @@ export function WorkItemInsights({
           </table>
         </div>
       </section>
+
+      <InsightsTrend
+        trend={trend}
+        rowLabel={axisLabel(heatRowAxis)}
+        weeks={prefs.weeks}
+        onWeeksChange={(weeks) => setPrefs((p) => ({ ...p, weeks }))}
+        extraColumns={extraColumns}
+        onExtraColumnsChange={onExtraColumnsChange}
+        onOpen={openItems}
+      />
 
       {drill ? (
         <section className="rounded-md border border-border p-3" aria-label="Matching items">

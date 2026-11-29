@@ -1,0 +1,149 @@
+import type { WorkItemSummary } from "@/lib/azdoCommands";
+import { TREND_FIELDS, sum, type Trend, type TrendSeries } from "./workItemInsights";
+
+const W = 220;
+const H = 70;
+const PAD = 4;
+
+function points(values: number[], max: number): string {
+  const step = values.length > 1 ? (W - PAD * 2) / (values.length - 1) : 0;
+  return values
+    .map((v, i) => `${(PAD + i * step).toFixed(1)},${(H - PAD - (v / max) * (H - PAD * 2)).toFixed(1)}`)
+    .join(" ");
+}
+
+function formatWeek(ms: number): string {
+  const d = new Date(ms);
+  return `${d.getUTCMonth() + 1}/${d.getUTCDate()}`;
+}
+
+function Chart({
+  series,
+  weekStarts,
+  max,
+  rowLabel,
+  onOpen,
+}: {
+  series: TrendSeries;
+  weekStarts: number[];
+  max: number;
+  rowLabel: string;
+  onOpen: (event: { currentTarget: HTMLElement }, title: string, items: WorkItemSummary[]) => void;
+}) {
+  const opened = sum(series.opened);
+  const resolved = sum(series.resolved);
+  const net = opened - resolved;
+  const title = series.key === "All" ? "All" : `${rowLabel}: ${series.key}`;
+  return (
+    <button
+      type="button"
+      disabled={series.openedItems.length === 0}
+      onClick={(e) => onOpen(e, `${title} · opened in the last ${weekStarts.length} weeks`, series.openedItems)}
+      aria-label={`${title}: ${opened} opened, ${resolved} resolved, net ${net >= 0 ? "+" : ""}${net}`}
+      className="flex min-w-0 flex-col gap-1 rounded border border-border p-2 text-left hover:bg-secondary/50 focus:outline-none focus:ring-2 focus:ring-ring disabled:cursor-default disabled:hover:bg-transparent"
+    >
+      <span className="flex items-center justify-between gap-2 text-xs">
+        <span className="truncate font-medium" title={series.key}>
+          {series.key}
+        </span>
+        <span
+          className={`shrink-0 tabular-nums ${net > 0 ? "text-destructive" : net < 0 ? "text-green-600" : "text-muted-foreground"}`}
+        >
+          {net > 0 ? "+" : ""}
+          {net}
+        </span>
+      </span>
+      <svg viewBox={`0 0 ${W} ${H}`} className="h-16 w-full" aria-hidden="true">
+        <line x1={PAD} x2={W - PAD} y1={H - PAD} y2={H - PAD} stroke="hsl(var(--border))" />
+        <polyline fill="none" strokeWidth="2" stroke="hsl(var(--destructive))" points={points(series.opened, max)} />
+        <polyline fill="none" strokeWidth="2" stroke="hsl(175 60% 36%)" points={points(series.resolved, max)} />
+      </svg>
+      <span className="flex justify-between text-3xs text-muted-foreground">
+        <span>{formatWeek(weekStarts[0]!)}</span>
+        <span className="tabular-nums">
+          opened {opened} · resolved {resolved}
+        </span>
+        <span>{formatWeek(weekStarts[weekStarts.length - 1]!)}</span>
+      </span>
+    </button>
+  );
+}
+
+export function InsightsTrend({
+  trend,
+  rowLabel,
+  weeks,
+  onWeeksChange,
+  extraColumns,
+  onExtraColumnsChange,
+  onOpen,
+}: {
+  trend: Trend;
+  rowLabel: string;
+  weeks: number;
+  onWeeksChange: (weeks: number) => void;
+  extraColumns: string[];
+  onExtraColumnsChange: (columns: string[]) => void;
+  onOpen: (event: { currentTarget: HTMLElement }, title: string, items: WorkItemSummary[]) => void;
+}) {
+  const have = new Set(extraColumns.map((c) => c.toLowerCase()));
+  const missing = TREND_FIELDS.filter((f) => !have.has(f.toLowerCase()));
+  const max = Math.max(1, ...trend.series.flatMap((s) => [...s.opened, ...s.resolved]));
+  return (
+    <section className="rounded-md border border-border p-3" aria-label="Weekly trend">
+      <div className="mb-2 flex flex-wrap items-center gap-3">
+        <h3 className="text-sm font-semibold">Weekly trend</h3>
+        <span className="text-xs text-muted-foreground">
+          <span className="text-destructive">━</span> opened <span style={{ color: "hsl(175 60% 36%)" }}>━</span> resolved ·
+          by {rowLabel}
+        </span>
+        <label className="flex items-center gap-1 text-xs text-muted-foreground">
+          Weeks
+          <select
+            value={weeks}
+            onChange={(e) => onWeeksChange(Number(e.target.value))}
+            className="h-7 rounded border border-input bg-background px-1.5 text-xs outline-none focus:ring-1 focus:ring-ring"
+          >
+            {[4, 8, 12, 26].map((n) => (
+              <option key={n} value={n}>
+                {n}
+              </option>
+            ))}
+          </select>
+        </label>
+      </div>
+      {missing.length > 0 && !trend.hasCreated ? (
+        <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
+          The trend needs the created and resolved dates.
+          <button
+            type="button"
+            onClick={() => onExtraColumnsChange([...extraColumns, ...missing].slice(0, 20))}
+            className="h-7 rounded border border-primary px-2 text-primary hover:bg-secondary focus:outline-none focus:ring-1 focus:ring-ring"
+          >
+            Add date columns
+          </button>
+        </div>
+      ) : (
+        <>
+          <div className="grid grid-cols-[repeat(auto-fill,minmax(14rem,1fr))] gap-2">
+            {trend.series.map((series) => (
+              <Chart
+                key={series.key}
+                series={series}
+                weekStarts={trend.weekStarts}
+                max={max}
+                rowLabel={rowLabel}
+                onOpen={onOpen}
+              />
+            ))}
+          </div>
+          {!trend.hasResolved ? (
+            <p className="mt-2 text-xs text-muted-foreground">
+              No resolved dates found. Use a View that also includes resolved or closed items to see them.
+            </p>
+          ) : null}
+        </>
+      )}
+    </section>
+  );
+}

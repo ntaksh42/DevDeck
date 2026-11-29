@@ -148,3 +148,41 @@ describe("highlights and markdown", () => {
     expect(md).toContain("| Aki | 2 | 2 |");
   });
 });
+
+import { buildTrend, weekStart } from "./workItemInsights";
+
+describe("buildTrend", () => {
+  const now = Date.parse("2026-11-26T12:00:00Z"); // Thursday
+  const dated = (id: number, created: string, resolved: string | null, area: string) =>
+    item(id, {
+      extraFields: [
+        { referenceName: "System.CreatedDate", value: created },
+        { referenceName: "Microsoft.VSTS.Common.ResolvedDate", value: resolved },
+        { referenceName: "System.AreaPath", value: area },
+      ],
+    });
+
+  it("finds Monday as the week start", () => {
+    expect(new Date(weekStart(now)).toISOString()).toBe("2026-11-23T00:00:00.000Z");
+  });
+
+  it("counts opened and resolved per week per area and ignores out-of-window dates", () => {
+    const trend = buildTrend(
+      [
+        dated(1, "2026-11-24T01:00:00Z", null, "Web\\Auth\\A"),
+        dated(2, "2026-11-17T01:00:00Z", "2026-11-25T01:00:00Z", "Web\\Auth\\B"),
+        dated(3, "2026-01-01T00:00:00Z", null, "Web\\Billing"),
+      ],
+      area,
+      { weeks: 4, now, pathDepth: 2 },
+    );
+    expect(trend.weekStarts).toHaveLength(4);
+    const all = trend.series[0]!;
+    expect(all.opened).toEqual([0, 0, 1, 1]);
+    expect(all.resolved).toEqual([0, 0, 0, 1]);
+    const auth = trend.series.find((s) => s.key === "Web\\Auth")!;
+    expect(auth.opened).toEqual([0, 0, 1, 1]);
+    expect(trend.hasCreated).toBe(true);
+    expect(trend.hasResolved).toBe(true);
+  });
+});

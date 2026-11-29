@@ -201,3 +201,111 @@ export function insightsToMarkdown(table: InsightsTable, rowLabel: string, colum
   );
   return [head, sep, ...lines].join("\n");
 }
+
+export const CREATED_FIELD = "System.CreatedDate";
+export const RESOLVED_FIELDS = ["Microsoft.VSTS.Common.ResolvedDate", "Microsoft.VSTS.Common.ClosedDate"];
+export const TREND_FIELDS = [CREATED_FIELD, ...RESOLVED_FIELDS];
+
+export type TrendSeries = {
+  key: string;
+  opened: number[];
+  resolved: number[];
+  openedItems: WorkItemSummary[];
+};
+
+export type Trend = {
+  weekStarts: number[];
+  series: TrendSeries[];
+  hasCreated: boolean;
+  hasResolved: boolean;
+};
+
+const DAY_MS = 86_400_000;
+
+/** Monday 00:00 UTC of the week containing `ms`. */
+export function weekStart(ms: number): number {
+  const day = Math.floor(ms / DAY_MS);
+  // 1970-01-01 was a Thursday; (day + 3) % 7 === 0 on Mondays.
+  return (day - ((day + 3) % 7)) * DAY_MS;
+}
+
+function fieldDate(item: WorkItemSummary, names: string[]): number | null {
+  for (const name of names) {
+    const wanted = name.toLowerCase();
+    const value = item.extraFields.find((f) => f.referenceName.toLowerCase() === wanted)?.value;
+    if (value) {
+      const ms = Date.parse(value);
+      if (!Number.isNaN(ms)) return ms;
+    }
+  }
+  return null;
+}
+
+/**
+ * Weekly opened/resolved counts for the busiest values of `axis`, plus an
+ * "All" series first. Needs the created (and optionally resolved) date fields
+ * to be loaded as view columns.
+ */
+export function buildTrend(
+  items: WorkItemSummary[],
+  axis: InsightsAxis,
+  options: { weeks: number; now: number; pathDepth?: number; maxSeries?: number },
+): Trend {
+  const lastWeek = weekStart(options.now);
+  const weekStarts = Array.from({ length: options.weeks }, (_, i) => lastWeek - (options.weeks - 1 - i) * 7 * DAY_MS);
+  const first = weekStarts[0]!;
+  const index = (ms: number | null) => {
+    if (ms === null || ms < first || ms >= lastWeek + 7 * DAY_MS) return -1;
+    return Math.floor((weekStart(ms) - first) / (7 * DAY_MS));
+  };
+  const make = (key: string): TrendSeries => ({
+    key,
+    opened: Array(options.weeks).fill(0),
+    resolved: Array(options.weeks).fill(0),
+    openedItems: [],
+  });
+  const all = make("All");
+  const byKey = new Map<string, TrendSeries>();
+  const totals = new Map<string, number>();
+  const depth = options.pathDepth ?? 0;
+  let hasCreated = false;
+  let hasResolved = false;
+
+  for (const item of items) {
+    const created = fieldDate(item, [CREATED_FIELD]);
+    const resolved = fieldDate(item, RESOLVED_FIELDS);
+    if (created !== null) hasCreated = true;
+    if (resolved !== null) hasResolved = true;
+    const o = index(created);
+    const r = index(resolved);
+    const keys = [
+      ...new Set(axisValues(item, axis).map((v) => (isPathField(axis) ? truncatePath(v, depth) : v))),
+    ];
+    totals.set("All", (totals.get("All") ?? 0) + 1);
+    if (o >= 0) {
+      all.opened[o]! += 1;
+      all.openedItems.push(item);
+    }
+    if (r >= 0) all.resolved[r]! += 1;
+    for (const key of keys) {
+      let series = byKey.get(key);
+      if (!series) {
+        series = make(key);
+        byKey.set(key, series);
+      }
+      totals.set(key, (totals.get(key) ?? 0) + 1);
+      if (o >= 0) {
+        series.opened[o]! += 1;
+        series.openedItems.push(item);
+      }
+      if (r >= 0) series.resolved[r]! += 1;
+    }
+  }
+  const top = [...byKey.values()]
+    .filter((s) => s.key !== EMPTY_KEY)
+    .sort((a, b) => (totals.get(b.key) ?? 0) - (totals.get(a.key) ?? 0) || compareKeys(a.key, b.key))
+    .slice(0, options.maxSeries ?? 6);
+  return { weekStarts, series: [all, ...top], hasCreated, hasResolved };
+}
+
+export const sum = (values: number[]) => values.reduce((a, b) => a + b, 0);
