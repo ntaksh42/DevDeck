@@ -99,7 +99,8 @@ describe("InboxView context", () => {
     const list = await openList();
     fireEvent.click(rowFor(list, "!42"));
     const context = await screen.findByRole("region", { name: "Context" });
-    const reply = await screen.findByPlaceholderText("Reply…");
+    // Folded to one line until asked for; it still sits below the code.
+    const reply = await screen.findByRole("button", { name: "Reply…" });
     const thread = await screen.findByText("Could you add a test for the empty case?");
     // Comment → code → reply box, so the comment is the first thing to read.
     expect(thread.compareDocumentPosition(context) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();

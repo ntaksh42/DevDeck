@@ -85,6 +85,7 @@ export function ThreadPanel({
             key={draft?.key ?? 0}
             initialValue={draft?.text ?? ""}
             autoFocus={!!draft}
+            collapsible
             placeholder="Reply…"
             submitLabel="Reply"
             busy={busy}

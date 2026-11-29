@@ -66,7 +66,8 @@ export function CommentComposer({
   onCollapse?: () => void;
 }) {
   const [text, setText] = useState(initialValue);
-  const [expanded, setExpanded] = useState(!collapsible);
+  // A prefilled draft (e.g. "Use as reply") opens straight away instead of hiding behind the fold.
+  const [expanded, setExpanded] = useState(!collapsible || initialValue.trim().length > 0);
   const [submitting, setSubmitting] = useState(false);
   const textareaRef = usePersistedTextareaHeight(
     PULL_REQUEST_COMMENT_HEIGHT_STORAGE_KEY,
