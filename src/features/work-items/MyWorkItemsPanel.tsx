@@ -1,6 +1,6 @@
 import { useState, useMemo, useRef } from 'react';
 import { useMutation, useQuery } from '@tanstack/react-query';
-import { Plus, Star } from 'lucide-react';
+import { Plus } from 'lucide-react';
 import { listMyWorkItems, listFollowedWorkItems, runAssignedWorkItemInvestigations, commandErrorMessage } from '@/lib/azdoCommands';
 import { pushToast } from '@/lib/toast';
 import { ConfirmDialog, useConfirm } from '@/components/ConfirmDialog';
@@ -9,6 +9,7 @@ import { matchesWorkItemQuery, parseSearchQuery } from '@/lib/searchQuery';
 import { HeaderToolbarPortal } from '@/components/HeaderToolbarSlot';
 import { ErrorState } from '@/components/StateDisplay';
 import { WorkItemsGrid } from './WorkItemsGrid';
+import { FollowedWorkItemsProvider, followedWorkItemKey } from './FollowedWorkItemsContext';
 import { WorkItemFilterBar } from './WorkItemFilterBar';
 import { WorkItemTemplatesPanel } from './WorkItemTemplatesPanel';
 import { CreateWorkItemDialog, type CreateWorkItemDraft } from './CreateWorkItemDialog';
@@ -16,12 +17,9 @@ import { toMatchTarget } from './workItemMatchTarget';
 import { InvestigateSplitButton, type InvestigateAgentChoice } from './InvestigateSplitButton';
 import { workItemQueryKeys } from './queryKeys';
 
-type WorkItemScope = 'assigned' | 'followed';
-
 export function MyWorkItemsPanel() {
   const selectedOrganizationId = useActiveOrganizationId();
   const [filter, setFilter] = useState("");
-  const [scope, setScope] = useState<WorkItemScope>('assigned');
   const [createDraft, setCreateDraft] = useState<CreateWorkItemDraft | null>(null);
   const [createdStatus, setCreatedStatus] = useState<string | null>(null);
   const statusTimeoutRef = useRef<number | null>(null);
@@ -39,7 +37,8 @@ export function MyWorkItemsPanel() {
     enabled: !!selectedOrganizationId,
     staleTime: 60_000,
   });
-  const query = scope === 'assigned' ? assignedQuery : followedQuery;
+  // One list: what is assigned to me plus what I follow locally (starred in the grid).
+  const query = assignedQuery;
   const { confirm, dialogProps } = useConfirm();
   const [investigateAgent, setInvestigateAgent] = useState<InvestigateAgentChoice>('');
   const investigateAll = useMutation({
@@ -55,7 +54,18 @@ export function MyWorkItemsPanel() {
     onError: (error) => pushToast(commandErrorMessage(error)),
   });
 
-  const allResults = query.data ?? [];
+  const followedKeys = useMemo(
+    () => new Set((followedQuery.data ?? []).map((item) => followedWorkItemKey(item.organizationId, item.id))),
+    [followedQuery.data],
+  );
+  const allResults = useMemo(() => {
+    const assigned = assignedQuery.data ?? [];
+    const seen = new Set(assigned.map((item) => followedWorkItemKey(item.organizationId, item.id)));
+    const extras = (followedQuery.data ?? []).filter(
+      (item) => !seen.has(followedWorkItemKey(item.organizationId, item.id)),
+    );
+    return extras.length === 0 ? assigned : [...assigned, ...extras];
+  }, [assignedQuery.data, followedQuery.data]);
   const results = useMemo(() => {
     const parsed = parseSearchQuery(filter);
     if (parsed.filters.length === 0 && parsed.text.length === 0) return allResults;
@@ -72,31 +82,6 @@ export function MyWorkItemsPanel() {
     <div className="flex min-h-0 flex-1 flex-col gap-3">
       <HeaderToolbarPortal>
         <div className="flex shrink-0 items-center gap-2">
-        <div
-          role="group"
-          aria-label="Work item scope"
-          className="inline-flex h-7 items-center rounded-md border border-border p-0.5"
-        >
-          <button
-            type="button"
-            aria-pressed={scope === 'assigned'}
-            onClick={() => setScope('assigned')}
-            title="Work items assigned to you"
-            className={`inline-flex h-5 items-center rounded px-2 text-xs font-medium ${scope === 'assigned' ? 'bg-secondary text-foreground' : 'hover:bg-secondary/60'}`}
-          >
-            Assigned to me
-          </button>
-          <button
-            type="button"
-            aria-pressed={scope === 'followed'}
-            onClick={() => setScope('followed')}
-            title="Work items you are following"
-            className={`inline-flex h-5 items-center gap-1 rounded px-2 text-xs font-medium ${scope === 'followed' ? 'bg-secondary text-foreground' : 'hover:bg-secondary/60'}`}
-          >
-            <Star className="h-3 w-3" aria-hidden="true" />
-            Followed
-          </button>
-        </div>
         <button
           type="button"
           onClick={() => setCreateDraft({})}
@@ -145,6 +130,7 @@ export function MyWorkItemsPanel() {
         <ErrorState message={commandErrorMessage(query.error)} onRetry={() => void query.refetch()} />
       ) : null}
 
+      <FollowedWorkItemsProvider value={followedKeys}>
       <WorkItemsGrid
         activeExternalFilterCount={filter.trim() ? 1 : 0}
         dataUpdatedAt={query.dataUpdatedAt}
@@ -154,20 +140,16 @@ export function MyWorkItemsPanel() {
         results={results}
         searched={query.isSuccess || query.isFetching}
         autoFocus
-        emptyMessage={
-          scope === 'followed'
-            ? 'No followed work items. Follow one from its preview panel.'
-            : undefined
-        }
-        triageScope={`${scope === 'assigned' ? 'myWorkItems' : 'followedWorkItems'}:${selectedOrganizationId}`}
+        triageScope={`myWorkItems:${selectedOrganizationId}`}
         snoozeOrganizationId={selectedOrganizationId}
         filterBar={<WorkItemFilterBar value={filter} onChange={setFilter} />}
         agentList={{
-          id: scope === 'assigned' ? 'my-work-items' : 'followed-work-items',
-          title: scope === 'assigned' ? 'My work items (assigned to me)' : 'Followed work items',
+          id: 'my-work-items',
+          title: 'My work items (assigned to me, plus followed)',
           notes: [filter.trim() && `Text filter: ${filter.trim()}`],
         }}
       />
+      </FollowedWorkItemsProvider>
 
       {dialogProps ? <ConfirmDialog {...dialogProps} /> : null}
       {createDraft ? (

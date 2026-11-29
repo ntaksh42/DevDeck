@@ -1,5 +1,6 @@
 import { forwardRef, useEffect, useState } from 'react';
-import { AlertTriangle, GitPullRequest } from 'lucide-react';
+import { AlertTriangle, GitPullRequest, Star } from 'lucide-react';
+import { useIsFollowedWorkItem } from './FollowedWorkItemsContext';
 import type { WorkItemSummary } from '@/lib/azdoCommands';
 import { focusPrimaryPreview } from '@/lib/utils';
 import {
@@ -52,6 +53,7 @@ export const WorkItemGridRow = forwardRef<
 >(({ item, selected, checked, unread, columnTemplate, visibleColumns, extraColumns, staleThresholdDays, rowColorClass, onSelect, onCheckedChange }, ref) => {
   const staleDays = workItemStaleDays(item, Date.now());
   const isStale = staleDays !== null && staleDays >= staleThresholdDays;
+  const isFollowed = useIsFollowedWorkItem(item.organizationId, item.id);
   return (
   <div
     ref={ref}
@@ -122,6 +124,15 @@ export const WorkItemGridRow = forwardRef<
             >
               <title>{staleDays} 日間更新なし</title>
             </AlertTriangle>
+          ) : null}
+          {isTitle && isFollowed ? (
+            <Star
+              role="img"
+              className="h-3.5 w-3.5 shrink-0 fill-current text-yellow-500"
+              aria-label="フォロー中"
+            >
+              <title>フォロー中</title>
+            </Star>
           ) : null}
           {isTitle && item.hasActivePullRequest ? (
             <GitPullRequest

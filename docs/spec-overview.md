@@ -134,8 +134,10 @@ My Pull Requests の `list_my_created_pull_requests` は `{ pullRequests, warnin
   (`follow_work_item` / `unfollow_work_item`)。Azure DevOps に公開の follow/購読設定 REST API が
   無いため、フォローはローカルの SQLite ウォッチリスト (`followed_work_items`、フォロー時点の
   タイトル/状態などのスナップショットを保持) であり、サーバ側の通知購読とは連動しない。
-  My Work Items パネルに「Assigned to me / Followed」の切替トグルがあり、フォロー中の項目を
-  一覧できる (`list_followed_work_items`)。
+  My Work Items パネルは、自分に割り当てられた項目に加えて、ローカルでフォロー中の項目
+  (`list_followed_work_items`) を重複なしで 1 本の一覧に並べ、フォロー中の行のタイトル先頭に ★ を付ける
+  (切替トグルは無い)。サイドバー Views の既定ビュー「Followed on web」は別物で、Azure DevOps 本体の
+  フォロー (WIQL `@Follows`) を引く。
 - **スヌーズ**: PR / 作業項目の通知を一定期間繰り延べ。プリセットは当日夕方、翌朝、3日後、翌週月曜、1か月後。カスタム日時は現在より後のみ受け付け (過去は UI で確定不可、`snooze_item` も `InvalidInput` で拒否)。My Reviews の範囲選択または作業項目グリッド (My Work Items / Work Item Views のグリッド表示 / Work Item Search) のチェック選択に対して同じ期限を一括適用できる (`Z` またはバルクバーの Snooze)。スヌーズ中の作業項目はこれら3画面の結果から隠れ、ステータスバーの `Snoozed N` ボタン (N は有効なスヌーズ件数) で一覧・解除できる (My Items 外の項目のタイトルは表示中の結果から補完)。新たなアクティビティまたは期限で復帰 (Work Item は同期時に ChangedDate を照合する。My Items 外のスヌーズ項目は ID を指定してまとめて取得し、スヌーズ後に更新されていれば期限前に復帰させる)。ボード表示と保存済みビューの件数（ピン留めのバッジを含む）にも、一覧と同じスヌーズ除外を適用する。
   ただし PR のコメント活動による早期復帰は `pr_comment_seen` カーソルに依存し、同カーソルは
   コメント返信通知の処理時（`notify_pr_comment_replies` が有効。`desktop_notifications_enabled`
@@ -178,7 +180,7 @@ My Pull Requests の `list_my_created_pull_requests` は `{ pullRequests, warnin
     Markdown の表 (最大 200 行、超過は件数のみ) と有効なフィルタ / クエリの行を加える (対象なしでも一覧だけで送れ、`ask` の会話になる。
     front-matter の `context` には `This list (N)` を足す)。付いた状態は一覧の `id` に紐づき、別の View の一覧には引き継がない。
     公開元: My Reviews / My Pull Requests / PR Search (フィルタ後の PR 一覧とテキスト / 列フィルタ)、
-    My Items / Followed / Work Item Search / Work Item Views のグリッド表示 (表示中の WI。Views は WIQL も。ボード表示は対象外)、
+    My Items / Work Item Search / Work Item Views のグリッド表示 (表示中の WI。Views は WIQL も。ボード表示は対象外)、
     Inbox (表示中の項目、Done / Snoozed の切替とテキストフィルタ)、Pipelines (`+ Pending approvals (N)`: 選択中プロジェクトの承認待ち)。
   - **会話の単位**: 対象が PR / WI なら従来の項目ごとのメモ (`agent-notes/{pr|wi}-{id}/`、結果フォルダの設定が前提)。
     それ以外 (パイプライン実行 / Wiki) と対象なしは依頼ごとの会話 (`target` = `ask`、`agent-notes/ask-{yyyyMMddHHmmss}/`、結果フォルダ不要)。
@@ -843,7 +845,7 @@ Pipelines の見た目と操作 (`src/features/pipelines/`):
 
 各 View の最上段の操作 (高さ `h-7` (28px) のコントロール) は、すべてアプリのヘッダー行のパンくずの右に置き
 (`HeaderToolbarPortal` → `HeaderToolbarTarget`)、ドック (一覧のタブ帯) の上端をどの View でも同じ高さ (ヘッダー直下) に揃える。
-対象は My Items の Assigned to me | Followed / New item / Investigate / Templates、Work Item Views のビューのチップ行と
+対象は My Items の New item / Investigate / Templates、Work Item Views のビューのチップ行と
 List / Board / ⋯ / Add (Edit と Run all はチップ表示では ⋯ の中に置く。カード表示に広げたときは従来どおりビュー内にボタンで置く)、
 PR Search の検索欄・状態と条件のチップ・Filters・Search、Work Item Search の検索欄・Project / State / Type・Search、
 Pipelines の Project / Pipeline・Watch・Queue run・承認待ちの帯、Agent Work Candidates の Exclude / Run selected。
@@ -857,6 +859,8 @@ Agent Work のタブ、Notifications のカテゴリ) は、どの View でも�
 プレビューが空のときは、選択を促す中央の文言 (`PreviewEmptyState`) だけを出し、「No PR selected」のような
 見出し行は出さない。Work Item Search / Views の空グリッドの案内文は、列グリッドの幅ではなくペインの可視幅の
 中央に置き、狭いペインでは折り返す。
+ウィンドウ幅が xl (1280px) 未満では、Investigate / Templates / Watch / Queue run / List / Board を
+アイコンだけにして (名前は `aria-label` と `title` に残す)、右端の同期表示に重ならないようにする。
 
 PR Search / Work Item Search でパレット等から特定の項目を開く場合は、前の結果フィルター・列フィルター (Work Item の Stale only も含む) を解除し、その項目が古い絞り込みで隠れないようにする。
 複数選択フィルターの候補検索欄の Enter は親フォームを送信しない。IME 変換確定の Enter でポップオーバーを開いたり、候補を選択したりしない。
