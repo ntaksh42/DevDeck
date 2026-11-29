@@ -212,7 +212,7 @@ export function WorkItemInsights({
       tabIndex={-1}
       onKeyDown={onRootKeyDown}
       aria-label="Work item insights"
-      className="flex min-h-0 flex-1 flex-col gap-3 overflow-auto outline-none"
+      className="flex min-h-0 flex-1 flex-col gap-3 overflow-auto p-2 outline-none"
     >
       <div className="flex flex-wrap items-center gap-3 text-xs text-muted-foreground">
         <span>
