@@ -2,12 +2,18 @@ import { useEffect, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboa
 import type { WorkItemSummary } from "@/lib/azdoCommands";
 import { openExternalUrl } from "@/lib/openExternal";
 import { useExtraColumnLabel } from "./useWorkItemFields";
+import {
+  loadInsightsPrefs,
+  saveInsightsPrefs,
+} from "./workItemInsightsPrefs";
 import { WiFieldColumnsSection } from "./WiFieldColumnsSection";
 import {
   BUILTIN_AXES,
   EMPTY_KEY,
   axisId,
+  buildHighlights,
   buildInsightsTable,
+  insightsToMarkdown,
   isPathField,
   parseAxisId,
   percent,
@@ -59,11 +65,13 @@ type Drill = { title: string; items: WorkItemSummary[] };
 
 export function WorkItemInsights({
   results,
+  viewId,
   organizationId,
   extraColumns,
   onExtraColumnsChange,
 }: {
   results: WorkItemSummary[];
+  viewId: string;
   organizationId: string;
   extraColumns: string[];
   onExtraColumnsChange: (columns: string[]) => void;
@@ -88,11 +96,14 @@ export function WorkItemInsights({
   const areaId = extraColumns.find((name) => name.toLowerCase() === "system.areapath");
   const customId = extraColumns.find((name) => !name.toLowerCase().startsWith("system."));
 
-  const [groupBy, setGroupBy] = useState("b:assignedTo");
-  const [colorBy, setColorBy] = useState("b:state");
-  const [heatRows, setHeatRows] = useState<string | null>(null);
-  const [heatCols, setHeatCols] = useState<string | null>(null);
-  const [pathDepth, setPathDepth] = useState(2);
+  const [prefs, setPrefs] = useState(() => loadInsightsPrefs(viewId));
+  const { groupBy, colorBy, heatRows, heatCols, pathDepth } = prefs;
+  const setGroupBy = (groupBy: string) => setPrefs((p) => ({ ...p, groupBy }));
+  const setColorBy = (colorBy: string) => setPrefs((p) => ({ ...p, colorBy }));
+  const setHeatRows = (heatRows: string) => setPrefs((p) => ({ ...p, heatRows }));
+  const setHeatCols = (heatCols: string) => setPrefs((p) => ({ ...p, heatCols }));
+  const setPathDepth = (pathDepth: number) => setPrefs((p) => ({ ...p, pathDepth }));
+  useEffect(() => saveInsightsPrefs(viewId, prefs), [viewId, prefs]);
   const [drill, setDrill] = useState<Drill | null>(null);
 
   const resolve = (value: string, fallback: string): InsightsAxis =>
@@ -116,6 +127,26 @@ export function WorkItemInsights({
   const colorOf = (key: string) =>
     key === EMPTY_KEY ? PALETTE[PALETTE.length - 1]! : PALETTE[distribution.columnKeys.indexOf(key) % (PALETTE.length - 1)]!;
   const hasPath = isPathField(groupAxis) || isPathField(heatRowAxis) || isPathField(heatColAxis);
+
+  const axisLabel = (axis: InsightsAxis) => axisOptions.find((o) => o.id === axisId(axis))?.label ?? "";
+  const highlights = buildHighlights(
+    distribution,
+    groupAxis.kind === "builtin" && groupAxis.id === "assignedTo",
+    heat,
+    axisLabel(heatRowAxis),
+    axisLabel(heatColAxis),
+  );
+  const [copied, setCopied] = useState(false);
+  function copyHeatmap() {
+    const text = insightsToMarkdown(heat, axisLabel(heatRowAxis), axisLabel(heatColAxis));
+    void navigator.clipboard
+      ?.writeText(text)
+      .then(() => {
+        setCopied(true);
+        window.setTimeout(() => setCopied(false), 1500);
+      })
+      .catch(() => undefined);
+  }
 
   function openDrill(event: { currentTarget: HTMLElement }, title: string, cell: InsightsCell | undefined) {
     if (!cell) return;
@@ -212,6 +243,23 @@ export function WorkItemInsights({
         </details>
       </div>
 
+      {highlights.length > 0 ? (
+        <ul aria-label="Highlights" className="flex flex-wrap gap-2 text-xs">
+          {highlights.map((h) => (
+            <li
+              key={h.text}
+              className={`rounded border px-2 py-1 ${
+                h.tone === "warn"
+                  ? "border-destructive/40 bg-destructive/10 text-foreground"
+                  : "border-border bg-secondary text-foreground"
+              }`}
+            >
+              {h.text}
+            </li>
+          ))}
+        </ul>
+      ) : null}
+
       <section className="rounded-md border border-border p-3" aria-label="Distribution">
         <div className="mb-2 flex flex-wrap items-center gap-3">
           <h3 className="text-sm font-semibold">Distribution</h3>
@@ -262,6 +310,13 @@ export function WorkItemInsights({
           <h3 className="text-sm font-semibold">Heatmap</h3>
           <AxisSelect options={axisOptions} label="Rows" value={axisId(heatRowAxis)} onChange={setHeatRows} />
           <AxisSelect options={axisOptions} label="Columns" value={axisId(heatColAxis)} onChange={setHeatCols} />
+          <button
+            type="button"
+            onClick={copyHeatmap}
+            className="ml-auto h-7 rounded border border-border px-2 text-xs hover:bg-secondary focus:outline-none focus:ring-1 focus:ring-ring"
+          >
+            {copied ? "Copied" : "Copy as Markdown"}
+          </button>
         </div>
         <div className="overflow-x-auto">
           <table className="border-separate border-spacing-0.5 text-xs" onKeyDown={onHeatKeyDown}>

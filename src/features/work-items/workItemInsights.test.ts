@@ -128,3 +128,23 @@ describe("helpers", () => {
     expect(percent(1, 0)).toBe(0);
   });
 });
+
+import { buildHighlights, insightsToMarkdown } from "./workItemInsights";
+
+describe("highlights and markdown", () => {
+  const items = [item(1), item(2), item(3, { assignedTo: null }), item(4, { assignedTo: null }), item(5, { assignedTo: "Mori" })];
+
+  it("calls out unassigned share and the largest holder", () => {
+    const dist = buildInsightsTable(items, assignee, state);
+    const heat = buildInsightsTable(items, assignee, state);
+    const text = buildHighlights(dist, true, heat, "Assignee", "State").map((h) => h.text);
+    expect(text).toContain("2 items (40%) have no assignee.");
+    expect(text).toContain("Aki holds 2 items (40%).");
+  });
+
+  it("renders a markdown table with totals", () => {
+    const md = insightsToMarkdown(buildInsightsTable(items, assignee, state), "Assignee", "State");
+    expect(md.split("\n")[0]).toBe("| Assignee \\ State | Active | Total |");
+    expect(md).toContain("| Aki | 2 | 2 |");
+  });
+});

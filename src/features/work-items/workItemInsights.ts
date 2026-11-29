@@ -153,3 +153,51 @@ export function buildInsightsTable(
 export function percent(part: number, whole: number): number {
   return whole > 0 ? Math.round((part / whole) * 100) : 0;
 }
+
+export type Highlight = { tone: "warn" | "info"; text: string };
+
+/** Short plain-language callouts so the skew is readable without scanning the chart. */
+export function buildHighlights(
+  distribution: InsightsTable,
+  distributionIsAssignee: boolean,
+  heat: InsightsTable,
+  rowLabel: string,
+  columnLabel: string,
+): Highlight[] {
+  const out: Highlight[] = [];
+  const total = distribution.itemCount;
+  if (total === 0) return out;
+  const empty = distribution.rows.find((row) => row.key === EMPTY_KEY);
+  if (distributionIsAssignee && empty && percent(empty.total, total) >= 20) {
+    out.push({ tone: "warn", text: `${empty.total} items (${percent(empty.total, total)}%) have no assignee.` });
+  }
+  const top = distribution.rows.find((row) => row.key !== EMPTY_KEY);
+  if (top && distribution.rows.length > 1 && percent(top.total, total) >= 35) {
+    out.push({ tone: "warn", text: `${top.key} holds ${top.total} items (${percent(top.total, total)}%).` });
+  }
+  let hot: { row: string; col: string; count: number } | null = null;
+  for (const row of heat.rows) {
+    for (const [col, cell] of row.cells) {
+      if (!hot || cell.count > hot.count) hot = { row: row.key, col, count: cell.count };
+    }
+  }
+  if (hot && hot.count >= 2 && heat.rows.length > 1) {
+    out.push({
+      tone: "info",
+      text: `Hottest cell: ${rowLabel} ${hot.row} × ${columnLabel} ${hot.col} (${hot.count}).`,
+    });
+  }
+  return out;
+}
+
+/** Markdown table of the heatmap, for pasting into a ticket or chat. */
+export function insightsToMarkdown(table: InsightsTable, rowLabel: string, columnLabel: string): string {
+  const esc = (value: string) => value.replace(/\|/g, "\\|");
+  const head = `| ${esc(rowLabel)} \\ ${esc(columnLabel)} | ${table.columnKeys.map(esc).join(" | ")} | Total |`;
+  const sep = `| --- |${table.columnKeys.map(() => " ---: |").join("")} ---: |`;
+  const lines = table.rows.map(
+    (row) =>
+      `| ${esc(row.key)} | ${table.columnKeys.map((key) => row.cells.get(key)?.count ?? 0).join(" | ")} | ${row.total} |`,
+  );
+  return [head, sep, ...lines].join("\n");
+}

@@ -406,6 +406,7 @@ export function WorkItemViewsPanel({
             <WorkItemInsights
               key={`insights-${selectedView.id}`}
               results={filteredResults}
+              viewId={selectedView.id}
               organizationId={selectedOrganizationId}
               extraColumns={selectedViewExtraColumns}
               onExtraColumnsChange={(extraColumns) => updateSelectedView({ extraColumns })}

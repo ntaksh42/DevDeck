@@ -37,6 +37,7 @@ describe("WorkItemInsights", () => {
     render(
       <WorkItemInsights
         results={results}
+        viewId="v1"
         organizationId="o"
         extraColumns={["Custom.BugRank"]}
         onExtraColumnsChange={() => undefined}
@@ -54,6 +55,7 @@ describe("WorkItemInsights", () => {
     render(
       <WorkItemInsights
         results={results}
+        viewId="v1"
         organizationId="o"
         extraColumns={["Custom.BugRank"]}
         onExtraColumnsChange={() => undefined}
@@ -69,7 +71,7 @@ describe("WorkItemInsights", () => {
 
   it("shows an empty message when the view has no items", () => {
     render(
-      <WorkItemInsights results={[]} organizationId="o" extraColumns={[]} onExtraColumnsChange={() => undefined} />,
+      <WorkItemInsights results={[]} viewId="v1" organizationId="o" extraColumns={[]} onExtraColumnsChange={() => undefined} />,
     );
     expect(screen.getByText(/No work items/)).toBeTruthy();
   });
