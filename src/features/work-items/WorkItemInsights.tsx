@@ -33,6 +33,7 @@ const PALETTE = [
   "hsl(0 0% 55%)",
 ];
 
+const panelClass = "rounded-lg border border-border bg-background p-4 shadow-sm";
 const selectClass =
   "h-7 rounded border border-input bg-background px-1.5 text-xs outline-none focus:ring-1 focus:ring-ring";
 
@@ -215,9 +216,7 @@ export function WorkItemInsights({
       className="flex min-h-0 flex-1 flex-col gap-3 overflow-auto p-2 outline-none"
     >
       <div className="flex flex-wrap items-center gap-3 text-xs text-muted-foreground">
-        <span>
-          {results.length} items · Arrow keys move between cells, Enter lists the items, Esc closes the list
-        </span>
+        <span className="text-sm font-semibold text-foreground">{results.length} items</span>
         {hasPath ? (
           <label className="flex items-center gap-1">
             Path depth
@@ -234,11 +233,11 @@ export function WorkItemInsights({
             </select>
           </label>
         ) : null}
-        <details className="relative">
-          <summary className="cursor-pointer select-none rounded border border-border px-2 py-1 hover:bg-secondary">
+        <details className="relative ml-auto">
+          <summary className="cursor-pointer select-none rounded border border-border bg-background px-2 py-1 hover:bg-secondary">
             Fields ({extraColumns.length})
           </summary>
-          <div className="absolute left-0 z-20 mt-1 w-72 rounded-md border border-border bg-popover p-1 shadow-md">
+          <div className="absolute right-0 z-20 mt-1 w-72 rounded-md border border-border bg-popover p-1 shadow-md">
             <p className="px-2 py-1 text-3xs text-muted-foreground">
               Add any field (for example your bug rank) to use it as an axis. It is also added as a grid column.
             </p>
@@ -252,14 +251,12 @@ export function WorkItemInsights({
       </div>
 
       {highlights.length > 0 ? (
-        <ul aria-label="Highlights" className="flex flex-wrap gap-2 text-xs">
+        <ul aria-label="Highlights" className="grid gap-2 sm:grid-cols-2 xl:grid-cols-3">
           {highlights.map((h) => (
             <li
               key={h.text}
-              className={`rounded border px-2 py-1 ${
-                h.tone === "warn"
-                  ? "border-destructive/40 bg-destructive/10 text-foreground"
-                  : "border-border bg-secondary text-foreground"
+              className={`rounded-md border border-l-4 bg-background px-3 py-2 text-sm ${
+                h.tone === "warn" ? "border-destructive/30 border-l-destructive" : "border-border border-l-primary"
               }`}
             >
               {h.text}
@@ -268,54 +265,60 @@ export function WorkItemInsights({
         </ul>
       ) : null}
 
-      <section className="rounded-md border border-border p-3" aria-label="Distribution">
-        <div className="mb-2 flex flex-wrap items-center gap-3">
-          <h3 className="text-sm font-semibold">Distribution</h3>
+      <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,30rem),1fr))] gap-3">
+      <section className={panelClass} aria-label="Distribution">
+        <h3 className="text-sm font-semibold">Distribution</h3>
+        <p className="mb-2 text-xs text-muted-foreground">Items per value, split by another field. Click a bar to list items.</p>
+        <div className="mb-3 flex flex-wrap items-center gap-3">
           <AxisSelect options={axisOptions} label="Group by" value={axisId(groupAxis)} onChange={setGroupBy} />
           <AxisSelect options={axisOptions} label="Color by" value={axisId(colorAxis)} onChange={setColorBy} />
         </div>
-        <div className="flex flex-col gap-1">
+        <div className="flex flex-col gap-1.5">
           {distribution.rows.map((row) => (
-            <div key={row.key} className="grid grid-cols-[9rem_1fr_6rem] items-center gap-2 text-xs">
+            <div key={row.key} className="grid grid-cols-[8rem_1fr_5.5rem] items-center gap-3 text-sm">
               <span className={`truncate ${row.key === EMPTY_KEY ? "text-destructive" : ""}`} title={row.key}>
                 {row.key === EMPTY_KEY ? "Unassigned / empty" : row.key}
               </span>
-              <div className="flex h-4 overflow-hidden rounded bg-secondary" style={{ width: `${(row.total / maxRowTotal) * 100}%` }}>
-                {distribution.columnKeys.map((colKey) => {
-                  const cell = row.cells.get(colKey);
-                  if (!cell) return null;
-                  return (
-                    <button
-                      key={colKey}
-                      type="button"
-                      onClick={(e) => openDrill(e, `${row.key} · ${colKey}`, cell)}
-                      title={`${row.key} · ${colKey}: ${cell.count}`}
-                      aria-label={`${row.key}, ${colKey}, ${cell.count} items`}
-                      className="h-full focus:outline-none focus:ring-2 focus:ring-inset focus:ring-ring"
-                      style={{ width: `${(cell.count / row.total) * 100}%`, background: colorOf(colKey) }}
-                    />
-                  );
-                })}
+              <div className="h-5 rounded bg-secondary/70">
+                <div className="flex h-full overflow-hidden rounded" style={{ width: `${(row.total / maxRowTotal) * 100}%` }}>
+                  {distribution.columnKeys.map((colKey) => {
+                    const cell = row.cells.get(colKey);
+                    if (!cell) return null;
+                    return (
+                      <button
+                        key={colKey}
+                        type="button"
+                        onClick={(e) => openDrill(e, `${row.key} · ${colKey}`, cell)}
+                        title={`${row.key} · ${colKey}: ${cell.count}`}
+                        aria-label={`${row.key}, ${colKey}, ${cell.count} items`}
+                        className="h-full border-r border-background/60 last:border-r-0 focus:outline-none focus:ring-2 focus:ring-inset focus:ring-ring"
+                        style={{ width: `${(cell.count / row.total) * 100}%`, background: colorOf(colKey) }}
+                      />
+                    );
+                  })}
+                </div>
               </div>
-              <span className="tabular-nums text-muted-foreground">
-                {row.total} ({percent(row.total, distribution.itemCount)}%)
+              <span className="text-right tabular-nums">
+                <b className="font-semibold">{row.total}</b>
+                <span className="ml-1 text-xs text-muted-foreground">{percent(row.total, distribution.itemCount)}%</span>
               </span>
             </div>
           ))}
         </div>
-        <div className="mt-2 flex flex-wrap gap-3 text-3xs text-muted-foreground">
+        <div className="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground">
           {distribution.columnKeys.map((key) => (
-            <span key={key} className="inline-flex items-center gap-1">
-              <i className="inline-block h-2 w-2 rounded-sm" style={{ background: colorOf(key) }} />
+            <span key={key} className="inline-flex items-center gap-1.5">
+              <i className="inline-block h-2.5 w-2.5 rounded-sm" style={{ background: colorOf(key) }} />
               {key === EMPTY_KEY ? "(empty)" : key}
             </span>
           ))}
         </div>
       </section>
 
-      <section className="rounded-md border border-border p-3" aria-label="Heatmap">
-        <div className="mb-2 flex flex-wrap items-center gap-3">
-          <h3 className="text-sm font-semibold">Heatmap</h3>
+      <section className={panelClass} aria-label="Heatmap">
+        <h3 className="text-sm font-semibold">Heatmap</h3>
+        <p className="mb-2 text-xs text-muted-foreground">Count at each row × column. Darker means more concentrated.</p>
+        <div className="mb-3 flex flex-wrap items-center gap-3">
           <AxisSelect options={axisOptions} label="Rows" value={axisId(heatRowAxis)} onChange={setHeatRows} />
           <AxisSelect options={axisOptions} label="Columns" value={axisId(heatColAxis)} onChange={setHeatCols} />
           <button
@@ -327,22 +330,22 @@ export function WorkItemInsights({
           </button>
         </div>
         <div className="overflow-x-auto">
-          <table className="border-separate border-spacing-0.5 text-xs" onKeyDown={onHeatKeyDown}>
+          <table className="w-max border-separate border-spacing-1 text-sm" onKeyDown={onHeatKeyDown}>
             <thead>
               <tr>
                 <th />
                 {heat.columnKeys.map((key) => (
-                  <th key={key} className="px-2 py-1 text-center font-medium text-muted-foreground">
+                  <th key={key} className="w-20 px-1 py-1 text-center text-xs font-medium text-muted-foreground">
                     {key === EMPTY_KEY ? "(empty)" : key}
                   </th>
                 ))}
-                <th className="px-2 py-1 text-right font-medium text-muted-foreground">Total</th>
+                <th className="px-2 py-1 pl-3 text-right text-xs font-medium text-muted-foreground">Total</th>
               </tr>
             </thead>
             <tbody>
               {heat.rows.map((row, r) => (
                 <tr key={row.key}>
-                  <th scope="row" className="max-w-[16rem] truncate pr-2 text-left font-normal" title={row.key}>
+                  <th scope="row" className="max-w-[14rem] truncate pr-3 text-left font-normal" title={row.key}>
                     {row.key === EMPTY_KEY ? "(empty)" : row.key}
                   </th>
                   {heat.columnKeys.map((colKey, c) => {
@@ -356,9 +359,9 @@ export function WorkItemInsights({
                           disabled={!cell}
                           onClick={(e) => openDrill(e, `${row.key} × ${colKey}`, cell)}
                           aria-label={`${row.key}, ${colKey}, ${cell?.count ?? 0} items`}
-                          className="h-7 w-full min-w-[3rem] rounded px-2 tabular-nums focus:outline-none focus:ring-2 focus:ring-ring disabled:cursor-default"
+                          className="h-9 w-full rounded px-2 text-sm font-medium tabular-nums focus:outline-none focus:ring-2 focus:ring-ring disabled:cursor-default"
                           style={{
-                            background: cell ? `hsl(var(--destructive) / ${0.08 + intensity * 0.8})` : "transparent",
+                            background: cell ? `hsl(var(--destructive) / ${0.1 + intensity * 0.75})` : "hsl(var(--secondary) / 0.5)",
                             color: intensity > 0.6 ? "hsl(var(--destructive-foreground))" : undefined,
                           }}
                         >
@@ -367,8 +370,9 @@ export function WorkItemInsights({
                       </td>
                     );
                   })}
-                  <td className="px-2 text-right tabular-nums text-muted-foreground">
-                    {row.total} ({percent(row.total, heat.itemCount)}%)
+                  <td className="pl-3 text-right tabular-nums">
+                    <b className="font-semibold">{row.total}</b>
+                    <span className="ml-1 text-xs text-muted-foreground">{percent(row.total, heat.itemCount)}%</span>
                   </td>
                 </tr>
               ))}
@@ -376,6 +380,7 @@ export function WorkItemInsights({
           </table>
         </div>
       </section>
+      </div>
 
       <InsightsTrend
         trend={trend}
@@ -388,7 +393,7 @@ export function WorkItemInsights({
       />
 
       {drill ? (
-        <section className="rounded-md border border-border p-3" aria-label="Matching items">
+        <section className={panelClass} aria-label="Matching items">
           <div className="mb-1 flex items-center justify-between text-sm">
             <h3 className="font-semibold">
               {drill.title} · {drill.items.length}
@@ -429,6 +434,9 @@ export function WorkItemInsights({
           </ul>
         </section>
       ) : null}
+      <p className="text-xs text-muted-foreground">
+        Keyboard: arrow keys move between heatmap cells · Enter lists the items · Esc closes the list
+      </p>
     </div>
   );
 }

@@ -40,9 +40,9 @@ function Chart({
       disabled={series.openedItems.length === 0}
       onClick={(e) => onOpen(e, `${title} · opened in the last ${weekStarts.length} weeks`, series.openedItems)}
       aria-label={`${title}: ${opened} opened, ${resolved} resolved, net ${net >= 0 ? "+" : ""}${net}`}
-      className="flex min-w-0 flex-col gap-1 rounded border border-border p-2 text-left hover:bg-secondary/50 focus:outline-none focus:ring-2 focus:ring-ring disabled:cursor-default disabled:hover:bg-transparent"
+      className="flex min-w-0 flex-col gap-1.5 rounded-md border border-border p-3 text-left hover:bg-secondary/50 focus:outline-none focus:ring-2 focus:ring-ring disabled:cursor-default disabled:hover:bg-transparent"
     >
-      <span className="flex items-center justify-between gap-2 text-xs">
+      <span className="flex items-center justify-between gap-2 text-sm">
         <span className="truncate font-medium" title={series.key}>
           {series.key}
         </span>
@@ -53,17 +53,17 @@ function Chart({
           {net}
         </span>
       </span>
-      <svg viewBox={`0 0 ${W} ${H}`} className="h-16 w-full" aria-hidden="true">
+      <svg viewBox={`0 0 ${W} ${H}`} className="h-20 w-full" aria-hidden="true">
         <line x1={PAD} x2={W - PAD} y1={H - PAD} y2={H - PAD} stroke="hsl(var(--border))" />
         <polyline fill="none" strokeWidth="2" stroke="hsl(var(--destructive))" points={points(series.opened, max)} />
         <polyline fill="none" strokeWidth="2" stroke="hsl(175 60% 36%)" points={points(series.resolved, max)} />
       </svg>
-      <span className="flex justify-between text-3xs text-muted-foreground">
+      <span className="flex justify-between text-xs text-muted-foreground">
         <span>{formatWeek(weekStarts[0]!)}</span>
-        <span className="tabular-nums">
-          opened {opened} · resolved {resolved}
-        </span>
         <span>{formatWeek(weekStarts[weekStarts.length - 1]!)}</span>
+      </span>
+      <span className="text-xs tabular-nums text-muted-foreground">
+        opened {opened} · resolved {resolved}
       </span>
     </button>
   );
@@ -90,13 +90,13 @@ export function InsightsTrend({
   const missing = TREND_FIELDS.filter((f) => !have.has(f.toLowerCase()));
   const max = Math.max(1, ...trend.series.flatMap((s) => [...s.opened, ...s.resolved]));
   return (
-    <section className="rounded-md border border-border p-3" aria-label="Weekly trend">
-      <div className="mb-2 flex flex-wrap items-center gap-3">
-        <h3 className="text-sm font-semibold">Weekly trend</h3>
-        <span className="text-xs text-muted-foreground">
-          <span className="text-destructive">━</span> opened <span style={{ color: "hsl(175 60% 36%)" }}>━</span> resolved ·
-          by {rowLabel}
-        </span>
+    <section className="rounded-lg border border-border bg-background p-4 shadow-sm" aria-label="Weekly trend">
+      <h3 className="text-sm font-semibold">Weekly trend</h3>
+      <p className="mb-2 text-xs text-muted-foreground">
+        <span className="text-destructive">━</span> opened <span style={{ color: "hsl(175 60% 36%)" }}>━</span> resolved
+        per week, by {rowLabel}. The number is opened minus resolved.
+      </p>
+      <div className="mb-3 flex flex-wrap items-center gap-3">
         <label className="flex items-center gap-1 text-xs text-muted-foreground">
           Weeks
           <select
