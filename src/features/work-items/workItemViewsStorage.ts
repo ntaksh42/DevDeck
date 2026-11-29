@@ -74,7 +74,7 @@ function defaultWorkItemQueryViews(): WorkItemQueryView[] {
     },
     {
       id: "builtin-following",
-      name: "Following",
+      name: "Followed on web",
       pinned: true,
       previewVisible: true,
       projectId: "",

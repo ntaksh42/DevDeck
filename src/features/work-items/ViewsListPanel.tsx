@@ -150,7 +150,8 @@ export function ViewsListPanel({
               aria-label="Saved work item views"
               aria-orientation="horizontal"
               data-views-panel="true"
-              className="flex min-w-0 flex-1 items-center gap-1.5 overflow-x-auto"
+              // Keep a readable minimum so the chips never shrink to bare pin icons in a narrow window.
+              className="flex min-w-[9rem] flex-1 items-center gap-1.5 overflow-x-auto"
               style={{ scrollbarWidth: "thin" }}
               onKeyDown={onKeyDown}
             >
@@ -234,7 +235,7 @@ export function ViewsListPanel({
             }`}
           >
             <List className="h-3.5 w-3.5" aria-hidden="true" />
-            List
+            <span className={chips ? "sr-only xl:not-sr-only" : undefined}>List</span>
           </button>
           <button
             type="button"
@@ -247,7 +248,7 @@ export function ViewsListPanel({
             }`}
           >
             <Columns3 className="h-3.5 w-3.5" aria-hidden="true" />
-            Board
+            <span className={chips ? "sr-only xl:not-sr-only" : undefined}>Board</span>
           </button>
           <button
             type="button"
