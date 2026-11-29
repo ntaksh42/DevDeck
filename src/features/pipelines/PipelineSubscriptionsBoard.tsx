@@ -308,7 +308,8 @@ export function PipelineSubscriptionsBoard({
         className="inline-flex h-4 items-center gap-1 rounded border border-border bg-card px-1.5 text-2xs text-muted-foreground hover:bg-accent hover:text-foreground focus:outline-none focus:ring-2 focus:ring-ring"
       >
         <RefreshCw className={`h-3 w-3 ${refreshing ? "animate-spin" : ""}`} aria-hidden="true" />
-        {lastUpdated ? <span className="tabular-nums">{formatClock(lastUpdated)}</span> : null}
+        {/* The time moves into the tooltip in a narrow pane so the tab title keeps its room. */}
+        {lastUpdated ? <span className="hidden tabular-nums xl:inline">{formatClock(lastUpdated)}</span> : null}
       </button>
     </>
   );
