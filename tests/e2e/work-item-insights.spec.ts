@@ -32,7 +32,7 @@ test("Insights layout aggregates by a custom field and closes the item list with
   // Heatmap defaults to Area Path rows × the custom field columns.
   const heatmap = insights.getByRole("region", { name: "Heatmap" });
   await expect(heatmap.getByLabel("Columns")).toHaveValue("f:Custom.CustomerImpact");
-  const cell = heatmap.locator("button[data-hm]:not([disabled])").first();
+  const cell = heatmap.locator('button[data-hm]:not([aria-disabled="true"])').first();
   await cell.focus();
   await page.keyboard.press("Enter");
   const list = insights.getByRole("region", { name: "Matching items" });

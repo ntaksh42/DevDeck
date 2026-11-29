@@ -186,3 +186,39 @@ describe("buildTrend", () => {
     expect(trend.hasResolved).toBe(true);
   });
 });
+
+describe("review follow-ups", () => {
+  const custom: InsightsAxis = { kind: "field", referenceName: "Custom.Note" };
+  const withNote = (id: number, value: string) =>
+    item(id, { extraFields: [{ referenceName: "Custom.Note", value }] });
+
+  it("only strips an e-mail suffix from identity-like values", () => {
+    const table = buildInsightsTable(
+      [withNote(1, "Vector <3>"), withNote(2, "Aki <aki@example.com>")],
+      custom,
+      state,
+    );
+    expect(table.rows.map((r) => r.key).sort()).toEqual(["Aki", "Vector <3>"]);
+  });
+
+  it("uses the exact ratio, not the rounded percent, for highlight thresholds", () => {
+    // 39 of 200 items unassigned is 19.5%, which rounds to 20% but is below the threshold.
+    const items = [
+      ...Array.from({ length: 39 }, (_, i) => item(i, { assignedTo: null })),
+      ...Array.from({ length: 80 }, (_, i) => item(100 + i, { assignedTo: `P${i % 20}` })),
+      ...Array.from({ length: 81 }, (_, i) => item(300 + i, { assignedTo: `Q${i % 30}` })),
+    ];
+    const dist = buildInsightsTable(items, assignee, state);
+    const texts = buildHighlights(dist, true, dist, "Assignee", "State").map((h) => h.text);
+    expect(texts.some((t) => t.includes("no assignee"))).toBe(false);
+  });
+
+  it("escapes backslashes in markdown cells", () => {
+    const md = insightsToMarkdown(
+      buildInsightsTable([withNote(1, "Proj\\_x")], custom, state),
+      "Note",
+      "State",
+    );
+    expect(md).toContain("| Proj\\\\_x |");
+  });
+});

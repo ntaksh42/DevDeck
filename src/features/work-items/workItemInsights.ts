@@ -43,7 +43,7 @@ export function parseAxisId(value: string): InsightsAxis | null {
 function cleanValue(value: string | null | undefined): string {
   const trimmed = (value ?? "").trim();
   if (!trimmed) return EMPTY_KEY;
-  const identity = /^(.*?)\s*<[^>]+>$/.exec(trimmed);
+  const identity = /^(.*?)\s*<[^<>]*@[^<>]*>$/.exec(trimmed);
   return identity && identity[1] ? identity[1].trim() : trimmed;
 }
 
@@ -168,11 +168,11 @@ export function buildHighlights(
   const total = distribution.itemCount;
   if (total === 0) return out;
   const empty = distribution.rows.find((row) => row.key === EMPTY_KEY);
-  if (distributionIsAssignee && empty && percent(empty.total, total) >= 20) {
+  if (distributionIsAssignee && empty && empty.total / total >= 0.2) {
     out.push({ tone: "warn", text: `${empty.total} items (${percent(empty.total, total)}%) have no assignee.` });
   }
   const top = distribution.rows.find((row) => row.key !== EMPTY_KEY);
-  if (top && distribution.rows.length > 1 && percent(top.total, total) >= 35) {
+  if (top && distribution.rows.length > 1 && top.total / total >= 0.35) {
     out.push({ tone: "warn", text: `${top.key} holds ${top.total} items (${percent(top.total, total)}%).` });
   }
   let hot: { row: string; col: string; count: number } | null = null;
@@ -192,7 +192,7 @@ export function buildHighlights(
 
 /** Markdown table of the heatmap, for pasting into a ticket or chat. */
 export function insightsToMarkdown(table: InsightsTable, rowLabel: string, columnLabel: string): string {
-  const esc = (value: string) => value.replace(/\|/g, "\\|");
+  const esc = (value: string) => value.replace(/\\/g, "\\\\").replace(/\|/g, "\\|");
   const head = `| ${esc(rowLabel)} \\ ${esc(columnLabel)} | ${table.columnKeys.map(esc).join(" | ")} | Total |`;
   const sep = `| --- |${table.columnKeys.map(() => " ---: |").join("")} ---: |`;
   const lines = table.rows.map(

@@ -1,5 +1,6 @@
 import type { WorkItemSummary } from "@/lib/azdoCommands";
-import { TREND_FIELDS, sum, type Trend, type TrendSeries } from "./workItemInsights";
+import { normalizeViewExtraColumns } from "./workItemViewsStorage";
+import { RESOLVED_FIELDS, TREND_FIELDS, sum, type Trend, type TrendSeries } from "./workItemInsights";
 
 const W = 220;
 const H = 70;
@@ -88,6 +89,7 @@ export function InsightsTrend({
 }) {
   const have = new Set(extraColumns.map((c) => c.toLowerCase()));
   const missing = TREND_FIELDS.filter((f) => !have.has(f.toLowerCase()));
+  const missingResolved = RESOLVED_FIELDS.filter((f) => !have.has(f.toLowerCase()));
   const max = Math.max(1, ...trend.series.flatMap((s) => [...s.opened, ...s.resolved]));
   return (
     <section className="rounded-lg border border-border bg-background p-4 shadow-sm" aria-label="Weekly trend">
@@ -117,7 +119,7 @@ export function InsightsTrend({
           The trend needs the created and resolved dates.
           <button
             type="button"
-            onClick={() => onExtraColumnsChange([...extraColumns, ...missing].slice(0, 20))}
+            onClick={() => onExtraColumnsChange(normalizeViewExtraColumns([...extraColumns, ...missing]))}
             className="h-7 rounded border border-primary px-2 text-primary hover:bg-secondary focus:outline-none focus:ring-1 focus:ring-ring"
           >
             Add date columns
@@ -138,9 +140,24 @@ export function InsightsTrend({
             ))}
           </div>
           {!trend.hasResolved ? (
-            <p className="mt-2 text-xs text-muted-foreground">
-              No resolved dates found. Use a View that also includes resolved or closed items to see them.
-            </p>
+            missingResolved.length > 0 ? (
+              <p className="mt-2 flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
+                The resolved date columns are not loaded.
+                <button
+                  type="button"
+                  onClick={() =>
+                    onExtraColumnsChange(normalizeViewExtraColumns([...extraColumns, ...missingResolved]))
+                  }
+                  className="h-7 rounded border border-primary px-2 text-primary hover:bg-secondary focus:outline-none focus:ring-1 focus:ring-ring"
+                >
+                  Add resolved date columns
+                </button>
+              </p>
+            ) : (
+              <p className="mt-2 text-xs text-muted-foreground">
+                No resolved dates found. Use a View that also includes resolved or closed items to see them.
+              </p>
+            )
           ) : null}
         </>
       )}

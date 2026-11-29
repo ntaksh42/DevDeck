@@ -75,4 +75,51 @@ describe("WorkItemInsights", () => {
     );
     expect(screen.getByText(/No work items/)).toBeTruthy();
   });
+
+  it("moves with arrow keys across empty heatmap cells and keeps one Tab stop", () => {
+    const items = [
+      { ...item(1, "Aki", "A"), state: "Active" },
+      { ...item(2, "Aki", "A"), state: "Resolved" },
+      { ...item(3, "Mori", "B"), state: "New" },
+    ];
+    render(
+      <WorkItemInsights
+        results={items}
+        viewId="v1"
+        organizationId="o"
+        extraColumns={["Custom.BugRank"]}
+        onExtraColumnsChange={() => undefined}
+      />,
+    );
+    const first = screen.getByRole("button", { name: "A, Active, 1 items" });
+    first.focus();
+    fireEvent.keyDown(first, { key: "ArrowRight" });
+    // Columns are sorted: Active, New, Resolved; "A, New" is empty but focusable.
+    expect(document.activeElement?.getAttribute("aria-label")).toBe("A, New, 0 items");
+    fireEvent.keyDown(document.activeElement as Element, { key: "ArrowRight" });
+    expect(document.activeElement?.getAttribute("aria-label")).toBe("A, Resolved, 1 items");
+    const stops = document.querySelectorAll('button[data-hm]:not([tabindex="-1"])');
+    expect(stops).toHaveLength(1);
+  });
+
+  it("lets global shortcuts bubble out of the layout", () => {
+    const onKeyDown = vi.fn();
+    render(
+      <div onKeyDown={onKeyDown}>
+        <WorkItemInsights
+          results={results}
+          viewId="v1"
+          organizationId="o"
+          extraColumns={["Custom.BugRank"]}
+          onExtraColumnsChange={() => undefined}
+        />
+      </div>,
+    );
+    const cell = screen.getByRole("button", { name: "A, Active, 2 items" });
+    fireEvent.keyDown(cell, { key: "k", ctrlKey: true });
+    expect(onKeyDown).toHaveBeenCalledTimes(1);
+    onKeyDown.mockClear();
+    fireEvent.keyDown(cell, { key: "ArrowLeft" });
+    expect(onKeyDown).not.toHaveBeenCalled();
+  });
 });

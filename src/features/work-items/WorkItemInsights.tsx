@@ -23,6 +23,7 @@ import {
   type InsightsCell,
 } from "./workItemInsights";
 
+// The last entry is reserved for empty values; the others cycle.
 const PALETTE = [
   "hsl(210 84% 46%)",
   "hsl(175 60% 36%)",
@@ -30,6 +31,10 @@ const PALETTE = [
   "hsl(265 50% 55%)",
   "hsl(340 65% 52%)",
   "hsl(95 45% 42%)",
+  "hsl(15 80% 52%)",
+  "hsl(190 70% 42%)",
+  "hsl(300 40% 50%)",
+  "hsl(55 75% 42%)",
   "hsl(0 0% 55%)",
 ];
 
@@ -144,6 +149,9 @@ export function WorkItemInsights({
     axisLabel(heatColAxis),
   );
   const [copied, setCopied] = useState(false);
+  const [fieldsOpen, setFieldsOpen] = useState(false);
+  const fieldsRef = useRef<HTMLDetailsElement>(null);
+  const [activeCell, setActiveCell] = useState("0,0");
   function copyHeatmap() {
     const text = insightsToMarkdown(heat, axisLabel(heatRowAxis), axisLabel(heatColAxis));
     void navigator.clipboard
@@ -164,7 +172,16 @@ export function WorkItemInsights({
   }
 
   useEffect(() => {
-    if (drill) drillListRef.current?.querySelector<HTMLElement>("button")?.focus();
+    if (!fieldsOpen) return;
+    const close = (event: PointerEvent) => {
+      if (!fieldsRef.current?.contains(event.target as Node)) setFieldsOpen(false);
+    };
+    document.addEventListener("pointerdown", close);
+    return () => document.removeEventListener("pointerdown", close);
+  }, [fieldsOpen]);
+
+  useEffect(() => {
+    if (drill) drillListRef.current?.querySelector<HTMLElement>("button:not(:disabled)")?.focus();
   }, [drill]);
 
   function closeDrill() {
@@ -174,10 +191,12 @@ export function WorkItemInsights({
     else rootRef.current?.focus();
   }
 
+  // Only keys this layout handles are kept from the app's global shortcuts
+  // (Ctrl+K, Ctrl+F, Alt+Left ... must keep working while focus is inside).
   function onRootKeyDown(event: ReactKeyboardEvent<HTMLDivElement>) {
-    event.stopPropagation();
     if (event.key === "Escape" && drill) {
       event.preventDefault();
+      event.stopPropagation();
       closeDrill();
     }
   }
@@ -195,6 +214,7 @@ export function WorkItemInsights({
     const move = delta[event.key];
     if (!move) return;
     event.preventDefault();
+    event.stopPropagation();
     const next = event.currentTarget.querySelector<HTMLElement>(`[data-hm="${r + move[0]},${c + move[1]}"]`);
     next?.focus();
   }
@@ -217,6 +237,9 @@ export function WorkItemInsights({
     >
       <div className="flex flex-wrap items-center gap-3 text-xs text-muted-foreground">
         <span className="text-sm font-semibold text-foreground">{results.length} items</span>
+        {[groupAxis, colorAxis, heatRowAxis, heatColAxis].some((a) => a.kind === "builtin" && a.id === "tags") ? (
+          <span>An item with several tags is counted under each tag.</span>
+        ) : null}
         {hasPath ? (
           <label className="flex items-center gap-1">
             Path depth
@@ -233,7 +256,19 @@ export function WorkItemInsights({
             </select>
           </label>
         ) : null}
-        <details className="relative ml-auto">
+        <details
+          ref={fieldsRef}
+          open={fieldsOpen}
+          onToggle={(e) => setFieldsOpen(e.currentTarget.open)}
+          onKeyDown={(e) => {
+            if (e.key !== "Escape" || !fieldsOpen) return;
+            e.preventDefault();
+            e.stopPropagation();
+            setFieldsOpen(false);
+            fieldsRef.current?.querySelector("summary")?.focus();
+          }}
+          className="relative ml-auto"
+        >
           <summary className="cursor-pointer select-none rounded border border-border bg-background px-2 py-1 hover:bg-secondary">
             Fields ({extraColumns.length})
           </summary>
@@ -356,10 +391,12 @@ export function WorkItemInsights({
                         <button
                           type="button"
                           data-hm={`${r},${c}`}
-                          disabled={!cell}
+                          tabIndex={activeCell === `${r},${c}` ? 0 : -1}
+                          onFocus={() => setActiveCell(`${r},${c}`)}
+                          aria-disabled={!cell}
                           onClick={(e) => openDrill(e, `${row.key} × ${colKey}`, cell)}
                           aria-label={`${row.key}, ${colKey}, ${cell?.count ?? 0} items`}
-                          className="h-9 w-full rounded px-2 text-sm font-medium tabular-nums focus:outline-none focus:ring-2 focus:ring-ring disabled:cursor-default"
+                          className={`h-9 w-full rounded px-2 text-sm font-medium tabular-nums focus:outline-none focus:ring-2 focus:ring-ring ${cell ? "" : "cursor-default"}`}
                           style={{
                             background: cell ? `hsl(var(--destructive) / ${0.1 + intensity * 0.75})` : "hsl(var(--secondary) / 0.5)",
                             color: intensity > 0.6 ? "hsl(var(--destructive-foreground))" : undefined,
@@ -416,9 +453,10 @@ export function WorkItemInsights({
                   onKeyDown={(e) => {
                     if (e.key !== "ArrowDown" && e.key !== "ArrowUp") return;
                     e.preventDefault();
+                    e.stopPropagation();
                     const li = e.currentTarget.closest("li");
                     const sibling = e.key === "ArrowDown" ? li?.nextElementSibling : li?.previousElementSibling;
-                    sibling?.querySelector("button")?.focus();
+                    sibling?.querySelector<HTMLElement>("button:not(:disabled)")?.focus();
                   }}
                   className="flex w-full items-center gap-2 rounded px-1.5 py-1 text-left hover:bg-secondary focus:outline-none focus:ring-1 focus:ring-ring"
                 >
