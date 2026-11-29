@@ -293,7 +293,7 @@ export function PipelineSubscriptionsBoard({
         aria-label="Sort pipelines"
         aria-description="Choose Manual to rearrange watched pipelines"
         title="Choose Manual to rearrange watched pipelines"
-        className="h-4 rounded border border-input bg-background px-1 text-2xs outline-none focus:ring-2 focus:ring-ring"
+        className="h-5 rounded border border-input bg-background px-1 text-2xs outline-none focus:ring-2 focus:ring-ring"
       >
         <option value="status">Sort: Status</option>
         <option value="name">Sort: Name</option>

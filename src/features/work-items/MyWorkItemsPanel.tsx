@@ -110,6 +110,7 @@ export function MyWorkItemsPanel() {
           agent={investigateAgent}
           onAgentChange={setInvestigateAgent}
           pending={investigateAll.isPending}
+          collapseLabel
           title="Investigate every unhandled work item assigned to you, three at a time"
           onRun={() =>
             confirm({

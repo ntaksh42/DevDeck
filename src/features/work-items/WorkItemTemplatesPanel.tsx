@@ -245,10 +245,12 @@ export function WorkItemTemplatesPanel({ onApplyTemplate }: WorkItemTemplatesPan
           openManagerForNew();
         }}
         title="Manage work item templates"
+        aria-label="Templates"
         className="inline-flex h-7 items-center gap-1.5 rounded-md border border-border px-2.5 text-xs font-medium hover:bg-secondary"
       >
         <Plus className="h-3.5 w-3.5" aria-hidden="true" />
-        Templates
+        {/* Icon-only in a narrow window so the header toolbar does not run under the sync status. */}
+        <span className="hidden xl:inline">Templates</span>
       </button>
 
       {status ? (

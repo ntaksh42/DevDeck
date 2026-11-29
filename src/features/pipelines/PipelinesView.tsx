@@ -263,6 +263,7 @@ export function PipelinesView() {
                     : "Watch this pipeline's run history"
               }
               aria-pressed={selectedIsSubscribed}
+              aria-label={selectedIsSubscribed ? "Watching" : "Watch"}
               className={`flex h-7 items-center gap-1.5 rounded-md border px-2.5 text-sm font-medium disabled:cursor-not-allowed disabled:opacity-50 ${
                 selectedIsSubscribed
                   ? "border-success bg-card text-success"
@@ -270,7 +271,7 @@ export function PipelinesView() {
               }`}
             >
               <Plus className="h-4 w-4" aria-hidden="true" />
-              {selectedIsSubscribed ? "Watching" : "Watch"}
+              <span className="hidden xl:inline">{selectedIsSubscribed ? "Watching" : "Watch"}</span>
             </button>
             <button
               ref={queueButtonRef}
@@ -283,15 +284,16 @@ export function PipelinesView() {
               disabled={!canQueue}
               aria-expanded={queueOpen}
               aria-haspopup="dialog"
+              aria-label="Queue run"
               title={canQueue ? "Queue a new run of this pipeline" : "Select a pipeline to queue a run"}
               className="flex h-7 items-center gap-1.5 rounded-md border border-border bg-card px-2.5 text-sm font-medium text-muted-foreground hover:bg-accent hover:text-foreground disabled:cursor-not-allowed disabled:opacity-50"
             >
               <Play className="h-4 w-4" aria-hidden="true" />
-              Queue run
+              <span className="hidden xl:inline">Queue run</span>
             </button>
           </div>
 
-          <div className="min-w-0 flex-1">
+          <div className="min-w-[8rem] flex-1">
           {projectId && (approvalsQuery.data?.length || approvalMutation.isError) ? (
             <PipelineApprovalsPanel
               approvals={approvalsQuery.data ?? []}

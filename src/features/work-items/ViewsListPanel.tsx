@@ -149,7 +149,8 @@ export function ViewsListPanel({
               aria-label="Saved work item views"
               aria-orientation="horizontal"
               data-views-panel="true"
-              className="flex min-w-0 flex-1 items-center gap-1.5 overflow-x-auto"
+              // Keep a readable minimum so the chips never shrink to bare pin icons in a narrow window.
+              className="flex min-w-[9rem] flex-1 items-center gap-1.5 overflow-x-auto"
               style={{ scrollbarWidth: "thin" }}
               onKeyDown={onKeyDown}
             >
@@ -228,12 +229,13 @@ export function ViewsListPanel({
             aria-pressed={layout === "list"}
             onClick={() => onLayoutChange("list")}
             title="List layout"
+            aria-label="List layout"
             className={`inline-flex h-7 items-center gap-1.5 rounded px-2 text-xs font-medium disabled:cursor-not-allowed disabled:opacity-50 ${
               layout === "list" ? "bg-secondary text-foreground" : "hover:bg-secondary/60"
             }`}
           >
             <List className="h-3.5 w-3.5" aria-hidden="true" />
-            List
+            <span className={chips ? "hidden xl:inline" : undefined}>List</span>
           </button>
           <button
             type="button"
@@ -241,12 +243,13 @@ export function ViewsListPanel({
             aria-pressed={layout === "board"}
             onClick={() => onLayoutChange("board")}
             title="Board layout"
+            aria-label="Board layout"
             className={`inline-flex h-7 items-center gap-1.5 rounded px-2 text-xs font-medium disabled:cursor-not-allowed disabled:opacity-50 ${
               layout === "board" ? "bg-secondary text-foreground" : "hover:bg-secondary/60"
             }`}
           >
             <Columns3 className="h-3.5 w-3.5" aria-hidden="true" />
-            Board
+            <span className={chips ? "hidden xl:inline" : undefined}>Board</span>
           </button>
         </div>
         {chips ? null : (
