@@ -229,13 +229,12 @@ export function ViewsListPanel({
             aria-pressed={layout === "list"}
             onClick={() => onLayoutChange("list")}
             title="List layout"
-            aria-label="List layout"
             className={`inline-flex h-7 items-center gap-1.5 rounded px-2 text-xs font-medium disabled:cursor-not-allowed disabled:opacity-50 ${
               layout === "list" ? "bg-secondary text-foreground" : "hover:bg-secondary/60"
             }`}
           >
             <List className="h-3.5 w-3.5" aria-hidden="true" />
-            <span className={chips ? "hidden xl:inline" : undefined}>List</span>
+            <span className={chips ? "sr-only xl:not-sr-only" : undefined}>List</span>
           </button>
           <button
             type="button"
@@ -243,13 +242,12 @@ export function ViewsListPanel({
             aria-pressed={layout === "board"}
             onClick={() => onLayoutChange("board")}
             title="Board layout"
-            aria-label="Board layout"
             className={`inline-flex h-7 items-center gap-1.5 rounded px-2 text-xs font-medium disabled:cursor-not-allowed disabled:opacity-50 ${
               layout === "board" ? "bg-secondary text-foreground" : "hover:bg-secondary/60"
             }`}
           >
             <Columns3 className="h-3.5 w-3.5" aria-hidden="true" />
-            <span className={chips ? "hidden xl:inline" : undefined}>Board</span>
+            <span className={chips ? "sr-only xl:not-sr-only" : undefined}>Board</span>
           </button>
         </div>
         {chips ? null : (
