@@ -370,7 +370,17 @@ function demoExtraFieldValue(referenceName: string, item: WorkItemSummary): stri
   if (lower.endsWith(".priority")) return String((item.id % 4) + 1);
   if (lower.endsWith(".storypoints")) return String((item.id % 8) + 1);
   if (lower.endsWith(".severity")) return `${(item.id % 4) + 1} - Medium`;
-  if (lower === "system.areapath") return item.projectName;
+  if (lower === "system.areapath") return `${item.projectName}\\${["Auth", "Billing", "Search"][item.id % 3]}`;
+  if (lower === "custom.customerimpact") return ["Low", "Medium", "High"][item.id % 3] ?? null;
+  if (lower === "custom.releasetrain") return ["Tokyo", "Osaka", "Nagoya"][item.id % 3] ?? null;
+  if (lower === "system.createddate") return demoDaysAgo((item.id * 5) % 50);
+  if (lower === "microsoft.vsts.common.resolveddate") {
+    return item.id % 3 === 0 ? demoDaysAgo((item.id * 3) % 30) : null;
+  }
   if (lower === "system.iterationpath") return `${item.projectName}\\Sprint ${(item.id % 3) + 1}`;
   return null;
+}
+
+function demoDaysAgo(days: number): string {
+  return new Date(Date.now() - days * 86_400_000).toISOString();
 }

@@ -234,14 +234,14 @@ export function resetViewCountSessionForTests(): void {
   sessionCountBaselines = null;
 }
 
-export type WorkItemViewLayout = "list" | "board";
+export type WorkItemViewLayout = "list" | "board" | "insights";
 
 const WI_VIEW_LAYOUT_STORAGE_PREFIX = "azdodeck:workItemViewLayout:";
 
 export function loadWorkItemViewLayout(viewId: string): WorkItemViewLayout {
   if (typeof window === "undefined") return "list";
   const value = window.localStorage.getItem(WI_VIEW_LAYOUT_STORAGE_PREFIX + viewId);
-  return value === "board" ? "board" : "list";
+  return value === "board" || value === "insights" ? value : "list";
 }
 
 export function saveWorkItemViewLayout(viewId: string, layout: WorkItemViewLayout): void {
