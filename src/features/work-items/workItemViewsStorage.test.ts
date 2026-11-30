@@ -1,9 +1,13 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import {
   WI_VIEW_COUNT_BASELINES_STORAGE_KEY,
+  createWorkItemQueryViewsExport,
+  loadWorkItemQueryViews,
   normalizeWorkItemQueryView,
+  parseWorkItemQueryViewsImport,
   recordViewCount,
   resetViewCountSessionForTests,
+  saveWorkItemQueryViews,
   viewCountBaseline,
 } from "./workItemViewsStorage";
 
@@ -64,6 +68,20 @@ describe("normalizeWorkItemQueryView", () => {
 
   it("keeps an explicit limit above the old 500 ceiling", () => {
     expect(normalizeWorkItemQueryView({ ...baseView, limit: 5000 })?.limit).toBe(5000);
+  });
+
+  it("preserves a newly saved limit of 200 on reload", () => {
+    saveWorkItemQueryViews([baseView]);
+    try {
+      expect(loadWorkItemQueryViews()[0]?.limit).toBe(200);
+    } finally {
+      window.localStorage.removeItem("azdodeck:workItemQueryViews");
+    }
+  });
+
+  it("preserves a limit of 200 through view export and import", () => {
+    const serialized = JSON.stringify(createWorkItemQueryViewsExport([baseView]));
+    expect(parseWorkItemQueryViewsImport(serialized)[0]?.limit).toBe(200);
   });
 });
 

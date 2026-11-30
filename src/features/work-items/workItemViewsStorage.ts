@@ -7,8 +7,7 @@ import { isValidFieldReferenceName } from "./previewFieldsStorage";
 // `:vN` suffix.
 const WI_QUERY_VIEWS_STORAGE_KEY = "azdodeck:workItemQueryViews";
 // Views saved before the result cap was removed all carry the old default of
-// 200. Dropping that value on load makes them unbounded like new views; an
-// explicitly chosen limit is only kept when it differs from that default.
+// 200. An unmarked 200 is still migrated to an unbounded view.
 const LEGACY_DEFAULT_VIEW_LIMIT = 200;
 const WI_QUERY_VIEWS_EXPORT_SCHEMA = "azdodeck.workItemViews";
 export const WI_VIEW_COUNT_BASELINES_STORAGE_KEY = "azdodeck:workItems:viewCountBaselines";
@@ -32,6 +31,12 @@ export type WorkItemQueryView = {
   extraColumns?: string[];
 };
 
+type StoredWorkItemQueryView = WorkItemQueryView & { limitExplicit?: true };
+
+function serializeWorkItemQueryView(view: WorkItemQueryView): StoredWorkItemQueryView {
+  return view.limit === LEGACY_DEFAULT_VIEW_LIMIT ? { ...view, limitExplicit: true } : view;
+}
+
 const MAX_VIEW_EXTRA_COLUMNS = 20;
 
 export function normalizeViewExtraColumns(value: unknown): string[] {
@@ -52,7 +57,7 @@ export type WorkItemQueryViewsExport = {
   schema: typeof WI_QUERY_VIEWS_EXPORT_SCHEMA;
   version: 1;
   exportedAt: string;
-  views: WorkItemQueryView[];
+  views: StoredWorkItemQueryView[];
 };
 
 function defaultWorkItemQueryViews(): WorkItemQueryView[] {
@@ -130,8 +135,8 @@ export function normalizeWorkItemQueryView(value: unknown): WorkItemQueryView | 
     return null;
   }
 
-  const view = value as WorkItemQueryView;
-  const limit = Number(view.limit);
+  const view = value as StoredWorkItemQueryView;
+  const limit = Math.round(Number(view.limit));
   const refreshIntervalSec = Number(view.refreshIntervalSec);
   const alertThreshold = Number(view.alertThreshold);
   return {
@@ -146,8 +151,9 @@ export function normalizeWorkItemQueryView(value: unknown): WorkItemQueryView | 
     sortKey: isWorkItemSortColumn(view.sortKey) ? view.sortKey : "changedDate",
     wiql: view.wiql,
     limit:
-      Number.isFinite(limit) && limit > 0 && Math.round(limit) !== LEGACY_DEFAULT_VIEW_LIMIT
-        ? Math.round(limit)
+      Number.isFinite(limit) && limit > 0 &&
+        (limit !== LEGACY_DEFAULT_VIEW_LIMIT || view.limitExplicit === true)
+        ? limit
         : undefined,
     refreshIntervalSec:
       Number.isFinite(refreshIntervalSec) && refreshIntervalSec > 0
@@ -181,7 +187,10 @@ export function loadWorkItemQueryViews(): WorkItemQueryView[] {
 }
 
 export function saveWorkItemQueryViews(views: WorkItemQueryView[]): void {
-  window.localStorage.setItem(WI_QUERY_VIEWS_STORAGE_KEY, JSON.stringify(views));
+  window.localStorage.setItem(
+    WI_QUERY_VIEWS_STORAGE_KEY,
+    JSON.stringify(views.map(serializeWorkItemQueryView)),
+  );
 }
 
 // Counts recorded at the end of the previous session, frozen once per session so
@@ -254,7 +263,7 @@ export function createWorkItemQueryViewsExport(views: WorkItemQueryView[]): Work
     schema: WI_QUERY_VIEWS_EXPORT_SCHEMA,
     version: 1,
     exportedAt: new Date().toISOString(),
-    views,
+    views: views.map(serializeWorkItemQueryView),
   };
 }
 
