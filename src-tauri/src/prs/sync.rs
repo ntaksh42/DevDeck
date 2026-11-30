@@ -1,7 +1,7 @@
 use std::collections::HashMap;
 
 use azdo_client::{AdoClient, TeamProject};
-use chrono::Utc;
+use chrono::{DateTime, FixedOffset, Utc};
 use tokio::task::JoinSet;
 
 use super::*;
@@ -27,8 +27,16 @@ pub(crate) struct PrProjectFetch {
     /// The live query returned `PROJECT_PR_SYNC_TOP` PRs, so the snapshot may be
     /// truncated and must not be used to delete the project's cached rows.
     pub(crate) capped: bool,
+    /// Oldest entry of the project-wide fetch before adding authored PRs.
+    pub(crate) window_oldest: Option<DateTime<FixedOffset>>,
     /// Reviewer entries of the fetched PRs (live or from the shared cache).
     pub(crate) reviewers: Vec<SharedReviewer>,
+}
+
+pub(super) struct CappedPrProject {
+    pub(super) id: String,
+    label: String,
+    pub(super) window_oldest: Option<DateTime<FixedOffset>>,
 }
 
 pub(crate) async fn sync_prs_for_org(
@@ -107,8 +115,7 @@ struct ActivePrsFetch {
     cached_prs: Vec<CachedPr>,
     synced_project_ids: Vec<String>,
     /// Projects whose result hit the query cap; their rows are merged, not replaced.
-    capped: Vec<String>,
-    capped_ids: Vec<String>,
+    capped: Vec<CappedPrProject>,
     refreshed_creator_projects: Vec<String>,
     creator_failures: Vec<String>,
     skipped: Vec<String>,
@@ -166,7 +173,7 @@ pub(crate) async fn do_sync_prs(
 
     // If nothing synced and we have a real error, surface it instead of
     // recording a spurious success.
-    if active.synced_project_ids.is_empty() && active.capped_ids.is_empty() {
+    if active.synced_project_ids.is_empty() && active.capped.is_empty() {
         if let Some(e) = active.last_skip_error {
             return Err(e);
         }
@@ -175,8 +182,14 @@ pub(crate) async fn do_sync_prs(
     let synced_ids: Vec<&str> = active
         .synced_project_ids
         .iter()
-        .chain(active.capped_ids.iter().filter(|_| rebuild))
         .map(String::as_str)
+        .chain(
+            active
+                .capped
+                .iter()
+                .filter(|_| rebuild)
+                .map(|p| p.id.as_str()),
+        )
         .collect();
     db.replace_pull_request_snapshot(
         &org.id,
@@ -186,8 +199,15 @@ pub(crate) async fn do_sync_prs(
         &active.cached_prs,
     )?;
     if !rebuild {
-        let capped = (&active.capped_ids, active.cached_prs.as_slice());
-        super::sync_verify::prune_capped(db, client, org, capped, budget).await;
+        super::sync_verify::prune_capped(
+            db,
+            client,
+            org,
+            &active.capped,
+            &active.cached_prs,
+            budget,
+        )
+        .await;
     }
     db.save_pr_reviewer_counts(
         &org.id,
@@ -208,7 +228,7 @@ pub(crate) async fn do_sync_prs(
         warning_parts.push(format!(
             "{} project(s) have {PROJECT_PR_SYNC_TOP} or more active PRs; previously cached PRs absent from the fetched results were {cache_action}: {}.",
             active.capped.len(),
-            active.capped.join(", ")
+            active.capped.iter().map(|p| p.label.as_str()).collect::<Vec<_>>().join(", ")
         ));
     }
 
@@ -254,7 +274,7 @@ pub(crate) async fn do_sync_prs(
                 // reviews are queried per group instead.
                 let capped_projects: Vec<TeamProject> = projects
                     .iter()
-                    .filter(|p| active.capped_ids.contains(&p.id))
+                    .filter(|p| active.capped.iter().any(|capped| capped.id == p.id))
                     .cloned()
                     .collect();
                 if !capped_projects.is_empty() {
@@ -409,8 +429,11 @@ async fn fetch_all_active_prs(
                     Ok(false) => {}
                 }
                 if fetch.capped {
-                    out.capped.push(fetch.label);
-                    out.capped_ids.push(fetch.project_id);
+                    out.capped.push(CappedPrProject {
+                        id: fetch.project_id,
+                        label: fetch.label,
+                        window_oldest: fetch.window_oldest,
+                    });
                 } else {
                     out.synced_project_ids.push(fetch.project_id);
                 }

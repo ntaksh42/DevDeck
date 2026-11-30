@@ -109,6 +109,14 @@ async fn sync_capped(
     if let Some(user) = creator {
         let mut authored = pr_json(700);
         authored["createdBy"] = json!({ "id": user });
+        authored["creationDate"] = json!("2010-01-01T00:00:00Z");
+        Mock::given(method("GET"))
+            .and(path(
+                "/project-1/_apis/git/repositories/repo-1/pullrequests/999998",
+            ))
+            .respond_with(ResponseTemplate::new(200).set_body_json(pr_json(999_998)))
+            .mount(&server)
+            .await;
         Mock::given(method("GET"))
             .and(path("/project-1/_apis/git/pullrequests"))
             .and(query_param("searchCriteria.creatorId", user))
@@ -167,7 +175,13 @@ async fn sync_capped(
         .unwrap();
     let mut cached = old_pr(&org.id);
     cached.created_by_id = creator.map(str::to_owned);
-    db.replace_pull_requests_for_projects(&org.id, &["project-1"], &[cached])
+    let mut cached = vec![cached];
+    if creator.is_some() {
+        let mut other = old_pr(&org.id);
+        other.pull_request_id = 999_998;
+        cached.push(other);
+    }
+    db.replace_pull_requests_for_projects(&org.id, &["project-1"], &cached)
         .unwrap();
 
     let base_url = Url::parse(&format!("{}/", server.uri())).unwrap();
@@ -246,6 +260,12 @@ async fn capped_project_reconciles_authored_prs_outside_the_fetched_window() {
     let authored = db.list_created_pull_requests(&org_id, "me").unwrap();
     let ids: Vec<_> = authored.iter().map(|row| row.pr.pull_request_id).collect();
     assert_eq!(ids, [700]);
+}
+
+#[tokio::test]
+async fn an_older_authored_pr_does_not_shrink_the_capped_active_window() {
+    let (db, org_id, _, _file) = sync_with(PROJECT_PR_SYNC_TOP as usize, false, Some("me")).await;
+    assert!(cached_ids(&db, &org_id).contains(&999_998));
 }
 
 #[tokio::test]

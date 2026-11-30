@@ -10,7 +10,7 @@ use azdo_client::AdoClient;
 use chrono::{DateTime, FixedOffset};
 use tokio::task::JoinSet;
 
-use super::util::is_ado_not_found;
+use super::{sync::CappedPrProject, util::is_ado_not_found};
 use crate::db::{AppDatabase, CachedPr, CachedPrKey, Organization};
 use crate::error::Result;
 use crate::sync::SyncBudget;
@@ -25,41 +25,41 @@ fn parse(date: &str) -> Option<DateTime<FixedOffset>> {
     DateTime::parse_from_rfc3339(date).ok()
 }
 
-/// Drops cached PRs of `capped_project_ids` that are no longer active and
+pub(super) fn oldest_creation(window: &[CachedPr]) -> Option<DateTime<FixedOffset>> {
+    window
+        .iter()
+        .filter_map(|pr| parse(&pr.creation_date))
+        .min()
+}
+
+/// Drops cached PRs of capped projects that are no longer active and
 /// returns how many were dropped. A cached row the window did not return but
 /// that is newer than the window's oldest PR is closed (the active list is
 /// newest first); older rows are checked individually, `VERIFY_LIMIT` per
 /// project and pass. A failed check keeps the row.
-pub(super) async fn prune_closed_in_capped(
+async fn prune_closed_in_capped(
     db: &AppDatabase,
     client: &AdoClient,
     org: &Organization,
-    capped_project_ids: &[String],
+    capped_projects: &[CappedPrProject],
     fetched: &[CachedPr],
     budget: &SyncBudget,
 ) -> Result<usize> {
     let mut closed: Vec<CachedPrKey> = Vec::new();
     let mut to_check: Vec<(String, CachedPrKey)> = Vec::new();
     let start = VERIFY_CURSOR.fetch_add(VERIFY_LIMIT, Ordering::Relaxed);
-    for project_id in capped_project_ids {
-        let window: Vec<&CachedPr> = fetched
+    for project in capped_projects {
+        let returned: HashSet<(&str, i64)> = fetched
             .iter()
-            .filter(|pr| &pr.project_id == project_id)
-            .collect();
-        let returned: HashSet<(&str, i64)> = window
-            .iter()
+            .filter(|pr| pr.project_id == project.id)
             .map(|pr| (pr.repository_id.as_str(), pr.pull_request_id))
             .collect();
-        let oldest = window
-            .iter()
-            .filter_map(|pr| parse(&pr.creation_date))
-            .min();
         let mut older = Vec::new();
-        for row in db.list_cached_pr_keys(&org.id, project_id)? {
+        for row in db.list_cached_pr_keys(&org.id, &project.id)? {
             if returned.contains(&(row.repository_id.as_str(), row.pull_request_id)) {
                 continue;
             }
-            match (oldest, parse(&row.creation_date)) {
+            match (project.window_oldest, parse(&row.creation_date)) {
                 (Some(oldest), Some(created)) if created > oldest => closed.push(row),
                 _ => older.push(row),
             }
@@ -73,7 +73,7 @@ pub(super) async fn prune_closed_in_capped(
             older
                 .into_iter()
                 .take(VERIFY_LIMIT)
-                .map(|row| (project_id.clone(), row)),
+                .map(|row| (project.id.clone(), row)),
         );
     }
 
@@ -112,13 +112,14 @@ pub(super) async fn prune_capped(
     db: &AppDatabase,
     client: &AdoClient,
     org: &Organization,
-    (capped_project_ids, fetched): (&Vec<String>, &[CachedPr]),
+    capped_projects: &[CappedPrProject],
+    fetched: &[CachedPr],
     budget: &SyncBudget,
 ) {
-    if capped_project_ids.is_empty() {
+    if capped_projects.is_empty() {
         return;
     }
-    match prune_closed_in_capped(db, client, org, capped_project_ids, fetched, budget).await {
+    match prune_closed_in_capped(db, client, org, capped_projects, fetched, budget).await {
         Ok(0) => {}
         Ok(count) => {
             tracing::info!(org = %org.name, count, "sync: dropped closed PRs of capped projects")

@@ -43,11 +43,15 @@ pub(crate) async fn fetch_active_prs_for_project(
         .ok()
         .flatten();
         if let Some((cached, reviewers, capped)) = shared {
+            let window_oldest = capped
+                .then(|| super::sync_verify::oldest_creation(&cached))
+                .flatten();
             return PrProjectFetch {
                 project_id,
                 label,
                 result: Ok(cached),
                 capped,
+                window_oldest,
                 reviewers,
             };
         }
@@ -72,6 +76,7 @@ pub(crate) async fn fetch_active_prs_for_project(
                 label,
                 result: Ok(Vec::new()),
                 capped: false,
+                window_oldest: None,
                 reviewers: Vec::new(),
             };
         }
@@ -81,6 +86,7 @@ pub(crate) async fn fetch_active_prs_for_project(
                 label,
                 result: Err(e.into()),
                 capped: false,
+                window_oldest: None,
                 reviewers: Vec::new(),
             }
         }
@@ -89,6 +95,9 @@ pub(crate) async fn fetch_active_prs_for_project(
     let capped = prs.len() >= PROJECT_PR_SYNC_TOP as usize;
 
     let (cached, shared_reviewers) = map_active_prs(&org, &project, prs);
+    let window_oldest = capped
+        .then(|| super::sync_verify::oldest_creation(&cached))
+        .flatten();
 
     {
         let (org, project) = (org.clone(), project.clone());
@@ -105,6 +114,7 @@ pub(crate) async fn fetch_active_prs_for_project(
         label,
         result: Ok(cached),
         capped,
+        window_oldest,
         reviewers: shared_reviewers,
     }
 }
