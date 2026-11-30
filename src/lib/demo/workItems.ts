@@ -365,6 +365,17 @@ export function demoRunWorkItemQuery(input?: RunWorkItemQueryInput): WorkItemSum
   }));
 }
 
+export function demoCountWorkItemQuery(
+  input: RunWorkItemQueryInput | undefined,
+  snoozed: ReadonlySet<string>,
+): number {
+  const limit = input?.limit || undefined;
+  const rows = demoRunWorkItemQuery(input && limit ? { ...input, limit: limit + 1 } : input);
+  const count = rows.slice(0, limit).filter((item) => !snoozed.has(String(item.id))).length;
+  const extra = limit !== undefined ? rows[limit] : undefined;
+  return count + Number(count === limit && extra !== undefined && !snoozed.has(String(extra.id)));
+}
+
 function demoExtraFieldValue(referenceName: string, item: WorkItemSummary): string | null {
   const lower = referenceName.toLowerCase();
   if (lower.endsWith(".priority")) return String((item.id % 4) + 1);
