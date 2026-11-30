@@ -134,8 +134,9 @@ impl InboxUpdate {
 pub(crate) fn finish_inbox_items_of_closed_prs(
     db: &AppDatabase,
     org: &Organization,
+    complete_project_ids: &[String],
 ) -> InboxUpdate {
-    match db.finish_inbox_items_of_closed_prs(&org.id) {
+    match db.finish_inbox_items_of_closed_prs(&org.id, complete_project_ids) {
         Ok(resolved) => InboxUpdate { added: 0, resolved },
         Err(e) => {
             tracing::warn!(org = %org.name, error = ?e, "inbox: failed to close items of closed PRs");

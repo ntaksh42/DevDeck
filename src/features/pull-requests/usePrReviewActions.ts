@@ -101,7 +101,13 @@ export function usePrReviewActions(pr: ReviewPullRequestSummary) {
 
   const updateMutation = useMutation({
     mutationFn: updatePullRequest,
-    onSuccess: (_data, variables) => { setActionError(null); invalidateReview(variables); },
+    onSuccess: (data, variables) => {
+      setActionError(null);
+      invalidateReview(variables);
+      if (data.status === "completed" || data.status === "abandoned") {
+        void queryClient.invalidateQueries({ queryKey: ["actionInbox"] });
+      }
+    },
     onError: showError,
   });
 

@@ -10,13 +10,19 @@ use azdo_client::AdoClient;
 use chrono::{DateTime, FixedOffset};
 use tokio::task::JoinSet;
 
-use super::{sync::CappedPrProject, util::is_ado_not_found};
+use super::util::is_ado_not_found;
 use crate::db::{AppDatabase, CachedPr, CachedPrKey, Organization};
 use crate::error::Result;
 use crate::sync::SyncBudget;
 
 /// Rows checked one by one per capped project and pass.
 pub(crate) const VERIFY_LIMIT: usize = 30;
+
+pub(super) struct CappedPrProject {
+    pub(super) id: String,
+    pub(super) label: String,
+    pub(super) window_oldest: Option<DateTime<FixedOffset>>,
+}
 
 fn verification_offset(org_id: &str, project_id: &str, candidates: usize) -> usize {
     if candidates <= VERIFY_LIMIT {
@@ -50,8 +56,8 @@ pub(super) fn oldest_creation(window: &[CachedPr]) -> Option<DateTime<FixedOffse
 }
 
 /// Drops cached PRs of capped projects that are no longer active and
-/// returns how many were dropped. A cached row the window did not return but
-/// that is newer than the window's oldest PR is closed (the active list is
+/// returns the counts of dropped PRs and finished Inbox items. A cached row
+/// outside the window that is newer than its oldest PR is closed (the list is
 /// newest first); older rows are checked individually, `VERIFY_LIMIT` per
 /// project and pass. A failed check keeps the row.
 async fn prune_closed_in_capped(
@@ -61,7 +67,7 @@ async fn prune_closed_in_capped(
     capped_projects: &[CappedPrProject],
     fetched: &[CachedPr],
     budget: &SyncBudget,
-) -> Result<usize> {
+) -> Result<(usize, usize)> {
     let mut closed: Vec<CachedPrKey> = Vec::new();
     let mut to_check: Vec<(String, CachedPrKey)> = Vec::new();
     for project in capped_projects {
@@ -116,10 +122,12 @@ async fn prune_closed_in_capped(
         closed.extend(joined.ok().flatten());
     }
 
+    let mut finished_inbox_items = 0;
     for row in &closed {
-        db.forget_closed_pull_request(&org.id, &row.repository_id, row.pull_request_id)?;
+        finished_inbox_items +=
+            db.forget_closed_pull_request(&org.id, &row.repository_id, row.pull_request_id)?;
     }
-    Ok(closed.len())
+    Ok((closed.len(), finished_inbox_items))
 }
 
 #[cfg(test)]
@@ -147,17 +155,19 @@ pub(super) async fn prune_capped(
     capped_projects: &[CappedPrProject],
     fetched: &[CachedPr],
     budget: &SyncBudget,
-) {
+) -> usize {
     if capped_projects.is_empty() {
-        return;
+        return 0;
     }
     match prune_closed_in_capped(db, client, org, capped_projects, fetched, budget).await {
-        Ok(0) => {}
-        Ok(count) => {
-            tracing::info!(org = %org.name, count, "sync: dropped closed PRs of capped projects")
+        Ok((0, _)) => 0,
+        Ok((count, finished_inbox_items)) => {
+            tracing::info!(org = %org.name, count, "sync: dropped closed PRs of capped projects");
+            finished_inbox_items
         }
         Err(error) => {
-            tracing::warn!(org = %org.name, ?error, "sync: pruning closed capped PRs failed")
+            tracing::warn!(org = %org.name, ?error, "sync: pruning closed capped PRs failed");
+            0
         }
     }
 }

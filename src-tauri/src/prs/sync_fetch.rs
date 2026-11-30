@@ -2,6 +2,7 @@ use std::collections::HashSet;
 use std::time::Duration;
 
 use azdo_client::{AdoClient, GitPullRequest, PullRequestStatus, TeamProject};
+use chrono::{DateTime, FixedOffset};
 
 use super::*;
 use crate::db::{CachedPr, CachedReviewPr, Organization};
@@ -10,6 +11,18 @@ use crate::repos::encode_path_segment;
 use crate::shared_cache::{
     self, ActivePrScope, ActivePrSnapshot, SharedPullRequest, SharedReviewer,
 };
+
+pub(crate) struct PrProjectFetch {
+    pub(crate) project_id: String,
+    pub(crate) label: String,
+    pub(crate) result: Result<Vec<CachedPr>>,
+    /// The project query hit the limit and its snapshot may be truncated.
+    pub(crate) capped: bool,
+    /// Oldest entry of the project-wide fetch before adding authored PRs.
+    pub(crate) window_oldest: Option<DateTime<FixedOffset>>,
+    /// Reviewer entries of the fetched PRs (live or from the shared cache).
+    pub(crate) reviewers: Vec<SharedReviewer>,
+}
 
 /// How stale the shared cache (`shared_cache` module) may be before this app
 /// falls back to fetching from Azure DevOps itself. Chosen well under

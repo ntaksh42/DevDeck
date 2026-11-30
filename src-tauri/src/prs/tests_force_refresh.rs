@@ -128,7 +128,7 @@ async fn client_with_live_pr(server: &MockServer) -> AdoClient {
         .with_base_url(base_url)
 }
 
-fn titles(fetch: crate::prs::sync::PrProjectFetch) -> Vec<String> {
+fn titles(fetch: crate::prs::PrProjectFetch) -> Vec<String> {
     fetch
         .result
         .unwrap()

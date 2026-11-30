@@ -1,7 +1,7 @@
 use std::collections::HashMap;
 
 use azdo_client::{AdoClient, TeamProject};
-use chrono::{DateTime, FixedOffset, Utc};
+use chrono::Utc;
 use tokio::task::JoinSet;
 
 use super::*;
@@ -13,30 +13,14 @@ use crate::sync::{PrSyncMode, SyncBudget};
 use super::group_reviews::{carry_forward_reviews, group_review_prs, member_group_ids};
 use super::group_reviews_capped::fetch_capped_group_reviews;
 use super::sync_ci::enrich_review_ci_status;
+use super::sync_verify::CappedPrProject;
 
 // ── Cache sync ────────────────────────────────────────────────────────────────
 
 pub(crate) struct SyncPrsResult {
     pub(crate) warning: Option<String>,
-}
-
-pub(crate) struct PrProjectFetch {
-    pub(crate) project_id: String,
-    pub(crate) label: String,
-    pub(crate) result: Result<Vec<CachedPr>>,
-    /// The live query returned `PROJECT_PR_SYNC_TOP` PRs, so the snapshot may be
-    /// truncated and must not be used to delete the project's cached rows.
-    pub(crate) capped: bool,
-    /// Oldest entry of the project-wide fetch before adding authored PRs.
-    pub(crate) window_oldest: Option<DateTime<FixedOffset>>,
-    /// Reviewer entries of the fetched PRs (live or from the shared cache).
-    pub(crate) reviewers: Vec<SharedReviewer>,
-}
-
-pub(super) struct CappedPrProject {
-    pub(super) id: String,
-    label: String,
-    pub(super) window_oldest: Option<DateTime<FixedOffset>>,
+    pub(crate) complete_project_ids: Vec<String>,
+    pub(crate) finished_inbox_items: usize,
 }
 
 pub(crate) async fn sync_prs_for_org(
@@ -46,7 +30,7 @@ pub(crate) async fn sync_prs_for_org(
     projects: &[TeamProject],
     budget: &SyncBudget,
     mode: PrSyncMode,
-) -> Result<()> {
+) -> Result<SyncPrsResult> {
     let scope = format!("prs:{}", org.id);
     let error_count = db.get_sync_state(&scope)?.map_or(0, |s| s.error_count);
 
@@ -62,7 +46,7 @@ pub(crate) async fn sync_prs_for_org(
                 result.warning.as_deref(),
             )?;
             tracing::info!(org = %org.name, "PR sync completed");
-            Ok(())
+            Ok(result)
         }
         Err(e) => {
             if let Err(db_err) = db.update_sync_state(
@@ -198,7 +182,9 @@ pub(crate) async fn do_sync_prs(
         &active.refreshed_creator_projects,
         &active.cached_prs,
     )?;
-    if !rebuild {
+    let finished_inbox_items = if rebuild {
+        0
+    } else {
         super::sync_verify::prune_capped(
             db,
             client,
@@ -207,8 +193,8 @@ pub(crate) async fn do_sync_prs(
             &active.cached_prs,
             budget,
         )
-        .await;
-    }
+        .await
+    };
     db.save_pr_reviewer_counts(
         &org.id,
         &reviewer_counts(&active.cached_prs, &active.reviewers),
@@ -388,7 +374,11 @@ pub(crate) async fn do_sync_prs(
     } else {
         Some(warning_parts.join(" "))
     };
-    Ok(SyncPrsResult { warning })
+    Ok(SyncPrsResult {
+        warning,
+        complete_project_ids: active.synced_project_ids,
+        finished_inbox_items,
+    })
 }
 
 /// Fans out the active-PR query across all projects, bounded by the shared

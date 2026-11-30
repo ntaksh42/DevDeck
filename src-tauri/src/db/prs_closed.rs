@@ -13,7 +13,7 @@ impl AppDatabase {
         org_id: &str,
         repository_id: &str,
         pull_request_id: i64,
-    ) -> Result<()> {
+    ) -> Result<usize> {
         let conn = self.open()?;
         let tx = conn.unchecked_transaction()?;
         for table in [
@@ -28,8 +28,14 @@ impl AppDatabase {
                 params![org_id, repository_id, pull_request_id],
             )?;
         }
+        let finished = super::inbox_threads::finish_inbox_items_for_pr(
+            &tx,
+            org_id,
+            repository_id,
+            pull_request_id,
+        )?;
         tx.commit()?;
-        Ok(())
+        Ok(finished)
     }
 }
 
