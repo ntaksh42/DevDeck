@@ -334,7 +334,11 @@ export async function demoInvoke(command: string, args?: unknown): Promise<unkno
     case "count_work_item_query": {
       const input = (args as { input?: RunWorkItemQueryInput } | undefined)?.input;
       const snoozed = demoSnoozedKeys("work_item");
-      return demoRunWorkItemQuery(input).filter((item) => !snoozed.has(String(item.id))).length;
+      const limit = input?.limit || undefined;
+      const rows = demoRunWorkItemQuery(input && limit ? { ...input, limit: limit + 1 } : input);
+      const count = rows.slice(0, limit).filter((item) => !snoozed.has(String(item.id))).length;
+      const extra = limit !== undefined ? rows[limit] : undefined;
+      return count + Number(count === limit && extra !== undefined && !snoozed.has(String(extra.id)));
     }
     case "get_work_item_preview": {
       const input = (args as { input?: GetWorkItemPreviewInput } | undefined)?.input;

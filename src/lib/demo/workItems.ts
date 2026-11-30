@@ -355,7 +355,7 @@ export function demoRunWorkItemQuery(input?: RunWorkItemQueryInput): WorkItemSum
 
   const extraFields = input?.extraFields ?? [];
   const isLinkQuery = /\bfrom\s+workitemlinks\b/.test(wiql);
-  return results.slice(0, input?.limit ?? 200).map((item, index) => ({
+  return results.slice(0, input?.limit || undefined).map((item, index) => ({
     ...item,
     extraFields: extraFields.map((referenceName) => ({
       referenceName,
