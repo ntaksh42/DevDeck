@@ -3,8 +3,8 @@
 //! normal sync, so a PR completed upstream would stay listed forever. Each
 //! pass drops the ones that are provably closed and checks a few of the rest.
 
-use std::collections::HashSet;
-use std::sync::atomic::{AtomicUsize, Ordering};
+use std::collections::{HashMap, HashSet};
+use std::sync::{Mutex, OnceLock};
 
 use azdo_client::AdoClient;
 use chrono::{DateTime, FixedOffset};
@@ -18,8 +18,25 @@ use crate::sync::SyncBudget;
 /// Rows checked one by one per capped project and pass.
 pub(crate) const VERIFY_LIMIT: usize = 30;
 
-/// Where the next pass starts checking, so repeated passes cover every row.
-static VERIFY_CURSOR: AtomicUsize = AtomicUsize::new(0);
+fn verification_offset(org_id: &str, project_id: &str, candidates: usize) -> usize {
+    if candidates <= VERIFY_LIMIT {
+        return 0;
+    }
+    // Advance the offset only for the project being checked. A shared counter
+    // can select the same rows on every pass when organizations alternate.
+    type Offsets = HashMap<(String, String), usize>;
+    static OFFSETS: OnceLock<Mutex<Offsets>> = OnceLock::new();
+    let mut offsets = OFFSETS
+        .get_or_init(Mutex::default)
+        .lock()
+        .unwrap_or_else(|poisoned| poisoned.into_inner());
+    let next = offsets
+        .entry((org_id.into(), project_id.into()))
+        .or_default();
+    let offset = *next % candidates;
+    *next = (offset + VERIFY_LIMIT) % candidates;
+    offset
+}
 
 fn parse(date: &str) -> Option<DateTime<FixedOffset>> {
     DateTime::parse_from_rfc3339(date).ok()
@@ -47,7 +64,6 @@ async fn prune_closed_in_capped(
 ) -> Result<usize> {
     let mut closed: Vec<CachedPrKey> = Vec::new();
     let mut to_check: Vec<(String, CachedPrKey)> = Vec::new();
-    let start = VERIFY_CURSOR.fetch_add(VERIFY_LIMIT, Ordering::Relaxed);
     for project in capped_projects {
         let returned: HashSet<(&str, i64)> = fetched
             .iter()
@@ -67,7 +83,7 @@ async fn prune_closed_in_capped(
         if older.is_empty() {
             continue;
         }
-        let offset = start % older.len();
+        let offset = verification_offset(&org.id, &project.id, older.len());
         older.rotate_left(offset);
         to_check.extend(
             older
@@ -104,6 +120,22 @@ async fn prune_closed_in_capped(
         db.forget_closed_pull_request(&org.id, &row.repository_id, row.pull_request_id)?;
     }
     Ok(closed.len())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn alternating_organizations_each_check_both_halves() {
+        let count = VERIFY_LIMIT * 2;
+        let first_a = verification_offset("org-a", "project", count);
+        let first_b = verification_offset("org-b", "project", count);
+        let second_a = verification_offset("org-a", "project", count);
+        let second_b = verification_offset("org-b", "project", count);
+        assert_eq!(second_a, (first_a + VERIFY_LIMIT) % count);
+        assert_eq!(second_b, (first_b + VERIFY_LIMIT) % count);
+    }
 }
 
 /// [`prune_closed_in_capped`] for the sync pass; a failure only logs, since
