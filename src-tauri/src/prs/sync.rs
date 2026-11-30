@@ -8,7 +8,7 @@ use super::*;
 use crate::db::{AppDatabase, CachedPr, CachedReviewPr, Organization, PrReviewerCount};
 use crate::error::{AppError, Result};
 use crate::shared_cache::SharedReviewer;
-use crate::sync::SyncBudget;
+use crate::sync::{PrSyncMode, SyncBudget};
 
 use super::group_reviews::{carry_forward_reviews, group_review_prs, member_group_ids};
 use super::group_reviews_capped::fetch_capped_group_reviews;
@@ -31,18 +31,18 @@ pub(crate) struct PrProjectFetch {
     pub(crate) reviewers: Vec<SharedReviewer>,
 }
 
-pub async fn sync_prs_for_org(
+pub(crate) async fn sync_prs_for_org(
     db: &AppDatabase,
     client: &AdoClient,
     org: &Organization,
     projects: &[TeamProject],
     budget: &SyncBudget,
-    force_refresh: bool,
+    mode: PrSyncMode,
 ) -> Result<()> {
     let scope = format!("prs:{}", org.id);
     let error_count = db.get_sync_state(&scope)?.map_or(0, |s| s.error_count);
 
-    match do_sync_prs(db, client, org, projects, budget, force_refresh).await {
+    match do_sync_prs(db, client, org, projects, budget, mode).await {
         Ok(result) => {
             let now = Utc::now().to_rfc3339();
             db.update_sync_state(
@@ -128,7 +128,7 @@ pub(crate) async fn do_sync_prs(
     org: &Organization,
     projects: &[TeamProject],
     budget: &SyncBudget,
-    force_refresh: bool,
+    mode: PrSyncMode,
 ) -> Result<SyncPrsResult> {
     // Run the active-PR and review-PR passes concurrently; both fan out over the
     // same projects but issue independent queries, all bounded by the shared
@@ -147,7 +147,8 @@ pub(crate) async fn do_sync_prs(
             org,
             projects,
             budget,
-            force_refresh || groups.as_ref().is_some_and(|groups| !groups.ids.is_empty())
+            mode != PrSyncMode::Normal
+                || groups.as_ref().is_some_and(|groups| !groups.ids.is_empty())
         ),
         async {
             match review_user.as_deref() {
@@ -161,7 +162,7 @@ pub(crate) async fn do_sync_prs(
     let active = active?;
     // A rebuild (Settings > Sync health) replaces capped projects as well.
     // Keep their ids separate: the rebuild does not make the fetched window complete.
-    let rebuild = super::sync_verify::take_rebuild(&org.id);
+    let rebuild = mode == PrSyncMode::Rebuild;
 
     // If nothing synced and we have a real error, surface it instead of
     // recording a spurious success.

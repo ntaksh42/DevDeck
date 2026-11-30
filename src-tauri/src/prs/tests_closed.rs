@@ -13,7 +13,7 @@ use wiremock::{Mock, MockServer, ResponseTemplate};
 
 use super::sync::do_sync_prs;
 use crate::db::{AppDatabase, CachedPr, CachedReviewPr, OrganizationDraft, PrReviewerCount};
-use crate::sync::SyncBudget;
+use crate::sync::{PrSyncMode, SyncBudget};
 
 fn pr_json(id: i64) -> serde_json::Value {
     json!({
@@ -114,7 +114,7 @@ async fn unresolved_group_reviews_drop_prs_missing_from_the_complete_active_list
         .with_base_url(base_url);
     let projects = client.list_projects().await.unwrap();
     let budget: SyncBudget = Arc::new(Semaphore::new(8));
-    let result = do_sync_prs(&db, &client, &org, &projects, &budget, true)
+    let result = do_sync_prs(&db, &client, &org, &projects, &budget, PrSyncMode::Refresh)
         .await
         .unwrap();
 
@@ -242,8 +242,7 @@ async fn rebuilding_capped_active_prs_preserves_reviews_when_group_query_fails()
         name: "Platform".into(),
     }];
     let budget: SyncBudget = Arc::new(Semaphore::new(8));
-    super::request_rebuild([org_id.clone()]);
-    let result = do_sync_prs(&db, &client, &org, &projects, &budget, true)
+    let result = do_sync_prs(&db, &client, &org, &projects, &budget, PrSyncMode::Rebuild)
         .await
         .unwrap();
 

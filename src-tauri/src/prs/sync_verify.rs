@@ -5,7 +5,6 @@
 
 use std::collections::HashSet;
 use std::sync::atomic::{AtomicUsize, Ordering};
-use std::sync::Mutex;
 
 use azdo_client::AdoClient;
 use chrono::{DateTime, FixedOffset};
@@ -21,32 +20,6 @@ pub(crate) const VERIFY_LIMIT: usize = 30;
 
 /// Where the next pass starts checking, so repeated passes cover every row.
 static VERIFY_CURSOR: AtomicUsize = AtomicUsize::new(0);
-
-/// Organizations whose next PR sync rebuilds the cache (Settings > Sync health).
-static REBUILD_REQUESTED: Mutex<Vec<String>> = Mutex::new(Vec::new());
-
-/// Marks `org_ids` so their next PR sync replaces every cached row, including
-/// capped projects and unresolved group reviews.
-pub(crate) fn request_rebuild(org_ids: impl IntoIterator<Item = String>) {
-    let mut pending = REBUILD_REQUESTED
-        .lock()
-        .unwrap_or_else(|poisoned| poisoned.into_inner());
-    for id in org_ids {
-        if !pending.contains(&id) {
-            pending.push(id);
-        }
-    }
-}
-
-/// Consumes a pending rebuild request for `org_id`.
-pub(crate) fn take_rebuild(org_id: &str) -> bool {
-    let mut pending = REBUILD_REQUESTED
-        .lock()
-        .unwrap_or_else(|poisoned| poisoned.into_inner());
-    let before = pending.len();
-    pending.retain(|id| id != org_id);
-    pending.len() != before
-}
 
 fn parse(date: &str) -> Option<DateTime<FixedOffset>> {
     DateTime::parse_from_rfc3339(date).ok()

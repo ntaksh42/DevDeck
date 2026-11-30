@@ -40,7 +40,7 @@ pub(super) async fn sync_org(
     handle: AppHandle,
     org: Organization,
     scope: SyncScope,
-    force_refresh: bool,
+    pr_sync_mode: PrSyncMode,
     settings: Arc<AppSettings>,
     budget: SyncBudget,
     now: String,
@@ -75,7 +75,7 @@ pub(super) async fn sync_org(
             &handle,
             &org,
             scope,
-            force_refresh,
+            pr_sync_mode,
             &settings,
             &snooze,
             &budget,
@@ -111,7 +111,7 @@ async fn sync_org_prs(
     handle: &AppHandle,
     org: &Organization,
     scope: SyncScope,
-    force_refresh: bool,
+    pr_sync_mode: PrSyncMode,
     settings: &AppSettings,
     snooze: &SnoozeService,
     budget: &SyncBudget,
@@ -129,7 +129,7 @@ async fn sync_org_prs(
     let should_collect = should_collect_pr_notifications(settings);
     let baseline_established = has_completed_sync(db, "prs", &org.id);
     let previous_reviews = db.list_review_pull_requests(&org.id);
-    if let Err(e) = sync_prs_for_org(db, client, org, projects, budget, force_refresh).await {
+    if let Err(e) = sync_prs_for_org(db, client, org, projects, budget, pr_sync_mode).await {
         tracing::error!(org = %org.name, error = ?e, "sync: PR sync failed");
         outcome.record_failure();
         return outcome;

@@ -14,7 +14,7 @@ use wiremock::{Mock, MockServer, ResponseTemplate};
 use super::sync::do_sync_prs;
 use super::util::PROJECT_PR_SYNC_TOP;
 use crate::db::{AppDatabase, CachedPr, OrganizationDraft};
-use crate::sync::SyncBudget;
+use crate::sync::{PrSyncMode, SyncBudget};
 
 fn pr_json(id: i64) -> serde_json::Value {
     json!({
@@ -153,14 +153,7 @@ async fn sync_capped(
     db.initialize().unwrap();
     let org = db
         .upsert_organization(OrganizationDraft {
-            // The rebuild request is process-wide per org id; keep it apart
-            // from the tests running in parallel.
-            id: if rebuild {
-                "contoso-rebuild"
-            } else {
-                "contoso"
-            }
-            .to_string(),
+            id: "contoso".to_string(),
             name: "contoso".to_string(),
             display_name: None,
             base_url: "https://dev.azure.com/contoso".to_string(),
@@ -194,15 +187,16 @@ async fn sync_capped(
         projects.push(failed);
     }
     let budget: SyncBudget = Arc::new(Semaphore::new(8));
-    if rebuild {
-        super::request_rebuild([org.id.clone()]);
-    }
-    // `force_refresh` so a shared cache written by another test run is never used.
-    let result = do_sync_prs(&db, &client, &org, &projects, &budget, true)
+    let mode = if rebuild {
+        PrSyncMode::Rebuild
+    } else {
+        PrSyncMode::Refresh
+    };
+    let result = do_sync_prs(&db, &client, &org, &projects, &budget, mode)
         .await
         .unwrap();
     let result = if reuse_shared_cache {
-        do_sync_prs(&db, &client, &org, &projects, &budget, false)
+        do_sync_prs(&db, &client, &org, &projects, &budget, PrSyncMode::Normal)
             .await
             .unwrap()
     } else {

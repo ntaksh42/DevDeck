@@ -98,8 +98,8 @@ pub(crate) struct TriggerSyncInput {
     /// API. Automatic triggers (startup, window focus) leave this unset.
     #[serde(default)]
     pub(crate) force: bool,
-    /// Rebuild the PR cache: the next PR sync replaces every cached row,
-    /// including projects past the sync cap. Implies `force`.
+    /// Rebuild the active connection's PR cache, including projects past the
+    /// sync cap. Implies a live refresh for that connection.
     #[serde(default)]
     pub(crate) rebuild_pull_requests: bool,
 }

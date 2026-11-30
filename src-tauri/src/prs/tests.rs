@@ -12,7 +12,7 @@ use wiremock::{Mock, MockServer, ResponseTemplate};
 
 use super::*;
 use crate::db::{AppDatabase, CachedPr, OrganizationDraft};
-use crate::sync::SyncBudget;
+use crate::sync::{PrSyncMode, SyncBudget};
 
 fn comment(id: i64, author_id: &str, content: &str) -> GitThreadComment {
     GitThreadComment {
@@ -203,7 +203,7 @@ async fn pr_sync_skips_failing_project_and_preserves_its_cache() {
 
     let projects = client.list_projects().await.unwrap();
     let budget: SyncBudget = std::sync::Arc::new(tokio::sync::Semaphore::new(8));
-    let result = do_sync_prs(&db, &client, &org, &projects, &budget, false)
+    let result = do_sync_prs(&db, &client, &org, &projects, &budget, PrSyncMode::Normal)
         .await
         .unwrap();
 
