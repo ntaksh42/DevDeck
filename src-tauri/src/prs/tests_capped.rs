@@ -58,7 +58,15 @@ async fn sync_with(
     reuse_shared_cache: bool,
     creator: Option<&str>,
 ) -> (AppDatabase, String, Option<String>, tempfile::NamedTempFile) {
-    sync_capped(returned, reuse_shared_cache, creator, "active", false).await
+    sync_capped(
+        returned,
+        reuse_shared_cache,
+        creator,
+        "active",
+        false,
+        false,
+    )
+    .await
 }
 
 fn cached_ids(db: &AppDatabase, org_id: &str) -> Vec<i64> {
@@ -77,6 +85,7 @@ async fn sync_capped(
     creator: Option<&str>,
     old_status: &str,
     rebuild: bool,
+    include_failed_project: bool,
 ) -> (AppDatabase, String, Option<String>, tempfile::NamedTempFile) {
     let server = MockServer::start().await;
     Mock::given(method("GET"))
@@ -172,7 +181,18 @@ async fn sync_capped(
     let client = AdoClient::new("contoso", Arc::new(PatProvider::new("test-pat")))
         .unwrap()
         .with_base_url(base_url);
-    let projects = client.list_projects().await.unwrap();
+    let mut projects = client.list_projects().await.unwrap();
+    if include_failed_project {
+        let mut failed = projects[0].clone();
+        failed.id = "project-2".to_string();
+        failed.name = "Unavailable".to_string();
+        Mock::given(method("GET"))
+            .and(path("/project-2/_apis/git/pullrequests"))
+            .respond_with(ResponseTemplate::new(403))
+            .mount(&server)
+            .await;
+        projects.push(failed);
+    }
     let budget: SyncBudget = Arc::new(Semaphore::new(8));
     if rebuild {
         super::request_rebuild([org.id.clone()]);
@@ -242,6 +262,7 @@ async fn capped_project_drops_a_cached_pr_that_was_completed() {
         None,
         "completed",
         false,
+        false,
     )
     .await;
     let ids = cached_ids(&db, &org_id);
@@ -251,7 +272,32 @@ async fn capped_project_drops_a_cached_pr_that_was_completed() {
 
 #[tokio::test]
 async fn rebuild_replaces_a_capped_project_without_checking_rows() {
-    let (db, org_id, _, _file) =
-        sync_capped(PROJECT_PR_SYNC_TOP as usize, false, None, "active", true).await;
+    let (db, org_id, _, _file) = sync_capped(
+        PROJECT_PR_SYNC_TOP as usize,
+        false,
+        None,
+        "active",
+        true,
+        false,
+    )
+    .await;
     assert!(!cached_ids(&db, &org_id).contains(&999_999));
+}
+
+#[tokio::test]
+async fn capped_project_is_updated_when_another_project_fails() {
+    let (db, org_id, warning, _file) = sync_capped(
+        PROJECT_PR_SYNC_TOP as usize,
+        false,
+        None,
+        "active",
+        false,
+        true,
+    )
+    .await;
+
+    let ids = cached_ids(&db, &org_id);
+    assert!(ids.contains(&1));
+    assert!(ids.contains(&999_999));
+    assert!(warning.unwrap().contains("Unavailable"));
 }

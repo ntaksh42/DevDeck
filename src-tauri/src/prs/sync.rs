@@ -167,7 +167,7 @@ pub(crate) async fn do_sync_prs(
 
     // If nothing synced and we have a real error, surface it instead of
     // recording a spurious success.
-    if active.synced_project_ids.is_empty() {
+    if active.synced_project_ids.is_empty() && active.capped_ids.is_empty() {
         if let Some(e) = active.last_skip_error {
             return Err(e);
         }
