@@ -158,12 +158,10 @@ pub(crate) async fn do_sync_prs(
             }
         }
     );
-    let mut active = active?;
+    let active = active?;
     // A rebuild (Settings > Sync health) replaces capped projects as well.
+    // Keep their ids separate: the rebuild does not make the fetched window complete.
     let rebuild = super::sync_verify::take_rebuild(&org.id);
-    if rebuild {
-        active.synced_project_ids.append(&mut active.capped_ids);
-    }
 
     // If nothing synced and we have a real error, surface it instead of
     // recording a spurious success.
@@ -176,6 +174,7 @@ pub(crate) async fn do_sync_prs(
     let synced_ids: Vec<&str> = active
         .synced_project_ids
         .iter()
+        .chain(active.capped_ids.iter().filter(|_| rebuild))
         .map(String::as_str)
         .collect();
     db.replace_pull_request_snapshot(
@@ -185,8 +184,10 @@ pub(crate) async fn do_sync_prs(
         &active.refreshed_creator_projects,
         &active.cached_prs,
     )?;
-    let capped = (&active.capped_ids, active.cached_prs.as_slice());
-    super::sync_verify::prune_capped(db, client, org, capped, budget).await;
+    if !rebuild {
+        let capped = (&active.capped_ids, active.cached_prs.as_slice());
+        super::sync_verify::prune_capped(db, client, org, capped, budget).await;
+    }
     db.save_pr_reviewer_counts(
         &org.id,
         &reviewer_counts(&active.cached_prs, &active.reviewers),
@@ -202,8 +203,9 @@ pub(crate) async fn do_sync_prs(
         ));
     }
     if !active.capped.is_empty() {
+        let cache_action = if rebuild { "discarded" } else { "kept" };
         warning_parts.push(format!(
-            "{} project(s) have {PROJECT_PR_SYNC_TOP} or more active PRs; cached PRs outside the fetched window were kept: {}.",
+            "{} project(s) have {PROJECT_PR_SYNC_TOP} or more active PRs; previously cached PRs absent from the fetched results were {cache_action}: {}.",
             active.capped.len(),
             active.capped.join(", ")
         ));
@@ -251,7 +253,7 @@ pub(crate) async fn do_sync_prs(
                 // reviews are queried per group instead.
                 let capped_projects: Vec<TeamProject> = projects
                     .iter()
-                    .filter(|p| active.capped.contains(&p.name))
+                    .filter(|p| active.capped_ids.contains(&p.id))
                     .cloned()
                     .collect();
                 if !capped_projects.is_empty() {
