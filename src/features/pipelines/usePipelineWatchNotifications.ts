@@ -55,9 +55,19 @@ export function usePipelineWatchNotifications(settings: AppSettings | null): voi
   const [subscriptions, setSubscriptions] = useState<PipelineSubscription[]>(() =>
     loadPipelineSubscriptions(),
   );
+  const lastSeenRef = useRef<Map<string, WatchedRunState>>(new Map());
 
   useEffect(() => {
-    const reload = () => setSubscriptions(loadPipelineSubscriptions());
+    const reload = () => {
+      const next = loadPipelineSubscriptions();
+      const watchedKeys = new Set(next.map((sub) =>
+        subscriptionKey(sub.organizationId, sub.projectId, sub.definitionId),
+      ));
+      for (const key of lastSeenRef.current.keys()) {
+        if (!watchedKeys.has(key)) lastSeenRef.current.delete(key);
+      }
+      setSubscriptions(next);
+    };
     window.addEventListener(PIPELINE_SUBSCRIPTIONS_CHANGED_EVENT, reload);
     window.addEventListener("storage", reload);
     return () => {
@@ -84,7 +94,6 @@ export function usePipelineWatchNotifications(settings: AppSettings | null): voi
     })),
   });
 
-  const lastSeenRef = useRef<Map<string, WatchedRunState>>(new Map());
   const settingsRef = useRef(settings);
   settingsRef.current = settings;
 
