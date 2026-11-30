@@ -111,6 +111,20 @@ describe("InboxView", () => {
     });
   });
 
+  it("keeps a keyboard target while loading a different Inbox tab", async () => {
+    renderView();
+    const list = await openList();
+    fireEvent.click(await screen.findByRole("button", { name: "Done 0" }));
+
+    expect(screen.getByRole("listbox", { name: "Inbox items" })).toBe(list);
+    expect(list.getAttribute("aria-busy")).toBe("true");
+    expect(storedRows(list)).toHaveLength(0);
+    list.focus();
+    fireEvent.keyDown(list, { key: "Escape" });
+    await waitFor(() => expect(storedRows(list)).toHaveLength(4));
+    expect(list.contains(document.activeElement)).toBe(true);
+  });
+
   it("selects with j/k and shows the item in the preview", async () => {
     renderView();
     const list = await openList();
