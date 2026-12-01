@@ -361,6 +361,7 @@ export function InboxView() {
           error={error ? commandErrorMessage(error) : null}
           onRetry={refetch}
           onSelect={(target) => {
+            selectedIdRef.current = entries[target]?.id ?? null;
             setSelectedIndex(target);
             focusRow(target);
           }}

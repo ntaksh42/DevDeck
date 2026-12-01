@@ -3,11 +3,12 @@ import { OPEN_AGENT_PANEL_EVENT, useAgentSubject, type OpenAgentPanelDetail } fr
 import { useAgentListScope } from "@/components/agent/agentListScope";
 import { closeAgentPanel, resetAgentPanelState } from "@/components/agent/agentPanelStore";
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { defaultScheduler, notifyManager, QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { openExternalUrl } from "@/lib/openExternal";
 import { NAVIGATE_PULL_REQUEST_EVENT } from "@/lib/crossLinks";
 import { demoListInboxItems, demoSetInboxItemState, resetDemoInbox } from "@/lib/demo/actionInbox";
 import { InboxView } from "./InboxView";
+import type { InboxEntry } from "./inboxPresentation";
 import { openList, renderView, rowFor, storedRows } from "./inboxViewTestUtils";
 
 vi.mock("@/lib/openExternal", () => ({ openExternalUrl: vi.fn() }));
@@ -60,6 +61,29 @@ describe("InboxView", () => {
     await act(() => client.invalidateQueries({ queryKey: ["actionInbox"] }));
     await waitFor(() => expect(storedRows(list)).toHaveLength(3));
     expect(rowFor(list, "!103").getAttribute("aria-selected")).toBe("true");
+  });
+
+  it("keeps a mouse selection made in the same update as new Inbox rows", async () => {
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(<QueryClientProvider client={client}><InboxView /></QueryClientProvider>);
+    const list = await openList();
+    const next = rowFor(list, "!189");
+    const queryKey = ["actionInbox", "list", "open", ""];
+    const rows = client.getQueryData<InboxEntry[]>(queryKey)!;
+
+    notifyManager.setScheduler((notify) => notify());
+    try {
+      act(() => {
+        client.setQueryData(queryKey, [{ ...rows[0], id: 999_999, title: "New activity" }, ...rows]);
+        fireEvent.click(next);
+      });
+    } finally {
+      notifyManager.setScheduler(defaultScheduler);
+    }
+
+    expect(storedRows(list)).toHaveLength(5);
+    expect(next.getAttribute("aria-selected")).toBe("true");
+    expect(screen.getByRole("heading", { name: /!189/ })).toBeTruthy();
   });
 
   it("shows how many comments wait in a conversation when there are several", async () => {
