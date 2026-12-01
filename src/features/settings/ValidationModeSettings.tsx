@@ -1,16 +1,14 @@
 import { type FormEvent, useEffect, useState } from 'react';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useQuery } from '@tanstack/react-query';
 import { Loader2, ShieldCheck } from 'lucide-react';
 import {
   commandErrorMessage,
   getAppSettings,
-  updateAppSettings,
 } from '@/lib/azdoCommands';
-import { settingsInput } from './settingsHelpers';
+import { useSaveAppSettings } from './useSaveAppSettings';
 import { SettingsRow } from './SettingsRow';
 
 export function ValidationModeSettings() {
-  const queryClient = useQueryClient();
   const settingsQuery = useQuery({
     queryKey: ["appSettings"],
     queryFn: getAppSettings,
@@ -22,20 +20,13 @@ export function ValidationModeSettings() {
     setEnabled(settingsQuery.data?.readOnlyValidationModeEnabled ?? false);
   }, [settingsQuery.data?.readOnlyValidationModeEnabled]);
 
-  const mutation = useMutation({
-    mutationFn: updateAppSettings,
-    onSuccess: (settings) => {
-      queryClient.setQueryData(["appSettings"], settings);
-    },
-  });
+  const mutation = useSaveAppSettings();
 
   function onSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    mutation.mutate(
-      settingsInput(settingsQuery.data, {
-        readOnlyValidationModeEnabled: enabled,
-      }),
-    );
+    mutation.mutate({
+      readOnlyValidationModeEnabled: enabled,
+    });
   }
 
   return (

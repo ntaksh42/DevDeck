@@ -1,16 +1,14 @@
 import { type FormEvent, useEffect, useState } from 'react';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useQuery } from '@tanstack/react-query';
 import { FileText, Loader2 } from 'lucide-react';
 import {
   commandErrorMessage,
   getAppSettings,
-  updateAppSettings,
 } from '@/lib/azdoCommands';
-import { settingsInput } from './settingsHelpers';
+import { useSaveAppSettings } from './useSaveAppSettings';
 import { SettingsRow } from './SettingsRow';
 
 export function ReviewResultFolderSettings() {
-  const queryClient = useQueryClient();
   const settingsQuery = useQuery({
     queryKey: ["appSettings"],
     queryFn: getAppSettings,
@@ -22,17 +20,11 @@ export function ReviewResultFolderSettings() {
     setFolderPath(settingsQuery.data?.reviewResultFolderPath ?? "");
   }, [settingsQuery.data?.reviewResultFolderPath]);
 
-  const mutation = useMutation({
-    mutationFn: updateAppSettings,
-    onSuccess: (settings) => {
-      queryClient.setQueryData(["appSettings"], settings);
-      void queryClient.invalidateQueries({ queryKey: ["reviewResultPreview"] });
-    },
-  });
+  const mutation = useSaveAppSettings(["reviewResultPreview"]);
 
   function onSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    mutation.mutate(settingsInput(settingsQuery.data, { reviewResultFolderPath: folderPath }));
+    mutation.mutate({ reviewResultFolderPath: folderPath });
   }
 
   return (
