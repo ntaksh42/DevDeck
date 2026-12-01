@@ -167,8 +167,6 @@ describe("NotificationsView", () => {
     let unreadCountBefore = 0;
     await waitFor(() => {
       unreadCountBefore = within(grid).getAllByRole("row").length;
-      // Below 10 confirms the filtered fetch resolved (not the pre-filter
-      // placeholder data kept on screen while it loads).
       expect(unreadCountBefore).toBeGreaterThan(0);
       expect(unreadCountBefore).toBeLessThan(10);
     });
@@ -203,6 +201,34 @@ describe("NotificationsView toolbar and sections", () => {
     fireEvent.click(within(group).getByRole("button", { name: /^Sync/ }));
     await waitFor(() => expect(within(grid).getAllByRole("row")).toHaveLength(1));
     expect(within(group).getByRole("button", { name: /^Sync/ }).getAttribute("aria-pressed")).toBe("true");
+  });
+
+  it("keeps the previous category's notifications from being opened while a filter loads", async () => {
+    const original = commands.listNotifications;
+    let loadFiltered!: () => void;
+    const filtered = new Promise<void>((resolve) => { loadFiltered = resolve; });
+    const list = vi.spyOn(commands, "listNotifications").mockImplementation(async (input) => {
+      if (input.kinds?.length) await filtered;
+      return original(input);
+    });
+    try {
+      const { onOpenPullRequest } = renderView();
+      const grid = await screen.findByRole("grid", { name: "Notifications" });
+      await waitFor(() => expect(within(grid).getAllByRole("row")).toHaveLength(10));
+      const sync = screen.getByRole("button", { name: /^Sync / });
+      fireEvent.click(sync);
+      fireEvent.keyDown(sync, { key: "ArrowDown" });
+      fireEvent.keyDown(document.activeElement ?? document.body, { key: "Enter" });
+
+      expect(onOpenPullRequest).not.toHaveBeenCalled();
+      expect(grid.getAttribute("aria-busy")).toBe("true");
+      expect(within(grid).queryAllByRole("row")).toHaveLength(0);
+      loadFiltered();
+      await waitFor(() => expect(within(grid).getAllByRole("row")).toHaveLength(1));
+    } finally {
+      loadFiltered();
+      list.mockRestore();
+    }
   });
 
   it("moves between category buttons with the arrow keys and returns to the list", async () => {
