@@ -122,7 +122,7 @@ describe("PipelineStageRetryPanel", () => {
     expect(screen.queryByRole("alertdialog")).toBeNull();
     expect(retryPipelineStage).not.toHaveBeenCalled();
     fireEvent.click(screen.getByRole("button", { name: "Retry failed jobs" }));
-    fireEvent.click(screen.getByRole("button", { name: "Retry", exact: true }));
+    fireEvent.click(screen.getByRole("button", { name: "Retry" }));
     await vi.waitFor(() => expect(retryPipelineStage).toHaveBeenCalledWith(
       expect.objectContaining({ buildId: 8, stageIdentifier: "Deploy" }),
     ));

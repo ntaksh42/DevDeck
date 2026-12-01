@@ -26,13 +26,13 @@ it("refreshes the project where an approval finished after switching projects", 
   );
   const approvals = await screen.findByRole("button", { name: /^Pending approvals/ });
   fireEvent.click(approvals);
-  fireEvent.click(screen.getAllByRole("button", { name: "Approve", exact: true })[0]);
+  fireEvent.click(screen.getAllByRole("button", { name: "Approve" })[0]);
   await waitFor(() => expect(updatePipelineApproval.mock.calls[0]?.[0]).toMatchObject({
     projectId: "demo-project",
     status: "approved",
   }));
 
-  const project = screen.getByRole("combobox", { name: "Project", exact: true });
+  const project = screen.getByRole("combobox", { name: "Project" });
   fireEvent.mouseDown(project);
   fireEvent.pointerDown(screen.getByRole("option", { name: "Tooling" }));
   await waitFor(() => {
