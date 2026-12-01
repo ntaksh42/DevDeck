@@ -12,10 +12,12 @@ import {
   removePullRequestLabel,
   removePullRequestReviewer,
   setPullRequestReviewerRequired,
+  type PrLocatorInput,
   type ReviewPullRequestSummary,
 } from "@/lib/azdoCommands";
 import { focusPrimaryGrid, isEditableTarget } from "@/lib/utils";
 import { usePreviewZoom } from "@/lib/usePreviewZoom";
+import { useLatestRef } from "@/lib/useLatestRef";
 import { PreviewEmptyState, SELECT_EMPTY_HINT } from "@/components/StateDisplay";
 import type { DockablePanelSpec } from "@/components/DockableWorkspace";
 import { PrReviewHeader } from "./PrReviewHeader";
@@ -102,53 +104,49 @@ export function usePrReviewPanels({
   const selectedKey = selectedPr
     ? `${selectedPr.organizationId}:${selectedPr.repositoryId}:${selectedPr.pullRequestId}`
     : null;
+  const currentSelection = useLatestRef(selectedPr);
   useEffect(() => setReviewerError(null), [selectedKey]);
-  function invalidateReviewerData() {
-    if (!selectedPr) return;
+  function isSelected(target: PrLocatorInput): boolean {
+    const selected = currentSelection.current;
+    return !!selected
+      && selected.organizationId === target.organizationId
+      && selected.repositoryId === target.repositoryId
+      && selected.pullRequestId === target.pullRequestId;
+  }
+  function onReviewerChange(_data: unknown, target: PrLocatorInput) {
+    if (isSelected(target)) setReviewerError(null);
     void queryClient.invalidateQueries({
-      queryKey: ["prReview", selectedPr.organizationId, selectedPr.repositoryId, selectedPr.pullRequestId],
+      queryKey: ["prReview", target.organizationId, target.repositoryId, target.pullRequestId],
     });
-    void queryClient.invalidateQueries({ queryKey: ["myReviews", selectedPr.organizationId] });
+    void queryClient.invalidateQueries({ queryKey: ["myReviews", target.organizationId] });
+  }
+  function onReviewerError(error: unknown, target: PrLocatorInput) {
+    if (isSelected(target)) setReviewerError(commandErrorMessage(error));
   }
   const reviewerRequiredMutation = useMutation({
     mutationFn: setPullRequestReviewerRequired,
-    onSuccess: () => {
-      setReviewerError(null);
-      invalidateReviewerData();
-    },
-    onError: (error) => setReviewerError(commandErrorMessage(error)),
+    onSuccess: onReviewerChange,
+    onError: onReviewerError,
   });
   const removeReviewerMutation = useMutation({
     mutationFn: removePullRequestReviewer,
-    onSuccess: () => {
-      setReviewerError(null);
-      invalidateReviewerData();
-    },
-    onError: (error) => setReviewerError(commandErrorMessage(error)),
+    onSuccess: onReviewerChange,
+    onError: onReviewerError,
   });
   const addReviewerMutation = useMutation({
     mutationFn: addPullRequestReviewer,
-    onSuccess: () => {
-      setReviewerError(null);
-      invalidateReviewerData();
-    },
-    onError: (error) => setReviewerError(commandErrorMessage(error)),
+    onSuccess: onReviewerChange,
+    onError: onReviewerError,
   });
   const addLabelMutation = useMutation({
     mutationFn: addPullRequestLabel,
-    onSuccess: () => {
-      setReviewerError(null);
-      invalidateReviewerData();
-    },
-    onError: (error) => setReviewerError(commandErrorMessage(error)),
+    onSuccess: onReviewerChange,
+    onError: onReviewerError,
   });
   const removeLabelMutation = useMutation({
     mutationFn: removePullRequestLabel,
-    onSuccess: () => {
-      setReviewerError(null);
-      invalidateReviewerData();
-    },
-    onError: (error) => setReviewerError(commandErrorMessage(error)),
+    onSuccess: onReviewerChange,
+    onError: onReviewerError,
   });
   const reviewerActionsBusy =
     reviewerRequiredMutation.isPending ||
