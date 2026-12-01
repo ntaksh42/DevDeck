@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import type { PipelineDefinitionDetail } from "@/lib/azdoCommands";
 import { PipelineDefinitionPanel } from "./PipelineDefinitionPanel";
@@ -152,6 +152,54 @@ describe("PipelineDefinitionPanel", () => {
       // Still in edit mode: Save/Cancel remain, Edit is not shown.
       expect(screen.getByRole("button", { name: "Save" })).toBeTruthy();
       expect(screen.queryByRole("button", { name: "Edit" })).toBeNull();
+    });
+
+    it("closes the editor on selection change and applies an in-flight save to its original pipeline", async () => {
+      const client = new QueryClient();
+      let finishSave!: (detail: PipelineDefinitionDetail) => void;
+      updatePipelineDefinition.mockReturnValueOnce(
+        new Promise<PipelineDefinitionDetail>((resolve) => { finishSave = resolve; }),
+      );
+      const next: PipelineDefinitionDetail = {
+        ...detail, definitionId: 2, name: "Nightly", variables: [],
+      };
+      for (const definition of [detail, next]) {
+        client.setQueryData(["pipelineDefinition", "contoso", "demo-project", definition.definitionId], definition);
+      }
+      const panel = (definition: PipelineDefinitionDetail) => (
+        <QueryClientProvider client={client}>
+          <PipelineDefinitionPanel
+            organizationId="contoso"
+            projectId="demo-project"
+            definitionId={definition.definitionId}
+            definitionName={definition.name}
+          />
+        </QueryClientProvider>
+      );
+      const { rerender } = render(panel(detail));
+      fireEvent.click(screen.getByRole("button", { name: "Edit" }));
+      fireEvent.change(screen.getByLabelText("Variable 1 value"), { target: { value: "CI draft" } });
+      fireEvent.click(screen.getByRole("button", { name: "Save" }));
+      await waitFor(() => expect(updatePipelineDefinition).toHaveBeenCalledWith(
+        expect.objectContaining({ definitionId: 1 }),
+      ));
+
+      rerender(panel(next));
+
+      expect(screen.getByRole("heading", { name: "Nightly" })).toBeTruthy();
+      expect(screen.queryByRole("button", { name: "Save" })).toBeNull();
+      expect(screen.getByText("No variables defined.")).toBeTruthy();
+      fireEvent.click(screen.getByRole("button", { name: "Edit" }));
+      const saved = {
+        ...detail,
+        variables: detail.variables.map((variable) =>
+          variable.isSecret ? variable : { ...variable, value: "CI draft" },
+        ),
+      };
+      await act(async () => finishSave(saved));
+      expect(client.getQueryData(["pipelineDefinition", "contoso", "demo-project", 1])).toEqual(saved);
+      expect(client.getQueryData(["pipelineDefinition", "contoso", "demo-project", 2])).toEqual(next);
+      expect(screen.getByRole("button", { name: "Save" })).toBeTruthy();
     });
   });
 });
