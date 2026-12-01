@@ -152,9 +152,9 @@ export function useQueueRunForm({
     },
   });
 
-  function submitQueue() {
-    if (!canQueue || definitionId == null) return;
-    const branch = queueBranch.trim();
+  function submitQueue(branchValue = queueBranch) {
+    if (!canQueue || definitionId == null || queueMutation.isPending) return;
+    const branch = branchValue.trim();
     if (!branch) {
       setQueueError("Enter a branch.");
       return;

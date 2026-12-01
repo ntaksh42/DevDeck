@@ -87,6 +87,7 @@ export function PipelineQueuePopover({
           placeholder={showQueueBranchSelect ? "Select a branch" : "main"}
           allowCustomValue
           onChange={setQueueBranch}
+          onSubmitValue={submitQueue}
         />
       </label>
       {overridableVariables.length > 0 ? (
@@ -134,7 +135,7 @@ export function PipelineQueuePopover({
         </button>
         <button
           type="button"
-          onClick={submitQueue}
+          onClick={() => submitQueue()}
           disabled={queueMutation.isPending || !queueBranch.trim()}
           aria-keyshortcuts="Control+Enter"
           title="Queue (Ctrl+Enter)"

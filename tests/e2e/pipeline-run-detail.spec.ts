@@ -149,7 +149,7 @@ test("queues a run from the keyboard: pick a pipeline, Esc cancels, Ctrl+Enter q
   await expect(page.getByRole("status").filter({ hasText: "Queued Nightly #1005." })).toBeVisible();
 });
 
-test("keeps the Branch field focused as Azure Repos suggestions arrive", async ({ page }) => {
+test("keeps Branch focused and queues typed text with Azure Repos suggestions", async ({ page }) => {
   await page.addInitScript(() => {
     Object.assign(window, {
       pipelineDefinitionReady: new Promise<void>((resolve) => {
@@ -180,7 +180,14 @@ test("keeps the Branch field focused as Azure Repos suggestions arrive", async (
   await expect(dialog.getByRole("textbox", { name: "Branch" })).toBeFocused();
 
   await page.evaluate(() => window.dispatchEvent(new Event("release-pipeline-definition")));
-  await expect(dialog.getByRole("combobox", { name: "Branch" })).toBeFocused();
+  const branch = dialog.getByRole("combobox", { name: "Branch" });
+  await expect(branch).toBeFocused();
   await page.keyboard.press("ArrowDown");
   await expect(dialog.getByRole("option", { name: "develop" })).toBeVisible();
+
+  await branch.fill("release/9");
+  await page.keyboard.press("Control+Enter");
+  await expect(page.getByText("Queued CI #1005.")).toBeVisible();
+  await page.getByRole("button", { name: "Queue run" }).press("Enter");
+  await expect(branch).toHaveValue("release/9");
 });

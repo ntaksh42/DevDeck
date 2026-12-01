@@ -27,6 +27,7 @@ export function FilterableSelect({
   placeholder,
   ariaLabel,
   allowCustomValue,
+  onSubmitValue,
 }: {
   value: string;
   /** Omit suggestions to keep the same input as a plain text field. */
@@ -36,6 +37,8 @@ export function FilterableSelect({
   placeholder?: string;
   ariaLabel: string;
   allowCustomValue?: boolean;
+  /** Submit the active value directly on Ctrl/Command+Enter with the list open. */
+  onSubmitValue?: (value: string) => void;
 }) {
   const offersSuggestions = suggestions !== undefined;
   const options = suggestions ?? NO_OPTIONS;
@@ -129,9 +132,16 @@ export function FilterableSelect({
       event.preventDefault();
       if (open) setActiveIndex((index) => Math.max(index - 1, 0));
     } else if (event.key === "Enter") {
-      if (open && filtered[activeIndex]) {
+      const option = open ? filtered[activeIndex] : undefined;
+      if (open && onSubmitValue && (event.ctrlKey || event.metaKey)) {
         event.preventDefault();
-        commit(filtered[activeIndex]);
+        event.stopPropagation();
+        if (option) commit(option);
+        else closeList(true);
+        onSubmitValue(option?.value ?? ((allowCustomValue && query.trim()) || value));
+      } else if (option) {
+        event.preventDefault();
+        commit(option);
       } else if (open && allowCustomValue && query.trim()) {
         event.preventDefault();
         closeList(true);

@@ -306,6 +306,22 @@ describe("toSourceBranchRef", () => {
 });
 
 describe("PipelinesView queue popover keyboard flow", () => {
+  const gitBackedCi: PipelineDefinitionDetail = {
+    definitionId: 1,
+    name: "CI",
+    triggers: [],
+    variables: [],
+    repository: { type: "TfsGit", id: "repo-1", name: "Repo 1" },
+  };
+
+  function deferGitDefinition() {
+    let complete!: (value: PipelineDefinitionDetail) => void;
+    getPipelineDefinition.mockReturnValueOnce(
+      new Promise<PipelineDefinitionDetail>((resolve) => { complete = resolve; }),
+    );
+    return () => complete(gitBackedCi);
+  }
+
   async function openQueuePopover() {
     renderView();
     await screen.findByText("Watched pipelines", undefined, { timeout: 8000 });
@@ -340,21 +356,12 @@ describe("PipelinesView queue popover keyboard flow", () => {
   it(
     "keeps keyboard focus on Branch when its suggestions finish loading",
     async () => {
-      let complete!: (value: PipelineDefinitionDetail) => void;
-      getPipelineDefinition.mockReturnValueOnce(
-        new Promise<PipelineDefinitionDetail>((resolve) => { complete = resolve; }),
-      );
+      const complete = deferGitDefinition();
       const { dialog } = await openQueuePopover();
       const input = within(dialog).getByRole("textbox", { name: "Branch" });
       expect(document.activeElement).toBe(input);
 
-      await act(async () => complete({
-        definitionId: 1,
-        name: "CI",
-        triggers: [],
-        variables: [],
-        repository: { type: "TfsGit", id: "repo-1", name: "Repo 1" },
-      }));
+      await act(async () => complete());
 
       const picker = await within(dialog).findByRole("combobox", { name: "Branch" });
       expect(document.activeElement).toBe(picker);
@@ -367,24 +374,29 @@ describe("PipelinesView queue popover keyboard flow", () => {
   it(
     "keeps a typed branch when the repository default arrives later",
     async () => {
-      let complete!: (value: PipelineDefinitionDetail) => void;
-      getPipelineDefinition.mockReturnValueOnce(
-        new Promise<PipelineDefinitionDetail>((resolve) => { complete = resolve; }),
-      );
+      const complete = deferGitDefinition();
       const { dialog } = await openQueuePopover();
       fireEvent.change(within(dialog).getByRole("textbox", { name: "Branch" }), {
         target: { value: "release/9" },
       });
-      await act(async () => complete({
-        definitionId: 1,
-        name: "CI",
-        triggers: [],
-        variables: [],
-        repository: { type: "TfsGit", id: "repo-1", name: "Repo 1" },
-      }));
+      await act(async () => complete());
 
       const picker = await within(dialog).findByRole<HTMLInputElement>("combobox", { name: "Branch" });
       expect(picker.value).toBe("release/9");
+    },
+    15000,
+  );
+
+  it(
+    "queues the typed branch when Ctrl+Enter is pressed with suggestions open",
+    async () => {
+      getPipelineDefinition.mockResolvedValueOnce(gitBackedCi);
+      const { dialog } = await openQueuePopover();
+      const picker = await within(dialog).findByRole("combobox", { name: "Branch" });
+      fireEvent.change(picker, { target: { value: "release/9" } });
+      fireEvent.keyDown(picker, { key: "Enter", ctrlKey: true });
+      await waitFor(() => expect(queuePipelineRun).toHaveBeenCalled(), { timeout: 3000 });
+      expect(queuePipelineRun.mock.calls[0][0]).toMatchObject({ sourceBranch: "refs/heads/release/9" });
     },
     15000,
   );
