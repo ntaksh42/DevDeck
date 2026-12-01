@@ -26,8 +26,9 @@ export function usePrReviewActions(pr: ReviewPullRequestSummary) {
   const [actionError, setActionError] = useState<string | null>(null);
 
   const [editingDetails, setEditingDetails] = useState(false);
-  const [draftTitle, setDraftTitle] = useState("");
-  const [draftDescription, setDraftDescription] = useState("");
+  const [draftTitle, setDraftTitleValue] = useState("");
+  const [draftDescription, setDraftDescriptionValue] = useState("");
+  const draftRevision = useRef(0);
 
   // Another PR selected: drop the error and any title/description edit, which
   // would otherwise be saved onto the newly selected PR.
@@ -116,28 +117,44 @@ export function usePrReviewActions(pr: ReviewPullRequestSummary) {
 
   const detailsMutation = useMutation({
     mutationFn: updatePullRequestDetails,
-    onSuccess: (_data, variables) => {
-      setActionError(null);
-      setEditingDetails(false);
-      invalidateReview(variables);
-    },
-    onError: showError,
+    onSuccess: (_data, variables) => invalidateReview(variables),
   });
 
   function startEditingDetails(currentTitle: string, currentDescription: string) {
-    setDraftTitle(currentTitle);
-    setDraftDescription(currentDescription);
+    draftRevision.current += 1;
+    setDraftTitleValue(currentTitle);
+    setDraftDescriptionValue(currentDescription);
     setActionError(null);
     setEditingDetails(true);
   }
 
+  function setDraftTitle(value: string) {
+    draftRevision.current += 1;
+    setDraftTitleValue(value);
+  }
+
+  function setDraftDescription(value: string) {
+    draftRevision.current += 1;
+    setDraftDescriptionValue(value);
+  }
+
   function saveDetails() {
-    if (!draftTitle.trim()) return;
-    detailsMutation.mutate({
-      ...prLocator(pr),
-      title: draftTitle.trim(),
-      description: draftDescription,
-    });
+    if (!draftTitle.trim() || detailsMutation.isPending) return;
+    const revision = draftRevision.current;
+    const isCurrentDraft = () => currentKey.current === prKey && draftRevision.current === revision;
+    detailsMutation.mutate(
+      { ...prLocator(pr), title: draftTitle.trim(), description: draftDescription },
+      {
+        onSuccess: () => {
+          if (!isCurrentDraft()) return;
+          setActionError(null);
+          setEditingDetails(false);
+        },
+        onError: (error, variables) => {
+          if (isCurrentDraft()) showError(error, variables);
+        },
+      },
+    );
   }
 
   const { confirm, dialogProps: confirmDialogProps } = useConfirm();

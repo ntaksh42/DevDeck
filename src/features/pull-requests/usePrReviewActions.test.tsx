@@ -69,4 +69,29 @@ describe("usePrReviewActions", () => {
     await waitFor(() => expect(recordVote).toHaveBeenCalledTimes(1));
     expect(recordVote).toHaveBeenCalledWith("contoso:repo-1:101", 0);
   });
+
+  it.each([101, 102, null])("keeps draft changes made during an earlier save (%s)", async (pullRequestId) => {
+    let completeSave!: (details: { title: string; description: string | null }) => void;
+    const save = vi.spyOn(commands, "updatePullRequestDetails").mockReturnValueOnce(
+      new Promise((resolve) => { completeSave = resolve; }),
+    );
+    const { result, rerender } = renderHook(({ pr }) => usePrReviewActions(pr), {
+      wrapper,
+      initialProps: { pr: prA },
+    });
+    act(() => result.current.startEditingDetails("first edit", ""));
+    act(() => result.current.saveDetails());
+    await waitFor(() => expect(save).toHaveBeenCalledTimes(1));
+
+    if (pullRequestId === null) {
+      act(() => result.current.setDraftDescription("keep this draft"));
+    } else {
+      rerender({ pr: { ...prA, pullRequestId } });
+      act(() => result.current.startEditingDetails("new edit", "keep this draft"));
+    }
+    completeSave({ title: "first edit", description: null });
+    await waitFor(() => expect(result.current.detailsMutation.isSuccess).toBe(true));
+    expect(result.current.editingDetails).toBe(true);
+    expect(result.current.draftDescription).toBe("keep this draft");
+  });
 });
