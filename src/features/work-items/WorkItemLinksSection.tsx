@@ -13,6 +13,11 @@ import { NativeSelect } from "@/components/SearchBar";
 import { isImeComposing } from "@/lib/utils";
 
 export function WorkItemLinksSection({ preview }: { preview: WorkItemPreview }) {
+  const key = JSON.stringify([preview.organizationId, preview.projectId, preview.id]);
+  return <WorkItemLinks key={key} preview={preview} />;
+}
+
+function WorkItemLinks({ preview }: { preview: WorkItemPreview }) {
   const linkQueryClient = useQueryClient();
   const [newLinkType, setNewLinkType] = useState<WorkItemLinkType>("Related");
   const [newLinkTargetId, setNewLinkTargetId] = useState("");
