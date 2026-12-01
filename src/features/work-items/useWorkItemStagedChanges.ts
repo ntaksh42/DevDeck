@@ -29,6 +29,7 @@ import {
 import {
   buildInverseChanges,
   presetFieldsFromStaged,
+  remainingStagedChanges,
   stagedChangesFromPresetFields,
   stagedEntriesForPreview,
   type StagedChanges,
@@ -342,7 +343,7 @@ export function useWorkItemStagedChanges({
       // The user moved to another item while the request ran: the staged edits,
       // undo banner and errors now belong to that item, so leave them alone.
       if (selectionEpochRef.current !== epoch) return;
-      setStagedChanges({});
+      setStagedChanges((latest) => remainingStagedChanges(latest, currentStaged));
       setUndoState({ changes: inverse, workItemId, workItemKey: selectedItemKey, count: appliedCount });
       if (undoTimerRef.current !== null) window.clearTimeout(undoTimerRef.current);
       undoTimerRef.current = window.setTimeout(() => {
