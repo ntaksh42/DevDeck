@@ -28,10 +28,11 @@ function WorkItemLinks({ preview }: { preview: WorkItemPreview }) {
   }
 
   const addLinkMutation = useMutation({
-    mutationFn: addWorkItemLink,
-    onSuccess: () => {
+    mutationFn: ({ input }: { input: Parameters<typeof addWorkItemLink>[0]; targetText: string }) =>
+      addWorkItemLink(input),
+    onSuccess: (_result, { targetText }) => {
       setLinkError(null);
-      setNewLinkTargetId("");
+      setNewLinkTargetId((current) => current === targetText ? "" : current);
       invalidatePreview();
     },
     onError: (mutationError) => setLinkError(commandErrorMessage(mutationError)),
@@ -47,17 +48,21 @@ function WorkItemLinks({ preview }: { preview: WorkItemPreview }) {
   const linkMutationPending = addLinkMutation.isPending || removeLinkMutation.isPending;
 
   function submitNewLink() {
+    if (linkMutationPending) return;
     const parsed = parseLinkTargetId(newLinkTargetId, preview.id);
     if ("error" in parsed) {
       setLinkError(parsed.error);
       return;
     }
     addLinkMutation.mutate({
-      organizationId: preview.organizationId,
-      projectId: preview.projectId,
-      workItemId: preview.id,
-      targetId: parsed.targetId,
-      linkType: newLinkType,
+      targetText: newLinkTargetId,
+      input: {
+        organizationId: preview.organizationId,
+        projectId: preview.projectId,
+        workItemId: preview.id,
+        targetId: parsed.targetId,
+        linkType: newLinkType,
+      },
     });
   }
 
