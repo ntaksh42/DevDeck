@@ -31,7 +31,7 @@ export function usePrReviewActions(pr: ReviewPullRequestSummary) {
 
   // Another PR selected: drop the error and any title/description edit, which
   // would otherwise be saved onto the newly selected PR.
-  const prKey = `${pr.organizationId}:${pr.repositoryId}:${pr.pullRequestId}`;
+  const prKey = reviewTriageKey(pr);
   const currentKey = useRef(prKey);
   currentKey.current = prKey;
   useEffect(() => {
@@ -57,8 +57,11 @@ export function usePrReviewActions(pr: ReviewPullRequestSummary) {
   const voteMutation = useMutation({
     mutationFn: submitPullRequestVote,
     onSuccess: (_data, variables) => {
-      recordOwnVote(reviewTriageKey(pr), variables.vote);
-      setActionError(null);
+      if (variables.organizationId) {
+        const targetKey = reviewTriageKey({ ...variables, organizationId: variables.organizationId });
+        recordOwnVote(targetKey, variables.vote);
+        if (targetKey === currentKey.current) setActionError(null);
+      }
       invalidateReview(variables);
     },
     onError: showError,

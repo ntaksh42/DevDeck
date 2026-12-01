@@ -26,7 +26,9 @@ export function reviewSectionOf(pr: ReviewPullRequestSummary): ReviewSection {
 // Org-qualified like workItemSummaryKey: two organizations can hold the same
 // repositoryId (e.g. an on-prem/cloud pair), and an unscoped key would let one
 // org's selection and overlap state bleed onto the other's rows.
-export function reviewTriageKey(pr: ReviewPullRequestSummary): string {
+export function reviewTriageKey(
+  pr: Pick<ReviewPullRequestSummary, "organizationId" | "repositoryId" | "pullRequestId">,
+): string {
   return `${pr.organizationId}:${pr.repositoryId}:${pr.pullRequestId}`;
 }
 
