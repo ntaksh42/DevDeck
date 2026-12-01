@@ -120,6 +120,7 @@ test("queues a run from the keyboard: pick a pipeline, Esc cancels, Ctrl+Enter q
   const queueRun = page.getByRole("button", { name: "Queue run" });
   await expect(queueRun).toBeDisabled();
 
+  await expect(picker).toBeEnabled();
   await picker.focus();
   await page.keyboard.press("ArrowDown");
   await expect(page.getByRole("listbox", { name: "Pipeline" })).toBeVisible();
