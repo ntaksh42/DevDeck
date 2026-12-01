@@ -220,7 +220,7 @@ export function PipelinesView() {
     setQueueError(null);
     setQueueParams("");
     setQueueParamValues({});
-    setQueueBranch("main");
+    setQueueBranch(null);
   }, [selectedOrganizationId, projectId, definitionId, setQueueOpen]);
   return (
     <div className="flex min-h-0 flex-1 flex-col gap-2">

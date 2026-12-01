@@ -365,6 +365,31 @@ describe("PipelinesView queue popover keyboard flow", () => {
   );
 
   it(
+    "keeps a typed branch when the repository default arrives later",
+    async () => {
+      let complete!: (value: PipelineDefinitionDetail) => void;
+      getPipelineDefinition.mockReturnValueOnce(
+        new Promise<PipelineDefinitionDetail>((resolve) => { complete = resolve; }),
+      );
+      const { dialog } = await openQueuePopover();
+      fireEvent.change(within(dialog).getByRole("textbox", { name: "Branch" }), {
+        target: { value: "release/9" },
+      });
+      await act(async () => complete({
+        definitionId: 1,
+        name: "CI",
+        triggers: [],
+        variables: [],
+        repository: { type: "TfsGit", id: "repo-1", name: "Repo 1" },
+      }));
+
+      const picker = await within(dialog).findByRole<HTMLInputElement>("combobox", { name: "Branch" });
+      expect(picker.value).toBe("release/9");
+    },
+    15000,
+  );
+
+  it(
     "queues with Ctrl+Enter and remembers the branch for the next time",
     async () => {
       queuePipelineRun.mockResolvedValueOnce({

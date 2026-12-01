@@ -48,7 +48,7 @@ export function useQueueRunForm({
 }: UseQueueRunFormParams) {
   const queryClient = useQueryClient();
   const [queueOpen, setQueueOpenState] = useState(false);
-  const [queueBranch, setQueueBranch] = useState("main");
+  const [branchOverride, setQueueBranch] = useState<string | null>(null);
   const [queueParams, setQueueParams] = useState("");
   const [queueParamValues, setQueueParamValues] = useState<Record<string, string>>({});
   const [queueError, setQueueError] = useState<string | null>(null);
@@ -127,13 +127,10 @@ export function useQueueRunForm({
   const showQueueBranchSelect =
     canPickQueueBranch && !queueBranchesQuery.isLoading && !queueBranchesQuery.isError;
 
-  // Default the branch to the repository's default branch once it loads,
-  // unless the user queued this pipeline before (then that branch stays).
-  useEffect(() => {
-    if (!queueOpen || !canPickQueueBranch || recentRef.current) return;
-    const defaultBranch = queueBranchesQuery.data?.find((branch) => branch.isDefault)?.name;
-    if (defaultBranch) setQueueBranch(defaultBranch);
-  }, [queueOpen, canPickQueueBranch, queueBranchesQuery.data]);
+  const defaultBranch = canPickQueueBranch
+    ? queueBranchesQuery.data?.find((branch) => branch.isDefault)?.name
+    : undefined;
+  const queueBranch = branchOverride ?? defaultBranch ?? "main";
 
   const queueMutation = useMutation({
     mutationFn: ({ input }: QueueRunSubmission) => queuePipelineRun(input),
