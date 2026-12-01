@@ -211,13 +211,17 @@ export function PipelinesView() {
   useEffect(() => {
     setDefinitionId(null);
     setDetailTarget(null);
+    setQueueNotice(null);
+  }, [selectedOrganizationId]);
+
+  // Drafts belong to the pipeline they were opened for.
+  useEffect(() => {
     setQueueOpen(false);
     setQueueError(null);
     setQueueParams("");
     setQueueParamValues({});
     setQueueBranch("main");
-    setQueueNotice(null);
-  }, [selectedOrganizationId]);
+  }, [selectedOrganizationId, projectId, definitionId]);
   return (
     <div className="flex min-h-0 flex-1 flex-col gap-2">
       {/* The project / pipeline pickers live in the header next to the

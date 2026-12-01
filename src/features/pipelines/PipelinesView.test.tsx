@@ -373,4 +373,26 @@ describe("PipelinesView queue popover keyboard flow", () => {
     },
     15000,
   );
+
+  it(
+    "starts with a clean queue form when switching to another pipeline",
+    async () => {
+      const { dialog, queueRunButton } = await openQueuePopover();
+      fireEvent.change(within(dialog).getByLabelText("Branch"), { target: { value: "release/9" } });
+      fireEvent.change(within(dialog).getByLabelText("Parameters"), {
+        target: { value: "environment=staging" },
+      });
+      fireEvent.keyDown(dialog, { key: "Escape" });
+
+      const pipelineCombo = screen.getByRole("combobox", { name: "Pipeline" });
+      fireEvent.mouseDown(pipelineCombo);
+      fireEvent.pointerDown(await screen.findByRole("option", { name: "Nightly" }));
+      fireEvent.click(queueRunButton);
+
+      const nightly = await screen.findByRole("dialog", { name: "Queue Nightly" });
+      expect((within(nightly).getByLabelText("Branch") as HTMLInputElement).value).toBe("main");
+      expect((within(nightly).getByLabelText("Parameters") as HTMLTextAreaElement).value).toBe("");
+    },
+    15000,
+  );
 });

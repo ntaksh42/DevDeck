@@ -82,16 +82,16 @@ export function useQueueRunForm({
     [queueDefinitionDetailQuery.data],
   );
 
-  // Reset entered values to each variable's default when the set of
-  // overridable variables changes (a different definition was selected, or
-  // its detail just loaded).
+  // Populate variables from this pipeline's recent values or defaults, even
+  // when its definition was already cached before the form opened.
   useEffect(() => {
+    if (!queueOpen) return;
     const defaults: Record<string, string> = {};
     for (const variable of overridableVariables) {
       defaults[variable.name] = recentRef.current?.variables[variable.name] ?? queueParamDefault(variable);
     }
     setQueueParamValues(defaults);
-  }, [overridableVariables]);
+  }, [queueOpen, overridableVariables]);
 
   const queueBranchesQuery = useQuery({
     queryKey: ["pipelineQueueBranches", organizationId, projectId, queueRepository?.id],
