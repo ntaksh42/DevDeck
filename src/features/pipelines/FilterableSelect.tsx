@@ -11,6 +11,7 @@ import { ChevronDown } from "lucide-react";
 import { isImeComposing } from "@/lib/utils";
 
 export type SelectOption = { value: string; label: string };
+const NO_OPTIONS: SelectOption[] = [];
 
 // A select that also accepts free typing to narrow the option list. Used for
 // the Project and Pipeline pickers, which can grow long.
@@ -20,7 +21,7 @@ export type SelectOption = { value: string; label: string };
 // list). It is opt-in so existing pick-from-list-only callers are unaffected.
 export function FilterableSelect({
   value,
-  options,
+  options: suggestions,
   onChange,
   disabled,
   placeholder,
@@ -28,14 +29,18 @@ export function FilterableSelect({
   allowCustomValue,
 }: {
   value: string;
-  options: SelectOption[];
+  /** Omit suggestions to keep the same input as a plain text field. */
+  options?: SelectOption[];
   onChange: (value: string) => void;
   disabled?: boolean;
   placeholder?: string;
   ariaLabel: string;
   allowCustomValue?: boolean;
 }) {
-  const [open, setOpen] = useState(false);
+  const offersSuggestions = suggestions !== undefined;
+  const options = suggestions ?? NO_OPTIONS;
+  const [expanded, setOpen] = useState(false);
+  const open = offersSuggestions && expanded;
   // The typed filter text. Empty while the list is open but untouched, so the
   // full option list shows; the selected label is surfaced via the input
   // placeholder rather than by seeding `query` (which would filter the list).
@@ -88,7 +93,7 @@ export function FilterableSelect({
   }, [open]);
 
   function openList() {
-    if (disabled || open) return;
+    if (disabled || open || !offersSuggestions) return;
     setQuery("");
     // Highlight the currently selected option so it is the default Enter target.
     setActiveIndex(Math.max(options.findIndex((option) => option.value === value), 0));
@@ -115,7 +120,7 @@ export function FilterableSelect({
   closeListRef.current = closeList;
 
   function handleKeyDown(event: ReactKeyboardEvent) {
-    if (isImeComposing(event)) return;
+    if (!offersSuggestions || isImeComposing(event)) return;
     if (event.key === "ArrowDown") {
       event.preventDefault();
       if (!open) openList();
@@ -155,10 +160,10 @@ export function FilterableSelect({
       <div className="frame-surface relative">
         <input
           type="text"
-          role="combobox"
-          aria-expanded={open}
-          aria-controls={listboxId}
-          aria-autocomplete="list"
+          role={offersSuggestions ? "combobox" : undefined}
+          aria-expanded={offersSuggestions ? open : undefined}
+          aria-controls={offersSuggestions ? listboxId : undefined}
+          aria-autocomplete={offersSuggestions ? "list" : undefined}
           aria-activedescendant={
             open && filtered[activeIndex] ? optionId(activeIndex) : undefined
           }
@@ -172,16 +177,22 @@ export function FilterableSelect({
             else openList();
           }}
           onChange={(event) => {
+            if (!offersSuggestions) {
+              onChange(event.target.value);
+              return;
+            }
             setQuery(event.target.value);
             if (!open) setOpen(true);
           }}
           onKeyDown={handleKeyDown}
-          className="h-7 w-full rounded-md border border-input bg-background pl-3 pr-8 text-sm outline-none focus:ring-2 focus:ring-ring disabled:cursor-not-allowed disabled:opacity-60"
+          className={`w-full rounded-md border border-input bg-background text-sm outline-none focus:ring-2 focus:ring-ring disabled:cursor-not-allowed disabled:opacity-60 ${offersSuggestions ? "h-7 pl-3 pr-8" : "h-8 px-2"}`}
         />
-        <ChevronDown
-          className="pointer-events-none absolute right-2 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground"
-          aria-hidden="true"
-        />
+        {offersSuggestions && (
+          <ChevronDown
+            className="pointer-events-none absolute right-2 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground"
+            aria-hidden="true"
+          />
+        )}
       </div>
       {open ? (
         <ul

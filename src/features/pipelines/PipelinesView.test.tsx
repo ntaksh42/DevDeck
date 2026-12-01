@@ -338,6 +338,33 @@ describe("PipelinesView queue popover keyboard flow", () => {
   );
 
   it(
+    "keeps keyboard focus on Branch when its suggestions finish loading",
+    async () => {
+      let complete!: (value: PipelineDefinitionDetail) => void;
+      getPipelineDefinition.mockReturnValueOnce(
+        new Promise<PipelineDefinitionDetail>((resolve) => { complete = resolve; }),
+      );
+      const { dialog } = await openQueuePopover();
+      const input = within(dialog).getByRole("textbox", { name: "Branch" });
+      expect(document.activeElement).toBe(input);
+
+      await act(async () => complete({
+        definitionId: 1,
+        name: "CI",
+        triggers: [],
+        variables: [],
+        repository: { type: "TfsGit", id: "repo-1", name: "Repo 1" },
+      }));
+
+      const picker = await within(dialog).findByRole("combobox", { name: "Branch" });
+      expect(document.activeElement).toBe(picker);
+      fireEvent.keyDown(picker, { key: "ArrowDown" });
+      expect(within(dialog).getByRole("listbox", { name: "Branch" })).toBeTruthy();
+    },
+    15000,
+  );
+
+  it(
     "queues with Ctrl+Enter and remembers the branch for the next time",
     async () => {
       queuePipelineRun.mockResolvedValueOnce({

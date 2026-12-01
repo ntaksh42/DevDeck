@@ -123,9 +123,9 @@ export function useQueueRunForm({
       })),
     [queueBranchesQuery.data],
   );
-  // Fall back to free-text entry when there's no repository, it isn't
-  // TfsGit, or the branch list failed to load.
-  const showQueueBranchSelect = canPickQueueBranch && !queueBranchesQuery.isError;
+  // Keep free-text entry available while suggestions load or when unavailable.
+  const showQueueBranchSelect =
+    canPickQueueBranch && !queueBranchesQuery.isLoading && !queueBranchesQuery.isError;
 
   // Default the branch to the repository's default branch once it loads,
   // unless the user queued this pipeline before (then that branch stays).
@@ -215,7 +215,6 @@ export function useQueueRunForm({
     setQueueNotice,
     showQueueBranchSelect,
     queueBranchOptions,
-    queueBranchesQuery,
     overridableVariables,
     queueMutation,
     submitQueue,

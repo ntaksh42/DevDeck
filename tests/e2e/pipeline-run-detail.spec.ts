@@ -148,3 +148,39 @@ test("queues a run from the keyboard: pick a pipeline, Esc cancels, Ctrl+Enter q
   await expect(dialog).toBeHidden();
   await expect(page.getByRole("status").filter({ hasText: "Queued Nightly #1005." })).toBeVisible();
 });
+
+test("keeps the Branch field focused as Azure Repos suggestions arrive", async ({ page }) => {
+  await page.addInitScript(() => {
+    Object.assign(window, {
+      pipelineDefinitionReady: new Promise<void>((resolve) => {
+        window.addEventListener("release-pipeline-definition", () => resolve(), { once: true });
+      }),
+    });
+  });
+  await page.route("**/src/lib/commands/pipelines.ts", async (route) => {
+    const response = await route.fetch();
+    const command = 'const result = await invokeCommand("get_pipeline_definition", { input });';
+    const body = (await response.text()).replace(
+      command,
+      `${command}
+      await window.pipelineDefinitionReady;
+      result.repository = { id: "demo-repo", name: "Demo Repo", type: "TfsGit" };`,
+    );
+    await route.fulfill({ response, body });
+  });
+  await openPipelines(page);
+  const pipeline = page.getByRole("combobox", { name: "Pipeline", exact: true });
+  await expect(pipeline).toBeEnabled();
+  await pipeline.press("ArrowDown");
+  await pipeline.press("ArrowDown");
+  await pipeline.press("Enter");
+  await expect(pipeline).toHaveValue("CI");
+  await page.getByRole("button", { name: "Queue run" }).press("Enter");
+  const dialog = page.getByRole("dialog", { name: "Queue CI" });
+  await expect(dialog.getByRole("textbox", { name: "Branch" })).toBeFocused();
+
+  await page.evaluate(() => window.dispatchEvent(new Event("release-pipeline-definition")));
+  await expect(dialog.getByRole("combobox", { name: "Branch" })).toBeFocused();
+  await page.keyboard.press("ArrowDown");
+  await expect(dialog.getByRole("option", { name: "develop" })).toBeVisible();
+});
