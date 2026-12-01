@@ -221,7 +221,7 @@ export function PipelinesView() {
     setQueueParams("");
     setQueueParamValues({});
     setQueueBranch("main");
-  }, [selectedOrganizationId, projectId, definitionId]);
+  }, [selectedOrganizationId, projectId, definitionId, setQueueOpen]);
   return (
     <div className="flex min-h-0 flex-1 flex-col gap-2">
       {/* The project / pipeline pickers live in the header next to the
@@ -282,7 +282,7 @@ export function PipelinesView() {
               data-queue-trigger="true"
               onClick={() => {
                 setQueueError(null);
-                setQueueOpen((open) => !open);
+                setQueueOpen(!queueOpen);
               }}
               disabled={!canQueue}
               aria-expanded={queueOpen}

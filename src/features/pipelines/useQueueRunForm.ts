@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   commandErrorMessage,
@@ -30,6 +30,13 @@ interface UseQueueRunFormParams {
   definitionName: string | undefined;
 }
 
+interface QueueRunSubmission {
+  input: Parameters<typeof queuePipelineRun>[0] & { organizationId: string };
+  recent: QueueRecent;
+  definitionName: string | undefined;
+  formRevision: number;
+}
+
 // Queue a new pipeline run (#397): pick the selected definition, a branch, and
 // optional runtime parameters.
 export function useQueueRunForm({
@@ -40,7 +47,7 @@ export function useQueueRunForm({
   definitionName,
 }: UseQueueRunFormParams) {
   const queryClient = useQueryClient();
-  const [queueOpen, setQueueOpen] = useState(false);
+  const [queueOpen, setQueueOpenState] = useState(false);
   const [queueBranch, setQueueBranch] = useState("main");
   const [queueParams, setQueueParams] = useState("");
   const [queueParamValues, setQueueParamValues] = useState<Record<string, string>>({});
@@ -49,7 +56,11 @@ export function useQueueRunForm({
   // The branch / variable values last queued for this pipeline, read each time
   // the form opens. Held in a ref so loading them does not re-render the form.
   const recentRef = useRef<QueueRecent | null>(null);
-  const pendingRecentRef = useRef<QueueRecent | null>(null);
+  const formRevision = useRef(0);
+  const setQueueOpen = useCallback((open: boolean) => {
+    formRevision.current += 1;
+    setQueueOpenState(open);
+  }, []);
 
   useEffect(() => {
     if (!queueOpen || definitionId == null) return;
@@ -125,18 +136,23 @@ export function useQueueRunForm({
   }, [queueOpen, canPickQueueBranch, queueBranchesQuery.data]);
 
   const queueMutation = useMutation({
-    mutationFn: queuePipelineRun,
-    onSuccess: (run) => {
-      setQueueError(null);
-      setQueueOpen(false);
-      if (pendingRecentRef.current && definitionId != null) {
-        saveQueueRecent(organizationId, projectId, definitionId, pendingRecentRef.current);
+    mutationFn: ({ input }: QueueRunSubmission) => queuePipelineRun(input),
+    onSuccess: (run, submission) => {
+      if (submission.formRevision === formRevision.current) {
+        setQueueError(null);
+        setQueueOpen(false);
       }
-      setQueueNotice(`Queued ${definitionName ?? "pipeline"} #${run.buildId}.`);
+      const target = submission.input;
+      saveQueueRecent(target.organizationId, target.projectId, target.definitionId, submission.recent);
+      setQueueNotice(`Queued ${submission.definitionName ?? "pipeline"} #${run.buildId}.`);
       window.setTimeout(() => setQueueNotice(null), 4000);
       void queryClient.invalidateQueries({ queryKey: ["pipelineSubscriptionHistory"] });
     },
-    onError: (error) => setQueueError(commandErrorMessage(error)),
+    onError: (error, submission) => {
+      if (submission.formRevision === formRevision.current) {
+        setQueueError(commandErrorMessage(error));
+      }
+    },
   });
 
   function submitQueue() {
@@ -170,13 +186,17 @@ export function useQueueRunForm({
       const current = queueParamValues[variable.name];
       if (!variable.isSecret && current !== undefined) variables[variable.name] = current;
     }
-    pendingRecentRef.current = { branch, variables };
     queueMutation.mutate({
-      organizationId,
-      projectId,
-      definitionId,
-      sourceBranch: toSourceBranchRef(branch),
-      parameters: Object.keys(parameters).length > 0 ? parameters : undefined,
+      input: {
+        organizationId,
+        projectId,
+        definitionId,
+        sourceBranch: toSourceBranchRef(branch),
+        parameters: Object.keys(parameters).length > 0 ? parameters : undefined,
+      },
+      recent: { branch, variables },
+      definitionName,
+      formRevision: formRevision.current,
     });
   }
 

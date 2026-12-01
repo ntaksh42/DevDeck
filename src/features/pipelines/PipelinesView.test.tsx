@@ -1,8 +1,10 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import type { PipelineDefinitionDetail } from "@/lib/azdoCommands";
+import { demoPipelineRuns } from "@/lib/demo/pipelines";
 import { PipelinesView, toSourceBranchRef } from "./PipelinesView";
+import { loadQueueRecent } from "./pipelineQueueRecent";
 
 // The view reads the active connection (the browser demo "contoso" org), and the
 // demo subscriptions seeded by loadPipelineSubscriptions() live under that org.
@@ -392,6 +394,37 @@ describe("PipelinesView queue popover keyboard flow", () => {
       const nightly = await screen.findByRole("dialog", { name: "Queue Nightly" });
       expect((within(nightly).getByLabelText("Branch") as HTMLInputElement).value).toBe("main");
       expect((within(nightly).getByLabelText("Parameters") as HTMLTextAreaElement).value).toBe("");
+    },
+    15000,
+  );
+
+  it(
+    "records a delayed run under the submitted pipeline and keeps the new form open",
+    async () => {
+      const run = demoPipelineRuns()[0];
+      let complete!: (value: typeof run) => void;
+      queuePipelineRun.mockReturnValueOnce(
+        new Promise<typeof run>((resolve) => { complete = resolve; }),
+      );
+
+      const { dialog, queueRunButton } = await openQueuePopover();
+      fireEvent.change(within(dialog).getByLabelText("Branch"), { target: { value: "release/9" } });
+      fireEvent.keyDown(dialog, { key: "Enter", ctrlKey: true });
+      await waitFor(() => expect(queuePipelineRun).toHaveBeenCalled());
+      fireEvent.keyDown(dialog, { key: "Escape" });
+
+      const pipelineCombo = screen.getByRole("combobox", { name: "Pipeline" });
+      fireEvent.mouseDown(pipelineCombo);
+      fireEvent.pointerDown(await screen.findByRole("option", { name: "Nightly" }));
+      fireEvent.click(queueRunButton);
+      const nightly = await screen.findByRole("dialog", { name: "Queue Nightly" });
+
+      await act(async () => complete({ ...run, buildId: 2042 }));
+
+      expect(loadQueueRecent("contoso", "demo-project", 1)?.branch).toBe("release/9");
+      expect(loadQueueRecent("contoso", "demo-project", 2)).toBeNull();
+      expect(screen.getByRole("dialog", { name: "Queue Nightly" })).toBe(nightly);
+      expect(screen.getByText("Queued CI #2042.")).toBeTruthy();
     },
     15000,
   );
