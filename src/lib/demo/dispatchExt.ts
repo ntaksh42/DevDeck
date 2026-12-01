@@ -20,6 +20,7 @@ import { demoAddPrLabel, demoRemovePrLabel } from "@/lib/demo/prData";
 import { setDemoPrReviewer } from "@/lib/demo/prReview";
 import {
   demoPipelineApprovals,
+  demoUpdatePipelineApproval,
   demoPipelineDefinitionDetail,
   demoPipelineDefinitions,
   demoPipelineProjects,
@@ -186,16 +187,14 @@ export function dispatchExt(command: string, args: unknown): unknown {
     }
     case "retry_pipeline_stage":
       return null;
-    case "list_pipeline_approvals":
-      return demoPipelineApprovals();
+    case "list_pipeline_approvals": {
+      const input = (args as { input?: Parameters<typeof demoPipelineApprovals>[0] })?.input;
+      return demoPipelineApprovals(input ?? { projectId: "demo-project" });
+    }
     case "update_pipeline_approval": {
-      const input = (
-        args as { input?: { approvalId?: string; status?: string } } | undefined
-      )?.input;
-      const approval =
-        demoPipelineApprovals().find((a) => a.id === input?.approvalId) ??
-        demoPipelineApprovals()[0];
-      return [{ ...approval, status: input?.status ?? "approved" }];
+      const input = (args as { input?: Parameters<typeof demoUpdatePipelineApproval>[0] })?.input;
+      if (!input) throw new Error("missing input");
+      return demoUpdatePipelineApproval(input);
     }
     case "list_project_teams":
       return demoProjectTeams();
