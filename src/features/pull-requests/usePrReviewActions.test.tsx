@@ -3,7 +3,7 @@ import { act, renderHook, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import * as commands from "@/lib/azdoCommands";
-import type { PrReviewer, ReviewPullRequestSummary } from "@/lib/azdoCommands";
+import type { PrReviewer, PrThread, ReviewPullRequestSummary } from "@/lib/azdoCommands";
 import { usePrReviewActions } from "./usePrReviewActions";
 import * as returnTracking from "./reviewReturnTracking";
 
@@ -68,6 +68,39 @@ describe("usePrReviewActions", () => {
     });
     await waitFor(() => expect(recordVote).toHaveBeenCalledTimes(1));
     expect(recordVote).toHaveBeenCalledWith("contoso:repo-1:101", 0);
+  });
+
+  it("does not clear the selected PR's error when another PR's comment finishes", async () => {
+    let finishComment!: (thread: PrThread) => void;
+    const post = vi.spyOn(commands, "postPullRequestComment").mockReturnValueOnce(
+      new Promise((resolve) => { finishComment = resolve; }),
+    );
+    vi.spyOn(commands, "submitPullRequestVote").mockRejectedValueOnce(new Error("Vote denied"));
+    const prB = { ...prA, pullRequestId: 102 };
+    const { result, rerender } = renderHook(({ pr }) => usePrReviewActions(pr), {
+      wrapper,
+      initialProps: { pr: prA },
+    });
+    let posting!: Promise<PrThread>;
+    act(() => {
+      posting = result.current.commentMutation.mutateAsync({ ...commands.prLocator(prA), content: "Comment" });
+    });
+    await waitFor(() => expect(post).toHaveBeenCalledTimes(1));
+    rerender({ pr: prB });
+    await act(async () => {
+      await result.current.voteMutation.mutateAsync({ ...commands.prLocator(prB), vote: 10 }).catch(() => {});
+    });
+    expect(result.current.actionError).toBe("Vote denied");
+
+    await act(async () => {
+      finishComment({
+        id: 1, status: "active", isResolved: false,
+        filePath: null, rightLine: null, leftLine: null, comments: [],
+      });
+      await posting;
+    });
+
+    expect(result.current.actionError).toBe("Vote denied");
   });
 
   it.each([101, 102, null])("keeps draft changes made during an earlier save (%s)", async (pullRequestId) => {

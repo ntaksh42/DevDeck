@@ -51,8 +51,17 @@ export function usePrReviewActions(pr: ReviewPullRequestSummary) {
 
   /** A failure is shown only while the PR it happened on is still selected. */
   function showError(mutationError: unknown, target: PrLocatorInput) {
-    if (`${target.organizationId}:${target.repositoryId}:${target.pullRequestId}` !== currentKey.current) return;
+    if (!isCurrentReview(target)) return;
     setActionError(commandErrorMessage(mutationError));
+  }
+
+  function isCurrentReview(target: PrLocatorInput) {
+    return `${target.organizationId}:${target.repositoryId}:${target.pullRequestId}` === currentKey.current;
+  }
+
+  function finishAction(_data: unknown, target: PrLocatorInput) {
+    if (isCurrentReview(target)) setActionError(null);
+    invalidateReview(target);
   }
 
   const voteMutation = useMutation({
@@ -70,7 +79,7 @@ export function usePrReviewActions(pr: ReviewPullRequestSummary) {
 
   const commentMutation = useMutation({
     mutationFn: postPullRequestComment,
-    onSuccess: (_data, variables) => { setActionError(null); invalidateReview(variables); },
+    onSuccess: finishAction,
     onError: showError,
   });
 
@@ -81,21 +90,20 @@ export function usePrReviewActions(pr: ReviewPullRequestSummary) {
       if (variables.status === "closed") {
         recordUsage("resolvedThreads", experimental.usageStats);
       }
-      setActionError(null);
-      invalidateReview(variables);
+      finishAction(_data, variables);
     },
     onError: showError,
   });
 
   const editMutation = useMutation({
     mutationFn: editPullRequestComment,
-    onSuccess: (_data, variables) => { setActionError(null); invalidateReview(variables); },
+    onSuccess: finishAction,
     onError: showError,
   });
 
   const deleteMutation = useMutation({
     mutationFn: deletePullRequestComment,
-    onSuccess: (_data, variables) => { setActionError(null); invalidateReview(variables); },
+    onSuccess: finishAction,
     onError: showError,
   });
 
@@ -106,8 +114,7 @@ export function usePrReviewActions(pr: ReviewPullRequestSummary) {
   const updateMutation = useMutation({
     mutationFn: updatePullRequest,
     onSuccess: (data, variables) => {
-      setActionError(null);
-      invalidateReview(variables);
+      finishAction(data, variables);
       if (data.status === "completed" || data.status === "abandoned") {
         void queryClient.invalidateQueries({ queryKey: ["actionInbox"] });
       }
