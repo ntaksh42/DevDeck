@@ -52,8 +52,14 @@ impl Gate {
             .clone()
     }
 
-    /// Waits out any server-requested cooldown, then takes a request slot.
+    /// Takes a request slot and waits out any cooldown before using it.
     pub(crate) async fn acquire(&self) -> OwnedSemaphorePermit {
+        let permit = self
+            .permits
+            .clone()
+            .acquire_owned()
+            .await
+            .expect("throttle semaphore is never closed");
         loop {
             let deadline = *self
                 .resume_at
@@ -64,11 +70,7 @@ impl Gate {
                 _ => break,
             }
         }
-        self.permits
-            .clone()
-            .acquire_owned()
-            .await
-            .expect("throttle semaphore is never closed")
+        permit
     }
 
     /// Pauses new requests for `delay` (capped), extending any existing pause.
@@ -139,6 +141,25 @@ mod tests {
         let start = Instant::now();
         let _permit = gate.acquire().await;
         assert!(start.elapsed() >= Duration::from_millis(90));
+    }
+
+    #[tokio::test]
+    async fn cooldown_also_delays_requests_already_queued_for_a_slot() {
+        use std::future::Future;
+        use std::task::{Context, Waker};
+
+        let gate = Gate::new();
+        let mut held = Vec::new();
+        for _ in 0..MAX_IN_FLIGHT {
+            held.push(gate.acquire().await);
+        }
+        let mut queued = std::pin::pin!(gate.acquire());
+        let mut context = Context::from_waker(Waker::noop());
+        assert!(queued.as_mut().poll(&mut context).is_pending());
+
+        gate.pause_for(Duration::from_secs(10));
+        drop(held.pop());
+        assert!(queued.as_mut().poll(&mut context).is_pending());
     }
 
     #[tokio::test]
