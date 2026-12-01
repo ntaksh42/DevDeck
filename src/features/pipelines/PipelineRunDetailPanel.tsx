@@ -44,34 +44,30 @@ const BAND_BUTTON =
 
 type PendingConfirm = "rerun" | "cancel" | null;
 
-export function PipelineRunDetailPanel({
-  organizationId,
-  projectId,
-  buildId,
-}: {
+type PipelineRunDetailPanelProps = {
   organizationId: string;
   projectId: string;
   buildId: number | null;
-}) {
+};
+
+export function PipelineRunDetailPanel(props: PipelineRunDetailPanelProps) {
+  return <PipelineRunDetail key={JSON.stringify([props.organizationId, props.projectId, props.buildId])} {...props} />;
+}
+
+function PipelineRunDetail({
+  organizationId,
+  projectId,
+  buildId,
+}: PipelineRunDetailPanelProps) {
   const queryClient = useQueryClient();
   const [selectedLogId, setSelectedLogId] = useState<number | null>(null);
   const [expanded, setExpanded] = useState<Set<string>>(() => new Set());
   const [confirm, setConfirm] = useState<PendingConfirm>(null);
   const [now, setNow] = useState(() => Date.now());
-  const initializedFor = useRef<number | null>(null);
+  const timelineInitialized = useRef(false);
   const timelineRef = useRef<HTMLDivElement | null>(null);
   const menuTriggerRef = useRef<HTMLButtonElement | null>(null);
   const { canZoomIn, canZoomOut, resetZoom, zoom, zoomIn, zoomOut } = usePreviewZoom();
-
-  // Log ids and timeline node ids are scoped to a single run, so a leftover
-  // selection or expansion would point at nodes that do not exist on the newly
-  // selected run. Reset them when the run changes.
-  useEffect(() => {
-    setSelectedLogId(null);
-    setExpanded(new Set());
-    setConfirm(null);
-    initializedFor.current = null;
-  }, [buildId]);
 
   const appSettingsQuery = useQuery({
     queryKey: ["appSettings"],
@@ -101,11 +97,11 @@ export function PipelineRunDetailPanel({
   // On first load of a run: fold the branches that succeeded and open the
   // first failed step's log, so a failure is one glance away.
   useEffect(() => {
-    if (!detail || tree.length === 0 || initializedFor.current === buildId) return;
-    initializedFor.current = buildId;
+    if (!detail || tree.length === 0 || timelineInitialized.current) return;
+    timelineInitialized.current = true;
     setExpanded(defaultExpandedIds(tree));
     if (firstFailure?.logId != null) setSelectedLogId(firstFailure.logId);
-  }, [detail, tree, buildId, firstFailure]);
+  }, [detail, tree, firstFailure]);
 
   // A running build's duration ticks live; the clock only runs while it does.
   useEffect(() => {
