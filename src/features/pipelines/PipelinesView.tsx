@@ -108,9 +108,9 @@ export function PipelinesView() {
   );
   const approvalMutation = useMutation({
     mutationFn: updatePipelineApproval,
-    onSuccess: () => {
+    onSuccess: (_data, target) => {
       void queryClient.invalidateQueries({
-        queryKey: ["pipelineApprovals", selectedOrganizationId, projectId],
+        queryKey: ["pipelineApprovals", target.organizationId, target.projectId],
       });
     },
   });
