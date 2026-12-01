@@ -130,22 +130,6 @@ async fn prune_closed_in_capped(
     Ok((closed.len(), finished_inbox_items))
 }
 
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn alternating_organizations_each_check_both_halves() {
-        let count = VERIFY_LIMIT * 2;
-        let first_a = verification_offset("org-a", "project", count);
-        let first_b = verification_offset("org-b", "project", count);
-        let second_a = verification_offset("org-a", "project", count);
-        let second_b = verification_offset("org-b", "project", count);
-        assert_eq!(second_a, (first_a + VERIFY_LIMIT) % count);
-        assert_eq!(second_b, (first_b + VERIFY_LIMIT) % count);
-    }
-}
-
 /// [`prune_closed_in_capped`] for the sync pass; a failure only logs, since
 /// the rows it would drop are rechecked on the next pass.
 pub(super) async fn prune_capped(
@@ -169,5 +153,21 @@ pub(super) async fn prune_capped(
             tracing::warn!(org = %org.name, ?error, "sync: pruning closed capped PRs failed");
             0
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn alternating_organizations_each_check_both_halves() {
+        let count = VERIFY_LIMIT * 2;
+        let first_a = verification_offset("org-a", "project", count);
+        let first_b = verification_offset("org-b", "project", count);
+        let second_a = verification_offset("org-a", "project", count);
+        let second_b = verification_offset("org-b", "project", count);
+        assert_eq!(second_a, (first_a + VERIFY_LIMIT) % count);
+        assert_eq!(second_b, (first_b + VERIFY_LIMIT) % count);
     }
 }
