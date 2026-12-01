@@ -1,5 +1,6 @@
 import type {
   MyCreatedPullRequestSummary,
+  PrLabel,
   PullRequestReview,
   PullRequestSearchResult,
   PullRequestSummary,
@@ -16,9 +17,30 @@ import { demoProgressivePrSearch, matchesDemoPrPeople } from "./prSearch";
 // In-memory vote store for browser demo mode. Votes cast via
 // submit_pull_request_vote persist for the session.
 const demoPrVotes = new Map<number, number>();
+const demoPrLabels = new Map<number, PrLabel[]>();
+const initialPrLabels: PrLabel[] = [
+  { id: "demo-label-1", name: "frontend" },
+  { id: "demo-label-2", name: "needs design review" },
+];
 
 export function setDemoPrVote(pullRequestId: number, vote: number): void {
   demoPrVotes.set(pullRequestId, vote);
+}
+
+export function demoAddPrLabel(prId: number, name: string): PrLabel {
+  const trimmed = name.trim();
+  if (!trimmed) throw new Error("Label name is required");
+  const labels = demoPrLabels.get(prId) ?? initialPrLabels;
+  const existing = labels.find((label) => label.name.toLowerCase() === trimmed.toLowerCase());
+  if (existing) return existing;
+  const label = { id: `demo-custom-label-${trimmed}`, name: trimmed };
+  demoPrLabels.set(prId, [...labels, label]);
+  return label;
+}
+
+export function demoRemovePrLabel(prId: number, labelId: string): void {
+  const labels = demoPrLabels.get(prId) ?? initialPrLabels;
+  demoPrLabels.set(prId, labels.filter((label) => label.id !== labelId));
 }
 
 export function demoPullRequests(input?: SearchPullRequestsInput): PullRequestSearchResult {
@@ -443,10 +465,7 @@ export function demoPrReviewDetail(prId: number): PullRequestReview {
     creationDate: summary?.creationDate ?? "2026-05-20T08:00:00Z",
     isDraft: summary?.isDraft ?? false,
     autoComplete: false,
-    labels: [
-      { id: "demo-label-1", name: "frontend" },
-      { id: "demo-label-2", name: "needs design review" },
-    ],
+    labels: demoPrLabels.get(prId) ?? initialPrLabels,
     reviewers: [
       {
         id: "demo-user",

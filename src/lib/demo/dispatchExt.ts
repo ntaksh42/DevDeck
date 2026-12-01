@@ -16,6 +16,7 @@ import type {
   UpdateAgentNoteInput,
 } from "@/lib/azdoCommands";
 import { dispatchHomeBot } from "@/lib/demo/homeBot";
+import { demoAddPrLabel, demoRemovePrLabel } from "@/lib/demo/prData";
 import {
   demoPipelineApprovals,
   demoPipelineDefinitionDetail,
@@ -158,8 +159,15 @@ export function dispatchExt(command: string, args: unknown): unknown {
       return { ...run, status: "cancelling" };
     }
     case "add_pull_request_label": {
-      const input = (args as { input?: { name?: string } } | undefined)?.input;
-      return { id: `demo-label-${input?.name ?? "new"}`, name: input?.name ?? "" };
+      const input = (args as { input?: { pullRequestId: number; name: string } } | undefined)?.input;
+      if (!input) throw new Error("missing input");
+      return demoAddPrLabel(input.pullRequestId, input.name);
+    }
+    case "remove_pull_request_label": {
+      const input = (args as { input?: { pullRequestId: number; labelId: string } } | undefined)?.input;
+      if (!input) throw new Error("missing input");
+      demoRemovePrLabel(input.pullRequestId, input.labelId);
+      return null;
     }
     case "retry_pipeline_stage":
       return null;
