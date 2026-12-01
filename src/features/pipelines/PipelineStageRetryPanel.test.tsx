@@ -103,4 +103,28 @@ describe("PipelineStageRetryPanel", () => {
     const { container } = renderPanel([node({ id: "s", name: "Deploy", result: "failed" })]);
     expect(container.textContent).toBe("");
   });
+
+  it("requires a new confirmation after switching to another run of the same stage", async () => {
+    const client = new QueryClient();
+    const tree = buildTimelineTree([node({ name: "Deploy", identifier: "Deploy", result: "failed" })]);
+    const panel = (buildId: number) => (
+      <QueryClientProvider client={client}>
+        <PipelineStageRetryPanel organizationId="contoso" projectId="p1" buildId={buildId} tree={tree} />
+      </QueryClientProvider>
+    );
+    retryPipelineStage.mockResolvedValue(undefined);
+    const { rerender } = render(panel(7));
+    fireEvent.click(screen.getByRole("button", { name: "Retry failed jobs" }));
+    expect(screen.getByRole("alertdialog")).toBeTruthy();
+
+    rerender(panel(8));
+
+    expect(screen.queryByRole("alertdialog")).toBeNull();
+    expect(retryPipelineStage).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("button", { name: "Retry failed jobs" }));
+    fireEvent.click(screen.getByRole("button", { name: "Retry", exact: true }));
+    await vi.waitFor(() => expect(retryPipelineStage).toHaveBeenCalledWith(
+      expect.objectContaining({ buildId: 8, stageIdentifier: "Deploy" }),
+    ));
+  });
 });

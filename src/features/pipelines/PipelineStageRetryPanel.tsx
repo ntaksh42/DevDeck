@@ -32,17 +32,24 @@ const BUTTON =
 // run: "Retry failed jobs" re-runs only what failed, "Retry all jobs" the whole
 // stage. Hidden when no stage failed. Each action asks for inline confirmation
 // and hands focus back to its button afterwards.
-export function PipelineStageRetryPanel({
-  organizationId,
-  projectId,
-  buildId,
-  tree,
-}: {
+type PipelineStageRetryPanelProps = {
   organizationId: string;
   projectId: string;
   buildId: number | null;
   tree: TreeNode[];
-}) {
+};
+
+export function PipelineStageRetryPanel(props: PipelineStageRetryPanelProps) {
+  const key = JSON.stringify([props.organizationId, props.projectId, props.buildId]);
+  return <StagesForRun key={key} {...props} />;
+}
+
+function StagesForRun({
+  organizationId,
+  projectId,
+  buildId,
+  tree,
+}: PipelineStageRetryPanelProps) {
   const queryClient = useQueryClient();
   const stages = useMemo(() => failedStages(tree), [tree]);
   const [pending, setPending] = useState<RetryTarget | null>(null);
