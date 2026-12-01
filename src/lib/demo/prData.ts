@@ -11,7 +11,7 @@ import {
   applyPullRequestScenario,
   applyReviewPullRequestScenario,
 } from "@/lib/azdoDemoHarness";
-import { demoThreadsFor, demoVoteLabel } from "@/lib/demo/prReview";
+import { demoReviewersFor, demoThreadsFor, demoVoteLabel } from "@/lib/demo/prReview";
 import { demoProgressivePrSearch, matchesDemoPrPeople } from "./prSearch";
 
 // In-memory vote store for browser demo mode. Votes cast via
@@ -466,24 +466,7 @@ export function demoPrReviewDetail(prId: number): PullRequestReview {
     isDraft: summary?.isDraft ?? false,
     autoComplete: false,
     labels: demoPrLabels.get(prId) ?? initialPrLabels,
-    reviewers: [
-      {
-        id: "demo-user",
-        displayName: "Demo User",
-        vote: myVote,
-        voteLabel: demoVoteLabel(myVote),
-        isRequired: summary?.myIsRequired ?? true,
-        isMe: true,
-      },
-      {
-        id: "riley-reviewer",
-        displayName: "Riley Reviewer",
-        vote: 10,
-        voteLabel: "Approved",
-        isRequired: false,
-        isMe: false,
-      },
-    ],
+    reviewers: demoReviewersFor(prId, myVote, summary?.myIsRequired ?? true),
     threads: demoThreadsFor(prId),
   };
 }

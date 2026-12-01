@@ -17,6 +17,7 @@ import type {
 } from "@/lib/azdoCommands";
 import { dispatchHomeBot } from "@/lib/demo/homeBot";
 import { demoAddPrLabel, demoRemovePrLabel } from "@/lib/demo/prData";
+import { setDemoPrReviewer } from "@/lib/demo/prReview";
 import {
   demoPipelineApprovals,
   demoPipelineDefinitionDetail,
@@ -167,6 +168,20 @@ export function dispatchExt(command: string, args: unknown): unknown {
       const input = (args as { input?: { pullRequestId: number; labelId: string } } | undefined)?.input;
       if (!input) throw new Error("missing input");
       demoRemovePrLabel(input.pullRequestId, input.labelId);
+      return null;
+    }
+    case "add_pull_request_reviewer":
+    case "set_pull_request_reviewer_required":
+    case "remove_pull_request_reviewer": {
+      const input = (args as {
+        input?: { pullRequestId: number; reviewerId?: string; isRequired?: boolean };
+      } | undefined)?.input;
+      if (!input) throw new Error("missing input");
+      setDemoPrReviewer(
+        input.pullRequestId,
+        input.reviewerId ?? "demo-user",
+        command === "remove_pull_request_reviewer" ? null : (input.isRequired ?? false),
+      );
       return null;
     }
     case "retry_pipeline_stage":

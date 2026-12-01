@@ -288,9 +288,6 @@ export async function demoInvoke(command: string, args?: unknown): Promise<unkno
         isMe: true,
       };
     }
-    case "set_pull_request_reviewer_required":
-    case "remove_pull_request_reviewer":
-      return null;
     case "update_pull_request": {
       const input = (args as { input?: { action?: string; pullRequestId?: number } } | undefined)
         ?.input;
