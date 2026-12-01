@@ -18,6 +18,8 @@ use super::throttle::{parse_rate_limit_delay, Gate};
 use super::{AdoClient, BinaryResponse};
 
 mod once;
+#[cfg(test)]
+mod tests_auth_throttle;
 mod upload;
 
 impl AdoClient {
@@ -178,10 +180,9 @@ impl AdoClient {
         let gate = Gate::for_url(&self.base_url);
         while attempt < self.retry_policy.attempts() {
             attempt += 1;
-            // The slot is held while the request is in flight and released
-            // before any backoff sleep so waiting retries don't starve others.
-            let permit = gate.acquire().await;
+            // Credentials can wait on the CLI. Check the cooldown after they arrive.
             let auth = self.auth.auth_header_value().await?;
+            let permit = gate.acquire().await;
             let response = build_request().header("Authorization", &auth).send().await;
 
             match response {
