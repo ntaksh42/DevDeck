@@ -157,10 +157,12 @@ test("keeps Branch focused and queues typed text with Azure Repos suggestions", 
       }),
     });
   });
-  await page.route("**/src/lib/commands/pipelines.ts", async (route) => {
+  await page.route((url) => url.pathname === "/src/lib/commands/pipelines.ts", async (route) => {
     const response = await route.fetch();
     const command = 'const result = await invokeCommand("get_pipeline_definition", { input });';
-    const body = (await response.text()).replace(
+    const source = await response.text();
+    expect(source).toContain(command);
+    const body = source.replace(
       command,
       `${command}
       await window.pipelineDefinitionReady;
