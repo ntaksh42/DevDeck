@@ -47,7 +47,9 @@ export function inboxListKeyHandler({
       const preview = previewRef.current;
       const target =
         preview?.querySelector<HTMLElement>('[data-inbox-mention-reply="true"], [data-thread-reply="true"]') ??
-        preview?.querySelector<HTMLElement>('[data-inbox-composer="true"] textarea');
+        preview?.querySelector<HTMLElement>('[data-inbox-composer="true"] textarea') ??
+        // Folded to one line: clicking it opens the box and focuses the textarea.
+        preview?.querySelector<HTMLElement>('[data-inbox-composer="true"] > button');
       if (target instanceof HTMLTextAreaElement) target.focus();
       else target?.click();
     }, 0);

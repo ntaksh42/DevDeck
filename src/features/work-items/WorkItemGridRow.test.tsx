@@ -3,6 +3,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { describe, expect, it, vi } from "vitest";
 import type { WorkItemSummary } from "@/lib/azdoCommands";
 import { WorkItemGridRow } from "./WorkItemGridRow";
+import { FollowedWorkItemsProvider, followedWorkItemKey } from "./FollowedWorkItemsContext";
 import type { WiSortKey } from "./workItemsGridHelpers";
 
 function item(overrides: Partial<WorkItemSummary> = {}): WorkItemSummary {
@@ -26,10 +27,15 @@ function item(overrides: Partial<WorkItemSummary> = {}): WorkItemSummary {
   };
 }
 
-function renderRow(overrides: Partial<WorkItemSummary>, columns: WiSortKey[] = ["title"]) {
+function renderRow(
+  overrides: Partial<WorkItemSummary>,
+  columns: WiSortKey[] = ["title"],
+  followed: string[] = [],
+) {
   // The row shows an agent-notes badge backed by a query.
   return render(
     <QueryClientProvider client={new QueryClient()}>
+    <FollowedWorkItemsProvider value={new Set(followed)}>
     <WorkItemGridRow
       item={item(overrides)}
       selected={false}
@@ -43,6 +49,7 @@ function renderRow(overrides: Partial<WorkItemSummary>, columns: WiSortKey[] = [
       onSelect={vi.fn()}
       onCheckedChange={vi.fn()}
     />
+    </FollowedWorkItemsProvider>
     </QueryClientProvider>,
   );
 }
@@ -60,5 +67,15 @@ describe("WorkItemGridRow", () => {
 
     expect(screen.getByText("Resolved")).toBeTruthy();
     expect(container.querySelector(".bg-amber-500")).toBeTruthy();
+  });
+
+  it("stars an item on the follow watchlist and not others", () => {
+    const { container } = renderRow({}, ["title"], [followedWorkItemKey("org", 42)]);
+    expect(container.querySelector('[aria-label="フォロー中"]')).toBeTruthy();
+  });
+
+  it("shows no star when the item is not followed", () => {
+    const { container } = renderRow({}, ["title"], [followedWorkItemKey("org", 7)]);
+    expect(container.querySelector('[aria-label="フォロー中"]')).toBeNull();
   });
 });

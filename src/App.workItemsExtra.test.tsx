@@ -478,18 +478,18 @@ describe("App — Work Items (extra)", () => {
 
     // Default pinned views render as children of "Views".
     expect(nav.getByRole("button", { name: "Assigned to me" })).toBeTruthy();
-    expect(nav.getByRole("button", { name: "Following" })).toBeTruthy();
+    expect(nav.getByRole("button", { name: "Followed on web" })).toBeTruthy();
 
     // Collapsing the "Views" group hides the pinned children.
     fireEvent.click(nav.getByRole("button", { name: "Collapse Views" }));
     expect(nav.queryByRole("button", { name: "Assigned to me" })).toBeNull();
-    expect(nav.queryByRole("button", { name: "Following" })).toBeNull();
+    expect(nav.queryByRole("button", { name: "Followed on web" })).toBeNull();
     // "Views" itself remains navigable.
     expect(nav.getByRole("button", { name: "Views" })).toBeTruthy();
 
     // Expanding restores them.
     fireEvent.click(nav.getByRole("button", { name: "Expand Views" }));
     expect(nav.getByRole("button", { name: "Assigned to me" })).toBeTruthy();
-    expect(nav.getByRole("button", { name: "Following" })).toBeTruthy();
+    expect(nav.getByRole("button", { name: "Followed on web" })).toBeTruthy();
   });
 });

@@ -24,12 +24,15 @@ export function InvestigateSplitButton({
   onRun,
   pending,
   title,
+  collapseLabel = false,
 }: {
   agent: InvestigateAgentChoice;
   onAgentChange: (next: InvestigateAgentChoice) => void;
   onRun: () => void;
   pending: boolean;
   title: string;
+  /** Show only the icon below the xl breakpoint (used in the crowded app header). */
+  collapseLabel?: boolean;
 }) {
   const [open, setOpen] = useState(false);
   const wrapRef = useRef<HTMLDivElement>(null);
@@ -69,9 +72,18 @@ export function InvestigateSplitButton({
     "inline-flex h-7 items-center gap-1 border border-border bg-card px-2.5 text-xs font-medium hover:bg-secondary disabled:opacity-60";
   return (
     <div ref={wrapRef} className="relative inline-flex">
-      <button type="button" disabled={pending} onClick={onRun} title={title} className={`${buttonClass} rounded-l-md`}>
+      <button
+        type="button"
+        disabled={pending}
+        onClick={onRun}
+        title={title}
+        aria-label={collapseLabel ? `Investigate${agent ? ` (${chosen?.label})` : ""}` : undefined}
+        className={`${buttonClass} rounded-l-md`}
+      >
         {pending ? <Loader2 className="h-3 w-3 animate-spin" aria-hidden="true" /> : <Bot className="h-3 w-3" aria-hidden="true" />}
-        Investigate{agent ? <b className="font-semibold"> ({chosen?.label})</b> : null}
+        <span className={collapseLabel ? "hidden xl:inline" : undefined}>
+          Investigate{agent ? <b className="font-semibold"> ({chosen?.label})</b> : null}
+        </span>
       </button>
       <button
         ref={toggleRef}
