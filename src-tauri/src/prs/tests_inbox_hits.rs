@@ -4,6 +4,7 @@ use azdo_client::{GitThread, GitThreadComment, IdentityRef};
 
 use super::inbox_hits::{inbox_comment_hits, KIND_PR_GROUP_MENTION};
 use super::scan_limit_warning;
+use crate::db::InboxPrCommentCursor;
 
 const ME: &str = "me-guid";
 const TEAM: &str = "team-guid";
@@ -40,7 +41,10 @@ fn kinds(
     authored: bool,
 ) -> Vec<(i64, &'static str)> {
     let groups: HashSet<String> = [TEAM.to_string()].into();
-    inbox_comment_hits(threads, ME, &groups, last_seen, authored)
+    let cursor = last_seen.map_or(InboxPrCommentCursor::Unseen, |seen| {
+        InboxPrCommentCursor::Threads(threads.iter().map(|thread| (thread.id, seen)).collect())
+    });
+    inbox_comment_hits(threads, ME, &groups, &cursor, authored)
         .0
         .into_iter()
         .map(|hit| (hit.comment_id, hit.kind))

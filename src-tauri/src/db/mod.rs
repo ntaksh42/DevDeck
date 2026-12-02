@@ -9,7 +9,9 @@ use crate::error::Result;
 
 mod action_inbox;
 mod home_bot;
+mod inbox_comment_cursor;
 mod inbox_insight;
+mod inbox_item_identity;
 mod inbox_refs;
 mod inbox_threads;
 mod merge_readiness;
@@ -70,10 +72,11 @@ pub use sync_state::*;
 pub use work_item_follows::*;
 pub use work_items::*;
 
+pub(crate) use inbox_comment_cursor::InboxPrCommentCursor;
 pub(crate) use pr_comment_seen::ThreadCommentCursors;
 pub(crate) use work_items_query::*;
 
-pub(crate) const SCHEMA_VERSION: i64 = 36;
+pub(crate) const SCHEMA_VERSION: i64 = 37;
 
 // ── AppDatabase ───────────────────────────────────────────────────────────────
 

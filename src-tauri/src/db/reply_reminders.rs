@@ -255,7 +255,7 @@ pub(super) fn reconcile(
                  repository_name, thread_id, comment_id, title, author, snippet, web_url, \
                  state, detected_at) \
              VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, NULL, ?11, ?12, 'open', ?13) \
-             ON CONFLICT(org_id, kind, repository_id, subject_id, comment_id) DO UPDATE SET \
+             ON CONFLICT(org_id, kind, repository_id, subject_id, thread_id, comment_id) DO UPDATE SET \
                  title = excluded.title, snippet = excluded.snippet, \
                  web_url = excluded.web_url, state = 'open', snoozed_until = NULL, \
                  done_at = NULL, detected_at = excluded.detected_at",

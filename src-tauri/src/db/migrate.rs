@@ -412,5 +412,8 @@ pub fn migrate(conn: &Connection) -> Result<()> {
     if current < 36 {
         super::pr_comment_seen::migrate_v36(conn)?;
     }
+    if current < 37 {
+        super::inbox_item_identity::migrate_v37(conn)?;
+    }
     Ok(())
 }

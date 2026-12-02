@@ -7,7 +7,7 @@ use std::collections::{HashMap, HashSet};
 
 use azdo_client::GitThread;
 
-use crate::db::{AppDatabase, NewInboxItem, Organization};
+use crate::db::{AppDatabase, InboxPrCommentCursor, NewInboxItem, Organization};
 
 use super::inbox_hits::inbox_comment_hits;
 use super::notifications::ScannedPr;
@@ -161,11 +161,26 @@ pub(crate) fn update_action_inbox(
         threads,
     } in scanned
     {
-        let last_seen = db
-            .get_inbox_comment_cursor(&org.id, &pr.repository_id, pr.pull_request_id)
-            .unwrap_or(None);
-        let (hits, max_id) = match me {
-            Some(me) => inbox_comment_hits(threads, me, groups, last_seen, *authored),
+        let cursor = match db.get_inbox_comment_cursor(
+            &org.id,
+            &pr.repository_id,
+            pr.pull_request_id,
+        ) {
+            Ok(cursor) => cursor,
+            Err(error) => {
+                tracing::warn!(org = %org.name, pr = pr.pull_request_id, %error, "inbox: failed to read PR comment cursor");
+                continue;
+            }
+        };
+        let last_seen = match &cursor {
+            InboxPrCommentCursor::Threads(seen) => Some(seen),
+            _ => None,
+        };
+        let (hits, next) = match me {
+            Some(me) => {
+                let (hits, next) = inbox_comment_hits(threads, me, groups, &cursor, *authored);
+                (hits, Some(next))
+            }
             None => (Vec::new(), None),
         };
         let locations: HashMap<i64, (String, Option<i64>)> = threads
@@ -207,9 +222,12 @@ pub(crate) fn update_action_inbox(
                 false
             }
         };
-        if let Some(max_id) = max_id.filter(|_| stored) {
+        if let Some(next) = next
+            .as_ref()
+            .filter(|next| stored && Some(*next) != last_seen)
+        {
             if let Err(e) =
-                db.set_inbox_comment_cursor(&org.id, &pr.repository_id, pr.pull_request_id, max_id)
+                db.set_inbox_comment_cursor(&org.id, &pr.repository_id, pr.pull_request_id, next)
             {
                 tracing::warn!(org = %org.name, pr = pr.pull_request_id, error = ?e, "inbox: failed to update cursor");
             }

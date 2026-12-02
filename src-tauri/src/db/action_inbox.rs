@@ -179,46 +179,6 @@ impl AppDatabase {
         )?;
         Ok(())
     }
-
-    pub fn get_inbox_comment_cursor(
-        &self,
-        organization_id: &str,
-        repository_id: &str,
-        pull_request_id: i64,
-    ) -> Result<Option<i64>> {
-        let conn = self.open()?;
-        let value = conn
-            .query_row(
-                "SELECT last_seen_comment_id FROM action_inbox_cursor \
-                 WHERE org_id = ?1 AND repository_id = ?2 AND subject_id = ?3",
-                params![organization_id, repository_id, pull_request_id],
-                |row| row.get(0),
-            )
-            .map(Some)
-            .or_else(|e| match e {
-                rusqlite::Error::QueryReturnedNoRows => Ok(None),
-                other => Err(other),
-            })?;
-        Ok(value)
-    }
-
-    pub fn set_inbox_comment_cursor(
-        &self,
-        organization_id: &str,
-        repository_id: &str,
-        pull_request_id: i64,
-        last_seen_comment_id: i64,
-    ) -> Result<()> {
-        let conn = self.open()?;
-        conn.execute(
-            "INSERT INTO action_inbox_cursor(org_id, repository_id, subject_id, last_seen_comment_id) \
-             VALUES (?1, ?2, ?3, ?4) \
-             ON CONFLICT(org_id, repository_id, subject_id) \
-             DO UPDATE SET last_seen_comment_id = MAX(last_seen_comment_id, excluded.last_seen_comment_id)",
-            params![organization_id, repository_id, pull_request_id, last_seen_comment_id],
-        )?;
-        Ok(())
-    }
 }
 
 pub(super) fn format_time(value: DateTime<Utc>) -> String {

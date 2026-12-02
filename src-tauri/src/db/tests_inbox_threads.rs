@@ -257,8 +257,7 @@ fn migrating_to_v27_folds_existing_rows_per_thread() {
     insert("pr_reply", 7, 103, "open");
     insert("pr_reply", 8, 201, "done");
     insert("pr_reply", 8, 202, "done");
-    conn.execute_batch("PRAGMA user_version = 26;").unwrap();
-    migrate(&conn).unwrap();
+    inbox_threads::migrate_v27(&conn).unwrap();
 
     let rows: Vec<(i64, i64, String, String, i64)> = conn
         .prepare(

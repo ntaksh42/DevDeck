@@ -233,18 +233,21 @@ fn comment_cursor_only_moves_forward() {
     let (_tf, db) = setup();
     assert_eq!(
         db.get_inbox_comment_cursor("org1", "repo", 1).unwrap(),
-        None
+        InboxPrCommentCursor::Unseen
     );
-    db.set_inbox_comment_cursor("org1", "repo", 1, 50).unwrap();
-    db.set_inbox_comment_cursor("org1", "repo", 1, 40).unwrap();
+    db.set_inbox_comment_cursor("org1", "repo", 1, &[(1, 50)].into())
+        .unwrap();
+    db.set_inbox_comment_cursor("org1", "repo", 1, &[(1, 40), (2, 1)].into())
+        .unwrap();
     assert_eq!(
         db.get_inbox_comment_cursor("org1", "repo", 1).unwrap(),
-        Some(50)
+        InboxPrCommentCursor::Threads([(1, 50), (2, 1)].into())
     );
-    db.set_inbox_comment_cursor("org1", "repo", 1, 60).unwrap();
+    db.set_inbox_comment_cursor("org1", "repo", 1, &[(1, 60)].into())
+        .unwrap();
     assert_eq!(
         db.get_inbox_comment_cursor("org1", "repo", 1).unwrap(),
-        Some(60)
+        InboxPrCommentCursor::Threads([(1, 60), (2, 1)].into())
     );
 }
 
