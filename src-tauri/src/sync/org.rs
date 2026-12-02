@@ -7,7 +7,7 @@ use tauri::{AppHandle, Emitter};
 use crate::agent_notes::NoteTarget;
 use crate::auth::client_for_organization;
 use crate::auto_agent::Assignments;
-use crate::db::{AppSettings, NewNotification, Organization};
+use crate::db::{AppSettings, NewNotification, Organization, ReplyReminderKind};
 use crate::prs::sync_prs_for_org;
 use crate::secrets::SecretStore;
 use crate::snooze::SnoozeService;
@@ -189,7 +189,7 @@ async fn sync_org_prs(
     let state_update = super::inbox::retire_condition_items(db, org);
     let closed_update =
         crate::prs::finish_inbox_items_of_closed_prs(db, org, &pr_sync.complete_project_ids);
-    super::reply_reminders::reconcile(db, handle, org);
+    super::reply_reminders::reconcile(db, handle, org, ReplyReminderKind::PullRequest);
     if inbox_update.changed()
         || state_update.changed()
         || closed_update.changed()
@@ -342,7 +342,7 @@ async fn sync_org_work_items(
             super::inbox::record_inbox_health(db, org, "inbox_wi", scan_warning.as_deref());
             let closed_update =
                 super::wi_mentions::finish_closed_work_item_mentions(db, client, org, budget).await;
-            super::reply_reminders::reconcile(db, handle, org);
+            super::reply_reminders::reconcile(db, handle, org, ReplyReminderKind::WorkItem);
             if inbox_update.changed() || closed_update.changed() {
                 if let Err(e) = handle.emit("action-inbox:updated", serde_json::json!({})) {
                     tracing::warn!(org = %org.name, error = ?e, "sync: failed to emit action inbox update");

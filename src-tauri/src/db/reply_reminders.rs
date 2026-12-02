@@ -18,9 +18,20 @@ use super::action_inbox::format_time;
 use super::inbox_threads::COMMENT_KINDS_SQL;
 use super::AppDatabase;
 
-/// Inbox kinds of an overdue reminder. They keep the `pr_` / `wi_` prefix the
-/// Inbox uses to tell pull requests from work items.
-const WAITING_KINDS_SQL: &str = "('pr_waiting', 'wi_waiting')";
+#[derive(Clone, Copy)]
+pub(crate) enum ReplyReminderKind {
+    PullRequest,
+    WorkItem,
+}
+
+impl ReplyReminderKind {
+    fn key(self) -> &'static str {
+        match self {
+            Self::PullRequest => "pr",
+            Self::WorkItem => "wi",
+        }
+    }
+}
 
 fn waiting_kind(reminder_kind: &str) -> String {
     format!("{reminder_kind}_waiting")
@@ -192,13 +203,14 @@ struct DueReminder {
 pub(super) fn reconcile(
     conn: &Connection,
     org_id: &str,
+    kind: ReplyReminderKind,
     now: DateTime<Utc>,
 ) -> Result<ReminderOutcome> {
     let now_text = format_time(now);
     let tx = conn.unchecked_transaction()?;
     // A comment row detected after the reminder was set means someone replied.
     let answered = format!(
-        "org_id = ?1 AND state = 'waiting' AND EXISTS ( \
+        "org_id = ?1 AND kind = ?2 AND state = 'waiting' AND EXISTS ( \
              SELECT 1 FROM action_inbox_items i WHERE {} \
                AND i.kind IN {COMMENT_KINDS_SQL} AND i.detected_at > reply_reminders.created_at)",
         same_conversation("i", "reply_reminders")
@@ -207,26 +219,26 @@ pub(super) fn reconcile(
     tx.execute(
         &format!(
             "UPDATE action_inbox_items SET state = 'done', snoozed_until = NULL, done_at = ?2 \
-             WHERE org_id = ?1 AND kind IN {WAITING_KINDS_SQL} AND state != 'done' \
+             WHERE org_id = ?1 AND kind = ?3 AND state != 'done' \
                AND EXISTS (SELECT 1 FROM action_inbox_items i WHERE {} \
                  AND i.kind IN {COMMENT_KINDS_SQL} \
                  AND i.detected_at > action_inbox_items.detected_at)",
             same_conversation("i", "action_inbox_items")
         ),
-        params![org_id, now_text],
+        params![org_id, now_text, waiting_kind(kind.key())],
     )?;
     let cleared = tx.execute(
         &format!("UPDATE reply_reminders SET state = 'cleared' WHERE {answered}"),
-        params![org_id],
+        params![org_id, kind.key()],
     )?;
     let due: Vec<DueReminder> = {
         let mut stmt = tx.prepare(
             "SELECT id, kind, subject_id, title, project_name, web_url, project_id, \
                     repository_id, repository_name, thread_id \
-             FROM reply_reminders WHERE org_id = ?1 AND state = 'waiting' AND due_at <= ?2 \
+             FROM reply_reminders WHERE org_id = ?1 AND kind = ?3 AND state = 'waiting' AND due_at <= ?2 \
              ORDER BY due_at",
         )?;
-        let rows = stmt.query_map(params![org_id, now_text], |row| {
+        let rows = stmt.query_map(params![org_id, now_text, kind.key()], |row| {
             Ok(DueReminder {
                 id: row.get(0)?,
                 fired: FiredReplyReminder {
@@ -320,7 +332,11 @@ impl AppDatabase {
 
     /// Clears reminders that were answered and raises the ones now overdue.
     /// Run after the sync stored the new comments.
-    pub fn reconcile_reply_reminders(&self, org_id: &str) -> Result<ReminderOutcome> {
-        reconcile(&self.open()?, org_id, Utc::now())
+    pub(crate) fn reconcile_reply_reminders(
+        &self,
+        org_id: &str,
+        kind: ReplyReminderKind,
+    ) -> Result<ReminderOutcome> {
+        reconcile(&self.open()?, org_id, kind, Utc::now())
     }
 }
