@@ -367,8 +367,8 @@ impl AdoClient {
         .await
     }
 
-    /// PATCH whose success response carries no body to decode.
-    pub(crate) async fn patch_json_empty<B: Serialize + ?Sized>(
+    /// Non-idempotent PATCH whose success response carries no body to decode.
+    pub(crate) async fn patch_json_empty_once<B: Serialize + ?Sized>(
         &self,
         path: &str,
         query: &[(&str, &str)],
@@ -379,7 +379,7 @@ impl AdoClient {
         self.send_with_retry(
             "PATCH",
             path,
-            true,
+            false,
             || {
                 self.http
                     .patch(url.clone())

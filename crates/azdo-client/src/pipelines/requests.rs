@@ -199,7 +199,7 @@ impl AdoClient {
     ) -> Result<()> {
         let path = format!("{project_id}/_apis/build/builds/{build_id}/stages/{stage_ref_name}");
         let body = json!({ "state": "retry", "forceRetryAllJobs": force_retry_all_jobs });
-        self.patch_json_empty(&path, &[("api-version", "7.1")], &body)
+        self.patch_json_empty_once(&path, &[("api-version", "7.1")], &body)
             .await
     }
 
