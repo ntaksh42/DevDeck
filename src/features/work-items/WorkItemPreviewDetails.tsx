@@ -299,7 +299,12 @@ export function WorkItemPreviewDetails({
       tabIndex={-1}
     >
       <div className="border-b-2 border-border pb-1.5">
-        <TitleEditor current={preview.title} onSubmit={onTitleChange} pending={titlePending} />
+        <TitleEditor
+          key={JSON.stringify([preview.organizationId, preview.projectId, preview.id])}
+          current={preview.title}
+          onSubmit={onTitleChange}
+          pending={titlePending}
+        />
         <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
           <div className="flex min-w-0 items-center gap-1.5">
             <span className="shrink-0 font-mono text-2xs font-bold leading-5 text-muted-foreground">
