@@ -8,7 +8,7 @@ import {
   truncatePath,
   percent,
   type InsightsAxis,
-} from "./workItemInsights";
+} from "./computeWorkItemInsights";
 
 const assignee: InsightsAxis = { kind: "builtin", id: "assignedTo" };
 const state: InsightsAxis = { kind: "builtin", id: "state" };
@@ -129,7 +129,7 @@ describe("helpers", () => {
   });
 });
 
-import { buildHighlights, insightsToMarkdown } from "./workItemInsights";
+import { buildHighlights, insightsToMarkdown } from "./computeWorkItemInsights";
 
 describe("highlights and markdown", () => {
   const items = [item(1), item(2), item(3, { assignedTo: null }), item(4, { assignedTo: null }), item(5, { assignedTo: "Mori" })];
@@ -149,7 +149,7 @@ describe("highlights and markdown", () => {
   });
 });
 
-import { buildTrend, weekStart } from "./workItemInsights";
+import { buildTrend, weekStart } from "./computeWorkItemInsights";
 
 describe("buildTrend", () => {
   const now = Date.parse("2026-11-26T12:00:00Z"); // Thursday

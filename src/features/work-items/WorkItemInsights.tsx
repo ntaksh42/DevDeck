@@ -21,7 +21,7 @@ import {
   percent,
   type InsightsAxis,
   type InsightsCell,
-} from "./workItemInsights";
+} from "./computeWorkItemInsights";
 
 // The last entry is reserved for empty values; the others cycle.
 const PALETTE = [

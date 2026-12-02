@@ -1,6 +1,6 @@
 import type { WorkItemSummary } from "@/lib/azdoCommands";
 import { normalizeViewExtraColumns } from "./workItemViewsStorage";
-import { RESOLVED_FIELDS, TREND_FIELDS, sum, type Trend, type TrendSeries } from "./workItemInsights";
+import { RESOLVED_FIELDS, TREND_FIELDS, sum, type Trend, type TrendSeries } from "./computeWorkItemInsights";
 
 const W = 220;
 const H = 70;
