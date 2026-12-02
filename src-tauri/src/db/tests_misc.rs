@@ -85,18 +85,21 @@ fn pr_comment_seen_roundtrips() {
     let conn = Connection::open_in_memory().unwrap();
     migrate(&conn).unwrap();
     upsert_organization(&conn, make_org_draft("org")).unwrap();
-    assert_eq!(get_pr_comment_seen(&conn, "org", "repo", 42).unwrap(), None);
+    assert_eq!(
+        get_pr_comment_seen(&conn, "org", "repo", 42).unwrap(),
+        PrCommentCursor::Unseen
+    );
     let first = [(1, 100)].into();
     set_pr_comment_seen(&conn, "org", "repo", 42, &first).unwrap();
     assert_eq!(
         get_pr_comment_seen(&conn, "org", "repo", 42).unwrap(),
-        Some(first)
+        PrCommentCursor::Threads(first)
     );
     let next = [(1, 150), (2, 1)].into();
     set_pr_comment_seen(&conn, "org", "repo", 42, &next).unwrap();
     assert_eq!(
         get_pr_comment_seen(&conn, "org", "repo", 42).unwrap(),
-        Some(next)
+        PrCommentCursor::Threads(next)
     );
 }
 

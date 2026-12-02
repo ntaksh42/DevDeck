@@ -7,7 +7,7 @@ use std::collections::{HashMap, HashSet};
 
 use azdo_client::GitThread;
 
-use crate::db::{AppDatabase, InboxPrCommentCursor, NewInboxItem, Organization};
+use crate::db::{AppDatabase, NewInboxItem, Organization};
 
 use super::inbox_hits::inbox_comment_hits;
 use super::notifications::ScannedPr;
@@ -172,10 +172,6 @@ pub(crate) fn update_action_inbox(
                 continue;
             }
         };
-        let last_seen = match &cursor {
-            InboxPrCommentCursor::Threads(seen) => Some(seen),
-            _ => None,
-        };
         let (hits, next) = match me {
             Some(me) => {
                 let (hits, next) = inbox_comment_hits(threads, me, groups, &cursor, *authored);
@@ -224,7 +220,7 @@ pub(crate) fn update_action_inbox(
         };
         if let Some(next) = next
             .as_ref()
-            .filter(|next| stored && Some(*next) != last_seen)
+            .filter(|next| stored && Some(*next) != cursor.recorded_threads())
         {
             if let Err(e) =
                 db.set_inbox_comment_cursor(&org.id, &pr.repository_id, pr.pull_request_id, next)

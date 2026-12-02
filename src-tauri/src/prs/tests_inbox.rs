@@ -3,8 +3,8 @@ use tempfile::NamedTempFile;
 
 use super::*;
 use crate::db::{
-    AppDatabase, CachedReviewPr, InboxListState, InboxPrCommentCursor, OpenInboxRef, Organization,
-    OrganizationDraft,
+    AppDatabase, CachedReviewPr, InboxListState, OpenInboxRef, Organization, OrganizationDraft,
+    PrCommentCursor,
 };
 
 mod cursor_scope;
@@ -141,7 +141,7 @@ fn first_scan_keeps_only_mentions_still_waiting() {
     assert_eq!(update.added, 1);
     assert_eq!(
         db.get_inbox_comment_cursor("org1", "repo", 5).unwrap(),
-        InboxPrCommentCursor::Threads([(1, 10), (2, 12), (3, 13), (4, 14)].into())
+        PrCommentCursor::Threads([(1, 10), (2, 12), (3, 13), (4, 14)].into())
     );
     let items = db.list_inbox_items(None, InboxListState::Open, 50).unwrap();
     assert_eq!(items.len(), 1);

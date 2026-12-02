@@ -11,6 +11,30 @@ use super::AppDatabase;
 
 pub(crate) type ThreadCommentCursors = BTreeMap<i64, i64>;
 
+#[derive(Debug, PartialEq, Eq)]
+pub(crate) enum PrCommentCursor {
+    Unseen,
+    Legacy(i64),
+    Threads(ThreadCommentCursors),
+}
+
+impl PrCommentCursor {
+    pub fn recorded_threads(&self) -> Option<&ThreadCommentCursors> {
+        match self {
+            Self::Threads(seen) => Some(seen),
+            _ => None,
+        }
+    }
+
+    pub fn position(&self, thread_id: i64) -> Option<i64> {
+        match self {
+            Self::Unseen => None,
+            Self::Legacy(seen) => Some(*seen),
+            Self::Threads(seen) => Some(seen.get(&thread_id).copied().unwrap_or_default()),
+        }
+    }
+}
+
 pub(super) fn migrate_v36(conn: &Connection) -> Result<()> {
     let tx = conn.unchecked_transaction()?;
     tx.execute_batch(
@@ -47,7 +71,7 @@ impl AppDatabase {
         org_id: &str,
         repository_id: &str,
         pull_request_id: i64,
-    ) -> Result<Option<ThreadCommentCursors>> {
+    ) -> Result<PrCommentCursor> {
         let conn = self.open()?;
         get_pr_comment_seen(&conn, org_id, repository_id, pull_request_id)
     }
@@ -69,19 +93,22 @@ pub(crate) fn get_pr_comment_seen(
     org_id: &str,
     repository_id: &str,
     pull_request_id: i64,
-) -> Result<Option<ThreadCommentCursors>> {
-    let raw: Option<String> = conn
+) -> Result<PrCommentCursor> {
+    let stored: Option<(Option<String>, i64)> = conn
         .query_row(
-            "SELECT thread_cursors_json FROM pr_comment_seen \
+            "SELECT thread_cursors_json, activity_revision FROM pr_comment_seen \
              WHERE organization_id = ?1 AND repository_id = ?2 AND pull_request_id = ?3",
             params![org_id, repository_id, pull_request_id],
-            |row| row.get(0),
+            |row| Ok((row.get(0)?, row.get(1)?)),
         )
-        .optional()?
-        .flatten();
-    raw.map(|raw| serde_json::from_str(&raw))
-        .transpose()
-        .map_err(|error| AppError::Database(format!("invalid PR comment cursor: {error}")))
+        .optional()?;
+    match stored {
+        None => Ok(PrCommentCursor::Unseen),
+        Some((None, seen)) => Ok(PrCommentCursor::Legacy(seen)),
+        Some((Some(raw), _)) => serde_json::from_str(&raw)
+            .map(PrCommentCursor::Threads)
+            .map_err(|error| AppError::Database(format!("invalid PR comment cursor: {error}"))),
+    }
 }
 
 pub(crate) fn set_pr_comment_seen(
@@ -100,7 +127,9 @@ pub(crate) fn set_pr_comment_seen(
         VALUES (?1, ?2, ?3, ?4, ?5, ?6)
         ON CONFLICT(organization_id, repository_id, pull_request_id)
         DO UPDATE SET activity_revision = CASE
-                          WHEN pr_comment_seen.thread_cursors_json IS NULL THEN pr_comment_seen.activity_revision
+                          WHEN pr_comment_seen.thread_cursors_json IS NULL
+                               AND excluded.activity_revision <= pr_comment_seen.activity_revision
+                          THEN pr_comment_seen.activity_revision
                           WHEN pr_comment_seen.thread_cursors_json = excluded.thread_cursors_json THEN pr_comment_seen.activity_revision
                           ELSE pr_comment_seen.activity_revision + 1
                       END,
@@ -137,12 +166,15 @@ mod tests {
         .unwrap();
 
         migrate(&conn).unwrap();
-        assert_eq!(get_pr_comment_seen(&conn, "org", "repo", 42).unwrap(), None);
+        assert_eq!(
+            get_pr_comment_seen(&conn, "org", "repo", 42).unwrap(),
+            PrCommentCursor::Legacy(12)
+        );
         let baseline = [(3, 1)].into();
         set_pr_comment_seen(&conn, "org", "repo", 42, &baseline).unwrap();
         assert_eq!(
             get_pr_comment_seen(&conn, "org", "repo", 42).unwrap(),
-            Some(baseline)
+            PrCommentCursor::Threads(baseline)
         );
         let revision: i64 = conn
             .query_row("SELECT activity_revision FROM pr_comment_seen", [], |row| {

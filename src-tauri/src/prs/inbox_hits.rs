@@ -14,7 +14,7 @@ use std::collections::HashSet;
 
 use azdo_client::{GitThread, GitThreadComment};
 
-use crate::db::{InboxPrCommentCursor, ThreadCommentCursors};
+use crate::db::{PrCommentCursor, ThreadCommentCursors};
 
 use super::inbox::{thread_needs_action, KIND_PR_MENTION, KIND_PR_REPLY};
 
@@ -61,13 +61,10 @@ pub(crate) fn inbox_comment_hits(
     threads: &[GitThread],
     me: &str,
     groups: &HashSet<String>,
-    cursor: &InboxPrCommentCursor,
+    cursor: &PrCommentCursor,
     authored: bool,
 ) -> (Vec<InboxHit>, ThreadCommentCursors) {
-    let mut next = match cursor {
-        InboxPrCommentCursor::Threads(seen) => seen.clone(),
-        _ => ThreadCommentCursors::new(),
-    };
+    let mut next = cursor.recorded_threads().cloned().unwrap_or_default();
     let mut hits = Vec::new();
     for thread in threads.iter().filter(|thread| !thread.is_deleted) {
         let Some(comments) = thread.comments.as_ref() else {
@@ -75,11 +72,7 @@ pub(crate) fn inbox_comment_hits(
         };
         // During upgrade, honor the old threshold once. A lower ID cannot be
         // distinguished from historical activity until a thread has a cursor.
-        let threshold = match cursor {
-            InboxPrCommentCursor::Unseen => 0,
-            InboxPrCommentCursor::Legacy(seen) => *seen,
-            InboxPrCommentCursor::Threads(seen) => seen.get(&thread.id).copied().unwrap_or(0),
-        };
+        let threshold = cursor.position(thread.id);
         let mut texts: Vec<&GitThreadComment> = comments.iter().filter(|c| is_text(c)).collect();
         texts.sort_by_key(|c| c.id);
         let i_am_in_thread = texts.iter().any(|c| author_id(c) == Some(me));
@@ -96,15 +89,15 @@ pub(crate) fn inbox_comment_hits(
             }
             let content = comment.content.as_deref().unwrap_or("");
             let mention = mention_kind(content, me, groups);
-            let kind = match cursor {
-                InboxPrCommentCursor::Unseen => {
+            let kind = match threshold {
+                None => {
                     let answered = texts
                         .iter()
                         .any(|c| c.id > comment.id && author_id(c) == Some(me));
                     mention.filter(|_| waiting && !answered)
                 }
-                _ if comment.id <= threshold => None,
-                _ => mention.or_else(|| {
+                Some(threshold) if comment.id <= threshold => None,
+                Some(_) => mention.or_else(|| {
                     (i_am_in_thread || (authored && first_id == Some(comment.id)))
                         .then_some(KIND_PR_REPLY)
                 }),

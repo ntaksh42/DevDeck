@@ -1,10 +1,7 @@
 use std::collections::HashSet;
 use std::sync::Arc;
 
-use azdo_client::{
-    AdoClient, AdoError, GitThread, GitThreadComment, IdentityRef, IdentityRefWithVote,
-    PatProvider, PullRequestStatus,
-};
+use azdo_client::{AdoClient, AdoError, IdentityRefWithVote, PatProvider, PullRequestStatus};
 use serde_json::json;
 use url::Url;
 use wiremock::matchers::{method, path, query_param};
@@ -13,88 +10,6 @@ use wiremock::{Mock, MockServer, ResponseTemplate};
 use super::*;
 use crate::db::{AppDatabase, CachedPr, OrganizationDraft};
 use crate::sync::{PrSyncMode, SyncBudget};
-
-fn comment(id: i64, author_id: &str, content: &str) -> GitThreadComment {
-    GitThreadComment {
-        id,
-        parent_comment_id: None,
-        content: Some(content.into()),
-        comment_type: Some("text".into()),
-        author: Some(IdentityRef {
-            id: Some(author_id.into()),
-            display_name: Some(author_id.into()),
-            unique_name: None,
-        }),
-        published_date: None,
-        is_deleted: false,
-    }
-}
-
-fn thread(id: i64, comments: Vec<GitThreadComment>) -> GitThread {
-    GitThread {
-        id,
-        status: Some("active".into()),
-        is_deleted: false,
-        comments: Some(comments),
-        thread_context: None,
-    }
-}
-
-#[test]
-fn comment_items_suppressed_on_first_observation() {
-    let threads = vec![thread(
-        1,
-        vec![comment(10, "me", "q"), comment(11, "other", "a")],
-    )];
-    let (hits, max) = pr_comment_notification_items(&threads, Some("me"), None);
-    assert!(hits.is_empty());
-    assert_eq!(max, Some([(1, 11)].into()));
-}
-
-#[test]
-fn comment_items_detects_reply_to_my_thread() {
-    let threads = vec![thread(
-        1,
-        vec![comment(10, "me", "q"), comment(12, "other", "a")],
-    )];
-    let (hits, max) = pr_comment_notification_items(&threads, Some("me"), Some(&[(1, 11)].into()));
-    assert_eq!(hits.len(), 1);
-    assert_eq!(hits[0].author.as_deref(), Some("other"));
-    assert_eq!(max, Some([(1, 12)].into()));
-}
-
-#[test]
-fn comment_items_detects_mention_without_my_thread() {
-    let threads = vec![thread(
-        1,
-        vec![comment(20, "other", "hello @<me-guid> please")],
-    )];
-    let (hits, _max) =
-        pr_comment_notification_items(&threads, Some("me-guid"), Some(&Default::default()));
-    assert_eq!(hits.len(), 1);
-}
-
-#[test]
-fn comment_items_ignores_my_own_and_seen() {
-    let threads = vec![thread(
-        1,
-        vec![comment(30, "me", "note"), comment(31, "other", "unrelated")],
-    )];
-    let (hits, _max) = pr_comment_notification_items(&threads, Some("me"), Some(&[(1, 31)].into()));
-    assert!(hits.is_empty());
-}
-
-#[test]
-fn comment_items_ignores_unrelated_thread() {
-    let threads = vec![thread(
-        1,
-        vec![comment(40, "alice", "hi"), comment(41, "bob", "yo")],
-    )];
-    let (hits, max) =
-        pr_comment_notification_items(&threads, Some("me"), Some(&Default::default()));
-    assert!(hits.is_empty());
-    assert_eq!(max, Some([(1, 41)].into()));
-}
 
 #[tokio::test]
 async fn pr_sync_skips_failing_project_and_preserves_its_cache() {

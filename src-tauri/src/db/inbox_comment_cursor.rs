@@ -2,14 +2,7 @@ use rusqlite::{params, Connection, OptionalExtension};
 
 use crate::error::{AppError, Result};
 
-use super::{AppDatabase, ThreadCommentCursors};
-
-#[derive(Debug, PartialEq, Eq)]
-pub(crate) enum InboxPrCommentCursor {
-    Unseen,
-    Legacy(i64),
-    Threads(ThreadCommentCursors),
-}
+use super::{AppDatabase, PrCommentCursor, ThreadCommentCursors};
 
 impl AppDatabase {
     pub fn get_inbox_comment_cursor(
@@ -17,7 +10,7 @@ impl AppDatabase {
         organization_id: &str,
         repository_id: &str,
         pull_request_id: i64,
-    ) -> Result<InboxPrCommentCursor> {
+    ) -> Result<PrCommentCursor> {
         let conn = self.open()?;
         read_cursor(&conn, organization_id, repository_id, pull_request_id)
     }
@@ -32,7 +25,7 @@ impl AppDatabase {
         let conn = self.open()?;
         let tx = conn.unchecked_transaction()?;
         let mut merged = match read_cursor(&tx, organization_id, repository_id, pull_request_id)? {
-            InboxPrCommentCursor::Threads(existing) => existing,
+            PrCommentCursor::Threads(existing) => existing,
             _ => ThreadCommentCursors::new(),
         };
         for (&thread_id, &id) in cursors {
@@ -60,9 +53,9 @@ fn read_cursor(
     organization_id: &str,
     repository_id: &str,
     pull_request_id: i64,
-) -> Result<InboxPrCommentCursor> {
-    // PR rows have a repository ID. Work item rows use the same table with an
-    // empty repository ID, and retain their ChangedDate marker.
+) -> Result<PrCommentCursor> {
+    // Work item rows are stored under WORK_ITEM_CURSOR_KEY and keep their
+    // ChangedDate marker.
     let cursor: Option<(Option<String>, i64)> = conn
         .query_row(
             "SELECT marker, last_seen_comment_id FROM action_inbox_cursor
@@ -72,10 +65,10 @@ fn read_cursor(
         )
         .optional()?;
     match cursor {
-        None => Ok(InboxPrCommentCursor::Unseen),
-        Some((None, seen)) => Ok(InboxPrCommentCursor::Legacy(seen)),
+        None => Ok(PrCommentCursor::Unseen),
+        Some((None, seen)) => Ok(PrCommentCursor::Legacy(seen)),
         Some((Some(raw), _)) => serde_json::from_str(&raw)
-            .map(InboxPrCommentCursor::Threads)
+            .map(PrCommentCursor::Threads)
             .map_err(|error| AppError::Database(format!("invalid Inbox PR cursor: {error}"))),
     }
 }
