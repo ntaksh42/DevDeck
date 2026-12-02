@@ -51,12 +51,21 @@ use tauri_plugin_global_shortcut::{GlobalShortcutExt, Shortcut, ShortcutState};
 use wiki::WikiService;
 use work_items::WorkItemService;
 
-pub(crate) fn configure_show_window_hotkey(
+pub(crate) fn save_with_show_window_hotkey<T>(
     app: &AppHandle,
     previous: Option<&str>,
     hotkey: Option<&str>,
-) -> Result<()> {
-    let shortcut = parse_show_window_hotkey(hotkey)?;
+    save: impl FnOnce() -> Result<T>,
+) -> Result<T> {
+    let unchanged = previous.map(str::trim) == hotkey.map(str::trim);
+    let shortcut = match parse_show_window_hotkey(hotkey) {
+        Ok(shortcut) => shortcut,
+        Err(error) if unchanged => {
+            tracing::warn!(%error, "could not re-register the show window hotkey");
+            return save();
+        }
+        Err(error) => return Err(error),
+    };
     let shortcuts = app.global_shortcut();
     let previous = parse_show_window_hotkey(previous)
         .ok()
@@ -65,12 +74,46 @@ pub(crate) fn configure_show_window_hotkey(
     let map_error =
         |error: tauri_plugin_global_shortcut::Error| AppError::InvalidInput(error.to_string());
 
-    apply_hotkey_change(
+    change_hotkey_and_save(
         previous,
         shortcut,
+        unchanged,
         |key| shortcuts.register(key).map_err(map_error),
         |key| shortcuts.unregister(key).map_err(map_error),
+        save,
     )
+}
+
+fn change_hotkey_and_save<T>(
+    previous: Option<Shortcut>,
+    shortcut: Option<Shortcut>,
+    unchanged: bool,
+    mut register: impl FnMut(Shortcut) -> Result<()>,
+    mut unregister: impl FnMut(Shortcut) -> Result<()>,
+    save: impl FnOnce() -> Result<T>,
+) -> Result<T> {
+    match apply_hotkey_change(previous, shortcut, &mut register, &mut unregister) {
+        Err(error) if unchanged => {
+            tracing::warn!(%error, "could not re-register the show window hotkey");
+            return save();
+        }
+        other => other?,
+    }
+    save().inspect_err(|_| {
+        if previous == shortcut {
+            return;
+        }
+        if let Some(key) = shortcut {
+            if let Err(error) = unregister(key) {
+                tracing::warn!(%error, "could not remove the unsaved show window hotkey");
+            }
+        }
+        if let Some(key) = previous {
+            if let Err(error) = register(key) {
+                tracing::warn!(%error, "could not restore the previous show window hotkey");
+            }
+        }
+    })
 }
 
 fn apply_hotkey_change(
@@ -167,10 +210,11 @@ pub fn run() {
             // The hotkey is a convenience: registering it fails outside an
             // interactive desktop session (os error 1459), and that must not
             // stop the app from starting.
-            if let Err(e) = configure_show_window_hotkey(
+            if let Err(e) = save_with_show_window_hotkey(
                 app.handle(),
                 None,
                 settings.show_window_hotkey.as_deref(),
+                || Ok(()),
             ) {
                 eprintln!("DevDeck: show window hotkey is unavailable: {e}");
                 tracing::warn!(error = ?e, "could not register the show window hotkey");
@@ -393,6 +437,32 @@ mod tests {
         );
         assert!(result.is_err());
         assert_eq!(registered, Some(old));
+    }
+
+    #[test]
+    fn failed_settings_write_restores_the_old_shortcut() {
+        let old = Shortcut::from_str("Ctrl+Alt+D").unwrap();
+        let new = Shortcut::from_str("Ctrl+Alt+F").unwrap();
+        let registered = std::cell::RefCell::new(std::collections::HashSet::from([old.id()]));
+        let save: Result<()> = change_hotkey_and_save(
+            Some(old),
+            Some(new),
+            false,
+            |key| {
+                registered.borrow_mut().insert(key.id());
+                Ok(())
+            },
+            |key| {
+                registered.borrow_mut().remove(&key.id());
+                Ok(())
+            },
+            || Err(AppError::Database("Settings are unavailable".into())),
+        );
+        assert!(save.is_err());
+        assert_eq!(
+            registered.into_inner(),
+            std::collections::HashSet::from([old.id()])
+        );
     }
 
     #[test]
