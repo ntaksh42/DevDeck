@@ -31,7 +31,11 @@ pub fn update_app_settings(
     let current = state.settings.get()?.show_window_hotkey;
     let changed =
         current.as_deref().map(str::trim) != settings.show_window_hotkey.as_deref().map(str::trim);
-    let registered = configure_show_window_hotkey(&app, settings.show_window_hotkey.as_deref());
+    let registered = configure_show_window_hotkey(
+        &app,
+        current.as_deref(),
+        settings.show_window_hotkey.as_deref(),
+    );
     match registered {
         Err(e) if !changed => {
             tracing::warn!(error = ?e, "could not re-register the show window hotkey");
