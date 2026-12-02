@@ -86,15 +86,17 @@ fn pr_comment_seen_roundtrips() {
     migrate(&conn).unwrap();
     upsert_organization(&conn, make_org_draft("org")).unwrap();
     assert_eq!(get_pr_comment_seen(&conn, "org", "repo", 42).unwrap(), None);
-    set_pr_comment_seen(&conn, "org", "repo", 42, 100).unwrap();
+    let first = [(1, 100)].into();
+    set_pr_comment_seen(&conn, "org", "repo", 42, &first).unwrap();
     assert_eq!(
         get_pr_comment_seen(&conn, "org", "repo", 42).unwrap(),
-        Some(100)
+        Some(first)
     );
-    set_pr_comment_seen(&conn, "org", "repo", 42, 150).unwrap();
+    let next = [(1, 150), (2, 1)].into();
+    set_pr_comment_seen(&conn, "org", "repo", 42, &next).unwrap();
     assert_eq!(
         get_pr_comment_seen(&conn, "org", "repo", 42).unwrap(),
-        Some(150)
+        Some(next)
     );
 }
 

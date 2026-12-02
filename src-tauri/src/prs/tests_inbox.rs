@@ -91,6 +91,38 @@ fn scan(pr: i64, threads: Vec<GitThread>) -> Vec<ScannedPr> {
 }
 
 #[test]
+fn notifications_find_new_comments_with_thread_local_ids() {
+    let (_tf, db, org) = setup();
+    let original = thread(1, "active", vec![comment(12, "other", "older thread")]);
+    let followed = thread(2, "active", vec![comment(1, ME, "request")]);
+    let mut updated = scan(5, vec![original, followed]);
+    assert!(pr_comment_notifications_from(&db, &org, &updated).is_empty());
+    let before = db
+        .get_pr_comment_activity_revision("org1", "repo", 5)
+        .unwrap()
+        .unwrap();
+
+    updated[0].threads[1]
+        .comments
+        .as_mut()
+        .unwrap()
+        .push(comment(2, "other", "new reply"));
+    updated[0].threads.push(thread(
+        3,
+        "active",
+        vec![comment(1, "other", &format!("@<{ME}> new mention"))],
+    ));
+
+    assert_eq!(pr_comment_notifications_from(&db, &org, &updated).len(), 2);
+    assert!(pr_comment_notifications_from(&db, &org, &updated).is_empty());
+    assert_eq!(
+        db.get_pr_comment_activity_revision("org1", "repo", 5)
+            .unwrap(),
+        Some(before + 1)
+    );
+}
+
+#[test]
 fn mention_tokens_become_readable() {
     assert_eq!(
         clean_mentions("hi @<ME-GUID> and @<other> ok", "me-guid"),
@@ -214,7 +246,8 @@ fn rescanning_does_not_duplicate_items() {
 fn inbox_does_not_depend_on_the_notification_cursor() {
     let (_tf, db, org) = setup();
     // The notification pass already consumed this comment.
-    db.set_pr_comment_seen("org1", "repo", 5, 99).unwrap();
+    db.set_pr_comment_seen("org1", "repo", 5, &[(1, 99)].into())
+        .unwrap();
     db.set_inbox_comment_cursor("org1", "repo", 5, 10).unwrap();
     let threads = vec![thread(
         1,

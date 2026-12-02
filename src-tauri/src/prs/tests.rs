@@ -48,7 +48,7 @@ fn comment_items_suppressed_on_first_observation() {
     )];
     let (hits, max) = pr_comment_notification_items(&threads, Some("me"), None);
     assert!(hits.is_empty());
-    assert_eq!(max, Some(11));
+    assert_eq!(max, Some([(1, 11)].into()));
 }
 
 #[test]
@@ -57,10 +57,10 @@ fn comment_items_detects_reply_to_my_thread() {
         1,
         vec![comment(10, "me", "q"), comment(12, "other", "a")],
     )];
-    let (hits, max) = pr_comment_notification_items(&threads, Some("me"), Some(11));
+    let (hits, max) = pr_comment_notification_items(&threads, Some("me"), Some(&[(1, 11)].into()));
     assert_eq!(hits.len(), 1);
     assert_eq!(hits[0].author.as_deref(), Some("other"));
-    assert_eq!(max, Some(12));
+    assert_eq!(max, Some([(1, 12)].into()));
 }
 
 #[test]
@@ -69,7 +69,8 @@ fn comment_items_detects_mention_without_my_thread() {
         1,
         vec![comment(20, "other", "hello @<me-guid> please")],
     )];
-    let (hits, _max) = pr_comment_notification_items(&threads, Some("me-guid"), Some(0));
+    let (hits, _max) =
+        pr_comment_notification_items(&threads, Some("me-guid"), Some(&Default::default()));
     assert_eq!(hits.len(), 1);
 }
 
@@ -79,7 +80,7 @@ fn comment_items_ignores_my_own_and_seen() {
         1,
         vec![comment(30, "me", "note"), comment(31, "other", "unrelated")],
     )];
-    let (hits, _max) = pr_comment_notification_items(&threads, Some("me"), Some(31));
+    let (hits, _max) = pr_comment_notification_items(&threads, Some("me"), Some(&[(1, 31)].into()));
     assert!(hits.is_empty());
 }
 
@@ -89,9 +90,10 @@ fn comment_items_ignores_unrelated_thread() {
         1,
         vec![comment(40, "alice", "hi"), comment(41, "bob", "yo")],
     )];
-    let (hits, max) = pr_comment_notification_items(&threads, Some("me"), Some(0));
+    let (hits, max) =
+        pr_comment_notification_items(&threads, Some("me"), Some(&Default::default()));
     assert!(hits.is_empty());
-    assert_eq!(max, Some(41));
+    assert_eq!(max, Some([(1, 41)].into()));
 }
 
 #[tokio::test]

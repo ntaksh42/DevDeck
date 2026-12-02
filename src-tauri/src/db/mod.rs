@@ -70,9 +70,10 @@ pub use sync_state::*;
 pub use work_item_follows::*;
 pub use work_items::*;
 
+pub(crate) use pr_comment_seen::ThreadCommentCursors;
 pub(crate) use work_items_query::*;
 
-pub(crate) const SCHEMA_VERSION: i64 = 35;
+pub(crate) const SCHEMA_VERSION: i64 = 36;
 
 // ── AppDatabase ───────────────────────────────────────────────────────────────
 

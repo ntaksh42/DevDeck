@@ -409,5 +409,8 @@ pub fn migrate(conn: &Connection) -> Result<()> {
         // Work Item views: last result per query, shown while it reruns.
         super::work_item_view_cache::migrate_v35(conn)?;
     }
+    if current < 36 {
+        super::pr_comment_seen::migrate_v36(conn)?;
+    }
     Ok(())
 }
