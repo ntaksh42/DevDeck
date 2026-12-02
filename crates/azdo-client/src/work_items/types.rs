@@ -65,6 +65,7 @@ pub enum WorkItemExpand {
 #[serde(rename_all = "camelCase")]
 pub struct WorkItem {
     pub id: i64,
+    pub rev: Option<i64>,
     #[serde(default)]
     pub fields: HashMap<String, Value>,
     #[serde(rename = "_links")]

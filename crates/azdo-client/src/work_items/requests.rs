@@ -393,6 +393,27 @@ impl AdoClient {
     /// Applies several field changes in a single JSON Patch request, so the
     /// whole update succeeds or fails atomically (state transition rules see
     /// all fields at once).
+    pub async fn update_work_item_tags_at_revision(
+        &self,
+        project_id: &str,
+        work_item_id: i64,
+        tags: &str,
+        revision: i64,
+    ) -> Result<WorkItem> {
+        let path = format!("{project_id}/_apis/wit/workItems/{work_item_id}");
+        let operations = json!([
+            { "op": "test", "path": "/rev", "value": revision },
+            { "op": "add", "path": "/fields/System.Tags", "value": tags },
+        ]);
+        self.patch_json_once(
+            &path,
+            &[("api-version", "7.1-preview")],
+            "application/json-patch+json",
+            &operations,
+        )
+        .await
+    }
+
     pub async fn update_work_item_fields(
         &self,
         project_id: &str,

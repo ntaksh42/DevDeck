@@ -142,6 +142,7 @@ fn summarize_maps_identity_object() {
         "Platform Team",
         WorkItem {
             id: 123,
+            rev: None,
             fields,
             links: None,
             relations: Vec::new(),
@@ -189,6 +190,7 @@ fn summarize_preview_maps_rich_fields() {
         "Platform",
         WorkItem {
             id: 456,
+            rev: None,
             fields,
             links: None,
             relations: Vec::new(),
@@ -232,6 +234,7 @@ fn summarize_preview_uses_repro_steps_as_description_fallback() {
         "Platform",
         WorkItem {
             id: 457,
+            rev: None,
             fields,
             links: None,
             relations: Vec::new(),

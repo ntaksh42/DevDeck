@@ -10,7 +10,7 @@ mod create;
 
 use std::collections::HashMap;
 
-use serde_json::Value;
+use azdo_client::{AdoClient, TeamProject};
 
 use crate::auth::client_for_organization;
 use crate::db::{CachedWorkItem, Organization};
@@ -254,29 +254,50 @@ impl WorkItemService {
             .project(&client, &organization.id, &input.project_id)
             .await?;
 
+        self.apply_tag_updates(
+            &client,
+            &organization,
+            &project,
+            input.work_item_ids,
+            &add,
+            &remove,
+        )
+        .await
+    }
+
+    async fn apply_tag_updates(
+        &self,
+        client: &AdoClient,
+        organization: &Organization,
+        project: &TeamProject,
+        work_item_ids: Vec<i64>,
+        add: &[String],
+        remove: &[String],
+    ) -> Result<Vec<BulkWorkItemResult>> {
         let existing = client
             .get_work_items_batch(
                 &project.id,
-                input.work_item_ids.clone(),
+                work_item_ids.clone(),
                 vec!["System.Tags".to_string()],
             )
             .await?;
-        let mut current_tags: HashMap<i64, Vec<String>> = HashMap::new();
+        let mut current_tags = HashMap::new();
         for wi in existing {
+            let Some(revision) = wi.rev else { continue };
             let tags = wi
                 .fields
                 .get("System.Tags")
                 .and_then(|value| value.as_str())
                 .map(split_tags)
                 .unwrap_or_default();
-            current_tags.insert(wi.id, tags);
+            current_tags.insert(wi.id, (revision, tags));
         }
         let remove_lower: std::collections::HashSet<String> =
             remove.iter().map(|tag| tag.to_lowercase()).collect();
 
         let mut results = Vec::new();
         let mut updated = Vec::new();
-        let mut ids = input.work_item_ids.into_iter();
+        let mut ids = work_item_ids.into_iter();
         for id in ids.by_ref() {
             if let Err(e) = self.ensure_write_enabled() {
                 let message = e.to_string();
@@ -292,9 +313,15 @@ impl WorkItemService {
                 }
                 break;
             }
-            let mut tags = current_tags.remove(&id).unwrap_or_default();
+            let Some((revision, mut tags)) = current_tags.remove(&id) else {
+                results.push(BulkWorkItemResult {
+                    id,
+                    error: Some("Could not read the work item's current tags and revision.".into()),
+                });
+                continue;
+            };
             tags.retain(|tag| !remove_lower.contains(&tag.to_lowercase()));
-            for tag in &add {
+            for tag in add {
                 if !tags
                     .iter()
                     .any(|existing| existing.eq_ignore_ascii_case(tag))
@@ -302,14 +329,13 @@ impl WorkItemService {
                     tags.push(tag.clone());
                 }
             }
-            let value = Value::from(tags.join("; "));
             match client
-                .update_work_item_fields(&project.id, id, &[("System.Tags".to_string(), value)])
+                .update_work_item_tags_at_revision(&project.id, id, &tags.join("; "), revision)
                 .await
             {
                 Ok(wi) => {
                     updated.push(work_item_to_cached(
-                        &organization,
+                        organization,
                         &project.id,
                         &project.name,
                         &wi,
@@ -322,10 +348,13 @@ impl WorkItemService {
                 }),
             }
         }
-        self.apply_bulk_cache_updates(&updated, &organization, "set_items_tags");
+        self.apply_bulk_cache_updates(&updated, organization, "set_items_tags");
         Ok(results)
     }
 }
+
+#[cfg(test)]
+mod tags_tests;
 
 /// Splits a `System.Tags` field value ("a; b; c") into trimmed, non-empty tags.
 fn split_tags(raw: &str) -> Vec<String> {
