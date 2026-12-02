@@ -221,6 +221,26 @@ describe("InboxView", () => {
     });
   });
 
+  it.each([
+    { key: "z", name: "Snooze until" },
+    { key: "w", name: "Remind if no reply by" },
+  ])("closes $name when a sync removes the entry that opened it", async ({ key, name }) => {
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(<QueryClientProvider client={client}><InboxView /></QueryClientProvider>);
+    const list = await openList();
+    fireEvent.click(rowFor(list, "!42"));
+    fireEvent.keyDown(list, { key });
+    expect(await screen.findByRole("menu", { name })).toBeTruthy();
+
+    const selected = demoListInboxItems().find((item) => item.subjectId === 42)!;
+    demoSetInboxItemState({ ids: [selected.id], state: "done" });
+    await act(() => client.invalidateQueries({ queryKey: ["actionInbox"] }));
+    await waitFor(() => expect(storedRows(list)).toHaveLength(3));
+
+    expect(screen.queryByRole("menu", { name })).toBeNull();
+    await waitFor(() => expect(list.contains(document.activeElement)).toBe(true));
+  });
+
   it("opens the selected pull request in the browser with Ctrl+Enter and o", async () => {
     renderView();
     const list = await openList();

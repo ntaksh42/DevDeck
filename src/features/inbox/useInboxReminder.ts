@@ -1,4 +1,3 @@
-import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   clearReplyReminder,
@@ -29,7 +28,6 @@ function conversationOf(entry: InboxEntry) {
  */
 export function useInboxReminder(selected: InboxEntry | null) {
   const queryClient = useQueryClient();
-  const [anchor, setAnchor] = useState<DOMRect | null>(null);
   const remindersQuery = useQuery({
     queryKey: ["actionInbox", "reminders"],
     queryFn: listReplyReminders,
@@ -77,17 +75,8 @@ export function useInboxReminder(selected: InboxEntry | null) {
   });
 
   return {
-    anchor,
-    open: setAnchor,
-    close: () => setAnchor(null),
     existing,
-    set: (entry: InboxEntry, dueAt: string) => {
-      setAnchor(null);
-      setMutation.mutate({ entry, dueAt });
-    },
-    cancel: (reminder: ReplyReminder) => {
-      setAnchor(null);
-      clearMutation.mutate(reminder.id);
-    },
+    set: (entry: InboxEntry, dueAt: string) => setMutation.mutate({ entry, dueAt }),
+    cancel: (reminder: ReplyReminder) => clearMutation.mutate(reminder.id),
   };
 }
