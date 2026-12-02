@@ -87,7 +87,11 @@ pub async fn get_work_item_preview(
     input: GetWorkItemPreviewInput,
     state: State<'_, AppState>,
 ) -> Result<WorkItemPreview> {
-    state.provider().await?.get_work_item_preview(input).await
+    state
+        .provider_for_organization(input.organization_id.as_deref())
+        .await?
+        .get_work_item_preview(input)
+        .await
 }
 
 #[tauri::command]
@@ -161,7 +165,11 @@ pub async fn add_work_item_comment(
     state: State<'_, AppState>,
 ) -> Result<WorkItemComment> {
     ensure_write_enabled(&state).await?;
-    state.provider().await?.add_work_item_comment(input).await
+    state
+        .provider_for_organization(input.organization_id.as_deref())
+        .await?
+        .add_work_item_comment(input)
+        .await
 }
 
 #[tauri::command]
