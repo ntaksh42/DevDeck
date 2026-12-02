@@ -28,7 +28,7 @@ async fn relation_changes_are_not_retried_on_server_errors() {
     let client = test_client(&server).await;
 
     assert!(client
-        .remove_work_item_relation("project-1", 10, 0)
+        .remove_work_item_relation("project-1", 10, 0, 3)
         .await
         .is_err());
     assert!(client

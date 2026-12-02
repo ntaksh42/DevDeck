@@ -82,6 +82,7 @@ pub struct WorkItemLinks {
 #[serde(rename_all = "camelCase")]
 pub struct WorkItemWithRelations {
     pub id: i64,
+    pub rev: Option<i64>,
     #[serde(default)]
     pub relations: Vec<WorkItemRelation>,
 }
