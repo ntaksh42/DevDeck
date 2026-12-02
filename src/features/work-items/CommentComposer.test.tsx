@@ -56,6 +56,6 @@ it.each([false, true])("keeps a newer draft after posting a comment (changed ite
     id: 1, text: "First comment", renderedText: null, createdBy: null, createdDate: null,
     reactions: [],
   });
-  await waitFor(() => expect(client.getMutationCache().getAll().at(-1)?.state.status).toBe("success"));
+  await waitFor(() => expect(client.getMutationCache().getAll().slice(-1)[0]?.state.status).toBe("success"));
   expect(comment().value).toBe("Keep this draft");
 });

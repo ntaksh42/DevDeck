@@ -95,7 +95,7 @@ describe("PrReviewPanel status actions", () => {
     await waitFor(() => expect(client.getQueryState(["prReview", pr.organizationId, pr.repositoryId, 1000])?.status)
       .toBe("success"));
     finishRemoval();
-    await waitFor(() => expect(client.getMutationCache().getAll().at(-1)?.state.status)
+    await waitFor(() => expect(client.getMutationCache().getAll().slice(-1)[0]?.state.status)
       .toBe(outcome === "success" ? "success" : "error"));
 
     if (outcome === "success") {
