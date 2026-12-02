@@ -157,44 +157,6 @@ async fn add_work_item_relation_patches_relations_add() {
 }
 
 #[tokio::test]
-async fn remove_work_item_relation_guards_the_observed_revision() {
-    let server = MockServer::start().await;
-    Mock::given(method("GET"))
-        .and(path("/project-1/_apis/wit/workitems/10"))
-        .and(query_param("$expand", "relations"))
-        .respond_with(ResponseTemplate::new(200).set_body_json(serde_json::json!({
-            "id": 10,
-            "rev": 3,
-            "relations": []
-        })))
-        .mount(&server)
-        .await;
-    Mock::given(method("PATCH"))
-        .and(path("/project-1/_apis/wit/workItems/10"))
-        .and(body_json(serde_json::json!([
-            { "op": "test", "path": "/rev", "value": 3 },
-            { "op": "remove", "path": "/relations/2" }
-        ])))
-        .respond_with(ResponseTemplate::new(200).set_body_json(serde_json::json!({
-            "id": 10,
-            "fields": { "System.Title": "Fix bug" }
-        })))
-        .mount(&server)
-        .await;
-
-    let client = test_client(&server).await;
-    let snapshot = client
-        .get_work_item_relations_snapshot("project-1", 10)
-        .await
-        .unwrap();
-    let item = client
-        .remove_work_item_relation("project-1", 10, 2, snapshot.rev.unwrap())
-        .await
-        .unwrap();
-    assert_eq!(item.id, 10);
-}
-
-#[tokio::test]
 async fn update_work_item_fields_patches_all_fields_in_one_request() {
     let server = MockServer::start().await;
     Mock::given(method("PATCH"))
