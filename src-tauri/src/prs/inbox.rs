@@ -134,8 +134,9 @@ impl InboxUpdate {
 pub(crate) fn finish_inbox_items_of_closed_prs(
     db: &AppDatabase,
     org: &Organization,
+    complete_project_ids: &[String],
 ) -> InboxUpdate {
-    match db.finish_inbox_items_of_closed_prs(&org.id) {
+    match db.finish_inbox_items_of_closed_prs(&org.id, complete_project_ids) {
         Ok(resolved) => InboxUpdate { added: 0, resolved },
         Err(e) => {
             tracing::warn!(org = %org.name, error = ?e, "inbox: failed to close items of closed PRs");
@@ -160,11 +161,22 @@ pub(crate) fn update_action_inbox(
         threads,
     } in scanned
     {
-        let last_seen = db
-            .get_inbox_comment_cursor(&org.id, &pr.repository_id, pr.pull_request_id)
-            .unwrap_or(None);
-        let (hits, max_id) = match me {
-            Some(me) => inbox_comment_hits(threads, me, groups, last_seen, *authored),
+        let cursor = match db.get_inbox_comment_cursor(
+            &org.id,
+            &pr.repository_id,
+            pr.pull_request_id,
+        ) {
+            Ok(cursor) => cursor,
+            Err(error) => {
+                tracing::warn!(org = %org.name, pr = pr.pull_request_id, %error, "inbox: failed to read PR comment cursor");
+                continue;
+            }
+        };
+        let (hits, next) = match me {
+            Some(me) => {
+                let (hits, next) = inbox_comment_hits(threads, me, groups, &cursor, *authored);
+                (hits, Some(next))
+            }
             None => (Vec::new(), None),
         };
         let locations: HashMap<i64, (String, Option<i64>)> = threads
@@ -206,9 +218,12 @@ pub(crate) fn update_action_inbox(
                 false
             }
         };
-        if let Some(max_id) = max_id.filter(|_| stored) {
+        if let Some(next) = next
+            .as_ref()
+            .filter(|next| stored && Some(*next) != cursor.recorded_threads())
+        {
             if let Err(e) =
-                db.set_inbox_comment_cursor(&org.id, &pr.repository_id, pr.pull_request_id, max_id)
+                db.set_inbox_comment_cursor(&org.id, &pr.repository_id, pr.pull_request_id, next)
             {
                 tracing::warn!(org = %org.name, pr = pr.pull_request_id, error = ?e, "inbox: failed to update cursor");
             }

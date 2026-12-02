@@ -6,12 +6,44 @@ import type {
   PrChangedFile,
   PrCommit,
   PrFileDiff,
+  PrReviewer,
   PrThread,
   SetPullRequestThreadStatusInput,
 } from "@/lib/azdoCommands";
+import { demoMentionCandidates } from "./workItemFields";
 
 let demoPrThreadSeq = 100;
 const demoPrThreads = new Map<number, PrThread[]>();
+const demoReviewerOverrides = new Map<number, Map<string, boolean | null>>();
+
+export function setDemoPrReviewer(prId: number, reviewerId: string, required: boolean | null): void {
+  const overrides = demoReviewerOverrides.get(prId) ?? new Map<string, boolean | null>();
+  overrides.set(reviewerId, required);
+  demoReviewerOverrides.set(prId, overrides);
+}
+
+export function demoReviewersFor(prId: number, myVote: number, myIsRequired: boolean): PrReviewer[] {
+  const reviewers = new Map([
+    ["demo-user", { displayName: "Demo User", isRequired: myIsRequired, vote: myVote, isMe: true }],
+    ["riley-reviewer", { displayName: "Riley Reviewer", isRequired: false, vote: 10, isMe: false }],
+  ]);
+  for (const [id, isRequired] of demoReviewerOverrides.get(prId) ?? []) {
+    if (isRequired === null) {
+      reviewers.delete(id);
+      continue;
+    }
+    const existing = reviewers.get(id);
+    reviewers.set(id, {
+      displayName: existing?.displayName ?? demoMentionCandidates().find((person) => person.id === id)?.displayName ?? id,
+      isRequired,
+      vote: existing?.vote ?? 0,
+      isMe: existing?.isMe ?? false,
+    });
+  }
+  return Array.from(reviewers, ([id, reviewer]) => ({
+    id, ...reviewer, voteLabel: demoVoteLabel(reviewer.vote),
+  }));
+}
 
 export function demoVoteLabel(vote: number): string {
   switch (vote) {

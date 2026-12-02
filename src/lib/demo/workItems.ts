@@ -355,7 +355,7 @@ export function demoRunWorkItemQuery(input?: RunWorkItemQueryInput): WorkItemSum
 
   const extraFields = input?.extraFields ?? [];
   const isLinkQuery = /\bfrom\s+workitemlinks\b/.test(wiql);
-  return results.slice(0, input?.limit ?? 200).map((item, index) => ({
+  return results.slice(0, input?.limit || undefined).map((item, index) => ({
     ...item,
     extraFields: extraFields.map((referenceName) => ({
       referenceName,
@@ -363,6 +363,17 @@ export function demoRunWorkItemQuery(input?: RunWorkItemQueryInput): WorkItemSum
     })),
     depth: isLinkQuery ? (index % 3 === 0 ? 0 : 1) : null,
   }));
+}
+
+export function demoCountWorkItemQuery(
+  input: RunWorkItemQueryInput | undefined,
+  snoozed: ReadonlySet<string>,
+): number {
+  const limit = input?.limit || undefined;
+  const rows = demoRunWorkItemQuery(input && limit ? { ...input, limit: limit + 1 } : input);
+  const count = rows.slice(0, limit).filter((item) => !snoozed.has(String(item.id))).length;
+  const extra = limit !== undefined ? rows[limit] : undefined;
+  return count + Number(count === limit && extra !== undefined && !snoozed.has(String(extra.id)));
 }
 
 function demoExtraFieldValue(referenceName: string, item: WorkItemSummary): string | null {

@@ -490,7 +490,7 @@ My Pull Requests の `list_my_created_pull_requests` は `{ pullRequests, warnin
 
 - アクセス: `AppDatabase` がパスラッパとして呼び出しごとに接続を開く (`rusqlite`)。
 - 移行: `src-tauri/src/db.rs` の `migrate()` が `PRAGMA user_version` を使用。
-  **現行スキーマバージョン: 35** (v35 で Work Item View の前回結果 `work_item_view_results` を追加、v34 で Home の提案の緊急度 `bot_suggestions.urgency` を追加、v33 で Home の worker が答える会話 (`home_dispatches.note_target` / `note_id`) を追加、v32 で Home Bot 用に `bot_runs` / `bot_suggestions` / `home_chat_messages` / `home_dispatches` を追加、v31 で Inbox の「返信が来なければ再通知」用に `reply_reminders` を追加、v30 で Inbox の会話単位の一意インデックスを `pr_group_mention` / `wi_reply` を含む種別で作り直し、v29 で自作 PR のマージ可能判定・通知済み状態を保存する `pr_merge_readiness` を追加、v28 で My Pull Requests 用に `pr_reviewer_counts` (PR ごとの承認数・レビュアー総数) を追加、v27 で Inbox を会話ごとに 1 行にし、`action_inbox_items.hit_count` と会話単位の一意インデックスを追加、v26 で Inbox 項目ごとの Claude の判断メモ `action_inbox_insights` を追加、v25 で Inbox 項目にコメント位置 `action_inbox_items.file_path` / `line` を追加、v24 で Inbox 用の `action_inbox_items` / `action_inbox_cursor` を追加、v23 で Commits ビュー廃止に伴い `commits` / `commits_fts` / `commit_prs` と commit 同期の `sync_state` 行を削除、v22 でコミットの committer 名/メール/日時 `commits.committer_*` を追加、v21 でフォロー中の作業項目 `followed_work_items` を追加、v19 で通知履歴用の `notifications` テーブルを追加、
+  **現行スキーマバージョン: 37** (v37 で Inbox の項目をスレッドごとに区別、v36 で PR 通知のコメント位置をスレッドごとに記録し、スヌーズ判定用の更新番号を保持、v35 で Work Item View の前回結果 `work_item_view_results` を追加、v34 で Home の提案の緊急度 `bot_suggestions.urgency` を追加、v33 で Home の worker が答える会話 (`home_dispatches.note_target` / `note_id`) を追加、v32 で Home Bot 用に `bot_runs` / `bot_suggestions` / `home_chat_messages` / `home_dispatches` を追加、v31 で Inbox の「返信が来なければ再通知」用に `reply_reminders` を追加、v30 で Inbox の会話単位の一意インデックスを `pr_group_mention` / `wi_reply` を含む種別で作り直し、v29 で自作 PR のマージ可能判定・通知済み状態を保存する `pr_merge_readiness` を追加、v28 で My Pull Requests 用に `pr_reviewer_counts` (PR ごとの承認数・レビュアー総数) を追加、v27 で Inbox を会話ごとに 1 行にし、`action_inbox_items.hit_count` と会話単位の一意インデックスを追加、v26 で Inbox 項目ごとの Claude の判断メモ `action_inbox_insights` を追加、v25 で Inbox 項目にコメント位置 `action_inbox_items.file_path` / `line` を追加、v24 で Inbox 用の `action_inbox_items` / `action_inbox_cursor` を追加、v23 で Commits ビュー廃止に伴い `commits` / `commits_fts` / `commit_prs` と commit 同期の `sync_state` 行を削除、v22 でコミットの committer 名/メール/日時 `commits.committer_*` を追加、v21 でフォロー中の作業項目 `followed_work_items` を追加、v19 で通知履歴用の `notifications` テーブルを追加、
   v20 で `pull_requests.created_by_id` を追加)。
 - 主なテーブル: 組織、アクティブ/レビュー対象 PR、作業項目、My Work Items スナップショット、
   各種 FTS インデックス、同期状態、スヌーズ、
@@ -534,8 +534,9 @@ My Pull Requests の `list_my_created_pull_requests` は `{ pullRequests, warnin
   プロジェクトは取得結果が切り詰められているため、フル同期でもそのプロジェクトの既存行を削除せず、本体・共有キャッシュともにマージ
   (`apply_work_items_delta` 相当) し、「上限より古い項目は更新されない (キャッシュ行は保持)」旨を `last_warning` に
   記録して Sync health で「Limited」(完了したが一部スキップ/切り詰めあり) と表示する。
-- active PR 一覧が上限 (`PROJECT_PR_SYNC_TOP`) に達したプロジェクトでも、完了した PR がキャッシュに残り続けないようにする (`prs/sync_verify.rs`)。今回の取得に含まれなかったキャッシュ行のうち、取得した中で最も古い PR より新しい行は完了/破棄済みとして消す。それより古い行は 1 回の同期でプロジェクトあたり 30 件 (`VERIFY_LIMIT`) まで PR を個別に取得し、active でない (または 404) なら消す。確認する行は同期ごとにずらす。
-- Settings > Sync health の「Rebuild PR cache」は `trigger_sync` に `rebuildPullRequests: true` を渡す。次の PR 同期では上限に達したプロジェクトも含めて全キャッシュ行を置き換え、所属グループ不明時の My Reviews の行の持ち越しもしない (`force` も兼ねる)。
+- active PR 一覧が上限 (`PROJECT_PR_SYNC_TOP`) に達した場合、取得結果にないキャッシュ行を確認する (`prs/sync_verify.rs`)。プロジェクト全体の一覧に含まれる最も古い PR より新しい行は、完了または破棄済みとして消す。自分が作成した PR を追加取得した結果は、この日時の計算に含めない。残りは同期ごとに確認する行をずらし、プロジェクトあたり最大 30 件 (`VERIFY_LIMIT`) の PR を個別に取得する。active 以外の状態または 404 が返った行は消す。
+- Settings > Sync health の「Rebuild PR cache」は `trigger_sync` に `rebuildPullRequests: true` を渡す。依頼時に選択していた Azure DevOps 接続が同期開始時も選択されていれば、API から PR を取得し、取得上限に達したプロジェクトも含めてキャッシュを置き換える。所属グループが不明な場合、My Reviews では前回の行を持ち越さない。
+- PR の完了または破棄を確認すると、対応する Inbox 項目を Done にする。取得結果から PR が消えたことを根拠にするのは、そのプロジェクトの active PR 一覧を上限未満で取得でき、My Reviews にも PR が残っていない場合に限る。
 - プロセス内キャッシュ: リポジトリ一覧 (1 時間)・プロジェクト一覧 (5 分)・所属グループのキャッシュは、接続の追加/削除で
   世代 (`cache_epoch`) が進むと無効になり、別アカウントで再追加した接続が古い結果を使わない。
 - イベント: 同期完了で `sync:updated` (org_id + 完了スコープ)。
@@ -548,7 +549,7 @@ My Pull Requests の `list_my_created_pull_requests` は `{ pullRequests, warnin
   `list_notifications` / `get_unread_notifications_count` / `mark_notifications_read` /
   `mark_all_notifications_read` / `record_notification` の各コマンドで参照・既読管理する。
 - デスクトップ通知: 設定が有効な場合のみ。組織の初回同期 (そのスコープで一度も同期が完了していない状態) では過去分を通知しない。同期済みであれば、レビュー待ち/担当が 0 件の状態からの最初の依頼・アサインも通知する (スナップショットの空/非空では判定しない)。
-  スヌーズ対象は通知から除外。コメント返信は `pr_comment_seen` で追跡。
+  スヌーズ対象は通知から除外。コメント返信は `pr_comment_seen` でスレッドごとに追跡する。v36 への更新後、既存の PR を初めて取得したときは従来の判定で新着を通知し、同時にスレッドごとの位置を記録する。
   通知が 4 件以上のときは 1 件の要約通知にまとめ、本文は先頭 3 件 + 「+N more」とする。要約通知のクリックは
   DevDeck ウィンドウを前面化し (`core:window:allow-show` / `allow-unminimize` / `allow-set-focus`)、PR は My Reviews、
   作業項目は My Work Items へ遷移する (ブラウザプレビューなど遷移手段が無い場合のみ先頭項目の URL を開く)。

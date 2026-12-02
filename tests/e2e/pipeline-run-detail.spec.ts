@@ -151,3 +151,48 @@ test("queues a run from the keyboard: pick a pipeline, Esc cancels, Ctrl+Enter q
   await expect(dialog).toBeHidden();
   await expect(page.getByRole("status").filter({ hasText: "Queued Nightly #1005." })).toBeVisible();
 });
+
+test("keeps Branch focused and queues typed text with Azure Repos suggestions", async ({ page }) => {
+  await page.addInitScript(() => {
+    Object.assign(window, {
+      pipelineDefinitionReady: new Promise<void>((resolve) => {
+        window.addEventListener("release-pipeline-definition", () => resolve(), { once: true });
+      }),
+    });
+  });
+  await page.route((url) => url.pathname === "/src/lib/commands/pipelines.ts", async (route) => {
+    const response = await route.fetch();
+    const command = 'const result = await invokeCommand("get_pipeline_definition", { input });';
+    const source = await response.text();
+    expect(source).toContain(command);
+    const body = source.replace(
+      command,
+      `${command}
+      await window.pipelineDefinitionReady;
+      result.repository = { id: "demo-repo", name: "Demo Repo", type: "TfsGit" };`,
+    );
+    await route.fulfill({ response, body });
+  });
+  await openPipelines(page);
+  const pipeline = page.getByRole("combobox", { name: "Pipeline", exact: true });
+  await expect(pipeline).toBeEnabled();
+  await pipeline.press("ArrowDown");
+  await pipeline.press("ArrowDown");
+  await pipeline.press("Enter");
+  await expect(pipeline).toHaveValue("CI");
+  await page.getByRole("button", { name: "Queue run" }).press("Enter");
+  const dialog = page.getByRole("dialog", { name: "Queue CI" });
+  await expect(dialog.getByRole("textbox", { name: "Branch" })).toBeFocused();
+
+  await page.evaluate(() => window.dispatchEvent(new Event("release-pipeline-definition")));
+  const branch = dialog.getByRole("combobox", { name: "Branch" });
+  await expect(branch).toBeFocused();
+  await page.keyboard.press("ArrowDown");
+  await expect(dialog.getByRole("option", { name: "develop" })).toBeVisible();
+
+  await branch.fill("release/9");
+  await page.keyboard.press("Control+Enter");
+  await expect(page.getByText("Queued CI #1005.")).toBeVisible();
+  await page.getByRole("button", { name: "Queue run" }).press("Enter");
+  await expect(branch).toHaveValue("release/9");
+});

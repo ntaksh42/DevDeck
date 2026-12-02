@@ -1,7 +1,9 @@
 use azdo_client::{AdoClient, GitThread};
 use tokio::task::JoinSet;
 
-use crate::db::{AppDatabase, CachedPr, CachedReviewPr, Organization};
+use crate::db::{
+    AppDatabase, CachedPr, CachedReviewPr, Organization, PrCommentCursor, ThreadCommentCursors,
+};
 use crate::sync::{PrNotificationItem, PrNotificationKind, SyncBudget};
 
 // Threads are only fetched for the most recently created review PRs each sync.
@@ -93,24 +95,18 @@ fn truncate_snippet(value: &str, max: usize) -> String {
 
 /// Pure detection of comment replies/mentions for a single PR.
 ///
-/// Returns the hits to notify about and the largest comment id observed (used to
-/// advance the per-PR "seen" cursor). A `last_seen` of `None` means this PR has
-/// never been observed, so nothing is notified (avoids backfilling history) and
-/// only the max id is reported. A comment is a hit when it is newer than
-/// `last_seen`, authored by someone other than `me`, not a system comment, and
-/// either lands in a thread the user has commented in (a reply) or mentions the
-/// user.
+/// Returns notifications and an updated cursor per thread. An unseen PR only
+/// establishes a baseline. The first scan after upgrade uses the old threshold
+/// while recording per-thread cursors for subsequent scans.
 pub(crate) fn pr_comment_notification_items(
     threads: &[GitThread],
     me: Option<&str>,
-    last_seen: Option<i64>,
-) -> (Vec<CommentHit>, Option<i64>) {
+    cursor: &PrCommentCursor,
+) -> (Vec<CommentHit>, Option<ThreadCommentCursors>) {
     let Some(me) = me else {
         return (Vec::new(), None);
     };
-    let backfill = last_seen.is_none();
-    let threshold = last_seen.unwrap_or(0);
-    let mut max_id: Option<i64> = None;
+    let mut next = cursor.recorded_threads().cloned().unwrap_or_default();
     let mut hits = Vec::new();
     for thread in threads {
         if thread.is_deleted {
@@ -119,6 +115,7 @@ pub(crate) fn pr_comment_notification_items(
         let Some(comments) = thread.comments.as_ref() else {
             continue;
         };
+        let threshold = cursor.position(thread.id);
         let i_am_in_thread = comments
             .iter()
             .any(|c| c.author.as_ref().and_then(|a| a.id.as_deref()) == Some(me));
@@ -126,8 +123,10 @@ pub(crate) fn pr_comment_notification_items(
             if comment.is_deleted {
                 continue;
             }
-            max_id = Some(max_id.map_or(comment.id, |m| m.max(comment.id)));
-            if backfill || comment.id <= threshold {
+            next.entry(thread.id)
+                .and_modify(|id| *id = (*id).max(comment.id))
+                .or_insert(comment.id);
+            if threshold.is_none_or(|threshold| comment.id <= threshold) {
                 continue;
             }
             let author_id = comment.author.as_ref().and_then(|a| a.id.as_deref());
@@ -147,7 +146,7 @@ pub(crate) fn pr_comment_notification_items(
             }
         }
     }
-    (hits, max_id)
+    (hits, Some(next))
 }
 
 /// The PRs whose threads one sync scanned, and a warning when a scan cap left
@@ -298,10 +297,15 @@ pub(crate) fn pr_comment_notifications_from(
     // Replies to the user's own PRs are an Inbox feature; notifications keep
     // covering review PRs only.
     for ScannedPr { pr, threads, .. } in scanned.iter().filter(|scanned| !scanned.authored) {
-        let last_seen = db
-            .get_pr_comment_seen(&org.id, &pr.repository_id, pr.pull_request_id)
-            .unwrap_or(None);
-        let (hits, max_id) = pr_comment_notification_items(threads, me.as_deref(), last_seen);
+        let last_seen = match db.get_pr_comment_seen(&org.id, &pr.repository_id, pr.pull_request_id)
+        {
+            Ok(seen) => seen,
+            Err(error) => {
+                tracing::warn!(org = %org.name, pr = pr.pull_request_id, %error, "pr-notify: failed to read seen cursor");
+                continue;
+            }
+        };
+        let (hits, next) = pr_comment_notification_items(threads, me.as_deref(), &last_seen);
         for hit in hits {
             items.push(PrNotificationItem {
                 kind: PrNotificationKind::CommentReply,
@@ -315,9 +319,12 @@ pub(crate) fn pr_comment_notifications_from(
                 snippet: hit.snippet,
             });
         }
-        if let Some(max_id) = max_id {
+        if let Some(next) = next
+            .as_ref()
+            .filter(|next| Some(*next) != last_seen.recorded_threads())
+        {
             if let Err(e) =
-                db.set_pr_comment_seen(&org.id, &pr.repository_id, pr.pull_request_id, max_id)
+                db.set_pr_comment_seen(&org.id, &pr.repository_id, pr.pull_request_id, next)
             {
                 tracing::warn!(org = %org.name, pr = pr.pull_request_id, error = ?e, "pr-notify: failed to update seen cursor");
             }

@@ -24,7 +24,7 @@ pub async fn list_my_review_pull_requests(
     state: State<'_, AppState>,
 ) -> Result<Vec<ReviewPullRequestSummary>> {
     state
-        .provider()
+        .provider_for_organization(input.organization_id.as_deref())
         .await?
         .list_my_review_pull_requests(input)
         .await

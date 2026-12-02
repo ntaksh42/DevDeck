@@ -99,6 +99,7 @@ fn a_later_comment_by_me_answers_the_mention() {
 fn mentions_of_finished_work_items_are_finished() {
     let work_item = |id: i64, state: &str| azdo_client::WorkItem {
         id,
+        rev: None,
         fields: HashMap::from([("System.State".to_string(), state.into())]),
         links: None,
         relations: Vec::new(),

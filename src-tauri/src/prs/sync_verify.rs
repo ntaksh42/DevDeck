@@ -3,9 +3,8 @@
 //! normal sync, so a PR completed upstream would stay listed forever. Each
 //! pass drops the ones that are provably closed and checks a few of the rest.
 
-use std::collections::HashSet;
-use std::sync::atomic::{AtomicUsize, Ordering};
-use std::sync::Mutex;
+use std::collections::{HashMap, HashSet};
+use std::sync::{Mutex, OnceLock};
 
 use azdo_client::AdoClient;
 use chrono::{DateTime, FixedOffset};
@@ -19,74 +18,70 @@ use crate::sync::SyncBudget;
 /// Rows checked one by one per capped project and pass.
 pub(crate) const VERIFY_LIMIT: usize = 30;
 
-/// Where the next pass starts checking, so repeated passes cover every row.
-static VERIFY_CURSOR: AtomicUsize = AtomicUsize::new(0);
-
-/// Organizations whose next PR sync rebuilds the cache (Settings > Sync health).
-static REBUILD_REQUESTED: Mutex<Vec<String>> = Mutex::new(Vec::new());
-
-/// Marks `org_ids` so their next PR sync replaces every cached row, including
-/// capped projects and unresolved group reviews.
-pub(crate) fn request_rebuild(org_ids: impl IntoIterator<Item = String>) {
-    let mut pending = REBUILD_REQUESTED
-        .lock()
-        .unwrap_or_else(|poisoned| poisoned.into_inner());
-    for id in org_ids {
-        if !pending.contains(&id) {
-            pending.push(id);
-        }
-    }
+pub(super) struct CappedPrProject {
+    pub(super) id: String,
+    pub(super) label: String,
+    pub(super) window_oldest: Option<DateTime<FixedOffset>>,
 }
 
-/// Consumes a pending rebuild request for `org_id`.
-pub(crate) fn take_rebuild(org_id: &str) -> bool {
-    let mut pending = REBUILD_REQUESTED
+fn verification_offset(org_id: &str, project_id: &str, candidates: usize) -> usize {
+    if candidates <= VERIFY_LIMIT {
+        return 0;
+    }
+    // Advance the offset only for the project being checked. A shared counter
+    // can select the same rows on every pass when organizations alternate.
+    type Offsets = HashMap<(String, String), usize>;
+    static OFFSETS: OnceLock<Mutex<Offsets>> = OnceLock::new();
+    let mut offsets = OFFSETS
+        .get_or_init(Mutex::default)
         .lock()
         .unwrap_or_else(|poisoned| poisoned.into_inner());
-    let before = pending.len();
-    pending.retain(|id| id != org_id);
-    pending.len() != before
+    let next = offsets
+        .entry((org_id.into(), project_id.into()))
+        .or_default();
+    let offset = *next % candidates;
+    *next = (offset + VERIFY_LIMIT) % candidates;
+    offset
 }
 
 fn parse(date: &str) -> Option<DateTime<FixedOffset>> {
     DateTime::parse_from_rfc3339(date).ok()
 }
 
-/// Drops cached PRs of `capped_project_ids` that are no longer active and
-/// returns how many were dropped. A cached row the window did not return but
-/// that is newer than the window's oldest PR is closed (the active list is
+pub(super) fn oldest_creation(window: &[CachedPr]) -> Option<DateTime<FixedOffset>> {
+    window
+        .iter()
+        .filter_map(|pr| parse(&pr.creation_date))
+        .min()
+}
+
+/// Drops cached PRs of capped projects that are no longer active and
+/// returns the counts of dropped PRs and finished Inbox items. A cached row
+/// outside the window that is newer than its oldest PR is closed (the list is
 /// newest first); older rows are checked individually, `VERIFY_LIMIT` per
 /// project and pass. A failed check keeps the row.
-pub(super) async fn prune_closed_in_capped(
+async fn prune_closed_in_capped(
     db: &AppDatabase,
     client: &AdoClient,
     org: &Organization,
-    capped_project_ids: &[String],
+    capped_projects: &[CappedPrProject],
     fetched: &[CachedPr],
     budget: &SyncBudget,
-) -> Result<usize> {
+) -> Result<(usize, usize)> {
     let mut closed: Vec<CachedPrKey> = Vec::new();
     let mut to_check: Vec<(String, CachedPrKey)> = Vec::new();
-    let start = VERIFY_CURSOR.fetch_add(VERIFY_LIMIT, Ordering::Relaxed);
-    for project_id in capped_project_ids {
-        let window: Vec<&CachedPr> = fetched
+    for project in capped_projects {
+        let returned: HashSet<(&str, i64)> = fetched
             .iter()
-            .filter(|pr| &pr.project_id == project_id)
-            .collect();
-        let returned: HashSet<(&str, i64)> = window
-            .iter()
+            .filter(|pr| pr.project_id == project.id)
             .map(|pr| (pr.repository_id.as_str(), pr.pull_request_id))
             .collect();
-        let oldest = window
-            .iter()
-            .filter_map(|pr| parse(&pr.creation_date))
-            .min();
         let mut older = Vec::new();
-        for row in db.list_cached_pr_keys(&org.id, project_id)? {
+        for row in db.list_cached_pr_keys(&org.id, &project.id)? {
             if returned.contains(&(row.repository_id.as_str(), row.pull_request_id)) {
                 continue;
             }
-            match (oldest, parse(&row.creation_date)) {
+            match (project.window_oldest, parse(&row.creation_date)) {
                 (Some(oldest), Some(created)) if created > oldest => closed.push(row),
                 _ => older.push(row),
             }
@@ -94,13 +89,13 @@ pub(super) async fn prune_closed_in_capped(
         if older.is_empty() {
             continue;
         }
-        let offset = start % older.len();
+        let offset = verification_offset(&org.id, &project.id, older.len());
         older.rotate_left(offset);
         to_check.extend(
             older
                 .into_iter()
                 .take(VERIFY_LIMIT)
-                .map(|row| (project_id.clone(), row)),
+                .map(|row| (project.id.clone(), row)),
         );
     }
 
@@ -127,10 +122,12 @@ pub(super) async fn prune_closed_in_capped(
         closed.extend(joined.ok().flatten());
     }
 
+    let mut finished_inbox_items = 0;
     for row in &closed {
-        db.forget_closed_pull_request(&org.id, &row.repository_id, row.pull_request_id)?;
+        finished_inbox_items +=
+            db.forget_closed_pull_request(&org.id, &row.repository_id, row.pull_request_id)?;
     }
-    Ok(closed.len())
+    Ok((closed.len(), finished_inbox_items))
 }
 
 /// [`prune_closed_in_capped`] for the sync pass; a failure only logs, since
@@ -139,19 +136,38 @@ pub(super) async fn prune_capped(
     db: &AppDatabase,
     client: &AdoClient,
     org: &Organization,
-    (capped_project_ids, fetched): (&Vec<String>, &[CachedPr]),
+    capped_projects: &[CappedPrProject],
+    fetched: &[CachedPr],
     budget: &SyncBudget,
-) {
-    if capped_project_ids.is_empty() {
-        return;
+) -> usize {
+    if capped_projects.is_empty() {
+        return 0;
     }
-    match prune_closed_in_capped(db, client, org, capped_project_ids, fetched, budget).await {
-        Ok(0) => {}
-        Ok(count) => {
-            tracing::info!(org = %org.name, count, "sync: dropped closed PRs of capped projects")
+    match prune_closed_in_capped(db, client, org, capped_projects, fetched, budget).await {
+        Ok((0, _)) => 0,
+        Ok((count, finished_inbox_items)) => {
+            tracing::info!(org = %org.name, count, "sync: dropped closed PRs of capped projects");
+            finished_inbox_items
         }
         Err(error) => {
-            tracing::warn!(org = %org.name, ?error, "sync: pruning closed capped PRs failed")
+            tracing::warn!(org = %org.name, ?error, "sync: pruning closed capped PRs failed");
+            0
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn alternating_organizations_each_check_both_halves() {
+        let count = VERIFY_LIMIT * 2;
+        let first_a = verification_offset("org-a", "project", count);
+        let first_b = verification_offset("org-b", "project", count);
+        let second_a = verification_offset("org-a", "project", count);
+        let second_b = verification_offset("org-b", "project", count);
+        assert_eq!(second_a, (first_a + VERIFY_LIMIT) % count);
+        assert_eq!(second_b, (first_b + VERIFY_LIMIT) % count);
     }
 }

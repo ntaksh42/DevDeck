@@ -21,6 +21,24 @@ export type StagedChanges = {
 
 export type StagedEntry = { key: string; label: string; from: string; to: string };
 
+export function remainingStagedChanges(
+  latest: StagedChanges,
+  submitted: StagedChanges,
+): StagedChanges {
+  const remaining = { ...latest };
+  for (const field of ["state", "assignee", "priority", "reason", "tags"] as const) {
+    if (latest[field] === submitted[field]) delete remaining[field];
+  }
+  if (latest.fields) {
+    const fields = Object.entries(latest.fields).filter(
+      ([name, value]) => value !== submitted.fields?.[name],
+    );
+    if (fields.length > 0) remaining.fields = Object.fromEntries(fields);
+    else delete remaining.fields;
+  }
+  return remaining;
+}
+
 export function splitWorkItemTags(value: string | null | undefined): string[] {
   // Deduplicate: repeated tags would collide as React keys in the chip list.
   return [

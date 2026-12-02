@@ -1,17 +1,15 @@
 import { type FormEvent, useEffect, useState } from 'react';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useQuery } from '@tanstack/react-query';
 import { Bell, Loader2, Send } from 'lucide-react';
 import {
   commandErrorMessage,
   getAppSettings,
-  updateAppSettings,
 } from '@/lib/azdoCommands';
 import { sendTestDesktopNotification } from "@/lib/desktopNotifications";
-import { settingsInput } from './settingsHelpers';
+import { useSaveAppSettings } from './useSaveAppSettings';
 import { SettingsRow } from './SettingsRow';
 
 export function DesktopNotificationSettings() {
-  const queryClient = useQueryClient();
   const settingsQuery = useQuery({
     queryKey: ["appSettings"],
     queryFn: getAppSettings,
@@ -56,30 +54,23 @@ export function DesktopNotificationSettings() {
     settingsQuery.data?.quietHoursEnd,
   ]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const mutation = useMutation({
-    mutationFn: updateAppSettings,
-    onSuccess: (settings) => {
-      queryClient.setQueryData(["appSettings"], settings);
-    },
-  });
+  const mutation = useSaveAppSettings();
 
   function onSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setTestResult(null);
-    mutation.mutate(
-      settingsInput(settingsQuery.data, {
-        desktopNotificationsEnabled: enabled,
-        notificationContentPreviewEnabled: contentPreviewEnabled,
-        notifyWorkItemAssignments: assignmentsEnabled,
-        notifyWorkItemStateChanges: stateChangesEnabled,
-        notifyPrReviewRequests: prReviewRequests,
-        notifyPrVoteResets: prVoteResets,
-        notifyPrCommentReplies: prCommentReplies,
-        quietHoursEnabled,
-        quietHoursStart,
-        quietHoursEnd,
-      }),
-    );
+    mutation.mutate({
+      desktopNotificationsEnabled: enabled,
+      notificationContentPreviewEnabled: contentPreviewEnabled,
+      notifyWorkItemAssignments: assignmentsEnabled,
+      notifyWorkItemStateChanges: stateChangesEnabled,
+      notifyPrReviewRequests: prReviewRequests,
+      notifyPrVoteResets: prVoteResets,
+      notifyPrCommentReplies: prCommentReplies,
+      quietHoursEnabled,
+      quietHoursStart,
+      quietHoursEnd,
+    });
   }
 
   async function onSendTestNotification() {

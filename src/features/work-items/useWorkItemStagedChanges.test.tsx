@@ -24,6 +24,7 @@ function previewFor(id: number): WorkItemPreview {
     projectId: "proj",
     priority: "2",
     comments: [],
+    customFields: [],
     relations: [],
   } as unknown as WorkItemPreview;
 }
@@ -117,5 +118,80 @@ describe("useWorkItemStagedChanges", () => {
     await act(async () => { finishApply(previewFor(1)); await applying; });
     rerender({ id: 2 });
     client.clear();
+  });
+
+  it("discards staged fields and undo when the same number belongs to another connection", async () => {
+    const client = new QueryClient();
+    const wrapper = ({ children }: { children: ReactNode }) => (
+      <QueryClientProvider client={client}>{children}</QueryClientProvider>
+    );
+    updateWorkItemFields.mockResolvedValueOnce(previewFor(1));
+    const { result, rerender } = renderHook(
+      ({ organizationId }: { organizationId: string }) => useWorkItemStagedChanges({
+        selectedItem: { ...item(1), organizationId },
+        preview: { ...previewFor(1), organizationId },
+        customFieldsSignature: "",
+        onPreviewUpdated: undefined,
+        panelRef: { current: null },
+      }),
+      { wrapper, initialProps: { organizationId: "org" } },
+    );
+    act(() => result.current.setStagedChanges({ priority: 1 }));
+    await act(async () => { await result.current.applyStaged(); });
+    expect(result.current.undoState).not.toBeNull();
+    act(() => result.current.setStagedChanges({ priority: 3 }));
+
+    rerender({ organizationId: "other-org" });
+
+    expect(result.current.staged).toEqual({});
+    expect(result.current.undoState).toBeNull();
+    await act(async () => { await result.current.undoLastApply(); });
+    expect(updateWorkItemFields).toHaveBeenCalledTimes(1);
+  });
+
+  it("keeps edits staged while an earlier apply is in flight", async () => {
+    let finishUpdate!: (value: WorkItemPreview) => void;
+    updateWorkItemFields.mockReturnValueOnce(new Promise<WorkItemPreview>((resolve) => {
+      finishUpdate = resolve;
+    }));
+    const client = new QueryClient();
+    const wrapper = ({ children }: { children: ReactNode }) => (
+      <QueryClientProvider client={client}>{children}</QueryClientProvider>
+    );
+    const { result } = renderHook(() => useWorkItemStagedChanges({
+      selectedItem: item(1),
+      preview: previewFor(1),
+      customFieldsSignature: "",
+      onPreviewUpdated: undefined,
+      panelRef: { current: null },
+    }), { wrapper });
+    act(() => result.current.setStagedChanges({
+      priority: 1,
+      tags: ["sent"],
+      fields: {
+        "Custom.Region": { label: "Region", value: "east" },
+        "Custom.Track": { label: "Track", value: "beta" },
+      },
+    }));
+    let applying!: Promise<void>;
+    act(() => { applying = result.current.applyStaged(); });
+    await waitFor(() => expect(updateWorkItemFields).toHaveBeenCalledTimes(1));
+    act(() => result.current.setStagedChanges((earlier) => ({
+      ...earlier,
+      priority: 3,
+      state: "Active",
+      fields: { ...earlier.fields, "Custom.Region": { label: "Region", value: "west" } },
+    })));
+
+    await act(async () => {
+      finishUpdate({ ...previewFor(1), priority: "1", tags: "sent" });
+      await applying;
+    });
+
+    expect(result.current.staged).toEqual({
+      priority: 3,
+      state: "Active",
+      fields: { "Custom.Region": { label: "Region", value: "west" } },
+    });
   });
 });

@@ -15,12 +15,24 @@ pub async fn trigger_sync(
     let rebuild = input
         .as_ref()
         .is_some_and(|input| input.rebuild_pull_requests);
-    if rebuild {
+    let rebuild_prs_for = if rebuild {
         let db = state.db.clone();
-        let orgs = crate::app_state::run_blocking(move || db.list_organizations()).await?;
-        crate::prs::request_rebuild(orgs.into_iter().map(|org| org.id));
-    }
-    let force = rebuild || input.as_ref().is_some_and(|input| input.force);
+        Some(
+            crate::app_state::run_blocking(move || {
+                let org = db.resolve_organization(None)?;
+                if org.provider_kind != "azdo" {
+                    return Err(AppError::InvalidInput(
+                        "PR cache rebuild requires an Azure DevOps connection.".into(),
+                    ));
+                }
+                Ok(org.id)
+            })
+            .await?,
+        )
+    } else {
+        None
+    };
+    let force = input.as_ref().is_some_and(|input| input.force);
     state
         .sync_trigger
         .send(SyncTrigger {
@@ -28,6 +40,7 @@ pub async fn trigger_sync(
                 .and_then(|input| input.scope)
                 .unwrap_or(SyncScope::All),
             force,
+            rebuild_prs_for,
             done: tx,
         })
         .await

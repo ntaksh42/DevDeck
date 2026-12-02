@@ -85,17 +85,24 @@ function VariableRow({ variable }: { variable: PipelineVariable }) {
   );
 }
 
-export function PipelineDefinitionPanel({
-  organizationId,
-  projectId,
-  definitionId,
-  definitionName,
-}: {
+type PipelineDefinitionPanelProps = {
   organizationId: string;
   projectId: string;
   definitionId: number;
   definitionName: string;
-}) {
+};
+
+export function PipelineDefinitionPanel(props: PipelineDefinitionPanelProps) {
+  const key = JSON.stringify([props.organizationId, props.projectId, props.definitionId]);
+  return <SelectedPipelineDefinition key={key} {...props} />;
+}
+
+function SelectedPipelineDefinition({
+  organizationId,
+  projectId,
+  definitionId,
+  definitionName,
+}: PipelineDefinitionPanelProps) {
   const definitionQuery = useQuery({
     queryKey: ["pipelineDefinition", organizationId, projectId, definitionId],
     queryFn: () => getPipelineDefinition({ organizationId, projectId, definitionId }),

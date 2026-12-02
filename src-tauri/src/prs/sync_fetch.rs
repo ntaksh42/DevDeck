@@ -2,6 +2,7 @@ use std::collections::HashSet;
 use std::time::Duration;
 
 use azdo_client::{AdoClient, GitPullRequest, PullRequestStatus, TeamProject};
+use chrono::{DateTime, FixedOffset};
 
 use super::*;
 use crate::db::{CachedPr, CachedReviewPr, Organization};
@@ -10,6 +11,18 @@ use crate::repos::encode_path_segment;
 use crate::shared_cache::{
     self, ActivePrScope, ActivePrSnapshot, SharedPullRequest, SharedReviewer,
 };
+
+pub(crate) struct PrProjectFetch {
+    pub(crate) project_id: String,
+    pub(crate) label: String,
+    pub(crate) result: Result<Vec<CachedPr>>,
+    /// The project query hit the limit and its snapshot may be truncated.
+    pub(crate) capped: bool,
+    /// Oldest entry of the project-wide fetch before adding authored PRs.
+    pub(crate) window_oldest: Option<DateTime<FixedOffset>>,
+    /// Reviewer entries of the fetched PRs (live or from the shared cache).
+    pub(crate) reviewers: Vec<SharedReviewer>,
+}
 
 /// How stale the shared cache (`shared_cache` module) may be before this app
 /// falls back to fetching from Azure DevOps itself. Chosen well under
@@ -43,11 +56,15 @@ pub(crate) async fn fetch_active_prs_for_project(
         .ok()
         .flatten();
         if let Some((cached, reviewers, capped)) = shared {
+            let window_oldest = capped
+                .then(|| super::sync_verify::oldest_creation(&cached))
+                .flatten();
             return PrProjectFetch {
                 project_id,
                 label,
                 result: Ok(cached),
                 capped,
+                window_oldest,
                 reviewers,
             };
         }
@@ -72,6 +89,7 @@ pub(crate) async fn fetch_active_prs_for_project(
                 label,
                 result: Ok(Vec::new()),
                 capped: false,
+                window_oldest: None,
                 reviewers: Vec::new(),
             };
         }
@@ -81,6 +99,7 @@ pub(crate) async fn fetch_active_prs_for_project(
                 label,
                 result: Err(e.into()),
                 capped: false,
+                window_oldest: None,
                 reviewers: Vec::new(),
             }
         }
@@ -89,6 +108,9 @@ pub(crate) async fn fetch_active_prs_for_project(
     let capped = prs.len() >= PROJECT_PR_SYNC_TOP as usize;
 
     let (cached, shared_reviewers) = map_active_prs(&org, &project, prs);
+    let window_oldest = capped
+        .then(|| super::sync_verify::oldest_creation(&cached))
+        .flatten();
 
     {
         let (org, project) = (org.clone(), project.clone());
@@ -105,6 +127,7 @@ pub(crate) async fn fetch_active_prs_for_project(
         label,
         result: Ok(cached),
         capped,
+        window_oldest,
         reviewers: shared_reviewers,
     }
 }

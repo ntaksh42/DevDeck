@@ -52,9 +52,7 @@ impl SyncRunner {
                 }
             }
             let scope = combined_scope(&waiters);
-            // The periodic tick has no waiters, so only an explicit refresh forces.
-            let force = waiters.iter().any(|trigger| trigger.force);
-            let outcome = self.sync_once(&handle, scope, force).await;
+            let outcome = self.sync_once(&handle, scope, &waiters).await;
             if outcome.is_failure() {
                 consecutive_failures = consecutive_failures.saturating_add(1);
                 let retry_in = backoff_secs(consecutive_failures);
@@ -148,7 +146,7 @@ impl SyncRunner {
         &self,
         handle: &AppHandle,
         scope: SyncScope,
-        force_refresh: bool,
+        triggers: &[SyncTrigger],
     ) -> SyncPassOutcome {
         let settings = Arc::new(match self.db.get_app_settings() {
             Ok(settings) => settings,
@@ -177,6 +175,7 @@ impl SyncRunner {
         if active.provider_kind != "azdo" {
             return SyncPassOutcome::default();
         }
+        let pr_sync_mode = pr_sync_mode(triggers, &active.id);
         let orgs = vec![active];
         let now = chrono::Utc::now().to_rfc3339();
 
@@ -190,7 +189,7 @@ impl SyncRunner {
                 handle.clone(),
                 org,
                 scope,
-                force_refresh,
+                pr_sync_mode,
                 settings.clone(),
                 self.concurrency.clone(),
                 now.clone(),
@@ -211,6 +210,19 @@ impl SyncRunner {
     }
 }
 
+fn pr_sync_mode(triggers: &[SyncTrigger], org_id: &str) -> PrSyncMode {
+    if triggers
+        .iter()
+        .any(|trigger| trigger.rebuild_prs_for.as_deref() == Some(org_id))
+    {
+        PrSyncMode::Rebuild
+    } else if triggers.iter().any(|trigger| trigger.force) {
+        PrSyncMode::Refresh
+    } else {
+        PrSyncMode::Normal
+    }
+}
+
 fn combined_scope(triggers: &[SyncTrigger]) -> SyncScope {
     if triggers.is_empty()
         || triggers
@@ -227,4 +239,23 @@ fn combined_scope(triggers: &[SyncTrigger]) -> SyncScope {
         return SyncScope::All;
     }
     first
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn rebuild_is_limited_to_its_organization_and_triggered_pass() {
+        let (done, _) = tokio::sync::oneshot::channel();
+        let triggers = [SyncTrigger {
+            scope: SyncScope::MyReviews,
+            force: false,
+            rebuild_prs_for: Some("org-a".into()),
+            done,
+        }];
+        assert_eq!(pr_sync_mode(&triggers, "org-a"), PrSyncMode::Rebuild);
+        assert_eq!(pr_sync_mode(&triggers, "org-b"), PrSyncMode::Normal);
+        assert_eq!(pr_sync_mode(&[], "org-a"), PrSyncMode::Normal);
+    }
 }

@@ -1,6 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
-  keepPreviousData,
   useInfiniteQuery,
   useMutation,
   useQuery,
@@ -75,6 +74,7 @@ export function NotificationsView({
   const [organizationId, setOrganizationId] = useState("");
   const [selectedIndex, setSelectedIndex] = useState(0);
   const rowRefs = useRef<(HTMLDivElement | null)[]>([]);
+  const gridRef = useRef<HTMLDivElement | null>(null);
   const restoreFocusRef = useRef(false);
 
   const organizationsQuery = useQuery({
@@ -101,9 +101,6 @@ export function NotificationsView({
     getNextPageParam: (lastPage: Awaited<ReturnType<typeof listNotifications>>) =>
       lastPage.hasMore ? lastPage.items[lastPage.items.length - 1]?.id : undefined,
     staleTime: 30_000,
-    // Keeps the previous page's rows on screen while a filter change refetches,
-    // instead of flashing the grid to "No notifications" mid-request.
-    placeholderData: keepPreviousData,
   };
   // The unfiltered list feeds the category counts; with "All" selected it is also the list shown.
   const allQuery = useInfiniteQuery({
@@ -292,8 +289,7 @@ export function NotificationsView({
 
   function focusList() {
     const row = rowRefs.current[selectedIndex];
-    if (row) row.focus({ preventScroll: true });
-    else (document.querySelector('[data-grid-focus-fallback="true"]') as HTMLElement | null)?.focus();
+    (row ?? gridRef.current)?.focus({ preventScroll: true });
   }
 
   function handleCategoryKeyDown(event: React.KeyboardEvent, position: number) {
@@ -381,21 +377,24 @@ export function NotificationsView({
             </select>
           ) : null}
         </div>
-        {listQuery.isLoading ? (
-          <LoadingState />
-        ) : items.length === 0 ? (
-          <div className="px-3 py-6 text-center text-sm text-muted-foreground">
-            No notifications.
-          </div>
-        ) : (
-          <div
-            role="grid"
-            aria-label="Notifications"
-            data-primary-grid="true"
-            tabIndex={-1}
-            className="flex min-h-0 flex-1 flex-col outline-none"
-            onKeyDown={handleKeyDown}
-          >
+        <div
+          ref={gridRef}
+          role="grid"
+          aria-label="Notifications"
+          aria-busy={listQuery.isLoading}
+          data-primary-grid="true"
+          tabIndex={-1}
+          className="flex min-h-0 flex-1 flex-col outline-none"
+          onKeyDown={handleKeyDown}
+        >
+          {listQuery.isLoading ? (
+            <LoadingState />
+          ) : items.length === 0 ? (
+            <div className="px-3 py-6 text-center text-sm text-muted-foreground">
+              No notifications.
+            </div>
+          ) : (
+            <>
             <div ref={scrollerRef} className="min-h-0 flex-1 overflow-y-auto [overflow-anchor:none]">
               <div style={{ minHeight: virtualTotalHeight }}>
               {virtualTopPadding > 0 ? <div style={{ height: virtualTopPadding }} /> : null}
@@ -450,8 +449,9 @@ export function NotificationsView({
                 </button>
               </div>
             ) : null}
-          </div>
-        )}
+            </>
+          )}
+        </div>
         <ListStatusBar
           summary={[itemCount(items.length), `${items.filter((record) => !record.isRead).length} unread`]}
         >

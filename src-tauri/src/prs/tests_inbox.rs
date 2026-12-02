@@ -4,7 +4,10 @@ use tempfile::NamedTempFile;
 use super::*;
 use crate::db::{
     AppDatabase, CachedReviewPr, InboxListState, OpenInboxRef, Organization, OrganizationDraft,
+    PrCommentCursor,
 };
+
+mod cursor_scope;
 
 const ME: &str = "me-guid";
 
@@ -90,6 +93,11 @@ fn scan(pr: i64, threads: Vec<GitThread>) -> Vec<ScannedPr> {
     }]
 }
 
+fn seed_inbox_cursor(db: &AppDatabase, pull_request_id: i64) {
+    db.set_inbox_comment_cursor("org1", "repo", pull_request_id, &[(1, 10), (2, 10)].into())
+        .unwrap();
+}
+
 #[test]
 fn mention_tokens_become_readable() {
     assert_eq!(
@@ -133,7 +141,7 @@ fn first_scan_keeps_only_mentions_still_waiting() {
     assert_eq!(update.added, 1);
     assert_eq!(
         db.get_inbox_comment_cursor("org1", "repo", 5).unwrap(),
-        Some(14)
+        PrCommentCursor::Threads([(1, 10), (2, 12), (3, 13), (4, 14)].into())
     );
     let items = db.list_inbox_items(None, InboxListState::Open, 50).unwrap();
     assert_eq!(items.len(), 1);
@@ -146,7 +154,7 @@ fn first_scan_keeps_only_mentions_still_waiting() {
 #[test]
 fn a_new_mention_and_a_new_reply_are_stored_with_their_kind() {
     let (_tf, db, org) = setup();
-    db.set_inbox_comment_cursor("org1", "repo", 5, 10).unwrap();
+    seed_inbox_cursor(&db, 5);
     let threads = vec![
         thread(
             1,
@@ -186,7 +194,7 @@ fn a_new_mention_and_a_new_reply_are_stored_with_their_kind() {
 #[test]
 fn rescanning_does_not_duplicate_items() {
     let (_tf, db, org) = setup();
-    db.set_inbox_comment_cursor("org1", "repo", 5, 10).unwrap();
+    seed_inbox_cursor(&db, 5);
     let threads = || {
         vec![thread(
             1,
@@ -214,8 +222,9 @@ fn rescanning_does_not_duplicate_items() {
 fn inbox_does_not_depend_on_the_notification_cursor() {
     let (_tf, db, org) = setup();
     // The notification pass already consumed this comment.
-    db.set_pr_comment_seen("org1", "repo", 5, 99).unwrap();
-    db.set_inbox_comment_cursor("org1", "repo", 5, 10).unwrap();
+    db.set_pr_comment_seen("org1", "repo", 5, &[(1, 99)].into())
+        .unwrap();
+    seed_inbox_cursor(&db, 5);
     let threads = vec![thread(
         1,
         "active",
@@ -230,7 +239,7 @@ fn inbox_does_not_depend_on_the_notification_cursor() {
 #[test]
 fn a_resolved_thread_closes_its_items() {
     let (_tf, db, org) = setup();
-    db.set_inbox_comment_cursor("org1", "repo", 5, 10).unwrap();
+    seed_inbox_cursor(&db, 5);
     let active = vec![thread(
         1,
         "active",
@@ -309,8 +318,8 @@ fn deleted_threads_and_comments_close_the_item() {
 #[test]
 fn any_new_comment_on_my_own_pr_is_reported_but_not_on_a_review_pr() {
     let (_tf, db, org) = setup();
-    db.set_inbox_comment_cursor("org1", "repo", 5, 10).unwrap();
-    db.set_inbox_comment_cursor("org1", "repo", 6, 10).unwrap();
+    seed_inbox_cursor(&db, 5);
+    seed_inbox_cursor(&db, 6);
     // Someone else opens a new thread; the user is not in it and is not
     // mentioned, so only the user's own PR counts it.
     let threads = || {
@@ -380,7 +389,7 @@ fn thread_location_prefers_the_new_side_and_skips_pr_wide_threads() {
 #[test]
 fn a_new_item_keeps_its_thread_location_and_older_open_items_are_backfilled() {
     let (_tf, db, org) = setup();
-    db.set_inbox_comment_cursor("org1", "repo", 5, 10).unwrap();
+    seed_inbox_cursor(&db, 5);
     // An item stored before v25 recorded locations.
     db.insert_inbox_items(&[crate::db::NewInboxItem {
         organization_id: "org1".into(),

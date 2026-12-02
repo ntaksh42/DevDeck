@@ -93,25 +93,28 @@ impl WorkItemService {
     }
 
     /// Removes the work item link of the given type to the given target
-    /// (issue #390). Looks up the relation's index just before removing so the
-    /// JSON Patch targets the correct entry.
+    /// (issue #390). The index and revision come from the same response.
     pub async fn remove_link(&self, input: RemoveWorkItemLinkInput) -> Result<()> {
         let rel = link_type_to_rel(&input.link_type).ok_or_else(|| {
             AppError::InvalidInput(format!("unknown link type: {}", input.link_type))
         })?;
         let organization = self.resolve_organization(input.organization_id.as_deref())?;
         let client = client_for_organization(&organization, &self.secrets)?;
-        let relations = client
-            .get_work_item_relations(&input.project_id, input.work_item_id)
+        let snapshot = client
+            .get_work_item_relations_snapshot(&input.project_id, input.work_item_id)
             .await?;
-        let index = relations
+        let index = snapshot
+            .relations
             .iter()
             .position(|relation| {
                 relation.rel == rel && related_work_item_id(&relation.url) == Some(input.target_id)
             })
             .ok_or_else(|| AppError::InvalidInput("link not found".to_string()))?;
+        let revision = snapshot.rev.ok_or_else(|| {
+            AppError::InvalidInput("Cannot remove the link without the work item revision.".into())
+        })?;
         client
-            .remove_work_item_relation(&input.project_id, input.work_item_id, index)
+            .remove_work_item_relation(&input.project_id, input.work_item_id, index, revision)
             .await?;
         Ok(())
     }

@@ -72,9 +72,16 @@ test.describe("browser preview", () => {
     await sidebar.getByRole("button", { name: "Search" }).nth(1).click();
     await main.getByPlaceholder("Search work items…").fill("onboarding");
     await main.getByRole("button", { name: "Search" }).click();
-    await expect(main.getByRole("button", { name: "Edit title" })).toContainText(
-      "Validate onboarding with PAT credentials",
-    );
+    const editTitle = main.getByRole("button", { name: "Edit title" });
+    await expect(editTitle).toContainText("Validate onboarding with PAT credentials");
+    await editTitle.focus();
+    await page.keyboard.press("Enter");
+    const titleInput = main.getByRole("textbox", { name: "Edit title" });
+    await expect(titleInput).toBeFocused();
+    await titleInput.fill("Discard this draft");
+    await page.keyboard.press("Escape");
+    await expect(editTitle).toBeFocused();
+    await expect(editTitle).toContainText("Validate onboarding with PAT credentials");
     await expect(main.getByRole("separator", { name: "Resize Preview" })).toBeVisible();
     await expect(
       main.frameLocator('iframe[title="Description"]').getByText("Fetch detail fields from Azure DevOps"),

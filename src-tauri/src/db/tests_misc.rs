@@ -7,6 +7,34 @@ use super::test_support::make_org_draft;
 use super::*;
 
 #[test]
+fn failed_settings_save_rolls_back_earlier_changes() {
+    let conn = Connection::open_in_memory().unwrap();
+    migrate(&conn).unwrap();
+    let original = update_app_settings(
+        &conn,
+        AppSettings {
+            review_result_folder_path: Some("C:/original-reviews".into()),
+            ..AppSettings::default()
+        },
+    )
+    .unwrap();
+    conn.execute_batch(
+        "CREATE TRIGGER reject_last_setting BEFORE INSERT ON app_settings
+         WHEN NEW.key = 'experimental_auto_update_check'
+         BEGIN SELECT RAISE(ABORT, 'simulated settings write failure'); END;",
+    )
+    .unwrap();
+
+    let changed = AppSettings {
+        review_result_folder_path: Some("C:/new-reviews".into()),
+        read_only_validation_mode_enabled: true,
+        ..original.clone()
+    };
+    assert!(update_app_settings(&conn, changed).is_err());
+    assert_eq!(get_app_settings(&conn).unwrap(), original);
+}
+
+#[test]
 fn open_applies_connection_pragmas() {
     let db_file = tempfile::NamedTempFile::new().unwrap();
     let db = AppDatabase::new(db_file.path().to_path_buf());
@@ -57,16 +85,21 @@ fn pr_comment_seen_roundtrips() {
     let conn = Connection::open_in_memory().unwrap();
     migrate(&conn).unwrap();
     upsert_organization(&conn, make_org_draft("org")).unwrap();
-    assert_eq!(get_pr_comment_seen(&conn, "org", "repo", 42).unwrap(), None);
-    set_pr_comment_seen(&conn, "org", "repo", 42, 100).unwrap();
     assert_eq!(
         get_pr_comment_seen(&conn, "org", "repo", 42).unwrap(),
-        Some(100)
+        PrCommentCursor::Unseen
     );
-    set_pr_comment_seen(&conn, "org", "repo", 42, 150).unwrap();
+    let first = [(1, 100)].into();
+    set_pr_comment_seen(&conn, "org", "repo", 42, &first).unwrap();
     assert_eq!(
         get_pr_comment_seen(&conn, "org", "repo", 42).unwrap(),
-        Some(150)
+        PrCommentCursor::Threads(first)
+    );
+    let next = [(1, 150), (2, 1)].into();
+    set_pr_comment_seen(&conn, "org", "repo", 42, &next).unwrap();
+    assert_eq!(
+        get_pr_comment_seen(&conn, "org", "repo", 42).unwrap(),
+        PrCommentCursor::Threads(next)
     );
 }
 

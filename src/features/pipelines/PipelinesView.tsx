@@ -108,9 +108,9 @@ export function PipelinesView() {
   );
   const approvalMutation = useMutation({
     mutationFn: updatePipelineApproval,
-    onSuccess: () => {
+    onSuccess: (_data, target) => {
       void queryClient.invalidateQueries({
-        queryKey: ["pipelineApprovals", selectedOrganizationId, projectId],
+        queryKey: ["pipelineApprovals", target.organizationId, target.projectId],
       });
     },
   });
@@ -211,13 +211,17 @@ export function PipelinesView() {
   useEffect(() => {
     setDefinitionId(null);
     setDetailTarget(null);
+    setQueueNotice(null);
+  }, [selectedOrganizationId]);
+
+  // Drafts belong to the pipeline they were opened for.
+  useEffect(() => {
     setQueueOpen(false);
     setQueueError(null);
     setQueueParams("");
     setQueueParamValues({});
-    setQueueBranch("main");
-    setQueueNotice(null);
-  }, [selectedOrganizationId]);
+    setQueueBranch(null);
+  }, [selectedOrganizationId, projectId, definitionId, setQueueOpen]);
   return (
     <div className="flex min-h-0 flex-1 flex-col gap-2">
       {/* The project / pipeline pickers live in the header next to the
@@ -279,7 +283,7 @@ export function PipelinesView() {
               data-queue-trigger="true"
               onClick={() => {
                 setQueueError(null);
-                setQueueOpen((open) => !open);
+                setQueueOpen(!queueOpen);
               }}
               disabled={!canQueue}
               aria-expanded={queueOpen}

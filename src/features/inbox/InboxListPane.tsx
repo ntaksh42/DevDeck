@@ -99,13 +99,12 @@ export function InboxListPane({
       />
       {error ? (
         <ErrorState message={error} onRetry={onRetry} />
-      ) : isLoading ? (
-        <LoadingState />
       ) : (
         <div
           ref={listRef}
           role="listbox"
           aria-label="Inbox items"
+          aria-busy={isLoading}
           aria-activedescendant={selected ? `inbox-row-${selected.id}` : undefined}
           data-primary-grid="true"
           tabIndex={entries.length > 0 ? -1 : 0}
@@ -117,7 +116,9 @@ export function InboxListPane({
           }}
           className="flex min-h-0 flex-1 flex-col outline-none"
         >
-          {entries.length === 0 ? (
+          {isLoading ? (
+            <LoadingState />
+          ) : entries.length === 0 ? (
             <div className="px-3 py-6 text-center text-sm text-muted-foreground">
               {filterText.trim() || priority !== "all" || activeColumnFilterCount(columnFilters) > 0 ? "No items match the filter." : EMPTY_MESSAGE[tab]}
             </div>

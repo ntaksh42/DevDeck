@@ -49,6 +49,7 @@ export function TitleEditor({
   const [draft, setDraft] = useState(current);
   const inputRef = useRef<HTMLInputElement>(null);
   const buttonRef = useRef<HTMLButtonElement>(null);
+  const restoreFocus = useRef(false);
 
   function open() {
     setDraft(current);
@@ -56,23 +57,24 @@ export function TitleEditor({
   }
 
   function close() {
+    restoreFocus.current = true;
     setEditing(false);
-    buttonRef.current?.focus();
   }
 
   function save() {
     const title = draft.trim();
-    if (!title || title === current.trim() || pending) {
-      close();
-      return;
-    }
-    onSubmit(title);
-    setEditing(false);
-    buttonRef.current?.focus();
+    if (title && title !== current.trim() && !pending) onSubmit(title);
+    close();
   }
 
   useEffect(() => {
-    if (editing) inputRef.current?.select();
+    if (editing) {
+      inputRef.current?.focus();
+      inputRef.current?.select();
+    } else if (restoreFocus.current) {
+      restoreFocus.current = false;
+      buttonRef.current?.focus();
+    }
   }, [editing]);
 
   if (editing) {
@@ -82,7 +84,7 @@ export function TitleEditor({
         value={draft}
         disabled={pending}
         onChange={(event) => setDraft(event.target.value)}
-        onBlur={close}
+        onBlur={() => setEditing(false)}
         onKeyDown={(event) => {
           // Keep title editing keys from reaching the grid navigation handler.
           event.stopPropagation();

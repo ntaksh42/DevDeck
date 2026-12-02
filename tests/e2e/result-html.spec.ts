@@ -2,9 +2,11 @@ import { expect, test } from "@playwright/test";
 
 test("large result HTML has a keyboard path to external opening without an iframe", async ({ page }) => {
   test.setTimeout(60_000);
-  await page.route("**/src/lib/demo/settings.ts", async (route) => {
+  await page.route((url) => url.pathname === "/src/lib/demo/settings.ts", async (route) => {
     const response = await route.fetch();
-    const body = (await response.text()).replaceAll("tooLarge: false", "tooLarge: true");
+    const source = await response.text();
+    expect(source).toContain("tooLarge: false");
+    const body = source.replaceAll("tooLarge: false", "tooLarge: true");
     await route.fulfill({ response, body });
   });
   for (const key of ["Enter", "o"]) {

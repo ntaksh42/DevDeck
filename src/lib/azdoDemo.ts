@@ -78,6 +78,7 @@ import {
   demoCreateWorkItem,
   demoMyWorkItems,
   demoProjectQueries,
+  demoCountWorkItemQuery,
   demoRunWorkItemQuery,
   demoWorkItems,
   demoWorkItemProjects,
@@ -287,9 +288,6 @@ export async function demoInvoke(command: string, args?: unknown): Promise<unkno
         isMe: true,
       };
     }
-    case "set_pull_request_reviewer_required":
-    case "remove_pull_request_reviewer":
-      return null;
     case "update_pull_request": {
       const input = (args as { input?: { action?: string; pullRequestId?: number } } | undefined)
         ?.input;
@@ -333,8 +331,7 @@ export async function demoInvoke(command: string, args?: unknown): Promise<unkno
       return null;
     case "count_work_item_query": {
       const input = (args as { input?: RunWorkItemQueryInput } | undefined)?.input;
-      const snoozed = demoSnoozedKeys("work_item");
-      return demoRunWorkItemQuery(input).filter((item) => !snoozed.has(String(item.id))).length;
+      return demoCountWorkItemQuery(input, demoSnoozedKeys("work_item"));
     }
     case "get_work_item_preview": {
       const input = (args as { input?: GetWorkItemPreviewInput } | undefined)?.input;

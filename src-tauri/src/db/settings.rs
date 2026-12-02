@@ -175,7 +175,8 @@ impl Default for AppSettings {
 impl AppDatabase {
     pub fn get_app_settings(&self) -> Result<AppSettings> {
         let conn = self.open()?;
-        get_app_settings(&conn)
+        let tx = conn.unchecked_transaction()?;
+        get_app_settings(&tx)
     }
 
     pub fn update_app_settings(&self, settings: AppSettings) -> Result<AppSettings> {
@@ -302,6 +303,8 @@ pub fn clamp_auto_agent_interval_minutes(value: i64) -> i64 {
 }
 
 pub(crate) fn update_app_settings(conn: &Connection, settings: AppSettings) -> Result<AppSettings> {
+    let tx = conn.unchecked_transaction()?;
+    let conn = &tx;
     set_setting(
         conn,
         "review_result_folder_path",
@@ -465,5 +468,7 @@ pub(crate) fn update_app_settings(conn: &Connection, settings: AppSettings) -> R
         "experimental_auto_update_check",
         settings.experimental_auto_update_check,
     )?;
-    get_app_settings(conn)
+    let saved = get_app_settings(conn)?;
+    tx.commit()?;
+    Ok(saved)
 }

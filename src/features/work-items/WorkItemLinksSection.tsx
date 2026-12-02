@@ -13,6 +13,11 @@ import { NativeSelect } from "@/components/SearchBar";
 import { isImeComposing } from "@/lib/utils";
 
 export function WorkItemLinksSection({ preview }: { preview: WorkItemPreview }) {
+  const key = JSON.stringify([preview.organizationId, preview.projectId, preview.id]);
+  return <WorkItemLinks key={key} preview={preview} />;
+}
+
+function WorkItemLinks({ preview }: { preview: WorkItemPreview }) {
   const linkQueryClient = useQueryClient();
   const [newLinkType, setNewLinkType] = useState<WorkItemLinkType>("Related");
   const [newLinkTargetId, setNewLinkTargetId] = useState("");
@@ -23,10 +28,11 @@ export function WorkItemLinksSection({ preview }: { preview: WorkItemPreview }) 
   }
 
   const addLinkMutation = useMutation({
-    mutationFn: addWorkItemLink,
-    onSuccess: () => {
+    mutationFn: ({ input }: { input: Parameters<typeof addWorkItemLink>[0]; targetText: string }) =>
+      addWorkItemLink(input),
+    onSuccess: (_result, { targetText }) => {
       setLinkError(null);
-      setNewLinkTargetId("");
+      setNewLinkTargetId((current) => current === targetText ? "" : current);
       invalidatePreview();
     },
     onError: (mutationError) => setLinkError(commandErrorMessage(mutationError)),
@@ -42,17 +48,21 @@ export function WorkItemLinksSection({ preview }: { preview: WorkItemPreview }) 
   const linkMutationPending = addLinkMutation.isPending || removeLinkMutation.isPending;
 
   function submitNewLink() {
+    if (linkMutationPending) return;
     const parsed = parseLinkTargetId(newLinkTargetId, preview.id);
     if ("error" in parsed) {
       setLinkError(parsed.error);
       return;
     }
     addLinkMutation.mutate({
-      organizationId: preview.organizationId,
-      projectId: preview.projectId,
-      workItemId: preview.id,
-      targetId: parsed.targetId,
-      linkType: newLinkType,
+      targetText: newLinkTargetId,
+      input: {
+        organizationId: preview.organizationId,
+        projectId: preview.projectId,
+        workItemId: preview.id,
+        targetId: parsed.targetId,
+        linkType: newLinkType,
+      },
     });
   }
 

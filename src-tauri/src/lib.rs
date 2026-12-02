@@ -51,20 +51,93 @@ use tauri_plugin_global_shortcut::{GlobalShortcutExt, Shortcut, ShortcutState};
 use wiki::WikiService;
 use work_items::WorkItemService;
 
-pub(crate) fn configure_show_window_hotkey(app: &AppHandle, hotkey: Option<&str>) -> Result<()> {
-    let shortcut = parse_show_window_hotkey(hotkey)?;
+pub(crate) fn save_with_show_window_hotkey<T>(
+    app: &AppHandle,
+    previous: Option<&str>,
+    hotkey: Option<&str>,
+    save: impl FnOnce() -> Result<T>,
+) -> Result<T> {
+    let unchanged = previous.map(str::trim) == hotkey.map(str::trim);
+    let shortcut = match parse_show_window_hotkey(hotkey) {
+        Ok(shortcut) => shortcut,
+        Err(error) if unchanged => {
+            tracing::warn!(%error, "could not re-register the show window hotkey");
+            return save();
+        }
+        Err(error) => return Err(error),
+    };
+    let shortcuts = app.global_shortcut();
+    let previous = parse_show_window_hotkey(previous)
+        .ok()
+        .flatten()
+        .filter(|key| shortcuts.is_registered(*key));
+    let map_error =
+        |error: tauri_plugin_global_shortcut::Error| AppError::InvalidInput(error.to_string());
 
-    app.global_shortcut()
-        .unregister_all()
-        .map_err(|error| AppError::InvalidInput(error.to_string()))?;
+    change_hotkey_and_save(
+        previous,
+        shortcut,
+        unchanged,
+        |key| shortcuts.register(key).map_err(map_error),
+        |key| shortcuts.unregister(key).map_err(map_error),
+        save,
+    )
+}
 
-    let Some(shortcut) = shortcut else {
+fn change_hotkey_and_save<T>(
+    previous: Option<Shortcut>,
+    shortcut: Option<Shortcut>,
+    unchanged: bool,
+    mut register: impl FnMut(Shortcut) -> Result<()>,
+    mut unregister: impl FnMut(Shortcut) -> Result<()>,
+    save: impl FnOnce() -> Result<T>,
+) -> Result<T> {
+    match apply_hotkey_change(previous, shortcut, &mut register, &mut unregister) {
+        Err(error) if unchanged => {
+            tracing::warn!(%error, "could not re-register the show window hotkey");
+            return save();
+        }
+        other => other?,
+    }
+    save().inspect_err(|_| {
+        if previous == shortcut {
+            return;
+        }
+        if let Some(key) = shortcut {
+            if let Err(error) = unregister(key) {
+                tracing::warn!(%error, "could not remove the unsaved show window hotkey");
+            }
+        }
+        if let Some(key) = previous {
+            if let Err(error) = register(key) {
+                tracing::warn!(%error, "could not restore the previous show window hotkey");
+            }
+        }
+    })
+}
+
+fn apply_hotkey_change(
+    previous: Option<Shortcut>,
+    shortcut: Option<Shortcut>,
+    mut register: impl FnMut(Shortcut) -> Result<()>,
+    mut unregister: impl FnMut(Shortcut) -> Result<()>,
+) -> Result<()> {
+    if previous == shortcut {
+        return Ok(());
+    }
+    if let Some(shortcut) = shortcut {
+        register(shortcut)?;
+    }
+    let Some(previous) = previous else {
         return Ok(());
     };
-    app.global_shortcut()
-        .register(shortcut)
-        .map_err(|error| AppError::InvalidInput(error.to_string()))?;
-    Ok(())
+    unregister(previous).inspect_err(|_| {
+        if let Some(shortcut) = shortcut {
+            if let Err(error) = unregister(shortcut) {
+                tracing::warn!(%error, "could not roll back the new show window hotkey");
+            }
+        }
+    })
 }
 
 fn parse_show_window_hotkey(hotkey: Option<&str>) -> Result<Option<Shortcut>> {
@@ -137,9 +210,12 @@ pub fn run() {
             // The hotkey is a convenience: registering it fails outside an
             // interactive desktop session (os error 1459), and that must not
             // stop the app from starting.
-            if let Err(e) =
-                configure_show_window_hotkey(app.handle(), settings.show_window_hotkey.as_deref())
-            {
+            if let Err(e) = save_with_show_window_hotkey(
+                app.handle(),
+                None,
+                settings.show_window_hotkey.as_deref(),
+                || Ok(()),
+            ) {
                 eprintln!("DevDeck: show window hotkey is unavailable: {e}");
                 tracing::warn!(error = ?e, "could not register the show window hotkey");
             }
@@ -342,5 +418,75 @@ mod tests {
             .is_some());
         assert!(parse_show_window_hotkey(Some("   ")).unwrap().is_none());
         assert!(parse_show_window_hotkey(Some("not a shortcut")).is_err());
+    }
+
+    #[test]
+    fn rejected_shortcut_keeps_the_old_shortcut_registered() {
+        let old = Shortcut::from_str("Ctrl+Alt+D").unwrap();
+        let unavailable = Shortcut::from_str("Ctrl+Alt+F").unwrap();
+        let mut registered = Some(old);
+        let result = apply_hotkey_change(
+            Some(old),
+            Some(unavailable),
+            |_| Err(AppError::InvalidInput("Shortcut is in use".into())),
+            |key| {
+                assert_eq!(registered, Some(key));
+                registered = None;
+                Ok(())
+            },
+        );
+        assert!(result.is_err());
+        assert_eq!(registered, Some(old));
+    }
+
+    #[test]
+    fn failed_settings_write_restores_the_old_shortcut() {
+        let old = Shortcut::from_str("Ctrl+Alt+D").unwrap();
+        let new = Shortcut::from_str("Ctrl+Alt+F").unwrap();
+        let registered = std::cell::RefCell::new(std::collections::HashSet::from([old.id()]));
+        let save: Result<()> = change_hotkey_and_save(
+            Some(old),
+            Some(new),
+            false,
+            |key| {
+                registered.borrow_mut().insert(key.id());
+                Ok(())
+            },
+            |key| {
+                registered.borrow_mut().remove(&key.id());
+                Ok(())
+            },
+            || Err(AppError::Database("Settings are unavailable".into())),
+        );
+        assert!(save.is_err());
+        assert_eq!(
+            registered.into_inner(),
+            std::collections::HashSet::from([old.id()])
+        );
+    }
+
+    #[test]
+    fn successful_shortcut_change_registers_the_replacement_before_releasing_the_old_key() {
+        let old = Shortcut::from_str("Ctrl+Alt+D").unwrap();
+        let new = Shortcut::from_str("Ctrl+Alt+F").unwrap();
+        let registered = std::cell::RefCell::new(std::collections::HashSet::from([old.id()]));
+        apply_hotkey_change(
+            Some(old),
+            Some(new),
+            |key| {
+                assert!(registered.borrow().contains(&old.id()));
+                registered.borrow_mut().insert(key.id());
+                Ok(())
+            },
+            |key| {
+                registered.borrow_mut().remove(&key.id());
+                Ok(())
+            },
+        )
+        .unwrap();
+        assert_eq!(
+            registered.into_inner(),
+            std::collections::HashSet::from([new.id()])
+        );
     }
 }

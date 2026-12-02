@@ -161,14 +161,14 @@ impl SnoozeService {
         let mut result = SnoozeReconcile::default();
         for row in rows {
             // `live_comment` is the `pr_comment_seen` cursor, which only advances
-            // when comment-reply notifications are processed (requires both
-            // `desktop_notifications_enabled` and `notify_pr_comment_replies`).
+            // when comment-reply notifications are processed (requires
+            // `notify_pr_comment_replies`).
             // With notifications off the cursor stays put, so `new_activity` is
             // always false and the PR revives by deadline only — see the note on
             // `current_baseline`.
             let live_comment = parse_pr_key(&row.item_key).and_then(|(repo, pr_id)| {
                 self.db
-                    .get_pr_comment_seen(org_id, &repo, pr_id)
+                    .get_pr_comment_activity_revision(org_id, &repo, pr_id)
                     .ok()
                     .flatten()
             });
@@ -185,13 +185,12 @@ impl SnoozeService {
     }
 
     /// Captures the current activity marker so a later sync can tell whether the
-    /// item saw new activity while snoozed. For PRs that is the last-seen comment
-    /// id; for work items it is the cached `System.ChangedDate`.
+    /// item saw new activity while snoozed. For PRs that is the revision of the
+    /// observed comments; for work items it is the cached `System.ChangedDate`.
     ///
     /// NOTE (PRs): the marker is the `pr_comment_seen` cursor, which only advances
-    /// while `collect_pr_comment_notifications` runs — i.e. when BOTH
-    /// `desktop_notifications_enabled` and `notify_pr_comment_replies` are on (see
-    /// `sync.rs`). With those off, the cursor never moves, so comment-activity
+    /// while `notify_pr_comment_replies` is enabled (see `sync/org.rs`).
+    /// With comment-reply notifications off, the cursor never moves, so comment-activity
     /// revival cannot trigger; only the deadline revives the item. Decoupling the
     /// snooze activity marker from the notification cursor (so a new comment
     /// revives a PR regardless of notification settings) would require fetching
@@ -208,9 +207,11 @@ impl SnoozeService {
                 let Some((repository_id, pull_request_id)) = parse_pr_key(item_key) else {
                     return Ok(None);
                 };
-                let seen = self
-                    .db
-                    .get_pr_comment_seen(org_id, &repository_id, pull_request_id)?;
+                let seen = self.db.get_pr_comment_activity_revision(
+                    org_id,
+                    &repository_id,
+                    pull_request_id,
+                )?;
                 Ok(seen.map(|id| id.to_string()))
             }
             _ => {
@@ -288,7 +289,7 @@ pub fn snooze_is_active(now: DateTime<Utc>, snooze_until: &str) -> bool {
         .unwrap_or(false)
 }
 
-/// Comment ids are integers; compare numerically rather than as strings so that
+/// Activity revisions are integers; compare numerically rather than as strings so that
 /// e.g. "100" counts as newer than "99".
 pub fn pr_activity_advanced(baseline: Option<&str>, current: Option<i64>) -> bool {
     match (baseline.and_then(|b| b.parse::<i64>().ok()), current) {

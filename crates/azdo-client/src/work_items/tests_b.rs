@@ -157,29 +157,6 @@ async fn add_work_item_relation_patches_relations_add() {
 }
 
 #[tokio::test]
-async fn remove_work_item_relation_patches_relations_remove() {
-    let server = MockServer::start().await;
-    Mock::given(method("PATCH"))
-        .and(path("/project-1/_apis/wit/workItems/10"))
-        .and(body_json(serde_json::json!([
-            { "op": "remove", "path": "/relations/2" }
-        ])))
-        .respond_with(ResponseTemplate::new(200).set_body_json(serde_json::json!({
-            "id": 10,
-            "fields": { "System.Title": "Fix bug" }
-        })))
-        .mount(&server)
-        .await;
-
-    let item = test_client(&server)
-        .await
-        .remove_work_item_relation("project-1", 10, 2)
-        .await
-        .unwrap();
-    assert_eq!(item.id, 10);
-}
-
-#[tokio::test]
 async fn update_work_item_fields_patches_all_fields_in_one_request() {
     let server = MockServer::start().await;
     Mock::given(method("PATCH"))

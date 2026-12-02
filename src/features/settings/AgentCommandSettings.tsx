@@ -1,13 +1,12 @@
 import { type FormEvent, type ReactNode, useEffect, useState } from 'react';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useQuery } from '@tanstack/react-query';
 import { Bot, Loader2 } from 'lucide-react';
 import {
   commandErrorMessage,
   getAppSettings,
-  updateAppSettings,
   type AgentKind,
 } from '@/lib/azdoCommands';
-import { settingsInput } from './settingsHelpers';
+import { useSaveAppSettings } from './useSaveAppSettings';
 import {
   AUTO_AGENT_MAX_PER_SYNC_MAX,
   AUTO_AGENT_MAX_PER_SYNC_MIN,
@@ -49,7 +48,6 @@ function Help({ summary, children }: { summary: ReactNode; children: ReactNode }
 }
 
 export function AgentCommandSettings() {
-  const queryClient = useQueryClient();
   const settingsQuery = useQuery({
     queryKey: ["appSettings"],
     queryFn: getAppSettings,
@@ -125,30 +123,25 @@ export function AgentCommandSettings() {
     settingsQuery.data?.codexModelChoices,
   ]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const mutation = useMutation({
-    mutationFn: updateAppSettings,
-    onSuccess: (settings) => queryClient.setQueryData(["appSettings"], settings),
-  });
+  const mutation = useSaveAppSettings();
 
   function onSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    mutation.mutate(
-      settingsInput(settingsQuery.data, {
-        agentCommand: command,
-        codexCommand,
-        defaultAgent: defaultAgent === "codex" ? "codex" : null,
-        agentAutoPostEnabled: autoPost,
-        agentWorkspacePath: workspace,
-        inboxInsightEnabled: insightEnabled,
-        inboxInsightModel: insightModel,
-        inboxInsightMaxPerSync: insightMax,
-        autoAgentEnabled: autoAgent,
-        autoAgentMaxPerSync: autoAgentMax,
-        autoAgentIntervalMinutes: autoAgentInterval,
-        autoAgentPipelinesEnabled: autoPipelines,
-        ...models,
-      }),
-    );
+    mutation.mutate({
+      agentCommand: command,
+      codexCommand,
+      defaultAgent: defaultAgent === "codex" ? "codex" : null,
+      agentAutoPostEnabled: autoPost,
+      agentWorkspacePath: workspace,
+      inboxInsightEnabled: insightEnabled,
+      inboxInsightModel: insightModel,
+      inboxInsightMaxPerSync: insightMax,
+      autoAgentEnabled: autoAgent,
+      autoAgentMaxPerSync: autoAgentMax,
+      autoAgentIntervalMinutes: autoAgentInterval,
+      autoAgentPipelinesEnabled: autoPipelines,
+      ...models,
+    });
   }
 
   return (

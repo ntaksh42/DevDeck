@@ -13,7 +13,7 @@ use wiremock::{Mock, MockServer, ResponseTemplate};
 
 use super::sync::do_sync_prs;
 use crate::db::{AppDatabase, CachedPr, CachedReviewPr, OrganizationDraft, PrReviewerCount};
-use crate::sync::SyncBudget;
+use crate::sync::{PrSyncMode, SyncBudget};
 
 fn pr_json(id: i64) -> serde_json::Value {
     json!({
@@ -55,13 +55,13 @@ fn review_row(org_id: &str, id: i64) -> CachedReviewPr {
     }
 }
 
-fn new_db(user: Option<&str>) -> (AppDatabase, String, tempfile::NamedTempFile) {
+fn new_db(org_id: &str, user: Option<&str>) -> (AppDatabase, String, tempfile::NamedTempFile) {
     let db_file = tempfile::NamedTempFile::new().unwrap();
     let db = AppDatabase::new(db_file.path().to_path_buf());
     db.initialize().unwrap();
     let org = db
         .upsert_organization(OrganizationDraft {
-            id: "contoso".to_string(),
+            id: org_id.to_string(),
             name: "contoso".to_string(),
             display_name: None,
             base_url: "https://dev.azure.com/contoso".to_string(),
@@ -102,7 +102,7 @@ async fn unresolved_group_reviews_drop_prs_missing_from_the_complete_active_list
         .mount(&server)
         .await;
 
-    let (db, org_id, _file) = new_db(Some("me"));
+    let (db, org_id, _file) = new_db("contoso", Some("me"));
     // 1 is still active (maybe a group review); 2 was completed upstream.
     db.replace_review_pull_requests(&org_id, &[review_row(&org_id, 1), review_row(&org_id, 2)])
         .unwrap();
@@ -114,7 +114,7 @@ async fn unresolved_group_reviews_drop_prs_missing_from_the_complete_active_list
         .with_base_url(base_url);
     let projects = client.list_projects().await.unwrap();
     let budget: SyncBudget = Arc::new(Semaphore::new(8));
-    let result = do_sync_prs(&db, &client, &org, &projects, &budget, true)
+    let result = do_sync_prs(&db, &client, &org, &projects, &budget, PrSyncMode::Refresh)
         .await
         .unwrap();
 
@@ -131,7 +131,7 @@ async fn unresolved_group_reviews_drop_prs_missing_from_the_complete_active_list
 
 #[test]
 fn a_closed_pr_leaves_every_cached_grid() {
-    let (db, org_id, _file) = new_db(Some("me"));
+    let (db, org_id, _file) = new_db("contoso", Some("me"));
     let pr = |id: i64| CachedPr {
         org_id: org_id.clone(),
         project_id: "project-1".to_string(),
@@ -185,4 +185,69 @@ fn a_closed_pr_leaves_every_cached_grid() {
         .map(|pr| pr.pull_request_id)
         .collect();
     assert_eq!(reviews, [1]);
+}
+
+#[tokio::test]
+async fn rebuilding_capped_active_prs_preserves_reviews_when_group_query_fails() {
+    let server = MockServer::start().await;
+    for (key, value, identities) in [
+        (
+            "identityIds",
+            "me",
+            json!([{ "id": "me", "memberOf": ["team-descriptor"] }]),
+        ),
+        ("descriptors", "team-descriptor", json!([{ "id": "team" }])),
+    ] {
+        Mock::given(method("GET"))
+            .and(path("/_apis/identities"))
+            .and(query_param(key, value))
+            .respond_with(ResponseTemplate::new(200).set_body_json(json!({ "value": identities })))
+            .mount(&server)
+            .await;
+    }
+    let list_path = "/project-1/_apis/git/pullrequests";
+    Mock::given(method("GET"))
+        .and(path(list_path))
+        .and(query_param("searchCriteria.reviewerId", "team"))
+        .respond_with(ResponseTemplate::new(403))
+        .expect(1)
+        .mount(&server)
+        .await;
+    for criterion in ["searchCriteria.reviewerId", "searchCriteria.creatorId"] {
+        Mock::given(method("GET"))
+            .and(path(list_path))
+            .and(query_param(criterion, "me"))
+            .respond_with(ResponseTemplate::new(200).set_body_json(json!({ "value": [] })))
+            .mount(&server)
+            .await;
+    }
+    let prs: Vec<_> = (1..=i64::from(super::util::PROJECT_PR_SYNC_TOP))
+        .map(pr_json)
+        .collect();
+    Mock::given(method("GET"))
+        .and(path(list_path))
+        .respond_with(ResponseTemplate::new(200).set_body_json(json!({ "value": prs })))
+        .mount(&server)
+        .await;
+
+    let (db, org_id, _file) = new_db("contoso-rebuild-reviews", Some("me"));
+    db.replace_review_pull_requests(&org_id, &[review_row(&org_id, 999_999)])
+        .unwrap();
+    let org = db.resolve_organization(Some(&org_id)).unwrap();
+    let client = AdoClient::new("contoso", Arc::new(PatProvider::new("test-pat")))
+        .unwrap()
+        .with_base_url(Url::parse(&format!("{}/", server.uri())).unwrap());
+    let projects = [azdo_client::TeamProject {
+        id: "project-1".into(),
+        name: "Platform".into(),
+    }];
+    let budget: SyncBudget = Arc::new(Semaphore::new(8));
+    let result = do_sync_prs(&db, &client, &org, &projects, &budget, PrSyncMode::Rebuild)
+        .await
+        .unwrap();
+
+    assert!(result.warning.unwrap().contains("whose query failed"));
+    let reviews = db.list_review_pull_requests(&org_id).unwrap();
+    assert_eq!(reviews.len(), 1);
+    assert_eq!(reviews[0].pull_request_id, 999_999);
 }

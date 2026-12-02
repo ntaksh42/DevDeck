@@ -28,7 +28,11 @@ pub async fn get_pull_request_review(
     input: PrLocator,
     state: State<'_, AppState>,
 ) -> Result<PullRequestReview> {
-    state.provider().await?.get_pull_request_review(input).await
+    state
+        .provider_for_organization(input.organization_id.as_deref())
+        .await?
+        .get_pull_request_review(input)
+        .await
 }
 
 #[tauri::command]
@@ -51,7 +55,7 @@ pub async fn get_pull_request_file_diff(
     state: State<'_, AppState>,
 ) -> Result<PrFileDiff> {
     state
-        .provider()
+        .provider_for_organization(input.pr.organization_id.as_deref())
         .await?
         .get_pull_request_file_diff(input)
         .await
@@ -77,7 +81,7 @@ pub async fn list_pull_request_work_items(
     state: State<'_, AppState>,
 ) -> Result<Vec<i64>> {
     state
-        .provider()
+        .provider_for_organization(input.organization_id.as_deref())
         .await?
         .list_pull_request_work_items(input)
         .await
@@ -91,7 +95,7 @@ pub async fn post_pull_request_comment(
 ) -> Result<PrThread> {
     ensure_write_enabled(&state).await?;
     state
-        .provider()
+        .provider_for_organization(input.pr.organization_id.as_deref())
         .await?
         .post_pull_request_comment(input)
         .await
@@ -105,7 +109,7 @@ pub async fn set_pull_request_thread_status(
 ) -> Result<PrThread> {
     ensure_write_enabled(&state).await?;
     state
-        .provider()
+        .provider_for_organization(input.pr.organization_id.as_deref())
         .await?
         .set_pull_request_thread_status(input)
         .await
@@ -252,7 +256,7 @@ pub async fn search_pull_request_mentions(
     state: State<'_, AppState>,
 ) -> Result<Vec<MentionCandidate>> {
     state
-        .provider()
+        .provider_for_organization(input.organization_id.as_deref())
         .await?
         .search_pull_request_mentions(input)
         .await

@@ -1,16 +1,14 @@
 import { type FormEvent, type KeyboardEvent as ReactKeyboardEvent, useEffect, useState } from 'react';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useQuery } from '@tanstack/react-query';
 import { Keyboard, Loader2 } from 'lucide-react';
 import {
   commandErrorMessage,
   getAppSettings,
-  updateAppSettings,
 } from '@/lib/azdoCommands';
-import { settingsInput } from './settingsHelpers';
+import { useSaveAppSettings } from './useSaveAppSettings';
 import { SettingsRow } from './SettingsRow';
 
 export function ShowWindowHotkeySettings() {
-  const queryClient = useQueryClient();
   const settingsQuery = useQuery({
     queryKey: ["appSettings"],
     queryFn: getAppSettings,
@@ -22,16 +20,11 @@ export function ShowWindowHotkeySettings() {
     setHotkey(settingsQuery.data?.showWindowHotkey ?? "");
   }, [settingsQuery.data?.showWindowHotkey]);
 
-  const mutation = useMutation({
-    mutationFn: updateAppSettings,
-    onSuccess: (settings) => {
-      queryClient.setQueryData(["appSettings"], settings);
-    },
-  });
+  const mutation = useSaveAppSettings();
 
   function onSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    mutation.mutate(settingsInput(settingsQuery.data, { showWindowHotkey: hotkey }));
+    mutation.mutate({ showWindowHotkey: hotkey });
   }
 
   function handleHotkeyKeyDown(event: ReactKeyboardEvent<HTMLInputElement>) {

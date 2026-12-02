@@ -1,31 +1,24 @@
 import { type ChangeEvent } from 'react';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useQuery } from '@tanstack/react-query';
 import {
   commandErrorMessage,
   getAppSettings,
-  updateAppSettings,
   DEFAULT_REVIEW_STALE_THRESHOLD_DAYS,
   DEFAULT_WORK_ITEM_STALE_THRESHOLD_DAYS,
   REVIEW_STALE_THRESHOLD_DAY_OPTIONS,
   WORK_ITEM_STALE_THRESHOLD_DAY_OPTIONS,
 } from '@/lib/azdoCommands';
-import { settingsInput } from './settingsHelpers';
+import { useSaveAppSettings } from './useSaveAppSettings';
 import { SettingsRow } from './SettingsRow';
 
 export function ReviewStaleThresholdSettings() {
-  const queryClient = useQueryClient();
   const settingsQuery = useQuery({
     queryKey: ["appSettings"],
     queryFn: getAppSettings,
     staleTime: 5 * 60_000,
   });
 
-  const mutation = useMutation({
-    mutationFn: updateAppSettings,
-    onSuccess: (settings) => {
-      queryClient.setQueryData(["appSettings"], settings);
-    },
-  });
+  const mutation = useSaveAppSettings();
 
   const value =
     settingsQuery.data?.reviewStaleThresholdDays ??
@@ -33,9 +26,7 @@ export function ReviewStaleThresholdSettings() {
 
   function onChange(event: ChangeEvent<HTMLSelectElement>) {
     const days = Number(event.target.value);
-    mutation.mutate(
-      settingsInput(settingsQuery.data, { reviewStaleThresholdDays: days }),
-    );
+    mutation.mutate({ reviewStaleThresholdDays: days });
   }
 
   return (
@@ -83,19 +74,13 @@ export function ReviewStaleThresholdSettings() {
 }
 
 export function WorkItemStaleThresholdSettings() {
-  const queryClient = useQueryClient();
   const settingsQuery = useQuery({
     queryKey: ["appSettings"],
     queryFn: getAppSettings,
     staleTime: 5 * 60_000,
   });
 
-  const mutation = useMutation({
-    mutationFn: updateAppSettings,
-    onSuccess: (settings) => {
-      queryClient.setQueryData(["appSettings"], settings);
-    },
-  });
+  const mutation = useSaveAppSettings();
 
   const value =
     settingsQuery.data?.workItemStaleThresholdDays ??
@@ -103,9 +88,7 @@ export function WorkItemStaleThresholdSettings() {
 
   function onChange(event: ChangeEvent<HTMLSelectElement>) {
     const days = Number(event.target.value);
-    mutation.mutate(
-      settingsInput(settingsQuery.data, { workItemStaleThresholdDays: days }),
-    );
+    mutation.mutate({ workItemStaleThresholdDays: days });
   }
 
   return (

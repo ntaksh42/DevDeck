@@ -58,7 +58,7 @@ export function InboxView() {
   const [filterAnchorRect, setFilterAnchorRect] = useState<DOMRect | null>(null);
   const filterButtonRef = useRef<HTMLElement | null>(null);
   const [selectedIndex, setSelectedIndex] = useState(0);
-  const [snoozeAnchor, setSnoozeAnchor] = useState<DOMRect | null>(null);
+  const [timeMenu, setTimeMenu] = useState<{ kind: "snooze" | "reminder"; entryId: number; rect: DOMRect } | null>(null);
   const [activateRequest, setActivateRequest] = useState<{ id: string; key: number }>();
   // D: the description / work item body in the preview's Context, collapsed per item.
   const [contextExpanded, setContextExpanded] = useState(false);
@@ -109,6 +109,7 @@ export function InboxView() {
 
   const detail = useInboxDetail(selected);
   const reminder = useInboxReminder(selected);
+  const openingReminder = timeMenu?.kind === "reminder";
   // The Agent panel follows the selected entry's pull request / work item.
   usePublishAgentSubject(selected ? inboxAgentSubject(selected) : null);
   usePublishAgentListScope(inboxAgentList(entries, tab, filterText));
@@ -121,6 +122,7 @@ export function InboxView() {
     if (selected) activatePanel("conversation");
     setContextExpanded(false);
     setDraft(undefined);
+    setTimeMenu(null);
   }, [selected?.id]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const mentionSearch = useMemo(
@@ -257,13 +259,13 @@ export function InboxView() {
   function openSnoozeMenu() {
     if (!selected || tab !== "open") return;
     const rect = selectedRowRect();
-    if (rect) setSnoozeAnchor(rect);
+    if (rect) setTimeMenu({ kind: "snooze", entryId: selected.id, rect });
   }
 
   function openReminderMenu() {
     if (!selected) return;
     const rect = selectedRowRect();
-    if (rect) reminder.open(rect);
+    if (rect) setTimeMenu({ kind: "reminder", entryId: selected.id, rect });
   }
 
   function openColumnFilter(column: InboxFilterColumn, anchorEl: HTMLButtonElement) {
@@ -361,6 +363,7 @@ export function InboxView() {
           error={error ? commandErrorMessage(error) : null}
           onRetry={refetch}
           onSelect={(target) => {
+            selectedIdRef.current = entries[target]?.id ?? null;
             setSelectedIndex(target);
             focusRow(target);
           }}
@@ -413,7 +416,7 @@ export function InboxView() {
               onResolveAndDone={() => void toggleThreadStatus()}
               onDone={() => selected && changeState(selected, "done")}
               onReopen={() => selected && changeState(selected, "open")}
-              onSnooze={(anchor) => setSnoozeAnchor(anchor)}
+              onSnooze={(rect) => selected && setTimeMenu({ kind: "snooze", entryId: selected.id, rect })}
               onWake={() => selected && changeState(selected, "open")}
               onOpenLink={openLink}
               contextExpanded={contextExpanded}
@@ -467,30 +470,29 @@ export function InboxView() {
         />
       ) : null}
 
-      {reminder.anchor && selected ? (
+      {timeMenu && selected?.id === timeMenu.entryId ? (
         <SnoozeMenu
-          anchorRect={reminder.anchor}
-          title="Remind if no reply by"
-          note="Cleared when someone comments on this conversation (seen at the next sync). Nothing is posted."
-          confirmLabel="Remind at selected time"
+          anchorRect={timeMenu.rect}
+          title={openingReminder ? "Remind if no reply by" : undefined}
+          note={openingReminder ? "Cleared when someone comments on this conversation (seen at the next sync). Nothing is posted." : undefined}
+          confirmLabel={openingReminder ? "Remind at selected time" : undefined}
           extraAction={
-            reminder.existing
-              ? { label: "Cancel the reminder", onSelect: () => reminder.cancel(reminder.existing!) }
+            openingReminder && reminder.existing
+              ? {
+                  label: "Cancel the reminder",
+                  onSelect: () => {
+                    setTimeMenu(null);
+                    reminder.cancel(reminder.existing!);
+                  },
+                }
               : undefined
           }
-          onSnooze={(dueAt) => reminder.set(selected, dueAt)}
-          onClose={reminder.close}
-        />
-      ) : null}
-
-      {snoozeAnchor && selected ? (
-        <SnoozeMenu
-          anchorRect={snoozeAnchor}
           onSnooze={(until) => {
-            changeMarkedOrSelected(selected, "snoozed", until);
-            setSnoozeAnchor(null);
+            setTimeMenu(null);
+            if (openingReminder) reminder.set(selected, until);
+            else changeMarkedOrSelected(selected, "snoozed", until);
           }}
-          onClose={() => setSnoozeAnchor(null)}
+          onClose={() => setTimeMenu(null)}
         />
       ) : null}
     </div>
