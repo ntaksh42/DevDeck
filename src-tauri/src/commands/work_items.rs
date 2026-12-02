@@ -34,7 +34,11 @@ pub async fn list_my_work_items(
     input: ListMyWorkItemsInput,
     state: State<'_, AppState>,
 ) -> Result<Vec<WorkItemSummary>> {
-    state.provider().await?.list_my_work_items(input).await
+    state
+        .provider_for_organization(input.organization_id.as_deref())
+        .await?
+        .list_my_work_items(input)
+        .await
 }
 
 #[tauri::command]
