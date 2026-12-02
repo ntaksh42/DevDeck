@@ -288,8 +288,10 @@ export function useWorkItemPickerState({
     setStatePickerOpen(false);
     setReasonEditorOpen(false);
     setPriorityPickerOpen(false);
+    setAreaPickerOpen(false);
+    setIterationPickerOpen(false);
     setCustomFieldEditor(null);
-  }, [selectedItem?.id]);
+  }, [selectedItem?.organizationId, selectedItem?.projectId, selectedItem?.id]);
 
   useEffect(() => {
     if (!openAssigneeRequest || handledOpenAssigneeRequest.current === openAssigneeRequest) return;

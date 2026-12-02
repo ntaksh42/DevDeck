@@ -268,9 +268,12 @@ export function ClassificationPicker({
   const triggerRef = useRef<HTMLButtonElement>(null);
   const wasOpenRef = useRef(false);
   useEffect(() => {
-    if (wasOpenRef.current && !open) triggerRef.current?.focus();
+    const active = document.activeElement;
+    if (wasOpenRef.current && !open && (active === document.body || pickerRef.current?.contains(active))) {
+      triggerRef.current?.focus();
+    }
     wasOpenRef.current = open;
-  }, [open]);
+  }, [open, pickerRef]);
 
   // The current value is the full backslash path that always starts with the
   // project name. Drop that redundant root and join the rest with " › " so the
