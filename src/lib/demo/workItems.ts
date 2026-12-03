@@ -9,6 +9,7 @@ import type {
 import {
   applyWorkItemScenario,
 } from "@/lib/azdoDemoHarness";
+import { DEMO_BULK_QUERY_MARKER, demoBulkBugs, demoBulkFieldValue } from "@/lib/demo/workItemsBulk";
 
 
 // Demo seed rows omit the derived `extraFields`/`depth` and treat `tags` as
@@ -328,12 +329,29 @@ export function demoProjectQueries(): ProjectQueryOption[] {
         "ORDER BY [System.ChangedDate] DESC",
       ].join("\n"),
     },
+    {
+      id: "demo-query-insights-bugs",
+      name: "Bugs by rank (Insights demo)",
+      folderPath: "Shared Queries",
+      isPublic: true,
+      wiql: [
+        "SELECT [System.Id]",
+        "FROM WorkItems",
+        "WHERE [System.WorkItemType] = 'Bug'",
+        "AND [Custom.BugRank] <> ''",
+        "ORDER BY [System.ChangedDate] DESC",
+      ].join("\n"),
+    },
   ];
 }
 
 export function demoRunWorkItemQuery(input?: RunWorkItemQueryInput): WorkItemSummary[] {
   const wiql = input?.wiql.toLowerCase() ?? "";
   let results = demoWorkItems({ projectIds: input?.projectId ? [input.projectId] : undefined });
+  if (wiql.includes(DEMO_BULK_QUERY_MARKER)) {
+    // Opt-in fake data set for the Insights layout; plain queries stay small.
+    results = demoBulkBugs().filter((item) => !input?.projectId || item.projectId === input.projectId);
+  }
 
   const stateMatch = /\[system\.state\]\s*=\s*'([^']+)'/.exec(wiql);
   if (stateMatch) {
@@ -377,6 +395,8 @@ export function demoCountWorkItemQuery(
 }
 
 function demoExtraFieldValue(referenceName: string, item: WorkItemSummary): string | null {
+  const bulk = demoBulkFieldValue(item.id, referenceName);
+  if (bulk !== undefined) return bulk;
   const lower = referenceName.toLowerCase();
   if (lower.endsWith(".priority")) return String((item.id % 4) + 1);
   if (lower.endsWith(".storypoints")) return String((item.id % 8) + 1);
