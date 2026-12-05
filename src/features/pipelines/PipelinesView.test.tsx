@@ -333,6 +333,8 @@ describe("PipelinesView queue popover keyboard flow", () => {
     fireEvent.pointerDown(await screen.findByRole("option", { name: "CI" }));
     const queueRunButton = screen.getByRole("button", { name: "Queue run" });
     await waitFor(() => expect((queueRunButton as HTMLButtonElement).disabled).toBe(false));
+    // A real click focuses the button; picking the pipeline focused its board row.
+    queueRunButton.focus();
     fireEvent.click(queueRunButton);
     const dialog = await screen.findByRole("dialog", { name: /Queue CI/ });
     return { dialog, queueRunButton };

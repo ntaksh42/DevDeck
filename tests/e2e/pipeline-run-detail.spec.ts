@@ -118,20 +118,20 @@ test("queues a run from the keyboard: pick a pipeline, Esc cancels, Ctrl+Enter q
   await openPipelines(page);
   const picker = page.getByRole("combobox", { name: "Pipeline", exact: true });
   const queueRun = page.getByRole("button", { name: "Queue run" });
-  await expect(queueRun).toBeDisabled();
 
   // The picker stays disabled while the pipeline definitions load; focusing a
-  // disabled input is a silent no-op, so wait for it or ArrowDown goes nowhere.
+  // disabled input is a silent no-op, so wait for it or typing goes nowhere.
   await expect(picker).toBeEnabled();
   await picker.focus();
   await expect(picker).toBeFocused();
   await page.keyboard.press("ArrowDown");
   await expect(page.getByRole("listbox", { name: "Pipeline" })).toBeVisible();
-  await page.keyboard.press("ArrowDown");
-  await page.keyboard.press("ArrowDown");
+  await page.keyboard.type("Nightly");
   await page.keyboard.press("Enter");
   await expect(picker).toHaveValue("Nightly");
-  await expect(queueRun).toBeEnabled();
+  // Picking a pipeline focuses its row, which Queue run then targets.
+  await expect(page.locator("[data-board-header]").filter({ hasText: "Nightly" })).toBeFocused();
+  await expect(queueRun).toHaveAttribute("aria-description", "Nightly");
 
   await queueRun.focus();
   await page.keyboard.press("Enter");
@@ -177,7 +177,7 @@ test("keeps Branch focused and queues typed text with Azure Repos suggestions", 
   const pipeline = page.getByRole("combobox", { name: "Pipeline", exact: true });
   await expect(pipeline).toBeEnabled();
   await pipeline.press("ArrowDown");
-  await pipeline.press("ArrowDown");
+  await pipeline.pressSequentially("CI");
   await pipeline.press("Enter");
   await expect(pipeline).toHaveValue("CI");
   await page.getByRole("button", { name: "Queue run" }).press("Enter");
