@@ -205,6 +205,8 @@ export function HelpDialog({ onClose, section: targetSection }: { onClose: () =>
           <p {...sectionProps("pipelines")}>Pipelines</p>
           <div className={row}><span>Move between watched pipelines</span><kbd className={kbd}>J/K ↑ ↓ Home End</kbd></div>
           <div className={row}><span>Expand / collapse runs · unwatch</span><kbd className={kbd}>Enter · Delete</kbd></div>
+          <div className={row}><span>Queue run / watch / definition of the focused pipeline</span><kbd className={kbd}>Q · W · D</kbd></div>
+          <div className={row}><span>Reorder (switches the sort to Manual)</span><kbd className={kbd}>Alt+↑ ↓</kbd></div>
           <div className={row}><span>Move run row</span><kbd className={kbd}>J/K ↑ ↓ Home End</kbd></div>
           <div className={row}><span>Open run preview</span><kbd className={kbd}>Enter</kbd></div>
           <div className={row}><span>Open run in browser</span><kbd className={kbd}>Ctrl+Enter</kbd></div>

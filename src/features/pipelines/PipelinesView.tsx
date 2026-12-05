@@ -21,7 +21,9 @@ import { PipelineDefinitionPanel } from "./PipelineDefinitionPanel";
 import { PipelineFilterBar } from "./PipelineFilterBar";
 import { PipelineQueuePopover } from "./PipelineQueuePopover";
 import { PipelineRunDetailPanel } from "./PipelineRunDetailPanel";
-import { PipelineSubscriptionsBoard } from "./PipelineSubscriptionsBoard";
+import { type BoardTarget, PipelineSubscriptionsBoard } from "./PipelineSubscriptionsBoard";
+import { type PipelinePreviewTab, PipelinePreviewTabs } from "./PipelinePreviewTabs";
+import type { RunSelection } from "./PipelineRunsGrid";
 import { PipelineWatchSuggestions } from "./PipelineWatchSuggestions";
 import {
   addSubscription,
@@ -31,6 +33,7 @@ import {
   type PipelineSubscription,
   removeSubscription,
   savePipelineSubscriptions,
+  subscriptionKey,
 } from "./pipelineSubscriptionsStorage";
 import { useQueueRunForm } from "./useQueueRunForm";
 
@@ -44,18 +47,16 @@ const PIPELINE_PREVIEW_WIDTH_STORAGE_KEY = "azdodeck:layout:pipelinePreviewWidth
 export function PipelinesView() {
   const selectedOrganizationId = useActiveOrganizationId();
   const [projectId, setProjectId] = useState("");
-  const [definitionId, setDefinitionId] = useState<number | null>(null);
-  // Run shown in the detail panel, chosen from a watched pipeline's history
-  // (possibly in another project).
-  const [detailTarget, setDetailTarget] = useState<{
-    organizationId: string;
-    projectId: string;
-    definitionId: number;
-    buildId: number;
-  } | null>(null);
-  // Run previewed while nothing is selected (reported by the board), so the
-  // preview is never blank when the list has runs.
-  const [defaultTarget, setDefaultTarget] = useState<NonNullable<typeof detailTarget> | null>(null);
+  // Run shown in the detail panel, chosen from a pipeline's run history
+  // (possibly in another project). Focusing a pipeline clears it so the
+  // preview follows that pipeline's latest run again.
+  const [detailTarget, setDetailTarget] = useState<RunSelection | null>(null);
+  // The pipeline Queue run / Watch / Definition act on: the one focused on the board.
+  const [target, setTarget] = useState<BoardTarget | null>(null);
+  // A pipeline picked in the header that is not watched, shown first on the board.
+  const [tempSub, setTempSub] = useState<PipelineSubscription | null>(null);
+  const [focusRequest, setFocusRequest] = useState<{ key: string; nonce: number } | null>(null);
+  const [previewTab, setPreviewTab] = useState<PipelinePreviewTab>("run");
   const [subscriptions, setSubscriptions] = useState<PipelineSubscription[]>(() =>
     loadPipelineSubscriptions(),
   );
@@ -63,6 +64,7 @@ export function PipelinesView() {
   const [filters, setFilters] = useState<PipelineRunFilters>(NO_RUN_FILTERS);
   const [approvalsOpen, setApprovalsOpen] = useState(false);
   const queueButtonRef = useRef<HTMLButtonElement | null>(null);
+  const queueOpenerRef = useRef<HTMLElement | null>(null);
   const queueWasOpenRef = useRef(false);
   const previewToolbar = usePreviewToolbarSlot();
   const boardToolbar = usePreviewToolbarSlot();
@@ -75,13 +77,11 @@ export function PipelinesView() {
   const projectOptions = projectsQuery.data ?? [];
 
   // Auto-select a valid project for the active connection so the view loads
-  // runs without manual setup and never queries a previous connection's id.
+  // definitions without manual setup and never queries a previous connection's id.
   useEffect(() => {
     if (projectOptions.length === 0) return;
     if (!projectOptions.some((project) => project.id === projectId)) {
       setProjectId(projectOptions[0].id);
-      setDefinitionId(null);
-      setDetailTarget(null);
     }
   }, [projectId, projectOptions]);
 
@@ -108,9 +108,9 @@ export function PipelinesView() {
   );
   const approvalMutation = useMutation({
     mutationFn: updatePipelineApproval,
-    onSuccess: (_data, target) => {
+    onSuccess: (_data, approvalTarget) => {
       void queryClient.invalidateQueries({
-        queryKey: ["pipelineApprovals", target.organizationId, target.projectId],
+        queryKey: ["pipelineApprovals", approvalTarget.organizationId, approvalTarget.projectId],
       });
     },
   });
@@ -122,49 +122,42 @@ export function PipelinesView() {
     ? (approvalMutation.variables?.approvalId ?? null)
     : null;
 
-  const selectedDefinition =
-    definitionId != null
-      ? definitionOptions.find((definition) => definition.id === definitionId)
-      : undefined;
   const projectSelectOptions = useMemo(
     () => projectOptions.map((project) => ({ value: project.id, label: project.name })),
     [projectOptions],
   );
   const definitionSelectOptions = useMemo(
-    () => [
-      { value: "", label: "All pipelines" },
-      ...definitionOptions.map((definition) => ({
-        value: String(definition.id),
-        label: definition.name,
-      })),
-    ],
+    () =>
+      definitionOptions.map((definition) => ({ value: String(definition.id), label: definition.name })),
     [definitionOptions],
   );
 
-  const previewTarget = detailTarget ?? defaultTarget;
-
-  const canSubscribe = definitionId != null && !!selectedProject && !!selectedDefinition;
-  const selectedIsSubscribed =
-    definitionId != null &&
-    isSubscribed(subscriptions, selectedOrganizationId, projectId, definitionId);
+  const targetSub = target?.sub ?? null;
+  const targetIsWatched =
+    !!targetSub &&
+    isSubscribed(subscriptions, targetSub.organizationId, targetSub.projectId, targetSub.definitionId);
+  const focusedLatest = target?.latest;
+  const previewTarget: RunSelection | null =
+    detailTarget ??
+    (focusedLatest && targetSub
+      ? {
+          organizationId: focusedLatest.organizationId,
+          projectId: focusedLatest.projectId,
+          definitionId: targetSub.definitionId,
+          buildId: focusedLatest.buildId,
+        }
+      : null);
 
   function persistSubscriptions(next: PipelineSubscription[]) {
     setSubscriptions(next);
     savePipelineSubscriptions(next);
   }
 
-  // Adds candidates in order; a full watch list stops the batch with a toast.
-  function addWatches(candidates: { id: number; name: string }[]) {
-    if (!selectedProject) return;
+  // Adds pipelines in order; a full watch list stops the batch with a toast.
+  function addWatches(candidates: PipelineSubscription[]) {
     let next = subscriptions;
     for (const candidate of candidates) {
-      const result = addSubscription(next, {
-        organizationId: selectedOrganizationId,
-        projectId,
-        projectName: selectedProject.name,
-        definitionId: candidate.id,
-        definitionName: candidate.name,
-      });
+      const result = addSubscription(next, candidate);
       if (result.status === "limit") {
         setWatchToast(`Watch limit reached (${MAX_SUBSCRIPTIONS}). Remove one to add another.`);
         window.setTimeout(() => setWatchToast(null), 3000);
@@ -175,53 +168,102 @@ export function PipelinesView() {
     if (next !== subscriptions) persistSubscriptions(next);
   }
 
-  function handleSubscribe() {
-    if (!canSubscribe || definitionId == null || !selectedProject || !selectedDefinition) return;
-    if (selectedIsSubscribed) {
-      persistSubscriptions(
-        removeSubscription(subscriptions, selectedOrganizationId, projectId, definitionId),
-      );
-      return;
-    }
-    addWatches([{ id: definitionId, name: selectedDefinition.name }]);
+  function projectSubscription(definition: { id: number; name: string }): PipelineSubscription | null {
+    if (!selectedProject) return null;
+    return {
+      organizationId: selectedOrganizationId,
+      projectId,
+      projectName: selectedProject.name,
+      definitionId: definition.id,
+      definitionName: definition.name,
+    };
   }
 
-  const canQueue = definitionId != null && !!selectedProject && !!selectedDefinition;
+  function removePipeline(sub: PipelineSubscription, isTemp: boolean) {
+    if (isTemp) {
+      setTempSub(null);
+    } else {
+      persistSubscriptions(removeSubscription(subscriptions, sub.organizationId, sub.projectId, sub.definitionId));
+    }
+    // Clear the detail panel only if it shows a run of the exact pipeline removed.
+    if (detailTarget?.projectId === sub.projectId && detailTarget?.definitionId === sub.definitionId) {
+      setDetailTarget(null);
+    }
+  }
+
+  function handleToggleWatch() {
+    if (!targetSub) return;
+    if (targetIsWatched) {
+      removePipeline(targetSub, false);
+      return;
+    }
+    addWatches([targetSub]);
+    setTempSub(null);
+  }
+
+  // Picking a pipeline in the header focuses its row; an unwatched one appears first as a temporary row.
+  function pickPipeline(value: string) {
+    const definition = definitionOptions.find((option) => String(option.id) === value);
+    const sub = definition ? projectSubscription(definition) : null;
+    if (!sub) return;
+    if (!isSubscribed(subscriptions, sub.organizationId, sub.projectId, sub.definitionId)) setTempSub(sub);
+    setFocusRequest((current) => ({
+      key: subscriptionKey(sub.organizationId, sub.projectId, sub.definitionId),
+      nonce: (current?.nonce ?? 0) + 1,
+    }));
+  }
+
+  const canQueue = !!targetSub;
   const queueForm = useQueueRunForm({
     organizationId: selectedOrganizationId,
-    projectId,
-    definitionId,
+    projectId: targetSub?.projectId ?? "",
+    definitionId: targetSub?.definitionId ?? null,
     canQueue,
-    definitionName: selectedDefinition?.name,
+    definitionName: targetSub?.definitionName,
   });
   const { queueOpen, setQueueOpen, setQueueBranch, setQueueError, setQueueParams, setQueueParamValues, queueNotice, setQueueNotice } =
     queueForm;
 
+  function openQueue() {
+    if (!canQueue) return;
+    const active = document.activeElement;
+    queueOpenerRef.current = active instanceof HTMLElement && active !== document.body ? active : null;
+    setQueueError(null);
+    setQueueOpen(true);
+  }
+
   // When the queue popover closes (Esc, Cancel, or after queueing) focus would
-  // fall to <body>; hand it back to the button that opened it. A click
-  // elsewhere has already moved focus, so that case is left alone.
+  // fall to <body>; hand it back to what opened it (the pipeline row for Q, or
+  // the Queue run button). A click elsewhere has already moved focus, so that
+  // case is left alone.
   useEffect(() => {
     if (!queueOpen && queueWasOpenRef.current) {
       const active = document.activeElement;
-      if (!active || active === document.body) queueButtonRef.current?.focus();
+      if (!active || active === document.body) {
+        const opener = queueOpenerRef.current;
+        (opener?.isConnected ? opener : queueButtonRef.current)?.focus();
+      }
     }
     queueWasOpenRef.current = queueOpen;
   }, [queueOpen]);
 
   useEffect(() => {
-    setDefinitionId(null);
     setDetailTarget(null);
+    setTempSub(null);
     setQueueNotice(null);
-  }, [selectedOrganizationId]);
+  }, [selectedOrganizationId]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Drafts belong to the pipeline they were opened for.
+  const targetKey = targetSub ? subscriptionKey(targetSub.organizationId, targetSub.projectId, targetSub.definitionId) : "";
   useEffect(() => {
     setQueueOpen(false);
     setQueueError(null);
     setQueueParams("");
     setQueueParamValues({});
     setQueueBranch(null);
-  }, [selectedOrganizationId, projectId, definitionId, setQueueOpen]);
+  }, [selectedOrganizationId, targetKey, setQueueOpen]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const targetLabel = targetSub?.definitionName ?? "";
   return (
     <div className="flex min-h-0 flex-1 flex-col gap-2">
       {/* The project / pipeline pickers live in the header next to the
@@ -236,64 +278,67 @@ export function PipelinesView() {
               options={projectSelectOptions}
               disabled={projectsQuery.isLoading || projectOptions.length === 0}
               placeholder={projectOptions.length === 0 ? "No projects" : "Select a project"}
-              onChange={(next) => {
-                setProjectId(next);
-                setDefinitionId(null);
-              }}
+              onChange={(next) => setProjectId(next)}
             />
           </div>
 
           <div className="w-64 shrink">
             <FilterableSelect
               ariaLabel="Pipeline"
-              value={definitionId == null ? "" : String(definitionId)}
+              value={targetSub && targetSub.projectId === projectId ? String(targetSub.definitionId) : ""}
               options={definitionSelectOptions}
               disabled={definitionsQuery.isLoading || definitionOptions.length === 0}
-              placeholder="All pipelines"
-              onChange={(next) => setDefinitionId(next ? Number(next) : null)}
+              placeholder="Find a pipeline"
+              onChange={pickPipeline}
             />
           </div>
 
           <div className="flex shrink-0 items-center gap-2">
             <button
               type="button"
-              onClick={handleSubscribe}
-              disabled={!canSubscribe}
+              onClick={handleToggleWatch}
+              disabled={!targetSub}
               title={
-                !canSubscribe
-                  ? "Select a pipeline to watch its history"
-                  : selectedIsSubscribed
-                    ? "Remove this pipeline from the watch list"
-                    : "Watch this pipeline's run history"
+                !targetSub
+                  ? "Focus or pick a pipeline to watch it"
+                  : targetIsWatched
+                    ? `Stop watching ${targetLabel} (W)`
+                    : `Watch ${targetLabel} (W)`
               }
-              aria-pressed={selectedIsSubscribed}
-              aria-label={selectedIsSubscribed ? "Watching" : "Watch"}
+              aria-pressed={targetIsWatched}
+              aria-label={targetIsWatched ? "Watching" : "Watch"}
+              aria-description={targetLabel || undefined}
+              aria-keyshortcuts="W"
               className={`flex h-7 items-center gap-1.5 rounded-md border px-2.5 text-sm font-medium disabled:cursor-not-allowed disabled:opacity-50 ${
-                selectedIsSubscribed
+                targetIsWatched
                   ? "border-success bg-card text-success"
                   : "border-border bg-card text-muted-foreground hover:bg-accent hover:text-foreground"
               }`}
             >
               <Plus className="h-4 w-4" aria-hidden="true" />
-              <span className="hidden xl:inline">{selectedIsSubscribed ? "Watching" : "Watch"}</span>
+              <span className="hidden xl:inline">{targetIsWatched ? "Watching" : "Watch"}</span>
             </button>
             <button
               ref={queueButtonRef}
               type="button"
               data-queue-trigger="true"
-              onClick={() => {
-                setQueueError(null);
-                setQueueOpen(!queueOpen);
-              }}
+              onClick={() => (queueOpen ? setQueueOpen(false) : openQueue())}
               disabled={!canQueue}
               aria-expanded={queueOpen}
               aria-haspopup="dialog"
               aria-label="Queue run"
-              title={canQueue ? "Queue a new run of this pipeline" : "Select a pipeline to queue a run"}
-              className="flex h-7 items-center gap-1.5 rounded-md border border-border bg-card px-2.5 text-sm font-medium text-muted-foreground hover:bg-accent hover:text-foreground disabled:cursor-not-allowed disabled:opacity-50"
+              aria-description={targetLabel || undefined}
+              aria-keyshortcuts="Q"
+              title={canQueue ? `Queue a new run of ${targetLabel} (Q)` : "Focus or pick a pipeline to queue a run"}
+              className="flex h-7 min-w-0 items-center gap-1.5 rounded-md border border-border bg-card px-2.5 text-sm font-medium text-muted-foreground hover:bg-accent hover:text-foreground disabled:cursor-not-allowed disabled:opacity-50"
             >
               <Play className="h-4 w-4" aria-hidden="true" />
               <span className="hidden xl:inline">Queue run</span>
+              {targetLabel ? (
+                <span aria-hidden="true" className="hidden max-w-[10rem] truncate font-semibold text-foreground xl:inline">
+                  {targetLabel}
+                </span>
+              ) : null}
             </button>
           </div>
 
@@ -323,7 +368,7 @@ export function PipelinesView() {
         {queueOpen && canQueue ? (
           <PipelineQueuePopover
             form={queueForm}
-            definitionName={selectedDefinition?.name}
+            definitionName={targetSub?.definitionName}
             onClose={() => setQueueOpen(false)}
           />
         ) : null}
@@ -350,6 +395,8 @@ export function PipelinesView() {
               <PipelineSubscriptionsBoard
                 organizationId={selectedOrganizationId}
                 subscriptions={subscriptions}
+                tempSubscription={tempSub}
+                focusRequest={focusRequest}
                 selectedBuildId={detailTarget?.buildId ?? null}
                 filters={filters}
                 approvalCount={approvalsQuery.data?.length ?? 0}
@@ -362,32 +409,24 @@ export function PipelinesView() {
                     definitions={definitionOptions}
                     onWatch={(id) => {
                       const definition = definitionOptions.find((option) => option.id === id);
-                      if (definition) addWatches([definition]);
+                      const sub = definition ? projectSubscription(definition) : null;
+                      if (sub) addWatches([sub]);
                     }}
-                    onWatchAll={() => addWatches(definitionOptions)}
+                    onWatchAll={() =>
+                      addWatches(definitionOptions.flatMap((definition) => projectSubscription(definition) ?? []))
+                    }
                   />
                 }
-                onSelectRun={(selection) => setDetailTarget(selection)}
-                onDefaultRunChange={setDefaultTarget}
-                onRemove={(removeProjectId, removeDefinitionId) => {
-                  persistSubscriptions(
-                    removeSubscription(
-                      subscriptions,
-                      selectedOrganizationId,
-                      removeProjectId,
-                      removeDefinitionId,
-                    ),
-                  );
-                  // Clear the detail panel only if it is showing a run from the exact
-                  // pipeline that was just unwatched, identified by project and
-                  // definition (other pipelines in the same project stay shown).
-                  if (
-                    detailTarget?.projectId === removeProjectId &&
-                    detailTarget?.definitionId === removeDefinitionId
-                  ) {
-                    setDetailTarget(null);
-                  }
+                onSelectRun={(selection) => {
+                  setDetailTarget(selection);
+                  setPreviewTab("run");
                 }}
+                onTargetChange={setTarget}
+                onFocusPipeline={() => setDetailTarget(null)}
+                onRemove={removePipeline}
+                onQueue={openQueue}
+                onToggleWatch={handleToggleWatch}
+                onShowDefinition={() => setPreviewTab((tab) => (tab === "definition" ? "run" : "definition"))}
               />
             ),
           },
@@ -398,15 +437,20 @@ export function PipelinesView() {
             initialWidth: DEFAULT_PIPELINE_PREVIEW_WIDTH,
             minWidth: MIN_PIPELINE_PREVIEW_WIDTH,
             maxWidth: MAX_PIPELINE_PREVIEW_WIDTH,
-            headerActions: previewToolbar.slot,
+            headerActions: (
+              <div className="flex h-full min-w-0 items-center gap-1">
+                <PipelinePreviewTabs active={previewTab} disabled={!targetSub} onChange={setPreviewTab} />
+                {previewToolbar.slot}
+              </div>
+            ),
             content: (
               <PreviewToolbarSlotProvider value={previewToolbar.element}>
-                {detailTarget == null && definitionId != null && selectedDefinition ? (
+                {previewTab === "definition" && targetSub ? (
                   <PipelineDefinitionPanel
-                    organizationId={selectedOrganizationId}
-                    projectId={projectId}
-                    definitionId={definitionId}
-                    definitionName={selectedDefinition.name}
+                    organizationId={targetSub.organizationId}
+                    projectId={targetSub.projectId}
+                    definitionId={targetSub.definitionId}
+                    definitionName={targetSub.definitionName}
                   />
                 ) : (
                   <PipelineRunDetailPanel
