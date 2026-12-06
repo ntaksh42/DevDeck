@@ -29,7 +29,7 @@ import { PipelineLogViewer } from "./PipelineLogViewer";
 import { RunBadge } from "./PipelineRunBadge";
 import { PipelineTimeline } from "./PipelineTimeline";
 import { PipelineTestResultsPanel } from "./PipelineTestResultsPanel";
-import { PipelineStageRetryPanel } from "./PipelineStageRetryPanel";
+import { isRetryableStage, PipelineStageRetryConfirm, useStageRetry } from "./PipelineStageRetry";
 import { PreviewEmptyState, SELECT_EMPTY_HINT } from "@/components/StateDisplay";
 import { PreviewBand } from "@/components/PreviewBand";
 import { PreviewToolbarPortal } from "@/components/PreviewToolbarSlot";
@@ -171,6 +171,10 @@ function PipelineRunDetail({
       });
     },
   });
+
+  const stageRetry = useStageRetry({ organizationId, projectId, buildId });
+  // Retrying a stage is a write, and only a finished run has stages to retry.
+  const offerStageRetry = !!run && !inProgress && !readOnly;
 
   const canRerun = !!run && run.definitionId != null && run.sourceBranch != null;
   const canCancel = !!run && inProgress;
@@ -382,9 +386,56 @@ function PipelineRunDetail({
                   onToggle={toggleNode}
                   selectedLogId={selectedLogId}
                   onSelectLog={setSelectedLogId}
+                  retry={
+                    offerStageRetry
+                      ? {
+                          isRetryable: isRetryableStage,
+                          onRetry: stageRetry.ask,
+                          disabled: stageRetry.disabled,
+                          busyIdentifier: stageRetry.busyIdentifier,
+                        }
+                      : undefined
+                  }
                 />
               )}
             </div>
+
+            {offerStageRetry ? <PipelineStageRetryConfirm retry={stageRetry} /> : null}
+
+            {/* The log follows the Timeline it belongs to; a failed run opens it on the first failure. */}
+            {selectedLogId == null ? (
+              <p className="px-3 py-2 text-xs text-muted-foreground">
+                Select a stage or job to view its log tail.
+              </p>
+            ) : logQuery.isLoading ? (
+              <div className="pb-2">
+                <PreviewBand>Log</PreviewBand>
+                <p className="px-3 text-xs text-muted-foreground">Loading log…</p>
+              </div>
+            ) : logQuery.isError ? (
+              <div className="pb-2">
+                <PreviewBand>Log</PreviewBand>
+                <p className="px-3 text-xs text-destructive">
+                  {commandErrorMessage(logQuery.error) || "Log unavailable."}
+                </p>
+              </div>
+            ) : (
+              <PipelineLogViewer
+                key={selectedLogId}
+                title={selectedNode?.name ?? "Log"}
+                lines={logQuery.data?.lines ?? NO_LINES}
+                truncated={logQuery.data?.truncated ?? false}
+                webUrl={run.webUrl}
+              />
+            )}
+
+            <PipelineTestResultsPanel
+              organizationId={organizationId}
+              projectId={projectId}
+              buildId={buildId}
+              definitionId={run.definitionId}
+              sourceBranch={run.sourceBranch}
+            />
 
             {artifacts.length > 0 ? (
               <div className="border-b border-border pb-2">
@@ -413,49 +464,6 @@ function PipelineRunDetail({
                 </ul>
               </div>
             ) : null}
-
-            {!inProgress && !readOnly ? (
-              <PipelineStageRetryPanel
-                organizationId={organizationId}
-                projectId={projectId}
-                buildId={buildId}
-                tree={tree}
-              />
-            ) : null}
-
-            <PipelineTestResultsPanel
-              organizationId={organizationId}
-              projectId={projectId}
-              buildId={buildId}
-              definitionId={run.definitionId}
-              sourceBranch={run.sourceBranch}
-            />
-
-            {selectedLogId == null ? (
-              <p className="px-3 py-2 text-xs text-muted-foreground">
-                Select a stage or job to view its log tail.
-              </p>
-            ) : logQuery.isLoading ? (
-              <div className="pb-2">
-                <PreviewBand>Log</PreviewBand>
-                <p className="px-3 text-xs text-muted-foreground">Loading log…</p>
-              </div>
-            ) : logQuery.isError ? (
-              <div className="pb-2">
-                <PreviewBand>Log</PreviewBand>
-                <p className="px-3 text-xs text-destructive">
-                  {commandErrorMessage(logQuery.error) || "Log unavailable."}
-                </p>
-              </div>
-            ) : (
-              <PipelineLogViewer
-                key={selectedLogId}
-                title={selectedNode?.name ?? "Log"}
-                lines={logQuery.data?.lines ?? NO_LINES}
-                truncated={logQuery.data?.truncated ?? false}
-                webUrl={run.webUrl}
-              />
-            )}
           </div>
         )}
       </div>
