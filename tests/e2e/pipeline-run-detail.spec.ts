@@ -104,6 +104,43 @@ test("R asks before re-running; Esc keeps the run and Enter on Re-run queues it"
   await expect(page.getByRole("alertdialog", { name: "Cancel this run?" })).toBeHidden();
 });
 
+test("a failed run shows its log right under the Timeline, above Tests and Artifacts", async ({ page }) => {
+  await openPipelines(page);
+  const { preview } = await openFailedCiRun(page);
+  const log = preview.getByRole("heading", { name: "Log — Push to registry" });
+  await expect(log).toBeVisible();
+  const top = async (name: RegExp) => (await preview.getByText(name).first().boundingBox())?.y ?? 0;
+  const logY = (await log.boundingBox())?.y ?? 0;
+  expect(logY).toBeGreaterThan(await top(/^Timeline$/));
+  expect(logY).toBeLessThan(await top(/^Tests \(/));
+  expect(logY).toBeLessThan(await top(/^Artifacts \(/));
+});
+
+test("T on a failed stage row asks which jobs to retry; Esc returns to the row", async ({ page }) => {
+  await openPipelines(page);
+  const { preview } = await openFailedCiRun(page);
+  const tree = preview.getByRole("tree", { name: "Run timeline" });
+  const build = tree.getByRole("treeitem", { name: /Build/ }).first();
+  await expect(build.getByRole("button", { name: "Retry stage Build" })).toBeVisible();
+
+  await build.focus();
+  await page.keyboard.press("t");
+  const bar = page.getByRole("alertdialog", { name: "Retry stage Build in this run?" });
+  await expect(bar.getByRole("button", { name: "Cancel" })).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(bar).toBeHidden();
+  await expect(build).toBeFocused();
+
+  await page.keyboard.press("t");
+  await page.keyboard.press("Tab");
+  await expect(bar.getByRole("button", { name: "Retry all jobs" })).toBeFocused();
+  await page.keyboard.press("Tab");
+  await expect(bar.getByRole("button", { name: "Retry failed jobs" })).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(bar).toBeHidden();
+  await expect(build).toBeFocused();
+});
+
 test("Delete on a pipeline header stops watching it", async ({ page }) => {
   await openPipelines(page);
   const headers = page.locator("[data-board-header]");

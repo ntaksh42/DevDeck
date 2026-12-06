@@ -116,8 +116,7 @@ test("read-only validation mode turns off pipeline re-run and stage retry", asyn
   await page.keyboard.press("Enter");
   const preview = page.getByRole("tabpanel", { name: "Preview" });
   await expect(preview).toContainText("feature/login · pullRequest");
-  await expect(preview.getByRole("heading", { name: /Failed stages/ })).toHaveCount(0);
-  await expect(preview.getByRole("button", { name: "Retry failed jobs" })).toHaveCount(0);
+  await expect(preview.getByRole("button", { name: /^Retry stage/ })).toHaveCount(0);
 
   // R does not offer a re-run, and the menu says why.
   await preview.getByRole("tree", { name: "Run timeline" }).getByRole("treeitem").first().focus();
