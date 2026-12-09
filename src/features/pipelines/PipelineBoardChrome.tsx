@@ -86,7 +86,8 @@ export function PipelineBoardStatus({
             <kbd className="font-mono">↑↓</kbd>/<kbd className="font-mono">J K</kbd> move ·{" "}
             <kbd className="font-mono">Enter</kbd> details · <kbd className="font-mono">Ctrl+Enter</kbd> open in
             browser · in details: <kbd className="font-mono">F</kbd> first failure ·{" "}
-            <kbd className="font-mono">R</kbd> re-run · <kbd className="font-mono">X</kbd> cancel
+            <kbd className="font-mono">T</kbd> retry stage · <kbd className="font-mono">R</kbd> re-run ·{" "}
+            <kbd className="font-mono">X</kbd> cancel
           </>
         ) : (
           <>

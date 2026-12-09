@@ -210,6 +210,8 @@ export function HelpDialog({ onClose, section: targetSection }: { onClose: () =>
           <div className={row}><span>Move run row</span><kbd className={kbd}>J/K ↑ ↓ Home End</kbd></div>
           <div className={row}><span>Open run preview</span><kbd className={kbd}>Enter</kbd></div>
           <div className={row}><span>Open run in browser</span><kbd className={kbd}>Ctrl+Enter</kbd></div>
+          <div className={row}><span>Run details: first failure / re-run / cancel</span><kbd className={kbd}>F · R · X</kbd></div>
+          <div className={row}><span>Retry the focused failed stage (Timeline)</span><kbd className={kbd}>T</kbd></div>
 
         </div>
         <div className={group}>
