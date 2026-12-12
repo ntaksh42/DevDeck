@@ -1,6 +1,9 @@
 use serde::Deserialize;
 
-use crate::{AdoClient, GitPullRequest, Result};
+use crate::{AdoClient, GitPullRequest, PrCiState, Result};
+
+/// Type id of the branch policy "Build" (build validation).
+const BUILD_POLICY_TYPE: &str = "0609b952-1397-4640-95ec-e00a01b2c241";
 
 #[derive(Debug, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -10,12 +13,19 @@ struct Evaluation {
 }
 
 #[derive(Debug, Deserialize)]
+struct EvaluationType {
+    id: String,
+}
+
+#[derive(Debug, Deserialize)]
 #[serde(rename_all = "camelCase")]
 struct Configuration {
     is_enabled: bool,
     is_blocking: bool,
     #[serde(default)]
     is_deleted: bool,
+    #[serde(default, rename = "type")]
+    policy_type: Option<EvaluationType>,
 }
 
 #[derive(Deserialize)]
@@ -41,7 +51,44 @@ fn ready(pr: &GitPullRequest, policies: &[Evaluation]) -> bool {
         })
 }
 
+/// Worst verdict of the build validation policies. Other policies (reviewers,
+/// comments, linked work items) are not CI and do not count.
+fn build_state(policies: &[Evaluation]) -> PrCiState {
+    policies
+        .iter()
+        .filter(|p| {
+            p.configuration.is_enabled
+                && !p.configuration.is_deleted
+                && p.configuration
+                    .policy_type
+                    .as_ref()
+                    .is_some_and(|t| t.id.eq_ignore_ascii_case(BUILD_POLICY_TYPE))
+        })
+        .fold(PrCiState::None, |worst, p| {
+            worst.worst(match p.status.as_str() {
+                "rejected" | "broken" => PrCiState::Failed,
+                "queued" | "running" => PrCiState::InProgress,
+                "approved" => PrCiState::Succeeded,
+                _ => PrCiState::None,
+            })
+        })
+}
+
 impl AdoClient {
+    /// Verdict of the build validation policies on a pull request. These builds
+    /// are policy evaluations, so they are missing from the PR's status checks.
+    pub async fn get_pull_request_build_state(
+        &self,
+        project_id: &str,
+        pull_request_id: i64,
+    ) -> Result<PrCiState> {
+        Ok(build_state(
+            &self
+                .list_policy_evaluations(project_id, pull_request_id)
+                .await?,
+        ))
+    }
+
     /// Fresh PR state plus all applicable policy evaluations, including CI.
     /// Unknown/missing merge state never counts as mergeable.
     pub async fn is_pull_request_ready_to_merge(
@@ -54,6 +101,17 @@ impl AdoClient {
             &format!("{project_id}/_apis/git/repositories/{repository_id}/pullrequests/{pull_request_id}"),
             &[("api-version", "7.1")],
         ).await?;
+        let policies = self
+            .list_policy_evaluations(project_id, pull_request_id)
+            .await?;
+        Ok(ready(&pr, &policies))
+    }
+
+    async fn list_policy_evaluations(
+        &self,
+        project_id: &str,
+        pull_request_id: i64,
+    ) -> Result<Vec<Evaluation>> {
         let artifact = format!("vstfs:///CodeReview/CodeReviewId/{project_id}/{pull_request_id}");
         let mut policies = Vec::new();
         loop {
@@ -75,7 +133,7 @@ impl AdoClient {
                 break;
             }
         }
-        Ok(ready(&pr, &policies))
+        Ok(policies)
     }
 }
 
@@ -139,6 +197,41 @@ mod tests {
             assert!(!ready(&pr, &policies));
         }
         assert!(ready(&pr, &[]));
+    }
+
+    #[test]
+    fn build_state_takes_the_worst_build_policy_and_ignores_the_rest() {
+        let state = |entries: &[(&str, &str)]| {
+            let policies: Vec<Evaluation> = entries
+                .iter()
+                .map(|(type_id, status)| {
+                    let mut value = policy(status, true);
+                    value["configuration"]["type"] = json!({"id": type_id});
+                    serde_json::from_value(value).unwrap()
+                })
+                .collect();
+            build_state(&policies)
+        };
+        assert_eq!(state(&[]), PrCiState::None);
+        assert_eq!(state(&[("reviewers", "rejected")]), PrCiState::None);
+        assert_eq!(
+            state(&[(BUILD_POLICY_TYPE, "approved")]),
+            PrCiState::Succeeded
+        );
+        assert_eq!(
+            state(&[
+                (BUILD_POLICY_TYPE, "approved"),
+                (BUILD_POLICY_TYPE, "running")
+            ]),
+            PrCiState::InProgress
+        );
+        assert_eq!(
+            state(&[
+                (BUILD_POLICY_TYPE, "rejected"),
+                (BUILD_POLICY_TYPE, "running")
+            ]),
+            PrCiState::Failed
+        );
     }
 
     #[tokio::test]

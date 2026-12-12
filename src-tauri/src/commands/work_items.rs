@@ -5,8 +5,9 @@ use crate::error::Result;
 use crate::work_items::{
     AddWorkItemCommentInput, AddWorkItemLinkInput, AssignWorkItemsInput, BulkWorkItemResult,
     CachedWorkItemQueryResult, ClassificationNodesResult, CreateWorkItemInput,
-    DeleteWorkItemCommentInput, FetchWorkItemImageInput, FollowWorkItemInput, GetSavedQueryInput,
-    GetWorkItemPreviewInput, ListClassificationNodesInput, ListFollowedWorkItemsInput,
+    DeleteWorkItemCommentInput, FetchWorkItemImageInput, FollowWorkItemInput,
+    GetLinkedPullRequestStatusInput, GetSavedQueryInput, GetWorkItemPreviewInput,
+    LinkedPullRequestStatus, ListClassificationNodesInput, ListFollowedWorkItemsInput,
     ListMyWorkItemsInput, ListProjectQueriesInput, ListWorkItemFieldAllowedValuesInput,
     ListWorkItemFieldsInput, ListWorkItemProjectsInput, ListWorkItemTypeStatesInput,
     ListWorkItemTypesInput, ListWorkItemUpdatesInput, MentionCandidate, ProjectQueryOption,
@@ -92,6 +93,15 @@ pub async fn get_work_item_preview(
         .await?
         .get_work_item_preview(input)
         .await
+}
+
+#[tauri::command]
+#[tracing::instrument(skip(state))]
+pub async fn get_linked_pull_request_status(
+    input: GetLinkedPullRequestStatusInput,
+    state: State<'_, AppState>,
+) -> Result<Option<LinkedPullRequestStatus>> {
+    state.work_items.linked_pull_request_status(input).await
 }
 
 #[tauri::command]

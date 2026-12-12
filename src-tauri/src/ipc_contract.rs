@@ -64,6 +64,7 @@ fn ipc_response_contract() {
         depth: Some(1),
         has_active_pull_request: true,
         has_draft_pull_request: false,
+        pull_request_ids: vec![101],
     };
 
     let pipeline = PipelineRunSummary {

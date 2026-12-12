@@ -126,7 +126,7 @@ export function InboxContextDescription({
 }) {
   const markdown = review ? review.description : null;
   const mentionDisplayNames = useMentionIdentityNames(item.organizationId, [markdown]);
-  const html = !review && workItem ? richFieldHtml(workItem.descriptionHtml) : null;
+  const html = !review && workItem ? (richFieldHtml(workItem.descriptionHtml) ?? richFieldHtml(workItem.reproStepsHtml)) : null;
   if (!markdown && !html) return null;
   return (
     <section aria-label="Description" data-inbox-description="true" className="mt-1 text-xs">

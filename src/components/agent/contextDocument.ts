@@ -105,6 +105,8 @@ async function workItem(subject: Extract<AgentSubject, { kind: "work-item" }>): 
     ]),
     "## Description",
     htmlToText(item.descriptionHtml) || "(none)",
+    item.reproStepsHtml ? `## Repro steps\n\n${htmlToText(item.reproStepsHtml)}` : "",
+    item.systemInfoHtml ? `## System info\n\n${htmlToText(item.systemInfoHtml)}` : "",
     item.acceptanceCriteriaHtml ? `## Acceptance criteria\n\n${htmlToText(item.acceptanceCriteriaHtml)}` : "",
     "## Linked pull requests",
     item.pullRequests

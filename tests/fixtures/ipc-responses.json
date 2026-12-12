@@ -59,6 +59,9 @@
         "organizationId": "fixture-org",
         "projectId": "fixture-project",
         "projectName": "Platform",
+        "pullRequestIds": [
+          101
+        ],
         "state": "Active",
         "tags": "release; docs",
         "title": "Update the release process",
@@ -219,6 +222,9 @@
       "organizationId": "fixture-org",
       "projectId": "fixture-project",
       "projectName": "Platform",
+      "pullRequestIds": [
+        101
+      ],
       "state": "Active",
       "tags": "release; docs",
       "title": "Update the release process",

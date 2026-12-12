@@ -66,6 +66,7 @@ impl WorkItemService {
                 depth: None,
                 has_active_pull_request: false,
                 has_draft_pull_request: false,
+                pull_request_ids: Vec::new(),
             })
             .collect())
     }

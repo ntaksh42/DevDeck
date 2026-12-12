@@ -416,6 +416,19 @@ My Pull Requests の `list_my_created_pull_requests` は `{ pullRequests, warnin
   入力欄の上下のうち空きのある側に出すため、一覧の端にあるコメントを編集しても候補が切れない (`FloatingOverlay`)。
   プレビューの Links から work item リンク (Parent/Child/Related/Predecessor/Successor) を
   ID 指定で追加・削除できる (`add_work_item_link` / `remove_work_item_link`)。
+  バグの Repro Steps と System Info は、Description の有無にかかわらず独立したセクションに出す
+  (`reproStepsHtml` / `systemInfoHtml`)。
+- **作業項目に紐づく PR の状態**: PR ごとに `get_linked_pull_request_status` で Azure DevOps から取得する。
+  同期キャッシュには active の PR しか無いため、マージ済みの PR もこの取得でタイトルと状態が分かる。
+  - プレビューの Pull Requests は 1 件 2 行で、状態 (Active / Draft / Completed / Abandoned)、CI、コンフリクト、
+    承認数 (`1/2 approved`)、未解決コメント数、マージ先、右端に自分の投票 (`You: No vote` / `✓ You approved` など。
+    レビュアーでなければ出さない) を表示する。開いている間は 1 分ごとに取り直す。
+  - Work Item Views の一覧は、タイトルの前に状態を 1 つ文字で出す。複数の PR があるときは新しい 3 件のうち、
+    CI failed → Conflicts → Changes requested → In review → Draft → Approved → Merged の順で先に当てはまるもの。
+    画面に 250ms 以上表示された行だけを取得し、5 分ごとに取り直す。取得前と失敗時は、同期キャッシュによる
+    Active / Draft のアイコンを出す (複数のうち 1 件でも読めないときも同じ)。My Items は紐づく PR の ID を持たないため対象外。
+  - CI は PR の status checks とビルド検証ポリシー (policy evaluations) の悪い方を採る。CI・コメントが読めないときは
+    その項目だけ省く。同時取得は 6 件まで。Completed の PR は起動中メモリに残し、再取得しない。
 - **PR 完了オプション**: complete 時にマージ戦略・ソースブランチ削除に加え、関連 work item を
   次状態へ自動遷移する `transitionWorkItems` を指定できる (`update_pull_request` の complete アクション)。
 - **メンションの名前解決**: コメント内の `@<GUID>` は、既知の名前 (Work Item のコメント投稿者・直前に選んだ人)
@@ -748,11 +761,11 @@ My Reviews でも `M` / `Ctrl+M` で PR の新規コメント欄へフォーカ�
 作業項目と PR のコメント入力欄 (新規・返信・編集・インライン) は縦方向にリサイズできる。
 作業項目プレビューの新規コメント欄も、空でフォーカスが無い間は1行 (投稿ボタン非表示) に
 畳み、フォーカス (`m` / `Ctrl+M` を含む) または入力中は元の高さに戻す。
-作業項目プレビューは Comments と新規コメント欄を右側の列 (幅 42%、独立スクロール) に移して詳細と並べるか、
-従来どおり詳細の下に続けるかをヘッダーの切替ボタンで選べる (`azdodeck:wiPreview:commentsLayout` に保存)。
-未選択の間はパネル幅 880px 以上で横並び、それ未満で縦並び (`WorkItemCommentsSection`)。
-作業項目プレビューの折り畳みセクション (Description / Acceptance Criteria / Comments / Links /
-Pull Requests / Attachments / History) は VSCode のビューのように配置を変えられる。見出しを
+作業項目プレビューは Pull Requests・Comments・Links と新規コメント欄を右側の列 (幅 42%、独立スクロール) に置いて詳細と並べるか、
+詳細の下に続けるかをヘッダーの切替ボタンで選べる (`azdodeck:wiPreview:commentsLayout` に保存)。
+未選択の間はパネル幅 720px 以上で横並び、それ未満で縦並び (`WorkItemCommentsSection`)。
+作業項目プレビューの折り畳みセクション (Description / Repro steps / System info / Acceptance Criteria /
+Pull Requests / Comments / Links / Attachments / History) は VSCode のビューのように配置を変えられる。見出しを
 ドラッグして並べ替え、横並び時は詳細列と右列の間でも移動できる (挿入位置は青い線で表示、空の列には
 末尾に追加)。キーボードでは見出しにフォーカスして `Alt+↑` / `Alt+↓` で同じ列内を並べ替え、横並び時は
 `Alt+←` / `Alt+→` で詳細列 / 右列へ移す (移動後もフォーカスは見出しに残る)。配置は

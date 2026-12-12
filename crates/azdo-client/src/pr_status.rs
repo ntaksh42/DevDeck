@@ -46,6 +46,21 @@ impl PrCiState {
             Self::None => "none",
         }
     }
+
+    /// The more urgent of two verdicts: failed, in progress, succeeded, none.
+    pub fn worst(self, other: Self) -> Self {
+        let rank = |state: Self| match state {
+            Self::Failed => 3,
+            Self::InProgress => 2,
+            Self::Succeeded => 1,
+            Self::None => 0,
+        };
+        if rank(other) > rank(self) {
+            other
+        } else {
+            self
+        }
+    }
 }
 
 /// Aggregate CI summary suitable for a compact grid cell: an overall state, the

@@ -46,6 +46,11 @@ export function demoWorkItemPreview(input?: GetWorkItemPreviewInput): WorkItemPr
     storyPoints: summary.workItemType === "User Story" ? "5" : null,
     remainingWork: summary.workItemType === "Task" ? "3" : null,
     descriptionHtml: `<p>Review background and expected behavior for ${escapeDemoHtml(summary.title)}.</p><ul><li>Fetch detail fields from Azure DevOps</li><li>Display in the right-side preview pane</li></ul><p><img alt="Demo preview image" src="https://dev.azure.com/contoso/${encodeURIComponent(summary.projectName)}/_apis/wit/attachments/demo-preview-image?fileName=preview.svg"></p>`,
+    reproStepsHtml:
+      summary.workItemType === "Bug"
+        ? "<ol><li>Send 200 requests per second with client retries on</li><li>Wait for the first 429</li></ol><p><b>Expected:</b> clients back off.<br><b>Actual:</b> every client retries at once.</p>"
+        : null,
+    systemInfoHtml: summary.workItemType === "Bug" ? "<p>Gateway 2.4.1, Windows Server 2025</p>" : null,
     acceptanceCriteriaHtml:
       "<ul><li>Selected work item syncs with the preview pane</li><li>HTML fields are rendered in a sandbox</li></ul>",
     customFields: (input?.customFields ?? []).map((referenceName, index) => ({

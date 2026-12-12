@@ -1,6 +1,7 @@
 import { forwardRef, useEffect, useState } from 'react';
-import { AlertTriangle, GitPullRequest, Star } from 'lucide-react';
+import { AlertTriangle, Star } from 'lucide-react';
 import { useIsFollowedWorkItem } from './FollowedWorkItemsContext';
+import { LinkedPullRequestBadge } from './LinkedPullRequestBadge';
 import type { WorkItemSummary } from '@/lib/azdoCommands';
 import { focusPrimaryPreview } from '@/lib/utils';
 import {
@@ -134,24 +135,7 @@ export const WorkItemGridRow = forwardRef<
               <title>フォロー中</title>
             </Star>
           ) : null}
-          {isTitle && item.hasActivePullRequest ? (
-            <GitPullRequest
-              role="img"
-              className="h-3.5 w-3.5 shrink-0 text-primary"
-              aria-label="関連PRあり (Active)"
-            >
-              <title>関連PRあり (Active)</title>
-            </GitPullRequest>
-          ) : null}
-          {isTitle && item.hasDraftPullRequest ? (
-            <GitPullRequest
-              role="img"
-              className="h-3.5 w-3.5 shrink-0 text-warning"
-              aria-label="関連PRあり (Draft)"
-            >
-              <title>関連PRあり (Draft)</title>
-            </GitPullRequest>
-          ) : null}
+          {isTitle ? <LinkedPullRequestBadge item={item} /> : null}
           {isTitle ? (
             <span className="min-w-0 flex-1 truncate">
               {workItemCellValue(item, column)}
