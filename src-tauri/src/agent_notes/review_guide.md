@@ -1,8 +1,3 @@
----
-name: devdeck-pr-review
-description: "DevDeck から依頼された Pull Request のレビュー (自動レビュー、Home の Orchestrator の worker、Agent パネルからの依頼) で、観点・結果 HTML の章立て・図の描き方を決める。DevDeck の結果フォルダに PR{番号}.html を作るときに必ず読む。"
----
-
 # DevDeck の Pull Request レビュー
 
 このファイルはあなた (利用者) が編集する正本です。DevDeck は初回に置くだけで、以後は上書きしません。結果 HTML の置き場所・プレビューの制約・共通の骨組み・図の描き方は、結果フォルダの `AGENTS.md` の「DevDeck の結果 HTML の書き方」に従い、PR 固有の部分はこのファイルに従います。

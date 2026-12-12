@@ -32,8 +32,8 @@ mod migrate;
 mod ops;
 mod proposals;
 mod replies;
-pub(crate) mod review_skill;
-mod skill;
+mod retired_skills;
+pub(crate) mod review_guide;
 mod summary;
 
 pub use asks::AgentAsk;
@@ -45,7 +45,7 @@ pub use ops::{
 };
 pub use proposals::PostAgentProposalInput;
 pub use replies::{NoteReply, ReplyAgentNoteInput};
-pub(crate) use skill::ensure_skills;
+pub(crate) use retired_skills::prepare_review_guide;
 pub use summary::{AgentNoteSummary, SummarizeAgentNotesInput};
 
 use create::clean_body;
