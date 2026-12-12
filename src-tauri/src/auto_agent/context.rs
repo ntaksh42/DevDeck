@@ -16,17 +16,17 @@ const MAX_BYTES: usize = 480_000;
 /// same words may appear inside a diff.
 pub(super) const TRUNCATED: &str = "[Context truncated: remaining metadata was omitted.]";
 
-/// The review criteria and PR layout live in the user's `devdeck-pr-review`
-/// skill (`review_skill`, an absolute path), so they can be tuned without a build.
-pub(super) fn note_body(target: NoteTarget, result_folder: &str, review_skill: &str) -> String {
-    let skill_line = format!(
-        "レビューの観点・変更の種類 (機能追加 / バグ修正) に応じた図・章立ては、devdeck-pr-review スキル (`{review_skill}`) を最初に読んで従う。確信が持てない指摘は `unverified` に分ける。"
+/// The review criteria and PR layout live in the user's
+/// `review-guide.md` (`review_guide`, an absolute path), so they can be tuned without a build.
+pub(super) fn note_body(target: NoteTarget, result_folder: &str, review_guide: &str) -> String {
+    let guide_line = format!(
+        "レビューの観点・変更の種類 (機能追加 / バグ修正) に応じた図・章立ては、レビューの基準ファイル (`{review_guide}`) を最初に読んで従う。確信が持てない指摘は `unverified` に分ける。"
     );
     let (what, folder, approach): (_, _, Vec<&str>) = match target {
         NoteTarget::PullRequest => (
             "この PR をレビュー",
             "Review result folder",
-            vec![skill_line.as_str()],
+            vec![guide_line.as_str()],
         ),
         _ => (
             "この Work Item を調査",

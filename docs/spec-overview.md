@@ -333,16 +333,14 @@ My Pull Requests の `list_my_created_pull_requests` は `{ pullRequests, warnin
     ガイド本文 (Note の置き場所・形式・`kind` ごとの対応・返信の書き方・終え方・禁止事項) の元は
     `agent_notes/notes_guide.md` の 1 ファイルだけで、`AGENTS.md` には対象 (WI / PR / ask) とメモの場所の 1 行を前に付けて書く。
     返信は 3 行以内・結論先頭で書くよう指示する (細い Agent パネルで読めるようにするため。詳細は結果 HTML / ファイルに書く)。
-  - **Skill (`devdeck-notes`)**: 同じ時点で、同じガイド本文を Claude Code / Codex の skill として
-    `{CLAUDE_CONFIG_DIR または %USERPROFILE%\.claude}\skills\devdeck-notes\SKILL.md` と
-    `{CODEX_HOME または %USERPROFILE%\.codex}\skills\devdeck-notes\SKILL.md` に置く / 更新する (`agent_notes/skill.rs`)。
-    設定フォルダ (`.claude` / `.codex`) が無いエージェントには置かない。DevDeck 製の印
-    (`<!-- devdeck:managed ... -->`) が無い既存の `SKILL.md` は変更しない。配置失敗は警告ログのみ。
-  - **PR レビューのスキル (`devdeck-pr-review`)**: PR レビューの観点・章立て・変更の種類ごとの図 (機能追加は「追加された機能」、バグ修正は「バグの起きる仕組み」と「直し方」) は、利用者が編集するスキル `{CLAUDE_CONFIG_DIR または %USERPROFILE%\.claude}\skills\devdeck-pr-review\SKILL.md` に置く (`agent_notes/review_skill.rs`)。DevDeck は無いときだけ既定の文を置き、上書きしない。Codex 側には起動時に印付きの写しを置く。`result_format.md` の PR の節と自動実行・Home の worker の依頼文は、このファイルの絶対パスを名指しする。詳細は [`docs/spec-home-bot.md`](spec-home-bot.md)。
+  - **skill は置かない** (`agent_notes/retired_skills.rs`): 以前は `devdeck-notes` / `devdeck-pr-review` / `devdeck-result-html` を
+    Claude Code / Codex の skill フォルダ (`{CLAUDE_CONFIG_DIR または %USERPROFILE%\.claude}\skills`、`{CODEX_HOME または %USERPROFILE%\.codex}\skills`)
+    に置いていた。起動時と設定の保存時に、DevDeck 製の印があるものを削除する (印が無いユーザーの `SKILL.md` は残す)。
+    `devdeck-pr-review` は本文を次の `review-guide.md` へ移してから削除し、既にある `review-guide.md` とも既定の文とも違うものは残して警告ログを出す。
+  - **PR レビューの基準 (`review-guide.md`)**: PR レビューの観点・章立て・指摘のリンクとコメントの書き方は、利用者が編集するファイル `agent-notes\review-guide.md` に置く (`agent_notes/review_guide.rs`)。DevDeck は無いときだけ既定の文 (`review_guide.md`) を置き、上書きしない。`result_format.md` の PR の節と自動実行・Home の worker の依頼文は、このファイルの絶対パスを名指しする。詳細は [`docs/spec-home-bot.md`](spec-home-bot.md)。
   - **結果 HTML の書式** (`agent_notes/result_format.md`): skill は置かず、WI / PR の結果フォルダの `AGENTS.md`
     (管理区間) にだけ書く (ask の `AGENTS.md` には書かない)。エージェントは起動時に `AGENTS.md` を読むよう指示される。
-    自動実行の依頼文 (`auto_agent/context.rs`) も `AGENTS.md` の節を指す。以前置いていた skill `devdeck-result-html` は、
-    DevDeck 製の印がある場合に限り起動時に削除する (印が無いユーザーの `SKILL.md` は残す)。ファイル名は `PR{番号}.html` / `WIT{番号}.html`、
+    自動実行の依頼文 (`auto_agent/context.rs`) も `AGENTS.md` の節を指す。ファイル名は `PR{番号}.html` / `WIT{番号}.html`、
     並びは結論 → (WI のみ) 次のアクション → ポイントの図 → 本文 → (WI のみ) 根拠 → 未確認 → (PR のみ) 畳んだ指摘の下書き。
     PR の根拠は各指摘の詳細に書き、独立した章にしない。変更が 2 ファイル以下で `Must` の指摘が無い PR は「変更の全体像」と「リスク」を省く。
     WI の判定が `要追加情報` でコードを確認できていないときは、短い型 (結論とポイントの図 1 枚 → 足りない情報 → 原因候補 → 未確認) で書く。見出しの番号は対象 PR / Work Item への

@@ -107,10 +107,10 @@ pub(crate) fn create(
         Some(folder) => format!(
             "{}\n\n- 結果 HTML を `{folder}` に作る。書き方は `{folder}\\AGENTS.md` の「DevDeck の結果 HTML の書き方」に従う。\n\
              - 返信には結論と要点を 3 行以内で書く (Home の Orchestrator がそれを要約する)。\n\
-             - PR のレビューでは、観点・変更の種類に応じた図・章立てを devdeck-pr-review スキル (`{}`) を最初に読んで従う。\n\
+             - PR のレビューでは、観点・変更の種類に応じた図・章立てを レビューの基準ファイル (`{}`) を最初に読んで従う。\n\
              - 読み取り専用: コードやブランチは変更しない。",
             row.spec,
-            crate::agent_notes::review_skill::skill_path(&crate::agent_notes::notes_root(&bot.db)).display()
+            crate::agent_notes::review_guide::guide_path(&crate::agent_notes::notes_root(&bot.db)).display()
         ),
         None => row.spec.clone(),
     };

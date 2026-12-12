@@ -64,8 +64,8 @@ fn render(target: NoteTarget, notes_root: &Path) -> String {
         _ => format!(
             "\n{}",
             include_str!("result_format.md").replace(
-                "{pr_review_skill}",
-                &super::review_skill::skill_path(notes_root)
+                "{pr_review_guide}",
+                &super::review_guide::guide_path(notes_root)
                     .display()
                     .to_string()
             )
@@ -79,8 +79,7 @@ fn render(target: NoteTarget, notes_root: &Path) -> String {
     )
 }
 
-/// The target-neutral guide, shared by every `AGENTS.md` block and the
-/// `devdeck-notes` skill so the two never drift apart.
-pub(crate) fn render_common(notes_root: &Path) -> String {
+/// The target-neutral guide, shared by every `AGENTS.md` block.
+fn render_common(notes_root: &Path) -> String {
     include_str!("notes_guide.md").replace("{notes_root}", &notes_root.display().to_string())
 }

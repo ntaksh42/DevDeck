@@ -2,8 +2,6 @@ use super::*;
 
 use chrono::TimeZone;
 
-use super::skill::ensure_skill;
-
 fn at(h: u32, m: u32, s: u32) -> DateTime<Local> {
     Local.with_ymd_and_hms(2026, 9, 26, h, m, s).unwrap()
 }
@@ -242,26 +240,6 @@ after
 }
 
 #[test]
-fn the_retired_result_html_skill_is_removed_only_when_devdeck_wrote_it() {
-    let temp = tempfile::tempdir().unwrap();
-    let notes_root = Path::new("C:/data/agent-notes");
-    let path = temp.path().join("devdeck-result-html").join("SKILL.md");
-    fs::create_dir_all(path.parent().unwrap()).unwrap();
-    fs::write(
-        &path,
-        "<!-- devdeck:managed (DevDeck が起動時に上書きします。編集しないでください) -->\nold",
-    )
-    .unwrap();
-    ensure_skill(temp.path(), notes_root).unwrap();
-    assert!(!path.parent().unwrap().exists());
-
-    fs::create_dir_all(path.parent().unwrap()).unwrap();
-    fs::write(&path, "user skill").unwrap();
-    ensure_skill(temp.path(), notes_root).unwrap();
-    assert_eq!(fs::read_to_string(&path).unwrap(), "user skill");
-}
-
-#[test]
 fn the_guide_carries_the_result_html_format_except_for_free_standing_requests() {
     for (target, expected) in [
         (NoteTarget::PullRequest, true),
@@ -387,33 +365,4 @@ fn ask_guide_points_at_the_notes_root() {
     assert!(guide.contains("`summarize`"));
     assert!(guide.contains("3 行以内"));
     assert!(!guide.contains("{notes_root}"));
-}
-
-#[test]
-fn skill_shares_the_guide_text_and_leaves_user_skills_alone() {
-    let temp = tempfile::tempdir().unwrap();
-    let notes_root = Path::new("C:/data/agent-notes");
-    ensure_skill(temp.path(), notes_root).unwrap();
-    let path = temp.path().join("devdeck-notes").join("SKILL.md");
-    let skill = fs::read_to_string(&path).unwrap();
-    assert!(skill.starts_with("---\nname: devdeck-notes\n"));
-    assert!(skill.contains("<!-- reply {名前}"));
-    assert!(!skill.contains("{notes_root}"));
-
-    // The AGENTS.md guide carries the same body.
-    ensure_guide(temp.path(), NoteTarget::WorkItem, notes_root).unwrap();
-    let guide = fs::read_to_string(temp.path().join("AGENTS.md")).unwrap();
-    let body = skill.split_once("# DevDeck の Agent notes").unwrap().1;
-    assert!(guide.contains(body));
-
-    // No skill is placed for the result HTML format: the guide carries it.
-    assert!(!temp.path().join("devdeck-result-html").exists());
-
-    // An outdated managed skill is refreshed; a user-written one is kept.
-    fs::write(&path, skill.replace("data-agent-note", "OLD")).unwrap();
-    ensure_skill(temp.path(), notes_root).unwrap();
-    assert_eq!(fs::read_to_string(&path).unwrap(), skill);
-    fs::write(&path, "user skill").unwrap();
-    ensure_skill(temp.path(), notes_root).unwrap();
-    assert_eq!(fs::read_to_string(&path).unwrap(), "user skill");
 }
