@@ -53,6 +53,8 @@ test("My Pull Requests uses the same arrow navigation", async ({ page }) => {
   await start(page, "r");
   await page.getByRole("complementary").first().getByRole("button", { name: "My Pull Requests", exact: true }).click();
   const row = page.getByRole("grid", { name: "My pull requests" }).getByRole("row", { selected: true }).first();
+  // ArrowRight has no pane to move to until the review has loaded.
+  await page.locator("[data-focus-pane='review'] [data-pane-editable='true']").waitFor();
   await row.focus();
   await page.keyboard.press("ArrowRight");
   await expect(page.locator("[data-focus-pane='review'] [data-primary-preview='true']")).toBeFocused();
@@ -67,6 +69,7 @@ test("PR preview and Agent body support a complete left/right round trip", async
   await openAgent(page);
   const row = page.getByRole("grid", { name: "My review pull requests" }).getByRole("row", { selected: true }).first();
   const preview = page.locator("[data-focus-pane='review'] [data-primary-preview='true']");
+  await page.locator("[data-focus-pane='review'] [data-pane-editable='true']").waitFor();
   const agent = page.getByLabel("Agent conversations");
   await row.focus();
   await page.keyboard.press("ArrowRight");
@@ -90,6 +93,7 @@ test("moving Conversation to the left changes arrow focus direction", async ({ p
   await page.getByRole("menuitem", { name: "Split left of Reviews", exact: true }).click();
   const row = page.getByRole("grid", { name: "My review pull requests" }).getByRole("row", { selected: true }).first();
   const preview = page.locator("[data-focus-pane='review'] [data-primary-preview='true']");
+  await page.locator("[data-focus-pane='review'] [data-pane-editable='true']").waitFor();
   await row.focus();
   await page.keyboard.press("ArrowLeft");
   await expect(preview).toBeFocused();
@@ -109,6 +113,7 @@ test("Work Item preview columns and iframe body follow pane focus", async ({ pag
   const row = page.locator("[data-primary-grid='true']:visible [role='row'][aria-selected='true']").first();
   const main = page.locator("[data-focus-pane='work-item-details']");
   const side = page.locator("[data-focus-pane='work-item-side']");
+  await side.waitFor();
   await row.focus();
   await page.keyboard.press("ArrowRight");
   await expect(main).toBeFocused();
