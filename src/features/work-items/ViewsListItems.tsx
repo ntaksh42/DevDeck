@@ -1,4 +1,5 @@
 import { GripVertical, Loader2, Pin, TriangleAlert } from 'lucide-react';
+import { ShortcutHint } from '@/components/ShortcutHint';
 import { commandErrorMessage } from '@/lib/azdoCommands';
 import type { ColumnDragProps } from '@/lib/columnDrag';
 import { viewCountBaseline, viewCountKey, type WorkItemQueryView } from './workItemViewsStorage';
@@ -54,11 +55,16 @@ function selectionClasses(selected: boolean, alerting: boolean): string {
     : "border-border bg-card hover:bg-muted/60";
 }
 
-const OPTION_KEY_SHORTCUTS = "ArrowUp ArrowDown ArrowLeft ArrowRight Home End Delete N E R Shift+ArrowLeft Shift+ArrowRight Shift+ArrowUp Shift+ArrowDown";
+const OPTION_KEY_SHORTCUTS = "ArrowUp ArrowDown ArrowLeft ArrowRight Home End Delete N E R Shift+ArrowLeft Shift+ArrowRight Shift+ArrowUp Shift+ArrowDown [ ] Control+PageUp Control+PageDown";
 const REORDER_CLASSES = "cursor-grab active:cursor-grabbing data-[drop-target=true]:border-primary data-[drop-target=true]:bg-primary/15";
 const REORDER_HINT = "Drag to reorder or press Shift + an arrow key";
 
+function viewShortcutNumber(index: number | undefined): number | null {
+  return index !== undefined && index >= 0 && index < 9 ? index + 1 : null;
+}
+
 type ViewItemProps = {
+  index?: number;
   view: WorkItemQueryView;
   query: ViewCountQueryResult | undefined;
   stats: ViewCardStats;
@@ -70,6 +76,7 @@ type ViewItemProps = {
 };
 
 export function ViewCard({
+  index,
   view,
   query,
   stats,
@@ -79,6 +86,14 @@ export function ViewCard({
   onEdit,
   drag,
 }: ViewItemProps) {
+  const shortcutNum = viewShortcutNumber(index);
+  const keyShortcuts = shortcutNum
+    ? `${OPTION_KEY_SHORTCUTS} Control+${shortcutNum}`
+    : OPTION_KEY_SHORTCUTS;
+  const cardTitle = shortcutNum
+    ? `Ctrl+${shortcutNum} to switch · [ / ] or Ctrl+PgUp/PgDn for prev/next`
+    : "[ / ] or Ctrl+PgUp/PgDn for prev/next";
+
   return (
     <button
       {...drag?.handle}
@@ -87,7 +102,8 @@ export function ViewCard({
       type="button"
       role="option"
       aria-selected={selected}
-      aria-keyshortcuts={OPTION_KEY_SHORTCUTS}
+      aria-keyshortcuts={keyShortcuts}
+      title={cardTitle}
       onClick={onSelect}
       onDoubleClick={onEdit}
       className={`group rounded-md border px-2.5 py-1.5 text-left outline-none transition-colors focus:ring-2 focus:ring-inset focus:ring-ring ${drag ? REORDER_CLASSES : ""} ${selectionClasses(
@@ -129,6 +145,11 @@ export function ViewCard({
             <ViewCountSparkline points={stats.history} viewName={view.name} />
           </span>
         )}
+        {shortcutNum ? (
+          <span aria-hidden="true" title={`Ctrl+${shortcutNum}`} className="shrink-0">
+            <ShortcutHint>Ctrl+{shortcutNum}</ShortcutHint>
+          </span>
+        ) : null}
       </div>
       {/* One meta line: limit, sort and the per-view options. */}
       <p className="mt-1 truncate text-2xs text-muted-foreground">
@@ -152,6 +173,7 @@ export function ViewCard({
  * content, but a fixed toolbar height and no grid placement.
  */
 export function ViewCompactRow({
+  index,
   view,
   query,
   stats,
@@ -162,7 +184,13 @@ export function ViewCompactRow({
   drag,
   chip = false,
 }: ViewItemProps & { chip?: boolean }) {
+  const shortcutNum = viewShortcutNumber(index);
+  const keyShortcuts = shortcutNum
+    ? `${OPTION_KEY_SHORTCUTS} Control+${shortcutNum}`
+    : OPTION_KEY_SHORTCUTS;
   const metaTitle = [
+    shortcutNum ? `Ctrl+${shortcutNum}` : null,
+    "[ / ] or Ctrl+PgUp/PgDn for prev/next",
     `${view.sortKey ?? "changedDate"} ${(view.sortDirection ?? "desc").toUpperCase()}`,
     view.limit !== undefined ? `${view.limit} max results` : "no result limit",
     view.refreshIntervalSec ? `auto ${view.refreshIntervalSec}s` : null,
@@ -179,7 +207,7 @@ export function ViewCompactRow({
       type="button"
       role="option"
       aria-selected={selected}
-      aria-keyshortcuts={OPTION_KEY_SHORTCUTS}
+      aria-keyshortcuts={keyShortcuts}
       onClick={onSelect}
       onDoubleClick={onEdit}
       title={metaTitle}
@@ -193,6 +221,11 @@ export function ViewCompactRow({
       )}`}
     >
       {drag ? <span title={REORDER_HINT}><GripVertical className="h-3.5 w-3.5 text-muted-foreground" aria-hidden="true" /></span> : null}
+      {shortcutNum ? (
+        <span aria-hidden="true" title={`Ctrl+${shortcutNum}`} className="shrink-0">
+          <ShortcutHint>Ctrl+{shortcutNum}</ShortcutHint>
+        </span>
+      ) : null}
       <span
         className={`flex shrink-0 items-center justify-center ${
           chip && !query?.isFetching && !stats.alerting && !view.pinned ? "hidden" : "h-3.5 w-3.5"

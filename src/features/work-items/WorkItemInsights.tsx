@@ -77,12 +77,14 @@ export function WorkItemInsights({
   organizationId,
   extraColumns,
   onExtraColumnsChange,
+  autoFocus = false,
 }: {
   results: WorkItemSummary[];
   viewId: string;
   organizationId: string;
   extraColumns: string[];
   onExtraColumnsChange: (columns: string[]) => void;
+  autoFocus?: boolean;
 }) {
   const fieldLabel = useExtraColumnLabel(organizationId);
   const rootRef = useRef<HTMLDivElement>(null);
@@ -181,6 +183,10 @@ export function WorkItemInsights({
   }, [fieldsOpen]);
 
   useEffect(() => {
+    if (autoFocus) rootRef.current?.focus();
+  }, [autoFocus]);
+
+  useEffect(() => {
     if (drill) drillListRef.current?.querySelector<HTMLElement>("button:not(:disabled)")?.focus();
   }, [drill]);
 
@@ -221,7 +227,12 @@ export function WorkItemInsights({
 
   if (results.length === 0) {
     return (
-      <div className="flex min-h-0 flex-1 items-center justify-center text-sm text-muted-foreground">
+      <div
+        ref={rootRef}
+        tabIndex={-1}
+        aria-label="Work item insights"
+        className="flex min-h-0 flex-1 items-center justify-center text-sm text-muted-foreground outline-none"
+      >
         No work items in this view to aggregate.
       </div>
     );
@@ -272,7 +283,10 @@ export function WorkItemInsights({
           <summary className="cursor-pointer select-none rounded border border-border bg-background px-2 py-1 hover:bg-secondary">
             Fields ({extraColumns.length})
           </summary>
-          <div className="absolute right-0 z-20 mt-1 w-72 rounded-md border border-border bg-popover p-1 shadow-md">
+          <div
+            data-view-switch-overlay={fieldsOpen ? "true" : undefined}
+            className="absolute right-0 z-20 mt-1 w-72 rounded-md border border-border bg-popover p-1 shadow-md"
+          >
             <p className="px-2 py-1 text-3xs text-muted-foreground">
               Add any field (for example your bug rank) to use it as an axis. It is also added as a grid column.
             </p>

@@ -99,6 +99,7 @@ export function WiColumnFilterDropdown({
   return (
     <div
       ref={dropdownRef}
+      data-view-switch-overlay="true"
       onKeyDown={handleKeyDown}
       className="fixed z-50 w-52 rounded-md border border-border bg-popover shadow-lg"
       style={{ top, left }}

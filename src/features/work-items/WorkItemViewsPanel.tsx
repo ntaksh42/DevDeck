@@ -47,6 +47,7 @@ import { useWorkItemViewQuery } from './useWorkItemViewQuery';
 import { useViewEditorDraft } from './useViewEditorDraft';
 import { ViewEditorDialog } from './ViewEditorDialog';
 import { ViewsListPanel } from './ViewsListPanel';
+import { useViewSwitchShortcuts } from './workItemViewsShortcuts';
 
 type WorkItemViewsPanelProps = {
   selectedViewRequestId?: string | null;
@@ -73,6 +74,7 @@ export function WorkItemViewsPanel({
   );
   const [listCollapsed, setListCollapsed] = useState<boolean>(loadWorkItemViewsCollapsed);
   const [cardMode, setCardMode] = useState<WorkItemViewsCardMode>(loadWorkItemViewsCardMode);
+  const [focusResultOnMount, setFocusResultOnMount] = useState(true);
   const viewButtonRefs = useRef<(HTMLButtonElement | null)[]>([]);
   const restoreViewFocusIndexRef = useRef<number | null>(null);
   const importInputRef = useRef<HTMLInputElement | null>(null);
@@ -170,7 +172,8 @@ export function WorkItemViewsPanel({
     const index = restoreViewFocusIndexRef.current;
     if (index === null) return;
     restoreViewFocusIndexRef.current = null;
-    window.setTimeout(() => viewButtonRefs.current[index]?.focus(), 0);
+    const timer = window.setTimeout(() => viewButtonRefs.current[index]?.focus(), 0);
+    return () => window.clearTimeout(timer);
   }, [selectedViewId, views]);
 
   useEffect(() => {
@@ -242,15 +245,29 @@ export function WorkItemViewsPanel({
     reorderView(selectedView.id, target.id);
   }
 
-  function selectViewAt(index: number) {
+  function selectViewAt(index: number, focusList = true) {
     const nextIndex = clamp(index, 0, views.length - 1);
     const view = views[nextIndex];
     if (!view) return;
-    restoreViewFocusIndexRef.current = nextIndex;
+    setFocusResultOnMount(!focusList);
+    if (focusList) {
+      restoreViewFocusIndexRef.current = nextIndex;
+    } else {
+      restoreViewFocusIndexRef.current = null;
+    }
     setSelectedViewId(view.id);
     draft.loadDraft(view);
-    viewButtonRefs.current[nextIndex]?.focus();
+    if (focusList) {
+      viewButtonRefs.current[nextIndex]?.focus();
+    }
   }
+
+  useViewSwitchShortcuts({
+    disabled: draft.dialogOpen,
+    viewsCount: views.length,
+    selectedIndex: selectedViewIndex,
+    onSelectIndex: (index, keepListFocus) => selectViewAt(index, keepListFocus),
+  });
 
   function handleViewListKeyDown(event: ReactKeyboardEvent<HTMLDivElement>) {
     if (isEditableTarget(event.target) || views.length === 0) return;
@@ -371,6 +388,8 @@ export function WorkItemViewsPanel({
         onRun={runViews}
         onAddOpen={draft.openAddDialog}
         onSelectView={(view) => {
+          setFocusResultOnMount(true);
+          restoreViewFocusIndexRef.current = null;
           setSelectedViewId(view.id);
           draft.loadDraft(view);
         }}
@@ -410,6 +429,7 @@ export function WorkItemViewsPanel({
               organizationId={selectedOrganizationId}
               extraColumns={selectedViewExtraColumns}
               onExtraColumnsChange={(extraColumns) => updateSelectedView({ extraColumns })}
+              autoFocus={focusResultOnMount}
             />
           ) : layout === "board" ? (
             <WorkItemBoard
@@ -417,7 +437,7 @@ export function WorkItemViewsPanel({
               organizationId={selectedOrganizationId}
               projectId={selectedViewProjectId}
               results={filteredResults}
-              autoFocus
+              autoFocus={focusResultOnMount}
             />
           ) : (
             <WorkItemsGrid
@@ -429,7 +449,7 @@ export function WorkItemViewsPanel({
               loading={selectedQueryInitialLoading}
               results={filteredResults}
               searched={!!selectedQuery}
-              autoFocus
+              autoFocus={focusResultOnMount}
               emptyMessage="Select or save a WIQL view to load work items."
               initialSort={{
                 key: selectedView.sortKey ?? "changedDate",

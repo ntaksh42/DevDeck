@@ -191,7 +191,11 @@ export function HelpDialog({ onClose, section: targetSection }: { onClose: () =>
         </div>
         <div className={group}>
           <p className={section}>Work Item Views</p>
-          <div className={row}><span>Move view card</span><kbd className={kbd}>← → ↑ ↓</kbd></div>
+          <div className={row}><span>Switch view (prev / next)</span><kbd className={kbd}>[ / ] · Ctrl+PgUp / PgDn</kbd></div>
+          <div className={row}><span>Jump to view 1–9</span><kbd className={kbd}>Ctrl+1–9</kbd></div>
+          <div className={row}><span>Toggle view cards / chips</span><kbd className={kbd}>Ctrl+B</kbd></div>
+          <div className={row}><span>Select view (in list)</span><kbd className={kbd}>← → ↑ ↓ · Home / End</kbd></div>
+          <div className={row}><span>Reorder view (in list)</span><kbd className={kbd}>Shift+← → ↑ ↓</kbd></div>
           <div className={row}><span>Add / edit view</span><kbd className={kbd}>N / E</kbd></div>
           <div className={row}><span>Run views / delete</span><kbd className={kbd}>R / Del</kbd></div>
           <div className={row}><span>Save (in dialog)</span><kbd className={kbd}>Ctrl+Enter</kbd></div>

@@ -50,6 +50,7 @@ export function PresetMenu({
       {open ? (
         <div
           ref={popoverRef}
+          data-view-switch-overlay="true"
           className="absolute right-0 top-full z-30 mt-1 w-64 rounded-md border border-border bg-popover p-1 shadow-lg"
         >
           <div className="px-2 py-1 text-2xs font-semibold text-muted-foreground">

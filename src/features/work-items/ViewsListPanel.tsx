@@ -26,6 +26,7 @@ import {
   type ViewCountQueryResult,
 } from './ViewsListItems';
 import { HeaderToolbarPortal } from '@/components/HeaderToolbarSlot';
+import { ShortcutHint } from '@/components/ShortcutHint';
 import { useColumnDrag } from '@/lib/columnDrag';
 import { WorkItemViewsOverflowMenu } from './WorkItemViewsOverflowMenu';
 
@@ -159,6 +160,7 @@ export function ViewsListPanel({
                 <ViewCompactRow
                   key={view.id}
                   chip
+                  index={index}
                   view={view}
                   query={viewCountQueries[index]}
                   stats={stats[index]}
@@ -172,6 +174,15 @@ export function ViewsListPanel({
               ))}
             </div>
           )}
+          {views.length > 1 ? (
+            <span
+              className="hidden shrink-0 items-center gap-1 text-2xs text-muted-foreground 2xl:inline-flex"
+              title="Switch previous/next view from anywhere: [ / ] or Ctrl+PageUp / PageDown"
+            >
+              <ShortcutHint>[</ShortcutHint>
+              <ShortcutHint>]</ShortcutHint>
+            </span>
+          ) : null}
         </>
       ) : (
         <div className="flex min-w-0 items-center gap-2">
@@ -183,6 +194,16 @@ export function ViewsListPanel({
                 ? "No saved WIQL views"
                 : `${views.length} saved view${views.length === 1 ? "" : "s"}`}
             </p>
+            {views.length > 1 ? (
+              <span
+                className="hidden shrink-0 items-center gap-1 text-2xs text-muted-foreground sm:inline-flex"
+                title="Switch previous/next view from anywhere: [ / ] or Ctrl+PageUp / PageDown"
+              >
+                <ShortcutHint>[</ShortcutHint>
+                <ShortcutHint>]</ShortcutHint>
+                <span>switch</span>
+              </span>
+            ) : null}
           </div>
         </div>
       )}
@@ -428,6 +449,7 @@ export function ViewsListPanel({
             return (
               <Item
                 key={view.id}
+                index={index}
                 drag={views.length > 1 ? viewDrag(view.id) : undefined}
                 view={view}
                 query={viewCountQueries[index]}
