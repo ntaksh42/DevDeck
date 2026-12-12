@@ -77,6 +77,11 @@ export const workItemQueryKeys = {
     customFieldsSignature?: string,
   ) =>
     ['workItemPreview', organizationId, projectId, workItemId, customFieldsSignature] as const,
+  linkedPullRequest: (
+    organizationId: string,
+    pullRequestId: number,
+    scope: "row" | "preview",
+  ) => ['linkedPullRequest', organizationId, pullRequestId, scope] as const,
   previewRoot: () => ['workItemPreview'] as const,
   updates: (
     organizationId?: string,

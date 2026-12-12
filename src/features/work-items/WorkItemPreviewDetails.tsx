@@ -35,7 +35,7 @@ import {
 export { workItemStateDotClass, workItemTypeColor } from "./WorkItemBadges";
 
 /** Panel width (CSS px, before zoom) at which comments go beside the details by default. */
-const SIDE_BY_SIDE_MIN_WIDTH = 880;
+const SIDE_BY_SIDE_MIN_WIDTH = 720;
 const COMMENTS_LAYOUT_KEY = "azdodeck:wiPreview:commentsLayout";
 const FIELDS_EXPANDED_KEY = "azdodeck:wiPreview:fieldsExpanded";
 type CommentsLayout = "auto" | "side" | "below";
@@ -196,13 +196,18 @@ export function WorkItemPreviewDetails({
       onImageOpen={setLightboxSrc}
     />
   );
-  const descriptionHtml = richFieldHtml(preview.descriptionHtml);
-  const acceptanceCriteriaHtml = richFieldHtml(preview.acceptanceCriteriaHtml);
+  const richSections = {
+    description: { title: "Description", html: richFieldHtml(preview.descriptionHtml) },
+    reproSteps: { title: "Repro steps", html: richFieldHtml(preview.reproStepsHtml) },
+    systemInfo: { title: "System info", html: richFieldHtml(preview.systemInfoHtml) },
+    acceptanceCriteria: { title: "Acceptance Criteria", html: richFieldHtml(preview.acceptanceCriteriaHtml) },
+  };
   const selectedFieldDefinitions = selectedPreviewFieldDefinitions(selectedFieldKeys);
   const hasComments = preview.comments.length > 0 || preview.commentsUnavailable;
   const visibleSections = new Set<PreviewSectionId>(["links", "history"]);
-  if (descriptionHtml) visibleSections.add("description");
-  if (acceptanceCriteriaHtml) visibleSections.add("acceptanceCriteria");
+  for (const id of Object.keys(richSections) as (keyof typeof richSections)[]) {
+    if (richSections[id].html) visibleSections.add(id);
+  }
   if (hasComments) visibleSections.add("comments");
   if (preview.pullRequests.length > 0) visibleSections.add("pullRequests");
   if (preview.attachments.length > 0) visibleSections.add("attachments");
@@ -233,12 +238,14 @@ export function WorkItemPreviewDetails({
   function renderSection(id: PreviewSectionId): ReactNode {
     switch (id) {
       case "description":
+      case "reproSteps":
+      case "systemInfo":
       case "acceptanceCriteria": {
-        const title = id === "description" ? "Description" : "Acceptance Criteria";
+        const { title, html } = richSections[id];
         return (
           <PreviewSection
             accentColor="border-l-primary"
-            primary={id === "description"}
+            primary={id === "description" || id === "reproSteps"}
             collapseId={id}
             title={title}
           >
@@ -246,7 +253,7 @@ export function WorkItemPreviewDetails({
             <RichHtmlFrame
               baseUrl={preview.webUrl}
               framed={false}
-              html={(id === "description" ? descriptionHtml : acceptanceCriteriaHtml) ?? ""}
+              html={html ?? ""}
               onImageOpen={setLightboxSrc}
               resolveImageSource={resolveImageSource}
               title={title}

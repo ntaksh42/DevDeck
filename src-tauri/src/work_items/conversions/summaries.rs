@@ -58,6 +58,7 @@ pub(crate) fn summarize_work_item(
         depth: None,
         has_active_pull_request: false,
         has_draft_pull_request: false,
+        pull_request_ids: Vec::new(),
     }
 }
 
@@ -154,12 +155,10 @@ pub(crate) fn summarize_work_item_preview(
         remaining_work: string_field(&work_item, "Microsoft.VSTS.Scheduling.RemainingWork"),
         description_html: first_string_field(
             &work_item,
-            &[
-                "System.Description",
-                "Microsoft.VSTS.TCM.ReproSteps",
-                "Microsoft.VSTS.CMMI.Symptom",
-            ],
+            &["System.Description", "Microsoft.VSTS.CMMI.Symptom"],
         ),
+        repro_steps_html: string_field(&work_item, "Microsoft.VSTS.TCM.ReproSteps"),
+        system_info_html: string_field(&work_item, "Microsoft.VSTS.TCM.SystemInfo"),
         acceptance_criteria_html: string_field(
             &work_item,
             "Microsoft.VSTS.Common.AcceptanceCriteria",
@@ -194,6 +193,7 @@ pub(crate) fn cached_wi_to_summary(wi: CachedWorkItem) -> WorkItemSummary {
         depth: None,
         has_active_pull_request: false,
         has_draft_pull_request: false,
+        pull_request_ids: Vec::new(),
     }
 }
 

@@ -6,6 +6,7 @@ import type {
   AgentWorkTarget,
   AutoQueueTarget,
   CreateAgentNoteInput,
+  GetLinkedPullRequestStatusInput,
   ListInboxItemsInput,
   ListNotificationsInput,
   SetInboxItemStateInput,
@@ -16,6 +17,7 @@ import type {
   UpdateAgentNoteInput,
 } from "@/lib/azdoCommands";
 import { dispatchHomeBot } from "@/lib/demo/homeBot";
+import { demoLinkedPullRequestStatus } from "@/lib/demo/linkedPullRequests";
 import { demoAddPrLabel, demoRemovePrLabel } from "@/lib/demo/prData";
 import { setDemoPrReviewer } from "@/lib/demo/prReview";
 import {
@@ -75,6 +77,10 @@ export function dispatchExt(command: string, args: unknown): unknown {
   const home = dispatchHomeBot(command, args);
   if (home !== undefined) return home;
   switch (command) {
+    case "get_linked_pull_request_status":
+      return demoLinkedPullRequestStatus(
+        (args as { input?: GetLinkedPullRequestStatusInput } | undefined)?.input,
+      );
     // ── Pipelines ──────────────────────────────────────────────────────────
     case "list_pipeline_projects":
       return demoPipelineProjects();

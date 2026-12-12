@@ -23,6 +23,7 @@ use crate::secrets::SecretStore;
 mod candidates;
 mod conversions;
 mod follows;
+mod linked_prs;
 mod metadata;
 mod mutations;
 mod query;
@@ -33,6 +34,7 @@ mod types_views;
 mod view_cache;
 pub(crate) use candidates::*;
 use conversions::*;
+pub use linked_prs::{GetLinkedPullRequestStatusInput, LinkedPullRequestStatus};
 pub(crate) use query::*;
 pub(crate) use sync::*;
 pub use types::*;
@@ -57,6 +59,7 @@ pub struct WorkItemService {
     secrets: SecretStore,
     projects: ProjectDirectory,
     update_candidates: UpdateCandidatesCache,
+    linked_prs: linked_prs::LinkedPrLookups,
 }
 
 impl WorkItemService {
@@ -66,6 +69,7 @@ impl WorkItemService {
             secrets,
             projects: ProjectDirectory::new(),
             update_candidates: UpdateCandidatesCache::default(),
+            linked_prs: linked_prs::LinkedPrLookups::default(),
         }
     }
 
@@ -179,6 +183,7 @@ impl WorkItemService {
                 let depth = depths
                     .as_ref()
                     .and_then(|depth_by_id| depth_by_id.get(&work_item.id).copied());
+                let pull_request_ids = pull_request_ids_from_relations(&work_item.relations);
                 let has_active_pull_request =
                     work_item_has_active_pull_request(&work_item.relations, &active_pr_ids);
                 let has_draft_pull_request =
@@ -201,6 +206,7 @@ impl WorkItemService {
                 );
                 summary.extra_fields = extra;
                 summary.depth = depth;
+                summary.pull_request_ids = pull_request_ids;
                 summary.has_active_pull_request = has_active_pull_request;
                 summary.has_draft_pull_request = has_draft_pull_request;
                 summary

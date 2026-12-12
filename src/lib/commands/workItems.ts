@@ -22,6 +22,8 @@ export const workItemSummarySchema = z.object({
   depth: z.number().nullable().default(null),
   hasActivePullRequest: z.boolean().default(false),
   hasDraftPullRequest: z.boolean().default(false),
+  /** Linked pull requests, open or closed. Only view queries fill this. */
+  pullRequestIds: z.array(z.number()).optional(),
 });
 
 export const workItemSummariesSchema = z.array(workItemSummarySchema);
@@ -149,6 +151,8 @@ export const workItemPreviewSchema = z.object({
   storyPoints: z.string().nullable(),
   remainingWork: z.string().nullable(),
   descriptionHtml: z.string().nullable(),
+  reproStepsHtml: z.string().nullable().optional(),
+  systemInfoHtml: z.string().nullable().optional(),
   acceptanceCriteriaHtml: z.string().nullable(),
   customFields: z.array(workItemCustomFieldSchema).default([]),
   webUrl: z.string().nullable(),

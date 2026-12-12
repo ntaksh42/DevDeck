@@ -5,11 +5,14 @@ All notable changes to DevDeck (formerly AzDoDeck) are documented here.
 ## [Unreleased]
 
 ### Added
+- Work item previews show each linked pull request's state, CI, approvals, open comments and your own vote, including merged pull requests. Rows in Work Item Views name the state in front of the title.
+- Bug previews show Repro steps and System info in their own sections, even when the Description is filled in.
 - **UI scale.** The whole app can be zoomed from Settings and with keyboard shortcuts (#724).
 - Inbox items can be marked and moved to Done or snoozed in bulk (#726).
 - Inbox shows every related link above the conversation — linked work items / pull requests with titles and states, plus links from the description, all comments and attachments — so a reply needs no trip to the browser.
 
 ### Changed
+- Work item previews place pull requests, comments and links beside the details, and do so from a 720px wide panel (was 880px). A saved section layout is kept.
 - **Legibility.** Small text in lists and previews is 12px or larger (was 11px), secondary grey text is darker, pane tab strips are 28px tall (was 20px), and every text color measures 4.5:1 or more against its background in both themes.
 
 ## [0.2.30] — 2026-10-17

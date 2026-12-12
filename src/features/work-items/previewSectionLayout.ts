@@ -6,10 +6,12 @@ import { readStoredJson, storageKey, writeStoredJson } from "@/lib/storage";
 
 export const PREVIEW_SECTION_IDS = [
   "description",
+  "reproSteps",
+  "systemInfo",
   "acceptanceCriteria",
+  "pullRequests",
   "comments",
   "links",
-  "pullRequests",
   "attachments",
   "history",
 ] as const;
@@ -29,22 +31,26 @@ const STORAGE_KEY = storageKey("azdodeck:wiPreview:sectionLayout", 1);
 
 export const DEFAULT_PREVIEW_SECTION_LAYOUT: PreviewSectionLayout = {
   order: [...PREVIEW_SECTION_IDS],
-  side: ["comments"],
+  // A bug with few comments would leave the side column empty; its pull requests
+  // and links fill it, and stay in the same place whatever the comment count.
+  side: ["pullRequests", "comments", "links"],
 };
 
 function isSectionId(value: unknown): value is PreviewSectionId {
   return typeof value === "string" && (PREVIEW_SECTION_IDS as readonly string[]).includes(value);
 }
 
-/** Drops unknown/duplicate ids and appends sections added in newer versions. */
+/** Drops unknown/duplicate ids and adds sections from newer versions next to their default neighbor. */
 export function normalizePreviewSectionLayout(raw: unknown): PreviewSectionLayout | undefined {
   if (!raw || typeof raw !== "object") return undefined;
   const { order, side } = raw as { order?: unknown; side?: unknown };
   if (!Array.isArray(order) || !Array.isArray(side)) return undefined;
   const nextOrder = [...new Set(order.filter(isSectionId))];
-  for (const id of PREVIEW_SECTION_IDS) {
-    if (!nextOrder.includes(id)) nextOrder.push(id);
-  }
+  PREVIEW_SECTION_IDS.forEach((id, index) => {
+    if (nextOrder.includes(id)) return;
+    const neighbor = index > 0 ? nextOrder.indexOf(PREVIEW_SECTION_IDS[index - 1]!) : -1;
+    nextOrder.splice(neighbor < 0 ? nextOrder.length : neighbor + 1, 0, id);
+  });
   return { order: nextOrder, side: [...new Set(side.filter(isSectionId))] };
 }
 

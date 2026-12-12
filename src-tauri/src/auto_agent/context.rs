@@ -225,13 +225,13 @@ pub(super) fn work_item(item: &WorkItemPreview) -> String {
         })
         .collect::<Vec<_>>()
         .join("\n\n");
-    let criteria = item
-        .acceptance_criteria_html
-        .as_deref()
-        .map(html_to_text)
-        .filter(|t| !t.is_empty())
-        .map(|t| format!("## Acceptance criteria\n\n{t}"))
-        .unwrap_or_default();
+    let section = |title: &str, html: &Option<String>| {
+        html.as_deref()
+            .map(html_to_text)
+            .filter(|t| !t.is_empty())
+            .map(|t| format!("## {title}\n\n{t}"))
+            .unwrap_or_default()
+    };
     finish(vec![
         format!("# Work item #{}: {}", item.id, item.title),
         fields(&rows),
@@ -239,7 +239,9 @@ pub(super) fn work_item(item: &WorkItemPreview) -> String {
         or_none(html_to_text(
             item.description_html.as_deref().unwrap_or_default(),
         )),
-        criteria,
+        section("Repro steps", &item.repro_steps_html),
+        section("System info", &item.system_info_html),
+        section("Acceptance criteria", &item.acceptance_criteria_html),
         "## Linked pull requests".to_string(),
         or_none(pull_requests),
         "## Comments (newest first)".to_string(),

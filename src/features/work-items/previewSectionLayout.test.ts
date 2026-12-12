@@ -11,20 +11,27 @@ import {
 
 const allVisible = new Set<PreviewSectionId>(PREVIEW_SECTION_IDS);
 
+/** A saved layout with only the comments beside the details. */
+const COMMENTS_ONLY = { ...DEFAULT_PREVIEW_SECTION_LAYOUT, side: ["comments" as const] };
+
 describe("previewSectionLayout", () => {
-  it("defaults to the historical order with comments in the side column", () => {
-    expect(sectionsInColumn(DEFAULT_PREVIEW_SECTION_LAYOUT, "side")).toEqual(["comments"]);
+  it("puts pull requests, comments and links in the side column by default", () => {
+    expect(sectionsInColumn(DEFAULT_PREVIEW_SECTION_LAYOUT, "side")).toEqual([
+      "pullRequests",
+      "comments",
+      "links",
+    ]);
     expect(sectionsInColumn(DEFAULT_PREVIEW_SECTION_LAYOUT, "main")).toEqual([
       "description",
+      "reproSteps",
+      "systemInfo",
       "acceptanceCriteria",
-      "links",
-      "pullRequests",
       "attachments",
       "history",
     ]);
   });
 
-  it("normalizes stored layouts: drops unknown ids and appends missing ones", () => {
+  it("normalizes stored layouts: drops unknown ids and places missing ones", () => {
     expect(
       normalizePreviewSectionLayout({
         order: ["history", "bogus", "history", "links"],
@@ -34,11 +41,13 @@ describe("previewSectionLayout", () => {
       order: [
         "history",
         "links",
-        "description",
-        "acceptanceCriteria",
-        "comments",
-        "pullRequests",
         "attachments",
+        "description",
+        "reproSteps",
+        "systemInfo",
+        "acceptanceCriteria",
+        "pullRequests",
+        "comments",
       ],
       side: ["links"],
     });
@@ -46,9 +55,24 @@ describe("previewSectionLayout", () => {
     expect(normalizePreviewSectionLayout({ order: [] })).toBeUndefined();
   });
 
+  it("keeps a saved layout's columns and puts the new bug sections after the description", () => {
+    const saved = normalizePreviewSectionLayout({
+      order: ["comments", "description", "acceptanceCriteria", "links", "pullRequests", "attachments", "history"],
+      side: ["comments"],
+    })!;
+    expect(sectionsInColumn(saved, "side")).toEqual(["comments"]);
+    expect(saved.order.slice(0, 5)).toEqual([
+      "comments",
+      "description",
+      "reproSteps",
+      "systemInfo",
+      "acceptanceCriteria",
+    ]);
+  });
+
   it("drops a section before/after a target and switches its column", () => {
     const moved = dropPreviewSection(
-      DEFAULT_PREVIEW_SECTION_LAYOUT,
+      COMMENTS_ONLY,
       "history",
       "side",
       "comments",
@@ -63,7 +87,7 @@ describe("previewSectionLayout", () => {
   });
 
   it("appends to the end of the column when dropped on its empty area", () => {
-    const moved = dropPreviewSection(DEFAULT_PREVIEW_SECTION_LAYOUT, "links", "side", null);
+    const moved = dropPreviewSection(COMMENTS_ONLY, "links", "side", null);
     expect(sectionsInColumn(moved, "side")).toEqual(["comments", "links"]);
 
     const toEmpty = dropPreviewSection(
@@ -77,23 +101,23 @@ describe("previewSectionLayout", () => {
 
   it("steps within the column, skipping hidden sections", () => {
     const visible = new Set<PreviewSectionId>(["description", "links", "history", "comments"]);
-    const up = stepPreviewSection(DEFAULT_PREVIEW_SECTION_LAYOUT, "history", -1, visible, "main");
+    const up = stepPreviewSection(COMMENTS_ONLY, "history", -1, visible, "main");
     expect(sectionsInColumn(up!, "main").filter((id) => visible.has(id))).toEqual([
       "description",
       "history",
       "links",
     ]);
     expect(
-      stepPreviewSection(DEFAULT_PREVIEW_SECTION_LAYOUT, "description", -1, visible, "main"),
+      stepPreviewSection(COMMENTS_ONLY, "description", -1, visible, "main"),
     ).toBeNull();
     expect(
-      stepPreviewSection(DEFAULT_PREVIEW_SECTION_LAYOUT, "comments", 1, visible, "side"),
+      stepPreviewSection(COMMENTS_ONLY, "comments", 1, visible, "side"),
     ).toBeNull();
   });
 
   it("steps across the whole list in the single-column layout", () => {
     const down = stepPreviewSection(
-      DEFAULT_PREVIEW_SECTION_LAYOUT,
+      COMMENTS_ONLY,
       "comments",
       1,
       allVisible,

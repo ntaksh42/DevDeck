@@ -205,7 +205,7 @@ fn summarize_preview_maps_rich_fields() {
 }
 
 #[test]
-fn summarize_preview_uses_repro_steps_as_description_fallback() {
+fn summarize_preview_keeps_repro_steps_next_to_the_description() {
     let organization = Organization {
         id: "contoso".to_string(),
         name: "contoso".to_string(),
@@ -222,7 +222,14 @@ fn summarize_preview_uses_repro_steps_as_description_fallback() {
     };
     let mut fields = HashMap::new();
     fields.insert("System.Title".to_string(), json!("Bug preview"));
-    fields.insert("System.Description".to_string(), json!(" "));
+    fields.insert(
+        "System.Description".to_string(),
+        json!("<p>Seen on prod</p>"),
+    );
+    fields.insert(
+        "Microsoft.VSTS.TCM.SystemInfo".to_string(),
+        json!("<div>Windows 11</div>"),
+    );
     fields.insert(
         "Microsoft.VSTS.TCM.ReproSteps".to_string(),
         json!("<div>Steps from bug field</div>"),
@@ -243,8 +250,16 @@ fn summarize_preview_uses_repro_steps_as_description_fallback() {
     );
 
     assert_eq!(
-        preview.description_html.as_deref(),
+        preview.repro_steps_html.as_deref(),
         Some("<div>Steps from bug field</div>")
+    );
+    assert_eq!(
+        preview.system_info_html.as_deref(),
+        Some("<div>Windows 11</div>")
+    );
+    assert_eq!(
+        preview.description_html.as_deref(),
+        Some("<p>Seen on prod</p>")
     );
 }
 
