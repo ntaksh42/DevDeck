@@ -51,6 +51,7 @@ export function SyncStatusIndicator({
   const [detailsOpen, setDetailsOpen] = useState(false);
   const containerRef = useRef<HTMLDivElement>(null);
   const toggleRef = useRef<HTMLButtonElement>(null);
+  const dialogRef = useRef<HTMLDivElement>(null);
 
   const statesQuery = useQuery({
     queryKey: ["syncStates"],
@@ -63,6 +64,9 @@ export function SyncStatusIndicator({
 
   useEffect(() => {
     if (!detailsOpen) return;
+    const dialog = dialogRef.current;
+    const firstButton = dialog?.querySelector<HTMLElement>("button:not(:disabled)");
+    (firstButton ?? dialog)?.focus();
     function onPointerDown(event: MouseEvent) {
       if (!containerRef.current?.contains(event.target as Node)) {
         setDetailsOpen(false);
@@ -74,6 +78,17 @@ export function SyncStatusIndicator({
         event.stopPropagation();
         setDetailsOpen(false);
         toggleRef.current?.focus();
+        return;
+      }
+      if (
+        dialogRef.current?.contains(event.target as Node) &&
+        (event.key === "ArrowUp" ||
+          event.key === "ArrowDown" ||
+          event.key === "ArrowLeft" ||
+          event.key === "ArrowRight" ||
+          event.key === "Enter")
+      ) {
+        event.stopPropagation();
       }
     }
     document.addEventListener("mousedown", onPointerDown);
@@ -138,9 +153,11 @@ export function SyncStatusIndicator({
       ) : null}
       {detailsOpen ? (
         <div
+          ref={dialogRef}
+          tabIndex={-1}
           role="dialog"
           aria-label="Sync status details"
-          className="absolute right-0 top-full z-50 mt-1 w-80 rounded-md border border-border bg-popover p-2.5 text-xs text-popover-foreground shadow-lg"
+          className="absolute right-0 top-full z-50 mt-1 w-80 rounded-md border border-border bg-popover p-2.5 text-xs text-popover-foreground shadow-lg outline-none"
         >
           <div className="mb-1.5 flex items-center justify-between border-b border-border pb-1">
             <span className="font-semibold">Sync freshness</span>
@@ -148,6 +165,7 @@ export function SyncStatusIndicator({
               type="button"
               onClick={() => {
                 setDetailsOpen(false);
+                toggleRef.current?.focus();
                 onSync();
               }}
               disabled={syncing}

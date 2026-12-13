@@ -21,30 +21,63 @@ export function PipelineApprovalsPanel({
 }) {
   // Folded to a one-line banner (count + first request) until expanded.
   const [ownExpanded, setOwnExpanded] = useState(false);
+  const [dismissedError, setDismissedError] = useState<string | null>(null);
   const expanded = expandedProp ?? ownExpanded;
+  const visibleError = error && error !== dismissedError ? error : null;
+  const popoverVisible = expanded || Boolean(visibleError);
   const rootRef = useRef<HTMLDivElement>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
+  const popoverRef = useRef<HTMLDivElement>(null);
   const setExpanded = (update: (value: boolean) => boolean) => {
     const next = update(expanded);
+    if (next) setDismissedError(null);
     setOwnExpanded(next);
     onExpandedChange?.(next);
   };
 
   useEffect(() => {
     if (!expanded) return;
-    function onPointerDown(event: MouseEvent) {
-      if (!rootRef.current?.contains(event.target as Node)) {
+    const popover = popoverRef.current;
+    const firstButton = popover?.querySelector<HTMLElement>("button:not(:disabled)");
+    (firstButton ?? popover)?.focus();
+  }, [expanded]);
+
+  useEffect(() => {
+    if (!popoverVisible) return;
+    function dismiss(restoreFocus: boolean) {
+      if (expanded) {
         setOwnExpanded(false);
         onExpandedChange?.(false);
+      }
+      if (visibleError) setDismissedError(visibleError);
+      if (restoreFocus) triggerRef.current?.focus();
+    }
+    function onPointerDown(event: MouseEvent) {
+      if (!rootRef.current?.contains(event.target as Node)) {
+        dismiss(false);
       }
     }
     function onKeyDown(event: KeyboardEvent) {
       if (event.key === "Escape") {
         event.preventDefault();
         event.stopPropagation();
-        setOwnExpanded(false);
-        onExpandedChange?.(false);
-        triggerRef.current?.focus();
+        dismiss(true);
+        return;
+      }
+      if (!popoverRef.current?.contains(event.target as Node)) return;
+      if (event.key === "ArrowDown" || event.key === "ArrowUp" || event.key === "ArrowLeft" || event.key === "ArrowRight") {
+        event.preventDefault();
+        event.stopPropagation();
+        const buttons = Array.from(popoverRef.current.querySelectorAll<HTMLElement>("button:not(:disabled)"));
+        if (buttons.length === 0) return;
+        const current = buttons.indexOf(document.activeElement as HTMLElement);
+        const delta = event.key === "ArrowDown" || event.key === "ArrowRight" ? 1 : -1;
+        const next = current < 0 ? 0 : (current + delta + buttons.length) % buttons.length;
+        buttons[next]?.focus();
+        return;
+      }
+      if (event.key === "Enter") {
+        event.stopPropagation();
       }
     }
     document.addEventListener("mousedown", onPointerDown);
@@ -53,7 +86,7 @@ export function PipelineApprovalsPanel({
       document.removeEventListener("mousedown", onPointerDown);
       document.removeEventListener("keydown", onKeyDown, true);
     };
-  }, [expanded, onExpandedChange]);
+  }, [expanded, onExpandedChange, popoverVisible, visibleError]);
 
   const first =
     approvals[0]?.pipelineName ||
@@ -86,11 +119,15 @@ export function PipelineApprovalsPanel({
           </span>
         ) : null}
       </button>
-      {error || expanded ? (
-        <div className="absolute right-0 top-full z-40 mt-1 max-h-80 w-[min(28rem,calc(100vw-2rem))] overflow-y-auto rounded-md border border-border bg-popover text-popover-foreground shadow-lg">
-          {error ? (
+      {popoverVisible ? (
+        <div
+          ref={popoverRef}
+          tabIndex={-1}
+          className="absolute right-0 top-full z-40 mt-1 max-h-80 w-[min(28rem,calc(100vw-2rem))] overflow-y-auto rounded-md border border-border bg-popover text-popover-foreground shadow-lg outline-none"
+        >
+          {visibleError ? (
             <p role="alert" className="border-b border-border bg-destructive/10 px-3 py-2 text-xs text-destructive">
-              {error}
+              {visibleError}
             </p>
           ) : null}
           {expanded ? (

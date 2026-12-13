@@ -163,8 +163,8 @@ export function WikiPageDialog({
           {page.isPending ? (
             <p className="text-muted-foreground">Loading…</p>
           ) : page.isError ? (
-            <div role="alert" className="flex flex-col items-start gap-2 text-destructive">
-              <p>{commandErrorMessage(page.error)}</p>
+            <div className="flex flex-col items-start gap-2 text-destructive">
+              <p role="alert">{commandErrorMessage(page.error)}</p>
               <button type="button" className={buttonClass} onClick={() => void page.refetch()}>
                 Retry
               </button>

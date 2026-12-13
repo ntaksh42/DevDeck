@@ -112,8 +112,8 @@ export function RichHtmlFrame({
         doc.querySelectorAll("img, video").forEach((media) => {
           media.addEventListener("load", syncHeight, { once: true });
           media.addEventListener("error", syncHeight, { once: true });
-          if (media instanceof HTMLImageElement && typeof media.decode === "function") {
-            void media.decode().then(syncHeight, syncHeight);
+          if (media.tagName === "IMG" && typeof (media as HTMLImageElement).decode === "function") {
+            void (media as HTMLImageElement).decode().then(syncHeight, syncHeight);
           }
         });
         doc.querySelectorAll("img").forEach((image) => {

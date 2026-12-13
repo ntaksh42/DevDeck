@@ -1,4 +1,4 @@
-import { useContext, useEffect, useRef } from "react";
+import { useContext, useEffect } from "react";
 import { QueryClientContext, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Sparkle } from "lucide-react";
 import { listResultItemIds, type ResultTarget } from "@/lib/azdoCommands";
@@ -17,6 +17,10 @@ const resultIdsKey = (target: ResultTarget) => [
 // Module-level so the query memoizes the set across the rows' renders.
 const toSet = (ids: number[]): ReadonlySet<number> => new Set(ids);
 
+// Track seen result IDs once per target across all mounted grid rows so a new
+// result file invalidates matching previews once rather than once per row.
+const seenResultIds = new Map<ResultTarget, ReadonlySet<number>>();
+
 function useResultIds(target: ResultTarget): ReadonlySet<number> | undefined {
   const queryClient = useQueryClient();
   const { data } = useQuery({
@@ -26,11 +30,12 @@ function useResultIds(target: ResultTarget): ReadonlySet<number> | undefined {
     retry: false,
     select: toSet,
   });
-  const previousRef = useRef<ReadonlySet<number> | undefined>(undefined);
   useEffect(() => {
-    const previous = previousRef.current;
-    previousRef.current = data;
-    if (!previous || !data) return;
+    if (!data) return;
+    const previous = seenResultIds.get(target);
+    if (previous === data) return;
+    seenResultIds.set(target, data);
+    if (!previous) return;
     const prefix = target === "pull-request" ? "reviewResultPreview" : "workItemResultPreview";
     for (const id of data) {
       if (!previous.has(id)) {

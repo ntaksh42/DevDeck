@@ -116,10 +116,10 @@ impl PullRequestService {
                     approvals: row.approvals,
                     reviewer_count: row.reviewer_count,
                     ready_to_merge,
-                    merge_status: pr.merge_status,
-                    ci_status: pr.ci_status,
-                    ci_context: pr.ci_context,
-                    ci_check_count: pr.ci_check_count,
+                    merge_status: row.merge_status,
+                    ci_status: row.ci_status,
+                    ci_context: row.ci_context,
+                    ci_check_count: row.ci_check_count,
                 }
             })
             .collect();

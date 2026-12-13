@@ -1,5 +1,5 @@
+import { useEffect, useState, type KeyboardEvent as ReactKeyboardEvent } from "react";
 import { ExternalLink } from "lucide-react";
-import type { KeyboardEvent as ReactKeyboardEvent } from "react";
 import type { PipelineRunSummary } from "@/lib/azdoCommands";
 import { openExternalUrl } from "@/lib/openExternal";
 import { focusPrimaryPreview, formatDate, formatRelativeDate } from "@/lib/utils";
@@ -36,6 +36,14 @@ export function PipelineRunsGrid({
   wide: boolean;
   onSelectRun: (selection: RunSelection) => void;
 }) {
+  const hasInProgress = runs.some((run) => isInProgressStatus(run.status));
+  const [, setTick] = useState(0);
+  useEffect(() => {
+    if (!hasInProgress) return;
+    const timer = window.setInterval(() => setTick((n) => n + 1), 1000);
+    return () => window.clearInterval(timer);
+  }, [hasInProgress]);
+
   // Roving tabindex: the selected run is the Tab entry point, falling back to
   // the first row when the selection is in another pipeline.
   const selectedRunIndex = runs.findIndex((run) => run.buildId === selectedBuildId);

@@ -154,9 +154,16 @@ export function WorkItemBoard({
     });
   }, [columns]);
 
+  const didAutoFocusRef = useRef(false);
   useEffect(() => {
-    if (autoFocus) containerRef.current?.focus();
-  }, [autoFocus]);
+    if (!autoFocus) {
+      didAutoFocusRef.current = false;
+      return;
+    }
+    if (didAutoFocusRef.current || !containerRef.current) return;
+    didAutoFocusRef.current = true;
+    containerRef.current.focus();
+  }, [autoFocus, loading, results.length]);
 
   const selectedItem = columns[selected.column]?.items[selected.card] ?? null;
   const selectedKey = selectedItem ? workItemKey(selectedItem) : null;

@@ -177,9 +177,16 @@ export function WorkItemInsights({
     return () => document.removeEventListener("pointerdown", close);
   }, [fieldsOpen]);
 
+  const didAutoFocusRef = useRef(false);
   useEffect(() => {
-    if (autoFocus) rootRef.current?.focus();
-  }, [autoFocus]);
+    if (!autoFocus) {
+      didAutoFocusRef.current = false;
+      return;
+    }
+    if (didAutoFocusRef.current || !rootRef.current) return;
+    didAutoFocusRef.current = true;
+    rootRef.current.focus();
+  }, [autoFocus, loading, results.length]);
 
   useEffect(() => {
     if (drill) drillListRef.current?.querySelector<HTMLElement>("button:not(:disabled)")?.focus();

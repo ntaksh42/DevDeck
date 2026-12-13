@@ -34,6 +34,10 @@ pub struct CachedCreatedPr {
     pub pr: CachedPr,
     pub approvals: i64,
     pub reviewer_count: i64,
+    pub merge_status: Option<String>,
+    pub ci_status: Option<String>,
+    pub ci_context: Option<String>,
+    pub ci_check_count: i64,
 }
 
 /// Approval tally of one synced PR.
@@ -163,10 +167,13 @@ impl AppDatabase {
             SELECT p.org_id, p.project_id, p.project_name, p.repository_id, p.repository_name,
                    p.pull_request_id, p.title, p.status, p.created_by, p.created_by_id,
                    p.creation_date, p.source_ref_name, p.target_ref_name, p.web_url, p.is_draft,
-                   COALESCE(c.approvals, 0), COALESCE(c.reviewer_count, 0)
+                   COALESCE(c.approvals, 0), COALESCE(c.reviewer_count, 0),
+                   r.merge_status, r.ci_status, r.ci_context, COALESCE(r.ci_check_count, 0)
             FROM pull_requests p
             LEFT JOIN pr_reviewer_counts c ON c.org_id = p.org_id
               AND c.repository_id = p.repository_id AND c.pull_request_id = p.pull_request_id
+            LEFT JOIN review_pull_requests r ON r.org_id = p.org_id
+              AND r.repository_id = p.repository_id AND r.pull_request_id = p.pull_request_id
             WHERE p.org_id = ?1 AND p.status = 'active' AND p.created_by_id = ?2 COLLATE NOCASE
             ORDER BY p.creation_date DESC
             LIMIT 1000
@@ -177,6 +184,10 @@ impl AppDatabase {
                 pr: map_cached_pr(row)?,
                 approvals: row.get(15)?,
                 reviewer_count: row.get(16)?,
+                merge_status: row.get(17)?,
+                ci_status: row.get(18)?,
+                ci_context: row.get(19)?,
+                ci_check_count: row.get(20)?,
             })
         })?;
         Ok(rows.collect::<rusqlite::Result<Vec<_>>>()?)

@@ -30,7 +30,7 @@ export function chatStarters(brief: string[]): string[] {
 /** Orchestrator replies taller than this fold behind "Show more" while normal answers stay visible. */
 const FOLD_PX = 240;
 
-/** An Orchestrator reply that folds when it runs past four lines. */
+/** An Orchestrator reply that folds when it runs past ~10 lines. */
 function FoldingBody({ text }: { text: string }) {
   const bodyRef = useRef<HTMLDivElement>(null);
   const [long, setLong] = useState(false);

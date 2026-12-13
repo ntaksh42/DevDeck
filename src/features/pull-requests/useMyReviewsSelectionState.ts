@@ -168,6 +168,9 @@ export function useMyReviewsSelectionState({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [sortedPrs]);
 
+  const returnedKeysRef = useRef(returnedKeys);
+  returnedKeysRef.current = returnedKeys;
+
   // Record recent PR immediately, but dwell briefly before clearing Returned /
   // Updated badges so rapid arrow navigation does not wipe unseen rows.
   useEffect(() => {
@@ -183,9 +186,10 @@ export function useMyReviewsSelectionState({
         next.delete(key);
         return next;
       });
-      if (returnedKeys.has(key)) {
+      if (returnedKeysRef.current.has(key)) {
         acknowledgeReturn(key);
         setReturnedKeys((prev) => {
+          if (!prev.has(key)) return prev;
           const next = new Set(prev);
           next.delete(key);
           return next;

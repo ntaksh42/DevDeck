@@ -1,4 +1,4 @@
-import { useMemo } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useQueries, useQuery } from "@tanstack/react-query";
 import {
   getUnreadNotificationsCount,
@@ -10,7 +10,10 @@ import {
 } from "@/lib/azdoCommands";
 import type { NavBadgeTone } from "@/components/Nav";
 import { needsAttention } from "@/features/auto-queue/agentWorkStatus";
-import { loadPipelineSubscriptions } from "@/features/pipelines/pipelineSubscriptionsStorage";
+import {
+  loadPipelineSubscriptions,
+  PIPELINE_SUBSCRIPTIONS_CHANGED_EVENT,
+} from "@/features/pipelines/pipelineSubscriptionsStorage";
 
 export type SidebarBadges = ReturnType<typeof useSidebarBadges>;
 
@@ -75,6 +78,16 @@ export function useSidebarBadges(badgeOrganizationId: string) {
   }, [agentWorkQuery.data]);
 
   // Pipelines: count pending manual approvals across watched projects for the active org.
+  const [subscriptionsRevision, setSubscriptionsRevision] = useState(0);
+  useEffect(() => {
+    const bump = () => setSubscriptionsRevision((n) => n + 1);
+    window.addEventListener(PIPELINE_SUBSCRIPTIONS_CHANGED_EVENT, bump);
+    window.addEventListener("storage", bump);
+    return () => {
+      window.removeEventListener(PIPELINE_SUBSCRIPTIONS_CHANGED_EVENT, bump);
+      window.removeEventListener("storage", bump);
+    };
+  }, []);
   const watchedProjects = useMemo(() => {
     if (!badgeOrganizationId) return [];
     const seen = new Set<string>();
@@ -85,7 +98,8 @@ export function useSidebarBadges(badgeOrganizationId: string) {
       ids.push(sub.projectId);
     }
     return ids;
-  }, [badgeOrganizationId]);
+    // subscriptionsRevision triggers reload after watch/unwatch updates localStorage.
+  }, [badgeOrganizationId, subscriptionsRevision]);
   const approvalQueries = useQueries({
     queries: watchedProjects.map((projectId) => ({
       queryKey: ["pipelineApprovals", badgeOrganizationId, projectId] as const,

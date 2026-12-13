@@ -53,6 +53,7 @@
     --frame-ring: 186 75% 62%;
     --frame-warning: 38 95% 68%;
     --frame-destructive: 0 90% 78%;
+    --frame-info: 210 95% 76%;
     --radius: 0.5rem;
     color-scheme: light;
   }
@@ -94,6 +95,7 @@
     --frame-ring: 186 75% 62%;
     --frame-warning: 38 92% 65%;
     --frame-destructive: 0 90% 80%;
+    --frame-info: 210 95% 76%;
     --success: 142 65% 58%;
     --warning: 38 92% 62%;
     --info: 210 95% 76%;
@@ -175,6 +177,7 @@
   --frame-ring: 210 84% 46%;
   --frame-warning: 30 95% 30%;
   --frame-destructive: 0 72% 41%;
+  --frame-info: 214 85% 40%;
 }
 .dark[data-frame="white"] {
   --frame: 222 30% 11%;
@@ -185,6 +188,7 @@
   --frame-ring: 210 90% 70%;
   --frame-warning: 38 92% 62%;
   --frame-destructive: 0 90% 80%;
+  --frame-info: 210 95% 76%;
 }
 [data-frame="slate"] {
   --frame: 215 25% 27%;
@@ -227,6 +231,7 @@
   --ring: var(--frame-ring);
   --warning: var(--frame-warning);
   --destructive: var(--frame-destructive);
+  --info: var(--frame-info);
   background-color: hsl(var(--frame));
   color: hsl(var(--frame-foreground));
 }
@@ -241,10 +246,12 @@
   --ring: var(--s-ring);
   --warning: 30 95% 30%;
   --destructive: 0 72% 41%;
+  --info: 214 85% 40%;
 }
 .dark .app-frame :is(input, select, textarea, [role="menu"], [role="listbox"], [role="dialog"], [data-nav-active], .frame-surface, .bg-card, .bg-popover, .bg-background) {
   --warning: 38 92% 62%;
   --destructive: 0 90% 80%;
+  --info: 210 95% 76%;
 }
 
 /* Text color is inherited as a computed value, so swapping the tokens alone

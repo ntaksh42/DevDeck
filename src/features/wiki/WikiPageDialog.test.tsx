@@ -74,14 +74,14 @@ describe("WikiPageDialog", () => {
   it("wraps Tab and Shift+Tab at the dialog edges", async () => {
     renderDialog();
     await screen.findByRole("heading", { name: "Deploy Guide", level: 1 });
-    const ask = screen.getByRole("button", { name: /Ask agent/ });
+    const refresh = screen.getByRole("button", { name: /Refresh wiki page/ });
     const body = document.activeElement as HTMLElement;
 
-    // Tab order is Ask agent -> Open -> Close -> body, so the body is the last stop.
+    // Tab order is Refresh -> Ask agent -> Open -> Close -> body, so the body is the last stop.
     fireEvent.keyDown(body, { key: "Tab" });
-    expect(document.activeElement).toBe(ask);
+    expect(document.activeElement).toBe(refresh);
 
-    fireEvent.keyDown(ask, { key: "Tab", shiftKey: true });
+    fireEvent.keyDown(refresh, { key: "Tab", shiftKey: true });
     expect(document.activeElement).toBe(body);
   });
 

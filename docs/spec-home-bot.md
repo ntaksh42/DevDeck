@@ -7,9 +7,9 @@ Home は、DevDeck が同期した PR・Work Item・Inbox・Agent の会話を�
 ## 画面
 
 - サイドバー最上位 (Inbox の上) の **Home**。`G` → `H` またはコマンドパレット「Go to Home」で開く。未読の提案があれば件数バッジを出す (Home を開いている間は出さない)。
-- ドック 3 枚 (`azdodeck:home:dockview:v1`): **Suggestions** (左)、**Orchestrator** と **Workers** (右、同じグループのタブ。稼働中や要対応の worker があるときはタブ見出しに `Workers (N)` / `Workers (N!)` を表示)。開いた直後は Orchestrator タブを前に出し、フォーカスは提案一覧に置く。
+- ドック 3 枚 (`azdodeck:home:dockview:v1`): **Suggestions** (左)、**Orchestrator** と **Workers** (右、同じグループのタブ。worker が 1 件以上あるときはタブ見出しに `Workers (N)`、要対応があるときは `Workers (N!)` を表示)。開いた直後は Orchestrator タブを前に出し、フォーカスは提案一覧に置く。
 - Suggestions: 上にブリーフ (最後に成功した見回りの 1〜3 行。使ったエージェント・モデルは見出しのツールチップ)、下に提案。提案は緊急度 (now → today → later)、同じ緊急度なら作られた順に並べ、5 件まで初期表示し、残りは「Show n more」。行の左に種類 (PR / WI / CI)、題の前に緊急度の札 (now は赤の「Now」、today は灰色の「Today」、later は札なし) を出す。選択行は理由を折り返して全文出し、その下に「Ask Orchestrator `Q`」と「Dismiss `E`」のボタンを出す (マウス用。Tab 順には入れず、キーは Q / E)。依頼文は出さず、Start で入力欄に入れる。提案から入れた依頼文の入力欄では、チップの横に「Edit if needed, then Enter to send」を出す。見回り中はタブ帯の時刻が「Looking…」になり、最後の見回りが失敗していればその理由を 1 行の帯で出す (帯はボタンで、Enter かクリックで全文を展開、Esc で提案一覧へ戻る)。タブ帯の右に最終見回りの時刻と Look now ボタン、ステータスバーに件数・未読数・次の見回り時刻と、主なキー (Q ask / E dismiss / L look) の案内を出す。残りのキーは `?` で開く Help の Home 節に載せる。
-- Orchestrator: 一般的なチャットアプリの形にする。日付の区切り線、自分の発言は右寄せの青い吹き出し (時刻はホバー時)、Orchestrator は左にアバターと名前・時刻 (同じ発言者が続く間は省く) と灰色の吹き出し (4 行を超える返信は畳み、「Show more」/「Show less」のボタンで開閉する)、返信中は入力中の 3 点表示。上にスクロールしている間に新しい発言が来たら「New messages」ボタンを出す。空のチャットには書き出しの候補を出す。ブリーフがあればその各行 (最大 3 行) から「<行> について詳しく」を作り、無ければ固定の 3 つを出す。押すと入力欄に入る。Orchestrator が起動した worker は発言の下にカードで出し、クリックで Agent パネルのその会話を開く。DevDeck 自身の注記 (実行しなかった指示など) は琥珀色の 1 行で出す。タブ帯の右に状態 (Thinking / Waiting on n workers / Idle) と New chat。入力欄は常に開いた角丸の枠で、文字数に応じて伸びる (最大 200px)。枠の上端に対象のチップ (`About !798`)、下端に Claude / Codex の切り替え・モデル・送信ボタン (`HomeChatComposer`)。エージェントとモデルの初期値は Home Bot 設定で、送信のたびに初期値へ戻る。
+- Orchestrator: 一般的なチャットアプリの形にする。日付の区切り線、自分の発言は右寄せの青い吹き出し (時刻はホバー時)、Orchestrator は左にアバターと名前・時刻 (同じ発言者が続く間は省く) と灰色の吹き出し (約 10 行を超える返信は畳み、「Show more」/「Show less」のボタンで開閉する)、返信中は入力中の 3 点表示。上にスクロールしている間に新しい発言が来たら「New messages」ボタンを出す。空のチャットには書き出しの候補を出す。ブリーフがあればその各行 (最大 3 行) から「<行> について詳しく」を作り、無ければ固定の 3 つを出す。押すと入力欄に入る。Orchestrator が起動した worker は発言の下にカードで出し、クリックで Agent パネルのその会話を開く。DevDeck 自身の注記 (実行しなかった指示など) は琥珀色の 1 行で出す。タブ帯の右に状態 (Thinking / Waiting on n workers / Idle) と New chat。入力欄は常に開いた角丸の枠で、文字数に応じて伸びる (最大 200px)。枠の上端に対象のチップ (`About !798`)、下端に Claude / Codex の切り替え・モデル・送信ボタン (`HomeChatComposer`)。エージェントとモデルの初期値は Home Bot 設定で、送信のたびに初期値へ戻る。
 - Workers: このチャットから起動した worker を新しい順に並べる。状態は Queued / Running / Needs you / Done / Failed / Stopped。ステータスバーに実行中の数と上限 10。
 
 ## キー
@@ -17,7 +17,7 @@ Home は、DevDeck が同期した PR・Work Item・Inbox・Agent の会話を�
 | キー | 場所 | 動作 |
 | --- | --- | --- |
 | `G` → `H` | どこでも | Home を開く |
-| `↑` / `↓` | 提案一覧 | 移動 (4 件目以降へ移ると全件を表示) |
+| `↑` / `↓` | 提案一覧 | 移動 (6 件目以降へ移ると全件を表示) |
 | `Q` | 提案一覧 | Start: 依頼文を Orchestrator の入力欄に入れ、対象をチップに付けてフォーカスする。送信はしない |
 | `E` | 提案一覧 | Dismiss (次の提案を選ぶ) |
 | `L` | 提案一覧 | Look now |
