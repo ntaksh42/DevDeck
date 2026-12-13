@@ -261,6 +261,10 @@ export function demoMyCreatedPullRequests(): MyCreatedPullRequestSummary[] {
       approvals: 1,
       reviewerCount: 2,
       readyToMerge: true,
+      mergeStatus: null,
+      ciStatus: "succeeded",
+      ciContext: "ci-build",
+      ciCheckCount: 4,
     },
     {
       organizationId: "contoso",
@@ -278,6 +282,10 @@ export function demoMyCreatedPullRequests(): MyCreatedPullRequestSummary[] {
       approvals: 0,
       reviewerCount: 1,
       readyToMerge: false,
+      mergeStatus: "conflicts",
+      ciStatus: "failed",
+      ciContext: "unit-tests",
+      ciCheckCount: 2,
     },
   ];
 }

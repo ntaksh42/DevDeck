@@ -18,7 +18,7 @@ export function PrSearchFilterChips({ filters, onOpen, onChange }: {
   if (filters.fromDate || filters.toDate) chips.push({ key: "dates", label: `${filters.fromDate || "…"} — ${filters.toDate || "…"}`, remove: { fromDate: "", toDate: "" } });
   if (filters.excludeWords) chips.push({ key: "exclude words", label: `Exclude: ${filters.excludeWords}`, remove: { excludeWords: "" } });
   if (filters.excludeDrafts) chips.push({ key: "drafts", label: "No drafts", remove: { excludeDrafts: false } });
-  return <div className="flex min-h-5 min-w-0 shrink items-center gap-1.5 overflow-hidden p-0.5">
+  return <div className="flex min-h-5 min-w-0 shrink items-center gap-1.5 overflow-x-auto p-0.5">
     <button type="button" className={`${CHIP} shrink-0`} aria-label="Change status filter" onClick={(event) => onOpen(event.currentTarget)}>
       {filters.statuses.map((status) => PR_SEARCH_STATUS_OPTIONS.find((option) => option.value === status)?.label ?? status).join(" + ")}
       <ChevronDown className="h-3 w-3" aria-hidden="true" />

@@ -318,7 +318,7 @@ export function MyReviewsGrid({
               <div ref={g.gridRef} style={{ minWidth: g.gridMinWidth }}>
                 <div
                   role="row"
-                  className="grid items-center gap-2 border-b border-border bg-muted px-2 py-1 text-xs font-semibold uppercase tracking-wide text-muted-foreground"
+                  className="sticky top-0 z-10 grid items-center gap-2 border-b border-border bg-muted px-2 py-1 text-xs font-semibold uppercase tracking-wide text-muted-foreground"
                   style={{ gridTemplateColumns: g.COLS }}
                 >
                   {g.shownColumns.map((col, i) => {

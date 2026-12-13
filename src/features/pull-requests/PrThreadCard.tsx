@@ -7,6 +7,7 @@ import { ConfirmDialog, useConfirm } from "@/components/ConfirmDialog";
 import { MarkdownView } from "@/lib/markdown";
 import { useMentionIdentityNames } from "@/lib/useMentionIdentityNames";
 import type { CommentImageTarget } from "@/lib/commands/commentImages";
+import { PrCodeSnippet } from "./PrCodeSnippet";
 import { CommentComposer } from "./CommentComposer";
 import { markdownMentionsToEditable } from "@/features/work-items/mentionEditDraft";
 
@@ -88,7 +89,7 @@ function ThreadStatusDropdown({
         className={`inline-flex shrink-0 items-center gap-0.5 rounded border px-1.5 py-px text-2xs font-medium disabled:opacity-50 ${
           resolved
             ? "border-border bg-muted text-muted-foreground"
-            : "border-info/30 bg-info/10 text-info"
+            : "border-warning/30 bg-warning/10 text-warning"
         }`}
       >
         {resolved ? "Resolved" : "Active"}
@@ -245,6 +246,7 @@ export function PrThreadCard({
   imageTarget,
   baseUrl,
   organizationId,
+  codeContext,
 }: {
   thread: PrThread;
   busy: boolean;
@@ -259,6 +261,12 @@ export function PrThreadCard({
   resolveImageSource?: (url: string) => Promise<string | null>;
   baseUrl?: string | null;
   organizationId?: string;
+  codeContext?: {
+    organizationId: string;
+    projectId: string;
+    repositoryId: string;
+    pullRequestId: number;
+  };
 }) {
   const mentionDisplayNames = useMentionIdentityNames(
     organizationId,
@@ -266,13 +274,19 @@ export function PrThreadCard({
   );
   const [replying, setReplying] = useState(false);
   const [editingId, setEditingId] = useState<number | null>(null);
-  // Resolved threads start folded to one line so open discussions stand out.
+  // Resolved threads start folded to one line so open discussions stand out;
+  // also follow external status changes after background sync.
   const [collapsed, setCollapsed] = useState(thread.isResolved);
+  useEffect(() => {
+    setCollapsed(thread.isResolved);
+  }, [thread.isResolved]);
   const { confirm, dialogProps } = useConfirm();
   const resolved = thread.isResolved;
   const visibleComments = thread.comments.filter((comment) => !comment.isSystem);
   const firstComment = visibleComments[0];
   const filePath = showFilePath && thread.filePath ? thread.filePath : null;
+  const threadLine = thread.rightLine ?? thread.leftLine;
+  const onNewSide = thread.rightLine != null;
   // Without a file path the first comment's author line doubles as the
   // thread's header row, instead of a row holding only the controls.
   const firstAuthorInHeader = !filePath && !collapsed;
@@ -339,11 +353,11 @@ export function PrThreadCard({
         {filePath ? (
           <span
             className="min-w-0 shrink truncate font-mono text-2xs text-muted-foreground"
-            title={`${filePath}${thread.rightLine ? `:${thread.rightLine}` : ""}`}
+            title={`${filePath}${threadLine ? `:${threadLine}` : ""}`}
           >
             {/* Folded to one line, the file name leaves room for the comment. */}
             {collapsed ? filePath.split("/").pop() : filePath}
-            {thread.rightLine ? `:${thread.rightLine}` : ""}
+            {threadLine ? `:${threadLine}` : ""}
           </span>
         ) : null}
         {collapsed ? (
@@ -388,6 +402,11 @@ export function PrThreadCard({
       </div>
       {collapsed ? null : (
         <>
+          {codeContext && filePath && threadLine != null ? (
+            <div className="mt-1">
+              <PrCodeSnippet {...codeContext} filePath={filePath} line={threadLine} onNewSide={onNewSide} />
+            </div>
+          ) : null}
           <div className={`space-y-1.5 ${firstAuthorInHeader ? "" : "mt-1"}`}>
             {visibleComments.map((comment, index) => (
               <div key={comment.id} className="group/comment text-xs">

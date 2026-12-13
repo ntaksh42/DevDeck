@@ -57,6 +57,10 @@ pub struct MyCreatedPullRequestSummary {
     pub approvals: i64,
     pub reviewer_count: i64,
     pub ready_to_merge: bool,
+    pub merge_status: Option<String>,
+    pub ci_status: Option<String>,
+    pub ci_context: Option<String>,
+    pub ci_check_count: i64,
 }
 
 #[derive(Debug, Serialize, Default)]

@@ -41,7 +41,7 @@ export const VOTE_BUTTON_ACTIVE_CLASSES: Record<VoteTone, string> = {
 /** Reviewer dot classes (review panel). */
 export const VOTE_DOT_CLASSES: Record<VoteTone, string> = {
   approved: "bg-green-500",
-  suggestions: "bg-green-500",
+  suggestions: "bg-teal-500",
   waiting: "bg-yellow-500",
   rejected: "bg-red-500",
   none: "bg-gray-300",

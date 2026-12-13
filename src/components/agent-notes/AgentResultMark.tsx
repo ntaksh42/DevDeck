@@ -1,5 +1,5 @@
-import { useEffect, useRef } from "react";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useContext, useEffect, useRef } from "react";
+import { QueryClientContext, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Sparkle } from "lucide-react";
 import { listResultItemIds, type ResultTarget } from "@/lib/azdoCommands";
 
@@ -51,7 +51,13 @@ export function useHasResult(target: ResultTarget, itemId: number | null | undef
 }
 
 /** Grid-row mark: the item has an AI review / investigation result file. */
-export function AgentResultMark({ target, itemId }: { target: ResultTarget; itemId: number }) {
+export function AgentResultMark(props: { target: ResultTarget; itemId: number }) {
+  const client = useContext(QueryClientContext);
+  if (!client) return null;
+  return <AgentResultMarkInner {...props} />;
+}
+
+function AgentResultMarkInner({ target, itemId }: { target: ResultTarget; itemId: number }) {
   const ids = useResultIds(target);
   if (!ids?.has(itemId)) return null;
   const label = target === "pull-request" ? "AI review result available" : "AI investigation result available";
