@@ -159,7 +159,7 @@ export function ViewCard({
             ? `${view.limit} max`
             : "no limit"}
         {" · "}
-        {(view.sortKey ?? "changedDate")} {(view.sortDirection ?? "desc").toUpperCase()}
+        {sortKeyLabel(view.sortKey)} {(view.sortDirection ?? "desc").toUpperCase()}
         {view.previewVisible === false ? " · preview off" : ""}
         {view.refreshIntervalSec ? ` · auto ${view.refreshIntervalSec}s` : ""}
         {view.alertThreshold !== undefined ? ` · alert ≥${view.alertThreshold}` : ""}
@@ -172,6 +172,21 @@ export function ViewCard({
  * The compact row doubles as the chip in the one-row display (`chip`): same
  * content, but a fixed toolbar height and no grid placement.
  */
+const SORT_KEY_LABEL: Record<string, string> = {
+  id: "ID",
+  workItemType: "Type",
+  state: "State",
+  title: "Title",
+  assignedTo: "Assignee",
+  tags: "Tags",
+  changedDate: "Updated",
+};
+
+function sortKeyLabel(key: string | undefined): string {
+  const k = key ?? "changedDate";
+  return SORT_KEY_LABEL[k] ?? k;
+}
+
 export function ViewCompactRow({
   index,
   view,
@@ -213,7 +228,7 @@ export function ViewCompactRow({
       title={metaTitle}
       className={`group inline-flex items-center text-left outline-none transition-colors focus:ring-2 focus:ring-inset focus:ring-ring ${
         chip
-          ? "h-8 shrink-0 gap-1.5 rounded-md border px-2.5"
+          ? "h-7 shrink-0 gap-1.5 rounded-md border px-2"
           : "w-fit max-w-full gap-2 justify-self-start rounded border px-2 py-1"
       } ${drag ? REORDER_CLASSES : ""} ${selectionClasses(
         selected,

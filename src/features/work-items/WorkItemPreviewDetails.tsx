@@ -216,16 +216,19 @@ export function WorkItemPreviewDetails({
     sideBySide,
     visible: visibleSections,
   });
-  // Only State / Assigned / Priority stay in view; the other field pills sit
-  // behind a "+N" toggle so the header isn't three rows of chips.
-  const isPrimaryField = (editable: string | undefined) =>
-    editable === "state" || editable === "assignee" || editable === "priority";
+  // Keep State / Assigned / Priority plus populated Tags in view; remaining
+  // fields sit behind "+N" so the header stays compact without hiding tags.
+  const isPrimaryField = (fieldKey: string, editable: string | undefined) =>
+    editable === "state" ||
+    editable === "assignee" ||
+    editable === "priority" ||
+    (fieldKey === "tags" && !!previewFieldValue(preview, "tags"));
   const secondaryFieldCount =
-    selectedFieldDefinitions.filter((field) => !isPrimaryField(field.editable)).length +
+    selectedFieldDefinitions.filter((field) => !isPrimaryField(field.key, field.editable)).length +
     customPreviewFields.length;
   // Hidden with CSS rather than unmounted so the pickers keep their state.
   function wrapSecondaryField(node: ReactNode, key: string, editable: string | undefined) {
-    if (isPrimaryField(editable)) return node;
+    if (isPrimaryField(key, editable)) return node;
     return (
       <span key={key} className={fieldsExpanded ? "contents" : "hidden"}>
         {node}
@@ -323,7 +326,7 @@ export function WorkItemPreviewDetails({
                 <WorkItemTypeBadge type={preview.workItemType} />
               </span>
             ) : null}
-            {preview.state ? (
+            {preview.state && !selectedFieldKeys.includes("state") ? (
               <span className="shrink-0">
                 <WorkItemStatePill state={preview.state} />
               </span>
@@ -450,7 +453,7 @@ export function WorkItemPreviewDetails({
             </div>
             {commentsInSide ? null : composer}
           </div>
-          <div className="flex w-[42%] min-w-48 max-w-xl shrink-0 flex-col border-l border-border bg-card text-xs">
+          <div className="flex w-[42%] min-w-48 max-w-xl shrink-0 flex-col border-l border-border bg-card text-[13px]">
             <div data-focus-frame className="flex min-h-0 flex-1 flex-col">
               <div
                 data-focus-pane="work-item-side"

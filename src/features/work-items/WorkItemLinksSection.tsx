@@ -155,7 +155,7 @@ function WorkItemLinks({ preview }: { preview: WorkItemPreview }) {
           type="button"
           disabled={linkMutationPending || !newLinkTargetId.trim()}
           onClick={submitNewLink}
-          className="inline-flex items-center gap-0.5 rounded border border-border px-1.5 py-0.5 text-2xs hover:bg-accent disabled:opacity-50"
+          className="inline-flex h-7 items-center gap-0.5 rounded border border-border bg-card px-2 text-2xs font-medium hover:bg-secondary disabled:opacity-50"
         >
           <Plus className="h-3 w-3" aria-hidden="true" /> Add
         </button>

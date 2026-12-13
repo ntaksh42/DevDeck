@@ -41,11 +41,13 @@ export function WorkItemBoard({
   organizationId,
   projectId,
   results,
+  loading = false,
   autoFocus = false,
 }: {
   organizationId: string;
   projectId: string;
   results: WorkItemSummary[];
+  loading?: boolean;
   autoFocus?: boolean;
 }) {
   const queryClient = useQueryClient();
@@ -168,7 +170,7 @@ export function WorkItemBoard({
     () => customPreviewFields.map((field) => field.referenceName),
     [customPreviewFields],
   );
-  const customPreviewFieldSignature = customPreviewFieldRefs.join(",");
+  const customPreviewFieldSignature = customPreviewFieldRefs.join("|");
   const previewQuery = useQuery({
     queryKey: workItemQueryKeys.preview(
       selectedItem?.organizationId,
@@ -346,7 +348,7 @@ export function WorkItemBoard({
     }
   }
 
-  if (workItemTypes.length > 0 && statesLoading && orderedStates.length === 0) {
+  if (loading || (workItemTypes.length > 0 && statesLoading && orderedStates.length === 0)) {
     return (
       <div className="flex flex-1 items-center justify-center text-sm text-muted-foreground">
         <Loader2 className="mr-2 h-4 w-4 animate-spin" aria-hidden="true" />
@@ -364,7 +366,7 @@ export function WorkItemBoard({
   }
 
   return (
-    <div className="flex min-h-0 flex-1 gap-3">
+    <div className="flex min-h-0 min-w-0 flex-1 gap-3">
       <div
         ref={containerRef}
         data-focus-pane="board"
@@ -374,7 +376,7 @@ export function WorkItemBoard({
         role="group"
         aria-label="Work item board. Use arrow keys to move between cards, Shift+Arrow to change a card's state, Enter to open the preview."
         onKeyDown={handleKeyDown}
-        className="flex min-h-0 flex-1 gap-3 overflow-x-auto outline-none"
+        className="flex min-h-0 min-w-0 flex-1 gap-3 overflow-x-auto pb-1 outline-none"
       >
         {toast ? (
           <div className="fixed bottom-4 left-1/2 z-50 -translate-x-1/2 rounded-md bg-foreground px-3 py-1 text-xs text-background shadow-lg">

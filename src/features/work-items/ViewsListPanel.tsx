@@ -243,7 +243,7 @@ export function ViewsListPanel({
         <div
           role="group"
           aria-label="Result layout"
-          className="inline-flex items-center rounded-md border border-border p-0.5"
+          className="inline-flex h-7 items-center rounded-md border border-border p-0.5"
         >
           <button
             type="button"
@@ -251,7 +251,7 @@ export function ViewsListPanel({
             aria-pressed={layout === "list"}
             onClick={() => onLayoutChange("list")}
             title="List layout"
-            className={`inline-flex h-7 items-center gap-1.5 rounded px-2 text-xs font-medium disabled:cursor-not-allowed disabled:opacity-50 ${
+            className={`inline-flex h-6 items-center gap-1 rounded px-1.5 text-xs font-medium disabled:cursor-not-allowed disabled:opacity-50 ${
               layout === "list" ? "bg-secondary text-foreground" : "hover:bg-secondary/60"
             }`}
           >
@@ -264,7 +264,7 @@ export function ViewsListPanel({
             aria-pressed={layout === "board"}
             onClick={() => onLayoutChange("board")}
             title="Board layout"
-            className={`inline-flex h-7 items-center gap-1.5 rounded px-2 text-xs font-medium disabled:cursor-not-allowed disabled:opacity-50 ${
+            className={`inline-flex h-6 items-center gap-1 rounded px-1.5 text-xs font-medium disabled:cursor-not-allowed disabled:opacity-50 ${
               layout === "board" ? "bg-secondary text-foreground" : "hover:bg-secondary/60"
             }`}
           >
@@ -277,12 +277,12 @@ export function ViewsListPanel({
             aria-pressed={layout === "insights"}
             onClick={() => onLayoutChange("insights")}
             title="Insights: distribution by assignee and any field"
-            className={`inline-flex h-7 items-center gap-1.5 rounded px-2 text-xs font-medium disabled:cursor-not-allowed disabled:opacity-50 ${
+            className={`inline-flex h-6 items-center gap-1 rounded px-1.5 text-xs font-medium disabled:cursor-not-allowed disabled:opacity-50 ${
               layout === "insights" ? "bg-secondary text-foreground" : "hover:bg-secondary/60"
             }`}
           >
             <BarChart3 className="h-3.5 w-3.5" aria-hidden="true" />
-            Insights
+            <span className={chips ? "sr-only xl:not-sr-only" : undefined}>Insights</span>
           </button>
         </div>
         {chips ? null : (
@@ -292,7 +292,7 @@ export function ViewsListPanel({
           disabled={!selectedView}
           onClick={onPinToggle}
           title={selectedView?.pinned ? "Unpin selected view" : "Pin selected view"}
-          className="inline-flex h-7 items-center gap-1.5 rounded-md border border-border px-2.5 text-xs font-medium hover:bg-secondary disabled:cursor-not-allowed disabled:opacity-50"
+          className="inline-flex h-7 w-7 items-center justify-center rounded-md border border-border hover:bg-secondary disabled:cursor-not-allowed disabled:opacity-50"
         >
           {selectedView?.pinned ? (
             <PinOff className="h-3.5 w-3.5" aria-hidden="true" />

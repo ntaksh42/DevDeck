@@ -306,6 +306,8 @@ export function useWiGridLogic(
     setItemOverrides((current) => {
       const next = new Map(current);
       next.set(key, {
+        title: preview.title,
+        tags: preview.tags,
         assignedTo: preview.assignedTo,
         changedDate: preview.changedDate,
         state: preview.state,
