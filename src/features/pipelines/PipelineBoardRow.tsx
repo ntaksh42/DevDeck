@@ -6,7 +6,7 @@ import { formatDate, formatRelativeDate } from "@/lib/utils";
 import { PipelineHistorySpark } from "./PipelineHistorySpark";
 import { RunBadge } from "./PipelineRunBadge";
 import { PipelineRunsGrid, type RunSelection } from "./PipelineRunsGrid";
-import type { RunVisual } from "./pipelineStatus";
+import { shortBranch, type RunVisual } from "./pipelineStatus";
 import type { PipelineSubscription } from "./pipelineSubscriptionsStorage";
 
 export type BoardRowData = {
@@ -20,6 +20,7 @@ export type BoardRowData = {
   isRunning: boolean;
   isFetching: boolean;
   isLoading: boolean;
+  errorMessage?: string | null;
 };
 
 /** One pipeline on the Watched pipelines board: a header button and, when expanded, its runs. */
@@ -106,17 +107,19 @@ export function PipelineBoardRow({
           <span className="truncate text-xs text-muted-foreground" title={sub.projectName}>
             {sub.projectName}
           </span>
+          {latest?.sourceBranch ? (
+            <span
+              className="hidden max-w-[9rem] truncate font-mono text-2xs text-muted-foreground md:inline"
+              title={`${shortBranch(latest.sourceBranch)}${latest.buildNumber ? ` · #${latest.buildNumber}` : ""}`}
+            >
+              {shortBranch(latest.sourceBranch)}
+            </span>
+          ) : null}
           {isTemp ? (
             <span className="shrink-0 rounded border border-dashed border-muted-foreground/60 px-1.5 text-2xs text-muted-foreground">
               Not watched · W to watch
             </span>
           ) : null}
-          <span aria-hidden="true" className="hidden shrink-0 gap-1 text-2xs text-muted-foreground group-focus:inline-flex">
-            <kbd className="font-mono">Q</kbd>
-            <kbd className="font-mono">W</kbd>
-            <kbd className="font-mono">D</kbd>
-            {drag ? <span>Alt+↑/↓</span> : null}
-          </span>
         </button>
         {row.isFetching ? (
           <Loader2 className="h-3.5 w-3.5 shrink-0 animate-spin text-muted-foreground" aria-hidden="true" />
@@ -142,7 +145,16 @@ export function PipelineBoardRow({
             {formatRelativeDate(latest.queueTime)}
           </span>
         ) : null}
-        <RunBadge visual={visual} label={latest ? undefined : "No runs"} />
+        {row.errorMessage ? (
+          <span
+            className="shrink-0 rounded border border-destructive/30 bg-destructive/10 px-1.5 py-0.5 text-2xs font-medium text-destructive"
+            title={row.errorMessage}
+          >
+            Error
+          </span>
+        ) : (
+          <RunBadge visual={visual} label={latest ? undefined : "No runs"} />
+        )}
         <button
           type="button"
           onClick={onRemove}
@@ -158,6 +170,10 @@ export function PipelineBoardRow({
       {isOpen ? (
         row.isLoading ? (
           <div className="px-3 py-2 text-center text-xs text-muted-foreground">Loading runs…</div>
+        ) : row.errorMessage ? (
+          <div role="alert" className="px-3 py-2 text-center text-xs text-destructive">
+            {row.errorMessage}
+          </div>
         ) : runs.length === 0 ? (
           <div className="px-3 py-2 text-center text-xs text-muted-foreground">No runs yet.</div>
         ) : (

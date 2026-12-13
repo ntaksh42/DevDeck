@@ -206,7 +206,7 @@ function SelectedPipelineDefinition({
             </section>
 
             <p className="mt-auto text-2xs text-muted-foreground">
-              YAML パイプラインでは一部のトリガー・変数がここに表示されないことがあります。
+              Some YAML pipeline triggers or variables may not be returned by the Azure DevOps definition API.
             </p>
           </>
         )}

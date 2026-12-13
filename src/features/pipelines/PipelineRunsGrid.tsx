@@ -5,7 +5,7 @@ import { openExternalUrl } from "@/lib/openExternal";
 import { focusPrimaryPreview, formatDate, formatRelativeDate } from "@/lib/utils";
 import { reasonLabel } from "./pipelineBoard";
 import { RunBadge } from "./PipelineRunBadge";
-import { formatDuration, pipelineRunVisual, shortBranch } from "./pipelineStatus";
+import { formatDuration, isInProgressStatus, pipelineRunVisual, shortBranch } from "./pipelineStatus";
 
 export type RunSelection = {
   organizationId: string;
@@ -97,6 +97,9 @@ export function PipelineRunsGrid({
     event.preventDefault();
     event.stopPropagation();
     rowEls[nextIndex]?.focus();
+    if (runs[nextIndex] && nextIndex !== current) {
+      select(runs[nextIndex]);
+    }
   }
 
   return (
@@ -108,6 +111,21 @@ export function PipelineRunsGrid({
       onKeyDown={handleRunKeyDown}
     >
       <div className={wide ? "min-w-[860px]" : "min-w-[640px]"}>
+        <div
+          aria-hidden="true"
+          className={`grid ${
+            wide ? WIDE_COLUMNS : NARROW_COLUMNS
+          } items-center gap-2 border-b border-border bg-muted/60 px-2 py-0.5 text-3xs font-semibold uppercase tracking-wide text-muted-foreground`}
+        >
+          <span>Status</span>
+          <span>Build</span>
+          <span>Branch</span>
+          {wide ? <span>Requested by</span> : null}
+          {wide ? <span>Reason</span> : null}
+          <span>Queued</span>
+          <span>Duration</span>
+          <span />
+        </div>
         {runs.map((run, runIndex) => {
           const runVisual = pipelineRunVisual(run.status, run.result);
           const selected = run.buildId === selectedBuildId;
@@ -147,8 +165,11 @@ export function PipelineRunsGrid({
               >
                 {run.queueTime ? formatRelativeDate(run.queueTime) : "—"}
               </span>
-              <span className="truncate text-xs text-muted-foreground">
-                {formatDuration(run.startTime, run.finishTime)}
+              <span className="truncate text-xs tabular-nums text-muted-foreground">
+                {formatDuration(
+                  run.startTime,
+                  run.finishTime ?? (isInProgressStatus(run.status) ? new Date().toISOString() : null),
+                )}
               </span>
               <button
                 type="button"

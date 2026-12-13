@@ -163,7 +163,7 @@ export function PipelineLogViewer({
               aria-keyshortcuts="/"
               title="Search the log (/)"
               onClick={() => (searchOpen ? closeSearch() : openSearch())}
-              className={TOOL_BUTTON}
+              className={`${TOOL_BUTTON} ${searchOpen ? "border-primary/50 bg-primary/15 text-primary" : ""}`}
             >
               <Search className="h-3 w-3" aria-hidden="true" /> Search
             </button>
@@ -173,7 +173,7 @@ export function PipelineLogViewer({
               aria-keyshortcuts="W"
               title="Wrap long lines (W)"
               onClick={() => setWrap((value) => !value)}
-              className={TOOL_BUTTON}
+              className={`${TOOL_BUTTON} ${wrap ? "border-primary/50 bg-primary/15 text-primary" : ""}`}
             >
               <WrapText className="h-3 w-3" aria-hidden="true" /> Wrap
             </button>
@@ -182,7 +182,7 @@ export function PipelineLogViewer({
               aria-pressed={follow}
               title="Keep the view on the newest line"
               onClick={() => setFollow((value) => !value)}
-              className={TOOL_BUTTON}
+              className={`${TOOL_BUTTON} ${follow ? "border-primary/50 bg-primary/15 text-primary" : ""}`}
             >
               Follow
             </button>
@@ -269,7 +269,7 @@ export function PipelineLogViewer({
                   index === currentLine ? "outline outline-1 outline-orange-400" : ""
                 }`}
               >
-                <span className="w-8 shrink-0 select-none text-right text-zinc-600">{no}</span>
+                <span className="w-8 shrink-0 select-none text-right text-zinc-400">{no}</span>
                 <span className={wrap ? "whitespace-pre-wrap break-all" : "whitespace-pre"}>
                   {highlight(line, query, index === currentLine)}
                 </span>
