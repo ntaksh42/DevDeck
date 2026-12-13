@@ -37,8 +37,26 @@ export function HomeBotSettingsPanel() {
     onSuccess: () => void queryClient.invalidateQueries({ queryKey: ["homeDismissed"] }),
   });
 
-  if (!form) return null;
-  const set = (patch: Partial<HomeBotSettings>) => setForm((current) => (current ? { ...current, ...patch } : current));
+  if (botQuery.isError) {
+    return (
+      <SettingsRow title="Home Bot" description="Look around and Orchestrator settings.">
+        <p role="alert" className="text-sm text-destructive">
+          {commandErrorMessage(botQuery.error)}
+        </p>
+      </SettingsRow>
+    );
+  }
+  if (!form) {
+    return (
+      <SettingsRow title="Home Bot" description="Look around and Orchestrator settings.">
+        <p className="text-sm text-muted-foreground">Loading Home Bot settings…</p>
+      </SettingsRow>
+    );
+  }
+  const set = (patch: Partial<HomeBotSettings>) => {
+    save.reset();
+    setForm((current) => (current ? { ...current, ...patch } : current));
+  };
   const look = botQuery.data?.look;
 
   function onSubmit(event: FormEvent) {
@@ -122,7 +140,7 @@ export function HomeBotSettingsPanel() {
             type="button"
             disabled={!dismissedQuery.data || clear.isPending}
             onClick={() => clear.mutate()}
-            className="h-7 rounded border border-border px-2 text-xs hover:bg-secondary disabled:opacity-50"
+            className="h-9 rounded-md border border-border px-3 text-sm font-medium hover:bg-secondary disabled:opacity-50"
           >
             Clear
           </button>

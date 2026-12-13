@@ -44,6 +44,14 @@ export function useCommandActions({
     {
       disabled: organizationsLength === 0,
       group: "Navigation",
+      id: "nav.home",
+      keywords: ["home", "suggestions", "orchestrator", "brief", "next"],
+      label: "Go to Home",
+      run: () => setView("home"),
+    },
+    {
+      disabled: organizationsLength === 0,
+      group: "Navigation",
       id: "nav.inbox",
       keywords: ["mention", "reply", "action", "todo"],
       label: "Go to Inbox",

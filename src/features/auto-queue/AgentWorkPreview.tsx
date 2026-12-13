@@ -24,7 +24,6 @@ function Facts({ entry }: { entry: AgentWorkEntry }) {
   if (entry.finishedAt) rows.push(["Finished", timeLabel(entry.finishedAt)]);
   if (entry.status === "waiting") rows.push(["Waiting", "Starts when the run before it finishes (one at a time)"]);
   if (entry.status === "failed") {
-    if (entry.error) rows.push(["Failure", entry.error]);
     rows.push([
       "Attempts",
       `${entry.failures} failed in a row${entry.nextRetryAt ? ` · next automatic retry ${timeLabel(entry.nextRetryAt)}` : ""}`,
@@ -102,7 +101,15 @@ export function AgentWorkResult({ entry }: { entry: AgentWorkEntry | null }) {
     <PipelineResult askId={entry.askId} status={entry.status} />
   ) : <PreviewEmptyState message="No response yet." />;
   return entry.target === "pull-request" ? (
-    <ResultTab selectedPr={{ organizationId: entry.organizationId, pullRequestId: entry.id }} />
+    <ResultTab
+      selectedPr={{
+        organizationId: entry.organizationId,
+        projectId: entry.projectId ?? undefined,
+        repositoryId: entry.scopeId,
+        repositoryName: entry.scope,
+        pullRequestId: entry.id,
+      }}
+    />
   ) : (
     <WorkItemResultSection workItemId={entry.id} />
   );
@@ -128,7 +135,7 @@ export function AgentWorkPreview({
   return (
     <div className="flex h-full min-h-0 flex-col gap-2 p-3 text-sm">
       <div className="shrink-0">
-        <h2 className="truncate text-base font-semibold leading-snug">
+        <h2 className="truncate text-base font-semibold leading-snug" title={`${prefix}${entry.id} ${entry.title}`}>
           {prefix}
           {entry.id} {entry.title}
         </h2>
@@ -140,6 +147,11 @@ export function AgentWorkPreview({
           <StatusBadge status={entry.status} />
         </p>
       </div>
+      {entry.status === "failed" && entry.error ? (
+        <div role="alert" className="shrink-0 rounded-md border border-destructive/30 bg-destructive/10 px-2.5 py-1.5 text-xs text-destructive">
+          {entry.error}
+        </div>
+      ) : null}
       <AgentWorkLinks entry={entry} />
       <Facts entry={entry} />
       <div className="flex shrink-0 flex-wrap gap-1.5">

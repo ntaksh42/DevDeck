@@ -100,11 +100,12 @@ export function DesktopNotificationSettings() {
           />
           Enable desktop notifications
         </label>
-        <div className="grid gap-2 md:grid-cols-3">
+        <div className={`grid gap-2 md:grid-cols-3 ${enabled ? "" : "opacity-50"}`}>
           <label className="flex items-center gap-2 text-sm">
             <input
               type="checkbox"
               checked={assignmentsEnabled}
+              disabled={!enabled}
               onChange={(event) => setAssignmentsEnabled(event.target.checked)}
               className="h-4 w-4 rounded border-input"
             />
@@ -114,6 +115,7 @@ export function DesktopNotificationSettings() {
             <input
               type="checkbox"
               checked={stateChangesEnabled}
+              disabled={!enabled}
               onChange={(event) => setStateChangesEnabled(event.target.checked)}
               className="h-4 w-4 rounded border-input"
             />
@@ -123,19 +125,21 @@ export function DesktopNotificationSettings() {
             <input
               type="checkbox"
               checked={contentPreviewEnabled}
+              disabled={!enabled}
               onChange={(event) => setContentPreviewEnabled(event.target.checked)}
               className="h-4 w-4 rounded border-input"
             />
             Show title in notification
           </label>
         </div>
-        <div className="border-t border-border pt-3">
+        <div className={`border-t border-border pt-3 ${enabled ? "" : "opacity-50"}`}>
           <p className="mb-2 text-sm font-medium">Pull requests</p>
           <div className="grid gap-2 md:grid-cols-3">
             <label className="flex items-center gap-2 text-sm">
               <input
                 type="checkbox"
                 checked={prReviewRequests}
+                disabled={!enabled}
                 onChange={(event) => setPrReviewRequests(event.target.checked)}
                 className="h-4 w-4 rounded border-input"
               />
@@ -145,6 +149,7 @@ export function DesktopNotificationSettings() {
               <input
                 type="checkbox"
                 checked={prVoteResets}
+                disabled={!enabled}
                 onChange={(event) => setPrVoteResets(event.target.checked)}
                 className="h-4 w-4 rounded border-input"
               />
@@ -154,6 +159,7 @@ export function DesktopNotificationSettings() {
               <input
                 type="checkbox"
                 checked={prCommentReplies}
+                disabled={!enabled}
                 onChange={(event) => setPrCommentReplies(event.target.checked)}
                 className="h-4 w-4 rounded border-input"
               />
