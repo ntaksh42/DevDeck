@@ -123,6 +123,7 @@ export const workItemQueryKeys = {
   ) => ['workItemAssignees', organizationId, projectId, workItemId, query] as const,
   assigneesRoot: () => ['workItemAssignees'] as const,
   follows: (organizationId?: string) => ['workItemFollows', organizationId] as const,
+  followsRoot: () => ['workItemFollows'] as const,
 };
 
 export function invalidateWorkItemQueryViews(
@@ -147,6 +148,7 @@ export function invalidateWorkItemSnoozeCaches(queryClient: QueryClient, organiz
 
 export function invalidateWorkItemMutationCaches(queryClient: QueryClient): void {
   void queryClient.invalidateQueries({ queryKey: workItemQueryKeys.myItemsRoot() });
+  void queryClient.invalidateQueries({ queryKey: workItemQueryKeys.followsRoot() });
   invalidateWorkItemQueryViews(queryClient);
   void queryClient.invalidateQueries({ queryKey: workItemQueryKeys.previewRoot() });
   void queryClient.invalidateQueries({ queryKey: workItemQueryKeys.assigneesRoot() });

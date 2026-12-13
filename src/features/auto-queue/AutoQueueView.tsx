@@ -97,6 +97,7 @@ export function AutoQueueView({ tabs }: { tabs?: ReactNode }) {
       setStarted((current) => [...current, ...targets.map(autoQueueKey)]);
       setChecked(new Set());
       void queryClient.invalidateQueries({ queryKey: QUEUE_KEY });
+      void queryClient.invalidateQueries({ queryKey: ["agentWork"] });
     },
     onError: (error) => pushToast(commandErrorMessage(error)),
   });

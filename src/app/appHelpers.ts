@@ -1,5 +1,5 @@
 import type { QueryClient } from "@tanstack/react-query";
-import type { SyncScope } from "@/lib/azdoCommands";
+import { homeBotKey, type SyncScope } from "@/lib/azdoCommands";
 import { invalidateWorkItemQueryViews, workItemQueryKeys } from "@/features/work-items/queryKeys";
 import { normalizeKey, type KeybindingMap } from "@/lib/keybindings";
 import { GOTO_BINDING_VIEWS } from "./types";
@@ -29,11 +29,26 @@ export function invalidateSyncedDataQueries(
     void queryClient.invalidateQueries({ queryKey: ["myReviews"], refetchType });
     // The same PR sync fills the cache My Pull Requests reads.
     void queryClient.invalidateQueries({ queryKey: ["myCreatedPullRequests"], refetchType });
+    // Keep any currently open PR preview, commits, linked work items, and changed-file count fresh.
+    void queryClient.invalidateQueries({ queryKey: ["prReview"], refetchType });
+    void queryClient.invalidateQueries({ queryKey: ["prCommits"], refetchType });
+    void queryClient.invalidateQueries({ queryKey: ["prWorkItems"], refetchType });
+    void queryClient.invalidateQueries({ queryKey: ["pullRequestChanges"], refetchType });
+    void queryClient.invalidateQueries({ queryKey: ["reviewResultPreview"], refetchType });
   }
   if (all || hot || scopeSet.has("myWorkItems")) {
     void queryClient.invalidateQueries({ queryKey: workItemQueryKeys.myItemsRoot(), refetchType });
+    void queryClient.invalidateQueries({ queryKey: workItemQueryKeys.followsRoot(), refetchType });
     invalidateWorkItemQueryViews(queryClient, undefined, refetchType);
     void queryClient.invalidateQueries({ queryKey: workItemQueryKeys.previewRoot(), refetchType });
+    void queryClient.invalidateQueries({ queryKey: workItemQueryKeys.updatesRoot(), refetchType });
+    void queryClient.invalidateQueries({ queryKey: ["inboxWorkItem"], refetchType });
+    void queryClient.invalidateQueries({ queryKey: ["workItemResultPreview"], refetchType });
+  }
+  if (all) {
+    void queryClient.invalidateQueries({ queryKey: ["agentWork"], refetchType });
+    void queryClient.invalidateQueries({ queryKey: ["autoQueue"], refetchType });
+    void queryClient.invalidateQueries({ queryKey: homeBotKey, refetchType });
   }
 }
 

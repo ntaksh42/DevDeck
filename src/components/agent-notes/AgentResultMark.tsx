@@ -1,4 +1,5 @@
-import { useQuery } from "@tanstack/react-query";
+import { useEffect, useRef } from "react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Sparkle } from "lucide-react";
 import { listResultItemIds, type ResultTarget } from "@/lib/azdoCommands";
 
@@ -17,6 +18,7 @@ const resultIdsKey = (target: ResultTarget) => [
 const toSet = (ids: number[]): ReadonlySet<number> => new Set(ids);
 
 function useResultIds(target: ResultTarget): ReadonlySet<number> | undefined {
+  const queryClient = useQueryClient();
   const { data } = useQuery({
     queryKey: resultIdsKey(target),
     queryFn: () => listResultItemIds(target),
@@ -24,7 +26,28 @@ function useResultIds(target: ResultTarget): ReadonlySet<number> | undefined {
     retry: false,
     select: toSet,
   });
+  const previousRef = useRef<ReadonlySet<number> | undefined>(undefined);
+  useEffect(() => {
+    const previous = previousRef.current;
+    previousRef.current = data;
+    if (!previous || !data) return;
+    const prefix = target === "pull-request" ? "reviewResultPreview" : "workItemResultPreview";
+    for (const id of data) {
+      if (!previous.has(id)) {
+        void queryClient.invalidateQueries({
+          predicate: (query) =>
+            query.queryKey[0] === prefix && query.queryKey[query.queryKey.length - 1] === id,
+        });
+      }
+    }
+  }, [data, queryClient, target]);
   return data;
+}
+
+/** True when a result HTML file exists for the given PR or work item. */
+export function useHasResult(target: ResultTarget, itemId: number | null | undefined): boolean {
+  const ids = useResultIds(target);
+  return itemId != null && !!ids?.has(itemId);
 }
 
 /** Grid-row mark: the item has an AI review / investigation result file. */

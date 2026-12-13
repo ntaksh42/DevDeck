@@ -50,7 +50,16 @@ function Facts({ entry }: { entry: AgentWorkEntry }) {
 
 function Log({ entry }: { entry: AgentWorkEntry }) {
   const logQuery = useQuery({
-    queryKey: ["agentWorkLog", entry.organizationId, entry.target, entry.scopeId, entry.id, entry.startedAt],
+    queryKey: [
+      "agentWorkLog",
+      entry.organizationId,
+      entry.target,
+      entry.scopeId,
+      entry.id,
+      entry.startedAt,
+      entry.status,
+      entry.finishedAt,
+    ],
     queryFn: () => readAgentWorkLog(entry),
     refetchInterval: entry.status === "running" ? 5_000 : false,
   });

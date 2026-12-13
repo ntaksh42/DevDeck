@@ -33,6 +33,8 @@ export function RichHtmlFrame({
   const [visible, setVisible] = useState(!lazy);
   const placeholderRef = useRef<HTMLDivElement>(null);
   const resizeObserverRef = useRef<ResizeObserver | null>(null);
+  const mutationObserverRef = useRef<MutationObserver | null>(null);
+  const settleTimerRef = useRef<number | null>(null);
   const isDark = useIsDarkMode();
   const srcDoc = useMemo(
     () => buildRichHtmlDocument(html, density, isDark ? "dark" : "light"),
@@ -42,6 +44,8 @@ export function RichHtmlFrame({
   useEffect(() => {
     return () => {
       resizeObserverRef.current?.disconnect();
+      mutationObserverRef.current?.disconnect();
+      if (settleTimerRef.current !== null) window.clearTimeout(settleTimerRef.current);
     };
   }, []);
 
@@ -93,15 +97,24 @@ export function RichHtmlFrame({
         if (!body) return;
         bindFramePaneFocus(frame);
         const syncHeight = () => {
-          const next = Math.max(minHeight, Math.ceil(Math.max(body.scrollHeight, doc.documentElement.scrollHeight)));
+          const bodyRectHeight = body.getBoundingClientRect?.().height ?? 0;
+          const next = Math.max(
+            minHeight,
+            Math.ceil(Math.max(body.scrollHeight, doc.documentElement.scrollHeight, bodyRectHeight)),
+          );
           setHeight(next);
           onHeight?.(next);
         };
         syncHeight();
         frame.contentWindow?.requestAnimationFrame(syncHeight);
+        if (settleTimerRef.current !== null) window.clearTimeout(settleTimerRef.current);
+        settleTimerRef.current = window.setTimeout(syncHeight, 120);
         doc.querySelectorAll("img, video").forEach((media) => {
           media.addEventListener("load", syncHeight, { once: true });
           media.addEventListener("error", syncHeight, { once: true });
+          if (media instanceof HTMLImageElement && typeof media.decode === "function") {
+            void media.decode().then(syncHeight, syncHeight);
+          }
         });
         doc.querySelectorAll("img").forEach((image) => {
           image.addEventListener("click", () => {
@@ -110,8 +123,9 @@ export function RichHtmlFrame({
         });
         hydrateAuthenticatedImages(doc, baseUrl, resolveImageSource, syncHeight);
         resizeObserverRef.current?.disconnect();
+        mutationObserverRef.current?.disconnect();
         const frameWindow = frame.contentWindow as
-          | (Window & { ResizeObserver?: typeof ResizeObserver })
+          | (Window & { ResizeObserver?: typeof ResizeObserver; MutationObserver?: typeof MutationObserver })
           | null;
         const ResizeObserverCtor = frameWindow?.ResizeObserver;
         if (ResizeObserverCtor) {
@@ -119,6 +133,15 @@ export function RichHtmlFrame({
           resizeObserver.observe(body);
           resizeObserver.observe(doc.documentElement);
           resizeObserverRef.current = resizeObserver;
+        }
+        const MutationObserverCtor = frameWindow?.MutationObserver ?? (typeof MutationObserver !== "undefined" ? MutationObserver : undefined);
+        if (MutationObserverCtor) {
+          const mutationObserver = new MutationObserverCtor(() => {
+            syncHeight();
+            frame.contentWindow?.requestAnimationFrame(syncHeight);
+          });
+          mutationObserver.observe(body, { subtree: true, childList: true, attributes: true, attributeFilter: ["src", "style", "class"] });
+          mutationObserverRef.current = mutationObserver;
         }
       }}
     />

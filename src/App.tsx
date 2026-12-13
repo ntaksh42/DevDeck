@@ -11,6 +11,8 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   getAppSettings,
   getProviderCapabilities,
+  homeBotKey,
+  homeChatKey,
   listOrganizations,
   recordNotification,
   rerunPipelineRun,
@@ -254,10 +256,26 @@ function AppShell() {
   }, [queryClient]);
 
   // The Inbox (mentions / replies to handle) is a separate store from the
-  // notification history above; its sync pass emits its own event.
+  // notification history above; its sync pass emits its own event. Also refresh
+  // any open Inbox conversation preview so newly arrived replies appear live.
   useEffect(() => {
     return subscribeTauriEvent("action-inbox:updated", () => {
-      void queryClient.invalidateQueries({ queryKey: ["actionInbox"] });
+      const refetchType =
+        document.visibilityState === "hidden" ? ("none" as const) : ("active" as const);
+      void queryClient.invalidateQueries({ queryKey: ["actionInbox"], refetchType });
+      void queryClient.invalidateQueries({ queryKey: ["prReview"], refetchType });
+      void queryClient.invalidateQueries({ queryKey: ["inboxWorkItem"], refetchType });
+    });
+  }, [queryClient]);
+
+  // Keep the Home sidebar badge and chat current app-wide when Look Around or a
+  // worker finishes while another view is active.
+  useEffect(() => {
+    return subscribeTauriEvent("home:updated", () => {
+      const refetchType =
+        document.visibilityState === "hidden" ? ("none" as const) : ("active" as const);
+      void queryClient.invalidateQueries({ queryKey: homeBotKey, refetchType });
+      void queryClient.invalidateQueries({ queryKey: homeChatKey, refetchType });
     });
   }, [queryClient]);
 
