@@ -36,9 +36,16 @@ export function RichHtmlFrame({
   const mutationObserverRef = useRef<MutationObserver | null>(null);
   const settleTimerRef = useRef<number | null>(null);
   const isDark = useIsDarkMode();
+  const hasImageResolver = Boolean(resolveImageSource);
   const srcDoc = useMemo(
-    () => buildRichHtmlDocument(html, density, isDark ? "dark" : "light"),
-    [density, html, isDark],
+    () =>
+      buildRichHtmlDocument(
+        html,
+        density,
+        isDark ? "dark" : "light",
+        hasImageResolver ? (baseUrl ?? null) : undefined,
+      ),
+    [baseUrl, density, hasImageResolver, html, isDark],
   );
 
   useEffect(() => {
