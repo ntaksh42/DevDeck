@@ -120,6 +120,11 @@ export function PipelineBoardRow({
               Not watched · W to watch
             </span>
           ) : null}
+          {drag ? (
+            <span className="invisible ml-auto shrink-0 rounded bg-muted px-1 font-mono text-3xs text-muted-foreground group-focus:visible">
+              Alt+↑/↓
+            </span>
+          ) : null}
         </button>
         {row.isFetching ? (
           <Loader2 className="h-3.5 w-3.5 shrink-0 animate-spin text-muted-foreground" aria-hidden="true" />

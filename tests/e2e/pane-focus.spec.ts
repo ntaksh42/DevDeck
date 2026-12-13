@@ -51,7 +51,7 @@ for (const view of [
 
 test("My Pull Requests uses the same arrow navigation", async ({ page }) => {
   await start(page, "r");
-  await page.getByRole("complementary").first().getByRole("button", { name: "My Pull Requests", exact: true }).click();
+  await page.getByRole("complementary").first().getByRole("button", { name: /^My Pull Requests\b/ }).click();
   const row = page.getByRole("grid", { name: "My pull requests" }).getByRole("row", { selected: true }).first();
   // ArrowRight has no pane to move to until the review has loaded.
   await page.locator("[data-focus-pane='review'] [data-pane-editable='true']").waitFor();
@@ -208,8 +208,8 @@ test("Settings body can reach the Agent drawer without stealing control arrows",
 test("Result HTML is skipped between editable Conversation and Agent panes", async ({ page }) => {
   await start(page, "r");
   await openAgent(page);
-  await page.getByRole("tab", { name: "Result", exact: true }).click();
-  await page.getByRole("button", { name: "Move Result panel", exact: true }).click();
+  await page.getByRole("tab", { name: /^Result\b/ }).click();
+  await page.getByRole("button", { name: /^Move Result\b/ }).click();
   await page.getByRole("menuitem", { name: "Split right of Conversation", exact: true }).click();
   const preview = page.locator("[data-focus-pane='review'] [data-primary-preview='true']");
   const agent = page.getByLabel("Agent conversations");
