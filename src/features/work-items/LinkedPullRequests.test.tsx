@@ -43,6 +43,7 @@ const item = (overrides: Partial<WorkItemSummary>) =>
 
 beforeEach(() => {
   lookup.mockReset();
+  localStorage.clear();
 });
 
 describe("LinkedPullRequestBadge", () => {
@@ -50,7 +51,15 @@ describe("LinkedPullRequestBadge", () => {
     lookup.mockResolvedValue(merged);
     renderWithQueries(<LinkedPullRequestBadge item={item({ pullRequestIds: [9001] })} />);
     expect(await screen.findByText("Merged")).toBeTruthy();
-    expect(lookup).toHaveBeenCalledWith({ organizationId: "org", pullRequestId: 9001, includeComments: false });
+    expect(lookup).toHaveBeenCalledWith({ organizationId: "org", pullRequestId: 9001, includeComments: true });
+  });
+
+  it("spells out a state that waits for the owner and counts open comments", async () => {
+    lookup.mockResolvedValue({ ...merged, status: "active", changesRequested: true, approved: false, openCommentCount: 2 });
+    renderWithQueries(<LinkedPullRequestBadge item={item({ pullRequestIds: [9001] })} />);
+    expect(await screen.findByText("Waiting")).toBeTruthy();
+    expect(screen.getByText("Changes requested").className).toBe("sr-only");
+    expect(screen.getByText("2 open comments")).toBeTruthy();
   });
 
   it("never looks up a row that was scrolled past", async () => {
@@ -67,6 +76,19 @@ describe("LinkedPullRequestBadge", () => {
     );
     await waitFor(() => expect(lookup).toHaveBeenCalled());
     expect(await screen.findByRole("img", { name: "関連PRあり (Active)" })).toBeTruthy();
+  });
+});
+
+describe("LinkedPullRequestBadge with marks turned off", () => {
+  it("hides the chosen marks and skips the comment threads", async () => {
+    localStorage.setItem("azdodeck:hiddenPrMarks", "Merged,Open comments");
+    lookup.mockResolvedValue(merged);
+    renderWithQueries(<LinkedPullRequestBadge item={item({ pullRequestIds: [9001] })} />);
+    await waitFor(() =>
+      expect(lookup).toHaveBeenCalledWith({ organizationId: "org", pullRequestId: 9001, includeComments: false }),
+    );
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(screen.queryByText("Merged")).toBeNull();
   });
 });
 

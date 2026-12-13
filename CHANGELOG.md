@@ -5,7 +5,7 @@ All notable changes to DevDeck (formerly AzDoDeck) are documented here.
 ## [Unreleased]
 
 ### Added
-- Work item previews show each linked pull request's state, CI, approvals, open comments and your own vote, including merged pull requests. Rows in Work Item Views name the state in front of the title.
+- Work item previews show each linked pull request's state, CI, approvals, open comments and your own vote, including merged pull requests. Rows in Work Item Views mark the state in front of the title: `CI ✕`, `Conflict` and `Waiting` are spelled out, other states are an icon, and the number of open comments follows. Each mark can be turned off under Columns.
 - Bug previews show Repro steps and System info in their own sections, even when the Description is filled in.
 - **UI scale.** The whole app can be zoomed from Settings and with keyboard shortcuts (#724).
 - Inbox items can be marked and moved to Done or snoozed in bulk (#726).

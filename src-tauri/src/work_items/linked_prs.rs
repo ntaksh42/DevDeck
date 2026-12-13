@@ -23,8 +23,8 @@ const CLOSED_CACHE_CAP: usize = 2000;
 pub struct GetLinkedPullRequestStatusInput {
     pub organization_id: Option<String>,
     pub pull_request_id: i64,
-    /// For the preview: also count unresolved comment threads (one more
-    /// request) and look for the user's vote in My Reviews.
+    /// Also count unresolved comment threads (one more request) and look for
+    /// the user's vote in My Reviews.
     #[serde(default)]
     pub include_comments: bool,
 }
@@ -101,7 +101,7 @@ impl WorkItemService {
             closed.insert(key, status.clone());
         } else if input.include_comments && status.my_vote_label.is_none() {
             // A reviewer only through a group is not named in the PR until they
-            // vote; My Reviews knows about them. Grid rows do not show the vote.
+            // vote; My Reviews knows about them.
             status.my_vote_label = self
                 .db
                 .list_review_pull_requests(&organization.id)

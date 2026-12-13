@@ -17,6 +17,7 @@ export function useLinkedPullRequestStatuses(
   organizationId: string,
   pullRequestIds: number[],
   scope: "row" | "preview",
+  includeComments = true,
 ) {
   const preview = scope === "preview";
   const [settled, setSettled] = useState(preview);
@@ -30,9 +31,10 @@ export function useLinkedPullRequestStatuses(
     data && data.status !== "active" ? false : preview ? PREVIEW_REFRESH_MS : ROW_REFRESH_MS;
   return useQueries({
     queries: pullRequestIds.map((pullRequestId) => ({
-      queryKey: workItemQueryKeys.linkedPullRequest(organizationId, pullRequestId, scope),
+      // Rows and the preview share an entry, so one pull request is read once.
+      queryKey: workItemQueryKeys.linkedPullRequest(organizationId, pullRequestId, includeComments),
       queryFn: () =>
-        getLinkedPullRequestStatus({ organizationId, pullRequestId, includeComments: preview }),
+        getLinkedPullRequestStatus({ organizationId, pullRequestId, includeComments }),
       enabled: settled,
       staleTime: preview ? PREVIEW_REFRESH_MS / 2 : ROW_REFRESH_MS,
       refetchInterval: (query: { state: { data?: LinkedPullRequestStatus | null } }) =>
