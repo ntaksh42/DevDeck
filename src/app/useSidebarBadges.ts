@@ -1,17 +1,33 @@
-import { useQuery } from "@tanstack/react-query";
+import { useMemo } from "react";
+import { useQueries, useQuery } from "@tanstack/react-query";
 import {
   getUnreadNotificationsCount,
+  listAgentWork,
+  listMyCreatedPullRequests,
   listMyReviewPullRequests,
   listMyWorkItems,
+  listPipelineApprovals,
 } from "@/lib/azdoCommands";
+import type { NavBadgeTone } from "@/components/Nav";
+import { needsAttention } from "@/features/auto-queue/agentWorkStatus";
+import { loadPipelineSubscriptions } from "@/features/pipelines/pipelineSubscriptionsStorage";
 
-/** Count badges for My Reviews, My Work Items and Notifications in the sidebar. */
+export type SidebarBadges = ReturnType<typeof useSidebarBadges>;
+
+/** Count badges for the sidebar navigation items. */
 export function useSidebarBadges(badgeOrganizationId: string) {
   const myReviewsCountQuery = useQuery({
     queryKey: ["myReviews", badgeOrganizationId],
     queryFn: () => listMyReviewPullRequests({ organizationId: badgeOrganizationId }),
     enabled: !!badgeOrganizationId,
     staleTime: 5 * 60_000,
+  });
+  const myCreatedCountQuery = useQuery({
+    queryKey: ["myCreatedPullRequests", badgeOrganizationId],
+    queryFn: () => listMyCreatedPullRequests({ organizationId: badgeOrganizationId }),
+    enabled: !!badgeOrganizationId,
+    staleTime: 5 * 60_000,
+    retry: false,
   });
   const myWorkItemsCountQuery = useQuery({
     queryKey: ["myWorkItems", badgeOrganizationId],
@@ -22,6 +38,9 @@ export function useSidebarBadges(badgeOrganizationId: string) {
   // My Reviews badge counts PRs still awaiting my vote (the actionable inbox).
   const myReviewsBadge = myReviewsCountQuery.data
     ? myReviewsCountQuery.data.filter((pr) => pr.myVote === 0 && !pr.isDraft).length
+    : null;
+  const myPullRequestsBadge = myCreatedCountQuery.data
+    ? myCreatedCountQuery.data.pullRequests.filter((pr) => !pr.isDraft).length
     : null;
   const myWorkItemsBadge = myWorkItemsCountQuery.data?.length ?? null;
 
@@ -34,5 +53,63 @@ export function useSidebarBadges(badgeOrganizationId: string) {
   });
   const notificationsBadge = notificationsUnreadQuery.data ?? null;
 
-  return { myReviewsBadge, myWorkItemsBadge, notificationsBadge };
+  // Agent Work: surface failed/partial runs as an alert badge, else active runs.
+  const agentWorkQuery = useQuery({
+    queryKey: ["agentWork"],
+    queryFn: listAgentWork,
+    enabled: !!badgeOrganizationId,
+    staleTime: 30_000,
+    refetchInterval: 30_000,
+    retry: false,
+  });
+  const { agentWorkBadge, agentWorkBadgeTone } = useMemo<{
+    agentWorkBadge: number | null;
+    agentWorkBadgeTone: NavBadgeTone;
+  }>(() => {
+    const entries = agentWorkQuery.data ?? [];
+    const attention = entries.filter((entry) => !entry.excluded && needsAttention(entry)).length;
+    if (attention > 0) return { agentWorkBadge: attention, agentWorkBadgeTone: "alert" };
+    const active = entries.filter((entry) => !entry.excluded && (entry.status === "running" || entry.status === "waiting")).length;
+    if (active > 0) return { agentWorkBadge: active, agentWorkBadgeTone: "info" };
+    return { agentWorkBadge: null, agentWorkBadgeTone: "neutral" };
+  }, [agentWorkQuery.data]);
+
+  // Pipelines: count pending manual approvals across watched projects for the active org.
+  const watchedProjects = useMemo(() => {
+    if (!badgeOrganizationId) return [];
+    const seen = new Set<string>();
+    const ids: string[] = [];
+    for (const sub of loadPipelineSubscriptions()) {
+      if (sub.organizationId !== badgeOrganizationId || seen.has(sub.projectId)) continue;
+      seen.add(sub.projectId);
+      ids.push(sub.projectId);
+    }
+    return ids;
+  }, [badgeOrganizationId]);
+  const approvalQueries = useQueries({
+    queries: watchedProjects.map((projectId) => ({
+      queryKey: ["pipelineApprovals", badgeOrganizationId, projectId] as const,
+      queryFn: () => listPipelineApprovals({ organizationId: badgeOrganizationId, projectId }),
+      staleTime: 30_000,
+      refetchInterval: 60_000,
+      retry: false,
+    })),
+  });
+  const pendingApprovalsCount = approvalQueries.reduce(
+    (sum, query) => sum + (query.data?.length ?? 0),
+    0,
+  );
+  const pipelinesBadge = pendingApprovalsCount > 0 ? pendingApprovalsCount : null;
+  const pipelinesBadgeTone: NavBadgeTone = pendingApprovalsCount > 0 ? "alert" : "neutral";
+
+  return {
+    myReviewsBadge,
+    myPullRequestsBadge,
+    myWorkItemsBadge,
+    notificationsBadge,
+    agentWorkBadge,
+    agentWorkBadgeTone,
+    pipelinesBadge,
+    pipelinesBadgeTone,
+  };
 }

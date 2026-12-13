@@ -131,7 +131,11 @@ export function AppHeader({
       </div>
       {organizationsLength > 0 && (
         <div className="flex items-center gap-2">
-          <SyncStatusIndicator onSync={onSync} syncing={syncing} />
+          <SyncStatusIndicator
+            onSync={onSync}
+            syncing={syncing}
+            syncShortcut={keybindings.syncNow}
+          />
         </div>
       )}
     </header>

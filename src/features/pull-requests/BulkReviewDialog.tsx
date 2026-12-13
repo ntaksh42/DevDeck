@@ -104,7 +104,7 @@ export function BulkReviewDialog({
           <button
             type="button"
             onClick={() => onConfirm(focus)}
-            className="rounded-md bg-primary px-3 py-1.5 text-sm font-medium text-white hover:bg-primary/90 focus:outline-none focus:ring-2 focus:ring-ring"
+            className="rounded-md bg-primary px-3 py-1.5 text-sm font-medium text-primary-foreground hover:bg-primary/90 focus:outline-none focus:ring-2 focus:ring-ring"
           >
             Request review
           </button>

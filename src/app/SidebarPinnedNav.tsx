@@ -1,5 +1,5 @@
 import { Bot, Inbox, Sparkles } from "lucide-react";
-import { NavButton } from "@/components/Nav";
+import { NavButton, type NavBadgeTone } from "@/components/Nav";
 import { useHomeNewCount } from "@/features/home/useHomeBot";
 import type { View } from "./types";
 
@@ -8,22 +8,27 @@ export function SidebarPinnedNav({
   activeView,
   disabled,
   inboxBadge,
+  agentWorkBadge,
+  agentWorkBadgeTone = "neutral",
   onNavigate,
 }: {
   activeView: View;
   disabled: boolean;
   inboxBadge: number | null;
+  agentWorkBadge?: number | null;
+  agentWorkBadgeTone?: NavBadgeTone;
   onNavigate: (view: View) => void;
 }) {
   const homeBadge = useHomeNewCount(!disabled && activeView !== "home");
   return (
-    <div className="mb-1">
+    <div className="mb-2 space-y-0.5 border-b border-border pb-2">
       <NavButton
         active={activeView === "home"}
         disabled={disabled}
         icon={<Sparkles className="h-4 w-4" aria-hidden="true" />}
         label="Home"
         badge={activeView === "home" ? null : homeBadge}
+        badgeTone="info"
         onClick={() => onNavigate("home")}
       />
       <NavButton
@@ -32,6 +37,7 @@ export function SidebarPinnedNav({
         icon={<Inbox className="h-4 w-4" aria-hidden="true" />}
         label="Inbox"
         badge={inboxBadge}
+        badgeTone="alert"
         onClick={() => onNavigate("inbox")}
       />
       <NavButton
@@ -39,6 +45,8 @@ export function SidebarPinnedNav({
         disabled={disabled}
         icon={<Bot className="h-4 w-4" aria-hidden="true" />}
         label="Agent Work"
+        badge={agentWorkBadge}
+        badgeTone={agentWorkBadgeTone}
         onClick={() => onNavigate("autoQueue")}
       />
     </div>
