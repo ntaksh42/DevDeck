@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { LinkedPullRequestStatus } from "@/lib/azdoCommands";
-import { ownVoteBadge, prDetailParts, prStatusLabel, rowPrBadge } from "./linkedPullRequestStatus";
+import { ownVoteBadge, prDetailParts, prStatusLabel, rowOpenComments, rowPrBadge } from "./linkedPullRequestStatus";
 
 function pr(overrides: Partial<LinkedPullRequestStatus> = {}): LinkedPullRequestStatus {
   return {
@@ -49,6 +49,17 @@ describe("rowPrBadge", () => {
 
   it("shows nothing when every pull request was abandoned", () => {
     expect(rowPrBadge([pr({ status: "abandoned" })])).toBeNull();
+  });
+});
+
+describe("rowOpenComments", () => {
+  it("adds up the open pull requests only", () => {
+    const prs = [pr({ openCommentCount: 2 }), pr({ openCommentCount: 3 }), pr({ ...merged, openCommentCount: 7 })];
+    expect(rowOpenComments(prs)).toBe(5);
+  });
+
+  it("gives no partial count", () => {
+    expect(rowOpenComments([pr({ openCommentCount: 2 }), pr({ openCommentCount: null })])).toBe(0);
   });
 });
 

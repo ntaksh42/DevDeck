@@ -6,18 +6,24 @@ const VIOLET = "text-violet-700 dark:text-violet-400";
 export type PrBadge = { label: string; className: string };
 
 /**
+ * A grid row keeps the title wide: only states that wait for the owner are
+ * spelled out (`short`), the others are told apart by icon and color.
+ */
+export type RowPrBadge = PrBadge & { icon: "open" | "draft" | "approved" | "merged"; short?: string };
+
+/**
  * Markers in the order a bug's owner needs to act on them. A work item with
  * several pull requests shows the first that applies to any of them, so one
  * merged PR never hides another that is still blocked.
  */
-const BADGES: (PrBadge & { applies: (pr: LinkedPullRequestStatus) => boolean })[] = [
-  { label: "CI failed", className: "text-destructive", applies: (pr) => isActive(pr) && pr.ciStatus === "failed" },
-  { label: "Conflicts", className: "text-destructive", applies: (pr) => isActive(pr) && pr.hasConflicts },
-  { label: "Changes requested", className: "text-destructive", applies: (pr) => isActive(pr) && pr.changesRequested },
-  { label: "In review", className: "text-primary", applies: (pr) => isActive(pr) && !pr.isDraft && !pr.approved },
-  { label: "Draft", className: "text-warning", applies: (pr) => isActive(pr) && pr.isDraft },
-  { label: "Approved", className: "text-success", applies: isActive },
-  { label: "Merged", className: VIOLET, applies: (pr) => pr.status === "completed" },
+const BADGES: (RowPrBadge & { applies: (pr: LinkedPullRequestStatus) => boolean })[] = [
+  { label: "CI failed", icon: "open", short: "CI ✕", className: "text-destructive", applies: (pr) => isActive(pr) && pr.ciStatus === "failed" },
+  { label: "Conflicts", icon: "open", short: "Conflict", className: "text-destructive", applies: (pr) => isActive(pr) && pr.hasConflicts },
+  { label: "Changes requested", icon: "open", short: "Waiting", className: "text-destructive", applies: (pr) => isActive(pr) && pr.changesRequested },
+  { label: "In review", icon: "open", className: "text-primary", applies: (pr) => isActive(pr) && !pr.isDraft && !pr.approved },
+  { label: "Draft", icon: "draft", className: "text-warning", applies: (pr) => isActive(pr) && pr.isDraft },
+  { label: "Approved", icon: "approved", className: "text-success", applies: isActive },
+  { label: "Merged", icon: "merged", className: VIOLET, applies: (pr) => pr.status === "completed" },
 ];
 
 function isActive(pr: LinkedPullRequestStatus): boolean {
@@ -27,10 +33,10 @@ function isActive(pr: LinkedPullRequestStatus): boolean {
 /** The marker for a grid row and the pull request it is about; null when all were abandoned. */
 export function rowPrBadge(
   prs: LinkedPullRequestStatus[],
-): (PrBadge & { pr: LinkedPullRequestStatus }) | null {
-  for (const { applies, label, className } of BADGES) {
+): (RowPrBadge & { pr: LinkedPullRequestStatus }) | null {
+  for (const { applies, ...badge } of BADGES) {
     const pr = prs.find(applies);
-    if (pr) return { label, className, pr };
+    if (pr) return { ...badge, pr };
   }
   return null;
 }
@@ -60,6 +66,13 @@ export function prDetailParts(pr: LinkedPullRequestStatus): { text: string; urge
   }
   parts.push(target);
   return parts;
+}
+
+/** Unresolved comment threads over the open pull requests; none if one could not be counted. */
+export function rowOpenComments(prs: LinkedPullRequestStatus[]): number {
+  const counts = prs.filter(isActive).map((pr) => pr.openCommentCount);
+  if (counts.includes(null)) return 0;
+  return counts.reduce<number>((sum, count) => sum + (count ?? 0), 0);
 }
 
 /** The signed-in user's vote. Not having voted only matters while the PR is open. */

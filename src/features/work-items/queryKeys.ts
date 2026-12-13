@@ -80,8 +80,8 @@ export const workItemQueryKeys = {
   linkedPullRequest: (
     organizationId: string,
     pullRequestId: number,
-    scope: "row" | "preview",
-  ) => ['linkedPullRequest', organizationId, pullRequestId, scope] as const,
+    includeComments: boolean,
+  ) => ['linkedPullRequest', organizationId, pullRequestId, includeComments] as const,
   previewRoot: () => ['workItemPreview'] as const,
   updates: (
     organizationId?: string,

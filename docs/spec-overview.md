@@ -423,7 +423,12 @@ My Pull Requests の `list_my_created_pull_requests` は `{ pullRequests, warnin
   - プレビューの Pull Requests は 1 件 2 行で、状態 (Active / Draft / Completed / Abandoned)、CI、コンフリクト、
     承認数 (`1/2 approved`)、未解決コメント数、マージ先、右端に自分の投票 (`You: No vote` / `✓ You approved` など。
     レビュアーでなければ出さない) を表示する。開いている間は 1 分ごとに取り直す。
-  - Work Item Views の一覧は、タイトルの前に状態を 1 つ文字で出す。複数の PR があるときは新しい 3 件のうち、
+  - Work Item Views の一覧は、タイトルの前に状態を 1 つ出す。CI failed / Conflicts / Changes requested は
+    短い文字 (`CI ✕` / `Conflict` / `Waiting`) を添え、In review / Draft / Approved / Merged はアイコンと色だけで
+    表す (全文は hover と読み上げ)。開いている PR に未解決コメントがあれば、吹き出しと件数の合計 (対象は同じ新しい 3 件。件数を取れない PR があるときは出さない) を続けて出す。
+    状態ごとのマークとコメント件数は、Columns メニューの「Pull request marks」で個別に非表示にできる
+    (localStorage `azdodeck:hiddenPrMarks`)。表示すべき状態が非表示のときは、次の状態に置き換えず何も出さない。
+    コメント件数を非表示にするとコメントスレッドは取得しない。複数の PR があるときは新しい 3 件のうち、
     CI failed → Conflicts → Changes requested → In review → Draft → Approved → Merged の順で先に当てはまるもの。
     画面に 250ms 以上表示された行だけを取得し、5 分ごとに取り直す。取得前と失敗時は、同期キャッシュによる
     Active / Draft のアイコンを出す (複数のうち 1 件でも読めないときも同じ)。My Items は紐づく PR の ID を持たないため対象外。
