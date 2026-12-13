@@ -4,9 +4,9 @@ import { Kbd } from "./InboxPreviewPanels";
 
 /** `rowClassName` is the small pill on the list row. */
 export const VERDICTS: Record<string, { label: string; className: string; rowClassName: string }> = {
-  reply: { label: "Reply", rowClassName: "border-violet-600/40 bg-violet-500/10 text-violet-700 dark:text-violet-300", className: "border-info/40 text-info" },
-  fix: { label: "Fix first", rowClassName: "border-destructive/40 bg-destructive/10 text-destructive", className: "border-warning/40 text-warning" },
-  none: { label: "No action", rowClassName: "border-border text-muted-foreground", className: "border-border text-muted-foreground" },
+  reply: { label: "Reply", rowClassName: "border-info/40 bg-info/10 text-info", className: "border-info/40 bg-info/10 text-info" },
+  fix: { label: "Fix first", rowClassName: "border-destructive/40 bg-destructive/10 text-destructive", className: "border-destructive/40 bg-destructive/10 text-destructive" },
+  none: { label: "No action", rowClassName: "border-border bg-muted text-muted-foreground", className: "border-border bg-muted text-muted-foreground" },
 };
 
 /**

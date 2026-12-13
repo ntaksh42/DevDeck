@@ -51,7 +51,7 @@ const STATUS_CLASS: Record<AgentWorkStatus, string> = {
 
 export function StatusBadge({ status }: { status: AgentWorkStatus }) {
   return (
-    <span className={`inline-block rounded-full border border-current px-1.5 text-center text-xs font-semibold ${STATUS_CLASS[status]}`}>
+    <span className={`inline-block whitespace-nowrap rounded-full border border-current px-1.5 text-center text-xs font-semibold ${STATUS_CLASS[status]}`}>
       {STATUS_LABEL[status]}
     </span>
   );

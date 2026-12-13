@@ -63,7 +63,7 @@ export function PipelineFilterBar({
         value={filters.result}
         onChange={(event) => onChange({ ...filters, result: event.target.value })}
         aria-label="Filter runs by result"
-        className="h-[18px] rounded-md border border-input bg-background px-1 text-xs outline-none focus:ring-2 focus:ring-ring"
+        className="h-5 rounded-md border border-input bg-background px-1 text-2xs outline-none focus:ring-2 focus:ring-ring"
       >
         {RESULT_OPTIONS.map((option) => (
           <option key={option.value} value={option.value}>

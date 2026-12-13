@@ -137,7 +137,10 @@ export function DockableWorkspace({
     const api = apiRef.current;
     if (!api) return;
     for (const spec of panelsRef.current) {
-      api.getPanel(spec.id)?.api.updateParameters({ content: spec.content });
+      const panel = api.getPanel(spec.id);
+      if (!panel) continue;
+      panel.api.updateParameters({ content: spec.content });
+      if (panel.title !== spec.title) panel.api.setTitle(spec.title);
     }
   }
 

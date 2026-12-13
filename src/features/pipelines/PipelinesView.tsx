@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { HeaderToolbarPortal } from "@/components/HeaderToolbarSlot";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Play, Plus } from "lucide-react";
+import { Check, Play, Plus } from "lucide-react";
 import {
   commandErrorMessage,
   listPipelineApprovals,
@@ -102,6 +102,7 @@ export function PipelinesView() {
       listPipelineApprovals({ organizationId: selectedOrganizationId, projectId }),
     enabled: !!selectedOrganizationId && !!selectedProject,
     staleTime: 30_000,
+    refetchInterval: 60_000,
   });
   usePublishAgentListScope(
     approvalsQuery.data?.length ? approvalsAgentList(approvalsQuery.data, selectedProject?.name) : null,
@@ -309,13 +310,17 @@ export function PipelinesView() {
               aria-label={targetIsWatched ? "Watching" : "Watch"}
               aria-description={targetLabel || undefined}
               aria-keyshortcuts="W"
-              className={`flex h-7 items-center gap-1.5 rounded-md border px-2.5 text-sm font-medium disabled:cursor-not-allowed disabled:opacity-50 ${
+              className={`flex h-7 items-center gap-1.5 rounded-md border px-2 text-xs font-medium disabled:cursor-not-allowed disabled:opacity-50 ${
                 targetIsWatched
-                  ? "border-success bg-card text-success"
-                  : "border-border bg-card text-muted-foreground hover:bg-accent hover:text-foreground"
+                  ? "border-success/40 bg-card text-success"
+                  : "border-border bg-card text-muted-foreground hover:bg-secondary hover:text-foreground"
               }`}
             >
-              <Plus className="h-4 w-4" aria-hidden="true" />
+              {targetIsWatched ? (
+                <Check className="h-3.5 w-3.5" aria-hidden="true" />
+              ) : (
+                <Plus className="h-3.5 w-3.5" aria-hidden="true" />
+              )}
               <span className="hidden xl:inline">{targetIsWatched ? "Watching" : "Watch"}</span>
             </button>
             <button
@@ -330,9 +335,9 @@ export function PipelinesView() {
               aria-description={targetLabel || undefined}
               aria-keyshortcuts="Q"
               title={canQueue ? `Queue a new run of ${targetLabel} (Q)` : "Focus or pick a pipeline to queue a run"}
-              className="flex h-7 min-w-0 items-center gap-1.5 rounded-md border border-border bg-card px-2.5 text-sm font-medium text-muted-foreground hover:bg-accent hover:text-foreground disabled:cursor-not-allowed disabled:opacity-50"
+              className="flex h-7 min-w-0 items-center gap-1.5 rounded-md border border-border bg-card px-2 text-xs font-medium text-muted-foreground hover:bg-secondary hover:text-foreground disabled:cursor-not-allowed disabled:opacity-50"
             >
-              <Play className="h-4 w-4" aria-hidden="true" />
+              <Play className="h-3.5 w-3.5" aria-hidden="true" />
               <span className="hidden xl:inline">Queue run</span>
               {targetLabel ? (
                 <span aria-hidden="true" className="hidden max-w-[10rem] truncate font-semibold text-foreground xl:inline">

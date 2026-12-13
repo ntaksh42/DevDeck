@@ -90,9 +90,18 @@ export function useAgentNoteWatcher(settings: AppSettings | null) {
           void queryClient.invalidateQueries({ queryKey: ["agentNotes", target, summary.itemId] });
           if (target === "ask") {
             void queryClient.invalidateQueries({ queryKey: ["agentAsks"] });
+          } else if (target === "pull-request") {
+            // PrSecondaryTabs keys PR results as ["reviewResultPreview", orgId, repoId, prId],
+            // so match the trailing itemId rather than element [1].
+            void queryClient.invalidateQueries({
+              predicate: (query) =>
+                query.queryKey[0] === "reviewResultPreview" &&
+                query.queryKey[query.queryKey.length - 1] === summary.itemId,
+            });
           } else {
-            const resultKey = target === "pull-request" ? "reviewResultPreview" : "workItemResultPreview";
-            void queryClient.invalidateQueries({ queryKey: [resultKey, summary.itemId] });
+            void queryClient.invalidateQueries({
+              queryKey: ["workItemResultPreview", summary.itemId],
+            });
           }
         }
         if (first || !notify || !settings) continue;

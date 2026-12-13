@@ -451,7 +451,9 @@ export function useMyReviewsGrid({
   }
 
   // ── Presentation values ────────────────────────────────────────────────────
-  const visiblePrs = allPrs.filter((pr) => showDrafts || !pr.isDraft);
+  const visiblePrs = allPrs.filter(
+    (pr) => (showDrafts || !pr.isDraft) && !archivedKeys.has(reviewTriageKey(pr)),
+  );
   const noVoteCount = visiblePrs.filter((pr) => pr.myVote === 0).length;
   const columnFilterCount = activeColumnFilterCount(columnFilters);
   const activeFilterCount = (textFilter.trim() ? 1 : 0) + columnFilterCount;

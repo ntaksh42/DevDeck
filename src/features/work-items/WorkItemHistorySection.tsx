@@ -29,7 +29,8 @@ export function WorkItemHistorySection({ preview }: { preview: WorkItemPreview }
   const updates = updatesQuery.data ?? [];
 
   return (
-    <section className="min-w-0">
+    <section className="min-w-0 pt-1">
+      <div className="sticky top-0 z-10 mb-0.5 bg-card/95 pt-0.5 backdrop-blur-sm">
       <button
         type="button"
         aria-expanded={open}
@@ -51,6 +52,7 @@ export function WorkItemHistorySection({ preview }: { preview: WorkItemPreview }
         ) : null}
         <SectionGrip show={move !== null} />
       </button>
+      </div>
       {open ? (
         updatesQuery.isError ? (
           <p className="mt-1 text-2xs text-destructive">

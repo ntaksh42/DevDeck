@@ -17,6 +17,7 @@ import { ErrorState, LoadingState, PreviewEmptyState } from "@/components/StateD
 import { ListStatusBar } from "@/components/ListStatusBar";
 import { DockFilterBar, DockFilterInput, useDockFilter } from "@/components/DockFilterBar";
 import { DockableWorkspace, type DockablePanelSpec } from "@/components/DockableWorkspace";
+import { MarkdownView } from "@/lib/markdown";
 import { HeaderToolbarPortal } from "@/components/HeaderToolbarSlot";
 
 const QUEUE_KEY = ["autoQueue"];
@@ -97,6 +98,7 @@ export function AutoQueueView({ tabs }: { tabs?: ReactNode }) {
       setStarted((current) => [...current, ...targets.map(autoQueueKey)]);
       setChecked(new Set());
       void queryClient.invalidateQueries({ queryKey: QUEUE_KEY });
+      void queryClient.invalidateQueries({ queryKey: ["agentWork"] });
     },
     onError: (error) => pushToast(commandErrorMessage(error)),
   });
@@ -396,9 +398,9 @@ export function AutoQueueView({ tabs }: { tabs?: ReactNode }) {
                       {previewQuery.data.chars > previewQuery.data.document.length && " (start shown)"}
                     </span>
                   </h3>
-                  <pre className="whitespace-pre-wrap break-words rounded border border-border bg-muted/40 p-2 text-xs">
-                    {previewQuery.data.document}
-                  </pre>
+                  <div className="rounded border border-border bg-muted/30 p-2.5 text-xs">
+                    <MarkdownView text={previewQuery.data.document} className="text-foreground" />
+                  </div>
                 </>
               )}
             </>

@@ -38,7 +38,7 @@ const PALETTE = [
   "hsl(0 0% 55%)",
 ];
 
-const panelClass = "rounded-lg border border-border bg-background p-4 shadow-sm";
+const panelClass = "rounded-md border border-border bg-card p-4";
 const selectClass =
   "h-7 rounded border border-input bg-background px-1.5 text-xs outline-none focus:ring-1 focus:ring-ring";
 
@@ -69,22 +69,13 @@ function AxisSelect({
   );
 }
 
-type Drill = { title: string; items: WorkItemSummary[] };
+type Drill = { title: string; itemIds: Set<number> };
 
 export function WorkItemInsights({
-  results,
-  viewId,
-  organizationId,
-  extraColumns,
-  onExtraColumnsChange,
-  autoFocus = false,
+  results, loading = false, viewId, organizationId, extraColumns, onExtraColumnsChange, autoFocus = false,
 }: {
-  results: WorkItemSummary[];
-  viewId: string;
-  organizationId: string;
-  extraColumns: string[];
-  onExtraColumnsChange: (columns: string[]) => void;
-  autoFocus?: boolean;
+  results: WorkItemSummary[]; loading?: boolean; viewId: string; organizationId: string;
+  extraColumns: string[]; onExtraColumnsChange: (columns: string[]) => void; autoFocus?: boolean;
 }) {
   const fieldLabel = useExtraColumnLabel(organizationId);
   const rootRef = useRef<HTMLDivElement>(null);
@@ -170,8 +161,12 @@ export function WorkItemInsights({
   }
   function openItems(event: { currentTarget: HTMLElement }, title: string, items: WorkItemSummary[]) {
     drillOriginRef.current = event.currentTarget;
-    setDrill({ title, items });
+    setDrill({ title, itemIds: new Set(items.map((item) => item.id)) });
   }
+  const drillItems = useMemo(
+    () => (drill ? results.filter((item) => drill.itemIds.has(item.id)) : []),
+    [drill, results],
+  );
 
   useEffect(() => {
     if (!fieldsOpen) return;
@@ -182,9 +177,16 @@ export function WorkItemInsights({
     return () => document.removeEventListener("pointerdown", close);
   }, [fieldsOpen]);
 
+  const didAutoFocusRef = useRef(false);
   useEffect(() => {
-    if (autoFocus) rootRef.current?.focus();
-  }, [autoFocus]);
+    if (!autoFocus) {
+      didAutoFocusRef.current = false;
+      return;
+    }
+    if (didAutoFocusRef.current || !rootRef.current) return;
+    didAutoFocusRef.current = true;
+    rootRef.current.focus();
+  }, [autoFocus, loading, results.length]);
 
   useEffect(() => {
     if (drill) drillListRef.current?.querySelector<HTMLElement>("button:not(:disabled)")?.focus();
@@ -225,6 +227,9 @@ export function WorkItemInsights({
     next?.focus();
   }
 
+  if (loading && results.length === 0) {
+    return <div className="flex flex-1 items-center justify-center text-sm text-muted-foreground">Loading insights…</div>;
+  }
   if (results.length === 0) {
     return (
       <div
@@ -447,7 +452,7 @@ export function WorkItemInsights({
         <section className={panelClass} aria-label="Matching items">
           <div className="mb-1 flex items-center justify-between text-sm">
             <h3 className="font-semibold">
-              {drill.title} · {drill.items.length}
+              {drill.title} · {drillItems.length}
             </h3>
             <button
               type="button"
@@ -458,7 +463,7 @@ export function WorkItemInsights({
             </button>
           </div>
           <ul ref={drillListRef} className="flex flex-col text-xs">
-            {drill.items.map((item) => (
+            {drillItems.map((item) => (
               <li key={item.id}>
                 <button
                   type="button"

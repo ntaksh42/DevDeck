@@ -1,6 +1,8 @@
 import { type ReactNode } from "react";
 import { ChevronDown, ChevronRight } from "lucide-react";
 
+export type NavBadgeTone = "neutral" | "info" | "alert";
+
 export function NavButton({
   active,
   disabled = false,
@@ -8,6 +10,7 @@ export function NavButton({
   label,
   shortcut,
   badge,
+  badgeTone = "neutral",
   onClick,
 }: {
   active: boolean;
@@ -16,6 +19,7 @@ export function NavButton({
   label: string;
   shortcut?: string;
   badge?: number | null;
+  badgeTone?: NavBadgeTone;
   onClick: () => void;
 }) {
   return (
@@ -34,7 +38,7 @@ export function NavButton({
     >
       <span className="shrink-0">{icon}</span>
       <span className="min-w-0 truncate">{label}</span>
-      <NavBadge count={badge} />
+      <NavBadge count={badge} tone={badgeTone} />
     </button>
   );
 }
@@ -88,12 +92,18 @@ export function NavSection({
 // empty inbox doesn't show a noisy "0". Purely visual: the count is announced via
 // the owning button's aria-label (see navItemAriaLabel) because a button's
 // aria-label otherwise overrides any nested text/aria from this badge.
-function NavBadge({ count }: { count: number | null | undefined }) {
+const BADGE_TONE_CLASS: Record<NavBadgeTone, string> = {
+  neutral: "bg-secondary text-muted-foreground group-hover:bg-background/70",
+  info: "bg-info/15 text-info font-semibold",
+  alert: "bg-destructive/15 text-destructive font-semibold",
+};
+
+function NavBadge({ count, tone = "neutral" }: { count: number | null | undefined; tone?: NavBadgeTone }) {
   if (count == null || count <= 0) return null;
   return (
     <span
       aria-hidden="true"
-      className="ml-auto shrink-0 rounded-full bg-secondary px-1.5 text-2xs font-medium tabular-nums text-muted-foreground group-hover:bg-background/70"
+      className={`ml-auto shrink-0 rounded-full px-1.5 text-2xs font-medium tabular-nums ${BADGE_TONE_CLASS[tone]}`}
     >
       {count > 99 ? "99+" : count}
     </span>
@@ -111,6 +121,7 @@ export function NavSubItem({
   disabled = false,
   label,
   badge,
+  badgeTone = "neutral",
   reorderable = false,
   onClick,
 }: {
@@ -118,6 +129,7 @@ export function NavSubItem({
   disabled?: boolean;
   label: string;
   badge?: number | null;
+  badgeTone?: NavBadgeTone;
   reorderable?: boolean;
   onClick: () => void;
 }) {
@@ -136,7 +148,7 @@ export function NavSubItem({
       } disabled:cursor-not-allowed disabled:opacity-50`}
     >
       <span className="min-w-0 truncate">{label}</span>
-      <NavBadge count={badge} />
+      <NavBadge count={badge} tone={badgeTone} />
       {reorderable ? <span aria-hidden="true" className="ml-auto hidden shrink-0 text-2xs group-focus:inline">Alt+↑/↓</span> : null}
     </button>
   );

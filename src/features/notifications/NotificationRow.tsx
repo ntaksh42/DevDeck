@@ -1,5 +1,5 @@
 import { forwardRef } from "react";
-import { ExternalLink } from "lucide-react";
+import { AlertTriangle, ExternalLink, GitBranch, GitPullRequest, ListChecks } from "lucide-react";
 import type { NotificationRecord } from "@/lib/azdoCommands";
 import { formatDate, formatRelativeDate } from "@/lib/utils";
 import { openExternalUrl } from "@/lib/openExternal";
@@ -8,20 +8,45 @@ import { notificationWebUrl } from "./notificationJump";
 
 export const NOTIFICATION_ROW_HEIGHT = 44;
 
-function categoryColor(record: NotificationRecord): string {
-  switch (notificationCategory(record.kind)) {
-    case "pr":
-      return "bg-blue-500";
-    case "workItem":
-      return "bg-purple-500";
-    case "pipeline":
-      return record.kind === "pipelineWatchFinished" &&
-        /fail|失敗/i.test(`${record.title} ${record.body ?? ""}`)
-        ? "bg-red-500"
-        : "bg-green-500";
-    default:
-      return "bg-amber-500";
+function CategoryIcon({ record }: { record: NotificationRecord }) {
+  const category = notificationCategory(record.kind);
+  if (category === "pr") {
+    return (
+      <GitPullRequest
+        aria-hidden="true"
+        data-testid="notification-category-icon"
+        className="mt-1.5 h-3.5 w-3.5 shrink-0 text-info"
+      />
+    );
   }
+  if (category === "workItem") {
+    return (
+      <ListChecks
+        aria-hidden="true"
+        data-testid="notification-category-icon"
+        className="mt-1.5 h-3.5 w-3.5 shrink-0 text-success"
+      />
+    );
+  }
+  if (category === "pipeline") {
+    const failed =
+      record.kind === "pipelineWatchFinished" &&
+      /fail|失敗/i.test(`${record.title} ${record.body ?? ""}`);
+    return (
+      <GitBranch
+        aria-hidden="true"
+        data-testid="notification-category-icon"
+        className={`mt-1.5 h-3.5 w-3.5 shrink-0 ${failed ? "text-destructive" : "text-success"}`}
+      />
+    );
+  }
+  return (
+    <AlertTriangle
+      aria-hidden="true"
+      data-testid="notification-category-icon"
+      className="mt-1.5 h-3.5 w-3.5 shrink-0 text-warning"
+    />
+  );
 }
 
 export const NotificationRow = forwardRef<
@@ -31,8 +56,9 @@ export const NotificationRow = forwardRef<
     selected: boolean;
     organizationLabel?: string | null;
     onSelect: () => void;
+    onMarkRead?: () => void;
   }
->(({ record, selected, organizationLabel, onSelect }, ref) => {
+>(({ record, selected, organizationLabel, onSelect, onMarkRead }, ref) => {
   const webUrl = notificationWebUrl(record);
   const detail = record.body?.split("\n")[0]?.trim() || "";
 
@@ -44,7 +70,7 @@ export const NotificationRow = forwardRef<
       aria-selected={selected}
       onClick={onSelect}
       className={`flex h-[44px] cursor-pointer select-none items-start gap-2 border-b border-border px-3 py-1 text-left outline-none focus:ring-2 focus:ring-inset focus:ring-ring ${
-        selected ? "bg-secondary" : "hover:bg-muted/50"
+        selected ? "bg-primary/10" : "hover:bg-muted/50"
       }`}
     >
       <span
@@ -53,11 +79,7 @@ export const NotificationRow = forwardRef<
           record.isRead ? "bg-transparent" : "bg-primary"
         }`}
       />
-      <span
-        aria-hidden="true"
-        data-testid="notification-category-icon"
-        className={`mt-1.5 h-3.5 w-3.5 shrink-0 rounded-[3px] ${categoryColor(record)}`}
-      />
+      <CategoryIcon record={record} />
       <div className="min-w-0 flex-1">
         <div className="flex items-center gap-2">
           <span
@@ -67,7 +89,7 @@ export const NotificationRow = forwardRef<
             {record.title}
           </span>
           <span
-            className="ml-auto shrink-0 text-2xs text-muted-foreground"
+            className="ml-auto shrink-0 text-2xs tabular-nums text-muted-foreground"
             title={formatDate(record.createdAt)}
           >
             {formatRelativeDate(record.createdAt)}
@@ -87,6 +109,7 @@ export const NotificationRow = forwardRef<
           tabIndex={-1}
           onClick={(event) => {
             event.stopPropagation();
+            if (!record.isRead) onMarkRead?.();
             void openExternalUrl(webUrl);
           }}
           className="shrink-0 rounded p-1 text-muted-foreground hover:bg-secondary hover:text-foreground"

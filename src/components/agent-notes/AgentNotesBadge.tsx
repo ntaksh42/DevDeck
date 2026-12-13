@@ -1,3 +1,5 @@
+import { useContext } from "react";
+import { QueryClientContext } from "@tanstack/react-query";
 import { MessageSquareText } from "lucide-react";
 import type { AgentNoteTarget } from "@/lib/azdoCommands";
 import { isItemUnread } from "./noteSeen";
@@ -5,7 +7,13 @@ import { useAgentNoteSummary, useSeenVersion } from "./useAgentNoteSummaries";
 
 // Grid-row badge: open agent notes on the item, red when a note waits for the
 // user, bold when an agent replied since the notes were last opened.
-export function AgentNotesBadge({ target, itemId }: { target: AgentNoteTarget; itemId: number }) {
+export function AgentNotesBadge(props: { target: AgentNoteTarget; itemId: number }) {
+  const client = useContext(QueryClientContext);
+  if (!client) return null;
+  return <AgentNotesBadgeInner {...props} />;
+}
+
+function AgentNotesBadgeInner({ target, itemId }: { target: AgentNoteTarget; itemId: number }) {
   const summary = useAgentNoteSummary(target, itemId);
   useSeenVersion();
   if (!summary || (!summary.open && !summary.drafts)) return null;

@@ -95,6 +95,7 @@ export function MyWorkItemsPanel() {
           agent={investigateAgent}
           onAgentChange={setInvestigateAgent}
           pending={investigateAll.isPending}
+          label="Investigate all"
           collapseLabel
           title="Investigate every unhandled work item assigned to you, three at a time"
           onRun={() =>
@@ -128,13 +129,15 @@ export function MyWorkItemsPanel() {
       ) : null}
       {query.isError ? (
         <ErrorState message={commandErrorMessage(query.error)} onRetry={() => void query.refetch()} />
+      ) : followedQuery.isError ? (
+        <ErrorState message={commandErrorMessage(followedQuery.error)} onRetry={() => void followedQuery.refetch()} />
       ) : null}
 
       <FollowedWorkItemsProvider value={followedKeys}>
       <WorkItemsGrid
         activeExternalFilterCount={filter.trim() ? 1 : 0}
         dataUpdatedAt={query.dataUpdatedAt}
-        isFetching={query.isFetching && query.data !== undefined}
+        isFetching={(query.isFetching && query.data !== undefined) || followedQuery.isFetching}
         loading={query.isFetching && query.data === undefined}
         onClearExternalFilters={() => setFilter("")}
         results={results}

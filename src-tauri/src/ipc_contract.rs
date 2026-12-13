@@ -41,6 +41,10 @@ fn ipc_response_contract() {
             approvals: 1,
             reviewer_count: 2,
             ready_to_merge: false,
+            merge_status: None,
+            ci_status: None,
+            ci_context: None,
+            ci_check_count: 0,
         }],
         warnings: Vec::new(),
     };

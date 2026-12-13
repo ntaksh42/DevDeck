@@ -53,7 +53,7 @@ import {
   type NavigateWorkItemDetail,
   type NavigatePullRequestDetail,
 } from "@/lib/crossLinks";
-import { subscribeTauriEvent } from "@/lib/tauriEvents";
+import { useAppEvents } from "./app/useAppEvents";
 import { AppSidebar, type AppSidebarHandle } from "./app/AppSidebar";
 import { AppHeader } from "./app/AppHeader";
 import { HeaderToolbarSlotProvider } from "./components/HeaderToolbarSlot";
@@ -148,7 +148,7 @@ function AppShell() {
 
   // Sidebar count badges follow the active connection, matching the grids.
   const badgeOrganizationId = useActiveOrganizationId();
-  const { myReviewsBadge, myWorkItemsBadge, notificationsBadge } = useSidebarBadges(badgeOrganizationId);
+  const sidebarBadges = useSidebarBadges(badgeOrganizationId);
 
   // Open Inbox items, kept current by `action-inbox:updated`.
   const inboxBadge = useInboxBadge();
@@ -244,22 +244,7 @@ function AppShell() {
     };
   }, []);
 
-  // The notification history inbox changes app-wide (sync loop, frontend-recorded
-  // pipeline events), so the badge and any open Notifications view stay current
-  // regardless of which view is active.
-  useEffect(() => {
-    return subscribeTauriEvent("notifications:inbox-updated", () => {
-      void queryClient.invalidateQueries({ queryKey: ["notifications"] });
-    });
-  }, [queryClient]);
-
-  // The Inbox (mentions / replies to handle) is a separate store from the
-  // notification history above; its sync pass emits its own event.
-  useEffect(() => {
-    return subscribeTauriEvent("action-inbox:updated", () => {
-      void queryClient.invalidateQueries({ queryKey: ["actionInbox"] });
-    });
-  }, [queryClient]);
+  useAppEvents(queryClient);
 
   useEffect(() => {
     writeStoredString(SIDEBAR_WIDTH_STORAGE_KEY, String(Math.round(sidebarWidth)));
@@ -416,9 +401,7 @@ function AppShell() {
         setSidebarWidth={setSidebarWidth}
         workItemNavViews={workItemNavViews} setWorkItemNavViews={setWorkItemNavViews}
         activeWorkItemViewId={activeWorkItemViewId}
-        myReviewsBadge={myReviewsBadge}
-        myWorkItemsBadge={myWorkItemsBadge}
-        notificationsBadge={notificationsBadge}
+        badges={sidebarBadges}
         inboxBadge={inboxBadge}
         crossOrgSummaryEnabled={crossOrgSummaryEnabled}
         onNavigate={setView}

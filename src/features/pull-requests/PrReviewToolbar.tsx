@@ -1,3 +1,4 @@
+import { RefreshCw } from "lucide-react";
 import type { ReviewPullRequestSummary } from "@/lib/azdoCommands";
 import { openMailtoUrl } from "@/lib/openExternal";
 import { PreviewToolbar } from "@/components/PreviewToolbar";
@@ -12,6 +13,8 @@ export function PrReviewToolbar({
   maximized,
   onToggleMaximize,
   onOpenLinkedWorkItems,
+  refreshing = false,
+  onRefresh,
   zoom,
   canZoomIn,
   canZoomOut,
@@ -24,6 +27,8 @@ export function PrReviewToolbar({
   maximized: boolean;
   onToggleMaximize?: () => void;
   onOpenLinkedWorkItems?: () => void;
+  refreshing?: boolean;
+  onRefresh?: () => void;
   zoom: number;
   canZoomIn: boolean;
   canZoomOut: boolean;
@@ -43,19 +48,33 @@ export function PrReviewToolbar({
   }
 
   return (
-    <PreviewToolbar
-      zoom={{ zoom, canZoomIn, canZoomOut, onZoomIn, onZoomOut, onResetZoom }}
-      maximize={
-        onToggleMaximize
-          ? { maximized, onToggle: onToggleMaximize, label: "Maximize review panel" }
-          : undefined
-      }
-      items={[
-        ...(selectedPr ? [{ label: "Email a link", onSelect: emailLink }] : []),
-        ...(selectedPr && onOpenLinkedWorkItems
-          ? [{ label: "Preview linked work items", onSelect: onOpenLinkedWorkItems, hint: "T" }]
-          : []),
-      ]}
-    />
+    <div className="flex items-center gap-0.5">
+      {selectedPr && onRefresh ? (
+        <button
+          type="button"
+          disabled={refreshing}
+          onClick={onRefresh}
+          title="Refresh pull request preview"
+          aria-label="Refresh pull request preview"
+          className="flex h-5 w-5 items-center justify-center rounded text-muted-foreground hover:bg-secondary hover:text-foreground focus:outline-none focus:ring-1 focus:ring-ring disabled:opacity-50"
+        >
+          <RefreshCw className={`h-3 w-3 ${refreshing ? "animate-spin" : ""}`} aria-hidden="true" />
+        </button>
+      ) : null}
+      <PreviewToolbar
+        zoom={{ zoom, canZoomIn, canZoomOut, onZoomIn, onZoomOut, onResetZoom }}
+        maximize={
+          onToggleMaximize
+            ? { maximized, onToggle: onToggleMaximize, label: "Maximize review panel" }
+            : undefined
+        }
+        items={[
+          ...(selectedPr ? [{ label: "Email a link", onSelect: emailLink }] : []),
+          ...(selectedPr && onOpenLinkedWorkItems
+            ? [{ label: "Preview linked work items", onSelect: onOpenLinkedWorkItems, hint: "T" }]
+            : []),
+        ]}
+      />
+    </div>
   );
 }

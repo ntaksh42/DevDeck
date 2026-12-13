@@ -4,6 +4,7 @@ import { useQuery } from "@tanstack/react-query";
 import { Check, Loader2, Pencil, X } from "lucide-react";
 import {
   getAppSettings,
+  listPullRequestChanges,
   listPullRequestCommits,
   prLocator,
   type PullRequestReview,
@@ -106,6 +107,13 @@ export function ReviewTab({
     queryFn: () => listPullRequestCommits(prLocator(pr)),
     staleTime: 60_000,
   });
+  const changesQuery = useQuery({
+    queryKey: ["pullRequestChanges", pr.organizationId, pr.repositoryId, pr.pullRequestId],
+    queryFn: () => listPullRequestChanges(prLocator(pr)),
+    staleTime: 5 * 60_000,
+    retry: false,
+  });
+  const changedFiles = changesQuery.data?.files ?? [];
   const linkedWorkItemIds = extractWorkItemMentions([
     review?.description,
     ...(commitsQuery.data?.map((commit) => commit.comment) ?? []),
@@ -135,6 +143,7 @@ export function ReviewTab({
   }
 
   const myVote = review.reviewers.find((reviewer) => reviewer.isMe)?.vote ?? pr.myVote;
+  const isClosed = pr.status === "completed" || pr.status === "abandoned";
   const userThreads = review.threads.filter((thread) =>
     thread.comments.some((comment) => !comment.isSystem),
   );
@@ -153,8 +162,14 @@ export function ReviewTab({
           <select
             id="pr-vote-select"
             value={myVote}
-            disabled={readOnly || voteMutation.isPending}
-            title={readOnly ? "Read-only validation mode is enabled" : undefined}
+            disabled={readOnly || isClosed || voteMutation.isPending}
+            title={
+              readOnly
+                ? "Read-only validation mode is enabled"
+                : isClosed
+                  ? `Pull request is ${pr.status}`
+                  : undefined
+            }
             onChange={(event) =>
               voteMutation.mutate({
                 ...prLocator(pr),
@@ -180,7 +195,7 @@ export function ReviewTab({
             compact
             aria-label="Merge strategy"
             value={mergeStrategy}
-            disabled={readOnly || updateMutation.isPending}
+            disabled={readOnly || isClosed || updateMutation.isPending}
             onChange={(event) => setMergeStrategy(event.target.value)}
           >
             <option value="squash">Squash</option>
@@ -190,12 +205,18 @@ export function ReviewTab({
           </NativeSelect>
           <button
             type="button"
-            disabled={readOnly || updateMutation.isPending}
-            title={readOnly ? "Read-only validation mode is enabled" : undefined}
+            disabled={readOnly || isClosed || updateMutation.isPending}
+            title={
+              readOnly
+                ? "Read-only validation mode is enabled"
+                : isClosed
+                  ? `Pull request is ${pr.status}`
+                  : undefined
+            }
             onClick={() =>
               runPrAction("complete", `Complete (merge) this pull request using ${mergeStrategy}?`)
             }
-            className="rounded border border-success/30 bg-success/10 px-2 py-0.5 font-medium text-success hover:bg-success/20 disabled:cursor-not-allowed disabled:opacity-50"
+            className="h-7 rounded border border-success/30 bg-success/10 px-2 font-medium text-success hover:bg-success/20 disabled:cursor-not-allowed disabled:opacity-50"
           >
             Complete
           </button>
@@ -360,6 +381,27 @@ export function ReviewTab({
           </PrPreviewSection>
         ) : null}
 
+        {/* Changed files summary (cached from pullRequestChanges). */}
+        {changedFiles.length > 0 ? (
+          <PrPreviewSection
+            title={`Changed files (${changedFiles.length})`}
+            collapseId="changedFiles"
+            defaultCollapsed
+            className="px-2"
+          >
+            <ul className="max-h-40 space-y-0.5 overflow-y-auto pb-2 font-mono text-2xs">
+              {changedFiles.map((file) => (
+                <li key={file.path} className="flex items-center gap-1.5 truncate" title={file.path}>
+                  <span className="w-4 shrink-0 text-center font-semibold uppercase text-muted-foreground">
+                    {file.changeType.slice(0, 1)}
+                  </span>
+                  <span className="min-w-0 truncate text-foreground">{file.path}</span>
+                </li>
+              ))}
+            </ul>
+          </PrPreviewSection>
+        ) : null}
+
         {/* Comment threads */}
         <PrPreviewSection
           title={`Comments (${userThreads.length})`}
@@ -380,6 +422,12 @@ export function ReviewTab({
                   resolveImageSource={resolvePreviewImage}
                   baseUrl={pr.webUrl}
                   organizationId={pr.organizationId}
+                  codeContext={{
+                    organizationId: pr.organizationId,
+                    projectId: pr.projectId,
+                    repositoryId: pr.repositoryId,
+                    pullRequestId: pr.pullRequestId,
+                  }}
                   onReply={(content) =>
                     commentMutation.mutateAsync({
                       ...prLocator(pr),

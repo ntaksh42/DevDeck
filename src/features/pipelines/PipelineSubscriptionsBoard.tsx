@@ -2,7 +2,7 @@ import { useQueries } from "@tanstack/react-query";
 import { type KeyboardEvent, type ReactNode, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { usePublishAgentSubject } from "@/components/agent/agentSubject";
-import { listPipelineRuns, type PipelineRunSummary } from "@/lib/azdoCommands";
+import { commandErrorMessage, listPipelineRuns, type PipelineRunSummary } from "@/lib/azdoCommands";
 import {
   type BoardSort,
   type BoardStatusFilter,
@@ -183,6 +183,7 @@ export function PipelineSubscriptionsBoard({
           isRunning: latest != null && visual.tone === "active",
           isFetching: !!query?.isFetching,
           isLoading: !!query?.isLoading,
+          errorMessage: query?.isError ? commandErrorMessage(query.error) : null,
         };
       }),
     [querySubs, queries, temp],

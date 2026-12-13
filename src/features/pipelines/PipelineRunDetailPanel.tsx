@@ -95,13 +95,23 @@ function PipelineRunDetail({
   const firstFailure = useMemo(() => findFirstFailure(tree), [tree]);
 
   // On first load of a run: fold the branches that succeeded and open the
-  // first failed step's log, so a failure is one glance away.
+  // first failed step's log, so a failure is one glance away. Also auto-expand
+  // if a failure appears during live polling while no log is selected yet.
   useEffect(() => {
-    if (!detail || tree.length === 0 || timelineInitialized.current) return;
-    timelineInitialized.current = true;
-    setExpanded(defaultExpandedIds(tree));
-    if (firstFailure?.logId != null) setSelectedLogId(firstFailure.logId);
-  }, [detail, tree, firstFailure]);
+    if (!detail || tree.length === 0) return;
+    if (!timelineInitialized.current) {
+      timelineInitialized.current = true;
+      setExpanded(defaultExpandedIds(tree));
+      if (firstFailure?.logId != null) setSelectedLogId(firstFailure.logId);
+    } else if (firstFailure?.logId != null && selectedLogId == null) {
+      setExpanded((current) => {
+        const next = new Set(current);
+        for (const id of ancestorIdsOfLog(tree, firstFailure.logId!)) next.add(id);
+        return next;
+      });
+      setSelectedLogId(firstFailure.logId);
+    }
+  }, [detail, tree, firstFailure, selectedLogId]);
 
   // A running build's duration ticks live; the clock only runs while it does.
   useEffect(() => {
@@ -125,13 +135,19 @@ function PipelineRunDetail({
     refetchInterval: () => (inProgress ? LOG_REFRESH_INTERVAL_MS : false),
   });
 
-  // When the run finishes, fetch the log once more: the last poll can be up to
-  // an interval old and miss the closing lines (often the error itself).
+  // When the run finishes, fetch the log, test results, and artifacts once more
+  // so closing lines, test summaries, and published artifacts appear live.
   const wasInProgress = useRef(inProgress);
   useEffect(() => {
     if (wasInProgress.current && !inProgress) {
       void queryClient.invalidateQueries({
         queryKey: ["pipelineRunLog", organizationId, projectId, buildId],
+      });
+      void queryClient.invalidateQueries({
+        queryKey: ["pipelineTestResults", organizationId, projectId, buildId],
+      });
+      void queryClient.invalidateQueries({
+        queryKey: ["pipelineArtifacts", organizationId, projectId, buildId],
       });
     }
     wasInProgress.current = inProgress;

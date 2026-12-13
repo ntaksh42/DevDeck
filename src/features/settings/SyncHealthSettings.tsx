@@ -1,5 +1,8 @@
+import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Loader2, RefreshCw } from 'lucide-react';
+import { useMinuteTick } from '@/lib/useMinuteTick';
+import { formatDate } from '@/lib/utils';
 import {
   commandErrorMessage,
   listSyncStates,
@@ -11,6 +14,8 @@ import {
 import { SettingsRow } from './SettingsRow';
 
 export function SyncHealthSettings({ organizations }: { organizations: Organization[] }) {
+  useMinuteTick();
+  const [refreshingScope, setRefreshingScope] = useState<string | null>(null);
   const queryClient = useQueryClient();
   const statesQuery = useQuery({
     queryKey: ["syncStates"],
@@ -90,7 +95,9 @@ export function SyncHealthSettings({ organizations }: { organizations: Organizat
                   </div>
                   <div>
                     <p className="text-xs text-muted-foreground">Last success</p>
-                    <p className="font-medium">{formatSyncTime(state.lastSyncedAt)}</p>
+                    <p className="font-medium" title={state.lastSyncedAt ? formatDate(state.lastSyncedAt) : undefined}>
+                      {formatSyncTime(state.lastSyncedAt)}
+                    </p>
                   </div>
                   <div>
                     <p className="text-xs text-muted-foreground">Status</p>
@@ -112,35 +119,39 @@ export function SyncHealthSettings({ organizations }: { organizations: Organizat
                     </p>
                   </div>
                   <div className="flex items-center justify-end gap-2">
-                    {state.lastError ? (
-                      <span
-                        className="max-w-52 truncate text-xs text-destructive"
-                        title={state.lastError}
-                      >
-                        {state.lastError}
-                      </span>
-                    ) : null}
-                    {!state.lastError && state.lastWarning ? (
-                      <span
-                        className="max-w-52 truncate text-xs text-warning"
-                        title={state.lastWarning}
-                      >
-                        {state.lastWarning}
-                      </span>
-                    ) : null}
                     <button
                       type="button"
                       disabled={syncMutation.isPending}
-                      onClick={() => syncMutation.mutate({ scope: syncScope(state), force: true })}
+                      onClick={() => {
+                        const rowKey = `${state.orgId}:${state.scope}`;
+                        setRefreshingScope(rowKey);
+                        syncMutation.mutate(
+                          { scope: syncScope(state), force: true },
+                          { onSettled: () => setRefreshingScope(null) },
+                        );
+                      }}
                       className="inline-flex h-8 items-center gap-1.5 rounded-md border border-border px-2.5 text-xs font-medium hover:bg-secondary disabled:cursor-not-allowed disabled:opacity-50"
                     >
                       <RefreshCw
-                        className={`h-3.5 w-3.5 ${syncMutation.isPending ? "animate-spin" : ""}`}
+                        className={`h-3.5 w-3.5 ${
+                          syncMutation.isPending && refreshingScope === `${state.orgId}:${state.scope}`
+                            ? "animate-spin"
+                            : ""
+                        }`}
                         aria-hidden="true"
                       />
                       Refresh
                     </button>
                   </div>
+                  {state.lastError ? (
+                    <p className="break-words text-xs text-destructive md:col-span-4">
+                      {state.lastError}
+                    </p>
+                  ) : state.lastWarning ? (
+                    <p className="break-words text-xs text-warning md:col-span-4">
+                      {state.lastWarning}
+                    </p>
+                  ) : null}
                 </div>
               );
             })}

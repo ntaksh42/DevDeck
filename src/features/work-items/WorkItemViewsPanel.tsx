@@ -8,7 +8,7 @@ import {
   useState,
 } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { Search } from 'lucide-react';
+import { Search, X } from 'lucide-react';
 import {
   listWorkItemProjects,
   commandErrorMessage,
@@ -416,29 +416,20 @@ export function WorkItemViewsPanel({
               placeholder="Filter… try #1234, p:1, @user, s:active, t:bug"
               aria-label="Filter"
               title="Smart search: #1234 jumps to an id, p:1–4 priority, @user assignee, s:active state, t:bug type. Unknown prefixes are searched as text."
-              className="min-w-0 flex-1 bg-transparent text-sm outline-none"
+              className="min-w-0 flex-1 bg-transparent text-xs outline-none"
             />
+            {filter ? (
+              <button type="button" onClick={() => setFilter("")} aria-label="Clear filter" className="ml-1 rounded p-0.5 text-muted-foreground hover:bg-secondary hover:text-foreground">
+                <X className="h-3 w-3" aria-hidden="true" />
+              </button>
+            ) : null}
           </div>
           ) : null}
 
           {layout === "insights" ? (
-            <WorkItemInsights
-              key={`insights-${selectedView.id}`}
-              results={filteredResults}
-              viewId={selectedView.id}
-              organizationId={selectedOrganizationId}
-              extraColumns={selectedViewExtraColumns}
-              onExtraColumnsChange={(extraColumns) => updateSelectedView({ extraColumns })}
-              autoFocus={focusResultOnMount}
-            />
+            <WorkItemInsights key={`insights-${selectedView.id}`} results={filteredResults} loading={selectedQueryInitialLoading} viewId={selectedView.id} organizationId={selectedOrganizationId} extraColumns={selectedViewExtraColumns} onExtraColumnsChange={(extraColumns) => updateSelectedView({ extraColumns })} autoFocus={focusResultOnMount} />
           ) : layout === "board" ? (
-            <WorkItemBoard
-              key={`board-${selectedView.id}`}
-              organizationId={selectedOrganizationId}
-              projectId={selectedViewProjectId}
-              results={filteredResults}
-              autoFocus={focusResultOnMount}
-            />
+            <WorkItemBoard key={`board-${selectedView.id}`} organizationId={selectedOrganizationId} projectId={selectedViewProjectId} results={filteredResults} loading={selectedQueryInitialLoading} autoFocus={focusResultOnMount} />
           ) : (
             <WorkItemsGrid
               key={selectedView.id}

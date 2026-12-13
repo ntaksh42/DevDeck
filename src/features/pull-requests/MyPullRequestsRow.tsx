@@ -1,6 +1,8 @@
 import { type ReactNode, Fragment, forwardRef } from "react";
-import { CheckCircle2, ChevronDown, ChevronUp } from "lucide-react";
+import { CheckCircle2, ChevronDown, ChevronUp, CircleDashed, Loader, XCircle } from "lucide-react";
 import { type MyCreatedPullRequestSummary } from "@/lib/azdoCommands";
+import { AgentNotesBadge } from "@/components/agent-notes/AgentNotesBadge";
+import { AgentResultMark } from "@/components/agent-notes/AgentResultMark";
 import type { ColumnDragProps } from "@/lib/columnDrag";
 import { formatDate, formatRelativeDate } from "@/lib/utils";
 import { openExternalUrl } from "@/lib/openExternal";
@@ -33,17 +35,46 @@ export function renderCell(key: SortKey, pr: MyCreatedPullRequestSummary): React
     case "title":
       return (
         <div className="flex min-w-0 items-center gap-1.5">
+          <AgentResultMark target="pull-request" itemId={pr.pullRequestId} />
+          {pr.ciStatus === "failed" ? (
+            <span title={`CI failed${pr.ciContext ? `: ${pr.ciContext}` : ""}`} className="inline-flex shrink-0 text-destructive">
+              <XCircle className="h-3.5 w-3.5" aria-label="CI failed" />
+            </span>
+          ) : pr.ciStatus === "succeeded" ? (
+            <span title={`CI passed${pr.ciContext ? `: ${pr.ciContext}` : ""}`} className="inline-flex shrink-0 text-success">
+              <CheckCircle2 className="h-3.5 w-3.5" aria-label="CI passed" />
+            </span>
+          ) : pr.ciStatus === "in_progress" ? (
+            <span title="CI running" className="inline-flex shrink-0 text-warning">
+              <Loader className="h-3.5 w-3.5 animate-spin" aria-label="CI running" />
+            </span>
+          ) : pr.ciStatus ? (
+            <span title="CI not run" className="inline-flex shrink-0 text-muted-foreground">
+              <CircleDashed className="h-3.5 w-3.5" aria-hidden="true" />
+            </span>
+          ) : null}
           {pr.readyToMerge && !pr.isDraft && (
-            <span className="shrink-0 rounded border border-success px-1.5 py-0.5 text-xs text-success">Ready to merge</span>
+            <span className="shrink-0 rounded border border-success/30 bg-success/10 px-1.5 py-0.5 text-2xs font-medium text-success">
+              Ready to merge
+            </span>
           )}
           {pr.isDraft && (
-            <span className="inline-flex shrink-0 items-center rounded border border-input bg-muted px-1.5 py-0.5 text-xs text-muted-foreground">
+            <span className="inline-flex shrink-0 items-center rounded border border-input bg-muted px-1.5 py-0.5 text-2xs text-muted-foreground">
               Draft
             </span>
           )}
           <span className="truncate font-medium text-foreground" title={pr.title}>
             {pr.title}
           </span>
+          {pr.mergeStatus === "conflicts" ? (
+            <span
+              className="inline-flex shrink-0 items-center rounded border border-destructive/30 bg-destructive/10 px-1.5 py-0.5 text-2xs font-medium text-destructive"
+              title="This pull request has merge conflicts"
+            >
+              Conflicts
+            </span>
+          ) : null}
+          <AgentNotesBadge target="pull-request" itemId={pr.pullRequestId} />
         </div>
       );
     case "creationDate":
@@ -143,7 +174,7 @@ export const CreatedPrRow = forwardRef<
       role="row"
       aria-selected={selected || inMultiSelection}
       onClick={(e) => onSelect({ shiftKey: e.shiftKey, ctrlKey: e.ctrlKey || e.metaKey })}
-      className={`grid cursor-pointer select-none items-center whitespace-nowrap gap-2 border-b border-border px-2 py-1 text-sm outline-none focus:ring-2 focus:ring-inset focus:ring-ring ${gridRowStateClass({ selected, inMultiSelection })}`}
+      className={`grid h-[29px] cursor-pointer select-none items-center whitespace-nowrap gap-2 border-b border-border px-2 text-sm outline-none focus:ring-2 focus:ring-inset focus:ring-ring ${gridRowStateClass({ selected, inMultiSelection })}`}
       style={{ gridTemplateColumns: columnTemplate }}
     >
       {visibleColumns.map((key) => (

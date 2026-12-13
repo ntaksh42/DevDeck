@@ -28,6 +28,7 @@ import { ResizeHandle } from "@/components/ResizeHandle";
 import { NavButton, NavSection, NavSubGroup, NavSubItem } from "@/components/Nav";
 import { SidebarPinnedNav } from "./SidebarPinnedNav";
 import { SidebarPinnedViews } from "./SidebarPinnedViews";
+import type { SidebarBadges } from "./useSidebarBadges";
 import type { WorkItemQueryView } from "@/features/work-items/workItemViewsStorage";
 import type { View, NavSectionId } from "./types";
 import { DEFAULT_SIDEBAR_WIDTH } from "./types";
@@ -50,9 +51,7 @@ export interface AppSidebarProps {
   workItemNavViews: WorkItemQueryView[];
   setWorkItemNavViews: Dispatch<SetStateAction<WorkItemQueryView[]>>;
   activeWorkItemViewId: string | null;
-  myReviewsBadge: number | null;
-  myWorkItemsBadge: number | null;
-  notificationsBadge: number | null;
+  badges: SidebarBadges;
   inboxBadge: number | null;
   crossOrgSummaryEnabled: boolean;
   onNavigate: (view: View) => void;
@@ -72,9 +71,7 @@ export const AppSidebar = forwardRef<AppSidebarHandle, AppSidebarProps>(function
     setSidebarWidth,
     workItemNavViews, setWorkItemNavViews,
     activeWorkItemViewId,
-    myReviewsBadge,
-    myWorkItemsBadge,
-    notificationsBadge,
+    badges,
     inboxBadge,
     crossOrgSummaryEnabled,
     onNavigate,
@@ -309,13 +306,15 @@ export const AppSidebar = forwardRef<AppSidebarHandle, AppSidebarProps>(function
           active={activeView === "myReviews"}
           disabled={organizationsLength === 0}
           label="My Reviews"
-          badge={myReviewsBadge}
+          badge={badges.myReviewsBadge}
+          badgeTone="info"
           onClick={() => onNavigate("myReviews")}
         />
         <NavSubItem
           active={activeView === "myPullRequests"}
           disabled={organizationsLength === 0}
           label="My Pull Requests"
+          badge={badges.myPullRequestsBadge}
           onClick={() => onNavigate("myPullRequests")}
         />
         <NavSubItem
@@ -340,7 +339,7 @@ export const AppSidebar = forwardRef<AppSidebarHandle, AppSidebarProps>(function
           active={activeView === "myWorkItems"}
           disabled={organizationsLength === 0}
           label="My Items"
-          badge={myWorkItemsBadge}
+          badge={badges.myWorkItemsBadge}
           onClick={() => onNavigate("myWorkItems")}
         />
         <NavSubGroup
@@ -385,6 +384,8 @@ export const AppSidebar = forwardRef<AppSidebarHandle, AppSidebarProps>(function
         disabled={organizationsLength === 0}
         icon={<GitBranch className="h-4 w-4" aria-hidden="true" />}
         label="Pipelines"
+        badge={badges.pipelinesBadge}
+        badgeTone={badges.pipelinesBadgeTone}
         onClick={() => onNavigate("pipelines")}
       />
     ),
@@ -400,13 +401,15 @@ export const AppSidebar = forwardRef<AppSidebarHandle, AppSidebarProps>(function
       <nav
         ref={navRef}
         aria-label="Primary navigation"
-        className="flex flex-1 flex-col p-2"
+        className="flex min-h-0 flex-1 flex-col overflow-y-auto p-2"
         onKeyDown={handleNavKeyDown}
       >
         <SidebarPinnedNav
           activeView={activeView}
           disabled={organizationsLength === 0}
           inboxBadge={inboxBadge}
+          agentWorkBadge={badges.agentWorkBadge}
+          agentWorkBadgeTone={badges.agentWorkBadgeTone}
           onNavigate={onNavigate}
         />
         <div className="space-y-1">
@@ -450,7 +453,8 @@ export const AppSidebar = forwardRef<AppSidebarHandle, AppSidebarProps>(function
             disabled={organizationsLength === 0}
             icon={<Bell className="h-4 w-4" aria-hidden="true" />}
             label="Notifications"
-            badge={notificationsBadge}
+            badge={badges.notificationsBadge}
+            badgeTone="info"
             onClick={() => onNavigate("notifications")}
           />
           <NavButton

@@ -33,26 +33,35 @@ export function PrPreviewSection({
   children,
   className = "",
   collapseId,
+  defaultCollapsed = false,
   headerAction,
   title,
 }: {
   children: ReactNode;
   className?: string;
   collapseId?: string;
+  defaultCollapsed?: boolean;
   headerAction?: ReactNode;
   title: string;
 }) {
-  const [collapsed, setCollapsed] = useState(() =>
-    collapseId ? loadCollapsedSections().has(collapseId) : false,
-  );
+  const [collapsed, setCollapsed] = useState(() => {
+    if (!collapseId) return defaultCollapsed;
+    const stored = loadCollapsedSections();
+    return defaultCollapsed ? !stored.has(`!${collapseId}`) : stored.has(collapseId);
+  });
 
   function toggleCollapsed() {
     if (!collapseId) return;
     setCollapsed((current) => {
       const next = !current;
       const stored = loadCollapsedSections();
-      if (next) stored.add(collapseId);
-      else stored.delete(collapseId);
+      if (defaultCollapsed) {
+        if (next) stored.delete(`!${collapseId}`);
+        else stored.add(`!${collapseId}`);
+      } else {
+        if (next) stored.add(collapseId);
+        else stored.delete(collapseId);
+      }
       storeCollapsedSections(stored);
       return next;
     });

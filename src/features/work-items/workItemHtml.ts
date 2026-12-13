@@ -38,7 +38,7 @@ export function hydrateAuthenticatedImages(
   if (!resolveImageSource) return;
 
   for (const image of Array.from(doc.querySelectorAll("img"))) {
-    const rawSrc = image.getAttribute("src");
+    const rawSrc = image.getAttribute("data-azdo-src") ?? image.getAttribute("src");
     if (!rawSrc || isInlineImageSource(rawSrc) || image.dataset.azdoImageHydrated) {
       continue;
     }
@@ -112,12 +112,28 @@ function setImageReferrerPolicy(node: Element) {
   }
 }
 
-function sanitizeRichHtml(html: string): string {
-  DOMPurify.addHook("afterSanitizeAttributes", setImageReferrerPolicy);
+function sanitizeRichHtml(html: string, deferAttachmentBaseUrl?: string | null): string {
+  const defer = deferAttachmentBaseUrl !== undefined;
+  const hook = (node: Element) => {
+    setImageReferrerPolicy(node);
+    if (!defer || node.tagName !== "IMG") return;
+    const rawSrc = node.getAttribute("src");
+    if (!rawSrc || isInlineImageSource(rawSrc)) return;
+    const stripped = stripPlaceholderPrefix(rawSrc);
+    // Defer authenticated Azure DevOps attachment fetches until hydrateAuthenticatedImages
+    // runs so unauthenticated requests do not 401 or block iframe onLoad/height measurement.
+    if (!stripped || toAzdoAttachmentUrl(stripped, deferAttachmentBaseUrl)) {
+      node.setAttribute("data-azdo-src", rawSrc);
+      node.removeAttribute("src");
+      node.removeAttribute("srcset");
+      node.removeAttribute("sizes");
+    }
+  };
+  DOMPurify.addHook("afterSanitizeAttributes", hook);
   try {
     return DOMPurify.sanitize(html, {
       USE_PROFILES: { html: true },
-      ADD_ATTR: ["target", "referrerpolicy"],
+      ADD_ATTR: ["target", "referrerpolicy", "data-azdo-src"],
     });
   } finally {
     DOMPurify.removeHook("afterSanitizeAttributes");
@@ -128,11 +144,12 @@ export function buildRichHtmlDocument(
   html: string,
   density: "compact" | "comfortable" = "compact",
   theme: "light" | "dark" = "light",
+  deferAttachmentBaseUrl?: string | null,
 ): string {
   const fontSize = density === "comfortable" ? 14 : 13;
   const lineHeight = density === "comfortable" ? 1.55 : 1.5;
   const paragraphMargin = density === "comfortable" ? 10 : 6;
-  const safeHtml = sanitizeRichHtml(html);
+  const safeHtml = sanitizeRichHtml(html, deferAttachmentBaseUrl);
   // Hard-coded hex equivalents of the app's `.dark` HSL variables in
   // src/index.css (--foreground, --muted-foreground, --border, --link),
   // since this document is sandboxed and cannot see the app's CSS variables.

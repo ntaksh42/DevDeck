@@ -25,6 +25,7 @@ import { parkGridFocus } from "@/lib/parkGridFocus";
 import { copyRowsAsLinks, copyRowsAsTable } from "@/lib/clipboardTable";
 import { openExternalUrl } from "@/lib/openExternal";
 import { itemCount, ListStatusBar } from "@/components/ListStatusBar";
+import { LoadingState, ErrorState } from "@/components/StateDisplay";
 import { SortHeaderButton } from "./MyPullRequestsRow";
 import { MemoCreatedPrRow } from "./MemoCreatedPrRow";
 import { DraftsCheckbox } from "./DraftsCheckbox";
@@ -64,15 +65,15 @@ const PREVIEW_LAYOUT_STORAGE_KEY = "azdodeck:layout:myPullRequestsPreview:dockvi
 function toReviewSummary(pr: MyCreatedPullRequestSummary): ReviewPullRequestSummary {
   return {
     ...pr,
-    createdBy: null,
+    createdBy: "You",
     status: "active",
     myVote: 0,
     myVoteLabel: "No Vote",
     myIsRequired: false,
-    mergeStatus: null,
-    ciStatus: null,
-    ciContext: null,
-    ciCheckCount: 0,
+    mergeStatus: pr.mergeStatus ?? null,
+    ciStatus: pr.ciStatus ?? null,
+    ciContext: pr.ciContext ?? null,
+    ciCheckCount: pr.ciCheckCount ?? 0,
   };
 }
 
@@ -350,16 +351,16 @@ export function MyPullRequestsGrid() {
         </p>
       )}
       {query.isLoading ? (
-        <p className="px-2 py-3 text-sm text-muted-foreground">Loading…</p>
+        <LoadingState />
       ) : query.isError ? (
-        <p className="px-2 py-3 text-sm text-destructive">{commandErrorMessage(query.error)}</p>
+        <ErrorState message={commandErrorMessage(query.error)} onRetry={() => void query.refetch()} />
       ) : (
         <div ref={scrollerRef} className="min-h-0 flex-1 overflow-auto [overflow-anchor:none]" onKeyDown={onKeyDown}>
           <div ref={gridRef} style={{ minWidth: gridMinWidth }}>
             {/* Column headers */}
             <div
               role="row"
-              className="grid items-center gap-2 border-b border-border bg-muted px-2 py-1 text-xs font-semibold uppercase tracking-wide text-muted-foreground"
+              className="sticky top-0 z-10 grid items-center gap-2 border-b border-border bg-muted px-2 py-1 text-xs font-semibold uppercase tracking-wide text-muted-foreground"
               style={{ gridTemplateColumns: template }}
             >
               {shownColumns.map((col, i) => (
@@ -379,8 +380,24 @@ export function MyPullRequestsGrid() {
             </div>
 
             {rows.length === 0 ? (
-              <div className="flex min-h-24 items-center justify-center text-sm text-muted-foreground">
-                You have no active pull requests in this organization.
+              <div className="flex min-h-24 flex-col items-center justify-center gap-2 text-sm text-muted-foreground">
+                <span>
+                  {allPrs.length === 0
+                    ? "You have no active pull requests in this organization."
+                    : "No pull requests match the current filter."}
+                </span>
+                {allPrs.length > 0 ? (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setTextFilter("");
+                      setShowDrafts(true);
+                    }}
+                    className="rounded border border-border px-2 py-0.5 text-xs hover:bg-secondary"
+                  >
+                    Clear filters
+                  </button>
+                ) : null}
               </div>
             ) : (
               <div role="grid" aria-label="My pull requests" data-primary-grid="true" tabIndex={-1} style={{ minHeight: totalHeight }}>

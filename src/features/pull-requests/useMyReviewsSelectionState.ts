@@ -168,26 +168,35 @@ export function useMyReviewsSelectionState({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [sortedPrs]);
 
-  // Record recent PR; acknowledge "returned" highlight on open.
+  const returnedKeysRef = useRef(returnedKeys);
+  returnedKeysRef.current = returnedKeys;
+
+  // Record recent PR immediately, but dwell briefly before clearing Returned /
+  // Updated badges so rapid arrow navigation does not wipe unseen rows.
   useEffect(() => {
     if (!selectedPr) return;
     recordRecentPullRequest(selectedPr);
     const key = reviewTriageKey(selectedPr);
-    markSeen(key, reviewFingerprint(selectedPr));
-    setUpdatedKeys((prev) => {
-      if (!prev.has(key)) return prev;
-      const next = new Set(prev);
-      next.delete(key);
-      return next;
-    });
-    if (returnedKeys.has(key)) {
-      acknowledgeReturn(key);
-      setReturnedKeys((prev) => {
+    const fingerprint = reviewFingerprint(selectedPr);
+    const timer = window.setTimeout(() => {
+      markSeen(key, fingerprint);
+      setUpdatedKeys((prev) => {
+        if (!prev.has(key)) return prev;
         const next = new Set(prev);
         next.delete(key);
         return next;
       });
-    }
+      if (returnedKeysRef.current.has(key)) {
+        acknowledgeReturn(key);
+        setReturnedKeys((prev) => {
+          if (!prev.has(key)) return prev;
+          const next = new Set(prev);
+          next.delete(key);
+          return next;
+        });
+      }
+    }, 1500);
+    return () => window.clearTimeout(timer);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [selectedPr]);
 
