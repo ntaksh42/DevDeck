@@ -440,7 +440,7 @@ export function PrThreadCard({
                   <div className="pl-[26px]">
                     <MarkdownView
                       text={comment.content ?? ""}
-                      className="text-foreground"
+                      className="rounded bg-blue-50 px-2 py-px text-sm text-blue-950 dark:bg-blue-950/60 dark:text-blue-100"
                       resolveImageSource={resolveImageSource}
                       baseUrl={baseUrl}
                       mentionDisplayNames={mentionDisplayNames}

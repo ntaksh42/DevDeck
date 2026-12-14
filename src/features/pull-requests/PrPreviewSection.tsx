@@ -82,7 +82,7 @@ export function PrPreviewSection({
   return (
     <section className={`min-w-0 ${className}`}>
       <div className="sticky top-0 z-10 mb-0.5 bg-card/95 pt-0.5 backdrop-blur-sm">
-        <div className="flex items-center gap-1 rounded border-l-4 border-l-primary bg-info/10">
+        <div className="flex items-center gap-1 border-b border-l-4 border-border border-l-primary bg-card">
           {collapseId ? (
             <button
               type="button"

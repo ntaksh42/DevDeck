@@ -77,7 +77,7 @@ function ciBadge(pr: ReviewPullRequestSummary) {
     return (
       <span
         key="ci"
-        className={`${BADGE_BASE} border-destructive/30 bg-destructive/10 text-destructive`}
+        className={`${BADGE_BASE} border-transparent bg-destructive text-destructive-foreground`}
         title={pr.ciContext ? `Failed pipeline: ${pr.ciContext} (${pr.ciCheckCount} checks)` : `${pr.ciCheckCount} checks failed`}
       >
         <XCircle className="h-3 w-3" aria-hidden="true" />
@@ -115,7 +115,7 @@ function conflictsBadge(pr: ReviewPullRequestSummary) {
   return (
     <span
       key="conflicts"
-      className={`${BADGE_BASE} border-destructive/30 bg-destructive/10 text-destructive`}
+      className={`${BADGE_BASE} border-transparent text-destructive`}
       title="This pull request has merge conflicts"
     >
       <AlertTriangle className="h-3 w-3" aria-hidden="true" />
@@ -183,7 +183,7 @@ function commentsBadge(review: PullRequestReview | null) {
       key="comments"
       className={`${BADGE_BASE} ${
         hasUnresolved
-          ? "border-warning/30 bg-warning/10 text-warning"
+          ? "border-transparent text-warning"
           : "border-border bg-muted text-muted-foreground"
       }`}
       title={`${commentThreads.length} comment thread${
@@ -265,7 +265,7 @@ export function PrReviewHeader({
     <div className="flex shrink-0 flex-col gap-1 border-b border-border px-2 py-1">
       <div className="flex min-w-0 items-start gap-2">
         <h2
-          className="min-w-0 flex-1 break-words text-base font-semibold leading-snug text-foreground"
+          className="min-w-0 flex-1 break-words text-[18px] font-bold leading-snug tracking-tight text-blue-950 dark:text-blue-100"
           title={title}
         >
           {title}

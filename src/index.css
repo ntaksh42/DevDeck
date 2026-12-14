@@ -220,6 +220,10 @@
    border-border classes follow without per-element edits. Anything that
    paints its own light surface inside the frame (the active nav item, inputs,
    card-styled buttons, popups) switches back to the surface tokens. */
+:root:not(.dark)[data-frame="white"] aside.app-frame {
+  background-color: #f5f7fb;
+}
+
 .app-frame {
   --background: var(--frame);
   --foreground: var(--frame-foreground);

@@ -75,7 +75,7 @@ export function PrLabelsRow({
         {labels.map((label) => (
           <span
             key={label.id}
-            className="inline-flex max-w-full items-center gap-0.5 rounded-full border border-border bg-muted px-1.5 py-0.5 text-2xs text-foreground [overflow-wrap:anywhere]"
+            className="inline-flex max-w-full items-center gap-0.5 rounded border border-transparent bg-violet-100 px-1.5 py-0.5 text-2xs text-violet-800 dark:bg-violet-950 dark:text-violet-200 [overflow-wrap:anywhere]"
           >
             {label.name}
             <button
