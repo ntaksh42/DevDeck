@@ -20,7 +20,7 @@ pub(super) const TRUNCATED: &str = "[Context truncated: remaining metadata was o
 /// skill (`review_skill`, an absolute path), so they can be tuned without a build.
 pub(super) fn note_body(target: NoteTarget, result_folder: &str, review_skill: &str) -> String {
     let skill_line = format!(
-        "レビューの観点・変更の種類 (機能追加 / バグ修正) に応じた図・章立ては、devdeck-pr-review スキル (`{review_skill}`) を最初に読んで従う。確信が持てない指摘は `unverified` に分ける。"
+        "レビューの観点・変更の種類 (機能追加 / バグ修正) に応じた図・章立ては、devdeck-pr-review スキル (`{review_skill}`) を最初に読んで従う。結果 HTML はガイドの「PR の見せ方」を優先し、全体判定を省いて PR の変更と重要な指摘を別々に図示する。確信が持てない指摘は `unverified` に分ける。"
     );
     let (what, folder, approach): (_, _, Vec<&str>) = match target {
         NoteTarget::PullRequest => (
@@ -32,7 +32,8 @@ pub(super) fn note_body(target: NoteTarget, result_folder: &str, review_skill: &
             "この Work Item を調査",
             "Work item result folder",
             vec![
-                "調査の進め方: 再現条件と期待・実際を資料から整理し、関係するコードを手元のクローンで探して原因の候補を挙げる。",
+                "調査の進め方: バグは再現条件と期待・実際を整理し、関係するコードを手元のクローンで探す。要望は現状と目標を整理する。",
+                "結果の冒頭は状態と判定 → 要約 → 図解 → 次の一手。原因特定なら処理の流れと正常・不具合の比較、調査中なら報告と仮説を分け、要望なら現在と変更案の比較を示す。",
                 "事実 (コードやコメントで確かめたこと) と推測は分ける。推測は `unverified` にする。",
                 "手元にコードが無い、または該当箇所が見つからないときは、「コード未確認」と明記し、原因を断定しない。",
             ],
