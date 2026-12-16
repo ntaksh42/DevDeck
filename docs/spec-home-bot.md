@@ -50,9 +50,9 @@ Home は、DevDeck が同期した PR・Work Item・Inbox・Agent の会話を�
 - worker のプロセスが終わったら、メモから状態を決める: メモを `_done/` に移していれば Done、最後の返信がエージェントなら Needs you、返信が無ければ Failed。結果 (最後のエージェント返信、最大 1.6 万字) を未報告として積み、Orchestrator を 1 ターン起こして要約させる (この要約ターンでは worker を起動しない)。ターン中に終わった分は、そのターンの後でまとめて要約する。
 - 終了時に Running だった worker は、次の起動時に Failed として要約対象にする。
 
-## PR レビューのスキル (`devdeck-pr-review`)
+## PR レビューの基準 (`review-guide.md`)
 
-PR レビューの観点、結果 HTML の章立て、変更の種類 (機能追加 / バグ修正 / その他) ごとの図 (「追加された機能」の構成図、「バグの起きる仕組み」のフロー図と「直し方」の Before / After 図) は、スキル `devdeck-pr-review` に置く。正本は `~/.claude/skills/devdeck-pr-review/SKILL.md` (Claude Code が無ければ `agent-notes/skills/`) で、DevDeck は初回に既定の文 (`agent_notes/review_skill.md`) を置くだけで上書きしない。利用者が編集してよい。Codex には起動時に `~/.codex/skills/devdeck-pr-review/SKILL.md` へ写す (印の付いた写しだけを更新する)。自動レビューと Home の worker の Note 本文、結果フォルダの `AGENTS.md` の PR の節は、このファイルの絶対パスを名指しして読ませる。
+PR レビューの観点、結果 HTML の章立て、変更の種類 (機能追加 / バグ修正 / その他) ごとの図 (「追加された機能」の構成図、「バグの起きる仕組み」のフロー図と「直し方」の Before / After 図) は、`agent-notes/review-guide.md` に置く。DevDeck は初回に既定の文 (`agent_notes/review_guide.md`) を置くだけで上書きしない。利用者が編集してよい。自動レビューと Home の worker の Note 本文、結果フォルダの `AGENTS.md` の PR の節は、このファイルの絶対パスを名指しして読ませる。以前のスキル `devdeck-pr-review` は、起動時に本文をこのファイルへ移してから削除する。
 
 ## 設定
 
