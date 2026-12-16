@@ -247,12 +247,10 @@ export function WorkItemPreviewDetails({
         const { title, html } = richSections[id];
         return (
           <PreviewSection
-            accentColor="border-l-primary"
-            primary={id === "description" || id === "reproSteps"}
             collapseId={id}
             title={title}
           >
-            {/* Unframed: the section band already marks where the field starts. */}
+            {/* Unframed: the section header already marks where the field starts. */}
             <RichHtmlFrame
               baseUrl={preview.webUrl}
               framed={false}
@@ -277,81 +275,33 @@ export function WorkItemPreviewDetails({
     }
   }
 
-  const details = (
-    <div
-      ref={rootRef}
-      aria-keyshortcuts="Control+P"
-      aria-label="Work item preview"
-      className={`min-h-0 flex-1 overflow-auto bg-card px-2.5 pb-2 pt-1.5 text-[13px] outline-none focus:bg-primary/[0.02] ${
-        sections.dragging ? "[&_iframe]:pointer-events-none" : ""
-      }`}
-      data-primary-preview="true"
-      data-pane-editable="true"
-      data-focus-pane={sideBySide ? "work-item-details" : undefined}
-      {...sections.columnDropProps(mainColumn)}
-      style={sideBySide ? undefined : { zoom }}
-      onKeyDown={(event) => {
-        // ← steps back to the grid (mirrors the grid's → into the preview).
-        if (
-          event.key === "ArrowLeft" &&
-          !event.ctrlKey &&
-          !event.metaKey &&
-          !event.altKey &&
-          !isEditableTarget(event.target)
-        ) {
-          event.preventDefault();
-          event.stopPropagation();
-          focusPrimaryGrid();
-          return;
-        }
-        stopPreviewNavigationKeyDown(event);
-      }}
-      tabIndex={-1}
-    >
-      <div className="border-b-2 border-border pb-1.5">
-        <TitleEditor
-          key={JSON.stringify([preview.organizationId, preview.projectId, preview.id])}
-          current={preview.title}
-          onSubmit={onTitleChange}
-          pending={titlePending}
-        />
-        <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
-          <div className="flex min-w-0 items-center gap-1.5">
-            <span className="shrink-0 font-mono text-2xs font-bold leading-5 text-muted-foreground">
-              #{preview.id}
-            </span>
-            {/* Type and state stay whole; the "updated" text is what gives way. */}
-            {preview.workItemType ? (
-              <span className="shrink-0">
-                <WorkItemTypeBadge type={preview.workItemType} />
-              </span>
-            ) : null}
-            {preview.state && !selectedFieldKeys.includes("state") ? (
-              <span className="shrink-0">
-                <WorkItemStatePill state={preview.state} />
-              </span>
-            ) : null}
-            {preview.changedDate ? (
-              <span
-                className="hidden min-w-0 truncate text-2xs font-medium text-muted-foreground sm:inline"
-                title={preview.changedDate}
-              >
-                updated {formatRelativeDate(preview.changedDate)}
-              </span>
-            ) : null}
-            {statusChip}
-          </div>
-          {/* In the dock tab strip when the host provides a slot (Work Items
-              grid); inline at the end of this row otherwise (board, PR pane). */}
-          <PreviewToolbarPortal>
-            {renderToolbar({ sideBySide, onToggle: toggleCommentsLayout })}
-          </PreviewToolbarPortal>
+  const header = (
+    <div className="bg-card py-1.5 text-[13px]">
+      <div className="flex min-w-0 items-center gap-1.5">
+        <span className="shrink-0 font-mono text-2xs font-bold leading-5 text-muted-foreground">
+          #{preview.id}
+        </span>
+        {preview.workItemType ? (
+          <span className="shrink-0">
+            <WorkItemTypeBadge type={preview.workItemType} />
+          </span>
+        ) : null}
+        {preview.state && !selectedFieldKeys.includes("state") ? (
+          <span className="shrink-0">
+            <WorkItemStatePill state={preview.state} />
+          </span>
+        ) : null}
+        <div className="min-w-0 flex-1">
+          <TitleEditor
+            key={JSON.stringify([preview.organizationId, preview.projectId, preview.id])}
+            current={preview.title}
+            onSubmit={onTitleChange}
+            pending={titlePending}
+          />
         </div>
-        {/* Chips instead of a fixed-column grid: a short value (e.g. Priority
-            "2") only takes the width its own text needs rather than a forced
-            minmax(120px,...) column, so more fields pack per row and the
-            block doesn't leave dead space when values are short. */}
-        <div className="flex flex-wrap items-center gap-1 pt-1.5">
+      </div>
+      <div className="flex flex-wrap items-center gap-x-2 gap-y-1 pt-1">
+        <div className="flex min-w-0 flex-wrap items-center gap-1">
           {selectedFieldDefinitions.map((field) =>
             wrapSecondaryField(field.editable === "state" ? (
               <PreviewControl key={field.key} label={field.label} shortcut={field.shortcut}>
@@ -418,7 +368,58 @@ export function WorkItemPreviewDetails({
             </button>
           ) : null}
         </div>
+        <div className="ml-auto flex min-w-0 items-center gap-1.5">
+          {preview.changedDate ? (
+            <span
+              className="hidden min-w-0 truncate text-2xs font-medium text-muted-foreground sm:inline"
+              title={preview.changedDate}
+            >
+              updated {formatRelativeDate(preview.changedDate)}
+            </span>
+          ) : null}
+          {statusChip}
+        </div>
+        {/* In the dock tab strip when the host provides a slot (Work Items
+            grid); inline at the end of this row otherwise (board, PR pane). */}
+        <PreviewToolbarPortal>
+          {renderToolbar({ sideBySide, onToggle: toggleCommentsLayout })}
+        </PreviewToolbarPortal>
       </div>
+    </div>
+  );
+
+  const details = (
+    <div
+      ref={rootRef}
+      aria-keyshortcuts="Control+P"
+      aria-label="Work item preview"
+      className={`min-h-0 flex-1 overflow-auto px-2.5 pb-2 bg-card text-[13px] outline-none focus:bg-primary/[0.02] ${
+        sections.dragging ? "[&_iframe]:pointer-events-none" : ""
+      }`}
+      data-primary-preview="true"
+      data-pane-editable="true"
+      data-focus-pane={sideBySide ? "work-item-details" : undefined}
+      {...sections.columnDropProps(mainColumn)}
+      style={sideBySide ? undefined : { zoom }}
+      onKeyDown={(event) => {
+        // ← steps back to the grid (mirrors the grid's → into the preview).
+        if (
+          event.key === "ArrowLeft" &&
+          !event.ctrlKey &&
+          !event.metaKey &&
+          !event.altKey &&
+          !isEditableTarget(event.target)
+        ) {
+          event.preventDefault();
+          event.stopPropagation();
+          focusPrimaryGrid();
+          return;
+        }
+        stopPreviewNavigationKeyDown(event);
+      }}
+      tabIndex={-1}
+    >
+      {sideBySide ? null : <div className="border-b border-border">{header}</div>}
 
       {sections.renderColumn(mainColumn, renderSection)}
       {sections.appendIndicator(mainColumn)}
@@ -446,37 +447,40 @@ export function WorkItemPreviewDetails({
   return (
     <div ref={outerRef} className="flex min-h-0 flex-1 flex-col">
       {sideBySide ? (
-        <div className="flex min-h-0 flex-1" style={{ zoom }}>
-          <div className="flex min-w-0 flex-1 flex-col">
-            <div data-focus-frame className="flex min-h-0 flex-1 flex-col">
-              {details}
-            </div>
-            {commentsInSide ? null : composer}
-          </div>
-          <div className="flex w-[42%] min-w-48 max-w-xl shrink-0 flex-col border-l border-border bg-card text-[13px]">
-            <div data-focus-frame className="flex min-h-0 flex-1 flex-col">
-              <div
-                data-focus-pane="work-item-side"
-                data-pane-editable={commentsInSide && composer ? "true" : undefined}
-                data-pane-focus-target="true"
-                tabIndex={-1}
-                className={`min-h-0 flex-1 overflow-auto px-2 pb-2 pt-1.5 outline-none focus:ring-2 focus:ring-inset focus:ring-ring ${
-                  sections.dragging ? "[&_iframe]:pointer-events-none" : ""
-                }`}
-                {...sections.columnDropProps("side")}
-              >
-                {sections.renderColumn("side", renderSection)}
-                {sections.appendIndicator("side")}
-                {commentsInSide && !hasComments ? (
-                  <p className="px-1 py-2 text-muted-foreground">No comments yet.</p>
-                ) : sections.visibleIn("side").length === 0 ? (
-                  <p className="rounded border border-dashed border-border px-2 py-3 text-center text-2xs text-muted-foreground">
-                    Drag a section header here (or focus it and press Alt+→).
-                  </p>
-                ) : null}
+        <div className="flex min-h-0 flex-1 flex-col" style={{ zoom }}>
+          <div className="border-b border-border px-2.5">{header}</div>
+          <div className="flex min-h-0 flex-1">
+            <div className="flex min-w-0 flex-1 flex-col">
+              <div data-focus-frame className="flex min-h-0 flex-1 flex-col">
+                {details}
               </div>
+              {commentsInSide ? null : composer}
             </div>
-            {commentsInSide ? composer : null}
+            <div className="flex w-[64%] max-w-[max(50%,calc(100%_-_15rem))] shrink-0 flex-col border-l border-border bg-card text-[13px]">
+              <div data-focus-frame className="flex min-h-0 flex-1 flex-col">
+                <div
+                  data-focus-pane="work-item-side"
+                  data-pane-editable={commentsInSide && composer ? "true" : undefined}
+                  data-pane-focus-target="true"
+                  tabIndex={-1}
+                  className={`min-h-0 flex-1 overflow-auto px-3 pb-2 outline-none focus:ring-2 focus:ring-inset focus:ring-ring ${
+                    sections.dragging ? "[&_iframe]:pointer-events-none" : ""
+                  }`}
+                  {...sections.columnDropProps("side")}
+                >
+                  {sections.renderColumn("side", renderSection)}
+                  {sections.appendIndicator("side")}
+                  {commentsInSide && !hasComments ? (
+                    <p className="px-1 py-2 text-muted-foreground">No comments yet.</p>
+                  ) : sections.visibleIn("side").length === 0 ? (
+                    <p className="rounded border border-dashed border-border px-2 py-3 text-center text-2xs text-muted-foreground">
+                      Drag a section header here (or focus it and press Alt+→).
+                    </p>
+                  ) : null}
+                </div>
+              </div>
+              {commentsInSide ? composer : null}
+            </div>
           </div>
         </div>
       ) : (

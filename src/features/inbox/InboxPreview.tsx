@@ -1,3 +1,4 @@
+import { usePreviewColumns } from "@/components/usePreviewColumns";
 import type { RefObject } from "react";
 import type { MentionSearch } from "@/features/pull-requests/prMentionSearch";
 import { formatDate, formatRelativeDate } from "@/lib/utils";
@@ -82,6 +83,7 @@ export function InboxPreview({
   /** Writes Claude's notes for this item now; unset when it cannot be asked. */
   onGenerateInsight?: () => void;
 }) {
+  const columns = usePreviewColumns(!!item && (isThreadItem(item) || isWorkItemItem(item)));
   if (!item) {
     return (
       <div ref={previewRef} data-primary-preview="true" tabIndex={-1} className="min-h-0 flex-1 outline-none">
@@ -102,7 +104,7 @@ export function InboxPreview({
   const contextProps = { item, review, thread, workItem };
   const editable =
     !readOnly && !detail.isLoading && ((isThreadItem(item) && !!thread) || (isWorkItemItem(item) && !!workItem));
-  // Folded to one line each and placed after the comment, so the comment is on the first screen.
+  // In a narrow pane, keep the conversation ahead of its supporting material.
   const folded = (
     <>
       {!detail.isLoading && !detail.error ? (
@@ -144,9 +146,8 @@ export function InboxPreview({
       </div>
 
       {!detail.isLoading && !detail.error ? <InboxContextSummary {...contextProps} /> : null}
-      <InboxInsightPanel itemId={item.id} insight={item.insight} onUseDraft={readOnly ? undefined : onUseDraft} onGenerate={onGenerateInsight} />
 
-      <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
+      <div className="mt-1.5 flex flex-wrap items-center gap-1.5 border-b border-border pb-1.5">
         {tab === "open" ? (
           <>
             {isThreadItem(item) && thread && !thread.isResolved && !readOnly ? (
@@ -183,54 +184,67 @@ export function InboxPreview({
         ) : null}
       </div>
 
-      <h3 className="mt-2 rounded border-l-4 border-l-primary bg-info/10 px-1.5 py-0.5 text-sm font-semibold leading-5 text-foreground">
-        {bandTitle(item)}
-      </h3>
-      {detail.isLoading ? (
-        <LoadingState />
-      ) : detail.error ? (
-        <ErrorState message={detail.error} />
-      ) : null}
+      <div ref={columns.ref} className={`grow ${columns.className}`}>
+        <div className={columns.split ? "pr-3" : undefined}>
+          {columns.split && (item.insight || onGenerateInsight) ? (
+            <h3 className="my-1 border-b border-l-4 border-border border-l-primary bg-card px-1.5 py-0.5 text-sm font-semibold leading-5">
+              Insight
+            </h3>
+          ) : null}
+          <InboxInsightPanel itemId={item.id} insight={item.insight} onUseDraft={readOnly ? undefined : onUseDraft} onGenerate={onGenerateInsight} />
+          {columns.split ? folded : null}
+        </div>
+        <div className={`flex min-w-0 flex-col [&>*]:shrink-0 ${columns.split ? "pl-3 [&>[data-inbox-composer]]:mt-auto" : ""}`}>
+          <h3 className="my-1 border-b border-l-4 border-border border-l-primary bg-card px-1.5 py-0.5 text-sm font-semibold leading-5 text-foreground">
+            {bandTitle(item)}
+          </h3>
+          {detail.isLoading ? (
+            <LoadingState />
+          ) : detail.error ? (
+            <ErrorState message={detail.error} />
+          ) : null}
 
-      {isThreadItem(item) && !detail.isLoading ? (
-        <ThreadPanel
-          key={item.id}
-          item={item}
-          thread={thread}
-          busy={detail.busy}
-          readOnly={readOnly}
-          mentionSearch={mentionSearch}
-          resolveImageSource={resolveImageSource}
-          onReply={onReply}
-          onReplyAndResolve={onReplyAndResolve}
-          onToggleStatus={onToggleStatus}
-          beforeComposer={
-            <>
-              {!detail.error ? <InboxContextCode {...contextProps} /> : null}
-              {folded}
-            </>
-          }
-          draft={draft}
-        />
-      ) : null}
-      {/* Without a thread there is no composer to sit before, so the folded lines follow the panel. */}
-      {isThreadItem(item) && !thread ? folded : null}
-      {isWorkItemItem(item) && !detail.isLoading ? (
-        <WorkItemPanel
-          key={item.id}
-          item={item}
-          workItem={workItem}
-          busy={detail.busy}
-          readOnly={readOnly}
-          mentionSearch={mentionSearch}
-          resolveImageSource={resolveImageSource}
-          onComment={onComment}
-          draft={draft}
-        />
-      ) : null}
+          {isThreadItem(item) && !detail.isLoading ? (
+            <ThreadPanel
+              key={item.id}
+              item={item}
+              thread={thread}
+              busy={detail.busy}
+              readOnly={readOnly}
+              mentionSearch={mentionSearch}
+              resolveImageSource={resolveImageSource}
+              onReply={onReply}
+              onReplyAndResolve={onReplyAndResolve}
+              onToggleStatus={onToggleStatus}
+              beforeComposer={
+                <>
+                  {!detail.error ? <InboxContextCode {...contextProps} /> : null}
+                  {!columns.split ? folded : null}
+                </>
+              }
+              draft={draft}
+            />
+          ) : null}
+          {/* Without a thread there is no composer to sit before, so the folded lines follow the panel. */}
+          {!columns.split && isThreadItem(item) && !thread ? folded : null}
+          {isWorkItemItem(item) && !detail.isLoading ? (
+            <WorkItemPanel
+              key={item.id}
+              item={item}
+              workItem={workItem}
+              busy={detail.busy}
+              readOnly={readOnly}
+              mentionSearch={mentionSearch}
+              resolveImageSource={resolveImageSource}
+              onComment={onComment}
+              draft={draft}
+            />
+          ) : null}
 
-      {!isThreadItem(item) ? folded : null}
-      {!isThreadItem(item) && !detail.isLoading && !detail.error ? <InboxContextCode {...contextProps} /> : null}
+          {!columns.split && !isThreadItem(item) ? folded : null}
+          {!isThreadItem(item) && !detail.isLoading && !detail.error ? <InboxContextCode {...contextProps} /> : null}
+        </div>
+      </div>
     </div>
   );
 }

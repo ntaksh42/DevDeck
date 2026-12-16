@@ -84,33 +84,27 @@ export function PreviewField({
   );
 }
 
+export const previewHeaderClass =
+  "group flex w-full items-center gap-1 border-b border-l-4 border-border border-l-primary bg-card px-1.5 py-0.5 text-left hover:bg-info/20 focus:outline-none focus:ring-1 focus:ring-ring";
+
 export function PreviewSection({
-  accentColor = "border-l-muted-foreground",
   children,
-  primary = false,
   className = "",
   collapseId,
   title,
 }: {
-  /** Tailwind `border-l-*` class(es) used for the band's left accent stripe,
-      so each section reads as its own kind at a glance while scrolling. */
-  accentColor?: string;
-  /** Description / Comments: a larger heading, so sections read apart by size
-      while every band keeps the same look. */
-  primary?: boolean;
   children: ReactNode;
   className?: string;
-  collapseId?: string;
+  collapseId: string;
   title: string;
 }) {
   const [collapsed, setCollapsed] = useState(() =>
-    collapseId ? loadCollapsedPreviewSections().has(collapseId) : false,
+    loadCollapsedPreviewSections().has(collapseId),
   );
   // Present when the section sits in a movable preview slot (drag / Alt+Arrow).
   const move = usePreviewSectionHeaderMoveProps();
 
   function toggleCollapsed() {
-    if (!collapseId) return;
     setCollapsed((current) => {
       const next = !current;
       const stored = loadCollapsedPreviewSections();
@@ -123,33 +117,23 @@ export function PreviewSection({
 
   return (
     <section className={`min-w-0 ${className}`}>
-      {/* Light blue band so each section reads as a distinct group and the
-          Description ↔ Comments boundary is obvious; collapse stays. */}
-      <div className={`sticky top-0 z-10 mb-1 bg-card/95 backdrop-blur-sm ${primary ? "pt-3" : "pt-1"}`}>
-        {collapseId ? (
-          <button
-            type="button"
-            aria-expanded={!collapsed}
-            onClick={toggleCollapsed}
-            {...move}
-            className={`group flex w-full items-center gap-1 rounded border-l-4 bg-info/10 px-1.5 py-0.5 text-left hover:bg-info/20 focus:outline-none focus:ring-1 focus:ring-ring ${accentColor}`}
-          >
-            <ChevronRight
-              className={`h-3 w-3 shrink-0 text-info transition-transform ${
-                collapsed ? "" : "rotate-90"
-              }`}
-              aria-hidden="true"
-            />
-            <h3 className="text-sm font-semibold leading-5 text-foreground">
-              {title}
-            </h3>
-            <SectionGrip show={move !== null} />
-          </button>
-        ) : (
-          <h3 className={`rounded border-l-4 bg-info/10 px-1.5 py-0.5 text-sm font-semibold leading-5 text-foreground ${accentColor}`}>
+      <div className="sticky top-0 z-10 mb-0.5 bg-card/95 pt-0.5 backdrop-blur-sm">
+        <button
+          type="button"
+          aria-expanded={!collapsed}
+          onClick={toggleCollapsed}
+          {...move}
+          className={previewHeaderClass}
+        >
+          <ChevronRight
+            className={`h-3 w-3 shrink-0 text-info transition-transform ${collapsed ? "" : "rotate-90"}`}
+            aria-hidden="true"
+          />
+          <h3 className="truncate text-sm font-semibold leading-5 text-foreground">
             {title}
           </h3>
-        )}
+          <SectionGrip show={move !== null} />
+        </button>
       </div>
       {collapsed ? null : children}
     </section>

@@ -136,7 +136,7 @@ export function PrCodeSnippet({
                 className={row.number === line ? "bg-warning/10" : undefined}
               >
                 <td className="w-10 select-none pr-2 text-right align-top text-muted-foreground tabular-nums">{row.number}</td>
-                <td className="whitespace-pre pr-2">{row.text}</td>
+                <td className="whitespace-pre pr-2 group-[]/columns:whitespace-pre-wrap group-[]/columns:[overflow-wrap:anywhere]">{row.text}</td>
               </tr>
             ))}
           </tbody>

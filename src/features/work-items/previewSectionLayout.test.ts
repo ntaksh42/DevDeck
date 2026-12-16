@@ -15,17 +15,17 @@ const allVisible = new Set<PreviewSectionId>(PREVIEW_SECTION_IDS);
 const COMMENTS_ONLY = { ...DEFAULT_PREVIEW_SECTION_LAYOUT, side: ["comments" as const] };
 
 describe("previewSectionLayout", () => {
-  it("puts pull requests, comments and links in the side column by default", () => {
+  it("puts only comments in the side column by default", () => {
     expect(sectionsInColumn(DEFAULT_PREVIEW_SECTION_LAYOUT, "side")).toEqual([
-      "pullRequests",
       "comments",
-      "links",
     ]);
     expect(sectionsInColumn(DEFAULT_PREVIEW_SECTION_LAYOUT, "main")).toEqual([
       "description",
       "reproSteps",
       "systemInfo",
       "acceptanceCriteria",
+      "pullRequests",
+      "links",
       "attachments",
       "history",
     ]);

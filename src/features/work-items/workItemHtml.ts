@@ -142,7 +142,7 @@ function sanitizeRichHtml(html: string, deferAttachmentBaseUrl?: string | null):
 
 export function buildRichHtmlDocument(
   html: string,
-  density: "compact" | "comfortable" = "compact",
+  density: "compact" | "comfortable" | "comment" = "compact",
   theme: "light" | "dark" = "light",
   deferAttachmentBaseUrl?: string | null,
 ): string {
@@ -193,7 +193,7 @@ export function buildRichHtmlDocument(
       color: ${colors.text};
       font: ${fontSize}px/${lineHeight} -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
       overflow-wrap: anywhere;
-      padding: 4px 8px;
+      padding: ${density === "comment" ? "0" : "4px 8px"};
     }
     * { box-sizing: border-box; }
     p { margin: 0 0 ${paragraphMargin}px; }
@@ -381,6 +381,7 @@ function formatInlineMarkdown(value: string): string {
 export function commentAuthorInitials(name: string | null | undefined): string {
   const normalized = name?.trim();
   if (!normalized) return "?";
+  if (/^[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}]/u.test(normalized)) return [...normalized][0];
   const parts = normalized.split(/\s+/).filter(Boolean);
   if (parts.length >= 2) {
     return `${parts[0][0] ?? ""}${parts[1][0] ?? ""}`.toUpperCase();

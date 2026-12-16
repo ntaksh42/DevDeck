@@ -31,9 +31,7 @@ const STORAGE_KEY = storageKey("azdodeck:wiPreview:sectionLayout", 1);
 
 export const DEFAULT_PREVIEW_SECTION_LAYOUT: PreviewSectionLayout = {
   order: [...PREVIEW_SECTION_IDS],
-  // A bug with few comments would leave the side column empty; its pull requests
-  // and links fill it, and stay in the same place whatever the comment count.
-  side: ["pullRequests", "comments", "links"],
+  side: ["comments"],
 };
 
 function isSectionId(value: unknown): value is PreviewSectionId {

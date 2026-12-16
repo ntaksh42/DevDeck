@@ -100,6 +100,11 @@ export function InboxContextCode({ item, review, thread }: ContextProps) {
   if (!code && !(counts && counts.total > 0)) return null;
   return (
     <section aria-label="Context" data-inbox-context="true" className="space-y-1.5 py-1">
+      {code ? (
+        <h3 className="hidden border-b border-l-4 border-border border-l-primary bg-card px-1.5 py-0.5 text-sm font-semibold leading-5 group-[]/columns:block">
+          Code
+        </h3>
+      ) : null}
       {code}
       {counts && counts.total > 0 ? (
         <p className="text-2xs text-muted-foreground">

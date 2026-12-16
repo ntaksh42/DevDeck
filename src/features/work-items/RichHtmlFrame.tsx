@@ -16,7 +16,7 @@ export function RichHtmlFrame({
   title,
 }: {
   baseUrl?: string | null;
-  density?: "compact" | "comfortable";
+  density?: "compact" | "comfortable" | "comment";
   framed?: boolean;
   html: string;
   // Defer mounting the iframe until it scrolls near the viewport. Comment

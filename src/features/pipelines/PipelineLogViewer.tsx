@@ -49,17 +49,20 @@ const TOOL_BUTTON =
 // per-log state (search, scroll) resets when another node is picked.
 export function PipelineLogViewer({
   title,
+  defaultWrap = false,
   lines,
   truncated,
   webUrl,
 }: {
   title: string;
+  defaultWrap?: boolean;
   lines: string[];
   truncated: boolean;
   webUrl: string;
 }) {
   const [errorsOnly, setErrorsOnly] = useState(false);
-  const [wrap, setWrap] = useState(false);
+  const [wrapOverride, setWrap] = useState<boolean>();
+  const wrap = wrapOverride ?? defaultWrap;
   const [follow, setFollow] = useState(true);
   const [searchOpen, setSearchOpen] = useState(false);
   const [query, setQuery] = useState("");
@@ -138,7 +141,7 @@ export function PipelineLogViewer({
     } else if (event.key.toLowerCase() === "w") {
       event.preventDefault();
       event.stopPropagation();
-      setWrap((value) => !value);
+      setWrap(!wrap);
     }
   }
 
@@ -172,7 +175,7 @@ export function PipelineLogViewer({
               aria-pressed={wrap}
               aria-keyshortcuts="W"
               title="Wrap long lines (W)"
-              onClick={() => setWrap((value) => !value)}
+              onClick={() => setWrap(!wrap)}
               className={`${TOOL_BUTTON} ${wrap ? "border-primary/50 bg-primary/15 text-primary" : ""}`}
             >
               <WrapText className="h-3 w-3" aria-hidden="true" /> Wrap
@@ -270,7 +273,7 @@ export function PipelineLogViewer({
                 }`}
               >
                 <span className="w-8 shrink-0 select-none text-right text-zinc-400">{no}</span>
-                <span className={wrap ? "whitespace-pre-wrap break-all" : "whitespace-pre"}>
+                <span className={wrap ? "min-w-0 whitespace-pre-wrap [overflow-wrap:anywhere]" : "whitespace-pre"}>
                   {highlight(line, query, index === currentLine)}
                 </span>
               </div>

@@ -45,7 +45,7 @@ export function InboxInsightPanel({
     return generateButton ? (
       <section
         aria-label="Notes by Claude"
-        className="mt-1.5 flex items-center gap-2 rounded border border-border bg-muted/40 px-2 py-1.5 text-xs"
+        className="mt-1.5 flex flex-wrap items-center gap-2 rounded border border-border bg-muted/40 px-2 py-1.5 text-xs"
       >
         <span className="font-semibold text-muted-foreground">Claude</span>
         <span className="text-muted-foreground">No notes yet.</span>
@@ -61,7 +61,7 @@ export function InboxInsightPanel({
       aria-label="Notes by Claude"
       className="mt-1.5 rounded border border-border bg-muted/40 px-2 py-1.5 text-xs"
     >
-      <div className="flex items-start gap-2">
+      <div className="flex flex-wrap items-start gap-2">
         <span className="shrink-0 font-semibold text-muted-foreground">Claude</span>
         {insight.status === "pending" ? (
           <span className="text-muted-foreground">Looking into this item…</span>
@@ -83,7 +83,7 @@ export function InboxInsightPanel({
       </div>
 
       {hasDetails ? (
-        <div className="mt-1 flex items-center gap-2">
+        <div className="mt-1 flex flex-wrap items-center gap-2">
           <button
             type="button"
             aria-expanded={expanded}

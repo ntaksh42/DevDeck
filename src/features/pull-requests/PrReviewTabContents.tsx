@@ -1,3 +1,4 @@
+import { usePreviewColumns } from "@/components/usePreviewColumns";
 import { useCallback, useMemo } from "react";
 import { createPrMentionSearch } from "./prMentionSearch";
 import { useQuery } from "@tanstack/react-query";
@@ -120,6 +121,7 @@ export function ReviewTab({
   ]);
 
   // Keep a focus target (Ctrl+P) present even on loading/error states.
+  const columns = usePreviewColumns();
   if (loading) {
     return (
       <div data-primary-preview="true" tabIndex={-1} className="min-h-0 flex-1 outline-none">
@@ -251,218 +253,222 @@ export function ReviewTab({
         aria-keyshortcuts="Control+P"
         tabIndex={-1}
       >
-        {/* Description (title and author/branch are shown in the header above). */}
-        <PrPreviewSection
-          title="Description"
-          collapseId="description"
-          className="px-2"
-          headerAction={
-            !editingDetails ? (
-              <button
-                type="button"
-                onClick={() => startEditingDetails(review.title ?? "", review.description ?? "")}
-                aria-label="Edit title and description"
-                title="Edit title and description"
-                className="rounded p-0.5 text-muted-foreground hover:bg-background hover:text-foreground focus:outline-none focus:ring-2 focus:ring-ring"
-              >
-                <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
-              </button>
-            ) : null
-          }
-        >
-          {editingDetails ? (
-            <div className="grid gap-2 pb-2">
-              <label className="grid gap-1">
-                <span className="text-2xs font-semibold uppercase tracking-wide text-muted-foreground">
-                  Title
-                </span>
-                <input
-                  autoFocus
-                  value={draftTitle}
-                  onChange={(event) => setDraftTitle(event.target.value)}
-                  onKeyDown={(event) => {
-                    // Enter / Escape that confirm or cancel an IME conversion belong to the IME.
-                    if (isImeComposing(event)) return;
-                    if (event.key === "Escape") {
-                      event.stopPropagation();
-                      setEditingDetails(false);
-                    } else if (event.key === "Enter" && (event.ctrlKey || event.metaKey)) {
-                      event.preventDefault();
-                      saveDetails();
-                    }
-                  }}
-                  className="h-8 rounded-md border border-input bg-background px-2 text-sm outline-none focus:ring-2 focus:ring-ring"
-                  aria-label="Pull request title"
-                />
-              </label>
-              <label className="grid gap-1">
-                <span className="text-2xs font-semibold uppercase tracking-wide text-muted-foreground">
-                  Description
-                </span>
-                <textarea
-                  value={draftDescription}
-                  onChange={(event) => setDraftDescription(event.target.value)}
-                  onKeyDown={(event) => {
-                    // Enter / Escape that confirm or cancel an IME conversion belong to the IME.
-                    if (isImeComposing(event)) return;
-                    if (event.key === "Escape") {
-                      event.stopPropagation();
-                      setEditingDetails(false);
-                    } else if (event.key === "Enter" && (event.ctrlKey || event.metaKey)) {
-                      event.preventDefault();
-                      saveDetails();
-                    }
-                  }}
-                  rows={4}
-                  className="resize-y rounded-md border border-input bg-background px-2 py-1 text-xs outline-none focus:ring-2 focus:ring-ring"
-                  aria-label="Pull request description"
-                />
-              </label>
-              <div className="flex items-center gap-2">
-                <button
-                  type="button"
-                  onClick={saveDetails}
-                  disabled={!draftTitle.trim() || detailsMutation.isPending}
-                  className="inline-flex h-7 items-center gap-1 rounded-md bg-primary px-2 text-xs font-medium text-primary-foreground hover:bg-primary/90 disabled:cursor-not-allowed disabled:opacity-60"
-                >
-                  <Check className="h-3.5 w-3.5" aria-hidden="true" />
-                  Save
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setEditingDetails(false)}
-                  className="inline-flex h-7 items-center gap-1 rounded-md border border-border px-2 text-xs hover:bg-accent"
-                >
-                  <X className="h-3.5 w-3.5" aria-hidden="true" />
-                  Cancel
-                </button>
-                <span className="text-2xs text-muted-foreground">Ctrl+Enter to save · Esc to cancel</span>
-              </div>
-            </div>
-          ) : (
-            <div className="pb-1">
-              {review.description ? (
-                <MarkdownView
-                  text={review.description}
-                  className="text-xs text-foreground"
-                  resolveImageSource={resolvePreviewImage}
-                  baseUrl={pr.webUrl}
-                  mentionDisplayNames={descriptionMentionNames}
-                />
+        <div ref={columns.ref} className={`min-h-full ${columns.className}`}>
+          <div className="min-w-0">
+            {/* Description (title and author/branch are shown in the header above). */}
+            <PrPreviewSection
+              title="Description"
+              collapseId="description"
+              className="px-2"
+              headerAction={
+                !editingDetails ? (
+                  <button
+                    type="button"
+                    onClick={() => startEditingDetails(review.title ?? "", review.description ?? "")}
+                    aria-label="Edit title and description"
+                    title="Edit title and description"
+                    className="rounded p-0.5 text-muted-foreground hover:bg-background hover:text-foreground focus:outline-none focus:ring-2 focus:ring-ring"
+                  >
+                    <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
+                  </button>
+                ) : null
+              }
+            >
+              {editingDetails ? (
+                <div className="grid gap-2 pb-2">
+                  <label className="grid gap-1">
+                    <span className="text-2xs font-semibold uppercase tracking-wide text-muted-foreground">
+                      Title
+                    </span>
+                    <input
+                      autoFocus
+                      value={draftTitle}
+                      onChange={(event) => setDraftTitle(event.target.value)}
+                      onKeyDown={(event) => {
+                        // Enter / Escape that confirm or cancel an IME conversion belong to the IME.
+                        if (isImeComposing(event)) return;
+                        if (event.key === "Escape") {
+                          event.stopPropagation();
+                          setEditingDetails(false);
+                        } else if (event.key === "Enter" && (event.ctrlKey || event.metaKey)) {
+                          event.preventDefault();
+                          saveDetails();
+                        }
+                      }}
+                      className="h-8 rounded-md border border-input bg-background px-2 text-sm outline-none focus:ring-2 focus:ring-ring"
+                      aria-label="Pull request title"
+                    />
+                  </label>
+                  <label className="grid gap-1">
+                    <span className="text-2xs font-semibold uppercase tracking-wide text-muted-foreground">
+                      Description
+                    </span>
+                    <textarea
+                      value={draftDescription}
+                      onChange={(event) => setDraftDescription(event.target.value)}
+                      onKeyDown={(event) => {
+                        // Enter / Escape that confirm or cancel an IME conversion belong to the IME.
+                        if (isImeComposing(event)) return;
+                        if (event.key === "Escape") {
+                          event.stopPropagation();
+                          setEditingDetails(false);
+                        } else if (event.key === "Enter" && (event.ctrlKey || event.metaKey)) {
+                          event.preventDefault();
+                          saveDetails();
+                        }
+                      }}
+                      rows={4}
+                      className="resize-y rounded-md border border-input bg-background px-2 py-1 text-xs outline-none focus:ring-2 focus:ring-ring"
+                      aria-label="Pull request description"
+                    />
+                  </label>
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={saveDetails}
+                      disabled={!draftTitle.trim() || detailsMutation.isPending}
+                      className="inline-flex h-7 items-center gap-1 rounded-md bg-primary px-2 text-xs font-medium text-primary-foreground hover:bg-primary/90 disabled:cursor-not-allowed disabled:opacity-60"
+                    >
+                      <Check className="h-3.5 w-3.5" aria-hidden="true" />
+                      Save
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setEditingDetails(false)}
+                      className="inline-flex h-7 items-center gap-1 rounded-md border border-border px-2 text-xs hover:bg-accent"
+                    >
+                      <X className="h-3.5 w-3.5" aria-hidden="true" />
+                      Cancel
+                    </button>
+                    <span className="text-2xs text-muted-foreground">Ctrl+Enter to save · Esc to cancel</span>
+                  </div>
+                </div>
               ) : (
-                <p className="text-xs italic text-muted-foreground">No description.</p>
+                <div className="pb-1">
+                  {review.description ? (
+                    <MarkdownView
+                      text={review.description}
+                      className="text-xs text-foreground"
+                      resolveImageSource={resolvePreviewImage}
+                      baseUrl={pr.webUrl}
+                      mentionDisplayNames={descriptionMentionNames}
+                    />
+                  ) : (
+                    <p className="text-xs italic text-muted-foreground">No description.</p>
+                  )}
+                </div>
               )}
-            </div>
-          )}
-        </PrPreviewSection>
+            </PrPreviewSection>
 
-        {/* Linked work items (AB#NNN found in the description or commits). */}
-        {linkedWorkItemIds.length > 0 ? (
-          <PrPreviewSection
-            title={`Work Items (${linkedWorkItemIds.length})`}
-            collapseId="workItems"
-            className="px-2"
-          >
-            <div className="flex flex-wrap gap-1 pb-2">
-              {linkedWorkItemIds.map((id) => (
-                <button
-                  key={id}
-                  type="button"
-                  onClick={() =>
-                    navigateToWorkItem({ organizationId: pr.organizationId, workItemId: id })
-                  }
-                  className="inline-flex items-center gap-1 rounded border border-border bg-card px-1.5 py-0.5 font-mono text-2xs text-primary hover:bg-secondary focus:outline-none focus:ring-2 focus:ring-ring"
-                  title={`Open work item ${id} in Work Items`}
-                >
-                  AB#{id}
-                </button>
-              ))}
-            </div>
-          </PrPreviewSection>
-        ) : null}
+            {/* Linked work items (AB#NNN found in the description or commits). */}
+            {linkedWorkItemIds.length > 0 ? (
+              <PrPreviewSection
+                title={`Work Items (${linkedWorkItemIds.length})`}
+                collapseId="workItems"
+                className="px-2"
+              >
+                <div className="flex flex-wrap gap-1 pb-2">
+                  {linkedWorkItemIds.map((id) => (
+                    <button
+                      key={id}
+                      type="button"
+                      onClick={() =>
+                        navigateToWorkItem({ organizationId: pr.organizationId, workItemId: id })
+                      }
+                      className="inline-flex items-center gap-1 rounded border border-border bg-card px-1.5 py-0.5 font-mono text-2xs text-primary hover:bg-secondary focus:outline-none focus:ring-2 focus:ring-ring"
+                      title={`Open work item ${id} in Work Items`}
+                    >
+                      AB#{id}
+                    </button>
+                  ))}
+                </div>
+              </PrPreviewSection>
+            ) : null}
 
-        {/* Changed files summary (cached from pullRequestChanges). */}
-        {changedFiles.length > 0 ? (
-          <PrPreviewSection
-            title={`Changed files (${changedFiles.length})`}
-            collapseId="changedFiles"
-            defaultCollapsed
-            className="px-2"
-          >
-            <ul className="max-h-40 space-y-0.5 overflow-y-auto pb-2 font-mono text-2xs">
-              {changedFiles.map((file) => (
-                <li key={file.path} className="flex items-center gap-1.5 truncate" title={file.path}>
-                  <span className="w-4 shrink-0 text-center font-semibold uppercase text-muted-foreground">
-                    {file.changeType.slice(0, 1)}
-                  </span>
-                  <span className="min-w-0 truncate text-foreground">{file.path}</span>
-                </li>
-              ))}
-            </ul>
-          </PrPreviewSection>
-        ) : null}
-
-        {/* Comment threads */}
-        <PrPreviewSection
-          title={`Comments (${userThreads.length})`}
-          collapseId="comments"
-          className="px-2"
-        >
-          <div className="flex flex-col gap-2 pb-2">
-            {userThreads.length === 0 ? (
-              <p className="text-xs text-muted-foreground">No comments yet.</p>
-            ) : (
-              userThreads.map((thread) => (
-                <PrThreadCard
-                  key={thread.id}
-                  thread={thread}
-                  busy={commentMutation.isPending || statusMutation.isPending}
-                  mentionSearch={mentionSearch}
-                  imageTarget={imageTarget}
-                  resolveImageSource={resolvePreviewImage}
-                  baseUrl={pr.webUrl}
-                  organizationId={pr.organizationId}
-                  codeContext={{
-                    organizationId: pr.organizationId,
-                    projectId: pr.projectId,
-                    repositoryId: pr.repositoryId,
-                    pullRequestId: pr.pullRequestId,
-                  }}
-                  onReply={(content) =>
-                    commentMutation.mutateAsync({
-                      ...prLocator(pr),
-                      threadId: thread.id,
-                      content,
-                    }).then(() => undefined)
-                  }
-                  onToggleStatus={() => {
-                    statusMutation.mutate({
-                      ...prLocator(pr),
-                      threadId: thread.id,
-                      status: thread.isResolved ? "active" : "closed",
-                    });
-                  }}
-                  onEditComment={(commentId, content) =>
-                    editMutation.mutateAsync({
-                      ...prLocator(pr),
-                      threadId: thread.id,
-                      commentId,
-                      content,
-                    }).then(() => undefined)
-                  }
-                  onDeleteComment={(commentId) =>
-                    deleteMutation.mutateAsync({
-                      ...prLocator(pr),
-                      threadId: thread.id,
-                      commentId,
-                    })
-                  }
-                />
-              ))
-            )}
+            {/* Changed files summary (cached from pullRequestChanges). */}
+            {changedFiles.length > 0 ? (
+              <PrPreviewSection
+                title={`Changed files (${changedFiles.length})`}
+                collapseId="changedFiles"
+                defaultCollapsed
+                className="px-2"
+              >
+                <ul className="max-h-40 space-y-0.5 overflow-y-auto pb-2 font-mono text-2xs">
+                  {changedFiles.map((file) => (
+                    <li key={file.path} className="flex items-center gap-1.5 truncate" title={file.path}>
+                      <span className="w-4 shrink-0 text-center font-semibold uppercase text-muted-foreground">
+                        {file.changeType.slice(0, 1)}
+                      </span>
+                      <span className="min-w-0 truncate text-foreground">{file.path}</span>
+                    </li>
+                  ))}
+                </ul>
+              </PrPreviewSection>
+            ) : null}
           </div>
-        </PrPreviewSection>
-
+          <div className="min-w-0">
+            {/* Comment threads */}
+            <PrPreviewSection
+              title={`Comments (${userThreads.length})`}
+              collapseId="comments"
+              className="px-2"
+            >
+              <div className="flex flex-col gap-2 pb-2">
+                {userThreads.length === 0 ? (
+                  <p className="text-xs text-muted-foreground">No comments yet.</p>
+                ) : (
+                  userThreads.map((thread) => (
+                    <PrThreadCard
+                      key={thread.id}
+                      thread={thread}
+                      busy={commentMutation.isPending || statusMutation.isPending}
+                      mentionSearch={mentionSearch}
+                      imageTarget={imageTarget}
+                      resolveImageSource={resolvePreviewImage}
+                      baseUrl={pr.webUrl}
+                      organizationId={pr.organizationId}
+                      codeContext={{
+                        organizationId: pr.organizationId,
+                        projectId: pr.projectId,
+                        repositoryId: pr.repositoryId,
+                        pullRequestId: pr.pullRequestId,
+                      }}
+                      onReply={(content) =>
+                        commentMutation.mutateAsync({
+                          ...prLocator(pr),
+                          threadId: thread.id,
+                          content,
+                        }).then(() => undefined)
+                      }
+                      onToggleStatus={() => {
+                        statusMutation.mutate({
+                          ...prLocator(pr),
+                          threadId: thread.id,
+                          status: thread.isResolved ? "active" : "closed",
+                        });
+                      }}
+                      onEditComment={(commentId, content) =>
+                        editMutation.mutateAsync({
+                          ...prLocator(pr),
+                          threadId: thread.id,
+                          commentId,
+                          content,
+                        }).then(() => undefined)
+                      }
+                      onDeleteComment={(commentId) =>
+                        deleteMutation.mutateAsync({
+                          ...prLocator(pr),
+                          threadId: thread.id,
+                          commentId,
+                        })
+                      }
+                    />
+                  ))
+                )}
+              </div>
+            </PrPreviewSection>
+          </div>
+        </div>
       </div>
 
       {/* New comment */}

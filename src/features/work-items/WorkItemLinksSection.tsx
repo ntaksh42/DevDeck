@@ -76,10 +76,10 @@ function WorkItemLinks({ preview }: { preview: WorkItemPreview }) {
               onClick={() => {
                 if (relation.webUrl) openExternalUrl(relation.webUrl);
               }}
-              className="flex min-w-0 flex-1 items-center gap-1.5 rounded border border-border bg-card px-1.5 py-1 text-left text-xs hover:bg-secondary"
+              className="flex min-w-0 flex-1 flex-wrap items-center gap-x-1.5 gap-y-0.5 rounded border border-border bg-card px-1.5 py-1 text-left text-xs hover:bg-secondary"
               title={relation.webUrl ?? undefined}
             >
-              <span className="w-16 shrink-0 truncate text-2xs font-bold text-muted-foreground">
+              <span className="max-w-16 shrink-0 truncate text-2xs font-bold text-muted-foreground">
                 {relation.relationType}
               </span>
               {relation.workItemType ? (
@@ -88,7 +88,7 @@ function WorkItemLinks({ preview }: { preview: WorkItemPreview }) {
               <span className="shrink-0 font-mono text-2xs text-primary">
                 #{relation.id}
               </span>
-              <span className="min-w-0 flex-1 truncate">
+              <span className="order-last min-w-0 flex-[1_0_min(100%,9rem)] truncate">
                 {relation.title ?? "(unresolved)"}
               </span>
               {relation.state ? <WorkItemStatePill state={relation.state} /> : null}
@@ -119,7 +119,7 @@ function WorkItemLinks({ preview }: { preview: WorkItemPreview }) {
       {/* relative: contain the absolutely-positioned sr-only label; without a
           positioned ancestor it escapes every overflow clip and stretches the
           document scroll area (window scrollbar bug). */}
-      <div className="relative mt-1.5 flex items-center gap-1">
+      <div className="relative mt-1.5 flex flex-wrap items-center gap-1">
         <label className="sr-only" htmlFor="add-link-type">
           Link type
         </label>
@@ -149,7 +149,7 @@ function WorkItemLinks({ preview }: { preview: WorkItemPreview }) {
           inputMode="numeric"
           placeholder="Work item #"
           aria-label="Link target work item id"
-          className="h-7 w-24 rounded border border-input bg-background px-1.5 text-2xs outline-none focus:ring-2 focus:ring-ring"
+          className="h-7 min-w-16 w-24 flex-1 rounded border border-input bg-background px-1.5 text-2xs outline-none focus:ring-2 focus:ring-ring"
         />
         <button
           type="button"

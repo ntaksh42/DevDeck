@@ -17,7 +17,6 @@ export function WorkItemPullRequestsSection({ preview }: { preview: WorkItemPrev
   );
   return (
     <PreviewSection
-      accentColor="border-l-violet-400 dark:border-l-violet-500"
       collapseId="pullRequests"
       title={`Pull Requests (${preview.pullRequests.length})`}
     >
@@ -86,7 +85,6 @@ function PullRequestRow({
 export function WorkItemAttachmentsSection({ preview }: { preview: WorkItemPreview }) {
   return (
     <PreviewSection
-      accentColor="border-l-warning"
       collapseId="attachments"
       title={`Attachments (${preview.attachments.length})`}
     >

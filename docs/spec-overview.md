@@ -76,7 +76,7 @@ My Reviews の一覧はグループ見出しと PR 行をともに 29px とし�
 
 | ビュー | 用途 |
 |---|---|
-| **My Reviews** | 自分がレビュアーの PR。投票状態・マージコンフリクト/CI バッジ・stale 強調・ローカルの done/archive トリアージ・ローカルのレビュー結果プレビュー。自分のレビュー後に author の push で投票がリセットされた PR を「Returned」バッジで強調（投票スナップショットの差分でローカル検出、選択後 1.5 秒の滞在または再投票で解除）。ソート可能な「Review age」列 (作成からの経過日数、stale 閾値超過で強調)。テキストフィルタは読み込み済みデータの値 (リポジトリ/作者) をキーボード操作可能なオートコンプリートで候補表示 (`FilterAutocomplete`)。フィルタは Reviews ペインのドックのタブ帯に置き、既定では小さな「Ctrl+F」ボタンに畳んでおく。`Ctrl+F` / `/` / ボタンで開いて入力欄にフォーカスし、`Escape` で畳んでグリッドの選択行へフォーカスを戻す。畳んでも値は保持し、有効なテキストはタブ帯にチップ (✕ でクリア) として残す。Show Drafts チェックボックス (ドラフト件数付き、`D` で切替) はフィルタの横に常時表示する。その横の「Group」セレクト (`B` で切替) で行のグループを投票状態 (既定) とリポジトリ (既定は名前順) から選べる。見出しのハンドルを別のグループへドラッグすると、その位置に移動する。ハンドルにフォーカスして Alt+↑ / Alt+↓ でも移動できる。グループの順番と折りたたみ状態は方式ごとにローカルへ保存する。空のままフォーカスが外れた場合も畳む。プレビューヘッダー (`PrReviewHeader`) は上から「PR タイトル + Active/Draft/Completed/Abandoned/Auto-complete → 問題点のバッジ (CI〔失敗時はチェック名併記〕・Conflicts・コメント、該当時のみ) → `source → target` と `#ID · 作成者 · 経過` → Reviewers (承認数 + レビュアー) → Labels」の順にコンパクトに並べる。完了・破棄済み PR では投票・マージ・Complete を無効化する。タイトルとメタデータは省略せず幅に応じて折り返し、Reviewers / Labels は見出し幅を揃え、チップは折り返す。その直下に投票を左、マージ戦略 / Complete / その他操作を右に置き、狭い幅では操作グループ単位で折り返す。再読込・ズーム・Email a link・Work Items・最大化の操作ボタン (`PrReviewToolbar`) はヘッダーではなく、Conversation / Result の各タブのドックのタブ帯右端に置く。Result タブの見出しには未読メモ件数 (`Result (N!)`) または結果有無 (`Result •`) を動的に表示する。タブ帯の幅がタブ全部とアイコン全部に足りないとき (初期幅など) は、最大化以外を「⋯」(View options) メニューにまとめ、タブが dockview のオーバーフローに隠れないようにする。メニューは開くと先頭項目にフォーカスし、↑↓ で移動、Enter/Space で実行、Escape で閉じてトリガーへフォーカスを返す (ズーム項目は実行後も開いたまま)。PR / Work Item プレビューのセクション見出し (Description・Changed files・Comments など) は薄い青の帯 + 左アクセントバーで区切る。Conversation タブには変更ファイル一覧 (`Changed files (N)`) を既定折りたたみのセクションとして表示する。Result タブでは結果を広く見せるため、`#ID タイトル` だけの 1 行に縮める。コメントバッジは未解決があれば「N unresolved」で強調し、すべて解決済みなら「N resolved」を控えめに表示する (人間コメントを含むスレッドのみ集計しシステムスレッドは除外、0件は非表示)。システムスレッド (投票・push などの自動イベント) は Conversation に表示しない。グリッドの下に「Work Items」ドックペイン (`LinkedWorkItemsPanel`) がある。既定ではタブ帯だけに畳まれており (状態は `azdodeck:myReviews:linkedWorkItemsCollapsed` に保存)、タブ帯のトグル (リンク件数 + Show/Hide) で開閉する。開くときは畳む前の高さに戻し、畳んだまま再起動した場合など高さが分からないときは同じ列の半分の高さで開く。畳んだまま Move panel で移動しても畳んだ状態を保つ。`t` キーまたはプレビューヘッダの clipboard ボタンで展開してフォーカスする。このペインはPR にリンクされた作業項目を `list_pull_request_work_items` (Azure DevOps の PR work items API、GitHub は空) の結果と説明文/コミットの `AB#NNN` 言及を統合して取得し、既存の `WorkItemPreviewPanel` でプレビューする。複数ある場合はタブ上部のラジオリストから `↑↓`/`←→` で選択 (`Esc` でグリッドへフォーカス復帰)。取得結果は TanStack Query キャッシュ (60 秒) を利用。コメントスレッドカード (`PrThreadCard`、Conversation タブで使用) は Azure DevOps 準拠の見た目: コメントごとに著者名から生成したイニシャル円アバター、カード右上に折りたたみトグルと Active/Resolved のステータスドロップダウン (バックエンドが対応する2状態のみ)。変更行に紐づくスレッドは周辺コードの抜粋 (`PrCodeSnippet`) をカード内に表示する。ファイルパスの無いスレッドは先頭コメントの著者行がそのままカードの見出し行を兼ねる。未解決スレッドはカード左端の琥珀色の線で示し、Resolved のスレッドは既定で折りたたむ (折りたたみ時はファイル名・先頭コメントの著者・1行サマリ・コメント数だけの1行)。カード下部は「Reply」「Resolve/Reactivate」のリンク型ボタン (Reply で返信コンポーザーに展開、Escape で畳んでプレビューへフォーカスを返す)。 |
+| **My Reviews** | 自分がレビュアーの PR。投票状態・マージコンフリクト/CI バッジ・stale 強調・ローカルの done/archive トリアージ・ローカルのレビュー結果プレビュー。自分のレビュー後に author の push で投票がリセットされた PR を「Returned」バッジで強調（投票スナップショットの差分でローカル検出、選択後 1.5 秒の滞在または再投票で解除）。ソート可能な「Review age」列 (作成からの経過日数、stale 閾値超過で強調)。テキストフィルタは読み込み済みデータの値 (リポジトリ/作者) をキーボード操作可能なオートコンプリートで候補表示 (`FilterAutocomplete`)。フィルタは Reviews ペインのドックのタブ帯に置き、既定では小さな「Ctrl+F」ボタンに畳んでおく。`Ctrl+F` / `/` / ボタンで開いて入力欄にフォーカスし、`Escape` で畳んでグリッドの選択行へフォーカスを戻す。畳んでも値は保持し、有効なテキストはタブ帯にチップ (✕ でクリア) として残す。Show Drafts チェックボックス (ドラフト件数付き、`D` で切替) はフィルタの横に常時表示する。その横の「Group」セレクト (`B` で切替) で行のグループを投票状態 (既定) とリポジトリ (既定は名前順) から選べる。見出しのハンドルを別のグループへドラッグすると、その位置に移動する。ハンドルにフォーカスして Alt+↑ / Alt+↓ でも移動できる。グループの順番と折りたたみ状態は方式ごとにローカルへ保存する。空のままフォーカスが外れた場合も畳む。プレビューヘッダー (`PrReviewHeader`) は上から「PR タイトル + Active/Draft/Completed/Abandoned/Auto-complete → 問題点のバッジ (CI〔失敗時はチェック名併記〕・Conflicts・コメント、該当時のみ) → `source → target` と `#ID · 作成者 · 経過` → Reviewers (承認数 + レビュアー) → Labels」の順にコンパクトに並べる。完了・破棄済み PR では投票・マージ・Complete を無効化する。タイトルとメタデータは省略せず幅に応じて折り返し、Reviewers / Labels は見出し幅を揃え、チップは折り返す。その直下に投票を左、マージ戦略 / Complete / その他操作を右に置き、狭い幅では操作グループ単位で折り返す。再読込・ズーム・Email a link・Work Items・最大化の操作ボタン (`PrReviewToolbar`) はヘッダーではなく、Conversation / Result の各タブのドックのタブ帯右端に置く。Result タブの見出しには未読メモ件数 (`Result (N!)`) または結果有無 (`Result •`) を動的に表示する。タブ帯の幅がタブ全部とアイコン全部に足りないとき (初期幅など) は、最大化以外を「⋯」(View options) メニューにまとめ、タブが dockview のオーバーフローに隠れないようにする。メニューは開くと先頭項目にフォーカスし、↑↓ で移動、Enter/Space で実行、Escape で閉じてトリガーへフォーカスを返す (ズーム項目は実行後も開いたまま)。PR / Work Item プレビューのセクション見出し (Description・Changed files・Comments など) は白地（ダークモードではカード色）に青い左線と下線を付ける。Conversation タブには変更ファイル一覧 (`Changed files (N)`) を既定折りたたみのセクションとして表示する。Result タブでは結果を広く見せるため、`#ID タイトル` だけの 1 行に縮める。コメントバッジは未解決があれば「N unresolved」で強調し、すべて解決済みなら「N resolved」を控えめに表示する (人間コメントを含むスレッドのみ集計しシステムスレッドは除外、0件は非表示)。システムスレッド (投票・push などの自動イベント) は Conversation に表示しない。グリッドの下に「Work Items」ドックペイン (`LinkedWorkItemsPanel`) がある。既定ではタブ帯だけに畳まれており (状態は `azdodeck:myReviews:linkedWorkItemsCollapsed` に保存)、タブ帯のトグル (リンク件数 + Show/Hide) で開閉する。開くときは畳む前の高さに戻し、畳んだまま再起動した場合など高さが分からないときは同じ列の半分の高さで開く。畳んだまま Move panel で移動しても畳んだ状態を保つ。`t` キーまたはプレビューヘッダの clipboard ボタンで展開してフォーカスする。このペインはPR にリンクされた作業項目を `list_pull_request_work_items` (Azure DevOps の PR work items API、GitHub は空) の結果と説明文/コミットの `AB#NNN` 言及を統合して取得し、既存の `WorkItemPreviewPanel` でプレビューする。複数ある場合はタブ上部のラジオリストから `↑↓`/`←→` で選択 (`Esc` でグリッドへフォーカス復帰)。取得結果は TanStack Query キャッシュ (60 秒) を利用。コメントスレッドカード (`PrThreadCard`、Conversation タブで使用) は Azure DevOps 準拠の見た目: コメントごとに著者名から生成したイニシャル円アバター、カード右上に折りたたみトグルと Active/Resolved のステータスドロップダウン (バックエンドが対応する2状態のみ)。変更行に紐づくスレッドは周辺コードの抜粋 (`PrCodeSnippet`) をカード内に表示する。ファイルパスの無いスレッドは先頭コメントの著者行がそのままカードの見出し行を兼ねる。未解決スレッドはカード左端の琥珀色の線で示し、Resolved のスレッドは既定で折りたたむ (折りたたみ時はファイル名・先頭コメントの著者・1行サマリ・コメント数だけの1行)。カード下部は「Reply」「Resolve/Reactivate」のリンク型ボタン (Reply で返信コンポーザーに展開、Escape で畳んでプレビューへフォーカスを返す)。 |
 | **My Pull Requests** | 自分が作成した active PR を一覧 (行は共有 `useGridVirtualizer` で仮想化し、`MemoCreatedPrRow` で描く。`list_my_created_pull_requests`、同期済みの active PR キャッシュ (`pull_requests`) から作成者の ID (`created_by_id`、大文字小文字を無視) で絞り込み、`mergeStatus` / `ciStatus` / `ciContext` / `ciCheckCount` を併せて返す。Approvals は PR 同期が保存する `pr_reviewer_counts` の集計 (vote==10 の人数/レビュアー総数)。プロジェクトの active PR が同期上限の 500 件に達すると、作成者を指定して自分の active PR を全ページ取得する。追加取得に失敗した場合は既存のキャッシュを保持し、Sync health に警告を出す)。グリッドは My Reviews と同じ CSS グリッド構成・行スタイル・ステータスバーで、列 (PR# / Repository / Title〔Draft / Ready to merge / CI / Conflicts / Agent 結果・メモ印込み〕/ Created / Target / Approvals〔vote==10 の人数/レビュアー総数〕) はヘッダクリックでソート可能、ドラッグで列幅リサイズ (localStorage 永続化)、Columns メニューで表示列を切替 (PR#/Title は必須)。タブ帯のフィルタ横に Show Drafts チェックボックス (既定オン、ドラフト件数付き) を常時表示し、オフでドラフトを除外する。テキストフィルタは読み込み済みデータの値 (リポジトリ/タイトル/ターゲット) をオートコンプリート候補表示するクライアント側絞り込み (`FilterAutocomplete`)。フィルタはグリッド上端のタイトル帯に「Ctrl+F」ボタンとして畳んでおき、My Reviews と同じ操作 (`DockFilterBar`: `Ctrl+F`/`/`/ボタンで開く、`Escape` で畳んで行へフォーカスを戻す、値はチップで残す) で使う。右側には My Reviews と同じ PR レビューパネル (Conversation / Result) をドックし、選択中の PR を表示する (レイアウトは `azdodeck:layout:myPullRequestsPreview:dockview:v1` に保存)。キーボード操作 (`↑↓`/`J K`/`Home`/`End`、`Enter`/`→` でプレビューへフォーカス、`O`/`Ctrl+Enter` でブラウザ、`\` でプレビュー最大化、`C` で URL コピー)。複数組織は組織セレクタで切替。PR 同期 (`myReviews` / `hot` / `all` スコープ) の完了 (`sync:updated`) で再描画し、API は呼ばない。初回同期前や作成者 ID が未取得の組織では空になる。`warnings` は常に空。 |
 | **Pull Request Search** | 検索欄・Filters・Search と有効条件のチップを表示する。Filters は状態・作成者・レビュアー、More filters はプロジェクト/リポジトリ/ターゲットブランチ/期間 (利用者のローカル日付の 0:00〜23:59:59。検索時に UTC オフセット `utcOffsetMinutes` を添えて送る)/ドラフト除外/除外語。Apply & search で条件を確定して検索する。初期状態は active + completed (保存済みの選択を優先)。Azure DevOps は全ステータスを検索時にライブ取得し、100件ずつ追加探索する。複数語AND・除外・フレーズ・PR番号検索に対応。作成者/レビュアーは個人IDで指定し Me も選べる。並び替え・列フィルタは取得済みの結果に適用。右側の Conversation / Result プレビュー、列リサイズ・Columns・複数選択・URLコピーを維持する。GitHub は既存の検索条件と取得経路を使う。 |
 | **My Work Items** | 自分に割当中の未完了の作業項目 (同期 WIQL で `System.State` が Closed / Done / Completed / Removed の項目は除外 (`System.StateCategory` は WIQL で参照できない)。サイドバーのバッジも同じ集合の件数)。ヘッダーの一括調査ボタンは「Investigate all」と表記して個別調査と区別する。スマートフィルタは Work items ペインのタブ帯に「Ctrl+F」ボタンとして畳んでおく (`WorkItemFilterBar`、操作は My Reviews と同じ。Work Item Views の list レイアウトと Work Items Search の結果フィルタも同じ)。状態・種別・割当先・タグ (`System.Tags`、先頭 2 件をチップ表示し超過分は `+N` で省略)・更新日時。最後に開いてから変更された項目に未読マーカー (ChangedDate の差分でローカル検出、開くと消える)。 |
@@ -476,9 +476,8 @@ My Pull Requests の `list_my_created_pull_requests` は `{ pullRequests, warnin
   フォーカス、↑↓←→ で移動、Enter/Space でトグル、Escape で閉じてトリガーへフォーカスを返す)、
   自分が付けたリアクションはチェックバッジとリングで明示する。リアクション追加ボタンはコメントの著者行の右端に
   置き、ホバーまたはキーボードフォーカス時だけ表示する。付与済みリアクションがあるときだけその行を出す。
-  コメントは枠や見出し帯を持たず、区切り線で並べる。Description / Acceptance Criteria の本文も枠線なしで
-  セクションの青帯の下に表示する。プレビューの文字はタイトル 17px・本文 13px。
-  Description と Comments の見出し帯は他のセクションより一回り大きい (サイズで強弱を付ける)。
+  コメントは投稿ごとに細い枠で囲む。Description / Acceptance Criteria の本文は枠を付けずに見出しの下に表示する。
+  プレビューの本文は 13px。
   フィールドのピルは State / Assigned / Priority と値がある Tags を常時表示し、残りは「+N」で開く
   (開閉は `azdodeck:wiPreview:fieldsExpanded` に保存。畳んだピルは CSS で隠すだけでアンマウントしない)。編集可能な State ピルを表示している間は、見出し横の重複した State ラベルを省く。
   ピルのショートカット表示 (S/A/P/R など) はホバーまたはフォーカス時だけ出す。トグル後もピッカーは開いたままで、
@@ -775,8 +774,10 @@ My Reviews でも `M` / `Ctrl+M` で PR の新規コメント欄へフォーカ�
 作業項目と PR のコメント入力欄 (新規・返信・編集・インライン) は縦方向にリサイズできる。
 作業項目プレビューの新規コメント欄も、空でフォーカスが無い間は1行 (投稿ボタン非表示) に
 畳み、フォーカス (`m` / `Ctrl+M` を含む) または入力中は元の高さに戻す。
-作業項目プレビューは Pull Requests・Comments・Links と新規コメント欄を右側の列 (幅 42%、独立スクロール) に置いて詳細と並べるか、
-詳細の下に続けるかをヘッダーの切替ボタンで選べる (`azdodeck:wiPreview:commentsLayout` に保存)。
+作業項目プレビューはタイトルと属性を上部にまとめる。横並びでは左右の列を別々にスクロールできる。
+既定では左列に詳細・Pull Requests・Links、右列に Comments と新規コメント欄を置く。右列の幅は原則 64% とし、狭いときは左列の幅を確保する。
+コメントは投稿者名と本文の左端を揃え、時刻を投稿者名の隣に表示する。
+ヘッダーのメニューで横並びと縦並びを切り替えられる (`azdodeck:wiPreview:commentsLayout` に保存)。
 未選択の間はパネル幅 720px 以上で横並び、それ未満で縦並び (`WorkItemCommentsSection`)。
 作業項目プレビューの折り畳みセクション (Description / Repro steps / System info / Acceptance Criteria /
 Pull Requests / Comments / Links / Attachments / History) は VSCode のビューのように配置を変えられる。見出しを
@@ -821,12 +822,13 @@ My Pull Requests グリッドも他グリッド同様、`L` で選択行の Mark
 ボタンをクリックすると 100% にリセットする。ボタンのほか各プレビューパネル上で
 `Ctrl+=`/`Ctrl+-`/`Ctrl+0` (Cmd 系も可) でも拡大・縮小・リセットでき、テキスト入力欄に
 フォーカスがあっても効く。
-Pipelines の実行詳細は、PR / 作業項目プレビューと同じ薄い青の帯
-(`src/components/PreviewBand.tsx`) でセクションを区切る (Timeline / Artifacts / Tests / Log)。
-プレビューのセクション見出しは全 View で同じ形にそろえる: 薄い青の帯 + 左アクセントバー、`text-sm font-semibold`、
-大文字化せず文頭だけ大文字 (Description / Comments (2) / Thread / Timeline / Material)。対象は `PreviewBand`、
-`PrPreviewSection`、作業項目の `PreviewSection` / History、Inbox の Thread、Pipelines の定義パネル (Triggers / Variables)、
-Agent Work Candidates の Material。プレビュー先頭の題名 (PR / 作業項目 / Inbox / Agent Work) は `text-base font-semibold`。作業項目プレビューの
+PR・作業項目・Inbox・Pipelines のプレビューでは、セクション見出しの左に青い線を引き、下に細い区切り線を引く。
+PR・Inbox・Pipelines は本文の表示幅が 720px 以上なら左 36%・右 64% の 2 列にし、狭い場合は 1 列で表示する。
+PR の Conversation は左に説明・関連作業項目・変更ファイル、右にコメントを置く。
+Inbox のスレッドと作業項目は左に調査結果・説明・関連リンク、右に会話や該当コードを置く。スレッドの返信欄は右下に表示する。
+PR と Inbox のコード抜粋は 2 列表示で長い行を折り返す。
+プレビューの見出しは `text-sm font-semibold` で表示し、すべて大文字にはしない。
+プレビュー先頭の題名 (PR / 作業項目 / Inbox / Agent Work) は `text-base font-semibold`。作業項目プレビューの
 優先度は 1=赤・2=橙・3=黄・4=灰の色ドットを値の前に表示する (`workItemPriorityDotClass`)。
 行を1件選択中は、ステータスバーに主要な行ショートカットのコンパクトな凡例を表示する
 (My Reviews / 作業項目グリッド)。Pipelines の監視パイプライン実行行でも
@@ -867,10 +869,10 @@ Pipelines の見た目と操作 (`src/features/pipelines/`):
   成功した Stage / Job は畳む。見出し帯に「Expand all / Collapse all」と「First failure」(`F`) を置く。
   プレビュー内の `R` で Re-run、`X` で Cancel (どちらも確認バーを経由)。失敗したステージの行には Retry ボタンを置き、
   行で `T` を押しても同じ確認バー (Timeline 直下) を開く。
-  節の並びは Timeline → ログ → Tests → Artifacts。ログは Timeline で選んだ行のものなので、Timeline の直後に置く
-  (失敗した実行では最初の失敗ステップのログが開いた状態で、スクロールせずに見える)。
+  2 列表示では左に Timeline、右にログ・Tests・Artifacts を置く。1 列表示では Timeline の下にログ・Tests・Artifacts が続く。
+  失敗した実行では最初の失敗ステップのログを開く。
 - **ログ** (`PipelineLogViewer`): 行番号、検索 (`/`、`Enter` / `Shift+Enter` で次/前、`Esc` で閉じてログへ戻る)、
-  折り返し (`W`)、末尾追従 (Follow。上へスクロールすると自動で止まる)、Copy、Errors/warnings only。
+  折り返し (`W`、既定では 2 列表示でオン、1 列表示でオフ)、末尾追従 (Follow。上へスクロールすると自動で止まる)、Copy、Errors/warnings only。
   高さは `max-h` 固定ではなく残り高さを使う (最小 18rem)。重大度は `##[error]` / `##[warning]` を優先し、
   単語は `error:` `error CS1002:` `npm ERR!` のようにコロンが付く形だけを対象にする ("0 errors" は強調しない)。
 

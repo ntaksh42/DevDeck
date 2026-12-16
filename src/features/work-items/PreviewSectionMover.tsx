@@ -198,7 +198,7 @@ export function usePreviewSectionMover({
       return (
         <div
           key={id}
-          className={`relative mt-2 ${column === "side" ? "first:mt-0" : ""} ${
+          className={`relative mt-2 ${column !== null ? "first:mt-0" : ""} ${
             dragging === id ? "opacity-50" : ""
           }`}
           data-preview-section-slot={id}

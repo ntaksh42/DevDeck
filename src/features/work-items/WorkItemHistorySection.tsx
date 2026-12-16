@@ -6,6 +6,7 @@ import { commandErrorMessage, listWorkItemUpdates } from "@/lib/azdoCommands";
 import { formatDate, formatRelativeDate } from "@/lib/utils";
 import { workItemQueryKeys } from "./queryKeys";
 import { workItemFieldLabel } from "./workItemPreviewHelpers";
+import { previewHeaderClass } from "./PreviewSection";
 import { SectionGrip, usePreviewSectionHeaderMoveProps } from "./PreviewSectionMover";
 
 export function WorkItemHistorySection({ preview }: { preview: WorkItemPreview }) {
@@ -36,7 +37,7 @@ export function WorkItemHistorySection({ preview }: { preview: WorkItemPreview }
         aria-expanded={open}
         onClick={() => setOpen((value) => !value)}
         {...move}
-        className="group flex w-full items-center gap-1 rounded border-l-4 border-l-muted-foreground bg-info/10 px-1.5 py-0.5 text-left hover:bg-info/20 focus:outline-none focus:ring-1 focus:ring-ring"
+        className={previewHeaderClass}
       >
         <ChevronRight
           className={`h-3 w-3 shrink-0 text-info transition-transform ${
