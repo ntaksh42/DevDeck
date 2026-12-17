@@ -89,6 +89,17 @@ test("M focuses the PR comment box and Shift+M the thread reply box", async ({ p
   await expect(review.getByRole("button", { name: "Add a comment…" })).toBeVisible();
 });
 
+test("clicking the disabled Comment button keeps an empty box open", async ({ page }) => {
+  await page.goto("/?scenario=rich-text");
+  const review = page.locator('[data-focus-pane="review"]:visible').first();
+  await review.getByRole("button", { name: "Add a comment…" }).click();
+  const box = review.getByRole("textbox", { name: "Add a comment…" });
+  await expect(box).toBeFocused();
+  await review.getByRole("button", { name: "Comment", exact: true }).click({ force: true });
+  await expect(box).toBeFocused();
+  await expect(review.getByRole("button", { name: "Comment", exact: true })).toBeVisible();
+});
+
 test("filter fields and values stay editable as one query", async ({ page }) => {
   await page.goto("/?scenario=rich-text");
   await page.getByRole("grid", { name: "My review pull requests" }).waitFor();

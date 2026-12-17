@@ -273,8 +273,14 @@ export function CommentComposer({
 
   return (
     <div
-      className={compact ? "flex min-w-0 items-center gap-1.5" : undefined}
-      onFocus={() => setFocused(true)}
+      // A click on a disabled button (or padding) lands focus here instead of on
+      // <body>, so the box does not fold; hand it straight back to the textarea.
+      tabIndex={-1}
+      className={`outline-none ${compact ? "flex min-w-0 items-center gap-1.5" : ""}`}
+      onFocus={(event) => {
+        setFocused(true);
+        if (event.target === event.currentTarget) textareaRef.current?.focus();
+      }}
       onBlur={(event) => {
         if (event.currentTarget.contains(event.relatedTarget as Node | null)) return;
         setFocused(false);
