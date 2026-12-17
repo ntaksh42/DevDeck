@@ -121,7 +121,7 @@ export function ReviewTab({
   ]);
 
   // Keep a focus target (Ctrl+P) present even on loading/error states.
-  const columns = usePreviewColumns();
+  const columns = usePreviewColumns("pullRequests");
   if (loading) {
     return (
       <div data-primary-preview="true" tabIndex={-1} className="min-h-0 flex-1 outline-none">
@@ -253,7 +253,7 @@ export function ReviewTab({
         aria-keyshortcuts="Control+P"
         tabIndex={-1}
       >
-        <div ref={columns.ref} className={`min-h-full ${columns.className}`}>
+        <div ref={columns.ref} style={columns.style} className={`min-h-full ${columns.className}`}>
           <div className="min-w-0">
             {/* Description (title and author/branch are shown in the header above). */}
             <PrPreviewSection
@@ -406,6 +406,7 @@ export function ReviewTab({
               </PrPreviewSection>
             ) : null}
           </div>
+          {columns.divider}
           <div className="min-w-0">
             {/* Comment threads */}
             <PrPreviewSection

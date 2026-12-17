@@ -1,3 +1,4 @@
+import { usePreviewColumns } from "@/components/usePreviewColumns";
 import {
   Fragment,
   type ReactNode,
@@ -115,6 +116,7 @@ export function WorkItemPreviewDetails({
 }) {
   const rootRef = useRef<HTMLDivElement>(null);
   const [lightboxSrc, setLightboxSrc] = useState<string | null>(null);
+  const columns = usePreviewColumns("workItems");
   const outerRef = useRef<HTMLDivElement>(null);
   // Comments (and the composer) either sit in a column beside the details or
   // follow them below. Until the user picks one with the header toggle, wide
@@ -449,14 +451,15 @@ export function WorkItemPreviewDetails({
       {sideBySide ? (
         <div className="flex min-h-0 flex-1 flex-col" style={{ zoom }}>
           <div className="border-b border-border px-2.5">{header}</div>
-          <div className="flex min-h-0 flex-1">
-            <div className="flex min-w-0 flex-1 flex-col">
+          <div ref={columns.ref} style={columns.style} className={`min-h-0 flex-1 grid-rows-1 ${columns.className}`}>
+            <div className="flex min-h-0 flex-col">
               <div data-focus-frame className="flex min-h-0 flex-1 flex-col">
                 {details}
               </div>
               {commentsInSide ? null : composer}
             </div>
-            <div className="flex w-[64%] max-w-[max(50%,calc(100%_-_15rem))] shrink-0 flex-col border-l border-border bg-card text-[13px]">
+            {columns.divider}
+            <div className="flex min-h-0 flex-col bg-card text-[13px]">
               <div data-focus-frame className="flex min-h-0 flex-1 flex-col">
                 <div
                   data-focus-pane="work-item-side"

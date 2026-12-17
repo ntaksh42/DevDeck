@@ -83,7 +83,7 @@ export function InboxPreview({
   /** Writes Claude's notes for this item now; unset when it cannot be asked. */
   onGenerateInsight?: () => void;
 }) {
-  const columns = usePreviewColumns(!!item && (isThreadItem(item) || isWorkItemItem(item)));
+  const columns = usePreviewColumns("inbox", !!item && (isThreadItem(item) || isWorkItemItem(item)));
   if (!item) {
     return (
       <div ref={previewRef} data-primary-preview="true" tabIndex={-1} className="min-h-0 flex-1 outline-none">
@@ -184,7 +184,7 @@ export function InboxPreview({
         ) : null}
       </div>
 
-      <div ref={columns.ref} className={`grow ${columns.className}`}>
+      <div ref={columns.ref} style={columns.style} className={`grow ${columns.className}`}>
         <div className={columns.split ? "pr-3" : undefined}>
           {columns.split && (item.insight || onGenerateInsight) ? (
             <h3 className="my-1 border-b border-l-4 border-border border-l-primary bg-card px-1.5 py-0.5 text-sm font-semibold leading-5">
@@ -194,6 +194,7 @@ export function InboxPreview({
           <InboxInsightPanel itemId={item.id} insight={item.insight} onUseDraft={readOnly ? undefined : onUseDraft} onGenerate={onGenerateInsight} />
           {columns.split ? folded : null}
         </div>
+        {columns.divider}
         <div className={`flex min-w-0 flex-col [&>*]:shrink-0 ${columns.split ? "pl-3 [&>[data-inbox-composer]]:mt-auto" : ""}`}>
           <h3 className="my-1 border-b border-l-4 border-border border-l-primary bg-card px-1.5 py-0.5 text-sm font-semibold leading-5 text-foreground">
             {bandTitle(item)}

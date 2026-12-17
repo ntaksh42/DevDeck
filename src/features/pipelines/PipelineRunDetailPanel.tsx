@@ -61,7 +61,7 @@ function PipelineRunDetail({
   buildId,
 }: PipelineRunDetailPanelProps) {
   const queryClient = useQueryClient();
-  const columns = usePreviewColumns();
+  const columns = usePreviewColumns("pipelines");
   const [selectedLogId, setSelectedLogId] = useState<number | null>(null);
   const [expanded, setExpanded] = useState<Set<string>>(() => new Set());
   const [confirm, setConfirm] = useState<PendingConfirm>(null);
@@ -361,7 +361,7 @@ function PipelineRunDetail({
               />
             ) : null}
 
-            <div ref={columns.ref} className={`flex-1 ${columns.className}`}>
+            <div ref={columns.ref} style={columns.style} className={`flex-1 ${columns.className}`}>
               <div className="min-w-0">
                 <PreviewBand
                   action={
@@ -422,6 +422,7 @@ function PipelineRunDetail({
 
                 {offerStageRetry ? <PipelineStageRetryConfirm retry={stageRetry} /> : null}
               </div>
+              {columns.divider}
               <div className="flex min-w-0 flex-1 flex-col">
                 {/* The log follows the Timeline it belongs to; a failed run opens it on the first failure. */}
                 {selectedLogId == null ? (
