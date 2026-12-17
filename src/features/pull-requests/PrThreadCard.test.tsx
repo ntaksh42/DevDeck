@@ -73,6 +73,11 @@ describe("PrThreadCard focus restoration", () => {
     const label = document.getElementById(editor.getAttribute("aria-describedby")!);
     expect(label?.textContent).toContain("スレッドに返信");
     expect(label?.textContent).toContain("Reviewer");
+    expect(screen.getByRole("button", { name: "Reply" })).toBeTruthy();
+    fireEvent.blur(editor);
+    expect(screen.queryByRole("button", { name: "Reply" })).toBeNull();
+    expect((editor as HTMLTextAreaElement).rows).toBe(1);
+    expect((editor as HTMLTextAreaElement).value).toBe("Draft");
   });
 
   it("returns focus to the preview pane when the reply composer is cancelled", () => {

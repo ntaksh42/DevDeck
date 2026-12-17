@@ -73,6 +73,9 @@ export function CommentComposer({
   // A prefilled draft (e.g. "Use as reply") opens straight away instead of hiding behind the fold.
   const [expanded, setExpanded] = useState(!collapsible || initialValue.trim().length > 0);
   const [submitting, setSubmitting] = useState(false);
+  // PR comment boxes stay one line, draft included, until focused (like the work item composer).
+  const [focused, setFocused] = useState(false);
+  const compact = !!destination && !focused;
   const textareaRef = usePersistedTextareaHeight(
     PULL_REQUEST_COMMENT_HEIGHT_STORAGE_KEY,
   );
@@ -270,13 +273,16 @@ export function CommentComposer({
 
   return (
     <div
+      className={compact ? "flex min-w-0 items-center gap-1.5" : undefined}
+      onFocus={() => setFocused(true)}
       onBlur={(event) => {
-        if (collapsible && !text.trim() && !event.currentTarget.contains(event.relatedTarget as Node | null)) {
-          setExpanded(false);
-        }
+        if (event.currentTarget.contains(event.relatedTarget as Node | null)) return;
+        setFocused(false);
+        if (collapsible && !text.trim()) setExpanded(false);
       }}
     >
-      {label && <div className="mb-1">{label}</div>}
+      {label && <div className={compact ? "shrink-0" : "mb-1"}>{label}</div>}
+      <div className="min-w-0 flex-1">
       <CommentField
         textareaRef={textareaRef}
         autoFocus={autoFocus || (collapsible && expanded)}
@@ -295,8 +301,8 @@ export function CommentComposer({
           refreshMention(target.value, target.selectionStart ?? target.value.length);
         }}
         onKeyDown={handleKeyDown}
-        rows={4}
-        className="min-h-24"
+        rows={compact ? 1 : 4}
+        className={compact ? "!h-7 !min-h-0 !resize-none" : "min-h-24"}
         placeholder={placeholder}
         aria-describedby={destination ? destinationId : undefined}
         aria-label={placeholder}
@@ -340,7 +346,9 @@ export function CommentComposer({
         pending={submitting || busy}
         onSubmit={() => void submit()}
         onCancel={onCancel}
+        showActions={!compact}
       />
+      </div>
     </div>
   );
 }
