@@ -35,15 +35,17 @@ export function renderPrSearchCell(key: PrSearchColumnKey, pr: PullRequestSummar
       return (
         <div className="flex min-w-0 items-center gap-1.5">
           <AgentResultMark target="pull-request" itemId={pr.pullRequestId} />
-          {pr.isDraft ? (
-            <span className="inline-flex shrink-0 items-center rounded border border-input bg-muted px-1.5 py-0.5 text-2xs text-muted-foreground">
-              Draft
-            </span>
-          ) : null}
           <span className="truncate font-medium text-foreground" title={pr.title}>
             {pr.title}
           </span>
-          <AgentNotesBadge target="pull-request" itemId={pr.pullRequestId} />
+          <span className="ml-auto flex shrink-0 items-center gap-1">
+            {pr.isDraft ? (
+              <span className="inline-flex items-center rounded border border-input bg-muted px-1.5 py-0.5 text-2xs text-muted-foreground">
+                Draft
+              </span>
+            ) : null}
+            <AgentNotesBadge target="pull-request" itemId={pr.pullRequestId} />
+          </span>
         </div>
       );
     case "repository":

@@ -20,6 +20,7 @@ import { LoadingState, ErrorState, PreviewEmptyState } from "@/components/StateD
 import { CommentComposer } from "./CommentComposer";
 import { PrThreadCard } from "./PrThreadCard";
 import { PrPreviewSection } from "./PrPreviewSection";
+import { PrCommentsSection } from "./PrCommentsSection";
 import { PrOverflowMenu } from "./PrOverflowMenu";
 import { VOTE_BADGE_CLASSES, voteTone } from "./voteVisual";
 import { usePrReviewActions } from "./usePrReviewActions";
@@ -408,18 +409,17 @@ export function ReviewTab({
           </div>
           {columns.divider}
           <div className="min-w-0">
-            {/* Comment threads */}
-            <PrPreviewSection
-              title={`Comments (${userThreads.length})`}
-              collapseId="comments"
-              className="px-2"
+            <PrCommentsSection
+              threads={userThreads}
+              reviewers={review.reviewers}
+              prKey={`${pr.organizationId}/${pr.repositoryId}/${pr.pullRequestId}`}
               pinned={
               <div data-pr-comment-composer="true" className="py-1.5">
                 <CommentComposer
                   collapsible
                   destination={{ scope: "PR全体にコメント", detail: `#${pr.pullRequestId}` }}
                   placeholder="Add a comment…"
-                    shortcut="M"
+                  shortcut="M"
                   busy={commentMutation.isPending}
                   mentionSearch={mentionSearch}
                   imageTarget={imageTarget}
@@ -432,61 +432,54 @@ export function ReviewTab({
                 />
               </div>
               }
-            >
-              <div className="flex flex-col gap-2 pb-2">
-                {userThreads.length === 0 ? (
-                  <p className="text-xs text-muted-foreground">No comments yet.</p>
-                ) : (
-                  userThreads.map((thread) => (
-                    <PrThreadCard
-                      key={thread.id}
-                      thread={thread}
-                      busy={commentMutation.isPending || statusMutation.isPending}
-                      mentionSearch={mentionSearch}
-                      imageTarget={imageTarget}
-                      resolveImageSource={resolvePreviewImage}
-                      baseUrl={pr.webUrl}
-                      organizationId={pr.organizationId}
-                      codeContext={{
-                        organizationId: pr.organizationId,
-                        projectId: pr.projectId,
-                        repositoryId: pr.repositoryId,
-                        pullRequestId: pr.pullRequestId,
-                      }}
-                      onReply={(content) =>
-                        commentMutation.mutateAsync({
-                          ...prLocator(pr),
-                          threadId: thread.id,
-                          content,
-                        }).then(() => undefined)
-                      }
-                      onToggleStatus={() => {
-                        statusMutation.mutate({
-                          ...prLocator(pr),
-                          threadId: thread.id,
-                          status: thread.isResolved ? "active" : "closed",
-                        });
-                      }}
-                      onEditComment={(commentId, content) =>
-                        editMutation.mutateAsync({
-                          ...prLocator(pr),
-                          threadId: thread.id,
-                          commentId,
-                          content,
-                        }).then(() => undefined)
-                      }
-                      onDeleteComment={(commentId) =>
-                        deleteMutation.mutateAsync({
-                          ...prLocator(pr),
-                          threadId: thread.id,
-                          commentId,
-                        })
-                      }
-                    />
-                  ))
-                )}
-              </div>
-            </PrPreviewSection>
+              renderThread={(thread) => (
+              <PrThreadCard
+                key={thread.id}
+                thread={thread}
+                busy={commentMutation.isPending || statusMutation.isPending}
+                mentionSearch={mentionSearch}
+                imageTarget={imageTarget}
+                resolveImageSource={resolvePreviewImage}
+                baseUrl={pr.webUrl}
+                organizationId={pr.organizationId}
+                codeContext={{
+                  organizationId: pr.organizationId,
+                  projectId: pr.projectId,
+                  repositoryId: pr.repositoryId,
+                  pullRequestId: pr.pullRequestId,
+                }}
+                onReply={(content) =>
+                  commentMutation.mutateAsync({
+                    ...prLocator(pr),
+                    threadId: thread.id,
+                    content,
+                  }).then(() => undefined)
+                }
+                onToggleStatus={() => {
+                  statusMutation.mutate({
+                    ...prLocator(pr),
+                    threadId: thread.id,
+                    status: thread.isResolved ? "active" : "closed",
+                  });
+                }}
+                onEditComment={(commentId, content) =>
+                  editMutation.mutateAsync({
+                    ...prLocator(pr),
+                    threadId: thread.id,
+                    commentId,
+                    content,
+                  }).then(() => undefined)
+                }
+                onDeleteComment={(commentId) =>
+                  deleteMutation.mutateAsync({
+                    ...prLocator(pr),
+                    threadId: thread.id,
+                    commentId,
+                  })
+                }
+              />
+              )}
+            />
           </div>
         </div>
       </div>

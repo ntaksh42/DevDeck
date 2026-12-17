@@ -53,28 +53,30 @@ export function renderCell(key: SortKey, pr: MyCreatedPullRequestSummary): React
               <CircleDashed className="h-3.5 w-3.5" aria-hidden="true" />
             </span>
           ) : null}
-          {pr.readyToMerge && !pr.isDraft && (
-            <span className="shrink-0 rounded border border-success/30 bg-success/10 px-1.5 py-0.5 text-2xs font-medium text-success">
-              Ready to merge
-            </span>
-          )}
-          {pr.isDraft && (
-            <span className="inline-flex shrink-0 items-center rounded border border-input bg-muted px-1.5 py-0.5 text-2xs text-muted-foreground">
-              Draft
-            </span>
-          )}
           <span className="truncate font-medium text-foreground" title={pr.title}>
             {pr.title}
           </span>
-          {pr.mergeStatus === "conflicts" ? (
-            <span
-              className="inline-flex shrink-0 items-center rounded border border-destructive/30 bg-destructive/10 px-1.5 py-0.5 text-2xs font-medium text-destructive"
-              title="This pull request has merge conflicts"
-            >
-              Conflicts
-            </span>
-          ) : null}
-          <AgentNotesBadge target="pull-request" itemId={pr.pullRequestId} />
+          <span className="ml-auto flex shrink-0 items-center gap-1">
+            {pr.readyToMerge && !pr.isDraft && (
+              <span className="rounded border border-success/30 bg-success/10 px-1.5 py-0.5 text-2xs font-medium text-success">
+                Ready to merge
+              </span>
+            )}
+            {pr.isDraft && (
+              <span className="inline-flex items-center rounded border border-input bg-muted px-1.5 py-0.5 text-2xs text-muted-foreground">
+                Draft
+              </span>
+            )}
+            {pr.mergeStatus === "conflicts" ? (
+              <span
+                className="inline-flex items-center rounded border border-destructive/30 bg-destructive/10 px-1.5 py-0.5 text-2xs font-medium text-destructive"
+                title="This pull request has merge conflicts"
+              >
+                Conflicts
+              </span>
+            ) : null}
+            <AgentNotesBadge target="pull-request" itemId={pr.pullRequestId} />
+          </span>
         </div>
       );
     case "creationDate":

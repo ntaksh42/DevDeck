@@ -14,6 +14,7 @@ import {
 import { dispatchWorkItemCommand, gotoViewMapFromKeybindings } from "./appHelpers";
 import { GOTO_CHAIN_TIMEOUT_MS } from "./types";
 import { toggleAgentPanel } from "@/components/agent/agentSubject";
+import { focusPrCommentFilter } from "@/features/pull-requests/PrCommentFilter";
 import { resetUiScale, stepUiScale } from "@/lib/uiScale";
 import { bindFramePaneFocus, handlePaneCycleKey } from "@/lib/paneFocus";
 import type { View } from "./types";
@@ -237,6 +238,15 @@ export function useKeyboardShortcuts({
       )) {
         event.preventDefault();
         focusPullRequestCommentInput();
+        return;
+      }
+
+      if (
+        prCommentKeys && event.key.toLowerCase() === "f" &&
+        !event.shiftKey && !event.ctrlKey && !event.metaKey && !event.altKey &&
+        focusPrCommentFilter()
+      ) {
+        event.preventDefault();
         return;
       }
 

@@ -100,6 +100,44 @@ test("clicking the disabled Comment button keeps an empty box open", async ({ pa
   await expect(review.getByRole("button", { name: "Comment", exact: true })).toBeVisible();
 });
 
+test("F reaches the comment filter and status narrows the threads", async ({ page }) => {
+  await page.goto("/?scenario=rich-text");
+  const review = page.locator('[data-focus-pane="review"]:visible').first();
+  await review.getByRole("button", { name: "Add a comment…" }).waitFor();
+  const heading = review.getByRole("button", { name: /^Comments \(/ });
+  await expect(heading).toHaveText("Comments (2)");
+  await page.getByRole("grid", { name: "My review pull requests" }).focus();
+  await page.keyboard.press("f");
+  const toolbar = review.getByRole("toolbar", { name: /Filter comments/ });
+  await expect(toolbar.getByRole("button", { name: /すべて/ })).toBeFocused();
+  await page.keyboard.press("ArrowRight");
+  await page.keyboard.press("ArrowLeft");
+  await page.keyboard.press("ArrowLeft");
+  await expect(toolbar.getByRole("button", { name: /解決済み/ })).toBeFocused();
+  await toolbar.getByRole("combobox", { name: "投稿者" }).focus();
+  await page.keyboard.press("ArrowLeft");
+  await expect(toolbar.getByRole("button", { name: "自分が関係" })).toBeFocused();
+  await toolbar.getByRole("button", { name: /解決済み/ }).focus();
+  await page.keyboard.press("Enter");
+  await expect(heading).toHaveText("Comments (1/2)");
+  await expect(review.locator('[data-thread-reply="true"]')).toHaveCount(0);
+  await page.keyboard.press("Escape");
+  await expect(review.locator('[data-primary-preview="true"]')).toBeFocused();
+  await toolbar.getByRole("button", { name: /すべて/ }).click();
+  await expect(heading).toHaveText("Comments (2)");
+});
+
+test("My Vote is a text-width label and title labels sit on the right", async ({ page }) => {
+  await page.goto("/?scenario=rich-text");
+  const grid = page.getByRole("grid", { name: "My review pull requests" });
+  const row = grid.getByRole("row").filter({ hasText: "#101" }).first();
+  const vote = row.getByTitle("No Vote", { exact: true });
+  await expect(vote).toHaveText("No vote");
+  const conflicts = row.getByText("Conflicts", { exact: true });
+  const title = row.getByTitle(/Add rate limiting/);
+  expect((await conflicts.boundingBox())!.x).toBeGreaterThan((await title.boundingBox())!.x);
+});
+
 test("filter fields and values stay editable as one query", async ({ page }) => {
   await page.goto("/?scenario=rich-text");
   await page.getByRole("grid", { name: "My review pull requests" }).waitFor();
