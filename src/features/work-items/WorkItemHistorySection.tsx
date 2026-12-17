@@ -66,15 +66,15 @@ export function WorkItemHistorySection({ preview }: { preview: WorkItemPreview }
             {updates.map((update) => (
               <article
                 key={update.id}
-                className="min-w-0 rounded border border-border bg-card px-1.5 py-1"
+                className="min-w-0 border-l-2 border-primary/30 pl-2 py-0.5"
               >
                 <div className="flex min-w-0 items-baseline gap-1.5 text-2xs">
-                  <span className="min-w-0 truncate font-semibold">
+                  <span className="min-w-0 truncate font-semibold text-link">
                     {update.revisedBy ?? "Unknown"}
                   </span>
                   {update.revisedDate ? (
                     <span
-                      className="shrink-0 text-muted-foreground"
+                      className="order-first shrink-0 text-muted-foreground tabular-nums"
                       title={formatDate(update.revisedDate)}
                     >
                       {formatRelativeDate(update.revisedDate)}
@@ -85,21 +85,21 @@ export function WorkItemHistorySection({ preview }: { preview: WorkItemPreview }
                   {update.changes.map((change) => (
                     <li
                       key={change.referenceName}
-                      className="flex min-w-0 flex-wrap items-baseline gap-1 text-2xs leading-4"
+                      className="grid min-w-0 grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto_minmax(0,1fr)] items-baseline gap-1 text-2xs leading-4"
                       title={change.referenceName}
                     >
-                      <span className="text-muted-foreground">
+                      <span className="text-muted-foreground [overflow-wrap:anywhere]">
                         {workItemFieldLabel(change.referenceName)}:
                       </span>
                       {change.oldValue ? (
                         <>
-                          <span className="truncate text-muted-foreground line-through">
+                          <span title={change.oldValue} className="truncate text-muted-foreground line-through">
                             {change.oldValue}
                           </span>
                           <span aria-hidden="true" className="text-muted-foreground">→</span>
                         </>
                       ) : null}
-                      <span className="truncate font-medium">{change.newValue ?? "(cleared)"}</span>
+                      <span title={change.newValue ?? undefined} className="col-start-4 truncate font-medium">{change.newValue ?? "(cleared)"}</span>
                     </li>
                   ))}
                 </ul>

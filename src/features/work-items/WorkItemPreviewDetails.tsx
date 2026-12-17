@@ -68,6 +68,7 @@ export function WorkItemPreviewDetails({
   resolveImageSource,
   selectedFieldKeys,
   stateControl,
+  pendingComparison,
   statusChip,
   tagsPending,
   onTagsChange,
@@ -103,6 +104,7 @@ export function WorkItemPreviewDetails({
   resolveImageSource: (url: string) => Promise<string | null>;
   selectedFieldKeys: PreviewFieldKey[];
   stateControl: ReactNode;
+  pendingComparison?: ReactNode;
   statusChip?: ReactNode;
   tagsPending: boolean;
   onTagsChange: (tags: string[]) => void;
@@ -423,6 +425,7 @@ export function WorkItemPreviewDetails({
     >
       {sideBySide ? null : <div className="border-b border-border">{header}</div>}
 
+      {pendingComparison}
       {sections.renderColumn(mainColumn, renderSection)}
       {sections.appendIndicator(mainColumn)}
       {lightboxSrc ? (

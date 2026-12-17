@@ -2,13 +2,13 @@ import { useEffect, useLayoutEffect, useRef, useState, type ReactNode, type RefO
 import { Search, X } from 'lucide-react';
 import { isImeComposing } from '@/lib/utils';
 
-export type DockFilterChip = { label: string; onClear: () => void; onEdit?: () => void };
+export type DockFilterChip = { label: string; content?: ReactNode; onClear: () => void; onEdit?: () => void };
 
-function FilterChip({ label, onEdit, onClear }: DockFilterChip) {
+function FilterChip({ label, content, onEdit, onClear }: DockFilterChip) {
   return (
     <span className="inline-flex h-4 max-w-[12rem] items-center rounded-full bg-primary/10 text-2xs text-link">
-      <button type="button" onClick={onEdit} disabled={!onEdit} className="truncate pl-2 pr-1 disabled:cursor-default">
-        {label}
+      <button type="button" onClick={onEdit} aria-label={content ? label : undefined} title={content ? label : undefined} disabled={!onEdit} className="truncate pl-2 pr-1 disabled:cursor-default">
+        {content ?? label}
       </button>
       <button type="button" onClick={onClear} aria-label={`Clear ${label}`} className="pr-1.5 hover:text-foreground">
         <X className="h-3 w-3" aria-hidden="true" />

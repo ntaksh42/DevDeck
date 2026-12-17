@@ -280,9 +280,13 @@ export function ClassificationPicker({
   // trigger shows the full classification path compactly; keep the complete
   // backslash path as the title for disambiguation.
   const segments = current?.split("\\").filter(Boolean) ?? [];
-  const display = segments.length
-    ? (segments.length > 1 ? segments.slice(1) : segments).join(" › ")
-    : null;
+  const ancestors = segments.slice(1, -1);
+  const display = segments.length ? (
+    <>
+      {ancestors.length > 0 && <span className="font-normal text-muted-foreground">{ancestors.join(" › ")} › </span>}
+      <span className="text-link">{segments[segments.length - 1]}</span>
+    </>
+  ) : null;
   const selectedIndex = options.findIndex((option) => option.path === current);
   const autoFocusIndex = selectedIndex >= 0 ? selectedIndex : 0;
 

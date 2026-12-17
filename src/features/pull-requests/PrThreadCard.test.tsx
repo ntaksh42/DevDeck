@@ -65,6 +65,16 @@ function renderInPreview() {
 describe("PrThreadCard focus restoration", () => {
   afterEach(cleanup);
 
+  it("keeps the thread author as the destination when there is no file", () => {
+    renderInPreview();
+    fireEvent.click(screen.getByRole("button", { name: "Reply" }));
+    const editor = screen.getByRole("textbox");
+    fireEvent.change(editor, { target: { value: "Draft" } });
+    const label = document.getElementById(editor.getAttribute("aria-describedby")!);
+    expect(label?.textContent).toContain("スレッドに返信");
+    expect(label?.textContent).toContain("Reviewer");
+  });
+
   it("returns focus to the preview pane when the reply composer is cancelled", () => {
     const preview = renderInPreview();
     // The Reply link expands into the composer.

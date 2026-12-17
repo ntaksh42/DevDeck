@@ -62,6 +62,16 @@ describe("WorkItemGridRow", () => {
     expect(screen.getByRole("img", { name: "関連PRあり (Draft)" })).toBeTruthy();
   });
 
+  it("draws a branch only on indented titles and caps deep paths", () => {
+    const { container, unmount } = renderRow({ depth: 15 });
+    const cell = container.querySelector<HTMLElement>('[style*="padding-left"]')!;
+    expect(cell.style.paddingLeft).toBe("112px");
+    expect(cell.querySelector('[aria-hidden="true"].border-l')).toBeTruthy();
+    unmount();
+    const root = renderRow({ depth: 0 });
+    expect(root.container.querySelector('[aria-hidden="true"].border-l')).toBeNull();
+  });
+
   it("renders the state column as a colored pill", () => {
     const { container } = renderRow({ state: "Resolved" }, ["state"]);
 

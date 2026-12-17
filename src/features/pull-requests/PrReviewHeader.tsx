@@ -283,9 +283,11 @@ export function PrReviewHeader({
           </div>
         ) : null}
         <div className="flex min-w-0 flex-wrap items-baseline gap-x-2 gap-y-0.5">
-          <p className="min-w-0 break-all font-mono text-xs text-foreground" title={branchTitle}>
-            {branchLabel}
-          </p>
+          {sourceRef && (
+            <p className="min-w-0 break-all font-mono text-xs text-foreground" title={branchTitle}>
+              {shortRef(sourceRef)}
+            </p>
+          )}
           <p className="min-w-0 break-words text-xs text-muted-foreground">
             <span className="font-mono font-semibold text-foreground">
               #{selectedPr.pullRequestId}
@@ -294,6 +296,9 @@ export function PrReviewHeader({
             {createdBy ?? "Unknown"}
             {creationDate ? ` · opened ${formatRelativeDate(creationDate)}` : ""}
           </p>
+          <span className="ml-auto min-w-0 break-all rounded bg-primary/10 px-1.5 font-mono text-xs font-semibold text-link" title={branchTitle}>
+            → {shortRef(targetRef)}
+          </span>
         </div>
         {reviewers.length > 0 || onAddReviewer ? (
           <div className="grid min-w-0 grid-cols-[4rem_minmax(0,1fr)] items-baseline gap-1">
@@ -303,9 +308,10 @@ export function PrReviewHeader({
               {reviewers.map((reviewer) => (
                 <span
                   key={reviewer.id ?? `${reviewer.displayName}-${reviewer.isMe}`}
-                  className="group/rev inline-flex max-w-full flex-wrap items-center gap-1 rounded border border-border bg-muted px-1.5 py-0.5 text-2xs text-foreground [overflow-wrap:anywhere]"
+                  className="group/rev relative inline-flex max-w-full flex-wrap items-center gap-1 rounded border border-border bg-muted px-1.5 py-0.5 text-2xs text-foreground [overflow-wrap:anywhere]"
                   title={`${reviewer.voteLabel}${reviewer.isRequired ? " (Required)" : ""}`}
                 >
+                  <span aria-hidden="true" className={`absolute inset-x-0 top-0 h-0.5 rounded-t ${VOTE_DOT_CLASSES[voteTone(reviewer.vote)]}`} />
                   {reviewer.displayName}
                   {reviewer.isMe ? " (you)" : ""}
                   <span

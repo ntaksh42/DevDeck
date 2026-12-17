@@ -1,4 +1,4 @@
-import { type KeyboardEvent as ReactKeyboardEvent, useEffect, useState } from "react";
+import { type KeyboardEvent as ReactKeyboardEvent, useEffect, useId, useState } from "react";
 import type { CommentImageTarget } from "@/lib/commands/commentImages";
 import { CommentField } from "@/components/CommentField";
 import { FloatingOverlay } from "@/components/FloatingOverlay";
@@ -29,6 +29,8 @@ const NO_MENTIONS: SelectedMention[] = [];
  */
 export function CommentComposer({
   placeholder,
+  destination,
+  shortcut,
   submitLabel = "Comment",
   initialValue = "",
   initialMentions = NO_MENTIONS,
@@ -45,7 +47,9 @@ export function CommentComposer({
   imageTarget,
 }: {
   placeholder: string;
+  destination?: { scope: "スレッドに返信" | "PR全体にコメント"; detail: string };
   imageTarget?: CommentImageTarget;
+  shortcut?: string;
   submitLabel?: string;
   initialValue?: string;
   /** Mentions already present in `initialValue` (e.g. a reply addressed to someone). */
@@ -235,15 +239,31 @@ export function CommentComposer({
     }
   }
 
+  const destinationId = useId();
+  const label = destination && (
+    <span id={destinationId} className="flex min-w-0 items-center gap-1.5 text-2xs font-semibold">
+      <span className={`shrink-0 rounded px-1.5 py-px ${destination.scope === "スレッドに返信"
+        ? "bg-info/10 text-info"
+        : "bg-primary/10 text-link"}`}>
+        {destination.scope}
+      </span>
+      <span className="min-w-0 break-all text-foreground">{destination.detail}</span>
+    </span>
+  );
+
   if (!expanded) {
     return (
       <button
         type="button"
         onClick={() => setExpanded(true)}
         title={placeholder}
+        aria-label={placeholder}
+        aria-describedby={destination ? destinationId : undefined}
         className="flex h-7 w-full min-w-0 items-center rounded border border-input bg-background px-2 text-left text-xs text-muted-foreground hover:border-ring focus:outline-none focus:ring-2 focus:ring-ring"
       >
-        <span className="min-w-0 truncate">{placeholder}</span>
+        {label}
+        <span className="min-w-0 truncate pl-1.5">{placeholder}</span>
+        {shortcut && <kbd aria-hidden="true" className="ml-auto pl-2 font-mono text-2xs">{shortcut}</kbd>}
       </button>
     );
   }
@@ -256,6 +276,7 @@ export function CommentComposer({
         }
       }}
     >
+      {label && <div className="mb-1">{label}</div>}
       <CommentField
         textareaRef={textareaRef}
         autoFocus={autoFocus || (collapsible && expanded)}
@@ -277,6 +298,7 @@ export function CommentComposer({
         rows={4}
         className="min-h-24"
         placeholder={placeholder}
+        aria-describedby={destination ? destinationId : undefined}
         aria-label={placeholder}
         hint={`Ctrl+Enter to ${submitLabel === "Save" ? "save" : "post"}${altSubmitHint ? ` · ${altSubmitHint}` : ""} · Esc to cancel`}
         overlay={

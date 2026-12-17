@@ -147,6 +147,17 @@ export function focusPullRequestCommentInput(): boolean {
   return true;
 }
 
+/** Focuses the next thread's reply box in the PR preview, wrapping around. */
+export function focusNextPullRequestThreadReply(): boolean {
+  const boxes = [...document.querySelectorAll<HTMLElement>("[data-thread-reply='true']")]
+    .filter((box) => box.getClientRects().length > 0);
+  if (!boxes.length) return false;
+  const next = boxes[(boxes.indexOf(document.activeElement as HTMLElement) + 1) % boxes.length];
+  next.focus();
+  next.scrollIntoView?.({ block: "nearest" });
+  return true;
+}
+
 export function focusPrimaryGrid(
   grid = document.querySelector<HTMLElement>("[data-primary-grid='true']"),
 ): boolean {

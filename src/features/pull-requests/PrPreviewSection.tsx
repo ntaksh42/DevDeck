@@ -35,6 +35,7 @@ export function PrPreviewSection({
   collapseId,
   defaultCollapsed = false,
   headerAction,
+  pinned,
   title,
 }: {
   children: ReactNode;
@@ -42,6 +43,7 @@ export function PrPreviewSection({
   collapseId?: string;
   defaultCollapsed?: boolean;
   headerAction?: ReactNode;
+  pinned?: ReactNode;
   title: string;
 }) {
   const [collapsed, setCollapsed] = useState(() => {
@@ -109,6 +111,7 @@ export function PrPreviewSection({
           {headerAction ? <div className="shrink-0 pr-1">{headerAction}</div> : null}
         </div>
       </div>
+      {pinned}
       {collapsed ? null : children}
     </section>
   );

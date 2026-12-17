@@ -413,6 +413,25 @@ export function ReviewTab({
               title={`Comments (${userThreads.length})`}
               collapseId="comments"
               className="px-2"
+              pinned={
+              <div data-pr-comment-composer="true" className="py-1.5">
+                <CommentComposer
+                  collapsible
+                  destination={{ scope: "PR全体にコメント", detail: `#${pr.pullRequestId}` }}
+                  placeholder="Add a comment…"
+                    shortcut="M"
+                  busy={commentMutation.isPending}
+                  mentionSearch={mentionSearch}
+                  imageTarget={imageTarget}
+                  onSubmit={(content) =>
+                    commentMutation.mutateAsync({ ...prLocator(pr), content }).then(() => undefined)
+                  }
+                  onSubmitted={() => {
+                    focusPrimaryPreview();
+                  }}
+                />
+              </div>
+              }
             >
               <div className="flex flex-col gap-2 pb-2">
                 {userThreads.length === 0 ? (
@@ -472,22 +491,6 @@ export function ReviewTab({
         </div>
       </div>
 
-      {/* New comment */}
-      <div data-pr-comment-composer="true" className="shrink-0 border-t border-border p-2">
-        <CommentComposer
-          collapsible
-          placeholder="Add a comment…"
-          busy={commentMutation.isPending}
-          mentionSearch={mentionSearch}
-          imageTarget={imageTarget}
-          onSubmit={(content) =>
-            commentMutation.mutateAsync({ ...prLocator(pr), content }).then(() => undefined)
-          }
-          onSubmitted={() => {
-            focusPrimaryPreview();
-          }}
-        />
-      </div>
     </div>
   );
 }

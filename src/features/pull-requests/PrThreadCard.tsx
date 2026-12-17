@@ -274,8 +274,6 @@ export function PrThreadCard({
   );
   const [replying, setReplying] = useState(false);
   const [editingId, setEditingId] = useState<number | null>(null);
-  // Resolved threads start folded to one line so open discussions stand out;
-  // also follow external status changes after background sync.
   const [collapsed, setCollapsed] = useState(thread.isResolved);
   useEffect(() => {
     setCollapsed(thread.isResolved);
@@ -287,8 +285,8 @@ export function PrThreadCard({
   const filePath = showFilePath && thread.filePath ? thread.filePath : null;
   const threadLine = thread.rightLine ?? thread.leftLine;
   const onNewSide = thread.rightLine != null;
-  // Without a file path the first comment's author line doubles as the
-  // thread's header row, instead of a row holding only the controls.
+  const replyTarget = thread.filePath ? `${thread.filePath.split("/").pop()}${threadLine != null ? ":" + threadLine : ""}`
+    : firstComment?.author ?? `Thread #${thread.id}`;
   const firstAuthorInHeader = !filePath && !collapsed;
 
   function commentHeader(comment: PrThread["comments"][number], inThreadHeader = false) {
@@ -440,7 +438,7 @@ export function PrThreadCard({
                   <div className="pl-[26px]">
                     <MarkdownView
                       text={comment.content ?? ""}
-                      className="rounded bg-blue-50 px-2 py-px text-sm text-blue-950 dark:bg-blue-950/60 dark:text-blue-100"
+                      className="rounded bg-blue-50 px-2 py-px text-sm text-blue-950 dark:bg-blue-950/60 dark:text-blue-100 [&_blockquote]:rounded-r [&_blockquote]:border-primary/50 [&_blockquote]:bg-primary/[0.07] [&_blockquote]:py-1 [&_blockquote]:pr-2"
                       resolveImageSource={resolveImageSource}
                       baseUrl={baseUrl}
                       mentionDisplayNames={mentionDisplayNames}
@@ -453,6 +451,7 @@ export function PrThreadCard({
           <div className="mt-1" data-thread-reply-area="true">
             {replying ? (
               <CommentComposer
+                destination={{ scope: "スレッドに返信", detail: replyTarget }}
                 placeholder="Reply…"
                 submitLabel="Reply"
                 autoFocus
@@ -470,15 +469,16 @@ export function PrThreadCard({
                 }}
               />
             ) : (
-              <div className="flex items-center gap-3 pl-[26px]">
+              <div className="flex items-center gap-3">
                 {showReply ? (
                   <button
                     type="button"
                     data-thread-reply="true"
                     onClick={() => setReplying(true)}
-                    className="rounded text-xs font-medium text-primary hover:underline focus:outline-none focus:ring-2 focus:ring-ring"
+                    aria-label="Reply"
+                    className="flex h-7 min-w-0 flex-1 items-center rounded border border-input bg-background px-2 text-left text-xs text-muted-foreground hover:border-ring focus:outline-none focus:ring-2 focus:ring-ring"
                   >
-                    Reply
+                    <span className="truncate">スレッドに返信…</span><kbd aria-hidden="true" className="ml-auto pl-2 font-mono text-2xs">Shift+M</kbd>
                   </button>
                 ) : null}
                 <button

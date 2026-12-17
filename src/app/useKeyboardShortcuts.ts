@@ -5,6 +5,7 @@ import {
   isImeComposing,
   focusWorkItemCommentInput,
   focusPullRequestCommentInput,
+  focusNextPullRequestThreadReply,
   focusFilterInput,
   focusPrimaryGrid,
   focusPrimaryPreview,
@@ -227,12 +228,24 @@ export function useKeyboardShortcuts({
         return;
       }
 
-      if (!inEditableTarget && activeView === "myReviews" && (
+      const prCommentKeys = !inEditableTarget &&
+        (activeView === "myReviews" || activeView === "myPullRequests" || activeView === "pullRequestSearch") &&
+        !document.querySelector('[aria-modal="true"]');
+      if (prCommentKeys && (
         matchesCombo(keybindings.focusComment, event) ||
         (event.key.toLowerCase() === "m" && !event.ctrlKey && !event.metaKey && !event.altKey && !event.shiftKey)
       )) {
         event.preventDefault();
         focusPullRequestCommentInput();
+        return;
+      }
+
+      if (
+        prCommentKeys && event.shiftKey &&
+        event.key.toLowerCase() === "m" && !event.ctrlKey && !event.metaKey && !event.altKey &&
+        focusNextPullRequestThreadReply()
+      ) {
+        event.preventDefault();
         return;
       }
 
