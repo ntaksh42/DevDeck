@@ -45,6 +45,8 @@ export type PrCodeSnippetProps = {
   line: number | null;
   /** The new (target) side; false for a removed line on the old side. */
   onNewSide: boolean;
+  /** Off when the owner already shows the path and line (thread cards). */
+  showHeader?: boolean;
 };
 
 /**
@@ -60,6 +62,7 @@ export function PrCodeSnippet({
   filePath,
   line,
   onNewSide,
+  showHeader = true,
 }: PrCodeSnippetProps) {
   const locator: PrLocatorInput = {
     organizationId: organizationId ?? undefined,
@@ -155,7 +158,7 @@ export function PrCodeSnippet({
 
   return (
     <div data-pr-code="true" className="rounded border border-border bg-muted/40">
-      {header}
+      {showHeader ? header : null}
       {body}
     </div>
   );

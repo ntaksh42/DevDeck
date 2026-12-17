@@ -1,6 +1,8 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import type { MentionSearch } from "./prMentionSearch";
-import { Check, ChevronDown, ChevronRight } from "lucide-react";
+import { Check, ChevronDown, ChevronRight, ExternalLink, FileCode } from "lucide-react";
+import { openExternalUrl } from "@/lib/openExternal";
+import { ThreadStatusDropdown } from "./PrThreadStatusDropdown";
 import { type PrThread } from "@/lib/azdoCommands";
 import { focusPrimaryPreview, formatDate, formatRelativeDate } from "@/lib/utils";
 import { ConfirmDialog, useConfirm } from "@/components/ConfirmDialog";
@@ -52,179 +54,17 @@ export function CommentAvatar({ name }: { name: string | null | undefined }) {
   );
 }
 
-/**
- * Active/Resolved status dropdown (Azure DevOps "Active ▾" style). Only two
- * options exist because `setPullRequestThreadStatus` only accepts
- * "active" | "closed" — do not add more statuses here without backend support.
- * Keyboard: opens focused on the first option, arrows move, Enter/Space
- * activate the focused option (native button behavior), Escape closes and
- * returns focus to the trigger.
- */
-function ThreadStatusDropdown({
-  resolved,
-  busy,
-  onSetResolved,
-}: {
-  resolved: boolean;
-  busy: boolean;
-  onSetResolved: () => void;
-}) {
-  const [open, setOpen] = useState(false);
-  const triggerRef = useRef<HTMLButtonElement>(null);
-
-  function close() {
-    setOpen(false);
-    triggerRef.current?.focus();
+/** Azure DevOps opens the PR with this thread scrolled into view and highlighted. */
+export function threadWebUrl(baseUrl: string | null | undefined, threadId: number): string | null {
+  if (!baseUrl || !/\/pullrequest\/\d+/.test(baseUrl)) return null;
+  try {
+    const url = new URL(baseUrl);
+    url.searchParams.set("_a", "overview");
+    url.searchParams.set("discussionId", String(threadId));
+    return url.toString();
+  } catch {
+    return null;
   }
-
-  return (
-    <div className="relative shrink-0">
-      <button
-        ref={triggerRef}
-        type="button"
-        aria-haspopup="listbox"
-        aria-expanded={open}
-        disabled={busy}
-        onClick={() => setOpen((value) => !value)}
-        className={`inline-flex shrink-0 items-center gap-0.5 rounded border px-1.5 py-px text-2xs font-medium disabled:opacity-50 ${
-          resolved
-            ? "border-border bg-muted text-muted-foreground"
-            : "border-warning/30 bg-warning/10 text-warning"
-        }`}
-      >
-        {resolved ? "Resolved" : "Active"}
-        <ChevronDown className="h-2.5 w-2.5" aria-hidden="true" />
-      </button>
-      {open ? (
-        <ThreadStatusPopup
-          resolved={resolved}
-          triggerRef={triggerRef}
-          onClose={close}
-          onSelect={(next) => {
-            close();
-            if (next !== resolved) onSetResolved();
-          }}
-        />
-      ) : null}
-    </div>
-  );
-}
-
-function ThreadStatusPopup({
-  resolved,
-  triggerRef,
-  onClose,
-  onSelect,
-}: {
-  resolved: boolean;
-  triggerRef: React.RefObject<HTMLButtonElement | null>;
-  onClose: () => void;
-  onSelect: (resolved: boolean) => void;
-}) {
-  const menuRef = useRef<HTMLDivElement>(null);
-
-  // Focus the first option on open so the whole flow is keyboard-driven.
-  useEffect(() => {
-    menuRef.current?.querySelector<HTMLElement>('[data-status-item="true"]')?.focus();
-  }, []);
-
-  useEffect(() => {
-    function onMouseDown(e: MouseEvent) {
-      const target = e.target as Node;
-      if (menuRef.current?.contains(target)) return;
-      if (triggerRef.current?.contains(target)) return;
-      onClose();
-    }
-    document.addEventListener("mousedown", onMouseDown);
-    return () => document.removeEventListener("mousedown", onMouseDown);
-  }, [onClose, triggerRef]);
-
-  // Capture-phase guard so no keystroke reaches whatever grid sits behind the
-  // popup, matching PrOverflowMenu/SnoozeMenu.
-  useEffect(() => {
-    function onKeyDown(e: KeyboardEvent) {
-      if (e.key === "Escape") {
-        e.preventDefault();
-        e.stopPropagation();
-        onClose();
-        return;
-      }
-      if (menuRef.current?.contains(e.target as Node)) return;
-      if (e.key === "ArrowDown") {
-        e.preventDefault();
-        e.stopPropagation();
-        moveFocus(1);
-      } else if (e.key === "ArrowUp") {
-        e.preventDefault();
-        e.stopPropagation();
-        moveFocus(-1);
-      }
-    }
-    document.addEventListener("keydown", onKeyDown, true);
-    return () => document.removeEventListener("keydown", onKeyDown, true);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [onClose]);
-
-  function moveFocus(delta: number) {
-    const items = Array.from(
-      menuRef.current?.querySelectorAll<HTMLElement>('[data-status-item="true"]') ?? [],
-    );
-    if (items.length === 0) return;
-    const active = document.activeElement as HTMLElement | null;
-    const current = active ? items.indexOf(active) : -1;
-    const next = (current + delta + items.length) % items.length;
-    items[next]?.focus();
-  }
-
-  function handleMenuKeyDown(e: React.KeyboardEvent) {
-    if (e.key === "ArrowDown") {
-      e.preventDefault();
-      e.stopPropagation();
-      moveFocus(1);
-    } else if (e.key === "ArrowUp") {
-      e.preventDefault();
-      e.stopPropagation();
-      moveFocus(-1);
-    } else if (e.key === "Enter" || e.key === " ") {
-      // Let the focused option's own click fire; just keep it off the grid.
-      e.stopPropagation();
-    }
-  }
-
-  const rect = triggerRef.current?.getBoundingClientRect() ?? null;
-  const top = rect ? Math.min(rect.bottom + 2, window.innerHeight - 90) : 40;
-  const left = rect ? Math.min(rect.left, window.innerWidth - 130) : 8;
-
-  return (
-    <div
-      ref={menuRef}
-      role="listbox"
-      aria-label="Thread status"
-      onKeyDown={handleMenuKeyDown}
-      className="fixed z-50 w-28 rounded-md border border-border bg-popover p-1 shadow-lg"
-      style={{ top, left }}
-    >
-      {([false, true] as const).map((isResolved) => {
-        const selected = isResolved === resolved;
-        return (
-          <button
-            key={String(isResolved)}
-            type="button"
-            role="option"
-            aria-selected={selected}
-            data-status-item="true"
-            onClick={() => onSelect(isResolved)}
-            className={`flex w-full items-center justify-between gap-2 rounded px-2 py-1 text-left text-xs hover:bg-secondary focus:outline-none focus:ring-1 focus:ring-ring focus:bg-secondary ${
-              selected ? "font-medium" : ""
-            }`}
-          >
-            {isResolved ? "Resolved" : "Active"}
-            {selected ? <Check className="h-3 w-3" aria-hidden="true" /> : null}
-          </button>
-        );
-      })}
-    </div>
-  );
 }
 
 /**
@@ -288,6 +128,7 @@ export function PrThreadCard({
   const replyTarget = thread.filePath ? `${thread.filePath.split("/").pop()}${threadLine != null ? ":" + threadLine : ""}`
     : firstComment?.author ?? `Thread #${thread.id}`;
   const firstAuthorInHeader = !filePath && !collapsed;
+  const threadUrl = threadWebUrl(baseUrl, thread.id);
 
   function commentHeader(comment: PrThread["comments"][number], inThreadHeader = false) {
     return (
@@ -350,12 +191,20 @@ export function PrThreadCard({
       <div className="group/comment flex min-w-0 items-center gap-1.5 text-xs">
         {filePath ? (
           <span
-            className="min-w-0 shrink truncate font-mono text-2xs text-muted-foreground"
+            className="flex min-w-0 shrink items-center gap-1 font-mono text-2xs"
             title={`${filePath}${threadLine ? `:${threadLine}` : ""}`}
           >
-            {/* Folded to one line, the file name leaves room for the comment. */}
-            {collapsed ? filePath.split("/").pop() : filePath}
-            {threadLine ? `:${threadLine}` : ""}
+            <FileCode className="h-3 w-3 shrink-0 text-muted-foreground" aria-hidden="true" />
+            {/* Folded to one line, only the file name leaves room for the comment. */}
+            {collapsed ? null : (
+              <span className="min-w-0 truncate text-muted-foreground">{filePath.slice(0, filePath.lastIndexOf("/") + 1)}</span>
+            )}
+            <span className="shrink-0 font-semibold text-foreground">{filePath.split("/").pop()}</span>
+            {threadLine ? (
+              <span className="shrink-0 rounded bg-warning/15 px-1 font-semibold text-warning">
+                L{threadLine}{onNewSide ? "" : " (removed)"}
+              </span>
+            ) : null}
           </span>
         ) : null}
         {collapsed ? (
@@ -380,6 +229,17 @@ export function PrThreadCard({
           commentHeader(firstComment, true)
         ) : null}
         <div className="ml-auto flex shrink-0 items-center gap-1">
+          {threadUrl ? (
+            <button
+              type="button"
+              onClick={() => void openExternalUrl(threadUrl).catch(() => undefined)}
+              aria-label="Open thread in Azure DevOps"
+              title="Open thread in Azure DevOps"
+              className="shrink-0 rounded p-0.5 text-muted-foreground hover:bg-secondary hover:text-foreground focus:outline-none focus:ring-1 focus:ring-ring"
+            >
+              <ExternalLink className="h-3 w-3" aria-hidden="true" />
+            </button>
+          ) : null}
           <button
             type="button"
             onClick={() => setCollapsed((value) => !value)}
@@ -402,7 +262,7 @@ export function PrThreadCard({
         <>
           {codeContext && filePath && threadLine != null ? (
             <div className="mt-1">
-              <PrCodeSnippet {...codeContext} filePath={filePath} line={threadLine} onNewSide={onNewSide} />
+              <PrCodeSnippet {...codeContext} filePath={filePath} line={threadLine} onNewSide={onNewSide} showHeader={false} />
             </div>
           ) : null}
           <div className={`space-y-1.5 ${firstAuthorInHeader ? "" : "mt-1"}`}>
@@ -469,7 +329,7 @@ export function PrThreadCard({
                 }}
               />
             ) : (
-              <div className="flex items-center gap-3">
+              <div className="flex items-center gap-1.5">
                 {showReply ? (
                   <button
                     type="button"
@@ -485,8 +345,11 @@ export function PrThreadCard({
                   type="button"
                   disabled={busy}
                   onClick={onToggleStatus}
-                  className="rounded text-xs text-muted-foreground hover:text-foreground hover:underline focus:outline-none focus:ring-2 focus:ring-ring disabled:opacity-50"
+                  className={`inline-flex h-7 shrink-0 items-center gap-1 rounded border px-2 text-xs font-medium focus:outline-none focus:ring-2 focus:ring-ring disabled:opacity-50 ${resolved
+                    ? "border-border bg-background text-muted-foreground hover:text-foreground"
+                    : "border-success/40 bg-success/10 text-success hover:bg-success/20"}`}
                 >
+                  {resolved ? null : <Check className="h-3 w-3" aria-hidden="true" />}
                   {resolved ? "Reactivate" : "Resolve"}
                 </button>
               </div>
