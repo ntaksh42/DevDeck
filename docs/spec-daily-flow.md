@@ -40,11 +40,10 @@ My Reviews (`ReviewPullRequestSummary`) — 先に当たった規則を採用:
 My Pull Requests (`MyCreatedPullRequestSummary`):
 
 1. `isDraft` → `draft`
-2. `readyToMerge` → `readyToMerge`
-3. それ以外 → `waitingReviewers`
-
-(作成 PR の要約には CI/コンフリクトが無いため、判定しない。要約に追加された時点で
- My Reviews と同じ規則を適用する。)
+2. `mergeStatus === "conflicts"` → `conflict`
+3. `ciStatus === "failed"` → `ciFailed`
+4. `readyToMerge` → `readyToMerge`
+5. それ以外 → `waitingReviewers`
 
 ### 1.3 UI
 
@@ -64,8 +63,11 @@ My Pull Requests (`MyCreatedPullRequestSummary`):
   (`src/lib/lastSeen.ts`: `markSeen` / `changedSince` / `fingerprintOf`)。
   - My Reviews の PR の指紋: タイトル・ドラフト・マージ状態・CI 結果・ターゲットブランチ
     (`reviewFingerprint.ts`)。自分の投票は含めない (自分の操作は更新ではないため)。
+  - ソースブランチ先端のコミット (`sourceCommitId`) は指紋と別に保存し、変わったら追加 push とみなす。
+    どちらかが不明なときは変化とみなさない。コミットを記録していない古い保存分には、次の同期で
+    その時点のコミットを補う (一斉に「Updated」が付くのを避けるため)。GitHub 接続では常に不明。
   - 作業項目 (rev) への適用は未実装。
-- 同期後の指紋が保存済みの指紋と異なる行に「Updated」バッジを出す。一度も開いていない項目は対象外。
+- 同期後の指紋かコミットが保存済みのものと異なる行に「Updated」バッジを出す。一度も開いていない項目は対象外。
   「Returned」バッジが出ている行では重ねて出さない。開いた時点で既読になる。
 - 保存は localStorage (`azdodeck:lastSeen:v1`)。上限 2000 件で古い順に捨てる。
   サーバ側の既読情報は使わない (Azure DevOps に公開 API が無いため)。

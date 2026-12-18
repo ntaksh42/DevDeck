@@ -26,6 +26,8 @@ pub struct CachedPr {
     pub target_ref_name: String,
     pub web_url: Option<String>,
     pub is_draft: bool,
+    /// Passed on to group review rows; not stored in `pull_requests`.
+    pub source_commit_id: Option<String>,
 }
 
 /// An active PR with how many reviewers approved it, as My Pull Requests lists it.
@@ -75,6 +77,8 @@ pub struct CachedReviewPr {
     pub ci_context: Option<String>,
     /// How many checks the verdict was aggregated from.
     pub ci_check_count: i64,
+    /// Tip of the source branch; `None` when the sync did not see it.
+    pub source_commit_id: Option<String>,
 }
 
 impl AppDatabase {
@@ -371,8 +375,8 @@ fn upsert_review_pull_requests(conn: &Connection, prs: &[CachedReviewPr]) -> Res
             org_id, project_id, project_name, repository_id, repository_name,
             pull_request_id, title, created_by, creation_date, target_ref_name,
             web_url, my_vote, my_vote_label, my_is_required, is_draft, merge_status,
-            ci_status, ci_context, ci_check_count, ci_status_updated_at
-        ) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17, ?18, ?19, ?20)
+            ci_status, ci_context, ci_check_count, ci_status_updated_at, source_commit_id
+        ) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17, ?18, ?19, ?20, ?21)
         ON CONFLICT(org_id, repository_id, pull_request_id) DO UPDATE SET
             project_id = excluded.project_id,
             project_name = excluded.project_name,
@@ -387,6 +391,7 @@ fn upsert_review_pull_requests(conn: &Connection, prs: &[CachedReviewPr]) -> Res
             my_is_required = excluded.my_is_required,
             is_draft = excluded.is_draft,
             merge_status = excluded.merge_status,
+            source_commit_id = COALESCE(excluded.source_commit_id, source_commit_id),
             -- A NULL verdict means CI was not fetched this pass (beyond the scan
             -- cap or the fetch failed); keep the last known one.
             ci_context = CASE WHEN excluded.ci_status IS NULL THEN ci_context ELSE excluded.ci_context END,
@@ -419,7 +424,8 @@ fn upsert_review_pull_requests(conn: &Connection, prs: &[CachedReviewPr]) -> Res
             pr.ci_status,
             pr.ci_context,
             pr.ci_check_count,
-            ci_updated_at
+            ci_updated_at,
+            pr.source_commit_id
         ])?;
     }
     Ok(())
@@ -431,7 +437,7 @@ fn list_review_pull_requests(conn: &Connection, org_id: &str) -> Result<Vec<Cach
         SELECT org_id, project_id, project_name, repository_id, repository_name,
                pull_request_id, title, created_by, creation_date, target_ref_name,
                web_url, my_vote, my_vote_label, my_is_required, is_draft, merge_status,
-               ci_status, ci_context, ci_check_count
+               ci_status, ci_context, ci_check_count, source_commit_id
         FROM review_pull_requests
         WHERE org_id = ?1
         ORDER BY creation_date DESC
@@ -463,6 +469,7 @@ fn map_cached_pr(row: &rusqlite::Row<'_>) -> rusqlite::Result<CachedPr> {
         target_ref_name: row.get(12)?,
         web_url: row.get(13)?,
         is_draft: row.get(14)?,
+        source_commit_id: None,
     })
 }
 
@@ -487,5 +494,6 @@ fn map_cached_review_pr(row: &rusqlite::Row<'_>) -> rusqlite::Result<CachedRevie
         ci_status: row.get(16)?,
         ci_context: row.get(17)?,
         ci_check_count: row.get(18)?,
+        source_commit_id: row.get(19)?,
     })
 }

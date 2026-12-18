@@ -159,6 +159,7 @@ pub(crate) fn group_review_prs(
                 ci_status: None,
                 ci_context: None,
                 ci_check_count: 0,
+                source_commit_id: pr.source_commit_id.clone(),
             })
         })
         .collect()
@@ -225,6 +226,7 @@ mod tests {
             target_ref_name: "main".into(),
             web_url: None,
             is_draft: false,
+            source_commit_id: None,
         }
     }
 

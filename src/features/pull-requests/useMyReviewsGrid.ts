@@ -27,8 +27,7 @@ import {
 } from '@/lib/columnFilters';
 import { activeArchivedKeys } from '@/lib/triage';
 import { reconcileReturns, recordOwnVote, seedDemoReturn } from './reviewReturnTracking';
-import { changedSince } from '@/lib/lastSeen';
-import { reviewFingerprint } from './reviewFingerprint';
+import { reviewFingerprint, updatedReviewKeys } from './reviewFingerprint';
 import {
   compareReviewPrs,
   DEFAULT_REVIEW_STALE_THRESHOLD_DAYS,
@@ -199,15 +198,11 @@ export function useMyReviewsGrid({
   // PRs whose observable state changed since the user last opened them.
   const [updatedKeys, setUpdatedKeys] = useState<Set<string>>(new Set());
   const fingerprintSignature = useMemo(
-    () => allPrs.map((pr) => `${reviewTriageKey(pr)}:${reviewFingerprint(pr)}`).join('|'),
+    () => allPrs.map((pr) => `${reviewTriageKey(pr)}:${reviewFingerprint(pr)}:${pr.sourceCommitId ?? ''}`).join('|'),
     [allPrs],
   );
   useEffect(() => {
-    setUpdatedKeys(
-      changedSince(
-        allPrs.map((pr) => ({ key: reviewTriageKey(pr), fingerprint: reviewFingerprint(pr) })),
-      ),
-    );
+    setUpdatedKeys(updatedReviewKeys(allPrs));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [fingerprintSignature]);
 

@@ -450,8 +450,8 @@ export function demoReviewPullRequests(): ReviewPullRequestSummary[] {
 
 // Reflects votes cast through submit_pull_request_vote in the demo session.
 function withDemoVotes(prs: ReviewPullRequestSummary[]): ReviewPullRequestSummary[] {
-  if (demoPrVotes.size === 0) return prs;
-  return prs.map((pr) => {
+  return prs.map((summary) => {
+    const pr = { ...summary, sourceCommitId: `demo-commit-${summary.pullRequestId}` };
     const vote = demoPrVotes.get(pr.pullRequestId);
     if (vote == null) return pr;
     return { ...pr, myVote: vote, myVoteLabel: demoVoteLabel(vote) };

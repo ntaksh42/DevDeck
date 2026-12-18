@@ -415,5 +415,16 @@ pub fn migrate(conn: &Connection) -> Result<()> {
     if current < 37 {
         super::inbox_item_identity::migrate_v37(conn)?;
     }
+    if current < 38 {
+        // My Reviews: the source branch tip, so a push marks the row Updated.
+        if table_exists(conn, "review_pull_requests")?
+            && !table_column_exists(conn, "review_pull_requests", "source_commit_id")?
+        {
+            conn.execute_batch(
+                "ALTER TABLE review_pull_requests ADD COLUMN source_commit_id TEXT;",
+            )?;
+        }
+        conn.execute_batch("PRAGMA user_version = 38;")?;
+    }
     Ok(())
 }

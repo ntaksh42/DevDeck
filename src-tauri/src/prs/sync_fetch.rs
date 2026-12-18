@@ -4,10 +4,10 @@ use std::time::Duration;
 use azdo_client::{AdoClient, GitPullRequest, PullRequestStatus, TeamProject};
 use chrono::{DateTime, FixedOffset};
 
+use super::util::pull_request_web_url;
 use super::*;
 use crate::db::{CachedPr, CachedReviewPr, Organization};
 use crate::error::Result;
-use crate::repos::encode_path_segment;
 use crate::shared_cache::{
     self, ActivePrScope, ActivePrSnapshot, SharedPullRequest, SharedReviewer,
 };
@@ -217,13 +217,7 @@ fn map_active_prs(
                 .as_ref()
                 .map(|p| p.name.clone())
                 .unwrap_or_else(|| project.name.clone());
-            let web_url = format!(
-                "{}/{}/_git/{}/pullrequest/{}",
-                org.base_url,
-                encode_path_segment(&project_name),
-                encode_path_segment(&repo.name),
-                pr.pull_request_id
-            );
+            let web_url = pull_request_web_url(org, &project_name, &repo.name, pr.pull_request_id);
             let created_by_id = pr.created_by.as_ref().and_then(|u| u.id.clone());
             Some(CachedPr {
                 org_id: org.id.clone(),
@@ -241,6 +235,7 @@ fn map_active_prs(
                 target_ref_name: short_ref(&pr.target_ref_name),
                 web_url: Some(web_url),
                 is_draft: pr.is_draft.unwrap_or(false),
+                source_commit_id: pr.last_merge_source_commit.map(|c| c.commit_id),
             })
         })
         .collect();
@@ -286,12 +281,11 @@ fn read_active_prs_from_shared_cache(
         .into_iter()
         .filter(|row| row.status == "active")
         .map(|row| {
-            let web_url = format!(
-                "{}/{}/_git/{}/pullrequest/{}",
-                org.base_url,
-                encode_path_segment(&project.name),
-                encode_path_segment(&row.repository_name),
-                row.pull_request_id
+            let web_url = pull_request_web_url(
+                org,
+                &project.name,
+                &row.repository_name,
+                row.pull_request_id,
             );
             CachedPr {
                 org_id: org.id.clone(),
@@ -309,6 +303,8 @@ fn read_active_prs_from_shared_cache(
                 target_ref_name: short_ref(&row.target_ref_name),
                 web_url: Some(web_url),
                 is_draft: row.is_draft,
+                // The shared snapshot does not carry commits.
+                source_commit_id: None,
             }
         })
         .collect();
@@ -442,13 +438,7 @@ pub(crate) fn review_prs_to_cached(
                 .any(|r| r.is_required && r.id.as_ref().is_some_and(|id| group_ids.contains(id)));
         }
 
-        let web_url = format!(
-            "{}/{}/_git/{}/pullrequest/{}",
-            org.base_url,
-            encode_path_segment(&proj_name),
-            encode_path_segment(&repo_name),
-            pr.pull_request_id
-        );
+        let web_url = pull_request_web_url(org, &proj_name, &repo_name, pr.pull_request_id);
         cached_reviews.push(CachedReviewPr {
             org_id: org.id.clone(),
             project_id: proj_id,
@@ -472,6 +462,10 @@ pub(crate) fn review_prs_to_cached(
             ci_status: None,
             ci_context: None,
             ci_check_count: 0,
+            source_commit_id: pr
+                .last_merge_source_commit
+                .as_ref()
+                .map(|c| c.commit_id.clone()),
         });
     }
     cached_reviews

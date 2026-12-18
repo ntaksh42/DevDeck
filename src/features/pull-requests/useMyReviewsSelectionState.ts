@@ -9,7 +9,7 @@ import { detectFileOverlaps } from '@/lib/prOverlap';
 import { markSeen } from '@/lib/lastSeen';
 import { parkGridFocus } from '@/lib/parkGridFocus';
 import { acknowledgeReturn } from './reviewReturnTracking';
-import { reviewFingerprint } from './reviewFingerprint';
+import { reviewSeenState } from './reviewFingerprint';
 import { reviewTriageKey } from './myReviewsHelpers';
 import type { MyReviewsSelectRequest } from './myReviewsTypes';
 
@@ -176,10 +176,10 @@ export function useMyReviewsSelectionState({
   useEffect(() => {
     if (!selectedPr) return;
     recordRecentPullRequest(selectedPr);
-    const key = reviewTriageKey(selectedPr);
-    const fingerprint = reviewFingerprint(selectedPr);
+    const seen = reviewSeenState(selectedPr);
+    const { key } = seen;
     const timer = window.setTimeout(() => {
-      markSeen(key, fingerprint);
+      markSeen(seen);
       setUpdatedKeys((prev) => {
         if (!prev.has(key)) return prev;
         const next = new Set(prev);

@@ -50,6 +50,7 @@ fn old_pr(org_id: &str) -> CachedPr {
         target_ref_name: "main".to_string(),
         web_url: None,
         is_draft: false,
+        source_commit_id: None,
     }
 }
 

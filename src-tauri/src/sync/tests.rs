@@ -294,6 +294,7 @@ fn review_pr(pr_id: i64, my_vote: i32) -> CachedReviewPr {
         ci_status: None,
         ci_context: None,
         ci_check_count: 0,
+        source_commit_id: None,
     }
 }
 

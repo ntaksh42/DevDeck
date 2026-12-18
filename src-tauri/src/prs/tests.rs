@@ -91,6 +91,7 @@ async fn pr_sync_skips_failing_project_and_preserves_its_cache() {
                 target_ref_name: "main".to_string(),
                 web_url: None,
                 is_draft: false,
+                source_commit_id: None,
             },
             CachedPr {
                 org_id: org.id.clone(),
@@ -108,6 +109,7 @@ async fn pr_sync_skips_failing_project_and_preserves_its_cache() {
                 target_ref_name: "main".to_string(),
                 web_url: None,
                 is_draft: false,
+                source_commit_id: None,
             },
         ],
     )
@@ -474,6 +476,7 @@ fn reviewer_counts_tally_approvals_per_pr() {
         target_ref_name: "main".to_string(),
         web_url: None,
         is_draft: false,
+        source_commit_id: None,
     };
     let counts = sync::reviewer_counts(
         &[pr(1), pr(2)],

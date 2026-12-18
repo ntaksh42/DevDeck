@@ -52,6 +52,7 @@ fn review_row(org_id: &str, id: i64) -> CachedReviewPr {
         ci_status: None,
         ci_context: None,
         ci_check_count: 0,
+        source_commit_id: None,
     }
 }
 
@@ -148,6 +149,7 @@ fn a_closed_pr_leaves_every_cached_grid() {
         target_ref_name: "main".to_string(),
         web_url: None,
         is_draft: false,
+        source_commit_id: None,
     };
     db.replace_pull_requests_for_projects(&org_id, &["project-1"], &[pr(1), pr(2)])
         .unwrap();

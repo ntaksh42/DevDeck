@@ -259,6 +259,7 @@ fn item_to_review_summary(org_id: &str, item: IssueSearchItem) -> ReviewPullRequ
         ci_status: None,
         ci_context: None,
         ci_check_count: 0,
+        source_commit_id: None,
     }
 }
 
