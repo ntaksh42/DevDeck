@@ -88,6 +88,7 @@ fn pr(id: i64, is_draft: bool) -> CachedReviewPr {
         ci_status: None,
         ci_context: None,
         ci_check_count: 0,
+        source_commit_id: None,
     }
 }
 

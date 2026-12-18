@@ -119,6 +119,9 @@ pub struct GitPullRequest {
     pub reviewers: Option<Vec<IdentityRefWithVote>>,
     pub is_draft: Option<bool>,
     pub merge_status: Option<String>,
+    /// Tip of the source branch; changes when the author pushes.
+    #[serde(default)]
+    pub last_merge_source_commit: Option<crate::GitCommitRefId>,
 }
 
 #[derive(Debug, Clone, Deserialize)]

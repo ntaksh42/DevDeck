@@ -24,6 +24,7 @@ fn make_review_pr(org_id: &str, repository_id: &str, pull_request_id: i64) -> Ca
         ci_status: None,
         ci_context: None,
         ci_check_count: 0,
+        source_commit_id: None,
     }
 }
 
@@ -90,6 +91,7 @@ fn pull_requests_search() {
         target_ref_name: "refs/heads/main".to_string(),
         web_url: None,
         is_draft: false,
+        source_commit_id: None,
     };
     db.replace_pull_requests_for_projects("org1", &["p1"], &[pr])
         .unwrap();
@@ -123,6 +125,7 @@ fn cached_pr(id: i64, creator: &str, status: &str) -> CachedPr {
         target_ref_name: "main".to_string(),
         web_url: None,
         is_draft: false,
+        source_commit_id: None,
     }
 }
 

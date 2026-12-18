@@ -60,6 +60,7 @@ fn review_pr(pull_request_id: i64) -> CachedReviewPr {
         ci_status: None,
         ci_context: None,
         ci_check_count: 0,
+        source_commit_id: None,
     }
 }
 
