@@ -177,7 +177,7 @@ export function DockFilterInput({
   title?: string;
 }) {
   return (
-    <div className="flex h-[18px] w-64 items-center rounded-md border border-input bg-background px-1.5 focus-within:ring-2 focus-within:ring-ring">
+    <div className="flex h-[18px] w-64 items-center rounded-md border border-input bg-field px-1.5 focus-within:ring-2 focus-within:ring-ring">
       <Search className="mr-1 h-3 w-3 shrink-0 text-muted-foreground" aria-hidden="true" />
       <input
         ref={inputRef}

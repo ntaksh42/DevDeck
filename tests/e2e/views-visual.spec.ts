@@ -42,17 +42,17 @@ test("both comment destinations remain visible while typing", async ({ page }) =
   await page.goto("/?scenario=rich-text");
   const review = page.locator('[data-focus-pane="review"]:visible').first();
   const general = review.getByRole("button", { name: "Add a comment…" });
-  await expect(general).toHaveAccessibleDescription(/PR全体にコメント.*#101/);
+  await expect(general).toHaveAccessibleDescription(/Comment on PR.*#101/);
   await review.getByRole("button", { name: "Reply", exact: true }).first().press("Enter");
   const reply = review.getByPlaceholder("Reply…");
   await reply.fill("For this line");
-  await expect(reply).toHaveAccessibleDescription(/スレッドに返信.*dashboard.ts:7/);
+  await expect(reply).toHaveAccessibleDescription(/Reply to thread.*dashboard.ts:7/);
   await general.press("Enter");
   const comment = review.getByPlaceholder("Add a comment…");
   await comment.fill("For the whole PR");
-  await expect(comment).toHaveAccessibleDescription(/PR全体にコメント.*#101/);
-  await expect(review.getByText("PR全体にコメント", { exact: true })).toBeVisible();
-  await expect(review.getByText("スレッドに返信", { exact: true })).toBeVisible();
+  await expect(comment).toHaveAccessibleDescription(/Comment on PR.*#101/);
+  await expect(review.getByText("Comment on PR", { exact: true })).toBeVisible();
+  await expect(review.getByText("Reply to thread", { exact: true })).toBeVisible();
   await page.setViewportSize({ width: 1800, height: 700 });
   const body = review.locator('[data-primary-preview="true"]');
   const firstThread = review.locator('[data-thread-reply-area="true"]').first();
@@ -60,7 +60,7 @@ test("both comment destinations remain visible while typing", async ({ page }) =
   await body.evaluate(el => { el.scrollTop = 0; });
   await expect.poll(() => body.evaluate(el => el.scrollHeight - el.clientHeight)).toBeGreaterThan(0);
   await body.evaluate(el => { el.scrollTop = el.scrollHeight; });
-  await expect(review.getByText("スレッドに返信", { exact: true })).toBeInViewport();
+  await expect(review.getByText("Reply to thread", { exact: true })).toBeInViewport();
   await expect(reply).toHaveValue("For this line");
   await expect(comment).toHaveValue("For the whole PR");
 });
@@ -109,21 +109,21 @@ test("F reaches the comment filter and status narrows the threads", async ({ pag
   await page.getByRole("grid", { name: "My review pull requests" }).focus();
   await page.keyboard.press("f");
   const toolbar = review.getByRole("toolbar", { name: /Filter comments/ });
-  await expect(toolbar.getByRole("button", { name: /すべて/ })).toBeFocused();
+  await expect(toolbar.getByRole("button", { name: /^All/ })).toBeFocused();
   await page.keyboard.press("ArrowRight");
   await page.keyboard.press("ArrowLeft");
   await page.keyboard.press("ArrowLeft");
-  await expect(toolbar.getByRole("button", { name: /解決済み/ })).toBeFocused();
-  await toolbar.getByRole("combobox", { name: "投稿者" }).focus();
+  await expect(toolbar.getByRole("button", { name: /^Resolved/ })).toBeFocused();
+  await toolbar.getByRole("combobox", { name: "Author" }).focus();
   await page.keyboard.press("ArrowLeft");
-  await expect(toolbar.getByRole("button", { name: "自分が関係" })).toBeFocused();
-  await toolbar.getByRole("button", { name: /解決済み/ }).focus();
+  await expect(toolbar.getByRole("button", { name: "Involves me" })).toBeFocused();
+  await toolbar.getByRole("button", { name: /^Resolved/ }).focus();
   await page.keyboard.press("Enter");
   await expect(heading).toHaveText("Comments (1/2)");
   await expect(review.locator('[data-thread-reply="true"]')).toHaveCount(0);
   await page.keyboard.press("Escape");
   await expect(review.locator('[data-primary-preview="true"]')).toBeFocused();
-  await toolbar.getByRole("button", { name: /すべて/ }).click();
+  await toolbar.getByRole("button", { name: /^All/ }).click();
   await expect(heading).toHaveText("Comments (2)");
 });
 
@@ -152,4 +152,48 @@ test("filter fields and values stay editable as one query", async ({ page }) => 
   await expect(chip).toContainText("Active");
   await chip.press("Enter");
   await expect(input).toHaveValue("@Eve s:Active");
+});
+
+test("the thread code starts short and expands from the keyboard", async ({ page }) => {
+  await page.goto("/?scenario=rich-text");
+  const review = page.locator('[data-focus-pane="review"]:visible').first();
+  const rows = review.getByRole("table", { name: /Code around line/ }).first().getByRole("row");
+  await expect(rows).toHaveCount(5);
+  const toggle = review.getByRole("button", { name: /^Show \d+ more lines$/ }).first();
+  await toggle.focus();
+  await page.keyboard.press("Enter");
+  await expect(rows).toHaveCount(11);
+  const fewer = review.getByRole("button", { name: "Show fewer lines" });
+  await expect(fewer).toBeFocused();
+  await page.keyboard.press("Space");
+  await expect(rows).toHaveCount(5);
+});
+
+test("a narrow review list gives up Author before the title", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 860 });
+  await page.goto("/?scenario=rich-text");
+  const reviews = page.locator(".dv-groupview").filter({ has: page.getByRole("grid", { name: "My review pull requests" }) }).first();
+  const title = reviews.getByRole("columnheader", { name: /^Sort by Title/ });
+  await expect(reviews.getByRole("columnheader", { name: /^Sort by My Vote/ })).toBeVisible();
+  await expect(reviews.getByRole("columnheader", { name: /^Sort by Author/ })).toHaveCount(0);
+  // More than the 200px floor the title had before; widths settle after fonts load.
+  await expect.poll(async () => (await title.boundingBox())!.width).toBeGreaterThan(250);
+  await page.setViewportSize({ width: 2200, height: 860 });
+  const author = reviews.getByRole("columnheader", { name: /^Sort by Author/ });
+  await expect(author).toBeVisible();
+
+  // A filtered Author column stays; clearing the filter hides it again and
+  // leaves the focus on the grid rather than on the removed button.
+  await reviews.getByRole("button", { name: "Filter by Author" }).click();
+  await page.getByRole("checkbox", { name: "Bob Tanaka" }).click();
+  await page.keyboard.press("Escape");
+  await page.setViewportSize({ width: 1440, height: 860 });
+  await expect(author).toBeVisible();
+  await reviews.getByRole("button", { name: "Filter by Author" }).click();
+  await page.getByRole("checkbox", { name: "Bob Tanaka" }).click();
+  await expect(author).toHaveCount(0);
+  await page.keyboard.press("Escape");
+  await expect.poll(() => page.evaluate(() => document.activeElement !== document.body)).toBe(true);
+  await page.keyboard.press("ArrowDown");
+  await expect(page.getByRole("grid", { name: "My review pull requests" }).locator(":focus")).toHaveCount(1);
 });

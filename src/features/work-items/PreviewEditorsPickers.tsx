@@ -124,7 +124,7 @@ export function CustomFieldPicker({
                     }}
                     placeholder="Custom value"
                     aria-label={`Custom value for ${label}`}
-                    className="h-6 min-w-0 flex-1 rounded border border-input bg-background px-1.5 text-xs outline-none focus:border-primary"
+                    className="h-6 min-w-0 flex-1 rounded border border-input bg-field px-1.5 text-xs outline-none focus:border-primary"
                   />
                   <button
                     type="submit"

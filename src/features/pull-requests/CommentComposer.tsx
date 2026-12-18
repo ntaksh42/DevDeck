@@ -47,7 +47,7 @@ export function CommentComposer({
   imageTarget,
 }: {
   placeholder: string;
-  destination?: { scope: "スレッドに返信" | "PR全体にコメント"; detail: string };
+  destination?: { scope: "Reply to thread" | "Comment on PR"; detail: string };
   imageTarget?: CommentImageTarget;
   shortcut?: string;
   submitLabel?: string;
@@ -245,7 +245,7 @@ export function CommentComposer({
   const destinationId = useId();
   const label = destination && (
     <span id={destinationId} className="flex min-w-0 items-center gap-1.5 text-2xs font-semibold">
-      <span className={`shrink-0 rounded px-1.5 py-px ${destination.scope === "スレッドに返信"
+      <span className={`shrink-0 rounded px-1.5 py-px ${destination.scope === "Reply to thread"
         ? "bg-info/10 text-info"
         : "bg-primary/10 text-link"}`}>
         {destination.scope}
@@ -262,7 +262,7 @@ export function CommentComposer({
         title={placeholder}
         aria-label={placeholder}
         aria-describedby={destination ? destinationId : undefined}
-        className="flex h-7 w-full min-w-0 items-center rounded border border-input bg-background px-2 text-left text-xs text-muted-foreground hover:border-ring focus:outline-none focus:ring-2 focus:ring-ring"
+        className="flex h-7 w-full min-w-0 items-center rounded border border-input bg-field px-2 text-left text-xs text-muted-foreground hover:border-ring focus:outline-none focus:ring-2 focus:ring-ring"
       >
         {label}
         <span className="min-w-0 truncate pl-1.5">{placeholder}</span>

@@ -40,7 +40,7 @@ export type CreateWorkItemDraft = {
 };
 
 const inputClass =
-  "h-8 rounded-md border border-input bg-background px-2.5 text-sm outline-none focus:ring-2 focus:ring-ring";
+  "h-8 rounded-md border border-input bg-field px-2.5 text-sm outline-none focus:ring-2 focus:ring-ring";
 const labelClass = "text-xs font-medium text-muted-foreground";
 
 /**
@@ -274,7 +274,7 @@ export function CreateWorkItemDialog({
               value={description}
               onChange={(event) => setDescription(event.target.value)}
               rows={3}
-              className="rounded-md border border-input bg-background px-2.5 py-1.5 text-sm outline-none focus:ring-2 focus:ring-ring"
+              className="rounded-md border border-input bg-field px-2.5 py-1.5 text-sm outline-none focus:ring-2 focus:ring-ring"
             />
           </label>
 

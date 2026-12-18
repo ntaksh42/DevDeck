@@ -79,6 +79,8 @@ export function useGridColumns<K extends string>(options: {
   gap?: number;
   /** Columns hidden first-to-last while the pane is too narrow for the rest. */
   autoHide?: readonly K[];
+  /** Width the flexible column should get before any `autoHide` column stays. */
+  flexibleRoom?: number;
 }): {
   widths: number[];
   setWidths: Dispatch<SetStateAction<number[]>>;
@@ -105,6 +107,7 @@ export function useGridColumns<K extends string>(options: {
     suffixColumns = [],
     gap = 8,
     autoHide = [],
+    flexibleRoom = FLEXIBLE_SHRINK_FLOOR,
   } = options;
 
   const [widths, setWidths] = useState(() =>
@@ -123,7 +126,7 @@ export function useGridColumns<K extends string>(options: {
       gridColumnsMinWidth(
         columns.map((column) => {
           const width = widths[keys.indexOf(column)];
-          return column === flexibleKey ? Math.min(width, FLEXIBLE_SHRINK_FLOOR) : width;
+          return column === flexibleKey ? Math.min(width, flexibleRoom) : width;
         }),
         prefixColumns,
         suffixColumns,

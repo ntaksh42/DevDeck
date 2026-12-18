@@ -181,7 +181,7 @@ export function SetupPanel({
               onChange={(event) => setOrganization(event.target.value)}
               placeholder="contoso"
               autoFocus={!compact}
-              className="h-9 rounded-md border border-input bg-background px-3 text-sm outline-none ring-offset-background focus:ring-2 focus:ring-ring"
+              className="h-9 rounded-md border border-input bg-field px-3 text-sm outline-none ring-offset-background focus:ring-2 focus:ring-ring"
             />
             <span className="text-xs text-muted-foreground">
               Organization name, or paste its URL (e.g. https://dev.azure.com/contoso).
@@ -191,7 +191,7 @@ export function SetupPanel({
 
         <label className="grid gap-2">
           <span className="text-sm font-medium">Personal access token</span>
-          <div className="flex h-9 overflow-hidden rounded-md border border-input bg-background focus-within:ring-2 focus-within:ring-ring">
+          <div className="flex h-9 overflow-hidden rounded-md border border-input bg-field focus-within:ring-2 focus-within:ring-ring">
             <input
               value={pat}
               onChange={(event) => setPat(event.target.value)}

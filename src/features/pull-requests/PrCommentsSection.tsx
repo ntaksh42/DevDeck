@@ -33,13 +33,13 @@ export function PrCommentsSection({
           <p className="text-xs text-muted-foreground">No comments yet.</p>
         ) : state.visible.length === 0 ? (
           <p className="flex items-center gap-2 text-xs text-muted-foreground">
-            条件に合うコメントはありません
+            No comments match the filter.
             <button
               type="button"
               onClick={state.clear}
               className="rounded border border-border px-2 py-px text-2xs text-foreground hover:bg-secondary focus:outline-none focus:ring-2 focus:ring-ring"
             >
-              絞り込みを解除
+              Clear filter
             </button>
           </p>
         ) : (

@@ -53,7 +53,7 @@ export function RowColorRulesSettings() {
   }
 
   const selectClass =
-    "h-8 rounded-md border border-input bg-background px-2 text-xs outline-none focus:ring-2 focus:ring-ring";
+    "h-8 rounded-md border border-input bg-field px-2 text-xs outline-none focus:ring-2 focus:ring-ring";
 
   return (
     <SettingsRow
@@ -113,7 +113,7 @@ export function RowColorRulesSettings() {
                 onChange={(event) => updateRule(rule.id, { value: event.target.value })}
                 placeholder="value"
                 aria-label="Value"
-                className="h-8 min-w-0 flex-1 rounded-md border border-input bg-background px-2 text-xs outline-none focus:ring-2 focus:ring-ring"
+                className="h-8 min-w-0 flex-1 rounded-md border border-input bg-field px-2 text-xs outline-none focus:ring-2 focus:ring-ring"
               />
 
               <label className="sr-only" htmlFor={`color-${rule.id}`}>

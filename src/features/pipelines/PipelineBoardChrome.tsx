@@ -34,7 +34,7 @@ export function PipelineBoardToolbar({
         aria-label="Sort pipelines"
         aria-description="Drag a pipeline or press Alt+Up / Down on it to reorder; the sort switches to Manual"
         title="Drag a pipeline or press Alt + Up / Down on it to reorder (switches to Manual)"
-        className="h-5 rounded border border-input bg-background px-1 text-2xs outline-none focus:ring-2 focus:ring-ring"
+        className="h-5 rounded border border-input bg-field px-1 text-2xs outline-none focus:ring-2 focus:ring-ring"
       >
         <option value="status">Sort: Status</option>
         <option value="name">Sort: Name</option>

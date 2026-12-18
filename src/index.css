@@ -27,8 +27,11 @@
     --destructive-foreground: 0 0% 100%;
     --s-border: 214 20% 84%;
     --border: var(--s-border);
-    --s-input: 214 28% 80%;
+    --s-input: 215 20% 65%;
     --input: var(--s-input);
+    /* Fill of inputs, selects and input-like buttons: white on the light
+       theme, since a grey fill reads as disabled. */
+    --field: 0 0% 100%;
     --s-ring: 210 84% 57%;
     --ring: var(--s-ring);
     /* Text-only link blue. primary is the fill color for buttons (white text on
@@ -84,6 +87,7 @@
     --border: var(--s-border);
     --s-input: 217 28% 28%;
     --input: var(--s-input);
+    --field: var(--s-background);
     --s-ring: 210 90% 70%;
     --ring: var(--s-ring);
     --link: 210 95% 76%;
@@ -239,7 +243,7 @@
   background-color: hsl(var(--frame));
   color: hsl(var(--frame-foreground));
 }
-.app-frame :is(input, select, textarea, [role="menu"], [role="listbox"], [role="dialog"], [data-nav-active], .frame-surface, .bg-card, .bg-popover, .bg-background) {
+.app-frame :is(input, select, textarea, [role="menu"], [role="listbox"], [role="dialog"], [data-nav-active], .frame-surface, .bg-card, .bg-popover, .bg-background, .bg-field) {
   --background: var(--s-background);
   --foreground: var(--s-foreground);
   --muted-foreground: var(--s-muted-foreground);
@@ -252,7 +256,7 @@
   --destructive: 0 72% 41%;
   --info: 214 85% 40%;
 }
-.dark .app-frame :is(input, select, textarea, [role="menu"], [role="listbox"], [role="dialog"], [data-nav-active], .frame-surface, .bg-card, .bg-popover, .bg-background) {
+.dark .app-frame :is(input, select, textarea, [role="menu"], [role="listbox"], [role="dialog"], [data-nav-active], .frame-surface, .bg-card, .bg-popover, .bg-background, .bg-field) {
   --warning: 38 92% 62%;
   --destructive: 0 90% 80%;
   --info: 210 95% 76%;
@@ -262,7 +266,7 @@
    would leave light frame text on these light surfaces. In the base layer so
    a control's own text-* utility still wins. */
 @layer base {
-  .app-frame :where(input, select, textarea, [role="menu"], [role="listbox"], [role="dialog"], [data-nav-active], .frame-surface, .bg-card, .bg-popover, .bg-background) {
+  .app-frame :where(input, select, textarea, [role="menu"], [role="listbox"], [role="dialog"], [data-nav-active], .frame-surface, .bg-card, .bg-popover, .bg-background, .bg-field) {
     color: hsl(var(--foreground));
   }
 }
@@ -277,7 +281,7 @@
   -webkit-appearance: none;
   border: 1px solid hsl(var(--input));
   border-radius: 0.375rem;
-  background-color: hsl(var(--background));
+  background-color: hsl(var(--field));
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23475569' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m4 6 4 4 4-4'/%3E%3C/svg%3E");
   background-repeat: no-repeat;
   background-position: right 0.4rem center;

@@ -43,7 +43,7 @@ export function PrSearchPersonPicker({ label, organizationId, value, onChange, o
       <input id={id} ref={inputRef} role="combobox" aria-label={label} aria-controls={`${id}-options`} aria-expanded={open && term.length >= 2}
         aria-activedescendant={open && candidates[activeIndex] ? `${id}-${activeIndex}` : undefined}
         aria-autocomplete="list" autoComplete="off" value={text} placeholder="Anyone"
-        className="h-8 min-w-0 flex-1 rounded border border-input bg-background px-2 text-sm outline-none focus:ring-2 focus:ring-ring"
+        className="h-8 min-w-0 flex-1 rounded border border-input bg-field px-2 text-sm outline-none focus:ring-2 focus:ring-ring"
         onChange={(event) => {
           const next = event.target.value;
           setText(next); onChange(null); onUnresolvedChange(next.trim().length > 0); setOpen(true);

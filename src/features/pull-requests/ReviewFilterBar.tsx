@@ -79,7 +79,7 @@ export function ReviewFilterBar({
           aria-label="Group reviews by"
           value={groupBy}
           onChange={(e) => onGroupByChange(e.target.value as ReviewGroupBy)}
-          className="h-5 rounded border border-input bg-background px-1 text-2xs text-foreground"
+          className="h-5 rounded border border-input bg-field px-1 text-2xs text-foreground"
         >
           <option value="status">Status</option>
           <option value="repository">Repository</option>

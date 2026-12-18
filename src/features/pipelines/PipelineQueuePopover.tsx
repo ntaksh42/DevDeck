@@ -7,7 +7,7 @@ import { isImeComposing } from "@/lib/utils";
 type QueueForm = ReturnType<typeof useQueueRunForm>;
 
 const INPUT_CLASS =
-  "h-8 rounded-md border border-input bg-background px-2 text-sm outline-none focus:ring-2 focus:ring-ring";
+  "h-8 rounded-md border border-input bg-field px-2 text-sm outline-none focus:ring-2 focus:ring-ring";
 
 // Queue-run form as a popover under the toolbar, so opening it does not push the
 // grid down. It opens on the Branch control, Ctrl+Enter queues, Esc closes, and
@@ -121,7 +121,7 @@ export function PipelineQueuePopover({
           rows={3}
           placeholder={"environment=prod\nrunTests=true"}
           aria-label="Parameters"
-          className="resize-y rounded-md border border-input bg-background px-2 py-1 font-mono text-xs outline-none focus:ring-2 focus:ring-ring"
+          className="resize-y rounded-md border border-input bg-field px-2 py-1 font-mono text-xs outline-none focus:ring-2 focus:ring-ring"
         />
       </label>
       <div className="flex items-center justify-end gap-2">

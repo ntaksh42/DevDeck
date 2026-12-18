@@ -106,7 +106,7 @@ export function PresetMenu({
                   onChange={(event) => setName(event.target.value)}
                   placeholder={`Save ${stagedCount} pending as…`}
                   aria-label="New preset name"
-                  className="h-6 min-w-0 flex-1 rounded border border-input bg-background px-1.5 text-xs outline-none focus:border-primary"
+                  className="h-6 min-w-0 flex-1 rounded border border-input bg-field px-1.5 text-xs outline-none focus:border-primary"
                 />
                 <button
                   type="submit"

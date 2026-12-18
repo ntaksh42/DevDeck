@@ -296,7 +296,7 @@ export function ReviewTab({
                           saveDetails();
                         }
                       }}
-                      className="h-8 rounded-md border border-input bg-background px-2 text-sm outline-none focus:ring-2 focus:ring-ring"
+                      className="h-8 rounded-md border border-input bg-field px-2 text-sm outline-none focus:ring-2 focus:ring-ring"
                       aria-label="Pull request title"
                     />
                   </label>
@@ -319,7 +319,7 @@ export function ReviewTab({
                         }
                       }}
                       rows={4}
-                      className="resize-y rounded-md border border-input bg-background px-2 py-1 text-xs outline-none focus:ring-2 focus:ring-ring"
+                      className="resize-y rounded-md border border-input bg-field px-2 py-1 text-xs outline-none focus:ring-2 focus:ring-ring"
                       aria-label="Pull request description"
                     />
                   </label>
@@ -417,7 +417,7 @@ export function ReviewTab({
               <div data-pr-comment-composer="true" className="py-1.5">
                 <CommentComposer
                   collapsible
-                  destination={{ scope: "PR全体にコメント", detail: `#${pr.pullRequestId}` }}
+                  destination={{ scope: "Comment on PR", detail: `#${pr.pullRequestId}` }}
                   placeholder="Add a comment…"
                   shortcut="M"
                   busy={commentMutation.isPending}

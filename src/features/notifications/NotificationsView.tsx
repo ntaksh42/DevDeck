@@ -368,7 +368,7 @@ export function NotificationsView({
               value={organizationId}
               onChange={(event) => setOrganizationId(event.target.value)}
               aria-label="Filter by organization"
-              className="h-5 rounded border border-input bg-background px-1 text-2xs outline-none focus:ring-2 focus:ring-ring"
+              className="h-5 rounded border border-input bg-field px-1 text-2xs outline-none focus:ring-2 focus:ring-ring"
             >
               <option value="">All organizations</option>
               {organizations.map((org) => (

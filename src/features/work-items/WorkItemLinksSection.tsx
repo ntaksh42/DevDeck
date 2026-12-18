@@ -149,7 +149,7 @@ function WorkItemLinks({ preview }: { preview: WorkItemPreview }) {
           inputMode="numeric"
           placeholder="Work item #"
           aria-label="Link target work item id"
-          className="h-7 min-w-16 w-24 flex-1 rounded border border-input bg-background px-1.5 text-2xs outline-none focus:ring-2 focus:ring-ring"
+          className="h-7 min-w-16 w-24 flex-1 rounded border border-input bg-field px-1.5 text-2xs outline-none focus:ring-2 focus:ring-ring"
         />
         <button
           type="button"

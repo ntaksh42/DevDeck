@@ -22,7 +22,7 @@ const DEFAULT_CLAUDE_COMMAND =
 const DEFAULT_CODEX_COMMAND =
   'codex exec --skip-git-repo-check --sandbox workspace-write -c sandbox_workspace_write.network_access=true --add-dir "{notes}" --add-dir "{results}" "Read {guide} and handle the open notes in {notes}"';
 const INPUT_CLASS =
-  "h-9 rounded-md border border-input bg-background px-3 font-mono text-sm outline-none focus:ring-2 focus:ring-ring";
+  "h-9 rounded-md border border-input bg-field px-3 font-mono text-sm outline-none focus:ring-2 focus:ring-ring";
 const MODEL_FIELDS = [
   { key: "claudeModel", label: "Claude Code model", placeholder: "CLI default (e.g. opus)" },
   { key: "claudeModelChoices", label: "More Claude Code models", placeholder: "claude-opus-4-1, …" },
@@ -155,7 +155,7 @@ export function AgentCommandSettings() {
           <select
             value={defaultAgent}
             onChange={(event) => setDefaultAgent(event.target.value as AgentKind)}
-            className="h-9 w-40 rounded-md border border-input bg-background px-2 text-sm outline-none focus:ring-2 focus:ring-ring"
+            className="h-9 w-40 rounded-md border border-input bg-field px-2 text-sm outline-none focus:ring-2 focus:ring-ring"
           >
             <option value="claude">Claude Code</option>
             <option value="codex">Codex</option>

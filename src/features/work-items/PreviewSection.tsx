@@ -207,7 +207,7 @@ export function PreviewTagsField({
               }
             }}
             onBlur={addDraftTag}
-            className="w-16 min-w-0 rounded-sm border border-transparent bg-transparent px-1 text-2xs leading-4 outline-none placeholder:text-muted-foreground focus:border-input focus:bg-background disabled:opacity-50"
+            className="w-16 min-w-0 rounded-sm border border-transparent bg-transparent px-1 text-2xs leading-4 outline-none placeholder:text-muted-foreground focus:border-input focus:bg-field disabled:opacity-50"
           />
         ) : null}
         {pending ? (

@@ -37,7 +37,7 @@ export function PipelineWatchSuggestions({
                 key={definition.id}
                 type="button"
                 onClick={() => onWatch(definition.id)}
-                className="inline-flex h-7 items-center gap-1 rounded-full border border-border bg-background px-2.5 text-xs hover:bg-accent focus:outline-none focus:ring-2 focus:ring-ring"
+                className="inline-flex h-7 items-center gap-1 rounded-full border border-input bg-field px-2.5 text-xs hover:bg-accent focus:outline-none focus:ring-2 focus:ring-ring"
               >
                 <Plus className="h-3 w-3" aria-hidden="true" />
                 {definition.name}

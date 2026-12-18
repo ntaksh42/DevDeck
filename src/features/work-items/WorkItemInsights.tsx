@@ -40,7 +40,7 @@ const PALETTE = [
 
 const panelClass = "rounded-md border border-border bg-card p-4";
 const selectClass =
-  "h-7 rounded border border-input bg-background px-1.5 text-xs outline-none focus:ring-1 focus:ring-ring";
+  "h-7 rounded border border-input bg-field px-1.5 text-xs outline-none focus:ring-1 focus:ring-ring";
 
 type AxisOption = { id: string; label: string };
 

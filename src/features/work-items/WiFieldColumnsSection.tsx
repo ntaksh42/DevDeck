@@ -83,7 +83,7 @@ export function WiFieldColumnsSection({
           }}
           placeholder="Add field… (search)"
           aria-label="Search fields to add as columns"
-          className="h-7 w-full rounded border border-input bg-background px-2 text-xs outline-none focus:ring-1 focus:ring-ring"
+          className="h-7 w-full rounded border border-input bg-field px-2 text-xs outline-none focus:ring-1 focus:ring-ring"
         />
       </div>
       {fieldsQuery.isLoading ? (
