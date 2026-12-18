@@ -19,7 +19,7 @@ const NEW_CONDITION: WiqlCondition = {
 };
 
 const inputClass =
-  "h-7 min-w-0 rounded border border-input bg-background px-2 text-xs outline-none focus:ring-2 focus:ring-ring";
+  "h-7 min-w-0 rounded border border-input bg-field px-2 text-xs outline-none focus:ring-2 focus:ring-ring";
 
 // The grid is rebuilt from the WIQL on every edit, so a text box keeps what the
 // user is typing while focused (a trailing ", " in a list would otherwise vanish

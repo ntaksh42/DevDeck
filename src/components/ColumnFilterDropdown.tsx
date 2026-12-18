@@ -14,6 +14,7 @@ export function ColumnFilterDropdown({
   onUncheckAll,
   onClose,
   restoreFocusRef,
+  fallbackFocusRef,
 }: {
   anchorRect: DOMRect;
   allValues: string[];
@@ -23,6 +24,8 @@ export function ColumnFilterDropdown({
   onUncheckAll: () => void;
   onClose: () => void;
   restoreFocusRef?: React.RefObject<HTMLElement | null>;
+  /** Focused instead when clearing the filter auto-hid the column and its button. */
+  fallbackFocusRef?: React.RefObject<HTMLElement | null>;
 }) {
   const dropdownRef = useRef<HTMLDivElement>(null);
   const [search, setSearch] = useState("");
@@ -58,10 +61,10 @@ export function ColumnFilterDropdown({
     return () => {
       window.setTimeout(() => {
         if (dropdown?.isConnected) return;
-        restore?.current?.focus();
+        (restore?.current?.isConnected ? restore : fallbackFocusRef)?.current?.focus();
       }, 0);
     };
-  }, [restoreFocusRef]);
+  }, [restoreFocusRef, fallbackFocusRef]);
 
   // Move focus between the dropdown's controls (search box, (All), value
   // checkboxes), wrapping at the ends.
@@ -116,7 +119,7 @@ export function ColumnFilterDropdown({
           value={search}
           onChange={(e) => setSearch(e.target.value)}
           placeholder="Search…"
-          className="w-full rounded border border-input bg-background px-2 py-0.5 text-xs outline-none focus:ring-1 focus:ring-ring"
+          className="w-full rounded border border-input bg-field px-2 py-0.5 text-xs outline-none focus:ring-1 focus:ring-ring"
         />
       </div>
       <div className="flex items-center gap-1 border-b border-border p-1">

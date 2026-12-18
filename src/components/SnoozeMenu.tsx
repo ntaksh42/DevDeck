@@ -198,7 +198,7 @@ export function SnoozeMenu({
               onSnooze(confirmableIso);
             }
           }}
-          className="w-full rounded border border-input bg-background px-2 py-1 text-xs outline-none focus:ring-1 focus:ring-ring"
+          className="w-full rounded border border-input bg-field px-2 py-1 text-xs outline-none focus:ring-1 focus:ring-ring"
         />
         {customIsPast ? (
           <p role="alert" className="mt-1 text-xs text-destructive">

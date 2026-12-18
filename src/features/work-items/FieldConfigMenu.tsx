@@ -175,7 +175,7 @@ export function FieldConfigMenu({
               value={customFieldSearch}
               onChange={(event) => setCustomFieldSearch(event.target.value)}
               placeholder="Search fields from Azure DevOps"
-              className="mb-1 h-7 w-full rounded border border-input bg-background px-2 text-2xs outline-none focus:ring-2 focus:ring-ring"
+              className="mb-1 h-7 w-full rounded border border-input bg-field px-2 text-2xs outline-none focus:ring-2 focus:ring-ring"
             />
             <div className="mb-1.5 max-h-28 overflow-auto rounded border border-border bg-muted">
               {fieldOptionsQuery.isFetching ? (
@@ -243,14 +243,14 @@ export function FieldConfigMenu({
                   setCustomFieldError(null);
                 }}
                 placeholder="Custom.ReleaseTrain"
-                className="h-7 rounded border border-input bg-background px-2 font-mono text-2xs outline-none focus:ring-2 focus:ring-ring"
+                className="h-7 rounded border border-input bg-field px-2 font-mono text-2xs outline-none focus:ring-2 focus:ring-ring"
               />
               <div className="flex items-center gap-1">
                 <input
                   value={customFieldLabel}
                   onChange={(event) => setCustomFieldLabel(event.target.value)}
                   placeholder="Label"
-                  className="h-7 min-w-0 flex-1 rounded border border-input bg-background px-2 text-2xs outline-none focus:ring-2 focus:ring-ring"
+                  className="h-7 min-w-0 flex-1 rounded border border-input bg-field px-2 text-2xs outline-none focus:ring-2 focus:ring-ring"
                 />
                 <button
                   type="submit"

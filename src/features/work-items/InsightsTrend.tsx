@@ -104,7 +104,7 @@ export function InsightsTrend({
           <select
             value={weeks}
             onChange={(e) => onWeeksChange(Number(e.target.value))}
-            className="h-7 rounded border border-input bg-background px-1.5 text-xs outline-none focus:ring-1 focus:ring-ring"
+            className="h-7 rounded border border-input bg-field px-1.5 text-xs outline-none focus:ring-1 focus:ring-ring"
           >
             {[4, 8, 12, 26].map((n) => (
               <option key={n} value={n}>

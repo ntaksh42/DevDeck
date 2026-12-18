@@ -191,7 +191,7 @@ export function DesktopNotificationSettings() {
                 value={quietHoursStart}
                 disabled={!quietHoursEnabled}
                 onChange={(event) => setQuietHoursStart(event.target.value)}
-                className="h-9 rounded-md border border-input bg-background px-2 text-sm outline-none focus:ring-2 focus:ring-ring disabled:opacity-50"
+                className="h-9 rounded-md border border-input bg-field px-2 text-sm outline-none focus:ring-2 focus:ring-ring disabled:opacity-50"
               />
             </label>
             <label className="grid gap-1 text-sm">
@@ -201,7 +201,7 @@ export function DesktopNotificationSettings() {
                 value={quietHoursEnd}
                 disabled={!quietHoursEnabled}
                 onChange={(event) => setQuietHoursEnd(event.target.value)}
-                className="h-9 rounded-md border border-input bg-background px-2 text-sm outline-none focus:ring-2 focus:ring-ring disabled:opacity-50"
+                className="h-9 rounded-md border border-input bg-field px-2 text-sm outline-none focus:ring-2 focus:ring-ring disabled:opacity-50"
               />
             </label>
           </div>

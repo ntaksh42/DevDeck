@@ -199,7 +199,7 @@ export function ViewEditorDialog({
                 onChange={(e) => onUrlChange(e.target.value)}
                 placeholder="https://dev.azure.com/{org}/{project}/_queries/query/{id}"
                 autoFocus
-                className="h-9 rounded-md border border-input bg-background px-3 text-sm outline-none focus:ring-2 focus:ring-ring"
+                className="h-9 rounded-md border border-input bg-field px-3 text-sm outline-none focus:ring-2 focus:ring-ring"
               />
               {urlStatus ? (
                 <p
@@ -255,7 +255,7 @@ export function ViewEditorDialog({
                 value={draftName}
                 onChange={(event) => onNameChange(event.target.value)}
                 placeholder="Active bugs"
-                className="h-9 rounded-md border border-input bg-background px-3 text-sm outline-none focus:ring-2 focus:ring-ring"
+                className="h-9 rounded-md border border-input bg-field px-3 text-sm outline-none focus:ring-2 focus:ring-ring"
               />
             </label>
 
@@ -265,7 +265,7 @@ export function ViewEditorDialog({
                 value={draftProjectId}
                 disabled={projectsLoading || projectOptions.length === 0}
                 onChange={(event) => onProjectChange(event.target.value)}
-                className="h-9 rounded-md border border-input bg-background px-3 text-sm outline-none focus:ring-2 focus:ring-ring disabled:opacity-60"
+                className="h-9 rounded-md border border-input bg-field px-3 text-sm outline-none focus:ring-2 focus:ring-ring disabled:opacity-60"
               >
                 <option value="">Select project</option>
                 {projectOptions.map((project) => (

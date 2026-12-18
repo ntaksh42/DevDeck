@@ -123,7 +123,7 @@ export function PrReviewerAdder({
               onChange={(event) => setQuery(event.target.value)}
               onKeyDown={onInputKeyDown}
               placeholder="Search people (2+ characters)"
-              className="min-w-0 flex-1 rounded border border-input bg-background px-1.5 py-0.5 text-xs focus:outline-none focus:ring-2 focus:ring-ring"
+              className="min-w-0 flex-1 rounded border border-input bg-field px-1.5 py-0.5 text-xs focus:outline-none focus:ring-2 focus:ring-ring"
             />
             <label className="flex shrink-0 items-center gap-1 text-2xs text-muted-foreground">
               <input

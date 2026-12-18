@@ -3,9 +3,9 @@ import { focusPrimaryPreview } from "@/lib/utils";
 import type { CommentStatusFilter, PrCommentFilterState } from "./usePrCommentFilter";
 
 const STATUS_OPTIONS: { value: CommentStatusFilter; label: string }[] = [
-  { value: "active", label: "未解決" },
-  { value: "resolved", label: "解決済み" },
-  { value: "all", label: "すべて" },
+  { value: "active", label: "Unresolved" },
+  { value: "resolved", label: "Resolved" },
+  { value: "all", label: "All" },
 ];
 
 /** Focuses the comment filter of the visible PR preview (`F`). */
@@ -53,7 +53,7 @@ export function PrCommentFilter({ state }: { state: PrCommentFilterState }) {
       onKeyDown={handleKeyDown}
       className="flex flex-wrap items-center gap-1"
     >
-      <div className="inline-flex overflow-hidden rounded border border-border">
+      <div className="inline-flex overflow-hidden rounded border border-input">
         {STATUS_OPTIONS.map((option) => {
           const pressed = filter.status === option.value;
           const count = option.value === "active" ? counts.active : option.value === "resolved" ? counts.resolved : null;
@@ -63,8 +63,8 @@ export function PrCommentFilter({ state }: { state: PrCommentFilterState }) {
               type="button"
               aria-pressed={pressed}
               onClick={() => state.setStatus(option.value)}
-              className={`border-r border-border px-2 py-px text-2xs last:border-r-0 focus:outline-none focus:ring-2 focus:ring-inset focus:ring-ring ${
-                pressed ? "bg-primary font-semibold text-primary-foreground" : "bg-background text-muted-foreground hover:text-foreground"
+              className={`border-r border-input px-2 py-px text-2xs last:border-r-0 focus:outline-none focus:ring-2 focus:ring-inset focus:ring-ring ${
+                pressed ? "bg-primary font-semibold text-primary-foreground" : "bg-field text-muted-foreground hover:text-foreground"
               }`}
             >
               {option.label}
@@ -77,19 +77,19 @@ export function PrCommentFilter({ state }: { state: PrCommentFilterState }) {
         type="button"
         aria-pressed={filter.mine}
         onClick={() => state.setMine(!filter.mine)}
-        title="自分が書いたか、自分宛てのメンションがあるスレッド"
-        className={`${toggle} ${filter.mine ? "border-info/50 bg-info/10 text-info" : "border-border bg-background text-muted-foreground hover:text-foreground"}`}
+        title="Threads you wrote in or were mentioned in"
+        className={`${toggle} ${filter.mine ? "border-info/50 bg-info/10 text-info" : "border-input bg-field text-muted-foreground hover:text-foreground"}`}
       >
-        自分が関係
+        Involves me
       </button>
       {authors.length > 1 ? (
         <select
-          aria-label="投稿者"
+          aria-label="Author"
           value={filter.author ?? ""}
           onChange={(event) => state.setAuthor(event.target.value || null)}
-          className={`${toggle} max-w-[10rem] ${filter.author ? "border-info/50 bg-info/10 text-info" : "border-border bg-background text-muted-foreground"}`}
+          className={`${toggle} max-w-[10rem] ${filter.author ? "border-info/50 bg-info/10 text-info" : "border-input bg-field text-muted-foreground"}`}
         >
-          <option value="">投稿者: 全員</option>
+          <option value="">Author: all</option>
           {authors.map((name) => (
             <option key={name} value={name}>{name}</option>
           ))}

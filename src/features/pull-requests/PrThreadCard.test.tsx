@@ -71,7 +71,7 @@ describe("PrThreadCard focus restoration", () => {
     const editor = screen.getByRole("textbox");
     fireEvent.change(editor, { target: { value: "Draft" } });
     const label = document.getElementById(editor.getAttribute("aria-describedby")!);
-    expect(label?.textContent).toContain("スレッドに返信");
+    expect(label?.textContent).toContain("Reply to thread");
     expect(label?.textContent).toContain("Reviewer");
     expect(screen.getByRole("button", { name: "Reply" })).toBeTruthy();
     fireEvent.blur(editor);

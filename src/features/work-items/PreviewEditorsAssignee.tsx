@@ -81,7 +81,7 @@ export function AssigneePicker({
               }
             }}
             placeholder="Search assignee…"
-            className="mb-1 h-7 w-full rounded border border-input bg-background px-2 text-xs outline-none focus:ring-2 focus:ring-ring"
+            className="mb-1 h-7 w-full rounded border border-input bg-field px-2 text-xs outline-none focus:ring-2 focus:ring-ring"
           />
           <div ref={listRef} className="max-h-44 overflow-auto">
             {error ? (

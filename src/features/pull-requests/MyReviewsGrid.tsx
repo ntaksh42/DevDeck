@@ -461,6 +461,7 @@ export function MyReviewsGrid({
           onToggle={(value) => g.toggleFilter(g.openFilterCol!, value)}
           onClearAll={() => g.clearColumnFilter(g.openFilterCol!)}
           restoreFocusRef={g.filterButtonRef}
+          fallbackFocusRef={g.containerRef}
           onUncheckAll={() => g.uncheckAllColumnFilter(g.openFilterCol!)}
           onClose={() => { g.setOpenFilterCol(null); g.setFilterAnchorRect(null); }}
         />

@@ -60,7 +60,7 @@ export function ShowWindowHotkeySettings() {
             onChange={(event) => setHotkey(event.target.value)}
             onKeyDown={handleHotkeyKeyDown}
             placeholder="Ctrl+Alt+D"
-            className="h-9 rounded-md border border-input bg-background px-3 text-sm outline-none focus:ring-2 focus:ring-ring"
+            className="h-9 rounded-md border border-input bg-field px-3 text-sm outline-none focus:ring-2 focus:ring-ring"
           />
         </label>
         <p className="text-xs text-muted-foreground">

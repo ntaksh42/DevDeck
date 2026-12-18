@@ -262,7 +262,7 @@ export function PrThreadCard({
         <>
           {codeContext && filePath && threadLine != null ? (
             <div className="mt-1">
-              <PrCodeSnippet {...codeContext} filePath={filePath} line={threadLine} onNewSide={onNewSide} showHeader={false} />
+              <PrCodeSnippet {...codeContext} filePath={filePath} line={threadLine} onNewSide={onNewSide} showHeader={false} compact />
             </div>
           ) : null}
           <div className={`space-y-1.5 ${firstAuthorInHeader ? "" : "mt-1"}`}>
@@ -311,7 +311,7 @@ export function PrThreadCard({
           <div className="mt-1" data-thread-reply-area="true">
             {replying ? (
               <CommentComposer
-                destination={{ scope: "スレッドに返信", detail: replyTarget }}
+                destination={{ scope: "Reply to thread", detail: replyTarget }}
                 placeholder="Reply…"
                 submitLabel="Reply"
                 autoFocus
@@ -336,9 +336,9 @@ export function PrThreadCard({
                     data-thread-reply="true"
                     onClick={() => setReplying(true)}
                     aria-label="Reply"
-                    className="flex h-7 min-w-0 flex-1 items-center rounded border border-input bg-background px-2 text-left text-xs text-muted-foreground hover:border-ring focus:outline-none focus:ring-2 focus:ring-ring"
+                    className="flex h-7 min-w-0 flex-1 items-center rounded border border-input bg-field px-2 text-left text-xs text-muted-foreground hover:border-ring focus:outline-none focus:ring-2 focus:ring-ring"
                   >
-                    <span className="truncate">スレッドに返信…</span><kbd aria-hidden="true" className="ml-auto pl-2 font-mono text-2xs">Shift+M</kbd>
+                    <span className="truncate">Reply to thread…</span><kbd aria-hidden="true" className="ml-auto pl-2 font-mono text-2xs">Shift+M</kbd>
                   </button>
                 ) : null}
                 <button
@@ -346,7 +346,7 @@ export function PrThreadCard({
                   disabled={busy}
                   onClick={onToggleStatus}
                   className={`inline-flex h-7 shrink-0 items-center gap-1 rounded border px-2 text-xs font-medium focus:outline-none focus:ring-2 focus:ring-ring disabled:opacity-50 ${resolved
-                    ? "border-border bg-background text-muted-foreground hover:text-foreground"
+                    ? "border-border bg-field text-muted-foreground hover:text-foreground"
                     : "border-success/40 bg-success/10 text-success hover:bg-success/20"}`}
                 >
                   {resolved ? null : <Check className="h-3 w-3" aria-hidden="true" />}

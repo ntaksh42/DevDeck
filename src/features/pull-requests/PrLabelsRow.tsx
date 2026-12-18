@@ -103,7 +103,7 @@ export function PrLabelsRow({
             }}
             aria-label="New label name"
             placeholder="Label, Enter to add"
-            className="w-36 rounded border border-input bg-background px-1.5 py-0.5 text-2xs focus:outline-none focus:ring-2 focus:ring-ring"
+            className="w-36 rounded border border-input bg-field px-1.5 py-0.5 text-2xs focus:outline-none focus:ring-2 focus:ring-ring"
           />
         ) : (
           <button

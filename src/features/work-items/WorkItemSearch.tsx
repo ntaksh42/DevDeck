@@ -134,7 +134,7 @@ export function WorkItemSearch({
       {/* The search row lives in the header next to the breadcrumb. */}
       <HeaderToolbarPortal>
         <form className="flex min-w-0 flex-1 items-center gap-2" onSubmit={onSubmit}>
-          <div className="flex h-7 min-w-[180px] flex-1 items-center rounded-md border border-input bg-background px-2 focus-within:ring-2 focus-within:ring-ring">
+          <div className="flex h-7 min-w-[180px] flex-1 items-center rounded-md border border-input bg-field px-2 focus-within:ring-2 focus-within:ring-ring">
             <Search className="mr-1.5 h-3.5 w-3.5 shrink-0 text-muted-foreground" aria-hidden="true" />
             <input
               value={query}

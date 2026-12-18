@@ -110,7 +110,7 @@ export function CommentField({
             }
             onKeyDown?.(event);
           }}
-          className={`w-full resize-y rounded border border-input bg-background px-2 py-1 text-xs outline-none placeholder:text-muted-foreground focus:ring-2 focus:ring-ring disabled:opacity-50 ${className}`}
+          className={`w-full resize-y rounded border border-input bg-field px-2 py-1 text-xs outline-none placeholder:text-muted-foreground focus:ring-2 focus:ring-ring disabled:opacity-50 ${className}`}
         />
         {overlay}
       </div>

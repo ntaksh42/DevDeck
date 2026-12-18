@@ -150,7 +150,7 @@ export function QuickPipelinesSettings({ organizations }: { organizations: Organ
               value={branch}
               onChange={(event) => setBranch(event.target.value)}
               placeholder={DEFAULT_QUICK_PIPELINE_BRANCH}
-              className="h-9 rounded-md border border-input bg-background px-3 text-sm outline-none focus:ring-2 focus:ring-ring"
+              className="h-9 rounded-md border border-input bg-field px-3 text-sm outline-none focus:ring-2 focus:ring-ring"
             />
           </label>
           <label className="grid gap-1.5 md:col-span-2">
@@ -159,7 +159,7 @@ export function QuickPipelinesSettings({ organizations }: { organizations: Organ
               value={name}
               onChange={(event) => setName(event.target.value)}
               placeholder="Defaults to the pipeline name"
-              className="h-9 rounded-md border border-input bg-background px-3 text-sm outline-none focus:ring-2 focus:ring-ring"
+              className="h-9 rounded-md border border-input bg-field px-3 text-sm outline-none focus:ring-2 focus:ring-ring"
             />
           </label>
         </div>

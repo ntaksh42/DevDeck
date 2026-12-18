@@ -119,7 +119,7 @@ export function FilterAutocomplete({
   return (
     <div className="relative flex-1">
       <div
-        className={`flex items-center rounded-md border border-input bg-background focus-within:ring-2 focus-within:ring-ring ${
+        className={`flex items-center rounded-md border border-input bg-field focus-within:ring-2 focus-within:ring-ring ${
           compact ? "h-[18px] px-1.5" : "h-8 px-3"
         }`}
       >

@@ -14,7 +14,7 @@ import {
 import { SettingsRow } from "./SettingsRow";
 
 const INPUT =
-  "h-9 rounded-md border border-input bg-background px-3 text-sm outline-none focus:ring-2 focus:ring-ring disabled:opacity-60";
+  "h-9 rounded-md border border-input bg-field px-3 text-sm outline-none focus:ring-2 focus:ring-ring disabled:opacity-60";
 
 /** Home: who looks around and answers in the Orchestrator chat, how often, and what to look for. */
 export function HomeBotSettingsPanel() {
@@ -124,7 +124,7 @@ export function HomeBotSettingsPanel() {
             rows={3}
             onChange={(e) => set({ focus: e.target.value })}
             placeholder="Empty: reviews asked of you, failing checks and conflicts on your pull requests, questions to you, and agent conversations that need you."
-            className="rounded-md border border-input bg-background px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-ring"
+            className="rounded-md border border-input bg-field px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-ring"
           />
         </label>
         <div className="flex flex-wrap items-center gap-3">

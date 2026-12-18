@@ -118,7 +118,7 @@ export function OrganizationSettings({
         aria-label="Settings sections"
         className="grid gap-2 lg:sticky lg:top-0 lg:z-10"
       >
-        <div className="flex h-9 items-center gap-2 rounded-md border border-input bg-background px-2 focus-within:ring-2 focus-within:ring-ring">
+        <div className="flex h-9 items-center gap-2 rounded-md border border-input bg-field px-2 focus-within:ring-2 focus-within:ring-ring">
           <Search className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden="true" />
           <input
             type="search"

@@ -195,7 +195,7 @@ export function FilterableSelect({
             if (!open) setOpen(true);
           }}
           onKeyDown={handleKeyDown}
-          className={`w-full rounded-md border border-input bg-background text-sm outline-none focus:ring-2 focus:ring-ring disabled:cursor-not-allowed disabled:opacity-60 ${offersSuggestions ? "h-7 pl-3 pr-8" : "h-8 px-2"}`}
+          className={`w-full rounded-md border border-input bg-field text-sm outline-none focus:ring-2 focus:ring-ring disabled:cursor-not-allowed disabled:opacity-60 ${offersSuggestions ? "h-7 pl-3 pr-8" : "h-8 px-2"}`}
         />
         {offersSuggestions && (
           <ChevronDown

@@ -302,7 +302,7 @@ export function BulkActionBar({
                   }
                 }}
                 placeholder="Search assignee…"
-                className="mb-1 h-7 w-full rounded border border-input bg-background px-2 text-xs outline-none focus:ring-2 focus:ring-ring"
+                className="mb-1 h-7 w-full rounded border border-input bg-field px-2 text-xs outline-none focus:ring-2 focus:ring-ring"
               />
               <div ref={assignListRef} className="max-h-44 overflow-auto">
                 {assignLoading ? (
@@ -400,7 +400,7 @@ export function BulkActionBar({
             disabled={tagsPending}
             placeholder="Tag…"
             aria-label="Tag to add or remove"
-            className="h-7 w-24 rounded-md border border-input bg-background px-2 text-xs outline-none focus:ring-2 focus:ring-ring disabled:opacity-60"
+            className="h-7 w-24 rounded-md border border-input bg-field px-2 text-xs outline-none focus:ring-2 focus:ring-ring disabled:opacity-60"
           />
           <button
             type="button"

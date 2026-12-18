@@ -154,7 +154,9 @@ export function useMyReviewsGrid({
     keys: PR_GRID_KEYS,
     visibleColumns,
     flexibleKey: 'title',
-    autoHide: ['targetRefName', 'myIsRequired', 'creationDate', 'reviewAge'],
+    // The preview names the author too. Keep the column while it is filtered.
+    autoHide: ['targetRefName', 'myIsRequired', 'creationDate', 'reviewAge', ...(columnFilters.createdBy ? [] : ['createdBy' as const])],
+    flexibleRoom: 280,
     defaults: DEFAULT_PR_GRID_COLUMN_WIDTHS,
     min: PR_GRID_COLUMN_MIN_WIDTHS,
     max: PR_GRID_COLUMN_MAX_WIDTHS,

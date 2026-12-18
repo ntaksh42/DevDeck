@@ -27,7 +27,7 @@ export function SearchInput({
   autoFocus?: boolean;
 }) {
   return (
-    <div className="flex h-7 min-w-[200px] flex-1 items-center rounded-md border border-input bg-background px-2 focus-within:ring-2 focus-within:ring-ring">
+    <div className="flex h-7 min-w-[200px] flex-1 items-center rounded-md border border-input bg-field px-2 focus-within:ring-2 focus-within:ring-ring">
       <Search className="mr-1.5 h-3.5 w-3.5 shrink-0 text-muted-foreground" aria-hidden="true" />
       <input
         value={value}
@@ -62,7 +62,7 @@ export function FiltersToggle({
       onClick={onToggle}
       aria-expanded={open}
       aria-controls={controls}
-      className="inline-flex h-7 shrink-0 items-center gap-1.5 rounded-md border border-input bg-background px-2.5 text-sm hover:bg-muted focus:outline-none focus:ring-2 focus:ring-ring"
+      className="inline-flex h-7 shrink-0 items-center gap-1.5 rounded-md border border-input bg-field px-2.5 text-sm hover:bg-muted focus:outline-none focus:ring-2 focus:ring-ring"
     >
       <SlidersHorizontal className="h-3.5 w-3.5" aria-hidden="true" />
       Filters
@@ -114,7 +114,7 @@ export function FilterField({ label, children, className = "" }: { label: string
 }
 
 export const filterInputClass =
-  "h-7 rounded-md border border-input bg-background px-2 text-sm outline-none focus:ring-2 focus:ring-ring";
+  "h-7 rounded-md border border-input bg-field px-2 text-sm outline-none focus:ring-2 focus:ring-ring";
 
 /**
  * Native `<select>` drawn like the custom MultiSelectFilter trigger (same
@@ -133,7 +133,7 @@ export function NativeSelect({
     <span className={`relative inline-flex min-w-0 ${className}`}>
       <select
         {...props}
-        className={`w-full min-w-0 appearance-none bg-none rounded-md border border-input bg-background pl-2 pr-7 outline-none focus:ring-2 focus:ring-ring disabled:opacity-60 ${
+        className={`w-full min-w-0 appearance-none bg-none rounded-md border border-input bg-field pl-2 pr-7 outline-none focus:ring-2 focus:ring-ring disabled:opacity-60 ${
           compact ? "h-7 text-xs" : "h-7 text-sm"
         }`}
       >
