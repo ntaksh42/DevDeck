@@ -75,7 +75,7 @@ export function loadRecentWorkItems(): RecentWorkItem[] {
   );
 }
 
-function loadRecentPullRequests(): RecentPullRequest[] {
+export function loadRecentPullRequests(): RecentPullRequest[] {
   return readStoredJson(
     RECENT_PULL_REQUESTS_STORAGE_KEY,
     (raw) => {

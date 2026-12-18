@@ -19,7 +19,9 @@ import type {
 import { dispatchHomeBot } from "@/lib/demo/homeBot";
 import { demoLinkedPullRequestStatus } from "@/lib/demo/linkedPullRequests";
 import { demoAddPrLabel, demoRemovePrLabel } from "@/lib/demo/prData";
-import { setDemoPrReviewer } from "@/lib/demo/prReview";
+import { demoPrPolicies } from "@/lib/demo/prPolicies";
+import { demoPrFilesFor, setDemoPrReviewer } from "@/lib/demo/prReview";
+import { demoWorkItemSummaries } from "@/lib/demo/workItemPreview";
 import {
   demoPipelineApprovals,
   demoUpdatePipelineApproval,
@@ -36,7 +38,7 @@ import {
 } from "@/lib/demo/pipelines";
 import { demoProjectTeams, demoServiceConnections, demoServiceHooks } from "@/lib/demo/projectInfo";
 import { demoGetWikiPage, demoSearchWiki } from "@/lib/demo/wiki";
-import { demoRepoBranches, demoRepositories } from "@/lib/demo/repos";
+import { demoCreateWorkItemBranch, demoRepoBranches, demoRepositories } from "@/lib/demo/repos";
 import {
   demoListNotifications,
   demoMarkAllNotificationsRead,
@@ -80,6 +82,22 @@ export function dispatchExt(command: string, args: unknown): unknown {
     case "get_linked_pull_request_status":
       return demoLinkedPullRequestStatus(
         (args as { input?: GetLinkedPullRequestStatusInput } | undefined)?.input,
+      );
+    case "list_pull_request_policies":
+      return demoPrPolicies((args as { input?: { pullRequestId?: number } } | undefined)?.input?.pullRequestId);
+    case "list_pull_request_changes_since":
+      return {
+        baseCommitId: "demo-previous",
+        targetCommitId: "demo-target",
+        files: demoPrFilesFor(
+          (args as { input?: { pullRequestId?: number } } | undefined)?.input?.pullRequestId ?? 0,
+        ).slice(0, 1),
+      };
+    case "get_work_item_summaries":
+      return demoWorkItemSummaries((args as { input?: { ids?: number[] } } | undefined)?.input?.ids ?? []);
+    case "create_work_item_branch":
+      return demoCreateWorkItemBranch(
+        (args as { input: { repositoryId: string; branchName: string; linkOnly?: boolean } }).input,
       );
     // ── Pipelines ──────────────────────────────────────────────────────────
     case "list_pipeline_projects":

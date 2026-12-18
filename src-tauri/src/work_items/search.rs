@@ -53,6 +53,28 @@ impl WorkItemService {
         Ok(cached.into_iter().map(cached_wi_to_summary).collect())
     }
 
+    /// Type, title and state of specific work items, in the order asked for.
+    /// Items that were deleted or are not visible are left out.
+    pub async fn summaries(
+        &self,
+        input: GetWorkItemSummariesInput,
+    ) -> Result<Vec<WorkItemSummary>> {
+        if input.ids.is_empty() {
+            return Ok(Vec::new());
+        }
+        let organization = self.resolve_organization(input.organization_id.as_deref())?;
+        let client = client_for_organization(&organization, &self.secrets)?;
+        let work_items = client
+            .get_visible_work_items_batch_org(
+                input.ids.clone(),
+                WORK_ITEM_FIELDS.iter().map(|s| s.to_string()).collect(),
+            )
+            .await?;
+        let mut items = self.org_summaries(&client, &organization, work_items).await;
+        items.sort_by_key(|item| input.ids.iter().position(|id| *id == item.id));
+        Ok(items)
+    }
+
     pub(crate) async fn search_palette(
         &self,
         org_id: &str,
@@ -99,12 +121,22 @@ impl WorkItemService {
         if work_items.is_empty() {
             return Ok(Vec::new());
         }
+        Ok(self.org_summaries(client, organization, work_items).await)
+    }
+
+    /// Summaries of items that may belong to any project of the organization.
+    async fn org_summaries(
+        &self,
+        client: &AdoClient,
+        organization: &Organization,
+        work_items: Vec<WorkItem>,
+    ) -> Vec<WorkItemSummary> {
         let projects = self
             .projects
             .list(client, &organization.id)
             .await
             .unwrap_or_default();
-        Ok(work_items
+        work_items
             .into_iter()
             .filter_map(|wi| {
                 let project_name = string_field(&wi, "System.TeamProject")?;
@@ -120,6 +152,6 @@ impl WorkItemService {
                     &wi,
                 )))
             })
-            .collect())
+            .collect()
     }
 }

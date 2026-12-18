@@ -9,7 +9,8 @@ test.describe("browser preview", () => {
     await expect(main.getByRole("heading", { name: "My Reviews" })).toBeVisible();
     await sidebar.getByRole("button", { name: "Search" }).first().click();
     await expect(main.getByRole("heading", { name: "Pull Requests" })).toBeVisible();
-    await expect(main.getByText("Run a search to load pull requests.")).toBeVisible();
+    // The PR My Reviews opened on is offered before the first search.
+    await expect(main.getByRole("heading", { name: "Recently viewed" })).toBeVisible();
 
     await main.getByRole("button", { name: "Search" }).click();
     await expect(main.getByRole("grid", { name: "Pull request search results" }).getByText("Add pull request search dashboard")).toBeVisible();

@@ -17,7 +17,7 @@ pub(crate) use github::GithubProvider;
 use async_trait::async_trait;
 use serde::Serialize;
 
-use crate::error::Result;
+use crate::error::{AppError, Result};
 use crate::pipelines::{
     CancelPipelineRunInput, FlakyTestReport, GetPipelineDefinitionInput, GetPipelineRunInput,
     GetPipelineRunLogTailInput, ListFlakyTestsInput, ListPipelineApprovalsInput,
@@ -30,10 +30,10 @@ use crate::pipelines::{
 };
 use crate::pr_review::{
     AddPullRequestLabelInput, AddPullRequestReviewerInput, DeletePullRequestCommentInput,
-    EditPullRequestCommentInput, GetPullRequestFileDiffInput, PostPullRequestCommentInput,
-    PrCommit, PrDetailsResult, PrFileDiff, PrLabel, PrLocator, PrReviewer, PrStatusResult,
-    PrThread, PullRequestChanges, PullRequestReview, RemovePullRequestLabelInput,
-    RemovePullRequestReviewerInput, SearchPullRequestMentionsInput,
+    EditPullRequestCommentInput, GetPullRequestFileDiffInput, ListPullRequestChangesSinceInput,
+    PostPullRequestCommentInput, PrCommit, PrDetailsResult, PrFileDiff, PrLabel, PrLocator,
+    PrPolicy, PrReviewer, PrStatusResult, PrThread, PullRequestChanges, PullRequestReview,
+    RemovePullRequestLabelInput, RemovePullRequestReviewerInput, SearchPullRequestMentionsInput,
     SetPullRequestReviewerRequiredInput, SetPullRequestThreadStatusInput,
     SubmitPullRequestVoteInput, UpdatePullRequestDetailsInput, UpdatePullRequestInput,
 };
@@ -160,6 +160,21 @@ pub(crate) trait Provider: Send + Sync {
         input: GetPullRequestFileDiffInput,
     ) -> Result<PrFileDiff>;
     async fn list_pull_request_commits(&self, input: PrLocator) -> Result<Vec<PrCommit>>;
+    /// Files that differ from the source commit the user last looked at.
+    async fn list_pull_request_changes_since(
+        &self,
+        _input: ListPullRequestChangesSinceInput,
+    ) -> Result<PullRequestChanges> {
+        Err(AppError::NotSupported(
+            "changes since the last view are only available for Azure DevOps".to_string(),
+        ))
+    }
+    /// Branch policies evaluated for the pull request.
+    async fn list_pull_request_policies(&self, _input: PrLocator) -> Result<Vec<PrPolicy>> {
+        Err(AppError::NotSupported(
+            "merge requirements are only available for Azure DevOps".to_string(),
+        ))
+    }
     /// Ids of work items linked to the pull request.
     async fn list_pull_request_work_items(&self, input: PrLocator) -> Result<Vec<i64>>;
     async fn post_pull_request_comment(

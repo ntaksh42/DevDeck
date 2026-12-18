@@ -100,7 +100,9 @@ describe("MyPullRequestsGrid copy shortcuts", () => {
     const grid = await screen.findByRole("grid", { name: "My pull requests" });
     const selected = () =>
       within(grid).getAllByRole("row").find((r) => r.getAttribute("aria-selected") === "true")?.textContent ?? "";
-    for (const title of ["Conflicting one", "Failing one", "Ready one", "Conflicting one"]) {
+    // Groups put what needs the author first, so the list opens on it.
+    await waitFor(() => expect(selected()).toContain("Conflicting one"));
+    for (const title of ["Failing one", "Ready one", "Conflicting one"]) {
       fireEvent.keyDown(grid, { key: "n" });
       await waitFor(() => expect(selected()).toContain(title));
     }

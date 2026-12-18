@@ -5,14 +5,11 @@ import { useQuery } from "@tanstack/react-query";
 import { Check, Loader2, Pencil, X } from "lucide-react";
 import {
   getAppSettings,
-  listPullRequestChanges,
-  listPullRequestCommits,
   prLocator,
   type PullRequestReview,
   type ReviewPullRequestSummary,
 } from "@/lib/azdoCommands";
 import { focusPrimaryPreview, isImeComposing } from "@/lib/utils";
-import { extractWorkItemMentions, navigateToWorkItem } from "@/lib/crossLinks";
 import { fetchWorkItemImageCached } from "@/lib/workItemImageCache";
 import { MarkdownView } from "@/lib/markdown";
 import { useMentionIdentityNames } from "@/lib/useMentionIdentityNames";
@@ -20,6 +17,9 @@ import { LoadingState, ErrorState, PreviewEmptyState } from "@/components/StateD
 import { CommentComposer } from "./CommentComposer";
 import { PrThreadCard } from "./PrThreadCard";
 import { PrPreviewSection } from "./PrPreviewSection";
+import { PrMergeRequirements } from "./PrMergeRequirements";
+import { PrLinkedWorkItems } from "./PrLinkedWorkItems";
+import { PrChangedFiles } from "./PrChangedFiles";
 import { PrCommentsSection } from "./PrCommentsSection";
 import { PrOverflowMenu } from "./PrOverflowMenu";
 import { VOTE_BADGE_CLASSES, voteTone } from "./voteVisual";
@@ -101,25 +101,6 @@ export function ReviewTab({
     staleTime: 5 * 60_000,
   });
   const readOnly = settingsQuery.data?.readOnlyValidationModeEnabled ?? false;
-
-  // Linked work items: scan the PR description and commit messages for AB#NNN
-  // mentions. Commits share the LinkedWorkItemsPanel query key, so this stays warm.
-  const commitsQuery = useQuery({
-    queryKey: ["prCommits", pr.organizationId, pr.repositoryId, pr.pullRequestId],
-    queryFn: () => listPullRequestCommits(prLocator(pr)),
-    staleTime: 60_000,
-  });
-  const changesQuery = useQuery({
-    queryKey: ["pullRequestChanges", pr.organizationId, pr.repositoryId, pr.pullRequestId],
-    queryFn: () => listPullRequestChanges(prLocator(pr)),
-    staleTime: 5 * 60_000,
-    retry: false,
-  });
-  const changedFiles = changesQuery.data?.files ?? [];
-  const linkedWorkItemIds = extractWorkItemMentions([
-    review?.description,
-    ...(commitsQuery.data?.map((commit) => commit.comment) ?? []),
-  ]);
 
   // Keep a focus target (Ctrl+P) present even on loading/error states.
   const columns = usePreviewColumns("pullRequests");
@@ -256,6 +237,7 @@ export function ReviewTab({
       >
         <div ref={columns.ref} style={columns.style} className={`min-h-full ${columns.className}`}>
           <div className="min-w-0">
+            <PrMergeRequirements pr={pr} reviewers={review.reviewers} />
             {/* Description (title and author/branch are shown in the header above). */}
             <PrPreviewSection
               title="Description"
@@ -361,51 +343,8 @@ export function ReviewTab({
               )}
             </PrPreviewSection>
 
-            {/* Linked work items (AB#NNN found in the description or commits). */}
-            {linkedWorkItemIds.length > 0 ? (
-              <PrPreviewSection
-                title={`Work Items (${linkedWorkItemIds.length})`}
-                collapseId="workItems"
-                className="px-2"
-              >
-                <div className="flex flex-wrap gap-1 pb-2">
-                  {linkedWorkItemIds.map((id) => (
-                    <button
-                      key={id}
-                      type="button"
-                      onClick={() =>
-                        navigateToWorkItem({ organizationId: pr.organizationId, workItemId: id })
-                      }
-                      className="inline-flex items-center gap-1 rounded border border-border bg-card px-1.5 py-0.5 font-mono text-2xs text-primary hover:bg-secondary focus:outline-none focus:ring-2 focus:ring-ring"
-                      title={`Open work item ${id} in Work Items`}
-                    >
-                      AB#{id}
-                    </button>
-                  ))}
-                </div>
-              </PrPreviewSection>
-            ) : null}
-
-            {/* Changed files summary (cached from pullRequestChanges). */}
-            {changedFiles.length > 0 ? (
-              <PrPreviewSection
-                title={`Changed files (${changedFiles.length})`}
-                collapseId="changedFiles"
-                defaultCollapsed
-                className="px-2"
-              >
-                <ul className="max-h-40 space-y-0.5 overflow-y-auto pb-2 font-mono text-2xs">
-                  {changedFiles.map((file) => (
-                    <li key={file.path} className="flex items-center gap-1.5 truncate" title={file.path}>
-                      <span className="w-4 shrink-0 text-center font-semibold uppercase text-muted-foreground">
-                        {file.changeType.slice(0, 1)}
-                      </span>
-                      <span className="min-w-0 truncate text-foreground">{file.path}</span>
-                    </li>
-                  ))}
-                </ul>
-              </PrPreviewSection>
-            ) : null}
+            <PrLinkedWorkItems pr={pr} />
+            <PrChangedFiles pr={pr} />
           </div>
           {columns.divider}
           <div className="min-w-0">

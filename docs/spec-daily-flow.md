@@ -69,6 +69,8 @@ My Pull Requests (`MyCreatedPullRequestSummary`):
   - 作業項目 (rev) への適用は未実装。
 - 同期後の指紋かコミットが保存済みのものと異なる行に「Updated」バッジを出す。一度も開いていない項目は対象外。
   「Returned」バッジが出ている行では重ねて出さない。開いた時点で既読になる。
+- push があった PR のプレビューには「Changed since your last view」として、前回見たコミットから変わったファイルを出す
+  (`commitSeenBefore`)。既読になった後も、アプリを閉じるまでは次の push まで表示を残す。
 - 保存は localStorage (`azdodeck:lastSeen:v1`)。上限 2000 件で古い順に捨てる。
   サーバ側の既読情報は使わない (Azure DevOps に公開 API が無いため)。
 

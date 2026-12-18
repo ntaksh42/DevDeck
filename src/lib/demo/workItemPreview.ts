@@ -4,6 +4,7 @@ import type {
   GetWorkItemPreviewInput,
   UpdateWorkItemFieldsInput,
   WorkItemPreview,
+  WorkItemSummary,
 } from "@/lib/azdoCommands";
 import { applyWorkItemPreviewScenario } from "@/lib/azdoDemoHarness";
 import {
@@ -12,6 +13,12 @@ import {
   isDeletedDemoWorkItemComment,
 } from "./workItemComments";
 import { demoMyWorkItems, demoWorkItems } from "./workItems";
+
+/** Ids without a demo work item are left out, like deleted ones on the server. */
+export function demoWorkItemSummaries(ids: number[]): WorkItemSummary[] {
+  const all = [...demoWorkItems(), ...demoMyWorkItems()];
+  return ids.flatMap((id) => all.find((item) => item.id === id) ?? []);
+}
 
 export function demoWorkItemPreview(input?: GetWorkItemPreviewInput): WorkItemPreview {
   const allItems = [...demoWorkItems(), ...demoMyWorkItems()];

@@ -50,6 +50,32 @@ pub async fn list_pull_request_changes(
 
 #[tauri::command]
 #[tracing::instrument(skip(state))]
+pub async fn list_pull_request_changes_since(
+    input: crate::pr_review::ListPullRequestChangesSinceInput,
+    state: State<'_, AppState>,
+) -> Result<PullRequestChanges> {
+    state
+        .provider_for_organization(input.pr.organization_id.as_deref())
+        .await?
+        .list_pull_request_changes_since(input)
+        .await
+}
+
+#[tauri::command]
+#[tracing::instrument(skip(state))]
+pub async fn list_pull_request_policies(
+    input: PrLocator,
+    state: State<'_, AppState>,
+) -> Result<Vec<crate::pr_review::PrPolicy>> {
+    state
+        .provider_for_organization(input.organization_id.as_deref())
+        .await?
+        .list_pull_request_policies(input)
+        .await
+}
+
+#[tauri::command]
+#[tracing::instrument(skip(state))]
 pub async fn get_pull_request_file_diff(
     input: GetPullRequestFileDiffInput,
     state: State<'_, AppState>,

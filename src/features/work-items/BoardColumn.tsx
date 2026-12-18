@@ -219,8 +219,12 @@ export function BoardColumnView({
   const bottomPad = virtualize ? Math.max(0, column.items.length - lastRow) * BOARD_ROW_STRIDE : 0;
 
   return (
-    <div className="flex min-h-0 w-64 shrink-0 flex-col rounded-md border border-border bg-muted/30">
-      <div className="flex items-center justify-between gap-2 border-b border-border px-3 py-2">
+    // An empty state stays visible as a drop target but gives its room to the others.
+    <div
+      data-board-column={column.state}
+      className={`flex min-h-0 shrink-0 flex-col rounded-md border border-border bg-muted/30 ${column.items.length === 0 ? 'w-28' : 'w-64'}`}
+    >
+      <div className="flex items-center justify-between gap-1 border-b border-border px-2 py-2">
         <span className="truncate text-xs font-semibold" title={column.state}>
           {column.state}
         </span>

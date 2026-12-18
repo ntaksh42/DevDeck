@@ -4,6 +4,7 @@ import {
   LAST_SEEN_STORAGE_KEY,
   adoptCommits,
   changedSince,
+  commitSeenBefore,
   fingerprintOf,
   markSeen,
 } from "./lastSeen";
@@ -66,5 +67,16 @@ describe("lastSeen", () => {
   it("falls back to empty on corrupt storage", () => {
     window.localStorage.setItem(LAST_SEEN_STORAGE_KEY, "not json");
     expect(changedSince([{ key: "a", fingerprint: "1" }]).size).toBe(0);
+  });
+
+  it("remembers the commit before a push, also after the push was viewed", () => {
+    expect(commitSeenBefore("pushed", "c2")).toBeNull();
+    markSeen({ key: "pushed", fingerprint: "1", commit: "c1" });
+    expect(commitSeenBefore("pushed", "c1")).toBeNull();
+    expect(commitSeenBefore("pushed", "c2")).toBe("c1");
+    markSeen({ key: "pushed", fingerprint: "1", commit: "c2" });
+    expect(commitSeenBefore("pushed", "c2")).toBe("c1");
+    expect(commitSeenBefore("pushed", "c3")).toBe("c2");
+    expect(commitSeenBefore("pushed", null)).toBeNull();
   });
 });

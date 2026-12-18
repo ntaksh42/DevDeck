@@ -27,8 +27,18 @@ impl WorkItemService {
             .project(&client, &organization.id, &input.project_id)
             .await?;
 
+        let parent: Vec<(&str, String)> = input
+            .parent_id
+            .map(|id| {
+                (
+                    "System.LinkTypes.Hierarchy-Reverse",
+                    format!("{}/_apis/wit/workItems/{id}", organization.base_url),
+                )
+            })
+            .into_iter()
+            .collect();
         let created = client
-            .create_work_item(&project.id, &work_item_type, &fields)
+            .create_work_item(&project.id, &work_item_type, &fields, &parent)
             .await?;
 
         let cached = work_item_to_cached(&organization, &project.id, &project.name, &created);
@@ -125,6 +135,7 @@ mod tests {
             iteration_path: None,
             priority: None,
             tags: Vec::new(),
+            parent_id: None,
         }
     }
 

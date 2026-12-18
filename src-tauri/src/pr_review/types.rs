@@ -14,6 +14,26 @@ pub struct PrLocator {
 
 #[derive(Debug, Deserialize)]
 #[serde(rename_all = "camelCase")]
+pub struct ListPullRequestChangesSinceInput {
+    #[serde(flatten)]
+    pub pr: PrLocator,
+    /// Source branch tip the user last looked at.
+    pub previous_commit_id: String,
+}
+
+/// A branch policy as evaluated for one pull request.
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct PrPolicy {
+    pub name: String,
+    /// `approved` | `rejected` | `running` | `queued` | `broken`.
+    pub status: String,
+    pub is_blocking: bool,
+    pub minimum_approver_count: Option<i64>,
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub struct GetPullRequestFileDiffInput {
     #[serde(flatten)]
     pub pr: PrLocator,

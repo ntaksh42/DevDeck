@@ -242,6 +242,8 @@ export function demoMyWorkItems(): WorkItemSummary[] {
       assignedTo: "Demo User",
       changedDate: "2026-05-26T10:00:00Z",
       webUrl: "https://dev.azure.com/contoso/Platform/_workitems/edit/123",
+      hasActivePullRequest: true,
+      pullRequestIds: [101, 9001],
     },
     {
       organizationId: "contoso",

@@ -24,6 +24,7 @@ pub use git::{
     TeamProject, ZERO_OBJECT_ID,
 };
 pub use identity::{AuthenticatedUser, ConnectionData, Identity, IdentityPickerIdentity};
+pub use merge_readiness::PullRequestPolicy;
 pub use pipelines::{
     Approval, ApprovalPipeline, ApprovalPipelineOwner, ApprovalStep, Build, BuildDefinitionDetail,
     BuildDefinitionRef, BuildDefinitionRepository, BuildIdentityRef, BuildListCriteria,

@@ -157,6 +157,7 @@ export function useMyReviewsGrid({
     // The preview names the author too. Keep the column while it is filtered.
     autoHide: ['targetRefName', 'myIsRequired', 'creationDate', 'reviewAge', ...(columnFilters.createdBy ? [] : ['createdBy' as const])],
     flexibleRoom: 280,
+    keepWidth: ['pullRequestId'],
     defaults: DEFAULT_PR_GRID_COLUMN_WIDTHS,
     min: PR_GRID_COLUMN_MIN_WIDTHS,
     max: PR_GRID_COLUMN_MAX_WIDTHS,
