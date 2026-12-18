@@ -75,7 +75,7 @@ pub use work_items::*;
 pub(crate) use pr_comment_seen::{PrCommentCursor, ThreadCommentCursors};
 pub(crate) use work_items_query::*;
 
-pub(crate) const SCHEMA_VERSION: i64 = 37;
+pub(crate) const SCHEMA_VERSION: i64 = 38;
 
 // ── AppDatabase ───────────────────────────────────────────────────────────────
 

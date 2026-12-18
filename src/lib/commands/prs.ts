@@ -64,6 +64,8 @@ export const reviewPullRequestSummarySchema = z.object({
   ciStatus: z.string().nullable().default(null),
   ciContext: z.string().nullable().default(null),
   ciCheckCount: z.number().default(0),
+  // Tip of the source branch; null when the sync has not seen it.
+  sourceCommitId: z.string().nullable().optional(),
 });
 
 export const reviewPullRequestSummariesSchema = z.array(reviewPullRequestSummarySchema);

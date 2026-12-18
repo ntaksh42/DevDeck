@@ -8,7 +8,10 @@ import { readStoredJson, storageKey, writeStoredJson } from "@/lib/storage";
 export const LAST_SEEN_STORAGE_KEY = storageKey("azdodeck:lastSeen", 1);
 export const LAST_SEEN_LIMIT = 2000;
 
-type LastSeenEntry = { fingerprint: string; seenAt: string };
+// `commit` is kept apart from the fingerprint because it can be unknown (older
+// entries, or a sync that did not report it), which must not count as a change.
+type LastSeenEntry = { fingerprint: string; seenAt: string; commit?: string };
+type SeenState = { key: string; fingerprint: string; commit?: string | null };
 type LastSeenStore = Record<string, LastSeenEntry>;
 
 function load(): LastSeenStore {
@@ -22,6 +25,7 @@ function load(): LastSeenStore {
         const entry = value as Record<string, unknown>;
         if (typeof entry.fingerprint !== "string" || typeof entry.seenAt !== "string") continue;
         result[key] = { fingerprint: entry.fingerprint, seenAt: entry.seenAt };
+        if (typeof entry.commit === "string") result[key].commit = entry.commit;
       }
       return result;
     },
@@ -35,10 +39,12 @@ export function fingerprintOf(...parts: Array<string | number | boolean | null |
 }
 
 /** Records the current state of `key` as seen. Keeps only the newest entries. */
-export function markSeen(key: string, fingerprint: string, now: Date = new Date()): void {
+export function markSeen({ key, fingerprint, commit }: SeenState, now: Date = new Date()): void {
   const store = load();
-  if (store[key]?.fingerprint === fingerprint) return;
-  store[key] = { fingerprint, seenAt: now.toISOString() };
+  const previous = store[key];
+  const seenCommit = commit ?? previous?.commit;
+  if (previous?.fingerprint === fingerprint && previous.commit === seenCommit) return;
+  store[key] = { fingerprint, seenAt: now.toISOString(), ...(seenCommit ? { commit: seenCommit } : {}) };
   const keys = Object.keys(store);
   if (keys.length > LAST_SEEN_LIMIT) {
     keys
@@ -49,13 +55,31 @@ export function markSeen(key: string, fingerprint: string, now: Date = new Date(
   writeStoredJson(LAST_SEEN_STORAGE_KEY, store);
 }
 
-/** Keys whose current fingerprint differs from the one recorded when last viewed. */
-export function changedSince(items: ReadonlyArray<{ key: string; fingerprint: string }>): Set<string> {
+/**
+ * Gives entries recorded without a commit the current one, so the next push is
+ * noticed without flagging every item viewed before commits were tracked.
+ */
+export function adoptCommits(items: ReadonlyArray<SeenState>): void {
+  const store = load();
+  let adopted = false;
+  for (const { key, commit } of items) {
+    const entry = store[key];
+    if (!entry || entry.commit || !commit) continue;
+    entry.commit = commit;
+    adopted = true;
+  }
+  if (adopted) writeStoredJson(LAST_SEEN_STORAGE_KEY, store);
+}
+
+/** Keys whose current fingerprint or commit differs from the one recorded when last viewed. */
+export function changedSince(items: ReadonlyArray<SeenState>): Set<string> {
   const store = load();
   const changed = new Set<string>();
-  for (const { key, fingerprint } of items) {
+  for (const { key, fingerprint, commit } of items) {
     const entry = store[key];
-    if (entry && entry.fingerprint !== fingerprint) changed.add(key);
+    if (!entry) continue;
+    const pushed = !!commit && !!entry.commit && entry.commit !== commit;
+    if (pushed || entry.fingerprint !== fingerprint) changed.add(key);
   }
   return changed;
 }

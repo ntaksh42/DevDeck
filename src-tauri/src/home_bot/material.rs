@@ -111,6 +111,7 @@ fn find_pr(conn: &Connection, org: &str, repo: &str, id: i64) -> Option<CachedRe
                 ci_status: None,
                 ci_context: None,
                 ci_check_count: 0,
+                source_commit_id: None,
             })
         })
         .optional()

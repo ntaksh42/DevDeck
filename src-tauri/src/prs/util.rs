@@ -51,3 +51,18 @@ pub(crate) fn resolve_reviewer_vote(
 pub(crate) fn is_ado_not_found(error: &AdoError) -> bool {
     matches!(error, AdoError::Api { status: 404, .. })
 }
+
+/// Browser URL of a pull request, built from trusted fields (see AGENTS.md).
+pub(super) fn pull_request_web_url(
+    org: &crate::db::Organization,
+    project: &str,
+    repo: &str,
+    id: i64,
+) -> String {
+    format!(
+        "{}/{}/_git/{}/pullrequest/{id}",
+        org.base_url,
+        crate::repos::encode_path_segment(project),
+        crate::repos::encode_path_segment(repo)
+    )
+}

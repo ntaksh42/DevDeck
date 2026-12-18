@@ -37,6 +37,7 @@ fn review(pull_request_id: i64) -> CachedReviewPr {
         ci_status: None,
         ci_context: None,
         ci_check_count: 0,
+        source_commit_id: None,
     }
 }
 
@@ -59,6 +60,7 @@ fn active(pull_request_id: i64, is_draft: bool) -> CachedPr {
             "{BASE_URL}/Demo/_git/web/pullrequest/{pull_request_id}"
         )),
         is_draft,
+        source_commit_id: None,
     }
 }
 

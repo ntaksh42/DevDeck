@@ -70,6 +70,7 @@ impl PullRequestService {
                 ci_status: pr.ci_status,
                 ci_context: pr.ci_context,
                 ci_check_count: pr.ci_check_count,
+                source_commit_id: pr.source_commit_id,
             })
             .collect();
         results.sort_by(|a, b| b.creation_date.cmp(&a.creation_date));

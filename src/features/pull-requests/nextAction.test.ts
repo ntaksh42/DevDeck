@@ -30,6 +30,14 @@ describe('createdNextAction', () => {
     expect(createdNextAction({ isDraft: false, readyToMerge: true })).toBe('readyToMerge');
     expect(createdNextAction({ isDraft: false, readyToMerge: false })).toBe('waitingReviewers');
   });
+
+  it('puts conflicts, then failed CI, ahead of ready and waiting', () => {
+    const pr = { isDraft: false, readyToMerge: true, mergeStatus: 'conflicts', ciStatus: 'failed' };
+    expect(createdNextAction(pr)).toBe('conflict');
+    expect(createdNextAction({ ...pr, mergeStatus: 'succeeded' })).toBe('ciFailed');
+    expect(createdNextAction({ ...pr, mergeStatus: null, ciStatus: 'in_progress' })).toBe('readyToMerge');
+    expect(createdNextAction({ ...pr, isDraft: true })).toBe('draft');
+  });
 });
 
 describe('nextActionableIndex', () => {
