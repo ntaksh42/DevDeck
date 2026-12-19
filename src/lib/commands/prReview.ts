@@ -46,6 +46,16 @@ const prThreadSchema = z.object({
   leftLineEnd: z.number().nullable().default(null),
   leftOffset: z.number().nullable().optional(),
   leftOffsetEnd: z.number().nullable().optional(),
+  /** The version and line it was written on, before later pushes moved it. */
+  origin: z
+    .object({
+      iterationId: z.number(),
+      filePath: z.string().nullable(),
+      rightLine: z.number().nullable(),
+      leftLine: z.number().nullable(),
+    })
+    .nullable()
+    .optional(),
   comments: z.array(prCommentSchema),
 });
 
@@ -92,6 +102,9 @@ const prChangedFileSchema = z.object({
   path: z.string(),
   changeType: z.string(),
   originalPath: z.string().nullable(),
+  /** Blob id: the same id means the same content, whichever commit it is read at. */
+  contentId: z.string().nullable().optional(),
+  changeTrackingId: z.number().nullable().optional(),
 });
 
 export type PrChangedFile = z.infer<typeof prChangedFileSchema>;
@@ -99,6 +112,9 @@ export type PrChangedFile = z.infer<typeof prChangedFileSchema>;
 const pullRequestChangesSchema = z.object({
   baseCommitId: z.string().nullable(),
   targetCommitId: z.string().nullable(),
+  /** The iteration shown and the one compared with (0: the base), when both sides are iterations. */
+  iterationId: z.number().nullable().optional(),
+  compareTo: z.number().nullable().optional(),
   files: z.array(prChangedFileSchema),
 });
 
@@ -154,6 +170,39 @@ export async function searchPrCallerFiles(input: PrLocatorInput, symbol: string)
   }).parse(raw);
 }
 
+const fileCommitSchema = z.object({
+  commitId: z.string(),
+  comment: z.string(),
+  authorName: z.string().nullable(),
+  authorDate: z.string().nullable(),
+  pullRequestId: z.number().nullable(),
+  pullRequestTitle: z.string().nullable(),
+  webUrl: z.string(),
+});
+export type FileCommit = z.infer<typeof fileCommitSchema>;
+
+/** Commits that changed a file, newest first, starting at `commitId`. */
+export async function listFileCommits(
+  input: PrLocatorInput & { filePath: string; commitId: string },
+): Promise<FileCommit[]> {
+  return z.array(fileCommitSchema).parse(await invokeCommand("list_file_commits", { input }));
+}
+
+export type ApplySuggestionInput = PrLocatorInput & {
+  filePath: string;
+  startLine: number;
+  endLine: number;
+  /** What those lines read now; the command refuses when they have changed. */
+  expected: string;
+  /** Null deletes the lines. */
+  replacement: string | null;
+};
+
+/** Commits a suggestion to the source branch; returns the new commit's id. */
+export async function applyPullRequestSuggestion(input: ApplySuggestionInput): Promise<string> {
+  return z.string().parse(await invokeCommand("apply_pull_request_suggestion", { input }));
+}
+
 export type GetPullRequestReviewInput = PrLocatorInput;
 export type ListPullRequestChangesInput = PrLocatorInput;
 export type ListPullRequestCommitsInput = PrLocatorInput;
@@ -181,6 +230,10 @@ export type PostPullRequestCommentInput = PrLocatorInput & {
   leftLineEnd?: number;
   leftOffset?: number;
   leftOffsetEnd?: number;
+  /** The version the lines belong to; all three or none. */
+  iterationId?: number;
+  compareTo?: number;
+  changeTrackingId?: number;
 };
 
 export type SetPullRequestThreadStatusInput = PrLocatorInput & {

@@ -1,4 +1,7 @@
-import { diffLines, diffWordsWithSpace } from "diff";
+import { diffArrays, diffLines, diffWordsWithSpace } from "diff";
+import { pairSplitRows } from "./splitPairs";
+
+export { pairSplitRows, type SplitRow } from "./splitPairs";
 
 export type DiffLineKind = "context" | "add" | "del";
 
@@ -9,7 +12,12 @@ export type DiffLine = {
   /** 1-based line in the target (new) file; null for a removed line. */
   targetLine: number | null;
   text: string;
+  /** The file ends here without a newline, unlike its other side. */
+  noNewline?: true;
 };
+
+/** Whitespace to leave out of the comparison: none, at both ends of a line (`true`), or everywhere. */
+export type WhitespaceMode = boolean | "all";
 
 /** A run of rows shown, or a run of unchanged rows folded away. */
 export type DiffSegment =
@@ -40,20 +48,40 @@ export function isLineEndingOnlyChange(base: string | null, target: string | nul
   return normalizeNewlines(base) === normalizeNewlines(target);
 }
 
+const endsWithoutNewline = (text: string) => text !== "" && !text.endsWith("\n");
+
+/** Runs of removed, added and unchanged lines. */
+function lineRuns(base: string, target: string, ignoreWhitespace: WhitespaceMode) {
+  if (ignoreWhitespace !== "all") {
+    return diffLines(base, target, { ignoreWhitespace }).map((part) => ({ ...part, lines: splitLines(part.value) }));
+  }
+  const old = splitLines(base);
+  const current = splitLines(target);
+  const bare = (line: string) => line.replace(/\s+/g, "");
+  let oldAt = 0;
+  let newAt = 0;
+  return diffArrays(old.map(bare), current.map(bare)).map((part) => {
+    const count = part.value.length;
+    const lines = part.removed ? old.slice(oldAt, oldAt + count) : current.slice(newAt, newAt + count);
+    if (!part.added) oldAt += count;
+    if (!part.removed) newAt += count;
+    return { ...part, lines };
+  });
+}
+
 /** Line-by-line diff of two file versions; a missing side counts as empty. */
 export function buildDiffLines(
   base: string | null,
   target: string | null,
-  options: { ignoreWhitespace?: boolean } = {},
+  options: { ignoreWhitespace?: WhitespaceMode } = {},
 ): DiffLine[] {
   const out: DiffLine[] = [];
   let baseLine = 1;
   let targetLine = 1;
-  const parts = diffLines(normalizeNewlines(base ?? ""), normalizeNewlines(target ?? ""), {
-    ignoreWhitespace: options.ignoreWhitespace ?? false,
-  });
-  for (const part of parts) {
-    for (const text of splitLines(part.value)) {
+  const old = normalizeNewlines(base ?? "");
+  const current = normalizeNewlines(target ?? "");
+  for (const part of lineRuns(old, current, options.ignoreWhitespace ?? false)) {
+    for (const text of part.lines) {
       if (part.added) {
         out.push({ kind: "add", baseLine: null, targetLine: targetLine++, text });
       } else if (part.removed) {
@@ -62,6 +90,12 @@ export function buildDiffLines(
         out.push({ kind: "context", baseLine: baseLine++, targetLine: targetLine++, text });
       }
     }
+  }
+  // Otherwise the last line shows as removed and added with the same text.
+  if (old && current && endsWithoutNewline(old) !== endsWithoutNewline(current)) {
+    const kind = endsWithoutNewline(old) ? "del" : "add";
+    const last = out.filter((line) => line.kind === kind).pop();
+    if (last && (kind === "del" ? last.baseLine === baseLine - 1 : last.targetLine === targetLine - 1)) last.noNewline = true;
   }
   return out;
 }
@@ -124,35 +158,6 @@ export function changeStarts(lines: DiffLine[]): number[] {
     if (index === 0 || lines[index - 1].kind === "context") starts.push(index);
   });
   return starts;
-}
-
-/** One row of the split view: the old line on the left, the new one on the right. */
-export type SplitRow = { left: DiffLine | null; right: DiffLine | null };
-
-/**
- * Pairs unified rows for the split view. Unchanged lines sit on both sides;
- * a run of removed lines followed by added lines is zipped side by side, and
- * whichever side runs longer gets empty cells opposite.
- */
-export function pairSplitRows(rows: DiffLine[]): SplitRow[] {
-  const result: SplitRow[] = [];
-  let index = 0;
-  while (index < rows.length) {
-    const line = rows[index];
-    if (line.kind === "context") {
-      result.push({ left: line, right: line });
-      index += 1;
-      continue;
-    }
-    const removed: DiffLine[] = [];
-    const added: DiffLine[] = [];
-    while (index < rows.length && rows[index].kind === "del") removed.push(rows[index++]);
-    while (index < rows.length && rows[index].kind === "add") added.push(rows[index++]);
-    for (let i = 0; i < Math.max(removed.length, added.length); i += 1) {
-      result.push({ left: removed[i] ?? null, right: added[i] ?? null });
-    }
-  }
-  return result;
 }
 
 /**

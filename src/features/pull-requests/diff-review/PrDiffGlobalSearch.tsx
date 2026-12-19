@@ -1,9 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Search, X } from "lucide-react";
-import type { PrChangedFile, PullRequestChanges, ReviewPullRequestSummary } from "@/lib/azdoCommands";
-import { buildDiffLines, type DiffLine } from "./diffModel";
-import { fileDiffQuery } from "./usePrDiffData";
+import type { PrChangedFile } from "@/lib/azdoCommands";
+import type { DiffLine } from "./diffModel";
+import type { DiffCorpusState } from "./useDiffCorpus";
 
 export type GlobalDiffMatch = {
   path: string;
@@ -15,7 +14,6 @@ export type GlobalDiffMatch = {
   matchLength: number;
 };
 
-const MAX_FILES_TO_SCAN = 150;
 const MAX_MATCHES = 200;
 
 /** Pure search across pre-built diff lines of multiple PR files. */
@@ -62,23 +60,18 @@ const KIND_SIGN: Record<DiffLine["kind"], { sign: string; cls: string }> = {
  * the next hit), Escape closes and returns focus to the diff review.
  */
 export function PrDiffGlobalSearch({
-  pr,
-  changes,
+  corpus,
   files,
-  ignoreWhitespace,
   focusSeq,
   onJump,
   onClose,
 }: {
-  pr: ReviewPullRequestSummary;
-  changes: PullRequestChanges | undefined;
+  corpus: DiffCorpusState;
   files: PrChangedFile[];
-  ignoreWhitespace: boolean;
   focusSeq: number;
   onJump: (path: string, lineIndex: number) => void;
   onClose: () => void;
 }) {
-  const queryClient = useQueryClient();
   const inputRef = useRef<HTMLInputElement>(null);
   const listRef = useRef<HTMLDivElement>(null);
   const [query, setQuery] = useState("");
@@ -92,58 +85,19 @@ export function PrDiffGlobalSearch({
     inputRef.current?.select();
   }, [focusSeq]);
 
-  const scannable = useMemo(
-    () => files.slice(0, MAX_FILES_TO_SCAN),
-    [files],
+  // In the order of the file list, and only the files it shows.
+  const entries = useMemo(
+    () => files.flatMap((file) => (corpus.lines.has(file.path) ? [{ path: file.path, lines: corpus.lines.get(file.path)! }] : [])),
+    [files, corpus.lines],
   );
-
-  const corpusQuery = useQuery({
-    queryKey: [
-      "prGlobalDiffCorpus",
-      pr.organizationId,
-      pr.repositoryId,
-      pr.pullRequestId,
-      changes?.baseCommitId,
-      changes?.targetCommitId,
-      ignoreWhitespace,
-      scannable.map((f) => f.path).join("\n"),
-    ],
-    enabled: Boolean(changes && scannable.length > 0),
-    staleTime: Infinity,
-    retry: false,
-    queryFn: async ({ signal }) => {
-      const out: { path: string; lines: DiffLine[] }[] = [];
-      let skipped = files.length > MAX_FILES_TO_SCAN;
-      for (let i = 0; i < scannable.length; i += 6) {
-        signal.throwIfAborted();
-        const batch = await Promise.all(
-          scannable.slice(i, i + 6).map(async (file) => {
-            try {
-              const diff = await queryClient.fetchQuery(fileDiffQuery(pr, changes, file));
-              if (diff.baseUnavailableReason || diff.targetUnavailableReason) return null;
-              return {
-                path: file.path,
-                lines: buildDiffLines(diff.baseContent, diff.targetContent, { ignoreWhitespace }),
-              };
-            } catch {
-              skipped = true;
-              return null;
-            }
-          }),
-        );
-        for (const item of batch) if (item) out.push(item);
-      }
-      return { corpus: out, skipped };
-    },
-  });
 
   const { matches, truncated } = useMemo(
     () =>
-      findGlobalDiffMatches(corpusQuery.data?.corpus ?? [], query, {
+      findGlobalDiffMatches(entries, query, {
         caseSensitive,
         changedOnly,
       }),
-    [corpusQuery.data?.corpus, query, caseSensitive, changedOnly],
+    [entries, query, caseSensitive, changedOnly],
   );
 
   useEffect(() => {
@@ -263,7 +217,7 @@ export function PrDiffGlobalSearch({
             Changed lines only
           </button>
           <span className="ml-auto tabular-nums text-2xs text-muted-foreground">
-            {corpusQuery.isLoading
+            {!corpus.done
               ? "Loading…"
               : query
                 ? `${matches.length}${truncated ? "+" : ""} in ${fileCount} ${fileCount === 1 ? "file" : "files"}`
@@ -274,7 +228,7 @@ export function PrDiffGlobalSearch({
       <div ref={listRef} role="listbox" aria-label="PR search results" className="min-h-0 flex-1 overflow-auto">
         {!query ? (
           <p className="p-3 text-muted-foreground">Type to search across all changed files in this PR.</p>
-        ) : corpusQuery.isLoading ? (
+        ) : !corpus.done && matches.length === 0 ? (
           <p className="p-3 text-muted-foreground">Indexing changed files…</p>
         ) : matches.length === 0 ? (
           <p className="p-3 text-muted-foreground">No matches found.</p>
@@ -323,9 +277,9 @@ export function PrDiffGlobalSearch({
           })
         )}
       </div>
-      {corpusQuery.data?.skipped || truncated ? (
+      {corpus.partial || truncated ? (
         <p className="border-t border-border px-2.5 py-1 text-2xs text-muted-foreground">
-          {truncated ? `Showing first ${MAX_MATCHES} matches.` : `Scanned first ${MAX_FILES_TO_SCAN} files.`}
+          {truncated ? `Showing first ${MAX_MATCHES} matches.` : "Some files could not be read and are left out."}
         </p>
       ) : null}
       <div className="border-t border-border bg-muted/40 px-2.5 py-1.5 text-2xs text-muted-foreground">

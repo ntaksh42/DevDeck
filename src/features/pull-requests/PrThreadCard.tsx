@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { Fragment, useEffect, useState, type ReactNode } from "react";
 import type { MentionSearch } from "./prMentionSearch";
 import { Check, ChevronDown, ChevronRight, ExternalLink, FileCode, ThumbsUp } from "lucide-react";
 import { openExternalUrl } from "@/lib/openExternal";
@@ -11,6 +11,7 @@ import { useMentionIdentityNames } from "@/lib/useMentionIdentityNames";
 import type { CommentImageTarget } from "@/lib/commands/commentImages";
 import { PrCodeSnippet } from "./PrCodeSnippet";
 import { CommentComposer } from "./CommentComposer";
+import { splitSuggestions } from "./suggestions";
 import { markdownMentionsToEditable } from "@/features/work-items/mentionEditDraft";
 
 function editDraftProps(
@@ -91,6 +92,8 @@ export function PrThreadCard({
   codeContext,
   replyRequest,
   onReturnFocus = focusPrimaryPreview,
+  draftKey,
+  renderSuggestion,
 }: {
   thread: PrThread;
   busy: boolean;
@@ -117,6 +120,10 @@ export function PrThreadCard({
   };
   /** Incrementing signal that expands this thread and focuses its reply box. */
   replyRequest?: number;
+  /** Keeps an unsent reply under this name (see CommentComposer). */
+  draftKey?: string;
+  /** Draws a ```suggestion block; without it the block shows as code. */
+  renderSuggestion?: (code: string | null) => ReactNode;
 }) {
   const mentionDisplayNames = useMentionIdentityNames(
     organizationId,
@@ -345,8 +352,9 @@ export function PrThreadCard({
                   </div>
                 ) : (
                   <div className="pl-[26px]">
-                    <MarkdownView
-                      text={comment.content ?? ""}
+                    {splitSuggestions(comment.content ?? "", !!renderSuggestion).map((part, at) => part.kind === "suggestion" ? <Fragment key={at}>{renderSuggestion?.(part.text)}</Fragment> : <MarkdownView
+                      key={at}
+                      text={part.text}
                       className={`text-sm ${showFilePath
                         ? "rounded bg-blue-50 px-2 py-px text-blue-950 dark:bg-blue-950/60 dark:text-blue-100"
                         : "py-px text-foreground"
@@ -354,7 +362,7 @@ export function PrThreadCard({
                       resolveImageSource={resolveImageSource}
                       baseUrl={baseUrl}
                       mentionDisplayNames={mentionDisplayNames}
-                    />
+                    />)}
                   </div>
                 )}
               </div>
@@ -364,6 +372,7 @@ export function PrThreadCard({
             {replying ? (
               <CommentComposer
                 destination={{ scope: "Reply to thread", detail: replyTarget }}
+                draftKey={draftKey}
                 placeholder="Reply…"
                 submitLabel="Reply"
                 autoFocus

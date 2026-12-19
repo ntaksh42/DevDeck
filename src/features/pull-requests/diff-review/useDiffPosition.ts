@@ -2,6 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useState, type RefObject, type SetS
 import type { PrChangedFile, PrThread } from "@/lib/azdoCommands";
 import type { DiffLine, DiffSegment } from "./diffModel";
 import { stepGapExpansion, type GapExpansionMap, type GapSlice } from "./PrDiffGapBar";
+import type { DiffSide, LineThreads } from "./threadPlacement";
 import { nextChangeTarget, nextThreadTarget } from "./usePrDiffKeyboard";
 
 export type DiffScrollAlign = "nearest" | "center";
@@ -24,8 +25,10 @@ export function scrollDiffLineIntoView(
   container: HTMLElement,
   line: number,
   align: DiffScrollAlign = "nearest",
+  /** Where the row is looked up, when the container holds several files. */
+  rows: HTMLElement = container,
 ): void {
-  const row = container.querySelector<HTMLElement>(`[data-diff-line="${line}"]`);
+  const row = rows.querySelector<HTMLElement>(`[data-diff-line="${line}"]`);
   if (!row) return;
   if (align === "center" && container.clientHeight > 0) {
     const paneRect = container.getBoundingClientRect();
@@ -37,10 +40,18 @@ export function scrollDiffLineIntoView(
   row.scrollIntoView?.({ block: align });
 }
 
+/** One file's part of the page that shows all files. */
+export function fileSection(container: HTMLElement | null, path: string | undefined): HTMLElement | null {
+  const sections = container?.querySelectorAll<HTMLElement>("[data-diff-section]") ?? [];
+  return [...sections].find((section) => section.dataset.diffSection === path) ?? null;
+}
+
 export function useDiffPosition(
   key: string | null,
   first: number | null,
   scrollRef: RefObject<HTMLDivElement | null>,
+  /** Set while all files are on one page: only jumps scroll, inside this element. */
+  livePath: string | null = null,
 ) {
   const [positions, setPositions] = useState(() => new Map<string, Position>());
   const offsets = useRef(new Map<string, { top: number; left: number }>());
@@ -59,11 +70,19 @@ export function useDiffPosition(
   }
 
   const previousKey = useRef<string | null>(null);
+  const previousJump = useRef(jumpSeq);
   useLayoutEffect(() => {
     const el = scrollRef.current;
     if (!el) return;
     const changed = previousKey.current !== key;
     previousKey.current = key;
+    const jumped = previousJump.current !== jumpSeq;
+    previousJump.current = jumpSeq;
+    if (livePath != null) {
+      const section = fileSection(el, livePath);
+      if (section && cursor != null && jumped) scrollDiffLineIntoView(el, cursor, align, section);
+      return;
+    }
     const saved = key && offsets.current.get(key);
     if (changed) el.scrollTo?.(saved || { top: 0, left: 0 });
     // A reader can scroll away from the selected line without moving it.
@@ -75,7 +94,7 @@ export function useDiffPosition(
     save();
     el.addEventListener("scroll", save, { passive: true });
     return () => el.removeEventListener("scroll", save);
-  }, [key, cursor, jumpSeq, align, scrollRef]);
+  }, [key, cursor, jumpSeq, align, scrollRef, livePath]);
 
   return {
     cursor,
@@ -90,7 +109,9 @@ export function useDiffPosition(
 
 export type PendingDiffJump =
   | { kind: "thread" | "change"; path: string; edge: "first" | "last" }
-  | { kind: "line"; path: string; line: number };
+  | { kind: "line"; path: string; line: number; align?: DiffScrollAlign; side?: DiffSide; comment?: boolean }
+  /** A place known by what is on it, looked up once the file's lines are there. */
+  | { kind: "find"; path: string; find: (lines: DiffLine[], threads: LineThreads) => number | null };
 
 /** Resolves a cross-file jump once the destination file's diff has loaded. */
 export function usePendingDiffJump({
@@ -101,10 +122,10 @@ export function usePendingDiffJump({
   lines,
   segments,
   starts,
-  threadLines,
+  threadsByLine,
   setCursor,
   setExpandedGaps,
-  onClearSelection,
+  onArrive,
 }: {
   pendingJump: PendingDiffJump | null;
   setPendingJump: (next: PendingDiffJump | null) => void;
@@ -113,24 +134,28 @@ export function usePendingDiffJump({
   lines: DiffLine[];
   segments: DiffSegment[];
   starts: number[];
-  threadLines: number[];
+  threadsByLine: LineThreads;
   setCursor: (line: number | null, align?: DiffScrollAlign) => void;
   setExpandedGaps: (value: SetStateAction<GapExpansionMap>) => void;
-  onClearSelection: () => void;
+  onArrive: (jump: PendingDiffJump, line: number | null) => void;
 }) {
   useEffect(() => {
     if (!pendingJump || pendingJump.path !== selectedPath || !ready) return;
-    let line: number | undefined;
-    if (pendingJump.kind === "line") {
-      line = pendingJump.line;
+    let line: number | null | undefined;
+    let align: DiffScrollAlign = "center";
+    if (pendingJump.kind === "line" || pendingJump.kind === "find") {
+      if (pendingJump.kind === "line") {
+        line = pendingJump.line;
+        align = pendingJump.align ?? "center";
+      } else line = pendingJump.find(lines, threadsByLine);
       const gap = segments.find((segment) => segment.kind === "gap" && segment.rows.includes(lines[line!]));
       if (gap?.kind === "gap") setExpandedGaps((prev) => stepGapExpansion(prev, gap.id, gap.rows.length, "all"));
     } else {
-      const list = pendingJump.kind === "thread" ? [...threadLines].sort((a, b) => a - b) : starts;
+      const list = pendingJump.kind === "thread" ? [...threadsByLine.keys()].sort((a, b) => a - b) : starts;
       line = pendingJump.edge === "first" ? list[0] : list[list.length - 1];
     }
-    setCursor(line ?? (lines.length > 0 ? 0 : null), line != null ? "center" : "nearest");
-    onClearSelection();
+    setCursor(line ?? (lines.length > 0 ? 0 : null), line != null ? align : "nearest");
+    onArrive(pendingJump, line ?? null);
     setPendingJump(null);
   }, [
     pendingJump,
@@ -140,10 +165,10 @@ export function usePendingDiffJump({
     lines,
     segments,
     starts,
-    threadLines,
+    threadsByLine,
     setCursor,
     setExpandedGaps,
-    onClearSelection,
+    onArrive,
   ]);
 }
 

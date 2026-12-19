@@ -1,70 +1,133 @@
-import { useEffect, useMemo, useReducer, useState } from "react";
+import { useEffect, useReducer, useState } from "react";
 import type { PrFileDiff } from "@/lib/azdoCommands";
-import { buildDiffLines, detectMoves, diffStats, indentGuides, intralineChanges } from "./diffModel";
+import type { WhitespaceMode } from "./diffModel";
+import { preparedNow, prepareInWorker, type PreparedDiff } from "./prepareDiff";
 import { languageForPath, MAX_HIGHLIGHT_CHARS, type Token } from "./syntax";
 
-// Query data is immutable and scoped to a path and commit pair. Keep only
-// counts for prefetched files, so the list doesn't retain all parsed lines.
-const counts = new WeakMap<PrFileDiff, { ignoreWhitespace: boolean; stats: ReturnType<typeof diffStats> }>();
+type Colors = { base: Token[][] | null; target: Token[][] | null };
+type ColorJob = { base: string | null; target: string | null; language: string };
 
-export function fileCounts(diff: PrFileDiff, ignoreWhitespace: boolean) {
-  const cached = counts.get(diff);
-  if (cached?.ignoreWhitespace === ignoreWhitespace) return cached.stats;
-  const stats = diffStats(buildDiffLines(diff.baseContent, diff.targetContent, { ignoreWhitespace }));
-  counts.set(diff, { ignoreWhitespace, stats });
-  return stats;
+const EMPTY: PreparedDiff = {
+  lines: [],
+  stats: { added: 0, removed: 0 },
+  intraline: new Map(),
+  moves: new Map(),
+  guides: { unit: 4, levels: [] },
+};
+
+function createWorker(): Worker | null {
+  if (typeof Worker === "undefined") return null;
+  try {
+    return new Worker(new URL("./syntax.worker.ts", import.meta.url), { type: "module" });
+  } catch {
+    return null; // Plain text remains usable when workers are blocked.
+  }
 }
 
-type Colors = { base: Token[][] | null; target: Token[][] | null };
+// Files listed one under another share a worker and take turns; a worker each
+// would load the highlighter dozens of times at once.
+type QueuedJob = { job: ColorJob; done: (colors: Colors) => void };
+const queue: QueuedJob[] = [];
+let shared: Worker | null = null;
+let running: QueuedJob | null = null;
 
-function prepare(diff: PrFileDiff | undefined, ignoreWhitespace: boolean) {
-  const lines = diff ? buildDiffLines(diff.baseContent, diff.targetContent, { ignoreWhitespace }) : [];
-  return {
-    lines, ignoreWhitespace, stats: diffStats(lines),
-    intraline: intralineChanges(lines), moves: detectMoves(lines), guides: indentGuides(lines),
-    colors: null as Colors | null,
+function runNext(): void {
+  if (running) return;
+  running = queue.shift() ?? null;
+  if (!running) return;
+  shared ??= createWorker();
+  if (!shared) {
+    running = null;
+    queue.length = 0;
+    return;
+  }
+  const finish = (colors: Colors | null) => {
+    const current = running;
+    running = null;
+    if (colors) current?.done(colors);
+    runNext();
+  };
+  shared.onmessage = ({ data }: MessageEvent<Colors>) => finish(data);
+  shared.onerror = () => {
+    shared?.terminate();
+    shared = null;
+    finish(null);
+  };
+  shared.postMessage(running.job);
+}
+
+/** Colors a file; returns how to give up on it. */
+function highlight(job: ColorJob, background: boolean, done: (colors: Colors) => void): () => void {
+  if (background) {
+    const entry = { job, done };
+    queue.push(entry);
+    runNext();
+    return () => {
+      const at = queue.indexOf(entry);
+      if (at >= 0) queue.splice(at, 1);
+      entry.done = () => {};
+    };
+  }
+  // The file being read owns its worker. Switching away cancels stale work
+  // instead of queueing the next file behind a large one.
+  const worker = createWorker();
+  if (!worker) return () => {};
+  worker.onmessage = ({ data }: MessageEvent<Colors>) => {
+    worker.terminate();
+    done(data);
+  };
+  worker.onerror = () => worker.terminate();
+  worker.postMessage(job);
+  return () => {
+    worker.onmessage = null;
+    worker.terminate();
   };
 }
 
-export function useDiffModel(diff: PrFileDiff | undefined, ignoreWhitespace: boolean) {
-  const [recent] = useState(() => new Map<PrFileDiff, ReturnType<typeof prepare>>());
+/** Colors of the files read last, so going back to one does not flash plain text. */
+const MAX_COLORED = 40;
+const colored = new Map<PrFileDiff, Colors>();
+
+/**
+ * A file's lines and how to color them. Quick diffs are ready on the first
+ * render; a large one is computed in a worker while `computing` is true.
+ */
+export function useDiffModel(diff: PrFileDiff | undefined, ignoreWhitespace: WhitespaceMode, background = false) {
   const [, refresh] = useReducer((n: number) => n + 1, 0);
-  const model = useMemo(() => {
-    const cached = diff && recent.get(diff);
-    if (cached?.ignoreWhitespace === ignoreWhitespace) return cached;
-    return prepare(diff, ignoreWhitespace);
-  }, [recent, diff, ignoreWhitespace]);
+  const [failed, setFailed] = useState<PrFileDiff | null>(null);
+  const prepared = diff ? preparedNow(diff, ignoreWhitespace) : null;
   const language = diff ? languageForPath(diff.filePath) : null;
+  const waiting = !!diff && !prepared;
+
   useEffect(() => {
-    if (!diff) return;
-    recent.delete(diff);
-    recent.set(diff, model);
-    if (recent.size > 4) recent.delete(recent.keys().next().value!);
-    if (model.colors || !language || typeof Worker === "undefined") return;
-    const eligible = (s: string | null) => s && s.length <= MAX_HIGHLIGHT_CHARS ? s : null;
+    if (!diff || !waiting) return;
+    const controller = new AbortController();
+    prepareInWorker(diff, ignoreWhitespace, controller.signal).then(refresh, () => {
+      if (!controller.signal.aborted) setFailed(diff);
+    });
+    return () => controller.abort();
+  }, [diff, ignoreWhitespace, waiting]);
+
+  useEffect(() => {
+    if (!diff || !language || colored.has(diff)) return;
+    const eligible = (text: string | null) => (text && text.length <= MAX_HIGHLIGHT_CHARS ? text : null);
     const base = eligible(diff.baseContent);
     const target = eligible(diff.targetContent);
     if (!base && !target) return;
-    // Each pending file owns its worker. Switching away cancels stale work
-    // instead of queueing the next file behind a large one.
-    let worker: Worker;
-    try {
-      worker = new Worker(new URL("./syntax.worker.ts", import.meta.url), { type: "module" });
-    } catch {
-      return; // Plain text remains usable when workers are blocked.
-    }
-    worker.onmessage = ({ data }: MessageEvent<Colors>) => {
-      model.colors = data;
-      worker.terminate();
+    return highlight({ base, target, language }, background, (colors) => {
+      colored.set(diff, colors);
+      if (colored.size > MAX_COLORED) colored.delete(colored.keys().next().value!);
       refresh();
-    };
-    worker.onerror = () => worker.terminate();
-    worker.postMessage({ base, target, language });
-    return () => {
-      worker.onmessage = null;
-      worker.terminate();
-    };
-  }, [diff, language, model, recent]);
-  const { lines, stats, intraline, moves, guides, colors } = model;
-  return { lines, stats, language, coloring: { intraline, moves, guides, base: colors?.base ?? null, target: colors?.target ?? null } };
+    });
+  }, [diff, language, background]);
+
+  const { lines, stats, intraline, moves, guides } = prepared ?? EMPTY;
+  const colors = diff ? colored.get(diff) : undefined;
+  return {
+    lines,
+    stats,
+    language,
+    computing: waiting && failed !== diff,
+    coloring: { intraline, moves, guides, base: colors?.base ?? null, target: colors?.target ?? null },
+  };
 }

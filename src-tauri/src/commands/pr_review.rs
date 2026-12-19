@@ -24,6 +24,25 @@ pub(crate) async fn search_pr_caller_files(
 }
 
 #[tauri::command]
+#[tracing::instrument(skip(state))]
+pub(crate) async fn list_file_commits(
+    input: crate::pr_review::ListFileCommitsInput,
+    state: State<'_, AppState>,
+) -> Result<Vec<crate::pr_review::FileCommit>> {
+    state.pr_review.list_file_commits(input).await
+}
+
+/// Commits a comment's suggestion to the source branch; returns the commit id.
+#[tauri::command]
+pub(crate) async fn apply_pull_request_suggestion(
+    input: crate::pr_review::ApplyPullRequestSuggestionInput,
+    state: State<'_, AppState>,
+) -> Result<String> {
+    ensure_write_enabled(&state).await?;
+    state.pr_review.apply_suggestion(input).await
+}
+
+#[tauri::command]
 pub(crate) async fn upload_comment_image(
     input: crate::pr_review::CommentImageInput,
     state: State<'_, AppState>,

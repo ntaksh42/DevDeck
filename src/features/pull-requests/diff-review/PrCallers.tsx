@@ -1,13 +1,14 @@
 import { useEffect, useRef, useState } from "react";
 import { useQuery, useQueryClient, type QueryClient } from "@tanstack/react-query";
 import { listPullRequestChanges, prLocator, searchPrCallerFiles, type ReviewPullRequestSummary } from "@/lib/azdoCommands";
-import { fileDiffQuery } from "./usePrDiffData";
-import { callerLines, unchangedPaths } from "./callers";
+import { fileAtCommitQuery } from "./fileDiffQuery";
+import { callerLines, definitionLines, unchangedPaths } from "./callers";
 
 type Pr = ReviewPullRequestSummary;
 type Hit = ReturnType<typeof callerLines>[number] & { path: string };
+export type SymbolSearch = "callers" | "definition";
 
-async function scan(client: QueryClient, pr: Pr, commit: string | null, paths: string[], name: string, signal: AbortSignal) {
+async function scan(client: QueryClient, pr: Pr, commit: string | null, paths: string[], name: string, find: SymbolSearch, signal: AbortSignal) {
   const hits: Hit[] = [];
   let partial = paths.length > 50;
   if (!commit) return { hits, partial: true };
@@ -15,11 +16,9 @@ async function scan(client: QueryClient, pr: Pr, commit: string | null, paths: s
     signal.throwIfAborted();
     const batch = await Promise.all(paths.slice(i, Math.min(i + 4, 50)).map(async path => {
       try {
-        const file = { path, originalPath: null, changeType: "add" };
-        const { targetContent } = await client.fetchQuery(fileDiffQuery(pr,
-          { baseCommitId: null, targetCommitId: commit, files: [file] }, file));
+        const { targetContent } = await client.fetchQuery(fileAtCommitQuery(pr, commit, path));
         if (targetContent == null) partial = true;
-        return callerLines(targetContent ?? "", name).map(hit => ({ ...hit, path }));
+        return (find === "callers" ? callerLines : definitionLines)(targetContent ?? "", name).map(hit => ({ ...hit, path }));
       } catch {
         partial = true;
         return [];
@@ -31,9 +30,9 @@ async function scan(client: QueryClient, pr: Pr, commit: string | null, paths: s
   return { hits, partial };
 }
 
-type Props = { pr: Pr; name: string; names: string[]; onChange: (name: string) => void; close: () => void };
+type Props = { pr: Pr; find?: SymbolSearch; name: string; names: string[]; onChange: (name: string) => void; close: () => void };
 
-export function PrCallers({ pr, name, names, onChange, close }: Props) {
+export function PrCallers({ pr, find = "callers", name, names, onChange, close }: Props) {
   const client = useQueryClient();
   const locator = prLocator(pr);
   const changes = useQuery({
@@ -41,17 +40,17 @@ export function PrCallers({ pr, name, names, onChange, close }: Props) {
     queryFn: () => listPullRequestChanges(locator), staleTime: Infinity, retry: false,
   });
   const data = changes.data;
-  const key = ["prCallers", locator, data?.baseCommitId, data?.targetCommitId, name];
+  const key = ["prCallers", locator, data?.baseCommitId, data?.targetCommitId, name, find];
   const local = useQuery({
     queryKey: [...key, "pr"], enabled: !!data, retry: false,
     queryFn: ({ signal }) => scan(client, pr, data!.targetCommitId,
-      data!.files.filter(f => !/\bdelete\b/i.test(f.changeType)).map(f => f.path), name, signal),
+      data!.files.filter(f => !/\bdelete\b/i.test(f.changeType)).map(f => f.path), name, find, signal),
   });
   const remote = useQuery({
     queryKey: [...key, "branch"], enabled: !!data, retry: false,
     queryFn: async ({ signal }) => {
       const result = await searchPrCallerFiles(locator, name);
-      const found = await scan(client, pr, result.commit, unchangedPaths(data!.files, result.paths), name, signal);
+      const found = await scan(client, pr, result.commit, unchangedPaths(data!.files, result.paths), name, find, signal);
       return { ...found, branch: result.branch, partial: found.partial || result.partial };
     },
   });
@@ -67,13 +66,14 @@ export function PrCallers({ pr, name, names, onChange, close }: Props) {
   const current = useRef<HTMLButtonElement>(null);
   useEffect(() => { panel.current?.focus(); }, []);
   useEffect(() => { current.current?.scrollIntoView?.({ block: "nearest" }); }, [index, hits.length]);
+  const title = find === "callers" ? "呼び出し元候補" : "定義候補";
   const loading = changes.isFetching || local.isFetching || remote.isFetching;
   return (
-    <aside aria-label="呼び出し元候補" ref={panel} tabIndex={-1}
+    <aside aria-label={title} ref={panel} tabIndex={-1}
       className="ml-2 flex w-[40%] flex-col overflow-hidden rounded-lg border bg-card text-xs focus-visible:ring-1 focus-visible:ring-primary"
       onKeyDown={e => {
         e.stopPropagation();
-        if (e.shiftKey && e.key === "F12" && names.length) {
+        if (e.key === "F12" && e.shiftKey === (find === "callers") && names.length) {
           e.preventDefault();
           onChange(names[(names.indexOf(name) + 1) % names.length]);
         }
@@ -85,7 +85,7 @@ export function PrCallers({ pr, name, names, onChange, close }: Props) {
         }
       }}>
       <div className="flex items-center gap-2 border-b bg-muted/50 p-2">
-        <strong className="truncate">呼び出し元候補 · {name}()</strong>
+        <strong className="truncate">{title} · {name}{find === "callers" ? "()" : ""}</strong>
         <span>{hits.length}</span>
         <button className="ml-auto px-2 hover:bg-muted" onClick={close}>閉じる Esc</button>
       </div>
@@ -100,7 +100,7 @@ export function PrCallers({ pr, name, names, onChange, close }: Props) {
         ))}
       </div>
       <div role="status" className="p-2 text-muted-foreground">
-        {names.length > 1 && <div>Shift+F12 で同じ行の次の関数へ</div>}
+        {names.length > 1 && <div>{find === "callers" ? "Shift+F12 で同じ行の次の関数へ" : "F12 で同じ行の次の名前へ"}</div>}
         {loading ? "検索中… " : !hits.length && !changes.isError && !local.isError ? "候補なし " : ""}
         {changes.isError || local.isError ? "PR の取得に失敗しました。 " : ""}
         {remote.isError && "Code Search を利用できません。 "}
@@ -116,7 +116,7 @@ export function PrCallers({ pr, name, names, onChange, close }: Props) {
           </div>;
         })}</pre>
       </div>}
-      <div className="mt-auto border-t p-2 text-muted-foreground">↑ ↓ で移動 · 最新PR＋既定ブランチの名前検索。同名の別関数も含みます。</div>
+      <div className="mt-auto border-t p-2 text-muted-foreground">↑ ↓ で移動 · 最新PR＋既定ブランチの名前検索。同名の別の{find === "callers" ? "関数" : "定義"}も含みます。</div>
     </aside>
   );
 }

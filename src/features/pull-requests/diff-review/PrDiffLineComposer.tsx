@@ -1,10 +1,10 @@
 import { useState } from "react";
 import { Code2 } from "lucide-react";
-import { prLocator, type ReviewPullRequestSummary } from "@/lib/azdoCommands";
+import type { ReviewPullRequestSummary } from "@/lib/azdoCommands";
 import type { CommentImageTarget } from "@/lib/commands/commentImages";
 import type { MentionSearch } from "../prMentionSearch";
 import { CommentComposer } from "../CommentComposer";
-import type { usePrReviewActions } from "../usePrReviewActions";
+import type { CommentAnchor } from "./commentVersions";
 import type { DiffLine } from "./diffModel";
 
 export type ComposerTarget =
@@ -84,6 +84,9 @@ export function buildLineCommentAnchor(
   };
 }
 
+/** A comment as written, with the position on the version on screen. */
+export type WrittenComment = { content: string; anchor: CommentAnchor | null; label: string; code: string };
+
 /**
  * Inline or file-level comment composer for the diff review. Supports single
  * lines, multi-line ranges, file-level comments, and inserting a ```suggestion
@@ -94,22 +97,26 @@ export function PrDiffLineComposer({
   filePath,
   lines,
   target,
-  actions,
+  busy,
   mentionSearch,
   imageTarget,
+  onPost,
+  onAddToReview,
   onClose,
 }: {
   pr: ReviewPullRequestSummary;
   filePath: string;
   lines: DiffLine[];
   target: ComposerTarget;
-  actions: ReturnType<typeof usePrReviewActions>;
+  busy: boolean;
   mentionSearch: MentionSearch;
   imageTarget?: CommentImageTarget;
+  onPost: (comment: WrittenComment) => Promise<void>;
+  /** Keeps the comment until the review is sent (Ctrl+Shift+Enter). */
+  onAddToReview: (comment: WrittenComment) => Promise<void>;
   onClose: () => void;
 }) {
-  const [composerKey, setComposerKey] = useState(0);
-  const [seed, setSeed] = useState("");
+  const [append, setAppend] = useState({ seq: 0, text: "" });
 
   const anchor =
     target.kind === "lines"
@@ -118,9 +125,16 @@ export function PrDiffLineComposer({
 
   function insertSuggestion() {
     if (!anchor) return;
-    setSeed(`\`\`\`suggestion\n${anchor.suggestionCode}\n\`\`\`\n`);
-    setComposerKey((k) => k + 1);
+    setAppend(({ seq }) => ({ seq: seq + 1, text: `\`\`\`suggestion\n${anchor.suggestionCode}\n\`\`\`\n` }));
   }
+
+  const where = anchor ? `${anchor.leftLine != null ? "L" : "R"}${anchor.leftLine ?? anchor.rightLine}-${anchor.leftLineEnd ?? anchor.rightLineEnd ?? ""}` : "file";
+  const draftKey = `new:${pr.organizationId}:${pr.repositoryId}:${pr.pullRequestId}:${filePath}:${where}`;
+  const payload = (content: string): WrittenComment => {
+    if (!anchor) return { content, anchor: null, label: `file ${filePath}`, code: "" };
+    const { label, suggestionCode, ...position } = anchor;
+    return { content, anchor: position, label, code: suggestionCode };
+  };
 
   return (
     <div data-diff-composer className="rounded-md border border-primary bg-card p-2 shadow-pane">
@@ -143,35 +157,19 @@ export function PrDiffLineComposer({
         ) : null}
       </div>
       <CommentComposer
-        key={composerKey}
-        initialValue={seed}
+        key={draftKey}
+        draftKey={draftKey}
+        append={append}
         autoFocus
         placeholder={target.kind === "file" ? "Comment on this file…" : "Write a comment…"}
-        busy={actions.commentMutation.isPending}
+        busy={busy}
         mentionSearch={mentionSearch}
         imageTarget={imageTarget}
         onCancel={onClose}
-        onSubmit={(content) =>
-          actions.commentMutation
-            .mutateAsync({
-              ...prLocator(pr),
-              content,
-              filePath,
-              ...(anchor
-                ? {
-                    rightLine: anchor.rightLine,
-                    rightLineEnd: anchor.rightLineEnd,
-                    rightOffset: anchor.rightOffset,
-                    rightOffsetEnd: anchor.rightOffsetEnd,
-                    leftLine: anchor.leftLine,
-                    leftLineEnd: anchor.leftLineEnd,
-                    leftOffset: anchor.leftOffset,
-                    leftOffsetEnd: anchor.leftOffsetEnd,
-                  }
-                : {}),
-            })
-            .then(() => undefined)
-        }
+        onSubmit={(content) => onPost(payload(content))}
+        onAltSubmit={(content) => onAddToReview(payload(content))}
+        altSubmitLabel="Add to review"
+        altSubmitHint="Ctrl+Shift+Enter to add to review"
         onSubmitted={onClose}
       />
     </div>

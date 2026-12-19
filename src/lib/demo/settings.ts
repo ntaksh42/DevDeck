@@ -1,3 +1,4 @@
+import { SHOWCASE_FINDINGS, SHOWCASE_PR } from "./prDiffShowcase";
 import type {
   AppSettings,
   Organization,
@@ -355,7 +356,7 @@ export function demoDiagnosticsExport(
   };
 }
 
-const DEMO_REVIEW_RESULT_IDS = [101, 189];
+const DEMO_REVIEW_RESULT_IDS = [101, 98, 189];
 const DEMO_WORK_ITEM_RESULT_IDS = [118, 123];
 
 export function demoResultItemIds(
@@ -403,7 +404,8 @@ export function demoReviewResultPreview(
   <body>
     <h1>${title}</h1>
     <p class="status">Review result file matched by <code>PR${pullRequestId}</code>.</p>
-    <p>No blocking issues found in the generated review summary.</p>
+    <p>No blocking issues found in the generated review summary.</p>${pullRequestId === SHOWCASE_PR ? `
+    <p>Check ${SHOWCASE_FINDINGS}</p>` : ""}
   </body>
 </html>`,
   };

@@ -1,6 +1,6 @@
-import { type KeyboardEvent as ReactKeyboardEvent, useEffect, useId, useState } from "react";
+import { type KeyboardEvent as ReactKeyboardEvent, useEffect, useId, useRef, useState } from "react";
 import type { CommentImageTarget } from "@/lib/commands/commentImages";
-import { CommentField } from "@/components/CommentField";
+import { CommentField, commentSecondaryButtonClass } from "@/components/CommentField";
 import { focusPrimaryPreview, isImeComposing, revealExpandedComment } from "@/lib/utils";
 import { type MentionCandidate } from "@/lib/azdoCommands";
 import {
@@ -17,6 +17,7 @@ import {
   usePersistedTextareaHeight,
 } from "@/lib/usePersistedTextareaHeight";
 import { MentionPickerDropdown } from "@/features/work-items/MentionPickerDropdown";
+import { loadCommentDraft, saveCommentDraft } from "./commentDrafts";
 import { mergeMentionCandidates, type MentionSearch } from "./prMentionSearch";
 
 const NO_MENTIONS: SelectedMention[] = [];
@@ -44,6 +45,9 @@ export function CommentComposer({
   collapsible = false,
   onCollapse,
   imageTarget,
+  draftKey,
+  append,
+  altSubmitLabel,
 }: {
   placeholder: string;
   destination?: { scope: "Reply to thread" | "Comment on PR"; detail: string };
@@ -67,8 +71,15 @@ export function CommentComposer({
   collapsible?: boolean;
   /** Where focus goes after Esc folds it (default: the owning preview). */
   onCollapse?: () => void;
+  /** Keeps unsent text under this name until it is posted, also after Esc. */
+  draftKey?: string;
+  /** Text to add after what is written; a new `seq` adds it once. */
+  append?: { seq: number; text: string };
+  /** Shows `onAltSubmit` as a button too. */
+  altSubmitLabel?: string;
 }) {
-  const [text, setText] = useState(initialValue);
+  const [draft] = useState(() => (draftKey ? loadCommentDraft(draftKey) : null));
+  const [text, setText] = useState(draft?.text ?? initialValue);
   // A prefilled draft (e.g. "Use as reply") opens straight away instead of hiding behind the fold.
   const [expanded, setExpanded] = useState(!collapsible || initialValue.trim().length > 0);
   const [submitting, setSubmitting] = useState(false);
@@ -85,7 +96,18 @@ export function CommentComposer({
   // Mentions chosen from the picker, kept so their plain "@Name" text can be
   // converted back to the "@<guid>" markdown Azure DevOps needs to create a
   // real (notifying) mention instead of leaving inert text.
-  const [selectedMentions, setSelectedMentions] = useState<SelectedMention[]>(initialMentions);
+  const [selectedMentions, setSelectedMentions] = useState<SelectedMention[]>(draft?.mentions ?? initialMentions);
+  useEffect(() => {
+    if (draftKey) saveCommentDraft(draftKey, { text, mentions: selectedMentions });
+  }, [draftKey, text, selectedMentions]);
+
+  const appended = useRef(append?.seq ?? 0);
+  useEffect(() => {
+    if (!append || append.seq === appended.current) return;
+    appended.current = append.seq;
+    setText((current) => (current.trim() ? `${current.trimEnd()}\n\n${append.text}` : append.text));
+    textareaRef.current?.focus();
+  }, [append, textareaRef]);
 
   async function submit(handler = onSubmit) {
     const trimmed = text.trim();
@@ -104,6 +126,8 @@ export function CommentComposer({
       setText("");
       setMention(null);
       setSelectedMentions([]);
+      // The box may unmount before the effect above sees the empty text.
+      if (draftKey) saveCommentDraft(draftKey, null);
       if (collapsible) setExpanded(false);
       onSubmitted?.();
     } catch {
@@ -337,6 +361,18 @@ export function CommentComposer({
         submitDisabled={!text.trim()}
         pending={submitting || busy}
         onSubmit={() => void submit()}
+        extraActions={
+          altSubmitLabel && onAltSubmit ? (
+            <button
+              type="button"
+              disabled={!text.trim() || submitting || busy}
+              onClick={() => void submit(onAltSubmit)}
+              className={commentSecondaryButtonClass}
+            >
+              {altSubmitLabel}
+            </button>
+          ) : undefined
+        }
         onCancel={onCancel}
         showActions={!compact}
       />

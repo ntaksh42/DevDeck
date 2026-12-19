@@ -11,6 +11,32 @@ use super::helpers::{changed_file, fetch_side, map_threads, ChangeFlags};
 use super::participants::participants;
 use super::types::*;
 
+/// The threads at their lines in the latest iteration. Without iterations (or
+/// when tracking is refused) they keep the lines they were written on.
+async fn tracked_threads(
+    client: &azdo_client::AdoClient,
+    pr: &PrLocator,
+) -> azdo_client::Result<Vec<azdo_client::GitThread>> {
+    let (project, repository, id) = (&pr.project_id, &pr.repository_id, pr.pull_request_id);
+    let latest = client
+        .list_pull_request_iterations(project, repository, id)
+        .await
+        .ok()
+        .and_then(|list| list.into_iter().map(|iteration| iteration.id).max());
+    if let Some(latest) = latest {
+        match client
+            .list_pull_request_threads_at(project, repository, id, latest)
+            .await
+        {
+            Ok(threads) => return Ok(threads),
+            Err(error) => tracing::warn!(%error, "thread tracking failed; using original lines"),
+        }
+    }
+    client
+        .list_pull_request_threads(project, repository, id)
+        .await
+}
+
 impl PrReviewService {
     pub async fn get_review(&self, pr: PrLocator) -> Result<PullRequestReview> {
         let organization = self
@@ -19,8 +45,7 @@ impl PrReviewService {
         let client = client_for_organization(&organization, &self.secrets)?;
         let (detail, threads) = tokio::try_join!(
             client.get_pull_request_detail(&pr.project_id, &pr.repository_id, pr.pull_request_id,),
-            client
-                .list_pull_request_threads(&pr.project_id, &pr.repository_id, pr.pull_request_id,),
+            tracked_threads(&client, &pr),
         )?;
 
         let me = organization.authenticated_user_id.as_deref();
@@ -79,6 +104,8 @@ impl PrReviewService {
             return Ok(PullRequestChanges {
                 base_commit_id: None,
                 target_commit_id: None,
+                iteration_id: None,
+                compare_to: None,
                 files: vec![],
             });
         };
@@ -94,6 +121,8 @@ impl PrReviewService {
         Ok(PullRequestChanges {
             base_commit_id: latest.common_ref_commit.map(|commit| commit.commit_id),
             target_commit_id: latest.source_ref_commit.map(|commit| commit.commit_id),
+            iteration_id: Some(latest.id),
+            compare_to: Some(0),
             files,
         })
     }

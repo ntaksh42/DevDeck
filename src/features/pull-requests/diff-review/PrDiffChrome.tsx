@@ -9,7 +9,7 @@ import {
 } from "@/lib/azdoCommands";
 import { openExternalUrl } from "@/lib/openExternal";
 
-const VOTES: { vote: SubmitPullRequestVoteInput["vote"]; label: string }[] = [
+export const VOTES: { vote: SubmitPullRequestVoteInput["vote"]; label: string }[] = [
   { vote: 0, label: "No vote" },
   { vote: 10, label: "Approve" },
   { vote: 5, label: "Approve with suggestions" },
@@ -103,7 +103,8 @@ export function UnavailableNotice({ reason, url }: { reason: string; url: string
 
 const SHORTCUTS: { keys: string[]; label: string; wide?: boolean }[] = [
   { keys: ["J", "K"], label: "File" },
-  { keys: ["Shift+F12"], label: "Callers" },
+  { keys: ["F12"], label: "Definition", wide: true },
+  { keys: ["Shift+F12"], label: "Callers", wide: true },
   { keys: ["Ctrl+P"], label: "Go to file" },
   { keys: ["Ctrl+Shift+F"], label: "Search PR", wide: true },
   { keys: ["/"], label: "Filter" },
@@ -126,11 +127,16 @@ export function PrDiffHeader({
   pr,
   review,
   voteMutation,
+  pendingCount = 0,
+  onSubmitReview,
   onClose,
 }: {
   pr: ReviewPullRequestSummary;
   review: PullRequestReview | undefined;
   voteMutation: UseMutationResult<unknown, unknown, SubmitPullRequestVoteInput>;
+  /** Comments kept until the review is sent. */
+  pendingCount?: number;
+  onSubmitReview?: () => void;
   onClose: () => void;
 }) {
   return (
@@ -146,6 +152,16 @@ export function PrDiffHeader({
       <span className="font-mono text-link">#{pr.pullRequestId}</span>
       <h1 className="min-w-0 flex-1 truncate font-semibold">{pr.title}</h1>
       <PrDiffVoteSelect pr={pr} review={review} voteMutation={voteMutation} />
+      {onSubmitReview ? (
+        <button
+          type="button"
+          onClick={onSubmitReview}
+          title="Send the pending comments and a vote together (Shift+S)"
+          className={`h-7 shrink-0 rounded-md border px-2.5 text-sm ${pendingCount > 0 ? "border-primary bg-primary/15 font-medium text-link hover:bg-primary/25" : "border-input bg-field hover:bg-accent"}`}
+        >
+          Submit review{pendingCount > 0 ? ` (${pendingCount})` : ""}
+        </button>
+      ) : null}
     </header>
   );
 }

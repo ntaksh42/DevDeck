@@ -2,11 +2,11 @@ import { useEffect, useRef, type RefObject } from "react";
 import { Check, ChevronDown, ChevronRight, Folder, MessageSquare, Minus } from "lucide-react";
 import type { PrChangedFile } from "@/lib/azdoCommands";
 import type { FileFilter } from "./fileFilter";
-import { changeLetter, orderedFiles, type FileTreeRow } from "./fileTree";
+import { changeLetter, GENERATED_FOLDER, isGenerated, orderedFiles, type FileTreeRow } from "./fileTree";
 import { PaneSplitter } from "./PaneSplitter";
 import { PrDiffFilterBar } from "./PrDiffFilterBar";
 import { TailTruncate } from "./PrDiffToolbar";
-import type { FileDiffStat } from "./usePrDiffData";
+import type { DiffStats } from "./diffModel";
 
 const LETTER_CLASS: Record<string, string> = {
   A: "text-success",
@@ -40,7 +40,7 @@ export function PrDiffFileList({
   isViewed: (file: PrChangedFile) => boolean;
   isNew: (file: PrChangedFile) => boolean;
   commentCount: (file: PrChangedFile) => number;
-  fileStats?: ReadonlyMap<string, FileDiffStat>;
+  fileStats?: ReadonlyMap<string, DiffStats>;
   collapsedFolders?: ReadonlySet<string>;
   onToggleFolder?: (folderPath: string) => void;
   onSelect: (file: PrChangedFile) => void;
@@ -107,7 +107,11 @@ function PrDiffFileListBody({
           activeFolder = row.path;
           const isCollapsed = collapsedFolders?.has(row.path) ?? false;
           const counts = folderCounts.get(row.path);
-          const under = orderedFiles(rows).filter((file) => file.path.replace(/^\/+/, "").startsWith(`${row.path}/`));
+          const under = orderedFiles(rows).filter((file) =>
+            row.path === GENERATED_FOLDER
+              ? isGenerated(file.path)
+              : !isGenerated(file.path) && file.path.replace(/^\/+/, "").startsWith(`${row.path}/`),
+          );
           const viewedUnder = under.filter(isViewed).length;
           const allViewed = viewedUnder === under.length;
           const toggleViewed = () => onSetViewed(under, !allViewed);
@@ -270,7 +274,7 @@ export function PrDiffFileSidebar({
   isViewed: (file: PrChangedFile) => boolean;
   isNew: (file: PrChangedFile) => boolean;
   commentCount: (file: PrChangedFile) => number;
-  fileStats: ReadonlyMap<string, FileDiffStat>;
+  fileStats: ReadonlyMap<string, DiffStats>;
   collapsedFolders: ReadonlySet<string>;
   onToggleFolder: (folderPath: string) => void;
   onSelect: (file: PrChangedFile) => void;

@@ -155,11 +155,10 @@ async fn list_commits_uses_search_criteria() {
             CommitSearchCriteria {
                 author: Some("test@example.com".to_string()),
                 branch: Some("refs/heads/main".to_string()),
-                item_path: None,
                 from_date: Some("2026-05-01T00:00:00Z".to_string()),
                 to_date: Some("2026-05-24T23:59:59Z".to_string()),
                 top: Some(25),
-                skip: None,
+                ..Default::default()
             },
         )
         .await

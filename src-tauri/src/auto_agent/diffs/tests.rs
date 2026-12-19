@@ -4,10 +4,14 @@ fn builder() -> MaterialBuilder {
     MaterialBuilder::new(&PullRequestChanges {
         base_commit_id: Some("previous-head".into()),
         target_commit_id: Some("new-head".into()),
+        iteration_id: None,
+        compare_to: None,
         files: vec![crate::pr_review::PrChangedFile {
             path: "/file.rs".into(),
             change_type: "edit".into(),
             original_path: None,
+            content_id: None,
+            change_tracking_id: None,
         }],
     })
 }

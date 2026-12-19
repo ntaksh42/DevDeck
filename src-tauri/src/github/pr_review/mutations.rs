@@ -82,6 +82,7 @@ fn review_comment_thread(comments: Vec<ReviewComment>, me: &str) -> PrThread {
         left_line_end: None,
         left_offset: None,
         left_offset_end: None,
+        origin: None,
         comments: comments
             .into_iter()
             .map(|c| {

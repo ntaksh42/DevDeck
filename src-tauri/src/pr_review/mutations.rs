@@ -6,7 +6,8 @@ use crate::error::{AppError, Result};
 use crate::prs::vote_label;
 
 use super::helpers::{
-    map_threads, root_comment_id, validate_merge_strategy, validate_thread_status, validate_vote,
+    map_threads, root_comment_id, thread_version, validate_merge_strategy, validate_thread_status,
+    validate_vote,
 };
 use super::types::*;
 
@@ -97,6 +98,7 @@ impl PrReviewService {
                 left_line_end: input.left_line_end,
                 left_offset: input.left_offset,
                 left_offset_end: input.left_offset_end,
+                iteration: thread_version(&input),
             });
             client
                 .create_pull_request_thread(

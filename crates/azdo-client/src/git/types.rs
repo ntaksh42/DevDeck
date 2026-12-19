@@ -185,6 +185,8 @@ pub struct LinkRef {
 pub struct CommitSearchCriteria {
     pub author: Option<String>,
     pub branch: Option<String>,
+    /// Start from this commit instead of a branch tip.
+    pub commit: Option<String>,
     /// Server-relative path (e.g. `/src/auth`) to restrict the search to
     /// commits that changed files under it. Maps to `searchCriteria.itemPath`.
     pub item_path: Option<String>,

@@ -39,6 +39,8 @@ impl PrReviewService {
         Ok(PullRequestChanges {
             base_commit_id: Some(previous.into()),
             target_commit_id: Some(target),
+            iteration_id: None,
+            compare_to: None,
             files,
         })
     }

@@ -3,12 +3,23 @@ import type { PrCommit, PrIteration } from "@/lib/azdoCommands";
 export type DiffRange =
   | { kind: "all" }
   | { kind: "iteration"; iterationId: number; compareTo: number }
-  | { kind: "commit"; commitId: string };
+  | { kind: "commit"; commitId: string }
+  /** From the commit last reviewed to the latest one. */
+  | { kind: "since"; commitId: string };
 
 export function diffRangeKey(range: DiffRange): string {
   if (range.kind === "all") return "all";
-  if (range.kind === "commit") return `commit:${range.commitId}`;
+  if (range.kind === "commit" || range.kind === "since") return `${range.kind}:${range.commitId}`;
   return `iter:${range.iterationId}:${range.compareTo}`;
+}
+
+/** The commit before (-1) or after (1) the one on screen; from all changes, the last or the first one. */
+export function stepCommit(commits: PrCommit[], range: DiffRange, direction: 1 | -1): DiffRange | null {
+  // Azure DevOps lists the newest commit first; read them in the order they were made.
+  const ordered = [...commits].reverse();
+  const at = range.kind === "commit" ? ordered.findIndex((commit) => commit.commitId === range.commitId) : -1;
+  const next = ordered[at >= 0 ? at + direction : direction === 1 ? 0 : ordered.length - 1];
+  return next ? { kind: "commit", commitId: next.commitId } : null;
 }
 
 /**
@@ -20,18 +31,21 @@ export function PrDiffRangeSelect({
   range,
   iterations,
   commits,
+  previousCommit = null,
   onChange,
 }: {
   range: DiffRange;
   iterations: PrIteration[];
   commits: PrCommit[];
+  /** The commit last reviewed, when there are changes since. */
+  previousCommit?: string | null;
   onChange: (next: DiffRange) => void;
 }) {
-  if (iterations.length <= 1 && commits.length <= 1) return null;
+  if (iterations.length <= 1 && commits.length <= 1 && !previousCommit) return null;
 
   const value =
-    range.kind === "all"
-      ? "all"
+    range.kind === "all" || range.kind === "since"
+      ? range.kind
       : range.kind === "iteration"
         ? `iter:${range.iterationId}`
         : `commit:${range.commitId}`;
@@ -40,6 +54,23 @@ export function PrDiffRangeSelect({
     range.kind === "iteration"
       ? iterations.filter((it) => it.id < range.iterationId)
       : [];
+
+  const commitAt = range.kind === "commit" ? commits.length - commits.findIndex((commit) => commit.commitId === range.commitId) : 0;
+  const stepButton = (direction: 1 | -1) => {
+    const next = stepCommit(commits, range, direction);
+    return (
+      <button
+        type="button"
+        disabled={!next}
+        onClick={() => next && onChange(next)}
+        aria-label={direction === 1 ? "Next commit" : "Previous commit"}
+        title={direction === 1 ? "Next commit (.)" : "Previous commit (,)"}
+        className="h-7 rounded-md border border-input bg-field px-1.5 text-xs hover:bg-accent disabled:opacity-40"
+      >
+        {direction === 1 ? "›" : "‹"}
+      </button>
+    );
+  };
 
   return (
     <div className="flex shrink-0 items-center gap-1.5">
@@ -51,6 +82,8 @@ export function PrDiffRangeSelect({
           const picked = event.target.value;
           if (picked === "all") {
             onChange({ kind: "all" });
+          } else if (picked === "since" && previousCommit) {
+            onChange({ kind: "since", commitId: previousCommit });
           } else if (picked.startsWith("iter:")) {
             const id = Number(picked.slice(5));
             onChange({ kind: "iteration", iterationId: id, compareTo: 0 });
@@ -61,6 +94,7 @@ export function PrDiffRangeSelect({
         className="h-7 max-w-[14rem] rounded-md border border-input bg-field px-2 text-xs text-foreground focus:outline-none focus:ring-2 focus:ring-ring"
       >
         <option value="all">All changes</option>
+        {previousCommit ? <option value="since">Since your last review</option> : null}
         {iterations.length > 0 ? (
           <optgroup label="Updates (iterations)">
             {[...iterations].reverse().map((it) => (
@@ -81,6 +115,13 @@ export function PrDiffRangeSelect({
           </optgroup>
         ) : null}
       </select>
+      {commits.length > 1 ? (
+        <span className="flex items-center gap-1 text-xs tabular-nums text-muted-foreground">
+          {stepButton(-1)}
+          {range.kind === "commit" ? `${commitAt} / ${commits.length}` : "Commits"}
+          {stepButton(1)}
+        </span>
+      ) : null}
       {range.kind === "iteration" && priorIterations.length > 0 ? (
         <select
           aria-label="Compare against"

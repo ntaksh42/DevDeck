@@ -1,8 +1,10 @@
-use azdo_client::{AdoError, GitChangeEntry, GitThread};
+use azdo_client::{AdoError, GitChangeEntry, GitFilePosition, GitThread, NewThreadIteration};
 
 use crate::error::{AppError, Result};
 
-use super::types::{PrChangedFile, PrComment, PrLocator, PrThread};
+use super::types::{
+    PostPullRequestCommentInput, PrChangedFile, PrComment, PrLocator, PrThread, PrThreadOrigin,
+};
 
 pub(super) const MAX_DIFF_CONTENT_BYTES: usize = 256 * 1024;
 
@@ -125,11 +127,46 @@ pub(super) async fn fetch_side(
     }
 }
 
+/// The versions a new comment's line numbers belong to, when the caller knows them.
+pub(super) fn thread_version(input: &PostPullRequestCommentInput) -> Option<NewThreadIteration> {
+    Some(NewThreadIteration {
+        compare_to: input.compare_to.unwrap_or(0),
+        iteration_id: input.iteration_id?,
+        change_tracking_id: input.change_tracking_id?,
+    })
+}
+
+/// A thread's own version; the tracked position falls back to the current one,
+/// which is the same when nothing moved it.
+fn thread_origin(thread: &GitThread) -> Option<PrThreadOrigin> {
+    let version = thread.pull_request_thread_context.as_ref()?;
+    let tracked = version.tracking_criteria.as_ref();
+    let shown = thread.thread_context.as_ref();
+    let moved = |line: Option<&GitFilePosition>, now: Option<&GitFilePosition>| {
+        line.or(now).map(|position| position.line)
+    };
+    Some(PrThreadOrigin {
+        iteration_id: version.iteration_context?.second_comparing_iteration,
+        file_path: tracked
+            .and_then(|t| t.orig_file_path.clone())
+            .or_else(|| shown.and_then(|s| s.file_path.clone())),
+        right_line: moved(
+            tracked.and_then(|t| t.orig_right_file_start.as_ref()),
+            shown.and_then(|s| s.right_file_start.as_ref()),
+        ),
+        left_line: moved(
+            tracked.and_then(|t| t.orig_left_file_start.as_ref()),
+            shown.and_then(|s| s.left_file_start.as_ref()),
+        ),
+    })
+}
+
 pub(super) fn map_threads(threads: Vec<GitThread>, me: Option<&str>) -> Vec<PrThread> {
     threads
         .into_iter()
         .filter(|thread| !thread.is_deleted)
         .map(|thread| {
+            let origin = thread_origin(&thread);
             let context = thread.thread_context;
             PrThread {
                 id: thread.id,
@@ -168,6 +205,7 @@ pub(super) fn map_threads(threads: Vec<GitThread>, me: Option<&str>) -> Vec<PrTh
                     .as_ref()
                     .and_then(|ctx| ctx.left_file_end.as_ref())
                     .and_then(|position| position.offset),
+                origin,
                 comments: thread
                     .comments
                     .unwrap_or_default()
@@ -217,6 +255,11 @@ pub(super) fn changed_file(entry: GitChangeEntry) -> Option<PrChangedFile> {
     {
         return None;
     }
+    // A delete has only the original blob.
+    let content_id = item
+        .as_ref()
+        .and_then(|item| item.object_id.clone().or(item.original_object_id.clone()));
+    let change_tracking_id = entry.change_tracking_id;
     let item_path = non_empty(item.and_then(|item| item.path));
     let previous = non_empty(entry.source_server_item).or(non_empty(entry.original_path));
     let path = item_path.or_else(|| previous.clone())?;
@@ -225,5 +268,7 @@ pub(super) fn changed_file(entry: GitChangeEntry) -> Option<PrChangedFile> {
         path,
         change_type: entry.change_type.unwrap_or_else(|| "edit".to_string()),
         original_path,
+        content_id,
+        change_tracking_id,
     })
 }

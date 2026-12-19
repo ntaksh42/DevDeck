@@ -41,6 +41,10 @@ export type PrDiffKeyboardOptions = {
   moveChange?: (direction: 1 | -1) => void;
   focusFilter: () => void;
   openQuickOpen: () => void;
+  /** Shift+S: send the comments kept for this review. */
+  submitReview?: () => void;
+  /** Keys of the review tools; true when it was one of them. */
+  toolKey?: (key: string, shift: boolean) => boolean;
   close: () => void;
 };
 
@@ -191,7 +195,8 @@ export function usePrDiffKeyboard(options: PrDiffKeyboardOptions) {
         break;
       case "s":
       case "S":
-        options.toggleSplit();
+        if (event.shiftKey && options.submitReview) options.submitReview();
+        else options.toggleSplit();
         break;
       case "\\":
         options.toggleFileList();
@@ -205,7 +210,7 @@ export function usePrDiffKeyboard(options: PrDiffKeyboardOptions) {
         options.toggleWhitespace();
         break;
       default:
-        handled = false;
+        handled = options.toolKey?.(event.key.toLowerCase(), event.shiftKey) ?? false;
     }
     if (handled) event.preventDefault();
     // Unhandled letters stop here too, so the app's single-key shortcuts do

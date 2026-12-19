@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useMemo, useState, type ReactNode } from "react";
 import { prLocator, type MentionCandidate, type PrThread, type ReviewPullRequestSummary } from "@/lib/azdoCommands";
 import { fetchWorkItemImageCached } from "@/lib/workItemImageCache";
 import { createPrMentionSearch } from "../prMentionSearch";
@@ -10,7 +10,9 @@ type Actions = ReturnType<typeof usePrReviewActions>;
 /** Picks the primary thread on a line: prefers an active thread, else the first thread. */
 export function pickLineThread(threadsOnLine: PrThread[] | undefined): PrThread | null {
   if (!threadsOnLine || threadsOnLine.length === 0) return null;
-  return threadsOnLine.find((thread) => !thread.isResolved) ?? threadsOnLine[0] ?? null;
+  // Negative ids are private notes (reviewNotes), which have no replies or status.
+  const threads = threadsOnLine.filter((thread) => thread.id > 0);
+  return threads.find((thread) => !thread.isResolved) ?? threads[0] ?? null;
 }
 
 /** Builds the thread card the diff shows under a line, wired to the PR's actions. */
@@ -51,8 +53,10 @@ export function usePrDiffThreadRenderer(
   const returnFocus =
     onReturnFocus ?? (() => document.querySelector<HTMLElement>("[data-diff-review]")?.focus());
 
-  const renderThread = (thread: PrThread) => (
+  const renderThread = (thread: PrThread, renderSuggestion?: (code: string | null) => ReactNode) => (
     <PrThreadCard
+      draftKey={`reply:${pr.organizationId}:${pr.repositoryId}:${pr.pullRequestId}:${thread.id}`}
+      renderSuggestion={renderSuggestion}
       thread={thread}
       busy={commentMutation.isPending || statusMutation.isPending || likeMutation.isPending}
       showFilePath={false}

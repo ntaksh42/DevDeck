@@ -39,6 +39,7 @@ export function PrDiffToolbar({
   viewedCount,
   fileCount,
   actionError,
+  toolsSlot,
 }: {
   prefs: ReviewPrefs;
   setPref: <K extends keyof ReviewPrefs>(key: K, value: ReviewPrefs[K]) => void;
@@ -47,10 +48,11 @@ export function PrDiffToolbar({
   viewedCount: number;
   fileCount: number;
   actionError: string | null;
+  toolsSlot?: ReactNode;
 }) {
   const percent = fileCount ? Math.round((viewedCount / fileCount) * 100) : 0;
   return (
-    <div className="flex h-10 shrink-0 items-center gap-3 overflow-hidden border-b border-border bg-muted/50 px-3 text-sm">
+    <div className="flex min-h-10 shrink-0 flex-wrap items-center gap-x-3 gap-y-1 border-b border-border bg-muted/50 px-3 py-1 text-sm">
       {rangeSlot}
       {since.available ? (
         <ToggleButton pressed={since.pressed} onClick={since.toggle}>
@@ -76,8 +78,11 @@ export function PrDiffToolbar({
           </button>
         ))}
       </div>
+      <Check checked={prefs.allFiles} onChange={(v) => setPref("allFiles", v)} title="Every changed file one under another (A)">
+        All files <kbd className={kbd}>A</kbd>
+      </Check>
       <CommentFilterSelect value={prefs.comments} onChange={(comments) => setPref("comments", comments)} />
-      <Check checked={prefs.fullFile} onChange={(v) => setPref("fullFile", v)} title="Show every line of the file, not only the changes (F)">
+      <Check checked={prefs.fullFile && !prefs.allFiles} disabled={prefs.allFiles} onChange={(v) => setPref("fullFile", v)} title="Show every line of the file, not only the changes (F)">
         Full file <kbd className={kbd}>F</kbd>
       </Check>
       <Check
@@ -88,13 +93,20 @@ export function PrDiffToolbar({
       >
         Wrap lines
       </Check>
-      <Check
-        checked={prefs.ignoreWhitespace}
-        onChange={(v) => setPref("ignoreWhitespace", v)}
-        title="Ignores whitespace at the start and end of lines (W)"
-      >
-        Ignore whitespace <kbd className={kbd}>W</kbd>
-      </Check>
+      <label className="flex shrink-0 items-center gap-1.5 whitespace-nowrap" title="Which whitespace changes to leave out (W switches)">
+        Whitespace
+        <select
+          value={String(prefs.ignoreWhitespace)}
+          onChange={(event) => setPref("ignoreWhitespace", event.target.value === "all" ? "all" : event.target.value === "true")}
+          className="h-7 rounded-md border border-input bg-field px-1.5 text-xs"
+        >
+          <option value="false">Show all</option>
+          <option value="true">Ignore at line ends</option>
+          <option value="all">Ignore everywhere</option>
+        </select>
+        <kbd className={kbd}>W</kbd>
+      </label>
+      {toolsSlot}
       <span className="flex-1" />
       {actionError ? <span className="min-w-0 truncate text-xs text-destructive">{actionError}</span> : null}
       <span className="shrink-0 whitespace-nowrap text-muted-foreground" title={`${percent}% of files viewed`}>
@@ -137,6 +149,10 @@ export function PrDiffFileHeader({
   onCommentSelection,
   onOpenSearch,
   onOpenGlobalSearch,
+  counterpart,
+  onOpenCounterpart,
+  rendered = null,
+  onToggleRendered,
 }: {
   file: PrChangedFile;
   stats: { added: number; removed: number } | null;
@@ -150,6 +166,12 @@ export function PrDiffFileHeader({
   onCommentSelection?: () => void;
   onOpenSearch?: () => void;
   onOpenGlobalSearch?: () => void;
+  /** The file's test, or what it tests, when that is in the pull request too. */
+  counterpart?: PrChangedFile | null;
+  onOpenCounterpart?: () => void;
+  /** Markdown files: shown as they read (true) or as source (false); null for other files. */
+  rendered?: boolean | null;
+  onToggleRendered?: () => void;
 }) {
   const change = changeLetter(file.changeType);
   const ListIcon = listHidden ? PanelLeftOpen : PanelLeftClose;
@@ -186,6 +208,21 @@ export function PrDiffFileHeader({
         </span>
       ) : null}
       <span className="flex-1" />
+      {rendered != null ? (
+        <Check checked={rendered} onChange={() => onToggleRendered?.()} title="Show the Markdown as it reads (G)">
+          Rendered <kbd className={kbd}>G</kbd>
+        </Check>
+      ) : null}
+      {counterpart ? (
+        <button
+          type="button"
+          onClick={onOpenCounterpart}
+          title={`Switch to ${counterpart.path} (T)`}
+          className="inline-flex h-7 shrink-0 items-center gap-1 rounded-md border border-input bg-field px-2 text-xs hover:bg-accent"
+        >
+          Code ⇄ test <kbd className={kbd}>T</kbd>
+        </button>
+      ) : null}
       {onOpenSearch ? (
         <button
           type="button"

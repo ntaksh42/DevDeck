@@ -323,6 +323,8 @@ pub fn run() {
             commands::pr_review::get_pull_request_file_diff,
             commands::pr_review::search_pr_caller_files,
             commands::pr_review::list_pull_request_commits,
+            commands::pr_review::list_file_commits,
+            commands::pr_review::apply_pull_request_suggestion,
             commands::pr_review::list_pull_request_work_items,
             commands::pr_review::post_pull_request_comment,
             commands::pr_review::upload_comment_image,

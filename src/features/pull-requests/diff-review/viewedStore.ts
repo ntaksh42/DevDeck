@@ -5,8 +5,9 @@
  * but its REST API does not document a way to read or write it. Everything
  * else goes through this small interface so the storage can be swapped later.
  *
- * A mark remembers the target commit it was made on, so a later push that
- * changes the file brings it back as unviewed (as the web UI does).
+ * A mark remembers the content it was made on (its blob id), so a later push
+ * brings back as unviewed only the files it changed (as the web UI does).
+ * Marks from before that, and files without an id, go by the target commit.
  */
 
 import { useState } from "react";
@@ -18,7 +19,7 @@ const PREFIX = "prDiffViewed:";
 const MAX_PRS = 200;
 
 export type PrViewedKey = { organizationId: string; repositoryId: string; pullRequestId: number };
-/** path -> the target commit the file was viewed at. */
+/** path -> the content (or target commit) the file was viewed at. */
 export type ViewedMarks = Record<string, string>;
 
 function storageKey(pr: PrViewedKey): string {
@@ -68,21 +69,25 @@ export function saveViewedMarks(pr: PrViewedKey, marks: ViewedMarks): void {
   }
 }
 
-/** Viewed only when marked at the commit the diff now shows. */
-export function isViewed(marks: ViewedMarks, path: string, targetCommitId: string | null): boolean {
-  const mark = marks[path];
-  return mark != null && (targetCommitId == null || mark === targetCommitId);
+type ViewedFile = Pick<PrChangedFile, "path" | "contentId">;
+
+/** Viewed only when marked on the content the diff now shows. */
+export function isViewed(marks: ViewedMarks, file: ViewedFile, targetCommitId: string | null): boolean {
+  const mark = marks[file.path];
+  if (mark == null) return false;
+  if (file.contentId && mark === file.contentId) return true;
+  return targetCommitId == null ? !file.contentId : mark === targetCommitId;
 }
 
 export function withViewed(
   marks: ViewedMarks,
-  path: string,
+  file: ViewedFile,
   targetCommitId: string | null,
   viewed: boolean,
 ): ViewedMarks {
   const next = { ...marks };
-  if (viewed) next[path] = targetCommitId ?? "";
-  else delete next[path];
+  if (viewed) next[file.path] = file.contentId ?? targetCommitId ?? "";
+  else delete next[file.path];
   return next;
 }
 
@@ -95,20 +100,20 @@ export function useViewedMarks(
   onSelect: (file: PrChangedFile | undefined) => void,
 ) {
   const [marks, setMarks] = useState(() => loadViewedMarks(pr));
-  const checkViewed = (file: PrChangedFile) => isViewed(marks, file.path, targetCommitId);
+  const checkViewed = (file: PrChangedFile) => isViewed(marks, file, targetCommitId);
   const viewedCount = allFiles.filter(checkViewed).length;
-  function setViewed(targets: { path: string }[], viewed: boolean) {
-    const next = targets.reduce((all, file) => withViewed(all, file.path, targetCommitId, viewed), marks);
+  function setViewed(targets: PrChangedFile[], viewed: boolean) {
+    const next = targets.reduce((all, file) => withViewed(all, file, targetCommitId, viewed), marks);
     setMarks(next);
     saveViewedMarks(pr, next);
     return next;
   }
-  const toggleViewed = (file: { path: string }) => {
-    setViewed([file], !isViewed(marks, file.path, targetCommitId));
+  const toggleViewed = (file: PrChangedFile) => {
+    setViewed([file], !isViewed(marks, file, targetCommitId));
   };
   const markViewedAndNext = (file: PrChangedFile) => {
     const next = setViewed([file], true);
-    onSelect(nextUnviewedFile(files, file, (f) => isViewed(next, f.path, targetCommitId)));
+    onSelect(nextUnviewedFile(files, file, (f) => isViewed(next, f, targetCommitId)));
   };
   return { marks, checkViewed, viewedCount, setViewed, toggleViewed, markViewedAndNext };
 }

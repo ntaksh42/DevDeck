@@ -19,7 +19,7 @@ export function useLayeredEscape(closeTop: (() => void) | null, leave: () => voi
   return {
     press() {
       // A reply or edit box left open in a thread keeps its own state: send it the Esc it closes on.
-      const open = document.querySelector("[data-diff-review] textarea");
+      const open = [...document.querySelectorAll("[data-diff-review] textarea")].find((box) => !box.closest("[data-agent-panel]"));
       if (closeTop) closeTop();
       else if (open) open.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
       else if (armed) leave();

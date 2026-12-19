@@ -14,6 +14,7 @@ import type {
   SetPullRequestThreadStatusInput,
   TogglePullRequestCommentLikeInput,
 } from "@/lib/azdoCommands";
+import { SHOWCASE_PR, showcaseContent, showcaseFiles, showcaseThreads } from "./prDiffShowcase";
 import { demoMentionCandidates } from "./workItemFields";
 
 let demoPrThreadSeq = 100;
@@ -150,6 +151,7 @@ export function demoThreadsFor(pullRequestId: number): PrThread[] {
       ],
     },
   ];
+  if (pullRequestId === SHOWCASE_PR) threads.push(...showcaseThreads());
   demoPrThreads.set(pullRequestId, threads);
   return threads;
 }
@@ -165,6 +167,7 @@ export function demoPrFilesFor(pullRequestId: number): PrChangedFile[] {
   if (pullRequestId % 2 === 1) {
     files.push({ path: "/src/app/config.ts", changeType: "edit", originalPath: null });
   }
+  if (pullRequestId === SHOWCASE_PR) files.push(...showcaseFiles());
   return files;
 }
 
@@ -266,6 +269,12 @@ export function demoPrFileDiff(input: GetPullRequestFileDiffInput | undefined): 
       baseUnavailableReason: null,
       targetUnavailableReason: "binary",
     };
+  }
+  const showcase = showcaseContent(filePath, input?.targetCommitId);
+  if (showcase !== undefined) {
+    const base = input?.changeType === "add" ? null : (showcaseContent(filePath, input?.baseCommitId) ?? null);
+    const missing = showcase === null ? "missing" : null;
+    return { filePath, baseContent: base, targetContent: showcase, baseUnavailableReason: null, targetUnavailableReason: missing };
   }
   const tokens = (input?.changeType ?? "edit")
     .toLowerCase()

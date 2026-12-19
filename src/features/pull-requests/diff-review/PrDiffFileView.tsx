@@ -1,7 +1,7 @@
 import { DiffCodeText, hangingIndent } from "./DiffCodeText";
 import type { SearchHit, SearchScope } from "./PrDiffSearchBar";
 import { ChangeBadge } from "./ChangeBadge";
-import { Fragment, useEffect, useState, type ReactNode, type RefObject } from "react";
+import { Fragment, useEffect, useRef, useState, type ReactNode, type RefObject } from "react";
 import type { PrThread } from "@/lib/azdoCommands";
 import { pairSplitRows, type DiffLine, type DiffSegment } from "./diffModel";
 import { computeRowWindow, VIRTUALIZE_THRESHOLD } from "./diffWindow";
@@ -78,6 +78,8 @@ export function PrDiffFileView({
   splitRatio = 0.5,
   onSplitRatio,
   scrollContainerRef,
+  dimmed,
+  elsewhere,
 }: {
   lines: DiffLine[];
   segments: DiffSegment[];
@@ -110,13 +112,22 @@ export function PrDiffFileView({
   splitRatio?: number;
   onSplitRatio?: (ratio: number) => void;
   scrollContainerRef?: RefObject<HTMLDivElement | null>;
+  /** Lines to fade: only a change repeated across the pull request. */
+  dimmed?: ReadonlySet<number>;
+  /** Lines moved to or from another file, with the tooltip that says where. */
+  elsewhere?: ReadonlyMap<number, string>;
 }) {
+  const rootRef = useRef<HTMLDivElement>(null);
   const jumpKey = `${cursor ?? ""}:${jumpSeq ?? 0}`;
   const [scrollState, setScrollState] = useState({ top: 0, height: 800, jumpKey: "" });
   useEffect(() => {
     const el = scrollContainerRef?.current;
     if (!el || lines.length <= VIRTUALIZE_THRESHOLD) return;
-    const update = () => setScrollState({ top: el.scrollTop, height: el.clientHeight || 800, jumpKey });
+    const update = () => {
+      // Other files or notices may come before these lines in the scroll area.
+      const above = rootRef.current ? rootRef.current.getBoundingClientRect().top - el.getBoundingClientRect().top + el.scrollTop : 0;
+      setScrollState({ top: Math.max(0, el.scrollTop - above), height: el.clientHeight || 800, jumpKey });
+    };
     update();
     el.addEventListener("scroll", update, { passive: true });
     return () => el.removeEventListener("scroll", update);
@@ -144,8 +155,12 @@ export function PrDiffFileView({
   const wraps = wrap || split;
   const codeClass = `diff-code min-w-0 flex-1 pl-1 pr-3 [tab-size:4] ${wraps ? "whitespace-pre-wrap [overflow-wrap:anywhere]" : "whitespace-pre"}`;
 
-  const isMoved = (line: DiffLine) => coloring.moves.has(indexOf.get(line) ?? -1);
-  const rowBg = (line: DiffLine) => (isMoved(line) ? "bg-info/10" : ROW_BG[line.kind]);
+  const isMoved = (line: DiffLine) => {
+    const index = indexOf.get(line) ?? -1;
+    return coloring.moves.has(index) || !!elsewhere?.has(index);
+  };
+  const rowBg = (line: DiffLine) =>
+    `${isMoved(line) ? "bg-info/10" : ROW_BG[line.kind]} ${dimmed?.has(indexOf.get(line) ?? -1) ? "opacity-40" : ""}`;
   const lineHighlight = (index: number, half?: DiffSide) => {
     // An unchanged line is on both halves of the split view: mark the one in use.
     if (half && lines[index]?.kind === "context" && half !== side) return "";
@@ -155,7 +170,7 @@ export function PrDiffFileView({
   };
   const movedTitle = (line: DiffLine) => {
     const other = coloring.moves.get(indexOf.get(line) ?? -1);
-    if (other == null) return undefined;
+    if (other == null) return elsewhere?.get(indexOf.get(line) ?? -1);
     return line.kind === "del" ? `Moved to line ${other}` : `Moved from line ${other}`;
   };
 
@@ -247,6 +262,15 @@ export function PrDiffFileView({
         >
           {guideLines(indexOf.get(line) ?? 0, indent?.guideLimit)}
           {line.text ? pieces(line, indexOf.get(line) ?? 0, mirror) : " "}
+          {line.noNewline ? (
+            // The text is drawn by CSS so it is neither copied nor counted in comment columns.
+            <span
+              role="img"
+              aria-label="No newline at end of file"
+              title="No newline at end of file"
+              className="ml-2 select-none rounded bg-warning/15 px-1 font-sans text-2xs text-warning before:content-['No_newline_at_end']"
+            />
+          ) : null}
           {!mirror && changeLabel && indexOf.get(line) === cursor && <ChangeBadge label={changeLabel} />}
         </span>
       </>
@@ -433,7 +457,7 @@ export function PrDiffFileView({
   const visibleItems = displayItems.slice(windowSlice.start, windowSlice.end);
 
   return (
-    <div className={`relative py-0.5 font-mono text-xs leading-[1.45] ${wraps ? "" : "w-max min-w-full"}`}>
+    <div ref={rootRef} className={`relative py-0.5 font-mono text-xs leading-[1.45] ${wraps ? "" : "w-max min-w-full"}`}>
       {split && onSplitRatio ? <SplitDivider ratio={splitRatio} onChange={onSplitRatio} /> : null}
       {windowSlice.topPadding > 0 ? <div style={{ height: windowSlice.topPadding }} aria-hidden="true" /> : null}
       {visibleItems.map((item, position) => {

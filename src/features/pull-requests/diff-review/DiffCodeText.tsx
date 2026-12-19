@@ -128,7 +128,9 @@ export function DiffCodeText({
   // otherwise a long first word wraps past the spaces and leaves the first row empty.
   const [spaces, rest] = splitTokens(shown, lead);
   // A hit on the first character must stay in one mark, so it is not cut off.
-  const [first, tail] = splitTokens(rest, hits?.some((hit) => hit.start === lead) ? 0 : 1);
+  // A short first word stays whole, a long one may wrap after its first character.
+  const word = rest[0]?.text.length ?? 0;
+  const [first, tail] = splitTokens(rest, hits?.some((hit) => hit.start === lead) ? 0 : word <= 20 ? word : 1);
   return (
     <>
       <span className="whitespace-pre">
