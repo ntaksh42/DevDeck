@@ -8,11 +8,13 @@ export function renderSearchHits(
   hits: SearchHit[],
   active: SearchHit | null | undefined,
   link: (text: string) => ReactNode,
+  /** Offset of the first token within the line. */
+  base = 0,
 ) {
   const result: ReactNode[] = [];
   let tokenIndex = 0;
-  let offset = 0;
-  let tokenStart = 0;
+  let offset = base;
+  let tokenStart = base;
   function takeUntil(end: number) {
     const parts: ReactNode[] = [];
     while (tokenIndex < tokens.length && offset < end) {

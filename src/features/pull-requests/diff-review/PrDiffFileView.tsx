@@ -1,4 +1,4 @@
-import { renderSearchHits } from "./renderSearchHits";
+import { DiffCodeText, hangingIndent } from "./DiffCodeText";
 import type { SearchHit, SearchScope } from "./PrDiffSearchBar";
 import { ChangeBadge } from "./ChangeBadge";
 import { Fragment, useEffect, useState, type ReactNode, type RefObject } from "react";
@@ -12,9 +12,8 @@ import {
   type GapAction,
   type GapExpansionMap,
 } from "./PrDiffGapBar";
-import { markRanges, type Token } from "./syntax";
+import type { Token } from "./syntax";
 import { SplitDivider } from "./SplitDivider";
-import { symbols } from "./callers";
 import { threadSide, type DiffSide, type LineThreads, type SideHighlights } from "./threadPlacement";
 import "./syntax.css";
 
@@ -27,12 +26,6 @@ export type DiffColoring = {
   moves: Map<number, number>;
   /** Indent guides: the file's indent step in columns and guide count per line. */
   guides: { unit: number; levels: number[] };
-};
-
-const CHANGED: Record<DiffLine["kind"], string> = {
-  context: "",
-  add: "diff-changed rounded-sm bg-success/25",
-  del: "diff-changed rounded-sm bg-destructive/25",
 };
 
 const ROW_BG: Record<DiffLine["kind"], string> = {
@@ -50,19 +43,6 @@ const GUTTER_BG: Record<DiffLine["kind"], string> = {
   del: "bg-destructive/15",
 };
 const SIGN: Record<DiffLine["kind"], string> = { context: "", add: "+", del: "−" };
-
-/**
- * Wrapped lines continue under the code's own indent plus two columns, not at
- * the left edge: padding moves every line in, a negative first-line indent
- * puts the first line back.
- */
-export function hangingIndent(text: string): { paddingLeft: string; textIndent: string } | undefined {
-  const lead = /^[ \t]*/.exec(text)?.[0] ?? "";
-  const columns = [...lead].reduce((sum, char) => sum + (char === "\t" ? 4 : 1), 0) + 2;
-  // Cap it so a deeply indented line still has room to wrap.
-  const indent = Math.min(columns, 40);
-  return { paddingLeft: `calc(0.25rem + ${indent}ch)`, textIndent: `-${indent}ch` };
-}
 
 /**
  * The diff body, unified (one column) or split (old left, new right): rows
@@ -207,72 +187,48 @@ export function PrDiffFileView({
     );
   }
 
-  /** The line's text as colored pieces, falling back to plain text if the tokens do not match it. */
+  /** The line's text as colored pieces; see DiffCodeText. */
   function pieces(line: DiffLine, index: number, mirror: boolean) {
-    const side = line.kind === "del" ? coloring.base : coloring.target;
+    const tokens = line.kind === "del" ? coloring.base : coloring.target;
     const number = line.kind === "del" ? line.baseLine : line.targetLine;
-    let tokens = side && number != null ? side[number - 1] : undefined;
-    if (!tokens || tokens.map((token) => token.text).join("") !== line.text) tokens = [{ text: line.text, cls: "" }];
-    const marked = markRanges(tokens, coloring.intraline.get(index) ?? []);
     const sides: DiffSide[] = split && line.kind === "context" ? [mirror ? "right" : "left"] : ["left", "right"];
-    const commentRanges = sides.flatMap((half) => threadHighlights?.[half].get(index) ?? []);
-    const names = symbols(line.text);
-    let offset = 0;
-    function link(text: string) {
-      const start = offset;
-      offset += text.length;
-      const parts = [];
-      let pos = start;
-      for (const match of names) {
-        const from = Math.max(start, match.index);
-        const to = Math.min(offset, match.index + match[0].length);
-        if (from >= to) continue;
-        parts.push(line.text.slice(pos, from));
-        parts.push(<span key={from} title={"呼び出し元候補 · " + match[0] + " · Ctrl+Click / Shift+F12"}
-          onClick={e => {
-            if (e.ctrlKey || e.metaKey) onCallers(match[0]);
-          }}>{line.text.slice(from, to)}</span>);
-        pos = to;
-      }
-      return parts.length ? [...parts, line.text.slice(pos, offset)] : text;
-    }
-    const baseTokens = marked.map((piece) => ({
-      ...piece,
-      cls: `${piece.cls} ${piece.changed ? CHANGED[line.kind] : ""}`.trim(),
-    }));
-    const styled = commentRanges.length === 0 ? baseTokens : markRanges(baseTokens, commentRanges).map((piece) => ({
-      ...piece,
-      cls: piece.changed
-        ? `${piece.cls} rounded-xs bg-primary/10 underline decoration-primary/70 decoration-2 underline-offset-2`
-        : piece.cls,
-    }));
     // An unchanged line shows on both halves of the split view; mark only the searched one.
     const unsearched = split && line.kind === "context" && searchScope === (mirror ? "before" : "after");
-    const selected = composingRange(index, mirror);
-    const shown = selected.length === 0 ? styled : markRanges(styled, selected).map((piece) => ({
-      ...piece,
-      cls: piece.changed ? `${piece.cls} diff-selected` : piece.cls,
-    }));
-    const hits = unsearched ? undefined : searchMatches?.get(index);
-    if (hits) return renderSearchHits(shown, hits, activeSearchHit, link);
-    return shown.map((piece, at) => <span key={at} className={piece.cls} style={piece.style}>{link(piece.text)}</span>);
+    return (
+      <DiffCodeText
+        line={line}
+        tokens={number != null ? tokens?.[number - 1] : undefined}
+        intraline={coloring.intraline.get(index)}
+        commentRanges={sides.flatMap((half) => threadHighlights?.[half].get(index) ?? [])}
+        selected={composingRange(index, mirror)}
+        hits={unsearched ? undefined : searchMatches?.get(index)}
+        activeHit={activeSearchHit}
+        glueLead={wraps}
+        onCallers={onCallers}
+      />
+    );
   }
 
   /** VS Code-style vertical lines at each indent step, under the text. */
-  function guideLines(index: number) {
+  function guideLines(index: number, limit: string | undefined) {
     const level = coloring.guides.levels[index] ?? 0;
     if (level <= 0) return null;
-    return Array.from({ length: level }, (_, step) => (
-      <span
-        key={step}
-        aria-hidden="true"
-        className="pointer-events-none absolute inset-y-0 border-l border-foreground/20"
-        style={{ left: `calc(0.25rem + ${step * coloring.guides.unit}ch)` }}
-      />
-    ));
+    // Clipped at the wrap indent, so guides never cross a wrapped row's text.
+    return (
+      <span aria-hidden="true" className="pointer-events-none absolute inset-y-0 left-0 overflow-hidden" style={{ width: limit ?? "100%" }}>
+        {Array.from({ length: level }, (_, step) => (
+          <span
+            key={step}
+            className="absolute inset-y-0 border-l border-foreground/20"
+            style={{ left: `calc(0.25rem + ${step * coloring.guides.unit}ch)` }}
+          />
+        ))}
+      </span>
+    );
   }
 
   function code(line: DiffLine, mirror = false) {
+    const indent = wraps ? hangingIndent(line.text) : null;
     return (
       <>
         <span
@@ -287,9 +243,9 @@ export function PrDiffFileView({
         <span
           data-diff-code-line={indexOf.get(line) ?? 0}
           className={`relative ${codeClass}`}
-          style={wraps ? hangingIndent(line.text) : undefined}
+          style={indent ? { paddingLeft: indent.paddingLeft, textIndent: indent.textIndent } : undefined}
         >
-          {guideLines(indexOf.get(line) ?? 0)}
+          {guideLines(indexOf.get(line) ?? 0, indent?.guideLimit)}
           {line.text ? pieces(line, indexOf.get(line) ?? 0, mirror) : " "}
           {!mirror && changeLabel && indexOf.get(line) === cursor && <ChangeBadge label={changeLabel} />}
         </span>
@@ -402,11 +358,12 @@ export function PrDiffFileView({
         </div>
         {hasExtras ? (
           <div className="flex divide-x divide-border font-sans">
-            <div className={`min-w-0 ${leftFill}`} style={{ ...sideStyle("left"), paddingLeft: `calc(${digits} + 2.25rem)` }}>
-              {leftExtras}
+            {/* Padding sits on an inner box: on the flex item it would shift the split line away from the rows'. */}
+            <div className={`min-w-0 ${leftFill}`} style={sideStyle("left")}>
+              <div className="pl-2">{leftExtras}</div>
             </div>
-            <div className={`min-w-0 ${rightFill}`} style={{ ...sideStyle("right"), paddingLeft: `calc(${digits} + 2.25rem)` }}>
-              {rightExtras}
+            <div className={`min-w-0 ${rightFill}`} style={sideStyle("right")}>
+              <div className="pl-2">{rightExtras}</div>
             </div>
           </div>
         ) : null}

@@ -175,3 +175,10 @@ describe("indentGuides", () => {
     expect(indentGuides(buildDiffLines("a\n  b\n    c\n", "a\n  b\n    c\n")).unit).toBe(2);
   });
 });
+
+describe("indentGuides majority", () => {
+  it("stays at four columns when a few lines are aligned off the grid", () => {
+    const text = "class A {\n    void B() {\n        x(1,\n          2);\n        y();\n        z();\n        w();\n    }\n}\n";
+    expect(indentGuides(buildDiffLines(text, text)).unit).toBe(4);
+  });
+});

@@ -324,7 +324,10 @@ export function indentGuides(lines: DiffLine[]): { unit: number; levels: number[
   const columns = lines.map((line) => (line.text.trim() === "" ? null : leadColumns(line.text)));
   const steps = columns.filter((value): value is number => value != null && value > 0);
   const usesTabs = lines.some((line) => line.text.startsWith("\t"));
-  const unit = usesTabs || steps.length === 0 ? 4 : steps.every((value) => value % 4 === 0) ? 4 : 2;
+  // Most lines decide: a few odd lines (aligned continuations, doc comments)
+  // must not halve the step of a four-space file.
+  const multiplesOfFour = steps.filter((value) => value % 4 === 0).length;
+  const unit = usesTabs || steps.length === 0 || multiplesOfFour >= steps.length * 0.8 ? 4 : 2;
   const levels = columns.map((value) => (value == null ? -1 : Math.floor(value / unit)));
   for (let i = 0; i < levels.length; i += 1) {
     if (levels[i] !== -1) continue;
