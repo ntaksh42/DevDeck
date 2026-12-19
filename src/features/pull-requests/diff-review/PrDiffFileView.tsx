@@ -244,7 +244,7 @@ export function PrDiffFileView({
     return markRanges(baseTokens, commentRanges).map((piece, at) => (
       <span
         key={at}
-        className={`${piece.cls} ${piece.changed ? "rounded-xs bg-warning/25 underline decoration-warning decoration-2" : ""}`}
+        className={`${piece.cls} ${piece.changed ? "rounded-xs bg-primary/10 underline decoration-primary/70 decoration-2 underline-offset-2" : ""}`}
       >
         {link(piece.text)}
       </span>

@@ -214,7 +214,9 @@ export function PrThreadCard({
       className={`rounded-md border px-2 py-1.5 ${
         resolved
           ? "border-border bg-muted/60"
-          : "border-border border-l-[3px] border-l-warning bg-card"
+          : showFilePath
+            ? "border-border border-l-[3px] border-l-warning bg-card"
+            : "border-border border-l-[3px] border-l-primary/70 bg-card"
       }`}
     >
       <div className="group/comment flex min-w-0 items-center gap-1.5 text-xs">
@@ -333,7 +335,10 @@ export function PrThreadCard({
                   <div className="pl-[26px]">
                     <MarkdownView
                       text={comment.content ?? ""}
-                      className="rounded bg-blue-50 px-2 py-px text-sm text-blue-950 dark:bg-blue-950/60 dark:text-blue-100 [&_blockquote]:rounded-r [&_blockquote]:border-primary/50 [&_blockquote]:bg-primary/[0.07] [&_blockquote]:py-1 [&_blockquote]:pr-2"
+                      className={`text-sm ${showFilePath
+                        ? "rounded bg-blue-50 px-2 py-px text-blue-950 dark:bg-blue-950/60 dark:text-blue-100"
+                        : "py-px text-foreground"
+                      } [&_blockquote]:rounded-r [&_blockquote]:border-primary/50 [&_blockquote]:bg-primary/[0.07] [&_blockquote]:py-1 [&_blockquote]:pr-2`}
                       resolveImageSource={resolveImageSource}
                       baseUrl={baseUrl}
                       mentionDisplayNames={mentionDisplayNames}
@@ -371,7 +376,7 @@ export function PrThreadCard({
                     data-thread-reply="true"
                     onClick={() => setReplying(true)}
                     aria-label="Reply"
-                    className="flex h-7 min-w-0 flex-1 items-center rounded border border-input bg-field px-2 text-left text-xs text-muted-foreground hover:border-ring focus:outline-none focus:ring-2 focus:ring-ring"
+                    className={`flex h-7 min-w-0 flex-1 items-center rounded border px-2 text-left text-xs text-muted-foreground hover:border-ring focus:outline-none focus:ring-2 focus:ring-ring ${showFilePath ? "border-input bg-field" : "border-border bg-muted/50 hover:bg-field"}`}
                   >
                     <span className="truncate">Reply to thread…</span><kbd aria-hidden="true" className="ml-auto pl-2 font-mono text-2xs">Shift+M</kbd>
                   </button>
@@ -382,7 +387,9 @@ export function PrThreadCard({
                   onClick={onToggleStatus}
                   className={`inline-flex h-7 shrink-0 items-center gap-1 rounded border px-2 text-xs font-medium focus:outline-none focus:ring-2 focus:ring-ring disabled:opacity-50 ${resolved
                     ? "border-border bg-field text-muted-foreground hover:text-foreground"
-                    : "border-success/40 bg-success/10 text-success hover:bg-success/20"}`}
+                    : showFilePath
+                      ? "border-success/40 bg-success/10 text-success hover:bg-success/20"
+                      : "border-border text-foreground hover:border-success/40 hover:bg-success/10 hover:text-success"}`}
                 >
                   {resolved ? null : <Check className="h-3 w-3" aria-hidden="true" />}
                   {resolved ? "Reactivate" : "Resolve"}
