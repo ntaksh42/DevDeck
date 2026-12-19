@@ -198,8 +198,10 @@ export function useFileSelection(
   const listed = filterFiles(since, filter, reviewQuery.data?.threads ?? []);
   const tree = buildFileTree(listed);
   const ordered = orderedFiles(tree);
-  const index = ordered.findIndex((file) => file.path === selectedPath);
-  const selected = index >= 0 ? ordered[index] : (allFiles.find((file) => file.path === selectedPath) ?? null);
-  const next = index >= 0 ? (ordered[index + 1] ?? null) : null;
+  const index = selectedPath ? ordered.findIndex((file) => file.path === selectedPath) : -1;
+  const inAll = selectedPath ? allFiles.find((file) => file.path === selectedPath) : undefined;
+  const selected = index >= 0 ? ordered[index] : (inAll ?? ordered[0] ?? allFiles[0] ?? null);
+  const effectiveIndex = selected ? ordered.findIndex((file) => file.path === selected.path) : -1;
+  const next = effectiveIndex >= 0 ? (ordered[effectiveIndex + 1] ?? null) : null;
   return [selected, next, allFiles, tree, listed.length] as const;
 }

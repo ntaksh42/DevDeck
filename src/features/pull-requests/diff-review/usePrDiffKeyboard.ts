@@ -8,6 +8,8 @@ export type PrDiffKeyboardOptions = {
   isViewed: (file: PrChangedFile) => boolean;
   selectFile: (file: PrChangedFile | undefined) => void;
   toggleViewed: (file: PrChangedFile) => void;
+  /** Shift+V: mark the current file viewed and step to the next unviewed file. */
+  markViewedAndNext?: (file: PrChangedFile) => void;
   cursor: number | null;
   lineCount: number;
   /** Indexes where each run of changed lines starts. */
@@ -16,7 +18,16 @@ export type PrDiffKeyboardOptions = {
   extendSelection?: (index: number) => void;
   openComposer: () => void;
   openFileComposer?: () => void;
+  /** R: open the reply box on the thread at the cursor line. */
+  replyToThread?: () => void;
+  /** Shift+R: resolve or reactivate the thread at the cursor line. */
+  toggleResolveThread?: () => void;
+  /** E / Shift+E: expand +20 context lines near the cursor, or fold expanded gaps. */
+  expandGapNearCursor?: () => void;
+  collapseGaps?: () => void;
   openSearch?: () => void;
+  /** Ctrl+Shift+F: search across all changed files in the PR. */
+  openGlobalSearch?: () => void;
   openInBrowser: () => void;
   toggleWhitespace: () => void;
   toggleFullFile: () => void;
@@ -63,6 +74,14 @@ export function usePrDiffKeyboard(options: PrDiffKeyboardOptions) {
       options.openQuickOpen();
       return;
     }
+    if ((event.ctrlKey || event.metaKey) && !event.altKey && event.shiftKey && event.key.toLowerCase() === "f") {
+      if (options.openGlobalSearch) {
+        event.preventDefault();
+        event.stopPropagation();
+        options.openGlobalSearch();
+        return;
+      }
+    }
     if ((event.ctrlKey || event.metaKey) && !event.altKey && !event.shiftKey && event.key.toLowerCase() === "f") {
       if (options.openSearch) {
         event.preventDefault();
@@ -93,14 +112,25 @@ export function usePrDiffKeyboard(options: PrDiffKeyboardOptions) {
         options.selectFile(files[Math.max(0, index - 1)]);
         break;
       case "]": {
-        // The next unviewed file after this one, wrapping to the top.
-        const rotated = [...files.slice(index + 1), ...files.slice(0, Math.max(0, index))];
-        options.selectFile(rotated.find((file) => !options.isViewed(file)));
+        options.selectFile(nextUnviewedFile(files, selectedFile, options.isViewed));
         break;
       }
       case "v":
       case "V":
-        if (selectedFile) options.toggleViewed(selectedFile);
+        if (selectedFile) {
+          if (event.shiftKey && options.markViewedAndNext) options.markViewedAndNext(selectedFile);
+          else options.toggleViewed(selectedFile);
+        }
+        break;
+      case "r":
+      case "R":
+        if (event.shiftKey) options.toggleResolveThread?.();
+        else options.replyToThread?.();
+        break;
+      case "e":
+      case "E":
+        if (event.shiftKey) options.collapseGaps?.();
+        else options.expandGapNearCursor?.();
         break;
       case "n":
       case "N": {
@@ -182,6 +212,17 @@ export function usePrDiffKeyboard(options: PrDiffKeyboardOptions) {
     // not act on the views hidden underneath.
     event.stopPropagation();
   };
+}
+
+/** The next unviewed file after `current`, wrapping to the top of `files`. */
+export function nextUnviewedFile(
+  files: PrChangedFile[],
+  current: PrChangedFile | null,
+  isViewed: (file: PrChangedFile) => boolean,
+): PrChangedFile | undefined {
+  const index = current ? files.findIndex((file) => file.path === current.path) : -1;
+  const rotated = [...files.slice(index + 1), ...files.slice(0, Math.max(0, index))];
+  return rotated.find((file) => !isViewed(file));
 }
 
 /**

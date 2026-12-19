@@ -29,8 +29,9 @@ export function computeRowWindow(
   let end = Math.min(totalRows, visibleStart + visibleCount + OVERSCAN_ROWS);
   if (pinnedIndex != null && pinnedIndex >= 0 && pinnedIndex < totalRows) {
     if (pinnedIndex < start || pinnedIndex >= end) {
-      start = Math.max(0, pinnedIndex - OVERSCAN_ROWS);
-      end = Math.min(totalRows, pinnedIndex + visibleCount + OVERSCAN_ROWS);
+      const half = Math.floor(visibleCount / 2);
+      start = Math.max(0, pinnedIndex - half - OVERSCAN_ROWS);
+      end = Math.min(totalRows, pinnedIndex + (visibleCount - half) + OVERSCAN_ROWS);
     }
   }
   return {

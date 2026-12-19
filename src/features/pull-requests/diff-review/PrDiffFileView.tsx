@@ -3,8 +3,15 @@ import type { SearchHit, SearchScope } from "./PrDiffSearchBar";
 import { ChangeBadge } from "./ChangeBadge";
 import { Fragment, useEffect, useState, type ReactNode, type RefObject } from "react";
 import type { PrThread } from "@/lib/azdoCommands";
-import { enclosingDeclaration, pairSplitRows, type DiffLine, type DiffSegment } from "./diffModel";
+import { pairSplitRows, type DiffLine, type DiffSegment } from "./diffModel";
 import { computeRowWindow, VIRTUALIZE_THRESHOLD } from "./diffWindow";
+import {
+  expandSegmentsWithGaps,
+  PrDiffGapBar,
+  type ExpandedChunk,
+  type GapAction,
+  type GapExpansionMap,
+} from "./PrDiffGapBar";
 import { markRanges, type Token } from "./syntax";
 import { SplitDivider } from "./SplitDivider";
 import { symbols } from "./callers";
@@ -67,8 +74,9 @@ export function PrDiffFileView({
   lines,
   segments,
   expandedGaps,
-  onExpandGap,
+  onGapAction,
   cursor,
+  jumpSeq,
   changeLabel,
   selectionRange,
   searchMatches,
@@ -93,9 +101,10 @@ export function PrDiffFileView({
 }: {
   lines: DiffLine[];
   segments: DiffSegment[];
-  expandedGaps: ReadonlySet<number>;
-  onExpandGap: (id: number) => void;
+  expandedGaps: GapExpansionMap;
+  onGapAction: (id: number, totalRows: number, action: GapAction) => void;
   cursor: number | null;
+  jumpSeq?: number;
   changeLabel?: string | null;
   selectionRange?: { start: number; end: number } | null;
   searchMatches?: ReadonlyMap<number, SearchHit[]>;
@@ -122,15 +131,16 @@ export function PrDiffFileView({
   onSplitRatio?: (ratio: number) => void;
   scrollContainerRef?: RefObject<HTMLDivElement | null>;
 }) {
-  const [scrollState, setScrollState] = useState({ top: 0, height: 800, cursor: null as number | null });
+  const jumpKey = `${cursor ?? ""}:${jumpSeq ?? 0}`;
+  const [scrollState, setScrollState] = useState({ top: 0, height: 800, jumpKey: "" });
   useEffect(() => {
     const el = scrollContainerRef?.current;
     if (!el || lines.length <= VIRTUALIZE_THRESHOLD) return;
-    const update = () => setScrollState({ top: el.scrollTop, height: el.clientHeight || 800, cursor });
+    const update = () => setScrollState({ top: el.scrollTop, height: el.clientHeight || 800, jumpKey });
     update();
     el.addEventListener("scroll", update, { passive: true });
     return () => el.removeEventListener("scroll", update);
-  }, [scrollContainerRef, lines, cursor]);
+  }, [scrollContainerRef, lines, jumpKey]);
   const composerSide = composing?.side ?? "right";
   /** The columns of line `index` that the open comment box was started on. */
   function composingRange(index: number, mirror: boolean): [number, number][] {
@@ -406,20 +416,20 @@ export function PrDiffFileView({
 
   // Flatten visible items so very long diffs (> VIRTUALIZE_THRESHOLD) only render the visible window.
   type DisplayItem =
-    | { kind: "gap"; id: number; rows: DiffLine[] }
+    | { kind: "bar"; chunk: Extract<ExpandedChunk, { kind: "gapBar" | "foldBar" }> }
     | { kind: "unified"; line: DiffLine }
     | { kind: "split"; left: DiffLine | null; right: DiffLine | null; key: number; emptyLabel?: string };
 
   const displayItems: DisplayItem[] = [];
-  for (const segment of segments) {
-    if (segment.kind === "gap" && !expandedGaps.has(segment.id)) {
-      displayItems.push({ kind: "gap", id: segment.id, rows: segment.rows });
+  for (const chunk of expandSegmentsWithGaps(segments, expandedGaps)) {
+    if (chunk.kind !== "rows") {
+      displayItems.push({ kind: "bar", chunk });
       continue;
     }
     if (!split) {
-      for (const line of segment.rows) displayItems.push({ kind: "unified", line });
+      for (const line of chunk.rows) displayItems.push({ kind: "unified", line });
     } else {
-      const pairs = pairSplitRows(segment.rows);
+      const pairs = pairSplitRows(chunk.rows);
       const runLength = (from: number, side: "left" | "right") => {
         let end = from;
         while (end < pairs.length && !pairs[end][side]) end += 1;
@@ -448,7 +458,7 @@ export function PrDiffFileView({
 
   // Pin only during a jump. Wheel scrolling must not render every row back to the cursor.
   const pinnedRow =
-    cursor == null || scrollState.cursor === cursor
+    cursor == null || scrollState.jumpKey === jumpKey
       ? null
       : displayItems.findIndex(
           (item) =>
@@ -473,20 +483,14 @@ export function PrDiffFileView({
         if (item.kind === "unified") return unifiedRow(item.line);
         if (item.kind === "split") return splitRow(item.left, item.right, item.key, item.emptyLabel);
         return (
-          <button
-            key={`g${item.id}-${position}`}
-            type="button"
-            className="sticky left-0 flex h-6 w-full items-center gap-2 border-y border-info/20 bg-info/10 px-3 text-left font-sans text-xs text-link hover:bg-info/20 focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring"
-            onClick={() => onExpandGap(item.id)}
-          >
-            <span aria-hidden="true" className="font-mono text-muted-foreground">⋯</span>
-            Show {item.rows.length} unchanged {item.rows.length === 1 ? "line" : "lines"}
-            {(() => {
-              const last = indexOf.get(item.rows[item.rows.length - 1]) ?? 0;
-              const scope = enclosingDeclaration(lines, last, language);
-              return scope ? <span className="min-w-0 truncate font-mono text-muted-foreground">· {scope}</span> : null;
-            })()}
-          </button>
+          <PrDiffGapBar
+            key={`g${item.chunk.kind}-${item.chunk.id}-${position}`}
+            chunk={item.chunk}
+            lines={lines}
+            indexOf={indexOf}
+            language={language}
+            onGapAction={onGapAction}
+          />
         );
       })}
       {windowSlice.bottomPadding > 0 ? <div style={{ height: windowSlice.bottomPadding }} aria-hidden="true" /> : null}

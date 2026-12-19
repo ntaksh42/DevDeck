@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { ExternalLink, MessageSquarePlus, PanelLeftClose, PanelLeftOpen, Search } from "lucide-react";
+import { ExternalLink, FolderSearch, MessageSquarePlus, PanelLeftClose, PanelLeftOpen, Search } from "lucide-react";
 import type { PrChangedFile } from "@/lib/azdoCommands";
 import { openExternalUrl } from "@/lib/openExternal";
 import { ToggleButton } from "./PrDiffChrome";
@@ -136,6 +136,7 @@ export function PrDiffFileHeader({
   onCommentFile,
   onCommentSelection,
   onOpenSearch,
+  onOpenGlobalSearch,
 }: {
   file: PrChangedFile;
   stats: { added: number; removed: number } | null;
@@ -148,6 +149,7 @@ export function PrDiffFileHeader({
   onCommentFile?: () => void;
   onCommentSelection?: () => void;
   onOpenSearch?: () => void;
+  onOpenGlobalSearch?: () => void;
 }) {
   const change = changeLetter(file.changeType);
   const ListIcon = listHidden ? PanelLeftOpen : PanelLeftClose;
@@ -195,6 +197,17 @@ export function PrDiffFileHeader({
           <Search className="h-3.5 w-3.5" aria-hidden="true" />
         </button>
       ) : null}
+      {onOpenGlobalSearch ? (
+        <button
+          type="button"
+          onClick={onOpenGlobalSearch}
+          title="Search across changed files (Ctrl+Shift+F)"
+          aria-label="Search in PR"
+          className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-md text-muted-foreground hover:bg-accent hover:text-foreground"
+        >
+          <FolderSearch className="h-3.5 w-3.5" aria-hidden="true" />
+        </button>
+      ) : null}
       {onCommentSelection ? (
         <button
           type="button"
@@ -217,7 +230,10 @@ export function PrDiffFileHeader({
           <span className="hidden xl:inline">Comment file</span>
         </button>
       ) : null}
-      <label className="flex shrink-0 items-center gap-1.5 whitespace-nowrap">
+      <label
+        className="flex shrink-0 items-center gap-1.5 whitespace-nowrap"
+        title="Toggle viewed (V) · Mark viewed and open next unviewed (Shift+V)"
+      >
         <input type="checkbox" checked={viewed} onChange={onToggleViewed} />
         Viewed <kbd className={kbd}>V</kbd>
       </label>

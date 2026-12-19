@@ -10,6 +10,8 @@
  */
 
 import { useState } from "react";
+import type { PrChangedFile } from "@/lib/azdoCommands";
+import { nextUnviewedFile } from "./usePrDiffKeyboard";
 
 const PREFIX = "prDiffViewed:";
 /** Older PRs are dropped once more than this many are remembered. */
@@ -84,14 +86,29 @@ export function withViewed(
   return next;
 }
 
-/** The PR's viewed marks and the two ways the review changes them. */
-export function useViewedMarks(pr: PrViewedKey, targetCommitId: string | null) {
+/** The PR's viewed marks and the ways the review changes them. */
+export function useViewedMarks(
+  pr: PrViewedKey,
+  allFiles: PrChangedFile[],
+  files: PrChangedFile[],
+  targetCommitId: string | null,
+  onSelect: (file: PrChangedFile | undefined) => void,
+) {
   const [marks, setMarks] = useState(() => loadViewedMarks(pr));
-  function setViewed(files: { path: string }[], viewed: boolean) {
-    const next = files.reduce((all, file) => withViewed(all, file.path, targetCommitId, viewed), marks);
+  const checkViewed = (file: PrChangedFile) => isViewed(marks, file.path, targetCommitId);
+  const viewedCount = allFiles.filter(checkViewed).length;
+  function setViewed(targets: { path: string }[], viewed: boolean) {
+    const next = targets.reduce((all, file) => withViewed(all, file.path, targetCommitId, viewed), marks);
     setMarks(next);
     saveViewedMarks(pr, next);
+    return next;
   }
-  const toggleViewed = (file: { path: string }) => setViewed([file], !isViewed(marks, file.path, targetCommitId));
-  return { marks, setViewed, toggleViewed };
+  const toggleViewed = (file: { path: string }) => {
+    setViewed([file], !isViewed(marks, file.path, targetCommitId));
+  };
+  const markViewedAndNext = (file: PrChangedFile) => {
+    const next = setViewed([file], true);
+    onSelect(nextUnviewedFile(files, file, (f) => isViewed(next, f.path, targetCommitId)));
+  };
+  return { marks, checkViewed, viewedCount, setViewed, toggleViewed, markViewedAndNext };
 }

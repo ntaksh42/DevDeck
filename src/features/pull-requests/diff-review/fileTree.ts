@@ -1,10 +1,11 @@
+import { useEffect, useState } from "react";
 import type { PrChangedFile } from "@/lib/azdoCommands";
 
 export type FileTreeRow =
   | { kind: "folder"; path: string }
   | { kind: "file"; file: PrChangedFile; name: string };
 
-function folderOf(path: string): string {
+export function folderOf(path: string): string {
   const trimmed = path.replace(/^\/+/, "");
   const slash = trimmed.lastIndexOf("/");
   return slash < 0 ? "" : trimmed.slice(0, slash);
@@ -50,4 +51,30 @@ export function changeLetter(changeType: string): { letter: string; label: strin
   if (type.includes("delete")) return { letter: "D", label: "Deleted" };
   if (type.includes("add")) return { letter: "A", label: "Added" };
   return { letter: "M", label: "Modified" };
+}
+
+/** Tracks collapsed folders in the file list and auto-expands the active file's folder on selection. */
+export function useCollapsedFolders(selectedPath: string | null | undefined) {
+  const [collapsedFolders, setCollapsedFolders] = useState<ReadonlySet<string>>(new Set());
+  useEffect(() => {
+    if (!selectedPath) return;
+    const folder = folderOf(selectedPath);
+    if (!folder) return;
+    setCollapsedFolders((prev) => {
+      if (!prev.has(folder)) return prev;
+      const next = new Set(prev);
+      next.delete(folder);
+      return next;
+    });
+  }, [selectedPath]);
+
+  const toggleFolder = (folderPath: string) =>
+    setCollapsedFolders((current) => {
+      const next = new Set(current);
+      if (next.has(folderPath)) next.delete(folderPath);
+      else next.add(folderPath);
+      return next;
+    });
+
+  return { collapsedFolders, toggleFolder };
 }

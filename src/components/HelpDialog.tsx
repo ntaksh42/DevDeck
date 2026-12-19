@@ -149,11 +149,13 @@ export function HelpDialog({ onClose, section: targetSection }: { onClose: () =>
           <p className={section}>PR file review</p>
           <div className={row}><span>Find callers · move · close</span><kbd className={kbd}>Ctrl+Click / Shift+F12 · ↑ / ↓ · Esc</kbd></div>
           <div className={row}><span>Next / previous file · next unviewed</span><kbd className={kbd}>J / K · ]</kbd></div>
-          <div className={row}><span>Go to file · filter files · find in file</span><kbd className={kbd}>Ctrl+P · / · Ctrl+F</kbd></div>
+          <div className={row}><span>Go to file · filter files · find in file · search PR</span><kbd className={kbd}>Ctrl+P · / · Ctrl+F · Ctrl+Shift+F</kbd></div>
           <div className={row}><span>Next / previous change · comment</span><kbd className={kbd}>N / P · Shift+N / Shift+P</kbd></div>
           <div className={row}><span>Line cursor · select range · split: before / after</span><kbd className={kbd}>↑ / ↓ · Shift+↑ / ↓ · ← / →</kbd></div>
           <div className={row}><span>Comment on line(s) · comment on file</span><kbd className={kbd}>C · Shift+C</kbd></div>
-          <div className={row}><span>Viewed (file or focused folder) · open in Azure DevOps</span><kbd className={kbd}>V · O</kbd></div>
+          <div className={row}><span>Reply to line thread · resolve / reactivate</span><kbd className={kbd}>R · Shift+R</kbd></div>
+          <div className={row}><span>Viewed (file / folder) · viewed &amp; next · open in web</span><kbd className={kbd}>V · Shift+V · O</kbd></div>
+          <div className={row}><span>Expand +20 context lines · fold context</span><kbd className={kbd}>E · Shift+E</kbd></div>
           <div className={row}><span>Split view · full file · whitespace</span><kbd className={kbd}>S · F · W</kbd></div>
           <div className={row}><span>Toggle file list (resize: drag or ← / → on the bar)</span><kbd className={kbd}>Ctrl+B / {"\\"}</kbd></div>
         </div>
