@@ -1,9 +1,9 @@
 import { useEffect, useState } from "react";
 import type { MentionSearch } from "./prMentionSearch";
-import { Check, ChevronDown, ChevronRight, ExternalLink, FileCode } from "lucide-react";
+import { Check, ChevronDown, ChevronRight, ExternalLink, FileCode, ThumbsUp } from "lucide-react";
 import { openExternalUrl } from "@/lib/openExternal";
 import { ThreadStatusDropdown } from "./PrThreadStatusDropdown";
-import { type PrThread } from "@/lib/azdoCommands";
+import { type PrThread, type PrThreadStatus } from "@/lib/azdoCommands";
 import { focusPrimaryPreview, formatDate, formatRelativeDate } from "@/lib/utils";
 import { ConfirmDialog, useConfirm } from "@/components/ConfirmDialog";
 import { MarkdownView } from "@/lib/markdown";
@@ -79,6 +79,8 @@ export function PrThreadCard({
   showReply = true,
   onReply,
   onToggleStatus,
+  onSetStatus,
+  onToggleLike,
   onEditComment,
   onDeleteComment,
   mentionSearch,
@@ -94,6 +96,8 @@ export function PrThreadCard({
   showReply?: boolean;
   onReply: (content: string) => Promise<void>;
   onToggleStatus: () => void;
+  onSetStatus?: (status: PrThreadStatus) => void;
+  onToggleLike?: (commentId: number, liked: boolean) => void;
   onEditComment?: (commentId: number, content: string) => Promise<void>;
   onDeleteComment?: (commentId: number) => Promise<void>;
   mentionSearch?: MentionSearch;
@@ -124,6 +128,13 @@ export function PrThreadCard({
   const firstComment = visibleComments[0];
   const filePath = showFilePath && thread.filePath ? thread.filePath : null;
   const threadLine = thread.rightLine ?? thread.leftLine;
+  const threadLineEnd = thread.rightLine != null ? thread.rightLineEnd : thread.leftLineEnd;
+  const lineRangeText =
+    threadLine != null
+      ? threadLineEnd != null && threadLineEnd > threadLine
+        ? `L${threadLine}–${threadLineEnd}`
+        : `L${threadLine}`
+      : null;
   const onNewSide = thread.rightLine != null;
   const replyTarget = thread.filePath ? `${thread.filePath.split("/").pop()}${threadLine != null ? ":" + threadLine : ""}`
     : firstComment?.author ?? `Thread #${thread.id}`;
@@ -142,6 +153,24 @@ export function PrThreadCard({
           >
             {formatRelativeDate(comment.publishedDate)}
           </span>
+        ) : null}
+        {onToggleLike ? (
+          <button
+            type="button"
+            disabled={busy}
+            aria-pressed={comment.isLikedByMe}
+            aria-label={comment.isLikedByMe ? "Unlike comment" : "Like comment"}
+            title={comment.isLikedByMe ? "Unlike" : "Like"}
+            onClick={() => onToggleLike(comment.id, !comment.isLikedByMe)}
+            className={`inline-flex shrink-0 items-center gap-0.5 rounded px-1 py-px text-2xs transition-colors disabled:opacity-50 ${
+              comment.isLikedByMe
+                ? "bg-primary/15 font-medium text-link"
+                : "text-muted-foreground hover:bg-secondary hover:text-foreground"
+            }`}
+          >
+            <ThumbsUp className="h-2.5 w-2.5" aria-hidden="true" />
+            {comment.likesCount > 0 ? <span className="tabular-nums">{comment.likesCount}</span> : null}
+          </button>
         ) : null}
         {comment.isMine && editingId !== comment.id && (onEditComment || onDeleteComment) ? (
           <span
@@ -200,9 +229,9 @@ export function PrThreadCard({
               <span className="min-w-0 truncate text-muted-foreground">{filePath.slice(0, filePath.lastIndexOf("/") + 1)}</span>
             )}
             <span className="shrink-0 font-semibold text-foreground">{filePath.split("/").pop()}</span>
-            {threadLine ? (
+            {lineRangeText ? (
               <span className="shrink-0 rounded bg-warning/15 px-1 font-semibold text-warning">
-                L{threadLine}{onNewSide ? "" : " (removed)"}
+                {lineRangeText}{onNewSide ? "" : " (removed)"}
               </span>
             ) : null}
           </span>
@@ -255,7 +284,13 @@ export function PrThreadCard({
           </button>
           {/* Threads without a status are still user discussions; default them to
               active so the dropdown stays available (issue #434). */}
-          <ThreadStatusDropdown resolved={resolved} busy={busy} onSetResolved={onToggleStatus} />
+          <ThreadStatusDropdown
+            status={thread.status}
+            resolved={resolved}
+            busy={busy}
+            onSetResolved={onToggleStatus}
+            onSelectStatus={onSetStatus}
+          />
         </div>
       </div>
       {collapsed ? null : (

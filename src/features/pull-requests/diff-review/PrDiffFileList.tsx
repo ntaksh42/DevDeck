@@ -1,7 +1,8 @@
-import { Check, Folder, MessageSquare } from "lucide-react";
+import { Check, ChevronDown, ChevronRight, Folder, MessageSquare } from "lucide-react";
 import type { PrChangedFile } from "@/lib/azdoCommands";
 import { changeLetter, type FileTreeRow } from "./fileTree";
 import { TailTruncate } from "./PrDiffToolbar";
+import type { FileDiffStat } from "./usePrDiffData";
 
 const LETTER_CLASS: Record<string, string> = {
   A: "text-success",
@@ -11,8 +12,8 @@ const LETTER_CLASS: Record<string, string> = {
 };
 
 /**
- * The changed files, grouped by folder. A plain list of buttons: the review's
- * J / K move through it, and Tab reaches it as well.
+ * The changed files, grouped by collapsible folder. J / K move through files,
+ * and Tab reaches both folder toggles and files.
  */
 export function PrDiffFileList({
   rows,
@@ -20,6 +21,9 @@ export function PrDiffFileList({
   isViewed,
   isNew,
   commentCount,
+  fileStats,
+  collapsedFolders,
+  onToggleFolder,
   onSelect,
   onToggleViewed,
   emptyText,
@@ -29,34 +33,75 @@ export function PrDiffFileList({
   isViewed: (file: PrChangedFile) => boolean;
   isNew: (file: PrChangedFile) => boolean;
   commentCount: (file: PrChangedFile) => number;
+  fileStats?: ReadonlyMap<string, FileDiffStat>;
+  collapsedFolders?: ReadonlySet<string>;
+  onToggleFolder?: (folderPath: string) => void;
   onSelect: (file: PrChangedFile) => void;
   onToggleViewed: (file: PrChangedFile) => void;
   emptyText?: string;
 }) {
   if (rows.length === 0 && emptyText) return <p className="px-3 py-2 text-sm text-muted-foreground">{emptyText}</p>;
+
+  // Group rows under their folder header so collapsing hides only that folder's files.
+  const folderCounts = new Map<string, { files: number; comments: number }>();
+  let currentFolder = "";
+  for (const row of rows) {
+    if (row.kind === "folder") {
+      currentFolder = row.path;
+      folderCounts.set(currentFolder, { files: 0, comments: 0 });
+    } else if (currentFolder) {
+      const entry = folderCounts.get(currentFolder);
+      if (entry) {
+        entry.files += 1;
+        entry.comments += commentCount(row.file);
+      }
+    }
+  }
+
+  let activeFolder = "";
   return (
     <ul aria-label="Changed files" className="py-1 text-sm">
       {rows.map((row) => {
         if (row.kind === "folder") {
+          activeFolder = row.path;
+          const isCollapsed = collapsedFolders?.has(row.path) ?? false;
+          const counts = folderCounts.get(row.path);
           return (
-            <li
-              key={`d:${row.path}`}
-              className="flex h-7 items-center gap-1.5 px-2.5 pt-1 text-xs text-muted-foreground"
-            >
-              <Folder className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-              <TailTruncate text={row.path} />
+            <li key={`d:${row.path}`} className="pt-1">
+              <button
+                type="button"
+                aria-expanded={!isCollapsed}
+                onClick={() => onToggleFolder?.(row.path)}
+                className="flex h-6 w-full items-center gap-1 px-2 text-left text-xs text-muted-foreground hover:bg-accent/60 hover:text-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring"
+              >
+                {isCollapsed ? (
+                  <ChevronRight className="h-3 w-3 shrink-0" aria-hidden="true" />
+                ) : (
+                  <ChevronDown className="h-3 w-3 shrink-0" aria-hidden="true" />
+                )}
+                <Folder className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                <TailTruncate text={row.path} className="flex-1" />
+                {isCollapsed && counts ? (
+                  <span className="shrink-0 text-2xs tabular-nums text-muted-foreground">
+                    {counts.files}
+                    {counts.comments > 0 ? ` · ${counts.comments}💬` : ""}
+                  </span>
+                ) : null}
+              </button>
             </li>
           );
         }
+        if (activeFolder && collapsedFolders?.has(activeFolder)) return null;
         const { file } = row;
         const selected = file.path === selectedPath;
         const viewed = isViewed(file);
         const change = changeLetter(file.changeType);
         const comments = commentCount(file);
+        const stat = fileStats?.get(file.path);
         return (
           <li
             key={file.path}
-            className={`flex h-8 items-center gap-1.5 pl-5 pr-2 ${
+            className={`flex h-[26px] items-center gap-1.5 pl-5 pr-2 ${
               selected ? "bg-primary/15 shadow-[inset_3px_0_0_hsl(var(--primary))]" : "hover:bg-accent"
             }`}
           >
@@ -89,6 +134,13 @@ export function PrDiffFileList({
               >
                 {row.name}
               </span>
+              {stat && (stat.added > 0 || stat.removed > 0) ? (
+                <span className="shrink-0 font-mono text-2xs tabular-nums">
+                  {stat.added > 0 ? <span className="text-success">+{stat.added}</span> : null}
+                  {stat.added > 0 && stat.removed > 0 ? " " : null}
+                  {stat.removed > 0 ? <span className="text-destructive">−{stat.removed}</span> : null}
+                </span>
+              ) : null}
               {isNew(file) ? (
                 <span className="shrink-0 rounded bg-info/10 px-1 text-2xs font-medium text-info" title="Changed since your last review">
                   New

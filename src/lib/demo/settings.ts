@@ -49,6 +49,7 @@ export const writeCommands = new Set([
   "post_agent_comment",
   "upload_comment_image",
   "set_pull_request_thread_status",
+  "toggle_pull_request_comment_like",
   "submit_pull_request_vote",
   "update_pull_request",
   "set_pull_request_reviewer_required",

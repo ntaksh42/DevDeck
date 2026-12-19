@@ -75,7 +75,9 @@ describe("placeThreads", () => {
     isResolved: false,
     filePath: "/a.ts",
     rightLine,
+    rightLineEnd: null,
     leftLine,
+    leftLineEnd: null,
     comments: [],
   });
 

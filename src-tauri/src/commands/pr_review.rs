@@ -4,12 +4,13 @@ use crate::app_state::{ensure_write_enabled, AppState};
 use crate::error::Result;
 use crate::pr_review::{
     AddPullRequestLabelInput, AddPullRequestReviewerInput, DeletePullRequestCommentInput,
-    EditPullRequestCommentInput, GetPullRequestFileDiffInput, PostPullRequestCommentInput,
-    PrCommit, PrDetailsResult, PrFileDiff, PrLabel, PrLocator, PrReviewer, PrStatusResult,
-    PrThread, PullRequestChanges, PullRequestReview, RemovePullRequestLabelInput,
-    RemovePullRequestReviewerInput, SearchPullRequestMentionsInput,
-    SetPullRequestReviewerRequiredInput, SetPullRequestThreadStatusInput,
-    SubmitPullRequestVoteInput, UpdatePullRequestDetailsInput, UpdatePullRequestInput,
+    EditPullRequestCommentInput, GetPullRequestFileDiffInput, ListPullRequestChangesForRangeInput,
+    PostPullRequestCommentInput, PrCommit, PrDetailsResult, PrFileDiff, PrFileImages, PrIteration,
+    PrLabel, PrLocator, PrReviewer, PrStatusResult, PrThread, PullRequestChanges,
+    PullRequestReview, RemovePullRequestLabelInput, RemovePullRequestReviewerInput,
+    SearchPullRequestMentionsInput, SetPullRequestReviewerRequiredInput,
+    SetPullRequestThreadStatusInput, SubmitPullRequestVoteInput, TogglePullRequestCommentLikeInput,
+    UpdatePullRequestDetailsInput, UpdatePullRequestInput,
 };
 use crate::work_items::MentionCandidate;
 
@@ -58,6 +59,59 @@ pub async fn list_pull_request_changes_since(
         .provider_for_organization(input.pr.organization_id.as_deref())
         .await?
         .list_pull_request_changes_since(input)
+        .await
+}
+
+#[tauri::command]
+#[tracing::instrument(skip(state))]
+pub async fn list_pull_request_iterations(
+    input: PrLocator,
+    state: State<'_, AppState>,
+) -> Result<Vec<PrIteration>> {
+    state
+        .provider_for_organization(input.organization_id.as_deref())
+        .await?
+        .list_pull_request_iterations(input)
+        .await
+}
+
+#[tauri::command]
+#[tracing::instrument(skip(state))]
+pub async fn list_pull_request_changes_for_range(
+    input: ListPullRequestChangesForRangeInput,
+    state: State<'_, AppState>,
+) -> Result<PullRequestChanges> {
+    state
+        .provider_for_organization(input.pr.organization_id.as_deref())
+        .await?
+        .list_pull_request_changes_for_range(input)
+        .await
+}
+
+#[tauri::command]
+#[tracing::instrument(skip(state))]
+pub async fn get_pull_request_file_images(
+    input: GetPullRequestFileDiffInput,
+    state: State<'_, AppState>,
+) -> Result<PrFileImages> {
+    state
+        .provider_for_organization(input.pr.organization_id.as_deref())
+        .await?
+        .get_pull_request_file_images(input)
+        .await
+}
+
+#[tauri::command]
+#[tracing::instrument(skip(state))]
+pub async fn toggle_pull_request_comment_like(
+    input: TogglePullRequestCommentLikeInput,
+    state: State<'_, AppState>,
+) -> Result<PrThread> {
+    ensure_write_enabled(&state).await?;
+    state
+        .provider_for_organization(input.pr.organization_id.as_deref())
+        .await?
+        .toggle_pull_request_comment_like(input)
         .await
 }
 

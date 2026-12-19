@@ -13,7 +13,10 @@ export type PrDiffKeyboardOptions = {
   /** Indexes where each run of changed lines starts. */
   starts: number[];
   moveCursor: (index: number) => void;
+  extendSelection?: (index: number) => void;
   openComposer: () => void;
+  openFileComposer?: () => void;
+  openSearch?: () => void;
   openInBrowser: () => void;
   toggleWhitespace: () => void;
   toggleFullFile: () => void;
@@ -21,6 +24,8 @@ export type PrDiffKeyboardOptions = {
   toggleFileList: () => void;
   /** Shift+N / Shift+P: the next or previous comment thread, across files. */
   moveThread: (direction: 1 | -1) => void;
+  /** N / P: the next or previous change block, stepping into adjacent files. */
+  moveChange?: (direction: 1 | -1) => void;
   focusFilter: () => void;
   openQuickOpen: () => void;
   close: () => void;
@@ -56,6 +61,14 @@ export function usePrDiffKeyboard(options: PrDiffKeyboardOptions) {
       options.openQuickOpen();
       return;
     }
+    if ((event.ctrlKey || event.metaKey) && !event.altKey && !event.shiftKey && event.key.toLowerCase() === "f") {
+      if (options.openSearch) {
+        event.preventDefault();
+        event.stopPropagation();
+        options.openSearch();
+        return;
+      }
+    }
     if (isEditableTarget(event.target) || event.ctrlKey || event.metaKey || event.altKey) return;
 
     const { files, selectedFile, cursor } = options;
@@ -86,6 +99,10 @@ export function usePrDiffKeyboard(options: PrDiffKeyboardOptions) {
           options.moveThread(1);
           break;
         }
+        if (options.moveChange) {
+          options.moveChange(1);
+          break;
+        }
         const target = nextChange(options.starts, cursor, 1);
         if (target != null) options.moveCursor(target);
         break;
@@ -96,6 +113,10 @@ export function usePrDiffKeyboard(options: PrDiffKeyboardOptions) {
           options.moveThread(-1);
           break;
         }
+        if (options.moveChange) {
+          options.moveChange(-1);
+          break;
+        }
         const target = nextChange(options.starts, cursor, -1);
         if (target != null) options.moveCursor(target);
         break;
@@ -103,15 +124,22 @@ export function usePrDiffKeyboard(options: PrDiffKeyboardOptions) {
       case "/":
         options.focusFilter();
         break;
-      case "ArrowDown":
-        options.moveCursor(Math.min(options.lineCount - 1, (cursor ?? -1) + 1));
+      case "ArrowDown": {
+        const next = Math.min(options.lineCount - 1, (cursor ?? -1) + 1);
+        if (event.shiftKey && options.extendSelection) options.extendSelection(next);
+        else options.moveCursor(next);
         break;
-      case "ArrowUp":
-        options.moveCursor(Math.max(0, (cursor ?? 1) - 1));
+      }
+      case "ArrowUp": {
+        const prev = Math.max(0, (cursor ?? 1) - 1);
+        if (event.shiftKey && options.extendSelection) options.extendSelection(prev);
+        else options.moveCursor(prev);
         break;
+      }
       case "c":
       case "C":
-        options.openComposer();
+        if (event.shiftKey && options.openFileComposer) options.openFileComposer();
+        else options.openComposer();
         break;
       case "o":
       case "O":
@@ -167,6 +195,26 @@ export function nextThreadTarget(
     const file = files[index];
     if (index === selectedIndex) break;
     if (fileHasThreads(file)) return { file, edge: direction === 1 ? "first" : "last" };
+  }
+  return null;
+}
+
+/**
+ * Where N / P go: the next (or previous) change block in this file, or else
+ * the first (last) change of the next (previous) file in list order.
+ */
+export function nextChangeTarget(
+  starts: number[],
+  cursor: number | null,
+  direction: 1 | -1,
+  files: PrChangedFile[],
+  selectedIndex: number,
+): { line: number } | { file: PrChangedFile; edge: "first" | "last" } | null {
+  const here = nextChange(starts, cursor, direction);
+  if (here != null) return { line: here };
+  const nextIndex = selectedIndex + direction;
+  if (nextIndex >= 0 && nextIndex < files.length) {
+    return { file: files[nextIndex], edge: direction === 1 ? "first" : "last" };
   }
   return null;
 }

@@ -20,7 +20,14 @@ import { dispatchHomeBot } from "@/lib/demo/homeBot";
 import { demoLinkedPullRequestStatus } from "@/lib/demo/linkedPullRequests";
 import { demoAddPrLabel, demoRemovePrLabel } from "@/lib/demo/prData";
 import { demoPrPolicies } from "@/lib/demo/prPolicies";
-import { demoPrFilesFor, setDemoPrReviewer } from "@/lib/demo/prReview";
+import {
+  demoPrChangesForRange,
+  demoPrFileImages,
+  demoPrFilesFor,
+  demoPrIterationsFor,
+  demoTogglePrCommentLike,
+  setDemoPrReviewer,
+} from "@/lib/demo/prReview";
 import { demoWorkItemSummaries } from "@/lib/demo/workItemPreview";
 import {
   demoPipelineApprovals,
@@ -93,6 +100,20 @@ export function dispatchExt(command: string, args: unknown): unknown {
           (args as { input?: { pullRequestId?: number } } | undefined)?.input?.pullRequestId ?? 0,
         ).slice(0, 1),
       };
+    case "list_pull_request_iterations":
+      return demoPrIterationsFor();
+    case "list_pull_request_changes_for_range":
+      return demoPrChangesForRange(
+        (args as { input?: Parameters<typeof demoPrChangesForRange>[0] } | undefined)?.input,
+      );
+    case "get_pull_request_file_images":
+      return demoPrFileImages(
+        (args as { input?: Parameters<typeof demoPrFileImages>[0] } | undefined)?.input,
+      );
+    case "toggle_pull_request_comment_like":
+      return demoTogglePrCommentLike(
+        (args as { input: Parameters<typeof demoTogglePrCommentLike>[0] }).input,
+      );
     case "get_work_item_summaries":
       return demoWorkItemSummaries((args as { input?: { ids?: number[] } } | undefined)?.input?.ids ?? []);
     case "create_work_item_branch":

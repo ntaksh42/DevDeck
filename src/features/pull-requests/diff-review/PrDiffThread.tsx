@@ -9,7 +9,7 @@ type Actions = ReturnType<typeof usePrReviewActions>;
 
 /** Builds the thread card the diff shows under a line, wired to the PR's actions. */
 export function usePrDiffThreadRenderer(pr: ReviewPullRequestSummary, actions: Actions) {
-  const { commentMutation, statusMutation, editMutation, deleteMutation } = actions;
+  const { commentMutation, statusMutation, likeMutation, editMutation, deleteMutation } = actions;
   const mentionSearch = useMemo(() => createPrMentionSearch(pr.organizationId), [pr.organizationId]);
   const resolveImageSource = useCallback(
     (url: string) => fetchWorkItemImageCached({ organizationId: pr.organizationId, url }),
@@ -26,7 +26,7 @@ export function usePrDiffThreadRenderer(pr: ReviewPullRequestSummary, actions: A
   const renderThread = (thread: PrThread) => (
     <PrThreadCard
       thread={thread}
-      busy={commentMutation.isPending || statusMutation.isPending}
+      busy={commentMutation.isPending || statusMutation.isPending || likeMutation.isPending}
       showFilePath={false}
       mentionSearch={mentionSearch}
       imageTarget={imageTarget}
@@ -40,7 +40,22 @@ export function usePrDiffThreadRenderer(pr: ReviewPullRequestSummary, actions: A
         statusMutation.mutate({
           ...prLocator(pr),
           threadId: thread.id,
-          status: thread.isResolved ? "active" : "closed",
+          status: thread.isResolved ? "active" : "fixed",
+        })
+      }
+      onSetStatus={(status) =>
+        statusMutation.mutate({
+          ...prLocator(pr),
+          threadId: thread.id,
+          status,
+        })
+      }
+      onToggleLike={(commentId, liked) =>
+        likeMutation.mutate({
+          ...prLocator(pr),
+          threadId: thread.id,
+          commentId,
+          liked,
         })
       }
       onEditComment={(commentId, content) =>

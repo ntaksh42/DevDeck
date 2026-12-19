@@ -151,7 +151,8 @@ My Pull Requests の `list_my_created_pull_requests` は `{ pullRequests, warnin
   - **ファイルレビュー画面** (`src/features/pull-requests/diff-review/`): My Reviews の `V`、またはプレビューの
     Changed files の「Review files」ボタン / ファイル名で、選択中の PR の変更ファイルをウィンドウ全体で開く
     (アプリのルートに 1 つだけ置いた `PrDiffReviewHost` が `openPrDiffReview()` のイベントを受けて表示)。左にフォルダごとの
-    ファイル一覧 (変更種別・Viewed・未解決コメント数・前回レビュー以降の変更なら `New`)、右に選択ファイルの unified diff。
+    ファイル一覧 (折りたたみ可能なフォルダ階層、変更種別・Viewed・+/- 行数・未解決コメント数・前回レビュー以降の変更なら `New`)、右に選択ファイルの unified / split diff。
+    ツールバーで比較範囲 (All changes / 各 Update〔iteration〕/ 任意の Update 間 / 単一コミット) を切り替えられる (`list_pull_request_iterations`、`list_pull_request_changes_for_range`)。
     ファイル一覧の上にパス文字列の絞り込み欄、変更種別 (Added / Modified / Deleted / Renamed) の切替、
     「With comments」(コメントフィルタで表示されるスレッドがあるファイルだけ) を置く。ツールバーのコメントフィルタ
     (All / Active / Resolved / Hide comments) は diff 内に表示するスレッドを選ぶ。
@@ -171,14 +172,18 @@ My Pull Requests の `list_my_created_pull_requests` は `{ pullRequests, warnin
     全キーはヘルプの「PR file review」に載せる。
     差分はクライアント側で `diff` パッケージにより計算し (CRLF は LF に正規化、改行コードだけの変更はその旨を表示)、
     変更の前後 3 行を残して長い未変更区間は「Show N unchanged lines」に畳む。既存の行スレッドは該当行の直下に
-    `PrThreadCard` で表示し (返信・解決・編集可)、行が diff に無いスレッドはファイル先頭にまとめる。行コメントは
-    行番号の `+` か `C` で作成し、追加・文脈行は `rightLine`、削除行は `leftLine` で投稿する (`post_pull_request_comment`)。
-    ファイル内容は `get_pull_request_file_diff` を選択時に取得し (コミット ID がキーなので staleTime 無期限)、次のファイルを
-    先読みする。変更ファイル一覧・PR 詳細のクエリはプレビューとキーを共有する。Viewed は Azure DevOps の REST API に
+    `PrThreadCard` で表示し (返信・6 状態〔Active / Pending / Resolved / Won't fix / By design / Closed〕の切替・編集・削除・いいね〔`toggle_pull_request_comment_like`〕可)、
+    行が diff に無いスレッドとファイル単位スレッドはファイル先頭にまとめる。行コメントは行番号の `+` か `C` で作成し、
+    追加・文脈行は `rightLine`、削除行は `leftLine` で投稿する (`post_pull_request_comment`)。`Shift+クリック` または `Shift+↑`/`↓` で複数行を選んで範囲コメント (`rightLineEnd` / `leftLineEnd`) も投稿でき、
+    コード内のテキストをドラッグ選択してから `C` または「Comment selection」を押すと列オフセット (`rightOffset` / `rightOffsetEnd`、`leftOffset` / `leftOffsetEnd`) 付きで投稿できる (既存スレッドの列範囲は差分上にハイライト表示)。
+    コンポーザーの「Insert suggestion」で選択行の ```` ```suggestion ```` ブロックを挿入できる。ヘッダーの「Comment file」または `Shift+C` でファイル単位コメントを作成できる。
+    `Ctrl+F` で開いているファイル内のテキストを検索し、`Enter` / `Shift+Enter` で一致行へ移動できる。
+    400 行を超える差分は表示範囲の前後だけを描画してスクロールを軽く保つ。画像ファイルがバイナリ扱いになった場合は `get_pull_request_file_images` で取得し、Side by side / Overlay で比較表示する。
+    ファイル内容は `get_pull_request_file_diff` を選択時に取得し (コミット ID がキーなので staleTime 無期限)、先頭数件と次のファイルを
+    先読みしてファイル一覧の +/- 件数にも反映する。変更ファイル一覧・PR 詳細のクエリはプレビューとキーを共有する。Viewed は Azure DevOps の REST API に
     公開された読み書き手段が無いため、localStorage (`prDiffViewed:{org}:{repo}:{pr}`、パス → 表示時の target コミット、
     最大 200 PR) に保存し、push で target コミットが変わったファイルは未 Viewed に戻る。前回レビューのコミットがある PR では
     「Since your last review」で一覧を前回以降の変更に絞れる。ヘッダーに自分の投票セレクトを置く。キーは §7 参照。
-    未対応: side-by-side 表示、iteration の選択、行範囲コメント、ファイルごとの +/- 件数 (選択中ファイルのみ表示)、長い diff の仮想化。
   - Settings > Data & sync の「Export / import settings」で、レイアウト・ビュー・キー割り当て等の
     ローカル設定を JSON で書き出し/読み込みできる (許可リスト方式。組織・資格情報・行動履歴は含めない)。
 - **作業項目のフォロー** (issue #304): プレビューのタブ帯 `⋯` メニューの Follow 項目 (✓ で現在の状態を表示) で Follow/Unfollow
@@ -820,8 +825,8 @@ My Reviews は既存の `selectedKeys` (ファイル重複検知と共有)、作
 PR 検索は共通フック `src/lib/useRangeSelection.ts` を使う。作業項目グリッドでは
 `S` 状態 / `A` 割当 / `P` 優先度 / `F` フィールド循環、`Ctrl+S` で適用、`M` でコメント。
 My Reviews の `V` で選択中 PR のファイルレビュー画面を開く。画面内では `J` / `K` でファイル移動、`]` で次の未 Viewed
-ファイル、`V` で Viewed 切替、`N` / `P` で次・前の変更箇所、`↑` / `↓` で行カーソル、`C` でカーソル行にコメント、
-`S` で Unified / Split 切替、`\` でファイル一覧の表示切替、`F` でファイル全体表示 (未変更行を畳まずに全行を出す。ツールバーの「Full file」と同じ)、`W` で前後の空白を無視、`O` で Azure DevOps のそのファイルを開く。`Shift+N` / `Shift+P` で次・前のコメントスレッドへ
+ファイル、`V` で Viewed 切替、`N` / `P` で次・前の変更箇所 (ファイルの端を超えると次・前のファイルへ移動)、`↑` / `↓` で行カーソル (`Shift+↑` / `↓` で複数行選択)、`C` でカーソル行(範囲)にコメント、`Shift+C` でファイル単位コメント、
+`Ctrl+F` で開いているファイル内のテキスト検索、`S` で Unified / Split 切替、`\` でファイル一覧の表示切替、`F` でファイル全体表示 (未変更行を畳まずに全行を出す。ツールバーの「Full file」と同じ)、`W` で前後の空白を無視、`O` で Azure DevOps のそのファイルを開く。`Shift+N` / `Shift+P` で次・前のコメントスレッドへ
 (ファイル内に無ければ一覧順で次・前のスレッドがあるファイルへ)、`/` でファイル絞り込み欄へ (`Enter` / `↓` で先頭の一致を開いて
 画面へ戻る、`Esc` で文字を消し、空ならもう一度の `Esc` で画面へ戻る)、`Ctrl+P` でファイル名を入力して開く「Go to file」
 (`↑` / `↓` で選択、`Enter` で開く、`Esc` で閉じて画面へフォーカスを戻す)。`Esc` で閉じて開いた元 (グリッドの行) へフォーカスを

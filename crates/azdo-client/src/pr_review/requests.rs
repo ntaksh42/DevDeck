@@ -116,12 +116,18 @@ impl AdoClient {
         if let Some(context) = thread_context {
             let mut thread_context = json!({ "filePath": context.file_path });
             if let Some(line) = context.right_line {
-                thread_context["rightFileStart"] = json!({ "line": line, "offset": 1 });
-                thread_context["rightFileEnd"] = json!({ "line": line, "offset": 1 });
+                let end = context.right_line_end.unwrap_or(line).max(line);
+                let start_off = context.right_offset.unwrap_or(1).max(1);
+                let end_off = context.right_offset_end.unwrap_or(start_off).max(1);
+                thread_context["rightFileStart"] = json!({ "line": line, "offset": start_off });
+                thread_context["rightFileEnd"] = json!({ "line": end, "offset": end_off });
             }
             if let Some(line) = context.left_line {
-                thread_context["leftFileStart"] = json!({ "line": line, "offset": 1 });
-                thread_context["leftFileEnd"] = json!({ "line": line, "offset": 1 });
+                let end = context.left_line_end.unwrap_or(line).max(line);
+                let start_off = context.left_offset.unwrap_or(1).max(1);
+                let end_off = context.left_offset_end.unwrap_or(start_off).max(1);
+                thread_context["leftFileStart"] = json!({ "line": line, "offset": start_off });
+                thread_context["leftFileEnd"] = json!({ "line": end, "offset": end_off });
             }
             body["threadContext"] = thread_context;
         }
@@ -314,16 +320,38 @@ impl AdoClient {
         pull_request_id: i64,
         iteration_id: i64,
     ) -> Result<Vec<GitChangeEntry>> {
+        self.get_pull_request_iteration_changes_between(
+            project_id,
+            repository_id,
+            pull_request_id,
+            iteration_id,
+            0,
+        )
+        .await
+    }
+
+    /// Returns changes for `iteration_id` compared against `compare_to`
+    /// (`0` means the PR's base commit; another iteration id compares against
+    /// that iteration's source commit).
+    pub async fn get_pull_request_iteration_changes_between(
+        &self,
+        project_id: &str,
+        repository_id: &str,
+        pull_request_id: i64,
+        iteration_id: i64,
+        compare_to: i64,
+    ) -> Result<Vec<GitChangeEntry>> {
         let path = format!(
             "{project_id}/_apis/git/repositories/{repository_id}/pullRequests/{pull_request_id}/iterations/{iteration_id}/changes"
         );
+        let compare_to_str = compare_to.to_string();
         let mut all = Vec::new();
         let mut skip: Option<i64> = None;
         loop {
             let skip_value = skip.map(|value| value.to_string());
             let mut query = vec![
                 ("api-version", "7.1-preview"),
-                ("$compareTo", "0"),
+                ("$compareTo", compare_to_str.as_str()),
                 ("$top", "1000"),
             ];
             if let Some(skip_value) = skip_value.as_deref() {
