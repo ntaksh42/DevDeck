@@ -14,10 +14,10 @@
 .diff-code .hljs-regexp,
 .diff-code .hljs-template-tag { color: #a31515; }
 .diff-code .hljs-subst { color: inherit; }
-.diff-code .hljs-number { color: #098658; }
+.diff-code .hljs-number { color: #0b6b4a; }
 .diff-code .hljs-comment,
-.diff-code .hljs-quote { color: #008000; font-style: italic; }
-.diff-code .hljs-doctag { color: #008000; font-weight: 600; }
+.diff-code .hljs-quote { color: #00700a; }
+.diff-code .hljs-doctag { color: #00700a; font-weight: 600; }
 .diff-code .hljs-meta,
 .diff-code .hljs-meta .hljs-string { color: #af00db; }
 .diff-code .hljs-variable,
@@ -25,7 +25,7 @@
 .diff-code .hljs-template-variable,
 .diff-code .hljs-property { color: #001080; }
 .diff-code .hljs-attr,
-.diff-code .hljs-attribute { color: #e50000; }
+.diff-code .hljs-attribute { color: #b30000; }
 .diff-code .hljs-name,
 .diff-code .hljs-tag { color: #800000; }
 .diff-code .hljs-selector-class,
@@ -55,7 +55,7 @@
 .dark .diff-code .hljs-number { color: #b5cea8; }
 .dark .diff-code .hljs-comment,
 .dark .diff-code .hljs-quote,
-.dark .diff-code .hljs-doctag { color: #6a9955; }
+.dark .diff-code .hljs-doctag { color: #8cbf73; }
 .dark .diff-code .hljs-meta,
 .dark .diff-code .hljs-meta .hljs-string { color: #c586c0; }
 .dark .diff-code .hljs-variable,
@@ -72,3 +72,7 @@
 .dark .diff-code .hljs-link { color: #6796e6; }
 .dark .diff-code .hljs-addition { color: #b5cea8; }
 .dark .diff-code .hljs-deletion { color: #ce9178; }
+
+/* The words that changed inside a line: the tinted background carries the
+   meaning, so the text takes the plain foreground to stay readable on it. */
+.diff-code .diff-changed { color: hsl(var(--foreground)); }

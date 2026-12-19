@@ -129,6 +129,7 @@ export function PrDiffFileHeader({
   fileUrl,
   listHidden,
   onToggleList,
+  changePosition,
 }: {
   file: PrChangedFile;
   stats: { added: number; removed: number } | null;
@@ -137,6 +138,8 @@ export function PrDiffFileHeader({
   fileUrl: string | null;
   listHidden: boolean;
   onToggleList: () => void;
+  /** Which change block the cursor is in (0 = before the first) and how many there are. */
+  changePosition: { current: number; total: number } | null;
 }) {
   const change = changeLetter(file.changeType);
   const ListIcon = listHidden ? PanelLeftOpen : PanelLeftClose;
@@ -162,6 +165,11 @@ export function PrDiffFileHeader({
       {stats ? (
         <span className="shrink-0 text-xs tabular-nums">
           <span className="text-success">+{stats.added}</span> <span className="text-destructive">−{stats.removed}</span>
+        </span>
+      ) : null}
+      {changePosition ? (
+        <span className="shrink-0 whitespace-nowrap text-xs tabular-nums text-muted-foreground" title="Next / previous change: N / P">
+          Change {Math.max(1, changePosition.current)} of {changePosition.total}
         </span>
       ) : null}
       <span className="flex-1" />

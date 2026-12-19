@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildDiffLines, buildSegments, changeStarts, diffStats, isLineEndingOnlyChange, pairSplitRows } from "./diffModel";
+import { buildDiffLines, buildSegments, changeStarts, diffStats, isLineEndingOnlyChange, pairSplitRows, detectMoves, enclosingDeclaration } from "./diffModel";
 import { buildFileTree, orderedFiles } from "./fileTree";
 import { nextChange } from "./usePrDiffKeyboard";
 import { isViewed, loadViewedMarks, saveViewedMarks, withViewed } from "./viewedStore";
@@ -127,5 +127,27 @@ describe("pairSplitRows", () => {
       [null, "X"],
       ["d", "d"],
     ]);
+  });
+});
+
+describe("detectMoves", () => {
+  it("links a block moved elsewhere but not a line changed in place", () => {
+    const base = "function a() {\n  doSomethingImportant();\n}\nkeep\nkeep2\nkeep3\nkeep4\nconst x = 1;\n";
+    const target = "function a() {\n}\nkeep\nkeep2\nkeep3\nkeep4\nconst x = 2;\n  doSomethingImportant();\n";
+    const lines = buildDiffLines(base, target);
+    const moves = detectMoves(lines);
+    const removed = lines.findIndex((line) => line.kind === "del" && line.text.includes("doSomething"));
+    const added = lines.findIndex((line) => line.kind === "add" && line.text.includes("doSomething"));
+    expect(moves.get(removed)).toBe(lines[added].targetLine);
+    expect(moves.get(added)).toBe(lines[removed].baseLine);
+    expect([...moves.keys()].some((index) => lines[index].text.includes("const x"))).toBe(false);
+  });
+});
+
+describe("enclosingDeclaration", () => {
+  it("finds the function above a line", () => {
+    const lines = buildDiffLines("export function load(id: string) {\n  const a = 1;\n  return a;\n}\n", "export function load(id: string) {\n  const a = 1;\n  return a;\n}\n");
+    expect(enclosingDeclaration(lines, 2)).toBe("export function load(id: string)");
+    expect(enclosingDeclaration(lines, 0)).toBe("export function load(id: string)");
   });
 });

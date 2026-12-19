@@ -11,7 +11,16 @@ import { openExternalUrl } from "@/lib/openExternal";
 import { ErrorState, LoadingState } from "@/components/StateDisplay";
 import { usePrReviewActions } from "../usePrReviewActions";
 import { CommentComposer } from "../CommentComposer";
-import { buildDiffLines, buildSegments, changeStarts, diffStats, intralineChanges, isLineEndingOnlyChange } from "./diffModel";
+import {
+  buildDiffLines,
+  buildSegments,
+  changeStarts,
+  detectMoves,
+  diffStats,
+  intralineChanges,
+  isLineEndingOnlyChange,
+} from "./diffModel";
+import { PrDiffOverview } from "./PrDiffOverview";
 import { highlightLines, languageForPath } from "./syntax";
 import { buildFileTree, changeLetter, orderedFiles } from "./fileTree";
 import { isViewed, loadViewedMarks, saveViewedMarks, withViewed } from "./viewedStore";
@@ -99,6 +108,7 @@ export function PrDiffReview({
       base: highlightLines(diff?.baseContent ?? null, language),
       target: highlightLines(diff?.targetContent ?? null, language),
       intraline: intralineChanges(lines),
+      moves: detectMoves(lines),
     };
   }, [diff, lines, selectedFile]);
   const threads = reviewQuery.data?.threads ?? [];
@@ -387,11 +397,27 @@ export function PrDiffReview({
               onToggleViewed={() => toggleViewed(selectedFile)}
               fileUrl={fileUrl}
               listHidden={prefs.fileListHidden}
+              changePosition={
+                starts.length > 0
+                  ? { current: cursor == null ? 0 : starts.filter((start) => start <= cursor).length, total: starts.length }
+                  : null
+              }
               onToggleList={() => setPref("fileListHidden", (value) => !value)}
             />
           ) : null}
-          <div ref={diffScrollRef} className="min-h-0 flex-1 overflow-auto">
-            {body}
+          <div className="flex min-h-0 flex-1">
+            <div ref={diffScrollRef} className="min-h-0 min-w-0 flex-1 overflow-auto">
+              {body}
+            </div>
+            {diff && !unavailable ? (
+              <PrDiffOverview
+                lines={lines}
+                moves={coloring.moves}
+                threadLines={[...placed.byLine.keys()]}
+                cursor={cursor}
+                onJump={moveCursor}
+              />
+            ) : null}
           </div>
         </section>
       </div>

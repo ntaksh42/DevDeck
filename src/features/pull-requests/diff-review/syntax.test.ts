@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildDiffLines, intralineChanges } from "./diffModel";
+import { buildDiffLines, intralineChanges, joinNearby } from "./diffModel";
 import { highlightLines, languageForPath, markRanges, tokensByLine } from "./syntax";
 
 describe("syntax", () => {
@@ -48,5 +48,11 @@ describe("intralineChanges", () => {
   it("skips pairs that were rewritten completely", () => {
     const lines = buildDiffLines("alpha beta gamma\n", "totally different words here\n");
     expect(intralineChanges(lines).size).toBe(0);
+  });
+});
+
+describe("joinNearby", () => {
+  it("joins marks two characters apart or closer", () => {
+    expect(joinNearby([[0, 1], [3, 4], [10, 12]])).toEqual([[0, 4], [10, 12]]);
   });
 });

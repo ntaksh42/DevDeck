@@ -155,6 +155,21 @@ export function pairSplitRows(rows: DiffLine[]): SplitRow[] {
   return result;
 }
 
+/**
+ * Joins marks separated by at most two characters, so a reworded phrase (and
+ * Japanese text, which compares character by character) reads as one change
+ * instead of scattered letters.
+ */
+export function joinNearby(ranges: [number, number][], gap = 2): [number, number][] {
+  const joined: [number, number][] = [];
+  for (const range of ranges) {
+    const last = joined[joined.length - 1];
+    if (last && range[0] - last[1] <= gap) last[1] = Math.max(last[1], range[1]);
+    else joined.push([range[0], range[1]]);
+  }
+  return joined;
+}
+
 /** Below this share of unchanged characters a pair is a rewrite: no in-line marks. */
 const MIN_SHARED = 0.5;
 
@@ -192,8 +207,60 @@ export function intralineChanges(lines: DiffLine[]): Map<number, [number, number
         newAt += length;
       }
     }
-    result.set(indexOf.get(left)!, oldRanges);
-    result.set(indexOf.get(right)!, newRanges);
+    result.set(indexOf.get(left)!, joinNearby(oldRanges));
+    result.set(indexOf.get(right)!, joinNearby(newRanges));
   }
   return result;
+}
+
+/** Shortest trimmed text that counts as a moved line; shorter ones (`}`, `return;`) repeat too often. */
+const MIN_MOVED_LENGTH = 8;
+
+/**
+ * Lines removed in one place and added unchanged (ignoring indentation) in
+ * another change block. Maps each such line's index to the line number on
+ * the other side: where a removed line went to, where an added line came from.
+ * Only text that appears once among the removed and once among the added
+ * lines counts, so common boilerplate never looks moved.
+ */
+export function detectMoves(lines: DiffLine[]): Map<number, number> {
+  const block: number[] = [];
+  let current = -1;
+  lines.forEach((line, index) => {
+    if (line.kind !== "context" && (index === 0 || lines[index - 1].kind === "context")) current += 1;
+    block.push(line.kind === "context" ? -1 : current);
+  });
+  const removed = new Map<string, number[]>();
+  const added = new Map<string, number[]>();
+  lines.forEach((line, index) => {
+    const key = line.text.trim();
+    if (key.length < MIN_MOVED_LENGTH || line.kind === "context") return;
+    const bucket = line.kind === "del" ? removed : added;
+    bucket.set(key, [...(bucket.get(key) ?? []), index]);
+  });
+  const moves = new Map<number, number>();
+  for (const [key, [from, ...moreFrom]] of removed) {
+    const to = added.get(key);
+    if (moreFrom.length > 0 || !to || to.length !== 1 || block[from] === block[to[0]]) continue;
+    moves.set(from, lines[to[0]].targetLine ?? 0);
+    moves.set(to[0], lines[from].baseLine ?? 0);
+  }
+  return moves;
+}
+
+const DECLARATION =
+  /^\s*(?:export\s+|public\s+|private\s+|protected\s+|internal\s+|static\s+|async\s+|abstract\s+|override\s+|virtual\s+|sealed\s+|partial\s+|default\s+)*(?:function|class|interface|record|struct|enum|namespace|module|def|fn|func|impl|trait|type|(?:const|let|var)\s+\w+\s*=\s*(?:async\s*)?\(|(?<=export\s+)(?:const|let|var)\s+\w+|[\w<>[\],.?]+\s+\w+\s*\()/;
+
+/**
+ * The nearest declaration (function, class, method…) above `index`, as git
+ * shows after `@@`, so a folded gap says which code it hides. Null if none.
+ */
+export function enclosingDeclaration(lines: DiffLine[], index: number): string | null {
+  for (let i = Math.min(index, lines.length - 1); i >= 0; i -= 1) {
+    const text = lines[i].text;
+    if (lines[i].kind !== "del" && DECLARATION.test(text) && !/^\s*(?:return|if|for|while|switch|else|new)\b/.test(text)) {
+      return text.trim().replace(/\s*\{\s*$/, "");
+    }
+  }
+  return null;
 }

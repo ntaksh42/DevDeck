@@ -1,6 +1,6 @@
 import { Fragment, type ReactNode } from "react";
 import type { PrThread } from "@/lib/azdoCommands";
-import { pairSplitRows, type DiffLine, type DiffSegment } from "./diffModel";
+import { enclosingDeclaration, pairSplitRows, type DiffLine, type DiffSegment } from "./diffModel";
 import { markRanges, type Token } from "./syntax";
 import "./syntax.css";
 
@@ -9,12 +9,14 @@ export type DiffColoring = {
   base: Token[][] | null;
   target: Token[][] | null;
   intraline: Map<number, [number, number][]>;
+  /** Lines moved within the file: index → line number on the other side. */
+  moves: Map<number, number>;
 };
 
 const CHANGED: Record<DiffLine["kind"], string> = {
   context: "",
-  add: "rounded-sm bg-success/30",
-  del: "rounded-sm bg-destructive/30",
+  add: "diff-changed rounded-sm bg-success/25",
+  del: "diff-changed rounded-sm bg-destructive/25",
 };
 
 const ROW_BG: Record<DiffLine["kind"], string> = {
@@ -113,16 +115,27 @@ export function PrDiffFileView({
   lines.forEach((line, index) => indexOf.set(line, index));
   const maxLine = lines.reduce((max, line) => Math.max(max, line.baseLine ?? 0, line.targetLine ?? 0), 0);
   // Gutters as wide as the longest line number, so short files keep code close.
-  const gutter = { width: `${Math.max(2, String(maxLine).length) + 2}ch` };
+  const digits = `${Math.max(2, String(maxLine).length) + 2}ch`;
+  const gutter = { width: digits };
+  // The gutter that carries the "+" comment button keeps room for it left of the number.
+  const buttonGutter = { width: `calc(${digits} + 1rem)` };
   // Split view always wraps: two sideways-scrolling halves would drift apart.
   const wraps = wrap || split;
   const codeClass = `diff-code min-w-0 flex-1 pl-1 pr-3 [tab-size:4] ${wraps ? "whitespace-pre-wrap [overflow-wrap:anywhere]" : "whitespace-pre"}`;
 
+  const isMoved = (line: DiffLine) => coloring.moves.has(indexOf.get(line) ?? -1);
+  const rowBg = (line: DiffLine) => (isMoved(line) ? "bg-info/10" : ROW_BG[line.kind]);
+  const movedTitle = (line: DiffLine) => {
+    const other = coloring.moves.get(indexOf.get(line) ?? -1);
+    if (other == null) return undefined;
+    return line.kind === "del" ? `Moved to line ${other}` : `Moved from line ${other}`;
+  };
+
   function number(line: DiffLine, value: number | null, index: number, withButton: boolean) {
     return (
       <span
-        style={gutter}
-        className={`relative shrink-0 select-none border-r border-border/60 pr-2 text-right tabular-nums text-muted-foreground ${GUTTER_BG[line.kind]}`}
+        style={withButton || split ? buttonGutter : gutter}
+        className={`relative shrink-0 select-none border-r border-border/60 pr-2 text-right tabular-nums text-muted-foreground ${isMoved(line) ? "bg-info/15" : GUTTER_BG[line.kind]}`}
       >
         {withButton ? (
           <button
@@ -162,9 +175,12 @@ export function PrDiffFileView({
       <>
         <span
           aria-hidden="true"
-          className={`w-4 shrink-0 select-none text-center font-semibold ${line.kind === "add" ? "text-success" : "text-destructive"}`}
+          className={`w-4 shrink-0 select-none text-center font-semibold ${
+            isMoved(line) ? "text-info" : line.kind === "add" ? "text-success" : "text-destructive"
+          }`}
+          title={movedTitle(line)}
         >
-          {SIGN[line.kind]}
+          {isMoved(line) ? (line.kind === "del" ? "↗" : "↘") : SIGN[line.kind]}
         </span>
         <span className={codeClass} style={wraps ? hangingIndent(line.text) : undefined}>
           {line.text ? pieces(line, indexOf.get(line) ?? 0) : " "}
@@ -195,7 +211,8 @@ export function PrDiffFileView({
       <Fragment key={index}>
         <div
           data-diff-line={index}
-          className={`group/cell flex ${ROW_BG[line.kind]} ${cursor === index ? CURSOR : ""}`}
+          className={`group/cell flex ${rowBg(line)} ${cursor === index ? CURSOR : ""}`}
+          title={movedTitle(line)}
           onMouseDown={() => onPickLine(index, false)}
         >
           {number(line, line.baseLine, index, false)}
@@ -203,7 +220,7 @@ export function PrDiffFileView({
           {code(line)}
         </div>
         {threadsByLine.has(index) || composerLine === index ? (
-          <div className="font-sans" style={{ paddingLeft: `calc(${gutter.width} * 2 + 1.5rem)` }}>
+          <div className="font-sans" style={{ paddingLeft: `calc(${digits} * 2 + 2.5rem)` }}>
             {below}
           </div>
         ) : null}
@@ -218,7 +235,8 @@ export function PrDiffFileView({
     return (
       <div
         data-diff-line={index}
-        className={`group/cell flex min-w-0 flex-1 basis-0 ${ROW_BG[line.kind]} ${cursor === index ? CURSOR : ""}`}
+        className={`group/cell flex min-w-0 flex-1 basis-0 ${rowBg(line)} ${cursor === index ? CURSOR : ""}`}
+        title={movedTitle(line)}
         onMouseDown={() => onPickLine(index, false)}
       >
         {number(line, value, index, true)}
@@ -253,10 +271,10 @@ export function PrDiffFileView({
         </div>
         {hasExtras ? (
           <div className="flex divide-x divide-border font-sans">
-            <div className={`min-w-0 flex-1 basis-0 ${left ? "" : EMPTY_CELL}`} style={{ paddingLeft: `calc(${gutter.width} + 1.25rem)` }}>
+            <div className={`min-w-0 flex-1 basis-0 ${left ? "" : EMPTY_CELL}`} style={{ paddingLeft: `calc(${digits} + 2.25rem)` }}>
               {leftExtras}
             </div>
-            <div className={`min-w-0 flex-1 basis-0 ${right ? "" : EMPTY_CELL}`} style={{ paddingLeft: `calc(${gutter.width} + 1.25rem)` }}>
+            <div className={`min-w-0 flex-1 basis-0 ${right ? "" : EMPTY_CELL}`} style={{ paddingLeft: `calc(${digits} + 2.25rem)` }}>
               {rightExtras}
             </div>
           </div>
@@ -287,6 +305,11 @@ export function PrDiffFileView({
           >
             <span aria-hidden="true" className="font-mono text-muted-foreground">⋯</span>
             Show {segment.rows.length} unchanged {segment.rows.length === 1 ? "line" : "lines"}
+            {(() => {
+              const last = indexOf.get(segment.rows[segment.rows.length - 1]) ?? 0;
+              const scope = enclosingDeclaration(lines, last);
+              return scope ? <span className="min-w-0 truncate font-mono text-muted-foreground">· {scope}</span> : null;
+            })()}
           </button>
         );
       })}
