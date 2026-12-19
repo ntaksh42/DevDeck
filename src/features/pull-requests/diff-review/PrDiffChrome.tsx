@@ -131,6 +131,9 @@ export function PrDiffShortcutBar({ unresolved }: { unresolved: number }) {
         <Kbd>C</Kbd> New comment
       </span>
       <span>
+        <Kbd>F</Kbd> Full file
+      </span>
+      <span>
         <Kbd>W</Kbd> Ignore whitespace
       </span>
       <span>

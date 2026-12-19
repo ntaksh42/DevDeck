@@ -50,6 +50,7 @@ export function PrDiffReview({
   const [selectedPath, setSelectedPath] = useState<string | null>(initialPath ?? null);
   const [sinceOnly, setSinceOnly] = useState(false);
   const [ignoreWhitespace, setIgnoreWhitespace] = useState(false);
+  const [fullFile, setFullFile] = useState(false);
   const [marks, setMarks] = useState(() => loadViewedMarks(pr));
   const [cursor, setCursor] = useState<number | null>(null);
   const [composerLine, setComposerLine] = useState<number | null>(null);
@@ -88,10 +89,11 @@ export function PrDiffReview({
   );
   const placed = useMemo(() => placeThreads(lines, fileThreads), [lines, fileThreads]);
   const segments = useMemo(() => {
+    if (fullFile) return lines.length > 0 ? [{ kind: "rows" as const, rows: lines }] : [];
     const keep = new Set(placed.byLine.keys());
     if (composerLine != null) keep.add(composerLine);
     return buildSegments(lines, { keep });
-  }, [lines, placed, composerLine]);
+  }, [lines, placed, composerLine, fullFile]);
   const starts = useMemo(() => changeStarts(lines), [lines]);
   const stats = diffStats(lines);
 
@@ -187,6 +189,7 @@ export function PrDiffReview({
       if (url) void openExternalUrl(url);
     },
     toggleWhitespace: () => setIgnoreWhitespace((value) => !value),
+    toggleFullFile: () => setFullFile((value) => !value),
     moveThread,
     focusFilter: () => {
       filterInputRef.current?.focus();
@@ -303,6 +306,10 @@ export function PrDiffReview({
           </ToggleButton>
         ) : null}
         <CommentFilterSelect value={fileFilter.comments} onChange={(comments) => setFileFilter({ ...fileFilter, comments })} />
+        <label className="flex items-center gap-1.5" title="Show every line of the file, not only the changes (F)">
+          <input type="checkbox" checked={fullFile} onChange={(event) => setFullFile(event.target.checked)} />
+          Full file
+        </label>
         <label className="flex items-center gap-1.5" title="Ignores whitespace at the start and end of lines (W)">
           <input type="checkbox" checked={ignoreWhitespace} onChange={(event) => setIgnoreWhitespace(event.target.checked)} />
           Ignore whitespace

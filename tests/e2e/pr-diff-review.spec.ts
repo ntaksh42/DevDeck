@@ -77,6 +77,11 @@ test('jumps and filters in the file review by keyboard', async ({ page }) => {
   await expect(current).toContainText('dashboard.ts');
   await expect(review).toBeFocused();
 
+  // F shows the whole file, with no folded unchanged lines.
+  await page.keyboard.press('f');
+  await expect(review.getByRole('checkbox', { name: 'Full file' })).toBeChecked();
+  await expect(review.getByRole('button', { name: /unchanged lines/ })).toHaveCount(0);
+
   // Comment filter hides resolved threads.
   await review.getByRole('combobox', { name: 'Comment filter' }).selectOption('active');
   await expect(review.getByText('This constant should be configurable.')).toBeHidden();
