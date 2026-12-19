@@ -10,19 +10,40 @@ import {
 import { commitSeenBefore } from "@/lib/lastSeen";
 import { PrPreviewSection } from "./PrPreviewSection";
 import { reviewTriageKey } from "./myReviewsHelpers";
+import { openPrDiffReview } from "./diff-review/openPrDiffReview";
 
-function FileList({ files }: { files: PrChangedFile[] }) {
+/** Each file opens the file review at that file. */
+function FileList({ files, onOpen }: { files: PrChangedFile[]; onOpen: (path: string) => void }) {
   return (
     <ul className="max-h-40 space-y-0.5 overflow-y-auto pb-2 font-mono text-2xs">
       {files.map((file) => (
-        <li key={file.path} className="flex items-center gap-1.5 truncate" title={file.path}>
-          <span className="w-4 shrink-0 text-center font-semibold uppercase text-muted-foreground">
-            {file.changeType.slice(0, 1)}
-          </span>
-          <span className="min-w-0 truncate text-foreground">{file.path}</span>
+        <li key={file.path} title={file.path}>
+          <button
+            type="button"
+            className="flex w-full items-center gap-1.5 truncate rounded-sm text-left hover:bg-accent focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring"
+            onClick={() => onOpen(file.path)}
+          >
+            <span className="w-4 shrink-0 text-center font-semibold uppercase text-muted-foreground">
+              {file.changeType.slice(0, 1)}
+            </span>
+            <span className="min-w-0 truncate text-foreground">{file.path}</span>
+          </button>
         </li>
       ))}
     </ul>
+  );
+}
+
+function ReviewFilesButton({ onClick }: { onClick: () => void }) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      title="Review the changed files (V in My Reviews)"
+      className="inline-flex h-6 items-center gap-1 rounded-md border border-input bg-field px-2 text-2xs font-medium text-foreground hover:bg-accent"
+    >
+      Review files <kbd className="font-mono text-muted-foreground">V</kbd>
+    </button>
   );
 }
 
@@ -54,6 +75,7 @@ export function PrChangedFiles({ pr }: { pr: ReviewPullRequestSummary }) {
   const files = changesQuery.data?.files ?? [];
   // A merge from the target branch brings in files that are not part of the PR.
   const inPr = new Set(files.map((file) => file.path));
+  const open = (path?: string) => openPrDiffReview(pr, path);
   const since = (sinceQuery.data?.files ?? []).filter((file) => inPr.size === 0 || inPr.has(file.path));
 
   return (
@@ -68,8 +90,9 @@ export function PrChangedFiles({ pr }: { pr: ReviewPullRequestSummary }) {
           title={`Changed since your last view (${since.length})`}
           collapseId="changedSinceView"
           className="px-2"
+          headerAction={<ReviewFilesButton onClick={() => open(since[0]?.path)} />}
         >
-          <FileList files={since} />
+          <FileList files={since} onOpen={open} />
         </PrPreviewSection>
       ) : null}
       {files.length > 0 ? (
@@ -78,8 +101,9 @@ export function PrChangedFiles({ pr }: { pr: ReviewPullRequestSummary }) {
           collapseId="changedFiles"
           defaultCollapsed
           className="px-2"
+          headerAction={since.length > 0 ? undefined : <ReviewFilesButton onClick={() => open()} />}
         >
-          <FileList files={files} />
+          <FileList files={files} onOpen={open} />
         </PrPreviewSection>
       ) : null}
     </>

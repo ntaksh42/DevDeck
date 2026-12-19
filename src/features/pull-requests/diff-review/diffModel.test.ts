@@ -1,0 +1,117 @@
+import { describe, expect, it } from "vitest";
+import { buildDiffLines, buildSegments, changeStarts, diffStats, isLineEndingOnlyChange } from "./diffModel";
+import { buildFileTree, orderedFiles } from "./fileTree";
+import { nextChange } from "./usePrDiffKeyboard";
+import { isViewed, loadViewedMarks, saveViewedMarks, withViewed } from "./viewedStore";
+import { placeThreads } from "./PrDiffFileView";
+import type { PrThread } from "@/lib/azdoCommands";
+
+const lines = (count: number, prefix = "line") => Array.from({ length: count }, (_, i) => `${prefix} ${i + 1}`).join("\n") + "\n";
+
+describe("buildDiffLines", () => {
+  it("numbers both sides and marks adds and removals", () => {
+    const result = buildDiffLines("a\nb\nc\n", "a\nB\nc\nd\n");
+    expect(result.map((line) => [line.kind, line.baseLine, line.targetLine, line.text])).toEqual([
+      ["context", 1, 1, "a"],
+      ["del", 2, null, "b"],
+      ["add", null, 2, "B"],
+      ["context", 3, 3, "c"],
+      ["add", null, 4, "d"],
+    ]);
+    expect(diffStats(result)).toEqual({ added: 2, removed: 1 });
+  });
+
+  it("treats a missing side as an empty file", () => {
+    expect(buildDiffLines(null, "x\ny\n").every((line) => line.kind === "add")).toBe(true);
+    expect(buildDiffLines("x\n", null)).toEqual([{ kind: "del", baseLine: 1, targetLine: null, text: "x" }]);
+  });
+
+  it("ignores line-ending-only differences and reports them", () => {
+    expect(buildDiffLines("a\r\nb\r\n", "a\nb\n").every((line) => line.kind === "context")).toBe(true);
+    expect(isLineEndingOnlyChange("a\r\nb\r\n", "a\nb\n")).toBe(true);
+    expect(isLineEndingOnlyChange("a\n", "b\n")).toBe(false);
+  });
+
+  it("can ignore leading and trailing whitespace changes", () => {
+    const result = buildDiffLines("  if (x) {\n", "if (x) {  \n", { ignoreWhitespace: true });
+    expect(result.every((line) => line.kind === "context")).toBe(true);
+  });
+});
+
+describe("buildSegments", () => {
+  it("folds long unchanged runs and keeps context around changes", () => {
+    const base = lines(30);
+    const target = base.replace("line 15\n", "changed\n");
+    const diff = buildDiffLines(base, target);
+    const segments = buildSegments(diff);
+    expect(segments.map((segment) => segment.kind)).toEqual(["gap", "rows", "gap"]);
+    const shown = segments[1].rows;
+    expect(shown[0].baseLine).toBe(12);
+    expect(shown[shown.length - 1].baseLine).toBe(18);
+  });
+
+  it("keeps lines that carry a comment visible", () => {
+    const base = lines(30);
+    const diff = buildDiffLines(base, base.replace("line 25\n", "changed\n"));
+    const keep = new Set([diff.findIndex((line) => line.targetLine === 3)]);
+    const segments = buildSegments(diff, { keep });
+    expect(segments[0].kind).toBe("rows");
+    expect(segments[0].rows.some((line) => line.targetLine === 3)).toBe(true);
+  });
+
+  it("finds where each run of changes starts", () => {
+    const diff = buildDiffLines("a\nb\nc\nd\n", "A\nb\nC\nD\n");
+    expect(changeStarts(diff)).toEqual([0, 3]);
+    expect(nextChange([0, 3], 0, 1)).toBe(3);
+    expect(nextChange([0, 3], 3, 1)).toBeNull();
+    expect(nextChange([0, 3], 3, -1)).toBe(0);
+  });
+});
+
+describe("placeThreads", () => {
+  const thread = (id: number, rightLine: number | null, leftLine: number | null = null): PrThread => ({
+    id,
+    status: "active",
+    isResolved: false,
+    filePath: "/a.ts",
+    rightLine,
+    leftLine,
+    comments: [],
+  });
+
+  it("puts a thread under its new-side or removed line and keeps the rest apart", () => {
+    const diff = buildDiffLines("a\nb\n", "a\nB\n");
+    const { byLine, unplaced } = placeThreads(diff, [thread(1, 2), thread(2, null, 2), thread(3, 99)]);
+    expect(byLine.get(2)?.map((t) => t.id)).toEqual([1]);
+    expect(byLine.get(1)?.map((t) => t.id)).toEqual([2]);
+    expect(unplaced.map((t) => t.id)).toEqual([3]);
+  });
+});
+
+describe("file tree", () => {
+  it("groups files under their folder in a stable order", () => {
+    const file = (path: string) => ({ path, changeType: "edit", originalPath: null });
+    const tree = buildFileTree([file("/src/b.ts"), file("/README.md"), file("/src/a.ts")]);
+    expect(tree.map((row) => (row.kind === "folder" ? `dir:${row.path}` : row.name))).toEqual([
+      "README.md",
+      "dir:src",
+      "a.ts",
+      "b.ts",
+    ]);
+    expect(orderedFiles(tree).map((f) => f.path)).toEqual(["/README.md", "/src/a.ts", "/src/b.ts"]);
+  });
+});
+
+describe("viewed marks", () => {
+  const pr = { organizationId: "org", repositoryId: "repo", pullRequestId: 7 };
+
+  it("round-trips through storage and expires when the file's commit changes", () => {
+    const marks = withViewed({}, "/a.ts", "c1", true);
+    saveViewedMarks(pr, marks);
+    const loaded = loadViewedMarks(pr);
+    expect(isViewed(loaded, "/a.ts", "c1")).toBe(true);
+    expect(isViewed(loaded, "/a.ts", "c2")).toBe(false);
+    saveViewedMarks(pr, withViewed(loaded, "/a.ts", "c1", false));
+    expect(loadViewedMarks(pr)).toEqual({});
+  });
+});

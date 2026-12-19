@@ -148,6 +148,20 @@ My Pull Requests の `list_my_created_pull_requests` は `{ pullRequests, warnin
     `azdodeck:lastSeen:v1` に保存し、同期後に指紋かコミットが変わった行 (追加 push を含む) へ「Updated」バッジを出す (最大 2000 件)。
     push があった PR を開くと、プレビューに「Changed since your last view」として前回見たコミットから変わったファイルを出す
     (`list_pull_request_changes_since`。PR の変更ファイルに含まれるものだけ)。push が無ければ取得しない。
+  - **ファイルレビュー画面** (`src/features/pull-requests/diff-review/`): My Reviews の `V`、またはプレビューの
+    Changed files の「Review files」ボタン / ファイル名で、選択中の PR の変更ファイルをウィンドウ全体で開く
+    (アプリのルートに 1 つだけ置いた `PrDiffReviewHost` が `openPrDiffReview()` のイベントを受けて表示)。左にフォルダごとの
+    ファイル一覧 (変更種別・Viewed・未解決コメント数・前回レビュー以降の変更なら `New`)、右に選択ファイルの unified diff。
+    差分はクライアント側で `diff` パッケージにより計算し (CRLF は LF に正規化、改行コードだけの変更はその旨を表示)、
+    変更の前後 3 行を残して長い未変更区間は「Show N unchanged lines」に畳む。既存の行スレッドは該当行の直下に
+    `PrThreadCard` で表示し (返信・解決・編集可)、行が diff に無いスレッドはファイル先頭にまとめる。行コメントは
+    行番号の `+` か `C` で作成し、追加・文脈行は `rightLine`、削除行は `leftLine` で投稿する (`post_pull_request_comment`)。
+    ファイル内容は `get_pull_request_file_diff` を選択時に取得し (コミット ID がキーなので staleTime 無期限)、次のファイルを
+    先読みする。変更ファイル一覧・PR 詳細のクエリはプレビューとキーを共有する。Viewed は Azure DevOps の REST API に
+    公開された読み書き手段が無いため、localStorage (`prDiffViewed:{org}:{repo}:{pr}`、パス → 表示時の target コミット、
+    最大 200 PR) に保存し、push で target コミットが変わったファイルは未 Viewed に戻る。前回レビューのコミットがある PR では
+    「Since your last review」で一覧を前回以降の変更に絞れる。ヘッダーに自分の投票セレクトを置く。キーは §7 参照。
+    未対応: side-by-side 表示、iteration の選択、行範囲コメント、ファイルごとの +/- 件数 (選択中ファイルのみ表示)、長い diff の仮想化。
   - Settings > Data & sync の「Export / import settings」で、レイアウト・ビュー・キー割り当て等の
     ローカル設定を JSON で書き出し/読み込みできる (許可リスト方式。組織・資格情報・行動履歴は含めない)。
 - **作業項目のフォロー** (issue #304): プレビューのタブ帯 `⋯` メニューの Follow 項目 (✓ で現在の状態を表示) で Follow/Unfollow
@@ -788,6 +802,11 @@ My Reviews は既存の `selectedKeys` (ファイル重複検知と共有)、作
 `src/features/work-items/wiRowSelection.ts`) を選択状態として使い、My Pull Requests /
 PR 検索は共通フック `src/lib/useRangeSelection.ts` を使う。作業項目グリッドでは
 `S` 状態 / `A` 割当 / `P` 優先度 / `F` フィールド循環、`Ctrl+S` で適用、`M` でコメント。
+My Reviews の `V` で選択中 PR のファイルレビュー画面を開く。画面内では `J` / `K` でファイル移動、`]` で次の未 Viewed
+ファイル、`V` で Viewed 切替、`N` / `P` で次・前の変更箇所、`↑` / `↓` で行カーソル、`C` でカーソル行にコメント、
+`W` で前後の空白を無視、`O` で Azure DevOps のそのファイルを開く。`Esc` で閉じて開いた元 (グリッドの行) へフォーカスを
+戻す (コメント入力中の `Esc` はコメント欄だけを閉じる)。画面内のキーは下の一覧へ伝えず、ショートカット一覧を下端に常時表示する。
+
 My Reviews でも `M` / `Ctrl+M` で PR の新規コメント欄へフォーカスし、畳まれている場合は展開する。入力欄で編集中は発動しない。
 プレビューの `D` は選択中の作業項目を複製ドラフト (タイトル `[Copy] ` 接頭辞 + 種別・
 優先度・エリア/イテレーション・タグ・担当者) として作成ダイアログに引き継ぐ。
