@@ -2,6 +2,7 @@ import { Fragment, type ReactNode } from "react";
 import type { PrThread } from "@/lib/azdoCommands";
 import { enclosingDeclaration, pairSplitRows, type DiffLine, type DiffSegment } from "./diffModel";
 import { markRanges, type Token } from "./syntax";
+import { SplitDivider } from "./SplitDivider";
 import "./syntax.css";
 
 /** Syntax tokens per line of each side (null: plain text), and in-line change ranges. */
@@ -24,7 +25,8 @@ const ROW_BG: Record<DiffLine["kind"], string> = {
   add: "bg-success/10",
   del: "bg-destructive/10",
 };
-const EMPTY_CELL = "bg-[repeating-linear-gradient(135deg,transparent_0_6px,hsl(var(--border)/0.5)_6px_7px)]";
+// The side with no line: a faint wash, quieter than the code beside it.
+const EMPTY_CELL = "bg-muted/50 bg-[repeating-linear-gradient(135deg,transparent_0_7px,hsl(var(--border)/0.28)_7px_8px)]";
 const CURSOR = "shadow-[inset_3px_0_0_hsl(var(--primary))] ring-1 ring-inset ring-primary/40";
 const GUTTER_BG: Record<DiffLine["kind"], string> = {
   context: "bg-muted/60",
@@ -97,6 +99,8 @@ export function PrDiffFileView({
   wrap,
   coloring,
   language,
+  splitRatio = 0.5,
+  onSplitRatio,
 }: {
   lines: DiffLine[];
   segments: DiffSegment[];
@@ -113,6 +117,9 @@ export function PrDiffFileView({
   coloring: DiffColoring;
   /** The file's language, for naming the code a folded gap hides. */
   language: string | null;
+  /** Share of the width the old (left) side takes in the split view. */
+  splitRatio?: number;
+  onSplitRatio?: (ratio: number) => void;
 }) {
   const indexOf = new Map<DiffLine, number>();
   lines.forEach((line, index) => indexOf.set(line, index));
@@ -231,14 +238,25 @@ export function PrDiffFileView({
     );
   }
 
-  function half(line: DiffLine | null, side: "left" | "right") {
-    if (!line) return <div className={`min-w-0 flex-1 basis-0 ${EMPTY_CELL}`} aria-hidden="true" />;
+  const sideStyle = (side: "left" | "right") => ({ flex: `${side === "left" ? splitRatio : 1 - splitRatio} 1 0%` });
+
+  function half(line: DiffLine | null, side: "left" | "right", emptyLabel?: string) {
+    if (!line) {
+      return (
+        <div className={`min-w-0 ${EMPTY_CELL}`} style={sideStyle(side)} aria-hidden="true">
+          {emptyLabel ? (
+            <span className="block truncate px-3 font-sans text-2xs leading-[1.6rem] text-muted-foreground">{emptyLabel}</span>
+          ) : null}
+        </div>
+      );
+    }
     const index = indexOf.get(line) ?? 0;
     const value = side === "left" ? line.baseLine : line.targetLine;
     return (
       <div
         data-diff-line={index}
-        className={`group/cell flex min-w-0 flex-1 basis-0 ${rowBg(line)} ${cursor === index ? CURSOR : ""}`}
+        className={`group/cell flex min-w-0 ${rowBg(line)} ${cursor === index ? CURSOR : ""}`}
+        style={sideStyle(side)}
         title={movedTitle(line)}
         onMouseDown={() => onPickLine(index, false)}
       >
@@ -248,7 +266,7 @@ export function PrDiffFileView({
     );
   }
 
-  function splitRow(left: DiffLine | null, right: DiffLine | null, key: number) {
+  function splitRow(left: DiffLine | null, right: DiffLine | null, key: number, emptyLabel?: string) {
     const leftIndex = left ? (indexOf.get(left) ?? null) : null;
     const rightIndex = right && right !== left ? (indexOf.get(right) ?? null) : null;
     const hasExtras = [leftIndex, rightIndex].some((i) => i != null && (threadsByLine.has(i) || composerLine === i));
@@ -258,26 +276,27 @@ export function PrDiffFileView({
     return (
       <Fragment key={key}>
         <div className="flex divide-x divide-border">
-          {half(left, "left")}
+          {half(left, "left", emptyLabel)}
           {left && left === right ? (
             <div
               data-diff-line-mirror={leftIndex ?? undefined}
-              className={`group/cell flex min-w-0 flex-1 basis-0 ${cursor === leftIndex ? CURSOR : ""}`}
+              className={`group/cell flex min-w-0 ${cursor === leftIndex ? CURSOR : ""}`}
+              style={sideStyle("right")}
               onMouseDown={() => leftIndex != null && onPickLine(leftIndex, false)}
             >
               {number(left, left.targetLine, leftIndex ?? 0, false)}
               {code(left)}
             </div>
           ) : (
-            half(right, "right")
+            half(right, "right", emptyLabel)
           )}
         </div>
         {hasExtras ? (
           <div className="flex divide-x divide-border font-sans">
-            <div className={`min-w-0 flex-1 basis-0 ${left ? "" : EMPTY_CELL}`} style={{ paddingLeft: `calc(${digits} + 2.25rem)` }}>
+            <div className={`min-w-0 ${left ? "" : EMPTY_CELL}`} style={{ ...sideStyle("left"), paddingLeft: `calc(${digits} + 2.25rem)` }}>
               {leftExtras}
             </div>
-            <div className={`min-w-0 flex-1 basis-0 ${right ? "" : EMPTY_CELL}`} style={{ paddingLeft: `calc(${digits} + 2.25rem)` }}>
+            <div className={`min-w-0 ${right ? "" : EMPTY_CELL}`} style={{ ...sideStyle("right"), paddingLeft: `calc(${digits} + 2.25rem)` }}>
               {rightExtras}
             </div>
           </div>
@@ -288,13 +307,30 @@ export function PrDiffFileView({
 
   function rows(segmentRows: DiffLine[]) {
     if (!split) return segmentRows.map(unifiedRow);
-    return pairSplitRows(segmentRows).map((pair) =>
-      splitRow(pair.left, pair.right, indexOf.get((pair.left ?? pair.right) as DiffLine) ?? 0),
-    );
+    const pairs = pairSplitRows(segmentRows);
+    // The first empty cell of a run says what the other side has, so the blank reads as "added here", not as missing text.
+    const runLength = (from: number, side: "left" | "right") => {
+      let end = from;
+      while (end < pairs.length && !pairs[end][side]) end += 1;
+      return end - from;
+    };
+    return pairs.map((pair, at) => {
+      let label: string | undefined;
+      const previous = pairs[at - 1];
+      if (!pair.left && (at === 0 || previous.left)) {
+        const count = runLength(at, "left");
+        label = `${count} ${count === 1 ? "line" : "lines"} added →`;
+      } else if (!pair.right && (at === 0 || previous.right)) {
+        const count = runLength(at, "right");
+        label = `← ${count} ${count === 1 ? "line" : "lines"} removed`;
+      }
+      return splitRow(pair.left, pair.right, indexOf.get((pair.left ?? pair.right) as DiffLine) ?? 0, label);
+    });
   }
 
   return (
-    <div className={`py-1 font-mono text-[0.85rem] leading-[1.6] ${wraps ? "" : "w-max min-w-full"}`}>
+    <div className={`relative py-1 font-mono text-[0.85rem] leading-[1.6] ${wraps ? "" : "w-max min-w-full"}`}>
+      {split && onSplitRatio ? <SplitDivider ratio={splitRatio} onChange={onSplitRatio} /> : null}
       {segments.map((segment, position) => {
         if (segment.kind === "rows" || expandedGaps.has(segment.id)) {
           return <Fragment key={`s${position}`}>{rows(segment.rows)}</Fragment>;

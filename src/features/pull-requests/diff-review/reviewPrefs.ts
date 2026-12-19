@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import type { CommentFilter } from "./fileFilter";
+import { clampSplitRatio } from "./SplitDivider";
 
 /** View settings of the file review that carry over between PRs and app runs. */
 export type ReviewPrefs = {
@@ -10,6 +11,8 @@ export type ReviewPrefs = {
   wrapLines: boolean;
   /** Unified (one column) or split (old on the left, new on the right). */
   split: boolean;
+  /** Share of the width the old side takes in the split view. */
+  splitRatio: number;
   comments: CommentFilter;
 };
 
@@ -25,6 +28,7 @@ const DEFAULTS: ReviewPrefs = {
   ignoreWhitespace: false,
   wrapLines: true,
   split: false,
+  splitRatio: 0.5,
   comments: "all",
 };
 
@@ -63,6 +67,7 @@ export function loadReviewPrefs(): ReviewPrefs {
       ignoreWhitespace: prefs.ignoreWhitespace === true,
       wrapLines: prefs.wrapLines !== false,
       split: prefs.split === true,
+      splitRatio: clampSplitRatio(Number(prefs.splitRatio) || 0.5),
       comments,
     };
   } catch {

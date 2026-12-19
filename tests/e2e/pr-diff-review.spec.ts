@@ -86,6 +86,12 @@ test('jumps and filters in the file review by keyboard', async ({ page }) => {
   await page.keyboard.press('s');
   await expect(review.getByRole('button', { name: 'Split', pressed: true })).toBeVisible();
   await expect(review.locator('[data-diff-line-mirror]').first()).toBeVisible();
+  // The line between the sides moves from the keyboard too.
+  const sides = review.getByRole('separator', { name: 'Resize old and new sides' });
+  await sides.focus();
+  await page.keyboard.press('ArrowLeft');
+  await expect(sides).toHaveAttribute('aria-valuenow', '48');
+  await review.focus();
   await page.keyboard.press('s');
   await expect(review.getByRole('button', { name: 'Unified', pressed: true })).toBeVisible();
 
