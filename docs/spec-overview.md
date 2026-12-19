@@ -177,6 +177,9 @@ My Pull Requests の `list_my_created_pull_requests` は `{ pullRequests, warnin
     追加・文脈行は `rightLine`、削除行は `leftLine` で投稿する (`post_pull_request_comment`)。`Shift+クリック` または `Shift+↑`/`↓` で複数行を選んで範囲コメント (`rightLineEnd` / `leftLineEnd`) も投稿でき、
     コード内のテキストをドラッグ選択してから `C` または「Comment selection」を押すと列オフセット (`rightOffset` / `rightOffsetEnd`、`leftOffset` / `leftOffsetEnd`) 付きで投稿できる (既存スレッドの列範囲は差分上にハイライト表示)。
     コンポーザーの「Insert suggestion」で選択行の ```` ```suggestion ```` ブロックを挿入できる。ヘッダーの「Comment file」または `Shift+C` でファイル単位コメントを作成できる。
+    関数名をクリックするか Shift+F12 でカーソル行の呼び出し元候補を右に表示する（同じ行の次の関数は Shift+F12、候補間の移動は ↑↓、Esc で戻る）。
+    比較範囲にかかわらず最新 PR の変更後と、Azure Repos の既定ブランチを検索する（search_pr_caller_files）。
+    変更・削除・改名前のパスを既定側から除外し、各50ファイル・50件まで名前で照合する。Code Search が使えない場合は PR 内のみ。
     `Ctrl+F` で開いているファイル内のテキストを検索し、`Enter` / `Shift+Enter` で一致行へ移動できる。
     400 行を超える差分は表示範囲の前後だけを描画してスクロールを軽く保つ。画像ファイルがバイナリ扱いになった場合は `get_pull_request_file_images` で取得し、Side by side / Overlay で比較表示する。
     ファイル内容は `get_pull_request_file_diff` を選択時に取得し (コミット ID がキーなので staleTime 無期限)、先頭数件と次のファイルを

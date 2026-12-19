@@ -4,6 +4,7 @@ import { enclosingDeclaration, pairSplitRows, type DiffLine, type DiffSegment } 
 import { computeRowWindow, VIRTUALIZE_THRESHOLD } from "./diffWindow";
 import { markRanges, type Token } from "./syntax";
 import { SplitDivider } from "./SplitDivider";
+import { symbols } from "./callers";
 import "./syntax.css";
 
 /** Syntax tokens per line of each side (null: plain text), and in-line change ranges. */
@@ -100,6 +101,7 @@ export function PrDiffFileView({
   searchMatches,
   activeSearchLine,
   threadHighlights,
+  onCallers,
   onPickLine,
   threadsByLine,
   renderThread,
@@ -122,6 +124,7 @@ export function PrDiffFileView({
   searchMatches?: ReadonlySet<number>;
   activeSearchLine?: number | null;
   threadHighlights?: ReadonlyMap<number, [number, number][]>;
+  onCallers: (name: string) => void;
   onPickLine: (index: number, comment: boolean, extend?: boolean) => void;
   threadsByLine: LineThreads;
   renderThread: (thread: PrThread) => ReactNode;
@@ -206,10 +209,31 @@ export function PrDiffFileView({
     if (!tokens || tokens.map((token) => token.text).join("") !== line.text) tokens = [{ text: line.text, cls: "" }];
     const marked = markRanges(tokens, coloring.intraline.get(index) ?? []);
     const commentRanges = threadHighlights?.get(index) ?? [];
+    const names = symbols(line.text);
+    let offset = 0;
+    function link(text: string) {
+      const start = offset;
+      offset += text.length;
+      const parts = [];
+      let pos = start;
+      for (const match of names) {
+        const from = Math.max(start, match.index);
+        const to = Math.min(offset, match.index + match[0].length);
+        if (from >= to) continue;
+        parts.push(line.text.slice(pos, from));
+        parts.push(<span key={from} title={"呼び出し元候補 · " + match[0] + " · Shift+F12"}
+          className="cursor-pointer hover:underline hover:decoration-primary"
+          onClick={e => {
+            if (!e.shiftKey && !window.getSelection()?.toString()) onCallers(match[0]);
+          }}>{line.text.slice(from, to)}</span>);
+        pos = to;
+      }
+      return parts.length ? [...parts, line.text.slice(pos, offset)] : text;
+    }
     if (commentRanges.length === 0) {
       return marked.map((piece, at) => (
         <span key={at} className={`${piece.cls} ${piece.changed ? CHANGED[line.kind] : ""}`}>
-          {piece.text}
+          {link(piece.text)}
         </span>
       ));
     }
@@ -222,7 +246,7 @@ export function PrDiffFileView({
         key={at}
         className={`${piece.cls} ${piece.changed ? "rounded-xs bg-warning/25 underline decoration-warning decoration-2" : ""}`}
       >
-        {piece.text}
+        {link(piece.text)}
       </span>
     ));
   }

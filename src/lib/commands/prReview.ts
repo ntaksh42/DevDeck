@@ -145,6 +145,13 @@ export function prLocator(pr: {
   };
 }
 
+export async function searchPrCallerFiles(input: PrLocatorInput, symbol: string) {
+  const raw = await invokeCommand("search_pr_caller_files", { input, symbol });
+  return z.object({
+    branch: z.string(), commit: z.string(), paths: z.array(z.string()), partial: z.boolean(),
+  }).parse(raw);
+}
+
 export type GetPullRequestReviewInput = PrLocatorInput;
 export type ListPullRequestChangesInput = PrLocatorInput;
 export type ListPullRequestCommitsInput = PrLocatorInput;

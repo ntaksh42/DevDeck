@@ -39,7 +39,7 @@ function fileDiffQueryKey(
   ] as const;
 }
 
-function fileDiffQuery(
+export function fileDiffQuery(
   pr: ReviewPullRequestSummary,
   changes: PullRequestChanges | undefined,
   file: PrChangedFile | null,

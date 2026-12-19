@@ -103,6 +103,7 @@ export function UnavailableNotice({ reason, url }: { reason: string; url: string
 
 const SHORTCUTS: { keys: string[]; label: string; wide?: boolean }[] = [
   { keys: ["J", "K"], label: "File" },
+  { keys: ["Shift+F12"], label: "Callers" },
   { keys: ["Ctrl+P"], label: "Go to file" },
   { keys: ["/"], label: "Filter" },
   { keys: ["N", "P"], label: "Change" },

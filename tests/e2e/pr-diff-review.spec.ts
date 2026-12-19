@@ -171,3 +171,29 @@ test('supports iteration compare, in-file search, folder collapse, file comments
   await page.keyboard.press('p');
   await expect(current).toContainText('config.ts');
 });
+
+test('opens PR and default branch callers and returns to the diff', async ({ page }) => {
+  await page.goto('/');
+  const row = page.getByRole('grid', { name: 'My review pull requests' }).getByRole('row', { selected: true });
+  await row.focus();
+  await page.keyboard.press('v');
+  const review = page.getByRole('dialog', { name: /Review files of pull request/ });
+  const symbol = review.locator('[title*="loadDashboard"][title*="Shift+F12"]').last();
+  await symbol.click();
+  const pane = review.getByRole('complementary', { name: '呼び出し元候補' });
+  await expect(pane).toBeFocused();
+  await expect(pane.locator('mark')).toHaveText('loadDashboard');
+  await expect(pane.getByRole('button', { pressed: true })).toContainText('feature-');
+  await expect(pane.getByRole('button', {name: /start.ts/})).toBeVisible();
+  await page.keyboard.press('ArrowDown');
+  await expect(pane.getByRole('button', { pressed: true })).toContainText('main');
+  await expect(pane.locator('pre')).toContainText('return loadDashboard(options)');
+  await pane.getByRole('button', { name: /feature-/ }).click();
+  await expect(pane.locator('pre')).toContainText('loadDashboard({});');
+  await page.keyboard.press('Escape');
+  await expect(review).toBeFocused();
+  await page.keyboard.press('Shift+F12');
+  await expect(pane).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(pane).toBeHidden();
+});

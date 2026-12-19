@@ -276,7 +276,9 @@ export function demoPrFileDiff(input: GetPullRequestFileDiffInput | undefined): 
   return {
     filePath,
     baseContent: isAdd ? null : DEMO_DIFF_BASE,
-    targetContent: isDelete ? null : DEMO_DIFF_TARGET,
+    targetContent: isDelete ? null : filePath === "/src/start.ts"
+      ? "export function start(options) {\n  return loadDashboard(options);\n}"
+      : filePath.includes("/feature-") ? DEMO_DIFF_TARGET + "\nloadDashboard({});" : DEMO_DIFF_TARGET,
     baseUnavailableReason: null,
     targetUnavailableReason: null,
   };

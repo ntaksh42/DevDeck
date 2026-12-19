@@ -249,6 +249,8 @@ export async function demoInvoke(command: string, args?: unknown): Promise<unkno
       };
       return changes;
     }
+    case "search_pr_caller_files":
+      return { branch: "main", commit: "demo-main", paths: ["/src/app/dashboard.ts", "/src/start.ts"], partial: false };
     case "get_pull_request_file_diff": {
       const input = (args as { input?: GetPullRequestFileDiffInput } | undefined)?.input;
       return demoPrFileDiff(input);

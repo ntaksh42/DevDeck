@@ -18,6 +18,8 @@ import {
   intralineChanges,
   isLineEndingOnlyChange,
 } from "./diffModel";
+import { PrCallers } from "./PrCallers";
+import { symbols } from "./callers";
 import { PrDiffOverview } from "./PrDiffOverview";
 import { highlightLines, languageForPath } from "./syntax";
 import { buildFileTree, changeLetter, orderedFiles } from "./fileTree";
@@ -83,6 +85,7 @@ export function PrDiffReview({
     setListFilter(next);
     if (next.comments !== prefs.comments) setPref("comments", next.comments);
   };
+  const [caller, setCaller] = useState<string | null>(null);
   const [quickOpen, setQuickOpen] = useState(false);
   const [pendingJump, setPendingJump] = useState<{ kind: "thread" | "change"; path: string; edge: "first" | "last" } | null>(null);
   const filterInputRef = useRef<HTMLInputElement>(null);
@@ -137,6 +140,7 @@ export function PrDiffReview({
       : null;
 
   useEffect(() => {
+    setCaller(null);
     setExpandedGaps(new Set());
     setComposerTarget(null);
     setSelectionAnchor(null);
@@ -247,6 +251,7 @@ export function PrDiffReview({
     }
   }
 
+  const names = [...new Set(symbols(lines[cursor ?? -1]?.text ?? "").map(m => m[0]))];
   const onKeyDown = usePrDiffKeyboard({
     files,
     selectedFile,
@@ -284,7 +289,7 @@ export function PrDiffReview({
       }, 0);
     },
     openQuickOpen: () => setQuickOpen(true),
-    close: onClose,
+    close: caller ? () => { setCaller(null); backToReview(); } : onClose,
   });
 
   const composerElement =
@@ -347,6 +352,7 @@ export function PrDiffReview({
           searchMatches={search.matchSet}
           activeSearchLine={search.activeLine}
           threadHighlights={threadHighlights}
+          onCallers={setCaller}
           onPickLine={onPickLine}
           threadsByLine={placed.byLine}
           renderThread={renderThread}
@@ -371,7 +377,14 @@ export function PrDiffReview({
       aria-modal="true"
       aria-label={`Review files of pull request ${pr.pullRequestId}`}
       tabIndex={-1}
-      onKeyDown={onKeyDown}
+      onKeyDown={event => {
+        if (event.key === "F12" && event.shiftKey && cursor != null && !composerTarget && !quickOpen &&
+            !(event.target as HTMLElement).closest("input,textarea,[contenteditable=true]")) {
+          event.preventDefault();
+          event.stopPropagation();
+          if (names.length) setCaller(names[0]);
+        } else onKeyDown(event);
+      }}
       className="fixed inset-0 z-40 flex flex-col bg-background text-foreground outline-none"
     >
       <PrDiffHeader pr={pr} review={reviewQuery.data} voteMutation={actions.voteMutation} onClose={onClose} />
@@ -472,6 +485,7 @@ export function PrDiffReview({
             ) : null}
           </div>
         </section>
+        {caller && <PrCallers key={caller} pr={pr} name={caller} names={names} onChange={setCaller} close={() => { setCaller(null); backToReview(); }} />}
       </div>
       <PrDiffShortcutBar unresolved={threads.filter((thread) => !thread.isResolved && thread.filePath).length} />
       {quickOpen ? (

@@ -15,6 +15,15 @@ use crate::pr_review::{
 use crate::work_items::MentionCandidate;
 
 #[tauri::command]
+pub(crate) async fn search_pr_caller_files(
+    input: PrLocator,
+    symbol: String,
+    state: State<'_, AppState>,
+) -> Result<crate::pr_review::callers::CallerFiles> {
+    state.pr_review.caller_files(input, symbol).await
+}
+
+#[tauri::command]
 pub(crate) async fn upload_comment_image(
     input: crate::pr_review::CommentImageInput,
     state: State<'_, AppState>,
