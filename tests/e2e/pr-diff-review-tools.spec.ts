@@ -239,3 +239,23 @@ test('lists every tool with its key in the Tools menu, and steps through commits
   await page.keyboard.press('.');
   await expect(review.getByRole('combobox', { name: 'Compare changes' })).toHaveValue(/^commit:b2c3/);
 });
+
+test('keeps a text selection when the syntax colors arrive after it', async ({ page }) => {
+  // Hold the highlighter back until something is selected.
+  let release = () => {};
+  const held = new Promise<void>((resolve) => { release = resolve; });
+  await page.route(/syntax\.worker/, async (route) => { await held; await route.continue(); });
+  const review = await openReview(page);
+  const code = review.locator('[data-diff-side="right"] .diff-code').filter({ hasText: 'export function retry' });
+  await code.dblclick({ position: { x: 20, y: 8 } });
+  const selected = () => page.evaluate(() => getSelection()?.toString().trim());
+  expect(await selected()).toBe('export');
+  const answered = page.waitForResponse(/syntax\.worker/);
+  release();
+  await answered;
+  await page.waitForTimeout(1500);
+  expect(await selected()).toBe('export');
+  await expect(code.locator('.shiki-token')).toHaveCount(0);
+  await code.click();
+  await expect(code.locator('.shiki-token').first()).toBeAttached();
+});

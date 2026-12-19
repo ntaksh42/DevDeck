@@ -84,6 +84,27 @@ function highlight(job: ColorJob, background: boolean, done: (colors: Colors) =>
   };
 }
 
+/** Runs `apply` once no code is selected: drawing the colors replaces the text a selection is in. */
+function whenNothingSelected(apply: () => void): () => void {
+  const selecting = () => {
+    const selection = window.getSelection();
+    const node = selection && !selection.isCollapsed ? selection.anchorNode : null;
+    return !!node?.parentElement?.closest("[data-diff-scroll]");
+  };
+  if (!selecting()) {
+    apply();
+    return () => {};
+  }
+  const stop = () => document.removeEventListener("selectionchange", check);
+  const check = () => {
+    if (selecting()) return;
+    stop();
+    apply();
+  };
+  document.addEventListener("selectionchange", check);
+  return stop;
+}
+
 /** Colors of the files read last, so going back to one does not flash plain text. */
 const MAX_COLORED = 40;
 const colored = new Map<PrFileDiff, Colors>();
@@ -114,11 +135,18 @@ export function useDiffModel(diff: PrFileDiff | undefined, ignoreWhitespace: Whi
     const base = eligible(diff.baseContent);
     const target = eligible(diff.targetContent);
     if (!base && !target) return;
-    return highlight({ base, target, language }, background, (colors) => {
-      colored.set(diff, colors);
-      if (colored.size > MAX_COLORED) colored.delete(colored.keys().next().value!);
-      refresh();
+    let stopWaiting = () => {};
+    const cancel = highlight({ base, target, language }, background, (colors) => {
+      stopWaiting = whenNothingSelected(() => {
+        colored.set(diff, colors);
+        if (colored.size > MAX_COLORED) colored.delete(colored.keys().next().value!);
+        refresh();
+      });
     });
+    return () => {
+      cancel();
+      stopWaiting();
+    };
   }, [diff, language, background]);
 
   const { lines, stats, intraline, moves, guides } = prepared ?? EMPTY;

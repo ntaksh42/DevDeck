@@ -156,6 +156,7 @@ export function PrDiffAllFiles({
     let dragging = false;
     const hand = () => { lastInput = performance.now(); };
     const onKey = (event: KeyboardEvent) => {
+      dragging = false;
       if (["PageDown", "PageUp", "Home", "End", " "].includes(event.key)) hand();
       else lastInput = -Infinity;
     };
@@ -164,7 +165,9 @@ export function PrDiffAllFiles({
       dragging = event.target === el;
       lastInput = -Infinity;
     };
+    // Browsers do not always report the release of a scroll bar; the next move or key tells as well.
     const onPointerUp = () => { dragging = false; };
+    const onPointerMove = (event: PointerEvent) => { if (event.buttons === 0) dragging = false; };
     const onScroll = () => {
       if (!dragging && performance.now() - lastInput > HAND_SCROLL_MS) return;
       const top = el.getBoundingClientRect().top + 40;
@@ -175,12 +178,14 @@ export function PrDiffAllFiles({
     el.addEventListener("wheel", hand, { passive: true });
     el.addEventListener("pointerdown", onPointerDown, { passive: true });
     window.addEventListener("pointerup", onPointerUp);
+    window.addEventListener("pointermove", onPointerMove, { passive: true });
     window.addEventListener("keydown", onKey, true);
     el.addEventListener("scroll", onScroll, { passive: true });
     return () => {
       el.removeEventListener("wheel", hand);
       el.removeEventListener("pointerdown", onPointerDown);
       window.removeEventListener("pointerup", onPointerUp);
+      window.removeEventListener("pointermove", onPointerMove);
       window.removeEventListener("keydown", onKey, true);
       el.removeEventListener("scroll", onScroll);
     };
