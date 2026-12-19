@@ -39,17 +39,24 @@ const SIGN: Record<DiffLine["kind"], string> = { context: "", add: "+", del: "âˆ
 
 export type LineThreads = Map<number, PrThread[]>;
 
+/** The leading whitespace of a line and its width in columns (tab = 4). */
+export function leadOf(text: string): { length: number; columns: number } {
+  const lead = /^[ \t]*/.exec(text)?.[0] ?? "";
+  return { length: lead.length, columns: [...lead].reduce((sum, char) => sum + (char === "\t" ? 4 : 1), 0) };
+}
+
 /**
  * Wrapped lines continue under the code's own indent plus two columns, not at
- * the left edge: padding moves every line in, a negative first-line indent
- * puts the first line back.
+ * the left edge. The leading whitespace is drawn as indent rather than as
+ * text: kept as text, a long first word would wrap past it and leave the
+ * first row empty. Both indents are capped at a share of the cell so a deep
+ * line in a narrow column still has room.
  */
-export function hangingIndent(text: string): { paddingLeft: string; textIndent: string } | undefined {
-  const lead = /^[ \t]*/.exec(text)?.[0] ?? "";
-  const columns = [...lead].reduce((sum, char) => sum + (char === "\t" ? 4 : 1), 0) + 2;
-  // Cap it so a deeply indented line still has room to wrap.
-  const indent = Math.min(columns, 40);
-  return { paddingLeft: `calc(0.25rem + ${indent}ch)`, textIndent: `-${indent}ch` };
+export function hangingIndent(text: string): { paddingLeft: string; textIndent: string } {
+  const { columns } = leadOf(text);
+  const hang = `min(${columns + 2}ch, 35%)`;
+  const first = `min(${columns}ch, max(0px, 35% - 2ch))`;
+  return { paddingLeft: `calc(0.25rem + ${hang})`, textIndent: `calc(${first} - ${hang})` };
 }
 
 /** The line a thread is anchored to, as an index into `lines`; null when not found. */
@@ -170,12 +177,23 @@ export function PrDiffFileView({
   }
 
   /** The line's text as colored pieces, falling back to plain text if the tokens do not match it. */
-  function pieces(line: DiffLine, index: number) {
+  function pieces(line: DiffLine, index: number, skipLead: boolean) {
     const side = line.kind === "del" ? coloring.base : coloring.target;
     const number = line.kind === "del" ? line.baseLine : line.targetLine;
     let tokens = side && number != null ? side[number - 1] : undefined;
     if (!tokens || tokens.map((token) => token.text).join("") !== line.text) tokens = [{ text: line.text, cls: "" }];
-    return markRanges(tokens, coloring.intraline.get(index) ?? []).map((piece, at) => (
+    let marked = markRanges(tokens, coloring.intraline.get(index) ?? []);
+    if (skipLead) {
+      // The indent is drawn by hangingIndent; drop the same characters here.
+      let skip = leadOf(line.text).length;
+      marked = marked.flatMap((piece) => {
+        if (skip <= 0) return [piece];
+        const cut = Math.min(skip, piece.text.length);
+        skip -= cut;
+        return cut === piece.text.length ? [] : [{ ...piece, text: piece.text.slice(cut) }];
+      });
+    }
+    return marked.map((piece, at) => (
       <span key={at} className={`${piece.cls} ${piece.changed ? CHANGED[line.kind] : ""}`}>
         {piece.text}
       </span>
@@ -210,7 +228,7 @@ export function PrDiffFileView({
         </span>
         <span className={`relative ${codeClass}`} style={wraps ? hangingIndent(line.text) : undefined}>
           {guideLines(indexOf.get(line) ?? 0)}
-          {line.text ? pieces(line, indexOf.get(line) ?? 0) : " "}
+          {line.text.trim() ? pieces(line, indexOf.get(line) ?? 0, wraps) : " "}
         </span>
       </>
     );
@@ -310,11 +328,12 @@ export function PrDiffFileView({
         </div>
         {hasExtras ? (
           <div className="flex divide-x divide-border font-sans">
-            <div className={`min-w-0 ${left ? "" : EMPTY_CELL}`} style={{ ...sideStyle("left"), paddingLeft: `calc(${digits} + 2.25rem)` }}>
-              {leftExtras}
+            {/* Padding sits on an inner box: on the flex item it would shift the split line away from the rows'. */}
+            <div className={`min-w-0 ${left ? "" : EMPTY_CELL}`} style={sideStyle("left")}>
+              <div style={{ paddingLeft: `calc(${digits} + 2.25rem)` }}>{leftExtras}</div>
             </div>
-            <div className={`min-w-0 ${right ? "" : EMPTY_CELL}`} style={{ ...sideStyle("right"), paddingLeft: `calc(${digits} + 2.25rem)` }}>
-              {rightExtras}
+            <div className={`min-w-0 ${right ? "" : EMPTY_CELL}`} style={sideStyle("right")}>
+              <div style={{ paddingLeft: `calc(${digits} + 2.25rem)` }}>{rightExtras}</div>
             </div>
           </div>
         ) : null}
