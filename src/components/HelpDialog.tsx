@@ -147,7 +147,7 @@ export function HelpDialog({ onClose, section: targetSection }: { onClose: () =>
         </div>
         <div className={group}>
           <p className={section}>PR file review</p>
-          <div className={row}><span>Find callers · move · close</span><kbd className={kbd}>Shift+F12 · ↑ / ↓ · Esc</kbd></div>
+          <div className={row}><span>Find callers · move · close</span><kbd className={kbd}>Ctrl+Click / Shift+F12 · ↑ / ↓ · Esc</kbd></div>
           <div className={row}><span>Next / previous file · next unviewed</span><kbd className={kbd}>J / K · ]</kbd></div>
           <div className={row}><span>Go to file · filter files · find in file</span><kbd className={kbd}>Ctrl+P · / · Ctrl+F</kbd></div>
           <div className={row}><span>Next / previous change · comment</span><kbd className={kbd}>N / P · Shift+N / Shift+P</kbd></div>

@@ -218,10 +218,9 @@ export function PrDiffFileView({
         const to = Math.min(offset, match.index + match[0].length);
         if (from >= to) continue;
         parts.push(line.text.slice(pos, from));
-        parts.push(<span key={from} title={"呼び出し元候補 · " + match[0] + " · Shift+F12"}
-          className="cursor-pointer hover:underline hover:decoration-primary"
+        parts.push(<span key={from} title={"呼び出し元候補 · " + match[0] + " · Ctrl+Click / Shift+F12"}
           onClick={e => {
-            if (!e.shiftKey && !window.getSelection()?.toString()) onCallers(match[0]);
+            if (e.ctrlKey || e.metaKey) onCallers(match[0]);
           }}>{line.text.slice(from, to)}</span>);
         pos = to;
       }

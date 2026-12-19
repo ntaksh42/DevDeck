@@ -177,7 +177,7 @@ My Pull Requests の `list_my_created_pull_requests` は `{ pullRequests, warnin
     追加行は `rightLine`、削除行は `leftLine` で投稿する (`post_pull_request_comment`)。変更のない行は、Split では選んだ側 (左の行番号側をクリック / `←` で変更前、右側 / `→` で変更後) に投稿し、スレッドとコンポーザーもその側に表示する。Unified では `rightLine`。`Shift+クリック` または `Shift+↑`/`↓` で複数行を選んで範囲コメント (`rightLineEnd` / `leftLineEnd`) も投稿でき、
     入力中は選んだ列の範囲を黄色で示し続ける。コード内のテキストをドラッグ選択してから `C` または「Comment selection」を押すと列オフセット (`rightOffset` / `rightOffsetEnd`、`leftOffset` / `leftOffsetEnd`) 付きで投稿できる (既存スレッドの列範囲は差分上にハイライト表示)。
     コンポーザーの「Insert suggestion」で選択行の ```` ```suggestion ```` ブロックを挿入できる。ヘッダーの「Comment file」または `Shift+C` でファイル単位コメントを作成できる。
-    関数名をクリックするか Shift+F12 でカーソル行の呼び出し元候補を右に表示する（同じ行の次の関数は Shift+F12、候補間の移動は ↑↓、Esc で戻る）。
+    関数名を Ctrl+クリックするか Shift+F12 でカーソル行の呼び出し元候補を右に表示する（同じ行の次の関数は Shift+F12、候補間の移動は ↑↓、Esc で戻る）。
     比較範囲にかかわらず最新 PR の変更後と、Azure Repos の既定ブランチを検索する（search_pr_caller_files）。
     変更・削除・改名前のパスを既定側から除外し、各50ファイル・50件まで名前で照合する。Code Search が使えない場合は PR 内のみ。
     `Esc` は開いているコメント欄・検索・呼び出し元候補を先に閉じる。何も開いていなければ 2 秒以内に 2 回押すと元の画面へ戻る (ヘッダーの Back は 1 回)。コメント欄を開くと投稿ボタンまで見える位置へスクロールする。
