@@ -3,6 +3,8 @@ import type { WorkItemSummary } from '@/lib/azdoCommands';
 import {
   isEditableTarget,
   focusFilterInput,
+  focusWorkItemCommentInput,
+  revealCommentPanel,
   focusPrimaryPreview,
   markdownLink,
   hasTextSelectionWithin,
@@ -203,7 +205,9 @@ export function createWiKeyHandler(deps: WiKeyHandlerDeps): (e: React.KeyboardEv
       }
     } else if (e.key === "m" || e.key === "M") {
       e.preventDefault();
-      setFocusCommentRequest((value) => value + 1);
+      if (!revealCommentPanel("preview", focusWorkItemCommentInput)) {
+        setFocusCommentRequest((value) => value + 1);
+      }
     } else if (e.key === "u" || e.key === "U") {
       window.dispatchEvent(new CustomEvent("azdodeck:work-items:undo-apply"));
     } else if ((e.key === "e" || e.key === "E") && triageScope) {

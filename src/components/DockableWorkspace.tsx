@@ -317,6 +317,19 @@ export function DockableWorkspace({
   }, [maximizedId]);
 
   useEffect(() => {
+    function reveal(event: Event) {
+      const api = apiRef.current;
+      const panel = api?.getPanel((event as CustomEvent<string>).detail);
+      if (!api || !panel || panel.api.isVisible) return;
+      if (api.hasMaximizedGroup()) api.exitMaximizedGroup();
+      panel.api.setActive();
+      event.preventDefault();
+    }
+    window.addEventListener("azdodeck:reveal-panel", reveal);
+    return () => window.removeEventListener("azdodeck:reveal-panel", reveal);
+  }, []);
+
+  useEffect(() => {
     if (!activatePanel) return;
     apiRef.current?.getPanel(activatePanel.id)?.api.setActive();
     // `key` (not just `id`) is the trigger: activating the same id again

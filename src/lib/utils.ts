@@ -123,7 +123,24 @@ export function hasTextSelectionWithin(target: EventTarget | null): boolean {
   return !!selection.anchorNode && target.contains(selection.anchorNode);
 }
 
+// Dockview mounts an inactive tab's content after activation.
+export function revealCommentPanel(id: "review" | "preview", focus: () => void): boolean {
+  const event = new CustomEvent("azdodeck:reveal-panel", { detail: id, cancelable: true });
+  if (window.dispatchEvent(event)) return false;
+  requestAnimationFrame(() => focus());
+  return true;
+}
+
+export function revealExpandedComment(container: HTMLElement) {
+  requestAnimationFrame(() => {
+    if (container.contains(document.activeElement)) {
+      container.scrollIntoView?.({ block: "nearest", inline: "nearest" });
+    }
+  });
+}
+
 export function focusWorkItemCommentInput(): boolean {
+  if (revealCommentPanel("preview", focusWorkItemCommentInput)) return true;
   const textarea = document.querySelector<HTMLTextAreaElement>(
     "[data-work-item-comment-input='true']",
   );
@@ -134,6 +151,7 @@ export function focusWorkItemCommentInput(): boolean {
 }
 
 export function focusPullRequestCommentInput(): boolean {
+  if (revealCommentPanel("review", focusPullRequestCommentInput)) return true;
   const composer = document.querySelector<HTMLElement>("[data-pr-comment-composer='true']");
   const input = composer?.querySelector<HTMLTextAreaElement>("textarea");
   if (input) {
@@ -149,12 +167,15 @@ export function focusPullRequestCommentInput(): boolean {
 
 /** Focuses the next thread's reply box in the PR preview, wrapping around. */
 export function focusNextPullRequestThreadReply(): boolean {
-  const boxes = [...document.querySelectorAll<HTMLElement>("[data-thread-reply='true']")]
+  if (revealCommentPanel("review", focusNextPullRequestThreadReply)) return true;
+  const boxes = [...document.querySelectorAll<HTMLElement>(
+    "[data-thread-reply='true'], [data-thread-reply-area='true'] textarea",
+  )]
     .filter((box) => box.getClientRects().length > 0);
   if (!boxes.length) return false;
   const next = boxes[(boxes.indexOf(document.activeElement as HTMLElement) + 1) % boxes.length];
   next.focus();
-  next.scrollIntoView?.({ block: "nearest" });
+  next.scrollIntoView?.({ block: "center" });
   return true;
 }
 

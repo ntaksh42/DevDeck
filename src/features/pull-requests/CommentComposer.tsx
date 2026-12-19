@@ -1,7 +1,7 @@
 import { type KeyboardEvent as ReactKeyboardEvent, useEffect, useId, useState } from "react";
 import type { CommentImageTarget } from "@/lib/commands/commentImages";
 import { CommentField } from "@/components/CommentField";
-import { focusPrimaryPreview, isImeComposing } from "@/lib/utils";
+import { focusPrimaryPreview, isImeComposing, revealExpandedComment } from "@/lib/utils";
 import { type MentionCandidate } from "@/lib/azdoCommands";
 import {
   activeMentionAt,
@@ -285,6 +285,7 @@ export function CommentComposer({
       className={`outline-none ${compact ? "flex min-w-0 items-center gap-1.5" : ""}`}
       onFocus={(event) => {
         setFocused(true);
+        if (destination) revealExpandedComment(event.currentTarget);
         if (event.target === event.currentTarget) textareaRef.current?.focus();
       }}
       onBlur={(event) => {
