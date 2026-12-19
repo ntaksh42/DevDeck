@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildDiffLines, buildSegments, changeStarts, diffStats, isLineEndingOnlyChange, pairSplitRows, detectMoves, enclosingDeclaration } from "./diffModel";
+import { buildDiffLines, buildSegments, changeStarts, diffStats, isLineEndingOnlyChange, pairSplitRows, detectMoves, enclosingDeclaration, indentGuides } from "./diffModel";
 import { buildFileTree, orderedFiles } from "./fileTree";
 import { nextChange } from "./usePrDiffKeyboard";
 import { isViewed, loadViewedMarks, saveViewedMarks, withViewed } from "./viewedStore";
@@ -159,5 +159,17 @@ describe("enclosingDeclaration", () => {
     expect(enclosingDeclaration(lines, 4, "csharp")).toBe("function b()");
     const md = buildDiffLines("# Title\n\n3. item one:\ntext\n", "# Title\n\n3. item one:\ntext\n");
     expect(enclosingDeclaration(md, 2, "markdown")).toBe("# Title");
+  });
+});
+
+describe("indentGuides", () => {
+  it("finds the indent step and carries guides through blank lines", () => {
+    const text = "class A {\n    void B() {\n        x();\n\n        y();\n    }\n}\n";
+    const { unit, levels } = indentGuides(buildDiffLines(text, text));
+    expect(unit).toBe(4);
+    expect(levels).toEqual([0, 1, 2, 2, 2, 1, 0]);
+  });
+  it("uses two columns for two-space files", () => {
+    expect(indentGuides(buildDiffLines("a\n  b\n    c\n", "a\n  b\n    c\n")).unit).toBe(2);
   });
 });

@@ -280,3 +280,33 @@ export function enclosingDeclaration(lines: DiffLine[], index: number, language:
   }
   return null;
 }
+
+/** Columns of leading whitespace, a tab counting as 4 (the view's tab size). */
+function leadColumns(text: string): number {
+  const lead = /^[ \t]*/.exec(text)?.[0] ?? "";
+  return [...lead].reduce((sum, char) => sum + (char === "\t" ? 4 : 1), 0);
+}
+
+/**
+ * Indent guides, as in VS Code: the file's indent step (2 or 4 columns, or 4
+ * for tabs) and how many guide lines each row gets. Blank rows take the
+ * smaller level of the rows around them so the lines run through them.
+ */
+export function indentGuides(lines: DiffLine[]): { unit: number; levels: number[] } {
+  const columns = lines.map((line) => (line.text.trim() === "" ? null : leadColumns(line.text)));
+  const steps = columns.filter((value): value is number => value != null && value > 0);
+  const usesTabs = lines.some((line) => line.text.startsWith("\t"));
+  const unit = usesTabs || steps.length === 0 ? 4 : steps.every((value) => value % 4 === 0) ? 4 : 2;
+  const levels = columns.map((value) => (value == null ? -1 : Math.floor(value / unit)));
+  for (let i = 0; i < levels.length; i += 1) {
+    if (levels[i] !== -1) continue;
+    let before = i - 1;
+    while (before >= 0 && levels[before] === -1) before -= 1;
+    let after = i + 1;
+    while (after < levels.length && columns[after] == null) after += 1;
+    const above = before >= 0 ? levels[before] : 0;
+    const below = after < levels.length ? Math.floor((columns[after] ?? 0) / unit) : 0;
+    levels[i] = Math.min(above, below);
+  }
+  return { unit, levels };
+}

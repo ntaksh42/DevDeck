@@ -12,6 +12,8 @@ export type DiffColoring = {
   intraline: Map<number, [number, number][]>;
   /** Lines moved within the file: index → line number on the other side. */
   moves: Map<number, number>;
+  /** Indent guides: the file's indent step in columns and guide count per line. */
+  guides: { unit: number; levels: number[] };
 };
 
 const CHANGED: Record<DiffLine["kind"], string> = {
@@ -180,6 +182,20 @@ export function PrDiffFileView({
     ));
   }
 
+  /** VS Code-style vertical lines at each indent step, under the text. */
+  function guideLines(index: number) {
+    const level = coloring.guides.levels[index] ?? 0;
+    if (level <= 0) return null;
+    return Array.from({ length: level }, (_, step) => (
+      <span
+        key={step}
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-y-0 border-l border-foreground/20"
+        style={{ left: `calc(0.25rem + ${step * coloring.guides.unit}ch)` }}
+      />
+    ));
+  }
+
   function code(line: DiffLine) {
     return (
       <>
@@ -192,7 +208,8 @@ export function PrDiffFileView({
         >
           {isMoved(line) ? (line.kind === "del" ? "↗" : "↘") : SIGN[line.kind]}
         </span>
-        <span className={codeClass} style={wraps ? hangingIndent(line.text) : undefined}>
+        <span className={`relative ${codeClass}`} style={wraps ? hangingIndent(line.text) : undefined}>
+          {guideLines(indexOf.get(line) ?? 0)}
           {line.text ? pieces(line, indexOf.get(line) ?? 0) : " "}
         </span>
       </>

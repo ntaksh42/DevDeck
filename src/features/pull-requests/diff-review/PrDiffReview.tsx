@@ -17,6 +17,7 @@ import {
   changeStarts,
   detectMoves,
   diffStats,
+  indentGuides,
   intralineChanges,
   isLineEndingOnlyChange,
 } from "./diffModel";
@@ -109,6 +110,7 @@ export function PrDiffReview({
       target: highlightLines(diff?.targetContent ?? null, language),
       intraline: intralineChanges(lines),
       moves: detectMoves(lines),
+      guides: indentGuides(lines),
     };
   }, [diff, lines, selectedFile]);
   const threads = reviewQuery.data?.threads ?? [];
