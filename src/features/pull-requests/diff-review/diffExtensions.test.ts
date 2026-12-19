@@ -50,6 +50,11 @@ describe("buildLineCommentAnchor", () => {
     expect(anchor.suggestionCode.split("\n")).toHaveLength(3);
   });
 
+  it("uses only target text for suggestions spanning a replacement", () => {
+    const anchor = buildLineCommentAnchor(SAMPLE_LINES, 0, 5, undefined, undefined, "right");
+    expect(anchor.suggestionCode).toBe(SAMPLE_LINES.filter((line) => line.targetLine != null).map((line) => line.text).join("\n"));
+  });
+
   it("anchors on the left side when every selected line is deleted", () => {
     const anchor = buildLineCommentAnchor(SAMPLE_LINES, 1, 2);
     expect(anchor.leftLine).toBe(2);

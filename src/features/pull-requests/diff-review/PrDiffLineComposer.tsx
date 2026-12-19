@@ -39,7 +39,6 @@ export function buildLineCommentAnchor(
   const hasColumns = offStart != null && offEnd != null && (lo !== hi || offEnd > offStart);
   const slice = lines.slice(lo, hi + 1);
   const first = slice[0];
-  const suggestionCode = slice.map((line) => line.text).join("\n");
 
   const colSuffix = (singleLine: boolean) => {
     if (!hasColumns) return "";
@@ -63,7 +62,7 @@ export function buildLineCommentAnchor(
       leftLine: start,
       leftLineEnd: end,
       ...(hasColumns ? { leftOffset: offStart, leftOffsetEnd: offEnd } : {}),
-      suggestionCode,
+      suggestionCode: slice.filter((line) => line.baseLine != null).map((line) => line.text).join("\n"),
     };
   }
 
@@ -80,7 +79,7 @@ export function buildLineCommentAnchor(
     rightLine: start,
     rightLineEnd: !single ? end : undefined,
     ...(hasColumns ? { rightOffset: offStart, rightOffsetEnd: offEnd } : {}),
-    suggestionCode,
+    suggestionCode: slice.filter((line) => line.targetLine != null).map((line) => line.text).join("\n"),
   };
 }
 

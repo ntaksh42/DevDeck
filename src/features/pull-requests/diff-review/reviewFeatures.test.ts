@@ -182,7 +182,12 @@ describe("other ways to look at a change", () => {
   });
   it("lines up Markdown blocks and keeps fenced code whole", () => {
     const rows = markdownRows("# T\n\nold\n\n```\na\n\nb\n```", "# T\n\nnew\n\n```\na\n\nb\n```");
-    expect(rows).toEqual([{ before: "# T", after: "# T" }, { before: "old", after: "new" }, { before: "```\na\n\nb\n```", after: "```\na\n\nb\n```" }]);
+    expect(rows.map(({ before, after }) => [before?.text, after?.text])).toEqual([
+      ["# T", "# T"], ["old", "new"], ["```\na\n\nb\n```", "```\na\n\nb\n```"],
+    ]);
+    expect(rows[2].after).toMatchObject({ first: 5, last: 9 });
+    const shifted = markdownRows("# T\r\n\r\nSame", "# T\n\nNew\n\nSame");
+    expect(shifted[shifted.length - 1]).toMatchObject({ before: { first: 3 }, after: { first: 5 } });
   });
   it("counts changed pixels but not compression noise", () => {
     const before = new Uint8ClampedArray([0, 0, 0, 255, 100, 100, 100, 255]);

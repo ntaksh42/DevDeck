@@ -47,16 +47,10 @@ import { SubmitReviewDialog } from "./SubmitReviewDialog";
 import { reviewTools, toolForKey } from "./reviewTools";
 import { readCodeSelection, type CodeTextSelection } from "./diffTextSelection";
 
-/**
- * Full-window review of a pull request's changed files: the file list on the
- * left, the selected file's diff (or all of them) in the middle with comment
- * threads under the lines they belong to, and one tool panel at the right.
- * Opened with V from My Reviews or from the preview's Changed files section;
- * Esc returns to where it was opened.
- */
 export function PrDiffReview({ pr, initialPath, onClose }: { pr: ReviewPullRequestSummary; initialPath?: string; onClose: () => void }) {
   const rootRef = useRef<HTMLDivElement>(null);
   const diffScrollRef = useRef<HTMLDivElement>(null);
+  const markdownTrigger = useRef<HTMLButtonElement>(null);
   const filterInputRef = useRef<HTMLInputElement>(null);
   const backToReview = useCallback(() => void window.setTimeout(() => rootRef.current?.focus(), 0), []);
   const [selectedPath, setSelectedPath] = useState<string | null>(initialPath ?? null);
@@ -184,7 +178,10 @@ export function PrDiffReview({ pr, initialPath, onClose }: { pr: ReviewPullReque
     setComposerTarget(null);
     setSelectionAnchor(null);
     setTextSelection(null);
-    backToReview();
+    const trigger = markdownTrigger.current;
+    markdownTrigger.current = null;
+    if (trigger?.isConnected) trigger.focus();
+    else backToReview();
   }
 
   const search = usePrDiffSearch(lines, selectedFile?.path ?? null, (index) => moveCursor(index, { align: "center" }), backToReview);
@@ -319,8 +316,10 @@ export function PrDiffReview({ pr, initialPath, onClose }: { pr: ReviewPullReque
   };
 
   const instead = insteadOfLines({
-    pr, changes, file: selectedFile, diff, computing, fileUrl,
+    pr, changes, file: selectedFile, diff, computing, fileUrl, stats,
     error: data.changesError ?? diffQuery.error, rendered: prefs.renderedMarkdown, split: prefs.split,
+    markdown: { lines, placed, renderThread, target: composerTarget, composer: composerElement,
+      onOpen: (target, trigger) => { markdownTrigger.current = trigger; setComposerTarget(target); } },
   });
   const fileComposer = composerTarget?.kind === "file" ? composerElement : null;
   const notices = instead ?? <FileNotices file={selectedFile} diff={diff} stats={stats} unplaced={placed.unplaced} renderThread={renderThread} composer={fileComposer} />;

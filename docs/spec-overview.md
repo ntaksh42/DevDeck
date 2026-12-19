@@ -203,7 +203,7 @@ My Pull Requests の `list_my_created_pull_requests` は `{ pullRequests, warnin
   - スレッド内の ```` ```suggestion ```` は差分で表示し、「Apply」(確認あり) でソースブランチへコミットしてスレッドを解決する (`apply_pull_request_suggestion`)。
     ブランチ先端の該当行が表示と違う場合、フォークの PR、UTF-8 でないファイルでは適用しない。BOM と改行コードは保つ。Azure DevOps のみ。
   - `A`「All files」で全ファイルを 1 画面に続けて表示する。キーはカーソルのあるファイルに働き、別のファイルの行をクリックするか、手でスクロールすると対象が移る。Viewed と生成物は畳んで始まる。Full file は効かない。
-    `T` で実装とそのテスト (名前が対応する変更ファイル) を行き来する。`G` で Markdown を整形後の見た目で比べる。画像は Side by side / Overlay / Differences (変わった画素を色で示す) で比べる。
+    `T` で実装とそのテスト (名前が対応する変更ファイル) を行き来する。`G` で Markdown を整形後の見た目で比べる。文章を選択して Comment を押すと、選択範囲を含む Markdown ブロックの元の行にコメントできる。Tab でブロックのコメントボタンに移動し、Enter でも入力欄を開ける。入力欄とスレッドは対象のブロックの下に表示する。画像は Side by side / Overlay / Differences (変わった画素を色で示す) で比べる。
     ファイル内容は `get_pull_request_file_diff` を選択時に取得し (コミット ID がキーなので staleTime 無期限)、次のファイルを先読みする。残りも 3 件ずつ裏で取得し (最大 150 ファイル)、
     ファイル一覧の +/- 件数、PR 内検索、Moved code、Repeated changes に使う。変更ファイル一覧・PR 詳細のクエリはプレビューとキーを共有する。Viewed は Azure DevOps の REST API に
     公開された読み書き手段が無いため、localStorage (`prDiffViewed:{org}:{repo}:{pr}`、パス → 見た内容の blob ID、

@@ -1,8 +1,10 @@
 import type { ReactNode } from "react";
 import { commandErrorMessage, type PrChangedFile, type PrFileDiff, type PrThread, type PullRequestChanges, type ReviewPullRequestSummary } from "@/lib/azdoCommands";
 import { ErrorState, LoadingState } from "@/components/StateDisplay";
-import { isLineEndingOnlyChange, type DiffStats } from "./diffModel";
-import { isMarkdown, MarkdownDiffView } from "./MarkdownDiffView";
+import { isLineEndingOnlyChange, type DiffLine, type DiffStats } from "./diffModel";
+import { isMarkdown, MarkdownDiffView, type MarkdownAnnotation, type MarkdownRange } from "./MarkdownDiffView";
+import { threadSide, type LineThreads } from "./threadPlacement";
+import type { ComposerTarget } from "./PrDiffLineComposer";
 import { UnavailableNotice } from "./PrDiffChrome";
 import { isImageFilePath, PrDiffImageView } from "./PrDiffImageView";
 
@@ -17,6 +19,15 @@ export function insteadOfLines(input: {
   fileUrl: string | null;
   rendered: boolean;
   split: boolean;
+  stats: DiffStats;
+  markdown: {
+    lines: DiffLine[];
+    placed: { byLine: LineThreads; unplaced: PrThread[] };
+    renderThread: (thread: PrThread) => ReactNode;
+    target: ComposerTarget | null;
+    composer: ReactNode;
+    onOpen: (target: Extract<ComposerTarget, { kind: "lines" }>, trigger: HTMLButtonElement) => void;
+  };
 }): ReactNode {
   const { pr, changes, file, diff, fileUrl } = input;
   if (input.error) return <ErrorState message={commandErrorMessage(input.error)} />;
@@ -26,8 +37,41 @@ export function insteadOfLines(input: {
   const unavailable = diff.targetUnavailableReason ?? diff.baseUnavailableReason;
   if (unavailable === "binary" && isImageFilePath(file.path)) return <PrDiffImageView pr={pr} file={file} changes={changes} fileUrl={fileUrl} />;
   if (unavailable) return <UnavailableNotice reason={unavailable} url={fileUrl} />;
-  if (input.rendered && isMarkdown(file.path)) return <MarkdownDiffView before={diff.baseContent} after={diff.targetContent} split={input.split} />;
+  if (input.rendered && isMarkdown(file.path)) {
+    const { lines, placed, renderThread, target, composer, onOpen } = input.markdown;
+    const annotations: MarkdownAnnotation[] = [];
+    for (const thread of [...placed.byLine.values()].flat()) {
+      const side = threadSide(thread);
+      const first = side === "left" ? thread.leftLine : thread.rightLine;
+      const last = (side === "left" ? thread.leftLineEnd : thread.rightLineEnd) ?? first;
+      if (first == null || last == null) continue;
+      annotations.push({ id: String(thread.id), side, first: Math.min(first, last), last: Math.max(first, last), content: renderThread(thread) });
+    }
+    if (target?.kind === "lines") {
+      const selected = lines.slice(Math.min(target.startIndex, target.endIndex), Math.max(target.startIndex, target.endIndex) + 1);
+      const side = selected.every((line) => line.targetLine == null) ? "left" : target.side ?? "right";
+      const numbers = selected.map((line) => lineOnSide(line, side)).filter((number): number is number => number != null);
+      const first = numbers[0];
+      const last = numbers[numbers.length - 1];
+      if (first != null && last != null) annotations.push({ id: "composer", side, first, last, content: composer });
+    }
+    function onComment({ side, first, last }: MarkdownRange, trigger: HTMLButtonElement) {
+      const startIndex = lines.findIndex((line) => lineOnSide(line, side) === first);
+      const endIndex = lines.findIndex((line) => lineOnSide(line, side) === last);
+      if (startIndex >= 0 && endIndex >= 0) onOpen({ kind: "lines", startIndex, endIndex, side }, trigger);
+    }
+    return (
+      <>
+        <FileNotices file={file} diff={diff} stats={input.stats} composer={target?.kind === "file" ? composer : null} unplaced={placed.unplaced} renderThread={renderThread} />
+        <MarkdownDiffView key={file.path} before={diff.baseContent} after={diff.targetContent} split={input.split} review={{ annotations, onComment }} />
+      </>
+    );
+  }
   return null;
+}
+
+function lineOnSide(line: DiffLine | undefined, side: MarkdownRange["side"]) {
+  return side === "left" ? line?.baseLine : line?.targetLine;
 }
 
 /** Above a file's lines: what kind of change it is and the comments without a line. */
