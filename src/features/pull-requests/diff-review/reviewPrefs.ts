@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import type { WhitespaceMode } from "./diffModel";
 import type { CommentFilter } from "./fileFilter";
 import { clampSplitRatio } from "./SplitDivider";
 
@@ -7,13 +8,17 @@ export type ReviewPrefs = {
   fileListWidth: number;
   fileListHidden: boolean;
   fullFile: boolean;
-  ignoreWhitespace: boolean;
+  ignoreWhitespace: WhitespaceMode;
   wrapLines: boolean;
   /** Unified (one column) or split (old on the left, new on the right). */
   split: boolean;
   /** Share of the width the old side takes in the split view. */
   splitRatio: number;
   comments: CommentFilter;
+  /** Every changed file one under another instead of one at a time. */
+  allFiles: boolean;
+  /** Markdown files as they read, not as source. */
+  renderedMarkdown: boolean;
 };
 
 export const DEFAULT_FILE_LIST_WIDTH = 288;
@@ -32,6 +37,8 @@ const DEFAULTS: ReviewPrefs = {
   split: true,
   splitRatio: 0.5,
   comments: "all",
+  allFiles: false,
+  renderedMarkdown: false,
 };
 
 /** Space the diff always keeps beside the file list. */
@@ -70,11 +77,13 @@ export function loadReviewPrefs(): ReviewPrefs {
       fileListWidth: clampFileListWidth(Number(prefs.fileListWidth) || DEFAULT_FILE_LIST_WIDTH),
       fileListHidden: prefs.fileListHidden === true,
       fullFile: prefs.fullFile !== false,
-      ignoreWhitespace: prefs.ignoreWhitespace === true,
+      ignoreWhitespace: prefs.ignoreWhitespace === "all" ? "all" : prefs.ignoreWhitespace === true,
       wrapLines: prefs.wrapLines !== false,
       split: prefs.split !== false,
       splitRatio: clampSplitRatio(Number(prefs.splitRatio) || 0.5),
       comments,
+      allFiles: prefs.allFiles === true,
+      renderedMarkdown: prefs.renderedMarkdown === true,
     };
   } catch {
     return DEFAULTS;

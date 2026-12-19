@@ -1,0 +1,118 @@
+import { expect, test } from '@playwright/test';
+
+test('centers the target change vertically when jumping with N and P', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 280 });
+  await page.goto('/');
+  await page.getByRole('grid', { name: 'My review pull requests' }).getByRole('row', { selected: true }).focus();
+  await page.keyboard.press('v');
+  const review = page.getByRole('dialog', { name: /Review files of pull request/ });
+  const files = review.getByRole('list', { name: 'Changed files' });
+  await expect(files.locator('[aria-current="true"]')).toContainText('config.ts');
+  await expect(review.locator('[data-diff-line]').first()).toBeVisible();
+  // Switch to dashboard.ts (fullFile is on by default, and thread 2 on line 2 + thread 1 + unfolded lines
+  // provide ample scroll room both above and below change 1).
+  await page.keyboard.press('j');
+  await expect(files.locator('[aria-current="true"]')).toContainText('dashboard.ts');
+  const pane = review.getByRole('region', { name: 'Diff' }).locator('div.overflow-auto').first();
+  const badge = review.locator('[data-change-label]');
+
+  await page.keyboard.press('n');
+  await expect(badge).toHaveAttribute('data-change-label', /^2 \/ 2/);
+
+  // Scroll to the bottom, then press P: with block="nearest" change 1 stuck to the top edge;
+  // with centering it lands at the vertical midpoint of the diff pane.
+  await pane.evaluate((el) => { el.scrollTop = el.scrollHeight; });
+  await page.keyboard.press('p');
+  await expect(badge).toHaveAttribute('data-change-label', /^1 \/ 2/);
+  const metricsOnP = await pane.evaluate((el) => {
+    const activeRow = el.querySelector<HTMLElement>('[data-change-label]')?.closest<HTMLElement>('[data-diff-line]');
+    if (!activeRow) return { diff: Infinity, scrollTop: el.scrollTop };
+    const paneRect = el.getBoundingClientRect();
+    const rowRect = activeRow.getBoundingClientRect();
+    return {
+      diff: Math.abs((rowRect.top + rowRect.height / 2) - (paneRect.top + el.clientHeight / 2)),
+      scrollTop: el.scrollTop,
+    };
+  });
+  expect(metricsOnP.scrollTop).toBeGreaterThan(20);
+  expect(metricsOnP.diff).toBeLessThanOrEqual(3);
+});
+
+test('supports folder auto-expand, Shift+V, R/Shift+R thread keys, E/Shift+E gap fold, sticky scope, and Ctrl+Shift+F PR search', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 320 });
+  await page.goto('/');
+  await page.getByRole('grid', { name: 'My review pull requests' }).getByRole('row', { selected: true }).focus();
+  await page.keyboard.press('v');
+  const review = page.getByRole('dialog', { name: /Review files of pull request/ });
+  const files = review.getByRole('list', { name: 'Changed files' });
+  await expect(files.locator('[aria-current="true"]')).toContainText('config.ts');
+  await expect(review.locator('[data-diff-line]').first()).toBeVisible();
+
+  // 1) Collapsing the active folder hides its rows, and moving files (J) auto-expands it back.
+  const folderBtn = review.getByRole('button', { name: /src\/app/ });
+  await folderBtn.click();
+  await expect(folderBtn).toHaveAttribute('aria-expanded', 'false');
+  await review.focus();
+  await page.keyboard.press('j');
+  await expect(folderBtn).toHaveAttribute('aria-expanded', 'true');
+  await expect(files.locator('[aria-current="true"]')).toContainText('dashboard.ts');
+
+  // 2) Turn off Full file (F) so unchanged lines fold, then E expands and Shift+E folds them back.
+  await page.keyboard.press('f');
+  await expect(review.getByRole('button', { name: /Show .* unchanged/ }).first()).toBeVisible();
+  await page.keyboard.press('e');
+  await expect(review.getByRole('button', { name: /Fold .* unchanged/ }).first()).toBeVisible();
+  await page.keyboard.press('Shift+E');
+  await expect(review.getByRole('button', { name: /Show .* unchanged/ }).first()).toBeVisible();
+
+  // 3) Shift+N jumps to a comment thread; R opens its reply box (even if collapsed), and Shift+R toggles resolution.
+  await page.keyboard.press('Shift+N');
+  await page.keyboard.press('r');
+  const replyInput = review.getByPlaceholder('Reply…');
+  await expect(replyInput).toBeFocused();
+  await replyInput.fill('Keyboard reply via R');
+  await page.keyboard.press('Control+Enter');
+  await expect(review.getByText('Keyboard reply via R')).toBeVisible();
+  await expect(review).toBeFocused();
+
+  const unresolvedFooter = review.locator('footer');
+  const beforeFooter = await unresolvedFooter.textContent();
+  await page.keyboard.press('Shift+R');
+  await expect(unresolvedFooter).not.toHaveText(beforeFooter ?? '');
+
+  // 4) Sticky scope header appears while scrolled inside a declaration, and clicking it jumps there.
+  await page.keyboard.press('f');
+  await expect(review.getByText('{ id: "disk", label: "Disk" }').first()).toBeAttached();
+  const pane = review.getByRole('region', { name: 'Diff' }).locator('div.overflow-auto').first();
+  await pane.evaluate((el) => {
+    const insideWidgets = Array.from(el.querySelectorAll<HTMLElement>('[data-diff-line]')).find((row) =>
+      row.textContent?.includes('"disk"'),
+    );
+    if (insideWidgets) {
+      el.scrollTop += insideWidgets.getBoundingClientRect().top - el.getBoundingClientRect().top;
+    }
+  });
+  const stickyScope = review.getByRole('region', { name: 'Current scope' });
+  await expect(stickyScope).toBeVisible();
+  await expect(stickyScope).toContainText('export const widgets');
+  await stickyScope.getByRole('button').click();
+
+  // 5) Shift+V marks current file Viewed and automatically moves to the next unviewed file.
+  await review.focus();
+  await page.keyboard.press('Shift+V');
+  await expect(review.getByRole('checkbox', { name: 'Viewed: /src/app/dashboard.ts' })).toHaveAttribute('aria-checked', 'true');
+  await expect(files.locator('[aria-current="true"]')).toContainText('feature-');
+
+  // 6) Ctrl+Shift+F searches across all changed files in the PR and jumps on Enter.
+  await page.keyboard.press('Control+Shift+F');
+  const prSearch = review.getByRole('complementary', { name: 'Search in PR files' });
+  const searchInput = prSearch.getByRole('textbox', { name: 'Search across changed files' });
+  await expect(searchInput).toBeFocused();
+  await searchInput.fill('summarize');
+  await expect(prSearch).toContainText('in 3 files');
+  await page.keyboard.press('Enter');
+  await expect(files.locator('[aria-current="true"]')).toContainText('config.ts');
+  await page.keyboard.press('Escape');
+  await expect(prSearch).toBeHidden();
+  await expect(review).toBeFocused();
+});

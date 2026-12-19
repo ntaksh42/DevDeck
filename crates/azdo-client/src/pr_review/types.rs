@@ -21,6 +21,8 @@ pub struct GitPullRequestDetail {
     /// Tip of the source branch; required when completing a PR to guard against
     /// merging a stale revision.
     pub last_merge_source_commit: Option<GitCommitRefId>,
+    /// Set when the source branch lives in a fork.
+    pub fork_source: Option<serde_json::Value>,
     /// Labels (tags) on the pull request, including deactivated ones.
     #[serde(default)]
     pub labels: Vec<PullRequestLabel>,
@@ -50,6 +52,33 @@ pub struct GitThread {
     pub is_deleted: bool,
     pub comments: Option<Vec<GitThreadComment>>,
     pub thread_context: Option<GitThreadContext>,
+    pub pull_request_thread_context: Option<GitPullRequestThreadContext>,
+}
+
+/// Which version of the pull request a thread was written on.
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct GitPullRequestThreadContext {
+    pub iteration_context: Option<GitIterationContext>,
+    /// Present when the thread was moved to a later iteration.
+    pub tracking_criteria: Option<GitTrackingCriteria>,
+}
+
+#[derive(Debug, Clone, Copy, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct GitIterationContext {
+    /// Left side; equal to the second one when the left side is the PR's base.
+    pub first_comparing_iteration: i64,
+    pub second_comparing_iteration: i64,
+}
+
+/// Where a tracked thread was before Azure DevOps moved it.
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct GitTrackingCriteria {
+    pub orig_file_path: Option<String>,
+    pub orig_right_file_start: Option<GitFilePosition>,
+    pub orig_left_file_start: Option<GitFilePosition>,
 }
 
 #[derive(Debug, Deserialize)]
@@ -88,7 +117,7 @@ pub struct GitFilePosition {
 /// target (new) side of the diff, `left_line` to anchor on the base (old) side,
 /// or omit both to create a file-level comment. Optional 1-based column offsets
 /// narrow the anchor to a character range within the line(s).
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, Default)]
 pub struct NewThreadContext {
     pub file_path: String,
     pub right_line: Option<i64>,
@@ -99,6 +128,18 @@ pub struct NewThreadContext {
     pub left_line_end: Option<i64>,
     pub left_offset: Option<i64>,
     pub left_offset_end: Option<i64>,
+    /// The compared versions the line numbers belong to.
+    pub iteration: Option<NewThreadIteration>,
+}
+
+/// The versions a new thread's line numbers belong to, so Azure DevOps can
+/// follow the line across pushes.
+#[derive(Debug, Clone, Copy)]
+pub struct NewThreadIteration {
+    /// Iteration on the left side; `0` for the PR's base.
+    pub compare_to: i64,
+    pub iteration_id: i64,
+    pub change_tracking_id: i64,
 }
 
 #[derive(Debug, Deserialize)]
@@ -138,6 +179,8 @@ pub struct GitChangeEntry {
     /// path of a rename, and the only path of a delete (whose `item.path`
     /// is empty there).
     pub original_path: Option<String>,
+    /// Identifies the file across iterations (pull request changes only).
+    pub change_tracking_id: Option<i64>,
 }
 
 #[derive(Debug, Deserialize)]
@@ -145,6 +188,9 @@ pub struct GitChangeEntry {
 pub struct GitChangeItem {
     pub path: Option<String>,
     pub is_folder: Option<bool>,
+    /// Blob id: equal ids mean equal content.
+    pub object_id: Option<String>,
+    pub original_object_id: Option<String>,
 }
 
 #[derive(Debug, Deserialize)]

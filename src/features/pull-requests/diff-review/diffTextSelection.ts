@@ -40,6 +40,7 @@ export function readCodeSelection(container: HTMLElement | null): CodeTextSelect
   if (!sel || sel.isCollapsed || sel.rangeCount === 0) return null;
   const range = sel.getRangeAt(0);
   if (!range.toString()) return null;
+  if (!container.contains(range.startContainer) || !container.contains(range.endContainer)) return null;
 
   const startCell = findCodeCell(range.startContainer, container);
   const endCell = findCodeCell(range.endContainer, container);

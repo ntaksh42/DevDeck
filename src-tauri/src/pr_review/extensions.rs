@@ -104,6 +104,8 @@ impl PrReviewService {
             return Ok(PullRequestChanges {
                 base_commit_id,
                 target_commit_id: Some(commit_id.to_string()),
+                iteration_id: None,
+                compare_to: None,
                 files,
             });
         }
@@ -119,6 +121,8 @@ impl PrReviewService {
             return Ok(PullRequestChanges {
                 base_commit_id: None,
                 target_commit_id: None,
+                iteration_id: None,
+                compare_to: None,
                 files: vec![],
             });
         };
@@ -152,6 +156,8 @@ impl PrReviewService {
         Ok(PullRequestChanges {
             base_commit_id,
             target_commit_id,
+            iteration_id: Some(target_iter.id),
+            compare_to: Some(compare_to),
             files,
         })
     }

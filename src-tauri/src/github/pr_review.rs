@@ -193,6 +193,7 @@ fn issue_comment_thread(comment: IssueComment, me: &str) -> PrThread {
         left_line_end: None,
         left_offset: None,
         left_offset_end: None,
+        origin: None,
         comments: vec![PrComment {
             id: comment.id as i64,
             parent_comment_id: None,
@@ -345,6 +346,7 @@ async fn fetch_review_threads(
             left_line_end: None,
             left_offset: None,
             left_offset_end: None,
+            origin: None,
             comments,
         });
     }
@@ -375,6 +377,8 @@ pub async fn list_changes(
                 .unwrap_or(detail.base.sha),
         ),
         target_commit_id: Some(detail.head.sha),
+        iteration_id: None,
+        compare_to: None,
         files: files.into_iter().map(file_to_changed).collect(),
     })
 }
@@ -392,6 +396,8 @@ fn file_to_changed(file: PrFileItem) -> PrChangedFile {
         path: file.filename,
         change_type,
         original_path: file.previous_filename,
+        content_id: file.sha,
+        change_tracking_id: None,
     }
 }
 

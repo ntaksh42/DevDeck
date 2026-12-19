@@ -245,6 +245,8 @@ export async function demoInvoke(command: string, args?: unknown): Promise<unkno
       const changes: PullRequestChanges = {
         baseCommitId: "demo-base",
         targetCommitId: "demo-target",
+        iterationId: 2,
+        compareTo: 0,
         files: demoPrFilesFor(input?.pullRequestId ?? 0),
       };
       return changes;

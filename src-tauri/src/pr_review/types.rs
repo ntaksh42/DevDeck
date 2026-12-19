@@ -64,6 +64,47 @@ pub struct PostPullRequestCommentInput {
     pub left_line_end: Option<i64>,
     pub left_offset: Option<i64>,
     pub left_offset_end: Option<i64>,
+    /// The version the line numbers belong to (see `PullRequestChanges`).
+    pub iteration_id: Option<i64>,
+    pub compare_to: Option<i64>,
+    pub change_tracking_id: Option<i64>,
+}
+
+/// Replaces `start_line..=end_line` of the file at the source branch's tip.
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ApplyPullRequestSuggestionInput {
+    #[serde(flatten)]
+    pub pr: PrLocator,
+    pub file_path: String,
+    pub start_line: usize,
+    pub end_line: usize,
+    /// What those lines read now, so a moved line is never overwritten.
+    pub expected: String,
+    /// `None` deletes the lines; an empty string leaves one blank line.
+    pub replacement: Option<String>,
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ListFileCommitsInput {
+    #[serde(flatten)]
+    pub pr: PrLocator,
+    pub file_path: String,
+    pub commit_id: String,
+}
+
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct FileCommit {
+    pub commit_id: String,
+    pub comment: String,
+    pub author_name: Option<String>,
+    pub author_date: Option<String>,
+    pub pull_request_id: Option<i64>,
+    pub pull_request_title: Option<String>,
+    /// The pull request when known, else the commit.
+    pub web_url: String,
 }
 
 #[derive(Debug, Deserialize)]
@@ -299,7 +340,19 @@ pub struct PrThread {
     pub left_line_end: Option<i64>,
     pub left_offset: Option<i64>,
     pub left_offset_end: Option<i64>,
+    /// Where the thread was written, when that is known.
+    pub origin: Option<PrThreadOrigin>,
     pub comments: Vec<PrComment>,
+}
+
+/// The version and position a thread was written at, before later pushes moved it.
+#[derive(Debug, Serialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct PrThreadOrigin {
+    pub iteration_id: i64,
+    pub file_path: Option<String>,
+    pub right_line: Option<i64>,
+    pub left_line: Option<i64>,
 }
 
 #[derive(Debug, Serialize)]
@@ -321,6 +374,10 @@ pub struct PrComment {
 pub struct PullRequestChanges {
     pub base_commit_id: Option<String>,
     pub target_commit_id: Option<String>,
+    /// The iteration shown and the one it is compared with (`0`: the base),
+    /// when both sides are iterations.
+    pub iteration_id: Option<i64>,
+    pub compare_to: Option<i64>,
     pub files: Vec<PrChangedFile>,
 }
 
@@ -330,6 +387,9 @@ pub struct PrChangedFile {
     pub path: String,
     pub change_type: String,
     pub original_path: Option<String>,
+    /// Blob id of the content shown: unchanged content keeps its id across pushes.
+    pub content_id: Option<String>,
+    pub change_tracking_id: Option<i64>,
 }
 
 #[derive(Debug, Serialize)]

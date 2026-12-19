@@ -148,3 +148,23 @@ fn changed_file_reads_iteration_delete_and_rename_paths() {
     assert_eq!(files[2].original_path, None);
     assert_eq!(files[3].original_path.as_deref(), Some("/old.rs"));
 }
+
+#[test]
+fn map_threads_keeps_the_version_a_moved_thread_was_written_on() {
+    let threads: Vec<GitThread> = serde_json::from_value(serde_json::json!([{
+        "id": 4,
+        "threadContext": { "filePath": "/a.ts", "rightFileStart": { "line": 20 } },
+        "pullRequestThreadContext": {
+            "iterationContext": { "firstComparingIteration": 1, "secondComparingIteration": 1 },
+            "trackingCriteria": { "origRightFileStart": { "line": 9 } }
+        },
+        "comments": [{ "id": 1, "content": "x" }]
+    }]))
+    .unwrap();
+    let mapped = map_threads(threads, None);
+    assert_eq!(mapped[0].right_line, Some(20));
+    let origin = mapped[0].origin.as_ref().unwrap();
+    assert_eq!(origin.iteration_id, 1);
+    assert_eq!(origin.right_line, Some(9));
+    assert_eq!(origin.file_path.as_deref(), Some("/a.ts"));
+}

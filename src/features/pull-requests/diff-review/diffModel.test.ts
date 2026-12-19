@@ -107,13 +107,24 @@ describe("file tree", () => {
 describe("viewed marks", () => {
   const pr = { organizationId: "org", repositoryId: "repo", pullRequestId: 7 };
 
+  it("stays viewed across a push that leaves the file alone", () => {
+    const file = { path: "/a.ts", contentId: "blob1" };
+    const marks = withViewed({}, file, "c1", true);
+    expect(isViewed(marks, file, "c2")).toBe(true);
+    expect(isViewed(marks, { ...file, contentId: "blob2" }, "c2")).toBe(false);
+    // A mark from before content ids still counts at its own commit.
+    expect(isViewed({ "/a.ts": "c1" }, file, "c1")).toBe(true);
+    expect(isViewed({ "/a.ts": "c1" }, file, "c2")).toBe(false);
+  });
+
   it("round-trips through storage and expires when the file's commit changes", () => {
-    const marks = withViewed({}, "/a.ts", "c1", true);
+    const file = { path: "/a.ts" };
+    const marks = withViewed({}, file, "c1", true);
     saveViewedMarks(pr, marks);
     const loaded = loadViewedMarks(pr);
-    expect(isViewed(loaded, "/a.ts", "c1")).toBe(true);
-    expect(isViewed(loaded, "/a.ts", "c2")).toBe(false);
-    saveViewedMarks(pr, withViewed(loaded, "/a.ts", "c1", false));
+    expect(isViewed(loaded, file, "c1")).toBe(true);
+    expect(isViewed(loaded, file, "c2")).toBe(false);
+    saveViewedMarks(pr, withViewed(loaded, file, "c1", false));
     expect(loadViewedMarks(pr)).toEqual({});
   });
 });
@@ -173,5 +184,12 @@ describe("indentGuides", () => {
   });
   it("uses two columns for two-space files", () => {
     expect(indentGuides(buildDiffLines("a\n  b\n    c\n", "a\n  b\n    c\n")).unit).toBe(2);
+  });
+});
+
+describe("indentGuides majority", () => {
+  it("stays at four columns when a few lines are aligned off the grid", () => {
+    const text = "class A {\n    void B() {\n        x(1,\n          2);\n        y();\n        z();\n        w();\n    }\n}\n";
+    expect(indentGuides(buildDiffLines(text, text)).unit).toBe(4);
   });
 });

@@ -9,6 +9,7 @@ import {
   type ReviewPullRequestSummary,
 } from "@/lib/azdoCommands";
 import { ErrorState, LoadingState } from "@/components/StateDisplay";
+import { ImageDifference } from "./ImageDifference";
 import { UnavailableNotice } from "./PrDiffChrome";
 
 const IMAGE_EXTENSIONS = new Set(["png", "jpg", "jpeg", "gif", "webp", "svg", "bmp", "ico", "avif"]);
@@ -32,7 +33,7 @@ export function PrDiffImageView({
   changes: PullRequestChanges;
   fileUrl: string | null;
 }) {
-  const [mode, setMode] = useState<"sideBySide" | "onion">("sideBySide");
+  const [mode, setMode] = useState<"sideBySide" | "onion" | "difference">("sideBySide");
   const [opacity, setOpacity] = useState(50);
 
   const imagesQuery = useQuery({
@@ -82,6 +83,7 @@ export function PrDiffImageView({
               [
                 ["sideBySide", "Side by side"],
                 ["onion", "Overlay"],
+                ["difference", "Differences"],
               ] as const
             ).map(([value, label]) => (
               <button
@@ -116,7 +118,9 @@ export function PrDiffImageView({
         </div>
       ) : null}
 
-      {mode === "onion" && both ? (
+      {mode === "difference" && both ? (
+        <ImageDifference beforeUrl={baseDataUrl!} afterUrl={targetDataUrl!} path={file.path} />
+      ) : mode === "onion" && both ? (
         <div className="relative inline-block max-w-full overflow-hidden rounded-md border border-border bg-muted/30 p-2">
           <img src={baseDataUrl!} alt={`Before: ${file.path}`} className="block max-h-[70vh] max-w-full" />
           <img

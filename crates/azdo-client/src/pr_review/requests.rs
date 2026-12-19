@@ -4,6 +4,7 @@ use crate::client::{AdoClient, BinaryResponse};
 use crate::error::Result;
 use crate::git::{GitCommitRef, GitPullRequest, GitVersionType, IdentityRefWithVote, ListResponse};
 
+use super::tracking::thread_context_json;
 use super::types::{
     GitChangeEntry, GitItemContent, GitIteration, GitIterationChanges, GitPullRequestDetail,
     GitThread, GitThreadComment, NewThreadContext, PullRequestLabel, ResourceRef,
@@ -114,22 +115,11 @@ impl AdoClient {
             "status": 1
         });
         if let Some(context) = thread_context {
-            let mut thread_context = json!({ "filePath": context.file_path });
-            if let Some(line) = context.right_line {
-                let end = context.right_line_end.unwrap_or(line).max(line);
-                let start_off = context.right_offset.unwrap_or(1).max(1);
-                let end_off = context.right_offset_end.unwrap_or(start_off).max(1);
-                thread_context["rightFileStart"] = json!({ "line": line, "offset": start_off });
-                thread_context["rightFileEnd"] = json!({ "line": end, "offset": end_off });
-            }
-            if let Some(line) = context.left_line {
-                let end = context.left_line_end.unwrap_or(line).max(line);
-                let start_off = context.left_offset.unwrap_or(1).max(1);
-                let end_off = context.left_offset_end.unwrap_or(start_off).max(1);
-                thread_context["leftFileStart"] = json!({ "line": line, "offset": start_off });
-                thread_context["leftFileEnd"] = json!({ "line": end, "offset": end_off });
-            }
+            let (thread_context, version) = thread_context_json(&context);
             body["threadContext"] = thread_context;
+            if let Some(version) = version {
+                body["pullRequestThreadContext"] = version;
+            }
         }
         self.post_json(&path, &[("api-version", "7.1-preview")], &body)
             .await

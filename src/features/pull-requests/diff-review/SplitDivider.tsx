@@ -1,7 +1,8 @@
 import { useRef, type KeyboardEvent, type PointerEvent } from "react";
 
-export const MIN_SPLIT_RATIO = 0.2;
-export const MAX_SPLIT_RATIO = 0.8;
+// Each side keeps at least 30%, so code on the narrow side never wraps letter by letter.
+export const MIN_SPLIT_RATIO = 0.3;
+export const MAX_SPLIT_RATIO = 0.7;
 
 export function clampSplitRatio(ratio: number): number {
   return Math.round(Math.min(MAX_SPLIT_RATIO, Math.max(MIN_SPLIT_RATIO, ratio)) * 100) / 100;

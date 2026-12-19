@@ -184,6 +184,9 @@ pub async fn post_agent_comment(
                     left_line_end: None,
                     left_offset: None,
                     left_offset_end: None,
+                    iteration_id: None,
+                    compare_to: None,
+                    change_tracking_id: None,
                 })
                 .await?;
             format!("thread-{}", thread.id)

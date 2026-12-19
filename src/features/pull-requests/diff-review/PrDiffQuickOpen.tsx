@@ -79,7 +79,7 @@ export function PrDiffQuickOpen({
                 data-index={index}
                 role="option"
                 aria-selected={index === active}
-                onMouseEnter={() => setActive(index)}
+                onMouseMove={() => setActive(index)}
                 onClick={() => onPick(file)}
                 className={`flex cursor-pointer items-baseline gap-2 px-3 py-1 ${index === active ? "bg-primary/15" : ""}`}
               >

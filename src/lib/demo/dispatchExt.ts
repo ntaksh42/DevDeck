@@ -16,6 +16,7 @@ import type {
   AgentNoteTarget,
   UpdateAgentNoteInput,
 } from "@/lib/azdoCommands";
+import { demoApplySuggestion, demoFileCommits } from "./prDiffShowcase";
 import { dispatchHomeBot } from "@/lib/demo/homeBot";
 import { demoLinkedPullRequestStatus } from "@/lib/demo/linkedPullRequests";
 import { demoAddPrLabel, demoRemovePrLabel } from "@/lib/demo/prData";
@@ -100,6 +101,10 @@ export function dispatchExt(command: string, args: unknown): unknown {
           (args as { input?: { pullRequestId?: number } } | undefined)?.input?.pullRequestId ?? 0,
         ).slice(0, 1),
       };
+    case "list_file_commits":
+      return demoFileCommits();
+    case "apply_pull_request_suggestion":
+      return demoApplySuggestion((args as { input: Parameters<typeof demoApplySuggestion>[0] }).input);
     case "list_pull_request_iterations":
       return demoPrIterationsFor();
     case "list_pull_request_changes_for_range":

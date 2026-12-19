@@ -1,0 +1,243 @@
+import { useEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from "react";
+import { useQuery } from "@tanstack/react-query";
+import { ChevronDown, ChevronRight } from "lucide-react";
+import { commandErrorMessage, type PrChangedFile, type PrThread, type PullRequestChanges, type ReviewPullRequestSummary } from "@/lib/azdoCommands";
+import { buildSegments, type DiffLine, type DiffStats, type WhitespaceMode } from "./diffModel";
+import { fileDiffQuery } from "./fileDiffQuery";
+import { changeLetter, isGenerated } from "./fileTree";
+import type { CommentFilter } from "./fileFilter";
+import { UnavailableNotice } from "./PrDiffChrome";
+import { PrDiffFileView } from "./PrDiffFileView";
+import { stepGapExpansion, type GapExpansionMap } from "./PrDiffGapBar";
+import { TailTruncate } from "./PrDiffToolbar";
+import type { ReviewNote } from "./reviewNotes";
+import type { DiffSide } from "./threadPlacement";
+import { useDiffModel } from "./useDiffModel";
+import { useFileThreads } from "./useFileThreads";
+
+type FileViewProps = Parameters<typeof PrDiffFileView>[0];
+/** The file with the cursor: everything above its lines, and the lines with their full set of handlers. */
+export type LiveFile = { path: string; notices: ReactNode; view: FileViewProps | null };
+export type RenderFileThread = (thread: PrThread, lines: DiffLine[], notes: ReadonlyMap<number, ReviewNote>) => ReactNode;
+
+type Shared = {
+  pr: ReviewPullRequestSummary;
+  changes: PullRequestChanges;
+  latest: PullRequestChanges | undefined;
+  threads: PrThread[];
+  notes: ReviewNote[];
+  commentFilter: CommentFilter;
+  ignoreWhitespace: WhitespaceMode;
+  split: boolean;
+  wrap: boolean;
+  splitRatio: number;
+  scrollRef: RefObject<HTMLDivElement | null>;
+  renderThread: RenderFileThread;
+  /** Moves the cursor to a line of another file; `comment` opens the comment box on it. */
+  onActivate: (path: string, line: number, side: DiffSide, comment: boolean) => void;
+  onCallers: (path: string, name: string) => void;
+  extras: (path: string, lines: DiffLine[]) => Pick<FileViewProps, "dimmed" | "elsewhere">;
+};
+
+/** True once the element has come near the visible part of the scroll area. */
+function useNear(ref: RefObject<HTMLElement | null>, scrollRef: RefObject<HTMLElement | null>): boolean {
+  const [near, setNear] = useState(typeof IntersectionObserver === "undefined");
+  useEffect(() => {
+    if (near || !ref.current) return;
+    const observer = new IntersectionObserver((entries) => entries.some((entry) => entry.isIntersecting) && setNear(true), {
+      root: scrollRef.current,
+      rootMargin: "1500px 0px",
+    });
+    observer.observe(ref.current);
+    return () => observer.disconnect();
+  }, [near, ref, scrollRef]);
+  return near;
+}
+
+/** How long after a wheel turn or Page Down the view still glides. */
+const HAND_SCROLL_MS = 400;
+
+const NO_GAPS: GapExpansionMap = new Map();
+
+function FileBody({ file, live, height, ...shared }: Shared & { file: PrChangedFile; live: LiveFile | null; height: number }) {
+  const { pr, changes, latest, ignoreWhitespace, scrollRef, renderThread, onActivate, onCallers } = shared;
+  const ref = useRef<HTMLDivElement>(null);
+  const near = useNear(ref, scrollRef) || live != null;
+  const query = useQuery({ ...fileDiffQuery(pr, changes, file), enabled: near });
+  // The live file is compared and colored by the review itself.
+  const { lines, coloring, language, computing } = useDiffModel(live ? undefined : query.data, ignoreWhitespace, true);
+  const { placed, highlights, noteById } = useFileThreads({
+    pr, file, diff: query.data, lines, shown: changes, latest, threads: shared.threads, notes: shared.notes, filter: shared.commentFilter,
+  });
+  const segments = useMemo(() => buildSegments(lines, { keep: new Set(placed.byLine.keys()) }), [lines, placed]);
+  const [gaps, setGaps] = useState(NO_GAPS);
+  const unavailable = query.data?.targetUnavailableReason ?? query.data?.baseUnavailableReason;
+  const draw = (thread: PrThread) => renderThread(thread, lines, noteById);
+
+  let notices: ReactNode = null;
+  if (live) notices = live.notices;
+  else if (query.isError) notices = <p className="p-3 text-sm text-destructive">{commandErrorMessage(query.error)}</p>;
+  else if (unavailable) notices = <UnavailableNotice reason={unavailable} url={null} />;
+  else if (placed.unplaced.length > 0) {
+    notices = <div className="space-y-1.5 border-b border-border p-3">{placed.unplaced.map((thread) => <div key={thread.id} className="max-w-3xl">{draw(thread)}</div>)}</div>;
+  }
+  const loading = !live && !unavailable && !query.isError && (!query.data || computing);
+  const passive: FileViewProps | null =
+    loading || unavailable || lines.length === 0
+      ? null
+      : {
+          lines,
+          segments,
+          expandedGaps: gaps,
+          onGapAction: (id, total, action) => setGaps((current) => stepGapExpansion(current, id, total, action)),
+          cursor: null,
+          threadHighlights: highlights,
+          onCallers: (name) => onCallers(file.path, name),
+          onPickLine: (index, comment, _extend, side = "right") => onActivate(file.path, index, side, comment),
+          threadsByLine: placed.byLine,
+          renderThread: draw,
+          composerLine: null,
+          composer: null,
+          split: shared.split && !["A", "D"].includes(changeLetter(file.changeType).letter),
+          wrap: shared.wrap,
+          coloring,
+          language,
+          splitRatio: shared.splitRatio,
+          scrollContainerRef: scrollRef,
+          ...shared.extras(file.path, lines),
+        };
+  const view = live ? live.view : passive;
+  return (
+    <div ref={ref}>
+      {notices}
+      {loading ? <p className="p-3 text-sm text-muted-foreground" style={{ minHeight: height }}>Loading…</p> : null}
+      {/* The same element with and without the cursor, so a click does not rebuild the lines under it. */}
+      <div className={shared.wrap || shared.split ? "" : "overflow-x-auto"}>{view ? <PrDiffFileView {...view} /> : null}</div>
+    </div>
+  );
+}
+
+/**
+ * Every changed file one under another. One file is live: it has the cursor
+ * and answers the keys exactly as in the single-file view. Clicking a line
+ * elsewhere, or scrolling there, makes that file the live one.
+ */
+export function PrDiffAllFiles({
+  files,
+  live,
+  stats,
+  isViewed,
+  onToggleViewed,
+  onSelect,
+  onVisibleFile,
+  ...shared
+}: Shared & {
+  files: PrChangedFile[];
+  live: LiveFile | null;
+  stats: ReadonlyMap<string, DiffStats>;
+  isViewed: (file: PrChangedFile) => boolean;
+  onToggleViewed: (file: PrChangedFile) => void;
+  onSelect: (file: PrChangedFile) => void;
+  /** The reader scrolled to another file. */
+  onVisibleFile: (path: string) => void;
+}) {
+  // Viewed and generated files start folded; opening one by hand wins over that.
+  const [folded, setFolded] = useState<ReadonlyMap<string, boolean>>(new Map());
+  const { scrollRef } = shared;
+  const latest = useRef({ live: live?.path, onVisibleFile });
+  latest.current = { live: live?.path, onVisibleFile };
+
+  useEffect(() => {
+    const el = scrollRef.current;
+    if (!el) return;
+    // Only the reader's own scrolling moves the live file. A jump also scrolls,
+    // and the last file can be too short to ever reach the top.
+    let lastInput = -Infinity;
+    let dragging = false;
+    const hand = () => { lastInput = performance.now(); };
+    const onKey = (event: KeyboardEvent) => {
+      dragging = false;
+      if (["PageDown", "PageUp", "Home", "End", " "].includes(event.key)) hand();
+      else lastInput = -Infinity;
+    };
+    // A press on the area itself, not on a line in it, is on its scroll bar.
+    const onPointerDown = (event: PointerEvent) => {
+      dragging = event.target === el;
+      lastInput = -Infinity;
+    };
+    // Browsers do not always report the release of a scroll bar; the next move or key tells as well.
+    const onPointerUp = () => { dragging = false; };
+    const onPointerMove = (event: PointerEvent) => { if (event.buttons === 0) dragging = false; };
+    const onScroll = () => {
+      if (!dragging && performance.now() - lastInput > HAND_SCROLL_MS) return;
+      const top = el.getBoundingClientRect().top + 40;
+      const section = [...el.querySelectorAll<HTMLElement>("[data-diff-section]")].find((s) => s.getBoundingClientRect().bottom > top);
+      const path = section?.dataset.diffSection;
+      if (path && path !== latest.current.live) latest.current.onVisibleFile(path);
+    };
+    el.addEventListener("wheel", hand, { passive: true });
+    el.addEventListener("pointerdown", onPointerDown, { passive: true });
+    window.addEventListener("pointerup", onPointerUp);
+    window.addEventListener("pointermove", onPointerMove, { passive: true });
+    window.addEventListener("keydown", onKey, true);
+    el.addEventListener("scroll", onScroll, { passive: true });
+    return () => {
+      el.removeEventListener("wheel", hand);
+      el.removeEventListener("pointerdown", onPointerDown);
+      window.removeEventListener("pointerup", onPointerUp);
+      window.removeEventListener("pointermove", onPointerMove);
+      window.removeEventListener("keydown", onKey, true);
+      el.removeEventListener("scroll", onScroll);
+    };
+  }, [scrollRef]);
+
+  return (
+    <div>
+      {files.map((file) => {
+        const viewed = isViewed(file);
+        const isLive = live?.path === file.path;
+        const closed = folded.get(file.path) ?? (!isLive && (viewed || isGenerated(file.path)));
+        const counts = stats.get(file.path);
+        const change = changeLetter(file.changeType);
+        const Chevron = closed ? ChevronRight : ChevronDown;
+        return (
+          <section key={file.path} data-diff-section={file.path} aria-label={file.path} className="border-b border-border">
+            <div className={`sticky left-0 top-0 z-20 flex h-8 items-center gap-2 border-b border-border px-2 text-sm ${isLive ? "bg-accent shadow-[inset_3px_0_0_hsl(var(--primary))]" : "bg-muted"}`}>
+              <button
+                type="button"
+                aria-expanded={!closed}
+                aria-label={`${closed ? "Show" : "Fold"} ${file.path}`}
+                onClick={() => setFolded((current) => new Map(current).set(file.path, !closed))}
+                className="rounded p-0.5 text-muted-foreground hover:bg-card hover:text-foreground"
+              >
+                <Chevron className="h-4 w-4" aria-hidden="true" />
+              </button>
+              <button type="button" tabIndex={-1} onClick={() => onSelect(file)} className="flex min-w-0 text-left">
+                <TailTruncate text={file.path} className="font-mono font-medium" />
+              </button>
+              <span className="shrink-0 text-2xs text-muted-foreground">{change.label}</span>
+              {counts ? (
+                <span className="shrink-0 text-xs tabular-nums">
+                  <span className="text-success">+{counts.added}</span> <span className="text-destructive">−{counts.removed}</span>
+                </span>
+              ) : null}
+              <span className="flex-1" />
+              <label className="flex shrink-0 items-center gap-1.5 text-xs">
+                <input type="checkbox" tabIndex={-1} checked={viewed} onChange={() => onToggleViewed(file)} />
+                Viewed
+              </label>
+            </div>
+            {closed ? null : (
+              <FileBody
+                {...shared}
+                file={file}
+                live={isLive ? live : null}
+                height={Math.min(1200, 60 + 18 * ((counts?.added ?? 10) + (counts?.removed ?? 0)))}
+              />
+            )}
+          </section>
+        );
+      })}
+    </div>
+  );
+}
