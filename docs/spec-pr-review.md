@@ -117,3 +117,11 @@ GitHub の Web PR ビューとのギャップ補填として以下を追加す�
 - `pnpm tsc --noEmit` / `pnpm test -- --run` / `cargo test --workspace` /
   `cargo clippy --workspace --all-targets -- -D warnings` / `cargo fmt --all --check`
 - デモモード(`pnpm dev`)で 3 タブ・投票・コメント投稿の動作確認
+
+## ファイルレビュー画面 (2026-12 追加)
+
+2026-10 に削除した Files タブ (プレビュー内で狭く見づらかった) に代わり、PR の変更ファイルをウィンドウ全体で
+レビューする画面を追加した。現状の仕様は `docs/spec-overview.md` の「ファイルレビュー画面」を参照。
+方針は Azure DevOps の Web 版 PR 画面でできることを段階的に揃え、そのうえでキーボード操作と先読みで速くすること。
+今回は第 1 段 (閲覧・Viewed・既存スレッド表示・単一行コメント)。side-by-side、iteration 選択、行範囲コメント、
+コメントの「いいね」、コミット一覧は後続。

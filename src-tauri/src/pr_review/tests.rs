@@ -120,3 +120,24 @@ fn root_comment_id_picks_the_thread_root_not_first_visible() {
     .unwrap();
     assert_eq!(root_comment_id(&thread), 10);
 }
+
+#[test]
+fn changed_file_reads_iteration_delete_and_rename_paths() {
+    use super::helpers::changed_file;
+    let entries: Vec<azdo_client::GitChangeEntry> = serde_json::from_value(serde_json::json!([
+        { "changeType": "delete", "item": { "objectId": "a" }, "originalPath": "/web/span.html" },
+        { "changeType": "rename", "item": { "path": "/docs/Git.md" }, "originalPath": "/GitCheatSheet.md" },
+        { "changeType": "edit", "item": { "path": "/src/a.cs" }, "originalPath": "/src/a.cs" },
+        { "changeType": "rename", "item": { "path": "/new.rs" }, "sourceServerItem": "/old.rs" },
+        { "changeType": "add", "item": { "path": "/dir", "isFolder": true } }
+    ]))
+    .unwrap();
+    let files: Vec<_> = entries.into_iter().filter_map(changed_file).collect();
+    assert_eq!(files.len(), 4);
+    assert_eq!(files[0].path, "/web/span.html");
+    assert_eq!(files[0].original_path, None);
+    assert_eq!(files[1].path, "/docs/Git.md");
+    assert_eq!(files[1].original_path.as_deref(), Some("/GitCheatSheet.md"));
+    assert_eq!(files[2].original_path, None);
+    assert_eq!(files[3].original_path.as_deref(), Some("/old.rs"));
+}

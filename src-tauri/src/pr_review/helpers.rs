@@ -1,8 +1,8 @@
-use azdo_client::{AdoError, GitThread};
+use azdo_client::{AdoError, GitChangeEntry, GitThread};
 
 use crate::error::{AppError, Result};
 
-use super::types::{PrComment, PrLocator, PrThread};
+use super::types::{PrChangedFile, PrComment, PrLocator, PrThread};
 
 pub(super) const MAX_DIFF_CONTENT_BYTES: usize = 256 * 1024;
 
@@ -166,4 +166,28 @@ pub(super) fn map_threads(threads: Vec<GitThread>, me: Option<&str>) -> Vec<PrTh
         // Threads whose comments were all deleted carry no useful content.
         .filter(|thread| !thread.comments.is_empty())
         .collect()
+}
+
+/// One changed file from a change entry, or `None` for folders. Iteration
+/// changes give a delete's path only as `originalPath` and a rename's old
+/// path there too; commit diffs use `sourceServerItem` for the old path.
+pub(super) fn changed_file(entry: GitChangeEntry) -> Option<PrChangedFile> {
+    let non_empty = |value: Option<String>| value.filter(|text| !text.is_empty());
+    let item = entry.item;
+    if item
+        .as_ref()
+        .and_then(|item| item.is_folder)
+        .unwrap_or(false)
+    {
+        return None;
+    }
+    let item_path = non_empty(item.and_then(|item| item.path));
+    let previous = non_empty(entry.source_server_item).or(non_empty(entry.original_path));
+    let path = item_path.or_else(|| previous.clone())?;
+    let original_path = previous.filter(|old| *old != path);
+    Some(PrChangedFile {
+        path,
+        change_type: entry.change_type.unwrap_or_else(|| "edit".to_string()),
+        original_path,
+    })
 }

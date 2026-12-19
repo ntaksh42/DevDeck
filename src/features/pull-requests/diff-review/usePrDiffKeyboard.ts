@@ -1,0 +1,172 @@
+import type { KeyboardEvent } from "react";
+import type { PrChangedFile } from "@/lib/azdoCommands";
+import { isEditableTarget, isImeComposing } from "@/lib/utils";
+
+export type PrDiffKeyboardOptions = {
+  files: PrChangedFile[];
+  selectedFile: PrChangedFile | null;
+  isViewed: (file: PrChangedFile) => boolean;
+  selectFile: (file: PrChangedFile | undefined) => void;
+  toggleViewed: (file: PrChangedFile) => void;
+  cursor: number | null;
+  lineCount: number;
+  /** Indexes where each run of changed lines starts. */
+  starts: number[];
+  moveCursor: (index: number) => void;
+  openComposer: () => void;
+  openInBrowser: () => void;
+  toggleWhitespace: () => void;
+  toggleFullFile: () => void;
+  toggleSplit: () => void;
+  toggleFileList: () => void;
+  /** Shift+N / Shift+P: the next or previous comment thread, across files. */
+  moveThread: (direction: 1 | -1) => void;
+  focusFilter: () => void;
+  openQuickOpen: () => void;
+  close: () => void;
+};
+
+/** The next index in `starts` after (or before) `from`, if any. */
+export function nextChange(starts: number[], from: number | null, direction: 1 | -1): number | null {
+  if (starts.length === 0) return null;
+  if (from == null) return direction === 1 ? starts[0] : starts[starts.length - 1];
+  if (direction === 1) return starts.find((start) => start > from) ?? null;
+  return [...starts].reverse().find((start) => start < from) ?? null;
+}
+
+/**
+ * Keys of the file review. They act only when focus is not in a text box, so
+ * typing a comment never moves through files. Every key is stopped here so
+ * the grid underneath does not react too.
+ */
+export function usePrDiffKeyboard(options: PrDiffKeyboardOptions) {
+  return (event: KeyboardEvent<HTMLElement>) => {
+    if (isImeComposing(event)) return;
+    if (event.key === "Escape") {
+      // A comment box closes itself first (it stops its own Escape).
+      event.preventDefault();
+      event.stopPropagation();
+      options.close();
+      return;
+    }
+    if ((event.ctrlKey || event.metaKey) && !event.altKey && !event.shiftKey && event.key.toLowerCase() === "p") {
+      // Go to file. Stops the browser's print dialog as well.
+      event.preventDefault();
+      event.stopPropagation();
+      options.openQuickOpen();
+      return;
+    }
+    if (isEditableTarget(event.target) || event.ctrlKey || event.metaKey || event.altKey) return;
+
+    const { files, selectedFile, cursor } = options;
+    const index = selectedFile ? files.findIndex((file) => file.path === selectedFile.path) : -1;
+    let handled = true;
+    switch (event.key) {
+      case "j":
+      case "J":
+        options.selectFile(files[Math.min(files.length - 1, index + 1)]);
+        break;
+      case "k":
+      case "K":
+        options.selectFile(files[Math.max(0, index - 1)]);
+        break;
+      case "]": {
+        // The next unviewed file after this one, wrapping to the top.
+        const rotated = [...files.slice(index + 1), ...files.slice(0, Math.max(0, index))];
+        options.selectFile(rotated.find((file) => !options.isViewed(file)));
+        break;
+      }
+      case "v":
+      case "V":
+        if (selectedFile) options.toggleViewed(selectedFile);
+        break;
+      case "n":
+      case "N": {
+        if (event.shiftKey) {
+          options.moveThread(1);
+          break;
+        }
+        const target = nextChange(options.starts, cursor, 1);
+        if (target != null) options.moveCursor(target);
+        break;
+      }
+      case "p":
+      case "P": {
+        if (event.shiftKey) {
+          options.moveThread(-1);
+          break;
+        }
+        const target = nextChange(options.starts, cursor, -1);
+        if (target != null) options.moveCursor(target);
+        break;
+      }
+      case "/":
+        options.focusFilter();
+        break;
+      case "ArrowDown":
+        options.moveCursor(Math.min(options.lineCount - 1, (cursor ?? -1) + 1));
+        break;
+      case "ArrowUp":
+        options.moveCursor(Math.max(0, (cursor ?? 1) - 1));
+        break;
+      case "c":
+      case "C":
+        options.openComposer();
+        break;
+      case "o":
+      case "O":
+        options.openInBrowser();
+        break;
+      case "s":
+      case "S":
+        options.toggleSplit();
+        break;
+      case "\\":
+        options.toggleFileList();
+        break;
+      case "f":
+      case "F":
+        options.toggleFullFile();
+        break;
+      case "w":
+      case "W":
+        options.toggleWhitespace();
+        break;
+      default:
+        handled = false;
+    }
+    if (handled) event.preventDefault();
+    // Unhandled letters stop here too, so the app's single-key shortcuts do
+    // not act on the views hidden underneath.
+    event.stopPropagation();
+  };
+}
+
+/**
+ * Where Shift+N / Shift+P go: the next thread line in this file after the
+ * cursor, or else the first (last) thread of the next (previous) file that has
+ * one. `fileHasThreads` tells which files qualify, in list order.
+ */
+export function nextThreadTarget(
+  threadLines: number[],
+  cursor: number | null,
+  direction: 1 | -1,
+  files: PrChangedFile[],
+  selectedIndex: number,
+  fileHasThreads: (file: PrChangedFile) => boolean,
+): { line: number } | { file: PrChangedFile; edge: "first" | "last" } | null {
+  const sorted = [...threadLines].sort((a, b) => a - b);
+  const here =
+    direction === 1
+      ? sorted.find((line) => cursor == null || line > cursor)
+      : [...sorted].reverse().find((line) => cursor == null || line < cursor);
+  if (here != null) return { line: here };
+  const count = files.length;
+  for (let step = 1; step <= count; step += 1) {
+    const index = (((selectedIndex + direction * step) % count) + count) % count;
+    const file = files[index];
+    if (index === selectedIndex) break;
+    if (fileHasThreads(file)) return { file, edge: direction === 1 ? "first" : "last" };
+  }
+  return null;
+}

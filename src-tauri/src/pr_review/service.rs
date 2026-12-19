@@ -7,7 +7,7 @@ use crate::work_items::{
     MentionCandidate, MENTION_HISTORY_SCAN_LIMIT,
 };
 
-use super::helpers::{fetch_side, map_threads, ChangeFlags};
+use super::helpers::{changed_file, fetch_side, map_threads, ChangeFlags};
 use super::types::*;
 
 impl PrReviewService {
@@ -82,20 +82,7 @@ impl PrReviewService {
                 latest.id,
             )
             .await?;
-        let files = entries
-            .into_iter()
-            .filter_map(|entry| {
-                let item = entry.item?;
-                if item.is_folder.unwrap_or(false) {
-                    return None;
-                }
-                Some(PrChangedFile {
-                    path: item.path?,
-                    change_type: entry.change_type.unwrap_or_else(|| "edit".to_string()),
-                    original_path: entry.source_server_item,
-                })
-            })
-            .collect();
+        let files = entries.into_iter().filter_map(changed_file).collect();
         Ok(PullRequestChanges {
             base_commit_id: latest.common_ref_commit.map(|commit| commit.commit_id),
             target_commit_id: latest.source_ref_commit.map(|commit| commit.commit_id),

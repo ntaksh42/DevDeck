@@ -1,7 +1,8 @@
 use crate::auth::client_for_organization;
 use crate::error::{AppError, Result};
 
-use super::{PrChangedFile, PrLocator, PrReviewService, PullRequestChanges};
+use super::helpers::changed_file;
+use super::{PrLocator, PrReviewService, PullRequestChanges};
 
 impl PrReviewService {
     /// First review covers the PR; subsequent reviews cover only changes since
@@ -34,20 +35,7 @@ impl PrReviewService {
                 .compare_commit_snapshots(&pr.project_id, &pr.repository_id, previous, &target)
                 .await?
         };
-        let files = entries
-            .into_iter()
-            .filter_map(|entry| {
-                let item = entry.item?;
-                if item.is_folder.unwrap_or(false) {
-                    return None;
-                }
-                Some(PrChangedFile {
-                    path: item.path?,
-                    change_type: entry.change_type.unwrap_or_else(|| "edit".into()),
-                    original_path: entry.source_server_item,
-                })
-            })
-            .collect();
+        let files = entries.into_iter().filter_map(changed_file).collect();
         Ok(PullRequestChanges {
             base_commit_id: Some(previous.into()),
             target_commit_id: Some(target),

@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { commandErrorMessage } from '@/lib/azdoCommands';
-import { isEditableTarget, focusPrimaryPreview, markdownLink, hasTextSelectionWithin } from '@/lib/utils';
+import { isEditableTarget, focusPrimaryPreview, hasTextSelectionWithin } from '@/lib/utils';
 import { readStoredJson, writeStoredJson } from '@/lib/storage';
 import { SnoozeMenu } from '@/components/SnoozeMenu';
 import { useDockFilter } from '@/components/DockFilterBar';
@@ -37,6 +37,8 @@ import {
 } from './myReviewsTypes';
 import { useMyReviewsGrid } from './useMyReviewsGrid';
 import { useBulkReviewRequest } from './useBulkReviewRequest';
+import { copyPrMarkdownLink } from './copyPrMarkdownLink';
+import { openPrDiffReview } from './diff-review/openPrDiffReview';
 import type { MyReviewsGridProps, ReviewSection } from './myReviewsTypes';
 
 // Re-export for callers that imported from this path.
@@ -205,14 +207,13 @@ export function MyReviewsGrid({
     if (e.key === 'l' || e.key === 'L') {
       e.preventDefault();
       const pr = g.sortedPrs[g.selectedIndex];
-      if (pr?.webUrl) {
-        void navigator.clipboard
-          .writeText(markdownLink(`!${pr.pullRequestId} ${pr.title}`, pr.webUrl))
-          .then(
-            () => { g.setCopyToast('Markdown link copied'); setTimeout(() => g.setCopyToast(null), 1500); },
-            () => { g.setCopyToast('Copy failed'); setTimeout(() => g.setCopyToast(null), 1500); },
-          );
-      }
+      if (pr) copyPrMarkdownLink(pr, g.setCopyToast);
+      return;
+    }
+    if (e.key === 'v' || e.key === 'V') {
+      e.preventDefault();
+      const pr = g.sortedPrs[g.selectedIndex];
+      if (pr) openPrDiffReview(pr);
       return;
     }
     if (e.key === 'i' || e.key === 'I') { e.preventDefault(); bulkReview.request(); return; }

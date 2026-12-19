@@ -67,6 +67,7 @@ import { useSyncManager } from "./app/useSyncManager";
 import { useKeyboardShortcuts } from "./app/useKeyboardShortcuts";
 import { useSidebarBadges } from "./app/useSidebarBadges";
 import { AgentPanelHost } from "@/components/agent/AgentPanelHost";
+import { PrDiffReviewHost } from "@/features/pull-requests/diff-review/PrDiffReviewHost";
 import {
   DEFAULT_SIDEBAR_WIDTH,
   SIDEBAR_WIDTH_STORAGE_KEY,
@@ -454,6 +455,7 @@ function AppShell() {
       </main>
       <ToastHost />
       <WikiPreviewHost />
+      <PrDiffReviewHost />
       {helpOpen && <HelpDialog section={helpSection} onClose={() => closeHelp()} />}
       {commandPaletteOpen && (
         <CommandPalette
