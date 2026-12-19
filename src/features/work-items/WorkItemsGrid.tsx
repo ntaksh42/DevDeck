@@ -104,7 +104,7 @@ export function WorkItemsGrid({
     initialSort,
     extraColumns,
     onSortChange,
-    snoozeOrganizationId,
+    snoozeOrganizationId, ownItems: !!triageScope,
   });
   const columnDrag = useColumnDrag(state.reorderColumn);
   useEffect(() => {

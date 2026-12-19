@@ -426,5 +426,9 @@ pub fn migrate(conn: &Connection) -> Result<()> {
         }
         conn.execute_batch("PRAGMA user_version = 38;")?;
     }
+    if current < 39 {
+        // My Work Items: linked pull requests, for the state mark on each row.
+        super::work_item_pull_requests::migrate_v39(conn)?;
+    }
     Ok(())
 }

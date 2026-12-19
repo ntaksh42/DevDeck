@@ -238,6 +238,22 @@ impl Provider for AzdoProvider {
         self.pr_review.list_commits(input).await
     }
 
+    async fn list_pull_request_changes_since(
+        &self,
+        input: crate::pr_review::ListPullRequestChangesSinceInput,
+    ) -> Result<PullRequestChanges> {
+        self.pr_review
+            .list_changes_since(input.pr, Some(&input.previous_commit_id))
+            .await
+    }
+
+    async fn list_pull_request_policies(
+        &self,
+        input: PrLocator,
+    ) -> Result<Vec<crate::pr_review::PrPolicy>> {
+        self.pr_review.list_policies(input).await
+    }
+
     async fn list_pull_request_work_items(&self, input: PrLocator) -> Result<Vec<i64>> {
         self.pr_review.list_work_item_ids(input).await
     }

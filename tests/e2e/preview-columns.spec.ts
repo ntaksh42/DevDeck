@@ -28,7 +28,10 @@ test("PR keeps discussion beside details and stacks it below on resize", async (
   const panel = page.locator('[data-focus-pane="review"] [data-primary-preview="true"]');
   const description = panel.getByRole("heading", { name: "Description", exact: true });
   const comments = panel.getByRole("heading", { name: /^Comments/ });
-  await expectColumns(description, comments);
+  // The unmet merge requirements lead the details column.
+  const requirements = panel.getByRole("heading", { name: /^Merge requirements/ });
+  await expectColumns(requirements, comments);
+  await expect(description).toBeVisible();
   const button = panel.getByRole("button", { name: /^Changed files/ });
   await button.press("Enter");
   await expect(button).toHaveAttribute("aria-expanded", "true");

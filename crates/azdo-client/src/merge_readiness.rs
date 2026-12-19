@@ -13,8 +13,11 @@ struct Evaluation {
 }
 
 #[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
 struct EvaluationType {
     id: String,
+    #[serde(default)]
+    display_name: Option<String>,
 }
 
 #[derive(Debug, Deserialize)]
@@ -26,6 +29,56 @@ struct Configuration {
     is_deleted: bool,
     #[serde(default, rename = "type")]
     policy_type: Option<EvaluationType>,
+    #[serde(default)]
+    settings: serde_json::Value,
+}
+
+/// One branch policy as evaluated for a pull request.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct PullRequestPolicy {
+    /// The name given in the branch settings, else the policy type's name.
+    pub name: String,
+    /// `approved` | `rejected` | `running` | `queued` | `broken`.
+    pub status: String,
+    pub is_blocking: bool,
+    pub minimum_approver_count: Option<i64>,
+}
+
+fn applicable_policies(policies: Vec<Evaluation>) -> Vec<PullRequestPolicy> {
+    policies
+        .into_iter()
+        .filter(|p| {
+            p.configuration.is_enabled && !p.configuration.is_deleted && p.status != "notApplicable"
+        })
+        .map(|p| {
+            let settings = &p.configuration.settings;
+            let setting = |key: &str| {
+                settings
+                    .get(key)
+                    .and_then(|value| value.as_str())
+                    .map(str::trim)
+                    .filter(|value| !value.is_empty())
+                    .map(str::to_string)
+            };
+            PullRequestPolicy {
+                name: setting("displayName")
+                    .or_else(|| setting("defaultDisplayName"))
+                    .or_else(|| setting("statusName"))
+                    .or_else(|| {
+                        p.configuration
+                            .policy_type
+                            .as_ref()
+                            .and_then(|t| t.display_name.clone())
+                    })
+                    .unwrap_or_else(|| "Branch policy".to_string()),
+                minimum_approver_count: settings
+                    .get("minimumApproverCount")
+                    .and_then(|value| value.as_i64()),
+                is_blocking: p.configuration.is_blocking,
+                status: p.status,
+            }
+        })
+        .collect()
 }
 
 #[derive(Deserialize)]
@@ -105,6 +158,18 @@ impl AdoClient {
             .list_policy_evaluations(project_id, pull_request_id)
             .await?;
         Ok(ready(&pr, &policies))
+    }
+
+    /// Branch policies that apply to a pull request, with their current verdict.
+    pub async fn list_pull_request_policies(
+        &self,
+        project_id: &str,
+        pull_request_id: i64,
+    ) -> Result<Vec<PullRequestPolicy>> {
+        Ok(applicable_policies(
+            self.list_policy_evaluations(project_id, pull_request_id)
+                .await?,
+        ))
     }
 
     async fn list_policy_evaluations(
@@ -266,6 +331,34 @@ mod tests {
             .is_pull_request_ready_to_merge("p", "r", 42)
             .await
             .unwrap());
+    }
+
+    #[tokio::test]
+    async fn lists_applicable_policies_with_names_and_required_approvals() {
+        let server = MockServer::start().await;
+        let evaluation = |status: &str, enabled: bool, settings: Value| {
+            json!({"status": status, "configuration": {
+                "isEnabled": enabled, "isBlocking": true, "settings": settings,
+                "type": {"id": "t", "displayName": "Minimum number of reviewers"}}})
+        };
+        Mock::given(path("/p/_apis/policy/evaluations"))
+            .respond_with(ResponseTemplate::new(200).set_body_json(json!({"value": [
+                evaluation("rejected", true, json!({"minimumApproverCount": 2})),
+                evaluation("running", true, json!({"displayName": "PR build"})),
+                evaluation("notApplicable", true, json!({})),
+                evaluation("rejected", false, json!({})),
+            ]})))
+            .mount(&server)
+            .await;
+        let client = AdoClient::new("org", Arc::new(crate::PatProvider::new("test")))
+            .unwrap()
+            .with_base_url(url::Url::parse(&format!("{}/", server.uri())).unwrap());
+        let policies = client.list_pull_request_policies("p", 42).await.unwrap();
+        assert_eq!(policies.len(), 2);
+        assert_eq!(policies[0].name, "Minimum number of reviewers");
+        assert_eq!(policies[0].minimum_approver_count, Some(2));
+        assert_eq!(policies[1].name, "PR build");
+        assert_eq!(policies[1].status, "running");
     }
 
     #[tokio::test]

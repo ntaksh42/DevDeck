@@ -151,7 +151,7 @@ export function PrCodeSnippet({
                 data-commented-line={row.number === line ? "true" : undefined}
                 className={row.number === line ? "bg-warning/10" : undefined}
               >
-                <td className="relative w-10 select-none pr-2 text-right align-top text-muted-foreground tabular-nums">
+                <td className="relative w-10 min-w-10 select-none pr-2 text-right align-top text-muted-foreground tabular-nums">
                   {row.number >= line && (
                     <span
                       aria-hidden="true"

@@ -283,6 +283,15 @@ pub struct CreateWorkItemInput {
     pub priority: Option<i64>,
     #[serde(default)]
     pub tags: Vec<String>,
+    /// Creates the item as a child of this work item.
+    pub parent_id: Option<i64>,
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct GetWorkItemSummariesInput {
+    pub organization_id: Option<String>,
+    pub ids: Vec<i64>,
 }
 
 #[derive(Debug, Deserialize)]

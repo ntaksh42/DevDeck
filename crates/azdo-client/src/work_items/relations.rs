@@ -55,6 +55,30 @@ impl AdoClient {
         .await
     }
 
+    /// Adds an artifact link (branch, pull request, build…) to a work item.
+    /// `name` is the link kind Azure DevOps lists under Development, e.g. "Branch".
+    pub async fn add_work_item_artifact_link(
+        &self,
+        project_id: &str,
+        work_item_id: i64,
+        url: &str,
+        name: &str,
+    ) -> Result<WorkItem> {
+        let path = format!("{project_id}/_apis/wit/workItems/{work_item_id}");
+        let body = json!([{
+            "op": "add",
+            "path": "/relations/-",
+            "value": { "rel": "ArtifactLink", "url": url, "attributes": { "name": name } }
+        }]);
+        self.patch_json_once(
+            &path,
+            &[("api-version", "7.1-preview")],
+            "application/json-patch+json",
+            &body,
+        )
+        .await
+    }
+
     /// Removes the relation at `index` (its position in the work item's
     /// `relations` array) if the work item has the revision that supplied the index.
     pub async fn remove_work_item_relation(

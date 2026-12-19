@@ -146,6 +146,27 @@ impl PrReviewService {
         })
     }
 
+    /// Branch policies that apply to the pull request, unmet ones first.
+    pub async fn list_policies(&self, pr: PrLocator) -> Result<Vec<PrPolicy>> {
+        let organization = self
+            .db
+            .resolve_organization(pr.organization_id.as_deref())?;
+        let client = client_for_organization(&organization, &self.secrets)?;
+        let mut policies: Vec<PrPolicy> = client
+            .list_pull_request_policies(&pr.project_id, pr.pull_request_id)
+            .await?
+            .into_iter()
+            .map(|policy| PrPolicy {
+                name: policy.name,
+                status: policy.status,
+                is_blocking: policy.is_blocking,
+                minimum_approver_count: policy.minimum_approver_count,
+            })
+            .collect();
+        policies.sort_by_key(|policy| (policy.status == "approved", !policy.is_blocking));
+        Ok(policies)
+    }
+
     /// Ids of the work items Azure DevOps has linked to the pull request.
     pub async fn list_work_item_ids(&self, pr: PrLocator) -> Result<Vec<i64>> {
         let organization = self

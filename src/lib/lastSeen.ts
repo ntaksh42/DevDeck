@@ -38,12 +38,31 @@ export function fingerprintOf(...parts: Array<string | number | boolean | null |
   return parts.map((part) => String(part ?? "")).join("\u001f");
 }
 
+// What the last push in this session replaced. Viewing a PR overwrites the
+// stored commit, while the files pushed since should stay listed.
+const replacedCommits = new Map<string, { from: string; to: string }>();
+
+/**
+ * The commit the user last saw when `commit` is a later push, else null. Keeps
+ * answering for the rest of the session after the new commit is marked as seen.
+ */
+export function commitSeenBefore(key: string, commit: string | null | undefined): string | null {
+  if (!commit) return null;
+  const seen = load()[key]?.commit;
+  if (seen && seen !== commit) return seen;
+  const replaced = replacedCommits.get(key);
+  return replaced?.to === commit ? replaced.from : null;
+}
+
 /** Records the current state of `key` as seen. Keeps only the newest entries. */
 export function markSeen({ key, fingerprint, commit }: SeenState, now: Date = new Date()): void {
   const store = load();
   const previous = store[key];
   const seenCommit = commit ?? previous?.commit;
   if (previous?.fingerprint === fingerprint && previous.commit === seenCommit) return;
+  if (commit && previous?.commit && previous.commit !== commit) {
+    replacedCommits.set(key, { from: previous.commit, to: commit });
+  }
   store[key] = { fingerprint, seenAt: now.toISOString(), ...(seenCommit ? { commit: seenCommit } : {}) };
   const keys = Object.keys(store);
   if (keys.length > LAST_SEEN_LIMIT) {

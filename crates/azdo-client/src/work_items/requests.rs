@@ -301,6 +301,9 @@ impl AdoClient {
         project_id: &str,
         work_item_type: &str,
         fields: &[(String, Value)],
+        // `(link type reference name, related work item REST URL)` pairs,
+        // added in the same request so an item is never left without them.
+        relations: &[(&str, String)],
     ) -> Result<WorkItem> {
         let encoded_type = encode_path_segment(work_item_type);
         let path = format!("{project_id}/_apis/wit/workitems/${encoded_type}");
@@ -311,6 +314,11 @@ impl AdoClient {
                 path: format!("/fields/{reference_name}"),
                 value: value.clone(),
             })
+            .chain(relations.iter().map(|(rel, url)| WorkItemPatchOperation {
+                op: "add",
+                path: "/relations/-".to_string(),
+                value: serde_json::json!({ "rel": rel, "url": url }),
+            }))
             .collect();
         self.post_json_with_content_type(
             &path,

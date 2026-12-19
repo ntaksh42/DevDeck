@@ -15,8 +15,7 @@ import { richFieldHtml } from "./workItemHtml";
 import { focusPrimaryGrid, formatRelativeDate, isEditableTarget } from "@/lib/utils";
 import { readStoredJson, writeStoredJson } from "@/lib/storage";
 import type { CustomPreviewField, PreviewFieldKey } from "./previewFieldsStorage";
-import { TitleEditor } from "./PreviewEditors";
-import { WorkItemStatePill, WorkItemTypeBadge } from "./WorkItemBadges";
+import { WorkItemPreviewTitleRow } from "./WorkItemPreviewTitleRow";
 import { WorkItemAttachmentsSection, WorkItemPullRequestsSection } from "./WorkItemPreviewLinkedSections";
 import { usePreviewSectionMover } from "./PreviewSectionMover";
 import { type PreviewSectionId, sectionColumn } from "./previewSectionLayout";
@@ -281,29 +280,12 @@ export function WorkItemPreviewDetails({
 
   const header = (
     <div className="bg-card py-1.5 text-[13px]">
-      <div className="flex min-w-0 items-center gap-1.5">
-        <span className="shrink-0 font-mono text-2xs font-bold leading-5 text-muted-foreground">
-          #{preview.id}
-        </span>
-        {preview.workItemType ? (
-          <span className="shrink-0">
-            <WorkItemTypeBadge type={preview.workItemType} />
-          </span>
-        ) : null}
-        {preview.state && !selectedFieldKeys.includes("state") ? (
-          <span className="shrink-0">
-            <WorkItemStatePill state={preview.state} />
-          </span>
-        ) : null}
-        <div className="min-w-0 flex-1">
-          <TitleEditor
-            key={JSON.stringify([preview.organizationId, preview.projectId, preview.id])}
-            current={preview.title}
-            onSubmit={onTitleChange}
-            pending={titlePending}
-          />
-        </div>
-      </div>
+      <WorkItemPreviewTitleRow
+        preview={preview}
+        showState={!selectedFieldKeys.includes("state")}
+        onTitleChange={onTitleChange}
+        titlePending={titlePending}
+      />
       <div className="flex flex-wrap items-center gap-x-2 gap-y-1 pt-1">
         <div className="flex min-w-0 flex-wrap items-center gap-1">
           {selectedFieldDefinitions.map((field) =>

@@ -33,6 +33,8 @@ import { prAgentList, usePrReviewPanels } from "./usePrReviewPanels";
 import { createdCopyColumns, prLinkTarget } from "./prCopyColumns";
 import { copyPrMarkdownLink } from "./copyPrMarkdownLink";
 import { createdNextAction, nextActionableIndex } from "./nextAction";
+import { buildCreatedRows, compareCreatedGroups } from "./myPullRequestsGrouping";
+import { CreatedGroupHeader } from "./CreatedGroupHeader";
 import {
   DEFAULT_REVIEW_PREVIEW_WIDTH,
   PR_GRID_OVERSCAN,
@@ -54,10 +56,7 @@ import {
   type SortKey,
   type SortState,
 } from "./myPullRequestsTypes";
-import type {
-  MyCreatedPullRequestSummary,
-  ReviewPullRequestSummary,
-} from "@/lib/azdoCommands";
+import type { MyCreatedPullRequestSummary, ReviewPullRequestSummary } from "@/lib/azdoCommands";
 
 const PREVIEW_LAYOUT_STORAGE_KEY = "azdodeck:layout:myPullRequestsPreview:dockview:v1";
 
@@ -112,7 +111,7 @@ export function MyPullRequestsGrid() {
   } = useGridColumns({
     keys: GRID_KEYS,
     visibleColumns,
-    flexibleKey: "title", autoHide: ["targetRefName", "creationDate"],
+    flexibleKey: "title", autoHide: ["targetRefName", "creationDate"], flexibleRoom: 280, keepWidth: ["pullRequestId"],
     defaults: DEFAULT_COLUMN_WIDTHS,
     min: COLUMN_MIN_WIDTHS,
     max: COLUMN_MAX_WIDTHS,
@@ -151,7 +150,7 @@ export function MyPullRequestsGrid() {
       ]),
     );
     const factor = sort.direction === "asc" ? 1 : -1;
-    data.sort((a, b) => comparePrs(a, b, sort.key) * factor);
+    data.sort((a, b) => compareCreatedGroups(a, b) || comparePrs(a, b, sort.key) * factor);
     return data;
   }, [allPrs, textFilter, showDrafts, sort]);
 
@@ -160,6 +159,8 @@ export function MyPullRequestsGrid() {
   const keyedSelection = useKeyedGridSelection(rows, createdPrKey);
   const selectedIndex = Math.max(keyedSelection.selectedIndex, 0);
   const setSelectedIndex = keyedSelection.setSelectedIndex;
+
+  const { gridRows, rowOfPr } = useMemo(() => buildCreatedRows(rows), [rows]);
 
   const restoreFocusRef = useRef(false);
   const {
@@ -170,8 +171,8 @@ export function MyPullRequestsGrid() {
     bottomPadding,
     totalHeight,
     scrollRowIntoView,
-  } = useGridVirtualizer({ rowCount: rows.length, rowHeight: PR_GRID_ROW_HEIGHT, overscan: PR_GRID_OVERSCAN });
-  const virtualRows = rows.slice(firstRow, lastRow);
+  } = useGridVirtualizer({ rowCount: gridRows.length, rowHeight: PR_GRID_ROW_HEIGHT, overscan: PR_GRID_OVERSCAN });
+  const virtualRows = gridRows.slice(firstRow, lastRow);
   // Rows outside the virtual window unmount; refocus the selection once mounted.
   usePendingRowFocus(restoreFocusRef, rowRefs, selectedIndex);
 
@@ -195,7 +196,8 @@ export function MyPullRequestsGrid() {
     const clamped = Math.max(0, Math.min(next, rows.length - 1));
     parkGridFocus(rowRefs.current[clamped]);
     restoreFocusRef.current = true;
-    scrollRowIntoView(clamped);
+    // The first row brings its group heading with it.
+    scrollRowIntoView(clamped === 0 ? 0 : (rowOfPr[clamped] ?? clamped));
     setSelectedIndex(clamped);
     if (extend) selection.extendTo(clamped);
     else selection.clear();
@@ -402,8 +404,11 @@ export function MyPullRequestsGrid() {
             ) : (
               <div role="grid" aria-label="My pull requests" data-primary-grid="true" tabIndex={-1} style={{ minHeight: totalHeight }}>
                 {topPadding > 0 ? <div style={{ height: topPadding }} /> : null}
-                {virtualRows.map((pr, offset) => {
-                  const index = firstRow + offset;
+                {virtualRows.map((row) => {
+                  if (row.kind === "header") {
+                    return <CreatedGroupHeader key={row.group.id} group={row.group} count={row.count} />;
+                  }
+                  const { pr, index } = row;
                   return (
                   <MemoCreatedPrRow
                     key={`${pr.repositoryId}-${pr.pullRequestId}`}

@@ -22,7 +22,7 @@ export const workItemSummarySchema = z.object({
   depth: z.number().nullable().default(null),
   hasActivePullRequest: z.boolean().default(false),
   hasDraftPullRequest: z.boolean().default(false),
-  /** Linked pull requests, open or closed. Only view queries fill this. */
+  /** Linked pull requests, open or closed. View queries and My Work Items fill this. */
   pullRequestIds: z.array(z.number()).optional(),
 });
 

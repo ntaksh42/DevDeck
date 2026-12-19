@@ -364,6 +364,10 @@ pub(super) async fn do_sync_work_items(
         }
     }
 
+    let my_revisions: Vec<(i64, Option<String>)> = my_cached
+        .iter()
+        .map(|item| (item.id, item.changed_date.clone()))
+        .collect();
     let synced_ids: Vec<&str> = synced_project_ids.iter().map(String::as_str).collect();
     if was_full_sync {
         // A full sync replaces a project's rows, deleting any that are missing
@@ -389,6 +393,8 @@ pub(super) async fn do_sync_work_items(
     } else {
         db.apply_work_items_delta(&org.id, &synced_ids, &all_cached, &my_cached)?;
     }
+
+    my_pull_requests::refresh(db, client, &org.id, &my_revisions).await;
 
     Ok(SyncWorkItemsResult {
         warning: sync_warning(&skipped_projects, capped_query_count),

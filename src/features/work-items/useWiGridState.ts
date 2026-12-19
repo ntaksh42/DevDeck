@@ -35,12 +35,15 @@ export function useWiGridState({
   extraColumns,
   onSortChange,
   snoozeOrganizationId,
+  ownItems = false,
 }: {
   storageKeyScope?: string;
   initialSort?: WiSortState;
   extraColumns: string[];
   onSortChange?: (sort: WiSortState) => void;
   snoozeOrganizationId?: string;
+  /** Nearly every row is the user's own, so a narrow pane drops the assignee for the title. */
+  ownItems?: boolean;
 }) {
   const columnWidthsStorageKey = storageKeyScope
     ? `${WI_COLUMN_WIDTHS_STORAGE_KEY}:${storageKeyScope}`
@@ -60,6 +63,10 @@ export function useWiGridState({
   const [visibleColumns, setVisibleColumns] = useState<WiSortKey[]>(() =>
     loadVisibleWorkItemColumns(visibleColumnsStorageKey),
   );
+  const [columnFilters, setColumnFilters] = useState<Partial<Record<FilterableColumn, Set<string>>>>(
+    () => loadWorkItemColumnFilters(columnFiltersStorageKey),
+  );
+  const hideAssignee = ownItems && !columnFilters.assignedTo;
   const {
     template: wiColTemplate,
     minWidth: gridMinWidth,
@@ -72,7 +79,9 @@ export function useWiGridState({
     keys: WI_GRID_KEYS,
     visibleColumns,
     flexibleKey: "title",
-    autoHide: ["tags", "projectName", "changedDate"],
+    autoHide: ["tags", "projectName", ...(hideAssignee ? (["assignedTo"] as const) : []), "changedDate"],
+    flexibleRoom: ownItems ? 280 : undefined,
+    keepWidth: ["id"],
     defaults: DEFAULT_WI_COLUMN_WIDTHS,
     min: WI_COLUMN_MIN_WIDTHS,
     max: WI_COLUMN_MAX_WIDTHS,
@@ -94,9 +103,6 @@ export function useWiGridState({
   const [itemOverrides, setItemOverrides] = useState<Map<string, Partial<WorkItemSummary>>>(new Map());
   const [customPreviewFields, setCustomPreviewFields] = useState<CustomPreviewField[]>(
     () => loadCustomPreviewFields(),
-  );
-  const [columnFilters, setColumnFilters] = useState<Partial<Record<FilterableColumn, Set<string>>>>(
-    () => loadWorkItemColumnFilters(columnFiltersStorageKey),
   );
   const [openFilterCol, setOpenFilterCol] = useState<FilterableColumn | null>(null);
   const [filterAnchorRect, setFilterAnchorRect] = useState<DOMRect | null>(null);

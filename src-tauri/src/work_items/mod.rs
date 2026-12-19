@@ -20,18 +20,21 @@ use crate::projects::ProjectDirectory;
 use crate::repos::encode_path_segment;
 use crate::secrets::SecretStore;
 
+mod branches;
 mod candidates;
 mod conversions;
 mod follows;
 mod linked_prs;
 mod metadata;
 mod mutations;
+mod my_pull_requests;
 mod query;
 mod search;
 mod sync;
 mod types;
 mod types_views;
 mod view_cache;
+pub use branches::{CreateWorkItemBranchInput, WorkItemBranchResult};
 pub(crate) use candidates::*;
 use conversions::*;
 pub use linked_prs::{GetLinkedPullRequestStatusInput, LinkedPullRequestStatus};
@@ -87,11 +90,13 @@ impl WorkItemService {
             .filter(|row| crate::snooze::snooze_is_active(now, &row.snooze_until))
             .map(|row| row.item_key)
             .collect();
-        Ok(cached
+        let mut items: Vec<WorkItemSummary> = cached
             .into_iter()
             .filter(|item| !snoozed.contains(&item.id.to_string()))
             .map(cached_wi_to_summary)
-            .collect())
+            .collect();
+        self.attach_pull_requests(&organization.id, &mut items)?;
+        Ok(items)
     }
 
     pub async fn run_query(&self, input: RunWorkItemQueryInput) -> Result<Vec<WorkItemSummary>> {
