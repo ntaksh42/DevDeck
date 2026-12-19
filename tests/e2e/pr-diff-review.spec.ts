@@ -34,3 +34,51 @@ test('reviews PR files by keyboard: diff, viewed, line comment, back to the grid
   await expect(review).toBeHidden();
   await expect(row).toBeFocused();
 });
+
+test('jumps and filters in the file review by keyboard', async ({ page }) => {
+  await page.goto('/');
+  const row = page.getByRole('grid', { name: 'My review pull requests' }).getByRole('row', { selected: true });
+  await expect(row).toBeVisible();
+  await row.focus();
+  await page.keyboard.press('v');
+  const review = page.getByRole('dialog', { name: /Review files of pull request/ });
+  await expect(review).toBeFocused();
+  const files = review.getByRole('list', { name: 'Changed files' });
+  const current = files.locator('[aria-current="true"]');
+  await expect(current).toContainText('config.ts');
+
+  // Shift+N goes to the next comment thread, here in the next file.
+  await page.keyboard.press('Shift+N');
+  await expect(current).toContainText('dashboard.ts');
+  await expect(review.getByText('This constant should be configurable.')).toBeVisible();
+
+  // / filters the list by path; Enter opens the first match and hands focus back.
+  await page.keyboard.press('/');
+  const filter = review.getByRole('searchbox', { name: 'Filter files by path' });
+  await expect(filter).toBeFocused();
+  await filter.fill('conf');
+  await expect(files.getByRole('button', { name: /dashboard\.ts/ })).toHaveCount(0);
+  await page.keyboard.press('Enter');
+  await expect(current).toContainText('config.ts');
+  await expect(review).toBeFocused();
+  await page.keyboard.press('/');
+  await page.keyboard.press('Escape');
+  await expect(filter).toHaveValue('');
+  await page.keyboard.press('Escape');
+  await expect(review).toBeFocused();
+
+  // Ctrl+P jumps to a file by name.
+  await page.keyboard.press('Control+p');
+  const goTo = page.getByRole('dialog', { name: 'Go to file' });
+  await expect(goTo.getByRole('combobox', { name: 'File name' })).toBeFocused();
+  await page.keyboard.type('dash');
+  await page.keyboard.press('Enter');
+  await expect(goTo).toBeHidden();
+  await expect(current).toContainText('dashboard.ts');
+  await expect(review).toBeFocused();
+
+  // Comment filter hides resolved threads.
+  await review.getByRole('combobox', { name: 'Comment filter' }).selectOption('active');
+  await expect(review.getByText('This constant should be configurable.')).toBeHidden();
+  await expect(review.getByText('Could you add a test for the empty case?')).toBeVisible();
+});

@@ -21,6 +21,7 @@ export function PrDiffFileList({
   commentCount,
   onSelect,
   onToggleViewed,
+  emptyText,
 }: {
   rows: FileTreeRow[];
   selectedPath: string | null;
@@ -29,7 +30,9 @@ export function PrDiffFileList({
   commentCount: (file: PrChangedFile) => number;
   onSelect: (file: PrChangedFile) => void;
   onToggleViewed: (file: PrChangedFile) => void;
+  emptyText?: string;
 }) {
+  if (rows.length === 0 && emptyText) return <p className="px-3 py-2 text-sm text-muted-foreground">{emptyText}</p>;
   return (
     <ul aria-label="Changed files" className="py-1 text-sm">
       {rows.map((row) => {

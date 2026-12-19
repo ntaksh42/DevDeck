@@ -107,7 +107,16 @@ export function PrDiffShortcutBar({ unresolved }: { unresolved: number }) {
         <Kbd>J</Kbd> <Kbd>K</Kbd> File
       </span>
       <span>
-        <Kbd>N</Kbd> <Kbd>P</Kbd> Next / previous change
+        <Kbd>Ctrl+P</Kbd> Go to file
+      </span>
+      <span>
+        <Kbd>/</Kbd> Filter
+      </span>
+      <span>
+        <Kbd>N</Kbd> <Kbd>P</Kbd> Change
+      </span>
+      <span>
+        <Kbd>Shift+N</Kbd> <Kbd>Shift+P</Kbd> Comment
       </span>
       <span>
         <Kbd>↑</Kbd> <Kbd>↓</Kbd> Line
@@ -119,16 +128,16 @@ export function PrDiffShortcutBar({ unresolved }: { unresolved: number }) {
         <Kbd>V</Kbd> Viewed
       </span>
       <span>
-        <Kbd>C</Kbd> Comment on line
+        <Kbd>C</Kbd> New comment
       </span>
       <span>
         <Kbd>W</Kbd> Ignore whitespace
       </span>
       <span>
-        <Kbd>O</Kbd> Open in Azure DevOps
+        <Kbd>O</Kbd> Open in web
       </span>
       <span className="flex-1" />
-      <span>{unresolved} active line comments in this PR</span>
+      <span>{unresolved} active comments</span>
     </footer>
   );
 }

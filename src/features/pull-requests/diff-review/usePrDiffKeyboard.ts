@@ -16,6 +16,10 @@ export type PrDiffKeyboardOptions = {
   openComposer: () => void;
   openInBrowser: () => void;
   toggleWhitespace: () => void;
+  /** Shift+N / Shift+P: the next or previous comment thread, across files. */
+  moveThread: (direction: 1 | -1) => void;
+  focusFilter: () => void;
+  openQuickOpen: () => void;
   close: () => void;
 };
 
@@ -40,6 +44,13 @@ export function usePrDiffKeyboard(options: PrDiffKeyboardOptions) {
       event.preventDefault();
       event.stopPropagation();
       options.close();
+      return;
+    }
+    if ((event.ctrlKey || event.metaKey) && !event.altKey && !event.shiftKey && event.key.toLowerCase() === "p") {
+      // Go to file. Stops the browser's print dialog as well.
+      event.preventDefault();
+      event.stopPropagation();
+      options.openQuickOpen();
       return;
     }
     if (isEditableTarget(event.target) || event.ctrlKey || event.metaKey || event.altKey) return;
@@ -68,16 +79,27 @@ export function usePrDiffKeyboard(options: PrDiffKeyboardOptions) {
         break;
       case "n":
       case "N": {
+        if (event.shiftKey) {
+          options.moveThread(1);
+          break;
+        }
         const target = nextChange(options.starts, cursor, 1);
         if (target != null) options.moveCursor(target);
         break;
       }
       case "p":
       case "P": {
+        if (event.shiftKey) {
+          options.moveThread(-1);
+          break;
+        }
         const target = nextChange(options.starts, cursor, -1);
         if (target != null) options.moveCursor(target);
         break;
       }
+      case "/":
+        options.focusFilter();
+        break;
       case "ArrowDown":
         options.moveCursor(Math.min(options.lineCount - 1, (cursor ?? -1) + 1));
         break;
@@ -104,4 +126,33 @@ export function usePrDiffKeyboard(options: PrDiffKeyboardOptions) {
     // not act on the views hidden underneath.
     event.stopPropagation();
   };
+}
+
+/**
+ * Where Shift+N / Shift+P go: the next thread line in this file after the
+ * cursor, or else the first (last) thread of the next (previous) file that has
+ * one. `fileHasThreads` tells which files qualify, in list order.
+ */
+export function nextThreadTarget(
+  threadLines: number[],
+  cursor: number | null,
+  direction: 1 | -1,
+  files: PrChangedFile[],
+  selectedIndex: number,
+  fileHasThreads: (file: PrChangedFile) => boolean,
+): { line: number } | { file: PrChangedFile; edge: "first" | "last" } | null {
+  const sorted = [...threadLines].sort((a, b) => a - b);
+  const here =
+    direction === 1
+      ? sorted.find((line) => cursor == null || line > cursor)
+      : [...sorted].reverse().find((line) => cursor == null || line < cursor);
+  if (here != null) return { line: here };
+  const count = files.length;
+  for (let step = 1; step <= count; step += 1) {
+    const index = (((selectedIndex + direction * step) % count) + count) % count;
+    const file = files[index];
+    if (index === selectedIndex) break;
+    if (fileHasThreads(file)) return { file, edge: direction === 1 ? "first" : "last" };
+  }
+  return null;
 }

@@ -1,6 +1,12 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { ArrowLeft, ExternalLink } from "lucide-react";
-import { commandErrorMessage, prLocator, type PrChangedFile, type ReviewPullRequestSummary } from "@/lib/azdoCommands";
+import {
+  commandErrorMessage,
+  prLocator,
+  type PrChangedFile,
+  type PrThread,
+  type ReviewPullRequestSummary,
+} from "@/lib/azdoCommands";
 import { openExternalUrl } from "@/lib/openExternal";
 import { ErrorState, LoadingState } from "@/components/StateDisplay";
 import { usePrReviewActions } from "../usePrReviewActions";
@@ -12,7 +18,10 @@ import { usePrDiffData } from "./usePrDiffData";
 import { PrDiffFileList } from "./PrDiffFileList";
 import { PrDiffFileView, placeThreads } from "./PrDiffFileView";
 import { usePrDiffThreadRenderer } from "./PrDiffThread";
-import { usePrDiffKeyboard } from "./usePrDiffKeyboard";
+import { nextThreadTarget, usePrDiffKeyboard } from "./usePrDiffKeyboard";
+import { EMPTY_FILE_FILTER, filterFiles, isThreadShown, type FileFilter } from "./fileFilter";
+import { CommentFilterSelect, PrDiffFilterBar } from "./PrDiffFilterBar";
+import { PrDiffQuickOpen } from "./PrDiffQuickOpen";
 import { PrDiffShortcutBar, PrDiffVoteSelect, ToggleButton, UnavailableNotice } from "./PrDiffChrome";
 
 /** Azure DevOps' own view of one file in the PR. */
@@ -45,12 +54,17 @@ export function PrDiffReview({
   const [cursor, setCursor] = useState<number | null>(null);
   const [composerLine, setComposerLine] = useState<number | null>(null);
   const [expandedGaps, setExpandedGaps] = useState<ReadonlySet<number>>(new Set());
+  const [fileFilter, setFileFilter] = useState<FileFilter>(EMPTY_FILE_FILTER);
+  const [quickOpen, setQuickOpen] = useState(false);
+  // Set by Shift+N / Shift+P when the next thread is in another file.
+  const [pendingThread, setPendingThread] = useState<{ path: string; edge: "first" | "last" } | null>(null);
+  const filterInputRef = useRef<HTMLInputElement>(null);
 
   const actions = usePrReviewActions(pr);
   const { renderThread, mentionSearch, imageTarget } = usePrDiffThreadRenderer(pr, actions);
 
   // The file list comes first; the diff query needs to know which file is open.
-  const [selectedFile, nextFile, allFiles, tree] = useFileSelection(pr, selectedPath, sinceOnly);
+  const [selectedFile, nextFile, allFiles, tree, listedCount] = useFileSelection(pr, selectedPath, sinceOnly, fileFilter);
   const { changesQuery, reviewQuery, diffQuery, sincePaths, hasPreviousReview } = usePrDiffData(
     pr,
     selectedFile,
@@ -67,9 +81,10 @@ export function PrDiffReview({
   const threads = reviewQuery.data?.threads ?? [];
   const activeThreadCount = (path: string) =>
     threads.filter((thread) => thread.filePath === path && !thread.isResolved && thread.comments.some((c) => !c.isSystem)).length;
+  const shownThread = (thread: PrThread) => isThreadShown(thread, fileFilter.comments);
   const fileThreads = useMemo(
-    () => threads.filter((thread) => thread.filePath === selectedFile?.path && thread.comments.some((c) => !c.isSystem)),
-    [threads, selectedFile?.path],
+    () => threads.filter((thread) => thread.filePath === selectedFile?.path && isThreadShown(thread, fileFilter.comments)),
+    [threads, selectedFile?.path, fileFilter.comments],
   );
   const placed = useMemo(() => placeThreads(lines, fileThreads), [lines, fileThreads]);
   const segments = useMemo(() => {
@@ -89,6 +104,13 @@ export function PrDiffReview({
   useEffect(() => {
     setCursor(starts[0] ?? (lines.length > 0 ? 0 : null));
   }, [starts, lines.length]);
+  useEffect(() => {
+    if (!pendingThread || !diff || pendingThread.path !== selectedFile?.path) return;
+    const threadLines = [...placed.byLine.keys()].sort((a, b) => a - b);
+    const line = pendingThread.edge === "first" ? threadLines[0] : threadLines[threadLines.length - 1];
+    if (line != null) setCursor(line);
+    setPendingThread(null);
+  }, [pendingThread, diff, placed, selectedFile?.path]);
   useEffect(() => {
     if (cursor == null) return;
     diffScrollRef.current
@@ -122,6 +144,26 @@ export function PrDiffReview({
     setCursor(index);
   }
 
+  function moveThread(direction: 1 | -1) {
+    const index = selectedFile ? files.findIndex((file) => file.path === selectedFile.path) : -1;
+    const target = nextThreadTarget([...placed.byLine.keys()], cursor, direction, files, index, (file) =>
+      threads.some(
+        (thread) =>
+          thread.filePath === file.path && (thread.rightLine != null || thread.leftLine != null) && shownThread(thread),
+      ),
+    );
+    if (!target) return;
+    if ("line" in target) moveCursor(target.line);
+    else {
+      setPendingThread({ path: target.file.path, edge: target.edge });
+      setSelectedPath(target.file.path);
+    }
+  }
+
+  function backToReview() {
+    window.setTimeout(() => rootRef.current?.focus(), 0);
+  }
+
   function closeComposer() {
     setComposerLine(null);
     window.setTimeout(() => rootRef.current?.focus(), 0);
@@ -145,6 +187,12 @@ export function PrDiffReview({
       if (url) void openExternalUrl(url);
     },
     toggleWhitespace: () => setIgnoreWhitespace((value) => !value),
+    moveThread,
+    focusFilter: () => {
+      filterInputRef.current?.focus();
+      filterInputRef.current?.select();
+    },
+    openQuickOpen: () => setQuickOpen(true),
     close: onClose,
   });
 
@@ -254,6 +302,7 @@ export function PrDiffReview({
             Since your last review · {sincePaths.size} {sincePaths.size === 1 ? "file" : "files"}
           </ToggleButton>
         ) : null}
+        <CommentFilterSelect value={fileFilter.comments} onChange={(comments) => setFileFilter({ ...fileFilter, comments })} />
         <label className="flex items-center gap-1.5" title="Ignores whitespace at the start and end of lines (W)">
           <input type="checkbox" checked={ignoreWhitespace} onChange={(event) => setIgnoreWhitespace(event.target.checked)} />
           Ignore whitespace
@@ -273,6 +322,18 @@ export function PrDiffReview({
       </div>
       <div className="flex min-h-0 flex-1 gap-2 p-2">
         <section aria-label="Changed files" className="flex w-72 shrink-0 flex-col overflow-hidden rounded-lg border border-border bg-card shadow-pane">
+          <PrDiffFilterBar
+            filter={fileFilter}
+            onChange={setFileFilter}
+            inputRef={filterInputRef}
+            shown={listedCount}
+            total={allFiles.length}
+            onSubmit={() => {
+              selectFile(files[0]);
+              backToReview();
+            }}
+            onLeave={backToReview}
+          />
           <div className="min-h-0 flex-1 overflow-auto">
             <PrDiffFileList
               rows={tree}
@@ -280,6 +341,7 @@ export function PrDiffReview({
               isViewed={(file) => isViewed(marks, file.path, targetCommit)}
               isNew={(file) => sincePaths.has(file.path)}
               commentCount={(file) => activeThreadCount(file.path)}
+              emptyText={allFiles.length > 0 ? "No files match the filter." : undefined}
               onSelect={selectFile}
               onToggleViewed={toggleViewed}
             />
@@ -328,19 +390,34 @@ export function PrDiffReview({
         </section>
       </div>
       <PrDiffShortcutBar unresolved={threads.filter((thread) => !thread.isResolved && thread.filePath).length} />
+      {quickOpen ? (
+        <PrDiffQuickOpen
+          files={orderedFiles(buildFileTree(allFiles))}
+          onPick={(file) => {
+            setSelectedPath(file.path);
+            setQuickOpen(false);
+            backToReview();
+          }}
+          onClose={() => {
+            setQuickOpen(false);
+            backToReview();
+          }}
+        />
+      ) : null}
     </div>
   );
 }
 
-/** The files to list (all, or only those changed since the last review) and which one is open. */
-function useFileSelection(pr: ReviewPullRequestSummary, selectedPath: string | null, sinceOnly: boolean) {
-  const { changesQuery, sincePaths } = usePrDiffData(pr, null, null);
+/** The files to list (after the since-last-review and file filters) and which one is open. */
+function useFileSelection(pr: ReviewPullRequestSummary, selectedPath: string | null, sinceOnly: boolean, filter: FileFilter) {
+  const { changesQuery, reviewQuery, sincePaths } = usePrDiffData(pr, null, null);
   const allFiles = changesQuery.data?.files ?? [];
-  const listed = sinceOnly && sincePaths.size > 0 ? allFiles.filter((file) => sincePaths.has(file.path)) : allFiles;
+  const since = sinceOnly && sincePaths.size > 0 ? allFiles.filter((file) => sincePaths.has(file.path)) : allFiles;
+  const listed = filterFiles(since, filter, reviewQuery.data?.threads ?? []);
   const tree = buildFileTree(listed);
   const ordered = orderedFiles(tree);
   const index = ordered.findIndex((file) => file.path === selectedPath);
   const selected = index >= 0 ? ordered[index] : (allFiles.find((file) => file.path === selectedPath) ?? null);
   const next = index >= 0 ? (ordered[index + 1] ?? null) : null;
-  return [selected, next, allFiles, tree] as const;
+  return [selected, next, allFiles, tree, listed.length] as const;
 }
