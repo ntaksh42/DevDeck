@@ -155,7 +155,7 @@ export function HelpDialog({ onClose, section: targetSection }: { onClose: () =>
           <div className={row}><span>Comment on line(s) · comment on file</span><kbd className={kbd}>C · Shift+C</kbd></div>
           <div className={row}><span>Viewed (file or focused folder) · open in Azure DevOps</span><kbd className={kbd}>V · O</kbd></div>
           <div className={row}><span>Split view · full file · whitespace</span><kbd className={kbd}>S · F · W</kbd></div>
-          <div className={row}><span>Hide file list (resize: drag or ← / → on the bar)</span><kbd className={kbd}>{"\\"}</kbd></div>
+          <div className={row}><span>Toggle file list (resize: drag or ← / → on the bar)</span><kbd className={kbd}>Ctrl+B / {"\\"}</kbd></div>
         </div>
         <div className={group}>
           <p {...sectionProps("pr-search")}>PR Search / WI Search</p>

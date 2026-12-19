@@ -71,6 +71,13 @@ export function usePrDiffKeyboard(options: PrDiffKeyboardOptions) {
         return;
       }
     }
+    if (event.ctrlKey && !event.metaKey && !event.altKey && !event.shiftKey &&
+        event.key.toLowerCase() === "b" && !isEditableTarget(event.target)) {
+      event.preventDefault();
+      event.stopPropagation();
+      if (!event.repeat) options.toggleFileList();
+      return;
+    }
     if (isEditableTarget(event.target) || event.ctrlKey || event.metaKey || event.altKey) return;
 
     const { files, selectedFile, cursor } = options;
