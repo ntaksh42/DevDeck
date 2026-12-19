@@ -137,7 +137,7 @@ export function PrDiffShortcutBar({ unresolved }: { unresolved: number }) {
         <Kbd>O</Kbd> Open in web
       </span>
       <span className="flex-1" />
-      <span>{unresolved} active comments</span>
+      <span>{unresolved} active {unresolved === 1 ? "comment" : "comments"}</span>
     </footer>
   );
 }
