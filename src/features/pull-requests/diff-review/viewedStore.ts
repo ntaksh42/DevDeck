@@ -9,6 +9,10 @@
  * changes the file brings it back as unviewed (as the web UI does).
  */
 
+import { useState } from "react";
+import type { PrChangedFile } from "@/lib/azdoCommands";
+import { nextUnviewedFile } from "./usePrDiffKeyboard";
+
 const PREFIX = "prDiffViewed:";
 /** Older PRs are dropped once more than this many are remembered. */
 const MAX_PRS = 200;
@@ -80,4 +84,28 @@ export function withViewed(
   if (viewed) next[path] = targetCommitId ?? "";
   else delete next[path];
   return next;
+}
+
+export function useViewedMarks(
+  pr: PrViewedKey,
+  allFiles: PrChangedFile[],
+  files: PrChangedFile[],
+  targetCommit: string | null,
+  onSelect: (file: PrChangedFile | undefined) => void,
+) {
+  const [marks, setMarks] = useState(() => loadViewedMarks(pr));
+  const checkViewed = (file: PrChangedFile) => isViewed(marks, file.path, targetCommit);
+  const viewedCount = allFiles.filter(checkViewed).length;
+  const toggleViewed = (file: PrChangedFile) => {
+    const next = withViewed(marks, file.path, targetCommit, !checkViewed(file));
+    setMarks(next);
+    saveViewedMarks(pr, next);
+  };
+  const markViewedAndNext = (file: PrChangedFile) => {
+    const next = withViewed(marks, file.path, targetCommit, true);
+    setMarks(next);
+    saveViewedMarks(pr, next);
+    onSelect(nextUnviewedFile(files, file, (f) => isViewed(next, f.path, targetCommit)));
+  };
+  return { checkViewed, viewedCount, toggleViewed, markViewedAndNext };
 }

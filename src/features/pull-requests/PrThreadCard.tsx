@@ -89,6 +89,8 @@ export function PrThreadCard({
   baseUrl,
   organizationId,
   codeContext,
+  replyRequest,
+  onReturnFocus,
 }: {
   thread: PrThread;
   busy: boolean;
@@ -111,17 +113,28 @@ export function PrThreadCard({
     repositoryId: string;
     pullRequestId: number;
   };
+  /** Incrementing signal that expands this thread and focuses its reply box. */
+  replyRequest?: number;
+  /** Called instead of `focusPrimaryPreview` when inside a modal diff review. */
+  onReturnFocus?: () => void;
 }) {
   const mentionDisplayNames = useMentionIdentityNames(
     organizationId,
     thread.comments.map((comment) => comment.content),
   );
+  const restoreFocus = onReturnFocus ?? focusPrimaryPreview;
   const [replying, setReplying] = useState(false);
   const [editingId, setEditingId] = useState<number | null>(null);
   const [collapsed, setCollapsed] = useState(thread.isResolved);
   useEffect(() => {
     setCollapsed(thread.isResolved);
   }, [thread.isResolved]);
+  useEffect(() => {
+    if (replyRequest) {
+      setCollapsed(false);
+      setReplying(true);
+    }
+  }, [replyRequest]);
   const { confirm, dialogProps } = useConfirm();
   const resolved = thread.isResolved;
   const visibleComments = thread.comments.filter((comment) => !comment.isSystem);
@@ -323,11 +336,11 @@ export function PrThreadCard({
                       onSubmit={(content) => onEditComment(comment.id, content)}
                       onCancel={() => {
                         setEditingId(null);
-                        focusPrimaryPreview();
+                        restoreFocus();
                       }}
                       onSubmitted={() => {
                         setEditingId(null);
-                        focusPrimaryPreview();
+                        restoreFocus();
                       }}
                     />
                   </div>
@@ -361,11 +374,11 @@ export function PrThreadCard({
                 onSubmit={onReply}
                 onCancel={() => {
                   setReplying(false);
-                  focusPrimaryPreview();
+                  restoreFocus();
                 }}
                 onSubmitted={() => {
                   setReplying(false);
-                  focusPrimaryPreview();
+                  restoreFocus();
                 }}
               />
             ) : (
@@ -378,13 +391,14 @@ export function PrThreadCard({
                     aria-label="Reply"
                     className={`flex h-7 min-w-0 flex-1 items-center rounded border px-2 text-left text-xs text-muted-foreground hover:border-ring focus:outline-none focus:ring-2 focus:ring-ring ${showFilePath ? "border-input bg-field" : "border-border bg-muted/50 hover:bg-field"}`}
                   >
-                    <span className="truncate">Reply to thread…</span><kbd aria-hidden="true" className="ml-auto pl-2 font-mono text-2xs">Shift+M</kbd>
+                    <span className="truncate">Reply to thread…</span><kbd aria-hidden="true" className="ml-auto pl-2 font-mono text-2xs">{showFilePath ? "Shift+M" : "R"}</kbd>
                   </button>
                 ) : null}
                 <button
                   type="button"
                   disabled={busy}
                   onClick={onToggleStatus}
+                  title={showFilePath ? undefined : `${resolved ? "Reactivate" : "Resolve"} thread (Shift+R)`}
                   className={`inline-flex h-7 shrink-0 items-center gap-1 rounded border px-2 text-xs font-medium focus:outline-none focus:ring-2 focus:ring-ring disabled:opacity-50 ${resolved
                     ? "border-border bg-field text-muted-foreground hover:text-foreground"
                     : showFilePath

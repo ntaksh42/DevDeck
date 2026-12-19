@@ -18,23 +18,30 @@ import { PrCallers } from "./PrCallers";
 import { symbols } from "./callers";
 import { PrDiffOverview } from "./PrDiffOverview";
 import { useDiffModel } from "./useDiffModel";
-import { useDiffPosition } from "./useDiffPosition";
-import { buildFileTree, changeLetter, orderedFiles } from "./fileTree";
-import { isViewed, loadViewedMarks, saveViewedMarks, withViewed } from "./viewedStore";
+import {
+  buildDiffSteppers,
+  useDiffPosition,
+  usePendingDiffJump,
+  type DiffScrollAlign,
+  type PendingDiffJump,
+} from "./useDiffPosition";
+import { buildFileTree, changeLetter, orderedFiles, useCollapsedFolders } from "./fileTree";
+import { useViewedMarks } from "./viewedStore";
 import { useFileSelection, usePrDiffData } from "./usePrDiffData";
-import { PrDiffFileList } from "./PrDiffFileList";
+import { PrDiffFileSidebar } from "./PrDiffFileList";
 import { PrDiffFileView, placeThreads } from "./PrDiffFileView";
-import { usePrDiffThreadRenderer } from "./PrDiffThread";
-import { nextChangeTarget, nextThreadTarget, usePrDiffKeyboard } from "./usePrDiffKeyboard";
+import { pickLineThread, usePrDiffThreadRenderer } from "./PrDiffThread";
+import { usePrDiffKeyboard } from "./usePrDiffKeyboard";
 import { EMPTY_FILE_FILTER, isThreadShown, type FileFilter } from "./fileFilter";
-import { PrDiffFilterBar } from "./PrDiffFilterBar";
 import { PrDiffQuickOpen } from "./PrDiffQuickOpen";
 import { PrDiffHeader, PrDiffShortcutBar, UnavailableNotice } from "./PrDiffChrome";
 import { PrDiffFileHeader, PrDiffToolbar } from "./PrDiffToolbar";
-import { PaneSplitter } from "./PaneSplitter";
 import { clampFileListWidth, maxFileListWidth, useReviewPrefs, useWindowWidth } from "./reviewPrefs";
 import { PrDiffRangeSelect, diffRangeKey, type DiffRange } from "./PrDiffRangeSelect";
 import { PrDiffSearchBar, usePrDiffSearch } from "./PrDiffSearchBar";
+import { PrDiffGlobalSearch } from "./PrDiffGlobalSearch";
+import { nearestExpandedGapToFold, nearestGapToExpand, stepGapExpansion } from "./PrDiffGapBar";
+import { PrDiffStickyScope } from "./PrDiffStickyScope";
 import { isImageFilePath, PrDiffImageView } from "./PrDiffImageView";
 import { PrDiffLineComposer, type ComposerTarget } from "./PrDiffLineComposer";
 import { readCodeSelection, threadHighlightRanges, type CodeTextSelection } from "./diffTextSelection";
@@ -69,11 +76,9 @@ export function PrDiffReview({
   const { ignoreWhitespace, fullFile } = prefs;
   const listMax = maxFileListWidth(useWindowWidth());
   const listWidth = clampFileListWidth(prefs.fileListWidth, listMax);
-  const [marks, setMarks] = useState(() => loadViewedMarks(pr));
   const [selectionAnchor, setSelectionAnchor] = useState<number | null>(null);
   const [textSelection, setTextSelection] = useState<CodeTextSelection | null>(null);
   const [composerTarget, setComposerTarget] = useState<ComposerTarget | null>(null);
-  const [collapsedFolders, setCollapsedFolders] = useState<ReadonlySet<string>>(new Set());
   const [listFilter, setListFilter] = useState<FileFilter>(EMPTY_FILE_FILTER);
   const fileFilter = useMemo(() => ({ ...listFilter, comments: prefs.comments }), [listFilter, prefs.comments]);
   const setFileFilter = (next: FileFilter) => {
@@ -81,14 +86,18 @@ export function PrDiffReview({
     if (next.comments !== prefs.comments) setPref("comments", next.comments);
   };
   const [caller, setCaller] = useState<string | null>(null);
+  const [globalSearchSeq, setGlobalSearchSeq] = useState(0);
   const [quickOpen, setQuickOpen] = useState(false);
-  const [pendingJump, setPendingJump] = useState<{ kind: "thread" | "change"; path: string; edge: "first" | "last" } | null>(null);
+  const [pendingJump, setPendingJump] = useState<PendingDiffJump | null>(null);
   const filterInputRef = useRef<HTMLInputElement>(null);
+  const backToReview = () => window.setTimeout(() => rootRef.current?.focus(), 0);
 
   const actions = usePrReviewActions(pr);
-  const { renderThread, mentionSearch, imageTarget } = usePrDiffThreadRenderer(pr, actions);
+  const { renderThread, mentionSearch, imageTarget, requestReply, toggleThreadStatus } =
+    usePrDiffThreadRenderer(pr, actions, backToReview);
 
   const [selectedFile, nextFile, allFiles, tree, listedCount] = useFileSelection(pr, selectedPath, sinceOnly, fileFilter, range);
+  const { collapsedFolders, toggleFolder } = useCollapsedFolders(selectedFile?.path);
   const { changesQuery, iterationsQuery, commitsQuery, reviewQuery, diffQuery, fileStats, sincePaths, hasPreviousReview } =
     usePrDiffData(pr, selectedFile, nextFile, range, ignoreWhitespace);
   const changes = changesQuery.data;
@@ -117,7 +126,7 @@ export function PrDiffReview({
   const positionKey = diff ? JSON.stringify([
     diffRangeKey(range), changes?.baseCommitId, targetCommit, diff.filePath, ignoreWhitespace,
   ]) : null;
-  const { cursor, setCursor, expandedGaps, setExpandedGaps } = useDiffPosition(
+  const { cursor, jumpSeq, setCursor, expandedGaps, setExpandedGaps } = useDiffPosition(
     positionKey, starts[0] ?? (lines.length ? 0 : null), diffScrollRef,
   );
   const current = Math.max(1, starts.filter((start) => start <= (cursor ?? -1)).length);
@@ -138,66 +147,40 @@ export function PrDiffReview({
     setSelectionAnchor(null);
     setTextSelection(null);
   }, [selectedFile?.path, ignoreWhitespace, range]);
-  useEffect(() => {
-    if (pendingJump && pendingJump.path === selectedFile?.path) {
-      if (!diff) return;
-      const list = pendingJump.kind === "thread" ? [...placed.byLine.keys()].sort((a, b) => a - b) : starts;
-      const line = pendingJump.edge === "first" ? list[0] : list[list.length - 1];
-      if (line != null && line === cursor) {
-        diffScrollRef.current?.querySelector<HTMLElement>(`[data-diff-line="${line}"]`)?.scrollIntoView?.({ block: "nearest" });
-      }
-      setCursor(line ?? (lines.length > 0 ? 0 : null));
-      setSelectionAnchor(null);
-      setPendingJump(null);
-    }
-  }, [starts, lines.length, pendingJump, diff, placed, selectedFile?.path, cursor, setCursor]);
+  usePendingDiffJump({
+    pendingJump,
+    setPendingJump,
+    selectedPath: selectedFile?.path ?? null,
+    ready: Boolean(diff),
+    lines,
+    segments,
+    starts,
+    threadLines: [...placed.byLine.keys()],
+    setCursor,
+    setExpandedGaps,
+    onClearSelection: () => setSelectionAnchor(null),
+  });
   useEffect(() => {
     rootRef.current?.focus();
   }, []);
   const files = orderedFiles(tree);
-  useEffect(() => {
-    if (files.length > 0 && (!selectedPath || !allFiles.some((f) => f.path === selectedPath))) {
-      setSelectedPath(files[0].path);
-    }
-  }, [files, selectedPath, allFiles]);
 
-  const viewedCount = allFiles.filter((file) => isViewed(marks, file.path, targetCommit)).length;
+  const selectFile = (file: PrChangedFile | undefined) => { if (file) setSelectedPath(file.path); };
+  const { checkViewed, viewedCount, toggleViewed, markViewedAndNext } =
+    useViewedMarks(pr, allFiles, files, targetCommit, selectFile);
 
-  function toggleViewed(file: PrChangedFile) {
-    const next = withViewed(marks, file.path, targetCommit, !isViewed(marks, file.path, targetCommit));
-    setMarks(next);
-    saveViewedMarks(pr, next);
-  }
-
-  function selectFile(file: PrChangedFile | undefined) {
-    if (file) setSelectedPath(file.path);
-  }
-
-  function toggleFolder(folderPath: string) {
-    setCollapsedFolders((current) => {
-      const next = new Set(current);
-      if (next.has(folderPath)) next.delete(folderPath);
-      else next.add(folderPath);
-      return next;
-    });
-  }
-
-  function moveCursor(index: number, keepAnchor = false) {
+  function moveCursor(index: number, options?: { keepAnchor?: boolean; align?: DiffScrollAlign }) {
     if (index < 0 || index >= lines.length) return;
     const gap = segments.find((segment) => segment.kind === "gap" && segment.rows.includes(lines[index]));
-    if (gap?.kind === "gap") setExpandedGaps((current) => new Set(current).add(gap.id));
-    if (!keepAnchor) setSelectionAnchor(null);
-    setCursor(index);
+    if (gap?.kind === "gap") setExpandedGaps((prev) => stepGapExpansion(prev, gap.id, gap.rows.length, "all"));
+    if (!options?.keepAnchor) setSelectionAnchor(null);
+    setCursor(index, options?.align ?? "nearest");
   }
 
   function extendSelection(index: number) {
     if (index < 0 || index >= lines.length) return;
     if (selectionAnchor == null) setSelectionAnchor(cursor ?? index);
-    moveCursor(index, true);
-  }
-
-  function backToReview() {
-    window.setTimeout(() => rootRef.current?.focus(), 0);
+    moveCursor(index, { keepAnchor: true });
   }
 
   function closeComposer() {
@@ -207,42 +190,31 @@ export function PrDiffReview({
     backToReview();
   }
 
-  const search = usePrDiffSearch(lines, selectedFile?.path ?? null, (idx) => moveCursor(idx), backToReview);
+  const search = usePrDiffSearch(lines, selectedFile?.path ?? null, (idx) => moveCursor(idx, { align: "center" }), backToReview);
+  const { moveChange, moveThread } = buildDiffSteppers({
+    files,
+    selectedFile,
+    starts,
+    cursor,
+    placedThreadLines: [...placed.byLine.keys()],
+    threads,
+    shownThread,
+    onJumpInFile: (lineIndex) => moveCursor(lineIndex, { align: "center" }),
+    onJumpOtherFile: (jump) => {
+      setPendingJump(jump);
+      setSelectedPath(jump.path);
+    },
+  });
 
-  function moveChange(direction: 1 | -1) {
-    const index = selectedFile ? files.findIndex((file) => file.path === selectedFile.path) : -1;
-    const target = nextChangeTarget(starts, cursor, direction, files, index);
-    if (!target) return;
-    if ("line" in target) moveCursor(target.line);
-    else {
-      setPendingJump({ kind: "change", path: target.file.path, edge: target.edge });
-      setSelectedPath(target.file.path);
-    }
-  }
-
-  function moveThread(direction: 1 | -1) {
-    const index = selectedFile ? files.findIndex((file) => file.path === selectedFile.path) : -1;
-    const target = nextThreadTarget([...placed.byLine.keys()], cursor, direction, files, index, (file) =>
-      threads.some(
-        (thread) =>
-          thread.filePath === file.path && (thread.rightLine != null || thread.leftLine != null) && shownThread(thread),
-      ),
-    );
-    if (!target) return;
-    if ("line" in target) moveCursor(target.line);
-    else {
-      setPendingJump({ kind: "thread", path: target.file.path, edge: target.edge });
-      setSelectedPath(target.file.path);
-    }
-  }
-
+  const cursorThread = cursor != null ? pickLineThread(placed.byLine.get(cursor)) : null;
   const names = [...new Set(symbols(lines[cursor ?? -1]?.text ?? "").map(m => m[0]))];
   const onKeyDown = usePrDiffKeyboard({
     files,
     selectedFile,
-    isViewed: (file) => isViewed(marks, file.path, targetCommit),
+    isViewed: checkViewed,
     selectFile,
     toggleViewed,
+    markViewedAndNext,
     cursor,
     lineCount: lines.length,
     starts,
@@ -255,7 +227,22 @@ export function PrDiffReview({
     openFileComposer: () => {
       if (selectedFile) setComposerTarget({ kind: "file" });
     },
+    replyToThread: () => {
+      if (cursorThread) requestReply(cursorThread);
+    },
+    toggleResolveThread: () => {
+      if (cursorThread) toggleThreadStatus(cursorThread);
+    },
+    expandGapNearCursor: () => {
+      const target = nearestGapToExpand(lines, segments, expandedGaps, cursor);
+      if (target) setExpandedGaps((prev) => stepGapExpansion(prev, target.id, target.totalRows, target.action));
+    },
+    collapseGaps: () => {
+      const id = nearestExpandedGapToFold(lines, segments, expandedGaps, cursor);
+      if (id != null) setExpandedGaps((prev) => stepGapExpansion(prev, id, 0, "fold"));
+    },
     openSearch: search.openBar,
+    openGlobalSearch: () => setGlobalSearchSeq((seq) => seq + 1),
     openInBrowser: () => {
       const url = selectedFile ? fileWebUrl(pr.webUrl, selectedFile.path) : null;
       if (url) void openExternalUrl(url);
@@ -274,7 +261,11 @@ export function PrDiffReview({
       }, 0);
     },
     openQuickOpen: () => setQuickOpen(true),
-    close: caller ? () => { setCaller(null); backToReview(); } : onClose,
+    close: caller
+      ? () => { setCaller(null); backToReview(); }
+      : globalSearchSeq > 0
+        ? () => { setGlobalSearchSeq(0); backToReview(); }
+        : onClose,
   });
 
   const composerElement =
@@ -331,8 +322,9 @@ export function PrDiffReview({
           lines={lines}
           segments={segments}
           expandedGaps={expandedGaps}
-          onExpandGap={(id) => setExpandedGaps((current) => new Set(current).add(id))}
+          onGapAction={(id, totalRows, action) => setExpandedGaps((prev) => stepGapExpansion(prev, id, totalRows, action))}
           cursor={cursor}
+          jumpSeq={jumpSeq}
           selectionRange={selectionRange}
           searchMatches={search.matchSet}
           activeSearchLine={search.activeLine}
@@ -394,52 +386,36 @@ export function PrDiffReview({
         actionError={actions.actionError ?? null}
       />
       <div className="flex min-h-0 flex-1 p-2">
-        <section
-          aria-label="Changed files"
-          style={{ width: listWidth }}
-          className={`${prefs.fileListHidden ? "hidden" : "flex"} shrink-0 flex-col overflow-hidden rounded-lg border border-border bg-card shadow-pane`}
-        >
-          <PrDiffFilterBar
-            filter={fileFilter}
-            onChange={setFileFilter}
-            inputRef={filterInputRef}
-            shown={listedCount}
-            total={allFiles.length}
-            onSubmit={() => {
-              selectFile(files[0]);
-              backToReview();
-            }}
-            onLeave={backToReview}
-            compact={listWidth < 280}
-          />
-          <div className="min-h-0 flex-1 overflow-auto">
-            <PrDiffFileList
-              rows={tree}
-              selectedPath={selectedFile?.path ?? null}
-              isViewed={(file) => isViewed(marks, file.path, targetCommit)}
-              isNew={(file) => sincePaths.has(file.path)}
-              commentCount={(file) => activeThreadCount(file.path)}
-              fileStats={fileStats}
-              collapsedFolders={collapsedFolders}
-              onToggleFolder={toggleFolder}
-              emptyText={allFiles.length > 0 ? "No files match the filter." : undefined}
-              onSelect={selectFile}
-              onToggleViewed={toggleViewed}
-            />
-          </div>
-          {hasPreviousReview ? (
-            <p className="border-t border-border px-2.5 py-1.5 text-2xs text-muted-foreground">New = changed since your last review</p>
-          ) : null}
-        </section>
-        {prefs.fileListHidden ? null : (
-          <PaneSplitter width={listWidth} max={listMax} onResize={(width) => setPref("fileListWidth", width)} />
-        )}
+        <PrDiffFileSidebar
+          hidden={prefs.fileListHidden}
+          width={listWidth}
+          maxWidth={listMax}
+          onResize={(width) => setPref("fileListWidth", width)}
+          fileFilter={fileFilter}
+          onFilterChange={setFileFilter}
+          filterInputRef={filterInputRef}
+          listedCount={listedCount}
+          totalCount={allFiles.length}
+          onFilterSubmit={() => { selectFile(files[0]); backToReview(); }}
+          onFilterLeave={backToReview}
+          hasPreviousReview={hasPreviousReview}
+          tree={tree}
+          selectedPath={selectedFile?.path ?? null}
+          isViewed={checkViewed}
+          isNew={(file) => sincePaths.has(file.path)}
+          commentCount={(file) => activeThreadCount(file.path)}
+          fileStats={fileStats}
+          collapsedFolders={collapsedFolders}
+          onToggleFolder={toggleFolder}
+          onSelect={selectFile}
+          onToggleViewed={toggleViewed}
+        />
         <section aria-label="Diff" className="flex min-w-0 flex-1 flex-col overflow-hidden rounded-lg border border-border bg-card shadow-pane">
           {selectedFile ? (
             <PrDiffFileHeader
               file={selectedFile}
               stats={diff && !unavailable ? stats : null}
-              viewed={isViewed(marks, selectedFile.path, targetCommit)}
+              viewed={checkViewed(selectedFile)}
               onToggleViewed={() => toggleViewed(selectedFile)}
               fileUrl={fileUrl}
               listHidden={prefs.fileListHidden}
@@ -449,6 +425,7 @@ export function PrDiffReview({
               onCommentFile={() => setComposerTarget({ kind: "file" })}
               onCommentSelection={textSelection ? () => setComposerTarget({ kind: "lines", ...textSelection }) : undefined}
               onOpenSearch={search.openBar}
+              onOpenGlobalSearch={() => setGlobalSearchSeq((seq) => seq + 1)}
             />
           ) : null}
           {search.open ? (
@@ -460,14 +437,41 @@ export function PrDiffReview({
             />
           ) : null}
           <div className="flex min-h-0 flex-1">
-            <div ref={diffScrollRef} onMouseUp={() => setTextSelection(readCodeSelection(diffScrollRef.current))} className="min-h-0 min-w-0 flex-1 overflow-auto">
-              {body}
+            <div className="relative flex min-h-0 min-w-0 flex-1">
+              {diff && !unavailable ? (
+                <PrDiffStickyScope
+                  lines={lines}
+                  language={language}
+                  scrollContainerRef={diffScrollRef}
+                  onJump={(idx) => moveCursor(idx, { align: "center" })}
+                />
+              ) : null}
+              <div ref={diffScrollRef} onMouseUp={() => setTextSelection(readCodeSelection(diffScrollRef.current))} className="min-h-0 min-w-0 flex-1 overflow-auto">
+                {body}
+              </div>
             </div>
             {diff && !unavailable ? (
-              <PrDiffOverview lines={lines} moves={coloring.moves} threadLines={[...placed.byLine.keys()]} cursor={cursor} onJump={(idx) => moveCursor(idx)} />
+              <PrDiffOverview lines={lines} moves={coloring.moves} threadLines={[...placed.byLine.keys()]} cursor={cursor} onJump={(idx) => moveCursor(idx, { align: "center" })} />
             ) : null}
           </div>
         </section>
+        {globalSearchSeq > 0 ? (
+          <PrDiffGlobalSearch
+            pr={pr}
+            changes={changes}
+            files={files}
+            ignoreWhitespace={ignoreWhitespace}
+            focusSeq={globalSearchSeq}
+            onJump={(path, lineIndex) => {
+              if (selectedFile?.path === path) moveCursor(lineIndex, { align: "center" });
+              else {
+                setPendingJump({ kind: "line", path, line: lineIndex });
+                setSelectedPath(path);
+              }
+            }}
+            onClose={() => { setGlobalSearchSeq(0); backToReview(); }}
+          />
+        ) : null}
         {caller && <PrCallers key={caller} pr={pr} name={caller} names={names} onChange={setCaller} close={() => { setCaller(null); backToReview(); }} />}
       </div>
       <PrDiffShortcutBar unresolved={threads.filter((thread) => !thread.isResolved && thread.filePath).length} />

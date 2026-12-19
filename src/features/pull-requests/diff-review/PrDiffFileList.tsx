@@ -1,6 +1,10 @@
+import { useEffect, useRef, type RefObject } from "react";
 import { Check, ChevronDown, ChevronRight, Folder, MessageSquare } from "lucide-react";
 import type { PrChangedFile } from "@/lib/azdoCommands";
+import type { FileFilter } from "./fileFilter";
 import { changeLetter, type FileTreeRow } from "./fileTree";
+import { PaneSplitter } from "./PaneSplitter";
+import { PrDiffFilterBar } from "./PrDiffFilterBar";
 import { TailTruncate } from "./PrDiffToolbar";
 import type { FileDiffStat } from "./usePrDiffData";
 
@@ -41,6 +45,37 @@ export function PrDiffFileList({
   emptyText?: string;
 }) {
   if (rows.length === 0 && emptyText) return <p className="px-3 py-2 text-sm text-muted-foreground">{emptyText}</p>;
+  return <PrDiffFileListBody
+    rows={rows}
+    selectedPath={selectedPath}
+    isViewed={isViewed}
+    isNew={isNew}
+    commentCount={commentCount}
+    fileStats={fileStats}
+    collapsedFolders={collapsedFolders}
+    onToggleFolder={onToggleFolder}
+    onSelect={onSelect}
+    onToggleViewed={onToggleViewed}
+  />;
+}
+
+function PrDiffFileListBody({
+  rows,
+  selectedPath,
+  isViewed,
+  isNew,
+  commentCount,
+  fileStats,
+  collapsedFolders,
+  onToggleFolder,
+  onSelect,
+  onToggleViewed,
+}: Omit<Parameters<typeof PrDiffFileList>[0], "emptyText">) {
+  const listRef = useRef<HTMLUListElement>(null);
+  useEffect(() => {
+    if (!selectedPath) return;
+    listRef.current?.querySelector<HTMLElement>('[aria-current="true"]')?.scrollIntoView?.({ block: "nearest" });
+  }, [selectedPath, collapsedFolders]);
 
   // Group rows under their folder header so collapsing hides only that folder's files.
   const folderCounts = new Map<string, { files: number; comments: number }>();
@@ -60,7 +95,7 @@ export function PrDiffFileList({
 
   let activeFolder = "";
   return (
-    <ul aria-label="Changed files" className="py-1 text-sm">
+    <ul ref={listRef} aria-label="Changed files" className="py-1 text-sm">
       {rows.map((row) => {
         if (row.kind === "folder") {
           activeFolder = row.path;
@@ -157,5 +192,94 @@ export function PrDiffFileList({
         );
       })}
     </ul>
+  );
+}
+
+/** Left changed-files pane and its keyboard/drag resize splitter. */
+export function PrDiffFileSidebar({
+  hidden,
+  width,
+  maxWidth,
+  onResize,
+  fileFilter,
+  onFilterChange,
+  filterInputRef,
+  listedCount,
+  totalCount,
+  onFilterSubmit,
+  onFilterLeave,
+  hasPreviousReview,
+  tree,
+  selectedPath,
+  isViewed,
+  isNew,
+  commentCount,
+  fileStats,
+  collapsedFolders,
+  onToggleFolder,
+  onSelect,
+  onToggleViewed,
+}: {
+  hidden: boolean;
+  width: number;
+  maxWidth: number;
+  onResize: (width: number) => void;
+  fileFilter: FileFilter;
+  onFilterChange: (next: FileFilter) => void;
+  filterInputRef: RefObject<HTMLInputElement | null>;
+  listedCount: number;
+  totalCount: number;
+  onFilterSubmit: () => void;
+  onFilterLeave: () => void;
+  hasPreviousReview: boolean;
+  tree: FileTreeRow[];
+  selectedPath: string | null;
+  isViewed: (file: PrChangedFile) => boolean;
+  isNew: (file: PrChangedFile) => boolean;
+  commentCount: (file: PrChangedFile) => number;
+  fileStats: ReadonlyMap<string, FileDiffStat>;
+  collapsedFolders: ReadonlySet<string>;
+  onToggleFolder: (folderPath: string) => void;
+  onSelect: (file: PrChangedFile) => void;
+  onToggleViewed: (file: PrChangedFile) => void;
+}) {
+  return (
+    <>
+      <section
+        aria-label="Changed files"
+        style={{ width }}
+        className={`${hidden ? "hidden" : "flex"} shrink-0 flex-col overflow-hidden rounded-lg border border-border bg-card shadow-pane`}
+      >
+        <PrDiffFilterBar
+          filter={fileFilter}
+          onChange={onFilterChange}
+          inputRef={filterInputRef}
+          shown={listedCount}
+          total={totalCount}
+          onSubmit={onFilterSubmit}
+          onLeave={onFilterLeave}
+          compact={width < 280}
+        />
+        <div className="min-h-0 flex-1 overflow-auto">
+          <PrDiffFileList
+            rows={tree}
+            selectedPath={selectedPath}
+            isViewed={isViewed}
+            isNew={isNew}
+            commentCount={commentCount}
+            fileStats={fileStats}
+            collapsedFolders={collapsedFolders}
+            onToggleFolder={onToggleFolder}
+            emptyText={totalCount > 0 ? "No files match the filter." : undefined}
+            onSelect={onSelect}
+            onToggleViewed={onToggleViewed}
+          />
+        </div>
+        {hasPreviousReview ? (
+          <p className="border-t border-border px-2.5 py-1.5 text-2xs text-muted-foreground">New = changed since your last review</p>
+        ) : null}
+      </section>
+      {hidden ? null : <PaneSplitter width={width} max={maxWidth} onResize={onResize} />}
+    </>
   );
 }

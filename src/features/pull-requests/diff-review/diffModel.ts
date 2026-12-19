@@ -254,21 +254,30 @@ const DECLARATION =
 const indentOf = (text: string) => (/^[ \t]*/.exec(text)?.[0] ?? "").replace(/\t/g, "    ").length;
 const NOT_DECLARATION = /^\s*(?:return|if|for|foreach|while|switch|else|new|throw|await|yield|using|var\s+\w+\s*=(?!.*=>))\b/;
 
+export type DeclarationEntry = {
+  text: string;
+  lineIndex: number;
+  lineNumber: number | null;
+};
+
 /**
- * The declaration (function, class, method…) that encloses the line after
- * `index`, as git shows after `@@`, so a folded gap says which code it hides.
- * A candidate counts only if it is indented less than that next line, so a
- * function that already ended is not named. Markdown files use the nearest
- * heading. Null when nothing fits or the file is not code.
+ * Like `enclosingDeclaration`, also returning the declaration's index in `lines`
+ * and its target/base line number so sticky headers can jump back to it.
  */
-export function enclosingDeclaration(lines: DiffLine[], index: number, language: string | null): string | null {
-  if (!language) return null;
+export function enclosingDeclarationEntry(
+  lines: DiffLine[],
+  index: number,
+  language: string | null,
+): DeclarationEntry | null {
+  if (!language || index < 0) return null;
   let nextIndex = index + 1;
   while (nextIndex < lines.length && !lines[nextIndex].text.trim()) nextIndex++;
   const next = lines[nextIndex];
   if (language === "markdown") {
     for (let i = Math.min(index, lines.length - 1); i >= 0; i -= 1) {
-      if (lines[i].kind !== "del" && /^#{1,6}\s/.test(lines[i].text)) return lines[i].text.trim();
+      if (lines[i].kind !== "del" && /^#{1,6}\s/.test(lines[i].text)) {
+        return { text: lines[i].text.trim(), lineIndex: i, lineNumber: lines[i].targetLine ?? lines[i].baseLine };
+      }
     }
     return null;
   }
@@ -278,9 +287,26 @@ export function enclosingDeclaration(lines: DiffLine[], index: number, language:
     const text = lines[i].text;
     if (lines[i].kind === "del" || text.trim() === "") continue;
     if (indentOf(text) >= limit) continue;
-    if (DECLARATION.test(text) && !NOT_DECLARATION.test(text)) return text.trim().replace(/\s*\{\s*$/, "");
+    if (DECLARATION.test(text) && !NOT_DECLARATION.test(text)) {
+      return {
+        text: text.trim().replace(/\s*\{\s*$/, ""),
+        lineIndex: i,
+        lineNumber: lines[i].targetLine ?? lines[i].baseLine,
+      };
+    }
   }
   return null;
+}
+
+/**
+ * The declaration (function, class, method…) that encloses the line after
+ * `index`, as git shows after `@@`, so a folded gap says which code it hides.
+ * A candidate counts only if it is indented less than that next line, so a
+ * function that already ended is not named. Markdown files use the nearest
+ * heading. Null when nothing fits or the file is not code.
+ */
+export function enclosingDeclaration(lines: DiffLine[], index: number, language: string | null): string | null {
+  return enclosingDeclarationEntry(lines, index, language)?.text ?? null;
 }
 
 /** Columns of leading whitespace, a tab counting as 4 (the view's tab size). */
