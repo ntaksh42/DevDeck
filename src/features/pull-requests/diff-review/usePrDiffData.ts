@@ -18,7 +18,7 @@ import { commitSeenBefore } from "@/lib/lastSeen";
 import { reviewTriageKey } from "../myReviewsHelpers";
 import { buildFileTree, orderedFiles } from "./fileTree";
 import { filterFiles, type FileFilter } from "./fileFilter";
-import { buildDiffLines, diffStats } from "./diffModel";
+import { fileCounts } from "./useDiffModel";
 import { diffRangeKey, type DiffRange } from "./PrDiffRangeSelect";
 
 export type FileDiffStat = { added: number; removed: number };
@@ -157,8 +157,7 @@ export function usePrDiffData(
     for (const file of changes.files) {
       const cached = queryClient.getQueryData<PrFileDiff>(fileDiffQueryKey(pr, changes, file));
       if (!cached || cached.baseUnavailableReason || cached.targetUnavailableReason) continue;
-      const lines = buildDiffLines(cached.baseContent, cached.targetContent, { ignoreWhitespace });
-      map.set(file.path, diffStats(lines));
+      map.set(file.path, fileCounts(cached, ignoreWhitespace));
     }
     return map;
   }, [changes, pr, queryClient, ignoreWhitespace, statsTick, diffQuery.data]);

@@ -89,7 +89,8 @@ describe("computeRowWindow", () => {
   it("windows large diffs and always includes the pinned cursor", () => {
     const total = VIRTUALIZE_THRESHOLD + 600;
     const win = computeRowWindow(total, 0, 500, 800);
-    expect(win.start).toBe(0);
+    expect(win.start).toBeLessThanOrEqual(800);
+    expect(win.end - win.start).toBeLessThan(120);
     expect(win.end).toBeGreaterThanOrEqual(801);
     expect(win.bottomPadding).toBeGreaterThan(0);
   });

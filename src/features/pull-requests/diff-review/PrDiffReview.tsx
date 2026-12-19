@@ -9,19 +9,16 @@ import { openExternalUrl } from "@/lib/openExternal";
 import { ErrorState, LoadingState } from "@/components/StateDisplay";
 import { usePrReviewActions } from "../usePrReviewActions";
 import {
-  buildDiffLines,
   buildSegments,
   changeStarts,
-  detectMoves,
-  diffStats,
-  indentGuides,
-  intralineChanges,
+  enclosingDeclaration,
   isLineEndingOnlyChange,
 } from "./diffModel";
 import { PrCallers } from "./PrCallers";
 import { symbols } from "./callers";
 import { PrDiffOverview } from "./PrDiffOverview";
-import { highlightLines, languageForPath } from "./syntax";
+import { useDiffModel } from "./useDiffModel";
+import { useDiffPosition } from "./useDiffPosition";
 import { buildFileTree, changeLetter, orderedFiles } from "./fileTree";
 import { isViewed, loadViewedMarks, saveViewedMarks, withViewed } from "./viewedStore";
 import { useFileSelection, usePrDiffData } from "./usePrDiffData";
@@ -36,7 +33,7 @@ import { PrDiffHeader, PrDiffShortcutBar, UnavailableNotice } from "./PrDiffChro
 import { PrDiffFileHeader, PrDiffToolbar } from "./PrDiffToolbar";
 import { PaneSplitter } from "./PaneSplitter";
 import { clampFileListWidth, maxFileListWidth, useReviewPrefs, useWindowWidth } from "./reviewPrefs";
-import { PrDiffRangeSelect, type DiffRange } from "./PrDiffRangeSelect";
+import { PrDiffRangeSelect, diffRangeKey, type DiffRange } from "./PrDiffRangeSelect";
 import { PrDiffSearchBar, usePrDiffSearch } from "./PrDiffSearchBar";
 import { isImageFilePath, PrDiffImageView } from "./PrDiffImageView";
 import { PrDiffLineComposer, type ComposerTarget } from "./PrDiffLineComposer";
@@ -73,11 +70,9 @@ export function PrDiffReview({
   const listMax = maxFileListWidth(useWindowWidth());
   const listWidth = clampFileListWidth(prefs.fileListWidth, listMax);
   const [marks, setMarks] = useState(() => loadViewedMarks(pr));
-  const [cursor, setCursor] = useState<number | null>(null);
   const [selectionAnchor, setSelectionAnchor] = useState<number | null>(null);
   const [textSelection, setTextSelection] = useState<CodeTextSelection | null>(null);
   const [composerTarget, setComposerTarget] = useState<ComposerTarget | null>(null);
-  const [expandedGaps, setExpandedGaps] = useState<ReadonlySet<number>>(new Set());
   const [collapsedFolders, setCollapsedFolders] = useState<ReadonlySet<string>>(new Set());
   const [listFilter, setListFilter] = useState<FileFilter>(EMPTY_FILE_FILTER);
   const fileFilter = useMemo(() => ({ ...listFilter, comments: prefs.comments }), [listFilter, prefs.comments]);
@@ -100,20 +95,7 @@ export function PrDiffReview({
   const targetCommit = changes?.targetCommitId ?? null;
 
   const diff = diffQuery.data;
-  const lines = useMemo(
-    () => (diff ? buildDiffLines(diff.baseContent, diff.targetContent, { ignoreWhitespace }) : []),
-    [diff, ignoreWhitespace],
-  );
-  const coloring = useMemo(() => {
-    const language = selectedFile ? languageForPath(selectedFile.path) : null;
-    return {
-      base: highlightLines(diff?.baseContent ?? null, language),
-      target: highlightLines(diff?.targetContent ?? null, language),
-      intraline: intralineChanges(lines),
-      moves: detectMoves(lines),
-      guides: indentGuides(lines),
-    };
-  }, [diff, lines, selectedFile]);
+  const { lines, coloring, language, stats } = useDiffModel(diff, ignoreWhitespace);
   const threads = reviewQuery.data?.threads ?? [];
   const activeThreadCount = (path: string) =>
     threads.filter((thread) => thread.filePath === path && !thread.isResolved && thread.comments.some((c) => !c.isSystem)).length;
@@ -132,7 +114,18 @@ export function PrDiffReview({
     return buildSegments(lines, { keep });
   }, [lines, placed, composerLine, fullFile]);
   const starts = useMemo(() => changeStarts(lines), [lines]);
-  const stats = diffStats(lines);
+  const positionKey = diff ? JSON.stringify([
+    diffRangeKey(range), changes?.baseCommitId, targetCommit, diff.filePath, ignoreWhitespace,
+  ]) : null;
+  const { cursor, setCursor, expandedGaps, setExpandedGaps } = useDiffPosition(
+    positionKey, starts[0] ?? (lines.length ? 0 : null), diffScrollRef,
+  );
+  const current = Math.max(1, starts.filter((start) => start <= (cursor ?? -1)).length);
+  const active = cursor == null ? null : lines[cursor];
+  const lineNumber = active?.targetLine ?? active?.baseLine;
+  const declaration = useMemo(() => cursor == null ? null : enclosingDeclaration(lines, cursor - 1, language),
+    [lines, cursor, language]);
+  const changePosition = starts.length ? { current, total: starts.length, lineNumber, declaration } : null;
 
   const selectionRange =
     cursor != null && selectionAnchor != null && selectionAnchor !== cursor
@@ -141,31 +134,23 @@ export function PrDiffReview({
 
   useEffect(() => {
     setCaller(null);
-    setExpandedGaps(new Set());
     setComposerTarget(null);
     setSelectionAnchor(null);
     setTextSelection(null);
-    diffScrollRef.current?.scrollTo?.({ top: 0 });
   }, [selectedFile?.path, ignoreWhitespace, range]);
   useEffect(() => {
     if (pendingJump && pendingJump.path === selectedFile?.path) {
       if (!diff) return;
       const list = pendingJump.kind === "thread" ? [...placed.byLine.keys()].sort((a, b) => a - b) : starts;
       const line = pendingJump.edge === "first" ? list[0] : list[list.length - 1];
+      if (line != null && line === cursor) {
+        diffScrollRef.current?.querySelector<HTMLElement>(`[data-diff-line="${line}"]`)?.scrollIntoView?.({ block: "nearest" });
+      }
       setCursor(line ?? (lines.length > 0 ? 0 : null));
       setSelectionAnchor(null);
       setPendingJump(null);
-      return;
     }
-    setCursor(starts[0] ?? (lines.length > 0 ? 0 : null));
-    setSelectionAnchor(null);
-  }, [starts, lines.length, pendingJump, diff, placed, selectedFile?.path]);
-  useEffect(() => {
-    if (cursor == null) return;
-    diffScrollRef.current
-      ?.querySelector<HTMLElement>(`[data-diff-line="${cursor}"]`)
-      ?.scrollIntoView?.({ block: "nearest" });
-  }, [cursor, expandedGaps]);
+  }, [starts, lines.length, pendingJump, diff, placed, selectedFile?.path, cursor, setCursor]);
   useEffect(() => {
     rootRef.current?.focus();
   }, []);
@@ -363,7 +348,8 @@ export function PrDiffReview({
           coloring={coloring}
           splitRatio={prefs.splitRatio}
           onSplitRatio={(ratio) => setPref("splitRatio", ratio)}
-          language={selectedFile ? languageForPath(selectedFile.path) : null}
+          language={language}
+          changeLabel={changePosition && active?.kind !== "context" ? `${current} / ${starts.length} · L${lineNumber}` : null}
           scrollContainerRef={diffScrollRef}
         />
       </>
@@ -457,11 +443,8 @@ export function PrDiffReview({
               onToggleViewed={() => toggleViewed(selectedFile)}
               fileUrl={fileUrl}
               listHidden={prefs.fileListHidden}
-              changePosition={
-                starts.length > 0
-                  ? { current: cursor == null ? 0 : starts.filter((start) => start <= cursor).length, total: starts.length }
-                  : null
-              }
+              changePosition={changePosition}
+              onMoveChange={moveChange}
               onToggleList={() => setPref("fileListHidden", (value) => !value)}
               onCommentFile={() => setComposerTarget({ kind: "file" })}
               onCommentSelection={textSelection ? () => setComposerTarget({ kind: "lines", ...textSelection }) : undefined}

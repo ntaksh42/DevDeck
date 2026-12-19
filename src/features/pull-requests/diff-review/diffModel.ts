@@ -263,7 +263,9 @@ const NOT_DECLARATION = /^\s*(?:return|if|for|foreach|while|switch|else|new|thro
  */
 export function enclosingDeclaration(lines: DiffLine[], index: number, language: string | null): string | null {
   if (!language) return null;
-  const next = lines.slice(index + 1).find((line) => line.text.trim() !== "");
+  let nextIndex = index + 1;
+  while (nextIndex < lines.length && !lines[nextIndex].text.trim()) nextIndex++;
+  const next = lines[nextIndex];
   if (language === "markdown") {
     for (let i = Math.min(index, lines.length - 1); i >= 0; i -= 1) {
       if (lines[i].kind !== "del" && /^#{1,6}\s/.test(lines[i].text)) return lines[i].text.trim();

@@ -1,3 +1,4 @@
+import { ChangeBadge } from "./ChangeBadge";
 import { Fragment, useEffect, useState, type ReactNode, type RefObject } from "react";
 import type { PrThread } from "@/lib/azdoCommands";
 import { enclosingDeclaration, pairSplitRows, type DiffLine, type DiffSegment } from "./diffModel";
@@ -97,6 +98,7 @@ export function PrDiffFileView({
   expandedGaps,
   onExpandGap,
   cursor,
+  changeLabel,
   selectionRange,
   searchMatches,
   activeSearchLine,
@@ -120,6 +122,7 @@ export function PrDiffFileView({
   expandedGaps: ReadonlySet<number>;
   onExpandGap: (id: number) => void;
   cursor: number | null;
+  changeLabel?: string | null;
   selectionRange?: { start: number; end: number } | null;
   searchMatches?: ReadonlySet<number>;
   activeSearchLine?: number | null;
@@ -140,15 +143,15 @@ export function PrDiffFileView({
   onSplitRatio?: (ratio: number) => void;
   scrollContainerRef?: RefObject<HTMLDivElement | null>;
 }) {
-  const [scrollState, setScrollState] = useState({ top: 0, height: 800 });
+  const [scrollState, setScrollState] = useState({ top: 0, height: 800, cursor: null as number | null });
   useEffect(() => {
     const el = scrollContainerRef?.current;
     if (!el || lines.length <= VIRTUALIZE_THRESHOLD) return;
-    const update = () => setScrollState({ top: el.scrollTop, height: el.clientHeight || 800 });
+    const update = () => setScrollState({ top: el.scrollTop, height: el.clientHeight || 800, cursor });
     update();
     el.addEventListener("scroll", update, { passive: true });
     return () => el.removeEventListener("scroll", update);
-  }, [scrollContainerRef, lines.length]);
+  }, [scrollContainerRef, lines, cursor]);
   const indexOf = new Map<DiffLine, number>();
   lines.forEach((line, index) => indexOf.set(line, index));
   const maxLine = lines.reduce((max, line) => Math.max(max, line.baseLine ?? 0, line.targetLine ?? 0), 0);
@@ -265,7 +268,7 @@ export function PrDiffFileView({
     ));
   }
 
-  function code(line: DiffLine) {
+  function code(line: DiffLine, mirror = false) {
     return (
       <>
         <span
@@ -284,6 +287,7 @@ export function PrDiffFileView({
         >
           {guideLines(indexOf.get(line) ?? 0)}
           {line.text ? pieces(line, indexOf.get(line) ?? 0) : " "}
+          {!mirror && changeLabel && indexOf.get(line) === cursor && <ChangeBadge label={changeLabel} />}
         </span>
       </>
     );
@@ -375,7 +379,7 @@ export function PrDiffFileView({
               onMouseDown={(event) => leftIndex != null && onPickLine(leftIndex, false, event.shiftKey)}
             >
               {number(left, left.targetLine, leftIndex ?? 0, false)}
-              {code(left)}
+              {code(left, true)}
             </div>
           ) : (
             half(right, "right", emptyLabel)
@@ -437,8 +441,9 @@ export function PrDiffFileView({
     }
   }
 
+  // Pin only during a jump. Wheel scrolling must not render every row back to the cursor.
   const pinnedRow =
-    cursor == null
+    cursor == null || scrollState.cursor === cursor
       ? null
       : displayItems.findIndex(
           (item) =>

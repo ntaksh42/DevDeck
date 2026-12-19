@@ -1,12 +1,17 @@
 import { describe, expect, it } from "vitest";
 import { buildDiffLines, intralineChanges, joinNearby } from "./diffModel";
-import { highlightLines, languageForPath, markRanges, tokensByLine } from "./syntax";
+import { highlightLines, tokensByLine } from "./highlight";
+import { languageForPath, markRanges } from "./syntax";
+import hljs from "highlight.js/lib/common";
 
 describe("syntax", () => {
   it("maps file extensions to languages", () => {
     expect(languageForPath("/src/a.ts")).toBe("typescript");
     expect(languageForPath("/CSharp/Effective.cs")).toBe("csharp");
     expect(languageForPath("/notes.unknownext")).toBeNull();
+    expect(languageForPath("/to.constructor")).toBeNull();
+    expect(languageForPath("/src/a.ps1")).toBeNull();
+    expect(hljs.getLanguage(languageForPath("Makefile")!)).toBeDefined();
   });
 
   it("keeps a multi-line comment colored on every line and decodes entities", () => {

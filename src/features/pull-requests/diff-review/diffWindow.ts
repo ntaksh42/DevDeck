@@ -23,13 +23,15 @@ export function computeRowWindow(
   if (totalRows <= VIRTUALIZE_THRESHOLD) {
     return { start: 0, end: totalRows, topPadding: 0, bottomPadding: 0 };
   }
-  const visibleStart = Math.floor(scrollTop / ESTIMATED_ROW_HEIGHT);
+  const visibleStart = Math.min(totalRows - 1, Math.floor(scrollTop / ESTIMATED_ROW_HEIGHT));
   const visibleCount = Math.max(20, Math.ceil(viewportHeight / ESTIMATED_ROW_HEIGHT));
   let start = Math.max(0, visibleStart - OVERSCAN_ROWS);
   let end = Math.min(totalRows, visibleStart + visibleCount + OVERSCAN_ROWS);
   if (pinnedIndex != null && pinnedIndex >= 0 && pinnedIndex < totalRows) {
-    if (pinnedIndex < start) start = Math.max(0, pinnedIndex - 10);
-    if (pinnedIndex >= end) end = Math.min(totalRows, pinnedIndex + 10);
+    if (pinnedIndex < start || pinnedIndex >= end) {
+      start = Math.max(0, pinnedIndex - OVERSCAN_ROWS);
+      end = Math.min(totalRows, pinnedIndex + visibleCount + OVERSCAN_ROWS);
+    }
   }
   return {
     start,

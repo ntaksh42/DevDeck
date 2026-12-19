@@ -133,6 +133,7 @@ export function PrDiffFileHeader({
   listHidden,
   onToggleList,
   changePosition,
+  onMoveChange,
   onCommentFile,
   onCommentSelection,
   onOpenSearch,
@@ -144,8 +145,8 @@ export function PrDiffFileHeader({
   fileUrl: string | null;
   listHidden: boolean;
   onToggleList: () => void;
-  /** Which change block the cursor is in (0 = before the first) and how many there are. */
-  changePosition: { current: number; total: number } | null;
+  changePosition: { current: number; total: number; declaration: string | null; lineNumber?: number | null } | null;
+  onMoveChange: (direction: 1 | -1) => void;
   onCommentFile?: () => void;
   onCommentSelection?: () => void;
   onOpenSearch?: () => void;
@@ -177,9 +178,21 @@ export function PrDiffFileHeader({
         </span>
       ) : null}
       {changePosition ? (
-        <span className="shrink-0 whitespace-nowrap text-xs tabular-nums text-muted-foreground" title="Next / previous change: N / P">
-          Change {Math.max(1, changePosition.current)} of {changePosition.total}
-        </span>
+        <>
+          <div className="flex shrink-0 items-center rounded border border-primary/30 bg-primary/5 text-xs tabular-nums text-primary">
+            <button type="button" className="rounded px-1.5 py-1 hover:bg-accent" title="Previous change (P)"
+              aria-label="Previous change" onClick={() => onMoveChange(-1)}>↑ P</button>
+            <span className="px-1">{changePosition.current} / {changePosition.total}</span>
+            <button type="button" className="rounded px-1.5 py-1 hover:bg-accent" title="Next change (N)"
+              aria-label="Next change" onClick={() => onMoveChange(1)}>↓ N</button>
+          </div>
+          <span className="flex min-w-0 max-w-[24ch] items-center gap-1 overflow-hidden font-mono text-xs">
+            <span className="truncate font-semibold" title={changePosition.declaration ?? undefined}>
+              {changePosition.declaration?.match(/([\w$]+)\s*\(/)?.[1] ?? changePosition.declaration}
+            </span>
+            {changePosition.lineNumber && <span className="text-muted-foreground">L{changePosition.lineNumber}</span>}
+          </span>
+        </>
       ) : null}
       <span className="flex-1" />
       {onOpenSearch ? (

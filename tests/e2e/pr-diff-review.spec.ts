@@ -197,3 +197,38 @@ test('opens PR and default branch callers and returns to the diff', async ({ pag
   await page.keyboard.press('Escape');
   await expect(pane).toBeHidden();
 });
+
+test('restores a file position and expanded context, but honors explicit change jumps', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 400 });
+  await page.goto('/');
+  await page.getByRole('grid', { name: 'My review pull requests' }).getByRole('row', { selected: true }).focus();
+  await page.keyboard.press('v');
+  const review = page.getByRole('dialog', { name: /Review files of pull request/ });
+  const file = review.locator('[aria-current=true]').first();
+  const badge = review.locator('[data-change-label]');
+  const pane = review.getByRole('region', { name: 'Diff' }).locator('div.overflow-auto').first();
+  const gap = review.getByRole('button', { name: /Show .* unchanged/ }).first();
+  await expect(review.locator('.diff-code .hljs-keyword').first()).toBeVisible();
+  await gap.click();
+  await review.getByRole('button', { name: 'Next change', exact: true }).press('Enter');
+  await expect(badge).toHaveAttribute('data-change-label', /^2 \/ 2/);
+  await expect(badge).toBeVisible();
+  await expect(review.getByTitle(/function summarize/)).toBeVisible();
+  await pane.evaluate(el => el.scrollTop = 45);
+  await expect.poll(() => pane.evaluate(el => el.scrollTop)).toBe(45);
+  await page.keyboard.press('j');
+  await expect(file).toContainText('dashboard.ts');
+  await page.keyboard.press('k');
+  await expect(file).toContainText('config.ts');
+  await expect(badge).toHaveAttribute('data-change-label', /^2 \/ 2/);
+  await expect(gap).toHaveCount(0);
+  await expect.poll(() => pane.evaluate(el => el.scrollTop)).toBe(45);
+  await review.getByRole('button', { name: 'Previous change', exact: true }).press('Space');
+  await expect(badge).toHaveAttribute('data-change-label', /^1 \/ 2/);
+  await page.keyboard.press('j');
+  await expect(file).toContainText('dashboard.ts');
+  await page.keyboard.press('p');
+  await expect(file).toContainText('config.ts');
+  await expect(badge).toHaveAttribute('data-change-label', /^2 \/ 2/);
+  await expect(badge).toBeInViewport();
+});
