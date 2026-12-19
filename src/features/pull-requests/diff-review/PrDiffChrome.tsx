@@ -102,7 +102,7 @@ export function UnavailableNotice({ reason, url }: { reason: string; url: string
 
 export function PrDiffShortcutBar({ unresolved }: { unresolved: number }) {
   return (
-    <footer className="flex h-8 shrink-0 flex-wrap items-center gap-x-4 overflow-hidden border-t border-border bg-card px-3 text-xs text-muted-foreground">
+    <footer className="flex min-h-8 shrink-0 flex-wrap items-center gap-x-4 gap-y-0.5 border-t border-border bg-card px-3 py-1 text-xs text-muted-foreground">
       <span>
         <Kbd>J</Kbd> <Kbd>K</Kbd> File
       </span>

@@ -100,7 +100,8 @@ export function PrDiffFilterBar({
           With comments
         </button>
         <span className="ml-auto text-2xs tabular-nums text-muted-foreground">
-          {shown === total ? `${total} files` : `${shown} / ${total} files`}
+          {shown === total ? "" : `${shown} / `}
+          {total} {total === 1 ? "file" : "files"}
         </span>
       </div>
     </div>
