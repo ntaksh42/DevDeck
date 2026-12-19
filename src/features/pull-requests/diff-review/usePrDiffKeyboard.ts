@@ -17,6 +17,8 @@ export type PrDiffKeyboardOptions = {
   openInBrowser: () => void;
   toggleWhitespace: () => void;
   toggleFullFile: () => void;
+  toggleSplit: () => void;
+  toggleFileList: () => void;
   /** Shift+N / Shift+P: the next or previous comment thread, across files. */
   moveThread: (direction: 1 | -1) => void;
   focusFilter: () => void;
@@ -114,6 +116,13 @@ export function usePrDiffKeyboard(options: PrDiffKeyboardOptions) {
       case "o":
       case "O":
         options.openInBrowser();
+        break;
+      case "s":
+      case "S":
+        options.toggleSplit();
+        break;
+      case "\\":
+        options.toggleFileList();
         break;
       case "f":
       case "F":

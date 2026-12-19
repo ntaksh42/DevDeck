@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { ArrowLeft, ExternalLink } from "lucide-react";
+import { ArrowLeft } from "lucide-react";
 import {
   commandErrorMessage,
   prLocator,
@@ -12,7 +12,7 @@ import { ErrorState, LoadingState } from "@/components/StateDisplay";
 import { usePrReviewActions } from "../usePrReviewActions";
 import { CommentComposer } from "../CommentComposer";
 import { buildDiffLines, buildSegments, changeStarts, diffStats, isLineEndingOnlyChange } from "./diffModel";
-import { buildFileTree, changeLetter, orderedFiles } from "./fileTree";
+import { buildFileTree, orderedFiles } from "./fileTree";
 import { isViewed, loadViewedMarks, saveViewedMarks, withViewed } from "./viewedStore";
 import { usePrDiffData } from "./usePrDiffData";
 import { PrDiffFileList } from "./PrDiffFileList";
@@ -20,9 +20,12 @@ import { PrDiffFileView, placeThreads } from "./PrDiffFileView";
 import { usePrDiffThreadRenderer } from "./PrDiffThread";
 import { nextThreadTarget, usePrDiffKeyboard } from "./usePrDiffKeyboard";
 import { EMPTY_FILE_FILTER, filterFiles, isThreadShown, type FileFilter } from "./fileFilter";
-import { CommentFilterSelect, PrDiffFilterBar } from "./PrDiffFilterBar";
+import { PrDiffFilterBar } from "./PrDiffFilterBar";
 import { PrDiffQuickOpen } from "./PrDiffQuickOpen";
-import { PrDiffShortcutBar, PrDiffVoteSelect, ToggleButton, UnavailableNotice } from "./PrDiffChrome";
+import { PrDiffShortcutBar, PrDiffVoteSelect, UnavailableNotice } from "./PrDiffChrome";
+import { PrDiffFileHeader, PrDiffToolbar } from "./PrDiffToolbar";
+import { PaneSplitter } from "./PaneSplitter";
+import { useReviewPrefs } from "./reviewPrefs";
 
 /** Azure DevOps' own view of one file in the PR. */
 export function fileWebUrl(prWebUrl: string | null, path: string): string | null {
@@ -49,13 +52,19 @@ export function PrDiffReview({
   const diffScrollRef = useRef<HTMLDivElement>(null);
   const [selectedPath, setSelectedPath] = useState<string | null>(initialPath ?? null);
   const [sinceOnly, setSinceOnly] = useState(false);
-  const [ignoreWhitespace, setIgnoreWhitespace] = useState(false);
-  const [fullFile, setFullFile] = useState(false);
+  const [prefs, setPref] = useReviewPrefs();
+  const { ignoreWhitespace, fullFile } = prefs;
   const [marks, setMarks] = useState(() => loadViewedMarks(pr));
   const [cursor, setCursor] = useState<number | null>(null);
   const [composerLine, setComposerLine] = useState<number | null>(null);
   const [expandedGaps, setExpandedGaps] = useState<ReadonlySet<number>>(new Set());
-  const [fileFilter, setFileFilter] = useState<FileFilter>(EMPTY_FILE_FILTER);
+  const [listFilter, setListFilter] = useState<FileFilter>(EMPTY_FILE_FILTER);
+  // The comment filter is a saved view setting; the rest of the filter is per visit.
+  const fileFilter = useMemo(() => ({ ...listFilter, comments: prefs.comments }), [listFilter, prefs.comments]);
+  const setFileFilter = (next: FileFilter) => {
+    setListFilter(next);
+    if (next.comments !== prefs.comments) setPref("comments", next.comments);
+  };
   const [quickOpen, setQuickOpen] = useState(false);
   // Set by Shift+N / Shift+P when the next thread is in another file.
   const [pendingThread, setPendingThread] = useState<{ path: string; edge: "first" | "last" } | null>(null);
@@ -188,12 +197,17 @@ export function PrDiffReview({
       const url = selectedFile ? fileWebUrl(pr.webUrl, selectedFile.path) : null;
       if (url) void openExternalUrl(url);
     },
-    toggleWhitespace: () => setIgnoreWhitespace((value) => !value),
-    toggleFullFile: () => setFullFile((value) => !value),
+    toggleWhitespace: () => setPref("ignoreWhitespace", (value) => !value),
+    toggleFullFile: () => setPref("fullFile", (value) => !value),
+    toggleSplit: () => setPref("split", (value) => !value),
+    toggleFileList: () => setPref("fileListHidden", (value) => !value),
     moveThread,
     focusFilter: () => {
-      filterInputRef.current?.focus();
-      filterInputRef.current?.select();
+      setPref("fileListHidden", false);
+      window.setTimeout(() => {
+        filterInputRef.current?.focus();
+        filterInputRef.current?.select();
+      }, 0);
     },
     openQuickOpen: () => setQuickOpen(true),
     close: onClose,
@@ -230,7 +244,6 @@ export function PrDiffReview({
     </div>
   ) : null;
 
-  const change = selectedFile ? changeLetter(selectedFile.changeType) : null;
   const unavailable = diff?.targetUnavailableReason ?? diff?.baseUnavailableReason ?? null;
   const fileUrl = selectedFile ? fileWebUrl(pr.webUrl, selectedFile.path) : null;
 
@@ -244,6 +257,9 @@ export function PrDiffReview({
   else {
     body = (
       <>
+        {selectedFile.originalPath && stats.added === 0 && stats.removed === 0 ? (
+          <p className="border-b border-border bg-info/10 px-3 py-1 text-xs text-info">Renamed without content changes.</p>
+        ) : null}
         {isLineEndingOnlyChange(diff.baseContent, diff.targetContent) ? (
           <p className="border-b border-border bg-warning/10 px-3 py-1 text-xs text-warning">Only line endings changed in this file.</p>
         ) : null}
@@ -271,6 +287,8 @@ export function PrDiffReview({
           renderThread={renderThread}
           composerLine={composerLine}
           composer={composer}
+          split={prefs.split}
+          wrap={prefs.wrapLines}
         />
       </>
     );
@@ -299,36 +317,20 @@ export function PrDiffReview({
         <h1 className="min-w-0 flex-1 truncate font-semibold">{pr.title}</h1>
         <PrDiffVoteSelect pr={pr} review={reviewQuery.data} voteMutation={actions.voteMutation} />
       </header>
-      <div className="flex h-10 shrink-0 items-center gap-2.5 border-b border-border bg-muted/50 px-3 text-sm">
-        {hasPreviousReview ? (
-          <ToggleButton pressed={sinceOnly} onClick={() => setSinceOnly((value) => !value)}>
-            Since your last review · {sincePaths.size} {sincePaths.size === 1 ? "file" : "files"}
-          </ToggleButton>
-        ) : null}
-        <CommentFilterSelect value={fileFilter.comments} onChange={(comments) => setFileFilter({ ...fileFilter, comments })} />
-        <label className="flex items-center gap-1.5" title="Show every line of the file, not only the changes (F)">
-          <input type="checkbox" checked={fullFile} onChange={(event) => setFullFile(event.target.checked)} />
-          Full file
-        </label>
-        <label className="flex items-center gap-1.5" title="Ignores whitespace at the start and end of lines (W)">
-          <input type="checkbox" checked={ignoreWhitespace} onChange={(event) => setIgnoreWhitespace(event.target.checked)} />
-          Ignore whitespace
-        </label>
-        <span className="flex-1" />
-        {actions.actionError ? <span className="truncate text-xs text-destructive">{actions.actionError}</span> : null}
-        <span className="text-muted-foreground">Viewed</span>
-        <strong className="font-semibold tabular-nums">
-          {viewedCount} / {allFiles.length}
-        </strong>
-        <span className="h-1.5 w-28 overflow-hidden rounded-full bg-border" aria-hidden="true">
-          <span
-            className="block h-full bg-success"
-            style={{ width: `${allFiles.length ? (viewedCount / allFiles.length) * 100 : 0}%` }}
-          />
-        </span>
-      </div>
-      <div className="flex min-h-0 flex-1 gap-2 p-2">
-        <section aria-label="Changed files" className="flex w-72 shrink-0 flex-col overflow-hidden rounded-lg border border-border bg-card shadow-pane">
+      <PrDiffToolbar
+        prefs={prefs}
+        setPref={setPref}
+        since={{ available: hasPreviousReview, pressed: sinceOnly, count: sincePaths.size, toggle: () => setSinceOnly((v) => !v) }}
+        viewedCount={viewedCount}
+        fileCount={allFiles.length}
+        actionError={actions.actionError ?? null}
+      />
+      <div className="flex min-h-0 flex-1 p-2">
+        <section
+          aria-label="Changed files"
+          style={{ width: prefs.fileListWidth }}
+          className={`${prefs.fileListHidden ? "hidden" : "flex"} shrink-0 flex-col overflow-hidden rounded-lg border border-border bg-card shadow-pane`}
+        >
           <PrDiffFilterBar
             filter={fileFilter}
             onChange={setFileFilter}
@@ -357,39 +359,20 @@ export function PrDiffReview({
             <p className="border-t border-border px-2.5 py-1.5 text-2xs text-muted-foreground">New = changed since your last review</p>
           ) : null}
         </section>
+        {prefs.fileListHidden ? null : (
+          <PaneSplitter width={prefs.fileListWidth} onResize={(width) => setPref("fileListWidth", width)} />
+        )}
         <section aria-label="Diff" className="flex min-w-0 flex-1 flex-col overflow-hidden rounded-lg border border-border bg-card shadow-pane">
           {selectedFile ? (
-            <div className="flex h-10 shrink-0 items-center gap-2 border-b border-border px-3 text-sm">
-              <span className="min-w-0 truncate font-mono font-medium" title={selectedFile.path}>
-                {selectedFile.originalPath ? `${selectedFile.originalPath} → ` : ""}
-                {selectedFile.path}
-              </span>
-              {change ? <span className="shrink-0 rounded bg-muted px-1.5 text-2xs font-medium text-muted-foreground">{change.label}</span> : null}
-              {diff && !unavailable ? (
-                <span className="shrink-0 text-xs tabular-nums">
-                  <span className="text-success">+{stats.added}</span> <span className="text-destructive">−{stats.removed}</span>
-                </span>
-              ) : null}
-              <span className="flex-1" />
-              <label className="flex shrink-0 items-center gap-1.5">
-                <input
-                  type="checkbox"
-                  checked={isViewed(marks, selectedFile.path, targetCommit)}
-                  onChange={() => toggleViewed(selectedFile)}
-                />
-                Viewed <kbd className="rounded-sm border border-border bg-muted px-1 font-mono text-2xs">V</kbd>
-              </label>
-              {fileUrl ? (
-                <button
-                  type="button"
-                  onClick={() => void openExternalUrl(fileUrl)}
-                  className="inline-flex h-7 shrink-0 items-center gap-1 rounded-md border border-input bg-field px-2 text-xs hover:bg-accent"
-                >
-                  <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
-                  Open in Azure DevOps
-                </button>
-              ) : null}
-            </div>
+            <PrDiffFileHeader
+              file={selectedFile}
+              stats={diff && !unavailable ? stats : null}
+              viewed={isViewed(marks, selectedFile.path, targetCommit)}
+              onToggleViewed={() => toggleViewed(selectedFile)}
+              fileUrl={fileUrl}
+              listHidden={prefs.fileListHidden}
+              onToggleList={() => setPref("fileListHidden", (value) => !value)}
+            />
           ) : null}
           <div ref={diffScrollRef} className="min-h-0 flex-1 overflow-auto">
             {body}

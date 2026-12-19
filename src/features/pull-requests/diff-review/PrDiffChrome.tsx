@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import { Fragment, type ReactNode } from "react";
 import type { UseMutationResult } from "@tanstack/react-query";
 import {
   prLocator,
@@ -100,47 +100,41 @@ export function UnavailableNotice({ reason, url }: { reason: string; url: string
   );
 }
 
+const SHORTCUTS: { keys: string[]; label: string; wide?: boolean }[] = [
+  { keys: ["J", "K"], label: "File" },
+  { keys: ["Ctrl+P"], label: "Go to file" },
+  { keys: ["/"], label: "Filter" },
+  { keys: ["N", "P"], label: "Change" },
+  { keys: ["Shift+N", "Shift+P"], label: "Comment" },
+  { keys: ["↑", "↓"], label: "Line", wide: true },
+  { keys: ["]"], label: "Next unviewed", wide: true },
+  { keys: ["V"], label: "Viewed" },
+  { keys: ["C"], label: "New comment" },
+  { keys: ["S"], label: "Split" },
+  { keys: ["F"], label: "Full file" },
+  { keys: ["\\"], label: "File list", wide: true },
+  { keys: ["W"], label: "Whitespace", wide: true },
+  { keys: ["O"], label: "Open in web", wide: true },
+];
+
+/** One line of key hints; the less used ones show only on wide windows (all are in the app's Help). */
 export function PrDiffShortcutBar({ unresolved }: { unresolved: number }) {
   return (
-    <footer className="flex min-h-8 shrink-0 flex-wrap items-center gap-x-4 gap-y-0.5 border-t border-border bg-card px-3 py-1 text-xs text-muted-foreground">
-      <span>
-        <Kbd>J</Kbd> <Kbd>K</Kbd> File
-      </span>
-      <span>
-        <Kbd>Ctrl+P</Kbd> Go to file
-      </span>
-      <span>
-        <Kbd>/</Kbd> Filter
-      </span>
-      <span>
-        <Kbd>N</Kbd> <Kbd>P</Kbd> Change
-      </span>
-      <span>
-        <Kbd>Shift+N</Kbd> <Kbd>Shift+P</Kbd> Comment
-      </span>
-      <span>
-        <Kbd>↑</Kbd> <Kbd>↓</Kbd> Line
-      </span>
-      <span>
-        <Kbd>]</Kbd> Next unviewed
-      </span>
-      <span>
-        <Kbd>V</Kbd> Viewed
-      </span>
-      <span>
-        <Kbd>C</Kbd> New comment
-      </span>
-      <span>
-        <Kbd>F</Kbd> Full file
-      </span>
-      <span>
-        <Kbd>W</Kbd> Ignore whitespace
-      </span>
-      <span>
-        <Kbd>O</Kbd> Open in web
-      </span>
+    <footer className="flex h-8 shrink-0 items-center gap-x-3.5 overflow-hidden whitespace-nowrap border-t border-border bg-card px-3 text-xs text-muted-foreground">
+      {SHORTCUTS.map((shortcut) => (
+        <span key={shortcut.label} className={shortcut.wide ? "hidden 2xl:inline" : undefined}>
+          {shortcut.keys.map((key) => (
+            <Fragment key={key}>
+              <Kbd>{key}</Kbd>{" "}
+            </Fragment>
+          ))}
+          {shortcut.label}
+        </span>
+      ))}
       <span className="flex-1" />
-      <span>{unresolved} active {unresolved === 1 ? "comment" : "comments"}</span>
+      <span className="shrink-0">
+        {unresolved} active {unresolved === 1 ? "comment" : "comments"}
+      </span>
     </footer>
   );
 }

@@ -82,6 +82,27 @@ test('jumps and filters in the file review by keyboard', async ({ page }) => {
   await expect(review.getByRole('checkbox', { name: 'Full file' })).toBeChecked();
   await expect(review.getByRole('button', { name: /unchanged lines/ })).toHaveCount(0);
 
+  // S switches to the split view; the old and new copies of a line sit side by side.
+  await page.keyboard.press('s');
+  await expect(review.getByRole('button', { name: 'Split', pressed: true })).toBeVisible();
+  await expect(review.locator('[data-diff-line-mirror]').first()).toBeVisible();
+  await page.keyboard.press('s');
+  await expect(review.getByRole('button', { name: 'Unified', pressed: true })).toBeVisible();
+
+  // The bar between the panes resizes the file list from the keyboard; \ hides the list.
+  const list = review.getByRole('region', { name: 'Changed files' });
+  const before = (await list.boundingBox())!.width;
+  const splitter = review.getByRole('separator', { name: 'Resize file list' });
+  await splitter.focus();
+  await page.keyboard.press('Shift+ArrowRight');
+  await expect.poll(async () => (await list.boundingBox())!.width).toBeGreaterThan(before + 50);
+  await expect(review).toBeVisible();
+  await review.focus();
+  await page.keyboard.press('\\');
+  await expect(list).toBeHidden();
+  await page.keyboard.press('\\');
+  await expect(list).toBeVisible();
+
   // Comment filter hides resolved threads.
   await review.getByRole('combobox', { name: 'Comment filter' }).selectOption('active');
   await expect(review.getByText('This constant should be configurable.')).toBeHidden();

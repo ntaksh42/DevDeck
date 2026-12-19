@@ -126,7 +126,7 @@ export function HelpDialog({ onClose, section: targetSection }: { onClose: () =>
           <div className={row}><span>Open in Azure DevOps</span><kbd className={kbd}>O / Ctrl+Enter</kbd></div>
           <div className={row}><span>Vote: Approve / Suggestions / Wait / Reject / None</span><kbd className={kbd}>A / S / W / X / 0</kbd></div>
           <div className={row}><span>Request agent review (selected rows)</span><kbd className={kbd}>I</kbd></div>
-          <div className={row}><span>Review files (diff, Viewed, line comments; inside: Ctrl+P go to file, / filter, Shift+N / Shift+P next / previous comment)</span><kbd className={kbd}>V</kbd></div>
+          <div className={row}><span>Review files (diff, Viewed, line comments)</span><kbd className={kbd}>V</kbd></div>
           <div className={row}><span>Collapse / expand section</span><kbd className={kbd}>Tab to header · Enter</kbd></div>
           <div className={row}><span>Maximize preview</span><kbd className={kbd}>\</kbd></div>
           <div className={row}><span>Show drafts</span><kbd className={kbd}>D</kbd></div>
@@ -144,6 +144,16 @@ export function HelpDialog({ onClose, section: targetSection }: { onClose: () =>
           <div className={row}><span>Jump to next / previous PR needing action (My Pull Requests)</span><kbd className={kbd}>N / Shift+N</kbd></div>
           <div className={row}><span>Select multiple (check file-overlap conflict risk)</span><kbd className={kbd}>Shift+↑ ↓ · Shift+click · Ctrl+click</kbd></div>
 
+        </div>
+        <div className={group}>
+          <p className={section}>PR file review</p>
+          <div className={row}><span>Next / previous file · next unviewed</span><kbd className={kbd}>J / K · ]</kbd></div>
+          <div className={row}><span>Go to file · filter files</span><kbd className={kbd}>Ctrl+P · /</kbd></div>
+          <div className={row}><span>Next / previous change · comment</span><kbd className={kbd}>N / P · Shift+N / Shift+P</kbd></div>
+          <div className={row}><span>Line cursor · comment on line</span><kbd className={kbd}>↑ / ↓ · C</kbd></div>
+          <div className={row}><span>Viewed · open in Azure DevOps</span><kbd className={kbd}>V · O</kbd></div>
+          <div className={row}><span>Split view · full file · whitespace</span><kbd className={kbd}>S · F · W</kbd></div>
+          <div className={row}><span>Hide file list (resize: drag or ← / → on the bar)</span><kbd className={kbd}>{"\\"}</kbd></div>
         </div>
         <div className={group}>
           <p {...sectionProps("pr-search")}>PR Search / WI Search</p>

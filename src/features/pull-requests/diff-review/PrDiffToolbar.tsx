@@ -1,0 +1,186 @@
+import type { ReactNode } from "react";
+import { ExternalLink, PanelLeftClose, PanelLeftOpen } from "lucide-react";
+import type { PrChangedFile } from "@/lib/azdoCommands";
+import { openExternalUrl } from "@/lib/openExternal";
+import { ToggleButton } from "./PrDiffChrome";
+import { CommentFilterSelect } from "./PrDiffFilterBar";
+import { changeLetter } from "./fileTree";
+import type { ReviewPrefs } from "./reviewPrefs";
+
+const kbd = "rounded-sm border border-border bg-muted px-1 font-mono text-2xs text-muted-foreground";
+
+function Check({
+  checked,
+  disabled,
+  onChange,
+  title,
+  children,
+}: {
+  checked: boolean;
+  disabled?: boolean;
+  onChange: (v: boolean) => void;
+  title: string;
+  children: ReactNode;
+}) {
+  return (
+    <label className={`flex shrink-0 items-center gap-1.5 whitespace-nowrap ${disabled ? "opacity-50" : ""}`} title={title}>
+      <input type="checkbox" checked={checked} disabled={disabled} onChange={(event) => onChange(event.target.checked)} />
+      {children}
+    </label>
+  );
+}
+
+/** The bar under the header: view settings on the left, Viewed progress on the right. */
+export function PrDiffToolbar({
+  prefs,
+  setPref,
+  since,
+  viewedCount,
+  fileCount,
+  actionError,
+}: {
+  prefs: ReviewPrefs;
+  setPref: <K extends keyof ReviewPrefs>(key: K, value: ReviewPrefs[K]) => void;
+  since: { available: boolean; pressed: boolean; count: number; toggle: () => void };
+  viewedCount: number;
+  fileCount: number;
+  actionError: string | null;
+}) {
+  const percent = fileCount ? Math.round((viewedCount / fileCount) * 100) : 0;
+  return (
+    <div className="flex h-10 shrink-0 items-center gap-3 overflow-hidden border-b border-border bg-muted/50 px-3 text-sm">
+      {since.available ? (
+        <ToggleButton pressed={since.pressed} onClick={since.toggle}>
+          Since your last review · {since.count} {since.count === 1 ? "file" : "files"}
+        </ToggleButton>
+      ) : null}
+      <div role="group" aria-label="Diff layout" className="flex shrink-0 overflow-hidden rounded-md border border-input">
+        {[
+          { split: false, label: "Unified" },
+          { split: true, label: "Split" },
+        ].map((option) => (
+          <button
+            key={option.label}
+            type="button"
+            aria-pressed={prefs.split === option.split}
+            title={`${option.label} view (S toggles)`}
+            onClick={() => setPref("split", option.split)}
+            className={`h-7 px-2.5 text-sm ${
+              prefs.split === option.split ? "bg-primary/15 font-medium text-link" : "bg-field text-muted-foreground hover:bg-accent"
+            }`}
+          >
+            {option.label}
+          </button>
+        ))}
+      </div>
+      <CommentFilterSelect value={prefs.comments} onChange={(comments) => setPref("comments", comments)} />
+      <Check checked={prefs.fullFile} onChange={(v) => setPref("fullFile", v)} title="Show every line of the file, not only the changes (F)">
+        Full file <kbd className={kbd}>F</kbd>
+      </Check>
+      <Check
+        checked={prefs.wrapLines || prefs.split}
+        disabled={prefs.split}
+        onChange={(v) => setPref("wrapLines", v)}
+        title={prefs.split ? "Split view always wraps long lines" : "Wrap long lines instead of scrolling sideways"}
+      >
+        Wrap lines
+      </Check>
+      <Check
+        checked={prefs.ignoreWhitespace}
+        onChange={(v) => setPref("ignoreWhitespace", v)}
+        title="Ignores whitespace at the start and end of lines (W)"
+      >
+        Ignore whitespace <kbd className={kbd}>W</kbd>
+      </Check>
+      <span className="flex-1" />
+      {actionError ? <span className="min-w-0 truncate text-xs text-destructive">{actionError}</span> : null}
+      <span className="shrink-0 whitespace-nowrap text-muted-foreground" title={`${percent}% of files viewed`}>
+        Viewed <strong className="font-semibold tabular-nums text-foreground">{viewedCount} / {fileCount}</strong>
+      </span>
+      <span
+        role="progressbar"
+        aria-label="Files viewed"
+        aria-valuenow={viewedCount}
+        aria-valuemin={0}
+        aria-valuemax={fileCount}
+        className="h-1.5 w-24 shrink-0 overflow-hidden rounded-full bg-border"
+      >
+        <span className="block h-full bg-success transition-[width]" style={{ width: `${percent}%` }} />
+      </span>
+    </div>
+  );
+}
+
+/** Path text that, when too long, drops the start and keeps the file name in view. */
+export function TailTruncate({ text, className = "" }: { text: string; className?: string }) {
+  return (
+    <span className={`min-w-0 truncate [direction:rtl] text-left ${className}`} title={text}>
+      {`\u200E${text}\u200E`}
+    </span>
+  );
+}
+
+/** The selected file's own bar above its diff. */
+export function PrDiffFileHeader({
+  file,
+  stats,
+  viewed,
+  onToggleViewed,
+  fileUrl,
+  listHidden,
+  onToggleList,
+}: {
+  file: PrChangedFile;
+  stats: { added: number; removed: number } | null;
+  viewed: boolean;
+  onToggleViewed: () => void;
+  fileUrl: string | null;
+  listHidden: boolean;
+  onToggleList: () => void;
+}) {
+  const change = changeLetter(file.changeType);
+  const ListIcon = listHidden ? PanelLeftOpen : PanelLeftClose;
+  return (
+    <div className="flex h-10 shrink-0 items-center gap-2 border-b border-border px-2 text-sm">
+      <button
+        type="button"
+        onClick={onToggleList}
+        aria-label={listHidden ? "Show file list" : "Hide file list"}
+        title={`${listHidden ? "Show" : "Hide"} file list (\\)`}
+        className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-md text-muted-foreground hover:bg-accent hover:text-foreground"
+      >
+        <ListIcon className="h-4 w-4" aria-hidden="true" />
+      </button>
+      {file.originalPath ? (
+        <>
+          <TailTruncate text={file.originalPath} className="shrink font-mono text-muted-foreground line-through decoration-muted-foreground/50" />
+          <span className="shrink-0 text-muted-foreground" aria-label="renamed to">→</span>
+        </>
+      ) : null}
+      <TailTruncate text={file.path} className="font-mono font-medium" />
+      <span className="shrink-0 rounded bg-muted px-1.5 text-2xs font-medium text-muted-foreground">{change.label}</span>
+      {stats ? (
+        <span className="shrink-0 text-xs tabular-nums">
+          <span className="text-success">+{stats.added}</span> <span className="text-destructive">−{stats.removed}</span>
+        </span>
+      ) : null}
+      <span className="flex-1" />
+      <label className="flex shrink-0 items-center gap-1.5 whitespace-nowrap">
+        <input type="checkbox" checked={viewed} onChange={onToggleViewed} />
+        Viewed <kbd className={kbd}>V</kbd>
+      </label>
+      {fileUrl ? (
+        <button
+          type="button"
+          onClick={() => void openExternalUrl(fileUrl)}
+          title="Open this file in Azure DevOps (O)"
+          className="inline-flex h-7 shrink-0 items-center gap-1 whitespace-nowrap rounded-md border border-input bg-field px-2 text-xs hover:bg-accent"
+        >
+          <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
+          <span className="hidden lg:inline">Open in Azure DevOps</span>
+          <span className="lg:hidden">Open</span>
+        </button>
+      ) : null}
+    </div>
+  );
+}

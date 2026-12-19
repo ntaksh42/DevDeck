@@ -1,5 +1,5 @@
 import type { KeyboardEvent, RefObject } from "react";
-import { Search, X } from "lucide-react";
+import { MessageSquare, Search, X } from "lucide-react";
 import { CHANGE_KINDS, COMMENT_FILTERS, type CommentFilter, type FileFilter } from "./fileFilter";
 
 const chip =
@@ -73,33 +73,38 @@ export function PrDiffFilterBar({
           </button>
         ) : null}
       </div>
-      <div className="flex flex-wrap items-center gap-1" role="group" aria-label="Filter by change type">
-        {CHANGE_KINDS.map((kind) => (
-          <button
-            key={kind.letter}
-            type="button"
-            aria-pressed={filter.kinds.has(kind.letter)}
-            title={`Only ${kind.label.toLowerCase()} files`}
-            onClick={() => toggleKind(kind.letter)}
-            className={`${chip} ${
-              filter.kinds.has(kind.letter) ? "border-primary bg-primary/15 text-link" : "border-input bg-field text-muted-foreground"
-            }`}
-          >
-            {kind.letter} <span className="ml-0.5 font-normal">{kind.label}</span>
-          </button>
-        ))}
+      <div className="flex items-center gap-1">
+        <div role="group" aria-label="Filter by change type" className="flex gap-1">
+          {CHANGE_KINDS.map((kind) => (
+            <button
+              key={kind.letter}
+              type="button"
+              aria-pressed={filter.kinds.has(kind.letter)}
+              aria-label={`Only ${kind.label.toLowerCase()} files`}
+              title={`Only ${kind.label.toLowerCase()} files`}
+              onClick={() => toggleKind(kind.letter)}
+              className={`${chip} w-6 justify-center ${
+                filter.kinds.has(kind.letter) ? "border-primary bg-primary/15 text-link" : "border-input bg-field text-muted-foreground"
+              }`}
+            >
+              {kind.letter}
+            </button>
+          ))}
+        </div>
         <button
           type="button"
           aria-pressed={filter.withComments}
+          aria-label="Only files with comments"
           title="Only files with comments the comment filter shows"
           onClick={() => onChange({ ...filter, withComments: !filter.withComments })}
-          className={`${chip} ${
+          className={`${chip} gap-1 ${
             filter.withComments ? "border-primary bg-primary/15 text-link" : "border-input bg-field text-muted-foreground"
           }`}
         >
-          With comments
+          <MessageSquare className="h-3 w-3" aria-hidden="true" />
+          <span className="font-normal">Comments</span>
         </button>
-        <span className="ml-auto text-2xs tabular-nums text-muted-foreground">
+        <span className="ml-auto whitespace-nowrap pl-1 text-2xs tabular-nums text-muted-foreground">
           {shown === total ? "" : `${shown} / `}
           {total} {total === 1 ? "file" : "files"}
         </span>

@@ -125,3 +125,32 @@ export function changeStarts(lines: DiffLine[]): number[] {
   });
   return starts;
 }
+
+/** One row of the split view: the old line on the left, the new one on the right. */
+export type SplitRow = { left: DiffLine | null; right: DiffLine | null };
+
+/**
+ * Pairs unified rows for the split view. Unchanged lines sit on both sides;
+ * a run of removed lines followed by added lines is zipped side by side, and
+ * whichever side runs longer gets empty cells opposite.
+ */
+export function pairSplitRows(rows: DiffLine[]): SplitRow[] {
+  const result: SplitRow[] = [];
+  let index = 0;
+  while (index < rows.length) {
+    const line = rows[index];
+    if (line.kind === "context") {
+      result.push({ left: line, right: line });
+      index += 1;
+      continue;
+    }
+    const removed: DiffLine[] = [];
+    const added: DiffLine[] = [];
+    while (index < rows.length && rows[index].kind === "del") removed.push(rows[index++]);
+    while (index < rows.length && rows[index].kind === "add") added.push(rows[index++]);
+    for (let i = 0; i < Math.max(removed.length, added.length); i += 1) {
+      result.push({ left: removed[i] ?? null, right: added[i] ?? null });
+    }
+  }
+  return result;
+}

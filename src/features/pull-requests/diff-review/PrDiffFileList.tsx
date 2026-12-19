@@ -1,6 +1,7 @@
 import { Check, Folder, MessageSquare } from "lucide-react";
 import type { PrChangedFile } from "@/lib/azdoCommands";
 import { changeLetter, type FileTreeRow } from "./fileTree";
+import { TailTruncate } from "./PrDiffToolbar";
 
 const LETTER_CLASS: Record<string, string> = {
   A: "text-success",
@@ -40,11 +41,10 @@ export function PrDiffFileList({
           return (
             <li
               key={`d:${row.path}`}
-              className="flex h-7 items-center gap-1.5 truncate px-2.5 pt-1 text-xs text-muted-foreground"
-              title={row.path}
+              className="flex h-7 items-center gap-1.5 px-2.5 pt-1 text-xs text-muted-foreground"
             >
               <Folder className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-              <span className="truncate">{row.path}</span>
+              <TailTruncate text={row.path} />
             </li>
           );
         }

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildDiffLines, buildSegments, changeStarts, diffStats, isLineEndingOnlyChange } from "./diffModel";
+import { buildDiffLines, buildSegments, changeStarts, diffStats, isLineEndingOnlyChange, pairSplitRows } from "./diffModel";
 import { buildFileTree, orderedFiles } from "./fileTree";
 import { nextChange } from "./usePrDiffKeyboard";
 import { isViewed, loadViewedMarks, saveViewedMarks, withViewed } from "./viewedStore";
@@ -113,5 +113,19 @@ describe("viewed marks", () => {
     expect(isViewed(loaded, "/a.ts", "c2")).toBe(false);
     saveViewedMarks(pr, withViewed(loaded, "/a.ts", "c1", false));
     expect(loadViewedMarks(pr)).toEqual({});
+  });
+});
+
+describe("pairSplitRows", () => {
+  it("zips removed and added runs and keeps context on both sides", () => {
+    const lines = buildDiffLines("a\nb\nc\nd\n", "a\nB\nC\nX\nd\n");
+    const rows = pairSplitRows(lines);
+    expect(rows.map((row) => [row.left?.text ?? null, row.right?.text ?? null])).toEqual([
+      ["a", "a"],
+      ["b", "B"],
+      ["c", "C"],
+      [null, "X"],
+      ["d", "d"],
+    ]);
   });
 });

@@ -1,12 +1,14 @@
 import { Fragment, type ReactNode } from "react";
 import type { PrThread } from "@/lib/azdoCommands";
-import type { DiffLine, DiffSegment } from "./diffModel";
+import { pairSplitRows, type DiffLine, type DiffSegment } from "./diffModel";
 
 const ROW_BG: Record<DiffLine["kind"], string> = {
   context: "",
   add: "bg-success/10",
   del: "bg-destructive/10",
 };
+const EMPTY_CELL = "bg-[repeating-linear-gradient(135deg,transparent_0_6px,hsl(var(--border)/0.5)_6px_7px)]";
+const CURSOR = "shadow-[inset_3px_0_0_hsl(var(--primary))] ring-1 ring-inset ring-primary/40";
 const GUTTER_BG: Record<DiffLine["kind"], string> = {
   context: "bg-muted/60",
   add: "bg-success/15",
@@ -45,9 +47,10 @@ export function placeThreads(lines: DiffLine[], threads: PrThread[]) {
 }
 
 /**
- * The diff body: rows with line numbers, folded gaps, threads under the line
- * they belong to and the new-comment box under the line being commented on.
- * Keyboard handling lives in the review; this only draws the cursor.
+ * The diff body, unified (one column) or split (old left, new right): rows
+ * with line numbers, folded gaps, threads under the line they belong to and
+ * the new-comment box under the line being commented on. Keyboard handling
+ * lives in the review; this only draws the cursor.
  */
 export function PrDiffFileView({
   lines,
@@ -60,6 +63,8 @@ export function PrDiffFileView({
   renderThread,
   composerLine,
   composer,
+  split,
+  wrap,
 }: {
   lines: DiffLine[];
   segments: DiffSegment[];
@@ -71,77 +76,172 @@ export function PrDiffFileView({
   renderThread: (thread: PrThread) => ReactNode;
   composerLine: number | null;
   composer: ReactNode;
+  split: boolean;
+  wrap: boolean;
 }) {
   const indexOf = new Map<DiffLine, number>();
   lines.forEach((line, index) => indexOf.set(line, index));
+  const maxLine = lines.reduce((max, line) => Math.max(max, line.baseLine ?? 0, line.targetLine ?? 0), 0);
+  // Gutters as wide as the longest line number, so short files keep code close.
+  const gutter = { width: `${Math.max(2, String(maxLine).length) + 2}ch` };
+  // Split view always wraps: two sideways-scrolling halves would drift apart.
+  const wraps = wrap || split;
+  const codeClass = `min-w-0 flex-1 pl-1 pr-3 [tab-size:4] ${wraps ? "whitespace-pre-wrap [overflow-wrap:anywhere]" : "whitespace-pre"}`;
 
-  function row(line: DiffLine) {
-    const index = indexOf.get(line) ?? 0;
-    const isCursor = cursor === index;
+  function number(line: DiffLine, value: number | null, index: number, withButton: boolean) {
+    return (
+      <span
+        style={gutter}
+        className={`relative shrink-0 select-none border-r border-border/60 pr-2 text-right tabular-nums text-muted-foreground ${GUTTER_BG[line.kind]}`}
+      >
+        {withButton ? (
+          <button
+            type="button"
+            tabIndex={-1}
+            aria-label={`Comment on line ${line.targetLine ?? line.baseLine}`}
+            title="Comment on this line (C)"
+            className="absolute -left-1 top-0.5 z-10 hidden h-4 w-4 items-center justify-center rounded bg-primary text-2xs leading-none text-primary-foreground shadow group-hover/cell:flex"
+            onMouseDown={(event) => {
+              event.stopPropagation();
+              onPickLine(index, true);
+            }}
+          >
+            +
+          </button>
+        ) : null}
+        {value ?? ""}
+      </span>
+    );
+  }
+
+  function code(line: DiffLine) {
+    return (
+      <>
+        <span
+          aria-hidden="true"
+          className={`w-4 shrink-0 select-none text-center font-semibold ${line.kind === "add" ? "text-success" : "text-destructive"}`}
+        >
+          {SIGN[line.kind]}
+        </span>
+        <span className={codeClass}>{line.text || " "}</span>
+      </>
+    );
+  }
+
+  function extras(index: number | null) {
+    if (index == null) return null;
     const threads = threadsByLine.get(index);
+    return (
+      <>
+        {threads?.map((thread) => (
+          <div key={thread.id} className="my-1.5 max-w-3xl pr-3">
+            {renderThread(thread)}
+          </div>
+        ))}
+        {composerLine === index ? <div className="my-1.5 max-w-3xl pr-3">{composer}</div> : null}
+      </>
+    );
+  }
+
+  function unifiedRow(line: DiffLine) {
+    const index = indexOf.get(line) ?? 0;
+    const below = extras(index);
     return (
       <Fragment key={index}>
         <div
           data-diff-line={index}
-          className={`group flex font-mono text-[0.85rem] leading-[1.6] ${ROW_BG[line.kind]} ${
-            isCursor ? "shadow-[inset_3px_0_0_hsl(var(--primary))] ring-1 ring-inset ring-primary/40" : ""
-          }`}
+          className={`group/cell flex ${ROW_BG[line.kind]} ${cursor === index ? CURSOR : ""}`}
           onMouseDown={() => onPickLine(index, false)}
         >
-          <span className={`w-12 shrink-0 select-none pr-1.5 text-right text-muted-foreground ${GUTTER_BG[line.kind]}`}>
-            {line.baseLine ?? ""}
-          </span>
-          <span className={`relative w-12 shrink-0 select-none pr-1.5 text-right text-muted-foreground ${GUTTER_BG[line.kind]}`}>
-            <button
-              type="button"
-              tabIndex={-1}
-              aria-label={`Comment on line ${line.targetLine ?? line.baseLine}`}
-              title="Comment on this line (C)"
-              className="absolute left-0.5 top-0.5 hidden h-4 w-4 items-center justify-center rounded bg-primary text-2xs leading-none text-primary-foreground group-hover:flex"
-              onMouseDown={(event) => {
-                event.stopPropagation();
-                onPickLine(index, true);
-              }}
-            >
-              +
-            </button>
-            {line.targetLine ?? ""}
-          </span>
-          <span
-            aria-hidden="true"
-            className={`w-5 shrink-0 select-none text-center font-semibold ${
-              line.kind === "add" ? "text-success" : "text-destructive"
-            }`}
-          >
-            {SIGN[line.kind]}
-          </span>
-          <span className="min-w-0 flex-1 whitespace-pre-wrap break-all pr-3">{line.text || " "}</span>
+          {number(line, line.baseLine, index, false)}
+          {number(line, line.targetLine, index, true)}
+          {code(line)}
         </div>
-        {threads?.map((thread) => (
-          <div key={thread.id} className="mx-3 my-1.5 max-w-3xl pl-24">
-            {renderThread(thread)}
+        {threadsByLine.has(index) || composerLine === index ? (
+          <div className="font-sans" style={{ paddingLeft: `calc(${gutter.width} * 2 + 1.5rem)` }}>
+            {below}
           </div>
-        ))}
-        {composerLine === index ? <div className="mx-3 my-1.5 max-w-3xl pl-24">{composer}</div> : null}
+        ) : null}
       </Fragment>
     );
   }
 
+  function half(line: DiffLine | null, side: "left" | "right") {
+    if (!line) return <div className={`min-w-0 flex-1 basis-0 ${EMPTY_CELL}`} aria-hidden="true" />;
+    const index = indexOf.get(line) ?? 0;
+    const value = side === "left" ? line.baseLine : line.targetLine;
+    return (
+      <div
+        data-diff-line={index}
+        className={`group/cell flex min-w-0 flex-1 basis-0 ${ROW_BG[line.kind]} ${cursor === index ? CURSOR : ""}`}
+        onMouseDown={() => onPickLine(index, false)}
+      >
+        {number(line, value, index, true)}
+        {code(line)}
+      </div>
+    );
+  }
+
+  function splitRow(left: DiffLine | null, right: DiffLine | null, key: number) {
+    const leftIndex = left ? (indexOf.get(left) ?? null) : null;
+    const rightIndex = right && right !== left ? (indexOf.get(right) ?? null) : null;
+    const hasExtras = [leftIndex, rightIndex].some((i) => i != null && (threadsByLine.has(i) || composerLine === i));
+    // An unchanged line is one line on both sides: its threads go on the new side.
+    const leftExtras = left && left === right ? null : extras(leftIndex);
+    const rightExtras = left && left === right ? extras(leftIndex) : extras(rightIndex);
+    return (
+      <Fragment key={key}>
+        <div className="flex divide-x divide-border">
+          {half(left, "left")}
+          {left && left === right ? (
+            <div
+              data-diff-line-mirror={leftIndex ?? undefined}
+              className={`group/cell flex min-w-0 flex-1 basis-0 ${cursor === leftIndex ? CURSOR : ""}`}
+              onMouseDown={() => leftIndex != null && onPickLine(leftIndex, false)}
+            >
+              {number(left, left.targetLine, leftIndex ?? 0, false)}
+              {code(left)}
+            </div>
+          ) : (
+            half(right, "right")
+          )}
+        </div>
+        {hasExtras ? (
+          <div className="flex divide-x divide-border font-sans">
+            <div className="min-w-0 flex-1 basis-0" style={{ paddingLeft: `calc(${gutter.width} + 1.25rem)` }}>
+              {leftExtras}
+            </div>
+            <div className="min-w-0 flex-1 basis-0" style={{ paddingLeft: `calc(${gutter.width} + 1.25rem)` }}>
+              {rightExtras}
+            </div>
+          </div>
+        ) : null}
+      </Fragment>
+    );
+  }
+
+  function rows(segmentRows: DiffLine[]) {
+    if (!split) return segmentRows.map(unifiedRow);
+    return pairSplitRows(segmentRows).map((pair) =>
+      splitRow(pair.left, pair.right, indexOf.get((pair.left ?? pair.right) as DiffLine) ?? 0),
+    );
+  }
+
   return (
-    <div className="py-1">
+    <div className={`py-1 font-mono text-[0.85rem] leading-[1.6] ${wraps ? "" : "w-max min-w-full"}`}>
       {segments.map((segment, position) => {
         if (segment.kind === "rows" || expandedGaps.has(segment.id)) {
-          return <Fragment key={`s${position}`}>{segment.rows.map(row)}</Fragment>;
+          return <Fragment key={`s${position}`}>{rows(segment.rows)}</Fragment>;
         }
         return (
           <button
             key={`g${segment.id}`}
             type="button"
-            className="flex h-7 w-full items-center gap-2 bg-info/10 px-3 text-left font-mono text-xs text-muted-foreground hover:bg-info/20 focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring"
+            className="sticky left-0 flex h-7 w-full items-center gap-2 border-y border-info/20 bg-info/10 px-3 text-left font-sans text-xs text-link hover:bg-info/20 focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring"
             onClick={() => onExpandGap(segment.id)}
           >
-            <span aria-hidden="true">⋯</span>
-            <span className="font-sans text-link">Show {segment.rows.length} unchanged lines</span>
+            <span aria-hidden="true" className="font-mono text-muted-foreground">⋯</span>
+            Show {segment.rows.length} unchanged {segment.rows.length === 1 ? "line" : "lines"}
           </button>
         );
       })}
