@@ -9,7 +9,7 @@ import type { DiffLine } from "./diffModel";
 
 export type ComposerTarget =
   | { kind: "file" }
-  | { kind: "lines"; startIndex: number; endIndex: number; startOffset?: number; endOffset?: number };
+  | { kind: "lines"; startIndex: number; endIndex: number; startOffset?: number; endOffset?: number; side?: "left" | "right" };
 
 /** Resolves the Azure DevOps line & column range payload for a selection. */
 export function buildLineCommentAnchor(
@@ -18,6 +18,7 @@ export function buildLineCommentAnchor(
   endIndex: number,
   startOffset?: number,
   endOffset?: number,
+  side?: "left" | "right",
 ): {
   label: string;
   rightLine?: number;
@@ -38,7 +39,6 @@ export function buildLineCommentAnchor(
   const hasColumns = offStart != null && offEnd != null && (lo !== hi || offEnd > offStart);
   const slice = lines.slice(lo, hi + 1);
   const first = slice[0];
-  const last = slice[slice.length - 1];
   const suggestionCode = slice.map((line) => line.text).join("\n");
 
   const colSuffix = (singleLine: boolean) => {
@@ -48,13 +48,16 @@ export function buildLineCommentAnchor(
 
   // If every selected line is a deletion, anchor on the left (base) side.
   const allDeleted = slice.every((line) => line.kind === "del");
-  if (allDeleted) {
-    const start = first?.baseLine ?? undefined;
-    const end = last?.baseLine ?? start;
+  if (allDeleted || (side === "left" && slice.some((line) => line.kind !== "add"))) {
+    const baseLines = slice.map((line) => line.baseLine).filter((n): n is number => n != null);
+    const start = baseLines[0];
+    const end = baseLines[baseLines.length - 1];
+    const note = allDeleted ? "removed" : "before";
+    const singleNote = allDeleted ? "removed line" : "before";
     const single = start == null || end == null || end <= start;
     const label = single
-      ? `line ${start ?? ""}${colSuffix(true)} (removed line)`
-      : `lines ${start}–${end}${colSuffix(false)} (removed)`;
+      ? `line ${start ?? ""}${colSuffix(true)} (${singleNote})`
+      : `lines ${start}–${end}${colSuffix(false)} (${note})`;
     return {
       label,
       leftLine: start,
@@ -110,7 +113,7 @@ export function PrDiffLineComposer({
 
   const anchor =
     target.kind === "lines"
-      ? buildLineCommentAnchor(lines, target.startIndex, target.endIndex, target.startOffset, target.endOffset)
+      ? buildLineCommentAnchor(lines, target.startIndex, target.endIndex, target.startOffset, target.endOffset, target.side)
       : null;
 
   function insertSuggestion() {
@@ -120,7 +123,7 @@ export function PrDiffLineComposer({
   }
 
   return (
-    <div className="rounded-md border border-primary bg-card p-2 shadow-pane">
+    <div data-diff-composer className="rounded-md border border-primary bg-card p-2 shadow-pane">
       <div className="mb-1 flex items-center justify-between gap-2 text-xs text-muted-foreground">
         <span>
           {target.kind === "file"

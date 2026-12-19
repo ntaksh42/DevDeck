@@ -1,7 +1,6 @@
 import { type KeyboardEvent as ReactKeyboardEvent, useEffect, useId, useState } from "react";
 import type { CommentImageTarget } from "@/lib/commands/commentImages";
 import { CommentField } from "@/components/CommentField";
-import { FloatingOverlay } from "@/components/FloatingOverlay";
 import { focusPrimaryPreview, isImeComposing } from "@/lib/utils";
 import { type MentionCandidate } from "@/lib/azdoCommands";
 import {
@@ -11,14 +10,14 @@ import {
   mentionTokenDeletionStart,
   mentionTokenPattern,
   renderAzureMentionMarkdown,
-  scrollMentionOptionIntoView,
   type SelectedMention,
 } from "@/features/work-items/workItemMentions";
 import {
   PULL_REQUEST_COMMENT_HEIGHT_STORAGE_KEY,
   usePersistedTextareaHeight,
 } from "@/lib/usePersistedTextareaHeight";
-import type { MentionSearch } from "./prMentionSearch";
+import { MentionPickerDropdown } from "@/features/work-items/MentionPickerDropdown";
+import { mergeMentionCandidates, type MentionSearch } from "./prMentionSearch";
 
 const NO_MENTIONS: SelectedMention[] = [];
 
@@ -135,18 +134,24 @@ export function CommentComposer({
       return;
     }
     let cancelled = false;
-    const handle = window.setTimeout(() => {
-      mentionSearch(mentionQuery)
-        .then((list) => {
-          if (!cancelled) {
-            setCandidates(list.slice(0, 8));
-            setActiveIndex(0);
-          }
-        })
-        .catch(() => {
-          if (!cancelled) setCandidates([]);
-        });
-    }, 150);
+    setActiveIndex(0);
+    // Known people show at once; directory matches are added below them.
+    const known = mentionSearch.instant?.(mentionQuery) ?? Promise.resolve([]);
+    void known.then((list) => {
+      if (!cancelled && mentionSearch.instant) setCandidates(list.slice(0, 8));
+    });
+    const remote = mentionSearch.instant && !mentionQuery.trim();
+    const handle = remote
+      ? undefined
+      : window.setTimeout(() => {
+          Promise.all([known, mentionSearch(mentionQuery)])
+            .then(([first, found]) => {
+              if (!cancelled) setCandidates(mergeMentionCandidates(first, found));
+            })
+            .catch(() => {
+              if (!cancelled) void known.then(setCandidates);
+            });
+        }, 150);
     return () => {
       cancelled = true;
       window.clearTimeout(handle);
@@ -212,6 +217,7 @@ export function CommentComposer({
       }
       if (event.key === "Escape") {
         event.preventDefault();
+        event.stopPropagation();
         setMention(null);
         return;
       }
@@ -303,6 +309,8 @@ export function CommentComposer({
           refreshMention(event.target.value, event.target.selectionStart ?? event.target.value.length);
         }}
         onKeyUp={(event) => {
+          // Releasing the Esc that closed the list must not open it again.
+          if (event.key === "Escape") return;
           const target = event.currentTarget;
           refreshMention(target.value, target.selectionStart ?? target.value.length);
         }}
@@ -315,36 +323,13 @@ export function CommentComposer({
         hint={`Ctrl+Enter to ${submitLabel === "Save" ? "save" : "post"}${altSubmitHint ? ` · ${altSubmitHint}` : ""} · Esc to cancel`}
         overlay={
           showMentions ? (
-            <FloatingOverlay
-              preferred="below"
-              maxHeight={160}
-              inset={8}
-              width={256}
-              className="rounded-md border border-border bg-popover shadow-lg"
-            >
-              <ul>
-                {candidates.map((candidate, index) => (
-                  <li key={candidate.id}>
-                    <button
-                      type="button"
-                      ref={index === activeIndex ? scrollMentionOptionIntoView : undefined}
-                      onMouseDown={(event) => {
-                        event.preventDefault();
-                        insertMention(candidate);
-                      }}
-                      className={`flex w-full flex-col px-2 py-1 text-left text-xs ${
-                        index === activeIndex ? "bg-secondary" : "hover:bg-muted/50"
-                      }`}
-                    >
-                      <span className="font-medium">{candidate.displayName}</span>
-                      {candidate.uniqueName ? (
-                        <span className="text-2xs text-muted-foreground">{candidate.uniqueName}</span>
-                      ) : null}
-                    </button>
-                  </li>
-                ))}
-              </ul>
-            </FloatingOverlay>
+            <MentionPickerDropdown
+              options={candidates}
+              activeIndex={activeIndex}
+              query={mention.query}
+              errorMessage={null}
+              onSelect={insertMention}
+            />
           ) : null
         }
         submitLabel={submitLabel}

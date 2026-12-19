@@ -32,6 +32,8 @@ export type PrDiffKeyboardOptions = {
   toggleWhitespace: () => void;
   toggleFullFile: () => void;
   toggleSplit: () => void;
+  /** ← / → in the split view: which half comments go to. */
+  setSide?: (side: "left" | "right") => void;
   toggleFileList: () => void;
   /** Shift+N / Shift+P: the next or previous comment thread, across files. */
   moveThread: (direction: 1 | -1) => void;
@@ -166,6 +168,11 @@ export function usePrDiffKeyboard(options: PrDiffKeyboardOptions) {
         else options.moveCursor(prev);
         break;
       }
+      case "ArrowLeft":
+      case "ArrowRight":
+        if (options.setSide) options.setSide(event.key === "ArrowLeft" ? "left" : "right");
+        else handled = false;
+        break;
       case "c":
       case "C":
         if (event.shiftKey && options.openFileComposer) options.openFileComposer();

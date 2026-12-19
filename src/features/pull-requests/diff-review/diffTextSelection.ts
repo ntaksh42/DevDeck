@@ -7,6 +7,8 @@ export type CodeTextSelection = {
   endIndex: number;
   startOffset: number;
   endOffset: number;
+  /** Set when the selection starts on the old (left) half of the split view. */
+  side?: "left";
 };
 
 function findCodeCell(node: Node | null, container: HTMLElement): HTMLElement | null {
@@ -50,15 +52,17 @@ export function readCodeSelection(container: HTMLElement | null): CodeTextSelect
   const startOffset = offsetInCodeCell(startCell, range.startContainer, range.startOffset);
   const endOffset = offsetInCodeCell(endCell, range.endContainer, range.endOffset);
   if (startIndex === endIndex && endOffset <= startOffset) return null;
+  const side = startCell.closest('[data-diff-side="left"]') ? ("left" as const) : undefined;
 
   if (startIndex <= endIndex) {
-    return { startIndex, endIndex, startOffset, endOffset };
+    return { startIndex, endIndex, startOffset, endOffset, side };
   }
   return {
     startIndex: endIndex,
     endIndex: startIndex,
     startOffset: endOffset,
     endOffset: startOffset,
+    side,
   };
 }
 

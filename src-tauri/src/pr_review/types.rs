@@ -244,6 +244,8 @@ pub struct PullRequestReview {
     /// Active labels (tags) on the pull request.
     pub labels: Vec<PrLabel>,
     pub threads: Vec<PrThread>,
+    /// People on this pull request, offered first when mentioning someone.
+    pub participants: Vec<crate::work_items::MentionCandidate>,
 }
 
 #[derive(Debug, Clone, Serialize, PartialEq, Eq)]

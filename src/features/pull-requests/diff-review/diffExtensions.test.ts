@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { DiffLine } from "./diffModel";
 import { enclosingDeclarationEntry } from "./diffModel";
 import { buildLineCommentAnchor } from "./PrDiffLineComposer";
-import { findMatchingLines } from "./PrDiffSearchBar";
+import { findSearchHits } from "./PrDiffSearchBar";
 import { findGlobalDiffMatches } from "./PrDiffGlobalSearch";
 import {
   expandSegmentsWithGaps,
@@ -28,6 +28,12 @@ const SAMPLE_LINES: DiffLine[] = [
 ];
 
 describe("buildLineCommentAnchor", () => {
+  it("anchors an unchanged line on the old file when the left side is picked", () => {
+    const lines = [{ kind: "context" as const, text: "a", baseLine: 4, targetLine: 6 }];
+    expect(buildLineCommentAnchor(lines, 0, 0, undefined, undefined, "left")).toMatchObject({ leftLine: 4 });
+    expect(buildLineCommentAnchor(lines, 0, 0)).toMatchObject({ rightLine: 6 });
+  });
+
   it("builds a single-line right anchor", () => {
     const anchor = buildLineCommentAnchor(SAMPLE_LINES, 3, 3);
     expect(anchor.rightLine).toBe(2);
@@ -82,11 +88,19 @@ describe("threadHighlightRanges", () => {
   });
 });
 
-describe("findMatchingLines", () => {
+describe("findSearchHits", () => {
+  it("keeps literal punctuation and original offsets across case folding", () => {
+    const lines = [{ ...SAMPLE_LINES[0], text: "İ.foo.FOO" }];
+    expect(findSearchHits(lines, ".foo", false)).toEqual([
+      { line: 0, start: 1, end: 5 }, { line: 0, start: 5, end: 9 },
+    ]);
+    expect(findSearchHits(lines, "", false)).toEqual([]);
+  });
+
   it("matches case-insensitively by default and respects caseSensitive", () => {
-    expect(findMatchingLines(SAMPLE_LINES, "NEWVAL", false)).toEqual([3, 4, 5]);
-    expect(findMatchingLines(SAMPLE_LINES, "NEWVAL", true)).toEqual([]);
-    expect(findMatchingLines(SAMPLE_LINES, "newVal", true)).toEqual([3, 4, 5]);
+    expect(findSearchHits(SAMPLE_LINES, "NEWVAL", false).map(hit => hit.line)).toEqual([3, 4, 5, 5]);
+    expect(findSearchHits(SAMPLE_LINES, "NEWVAL", true)).toEqual([]);
+    expect(findSearchHits(SAMPLE_LINES, "newVal", true).map(hit => hit.line)).toEqual([3, 4, 5, 5]);
   });
 });
 

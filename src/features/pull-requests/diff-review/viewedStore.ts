@@ -86,26 +86,29 @@ export function withViewed(
   return next;
 }
 
+/** The PR's viewed marks and the ways the review changes them. */
 export function useViewedMarks(
   pr: PrViewedKey,
   allFiles: PrChangedFile[],
   files: PrChangedFile[],
-  targetCommit: string | null,
+  targetCommitId: string | null,
   onSelect: (file: PrChangedFile | undefined) => void,
 ) {
   const [marks, setMarks] = useState(() => loadViewedMarks(pr));
-  const checkViewed = (file: PrChangedFile) => isViewed(marks, file.path, targetCommit);
+  const checkViewed = (file: PrChangedFile) => isViewed(marks, file.path, targetCommitId);
   const viewedCount = allFiles.filter(checkViewed).length;
-  const toggleViewed = (file: PrChangedFile) => {
-    const next = withViewed(marks, file.path, targetCommit, !checkViewed(file));
+  function setViewed(targets: { path: string }[], viewed: boolean) {
+    const next = targets.reduce((all, file) => withViewed(all, file.path, targetCommitId, viewed), marks);
     setMarks(next);
     saveViewedMarks(pr, next);
+    return next;
+  }
+  const toggleViewed = (file: { path: string }) => {
+    setViewed([file], !isViewed(marks, file.path, targetCommitId));
   };
   const markViewedAndNext = (file: PrChangedFile) => {
-    const next = withViewed(marks, file.path, targetCommit, true);
-    setMarks(next);
-    saveViewedMarks(pr, next);
-    onSelect(nextUnviewedFile(files, file, (f) => isViewed(next, f.path, targetCommit)));
+    const next = setViewed([file], true);
+    onSelect(nextUnviewedFile(files, file, (f) => isViewed(next, f.path, targetCommitId)));
   };
-  return { checkViewed, viewedCount, toggleViewed, markViewedAndNext };
+  return { marks, checkViewed, viewedCount, setViewed, toggleViewed, markViewedAndNext };
 }

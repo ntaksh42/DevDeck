@@ -21,13 +21,15 @@ export const MIN_FILE_LIST_WIDTH = 240;
 export const MAX_FILE_LIST_WIDTH = 720;
 
 const KEY = "prDiffReviewPrefs";
+/** Bumped when a default changes, so values saved under the old default do not mask it. */
+const VERSION = 2;
 const DEFAULTS: ReviewPrefs = {
   fileListWidth: DEFAULT_FILE_LIST_WIDTH,
   fileListHidden: false,
-  fullFile: false,
+  fullFile: true,
   ignoreWhitespace: false,
   wrapLines: true,
-  split: false,
+  split: true,
   splitRatio: 0.5,
   comments: "all",
 };
@@ -57,16 +59,20 @@ export function useWindowWidth(): number {
 
 export function loadReviewPrefs(): ReviewPrefs {
   try {
-    const stored = JSON.parse(window.localStorage.getItem(KEY) ?? "{}") as Partial<ReviewPrefs>;
+    const stored = JSON.parse(window.localStorage.getItem(KEY) ?? "{}") as Partial<ReviewPrefs> & { version?: number };
+    if (stored.version !== VERSION) {
+      delete stored.fullFile;
+      delete stored.split;
+    }
     const prefs = { ...DEFAULTS, ...stored };
     const comments = ["all", "active", "resolved", "hidden"].includes(prefs.comments) ? prefs.comments : "all";
     return {
       fileListWidth: clampFileListWidth(Number(prefs.fileListWidth) || DEFAULT_FILE_LIST_WIDTH),
       fileListHidden: prefs.fileListHidden === true,
-      fullFile: prefs.fullFile === true,
+      fullFile: prefs.fullFile !== false,
       ignoreWhitespace: prefs.ignoreWhitespace === true,
       wrapLines: prefs.wrapLines !== false,
-      split: prefs.split === true,
+      split: prefs.split !== false,
       splitRatio: clampSplitRatio(Number(prefs.splitRatio) || 0.5),
       comments,
     };
@@ -80,7 +86,7 @@ export function useReviewPrefs() {
   const [prefs, setPrefs] = useState(loadReviewPrefs);
   useEffect(() => {
     try {
-      window.localStorage.setItem(KEY, JSON.stringify(prefs));
+      window.localStorage.setItem(KEY, JSON.stringify({ ...prefs, version: VERSION }));
     } catch {
       // Storage full or disabled: the settings just do not carry over.
     }

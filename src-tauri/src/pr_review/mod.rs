@@ -5,6 +5,7 @@ mod helpers;
 pub(crate) use attachments::CommentImageInput;
 mod incremental;
 mod mutations;
+mod participants;
 mod service;
 mod types;
 

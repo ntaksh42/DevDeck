@@ -1,5 +1,5 @@
 import { useCallback, useMemo, useState } from "react";
-import { prLocator, type PrThread, type ReviewPullRequestSummary } from "@/lib/azdoCommands";
+import { prLocator, type MentionCandidate, type PrThread, type ReviewPullRequestSummary } from "@/lib/azdoCommands";
 import { fetchWorkItemImageCached } from "@/lib/workItemImageCache";
 import { createPrMentionSearch } from "../prMentionSearch";
 import { PrThreadCard } from "../PrThreadCard";
@@ -17,11 +17,15 @@ export function pickLineThread(threadsOnLine: PrThread[] | undefined): PrThread 
 export function usePrDiffThreadRenderer(
   pr: ReviewPullRequestSummary,
   actions: Actions,
+  participants?: MentionCandidate[],
   onReturnFocus?: () => void,
 ) {
   const { commentMutation, statusMutation, likeMutation, editMutation, deleteMutation } = actions;
   const [replySignal, setReplySignal] = useState<{ threadId: number; seq: number } | null>(null);
-  const mentionSearch = useMemo(() => createPrMentionSearch(pr.organizationId), [pr.organizationId]);
+  const mentionSearch = useMemo(
+    () => createPrMentionSearch(pr.organizationId, participants),
+    [pr.organizationId, participants],
+  );
   const resolveImageSource = useCallback(
     (url: string) => fetchWorkItemImageCached({ organizationId: pr.organizationId, url }),
     [pr.organizationId],
@@ -44,18 +48,21 @@ export function usePrDiffThreadRenderer(
   const requestReply = (thread: PrThread) =>
     setReplySignal((prev) => ({ threadId: thread.id, seq: (prev?.seq ?? 0) + 1 }));
 
+  const returnFocus =
+    onReturnFocus ?? (() => document.querySelector<HTMLElement>("[data-diff-review]")?.focus());
+
   const renderThread = (thread: PrThread) => (
     <PrThreadCard
       thread={thread}
       busy={commentMutation.isPending || statusMutation.isPending || likeMutation.isPending}
       showFilePath={false}
+      onReturnFocus={returnFocus}
       mentionSearch={mentionSearch}
       imageTarget={imageTarget}
       resolveImageSource={resolveImageSource}
       baseUrl={pr.webUrl}
       organizationId={pr.organizationId}
       replyRequest={replySignal?.threadId === thread.id ? replySignal.seq : 0}
-      onReturnFocus={onReturnFocus}
       onReply={(content) =>
         commentMutation.mutateAsync({ ...prLocator(pr), threadId: thread.id, content }).then(() => undefined)
       }

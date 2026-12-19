@@ -1,21 +1,30 @@
-import { useEffect, useMemo, useRef, useState, type RefObject } from "react";
+import { useLayoutEffect, useMemo, useRef, useState, type RefObject } from "react";
 import { ChevronDown, ChevronUp, Search, X } from "lucide-react";
 import type { DiffLine } from "./diffModel";
 
-/** Returns the indices of diff lines matching `query`. */
-export function findMatchingLines(
-  lines: DiffLine[],
-  query: string,
-  caseSensitive: boolean,
-): number[] {
-  const needle = caseSensitive ? query : query.toLowerCase();
-  if (!needle) return [];
-  const matches: number[] = [];
-  for (let i = 0; i < lines.length; i += 1) {
-    const haystack = caseSensitive ? lines[i].text : lines[i].text.toLowerCase();
-    if (haystack.includes(needle)) matches.push(i);
-  }
-  return matches;
+export type SearchHit = { line: number; start: number; end: number };
+
+/** Which side of the diff is searched: both, the old file, or the new one. */
+export type SearchScope = "all" | "before" | "after";
+
+const SCOPES: { value: SearchScope; label: string }[] = [
+  { value: "all", label: "Both" },
+  { value: "before", label: "Before" },
+  { value: "after", label: "After" },
+];
+
+export function findSearchHits(lines: DiffLine[], query: string, caseSensitive: boolean, scope: SearchScope = "all"): SearchHit[] {
+  if (!query) return [];
+  // Match the original string so case folding cannot shift the UTF-16 offsets.
+  const pattern = new RegExp(query.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), caseSensitive ? "gu" : "giu");
+  const hits: SearchHit[] = [];
+  lines.forEach(({ text, kind }, line) => {
+    if (kind === (scope === "before" ? "add" : scope === "after" ? "del" : null)) return;
+    for (const match of text.matchAll(pattern)) {
+      hits.push({ line, start: match.index!, end: match.index! + match[0].length });
+    }
+  });
+  return hits;
 }
 
 /** Manages in-file code search state and jumping between matching lines. */
@@ -30,18 +39,31 @@ export function usePrDiffSearch(
   const [query, setQuery] = useState("");
   const [caseSensitive, setCaseSensitive] = useState(false);
   const [matchIndex, setMatchIndex] = useState(0);
+  const [scope, setScope] = useState<SearchScope>("all");
 
   const matches = useMemo(
-    () => (open ? findMatchingLines(lines, query, caseSensitive) : []),
-    [open, lines, query, caseSensitive],
+    () => (open ? findSearchHits(lines, query, caseSensitive, scope) : []),
+    [open, lines, query, caseSensitive, scope],
   );
-  const matchSet = useMemo(() => new Set(matches), [matches]);
+  const byLine = useMemo(() => {
+    const result = new Map<number, SearchHit[]>();
+    for (const hit of matches) {
+      const row = result.get(hit.line);
+      if (row) row.push(hit);
+      else result.set(hit.line, [hit]);
+    }
+    return result;
+  }, [matches]);
 
-  useEffect(() => {
-    setMatchIndex(0);
-  }, [query, caseSensitive, fileKey]);
+  const jumpToFirst = useRef(false);
+  useLayoutEffect(() => {
+    if (!jumpToFirst.current) return;
+    jumpToFirst.current = false;
+    if (matches.length) onJump(matches[0].line);
+  }, [matches, onJump]);
+  useLayoutEffect(() => setMatchIndex(0), [fileKey]);
 
-  const activeLine = matches.length > 0 ? (matches[matchIndex % matches.length] ?? null) : null;
+  const activeHit = matches.length > 0 ? (matches[matchIndex % matches.length] ?? null) : null;
 
   function openBar() {
     setOpen(true);
@@ -60,13 +82,13 @@ export function usePrDiffSearch(
     if (matches.length === 0) return;
     const next = (matchIndex + delta + matches.length) % matches.length;
     setMatchIndex(next);
-    onJump(matches[next]);
+    onJump(matches[next].line);
   }
 
   function setQueryAndJump(nextQuery: string) {
+    jumpToFirst.current = true;
+    setMatchIndex(0);
     setQuery(nextQuery);
-    const nextMatches = findMatchingLines(lines, nextQuery, caseSensitive);
-    if (nextMatches.length > 0) onJump(nextMatches[0]);
   }
 
   return {
@@ -74,15 +96,24 @@ export function usePrDiffSearch(
     inputRef,
     query,
     caseSensitive,
+    scope,
+    setScope: (next: SearchScope) => {
+      if (next === scope) return;
+      setScope(next);
+      setQueryAndJump(query);
+    },
     matchIndex: matches.length > 0 ? matchIndex % matches.length : 0,
     matchCount: matches.length,
-    matchSet,
-    activeLine,
+    byLine,
+    activeHit,
     openBar,
     closeBar,
     step,
     setQueryAndJump,
-    toggleCase: () => setCaseSensitive((v) => !v),
+    toggleCase: () => {
+      setCaseSensitive(!caseSensitive);
+      setQueryAndJump(query);
+    },
   };
 }
 
@@ -96,6 +127,8 @@ export function PrDiffSearchBar({
   caseSensitive,
   matchIndex,
   matchCount,
+  scope,
+  onScopeChange,
   onQueryChange,
   onToggleCase,
   onStep,
@@ -106,6 +139,8 @@ export function PrDiffSearchBar({
   caseSensitive: boolean;
   matchIndex: number;
   matchCount: number;
+  scope: SearchScope;
+  onScopeChange: (scope: SearchScope) => void;
   onQueryChange: (value: string) => void;
   onToggleCase: () => void;
   onStep: (delta: 1 | -1) => void;
@@ -151,6 +186,28 @@ export function PrDiffSearchBar({
       >
         Aa
       </button>
+      <div role="group" aria-label="Search scope" className="flex overflow-hidden rounded border border-input">
+        {SCOPES.map((option) => (
+          <button
+            key={option.value}
+            type="button"
+            aria-pressed={scope === option.value}
+            onClick={() => onScopeChange(option.value)}
+            onKeyDown={(event) => {
+              if (event.key === "Escape") onClose();
+              else if (event.key !== "Enter" && event.key !== " ") return;
+              else onScopeChange(option.value);
+              event.preventDefault();
+              event.stopPropagation();
+            }}
+            className={`h-6 px-1.5 text-2xs ${
+              scope === option.value ? "bg-primary/15 font-semibold text-link" : "bg-field text-muted-foreground hover:bg-accent"
+            }`}
+          >
+            {option.label}
+          </button>
+        ))}
+      </div>
       <span className="min-w-[4.5rem] tabular-nums text-muted-foreground">
         {query ? (matchCount > 0 ? `${matchIndex + 1} / ${matchCount}` : "No matches") : ""}
       </span>

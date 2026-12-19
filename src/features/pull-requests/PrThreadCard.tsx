@@ -90,7 +90,7 @@ export function PrThreadCard({
   organizationId,
   codeContext,
   replyRequest,
-  onReturnFocus,
+  onReturnFocus = focusPrimaryPreview,
 }: {
   thread: PrThread;
   busy: boolean;
@@ -107,6 +107,8 @@ export function PrThreadCard({
   resolveImageSource?: (url: string) => Promise<string | null>;
   baseUrl?: string | null;
   organizationId?: string;
+  /** Where focus goes when a reply or edit box closes. */
+  onReturnFocus?: () => void;
   codeContext?: {
     organizationId: string;
     projectId: string;
@@ -115,14 +117,11 @@ export function PrThreadCard({
   };
   /** Incrementing signal that expands this thread and focuses its reply box. */
   replyRequest?: number;
-  /** Called instead of `focusPrimaryPreview` when inside a modal diff review. */
-  onReturnFocus?: () => void;
 }) {
   const mentionDisplayNames = useMentionIdentityNames(
     organizationId,
     thread.comments.map((comment) => comment.content),
   );
-  const restoreFocus = onReturnFocus ?? focusPrimaryPreview;
   const [replying, setReplying] = useState(false);
   const [editingId, setEditingId] = useState<number | null>(null);
   const [collapsed, setCollapsed] = useState(thread.isResolved);
@@ -336,11 +335,11 @@ export function PrThreadCard({
                       onSubmit={(content) => onEditComment(comment.id, content)}
                       onCancel={() => {
                         setEditingId(null);
-                        restoreFocus();
+                        onReturnFocus();
                       }}
                       onSubmitted={() => {
                         setEditingId(null);
-                        restoreFocus();
+                        onReturnFocus();
                       }}
                     />
                   </div>
@@ -374,11 +373,11 @@ export function PrThreadCard({
                 onSubmit={onReply}
                 onCancel={() => {
                   setReplying(false);
-                  restoreFocus();
+                  onReturnFocus();
                 }}
                 onSubmitted={() => {
                   setReplying(false);
-                  restoreFocus();
+                  onReturnFocus();
                 }}
               />
             ) : (

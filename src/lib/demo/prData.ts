@@ -476,5 +476,6 @@ export function demoPrReviewDetail(prId: number): PullRequestReview {
     labels: demoPrLabels.get(prId) ?? initialPrLabels,
     reviewers: demoReviewersFor(prId, myVote, summary?.myIsRequired ?? true),
     threads: demoThreadsFor(prId),
+    participants: [{ id: "riley-reviewer", displayName: "Riley Reviewer", uniqueName: "riley@contoso.example" }],
   };
 }

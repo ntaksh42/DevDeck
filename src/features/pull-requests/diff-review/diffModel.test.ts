@@ -3,7 +3,7 @@ import { buildDiffLines, buildSegments, changeStarts, diffStats, isLineEndingOnl
 import { buildFileTree, orderedFiles } from "./fileTree";
 import { nextChange } from "./usePrDiffKeyboard";
 import { isViewed, loadViewedMarks, saveViewedMarks, withViewed } from "./viewedStore";
-import { placeThreads } from "./PrDiffFileView";
+import { placeThreads } from "./threadPlacement";
 import type { PrThread } from "@/lib/azdoCommands";
 
 const lines = (count: number, prefix = "line") => Array.from({ length: count }, (_, i) => `${prefix} ${i + 1}`).join("\n") + "\n";
