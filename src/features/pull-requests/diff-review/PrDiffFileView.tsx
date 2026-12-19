@@ -96,6 +96,7 @@ export function PrDiffFileView({
   split,
   wrap,
   coloring,
+  language,
 }: {
   lines: DiffLine[];
   segments: DiffSegment[];
@@ -110,6 +111,8 @@ export function PrDiffFileView({
   split: boolean;
   wrap: boolean;
   coloring: DiffColoring;
+  /** The file's language, for naming the code a folded gap hides. */
+  language: string | null;
 }) {
   const indexOf = new Map<DiffLine, number>();
   lines.forEach((line, index) => indexOf.set(line, index));
@@ -307,7 +310,7 @@ export function PrDiffFileView({
             Show {segment.rows.length} unchanged {segment.rows.length === 1 ? "line" : "lines"}
             {(() => {
               const last = indexOf.get(segment.rows[segment.rows.length - 1]) ?? 0;
-              const scope = enclosingDeclaration(lines, last);
+              const scope = enclosingDeclaration(lines, last, language);
               return scope ? <span className="min-w-0 truncate font-mono text-muted-foreground">· {scope}</span> : null;
             })()}
           </button>

@@ -249,18 +249,34 @@ export function detectMoves(lines: DiffLine[]): Map<number, number> {
 }
 
 const DECLARATION =
-  /^\s*(?:export\s+|public\s+|private\s+|protected\s+|internal\s+|static\s+|async\s+|abstract\s+|override\s+|virtual\s+|sealed\s+|partial\s+|default\s+)*(?:function|class|interface|record|struct|enum|namespace|module|def|fn|func|impl|trait|type|(?:const|let|var)\s+\w+\s*=\s*(?:async\s*)?\(|(?<=export\s+)(?:const|let|var)\s+\w+|[\w<>[\],.?]+\s+\w+\s*\()/;
+  /^\s*(?:export\s+|public\s+|private\s+|protected\s+|internal\s+|static\s+|async\s+|abstract\s+|override\s+|virtual\s+|sealed\s+|partial\s+|default\s+)*(?:function|class|interface|record|struct|enum|namespace|module|def|fn|func|impl|trait|type|(?:const|let|var)\s+\w+\s*=\s*(?:async\s*)?\([^)]*\)\s*(?::[^=]+)?=>|(?<=export\s+)(?:const|let|var)\s+\w+|[\w<>[\],.?]+\s+\w+\s*\()/;
+
+const indentOf = (text: string) => (/^[ \t]*/.exec(text)?.[0] ?? "").replace(/\t/g, "    ").length;
+const NOT_DECLARATION = /^\s*(?:return|if|for|foreach|while|switch|else|new|throw|await|yield|using|var\s+\w+\s*=(?!.*=>))\b/;
 
 /**
- * The nearest declaration (function, class, method…) above `index`, as git
- * shows after `@@`, so a folded gap says which code it hides. Null if none.
+ * The declaration (function, class, method…) that encloses the line after
+ * `index`, as git shows after `@@`, so a folded gap says which code it hides.
+ * A candidate counts only if it is indented less than that next line, so a
+ * function that already ended is not named. Markdown files use the nearest
+ * heading. Null when nothing fits or the file is not code.
  */
-export function enclosingDeclaration(lines: DiffLine[], index: number): string | null {
+export function enclosingDeclaration(lines: DiffLine[], index: number, language: string | null): string | null {
+  if (!language) return null;
+  const next = lines.slice(index + 1).find((line) => line.text.trim() !== "");
+  if (language === "markdown") {
+    for (let i = Math.min(index, lines.length - 1); i >= 0; i -= 1) {
+      if (lines[i].kind !== "del" && /^#{1,6}\s/.test(lines[i].text)) return lines[i].text.trim();
+    }
+    return null;
+  }
+  if (!next) return null;
+  const limit = indentOf(next.text);
   for (let i = Math.min(index, lines.length - 1); i >= 0; i -= 1) {
     const text = lines[i].text;
-    if (lines[i].kind !== "del" && DECLARATION.test(text) && !/^\s*(?:return|if|for|while|switch|else|new)\b/.test(text)) {
-      return text.trim().replace(/\s*\{\s*$/, "");
-    }
+    if (lines[i].kind === "del" || text.trim() === "") continue;
+    if (indentOf(text) >= limit) continue;
+    if (DECLARATION.test(text) && !NOT_DECLARATION.test(text)) return text.trim().replace(/\s*\{\s*$/, "");
   }
   return null;
 }

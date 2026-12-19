@@ -314,6 +314,7 @@ export function PrDiffReview({
           split={prefs.split && !["A", "D"].includes(changeLetter(selectedFile.changeType).letter)}
           wrap={prefs.wrapLines}
           coloring={coloring}
+          language={selectedFile ? languageForPath(selectedFile.path) : null}
         />
       </>
     );

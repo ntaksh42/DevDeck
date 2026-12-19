@@ -75,4 +75,4 @@
 
 /* The words that changed inside a line: the tinted background carries the
    meaning, so the text takes the plain foreground to stay readable on it. */
-.diff-code .diff-changed { color: hsl(var(--foreground)); }
+.diff-code .diff-changed { color: hsl(var(--foreground)) !important; }

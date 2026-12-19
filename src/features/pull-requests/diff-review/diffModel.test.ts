@@ -147,7 +147,17 @@ describe("detectMoves", () => {
 describe("enclosingDeclaration", () => {
   it("finds the function above a line", () => {
     const lines = buildDiffLines("export function load(id: string) {\n  const a = 1;\n  return a;\n}\n", "export function load(id: string) {\n  const a = 1;\n  return a;\n}\n");
-    expect(enclosingDeclaration(lines, 2)).toBe("export function load(id: string)");
-    expect(enclosingDeclaration(lines, 0)).toBe("export function load(id: string)");
+    expect(enclosingDeclaration(lines, 1, "typescript")).toBe("export function load(id: string)");
+    expect(enclosingDeclaration(lines, 0, null)).toBeNull();
+  });
+
+  it("skips functions that already ended, assignments and non-code", () => {
+    const code = "function a() {\n  x();\n}\nfunction b() {\n  var p = (Product)obj;\n  y();\n}\n";
+    const lines = buildDiffLines(code, code);
+    // The line after index 2 is `function b() {` at the top level: nothing encloses it.
+    expect(enclosingDeclaration(lines, 2, "typescript")).toBeNull();
+    expect(enclosingDeclaration(lines, 4, "csharp")).toBe("function b()");
+    const md = buildDiffLines("# Title\n\n3. item one:\ntext\n", "# Title\n\n3. item one:\ntext\n");
+    expect(enclosingDeclaration(md, 2, "markdown")).toBe("# Title");
   });
 });
