@@ -46,16 +46,21 @@ export function leadOf(text: string): { length: number; columns: number } {
 }
 
 /**
- * Wrapped lines continue under the code's own indent plus two columns, not at
- * the left edge: padding moves every row in, a negative first-row indent puts
- * the first row back (its real leading spaces then indent it, so copying keeps
- * them). The hang is capped at a share of the cell so a deep line in a narrow
- * column still has room; `hang` is also where indent guides stop.
+ * How a wrapped line is indented. The leading spaces stay in the text (so a
+ * copy keeps them) but are drawn at zero width; the indent comes from CSS
+ * instead, capped at a share of the cell so a deep line in a narrow column
+ * keeps its text in view. Continuation rows hang two columns further in.
+ * `guideLimit` is where indent guides must stop so they never cross text.
  */
-export function hangingIndent(text: string): { paddingLeft: string; textIndent: string; hang: string } {
+export function hangingIndent(text: string): { paddingLeft: string; textIndent: string; guideLimit: string } {
   const { columns } = leadOf(text);
-  const hang = `calc(0.25rem + min(${columns + 2}ch, 35%))`;
-  return { paddingLeft: hang, textIndent: `calc(0.25rem - ${hang})`, hang };
+  const hang = `min(${columns + 2}ch, 35%)`;
+  const first = `min(${columns}ch, max(0px, 35% - 2ch))`;
+  return {
+    paddingLeft: `calc(0.25rem + ${hang})`,
+    textIndent: `calc(${first} - ${hang})`,
+    guideLimit: `calc(0.25rem + ${first})`,
+  };
 }
 
 /** The line a thread is anchored to, as an index into `lines`; null when not found. */
@@ -188,9 +193,11 @@ export function PrDiffFileView({
       </span>
     );
     if (!glueLead) return marked.map(render);
-    // The leading spaces and the first character cannot be split: otherwise a
-    // long first word wraps past the spaces and leaves the first row empty.
-    let glue = leadOf(line.text).length + 1;
+    // The leading spaces (zero width, see hangingIndent) and the first
+    // character cannot be split: otherwise a long first word wraps past the
+    // spaces and leaves the first row empty.
+    const leadLength = leadOf(line.text).length;
+    let glue = leadLength + 1;
     const head: typeof marked = [];
     const tail: typeof marked = [];
     for (const piece of marked) {
@@ -201,7 +208,13 @@ export function PrDiffFileView({
     }
     return [
       <span key="head" className="whitespace-pre">
-        {head.map((piece, at) => render(piece, `h${at}`))}
+        {leadLength > 0 ? <span className="text-[0px]">{line.text.slice(0, leadLength)}</span> : null}
+        {head.flatMap((piece, at) => {
+          // The lead is drawn above at zero width; keep only the first character here.
+          const before = head.slice(0, at).reduce((sum, p) => sum + p.text.length, 0);
+          const skip = Math.max(0, leadLength - before);
+          return skip >= piece.text.length ? [] : [render({ ...piece, text: piece.text.slice(skip) }, `h${at}`)];
+        })}
       </span>,
       ...tail.map((piece, at) => render(piece, `t${at}`)),
     ];
@@ -239,7 +252,7 @@ export function PrDiffFileView({
           {isMoved(line) ? (line.kind === "del" ? "↗" : "↘") : SIGN[line.kind]}
         </span>
         <span className={`relative ${codeClass}`} style={indent ? { paddingLeft: indent.paddingLeft, textIndent: indent.textIndent } : undefined}>
-          {guideLines(indexOf.get(line) ?? 0, indent?.hang)}
+          {guideLines(indexOf.get(line) ?? 0, indent?.guideLimit)}
           {line.text ? pieces(line, indexOf.get(line) ?? 0, wraps) : " "}
         </span>
       </>
