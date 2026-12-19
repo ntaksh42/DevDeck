@@ -47,16 +47,15 @@ export function leadOf(text: string): { length: number; columns: number } {
 
 /**
  * Wrapped lines continue under the code's own indent plus two columns, not at
- * the left edge. The leading whitespace is drawn as indent rather than as
- * text: kept as text, a long first word would wrap past it and leave the
- * first row empty. Both indents are capped at a share of the cell so a deep
- * line in a narrow column still has room.
+ * the left edge: padding moves every row in, a negative first-row indent puts
+ * the first row back (its real leading spaces then indent it, so copying keeps
+ * them). The hang is capped at a share of the cell so a deep line in a narrow
+ * column still has room; `hang` is also where indent guides stop.
  */
-export function hangingIndent(text: string): { paddingLeft: string; textIndent: string } {
+export function hangingIndent(text: string): { paddingLeft: string; textIndent: string; hang: string } {
   const { columns } = leadOf(text);
-  const hang = `min(${columns + 2}ch, 35%)`;
-  const first = `min(${columns}ch, max(0px, 35% - 2ch))`;
-  return { paddingLeft: `calc(0.25rem + ${hang})`, textIndent: `calc(${first} - ${hang})` };
+  const hang = `calc(0.25rem + min(${columns + 2}ch, 35%))`;
+  return { paddingLeft: hang, textIndent: `calc(0.25rem - ${hang})`, hang };
 }
 
 /** The line a thread is anchored to, as an index into `lines`; null when not found. */
@@ -177,44 +176,57 @@ export function PrDiffFileView({
   }
 
   /** The line's text as colored pieces, falling back to plain text if the tokens do not match it. */
-  function pieces(line: DiffLine, index: number, skipLead: boolean) {
+  function pieces(line: DiffLine, index: number, glueLead: boolean) {
     const side = line.kind === "del" ? coloring.base : coloring.target;
     const number = line.kind === "del" ? line.baseLine : line.targetLine;
     let tokens = side && number != null ? side[number - 1] : undefined;
     if (!tokens || tokens.map((token) => token.text).join("") !== line.text) tokens = [{ text: line.text, cls: "" }];
-    let marked = markRanges(tokens, coloring.intraline.get(index) ?? []);
-    if (skipLead) {
-      // The indent is drawn by hangingIndent; drop the same characters here.
-      let skip = leadOf(line.text).length;
-      marked = marked.flatMap((piece) => {
-        if (skip <= 0) return [piece];
-        const cut = Math.min(skip, piece.text.length);
-        skip -= cut;
-        return cut === piece.text.length ? [] : [{ ...piece, text: piece.text.slice(cut) }];
-      });
-    }
-    return marked.map((piece, at) => (
+    const marked = markRanges(tokens, coloring.intraline.get(index) ?? []);
+    const render = (piece: (typeof marked)[number], at: number | string) => (
       <span key={at} className={`${piece.cls} ${piece.changed ? CHANGED[line.kind] : ""}`}>
         {piece.text}
       </span>
-    ));
+    );
+    if (!glueLead) return marked.map(render);
+    // The leading spaces and the first character cannot be split: otherwise a
+    // long first word wraps past the spaces and leaves the first row empty.
+    let glue = leadOf(line.text).length + 1;
+    const head: typeof marked = [];
+    const tail: typeof marked = [];
+    for (const piece of marked) {
+      const cut = Math.max(0, Math.min(glue, piece.text.length));
+      if (cut > 0) head.push({ ...piece, text: piece.text.slice(0, cut) });
+      if (cut < piece.text.length) tail.push({ ...piece, text: piece.text.slice(cut) });
+      glue -= cut;
+    }
+    return [
+      <span key="head" className="whitespace-pre">
+        {head.map((piece, at) => render(piece, `h${at}`))}
+      </span>,
+      ...tail.map((piece, at) => render(piece, `t${at}`)),
+    ];
   }
 
   /** VS Code-style vertical lines at each indent step, under the text. */
-  function guideLines(index: number) {
+  function guideLines(index: number, limit: string | undefined) {
     const level = coloring.guides.levels[index] ?? 0;
     if (level <= 0) return null;
-    return Array.from({ length: level }, (_, step) => (
-      <span
-        key={step}
-        aria-hidden="true"
-        className="pointer-events-none absolute inset-y-0 border-l border-foreground/20"
-        style={{ left: `calc(0.25rem + ${step * coloring.guides.unit}ch)` }}
-      />
-    ));
+    // Clipped at the wrap indent, so guides never cross a wrapped row's text.
+    return (
+      <span aria-hidden="true" className="pointer-events-none absolute inset-y-0 left-0 overflow-hidden" style={{ width: limit ?? "100%" }}>
+        {Array.from({ length: level }, (_, step) => (
+          <span
+            key={step}
+            className="absolute inset-y-0 border-l border-foreground/20"
+            style={{ left: `calc(0.25rem + ${step * coloring.guides.unit}ch)` }}
+          />
+        ))}
+      </span>
+    );
   }
 
   function code(line: DiffLine) {
+    const indent = wraps ? hangingIndent(line.text) : null;
     return (
       <>
         <span
@@ -226,9 +238,9 @@ export function PrDiffFileView({
         >
           {isMoved(line) ? (line.kind === "del" ? "↗" : "↘") : SIGN[line.kind]}
         </span>
-        <span className={`relative ${codeClass}`} style={wraps ? hangingIndent(line.text) : undefined}>
-          {guideLines(indexOf.get(line) ?? 0)}
-          {line.text.trim() ? pieces(line, indexOf.get(line) ?? 0, wraps) : " "}
+        <span className={`relative ${codeClass}`} style={indent ? { paddingLeft: indent.paddingLeft, textIndent: indent.textIndent } : undefined}>
+          {guideLines(indexOf.get(line) ?? 0, indent?.hang)}
+          {line.text ? pieces(line, indexOf.get(line) ?? 0, wraps) : " "}
         </span>
       </>
     );
@@ -330,10 +342,10 @@ export function PrDiffFileView({
           <div className="flex divide-x divide-border font-sans">
             {/* Padding sits on an inner box: on the flex item it would shift the split line away from the rows'. */}
             <div className={`min-w-0 ${left ? "" : EMPTY_CELL}`} style={sideStyle("left")}>
-              <div style={{ paddingLeft: `calc(${digits} + 2.25rem)` }}>{leftExtras}</div>
+              <div className="pl-2">{leftExtras}</div>
             </div>
             <div className={`min-w-0 ${right ? "" : EMPTY_CELL}`} style={sideStyle("right")}>
-              <div style={{ paddingLeft: `calc(${digits} + 2.25rem)` }}>{rightExtras}</div>
+              <div className="pl-2">{rightExtras}</div>
             </div>
           </div>
         ) : null}
