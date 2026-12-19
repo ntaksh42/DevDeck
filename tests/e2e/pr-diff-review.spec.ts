@@ -124,6 +124,31 @@ test('jumps and filters in the file review by keyboard', async ({ page }) => {
   await expect(review.getByText('Could you add a test for the empty case?')).toBeVisible();
 });
 
+function selectWord(element: Element, word: string) {
+  const walker = document.createTreeWalker(element, NodeFilter.SHOW_TEXT);
+  while (walker.nextNode()) {
+    const node = walker.currentNode;
+    const text = node.textContent ?? '';
+    const match = word || text.match(/[a-z]{4,}/i)?.[0];
+    if (!match || !text.includes(match)) continue;
+    const start = text.indexOf(match);
+    window.getSelection()!.setBaseAndExtent(node, start, node, start + match.length);
+    return match;
+  }
+  throw new Error('Missing text');
+}
+
+test('Ctrl+F fills the folded review filter from selected text', async ({ page }) => {
+  await page.goto('/');
+  const row = page.getByRole('grid', { name: 'My review pull requests' }).getByRole('row', { selected: true });
+  await row.focus();
+  const word = await page.locator('h2[title]').first().evaluate(selectWord, '');
+  await page.keyboard.press('Control+f');
+  const filter = page.locator('[data-filter-reveal=true] input');
+  await expect(filter).toBeFocused();
+  await expect(filter).toHaveValue(word);
+});
+
 test('supports iteration compare, in-file search, folder collapse, file comments, statuses and likes', async ({ page }) => {
   await page.goto('/');
   const row = page.getByRole('grid', { name: 'My review pull requests' }).getByRole('row', { selected: true });
@@ -133,11 +158,12 @@ test('supports iteration compare, in-file search, folder collapse, file comments
   const review = page.getByRole('dialog', { name: /Review files of pull request/ });
   await expect(review).toBeFocused();
 
+  await review.locator('[data-diff-line]').filter({ hasText: 'function loadDashboard' }).first().evaluate(selectWord, 'loadDashboard');
   // Ctrl+F opens in-file search and finds text; Esc closes and returns focus.
   await page.keyboard.press('Control+f');
   const findInput = review.getByRole('textbox', { name: 'Find in file' });
   await expect(findInput).toBeFocused();
-  await findInput.fill('loadDashboard');
+  await expect(findInput).toHaveValue('loadDashboard');
   await expect(review.getByRole('search', { name: 'Find in file' })).toContainText('1 /');
   await page.keyboard.press('Escape');
   await expect(findInput).toBeHidden();

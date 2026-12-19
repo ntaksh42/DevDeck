@@ -202,12 +202,36 @@ export function focusPrimaryPreview(): boolean {
 
 // Focuses the active view's main filter/search input (shared by Ctrl+F and the
 // per-grid "/" shortcut so they target the same field everywhere).
-export function focusFilterInput(): boolean {
+export function selectedFindText(): string {
+  const active = document.activeElement;
+  if (active instanceof HTMLInputElement || active instanceof HTMLTextAreaElement) {
+    if (active.type === "password") return "";
+    return active.value.slice(active.selectionStart ?? 0, active.selectionEnd ?? 0).trim();
+  }
+  return window.getSelection()?.toString().trim() ?? "";
+}
+
+function fillFilter(input: HTMLInputElement, text: string) {
+  // Notify controlled filters just like typed input.
+  input.setRangeText(text, 0, input.value.length, "select");
+  input.dispatchEvent(new Event("input", { bubbles: true }));
+}
+
+export function focusFilterInput(text = ""): boolean {
   // A view whose filter is folded away until needed exposes a reveal control
   // instead of an always-present input; activating it opens and focuses it.
   const reveal = document.querySelector<HTMLElement>("[data-filter-reveal='true']");
   if (reveal) {
     reveal.click();
+    if (text) {
+      // Wait for the folded filter to mount and focus.
+      requestAnimationFrame(() => {
+        const input = document.activeElement;
+        if (input instanceof HTMLInputElement && input.closest("[data-filter-reveal='true']")) {
+          fillFilter(input, text);
+        }
+      });
+    }
     return true;
   }
   const input = document.querySelector<HTMLInputElement>(
@@ -221,6 +245,9 @@ export function focusFilterInput(): boolean {
   );
   if (!input || input.disabled || input.hidden) return false;
   input.focus();
+  if (text && input.matches("[data-filter-input='true'], [aria-label='Filter'], [type='search'], [placeholder*='Filter']")) {
+    fillFilter(input, text);
+  }
   input.select();
   return true;
 }

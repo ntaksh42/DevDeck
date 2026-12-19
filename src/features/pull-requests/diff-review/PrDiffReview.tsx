@@ -259,7 +259,11 @@ export function PrDiffReview({
     openFileComposer: () => {
       if (selectedFile) setComposerTarget({ kind: "file" });
     },
-    openSearch: search.openBar,
+    openSearch: () => {
+      const text = window.getSelection()?.toString().trim();
+      if (text) search.setQueryAndJump(text);
+      search.openBar();
+    },
     openInBrowser: () => {
       const url = selectedFile ? fileWebUrl(pr.webUrl, selectedFile.path) : null;
       if (url) void openExternalUrl(url);

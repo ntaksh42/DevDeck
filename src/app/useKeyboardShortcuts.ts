@@ -7,6 +7,7 @@ import {
   focusPullRequestCommentInput,
   focusNextPullRequestThreadReply,
   focusFilterInput,
+  selectedFindText,
   focusPrimaryGrid,
   focusPrimaryPreview,
   focusViewsPanel,
@@ -153,7 +154,7 @@ export function useKeyboardShortcuts({
         // a filter simply swallow the shortcut instead of behaving
         // inconsistently.
         event.preventDefault();
-        focusFilterInput();
+        focusFilterInput(selectedFindText());
         return;
       }
 
