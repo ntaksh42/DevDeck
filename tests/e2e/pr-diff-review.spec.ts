@@ -232,6 +232,11 @@ test('opens PR and default branch callers and returns to the diff', async ({ pag
   const review = page.getByRole('dialog', { name: /Review files of pull request/ });
   const symbol = review.locator('[title*="loadDashboard"][title*="Shift+F12"]').last();
   await symbol.click();
+  await expect(review.getByRole('complementary', { name: '呼び出し元候補' })).toBeHidden();
+  await symbol.dblclick();
+  expect(await page.evaluate(() => getSelection()?.toString())).toContain('loadDashboard');
+  await expect(review.getByRole('complementary', { name: '呼び出し元候補' })).toBeHidden();
+  await symbol.click({ modifiers: ['ControlOrMeta'] });
   const pane = review.getByRole('complementary', { name: '呼び出し元候補' });
   await expect(pane).toBeFocused();
   await expect(pane.locator('mark')).toHaveText('loadDashboard');
@@ -355,7 +360,7 @@ test('comments on either side of an unchanged line in the split view', async ({ 
   const box = review.getByPlaceholder('Write a comment…');
 
   // ← / → pick the side of an unchanged line from the keyboard.
-  // Click the line number: a click on a name in the code opens its callers.
+  // Click the line number, away from the code text.
   await before.click({ position: { x: 8, y: 6 } });
   await page.keyboard.press('c');
   await expect(review.getByText(/New comment on line 4 \(before\)/)).toBeVisible();
