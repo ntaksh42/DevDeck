@@ -228,11 +228,11 @@ export function PrDiffFileView({
       return parts.length ? [...parts, line.text.slice(pos, offset)] : text;
     }
     const baseTokens = marked.map((piece) => ({
-      text: piece.text,
+      ...piece,
       cls: `${piece.cls} ${piece.changed ? CHANGED[line.kind] : ""}`.trim(),
     }));
     const styled = commentRanges.length === 0 ? baseTokens : markRanges(baseTokens, commentRanges).map((piece) => ({
-      text: piece.text,
+      ...piece,
       cls: piece.changed
         ? `${piece.cls} rounded-xs bg-primary/10 underline decoration-primary/70 decoration-2 underline-offset-2`
         : piece.cls,
@@ -241,12 +241,12 @@ export function PrDiffFileView({
     const unsearched = split && line.kind === "context" && searchScope === (mirror ? "before" : "after");
     const selected = composingRange(index, mirror);
     const shown = selected.length === 0 ? styled : markRanges(styled, selected).map((piece) => ({
-      text: piece.text,
+      ...piece,
       cls: piece.changed ? `${piece.cls} diff-selected` : piece.cls,
     }));
     const hits = unsearched ? undefined : searchMatches?.get(index);
     if (hits) return renderSearchHits(shown, hits, activeSearchHit, link);
-    return shown.map((piece, at) => <span key={at} className={piece.cls}>{link(piece.text)}</span>);
+    return shown.map((piece, at) => <span key={at} className={piece.cls} style={piece.style}>{link(piece.text)}</span>);
   }
 
   /** VS Code-style vertical lines at each indent step, under the text. */

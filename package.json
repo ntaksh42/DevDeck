@@ -32,11 +32,11 @@
     "diff": "^9.0.0",
     "dockview-react": "^8.2.0",
     "dompurify": "^3.4.10",
-    "highlight.js": "^11.13.0",
     "lucide-react": "^1.16.0",
     "marked": "^18.0.5",
     "react": "^19.1.0",
     "react-dom": "^19.1.0",
+    "shiki": "^4.6.1",
     "tailwindcss-animate": "^1.0.7",
     "zod": "^4.4.3"
   },
