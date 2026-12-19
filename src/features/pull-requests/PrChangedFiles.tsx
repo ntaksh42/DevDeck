@@ -8,15 +8,16 @@ import {
   type ReviewPullRequestSummary,
 } from "@/lib/azdoCommands";
 import { commitSeenBefore } from "@/lib/lastSeen";
+import { PREVIEW_TEXT_INSET } from "@/components/PreviewBand";
 import { PrPreviewSection } from "./PrPreviewSection";
 import { reviewTriageKey } from "./myReviewsHelpers";
 
 function FileList({ files }: { files: PrChangedFile[] }) {
   return (
-    <ul className="max-h-40 space-y-0.5 overflow-y-auto pb-2 font-mono text-2xs">
+    <ul className={`max-h-40 space-y-0.5 overflow-y-auto pb-2 font-mono text-2xs ${PREVIEW_TEXT_INSET}`}>
       {files.map((file) => (
         <li key={file.path} className="flex items-center gap-1.5 truncate" title={file.path}>
-          <span className="w-4 shrink-0 text-center font-semibold uppercase text-muted-foreground">
+          <span className="w-4 shrink-0 font-semibold uppercase text-muted-foreground">
             {file.changeType.slice(0, 1)}
           </span>
           <span className="min-w-0 truncate text-foreground">{file.path}</span>

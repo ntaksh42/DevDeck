@@ -22,6 +22,7 @@ import { PrLinkedWorkItems } from "./PrLinkedWorkItems";
 import { PrChangedFiles } from "./PrChangedFiles";
 import { PrCommentsSection } from "./PrCommentsSection";
 import { PrOverflowMenu } from "./PrOverflowMenu";
+import { PREVIEW_TEXT_INSET } from "@/components/PreviewBand";
 import { VOTE_BADGE_CLASSES, voteTone } from "./voteVisual";
 import { usePrReviewActions } from "./usePrReviewActions";
 import { NativeSelect } from "@/components/SearchBar";
@@ -139,8 +140,8 @@ export function ReviewTab({
           auto-complete, branch / work-item toggles, abandon) live in the ⋯ menu
           so the row stays compact, matching the reference layout. */}
       <div className="flex shrink-0 flex-wrap items-center gap-x-1.5 gap-y-1 border-b border-border px-2 py-1 text-xs">
-        <div className="flex items-center gap-1.5">
-          <label htmlFor="pr-vote-select" className="font-medium text-muted-foreground">
+        <div className="flex items-center gap-1">
+          <label htmlFor="pr-vote-select" className="w-16 text-muted-foreground">
             Your vote
           </label>
           <select
@@ -327,7 +328,7 @@ export function ReviewTab({
                   </div>
                 </div>
               ) : (
-                <div className="pb-1">
+                <div className={`pb-1 ${PREVIEW_TEXT_INSET}`}>
                   {review.description ? (
                     <MarkdownView
                       text={review.description}
