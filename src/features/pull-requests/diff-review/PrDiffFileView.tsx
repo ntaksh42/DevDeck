@@ -365,6 +365,13 @@ export function PrDiffFileView({
     const unchanged = left != null && left === right;
     const leftExtras = extras(leftIndex, unchanged ? "left" : undefined);
     const rightExtras = unchanged ? extras(leftIndex, "right") : extras(rightIndex);
+    // Like Azure DevOps, hatch the half that only makes room for the other one's thread.
+    const occupied = (index: number | null, half?: DiffSide) =>
+      index != null &&
+      ((threadsByLine.get(index)?.some((thread) => !half || threadSide(thread) === half) ?? false) ||
+        (composerLine === index && (!half || half === composerSide)));
+    const leftFill = occupied(leftIndex, unchanged ? "left" : undefined) ? "" : EMPTY_CELL;
+    const rightFill = (unchanged ? occupied(leftIndex, "right") : occupied(rightIndex)) ? "" : EMPTY_CELL;
     return (
       <Fragment key={key}>
         <div className="flex divide-x divide-border">
@@ -386,10 +393,10 @@ export function PrDiffFileView({
         </div>
         {hasExtras ? (
           <div className="flex divide-x divide-border font-sans">
-            <div className={`min-w-0 ${left ? "" : EMPTY_CELL}`} style={{ ...sideStyle("left"), paddingLeft: `calc(${digits} + 2.25rem)` }}>
+            <div className={`min-w-0 ${leftFill}`} style={{ ...sideStyle("left"), paddingLeft: `calc(${digits} + 2.25rem)` }}>
               {leftExtras}
             </div>
-            <div className={`min-w-0 ${right ? "" : EMPTY_CELL}`} style={{ ...sideStyle("right"), paddingLeft: `calc(${digits} + 2.25rem)` }}>
+            <div className={`min-w-0 ${rightFill}`} style={{ ...sideStyle("right"), paddingLeft: `calc(${digits} + 2.25rem)` }}>
               {rightExtras}
             </div>
           </div>
