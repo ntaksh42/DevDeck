@@ -238,11 +238,11 @@ export function PrDiffFileView({
       return parts.length ? [...parts, line.text.slice(pos, offset)] : text;
     }
     const baseTokens = marked.map((piece) => ({
-      text: piece.text,
+      ...piece,
       cls: `${piece.cls} ${piece.changed ? CHANGED[line.kind] : ""}`.trim(),
     }));
     const styled = commentRanges.length === 0 ? baseTokens : markRanges(baseTokens, commentRanges).map((piece) => ({
-      text: piece.text,
+      ...piece,
       cls: piece.changed
         ? `${piece.cls} rounded-xs bg-primary/10 underline decoration-primary/70 decoration-2 underline-offset-2`
         : piece.cls,
@@ -251,12 +251,12 @@ export function PrDiffFileView({
     const unsearched = split && line.kind === "context" && searchScope === (mirror ? "before" : "after");
     const selected = composingRange(index, mirror);
     const shown = selected.length === 0 ? styled : markRanges(styled, selected).map((piece) => ({
-      text: piece.text,
+      ...piece,
       cls: piece.changed ? `${piece.cls} diff-selected` : piece.cls,
     }));
     const hits = unsearched ? undefined : searchMatches?.get(index);
     if (hits) return renderSearchHits(shown, hits, activeSearchHit, link);
-    return shown.map((piece, at) => <span key={at} className={piece.cls}>{link(piece.text)}</span>);
+    return shown.map((piece, at) => <span key={at} className={piece.cls} style={piece.style}>{link(piece.text)}</span>);
   }
 
   /** VS Code-style vertical lines at each indent step, under the text. */
@@ -375,6 +375,13 @@ export function PrDiffFileView({
     const unchanged = left != null && left === right;
     const leftExtras = extras(leftIndex, unchanged ? "left" : undefined);
     const rightExtras = unchanged ? extras(leftIndex, "right") : extras(rightIndex);
+    // Like Azure DevOps, hatch the half that only makes room for the other one's thread.
+    const occupied = (index: number | null, half?: DiffSide) =>
+      index != null &&
+      ((threadsByLine.get(index)?.some((thread) => !half || threadSide(thread) === half) ?? false) ||
+        (composerLine === index && (!half || half === composerSide)));
+    const leftFill = occupied(leftIndex, unchanged ? "left" : undefined) ? "" : EMPTY_CELL;
+    const rightFill = (unchanged ? occupied(leftIndex, "right") : occupied(rightIndex)) ? "" : EMPTY_CELL;
     return (
       <Fragment key={key}>
         <div className="flex divide-x divide-border">
@@ -396,10 +403,10 @@ export function PrDiffFileView({
         </div>
         {hasExtras ? (
           <div className="flex divide-x divide-border font-sans">
-            <div className={`min-w-0 ${left ? "" : EMPTY_CELL}`} style={{ ...sideStyle("left"), paddingLeft: `calc(${digits} + 2.25rem)` }}>
+            <div className={`min-w-0 ${leftFill}`} style={{ ...sideStyle("left"), paddingLeft: `calc(${digits} + 2.25rem)` }}>
               {leftExtras}
             </div>
-            <div className={`min-w-0 ${right ? "" : EMPTY_CELL}`} style={{ ...sideStyle("right"), paddingLeft: `calc(${digits} + 2.25rem)` }}>
+            <div className={`min-w-0 ${rightFill}`} style={{ ...sideStyle("right"), paddingLeft: `calc(${digits} + 2.25rem)` }}>
               {rightExtras}
             </div>
           </div>

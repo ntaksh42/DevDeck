@@ -20,7 +20,7 @@ export function renderSearchHits(
       const tokenEnd = tokenStart + token.text.length;
       const next = Math.min(end, tokenEnd);
       const text = token.text.slice(offset - tokenStart, next - tokenStart);
-      if (text) parts.push(<span key={offset} className={token.cls}>{link(text)}</span>);
+      if (text) parts.push(<span key={offset} className={token.cls} style={token.style}>{link(text)}</span>);
       offset = next;
       if (offset === tokenEnd) {
         tokenIndex++;

@@ -1,41 +1,75 @@
-import hljs from "highlight.js/lib/common";
+import { createHighlighterCore } from "shiki/core";
+import { createOnigurumaEngine } from "shiki/engine/oniguruma";
 import { MAX_HIGHLIGHT_CHARS, type Token } from "./syntax";
 
-const ENTITIES: Record<string, string> = { amp: "&", lt: "<", gt: ">", quot: '"', "#x27": "'", "#39": "'" };
+const grammars = {
+  c: () => import("shiki/langs/c.mjs"),
+  cpp: () => import("shiki/langs/cpp.mjs"),
+  csharp: () => import("shiki/langs/csharp.mjs"),
+  css: () => import("shiki/langs/css.mjs"),
+  diff: () => import("shiki/langs/diff.mjs"),
+  go: () => import("shiki/langs/go.mjs"),
+  html: () => import("shiki/langs/html.mjs"),
+  ini: () => import("shiki/langs/ini.mjs"),
+  java: () => import("shiki/langs/java.mjs"),
+  javascript: () => import("shiki/langs/javascript.mjs"),
+  json: () => import("shiki/langs/json.mjs"),
+  jsonc: () => import("shiki/langs/jsonc.mjs"),
+  jsx: () => import("shiki/langs/jsx.mjs"),
+  kotlin: () => import("shiki/langs/kotlin.mjs"),
+  less: () => import("shiki/langs/less.mjs"),
+  lua: () => import("shiki/langs/lua.mjs"),
+  make: () => import("shiki/langs/make.mjs"),
+  markdown: () => import("shiki/langs/markdown.mjs"),
+  perl: () => import("shiki/langs/perl.mjs"),
+  php: () => import("shiki/langs/php.mjs"),
+  python: () => import("shiki/langs/python.mjs"),
+  r: () => import("shiki/langs/r.mjs"),
+  ruby: () => import("shiki/langs/ruby.mjs"),
+  rust: () => import("shiki/langs/rust.mjs"),
+  scss: () => import("shiki/langs/scss.mjs"),
+  shellscript: () => import("shiki/langs/shellscript.mjs"),
+  sql: () => import("shiki/langs/sql.mjs"),
+  swift: () => import("shiki/langs/swift.mjs"),
+  toml: () => import("shiki/langs/toml.mjs"),
+  tsx: () => import("shiki/langs/tsx.mjs"),
+  typescript: () => import("shiki/langs/typescript.mjs"),
+  vb: () => import("shiki/langs/vb.mjs"),
+  vue: () => import("shiki/langs/vue.mjs"),
+  xml: () => import("shiki/langs/xml.mjs"),
+  yaml: () => import("shiki/langs/yaml.mjs"),
+};
 
-function decode(text: string): string {
-  return text.replace(/&(amp|lt|gt|quot|#x27|#39);/g, (_, name: string) => ENTITIES[name]);
+// Each worker handles both revisions of one file.
+async function loadHighlighter(language: keyof typeof grammars) {
+  return createHighlighterCore({
+    engine: createOnigurumaEngine(import("shiki/wasm")),
+    themes: [import("shiki/themes/light-plus.mjs"), import("shiki/themes/dark-plus.mjs")],
+    langs: [grammars[language]()],
+  });
 }
 
-/**
- * Splits highlight.js HTML into tokens per source line, carrying classes
- * across line breaks so a multi-line comment or string stays colored.
- */
-export function tokensByLine(html: string): Token[][] {
-  const lines: Token[][] = [[]];
-  const stack: string[] = [];
-  const pattern = /<span class="([^"]*)">|<\/span>|([^<]+)/g;
-  let match: RegExpExecArray | null;
-  while ((match = pattern.exec(html))) {
-    if (match[1] != null) stack.push(match[1]);
-    else if (match[0] === "</span>") stack.pop();
-    else {
-      const cls = stack.join(" ");
-      decode(match[2]).split("\n").forEach((part, index) => {
-        if (index > 0) lines.push([]);
-        if (part) lines[lines.length - 1].push({ text: part, cls });
-      });
-    }
-  }
-  return lines;
-}
+let current: { language: string; ready: ReturnType<typeof loadHighlighter> } | undefined;
 
-/** Tokens for each line of `content` (CRLF already or not normalized), or null when not highlighted. */
-export function highlightLines(content: string | null, language: string | null): Token[][] | null {
-  if (!content || !language || content.length > MAX_HIGHLIGHT_CHARS) return null;
+export async function highlightLines(content: string | null, language: string | null): Promise<Token[][] | null> {
+  if (!content || !language || content.length > MAX_HIGHLIGHT_CHARS || !Object.prototype.hasOwnProperty.call(grammars, language)) return null;
   try {
-    const text = content.replace(/\r\n?/g, "\n");
-    return tokensByLine(hljs.highlight(text, { language, ignoreIllegals: true }).value);
+    if (current?.language !== language) {
+      current = { language, ready: loadHighlighter(language as keyof typeof grammars) };
+    }
+    const highlighter = await current.ready;
+    const { tokens } = highlighter.codeToTokens(content.replace(/\r\n?/g, "\n"), {
+      lang: language,
+      themes: { light: "light-plus", dark: "dark-plus" },
+    });
+    return tokens.map(line => line.map(({ content: text, htmlStyle }) => ({
+      text,
+      cls: "shiki-token",
+      style: {
+        "--diff-light": htmlStyle!.color,
+        "--diff-dark": htmlStyle!["--shiki-dark"],
+      },
+    })));
   } catch {
     return null;
   }

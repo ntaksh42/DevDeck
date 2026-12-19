@@ -234,7 +234,7 @@ test('restores a file position and expanded context, but honors explicit change 
   const badge = review.locator('[data-change-label]');
   const pane = review.getByRole('region', { name: 'Diff' }).locator('div.overflow-auto').first();
   const gap = review.getByRole('button', { name: /Show .* unchanged/ }).first();
-  await expect(review.locator('.diff-code .hljs-keyword').first()).toBeVisible();
+  await expect(review.locator('.diff-code .shiki-token').first()).toBeVisible();
   await page.keyboard.press('s');
   await page.keyboard.press('f');
   await gap.click();
@@ -278,7 +278,7 @@ test('highlights only search text across tokens and both split panes', async ({ 
   await page.getByRole('grid', { name: 'My review pull requests' }).getByRole('row', { selected: true }).focus();
   await page.keyboard.press('v');
   const review = page.getByRole('dialog', { name: /Review files of pull request/ });
-  await expect(review.locator('.diff-code .hljs-keyword').first()).toBeVisible();
+  await expect(review.locator('.diff-code .shiki-token').first()).toBeVisible();
   const mirror = review.locator('[data-diff-line-mirror]').first();
   await expect(mirror).toBeVisible();
   await page.keyboard.press('Control+f');
@@ -324,7 +324,7 @@ test('comments on either side of an unchanged line in the split view', async ({ 
   await page.getByRole('grid', { name: 'My review pull requests' }).getByRole('row', { selected: true }).focus();
   await page.keyboard.press('v');
   const review = page.getByRole('dialog', { name: /Review files of pull request/ });
-  await expect(review.locator('.diff-code .hljs-keyword').first()).toBeVisible();
+  await expect(review.locator('.diff-code .shiki-token').first()).toBeVisible();
   const before = review.locator('[data-diff-side="left"]').filter({ hasText: 'const logger' });
   const box = review.getByPlaceholder('Write a comment…');
 
@@ -358,7 +358,7 @@ test('Esc cancels an open comment box before it leaves, and the box opens fully 
   await page.getByRole('grid', { name: 'My review pull requests' }).getByRole('row', { selected: true }).focus();
   await page.keyboard.press('v');
   const review = page.getByRole('dialog', { name: /Review files of pull request/ });
-  await expect(review.locator('.diff-code .hljs-keyword').first()).toBeVisible();
+  await expect(review.locator('.diff-code .shiki-token').first()).toBeVisible();
 
   // A line near the bottom: the box and its buttons still come into view.
   await review.locator('[data-diff-side="left"]').nth(24).click({ position: { x: 8, y: 6 } });
@@ -395,7 +395,7 @@ test('keeps the selected text marked while its comment is being written', async 
   await page.getByRole('grid', { name: 'My review pull requests' }).getByRole('row', { selected: true }).focus();
   await page.keyboard.press('v');
   const review = page.getByRole('dialog', { name: /Review files of pull request/ });
-  await expect(review.locator('.diff-code .hljs-keyword').first()).toBeVisible();
+  await expect(review.locator('.diff-code .shiki-token').first()).toBeVisible();
   const line = review.locator('[data-diff-line-mirror]').filter({ hasText: 'const logger' });
   // Select "const" on the new side.
   await line.locator('.diff-code').evaluate((cell) => {
@@ -420,7 +420,7 @@ test('offers the people on the PR first as soon as @ is typed', async ({ page })
   await page.getByRole('grid', { name: 'My review pull requests' }).getByRole('row', { selected: true }).focus();
   await page.keyboard.press('v');
   const review = page.getByRole('dialog', { name: /Review files of pull request/ });
-  await expect(review.locator('.diff-code .hljs-keyword').first()).toBeVisible();
+  await expect(review.locator('.diff-code .shiki-token').first()).toBeVisible();
   await page.keyboard.press('c');
   const box = review.getByPlaceholder('Write a comment…');
   // Esc closes only the list; the draft stays.

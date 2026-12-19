@@ -1,8 +1,8 @@
+// @vitest-environment node
 import { describe, expect, it } from "vitest";
 import { buildDiffLines, intralineChanges, joinNearby } from "./diffModel";
-import { highlightLines, tokensByLine } from "./highlight";
+import { highlightLines } from "./highlight";
 import { languageForPath, markRanges } from "./syntax";
-import hljs from "highlight.js/lib/common";
 
 describe("syntax", () => {
   it("maps file extensions to languages", () => {
@@ -11,24 +11,21 @@ describe("syntax", () => {
     expect(languageForPath("/notes.unknownext")).toBeNull();
     expect(languageForPath("/to.constructor")).toBeNull();
     expect(languageForPath("/src/a.ps1")).toBeNull();
-    expect(hljs.getLanguage(languageForPath("Makefile")!)).toBeDefined();
+    expect(languageForPath("Makefile")).toBe("make");
+    expect(languageForPath("app.tsx")).toBe("tsx");
   });
 
-  it("keeps a multi-line comment colored on every line and decodes entities", () => {
-    const lines = tokensByLine('<span class="hljs-comment">/* a\nb */</span> x &lt; y');
-    expect(lines).toEqual([
-      [{ text: "/* a", cls: "hljs-comment" }],
-      [
-        { text: "b */", cls: "hljs-comment" },
-        { text: " x < y", cls: "" },
-      ],
-    ]);
+  it("preserves multiline comments, source text and both palettes across cuts", async () => {
+    const lines = (await highlightLines("/* a\r\nb */ x < y", "typescript"))!;
+    expect(lines[1].map(t => t.text).join("")).toBe("b */ x < y");
+    expect(lines[0][0].style).toEqual({ "--diff-light": "#008000", "--diff-dark": "#6A9955" });
+    expect(markRanges(lines[1], [[1, 2]])[1].style).toEqual(lines[0][0].style);
   });
 
-  it("highlights per line so tokens join back to the source line", () => {
-    const tokens = highlightLines("const a = 1;\r\nlet b = 'x';\n", "typescript")!;
-    expect(tokens[0].map((t) => t.text).join("")).toBe("const a = 1;");
-    expect(tokens[1].some((t) => t.cls.includes("hljs-string"))).toBe(true);
+  it("distinguishes a method call from a property", async () => {
+    const [line] = (await highlightLines("a.value.trim()", "typescript"))!;
+    expect(line.find(t => t.text === "trim")?.style).toBeDefined();
+    expect(line.find(t => t.text === "value")?.style).not.toEqual(line.find(t => t.text === "trim")?.style);
   });
 
   it("cuts tokens at changed ranges", () => {
