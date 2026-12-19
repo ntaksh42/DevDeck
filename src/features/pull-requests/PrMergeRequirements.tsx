@@ -7,6 +7,7 @@ import {
   type PrReviewer,
   type ReviewPullRequestSummary,
 } from "@/lib/azdoCommands";
+import { PREVIEW_TEXT_INSET } from "@/components/PreviewBand";
 import { PrPreviewSection } from "./PrPreviewSection";
 
 const STATUS: Record<string, { label: string; className: string }> = {
@@ -65,14 +66,14 @@ export function PrMergeRequirements({
       collapseId="mergeRequirements"
       className="px-2"
     >
-      <ul className="space-y-0.5 pb-2 text-xs">
+      <ul className={`grid grid-cols-[fit-content(60%)_minmax(0,1fr)] gap-x-4 gap-y-0.5 pb-2 text-xs ${PREVIEW_TEXT_INSET}`}>
         {unmet.map((policy, index) => (
-          <li key={`${policy.name}:${index}`} className="flex items-center gap-2 px-1.5">
-            <span className="min-w-0 flex-1 truncate" title={policy.name}>
+          <li key={`${policy.name}:${index}`} className="contents">
+            <span className="min-w-0 truncate" title={policy.name}>
               {policy.name}
               {policy.isBlocking ? null : <span className="text-muted-foreground"> (optional)</span>}
             </span>
-            <span className={`shrink-0 font-semibold ${STATUS[policy.status]?.className ?? "text-muted-foreground"}`}>
+            <span className={`min-w-0 font-semibold ${STATUS[policy.status]?.className ?? "text-muted-foreground"}`}>
               {policyDetail(policy, reviewers)}
             </span>
           </li>

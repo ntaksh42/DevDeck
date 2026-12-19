@@ -2,6 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 import { getWorkItemSummaries, type ReviewPullRequestSummary } from "@/lib/azdoCommands";
 import { navigateToWorkItem } from "@/lib/crossLinks";
 import { WorkItemStatePill, WorkItemTypeBadge } from "@/features/work-items/WorkItemBadges";
+import { PREVIEW_TEXT_INSET } from "@/components/PreviewBand";
 import { PrPreviewSection } from "./PrPreviewSection";
 import { useLinkedWorkItemIds } from "./useLinkedWorkItemIds";
 
@@ -20,7 +21,7 @@ export function PrLinkedWorkItems({ pr }: { pr: ReviewPullRequestSummary }) {
 
   return (
     <PrPreviewSection title={`Work Items (${ids.length})`} collapseId="workItems" className="px-2">
-      <div className="space-y-1 pb-2">
+      <div className="mb-2 grid grid-cols-[auto_fit-content(30%)_minmax(0,1fr)_auto] divide-y divide-border">
         {ids.map((id) => {
           const item = byId.get(id);
           return (
@@ -28,13 +29,15 @@ export function PrLinkedWorkItems({ pr }: { pr: ReviewPullRequestSummary }) {
               key={id}
               type="button"
               onClick={() => navigateToWorkItem({ organizationId: pr.organizationId, workItemId: id })}
-              className="flex w-full min-w-0 items-center gap-1.5 rounded border border-border bg-card px-1.5 py-1 text-left text-xs hover:bg-secondary focus:outline-none focus:ring-2 focus:ring-ring"
+              className={`col-span-4 grid min-w-0 grid-cols-subgrid items-center gap-x-2 py-1 pr-1.5 text-left text-xs hover:bg-secondary focus:outline-none focus:ring-2 focus:ring-inset focus:ring-ring ${PREVIEW_TEXT_INSET}`}
               title={item ? `${item.title} — open in Work Items` : `Open work item ${id} in Work Items`}
             >
-              {item?.workItemType ? <WorkItemTypeBadge type={item.workItemType} /> : null}
-              <span className="shrink-0 font-mono text-2xs text-primary">#{id}</span>
-              <span className="min-w-0 flex-1 truncate">{item?.title}</span>
-              {item?.state ? <WorkItemStatePill state={item.state} /> : null}
+              <span className="font-mono text-2xs text-link">#{id}</span>
+              <span className="flex min-w-0">
+                {item?.workItemType ? <WorkItemTypeBadge type={item.workItemType} /> : null}
+              </span>
+              <span className="truncate">{item?.title}</span>
+              {item?.state ? <WorkItemStatePill state={item.state} /> : <span />}
             </button>
           );
         })}

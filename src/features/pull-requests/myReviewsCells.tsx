@@ -1,12 +1,8 @@
 import { type ReactNode } from 'react';
 import {
-  Check,
   CheckCircle2,
   CircleDashed,
-  Clock,
   Loader,
-  Minus,
-  X,
   XCircle,
 } from 'lucide-react';
 import type { ReviewPullRequestSummary } from '@/lib/azdoCommands';
@@ -15,11 +11,10 @@ import { AgentResultMark } from '@/components/agent-notes/AgentResultMark';
 import { formatDate, formatRelativeDate } from '@/lib/utils';
 import { openExternalUrl } from '@/lib/openExternal';
 import { STALE_TEXT_CLASS } from '@/lib/gridRowState';
-import { VOTE_BADGE_CLASSES, voteTone } from './voteVisual';
+import { VOTE_BADGE_CLASSES, VOTE_ICONS, voteTone } from './voteVisual';
 import { reviewAgeDays } from './myReviewsHelpers';
 import type { SortKey, VoteValue } from './myReviewsTypes';
 
-const VOTE_ICONS = { approved: Check, suggestions: Check, waiting: Clock, rejected: X, none: Minus };
 const VOTE_SHORT_LABELS = { approved: 'Approved', suggestions: 'Suggestions', waiting: 'Waiting', rejected: 'Rejected', none: 'No vote' };
 
 /** Sized to its text (not the column) so the freed width goes to the title. */
@@ -39,13 +34,9 @@ export function VoteBadge({ vote, label }: { vote: VoteValue; label: string }) {
 
 export function RequiredBadge({ required }: { required: boolean }) {
   return required ? (
-    <span className="inline-flex items-center rounded border border-info/30 bg-info/10 px-1.5 py-0.5 text-xs font-medium text-info">
-      Required
-    </span>
+    <span className="truncate text-xs font-semibold text-info">Required</span>
   ) : (
-    <span className="inline-flex items-center rounded border border-border bg-muted px-1.5 py-0.5 text-xs font-medium text-muted-foreground">
-      Optional
-    </span>
+    <span className="truncate text-xs text-muted-foreground">Optional</span>
   );
 }
 

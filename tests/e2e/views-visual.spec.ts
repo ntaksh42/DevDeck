@@ -30,8 +30,9 @@ test("My Reviews distinguishes the target, reviewer votes and commented line", a
   const review = page.locator('[data-focus-pane="review"]:visible').first();
   const target = review.getByText("→ main", { exact: true }).first();
   await expect(target).toBeVisible();
-  await expect(target).toHaveAttribute("title", /→ main$/);
-  await expect(review.getByTitle("Approved", { exact: true }).first().locator("span.absolute")).toHaveCount(1);
+  await expect(review.getByTitle(/→ main$/).first()).toBeVisible();
+  const reviewer = review.getByTitle("Approved", { exact: true }).filter({ hasText: "Riley Reviewer" });
+  await expect(reviewer.getByRole("img", { name: "Approved", exact: true })).toBeVisible();
   const line = review.locator('[data-commented-line="true"]').first();
   await expect(line.locator("td:first-child span")).toHaveCount(1);
   await expect(review.getByRole("table", { name: /Code around line/ }).first()
