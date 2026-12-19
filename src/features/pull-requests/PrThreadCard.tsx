@@ -90,6 +90,7 @@ export function PrThreadCard({
   baseUrl,
   organizationId,
   codeContext,
+  reviewNavigation = false,
   replyRequest,
   onReturnFocus = focusPrimaryPreview,
   draftKey,
@@ -99,6 +100,7 @@ export function PrThreadCard({
   busy: boolean;
   showFilePath?: boolean;
   showReply?: boolean;
+  reviewNavigation?: boolean;
   onReply: (content: string) => Promise<void>;
   onToggleStatus: () => void;
   onSetStatus?: (status: PrThreadStatus) => void;
@@ -230,6 +232,7 @@ export function PrThreadCard({
 
   return (
     <div
+      data-unresolved-thread={reviewNavigation && !resolved && showReply || undefined}
       className={`rounded-md border px-2 py-1.5 ${
         resolved
           ? "border-border bg-muted/60"
@@ -293,6 +296,7 @@ export function PrThreadCard({
           <button
             type="button"
             onClick={() => setCollapsed((value) => !value)}
+            data-thread-toggle="true"
             aria-expanded={!collapsed}
             aria-label={collapsed ? "Expand thread" : "Collapse thread"}
             className="shrink-0 rounded p-0.5 text-muted-foreground hover:bg-secondary hover:text-foreground focus:outline-none focus:ring-1 focus:ring-ring"
@@ -380,6 +384,7 @@ export function PrThreadCard({
                 mentionSearch={mentionSearch}
                 imageTarget={imageTarget}
                 onSubmit={onReply}
+                escapeToGrid={reviewNavigation}
                 onCancel={() => {
                   setReplying(false);
                   onReturnFocus();
@@ -399,7 +404,7 @@ export function PrThreadCard({
                     aria-label="Reply"
                     className={`flex h-7 min-w-0 flex-1 items-center rounded border px-2 text-left text-xs text-muted-foreground hover:border-ring focus:outline-none focus:ring-2 focus:ring-ring ${showFilePath ? "border-input bg-field" : "border-border bg-muted/50 hover:bg-field"}`}
                   >
-                    <span className="truncate">Reply to thread…</span><kbd aria-hidden="true" className="ml-auto pl-2 font-mono text-2xs">{showFilePath ? "Shift+M" : "R"}</kbd>
+                    <span className="truncate">Reply to thread…</span><kbd aria-hidden="true" className="ml-auto pl-2 font-mono text-2xs">{showFilePath ? (resolved ? "" : "Shift+M") : "R"}</kbd>
                   </button>
                 ) : null}
                 <button

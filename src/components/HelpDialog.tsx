@@ -138,7 +138,7 @@ export function HelpDialog({ onClose, section: targetSection }: { onClose: () =>
           <div className={row}><span>Snooze selected row</span><kbd className={kbd}>Z</kbd></div>
           <div className={row}><span>Comment on the review result (Result tab, also PR Search)</span><kbd className={kbd}>R</kbd></div>
           <div className={row}><span>Focus PR comment</span><kbd className={kbd}>{combo("focusComment")} / M</kbd></div>
-          <div className={row}><span>Focus next thread reply</span><kbd className={kbd}>Shift+M</kbd></div>
+          <div className={row}><span>Next unresolved reply · Enter to write · Esc to list</span><kbd className={kbd}>Shift+M</kbd></div>
           <div className={row}><span>Filter comments</span><kbd className={kbd}>F</kbd></div>
           <div className={row}><span>Move row</span><kbd className={kbd}>J/K ↑ ↓ PgUp PgDn Home End</kbd></div>
           <div className={row}><span>Jump to next / previous PR needing action (My Pull Requests)</span><kbd className={kbd}>N / Shift+N</kbd></div>

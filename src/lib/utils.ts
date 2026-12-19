@@ -165,17 +165,38 @@ export function focusPullRequestCommentInput(): boolean {
   return true;
 }
 
-/** Focuses the next thread's reply box in the PR preview, wrapping around. */
+/** Follow the reply while asynchronously loaded snippets change its position. */
+function focusThreadReply(thread: HTMLElement) {
+  const target = thread.querySelector<HTMLElement>(
+    "[data-thread-reply='true'], [data-thread-reply-area='true'] textarea",
+  );
+  if (!target) return;
+  target.focus({ preventScroll: true });
+  const reveal = () => target.scrollIntoView({ block: "center", inline: "nearest" });
+  reveal();
+  if (!thread.parentElement || typeof ResizeObserver === "undefined") return;
+  const observer = new ResizeObserver(() => {
+    if (document.activeElement !== target) observer.disconnect();
+    else reveal();
+  });
+  observer.observe(thread.parentElement);
+  target.addEventListener("blur", () => observer.disconnect(), { once: true });
+}
+
 export function focusNextPullRequestThreadReply(): boolean {
   if (revealCommentPanel("review", focusNextPullRequestThreadReply)) return true;
-  const boxes = [...document.querySelectorAll<HTMLElement>(
-    "[data-thread-reply='true'], [data-thread-reply-area='true'] textarea",
-  )]
-    .filter((box) => box.getClientRects().length > 0);
-  if (!boxes.length) return false;
-  const next = boxes[(boxes.indexOf(document.activeElement as HTMLElement) + 1) % boxes.length];
-  next.focus();
-  next.scrollIntoView?.({ block: "center" });
+  const threads = [...document.querySelectorAll<HTMLElement>("[data-unresolved-thread]")]
+    .filter((thread) => thread.getClientRects().length > 0);
+  if (!threads.length) return false;
+  const current = threads.findIndex((thread) => thread.contains(document.activeElement));
+  const next = threads[(current + 1) % threads.length];
+  const expand = next.querySelector<HTMLButtonElement>('[data-thread-toggle][aria-expanded="false"]');
+  if (expand) {
+    expand.click();
+    requestAnimationFrame(() => focusThreadReply(next));
+  } else {
+    focusThreadReply(next);
+  }
   return true;
 }
 

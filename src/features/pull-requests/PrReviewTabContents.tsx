@@ -375,6 +375,7 @@ export function ReviewTab({
               <PrThreadCard
                 key={thread.id}
                 thread={thread}
+                reviewNavigation
                 busy={commentMutation.isPending || statusMutation.isPending}
                 mentionSearch={mentionSearch}
                 imageTarget={imageTarget}

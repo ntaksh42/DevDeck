@@ -1,7 +1,7 @@
 import { type KeyboardEvent as ReactKeyboardEvent, useEffect, useId, useRef, useState } from "react";
 import type { CommentImageTarget } from "@/lib/commands/commentImages";
 import { CommentField, commentSecondaryButtonClass } from "@/components/CommentField";
-import { focusPrimaryPreview, isImeComposing, revealExpandedComment } from "@/lib/utils";
+import { focusPrimaryGrid, focusPrimaryPreview, isImeComposing, revealExpandedComment } from "@/lib/utils";
 import { type MentionCandidate } from "@/lib/azdoCommands";
 import {
   activeMentionAt,
@@ -40,6 +40,7 @@ export function CommentComposer({
   onAltSubmit,
   altSubmitHint,
   onCancel,
+  escapeToGrid,
   onSubmitted,
   mentionSearch,
   collapsible = false,
@@ -65,6 +66,7 @@ export function CommentComposer({
   /** Hint for `onAltSubmit`, appended to the shortcut line. */
   altSubmitHint?: string;
   onCancel?: () => void;
+  escapeToGrid?: boolean;
   onSubmitted?: () => void;
   mentionSearch?: MentionSearch;
   /** Folds to a one-line button while empty and unfocused; Esc folds it back. */
@@ -253,7 +255,9 @@ export function CommentComposer({
     }
     if (event.key === "Escape" && onCancel) {
       event.stopPropagation();
+      if (escapeToGrid && text.trim() && focusPrimaryGrid()) return;
       onCancel();
+      if (escapeToGrid) focusPrimaryGrid();
     } else if (event.key === "Escape" && collapsible) {
       event.stopPropagation();
       // A draft stays open (and kept); focus still leaves the box for its owner.
@@ -345,7 +349,7 @@ export function CommentComposer({
         placeholder={placeholder}
         aria-describedby={destination ? destinationId : undefined}
         aria-label={placeholder}
-        hint={`Ctrl+Enter to ${submitLabel === "Save" ? "save" : "post"}${altSubmitHint ? ` · ${altSubmitHint}` : ""} · Esc to cancel`}
+        hint={`Ctrl+Enter to ${submitLabel === "Save" ? "save" : "post"}${altSubmitHint ? ` · ${altSubmitHint}` : ""} · Esc to ${escapeToGrid ? "return to list" : "cancel"}`}
         overlay={
           showMentions ? (
             <MentionPickerDropdown
