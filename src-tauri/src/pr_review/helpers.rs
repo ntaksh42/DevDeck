@@ -68,7 +68,10 @@ pub(super) fn validate_vote(vote: i32) -> Result<()> {
 }
 
 pub(super) fn validate_thread_status(status: &str) -> Result<()> {
-    if matches!(status, "active" | "closed") {
+    if matches!(
+        status,
+        "active" | "fixed" | "wontFix" | "closed" | "byDesign" | "pending"
+    ) {
         Ok(())
     } else {
         Err(AppError::InvalidInput(format!(
@@ -137,10 +140,34 @@ pub(super) fn map_threads(threads: Vec<GitThread>, me: Option<&str>) -> Vec<PrTh
                     .as_ref()
                     .and_then(|ctx| ctx.right_file_start.as_ref())
                     .map(|position| position.line),
+                right_line_end: context
+                    .as_ref()
+                    .and_then(|ctx| ctx.right_file_end.as_ref())
+                    .map(|position| position.line),
+                right_offset: context
+                    .as_ref()
+                    .and_then(|ctx| ctx.right_file_start.as_ref())
+                    .and_then(|position| position.offset),
+                right_offset_end: context
+                    .as_ref()
+                    .and_then(|ctx| ctx.right_file_end.as_ref())
+                    .and_then(|position| position.offset),
                 left_line: context
                     .as_ref()
                     .and_then(|ctx| ctx.left_file_start.as_ref())
                     .map(|position| position.line),
+                left_line_end: context
+                    .as_ref()
+                    .and_then(|ctx| ctx.left_file_end.as_ref())
+                    .map(|position| position.line),
+                left_offset: context
+                    .as_ref()
+                    .and_then(|ctx| ctx.left_file_start.as_ref())
+                    .and_then(|position| position.offset),
+                left_offset_end: context
+                    .as_ref()
+                    .and_then(|ctx| ctx.left_file_end.as_ref())
+                    .and_then(|position| position.offset),
                 comments: thread
                     .comments
                     .unwrap_or_default()
@@ -150,6 +177,13 @@ pub(super) fn map_threads(threads: Vec<GitThread>, me: Option<&str>) -> Vec<PrTh
                         let author = comment.author;
                         let is_mine =
                             me.is_some() && author.as_ref().and_then(|a| a.id.as_deref()) == me;
+                        let likes_count = comment.users_liked.len();
+                        let is_liked_by_me = me.is_some_and(|me_id| {
+                            comment.users_liked.iter().any(|u| {
+                                u.id.as_deref()
+                                    .is_some_and(|id| id.eq_ignore_ascii_case(me_id))
+                            })
+                        });
                         PrComment {
                             id: comment.id,
                             parent_comment_id: comment.parent_comment_id,
@@ -158,6 +192,8 @@ pub(super) fn map_threads(threads: Vec<GitThread>, me: Option<&str>) -> Vec<PrTh
                             published_date: comment.published_date.map(|date| date.to_rfc3339()),
                             is_system: comment.comment_type.as_deref() == Some("system"),
                             is_mine,
+                            likes_count,
+                            is_liked_by_me,
                         }
                     })
                     .collect(),

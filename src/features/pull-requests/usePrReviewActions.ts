@@ -8,6 +8,7 @@ import {
   prLocator,
   setPullRequestThreadStatus,
   submitPullRequestVote,
+  togglePullRequestCommentLike,
   updatePullRequest,
   updatePullRequestDetails,
   type PrLocatorInput,
@@ -87,11 +88,17 @@ export function usePrReviewActions(pr: ReviewPullRequestSummary) {
     mutationFn: setPullRequestThreadStatus,
     onSuccess: (_data, variables) => {
       // Only closing a thread counts as resolving one; reopening does not.
-      if (variables.status === "closed") {
+      if (["closed", "fixed", "wontFix", "byDesign"].includes(variables.status)) {
         recordUsage("resolvedThreads", experimental.usageStats);
       }
       finishAction(_data, variables);
     },
+    onError: showError,
+  });
+
+  const likeMutation = useMutation({
+    mutationFn: togglePullRequestCommentLike,
+    onSuccess: finishAction,
     onError: showError,
   });
 
@@ -191,6 +198,7 @@ export function usePrReviewActions(pr: ReviewPullRequestSummary) {
     voteMutation,
     commentMutation,
     statusMutation,
+    likeMutation,
     editMutation,
     deleteMutation,
     updateMutation,

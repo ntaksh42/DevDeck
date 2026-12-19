@@ -30,12 +30,14 @@ use crate::pipelines::{
 };
 use crate::pr_review::{
     AddPullRequestLabelInput, AddPullRequestReviewerInput, DeletePullRequestCommentInput,
-    EditPullRequestCommentInput, GetPullRequestFileDiffInput, ListPullRequestChangesSinceInput,
-    PostPullRequestCommentInput, PrCommit, PrDetailsResult, PrFileDiff, PrLabel, PrLocator,
-    PrPolicy, PrReviewer, PrStatusResult, PrThread, PullRequestChanges, PullRequestReview,
-    RemovePullRequestLabelInput, RemovePullRequestReviewerInput, SearchPullRequestMentionsInput,
+    EditPullRequestCommentInput, GetPullRequestFileDiffInput, ListPullRequestChangesForRangeInput,
+    ListPullRequestChangesSinceInput, PostPullRequestCommentInput, PrCommit, PrDetailsResult,
+    PrFileDiff, PrFileImages, PrIteration, PrLabel, PrLocator, PrPolicy, PrReviewer,
+    PrStatusResult, PrThread, PullRequestChanges, PullRequestReview, RemovePullRequestLabelInput,
+    RemovePullRequestReviewerInput, SearchPullRequestMentionsInput,
     SetPullRequestReviewerRequiredInput, SetPullRequestThreadStatusInput,
-    SubmitPullRequestVoteInput, UpdatePullRequestDetailsInput, UpdatePullRequestInput,
+    SubmitPullRequestVoteInput, TogglePullRequestCommentLikeInput, UpdatePullRequestDetailsInput,
+    UpdatePullRequestInput,
 };
 use crate::project_info::{ProjectInfoInput, ProjectTeams, ServiceConnectionInfo, ServiceHookInfo};
 use crate::prs::{
@@ -167,6 +169,35 @@ pub(crate) trait Provider: Send + Sync {
     ) -> Result<PullRequestChanges> {
         Err(AppError::NotSupported(
             "changes since the last view are only available for Azure DevOps".to_string(),
+        ))
+    }
+    async fn list_pull_request_iterations(&self, _input: PrLocator) -> Result<Vec<PrIteration>> {
+        Err(AppError::NotSupported(
+            "iterations are only available for Azure DevOps".to_string(),
+        ))
+    }
+    async fn list_pull_request_changes_for_range(
+        &self,
+        _input: ListPullRequestChangesForRangeInput,
+    ) -> Result<PullRequestChanges> {
+        Err(AppError::NotSupported(
+            "iteration and commit comparison is only available for Azure DevOps".to_string(),
+        ))
+    }
+    async fn get_pull_request_file_images(
+        &self,
+        _input: GetPullRequestFileDiffInput,
+    ) -> Result<PrFileImages> {
+        Err(AppError::NotSupported(
+            "image diff preview is only available for Azure DevOps".to_string(),
+        ))
+    }
+    async fn toggle_pull_request_comment_like(
+        &self,
+        _input: TogglePullRequestCommentLikeInput,
+    ) -> Result<PrThread> {
+        Err(AppError::NotSupported(
+            "comment likes are only available for Azure DevOps".to_string(),
         ))
     }
     /// Branch policies evaluated for the pull request.

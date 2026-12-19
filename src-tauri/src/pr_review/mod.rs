@@ -1,4 +1,5 @@
 mod attachments;
+mod extensions;
 mod helpers;
 pub(crate) use attachments::CommentImageInput;
 mod incremental;

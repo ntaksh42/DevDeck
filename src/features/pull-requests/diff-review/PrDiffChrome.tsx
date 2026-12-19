@@ -1,4 +1,5 @@
 import { Fragment, type ReactNode } from "react";
+import { ArrowLeft } from "lucide-react";
 import type { UseMutationResult } from "@tanstack/react-query";
 import {
   prLocator,
@@ -116,6 +117,34 @@ const SHORTCUTS: { keys: string[]; label: string; wide?: boolean }[] = [
   { keys: ["W"], label: "Whitespace", wide: true },
   { keys: ["O"], label: "Open in web", wide: true },
 ];
+
+export function PrDiffHeader({
+  pr,
+  review,
+  voteMutation,
+  onClose,
+}: {
+  pr: ReviewPullRequestSummary;
+  review: PullRequestReview | undefined;
+  voteMutation: UseMutationResult<unknown, unknown, SubmitPullRequestVoteInput>;
+  onClose: () => void;
+}) {
+  return (
+    <header className="flex h-11 shrink-0 items-center gap-2 border-b border-border bg-card px-3 text-sm">
+      <button
+        type="button"
+        onClick={onClose}
+        className="inline-flex h-7 items-center gap-1 rounded-md px-2 text-muted-foreground hover:bg-accent focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring"
+      >
+        <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
+        Back <kbd className="ml-1 rounded-sm border border-border bg-muted px-1 font-mono text-2xs">Esc</kbd>
+      </button>
+      <span className="font-mono text-link">#{pr.pullRequestId}</span>
+      <h1 className="min-w-0 flex-1 truncate font-semibold">{pr.title}</h1>
+      <PrDiffVoteSelect pr={pr} review={review} voteMutation={voteMutation} />
+    </header>
+  );
+}
 
 /** One line of key hints; the less used ones show only on wide windows (all are in the app's Help). */
 export function PrDiffShortcutBar({ unresolved }: { unresolved: number }) {

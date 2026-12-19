@@ -63,6 +63,8 @@ pub struct GitThreadComment {
     pub published_date: Option<DateTime<Utc>>,
     #[serde(default)]
     pub is_deleted: bool,
+    #[serde(default)]
+    pub users_liked: Vec<IdentityRef>,
 }
 
 #[derive(Debug, Deserialize)]
@@ -70,28 +72,42 @@ pub struct GitThreadComment {
 pub struct GitThreadContext {
     pub file_path: Option<String>,
     pub right_file_start: Option<GitFilePosition>,
+    pub right_file_end: Option<GitFilePosition>,
     pub left_file_start: Option<GitFilePosition>,
+    pub left_file_end: Option<GitFilePosition>,
 }
 
 #[derive(Debug, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct GitFilePosition {
     pub line: i64,
+    pub offset: Option<i64>,
 }
 
 /// Anchor for a new file-scoped thread. Set `right_line` to anchor on the
-/// target (new) side of the diff, `left_line` to anchor on the base (old) side.
+/// target (new) side of the diff, `left_line` to anchor on the base (old) side,
+/// or omit both to create a file-level comment. Optional 1-based column offsets
+/// narrow the anchor to a character range within the line(s).
 #[derive(Debug, Clone)]
 pub struct NewThreadContext {
     pub file_path: String,
     pub right_line: Option<i64>,
+    pub right_line_end: Option<i64>,
+    pub right_offset: Option<i64>,
+    pub right_offset_end: Option<i64>,
     pub left_line: Option<i64>,
+    pub left_line_end: Option<i64>,
+    pub left_offset: Option<i64>,
+    pub left_offset_end: Option<i64>,
 }
 
 #[derive(Debug, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct GitIteration {
     pub id: i64,
+    pub description: Option<String>,
+    pub author: Option<IdentityRef>,
+    pub created_date: Option<DateTime<Utc>>,
     pub source_ref_commit: Option<GitCommitRefId>,
     pub common_ref_commit: Option<GitCommitRefId>,
 }

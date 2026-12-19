@@ -2,13 +2,17 @@ import type {
   DeletePullRequestCommentInput,
   EditPullRequestCommentInput,
   GetPullRequestFileDiffInput,
+  ListPullRequestChangesForRangeInput,
   PostPullRequestCommentInput,
   PrChangedFile,
   PrCommit,
   PrFileDiff,
+  PrFileImages,
+  PrIteration,
   PrReviewer,
   PrThread,
   SetPullRequestThreadStatusInput,
+  TogglePullRequestCommentLikeInput,
 } from "@/lib/azdoCommands";
 import { demoMentionCandidates } from "./workItemFields";
 
@@ -71,7 +75,9 @@ export function demoThreadsFor(pullRequestId: number): PrThread[] {
       // On the `??` default in DEMO_DIFF_TARGET, so the Inbox shows real code.
       filePath: "/src/app/dashboard.ts",
       rightLine: 7,
+      rightLineEnd: null,
       leftLine: null,
+      leftLineEnd: null,
       comments: [
         {
           id: 1,
@@ -81,16 +87,20 @@ export function demoThreadsFor(pullRequestId: number): PrThread[] {
           publishedDate: "2026-05-22T09:00:00Z",
           isSystem: false,
           isMine: false,
+          likesCount: 1,
+          isLikedByMe: false,
         },
       ],
     },
     {
       id: 2,
-      status: "closed",
+      status: "fixed",
       isResolved: true,
       filePath: "/src/app/dashboard.ts",
       rightLine: 2,
+      rightLineEnd: null,
       leftLine: null,
+      leftLineEnd: null,
       comments: [
         {
           id: 1,
@@ -100,6 +110,8 @@ export function demoThreadsFor(pullRequestId: number): PrThread[] {
           publishedDate: "2026-05-21T15:00:00Z",
           isSystem: false,
           isMine: false,
+          likesCount: 0,
+          isLikedByMe: false,
         },
         {
           id: 2,
@@ -109,6 +121,8 @@ export function demoThreadsFor(pullRequestId: number): PrThread[] {
           publishedDate: "2026-05-22T10:00:00Z",
           isSystem: false,
           isMine: true,
+          likesCount: 1,
+          isLikedByMe: true,
         },
       ],
     },
@@ -118,7 +132,9 @@ export function demoThreadsFor(pullRequestId: number): PrThread[] {
       isResolved: false,
       filePath: null,
       rightLine: null,
+      rightLineEnd: null,
       leftLine: null,
+      leftLineEnd: null,
       comments: [
         {
           id: 1,
@@ -128,6 +144,8 @@ export function demoThreadsFor(pullRequestId: number): PrThread[] {
           publishedDate: "2026-05-20T12:00:00Z",
           isSystem: true,
           isMine: false,
+          likesCount: 0,
+          isLikedByMe: false,
         },
       ],
     },
@@ -277,6 +295,8 @@ export function demoPostPrComment(input: PostPullRequestCommentInput): PrThread 
       publishedDate: new Date().toISOString(),
       isSystem: false,
       isMine: true,
+      likesCount: 0,
+      isLikedByMe: false,
     });
     return thread;
   }
@@ -286,7 +306,13 @@ export function demoPostPrComment(input: PostPullRequestCommentInput): PrThread 
     isResolved: false,
     filePath: input.filePath ?? null,
     rightLine: input.rightLine ?? null,
+    rightLineEnd: input.rightLineEnd ?? null,
+    rightOffset: input.rightOffset ?? null,
+    rightOffsetEnd: input.rightOffsetEnd ?? null,
     leftLine: input.leftLine ?? null,
+    leftLineEnd: input.leftLineEnd ?? null,
+    leftOffset: input.leftOffset ?? null,
+    leftOffsetEnd: input.leftOffsetEnd ?? null,
     comments: [
       {
         id: 1,
@@ -296,6 +322,8 @@ export function demoPostPrComment(input: PostPullRequestCommentInput): PrThread 
         publishedDate: new Date().toISOString(),
         isSystem: false,
         isMine: true,
+        likesCount: 0,
+        isLikedByMe: false,
       },
     ],
   };
@@ -329,6 +357,82 @@ export function demoSetPrThreadStatus(input: SetPullRequestThreadStatusInput): P
   );
   if (!thread) throw new Error(`thread not found: ${input.threadId}`);
   thread.status = input.status;
-  thread.isResolved = input.status === "closed";
+  thread.isResolved = ["closed", "fixed", "wontFix", "byDesign"].includes(input.status);
   return thread;
+}
+
+export function demoTogglePrCommentLike(input: TogglePullRequestCommentLikeInput): PrThread {
+  const thread = demoThreadsFor(input.pullRequestId).find(
+    (candidate) => candidate.id === input.threadId,
+  );
+  if (!thread) throw new Error(`thread not found: ${input.threadId}`);
+  const comment = thread.comments.find((candidate) => candidate.id === input.commentId);
+  if (comment && comment.isLikedByMe !== input.liked) {
+    comment.isLikedByMe = input.liked;
+    comment.likesCount = Math.max(0, comment.likesCount + (input.liked ? 1 : -1));
+  }
+  return thread;
+}
+
+export function demoPrIterationsFor(): PrIteration[] {
+  return [
+    {
+      id: 1,
+      description: "Initial push",
+      author: "Avery Author",
+      createdDate: "2026-05-20T09:15:00Z",
+      baseCommitId: "demo-base",
+      targetCommitId: "c3d4e5f60718293a4b5c6d7e8f90123456789012",
+    },
+    {
+      id: 2,
+      description: "Make refresh interval configurable",
+      author: "Avery Author",
+      createdDate: "2026-05-22T10:00:00Z",
+      baseCommitId: "demo-base",
+      targetCommitId: "a1b2c3d4e5f60718293a4b5c6d7e8f9012345678",
+    },
+  ];
+}
+
+export function demoPrChangesForRange(input: ListPullRequestChangesForRangeInput | undefined) {
+  const prId = input?.pullRequestId ?? 0;
+  const all = demoPrFilesFor(prId);
+  if (input?.commitId) {
+    return {
+      baseCommitId: `parent-of-${input.commitId.slice(0, 8)}`,
+      targetCommitId: input.commitId,
+      files: all.slice(0, 1),
+    };
+  }
+  if (input?.compareTo && input.compareTo > 0) {
+    return {
+      baseCommitId: `iter-${input.compareTo}`,
+      targetCommitId: `iter-${input.iterationId ?? 2}`,
+      files: all.slice(0, 1),
+    };
+  }
+  return {
+    baseCommitId: "demo-base",
+    targetCommitId: `iter-${input?.iterationId ?? 2}`,
+    files: input?.iterationId === 1 ? all.slice(0, 2) : all,
+  };
+}
+
+const DEMO_IMG_BASE =
+  "data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='240' height='120'><rect width='240' height='120' fill='%23fee2e2'/><text x='120' y='66' text-anchor='middle' font-family='sans-serif' font-size='16' fill='%23991b1b'>Before</text></svg>";
+const DEMO_IMG_TARGET =
+  "data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='240' height='120'><rect width='240' height='120' fill='%23dcfce7'/><text x='120' y='66' text-anchor='middle' font-family='sans-serif' font-size='16' fill='%23166534'>After</text></svg>";
+
+export function demoPrFileImages(input: GetPullRequestFileDiffInput | undefined): PrFileImages {
+  const filePath = input?.filePath ?? "";
+  const isAdd = (input?.changeType ?? "").toLowerCase().includes("add");
+  const isDelete = (input?.changeType ?? "").toLowerCase().includes("delete");
+  return {
+    filePath,
+    baseDataUrl: isAdd ? null : DEMO_IMG_BASE,
+    targetDataUrl: isDelete ? null : DEMO_IMG_TARGET,
+    baseUnavailableReason: null,
+    targetUnavailableReason: null,
+  };
 }

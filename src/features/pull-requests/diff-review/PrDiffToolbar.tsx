@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { ExternalLink, PanelLeftClose, PanelLeftOpen } from "lucide-react";
+import { ExternalLink, MessageSquarePlus, PanelLeftClose, PanelLeftOpen, Search } from "lucide-react";
 import type { PrChangedFile } from "@/lib/azdoCommands";
 import { openExternalUrl } from "@/lib/openExternal";
 import { ToggleButton } from "./PrDiffChrome";
@@ -35,6 +35,7 @@ export function PrDiffToolbar({
   prefs,
   setPref,
   since,
+  rangeSlot,
   viewedCount,
   fileCount,
   actionError,
@@ -42,6 +43,7 @@ export function PrDiffToolbar({
   prefs: ReviewPrefs;
   setPref: <K extends keyof ReviewPrefs>(key: K, value: ReviewPrefs[K]) => void;
   since: { available: boolean; pressed: boolean; count: number; toggle: () => void };
+  rangeSlot?: ReactNode;
   viewedCount: number;
   fileCount: number;
   actionError: string | null;
@@ -49,6 +51,7 @@ export function PrDiffToolbar({
   const percent = fileCount ? Math.round((viewedCount / fileCount) * 100) : 0;
   return (
     <div className="flex h-10 shrink-0 items-center gap-3 overflow-hidden border-b border-border bg-muted/50 px-3 text-sm">
+      {rangeSlot}
       {since.available ? (
         <ToggleButton pressed={since.pressed} onClick={since.toggle}>
           Since your last review · {since.count} {since.count === 1 ? "file" : "files"}
@@ -130,6 +133,9 @@ export function PrDiffFileHeader({
   listHidden,
   onToggleList,
   changePosition,
+  onCommentFile,
+  onCommentSelection,
+  onOpenSearch,
 }: {
   file: PrChangedFile;
   stats: { added: number; removed: number } | null;
@@ -140,6 +146,9 @@ export function PrDiffFileHeader({
   onToggleList: () => void;
   /** Which change block the cursor is in (0 = before the first) and how many there are. */
   changePosition: { current: number; total: number } | null;
+  onCommentFile?: () => void;
+  onCommentSelection?: () => void;
+  onOpenSearch?: () => void;
 }) {
   const change = changeLetter(file.changeType);
   const ListIcon = listHidden ? PanelLeftOpen : PanelLeftClose;
@@ -173,6 +182,39 @@ export function PrDiffFileHeader({
         </span>
       ) : null}
       <span className="flex-1" />
+      {onOpenSearch ? (
+        <button
+          type="button"
+          onClick={onOpenSearch}
+          title="Find in file (Ctrl+F)"
+          aria-label="Find in file"
+          className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-md text-muted-foreground hover:bg-accent hover:text-foreground"
+        >
+          <Search className="h-3.5 w-3.5" aria-hidden="true" />
+        </button>
+      ) : null}
+      {onCommentSelection ? (
+        <button
+          type="button"
+          onClick={onCommentSelection}
+          title="Comment on the selected text range (C)"
+          className="inline-flex h-7 shrink-0 items-center gap-1 whitespace-nowrap rounded-md border border-primary bg-primary/15 px-2 text-xs font-medium text-link hover:bg-primary/25"
+        >
+          <MessageSquarePlus className="h-3.5 w-3.5" aria-hidden="true" />
+          Comment selection <kbd className={kbd}>C</kbd>
+        </button>
+      ) : null}
+      {onCommentFile ? (
+        <button
+          type="button"
+          onClick={onCommentFile}
+          title="Add a comment on this file (Shift+C)"
+          className="inline-flex h-7 shrink-0 items-center gap-1 whitespace-nowrap rounded-md border border-input bg-field px-2 text-xs hover:bg-accent"
+        >
+          <MessageSquarePlus className="h-3.5 w-3.5" aria-hidden="true" />
+          <span className="hidden xl:inline">Comment file</span>
+        </button>
+      ) : null}
       <label className="flex shrink-0 items-center gap-1.5 whitespace-nowrap">
         <input type="checkbox" checked={viewed} onChange={onToggleViewed} />
         Viewed <kbd className={kbd}>V</kbd>

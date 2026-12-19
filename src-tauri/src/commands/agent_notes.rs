@@ -177,7 +177,13 @@ pub async fn post_agent_comment(
                     content: prepared.body.clone(),
                     file_path,
                     right_line,
+                    right_line_end: None,
+                    right_offset: None,
+                    right_offset_end: None,
                     left_line: None,
+                    left_line_end: None,
+                    left_offset: None,
+                    left_offset_end: None,
                 })
                 .await?;
             format!("thread-{}", thread.id)

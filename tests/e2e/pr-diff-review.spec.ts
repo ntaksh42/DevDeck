@@ -114,3 +114,60 @@ test('jumps and filters in the file review by keyboard', async ({ page }) => {
   await expect(review.getByText('This constant should be configurable.')).toBeHidden();
   await expect(review.getByText('Could you add a test for the empty case?')).toBeVisible();
 });
+
+test('supports iteration compare, in-file search, folder collapse, file comments, statuses and likes', async ({ page }) => {
+  await page.goto('/');
+  const row = page.getByRole('grid', { name: 'My review pull requests' }).getByRole('row', { selected: true });
+  await expect(row).toBeVisible();
+  await row.focus();
+  await page.keyboard.press('v');
+  const review = page.getByRole('dialog', { name: /Review files of pull request/ });
+  await expect(review).toBeFocused();
+
+  // Ctrl+F opens in-file search and finds text; Esc closes and returns focus.
+  await page.keyboard.press('Control+f');
+  const findInput = review.getByRole('textbox', { name: 'Find in file' });
+  await expect(findInput).toBeFocused();
+  await findInput.fill('loadDashboard');
+  await expect(review.getByRole('search', { name: 'Find in file' })).toContainText('1 /');
+  await page.keyboard.press('Escape');
+  await expect(findInput).toBeHidden();
+  await expect(review).toBeFocused();
+
+  // Folder collapse hides and restores its files.
+  const folderBtn = review.getByRole('button', { name: /src\/app/ });
+  await folderBtn.click();
+  await expect(folderBtn).toHaveAttribute('aria-expanded', 'false');
+  await folderBtn.click();
+  await expect(folderBtn).toHaveAttribute('aria-expanded', 'true');
+
+  // Compare changes selector switches to Update 1 and back to All changes.
+  const compareSelect = review.getByRole('combobox', { name: 'Compare changes' });
+  await compareSelect.selectOption('iter:1');
+  await expect(compareSelect).toHaveValue('iter:1');
+  await compareSelect.selectOption('all');
+
+  // Shift+C opens a file-level comment composer.
+  await review.focus();
+  await page.keyboard.press('Shift+C');
+  const fileBox = review.getByPlaceholder('Comment on this file…');
+  await expect(fileBox).toBeFocused();
+  await fileBox.fill('File-level feedback');
+  await page.keyboard.press('Control+Enter');
+  await expect(review.getByText('File-level feedback')).toBeVisible();
+
+  // Like button toggles on a comment.
+  const likeBtn = review.getByRole('button', { name: 'Like comment' }).first();
+  await likeBtn.click();
+  await expect(review.getByRole('button', { name: 'Unlike comment' }).first()).toBeVisible();
+
+  // N / P step across file boundaries when passing the last/first change.
+  const current = review.getByRole('list', { name: 'Changed files' }).locator('[aria-current="true"]');
+  await expect(current).toContainText('config.ts');
+  await review.focus();
+  await page.keyboard.press('n');
+  await page.keyboard.press('n');
+  await expect(current).toContainText('dashboard.ts');
+  await page.keyboard.press('p');
+  await expect(current).toContainText('config.ts');
+});
