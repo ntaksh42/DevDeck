@@ -18,6 +18,7 @@ export function PrDiffFilterBar({
   total,
   onSubmit,
   onLeave,
+  compact = false,
 }: {
   filter: FileFilter;
   onChange: (filter: FileFilter) => void;
@@ -26,6 +27,8 @@ export function PrDiffFilterBar({
   total: number;
   onSubmit: () => void;
   onLeave: () => void;
+  /** Narrow list: the comments chip shows only its icon. */
+  compact?: boolean;
 }) {
   function onKeyDown(event: KeyboardEvent<HTMLInputElement>) {
     if (event.nativeEvent.isComposing) return;
@@ -102,7 +105,7 @@ export function PrDiffFilterBar({
           }`}
         >
           <MessageSquare className="h-3 w-3" aria-hidden="true" />
-          <span className="font-normal">Comments</span>
+          {compact ? null : <span className="font-normal">Comments</span>}
         </button>
         <span className="ml-auto whitespace-nowrap pl-1 text-2xs tabular-nums text-muted-foreground">
           {shown === total ? "" : `${shown} / `}

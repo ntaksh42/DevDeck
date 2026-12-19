@@ -1,0 +1,74 @@
+/* Syntax colors for the PR file review, close to Azure DevOps' (VS Code
+   Light+ / Dark+) palette. Scoped to .diff-code so nothing else changes. */
+.diff-code .hljs-keyword,
+.diff-code .hljs-built_in,
+.diff-code .hljs-literal,
+.diff-code .hljs-meta .hljs-keyword,
+.diff-code .hljs-selector-tag { color: #0000ff; }
+.diff-code .hljs-type,
+.diff-code .hljs-title.class_,
+.diff-code .hljs-title.class_.inherited__ { color: #267f99; }
+.diff-code .hljs-title.function_,
+.diff-code .hljs-title { color: #795e26; }
+.diff-code .hljs-string,
+.diff-code .hljs-regexp,
+.diff-code .hljs-template-tag { color: #a31515; }
+.diff-code .hljs-subst { color: inherit; }
+.diff-code .hljs-number { color: #098658; }
+.diff-code .hljs-comment,
+.diff-code .hljs-quote { color: #008000; font-style: italic; }
+.diff-code .hljs-doctag { color: #008000; font-weight: 600; }
+.diff-code .hljs-meta,
+.diff-code .hljs-meta .hljs-string { color: #af00db; }
+.diff-code .hljs-variable,
+.diff-code .hljs-params,
+.diff-code .hljs-template-variable,
+.diff-code .hljs-property { color: #001080; }
+.diff-code .hljs-attr,
+.diff-code .hljs-attribute { color: #e50000; }
+.diff-code .hljs-name,
+.diff-code .hljs-tag { color: #800000; }
+.diff-code .hljs-selector-class,
+.diff-code .hljs-selector-id { color: #800000; }
+.diff-code .hljs-section { color: #0000ff; font-weight: 600; }
+.diff-code .hljs-bullet { color: #0451a5; }
+.diff-code .hljs-emphasis { font-style: italic; }
+.diff-code .hljs-strong { font-weight: 600; }
+.diff-code .hljs-link { color: #0451a5; text-decoration: underline; }
+.diff-code .hljs-addition { color: #098658; }
+.diff-code .hljs-deletion { color: #a31515; }
+
+.dark .diff-code .hljs-keyword,
+.dark .diff-code .hljs-built_in,
+.dark .diff-code .hljs-literal,
+.dark .diff-code .hljs-meta .hljs-keyword,
+.dark .diff-code .hljs-selector-tag,
+.dark .diff-code .hljs-section { color: #569cd6; }
+.dark .diff-code .hljs-type,
+.dark .diff-code .hljs-title.class_,
+.dark .diff-code .hljs-title.class_.inherited__ { color: #4ec9b0; }
+.dark .diff-code .hljs-title.function_,
+.dark .diff-code .hljs-title { color: #dcdcaa; }
+.dark .diff-code .hljs-string,
+.dark .diff-code .hljs-regexp,
+.dark .diff-code .hljs-template-tag { color: #ce9178; }
+.dark .diff-code .hljs-number { color: #b5cea8; }
+.dark .diff-code .hljs-comment,
+.dark .diff-code .hljs-quote,
+.dark .diff-code .hljs-doctag { color: #6a9955; }
+.dark .diff-code .hljs-meta,
+.dark .diff-code .hljs-meta .hljs-string { color: #c586c0; }
+.dark .diff-code .hljs-variable,
+.dark .diff-code .hljs-params,
+.dark .diff-code .hljs-template-variable,
+.dark .diff-code .hljs-property { color: #9cdcfe; }
+.dark .diff-code .hljs-attr,
+.dark .diff-code .hljs-attribute { color: #9cdcfe; }
+.dark .diff-code .hljs-name,
+.dark .diff-code .hljs-tag,
+.dark .diff-code .hljs-selector-class,
+.dark .diff-code .hljs-selector-id { color: #569cd6; }
+.dark .diff-code .hljs-bullet,
+.dark .diff-code .hljs-link { color: #6796e6; }
+.dark .diff-code .hljs-addition { color: #b5cea8; }
+.dark .diff-code .hljs-deletion { color: #ce9178; }

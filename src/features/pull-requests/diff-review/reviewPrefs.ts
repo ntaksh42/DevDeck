@@ -14,7 +14,7 @@ export type ReviewPrefs = {
 };
 
 export const DEFAULT_FILE_LIST_WIDTH = 288;
-export const MIN_FILE_LIST_WIDTH = 180;
+export const MIN_FILE_LIST_WIDTH = 240;
 export const MAX_FILE_LIST_WIDTH = 720;
 
 const KEY = "prDiffReviewPrefs";
@@ -28,8 +28,27 @@ const DEFAULTS: ReviewPrefs = {
   comments: "all",
 };
 
-export function clampFileListWidth(width: number): number {
-  return Math.round(Math.min(MAX_FILE_LIST_WIDTH, Math.max(MIN_FILE_LIST_WIDTH, width)));
+/** Space the diff always keeps beside the file list. */
+const MIN_DIFF_WIDTH = 640;
+
+/** The widest the file list may be in a window this wide. */
+export function maxFileListWidth(windowWidth: number): number {
+  return Math.max(MIN_FILE_LIST_WIDTH, Math.min(MAX_FILE_LIST_WIDTH, windowWidth - MIN_DIFF_WIDTH));
+}
+
+export function clampFileListWidth(width: number, max = MAX_FILE_LIST_WIDTH): number {
+  return Math.round(Math.min(max, Math.max(MIN_FILE_LIST_WIDTH, width)));
+}
+
+/** The window's width, kept current on resize. */
+export function useWindowWidth(): number {
+  const [width, setWidth] = useState(() => window.innerWidth);
+  useEffect(() => {
+    const onResize = () => setWidth(window.innerWidth);
+    window.addEventListener("resize", onResize);
+    return () => window.removeEventListener("resize", onResize);
+  }, []);
+  return width;
 }
 
 export function loadReviewPrefs(): ReviewPrefs {

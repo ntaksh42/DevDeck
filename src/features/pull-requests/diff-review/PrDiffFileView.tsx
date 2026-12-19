@@ -1,6 +1,21 @@
 import { Fragment, type ReactNode } from "react";
 import type { PrThread } from "@/lib/azdoCommands";
 import { pairSplitRows, type DiffLine, type DiffSegment } from "./diffModel";
+import { markRanges, type Token } from "./syntax";
+import "./syntax.css";
+
+/** Syntax tokens per line of each side (null: plain text), and in-line change ranges. */
+export type DiffColoring = {
+  base: Token[][] | null;
+  target: Token[][] | null;
+  intraline: Map<number, [number, number][]>;
+};
+
+const CHANGED: Record<DiffLine["kind"], string> = {
+  context: "",
+  add: "rounded-sm bg-success/30",
+  del: "rounded-sm bg-destructive/30",
+};
 
 const ROW_BG: Record<DiffLine["kind"], string> = {
   context: "",
@@ -17,6 +32,19 @@ const GUTTER_BG: Record<DiffLine["kind"], string> = {
 const SIGN: Record<DiffLine["kind"], string> = { context: "", add: "+", del: "−" };
 
 export type LineThreads = Map<number, PrThread[]>;
+
+/**
+ * Wrapped lines continue under the code's own indent plus two columns, not at
+ * the left edge: padding moves every line in, a negative first-line indent
+ * puts the first line back.
+ */
+export function hangingIndent(text: string): { paddingLeft: string; textIndent: string } | undefined {
+  const lead = /^[ \t]*/.exec(text)?.[0] ?? "";
+  const columns = [...lead].reduce((sum, char) => sum + (char === "\t" ? 4 : 1), 0) + 2;
+  // Cap it so a deeply indented line still has room to wrap.
+  const indent = Math.min(columns, 40);
+  return { paddingLeft: `calc(0.25rem + ${indent}ch)`, textIndent: `-${indent}ch` };
+}
 
 /** The line a thread is anchored to, as an index into `lines`; null when not found. */
 export function threadLineIndex(lines: DiffLine[], thread: PrThread): number | null {
@@ -65,6 +93,7 @@ export function PrDiffFileView({
   composer,
   split,
   wrap,
+  coloring,
 }: {
   lines: DiffLine[];
   segments: DiffSegment[];
@@ -78,6 +107,7 @@ export function PrDiffFileView({
   composer: ReactNode;
   split: boolean;
   wrap: boolean;
+  coloring: DiffColoring;
 }) {
   const indexOf = new Map<DiffLine, number>();
   lines.forEach((line, index) => indexOf.set(line, index));
@@ -86,7 +116,7 @@ export function PrDiffFileView({
   const gutter = { width: `${Math.max(2, String(maxLine).length) + 2}ch` };
   // Split view always wraps: two sideways-scrolling halves would drift apart.
   const wraps = wrap || split;
-  const codeClass = `min-w-0 flex-1 pl-1 pr-3 [tab-size:4] ${wraps ? "whitespace-pre-wrap [overflow-wrap:anywhere]" : "whitespace-pre"}`;
+  const codeClass = `diff-code min-w-0 flex-1 pl-1 pr-3 [tab-size:4] ${wraps ? "whitespace-pre-wrap [overflow-wrap:anywhere]" : "whitespace-pre"}`;
 
   function number(line: DiffLine, value: number | null, index: number, withButton: boolean) {
     return (
@@ -100,7 +130,7 @@ export function PrDiffFileView({
             tabIndex={-1}
             aria-label={`Comment on line ${line.targetLine ?? line.baseLine}`}
             title="Comment on this line (C)"
-            className="absolute -left-1 top-0.5 z-10 hidden h-4 w-4 items-center justify-center rounded bg-primary text-2xs leading-none text-primary-foreground shadow group-hover/cell:flex"
+            className="absolute left-0.5 top-0.5 z-10 hidden h-4 w-4 items-center justify-center rounded bg-primary text-2xs leading-none text-primary-foreground shadow group-hover/cell:flex"
             onMouseDown={(event) => {
               event.stopPropagation();
               onPickLine(index, true);
@@ -114,6 +144,19 @@ export function PrDiffFileView({
     );
   }
 
+  /** The line's text as colored pieces, falling back to plain text if the tokens do not match it. */
+  function pieces(line: DiffLine, index: number) {
+    const side = line.kind === "del" ? coloring.base : coloring.target;
+    const number = line.kind === "del" ? line.baseLine : line.targetLine;
+    let tokens = side && number != null ? side[number - 1] : undefined;
+    if (!tokens || tokens.map((token) => token.text).join("") !== line.text) tokens = [{ text: line.text, cls: "" }];
+    return markRanges(tokens, coloring.intraline.get(index) ?? []).map((piece, at) => (
+      <span key={at} className={`${piece.cls} ${piece.changed ? CHANGED[line.kind] : ""}`}>
+        {piece.text}
+      </span>
+    ));
+  }
+
   function code(line: DiffLine) {
     return (
       <>
@@ -123,7 +166,9 @@ export function PrDiffFileView({
         >
           {SIGN[line.kind]}
         </span>
-        <span className={codeClass}>{line.text || " "}</span>
+        <span className={codeClass} style={wraps ? hangingIndent(line.text) : undefined}>
+          {line.text ? pieces(line, indexOf.get(line) ?? 0) : " "}
+        </span>
       </>
     );
   }
@@ -208,10 +253,10 @@ export function PrDiffFileView({
         </div>
         {hasExtras ? (
           <div className="flex divide-x divide-border font-sans">
-            <div className="min-w-0 flex-1 basis-0" style={{ paddingLeft: `calc(${gutter.width} + 1.25rem)` }}>
+            <div className={`min-w-0 flex-1 basis-0 ${left ? "" : EMPTY_CELL}`} style={{ paddingLeft: `calc(${gutter.width} + 1.25rem)` }}>
               {leftExtras}
             </div>
-            <div className="min-w-0 flex-1 basis-0" style={{ paddingLeft: `calc(${gutter.width} + 1.25rem)` }}>
+            <div className={`min-w-0 flex-1 basis-0 ${right ? "" : EMPTY_CELL}`} style={{ paddingLeft: `calc(${gutter.width} + 1.25rem)` }}>
               {rightExtras}
             </div>
           </div>

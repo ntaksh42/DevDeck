@@ -11,8 +11,9 @@ import { openExternalUrl } from "@/lib/openExternal";
 import { ErrorState, LoadingState } from "@/components/StateDisplay";
 import { usePrReviewActions } from "../usePrReviewActions";
 import { CommentComposer } from "../CommentComposer";
-import { buildDiffLines, buildSegments, changeStarts, diffStats, isLineEndingOnlyChange } from "./diffModel";
-import { buildFileTree, orderedFiles } from "./fileTree";
+import { buildDiffLines, buildSegments, changeStarts, diffStats, intralineChanges, isLineEndingOnlyChange } from "./diffModel";
+import { highlightLines, languageForPath } from "./syntax";
+import { buildFileTree, changeLetter, orderedFiles } from "./fileTree";
 import { isViewed, loadViewedMarks, saveViewedMarks, withViewed } from "./viewedStore";
 import { usePrDiffData } from "./usePrDiffData";
 import { PrDiffFileList } from "./PrDiffFileList";
@@ -25,7 +26,7 @@ import { PrDiffQuickOpen } from "./PrDiffQuickOpen";
 import { PrDiffShortcutBar, PrDiffVoteSelect, UnavailableNotice } from "./PrDiffChrome";
 import { PrDiffFileHeader, PrDiffToolbar } from "./PrDiffToolbar";
 import { PaneSplitter } from "./PaneSplitter";
-import { useReviewPrefs } from "./reviewPrefs";
+import { clampFileListWidth, maxFileListWidth, useReviewPrefs, useWindowWidth } from "./reviewPrefs";
 
 /** Azure DevOps' own view of one file in the PR. */
 export function fileWebUrl(prWebUrl: string | null, path: string): string | null {
@@ -54,6 +55,9 @@ export function PrDiffReview({
   const [sinceOnly, setSinceOnly] = useState(false);
   const [prefs, setPref] = useReviewPrefs();
   const { ignoreWhitespace, fullFile } = prefs;
+  // The saved width, narrowed when the window cannot fit it beside the diff.
+  const listMax = maxFileListWidth(useWindowWidth());
+  const listWidth = clampFileListWidth(prefs.fileListWidth, listMax);
   const [marks, setMarks] = useState(() => loadViewedMarks(pr));
   const [cursor, setCursor] = useState<number | null>(null);
   const [composerLine, setComposerLine] = useState<number | null>(null);
@@ -88,6 +92,15 @@ export function PrDiffReview({
     () => (diff ? buildDiffLines(diff.baseContent, diff.targetContent, { ignoreWhitespace }) : []),
     [diff, ignoreWhitespace],
   );
+  // Syntax colors per side, computed once per file; in-line marks per line pair.
+  const coloring = useMemo(() => {
+    const language = selectedFile ? languageForPath(selectedFile.path) : null;
+    return {
+      base: highlightLines(diff?.baseContent ?? null, language),
+      target: highlightLines(diff?.targetContent ?? null, language),
+      intraline: intralineChanges(lines),
+    };
+  }, [diff, lines, selectedFile]);
   const threads = reviewQuery.data?.threads ?? [];
   const activeThreadCount = (path: string) =>
     threads.filter((thread) => thread.filePath === path && !thread.isResolved && thread.comments.some((c) => !c.isSystem)).length;
@@ -287,8 +300,10 @@ export function PrDiffReview({
           renderThread={renderThread}
           composerLine={composerLine}
           composer={composer}
-          split={prefs.split}
+          // An added or deleted file has only one side: split would leave half the pane empty.
+          split={prefs.split && !["A", "D"].includes(changeLetter(selectedFile.changeType).letter)}
           wrap={prefs.wrapLines}
+          coloring={coloring}
         />
       </>
     );
@@ -328,7 +343,7 @@ export function PrDiffReview({
       <div className="flex min-h-0 flex-1 p-2">
         <section
           aria-label="Changed files"
-          style={{ width: prefs.fileListWidth }}
+          style={{ width: listWidth }}
           className={`${prefs.fileListHidden ? "hidden" : "flex"} shrink-0 flex-col overflow-hidden rounded-lg border border-border bg-card shadow-pane`}
         >
           <PrDiffFilterBar
@@ -342,6 +357,7 @@ export function PrDiffReview({
               backToReview();
             }}
             onLeave={backToReview}
+            compact={listWidth < 280}
           />
           <div className="min-h-0 flex-1 overflow-auto">
             <PrDiffFileList
@@ -360,7 +376,7 @@ export function PrDiffReview({
           ) : null}
         </section>
         {prefs.fileListHidden ? null : (
-          <PaneSplitter width={prefs.fileListWidth} onResize={(width) => setPref("fileListWidth", width)} />
+          <PaneSplitter width={listWidth} max={listMax} onResize={(width) => setPref("fileListWidth", width)} />
         )}
         <section aria-label="Diff" className="flex min-w-0 flex-1 flex-col overflow-hidden rounded-lg border border-border bg-card shadow-pane">
           {selectedFile ? (

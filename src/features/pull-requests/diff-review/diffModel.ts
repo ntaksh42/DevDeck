@@ -1,4 +1,4 @@
-import { diffLines } from "diff";
+import { diffLines, diffWordsWithSpace } from "diff";
 
 export type DiffLineKind = "context" | "add" | "del";
 
@@ -151,6 +151,49 @@ export function pairSplitRows(rows: DiffLine[]): SplitRow[] {
     for (let i = 0; i < Math.max(removed.length, added.length); i += 1) {
       result.push({ left: removed[i] ?? null, right: added[i] ?? null });
     }
+  }
+  return result;
+}
+
+/** Below this share of unchanged characters a pair is a rewrite: no in-line marks. */
+const MIN_SHARED = 0.5;
+
+/**
+ * Character ranges that actually changed inside each removed / added line
+ * that pairs with one on the other side (as the split view pairs them), keyed
+ * by index into `lines`. Words are compared, so a renamed identifier lights up
+ * whole rather than letter by letter.
+ */
+export function intralineChanges(lines: DiffLine[]): Map<number, [number, number][]> {
+  const result = new Map<number, [number, number][]>();
+  const indexOf = new Map<DiffLine, number>();
+  lines.forEach((line, index) => indexOf.set(line, index));
+  for (const { left, right } of pairSplitRows(lines)) {
+    if (!left || !right || left === right) continue;
+    const parts = diffWordsWithSpace(left.text, right.text);
+    const shared = parts.filter((part) => !part.added && !part.removed).reduce((sum, part) => sum + part.value.trim().length, 0);
+    // Measured against the shorter line, so a line that only grew still gets marks.
+    const shorter = Math.min(left.text.trim().length, right.text.trim().length);
+    if (shorter === 0 || shared / shorter < MIN_SHARED) continue;
+    const oldRanges: [number, number][] = [];
+    const newRanges: [number, number][] = [];
+    let oldAt = 0;
+    let newAt = 0;
+    for (const part of parts) {
+      const length = part.value.length;
+      if (part.removed) {
+        oldRanges.push([oldAt, oldAt + length]);
+        oldAt += length;
+      } else if (part.added) {
+        newRanges.push([newAt, newAt + length]);
+        newAt += length;
+      } else {
+        oldAt += length;
+        newAt += length;
+      }
+    }
+    result.set(indexOf.get(left)!, oldRanges);
+    result.set(indexOf.get(right)!, newRanges);
   }
   return result;
 }
