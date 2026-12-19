@@ -52,11 +52,18 @@ pub struct PostPullRequestCommentInput {
     /// None creates a new thread; Some replies to an existing thread.
     pub thread_id: Option<i64>,
     pub content: String,
-    /// File + line anchor for a new inline thread. `right_line` targets the new
-    /// side of the diff, `left_line` the old side; at most one is set.
+    /// File + optional line range anchor for a new inline/file thread.
+    /// `right_line` targets the new side, `left_line` the old side; omitting
+    /// both with `file_path` creates a file-level thread.
     pub file_path: Option<String>,
     pub right_line: Option<i64>,
+    pub right_line_end: Option<i64>,
+    pub right_offset: Option<i64>,
+    pub right_offset_end: Option<i64>,
     pub left_line: Option<i64>,
+    pub left_line_end: Option<i64>,
+    pub left_offset: Option<i64>,
+    pub left_offset_end: Option<i64>,
 }
 
 #[derive(Debug, Deserialize)]
@@ -65,8 +72,49 @@ pub struct SetPullRequestThreadStatusInput {
     #[serde(flatten)]
     pub pr: PrLocator,
     pub thread_id: i64,
-    /// "active" | "closed"
+    /// "active" | "fixed" | "wontFix" | "closed" | "byDesign" | "pending"
     pub status: String,
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct TogglePullRequestCommentLikeInput {
+    #[serde(flatten)]
+    pub pr: PrLocator,
+    pub thread_id: i64,
+    pub comment_id: i64,
+    pub liked: bool,
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ListPullRequestChangesForRangeInput {
+    #[serde(flatten)]
+    pub pr: PrLocator,
+    pub iteration_id: Option<i64>,
+    pub compare_to: Option<i64>,
+    pub commit_id: Option<String>,
+}
+
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct PrIteration {
+    pub id: i64,
+    pub description: Option<String>,
+    pub author: Option<String>,
+    pub created_date: Option<String>,
+    pub base_commit_id: Option<String>,
+    pub target_commit_id: Option<String>,
+}
+
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct PrFileImages {
+    pub file_path: String,
+    pub base_data_url: Option<String>,
+    pub target_data_url: Option<String>,
+    pub base_unavailable_reason: Option<String>,
+    pub target_unavailable_reason: Option<String>,
 }
 
 #[derive(Debug, Deserialize)]
@@ -242,7 +290,13 @@ pub struct PrThread {
     pub is_resolved: bool,
     pub file_path: Option<String>,
     pub right_line: Option<i64>,
+    pub right_line_end: Option<i64>,
+    pub right_offset: Option<i64>,
+    pub right_offset_end: Option<i64>,
     pub left_line: Option<i64>,
+    pub left_line_end: Option<i64>,
+    pub left_offset: Option<i64>,
+    pub left_offset_end: Option<i64>,
     pub comments: Vec<PrComment>,
 }
 
@@ -256,6 +310,8 @@ pub struct PrComment {
     pub published_date: Option<String>,
     pub is_system: bool,
     pub is_mine: bool,
+    pub likes_count: usize,
+    pub is_liked_by_me: bool,
 }
 
 #[derive(Debug, Serialize)]

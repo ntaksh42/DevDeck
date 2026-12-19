@@ -68,10 +68,17 @@ fn validate_vote_accepts_only_known_values() {
 }
 
 #[test]
-fn validate_thread_status_accepts_active_and_closed() {
-    assert!(validate_thread_status("active").is_ok());
-    assert!(validate_thread_status("closed").is_ok());
-    assert!(validate_thread_status("fixed").is_err());
+fn validate_thread_status_accepts_known_statuses() {
+    for status in [
+        "active", "fixed", "wontFix", "closed", "byDesign", "pending",
+    ] {
+        assert!(
+            validate_thread_status(status).is_ok(),
+            "expected {status} ok"
+        );
+    }
+    assert!(validate_thread_status("unknown").is_err());
+    assert!(validate_thread_status("").is_err());
 }
 
 #[test]

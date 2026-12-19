@@ -24,7 +24,9 @@ function thread(contents: string[]): PrThread {
     isResolved: false,
     filePath: null,
     rightLine: null,
+    rightLineEnd: null,
     leftLine: null,
+    leftLineEnd: null,
     comments: contents.map((content, index) => ({
       id: index + 1,
       parentCommentId: null,
@@ -33,6 +35,8 @@ function thread(contents: string[]): PrThread {
       publishedDate: null,
       isSystem: false,
       isMine: false,
+      likesCount: 0,
+      isLikedByMe: false,
     })),
   };
 }

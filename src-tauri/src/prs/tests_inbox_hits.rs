@@ -22,6 +22,7 @@ fn comment(id: i64, author_id: &str, content: &str) -> GitThreadComment {
         }),
         published_date: None,
         is_deleted: false,
+        users_liked: vec![],
     }
 }
 

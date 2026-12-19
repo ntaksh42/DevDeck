@@ -9,7 +9,9 @@ const thread: PrThread = {
   isResolved: false,
   filePath: null,
   rightLine: null,
+  rightLineEnd: null,
   leftLine: null,
+  leftLineEnd: null,
   comments: [
     {
       id: 10,
@@ -19,6 +21,8 @@ const thread: PrThread = {
       publishedDate: "2026-06-20T00:00:00Z",
       isSystem: false,
       isMine: true,
+      likesCount: 0,
+      isLikedByMe: false,
     },
   ],
 };
@@ -30,7 +34,9 @@ function makeThread(overrides: Partial<PrThread> = {}): PrThread {
     isResolved: false,
     filePath: null,
     rightLine: null,
+    rightLineEnd: null,
     leftLine: null,
+    leftLineEnd: null,
     comments: [
       {
         id: 10,
@@ -40,6 +46,8 @@ function makeThread(overrides: Partial<PrThread> = {}): PrThread {
         publishedDate: "2026-06-24T00:00:00Z",
         isSystem: false,
         isMine: false,
+        likesCount: 0,
+        isLikedByMe: false,
       },
     ],
     ...overrides,
@@ -258,6 +266,8 @@ describe("PrThreadCard comment deletion", () => {
               publishedDate: "2026-06-24T00:00:00Z",
               isSystem: false,
               isMine: true,
+              likesCount: 0,
+              isLikedByMe: false,
             },
           ],
         })}

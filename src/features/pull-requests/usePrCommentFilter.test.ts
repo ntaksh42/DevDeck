@@ -4,10 +4,10 @@ import { filterThreads, threadAuthors, threadInvolvesMe } from "./usePrCommentFi
 
 function thread(id: number, isResolved: boolean, comments: Array<{ author: string; isMine?: boolean; content?: string }>): PrThread {
   return {
-    id, status: isResolved ? "closed" : "active", isResolved, filePath: null, rightLine: null, leftLine: null,
+    id, status: isResolved ? "closed" : "active", isResolved, filePath: null, rightLine: null, rightLineEnd: null, leftLine: null, leftLineEnd: null,
     comments: comments.map((c, i) => ({
       id: i + 1, parentCommentId: null, content: c.content ?? "", author: c.author,
-      publishedDate: null, isSystem: false, isMine: c.isMine ?? false,
+      publishedDate: null, isSystem: false, isMine: c.isMine ?? false, likesCount: 0, isLikedByMe: false,
     })),
   };
 }

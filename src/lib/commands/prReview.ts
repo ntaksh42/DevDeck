@@ -26,6 +26,8 @@ const prCommentSchema = z.object({
   publishedDate: z.string().nullable(),
   isSystem: z.boolean(),
   isMine: z.boolean(),
+  likesCount: z.number().default(0),
+  isLikedByMe: z.boolean().default(false),
 });
 
 export type PrComment = z.infer<typeof prCommentSchema>;
@@ -36,7 +38,13 @@ const prThreadSchema = z.object({
   isResolved: z.boolean(),
   filePath: z.string().nullable(),
   rightLine: z.number().nullable(),
+  rightLineEnd: z.number().nullable().default(null),
+  rightOffset: z.number().nullable().optional(),
+  rightOffsetEnd: z.number().nullable().optional(),
   leftLine: z.number().nullable().default(null),
+  leftLineEnd: z.number().nullable().default(null),
+  leftOffset: z.number().nullable().optional(),
+  leftOffsetEnd: z.number().nullable().optional(),
   comments: z.array(prCommentSchema),
 });
 
@@ -150,18 +158,57 @@ export type GetPullRequestFileDiffInput = PrLocatorInput & {
   targetCommitId?: string | null;
 };
 
+export type PrThreadStatus = "active" | "fixed" | "wontFix" | "closed" | "byDesign" | "pending";
+
 export type PostPullRequestCommentInput = PrLocatorInput & {
   threadId?: number;
   content: string;
   filePath?: string;
   rightLine?: number;
+  rightLineEnd?: number;
+  rightOffset?: number;
+  rightOffsetEnd?: number;
   leftLine?: number;
+  leftLineEnd?: number;
+  leftOffset?: number;
+  leftOffsetEnd?: number;
 };
 
 export type SetPullRequestThreadStatusInput = PrLocatorInput & {
   threadId: number;
-  status: "active" | "closed";
+  status: PrThreadStatus;
 };
+
+export type TogglePullRequestCommentLikeInput = PrLocatorInput & {
+  threadId: number;
+  commentId: number;
+  liked: boolean;
+};
+
+export type ListPullRequestChangesForRangeInput = PrLocatorInput & {
+  iterationId?: number;
+  compareTo?: number;
+  commitId?: string;
+};
+
+const prIterationSchema = z.object({
+  id: z.number(),
+  description: z.string().nullable(),
+  author: z.string().nullable(),
+  createdDate: z.string().nullable(),
+  baseCommitId: z.string().nullable(),
+  targetCommitId: z.string().nullable(),
+});
+export type PrIteration = z.infer<typeof prIterationSchema>;
+
+const prFileImagesSchema = z.object({
+  filePath: z.string(),
+  baseDataUrl: z.string().nullable(),
+  targetDataUrl: z.string().nullable(),
+  baseUnavailableReason: z.string().nullable(),
+  targetUnavailableReason: z.string().nullable(),
+});
+export type PrFileImages = z.infer<typeof prFileImagesSchema>;
 
 export type SubmitPullRequestVoteInput = PrLocatorInput & {
   vote: -10 | -5 | 0 | 5 | 10;
@@ -203,6 +250,32 @@ export async function listPullRequestChangesSince(
 ): Promise<PullRequestChanges> {
   const result = await invokeCommand("list_pull_request_changes_since", { input });
   return pullRequestChangesSchema.parse(result);
+}
+
+export async function listPullRequestIterations(input: PrLocatorInput): Promise<PrIteration[]> {
+  const result = await invokeCommand("list_pull_request_iterations", { input });
+  return z.array(prIterationSchema).parse(result);
+}
+
+export async function listPullRequestChangesForRange(
+  input: ListPullRequestChangesForRangeInput,
+): Promise<PullRequestChanges> {
+  const result = await invokeCommand("list_pull_request_changes_for_range", { input });
+  return pullRequestChangesSchema.parse(result);
+}
+
+export async function getPullRequestFileImages(
+  input: GetPullRequestFileDiffInput,
+): Promise<PrFileImages> {
+  const result = await invokeCommand("get_pull_request_file_images", { input });
+  return prFileImagesSchema.parse(result);
+}
+
+export async function togglePullRequestCommentLike(
+  input: TogglePullRequestCommentLikeInput,
+): Promise<PrThread> {
+  const result = await invokeCommand("toggle_pull_request_comment_like", { input });
+  return prThreadSchema.parse(result);
 }
 
 const prPolicySchema = z.object({

@@ -1,25 +1,45 @@
 import { useEffect, useRef, useState } from "react";
 import { Check, ChevronDown } from "lucide-react";
+import type { PrThreadStatus } from "@/lib/azdoCommands";
+
+const STATUS_OPTIONS: readonly { value: PrThreadStatus; label: string; resolved: boolean }[] = [
+  { value: "active", label: "Active", resolved: false },
+  { value: "pending", label: "Pending", resolved: false },
+  { value: "fixed", label: "Resolved", resolved: true },
+  { value: "wontFix", label: "Won't fix", resolved: true },
+  { value: "byDesign", label: "By design", resolved: true },
+  { value: "closed", label: "Closed", resolved: true },
+];
+
+function statusLabel(status: string | null | undefined, resolved: boolean): string {
+  const match = STATUS_OPTIONS.find((opt) => opt.value === status);
+  if (match) return match.label;
+  return resolved ? "Resolved" : "Active";
+}
 
 /**
- * Active/Resolved status dropdown (Azure DevOps "Active ▾" style). Only two
- * options exist because `setPullRequestThreadStatus` only accepts
- * "active" | "closed" — do not add more statuses here without backend support.
- * Keyboard: opens focused on the first option, arrows move, Enter/Space
- * activate the focused option (native button behavior), Escape closes and
- * returns focus to the trigger.
+ * Thread status dropdown (Azure DevOps style). Supports all Azure DevOps
+ * thread statuses when `onSelectStatus` is provided, and falls back to
+ * Active/Resolved toggling when only `onSetResolved` is passed.
  */
 export function ThreadStatusDropdown({
+  status,
   resolved,
   busy,
   onSetResolved,
+  onSelectStatus,
 }: {
+  status?: string | null;
   resolved: boolean;
   busy: boolean;
   onSetResolved: () => void;
+  onSelectStatus?: (status: PrThreadStatus) => void;
 }) {
   const [open, setOpen] = useState(false);
   const triggerRef = useRef<HTMLButtonElement>(null);
+  const currentStatus: PrThreadStatus =
+    (STATUS_OPTIONS.find((opt) => opt.value === status)?.value) ??
+    (resolved ? "fixed" : "active");
 
   function close() {
     setOpen(false);
@@ -41,17 +61,23 @@ export function ThreadStatusDropdown({
             : "border-warning/30 bg-warning/10 text-warning"
         }`}
       >
-        {resolved ? "Resolved" : "Active"}
+        {statusLabel(status, resolved)}
         <ChevronDown className="h-2.5 w-2.5" aria-hidden="true" />
       </button>
       {open ? (
         <ThreadStatusPopup
-          resolved={resolved}
+          currentStatus={currentStatus}
+          fullOptions={Boolean(onSelectStatus)}
           triggerRef={triggerRef}
           onClose={close}
           onSelect={(next) => {
             close();
-            if (next !== resolved) onSetResolved();
+            if (onSelectStatus) {
+              if (next !== currentStatus) onSelectStatus(next);
+            } else {
+              const nextResolved = next !== "active" && next !== "pending";
+              if (nextResolved !== resolved) onSetResolved();
+            }
           }}
         />
       ) : null}
@@ -60,15 +86,17 @@ export function ThreadStatusDropdown({
 }
 
 function ThreadStatusPopup({
-  resolved,
+  currentStatus,
+  fullOptions,
   triggerRef,
   onClose,
   onSelect,
 }: {
-  resolved: boolean;
+  currentStatus: PrThreadStatus;
+  fullOptions: boolean;
   triggerRef: React.RefObject<HTMLButtonElement | null>;
   onClose: () => void;
-  onSelect: (resolved: boolean) => void;
+  onSelect: (status: PrThreadStatus) => void;
 }) {
   const menuRef = useRef<HTMLDivElement>(null);
 
@@ -140,9 +168,14 @@ function ThreadStatusPopup({
     }
   }
 
+  const options = fullOptions
+    ? STATUS_OPTIONS
+    : STATUS_OPTIONS.filter((opt) => opt.value === "active" || opt.value === "fixed");
+
   const rect = triggerRef.current?.getBoundingClientRect() ?? null;
-  const top = rect ? Math.min(rect.bottom + 2, window.innerHeight - 90) : 40;
-  const left = rect ? Math.min(rect.left, window.innerWidth - 130) : 8;
+  const popupHeight = options.length * 26 + 12;
+  const top = rect ? Math.min(rect.bottom + 2, window.innerHeight - popupHeight) : 40;
+  const left = rect ? Math.min(rect.left, window.innerWidth - 140) : 8;
 
   return (
     <div
@@ -150,24 +183,24 @@ function ThreadStatusPopup({
       role="listbox"
       aria-label="Thread status"
       onKeyDown={handleMenuKeyDown}
-      className="fixed z-50 w-28 rounded-md border border-border bg-popover p-1 shadow-lg"
+      className="fixed z-50 w-32 rounded-md border border-border bg-popover p-1 shadow-lg"
       style={{ top, left }}
     >
-      {([false, true] as const).map((isResolved) => {
-        const selected = isResolved === resolved;
+      {options.map((opt) => {
+        const selected = opt.value === currentStatus;
         return (
           <button
-            key={String(isResolved)}
+            key={opt.value}
             type="button"
             role="option"
             aria-selected={selected}
             data-status-item="true"
-            onClick={() => onSelect(isResolved)}
+            onClick={() => onSelect(opt.value)}
             className={`flex w-full items-center justify-between gap-2 rounded px-2 py-1 text-left text-xs hover:bg-secondary focus:outline-none focus:ring-1 focus:ring-ring focus:bg-secondary ${
               selected ? "font-medium" : ""
             }`}
           >
-            {isResolved ? "Resolved" : "Active"}
+            {opt.label}
             {selected ? <Check className="h-3 w-3" aria-hidden="true" /> : null}
           </button>
         );
