@@ -116,8 +116,12 @@ pub struct GitIterationChanges {
 pub struct GitChangeEntry {
     pub change_type: Option<String>,
     pub item: Option<GitChangeItem>,
-    /// Pre-rename path when the change is a rename.
+    /// Pre-rename path when the change is a rename (commit diff responses).
     pub source_server_item: Option<String>,
+    /// Path before the change in pull request iteration changes: the old
+    /// path of a rename, and the only path of a delete (whose `item.path`
+    /// is empty there).
+    pub original_path: Option<String>,
 }
 
 #[derive(Debug, Deserialize)]
