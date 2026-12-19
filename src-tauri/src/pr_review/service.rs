@@ -8,6 +8,7 @@ use crate::work_items::{
 };
 
 use super::helpers::{changed_file, fetch_side, map_threads, ChangeFlags};
+use super::participants::participants;
 use super::types::*;
 
 impl PrReviewService {
@@ -23,7 +24,14 @@ impl PrReviewService {
         )?;
 
         let me = organization.authenticated_user_id.as_deref();
+        let participants = participants(
+            detail.created_by.as_ref(),
+            &threads,
+            detail.reviewers.as_deref().unwrap_or_default(),
+            me,
+        );
         Ok(PullRequestReview {
+            participants,
             pull_request_id: detail.pull_request_id,
             title: detail.title,
             description: detail.description,
@@ -217,13 +225,9 @@ impl PrReviewService {
         input: SearchPullRequestMentionsInput,
     ) -> Result<Vec<MentionCandidate>> {
         let query = input.query.trim();
-        if query.is_empty() {
-            return Ok(Vec::new());
-        }
         let organization = self
             .db
             .resolve_organization(input.organization_id.as_deref())?;
-        let client = client_for_organization(&organization, &self.secrets)?;
         // People this user mentions often go first, so a common surname does
         // not bury them below the directory's own ordering.
         let mut candidates = match self
@@ -236,6 +240,15 @@ impl PrReviewService {
                 Vec::new()
             }
         };
+        // A bare "@" lists them at once, without asking the directory.
+        // Mentioning yourself is allowed, but never the first offer.
+        let me = organization.authenticated_user_id.as_deref();
+        let is_me = |person: &MentionCandidate| Some(person.id.as_str()) == me;
+        if query.is_empty() {
+            candidates.sort_by_key(is_me);
+            return Ok(candidates);
+        }
+        let client = client_for_organization(&organization, &self.secrets)?;
         let identities = client.search_identities(query, 40).await?;
         for candidate in identities
             .into_iter()
@@ -243,6 +256,7 @@ impl PrReviewService {
         {
             push_unique_mention_candidate(&mut candidates, candidate);
         }
+        candidates.sort_by_key(is_me);
         Ok(candidates)
     }
 }

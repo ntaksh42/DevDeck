@@ -1,3 +1,5 @@
+import { renderSearchHits } from "./renderSearchHits";
+import type { SearchHit, SearchScope } from "./PrDiffSearchBar";
 import { ChangeBadge } from "./ChangeBadge";
 import { Fragment, useEffect, useState, type ReactNode, type RefObject } from "react";
 import type { PrThread } from "@/lib/azdoCommands";
@@ -6,6 +8,7 @@ import { computeRowWindow, VIRTUALIZE_THRESHOLD } from "./diffWindow";
 import { markRanges, type Token } from "./syntax";
 import { SplitDivider } from "./SplitDivider";
 import { symbols } from "./callers";
+import { threadSide, type DiffSide, type LineThreads, type SideHighlights } from "./threadPlacement";
 import "./syntax.css";
 
 /** Syntax tokens per line of each side (null: plain text), and in-line change ranges. */
@@ -34,16 +37,12 @@ const ROW_BG: Record<DiffLine["kind"], string> = {
 const EMPTY_CELL = "bg-muted/50 bg-[repeating-linear-gradient(135deg,transparent_0_7px,hsl(var(--border)/0.28)_7px_8px)]";
 const CURSOR = "shadow-[inset_3px_0_0_hsl(var(--primary))] ring-1 ring-inset ring-primary/40";
 const SELECTED_RANGE = "bg-primary/15 shadow-[inset_3px_0_0_hsl(var(--primary))]";
-const SEARCH_MATCH = "ring-1 ring-inset ring-warning/60 bg-warning/15";
-const SEARCH_ACTIVE = "ring-2 ring-inset ring-warning bg-warning/25";
 const GUTTER_BG: Record<DiffLine["kind"], string> = {
   context: "bg-muted/60",
   add: "bg-success/15",
   del: "bg-destructive/15",
 };
 const SIGN: Record<DiffLine["kind"], string> = { context: "", add: "+", del: "−" };
-
-export type LineThreads = Map<number, PrThread[]>;
 
 /**
  * Wrapped lines continue under the code's own indent plus two columns, not at
@@ -56,34 +55,6 @@ export function hangingIndent(text: string): { paddingLeft: string; textIndent: 
   // Cap it so a deeply indented line still has room to wrap.
   const indent = Math.min(columns, 40);
   return { paddingLeft: `calc(0.25rem + ${indent}ch)`, textIndent: `-${indent}ch` };
-}
-
-/** The line a thread is anchored to, as an index into `lines`; null when not found. */
-export function threadLineIndex(lines: DiffLine[], thread: PrThread): number | null {
-  if (thread.rightLine != null) {
-    const index = lines.findIndex((line) => line.kind !== "del" && line.targetLine === thread.rightLine);
-    if (index >= 0) return index;
-  }
-  if (thread.leftLine != null) {
-    const index = lines.findIndex((line) => line.kind !== "add" && line.baseLine === thread.leftLine);
-    if (index >= 0) return index;
-  }
-  return null;
-}
-
-/** Groups a file's threads by the line they sit on; the rest go to `unplaced`. */
-export function placeThreads(lines: DiffLine[], threads: PrThread[]) {
-  const byLine: LineThreads = new Map();
-  const unplaced: PrThread[] = [];
-  for (const thread of threads) {
-    const index = threadLineIndex(lines, thread);
-    if (index == null) {
-      unplaced.push(thread);
-      continue;
-    }
-    byLine.set(index, [...(byLine.get(index) ?? []), thread]);
-  }
-  return { byLine, unplaced };
 }
 
 /**
@@ -101,13 +72,16 @@ export function PrDiffFileView({
   changeLabel,
   selectionRange,
   searchMatches,
-  activeSearchLine,
+  activeSearchHit,
+  searchScope = "all",
   threadHighlights,
+  side = "right",
   onCallers,
   onPickLine,
   threadsByLine,
   renderThread,
   composerLine,
+  composing,
   composer,
   split,
   wrap,
@@ -124,14 +98,19 @@ export function PrDiffFileView({
   cursor: number | null;
   changeLabel?: string | null;
   selectionRange?: { start: number; end: number } | null;
-  searchMatches?: ReadonlySet<number>;
-  activeSearchLine?: number | null;
-  threadHighlights?: ReadonlyMap<number, [number, number][]>;
+  searchMatches?: ReadonlyMap<number, SearchHit[]>;
+  activeSearchHit?: SearchHit | null;
+  searchScope?: SearchScope;
+  threadHighlights?: SideHighlights;
+  /** The half of the split view the cursor is on; matters on unchanged lines only. */
+  side?: DiffSide;
   onCallers: (name: string) => void;
-  onPickLine: (index: number, comment: boolean, extend?: boolean) => void;
+  onPickLine: (index: number, comment: boolean, extend?: boolean, side?: DiffSide) => void;
   threadsByLine: LineThreads;
   renderThread: (thread: PrThread) => ReactNode;
   composerLine: number | null;
+  /** What the open comment box is about; its selected columns stay marked while typing. */
+  composing?: { startIndex: number; endIndex: number; startOffset?: number; endOffset?: number; side?: DiffSide } | null;
   composer: ReactNode;
   split: boolean;
   wrap: boolean;
@@ -152,6 +131,18 @@ export function PrDiffFileView({
     el.addEventListener("scroll", update, { passive: true });
     return () => el.removeEventListener("scroll", update);
   }, [scrollContainerRef, lines, cursor]);
+  const composerSide = composing?.side ?? "right";
+  /** The columns of line `index` that the open comment box was started on. */
+  function composingRange(index: number, mirror: boolean): [number, number][] {
+    if (composing?.startOffset == null || composing.endOffset == null) return [];
+    const { startIndex, endIndex, startOffset, endOffset } = composing;
+    const kind = lines[index].kind;
+    // Same rule as the anchor: a selection of removed lines only is on the old file, whichever view.
+    const left = composerSide === "left" || lines.slice(startIndex, endIndex + 1).every((line) => line.kind === "del");
+    if (index < startIndex || index > endIndex || kind === (left ? "add" : "del")) return [];
+    if (split && kind === "context" && mirror === left) return [];
+    return [[index === startIndex ? startOffset - 1 : 0, index === endIndex ? endOffset - 1 : lines[index].text.length]];
+  }
   const indexOf = new Map<DiffLine, number>();
   lines.forEach((line, index) => indexOf.set(line, index));
   const maxLine = lines.reduce((max, line) => Math.max(max, line.baseLine ?? 0, line.targetLine ?? 0), 0);
@@ -165,11 +156,11 @@ export function PrDiffFileView({
 
   const isMoved = (line: DiffLine) => coloring.moves.has(indexOf.get(line) ?? -1);
   const rowBg = (line: DiffLine) => (isMoved(line) ? "bg-info/10" : ROW_BG[line.kind]);
-  const lineHighlight = (index: number) => {
-    if (activeSearchLine === index) return SEARCH_ACTIVE;
-    if (searchMatches?.has(index)) return SEARCH_MATCH;
+  const lineHighlight = (index: number, half?: DiffSide) => {
+    // An unchanged line is on both halves of the split view: mark the one in use.
+    if (half && lines[index]?.kind === "context" && half !== side) return "";
     if (selectionRange && index >= selectionRange.start && index <= selectionRange.end) return SELECTED_RANGE;
-    if (cursor === index) return CURSOR;
+    if (cursor === index && activeSearchHit?.line !== index) return CURSOR;
     return "";
   };
   const movedTitle = (line: DiffLine) => {
@@ -178,7 +169,7 @@ export function PrDiffFileView({
     return line.kind === "del" ? `Moved to line ${other}` : `Moved from line ${other}`;
   };
 
-  function number(line: DiffLine, value: number | null, index: number, withButton: boolean) {
+  function number(line: DiffLine, value: number | null, index: number, withButton: boolean, half?: DiffSide) {
     return (
       <span
         style={withButton || split ? buttonGutter : gutter}
@@ -193,7 +184,9 @@ export function PrDiffFileView({
             className="absolute left-0.5 top-0.5 z-10 hidden h-3.5 w-3.5 items-center justify-center rounded bg-primary text-[10px] leading-none text-primary-foreground shadow group-hover/cell:flex"
             onMouseDown={(event) => {
               event.stopPropagation();
-              onPickLine(index, true, event.shiftKey);
+              // Keep the click from taking focus away from the comment box it opens.
+              event.preventDefault();
+              onPickLine(index, true, event.shiftKey, half);
             }}
           >
             +
@@ -205,13 +198,14 @@ export function PrDiffFileView({
   }
 
   /** The line's text as colored pieces, falling back to plain text if the tokens do not match it. */
-  function pieces(line: DiffLine, index: number) {
+  function pieces(line: DiffLine, index: number, mirror: boolean) {
     const side = line.kind === "del" ? coloring.base : coloring.target;
     const number = line.kind === "del" ? line.baseLine : line.targetLine;
     let tokens = side && number != null ? side[number - 1] : undefined;
     if (!tokens || tokens.map((token) => token.text).join("") !== line.text) tokens = [{ text: line.text, cls: "" }];
     const marked = markRanges(tokens, coloring.intraline.get(index) ?? []);
-    const commentRanges = threadHighlights?.get(index) ?? [];
+    const sides: DiffSide[] = split && line.kind === "context" ? [mirror ? "right" : "left"] : ["left", "right"];
+    const commentRanges = sides.flatMap((half) => threadHighlights?.[half].get(index) ?? []);
     const names = symbols(line.text);
     let offset = 0;
     function link(text: string) {
@@ -233,25 +227,26 @@ export function PrDiffFileView({
       }
       return parts.length ? [...parts, line.text.slice(pos, offset)] : text;
     }
-    if (commentRanges.length === 0) {
-      return marked.map((piece, at) => (
-        <span key={at} className={`${piece.cls} ${piece.changed ? CHANGED[line.kind] : ""}`}>
-          {link(piece.text)}
-        </span>
-      ));
-    }
     const baseTokens = marked.map((piece) => ({
       text: piece.text,
       cls: `${piece.cls} ${piece.changed ? CHANGED[line.kind] : ""}`.trim(),
     }));
-    return markRanges(baseTokens, commentRanges).map((piece, at) => (
-      <span
-        key={at}
-        className={`${piece.cls} ${piece.changed ? "rounded-xs bg-primary/10 underline decoration-primary/70 decoration-2 underline-offset-2" : ""}`}
-      >
-        {link(piece.text)}
-      </span>
-    ));
+    const styled = commentRanges.length === 0 ? baseTokens : markRanges(baseTokens, commentRanges).map((piece) => ({
+      text: piece.text,
+      cls: piece.changed
+        ? `${piece.cls} rounded-xs bg-primary/10 underline decoration-primary/70 decoration-2 underline-offset-2`
+        : piece.cls,
+    }));
+    // An unchanged line shows on both halves of the split view; mark only the searched one.
+    const unsearched = split && line.kind === "context" && searchScope === (mirror ? "before" : "after");
+    const selected = composingRange(index, mirror);
+    const shown = selected.length === 0 ? styled : markRanges(styled, selected).map((piece) => ({
+      text: piece.text,
+      cls: piece.changed ? `${piece.cls} diff-selected` : piece.cls,
+    }));
+    const hits = unsearched ? undefined : searchMatches?.get(index);
+    if (hits) return renderSearchHits(shown, hits, activeSearchHit, link);
+    return shown.map((piece, at) => <span key={at} className={piece.cls}>{link(piece.text)}</span>);
   }
 
   /** VS Code-style vertical lines at each indent step, under the text. */
@@ -286,16 +281,17 @@ export function PrDiffFileView({
           style={wraps ? hangingIndent(line.text) : undefined}
         >
           {guideLines(indexOf.get(line) ?? 0)}
-          {line.text ? pieces(line, indexOf.get(line) ?? 0) : " "}
+          {line.text ? pieces(line, indexOf.get(line) ?? 0, mirror) : " "}
           {!mirror && changeLabel && indexOf.get(line) === cursor && <ChangeBadge label={changeLabel} />}
         </span>
       </>
     );
   }
 
-  function extras(index: number | null) {
+  function extras(index: number | null, half?: DiffSide) {
     if (index == null) return null;
-    const threads = threadsByLine.get(index);
+    const all = threadsByLine.get(index);
+    const threads = half ? all?.filter((thread) => threadSide(thread) === half) : all;
     return (
       <>
         {threads?.map((thread) => (
@@ -303,7 +299,7 @@ export function PrDiffFileView({
             {renderThread(thread)}
           </div>
         ))}
-        {composerLine === index ? <div className="my-1.5 max-w-3xl pr-3">{composer}</div> : null}
+        {composerLine === index && (!half || half === composerSide) ? <div className="my-1.5 max-w-3xl pr-3">{composer}</div> : null}
       </>
     );
   }
@@ -334,10 +330,10 @@ export function PrDiffFileView({
 
   const sideStyle = (side: "left" | "right") => ({ flex: `${side === "left" ? splitRatio : 1 - splitRatio} 1 0%` });
 
-  function half(line: DiffLine | null, side: "left" | "right", emptyLabel?: string) {
+  function half(line: DiffLine | null, at: DiffSide, emptyLabel?: string) {
     if (!line) {
       return (
-        <div className={`min-w-0 ${EMPTY_CELL}`} style={sideStyle(side)} aria-hidden="true">
+        <div className={`min-w-0 ${EMPTY_CELL}`} style={sideStyle(at)} aria-hidden="true">
           {emptyLabel ? (
             <span className="block truncate px-3 font-sans text-2xs leading-[1.45] text-muted-foreground">{emptyLabel}</span>
           ) : null}
@@ -345,16 +341,17 @@ export function PrDiffFileView({
       );
     }
     const index = indexOf.get(line) ?? 0;
-    const value = side === "left" ? line.baseLine : line.targetLine;
+    const value = at === "left" ? line.baseLine : line.targetLine;
     return (
       <div
         data-diff-line={index}
-        className={`group/cell flex min-w-0 ${rowBg(line)} ${lineHighlight(index)}`}
-        style={sideStyle(side)}
+        data-diff-side={at}
+        className={`group/cell flex min-w-0 ${rowBg(line)} ${lineHighlight(index, at)}`}
+        style={sideStyle(at)}
         title={movedTitle(line)}
-        onMouseDown={(event) => onPickLine(index, false, event.shiftKey)}
+        onMouseDown={(event) => onPickLine(index, false, event.shiftKey, at)}
       >
-        {number(line, value, index, true)}
+        {number(line, value, index, true, at)}
         {code(line)}
       </div>
     );
@@ -365,8 +362,9 @@ export function PrDiffFileView({
     const rightIndex = right && right !== left ? (indexOf.get(right) ?? null) : null;
     const hasExtras = [leftIndex, rightIndex].some((i) => i != null && (threadsByLine.has(i) || composerLine === i));
     // An unchanged line is one line on both sides: its threads go on the new side.
-    const leftExtras = left && left === right ? null : extras(leftIndex);
-    const rightExtras = left && left === right ? extras(leftIndex) : extras(rightIndex);
+    const unchanged = left != null && left === right;
+    const leftExtras = extras(leftIndex, unchanged ? "left" : undefined);
+    const rightExtras = unchanged ? extras(leftIndex, "right") : extras(rightIndex);
     return (
       <Fragment key={key}>
         <div className="flex divide-x divide-border">
@@ -374,11 +372,12 @@ export function PrDiffFileView({
           {left && left === right ? (
             <div
               data-diff-line-mirror={leftIndex ?? undefined}
-              className={`group/cell flex min-w-0 ${leftIndex != null ? lineHighlight(leftIndex) : ""}`}
+              data-diff-side="right"
+              className={`group/cell flex min-w-0 ${leftIndex != null ? lineHighlight(leftIndex, "right") : ""}`}
               style={sideStyle("right")}
-              onMouseDown={(event) => leftIndex != null && onPickLine(leftIndex, false, event.shiftKey)}
+              onMouseDown={(event) => leftIndex != null && onPickLine(leftIndex, false, event.shiftKey, "right")}
             >
-              {number(left, left.targetLine, leftIndex ?? 0, false)}
+              {number(left, left.targetLine, leftIndex ?? 0, true, "right")}
               {code(left, true)}
             </div>
           ) : (

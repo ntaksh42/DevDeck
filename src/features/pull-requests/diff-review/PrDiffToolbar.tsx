@@ -133,7 +133,6 @@ export function PrDiffFileHeader({
   listHidden,
   onToggleList,
   changePosition,
-  onMoveChange,
   onCommentFile,
   onCommentSelection,
   onOpenSearch,
@@ -146,7 +145,6 @@ export function PrDiffFileHeader({
   listHidden: boolean;
   onToggleList: () => void;
   changePosition: { current: number; total: number; declaration: string | null; lineNumber?: number | null } | null;
-  onMoveChange: (direction: 1 | -1) => void;
   onCommentFile?: () => void;
   onCommentSelection?: () => void;
   onOpenSearch?: () => void;
@@ -178,21 +176,12 @@ export function PrDiffFileHeader({
         </span>
       ) : null}
       {changePosition ? (
-        <>
-          <div className="flex shrink-0 items-center rounded border border-primary/30 bg-primary/5 text-xs tabular-nums text-primary">
-            <button type="button" className="rounded px-1.5 py-1 hover:bg-accent" title="Previous change (P)"
-              aria-label="Previous change" onClick={() => onMoveChange(-1)}>↑ P</button>
-            <span className="px-1">{changePosition.current} / {changePosition.total}</span>
-            <button type="button" className="rounded px-1.5 py-1 hover:bg-accent" title="Next change (N)"
-              aria-label="Next change" onClick={() => onMoveChange(1)}>↓ N</button>
-          </div>
-          <span className="flex min-w-0 max-w-[24ch] items-center gap-1 overflow-hidden font-mono text-xs">
-            <span className="truncate font-semibold" title={changePosition.declaration ?? undefined}>
-              {changePosition.declaration?.match(/([\w$]+)\s*\(/)?.[1] ?? changePosition.declaration}
-            </span>
-            {changePosition.lineNumber && <span className="text-muted-foreground">L{changePosition.lineNumber}</span>}
+        <span className="flex min-w-0 max-w-[24ch] items-center gap-1 overflow-hidden font-mono text-xs">
+          <span className="truncate font-semibold" title={changePosition.declaration ?? undefined}>
+            {changePosition.declaration?.match(/([\w$]+)\s*\(/)?.[1] ?? changePosition.declaration}
           </span>
-        </>
+          {changePosition.lineNumber && <span className="text-muted-foreground">L{changePosition.lineNumber}</span>}
+        </span>
       ) : null}
       <span className="flex-1" />
       {onOpenSearch ? (
@@ -237,11 +226,10 @@ export function PrDiffFileHeader({
           type="button"
           onClick={() => void openExternalUrl(fileUrl)}
           title="Open this file in Azure DevOps (O)"
-          className="inline-flex h-7 shrink-0 items-center gap-1 whitespace-nowrap rounded-md border border-input bg-field px-2 text-xs hover:bg-accent"
+          aria-label="Open in Azure DevOps"
+          className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-md text-muted-foreground hover:bg-accent hover:text-foreground"
         >
           <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
-          <span className="hidden lg:inline">Open in Azure DevOps</span>
-          <span className="lg:hidden">Open</span>
         </button>
       ) : null}
     </div>

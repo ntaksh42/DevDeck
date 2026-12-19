@@ -1,6 +1,6 @@
-import { Check, ChevronDown, ChevronRight, Folder, MessageSquare } from "lucide-react";
+import { Check, ChevronDown, ChevronRight, Folder, MessageSquare, Minus } from "lucide-react";
 import type { PrChangedFile } from "@/lib/azdoCommands";
-import { changeLetter, type FileTreeRow } from "./fileTree";
+import { changeLetter, orderedFiles, type FileTreeRow } from "./fileTree";
 import { TailTruncate } from "./PrDiffToolbar";
 import type { FileDiffStat } from "./usePrDiffData";
 
@@ -13,7 +13,9 @@ const LETTER_CLASS: Record<string, string> = {
 
 /**
  * The changed files, grouped by collapsible folder. J / K move through files,
- * and Tab reaches both folder toggles and files.
+ * and Tab reaches folder checkboxes, folder toggles and files. A folder's
+ * checkbox (or V on its row) marks every listed file under it, subfolders
+ * included, as Azure DevOps does.
  */
 export function PrDiffFileList({
   rows,
@@ -26,6 +28,7 @@ export function PrDiffFileList({
   onToggleFolder,
   onSelect,
   onToggleViewed,
+  onSetViewed,
   emptyText,
 }: {
   rows: FileTreeRow[];
@@ -38,6 +41,7 @@ export function PrDiffFileList({
   onToggleFolder?: (folderPath: string) => void;
   onSelect: (file: PrChangedFile) => void;
   onToggleViewed: (file: PrChangedFile) => void;
+  onSetViewed: (files: PrChangedFile[], viewed: boolean) => void;
   emptyText?: string;
 }) {
   if (rows.length === 0 && emptyText) return <p className="px-3 py-2 text-sm text-muted-foreground">{emptyText}</p>;
@@ -66,13 +70,39 @@ export function PrDiffFileList({
           activeFolder = row.path;
           const isCollapsed = collapsedFolders?.has(row.path) ?? false;
           const counts = folderCounts.get(row.path);
+          const under = orderedFiles(rows).filter((file) => file.path.replace(/^\/+/, "").startsWith(`${row.path}/`));
+          const viewedUnder = under.filter(isViewed).length;
+          const allViewed = viewedUnder === under.length;
+          const toggleViewed = () => onSetViewed(under, !allViewed);
           return (
-            <li key={`d:${row.path}`} className="pt-1">
+            <li
+              key={`d:${row.path}`}
+              className="flex items-center pl-2 pt-1"
+              onKeyDown={(event) => {
+                if (event.key.toLowerCase() !== "v" || event.ctrlKey || event.metaKey || event.altKey) return;
+                event.preventDefault();
+                event.stopPropagation();
+                toggleViewed();
+              }}
+            >
+              <button
+                type="button"
+                role="checkbox"
+                aria-checked={allViewed ? true : viewedUnder > 0 ? "mixed" : false}
+                aria-label={`Viewed folder: ${row.path}`}
+                title={`Mark all files in this folder as viewed (V) · ${viewedUnder} / ${under.length}`}
+                className={`flex h-4 w-4 shrink-0 items-center justify-center rounded border focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring ${
+                  viewedUnder > 0 ? "border-success bg-success text-primary-foreground" : "border-input bg-field"
+                }`}
+                onClick={toggleViewed}
+              >
+                {allViewed ? <Check className="h-3 w-3" aria-hidden="true" /> : viewedUnder > 0 ? <Minus className="h-3 w-3" aria-hidden="true" /> : null}
+              </button>
               <button
                 type="button"
                 aria-expanded={!isCollapsed}
                 onClick={() => onToggleFolder?.(row.path)}
-                className="flex h-6 w-full items-center gap-1 px-2 text-left text-xs text-muted-foreground hover:bg-accent/60 hover:text-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring"
+                className="flex h-6 min-w-0 flex-1 items-center gap-1 px-1.5 text-left text-xs text-muted-foreground hover:bg-accent/60 hover:text-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring"
               >
                 {isCollapsed ? (
                   <ChevronRight className="h-3 w-3 shrink-0" aria-hidden="true" />

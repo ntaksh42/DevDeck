@@ -9,6 +9,8 @@
  * changes the file brings it back as unviewed (as the web UI does).
  */
 
+import { useState } from "react";
+
 const PREFIX = "prDiffViewed:";
 /** Older PRs are dropped once more than this many are remembered. */
 const MAX_PRS = 200;
@@ -80,4 +82,16 @@ export function withViewed(
   if (viewed) next[path] = targetCommitId ?? "";
   else delete next[path];
   return next;
+}
+
+/** The PR's viewed marks and the two ways the review changes them. */
+export function useViewedMarks(pr: PrViewedKey, targetCommitId: string | null) {
+  const [marks, setMarks] = useState(() => loadViewedMarks(pr));
+  function setViewed(files: { path: string }[], viewed: boolean) {
+    const next = files.reduce((all, file) => withViewed(all, file.path, targetCommitId, viewed), marks);
+    setMarks(next);
+    saveViewedMarks(pr, next);
+  }
+  const toggleViewed = (file: { path: string }) => setViewed([file], !isViewed(marks, file.path, targetCommitId));
+  return { marks, setViewed, toggleViewed };
 }

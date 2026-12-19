@@ -1,6 +1,7 @@
 import { z } from "zod";
 import {
   invokeCommand,
+  mentionCandidateSchema,
   mentionCandidatesSchema,
   MentionCandidate,
   prFileDiffSchema,
@@ -69,6 +70,7 @@ const pullRequestReviewSchema = z.object({
   reviewers: z.array(prReviewerSchema),
   labels: z.array(prLabelSchema).default([]),
   threads: z.array(prThreadSchema),
+  participants: z.array(mentionCandidateSchema).default([]),
 });
 
 export type PullRequestReview = z.infer<typeof pullRequestReviewSchema>;

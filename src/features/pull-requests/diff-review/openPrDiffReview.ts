@@ -19,3 +19,9 @@ export function openPrDiffReview(pr: ReviewPullRequestSummary, filePath?: string
   const detail: OpenPrDiffReviewDetail = { pr, filePath, returnFocus };
   window.dispatchEvent(new CustomEvent<OpenPrDiffReviewDetail>(OPEN_PR_DIFF_REVIEW_EVENT, { detail }));
 }
+
+/** Azure DevOps' own view of one file in the PR. */
+export function fileWebUrl(prWebUrl: string | null, path: string): string | null {
+  if (!prWebUrl) return null;
+  return `${prWebUrl}?_a=files&path=${encodeURIComponent(path)}`;
+}

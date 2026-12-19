@@ -89,6 +89,7 @@ export function PrThreadCard({
   baseUrl,
   organizationId,
   codeContext,
+  onReturnFocus = focusPrimaryPreview,
 }: {
   thread: PrThread;
   busy: boolean;
@@ -105,6 +106,8 @@ export function PrThreadCard({
   resolveImageSource?: (url: string) => Promise<string | null>;
   baseUrl?: string | null;
   organizationId?: string;
+  /** Where focus goes when a reply or edit box closes. */
+  onReturnFocus?: () => void;
   codeContext?: {
     organizationId: string;
     projectId: string;
@@ -323,11 +326,11 @@ export function PrThreadCard({
                       onSubmit={(content) => onEditComment(comment.id, content)}
                       onCancel={() => {
                         setEditingId(null);
-                        focusPrimaryPreview();
+                        onReturnFocus();
                       }}
                       onSubmitted={() => {
                         setEditingId(null);
-                        focusPrimaryPreview();
+                        onReturnFocus();
                       }}
                     />
                   </div>
@@ -361,11 +364,11 @@ export function PrThreadCard({
                 onSubmit={onReply}
                 onCancel={() => {
                   setReplying(false);
-                  focusPrimaryPreview();
+                  onReturnFocus();
                 }}
                 onSubmitted={() => {
                   setReplying(false);
-                  focusPrimaryPreview();
+                  onReturnFocus();
                 }}
               />
             ) : (
