@@ -5,6 +5,7 @@ test("Enter in a project filter searches options without submitting the work ite
   await page.getByRole("grid", { name: "My review pull requests" }).waitFor();
   await page.keyboard.press("g");
   await page.keyboard.press("f");
+  await page.getByRole("button", { name: /^Filters/ }).click();
   const trigger = page.getByRole("button", { name: "Filter by project", exact: true });
   await trigger.click();
   const options = page.getByRole("listbox", { name: "Filter by project" });
@@ -20,6 +21,6 @@ test("Enter in a project filter searches options without submitting the work ite
   await expect(options.getByRole("option", { name: "Platform", exact: true })).toHaveAttribute("aria-selected", "true");
   await page.keyboard.press("Escape");
   await expect(trigger).toBeFocused();
-  await page.getByRole("main").getByRole("button", { name: "Search", exact: true }).click();
+  await page.getByRole("button", { name: "Apply & search", exact: true }).click();
   await expect(page.getByRole("grid", { name: "Work items", exact: true })).toBeVisible();
 });

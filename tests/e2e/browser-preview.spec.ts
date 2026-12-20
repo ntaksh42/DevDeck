@@ -41,9 +41,9 @@ test.describe("browser preview", () => {
     await expect(main.getByRole("separator", { name: "Resize Conversation" })).toBeVisible();
 
     await main.getByRole("button", { name: "Sort by PR#" }).click();
-    await expect(reviewGrid.getByRole("row").first()).toContainText("#98");
+    await expect(reviewGrid.getByRole("row").first()).toContainText("!98");
     await main.getByRole("button", { name: "Sort by PR#" }).click();
-    await expect(reviewGrid.getByRole("row").first()).toContainText("#101");
+    await expect(reviewGrid.getByRole("row").first()).toContainText("!101");
 
     // Sections expand by clicking their header (My Reviews groups PRs by the
     // reviewer's next action). Expanding "Waiting for author" reveals its PR

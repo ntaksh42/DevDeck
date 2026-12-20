@@ -26,7 +26,7 @@ test("palette opens exact work item and active PR IDs with the keyboard", async 
 
   await page.keyboard.press("Control+k");
   await input.fill("pr: 42");
-  await expect(palette.getByRole("option", { name: /^PR 42 Add pull request search dashboard/ })).toBeVisible();
+  await expect(palette.getByRole("option", { name: /^!42 Add pull request search dashboard/ })).toBeVisible();
   await page.keyboard.press("Enter");
   await expect(palette).toBeHidden();
   const prGrid = page.getByRole("grid", { name: "Pull request search results" });
