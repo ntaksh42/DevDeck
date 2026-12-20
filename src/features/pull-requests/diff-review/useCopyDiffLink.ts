@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import type { DiffLine } from "./diffModel";
 import type { CodeTextSelection } from "./diffTextSelection";
 import { linesWebUrl } from "./openPrDiffReview";
@@ -16,7 +16,13 @@ export function useCopyDiffLink({
   anchor: number | null;
   textSelection: CodeTextSelection | null;
 }) {
-  const [message, setMessage] = useState<string | null>(null);
+  // An object, so copying the same thing twice restarts the timer.
+  const [report, setReport] = useState<{ text: string } | null>(null);
+  useEffect(() => {
+    if (!report) return;
+    const timer = window.setTimeout(() => setReport(null), 2000);
+    return () => window.clearTimeout(timer);
+  }, [report]);
   const copy = (wholeFile: boolean) => {
     if (!fileUrl) return;
     let url = fileUrl;
@@ -34,14 +40,10 @@ export function useCopyDiffLink({
         copied = start === end ? `Link to line ${start} copied` : `Link to lines ${start}-${end} copied`;
       }
     }
-    const report = (text: string) => {
-      setMessage(text);
-      window.setTimeout(() => setMessage(null), 2000);
-    };
     void navigator.clipboard?.writeText(url).then(
-      () => report(copied),
-      () => report("Copy failed"),
+      () => setReport({ text: copied }),
+      () => setReport({ text: "Copy failed" }),
     );
   };
-  return { message, copy };
+  return { message: report?.text ?? null, copy };
 }
