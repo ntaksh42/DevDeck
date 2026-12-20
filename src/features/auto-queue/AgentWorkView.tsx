@@ -40,8 +40,10 @@ export function AgentWorkView() {
     [queryClient],
   );
 
-  // One Runs list, ordered so what needs a decision comes first.
-  const activeTab = TABS.find((tab) => tab.id === tabId) ?? TABS[0];
+  // Default to Runs when failed/partial runs need attention (matching the red sidebar badge);
+  // otherwise land on Candidates. Once the user picks a tab manually, keep their choice.
+  const hasAttention = entries.some((entry) => !entry.excluded && (entry.status === "failed" || entry.status === "partial"));
+  const activeTab = TABS.find((tab) => tab.id === tabId) ?? (hasAttention ? TABS[1] : TABS[0]);
   const doneCount = entries.filter((entry) => entry.status === "succeeded").length;
   const items = useMemo(() => {
     if (activeTab.id !== "runs") return [];

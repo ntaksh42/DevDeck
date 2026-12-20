@@ -44,20 +44,26 @@ beforeEach(() => {
 afterEach(cleanup);
 
 describe("AgentWorkView", () => {
-  it("opens on Candidates and switches to Runs with 2 and back with the tab-strip arrows", async () => {
+  it("opens on Runs when failures need attention and switches to Candidates with 1 or tab-strip arrows", async () => {
     mount();
-    await screen.findByRole("listbox", { name: "Auto queue candidates" });
-    expect(await screen.findByRole("tab", { name: /^Candidates/, selected: true })).toBeTruthy();
-    fireEvent.keyDown(screen.getByRole("listbox", { name: "Auto queue candidates" }), { key: "2" });
     const runs = await list("Runs");
     expect(runs).toBeTruthy();
-    const runsTab = screen.getByRole("tab", { name: /^Runs/, selected: true });
-    runsTab.focus();
-    fireEvent.keyDown(runsTab, { key: "ArrowLeft" });
-    const candidates = await screen.findByRole("tab", { name: /^Candidates/, selected: true });
-    await waitFor(() => expect(document.activeElement).toBe(candidates));
-    fireEvent.keyDown(candidates, { key: "Enter" });
-    await waitFor(() => expect(document.activeElement).toBe(screen.getByRole("listbox", { name: "Auto queue candidates" })));
+    expect(await screen.findByRole("tab", { name: /^Runs/, selected: true })).toBeTruthy();
+    fireEvent.keyDown(runs, { key: "1" });
+    await screen.findByRole("listbox", { name: "Auto queue candidates" });
+    const candTab = screen.getByRole("tab", { name: /^Candidates/, selected: true });
+    candTab.focus();
+    fireEvent.keyDown(candTab, { key: "ArrowRight" });
+    const runsTab = await screen.findByRole("tab", { name: /^Runs/, selected: true });
+    await waitFor(() => expect(document.activeElement).toBe(runsTab));
+    fireEvent.keyDown(runsTab, { key: "Enter" });
+    await waitFor(() => expect(document.activeElement).toBe(screen.getByRole("listbox", { name: "Runs agent work" })));
+  });
+
+  it("opens on Candidates when no runs need attention", async () => {
+    mount([]);
+    await screen.findByRole("listbox", { name: "Auto queue candidates" });
+    expect(await screen.findByRole("tab", { name: /^Candidates/, selected: true })).toBeTruthy();
   });
 
   it("lists open runs with what needs attention first and keeps Done out of it", async () => {
@@ -154,7 +160,6 @@ it("opens the tracked pipeline request and exposes its failure on the keyboard p
     hasLog: false,
     askId: 42_000,
   }]);
-  fireEvent.keyDown(await screen.findByRole("listbox", { name: "Auto queue candidates" }), { key: "2" });
   const runs = await list("Runs");
   expect(within(runs).getByRole("option", { name: /CI.*42.*CI build/ })).toBeTruthy();
   expect(screen.getByText("Agent exited with status 1")).toBeTruthy();
