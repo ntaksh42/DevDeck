@@ -36,6 +36,32 @@ export function OrganizationSettings({
     () => filterSettingsGroups(visibleGroups, query),
     [visibleGroups, query],
   );
+  const sections = useMemo(() =>
+    filteredGroups.map((group) => (
+      <section
+        key={group.id}
+        aria-label={group.label}
+        data-settings-group={group.id}
+        tabIndex={-1}
+        className="scroll-mt-1 space-y-2 outline-none"
+      >
+        <p
+          aria-hidden="true"
+          className="text-xs font-semibold uppercase tracking-wide text-muted-foreground"
+        >
+          {group.label}
+        </p>
+        <div className="divide-y divide-border rounded-md border border-border bg-card px-4">
+        {group.entries.map((entry) => (
+          <div key={entry.id} data-settings-entry={entry.id} className="scroll-mt-1">
+            {entry.render(organizations)}
+          </div>
+        ))}
+        </div>
+      </section>
+    )),
+    [filteredGroups, organizations],
+  );
   const matchingGroupIds = new Set(filteredGroups.map((group) => group.id));
   const filterCombo = resolveKeybindings().focusFilter;
 
@@ -202,29 +228,7 @@ export function OrganizationSettings({
             </button>
           </div>
         ) : (
-          filteredGroups.map((group) => (
-            <section
-              key={group.id}
-              aria-label={group.label}
-              data-settings-group={group.id}
-              tabIndex={-1}
-              className="scroll-mt-1 space-y-2 outline-none"
-            >
-              <p
-                aria-hidden="true"
-                className="text-xs font-semibold uppercase tracking-wide text-muted-foreground"
-              >
-                {group.label}
-              </p>
-              <div className="divide-y divide-border rounded-md border border-border bg-card px-4">
-              {group.entries.map((entry) => (
-                <div key={entry.id} data-settings-entry={entry.id} className="scroll-mt-1">
-                  {entry.render(organizations)}
-                </div>
-              ))}
-              </div>
-            </section>
-          ))
+          sections
         )}
       </div>
     </div>

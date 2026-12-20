@@ -122,8 +122,7 @@ export function matchesInboxFilter(item: InboxItem, query: string): boolean {
   // The id as the row shows it: `!42` for a pull request, `#42` for a work item.
   const id = `${isPullRequestItem(item) ? "!" : "#"}${item.subjectId}`;
   return [item.title, item.author, item.snippet, item.repositoryName, item.projectName, id]
-    .filter((value): value is string => !!value)
-    .some((value) => value.toLowerCase().includes(needle));
+    .some((value) => value?.toLowerCase().includes(needle));
 }
 
 /** Where a link was found; the preview groups the links by it, in this order. */
@@ -195,17 +194,19 @@ export function extractInboxLinks(
   return links;
 }
 
+const snoozeFormatter = new Intl.DateTimeFormat(undefined, {
+  month: "numeric",
+  day: "numeric",
+  hour: "2-digit",
+  minute: "2-digit",
+});
+
 /** `Mon 9:00`-style label for a snooze deadline. */
 export function formatSnoozeUntil(iso: string | null): string {
   if (!iso) return "—";
   const date = new Date(iso);
   if (!Number.isFinite(date.getTime())) return "—";
-  return new Intl.DateTimeFormat(undefined, {
-    month: "numeric",
-    day: "numeric",
-    hour: "2-digit",
-    minute: "2-digit",
-  }).format(date);
+  return snoozeFormatter.format(date);
 }
 
 /** `dashboard.ts:7` for a comment on a line of code; null for PR-wide threads and other kinds. */

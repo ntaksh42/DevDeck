@@ -37,7 +37,10 @@ export function useInboxEntries({
   });
 
   const searchMatches = useMemo<InboxEntry[]>(
-    () => (listQuery.data ?? []).filter((entry) => matchesInboxFilter(entry, filterText)),
+    () => {
+      const rows = listQuery.data ?? [];
+      return filterText.trim() ? rows.filter((entry) => matchesInboxFilter(entry, filterText)) : rows;
+    },
     [listQuery.data, filterText],
   );
   /** Values each column filter offers: those present once the text filter has applied. */
@@ -50,7 +53,7 @@ export function useInboxEntries({
     [searchMatches, columnFilters],
   );
   const entries = useMemo(
-    () => textMatches.filter((entry) => matchesInboxPriority(entry, priority)),
+    () => priority === "all" ? textMatches : textMatches.filter((entry) => matchesInboxPriority(entry, priority)),
     [textMatches, priority],
   );
   /** Rows per priority tab for the current text filter. */

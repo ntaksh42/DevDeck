@@ -23,6 +23,18 @@ export function usePaletteNavigation(setView: (view: View) => void, currentView?
     }
     function schedule() {
       window.clearTimeout(timer);
+      // A collapsed board has no runs grid coming. Finish before the next
+      // interaction instead of refocusing its header on every DOM mutation.
+      const header = fresh(document.querySelector<HTMLElement>(
+        "[data-board-header][data-grid-focus-fallback='true'][aria-expanded='false']",
+      ));
+      if (header && !document.querySelector("[data-primary-grid='true']")) {
+        header.focus();
+        if (document.activeElement === header) {
+          stop();
+          return;
+        }
+      }
       timer = window.setTimeout(() => {
         const grid = fresh(document.querySelector<HTMLElement>("[data-primary-grid='true']"));
         if (grid) {

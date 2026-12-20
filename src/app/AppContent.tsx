@@ -1,4 +1,4 @@
-import { Suspense, type Dispatch, type SetStateAction } from "react";
+import { memo, Suspense, type Dispatch, type SetStateAction } from "react";
 import type { UseQueryResult } from "@tanstack/react-query";
 import { commandErrorMessage, type Organization } from "@/lib/azdoCommands";
 import { AppErrorBoundary } from "@/components/AppErrorBoundary";
@@ -24,10 +24,9 @@ import {
 } from "./lazyViews";
 import type { View, ExternalSearchRequest } from "./types";
 
-export interface AppContentProps {
+export interface AppContentProps extends Pick<UseQueryResult, "isLoading" | "isError" | "error" | "refetch"> {
   activeView: View;
   organizations: Organization[];
-  organizationsQuery: Pick<UseQueryResult, "isLoading" | "isError" | "error" | "refetch">;
   pullRequestSearchRequest: ExternalSearchRequest | null;
   workItemSearchRequest: ExternalSearchRequest | null;
   myReviewsSelectRequest: MyReviewsSelectRequest | null;
@@ -44,10 +43,10 @@ export interface AppContentProps {
   onOpenView: (view: "pipelines" | "settings" | "myReviews" | "myWorkItems") => void;
 }
 
-export function AppContent({
+export const AppContent = memo(function AppContent({
   activeView,
   organizations,
-  organizationsQuery,
+  isLoading, isError, error, refetch,
   pullRequestSearchRequest,
   workItemSearchRequest,
   myReviewsSelectRequest,
@@ -76,12 +75,12 @@ export function AppContent({
     >
       <AppErrorBoundary key={activeView} compact>
       <Suspense fallback={<LoadingState />}>
-        {organizationsQuery.isLoading ? (
+        {isLoading ? (
           <LoadingState />
-        ) : organizationsQuery.isError ? (
+        ) : isError ? (
           <ErrorState
-            message={commandErrorMessage(organizationsQuery.error)}
-            onRetry={() => void organizationsQuery.refetch()}
+            message={commandErrorMessage(error)}
+            onRetry={() => void refetch()}
             onOpenSettings={onOpenSettings}
           />
         ) : activeView === "pullRequestSearch" ? (
@@ -132,4 +131,4 @@ export function AppContent({
       </AppErrorBoundary>
     </section>
   );
-}
+});

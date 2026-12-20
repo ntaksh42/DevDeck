@@ -3,8 +3,10 @@ import { itemCount, ListStatusBar } from "@/components/ListStatusBar";
 import type { BoardSort, BoardStatusFilter } from "./pipelineBoard";
 import { RunningDot } from "./PipelineRunBadge";
 
+const clockFormatter = new Intl.DateTimeFormat(undefined, { hour: "2-digit", minute: "2-digit", second: "2-digit" });
+
 function formatClock(ms: number): string {
-  return new Intl.DateTimeFormat(undefined, { hour: "2-digit", minute: "2-digit", second: "2-digit" }).format(
+  return clockFormatter.format(
     new Date(ms),
   );
 }

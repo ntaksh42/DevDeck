@@ -66,6 +66,8 @@ export const wiSortLabels: Record<WiSortKey, string> = {
   changedDate: "Changed",
 };
 
+const fieldCollator = new Intl.Collator(undefined, { numeric: true });
+
 export function compareWorkItems(a: WorkItemSummary, b: WorkItemSummary, key: WiSortColumn): number {
   if (key.startsWith("field:")) {
     const referenceName = key.slice(6);
@@ -76,7 +78,7 @@ export function compareWorkItems(a: WorkItemSummary, b: WorkItemSummary, key: Wi
     const leftNumber = Number(left);
     const rightNumber = Number(right);
     if (Number.isFinite(leftNumber) && Number.isFinite(rightNumber)) return leftNumber - rightNumber;
-    return left.localeCompare(right, undefined, { numeric: true });
+    return fieldCollator.compare(left, right);
   }
   switch (key) {
     case "id":

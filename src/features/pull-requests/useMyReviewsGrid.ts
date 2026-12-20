@@ -258,16 +258,12 @@ export function useMyReviewsGrid({
   );
   const sortedPrs = useMemo(
     () =>
-      filtered
-        .map((pr, index) => ({ pr, index }))
-        .sort((a, b) => {
-          const groupDelta = compareReviewGroups(a.pr, b.pr, groupBy, groupRanks);
-          if (groupDelta !== 0) return groupDelta;
-          const result = compareReviewPrs(a.pr, b.pr, sort.key);
-          const directed = sort.direction === 'asc' ? result : -result;
-          return directed || a.index - b.index;
-        })
-        .map(({ pr }) => pr),
+      filtered.slice().sort((a, b) => {
+        const groupDelta = compareReviewGroups(a, b, groupBy, groupRanks);
+        if (groupDelta !== 0) return groupDelta;
+        const result = compareReviewPrs(a, b, sort.key);
+        return sort.direction === 'asc' ? result : -result;
+      }),
     [filtered, sort, groupBy, groupRanks],
   );
 
@@ -452,10 +448,12 @@ export function useMyReviewsGrid({
   }
 
   // ── Presentation values ────────────────────────────────────────────────────
-  const visiblePrs = allPrs.filter(
-    (pr) => (showDrafts || !pr.isDraft) && !archivedKeys.has(reviewTriageKey(pr)),
-  );
-  const noVoteCount = visiblePrs.filter((pr) => pr.myVote === 0).length;
+  const { visiblePrs, noVoteCount } = useMemo(() => {
+    const visiblePrs = allPrs.filter(
+      (pr) => (showDrafts || !pr.isDraft) && !archivedKeys.has(reviewTriageKey(pr)),
+    );
+    return { visiblePrs, noVoteCount: visiblePrs.reduce((n, pr) => n + Number(pr.myVote === 0), 0) };
+  }, [allPrs, showDrafts, archivedKeys]);
   const columnFilterCount = activeColumnFilterCount(columnFilters);
   const activeFilterCount = (textFilter.trim() ? 1 : 0) + columnFilterCount;
   const isFiltered = activeFilterCount > 0;

@@ -48,7 +48,7 @@ export function useMyReviewsSelectionState({
   onSelectRequestHandled,
   onClearForSelectRequest,
 }: SelectionStateInput) {
-  const { selectedIndex, setSelectedIndex, selectedRow: selectedPr } =
+  const { visiblePositions, selectedIndex, setSelectedIndex, selectedRow: selectedPr } =
     useKeyedGridSelection(sortedPrs, reviewTriageKey, visibleSortedIndexes);
   const [selectedKeys, setSelectedKeys] = useState<Set<string>>(new Set());
   const [selectionAnchor, setSelectionAnchor] = useState<string | null>(null);
@@ -85,8 +85,8 @@ export function useMyReviewsSelectionState({
   }
 
   function moveSelectionBy(delta: number) {
-    const position = visibleSortedIndexes.indexOf(selectedIndex);
-    selectVisiblePosition((position < 0 ? 0 : position) + delta);
+    const position = visiblePositions?.get(selectedIndex) ?? 0;
+    selectVisiblePosition(position + delta);
   }
 
   const extendSelectionToIndex = useCallback((targetIndex: number, explicitAnchorKey?: string) => {
