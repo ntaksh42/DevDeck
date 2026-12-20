@@ -26,6 +26,17 @@
     }
   }
 
+  // 畳んだ中にある要素を見せるため、囲む details をすべて開く。
+  const reveal = (node) => {
+    for (let box = node.closest("details"); box; box = box.parentElement.closest("details")) box.open = true;
+  };
+  const showHash = () => {
+    const target = document.getElementById(decodeURIComponent(location.hash.slice(1)));
+    if (!target) return;
+    reveal(target);
+    target.scrollIntoView();
+  };
+
   const headings = [...main.querySelectorAll("h2, h3, h4, h5, h6")];
   const tocLinks = new Map();
   const toc = make("ul", { className: "toc" });
@@ -111,6 +122,7 @@
     if (!matches.length) return;
     current = current < 0 ? (delta > 0 ? 0 : matches.length - 1) : (current + delta + matches.length) % matches.length;
     const range = matches[current];
+    reveal(range.startContainer.parentElement);
     range.startContainer.parentElement.scrollIntoView({ block: "center" });
     getSelection().removeAllRanges();
     getSelection().addRange(range);
@@ -171,7 +183,13 @@
     },
     { passive: true },
   );
-  if (location.hash) document.getElementById(decodeURIComponent(location.hash.slice(1)))?.scrollIntoView();
+  showHash();
+  window.addEventListener("hashchange", showHash);
+  // 同じ番号をもう一度押したときは hashchange が起きないため、クリックでも開く。
+  document.addEventListener("click", (event) => {
+    const link = event.target.closest('a[href^="#"]');
+    if (link && link.hash === location.hash) showHash();
+  });
   track();
 
   // Mermaid の図がある文書だけ CDN から読み込む。オフラインではソースがそのまま表示される。
