@@ -77,7 +77,7 @@ function ciBadge(pr: ReviewPullRequestSummary) {
     return (
       <span
         key="ci"
-        className={`${BADGE_BASE} border-transparent bg-destructive text-destructive-foreground`}
+        className={`${BADGE_BASE} border-destructive/30 bg-destructive/10 text-destructive`}
         title={pr.ciContext ? `Failed pipeline: ${pr.ciContext} (${pr.ciCheckCount} checks)` : `${pr.ciCheckCount} checks failed`}
       >
         <XCircle className="h-3 w-3" aria-hidden="true" />
@@ -115,7 +115,7 @@ function conflictsBadge(pr: ReviewPullRequestSummary) {
   return (
     <span
       key="conflicts"
-      className={`${BADGE_BASE} border-transparent text-destructive`}
+      className={`${BADGE_BASE} border-destructive/30 bg-destructive/10 text-destructive`}
       title="This pull request has merge conflicts"
     >
       <AlertTriangle className="h-3 w-3" aria-hidden="true" />
@@ -183,7 +183,7 @@ function commentsBadge(review: PullRequestReview | null) {
       key="comments"
       className={`${BADGE_BASE} ${
         hasUnresolved
-          ? "border-transparent text-warning"
+          ? "border-warning/30 bg-warning/10 text-warning"
           : "border-border bg-muted text-muted-foreground"
       }`}
       title={`${commentThreads.length} comment thread${

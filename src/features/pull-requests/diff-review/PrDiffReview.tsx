@@ -338,7 +338,6 @@ export function PrDiffReview({ pr, initialPath, onClose }: { pr: ReviewPullReque
     wrap: prefs.wrapLines,
     splitRatio: prefs.splitRatio,
     onSplitRatio: (ratio) => setPref("splitRatio", ratio),
-    changeLabel: changePosition && active?.kind !== "context" ? `${current} / ${starts.length} · L${lineNumber}` : null,
     scrollContainerRef: diffScrollRef,
   };
   const showsCode = !instead && !onePage;
