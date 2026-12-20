@@ -222,9 +222,9 @@ export function BoardColumnView({
     // An empty state stays visible as a drop target but gives its room to the others.
     <div
       data-board-column={column.state}
-      className={`flex min-h-0 shrink-0 flex-col rounded-md border border-border bg-muted/30 ${column.items.length === 0 ? 'w-28' : 'w-64'}`}
+      className={`flex min-h-0 shrink-0 flex-col rounded-md border border-border bg-muted/30 ${column.items.length === 0 ? 'w-[116px]' : 'w-56'}`}
     >
-      <div className="flex items-center justify-between gap-1 border-b border-border px-2 py-2">
+      <div className="flex items-center justify-between gap-1 border-b border-border px-1.5 py-2">
         <span className="truncate text-xs font-semibold" title={column.state}>
           {column.state}
         </span>

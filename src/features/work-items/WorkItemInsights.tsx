@@ -491,9 +491,6 @@ export function WorkItemInsights({
           </ul>
         </section>
       ) : null}
-      <p className="text-xs text-muted-foreground">
-        Keyboard: arrow keys move between heatmap cells · Enter lists the items · Esc closes the list
-      </p>
     </div>
   );
 }

@@ -8,15 +8,15 @@ import {
   useState,
 } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { Search, X } from 'lucide-react';
 import {
   listWorkItemProjects,
   commandErrorMessage,
 } from '@/lib/azdoCommands';
 import { useActiveOrganizationId } from '@/lib/useActiveConnection';
-import { clamp, handleSearchInputEscape, isEditableTarget } from '@/lib/utils';
+import { clamp, isEditableTarget } from '@/lib/utils';
 import { matchesWorkItemQuery, parseSearchQuery } from '@/lib/searchQuery';
 import { ErrorState } from '@/components/StateDisplay';
+import { itemCount, ListStatusBar } from '@/components/ListStatusBar';
 import { WorkItemsGrid } from './WorkItemsGrid';
 import { WorkItemFilterBar } from './WorkItemFilterBar';
 import { WorkItemBoard } from './WorkItemBoard';
@@ -407,27 +407,25 @@ export function WorkItemViewsPanel({
           ) : null}
 
           {layout === "board" || layout === "insights" ? (
-          <div className="flex h-7 shrink-0 items-center rounded-md border border-input bg-field px-2 focus-within:ring-2 focus-within:ring-ring">
-            <Search className="mr-1.5 h-3.5 w-3.5 shrink-0 text-muted-foreground" aria-hidden="true" />
-            <input
-              value={filter}
-              onChange={(event) => setFilter(event.target.value)}
-              onKeyDown={(event) => handleSearchInputEscape(event, () => setFilter(""))}
-              placeholder="Filter… try #1234, p:1, @user, s:active, t:bug"
-              aria-label="Filter"
-              title="Smart search: #1234 jumps to an id, p:1–4 priority, @user assignee, s:active state, t:bug type. Unknown prefixes are searched as text."
-              className="min-w-0 flex-1 bg-transparent text-xs outline-none"
-            />
-            {filter ? (
-              <button type="button" onClick={() => setFilter("")} aria-label="Clear filter" className="ml-1 rounded p-0.5 text-muted-foreground hover:bg-secondary hover:text-foreground">
-                <X className="h-3 w-3" aria-hidden="true" />
-              </button>
-            ) : null}
-          </div>
+            <div className="flex h-8 shrink-0 items-center justify-between gap-2 rounded-md border border-border bg-card px-2">
+              <span className="text-xs font-medium text-muted-foreground">
+                {layout === "board" ? "Board" : "Insights"}
+              </span>
+              <WorkItemFilterBar value={filter} onChange={setFilter} />
+            </div>
           ) : null}
 
           {layout === "insights" ? (
-            <WorkItemInsights key={`insights-${selectedView.id}`} results={filteredResults} loading={selectedQueryInitialLoading} viewId={selectedView.id} organizationId={selectedOrganizationId} extraColumns={selectedViewExtraColumns} onExtraColumnsChange={(extraColumns) => updateSelectedView({ extraColumns })} autoFocus={focusResultOnMount} />
+            <div className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-md border border-border bg-card">
+              <WorkItemInsights key={`insights-${selectedView.id}`} results={filteredResults} loading={selectedQueryInitialLoading} viewId={selectedView.id} organizationId={selectedOrganizationId} extraColumns={selectedViewExtraColumns} onExtraColumnsChange={(extraColumns) => updateSelectedView({ extraColumns })} autoFocus={focusResultOnMount} />
+              <ListStatusBar
+                summary={[
+                  itemCount(filteredResults.length),
+                  "Arrows move heatmap · Enter lists items · Esc closes list",
+                ]}
+                helpSection="work-items"
+              />
+            </div>
           ) : layout === "board" ? (
             <WorkItemBoard key={`board-${selectedView.id}`} organizationId={selectedOrganizationId} projectId={selectedViewProjectId} results={filteredResults} loading={selectedQueryInitialLoading} autoFocus={focusResultOnMount} />
           ) : (
