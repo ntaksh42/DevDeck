@@ -178,8 +178,12 @@ export function WorkItemSearch({
           <button
             ref={filterButtonRef}
             type="button"
+            data-wi-filters-trigger="true"
             aria-expanded={!!filterAnchor}
-            onClick={(event) => setFilterAnchor((cur) => (cur ? null : event.currentTarget.getBoundingClientRect()))}
+            onClick={(event) => {
+              const rect = event.currentTarget.getBoundingClientRect();
+              setFilterAnchor((cur) => (cur ? null : rect));
+            }}
             className="inline-flex h-7 shrink-0 items-center gap-1.5 rounded-md border border-input bg-card px-2.5 text-sm text-foreground hover:bg-muted focus:outline-none focus:ring-2 focus:ring-ring"
           >
             <SlidersHorizontal className="h-3.5 w-3.5" aria-hidden="true" />

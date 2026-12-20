@@ -60,9 +60,14 @@ export function PrDiffToolbar({
           Since your last review · {since.count} {since.count === 1 ? "file" : "files"}
         </ToggleButton>
       ) : null}
-      <ToggleButton pressed={prefs.split} onClick={() => setPref("split", !prefs.split)}>
-        {prefs.split ? "Split" : "Unified"}
-      </ToggleButton>
+      <div className="inline-flex shrink-0 items-center rounded-md border border-border bg-muted/40 p-0.5" role="group" aria-label="Diff layout">
+        <ToggleButton pressed={!prefs.split} onClick={() => setPref("split", false)}>
+          Unified
+        </ToggleButton>
+        <ToggleButton pressed={prefs.split} onClick={() => setPref("split", true)}>
+          Split
+        </ToggleButton>
+      </div>
       <PrDiffViewMenu prefs={prefs} setPref={setPref} />
       {toolsSlot}
       <div className="flex shrink-0 items-center gap-2 whitespace-nowrap">

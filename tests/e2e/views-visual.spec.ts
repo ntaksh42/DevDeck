@@ -173,7 +173,7 @@ test("the thread code starts short and expands from the keyboard", async ({ page
 });
 
 test("a narrow review list gives up Author before the title", async ({ page }) => {
-  await page.setViewportSize({ width: 1440, height: 860 });
+  await page.setViewportSize({ width: 1200, height: 860 });
   await page.goto("/?scenario=rich-text");
   const reviews = page.locator(".dv-groupview").filter({ has: page.getByRole("grid", { name: "My review pull requests" }) }).first();
   const title = reviews.getByRole("columnheader", { name: /^Sort by Title/ });
@@ -190,7 +190,7 @@ test("a narrow review list gives up Author before the title", async ({ page }) =
   await reviews.getByRole("button", { name: "Filter by Author" }).click();
   await page.getByRole("checkbox", { name: "Bob Tanaka" }).click();
   await page.keyboard.press("Escape");
-  await page.setViewportSize({ width: 1440, height: 860 });
+  await page.setViewportSize({ width: 1200, height: 860 });
   await expect(author).toBeVisible();
   await reviews.getByRole("button", { name: "Filter by Author" }).click();
   await page.getByRole("checkbox", { name: "Bob Tanaka" }).click();

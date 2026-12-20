@@ -164,7 +164,7 @@ export function ViewCard({
         {view.refreshIntervalSec ? ` · auto ${view.refreshIntervalSec}s` : ""}
         {view.alertThreshold !== undefined ? ` · alert ≥${view.alertThreshold}` : ""}
         </span>
-        {drag ? <span className="hidden shrink-0 group-focus:inline" aria-hidden="true">Shift+↑↓←→</span> : null}
+        {drag ? <span className="hidden shrink-0 group-focus:inline" aria-hidden="true">Shift+←/→/↑/↓</span> : null}
       </p>
     </button>
   );

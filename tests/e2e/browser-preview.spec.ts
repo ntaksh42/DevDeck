@@ -268,8 +268,10 @@ test("asks the agent about selected result text with R then C", async ({ page })
   await input.fill("Please re-check this paragraph.");
   await page.keyboard.press("Control+Enter");
   // The note is saved (the browser demo cannot start the agent itself).
-  await expect(main.getByText("2 open")).toBeVisible();
   await expect(panel.getByText("Please re-check this paragraph.").first()).toBeVisible();
+  // Below 1440px the Agent panel tabs with the Result pane; switch back to verify the open count.
+  await main.getByRole("tab", { name: "Result" }).click();
+  await expect(main.getByText("2 open")).toBeVisible();
 });
 
 test("replies to, deletes and resolves notes from the Agent panel keyboard", async ({ page }) => {

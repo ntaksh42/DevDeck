@@ -45,7 +45,9 @@ export function WiSearchFiltersPopover({
   useEffect(() => {
     dialogRef.current?.querySelector<HTMLElement>("button, input, select")?.focus();
     const onDown = (event: MouseEvent) => {
-      if (!dialogRef.current?.contains(event.target as Node)) onClose();
+      const target = event.target as HTMLElement | null;
+      if (target?.closest('[data-wi-filters-trigger="true"]')) return;
+      if (!dialogRef.current?.contains(target)) onClose();
     };
     document.addEventListener("mousedown", onDown);
     return () => document.removeEventListener("mousedown", onDown);
