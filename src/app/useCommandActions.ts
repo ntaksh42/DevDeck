@@ -7,6 +7,7 @@ import {
   focusPrimaryPreview,
 } from "@/lib/utils";
 import { resetLayoutWidths } from "@/lib/layoutReset";
+import { resolveKeybindings } from "@/lib/keybindings";
 import { dispatchWorkItemCommand } from "./appHelpers";
 import type { View } from "./types";
 
@@ -39,6 +40,8 @@ export function useCommandActions({
     activeView === "myWorkItems" ||
     activeView === "workItems" ||
     activeView === "workItemViews";
+  const keys = resolveKeybindings();
+  const chord = (second: string) => `${keys.gotoLeader} ${second}`;
 
   return [
     {
@@ -47,6 +50,7 @@ export function useCommandActions({
       id: "nav.home",
       keywords: ["home", "suggestions", "orchestrator", "brief", "next"],
       label: "Go to Home",
+      shortcut: chord(keys.gotoHome),
       run: () => setView("home"),
     },
     {
@@ -55,6 +59,7 @@ export function useCommandActions({
       id: "nav.inbox",
       keywords: ["mention", "reply", "action", "todo"],
       label: "Go to Inbox",
+      shortcut: chord(keys.gotoInbox),
       run: () => setView("inbox"),
     },
     {
@@ -63,6 +68,7 @@ export function useCommandActions({
       id: "nav.autoQueue",
       keywords: ["agent", "auto", "queue", "review", "investigate", "result", "failed"],
       label: "Go to Agent Work",
+      shortcut: chord(keys.gotoAutoQueue),
       run: () => setView("autoQueue"),
     },
     {
@@ -71,6 +77,7 @@ export function useCommandActions({
       id: "nav.myReviews",
       keywords: ["pull request", "review"],
       label: "Go to My Reviews",
+      shortcut: chord(keys.gotoMyReviews),
       run: () => setView("myReviews"),
     },
     {
@@ -79,6 +86,7 @@ export function useCommandActions({
       id: "nav.pullRequestSearch",
       keywords: ["pull request", "search"],
       label: "Go to Pull Request Search",
+      shortcut: chord(keys.gotoPullRequestSearch),
       run: () => setView("pullRequestSearch"),
     },
     {
@@ -95,6 +103,7 @@ export function useCommandActions({
       id: "nav.myWorkItems",
       keywords: ["work item", "assigned"],
       label: "Go to My Work Items",
+      shortcut: chord(keys.gotoMyWorkItems),
       run: () => setView("myWorkItems"),
     },
     {
@@ -103,6 +112,7 @@ export function useCommandActions({
       id: "nav.workItemViews",
       keywords: ["wiql", "query", "saved"],
       label: "Go to Work Item Views",
+      shortcut: chord(keys.gotoWorkItemViews),
       run: () => setView("workItemViews"),
     },
     {
@@ -111,6 +121,7 @@ export function useCommandActions({
       id: "nav.workItemSearch",
       keywords: ["work item", "search"],
       label: "Go to Work Item Search",
+      shortcut: chord(keys.gotoWorkItemSearch),
       run: () => setView("workItems"),
     },
     {
@@ -119,6 +130,7 @@ export function useCommandActions({
       id: "nav.pipelines",
       keywords: ["build", "ci", "pipeline"],
       label: "Go to Pipelines",
+      shortcut: chord(keys.gotoPipelines),
       run: () => setView("pipelines"),
     },
     {
@@ -126,6 +138,7 @@ export function useCommandActions({
       id: "nav.notifications",
       keywords: ["history", "unread"],
       label: "Go to Notifications",
+      shortcut: chord(keys.gotoNotifications),
       run: () => setView("notifications"),
     },
     {
