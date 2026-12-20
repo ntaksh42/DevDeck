@@ -107,7 +107,7 @@ crates/azdo-client/                            — Tauri 非依存の独立 ADO 
 <figure class="mock" aria-label="My Reviews の配置">
   <div><a class="w5" href="#フィルタとドラフト表示"><i>1</i>絞り込み・グループ</a><a class="w4" href="#タブ帯とツールバー"><i>2</i>タブと操作</a></div>
   <div><a class="w5" href="#一覧と行の強調"><i>3</i>PR の一覧<small>投票・CI・競合・経過日数</small></a><a class="w4" href="#プレビューのヘッダー"><i>4</i>題名・レビュアー・投票</a></div>
-  <div><a class="w5" href="#work-items-ドックペイン"><i>5</i>Work Items<small>ふだんは畳む</small></a><a class="w4" href="#conversation-タブの構成"><i>6</i>Conversation / Result<small>マージ条件・変更ファイル</small></a></div>
+  <div><a class="w5" href="#work-items-ドックペイン"><i>5</i>Work Items<small>ふだんは畳む</small></a><a class="w4" href="#conversation-タブの構成"><i>6</i>Conversation / Result<small>マージ条件・状況の 1 行</small></a></div>
 </figure>
 <details class="topic"><summary><h4 id="一覧と行の強調">一覧と行の強調</h4><span>投票・CI・競合・経過日数を行に出し、投票がリセットされた PR を目立たせる。</span></summary>
 <ul>
@@ -156,7 +156,7 @@ crates/azdo-client/                            — Tauri 非依存の独立 ADO 
   <li><code>Work Items (N)</code> は 1 件 1 行で種別・番号・タイトル・状態を出す (<code>get_work_item_summaries</code>)。</li>
   <li>Result タブでは結果を広く見せるため、<code>#ID タイトル</code> だけの 1 行に縮める。</li>
   <li>変更ファイル一覧は Preview に置かず、状況の 1 行に件数と「Review files」ボタンを出す。</li>
-  <li>同じ行の <code>N unresolved / M comments</code> ボタンか <kbd>M</kbd> で、コメント一覧と入力欄を開閉する (<kbd>Shift+M</kbd>・<kbd>F</kbd> でも開く)。</li>
+  <li>同じ行の <code>N unresolved / M comments</code> ボタンで、コメント一覧と入力欄を開閉する。<kbd>M</kbd>・<kbd>Shift+M</kbd>・<kbd>F</kbd> は閉じていれば開く (閉じるのはボタン)。</li>
   <li>PR 全体コメント (<code>filePath == null</code>) の閲覧・返信・投稿・絞り込みは、Diff 画面の <code>PR comments</code> サイドパネル (<code>PrGeneralCommentsPanel</code>) に集約する。</li>
   <li><code>PR comments</code> サイドパネルは、Diff 内のツールバーボタン / <kbd>Shift+M</kbd>、または PR 一覧からの <kbd>M</kbd> / <kbd>Ctrl+M</kbd> / <kbd>Shift+M</kbd> / View options「PR comments」で開く。</li>
   <li>システムスレッド (投票・push などの自動イベント) は表示しない。</li>
