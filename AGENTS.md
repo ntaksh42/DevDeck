@@ -75,9 +75,9 @@ $env:PATH += ";$env:USERPROFILE\.cargo\bin"
 | Browser dev server | `pnpm dev` | |
 | Tauri desktop dev app | `pnpm tauri dev` | |
 | Type-check TypeScript | `pnpm tsc --noEmit` | Frontend or types changed |
-| Run TypeScript tests once | `pnpm test -- --run` | React behavior changed |
-| Run one TypeScript test file | `pnpm test -- --run src/path/to/file.test.ts` | |
-| Run Playwright browser tests | `pnpm test:e2e` | Browser workflow changed |
+| Run affected TypeScript tests | `pnpm test --run --changed origin/main` | React behavior changed |
+| Run one TypeScript test file | `pnpm test --run src/path/to/file.test.ts` | |
+| Run affected Playwright specs | `pnpm test:e2e <spec names>` | Browser workflow changed |
 | Build browser app | `pnpm build` | |
 | Check Rust formatting | `cargo fmt --all --check` | Rust changed |
 | Lint Rust strictly | `cargo clippy --workspace --all-targets -- -D warnings` | Rust changed |
@@ -87,6 +87,15 @@ $env:PATH += ";$env:USERPROFILE\.cargo\bin"
 | Check the 500-line file limit | `pnpm check:lines` | Source files changed |
 
 If a check is skipped, note why in the handoff.
+
+The full suites run in CI on every pull request; do not repeat them locally.
+
+- Locally, run only the tests for what you changed: for Playwright, the specs
+  that open the screens you touched.
+- Run a full suite locally only to reproduce a CI failure that the single spec
+  does not reproduce.
+- Merge with `gh pr merge --auto --merge`; GitHub merges once the `CI` check
+  passes, so there is no need to wait for it.
 
 ## Runtime Boundaries
 
