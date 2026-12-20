@@ -11,7 +11,7 @@
 <body>
 <main>
 <h1 id="auto-update-opt-in">Auto-update (opt-in)</h1>
-<p>The desktop app ships with the Tauri updater wired up (Settings → <strong>Software update</strong> → <em>Check for updates</em>), but it is <strong>inert until a maintainer enables signed release artifacts</strong>. Until then, <em>Check for updates</em> simply reports that the app is up to date (or skips safely on error).</p>
+<p>The desktop app ships with the Tauri updater wired up (Settings → <strong>Software update</strong> → <em>Check for updates</em>), but it is <strong>inert until a maintainer enables signed release artifacts</strong>. While <code>plugins.updater.pubkey</code> remains the placeholder value, the Settings panel displays a notice explaining that signed auto-updates are not configured in this build.</p>
 <p>The pieces already in place:</p>
 <ul>
   <li><code>tauri-plugin-updater</code> / <code>tauri-plugin-process</code> plugins + <code>updater:default</code> / <code>process:default</code> capability permissions.</li>

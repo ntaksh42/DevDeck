@@ -18,7 +18,7 @@
 <ul>
   <li>配布形態: Windows x64 のみ。NSIS (<code>.exe</code>) と MSI (<code>.msi</code>) インストーラ。</li>
   <li>ランタイム: システムの Microsoft Edge WebView2 を利用 (ブラウザエンジンを同梱しない)。</li>
-  <li>ステータス: プレリリース (v0.x)。インストーラ未署名、自動アップデート未対応。</li>
+  <li>ステータス: プレリリース (v0.x)。インストーラ未署名、自動アップデートはオプトイン配線済みだが署名鍵未設定のため既定で無効。</li>
 </ul>
 
 <h2 id="2-アーキテクチャ">2. アーキテクチャ</h2>
@@ -1666,7 +1666,7 @@ crates/azdo-client/                            — Tauri 非依存の独立 ADO 
 </ul>
 
 <h3 id="azdo-client-モジュール構成"><code>azdo-client</code> モジュール構成</h3>
-<p><code>git</code> (PR/コミット/リポジトリ)、<code>work_items</code>、<code>pipelines</code>、<code>code_search</code> (アプリからは未使用)、 <code>pr_review</code> (スレッド/コメント/差分)、<code>pr_status</code> (CI 集約)、<code>wiki</code> (Wiki 検索/ページ)、<code>policy</code> (ブランチポリシー)、<code>project_info</code> (チーム/サービス接続/サービスフック)、<code>identity</code>、<code>auth</code>、<code>client</code>、<code>error</code>。</p>
+<p><code>git</code> (PR/コミット/リポジトリ)、<code>work_items</code>、<code>pipelines</code>、<code>code_search</code> (<code>search_pr_caller_files</code> から利用)、 <code>pr_review</code> (スレッド/コメント/差分)、<code>pr_status</code> (CI 集約)、<code>wiki</code> (Wiki 検索/ページ)、<code>policy</code> (ブランチポリシー)、<code>project_info</code> (チーム/サービス接続/サービスフック)、<code>identity</code>、<code>auth</code>、<code>client</code>、<code>error</code>。</p>
 
 <h2 id="6-アプリ設定-appsettings">6. アプリ設定 (AppSettings)</h2>
 <div class="table-wrap">
