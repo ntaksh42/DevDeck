@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, type RefObject } from "react";
+import { useEffect, useId, useRef, useState, type RefObject } from "react";
 import type { DockviewApi, IDockviewPanel } from "dockview-react";
 import { readStoredJson, writeStoredJson } from "@/lib/storage";
 import { AgentPanelContent } from "./AgentPanelHost";
@@ -97,6 +97,8 @@ export function useAgentDock(
 
   useEffect(() => registerDockHost(hostId), [hostId]);
 
+  const [tabbedMode, setTabbedMode] = useState(false);
+
   useEffect(() => {
     const api = apiRef.current;
     if (!api || !ready) return;
@@ -105,6 +107,16 @@ export function useAgentDock(
       const saved = readStoredJson<DockPosition | null>(positionKey(storageKey), (raw) => raw as DockPosition, null);
       // A neighbour that is no longer in the layout falls back to the default.
       const reference = saved && (!saved.referencePanel || api.getPanel(saved.referencePanel)) ? saved : null;
+      // On 1440px and narrower windows, dock as a tab in the rightmost preview group
+      // by default so a 3rd column does not crush the list and preview panes.
+      const preferTab = !reference && typeof window !== "undefined" && window.innerWidth <= 1440 && api.panels.length >= 2;
+      const rightmostPanel = preferTab
+        ? api.panels.reduce((best, candidate) =>
+            rectOf(candidate).right >= rectOf(best).right ? candidate : best,
+          )
+        : null;
+      const isWithin = reference ? reference.direction === "within" : !!rightmostPanel;
+      setTabbedMode(isWithin);
       api.addPanel({
         id: AGENT_DOCK_PANEL_ID,
         component: "content",
@@ -125,8 +137,10 @@ export function useAgentDock(
                   ? fit(reference.height ?? 0, MIN_HEIGHT, space(api, reference)?.height)
                   : undefined,
             }
-          : // First time: a full-height column at the workspace's right edge.
-            { position: { direction: "right" as const }, initialWidth: DEFAULT_WIDTH }),
+          : rightmostPanel
+            ? { position: { referencePanel: rightmostPanel.id, direction: "within" as const } }
+            : // Ultrawide default: a full-height column at the workspace's right edge.
+              { position: { direction: "right" as const }, initialWidth: DEFAULT_WIDTH }),
       });
       // After dockview has laid the new column out.
       requestAnimationFrame(() => onDockedRef.current?.(api));
@@ -134,7 +148,8 @@ export function useAgentDock(
       const position = positionOf(api, existing);
       if (position) writeStoredJson(positionKey(storageKey), position);
       api.removePanel(existing);
+      setTabbedMode(false);
     }
   }, [apiRef, ready, open, isHost, storageKey]);
-  return open && isHost ? MIN_WIDTH : 0;
+  return open && isHost && !tabbedMode ? MIN_WIDTH : 0;
 }
