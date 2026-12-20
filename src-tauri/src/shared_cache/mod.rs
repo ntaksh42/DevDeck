@@ -98,12 +98,23 @@ pub fn open_at(path: Option<PathBuf>) -> Result<Connection> {
     if let Some(parent) = path.parent() {
         std::fs::create_dir_all(parent)?;
     }
-    let conn = Connection::open(path)?;
+    let conn = Connection::open(&path)?;
     conn.busy_timeout(Duration::from_secs(3))?;
     let mode: String =
         conn.pragma_update_and_check(None, "journal_mode", "WAL", |row| row.get(0))?;
     if mode.eq_ignore_ascii_case("wal") {
         conn.pragma_update(None, "synchronous", "NORMAL")?;
+    }
+    static INIT: std::sync::OnceLock<std::sync::Mutex<std::collections::HashSet<PathBuf>>> =
+        std::sync::OnceLock::new();
+    let initialized = !cfg!(test)
+        && std::fs::metadata(&path).is_ok_and(|m| m.len() > 0)
+        && INIT
+            .get_or_init(|| std::sync::Mutex::new(std::collections::HashSet::new()))
+            .lock()
+            .is_ok_and(|set| set.contains(&path));
+    if initialized {
+        return Ok(conn);
     }
     conn.execute_batch(
         "CREATE TABLE IF NOT EXISTS pull_requests (
@@ -168,6 +179,14 @@ pub fn open_at(path: Option<PathBuf>) -> Result<Connection> {
     )?;
     check_schema_version(&conn)?;
     pr_snapshot::initialize(&conn)?;
+    if !cfg!(test) {
+        if let Ok(mut set) = INIT
+            .get_or_init(|| std::sync::Mutex::new(std::collections::HashSet::new()))
+            .lock()
+        {
+            set.insert(path);
+        }
+    }
     Ok(conn)
 }
 

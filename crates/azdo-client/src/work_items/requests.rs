@@ -115,15 +115,15 @@ impl AdoClient {
         ids: Vec<i64>,
         fields: Vec<String>,
     ) -> Result<Vec<WorkItem>> {
-        let mut items = self
-            .fetch_work_items_batch(project_id, ids.clone(), Some(fields), None)
-            .await?;
-        let mut relations_by_id: std::collections::HashMap<i64, Vec<WorkItemRelation>> = self
-            .fetch_work_items_batch(project_id, ids, None, Some(WorkItemExpand::Relations))
-            .await?
-            .into_iter()
-            .map(|item| (item.id, item.relations))
-            .collect();
+        let (mut items, relation_items) = tokio::try_join!(
+            self.fetch_work_items_batch(project_id, ids.clone(), Some(fields), None),
+            self.fetch_work_items_batch(project_id, ids, None, Some(WorkItemExpand::Relations)),
+        )?;
+        let mut relations_by_id: std::collections::HashMap<i64, Vec<WorkItemRelation>> =
+            relation_items
+                .into_iter()
+                .map(|item| (item.id, item.relations))
+                .collect();
         for item in &mut items {
             if let Some(relations) = relations_by_id.remove(&item.id) {
                 item.relations = relations;

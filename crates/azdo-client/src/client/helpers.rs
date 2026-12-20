@@ -110,8 +110,33 @@ pub(crate) fn almsearch_base_url(base_url: &Url) -> Result<Url> {
 /// Reading the body itself can still fail at the transport layer (e.g. a
 /// dropped connection mid-stream), which remains `AdoError::Network`.
 pub(crate) async fn decode_json<T: DeserializeOwned>(resp: reqwest::Response) -> Result<T> {
-    let bytes = resp.bytes().await?;
+    let bytes = read_bounded_bytes(resp, 32 * 1024 * 1024).await?;
     Ok(serde_json::from_slice(&bytes)?)
+}
+
+/// Buffers a response body only up to `max_bytes` so oversized responses cannot
+/// exhaust memory.
+pub(crate) async fn read_bounded_bytes(
+    mut resp: reqwest::Response,
+    max_bytes: u64,
+) -> Result<Vec<u8>> {
+    if let Some(len) = resp.content_length() {
+        if len > max_bytes {
+            return Err(AdoError::Parse(serde::de::Error::custom(format!(
+                "response body ({len} bytes) exceeds limit ({max_bytes} bytes)"
+            ))));
+        }
+    }
+    let mut out = Vec::new();
+    while let Some(chunk) = resp.chunk().await? {
+        if out.len() as u64 + chunk.len() as u64 > max_bytes {
+            return Err(AdoError::Parse(serde::de::Error::custom(format!(
+                "response body exceeds limit ({max_bytes} bytes)"
+            ))));
+        }
+        out.extend_from_slice(&chunk);
+    }
+    Ok(out)
 }
 
 pub(crate) fn parse_retry_after(headers: &HeaderMap) -> Option<Duration> {

@@ -165,8 +165,18 @@ pub fn run() {
     // Without this, a panic during startup leaves only a blank window and no
     // trace of why. Print it to stderr (visible under `tauri dev` / a console
     // build) before the default hook aborts.
-    std::panic::set_hook(Box::new(|info| {
+    let _ = tracing_subscriber::fmt()
+        .with_env_filter(
+            tracing_subscriber::EnvFilter::try_from_default_env()
+                .unwrap_or_else(|_| tracing_subscriber::EnvFilter::new("info")),
+        )
+        .with_target(false)
+        .try_init();
+
+    let default_hook = std::panic::take_hook();
+    std::panic::set_hook(Box::new(move |info| {
         eprintln!("DevDeck panic: {info}");
+        default_hook(info);
     }));
 
     tauri::Builder::default()

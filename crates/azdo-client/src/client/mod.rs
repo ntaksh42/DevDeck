@@ -1,4 +1,4 @@
-use std::sync::Arc;
+use std::sync::{Arc, OnceLock};
 use std::time::Duration;
 
 use url::Url;
@@ -94,11 +94,19 @@ impl AdoClient {
                 "invalid organization name: {organization}"
             )));
         }
-        let http = reqwest::Client::builder()
-            .connect_timeout(Duration::from_secs(10))
-            .timeout(Duration::from_secs(30))
-            .user_agent(format!("DevDeck/{}", env!("CARGO_PKG_VERSION")))
-            .build()?;
+        static SHARED_HTTP: OnceLock<reqwest::Client> = OnceLock::new();
+        let http = match SHARED_HTTP.get() {
+            Some(client) => client.clone(),
+            None => {
+                let built = reqwest::Client::builder()
+                    .connect_timeout(Duration::from_secs(10))
+                    .timeout(Duration::from_secs(30))
+                    .user_agent(format!("DevDeck/{}", env!("CARGO_PKG_VERSION")))
+                    .build()?;
+                SHARED_HTTP.set(built.clone()).ok();
+                built
+            }
+        };
         let base_url = Url::parse(&format!("https://dev.azure.com/{organization}/"))
             .map_err(|e| AdoError::Auth(format!("invalid organization: {e}")))?;
         Ok(Self {
