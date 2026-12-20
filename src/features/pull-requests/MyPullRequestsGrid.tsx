@@ -29,6 +29,7 @@ import { LoadingState, ErrorState } from "@/components/StateDisplay";
 import { SortHeaderButton } from "./MyPullRequestsRow";
 import { MemoCreatedPrRow } from "./MemoCreatedPrRow";
 import { DraftsCheckbox } from "./DraftsCheckbox";
+import { openPrDiffReview } from "./diff-review/openPrDiffReview";
 import { prAgentList, usePrReviewPanels } from "./usePrReviewPanels";
 import { createdCopyColumns, prLinkTarget } from "./prCopyColumns";
 import { copyPrMarkdownLink } from "./copyPrMarkdownLink";
@@ -56,25 +57,9 @@ import {
   type SortKey,
   type SortState,
 } from "./myPullRequestsTypes";
-import type { MyCreatedPullRequestSummary, ReviewPullRequestSummary } from "@/lib/azdoCommands";
+import { toReviewSummary } from "./toReviewSummary";
 
 const PREVIEW_LAYOUT_STORAGE_KEY = "azdodeck:layout:myPullRequestsPreview:dockview:v1";
-
-/** The review panels take the review-inbox shape; an authored PR is always active. */
-function toReviewSummary(pr: MyCreatedPullRequestSummary): ReviewPullRequestSummary {
-  return {
-    ...pr,
-    createdBy: "You",
-    status: "active",
-    myVote: 0,
-    myVoteLabel: "No Vote",
-    myIsRequired: false,
-    mergeStatus: pr.mergeStatus ?? null,
-    ciStatus: pr.ciStatus ?? null,
-    ciContext: pr.ciContext ?? null,
-    ciCheckCount: pr.ciCheckCount ?? 0,
-  };
-}
 
 // Active pull requests the authenticated user authored, read from the local sync
 // cache and refreshed on sync:updated like the review grid. The grid
@@ -225,6 +210,11 @@ export function MyPullRequestsGrid() {
       return;
     }
     switch (event.key) {
+      case "v":
+      case "V":
+        event.preventDefault();
+        if (selectedPr) openPrDiffReview(selectedPr);
+        return;
       case "ArrowDown":
       case "j":
         event.preventDefault();
