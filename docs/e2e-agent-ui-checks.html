@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Agent UI Checks</title>
+<link rel="stylesheet" href="assets/docs.css">
+<script src="assets/docs-nav.js" defer></script>
+<script src="assets/docs.js" defer></script>
+</head>
+<body>
+<main>
+<h1 id="agent-ui-checks">Agent UI Checks</h1>
+<p>Use Playwright for browser-preview UI verification. This runs against <code>pnpm dev</code> and the app's demo-data fallback, so no PAT, Azure CLI login, or Tauri WebView is required.</p>
+
+<h2 id="commands">Commands</h2>
+<pre><code class="language-sh">pnpm exec playwright install chromium
+pnpm test:e2e
+pnpm test:e2e:ui</code></pre>
+<p>Run the install command once per machine. <code>pnpm test:e2e</code> starts Vite on <code>http://127.0.0.1:1420</code>, opens Chromium, and exercises the main UI workflows.</p>
+
+<h2 id="what-this-covers">What This Covers</h2>
+<ul>
+  <li>Pull Request search.</li>
+  <li>My Reviews grid, filters, vote tabs, draft toggle, and status bar.</li>
+  <li>Work Item search.</li>
+  <li>Commit search.</li>
+  <li>Settings organization display.</li>
+</ul>
+
+<h2 id="notes">Notes</h2>
+<ul>
+  <li>This is a UI automation harness for Agent-driven checks, not a live Azure DevOps integration test.</li>
+  <li>Live integration still requires running the Tauri app with a valid PAT or an <code>az login</code> session.</li>
+</ul>
+</main>
+</body>
+</html>

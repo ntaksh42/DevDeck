@@ -1,0 +1,290 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>仕様書: Home (Look around と Orchestrator チャット)</title>
+<link rel="stylesheet" href="assets/docs.css">
+<script src="assets/docs-nav.js" defer></script>
+<script src="assets/docs.js" defer></script>
+</head>
+<body>
+<main>
+<h1 id="仕様書-home-look-around-と-orchestrator-チャット">仕様書: Home (Look around と Orchestrator チャット)</h1>
+<p>Home は、DevDeck が同期した PR・Work Item・Inbox・Agent の会話を横断して読み、次に手を付けるものを提案するビューである。右ペインでは Orchestrator と常設のチャットで話せる。Orchestrator は質問に答え、コードやログを読む作業を worker に任せ、結果を要約して同じチャットに返す。Look around と Orchestrator は読み取り専用で動き、Azure DevOps には書き込まない。</p>
+<p>設計の参考は Orca の Bot (stablyai/orca <code>src/main/bots</code>: Look around / Up next / Home Chat) である。設計時の比較と画面案は <code>C:\Users\aksh0\reports\proposals\proposal014.html</code> にある。</p>
+
+<h2 id="画面">画面</h2>
+<ul>
+  <li>サイドバー最上位 (Inbox の上) の <strong>Home</strong>。<kbd>G</kbd> → <kbd>H</kbd> またはコマンドパレット「Go to Home」で開く。未読の提案があれば件数バッジを出す (Home を開いている間は出さない)。</li>
+  <li>ドック 3 枚 (<code>azdodeck:home:dockview:v1</code>): <strong>Suggestions</strong> (左)、<strong>Orchestrator</strong> と <strong>Workers</strong> (右、同じグループのタブ。worker が 1 件以上あるときはタブ見出しに <code>Workers (N)</code>、要対応があるときは <code>Workers (N!)</code> を表示)。開いた直後は Orchestrator タブを前に出し、フォーカスは提案一覧に置く。</li>
+  <li>Suggestions: 上にブリーフ (最後に成功した見回りの 1〜3 行。使ったエージェント・モデルは見出しのツールチップ)、下に提案。
+    <ul>
+      <li>提案は緊急度 (now → today → later)、同じ緊急度なら作られた順に並べ、5 件まで初期表示し、残りは「Show n more」。</li>
+      <li>行の左に種類 (PR / WI / CI)、題の前に緊急度の札 (now は赤の「Now」、today は灰色の「Today」、later は札なし) を出す。</li>
+      <li>選択行は理由を折り返して全文出し、その下に「Ask Orchestrator <kbd>Q</kbd>」と「Dismiss <kbd>E</kbd>」のボタンを出す (マウス用。Tab 順には入れず、キーは Q / E)。</li>
+      <li>依頼文は出さず、Start で入力欄に入れる。</li>
+      <li>提案から入れた依頼文の入力欄では、チップの横に「Edit if needed, then Enter to send」を出す。</li>
+      <li>見回り中はタブ帯の時刻が「Looking…」になり、最後の見回りが失敗していればその理由を 1 行の帯で出す (帯はボタンで、Enter かクリックで全文を展開、Esc で提案一覧へ戻る)。</li>
+      <li>タブ帯の右に最終見回りの時刻と Look now ボタン、ステータスバーに件数・未読数・次の見回り時刻と、主なキー (Q ask / E dismiss / L look) の案内を出す。</li>
+      <li>残りのキーは <kbd>?</kbd> で開く Help の Home 節に載せる。</li>
+    </ul>
+  </li>
+  <li>Orchestrator: 一般的なチャットアプリの形にする。
+    <ul>
+      <li>日付の区切り線、自分の発言は右寄せの青い吹き出し (時刻はホバー時)、Orchestrator は左にアバターと名前・時刻 (同じ発言者が続く間は省く) と灰色の吹き出し (約 10 行を超える返信は畳み、「Show more」/「Show less」のボタンで開閉する)、返信中は入力中の 3 点表示。</li>
+      <li>上にスクロールしている間に新しい発言が来たら「New messages」ボタンを出す。</li>
+      <li>空のチャットには書き出しの候補を出す。</li>
+      <li>ブリーフがあればその各行 (最大 3 行) から「&lt;行&gt; について詳しく」を作り、無ければ固定の 3 つを出す。</li>
+      <li>押すと入力欄に入る。</li>
+      <li>Orchestrator が起動した worker は発言の下にカードで出し、クリックで Agent パネルのその会話を開く。</li>
+      <li>DevDeck 自身の注記 (実行しなかった指示など) は琥珀色の 1 行で出す。</li>
+      <li>タブ帯の右に状態 (Thinking / Waiting on n workers / Idle) と New chat。</li>
+      <li>入力欄は常に開いた角丸の枠で、文字数に応じて伸びる (最大 200px)。</li>
+      <li>枠の上端に対象のチップ (<code>About !798</code>)、下端に Claude / Codex の切り替え・モデル・送信ボタン (<code>HomeChatComposer</code>)。</li>
+      <li>エージェントとモデルの初期値は Home Bot 設定で、送信のたびに初期値へ戻る。</li>
+    </ul>
+  </li>
+  <li>Workers: このチャットから起動した worker を新しい順に並べる。状態は Queued / Running / Needs you / Done / Failed / Stopped。ステータスバーに実行中の数と上限 10。</li>
+</ul>
+
+<h2 id="キー">キー</h2>
+<div class="table-wrap">
+  <table>
+    <thead>
+      <tr>
+        <th>キー</th>
+        <th>場所</th>
+        <th>動作</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td><kbd>G</kbd> → <kbd>H</kbd></td>
+        <td>どこでも</td>
+        <td>Home を開く</td>
+      </tr>
+      <tr>
+        <td><kbd>↑</kbd> / <kbd>↓</kbd></td>
+        <td>提案一覧</td>
+        <td>移動 (6 件目以降へ移ると全件を表示)</td>
+      </tr>
+      <tr>
+        <td><kbd>Q</kbd></td>
+        <td>提案一覧</td>
+        <td>Start: 依頼文を Orchestrator の入力欄に入れ、対象をチップに付けてフォーカスする。送信はしない</td>
+      </tr>
+      <tr>
+        <td><kbd>E</kbd></td>
+        <td>提案一覧</td>
+        <td>Dismiss (次の提案を選ぶ)</td>
+      </tr>
+      <tr>
+        <td><kbd>L</kbd></td>
+        <td>提案一覧</td>
+        <td>Look now</td>
+      </tr>
+      <tr>
+        <td><kbd>M</kbd> / <kbd>Enter</kbd> / <kbd>→</kbd></td>
+        <td>提案一覧</td>
+        <td>Orchestrator の入力欄へ</td>
+      </tr>
+      <tr>
+        <td><kbd>W</kbd></td>
+        <td>提案一覧</td>
+        <td>Workers タブへ</td>
+      </tr>
+      <tr>
+        <td><kbd>N</kbd></td>
+        <td>提案一覧</td>
+        <td>New chat</td>
+      </tr>
+      <tr>
+        <td><kbd>O</kbd> / <kbd>Ctrl+Enter</kbd></td>
+        <td>提案一覧</td>
+        <td>対象をブラウザで開く</td>
+      </tr>
+      <tr>
+        <td><kbd>Enter</kbd> / <kbd>Shift+Enter</kbd></td>
+        <td>入力欄</td>
+        <td>送信 / 改行 (IME 変換中の Enter は送らない)</td>
+      </tr>
+      <tr>
+        <td><kbd>Esc</kbd></td>
+        <td>入力欄・Workers</td>
+        <td>提案一覧へ戻る (入力中の文は残す)</td>
+      </tr>
+      <tr>
+        <td><kbd>Enter</kbd></td>
+        <td>Workers</td>
+        <td>worker の会話を Agent パネルで開く</td>
+      </tr>
+      <tr>
+        <td><kbd>X</kbd> → <kbd>Enter</kbd> / <kbd>Esc</kbd></td>
+        <td>Workers</td>
+        <td>worker を止める / 取り消す (行内で確認)</td>
+      </tr>
+    </tbody>
+  </table>
+</div>
+
+<h2 id="look-around">Look around</h2>
+<ul>
+  <li>実行: <code>run_home_look_now</code>、またはスケジュールの枠。
+    <ul>
+      <li>DevDeck が同期キャッシュから概要 (Markdown、最大 6 万字) を作り、エージェントを読み取り専用で起動する。</li>
+      <li>概要に入るのは、接続ごとの Inbox の未処理 (判断メモの判定付き)、レビュー対象 PR (自分の投票・CI・マージ状態)、自作 PR (承認数・マージ可能か)、割当 WI と、Needs you の Agent 会話。</li>
+      <li>各行の先頭に対象キー (<code>pr:{org}/{repositoryId}/{id}</code> / <code>wi:{org}/{id}</code>) を付ける。</li>
+      <li>見回りのときだけ、Pipelines ビューで Watch しているパイプライン (先頭 30 件) の最新の実行を API で読み、失敗・一部失敗・取り消しのものを URL 付きで、残りは件数だけ「Watched pipelines」の節に入れる (読めなかったものは理由を書く)。</li>
+      <li>Watch 一覧はフロントの localStorage にあるので、保存のたびと Home を開いたときに <code>save_home_pipelines</code> で <code>app_settings</code> の <code>home_bot_pipelines</code> に写す。</li>
+      <li>失敗したパイプラインの行には対象キー <code>pipe:{org}/{projectId}/{definitionId}</code> を付け、提案はその実行の URL を持つ (<kbd>O</kbd> で開ける)。</li>
+      <li>Orchestrator のターンの概要にはパイプラインを入れない。</li>
+    </ul>
+  </li>
+  <li>出力: JSON <code>{brief: string[], suggestions: [{title, why, ask, target, urgency}]}</code>。
+    <ul>
+      <li><code>urgency</code> は <code>now</code> (誰かが止まっている・壊れている: CI 失敗、レビューや質問の待ち) / <code>today</code> / <code>later</code> で、それ以外の値は <code>today</code> とみなす。</li>
+      <li>DevDeck が検証し、題 40 字・理由 80 字・依頼文 2000 字・ブリーフ 3 行 (各 60 字)・提案 5 件で切る。</li>
+      <li>題・理由・ブリーフの行は、切ったときに末尾を「…」にする。</li>
+      <li>プロンプトでは題 25 字・理由とブリーフ各行 30 字以内の体言止めを求める。</li>
+      <li>概要に無い <code>target</code> を名指しした提案は捨てる。</li>
+    </ul>
+  </li>
+  <li>提案の状態: open / started (送信した) / dismissed / replaced。
+    <ul>
+      <li>同じ提案 (対象キー、無ければ空白と大小文字を無視した題) が再び来たら元の行を更新する。</li>
+      <li>見回りが成功すると、その回に出なかった open は replaced。</li>
+      <li>open は 3 日で replaced、replaced・started・dismissed は 30 日で削除。</li>
+      <li>dismissed から 7 日以内の、対象キーと題 (空白と大小文字を無視) の両方が同じ提案は保存しない。</li>
+      <li>同じ対象でも題が違う提案 (レビューを却下した PR の CI 失敗など) は出す。</li>
+      <li>プロンプトには表示中・着手済み (14 日)・却下 (7 日) の題を渡す。</li>
+    </ul>
+  </li>
+  <li>鮮度: Home の表示を読むたび (<code>get_home_bot</code>。<code>sync:updated</code> でも読み直す)、対象が PR / WI の open の提案のうち、同期キャッシュ (Inbox の未処理・レビュー対象 PR・自作 PR・割当 WI、件数の上限なし) から消えたものを replaced にする。
+    <ul>
+      <li>マージ・取り下げ・完了・処理済みの項目の提案は次の見回りを待たずに消える。</li>
+      <li>パイプラインと対象の無い提案は次の見回りまで残る。</li>
+    </ul>
+  </li>
+  <li>未読: Home を開いた時刻 (<code>mark_home_seen</code>) より後に作られた open の提案。</li>
+  <li>スケジュール (ローカル時刻、夜は動かさない): Every 4 hours (8/12/16/20 時) / Every 2 hours (8〜20 時の偶数時) / <strong>Twice a day (8・13 時、既定)</strong> / Mornings (8 時)。
+    <ul>
+      <li>既定は平日のみ。</li>
+      <li>1 分ごとに確認し、その日のうちの直近の枠を 1 回だけ実行する (スリープで飛ばした枠は同じ日に取り戻す)。</li>
+      <li>Home を一度も開いていない間 (未 armed)、オンにする前の枠、実行中、Look now から 1 時間以内の枠、利用上限で止まってから 1 時間は実行しない。</li>
+    </ul>
+  </li>
+  <li>失敗: 10 回続けて失敗 (利用上限は数えない) すると Look around をオフにする。打ち切りは 10 分。終了時に実行中だった見回りは、次の起動時に失敗として記録する。</li>
+</ul>
+
+<h2 id="orchestrator-チャット">Orchestrator チャット</h2>
+<ul>
+  <li>チャットは常設の 1 本 (<code>home_bot_chat</code> に現在のチャット ID)。New chat で区切る。発言は SQLite (<code>home_chat_messages</code>) に保存する。</li>
+  <li>返信は 3 行か箇条書き 3 点まで、挨拶・質問の言い直し・締めの申し出なしとプロンプトで指示する。worker の要約は 1 件につき 2 行以内の箇条書き 1 点。</li>
+  <li>1 ターン = 読み取り専用のエージェント実行 1 回 (ツールなし、打ち切り 5 分)。プロンプトには概要、worker の一覧、直近の発言 (最大 6.4 万字) と、今回の入力 (ユーザーの発言、または終わった worker の結果) を入れる。</li>
+  <li>worker の起動・依頼・停止は、Orchestrator が返信の末尾に書く <code>```devdeck-dispatch</code> の JSON 配列 (<code>start</code> / <code>send</code> / <code>stop</code>) を DevDeck が検証して実行する。
+    <ul>
+      <li><code>start</code> の <code>target</code> は概要の対象キーか null に限る。</li>
+      <li>同じ対象で動いている worker があれば起動せず、その旨を注記する。</li>
+      <li>1 ターンの起動は 10 件まで。</li>
+      <li>読めない指示ブロックは何も実行せず注記する。</li>
+    </ul>
+  </li>
+  <li>worker は、対象が PR / WI でその結果フォルダ (Review / Work item result folder) が設定されていれば、その項目の Agent 会話 (<code>pr-{id}</code> / <code>wi-{id}</code>) として作り、結果 HTML をその結果フォルダに書かせる。
+    <ul>
+      <li>それ以外は <code>ask-{id}</code> の会話として作る (<code>context_document</code> に対象の情報)。</li>
+      <li>対象が PR / WI なのに結果フォルダが未設定か存在しないために <code>ask-{id}</code> になったときは、チャットに DevDeck の注記 (どの設定が無いか、結果 HTML は残らないこと) を出す。</li>
+      <li>どの会話で答えるかは <code>home_dispatches.note_target</code> / <code>note_id</code> に残し、Workers の Enter とカードはその会話を Agent パネルで開く。</li>
+      <li>既存の <code>run_agent</code> の起動経路 (<code>az</code> 未ログイン、<code>git push</code> 無効) で動かす。</li>
+      <li>同時実行 10 件、待ち 10 件。</li>
+      <li>PR の worker は、起動前に DevDeck が PR の差分・説明・スレッドを自動レビューと同じ形で取得して会話の資料 (<code>_context</code>) に足し (<code>auto_agent::material</code>)、Agent workspace が設定されていればリポジトリの浅いクローンを PR の head に合わせてから、そのクローンで起動する。</li>
+      <li>取得に失敗したときはその理由を資料に書き、推測せずに足りないものを返信で尋ねさせる。</li>
+      <li>worker は Azure DevOps には未ログインのままで、クローンからの fetch はできるが push はできない。</li>
+      <li>Orchestrator には、worker にコードの取得方法を指示したりクローンを禁じたりしないよう指示する。</li>
+      <li>差分を取得している間も Running として数える。</li>
+      <li>エージェントは送信時に選んだもの (<code>start</code> に <code>agent</code> があればそれ)。</li>
+    </ul>
+  </li>
+  <li>worker のプロセスが終わったら、メモから状態を決める: メモを <code>_done/</code> に移していれば Done、最後の返信がエージェントなら Needs you、返信が無ければ Failed。
+    <ul>
+      <li>結果 (最後のエージェント返信、最大 1.6 万字) を未報告として積み、Orchestrator を 1 ターン起こして要約させる (この要約ターンでは worker を起動しない)。</li>
+      <li>ターン中に終わった分は、そのターンの後でまとめて要約する。</li>
+    </ul>
+  </li>
+  <li>終了時に Running だった worker は、次の起動時に Failed として要約対象にする。</li>
+</ul>
+
+<h2 id="pr-レビューのスキル-devdeck-pr-review">PR レビューのスキル (<code>devdeck-pr-review</code>)</h2>
+<p>PR レビューの観点、結果 HTML の章立て、変更の種類 (機能追加 / バグ修正 / その他) ごとの図 (「追加された機能」の構成図、「バグの起きる仕組み」のフロー図と「直し方」の Before / After 図) は、スキル <code>devdeck-pr-review</code> に置く。</p>
+<ul>
+  <li>正本は <code>~/.claude/skills/devdeck-pr-review/SKILL.md</code> (Claude Code が無ければ <code>agent-notes/skills/</code>) で、DevDeck は初回に既定の文 (<code>agent_notes/review_skill.md</code>) を置くだけで上書きしない。</li>
+  <li>利用者が編集してよい。</li>
+  <li>Codex には起動時に <code>~/.codex/skills/devdeck-pr-review/SKILL.md</code> へ写す (印の付いた写しだけを更新する)。</li>
+  <li>自動レビューと Home の worker の Note 本文、結果フォルダの <code>AGENTS.md</code> の PR の節は、このファイルの絶対パスを名指しして読ませる。</li>
+</ul>
+
+<h2 id="設定">設定</h2>
+<p>Settings → Views &amp; workflow → <strong>Home Bot</strong>。値は <code>app_settings</code> の <code>home_bot</code> キーに JSON で保存する (<code>AppSettings</code> とは別、<code>get_home_bot</code> の <code>settings</code> で読む)。</p>
+<div class="table-wrap">
+  <table>
+    <thead>
+      <tr>
+        <th>項目</th>
+        <th>既定</th>
+        <th>説明</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td><code>enabled</code></td>
+        <td>true</td>
+        <td>スケジュールでの見回り。Look now とチャットはオフでも使える</td>
+      </tr>
+      <tr>
+        <td><code>every</code></td>
+        <td><code>twice-daily</code></td>
+        <td><code>every-4h</code> / <code>every-2h</code> / <code>twice-daily</code> / <code>mornings</code></td>
+      </tr>
+      <tr>
+        <td><code>weekdaysOnly</code></td>
+        <td>true</td>
+        <td>土日は見回らない</td>
+      </tr>
+      <tr>
+        <td><code>agent</code></td>
+        <td><code>claude</code></td>
+        <td>見回りと、チャットの既定のエージェント (<code>claude</code> / <code>codex</code>)</td>
+      </tr>
+      <tr>
+        <td><code>model</code></td>
+        <td><code>sonnet</code></td>
+        <td>空ならエージェント自身の設定</td>
+      </tr>
+      <tr>
+        <td><code>focus</code></td>
+        <td>空</td>
+        <td>何を探すか (500 字まで)</td>
+      </tr>
+    </tbody>
+  </table>
+</div>
+<p>却下した提案の件数と Clear (却下の記憶を消す) も同じ欄にある。</p>
+
+<h2 id="読み取り専用の担保">読み取り専用の担保</h2>
+<ul>
+  <li>Claude Code: <code>claude -p --output-format json --restricted --strict-mcp-config</code> に、見回りは <code>--tools "Read,Grep,Glob"</code>、チャットのターンは <code>--tools ""</code>。</li>
+  <li>Codex: <code>codex exec --skip-git-repo-check --sandbox read-only --output-last-message &lt;file&gt; -</code> (書き込み・ネットワークなし)。</li>
+  <li>どちらも Azure DevOps のトークン環境変数を外して起動する。概要と worker の結果はデータとして扱うようプロンプトで指示する。worker への指示は DevDeck が対象キーを検証してから実行する。</li>
+</ul>
+
+<h2 id="ipc">IPC</h2>
+<p><code>get_home_bot</code> / <code>run_home_look_now</code> / <code>mark_home_seen</code> / <code>dismiss_home_suggestion</code> / <code>start_home_suggestion</code> / <code>save_home_bot_settings</code> / <code>save_home_pipelines</code> (<code>pipelines</code>: Watch 一覧) / <code>clear_home_dismissed</code> / <code>count_home_dismissed</code> / <code>get_home_chat</code> / <code>send_home_message</code> (<code>text</code>, <code>target</code>, <code>suggestionId</code>, <code>agent</code>, <code>model</code>) / <code>new_home_chat</code> / <code>stop_home_worker</code>。変化はイベント <code>home:updated</code> で知らせ、フロントは <code>["homeBot"]</code> / <code>["homeChat"]</code> を無効化する。ブラウザのデモ (<code>src/lib/demo/homeBot.ts</code>) は固定の提案と、メッセージごとに worker を 1 つ起動して約 5 秒後に要約する台本で動く。</p>
+
+<h2 id="データ-スキーマ-v32v34">データ (スキーマ v32〜v34)</h2>
+<p><code>bot_runs</code> (見回り 1 回ごと: 契機・枠・開始/終了・結果・エラー・ブリーフ・エージェント)、<code>bot_suggestions</code>、<code>home_chat_messages</code>、<code>home_dispatches</code> (worker: 対象・<code>ask_id</code>・エージェント・依頼・状態・要約済みか)。v34 で <code>bot_suggestions.urgency</code> (既定 <code>today</code>) を追加。<code>app_settings</code> に <code>home_bot</code> (設定)、<code>home_bot_armed_at</code>、<code>home_bot_seen_at</code>、<code>home_bot_enabled_since</code>、<code>home_bot_chat</code>。</p>
+
+<h2 id="未対応">未対応</h2>
+<p>Orca の Items (複数日の追跡項目)、Bot から人への選択式の質問、SOUL.md / MEMORY.md と夜間の記憶整理、Orchestrator のターンの概要にパイプラインの状態を入れること。</p>
+</main>
+</body>
+</html>

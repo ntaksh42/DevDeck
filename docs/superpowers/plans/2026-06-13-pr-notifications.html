@@ -1,0 +1,907 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PR通知 実装計画 (Pull Request Notifications)</title>
+<link rel="stylesheet" href="../../assets/docs.css">
+<script src="../../assets/docs-nav.js" defer></script>
+<script src="../../assets/docs.js" defer></script>
+</head>
+<body>
+<main>
+<h1 id="pr通知-実装計画-pull-request-notifications">PR通知 実装計画 (Pull Request Notifications)</h1>
+<blockquote>
+  <p><strong>For agentic workers:</strong> REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (<code>- [ ]</code>) syntax for tracking.</p>
+</blockquote>
+<p><strong>Goal:</strong> 新規レビュー依頼・投票リセット・コメント返信/メンションの3イベントでデスクトップ通知を出す。</p>
+<p><strong>Architecture:</strong> 既存の作業項目通知パターン（同期前後スナップショットの差分 + イベント発火 + フロントで通知）を踏襲。前2トリガーはレビューPRキャッシュの差分（追加APIゼロ）、コメントは最大50件のレビューPRに対し <code>list_pull_request_threads</code> を取得して検知。再通知防止に新テーブル <code>pr_comment_seen</code>（スキーマ v11）。新Tauriコマンドは不要（バックエンド発イベント + 既存設定コマンドの拡張）。</p>
+<p><strong>Tech Stack:</strong> Rust (Tauri, rusqlite, tokio), TypeScript/React (Zod, TanStack Query), azdo-client (reqwest)。</p>
+<p>参照スペック: <a href="../specs/2026-06-13-pr-notifications-design.html"><code>docs/superpowers/specs/2026-06-13-pr-notifications-design.html</code></a></p>
+
+<h2 id="ファイル構成変更マップ">ファイル構成（変更マップ）</h2>
+<div class="table-wrap">
+  <table>
+    <thead>
+      <tr>
+        <th>層</th>
+        <th>ファイル</th>
+        <th>変更</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td>DB</td>
+        <td><code>src-tauri/src/db.rs</code></td>
+        <td><code>AppSettings</code> 3項目、<code>get/update_app_settings</code>、migrate v11、<code>pr_comment_seen</code> の get/set</td>
+      </tr>
+      <tr>
+        <td>設定</td>
+        <td><code>src-tauri/src/settings.rs</code></td>
+        <td><code>UpdateAppSettingsInput</code> + <code>normalize_app_settings</code> 3項目</td>
+      </tr>
+      <tr>
+        <td>同期</td>
+        <td><code>src-tauri/src/sync.rs</code></td>
+        <td>PR通知の型、<code>pr_review_notification_items</code>（純）、オーケストレーション、emit</td>
+      </tr>
+      <tr>
+        <td>PR</td>
+        <td><code>src-tauri/src/prs.rs</code></td>
+        <td><code>pr_comment_notification_items</code>（純）、<code>collect_pr_comment_notifications</code></td>
+      </tr>
+      <tr>
+        <td>境界</td>
+        <td><code>src/lib/azdoCommands.ts</code></td>
+        <td><code>appSettingsSchema</code> 3項目</td>
+      </tr>
+      <tr>
+        <td>境界</td>
+        <td><code>src/lib/azdoDemo.ts</code></td>
+        <td>デモ設定に3項目</td>
+      </tr>
+      <tr>
+        <td>通知</td>
+        <td><code>src/lib/desktopNotifications.ts</code></td>
+        <td>PR通知型 + <code>showPullRequestNotificationEvent</code></td>
+      </tr>
+      <tr>
+        <td>画面</td>
+        <td><code>src/App.tsx</code></td>
+        <td><code>notifications:pull-requests</code> リスナ</td>
+      </tr>
+      <tr>
+        <td>画面</td>
+        <td><code>src/features/settings/OrganizationSettings.tsx</code></td>
+        <td>PR用トグル3つ</td>
+      </tr>
+    </tbody>
+  </table>
+</div>
+<p>定数: <code>PR_COMMENT_SCAN_LIMIT = 50</code>。</p>
+
+<h2 id="task-1-appsettings-に-pr通知3項目を追加db層">Task 1: AppSettings に PR通知3項目を追加（DB層）</h2>
+<p><strong>Files:</strong></p>
+<ul>
+  <li>
+    <p>Modify: <code>src-tauri/src/db.rs</code>（<code>AppSettings</code> 構造体, <code>Default</code>, <code>get_app_settings</code>, <code>update_app_settings</code>, 既存テスト）</p>
+  </li>
+  <li>
+    <p><input disabled="" type="checkbox"> <strong>Step 1: <code>AppSettings</code> に3フィールド追加</strong></p>
+  </li>
+</ul>
+<p><code>pub struct AppSettings { ... }</code> の末尾に追加:</p>
+<pre><code class="language-rust">    pub notify_pr_review_requests: bool,
+    pub notify_pr_vote_resets: bool,
+    pub notify_pr_comment_replies: bool,</code></pre>
+<p><code>impl Default for AppSettings</code> の末尾に追加（既定 true）:</p>
+<pre><code class="language-rust">            notify_pr_review_requests: true,
+            notify_pr_vote_resets: true,
+            notify_pr_comment_replies: true,</code></pre>
+<ul>
+  <li><input disabled="" type="checkbox"> <strong>Step 2: <code>get_app_settings</code> / <code>update_app_settings</code> に読み書きを追加</strong></li>
+</ul>
+<p><code>get_app_settings</code> の構築に追加:</p>
+<pre><code class="language-rust">        notify_pr_review_requests: get_bool_setting(conn, "notify_pr_review_requests", true)?,
+        notify_pr_vote_resets: get_bool_setting(conn, "notify_pr_vote_resets", true)?,
+        notify_pr_comment_replies: get_bool_setting(conn, "notify_pr_comment_replies", true)?,</code></pre>
+<p><code>update_app_settings</code> に追加:</p>
+<pre><code class="language-rust">    set_bool_setting(conn, "notify_pr_review_requests", settings.notify_pr_review_requests)?;
+    set_bool_setting(conn, "notify_pr_vote_resets", settings.notify_pr_vote_resets)?;
+    set_bool_setting(conn, "notify_pr_comment_replies", settings.notify_pr_comment_replies)?;</code></pre>
+<ul>
+  <li><input disabled="" type="checkbox"> <strong>Step 3: ビルド確認（既存テストがコンパイルできるか）</strong></li>
+</ul>
+<p>Run: <code>cargo test --package azdodeck --lib db:: 2&gt;&amp;1 | tail -20</code>（cargo が無ければ先頭で <code>$env:PATH += ";$env:USERPROFILE\.cargo\bin"</code>） Expected: 既存 <code>app_settings_can_be_saved_and_cleared</code> 等がPASS（新フィールドは Default 経由で通る）。失敗時は <code>AppSettings { .. }</code> を構築している箇所に新フィールドを補う。</p>
+<ul>
+  <li><input disabled="" type="checkbox"> <strong>Step 4: Commit</strong></li>
+</ul>
+<pre><code class="language-bash">git add src-tauri/src/db.rs
+git commit -m "feat(db): add PR notification settings fields"</code></pre>
+
+<h2 id="task-2-設定コマンド入力に3項目を反映settingsrs">Task 2: 設定コマンド入力に3項目を反映（settings.rs）</h2>
+<p><strong>Files:</strong></p>
+<ul>
+  <li>
+    <p>Modify: <code>src-tauri/src/settings.rs</code>（<code>UpdateAppSettingsInput</code>, <code>normalize_app_settings</code>）</p>
+  </li>
+  <li>
+    <p><input disabled="" type="checkbox"> <strong>Step 1: <code>UpdateAppSettingsInput</code> に3項目追加</strong></p>
+  </li>
+</ul>
+<pre><code class="language-rust">    pub notify_pr_review_requests: Option&lt;bool&gt;,
+    pub notify_pr_vote_resets: Option&lt;bool&gt;,
+    pub notify_pr_comment_replies: Option&lt;bool&gt;,</code></pre>
+<ul>
+  <li><input disabled="" type="checkbox"> <strong>Step 2: <code>normalize_app_settings</code> に3項目（既定 true）追加</strong></li>
+</ul>
+<pre><code class="language-rust">        notify_pr_review_requests: input.notify_pr_review_requests.unwrap_or(true),
+        notify_pr_vote_resets: input.notify_pr_vote_resets.unwrap_or(true),
+        notify_pr_comment_replies: input.notify_pr_comment_replies.unwrap_or(true),</code></pre>
+<ul>
+  <li><input disabled="" type="checkbox"> <strong>Step 3: ビルド確認</strong></li>
+</ul>
+<p>Run: <code>cargo build --package azdodeck 2&gt;&amp;1 | tail -20</code> Expected: 成功。</p>
+<ul>
+  <li><input disabled="" type="checkbox"> <strong>Step 4: Commit</strong></li>
+</ul>
+<pre><code class="language-bash">git add src-tauri/src/settings.rs
+git commit -m "feat(settings): accept PR notification toggles in update input"</code></pre>
+
+<h2 id="task-3-pr_comment_seen-テーブルと-getsetmigrate-v11">Task 3: pr_comment_seen テーブルと get/set（migrate v11）</h2>
+<p><strong>Files:</strong></p>
+<ul>
+  <li>
+    <p>Modify: <code>src-tauri/src/db.rs</code>（<code>SCHEMA_VERSION</code>, <code>migrate</code>, 新 get/set 関数, テスト）</p>
+  </li>
+  <li>
+    <p><input disabled="" type="checkbox"> <strong>Step 1: 失敗するテストを書く</strong></p>
+  </li>
+</ul>
+<p><code>db.rs</code> の <code>#[cfg(test)] mod tests</code> 内に追加:</p>
+<pre><code class="language-rust">    #[test]
+    fn pr_comment_seen_roundtrips() {
+        let conn = Connection::open_in_memory().unwrap();
+        migrate(&amp;conn).unwrap();
+        assert_eq!(get_pr_comment_seen(&amp;conn, "org", "repo", 42).unwrap(), None);
+        set_pr_comment_seen(&amp;conn, "org", "repo", 42, 100).unwrap();
+        assert_eq!(get_pr_comment_seen(&amp;conn, "org", "repo", 42).unwrap(), Some(100));
+        set_pr_comment_seen(&amp;conn, "org", "repo", 42, 150).unwrap();
+        assert_eq!(get_pr_comment_seen(&amp;conn, "org", "repo", 42).unwrap(), Some(150));
+    }</code></pre>
+<ul>
+  <li><input disabled="" type="checkbox"> <strong>Step 2: テストが失敗（未定義）することを確認</strong></li>
+</ul>
+<p>Run: <code>cargo test --package azdodeck --lib pr_comment_seen_roundtrips 2&gt;&amp;1 | tail -20</code> Expected: コンパイルエラー（<code>get_pr_comment_seen</code> 未定義）。</p>
+<ul>
+  <li><input disabled="" type="checkbox"> <strong>Step 3: migrate v11 と get/set を実装</strong></li>
+</ul>
+<p><code>const SCHEMA_VERSION: i64 = 10;</code> を <code>11</code> に変更。 <code>migrate</code> の v10 ブロックの後ろ（<code>PRAGMA user_version = 10;</code> の <code>if</code> の後）に追加:</p>
+<pre><code class="language-rust">    if current &lt; 11 {
+        conn.execute_batch(
+            r#"
+            CREATE TABLE IF NOT EXISTS pr_comment_seen(
+                organization_id TEXT NOT NULL REFERENCES organizations(id) ON DELETE CASCADE,
+                repository_id TEXT NOT NULL,
+                pull_request_id INTEGER NOT NULL,
+                last_seen_comment_id INTEGER NOT NULL,
+                updated_at TEXT NOT NULL,
+                PRIMARY KEY (organization_id, repository_id, pull_request_id)
+            );
+            PRAGMA user_version = 11;
+            "#,
+        )?;
+    }</code></pre>
+<p>モジュールの関数群（<code>get_setting</code> 付近）に追加:</p>
+<pre><code class="language-rust">fn get_pr_comment_seen(
+    conn: &amp;Connection,
+    org_id: &amp;str,
+    repository_id: &amp;str,
+    pull_request_id: i64,
+) -&gt; Result&lt;Option&lt;i64&gt;&gt; {
+    Ok(conn
+        .query_row(
+            "SELECT last_seen_comment_id FROM pr_comment_seen \
+             WHERE organization_id = ?1 AND repository_id = ?2 AND pull_request_id = ?3",
+            params![org_id, repository_id, pull_request_id],
+            |row| row.get(0),
+        )
+        .optional()?)
+}
+
+fn set_pr_comment_seen(
+    conn: &amp;Connection,
+    org_id: &amp;str,
+    repository_id: &amp;str,
+    pull_request_id: i64,
+    last_seen_comment_id: i64,
+) -&gt; Result&lt;()&gt; {
+    conn.execute(
+        r#"
+        INSERT INTO pr_comment_seen(organization_id, repository_id, pull_request_id, last_seen_comment_id, updated_at)
+        VALUES (?1, ?2, ?3, ?4, ?5)
+        ON CONFLICT(organization_id, repository_id, pull_request_id)
+        DO UPDATE SET last_seen_comment_id = excluded.last_seen_comment_id, updated_at = excluded.updated_at
+        "#,
+        params![org_id, repository_id, pull_request_id, last_seen_comment_id, Utc::now().to_rfc3339()],
+    )?;
+    Ok(())
+}</code></pre>
+<ul>
+  <li><input disabled="" type="checkbox"> <strong>Step 4: <code>AppDatabase</code> の公開メソッドを追加</strong></li>
+</ul>
+<p><code>impl AppDatabase</code>（<code>get_app_settings</code> 付近）に追加:</p>
+<pre><code class="language-rust">    pub fn get_pr_comment_seen(&amp;self, org_id: &amp;str, repository_id: &amp;str, pull_request_id: i64) -&gt; Result&lt;Option&lt;i64&gt;&gt; {
+        let conn = self.connect()?;
+        get_pr_comment_seen(&amp;conn, org_id, repository_id, pull_request_id)
+    }
+
+    pub fn set_pr_comment_seen(&amp;self, org_id: &amp;str, repository_id: &amp;str, pull_request_id: i64, last_seen_comment_id: i64) -&gt; Result&lt;()&gt; {
+        let conn = self.connect()?;
+        set_pr_comment_seen(&amp;conn, org_id, repository_id, pull_request_id, last_seen_comment_id)
+    }</code></pre>
+<p>（接続取得メソッド名 <code>connect()</code> は db.rs 内の既存私的メソッドに合わせる。実装時に既存の <code>get_app_settings</code> 公開メソッドの書き方を踏襲する。）</p>
+<ul>
+  <li><input disabled="" type="checkbox"> <strong>Step 5: テストと migrate 冪等性テストがPASSすることを確認</strong></li>
+</ul>
+<p>Run: <code>cargo test --package azdodeck --lib pr_comment_seen_roundtrips 2&gt;&amp;1 | tail -20</code> Run: <code>cargo test --package azdodeck --lib migrate 2&gt;&amp;1 | tail -20</code> Expected: いずれもPASS（<code>migrate_is_repeatable</code> は <code>SCHEMA_VERSION</code> 参照のため自動追従）。</p>
+<ul>
+  <li><input disabled="" type="checkbox"> <strong>Step 6: Commit</strong></li>
+</ul>
+<pre><code class="language-bash">git add src-tauri/src/db.rs
+git commit -m "feat(db): add pr_comment_seen table and accessors (schema v11)"</code></pre>
+
+<h2 id="task-4-pr通知の型と差分純関数syncrs">Task 4: PR通知の型と差分純関数（sync.rs）</h2>
+<p><strong>Files:</strong></p>
+<ul>
+  <li>
+    <p>Modify: <code>src-tauri/src/sync.rs</code>（型、<code>pr_review_notification_items</code>、テスト）</p>
+  </li>
+  <li>
+    <p><input disabled="" type="checkbox"> <strong>Step 1: 失敗するテストを書く</strong></p>
+  </li>
+</ul>
+<p><code>sync.rs</code> のテストモジュールに追加（<code>CachedReviewPr</code> ヘルパ込み）:</p>
+<pre><code class="language-rust">    fn review_pr(pr_id: i64, my_vote: i32) -&gt; CachedReviewPr {
+        CachedReviewPr {
+            org_id: "o".into(), project_id: "p".into(), project_name: "Proj".into(),
+            repository_id: "r".into(), repository_name: "Repo".into(),
+            pull_request_id: pr_id, title: format!("PR {pr_id}"),
+            created_by: None, creation_date: "2026-06-01T00:00:00Z".into(),
+            target_ref_name: "main".into(), web_url: Some("https://x/pr".into()),
+            my_vote, my_vote_label: String::new(), my_is_required: true,
+            is_draft: false, merge_status: None,
+        }
+    }
+
+    fn pr_settings(review: bool, reset: bool) -&gt; AppSettings {
+        AppSettings { desktop_notifications_enabled: true,
+            notify_pr_review_requests: review, notify_pr_vote_resets: reset,
+            ..AppSettings::default() }
+    }
+
+    #[test]
+    fn pr_review_items_flags_new_review_and_vote_reset() {
+        let prev = vec![review_pr(1, 10), review_pr(2, 0)];
+        let curr = vec![review_pr(1, 0), review_pr(2, 0), review_pr(3, 0)];
+        let items = pr_review_notification_items(&amp;prev, &amp;curr, &amp;pr_settings(true, true));
+        // PR1: 10 -&gt; 0 = voteReset, PR3: new review request
+        assert!(items.iter().any(|i| i.pull_request_id == 1 &amp;&amp; i.kind == PrNotificationKind::VoteReset));
+        assert!(items.iter().any(|i| i.pull_request_id == 3 &amp;&amp; i.kind == PrNotificationKind::ReviewRequested));
+        assert_eq!(items.len(), 2);
+    }
+
+    #[test]
+    fn pr_review_items_suppressed_on_first_snapshot() {
+        let curr = vec![review_pr(1, 0), review_pr(2, 0)];
+        let items = pr_review_notification_items(&amp;[], &amp;curr, &amp;pr_settings(true, true));
+        assert!(items.is_empty());
+    }
+
+    #[test]
+    fn pr_review_items_respect_toggles() {
+        let prev = vec![review_pr(1, 10)];
+        let curr = vec![review_pr(1, 0), review_pr(2, 0)];
+        let items = pr_review_notification_items(&amp;prev, &amp;curr, &amp;pr_settings(false, false));
+        assert!(items.is_empty());
+    }</code></pre>
+<ul>
+  <li><input disabled="" type="checkbox"> <strong>Step 2: テストが失敗（未定義）することを確認</strong></li>
+</ul>
+<p>Run: <code>cargo test --package azdodeck --lib pr_review_items 2&gt;&amp;1 | tail -20</code> Expected: コンパイルエラー（型・関数未定義）。</p>
+<ul>
+  <li><input disabled="" type="checkbox"> <strong>Step 3: 型と純関数を実装</strong></li>
+</ul>
+<p><code>sync.rs</code> に追加（<code>use crate::db::CachedReviewPr;</code> を追記）:</p>
+<pre><code class="language-rust">#[derive(Debug, Clone, Serialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct PullRequestNotificationEvent {
+    pub organization_id: String,
+    pub organization_name: String,
+    pub items: Vec&lt;PrNotificationItem&gt;,
+}
+
+#[derive(Debug, Clone, Serialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct PrNotificationItem {
+    pub kind: PrNotificationKind,
+    pub pull_request_id: i64,
+    pub title: String,
+    pub repository_name: String,
+    pub project_name: String,
+    pub web_url: Option&lt;String&gt;,
+    pub comment_author: Option&lt;String&gt;,
+    pub snippet: Option&lt;String&gt;,
+}
+
+#[derive(Debug, Clone, Copy, Serialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub enum PrNotificationKind { ReviewRequested, VoteReset, CommentReply }
+
+fn pr_review_item(pr: &amp;CachedReviewPr, kind: PrNotificationKind) -&gt; PrNotificationItem {
+    PrNotificationItem {
+        kind,
+        pull_request_id: pr.pull_request_id,
+        title: pr.title.clone(),
+        repository_name: pr.repository_name.clone(),
+        project_name: pr.project_name.clone(),
+        web_url: pr.web_url.clone(),
+        comment_author: None,
+        snippet: None,
+    }
+}
+
+pub fn pr_review_notification_items(
+    previous: &amp;[CachedReviewPr],
+    current: &amp;[CachedReviewPr],
+    settings: &amp;AppSettings,
+) -&gt; Vec&lt;PrNotificationItem&gt; {
+    use std::collections::HashMap;
+    let prev_by_id: HashMap&lt;i64, &amp;CachedReviewPr&gt; =
+        previous.iter().map(|pr| (pr.pull_request_id, pr)).collect();
+    let first_snapshot = previous.is_empty();
+    let mut items = Vec::new();
+    for pr in current {
+        match prev_by_id.get(&amp;pr.pull_request_id) {
+            None =&gt; {
+                // 初回スナップショットでは既存PRを「新規」と誤検知しないよう抑止
+                if settings.notify_pr_review_requests &amp;&amp; !first_snapshot {
+                    items.push(pr_review_item(pr, PrNotificationKind::ReviewRequested));
+                }
+            }
+            Some(prev) =&gt; {
+                if settings.notify_pr_vote_resets &amp;&amp; prev.my_vote != 0 &amp;&amp; pr.my_vote == 0 {
+                    items.push(pr_review_item(pr, PrNotificationKind::VoteReset));
+                }
+            }
+        }
+    }
+    items
+}</code></pre>
+<ul>
+  <li><input disabled="" type="checkbox"> <strong>Step 4: テストPASS確認</strong></li>
+</ul>
+<p>Run: <code>cargo test --package azdodeck --lib pr_review_items 2&gt;&amp;1 | tail -20</code> Expected: PASS。</p>
+<ul>
+  <li><input disabled="" type="checkbox"> <strong>Step 5: Commit</strong></li>
+</ul>
+<pre><code class="language-bash">git add src-tauri/src/sync.rs
+git commit -m "feat(sync): PR notification types and review/vote-reset diffing"</code></pre>
+
+<h2 id="task-5-コメント検知の純関数prsrs">Task 5: コメント検知の純関数（prs.rs）</h2>
+<p><strong>Files:</strong></p>
+<ul>
+  <li>Modify: <code>src-tauri/src/prs.rs</code>（<code>pr_comment_notification_items</code>, <code>mentions_user</code>, テスト）</li>
+</ul>
+<p>検知仕様: 作者が自分以外・system でない・<code>comment.id &gt; last_seen</code> で、かつ（そのスレッドに自分のコメントがある=返信） または （本文が自分へのメンションを含む）。返り値は通知用の生データ（pr単位で sync 側が <code>PrNotificationItem</code> に変換、または prs 側で変換）。ここでは prs 側で <code>PrNotificationItem</code>（kind=CommentReply）に変換して返す。</p>
+<ul>
+  <li><input disabled="" type="checkbox"> <strong>Step 1: 失敗するテストを書く</strong></li>
+</ul>
+<p><code>prs.rs</code> のテストモジュールに追加（azdo-client の <code>GitThread</code>/<code>GitThreadComment</code> を使う。<code>use azdo_client::pr_review::{GitThread, GitThreadComment};</code> と <code>use azdo_client::git::IdentityRef;</code> を test 内で）:</p>
+<pre><code class="language-rust">    fn comment(id: i64, author_id: &amp;str, content: &amp;str) -&gt; GitThreadComment {
+        GitThreadComment {
+            id, parent_comment_id: None, content: Some(content.into()),
+            comment_type: Some("text".into()),
+            author: Some(IdentityRef { id: Some(author_id.into()), display_name: Some(author_id.into()), unique_name: None }),
+            published_date: None, is_deleted: false,
+        }
+    }
+    fn thread(id: i64, comments: Vec&lt;GitThreadComment&gt;) -&gt; GitThread {
+        GitThread { id, status: Some("active".into()), is_deleted: false, comments: Some(comments), thread_context: None }
+    }
+
+    #[test]
+    fn comment_items_detects_reply_to_my_thread() {
+        let threads = vec![thread(1, vec![comment(10, "me", "q"), comment(11, "other", "a")])];
+        let items = pr_comment_notification_items(&amp;threads, Some("me"), None, /*cap*/ None);
+        // 初回(last_seen=None &amp; seen未記録扱い)はバックフィル抑止のため空、max=11
+        assert!(items.0.is_empty());
+        assert_eq!(items.1, Some(11));
+    }
+
+    #[test]
+    fn comment_items_detects_after_seen() {
+        let threads = vec![thread(1, vec![comment(10, "me", "q"), comment(12, "other", "a")])];
+        let (items, max) = pr_comment_notification_items(&amp;threads, Some("me"), Some(11), None);
+        assert_eq!(items.len(), 1);
+        assert_eq!(items[0].pull_request_id, 0); // pr_id は呼び出し側で埋める or テストは author で確認
+        assert_eq!(max, Some(12));
+    }
+
+    #[test]
+    fn comment_items_detects_mention_without_my_thread() {
+        let threads = vec![thread(1, vec![comment(20, "other", "hello @&lt;me-guid&gt; please")])];
+        let (items, _max) = pr_comment_notification_items(&amp;threads, Some("me-guid"), Some(0), None);
+        assert_eq!(items.len(), 1);
+    }
+
+    #[test]
+    fn comment_items_ignores_my_own_and_seen() {
+        let threads = vec![thread(1, vec![comment(30, "me", "@&lt;me&gt; note"), comment(31, "other", "unrelated")])];
+        // 自分のコメントは無視。otherはメンション無し&amp;自分のスレッドだが last_seen=31 で除外
+        let (items, _max) = pr_comment_notification_items(&amp;threads, Some("me"), Some(31), None);
+        assert!(items.is_empty());
+    }</code></pre>
+<blockquote>
+  <p>注: <code>PrNotificationItem</code> の <code>pull_request_id</code> 等PRメタは <code>collect_pr_comment_notifications</code> 側で埋める。純関数の返す <code>PrNotificationItem</code> では PRメタ未設定（0/空）にしておき、呼び出し側で上書きする方がテストが単純。実装時に「純関数は <code>CommentHit { comment_id, author, snippet }</code> を返し、変換は呼び出し側」という形に整理してもよい（その場合テストの assert を <code>CommentHit</code> に合わせる）。<strong>実装時にどちらかへ統一すること。</strong></p>
+</blockquote>
+<ul>
+  <li><input disabled="" type="checkbox"> <strong>Step 2: テストが失敗することを確認</strong></li>
+</ul>
+<p>Run: <code>cargo test --package azdodeck --lib comment_items 2&gt;&amp;1 | tail -20</code> Expected: コンパイルエラー。</p>
+<ul>
+  <li><input disabled="" type="checkbox"> <strong>Step 3: 純関数を実装</strong></li>
+</ul>
+<pre><code class="language-rust">use azdo_client::pr_review::GitThread;
+
+pub(crate) struct CommentHit {
+    pub comment_id: i64,
+    pub author: Option&lt;String&gt;,
+    pub snippet: Option&lt;String&gt;,
+}
+
+fn mentions_user(content: &amp;str, me: &amp;str) -&gt; bool {
+    // ADO はメンションを @&lt;GUID&gt; 形式で保持する。大小無視で GUID 出現を見る。
+    let needle = me.to_ascii_lowercase();
+    content.to_ascii_lowercase().contains(&amp;needle)
+}
+
+/// 返り値: (新規ヒット, 観測した最大コメントid)。last_seen=None は「初回観測」で抑止のみ。
+pub(crate) fn pr_comment_notification_items(
+    threads: &amp;[GitThread],
+    me: Option&lt;&amp;str&gt;,
+    last_seen: Option&lt;i64&gt;,
+    _cap: Option&lt;usize&gt;,
+) -&gt; (Vec&lt;CommentHit&gt;, Option&lt;i64&gt;) {
+    let me = match me { Some(m) =&gt; m, None =&gt; return (Vec::new(), None) };
+    let mut max_id: Option&lt;i64&gt; = None;
+    let mut hits = Vec::new();
+    let backfill = last_seen.is_none(); // seen未記録 = 初回 → 抑止
+    let threshold = last_seen.unwrap_or(0);
+    for thread in threads {
+        if thread.is_deleted { continue; }
+        let comments = match &amp;thread.comments { Some(c) =&gt; c, None =&gt; continue };
+        let i_am_in_thread = comments.iter().any(|c| {
+            c.author.as_ref().and_then(|a| a.id.as_deref()) == Some(me)
+        });
+        for c in comments {
+            if c.is_deleted { continue; }
+            max_id = Some(max_id.map_or(c.id, |m| m.max(c.id)));
+            if backfill { continue; }
+            if c.id &lt;= threshold { continue; }
+            let author_id = c.author.as_ref().and_then(|a| a.id.as_deref());
+            if author_id == Some(me) { continue; }                 // 自分のコメント除外
+            if c.comment_type.as_deref() == Some("system") { continue; } // システム除外
+            let content = c.content.as_deref().unwrap_or("");
+            let is_mention = mentions_user(content, me);
+            if i_am_in_thread || is_mention {
+                hits.push(CommentHit {
+                    comment_id: c.id,
+                    author: c.author.as_ref().and_then(|a| a.display_name.clone()),
+                    snippet: Some(truncate_snippet(content, 90)),
+                });
+            }
+        }
+    }
+    (hits, max_id)
+}
+
+fn truncate_snippet(value: &amp;str, max: usize) -&gt; String {
+    let t = value.trim();
+    if t.chars().count() &lt;= max { return t.to_string(); }
+    let mut s: String = t.chars().take(max.saturating_sub(1)).collect();
+    s.push('…');
+    s
+}</code></pre>
+<blockquote>
+  <p>テストは <code>CommentHit</code> ベースに統一する（Step 1 の注記どおり）。Step 1 の <code>items[0].pull_request_id</code> を使うアサーションは <code>items[0].author</code> 等に置き換えること。</p>
+</blockquote>
+<ul>
+  <li><input disabled="" type="checkbox"> <strong>Step 4: テストPASS確認</strong></li>
+</ul>
+<p>Run: <code>cargo test --package azdodeck --lib comment_items 2&gt;&amp;1 | tail -20</code> Expected: PASS。</p>
+<ul>
+  <li><input disabled="" type="checkbox"> <strong>Step 5: Commit</strong></li>
+</ul>
+<pre><code class="language-bash">git add src-tauri/src/prs.rs
+git commit -m "feat(prs): pure PR comment reply/mention detection"</code></pre>
+
+<h2 id="task-6-スレッド取得とseen更新collect_pr_comment_notifications">Task 6: スレッド取得とseen更新（collect_pr_comment_notifications）</h2>
+<p><strong>Files:</strong></p>
+<ul>
+  <li>Modify: <code>src-tauri/src/prs.rs</code>（<code>collect_pr_comment_notifications</code>）</li>
+</ul>
+<p>純関数ではないため単体テストは省略（純粋部分は Task 5 で網羅）。</p>
+<ul>
+  <li><input disabled="" type="checkbox"> <strong>Step 1: 関数を実装</strong></li>
+</ul>
+<pre><code class="language-rust">use crate::db::{AppDatabase, Organization};
+use azdo_client::AdoClient;
+use crate::sync::{PrNotificationItem, PrNotificationKind};
+
+pub(crate) const PR_COMMENT_SCAN_LIMIT: usize = 50;
+
+pub(crate) async fn collect_pr_comment_notifications(
+    db: &amp;AppDatabase,
+    client: &amp;AdoClient,
+    org: &amp;Organization,
+) -&gt; Vec&lt;PrNotificationItem&gt; {
+    let reviews = match db.list_review_pull_requests(&amp;org.id) {
+        Ok(r) =&gt; r,
+        Err(e) =&gt; { tracing::warn!(org = %org.name, error = ?e, "pr-notify: list reviews failed"); return Vec::new(); }
+    };
+    let me = org.authenticated_user_id.clone();
+    let mut items = Vec::new();
+    for pr in reviews.into_iter().take(PR_COMMENT_SCAN_LIMIT) {
+        let threads = match client
+            .list_pull_request_threads(&amp;pr.project_id, &amp;pr.repository_id, pr.pull_request_id)
+            .await
+        {
+            Ok(t) =&gt; t,
+            Err(e) =&gt; { tracing::warn!(org = %org.name, pr = pr.pull_request_id, error = ?e, "pr-notify: threads failed"); continue; }
+        };
+        let last_seen = db
+            .get_pr_comment_seen(&amp;org.id, &amp;pr.repository_id, pr.pull_request_id)
+            .unwrap_or(None);
+        let (hits, max_id) = pr_comment_notification_items(&amp;threads, me.as_deref(), last_seen, None);
+        for hit in hits {
+            items.push(PrNotificationItem {
+                kind: PrNotificationKind::CommentReply,
+                pull_request_id: pr.pull_request_id,
+                title: pr.title.clone(),
+                repository_name: pr.repository_name.clone(),
+                project_name: pr.project_name.clone(),
+                web_url: pr.web_url.clone(),
+                comment_author: hit.author,
+                snippet: hit.snippet,
+            });
+        }
+        if let Some(max_id) = max_id {
+            if let Err(e) = db.set_pr_comment_seen(&amp;org.id, &amp;pr.repository_id, pr.pull_request_id, max_id) {
+                tracing::warn!(org = %org.name, pr = pr.pull_request_id, error = ?e, "pr-notify: set seen failed");
+            }
+        }
+    }
+    items
+}</code></pre>
+<ul>
+  <li><input disabled="" type="checkbox"> <strong>Step 2: ビルド確認</strong></li>
+</ul>
+<p>Run: <code>cargo build --package azdodeck 2&gt;&amp;1 | tail -20</code> Expected: 成功（型・可視性の不整合があれば修正）。</p>
+<ul>
+  <li><input disabled="" type="checkbox"> <strong>Step 3: Commit</strong></li>
+</ul>
+<pre><code class="language-bash">git add src-tauri/src/prs.rs
+git commit -m "feat(prs): fetch threads and collect PR comment notifications"</code></pre>
+
+<h2 id="task-7-同期ループへ組み込み-emitsyncrs">Task 7: 同期ループへ組み込み + emit（sync.rs）</h2>
+<p><strong>Files:</strong></p>
+<ul>
+  <li>
+    <p>Modify: <code>src-tauri/src/sync.rs</code>（<code>sync_once</code> の PR同期ブロック周辺）</p>
+  </li>
+  <li>
+    <p><input disabled="" type="checkbox"> <strong>Step 1: gating と前スナップショットを追加</strong></p>
+  </li>
+</ul>
+<p><code>should_collect_work_item_notifications</code> の定義付近に追加:</p>
+<pre><code class="language-rust">        let should_collect_pr_notifications = settings.desktop_notifications_enabled
+            &amp;&amp; (settings.notify_pr_review_requests
+                || settings.notify_pr_vote_resets
+                || settings.notify_pr_comment_replies);</code></pre>
+<ul>
+  <li><input disabled="" type="checkbox"> <strong>Step 2: PR同期ブロックを差し替え</strong></li>
+</ul>
+<p>現在の MyReviews 同期ブロック（<code>sync_prs_for_org</code> 呼び出し）を次に置換:</p>
+<pre><code class="language-rust">            if matches!(scope, SyncScope::All | SyncScope::Hot | SyncScope::MyReviews) {
+                let previous_reviews = if should_collect_pr_notifications {
+                    self.db.list_review_pull_requests(&amp;org.id).unwrap_or_default()
+                } else { Vec::new() };
+
+                if let Err(e) = sync_prs_for_org(&amp;self.db, &amp;client, &amp;org).await {
+                    tracing::error!(org = %org.name, error = ?e, "sync: PR sync failed");
+                } else {
+                    emit_sync_updated(handle, &amp;org.id, vec![SyncScope::MyReviews]);
+                    if should_collect_pr_notifications {
+                        let current_reviews = self.db.list_review_pull_requests(&amp;org.id).unwrap_or_default();
+                        let mut items = pr_review_notification_items(&amp;previous_reviews, &amp;current_reviews, &amp;settings);
+                        if settings.notify_pr_comment_replies {
+                            items.extend(
+                                crate::prs::collect_pr_comment_notifications(&amp;self.db, &amp;client, &amp;org).await,
+                            );
+                        }
+                        if !items.is_empty() {
+                            let event = PullRequestNotificationEvent {
+                                organization_id: org.id.clone(),
+                                organization_name: org.name.clone(),
+                                items,
+                            };
+                            if let Err(e) = handle.emit("notifications:pull-requests", event) {
+                                tracing::warn!(org = %org.name, error = ?e, "sync: failed to emit PR notification event");
+                            }
+                        }
+                    }
+                }
+            }</code></pre>
+<ul>
+  <li><input disabled="" type="checkbox"> <strong>Step 3: ビルド + 全Rustテスト</strong></li>
+</ul>
+<p>Run: <code>cargo test --workspace 2&gt;&amp;1 | tail -30</code> Expected: 全PASS。</p>
+<ul>
+  <li><input disabled="" type="checkbox"> <strong>Step 4: clippy</strong></li>
+</ul>
+<p>Run: <code>cargo clippy --workspace --all-targets -- -D warnings 2&gt;&amp;1 | tail -30</code> Expected: 警告なし。<code>pub</code> 可視性は必要範囲のみ（<code>collect_pr_comment_notifications</code> は <code>pub(crate)</code>）。</p>
+<ul>
+  <li><input disabled="" type="checkbox"> <strong>Step 5: Commit</strong></li>
+</ul>
+<pre><code class="language-bash">git add src-tauri/src/sync.rs
+git commit -m "feat(sync): emit notifications:pull-requests after MyReviews sync"</code></pre>
+
+<h2 id="task-8-フロント境界の設定スキーマとデモazdocommandsts-azdodemots">Task 8: フロント境界の設定スキーマとデモ（azdoCommands.ts / azdoDemo.ts）</h2>
+<p><strong>Files:</strong></p>
+<ul>
+  <li>
+    <p>Modify: <code>src/lib/azdoCommands.ts</code>（<code>appSettingsSchema</code>）</p>
+  </li>
+  <li>
+    <p>Modify: <code>src/lib/azdoDemo.ts</code>（<code>get_app_settings</code> 相当のデモ）</p>
+  </li>
+  <li>
+    <p><input disabled="" type="checkbox"> <strong>Step 1: Zod スキーマに3項目追加</strong></p>
+  </li>
+</ul>
+<p><code>appSettingsSchema</code> に追記:</p>
+<pre><code class="language-ts">  notifyPrReviewRequests: z.boolean().default(true),
+  notifyPrVoteResets: z.boolean().default(true),
+  notifyPrCommentReplies: z.boolean().default(true),</code></pre>
+<ul>
+  <li><input disabled="" type="checkbox"> <strong>Step 2: デモ設定に3項目追加</strong></li>
+</ul>
+<p><code>azdoDemo.ts</code> の <code>get_app_settings</code> が返すオブジェクトに追記（既存の <code>notifyWorkItemStateChanges</code> 付近）:</p>
+<pre><code class="language-ts">      notifyPrReviewRequests: true,
+      notifyPrVoteResets: true,
+      notifyPrCommentReplies: true,</code></pre>
+<p>（実装時に既存のデモ設定オブジェクトのキー命名・場所に合わせる。）</p>
+<ul>
+  <li><input disabled="" type="checkbox"> <strong>Step 3: 型チェック</strong></li>
+</ul>
+<p>Run: <code>pnpm tsc --noEmit 2&gt;&amp;1 | tail -20</code> Expected: エラーなし。</p>
+<ul>
+  <li><input disabled="" type="checkbox"> <strong>Step 4: Commit</strong></li>
+</ul>
+<pre><code class="language-bash">git add src/lib/azdoCommands.ts src/lib/azdoDemo.ts
+git commit -m "feat(frontend): add PR notification settings to schema and demo"</code></pre>
+
+<h2 id="task-9-デスクトップ通知表示desktopnotificationsts">Task 9: デスクトップ通知表示（desktopNotifications.ts）</h2>
+<p><strong>Files:</strong></p>
+<ul>
+  <li>
+    <p>Modify: <code>src/lib/desktopNotifications.ts</code></p>
+  </li>
+  <li>
+    <p><input disabled="" type="checkbox"> <strong>Step 1: PR通知の型を追加</strong></p>
+  </li>
+</ul>
+<pre><code class="language-ts">export type PullRequestNotificationEvent = {
+  organizationId: string;
+  organizationName: string;
+  items: PullRequestNotificationItem[];
+};
+
+type PullRequestNotificationItem = {
+  kind: "reviewRequested" | "voteReset" | "commentReply";
+  pullRequestId: number;
+  title: string;
+  repositoryName: string;
+  projectName: string;
+  webUrl: string | null;
+  commentAuthor: string | null;
+  snippet: string | null;
+};</code></pre>
+<ul>
+  <li><input disabled="" type="checkbox"> <strong>Step 2: 表示関数を実装</strong></li>
+</ul>
+<pre><code class="language-ts">export async function showPullRequestNotificationEvent(
+  event: PullRequestNotificationEvent,
+  settings: AppSettings,
+): Promise&lt;DesktopNotificationResult&gt; {
+  if (!settings.desktopNotificationsEnabled || event.items.length === 0) {
+    return "skipped";
+  }
+  const contentPreview = settings.notificationContentPreviewEnabled;
+  const items = event.items.slice(0, 20);
+  if (items.length &gt; 3) {
+    return sendDesktopNotification(`${items.length} pull request updates`, {
+      body: contentPreview
+        ? `${event.organizationName}: ${items
+            .slice(0, 3)
+            .map((i) =&gt; `!${i.pullRequestId} ${i.title}`)
+            .join(", ")}`
+        : "Open AzDoDeck to review the latest pull request updates.",
+    });
+  }
+  let result: DesktopNotificationResult = "denied";
+  for (const item of items) {
+    result = await sendDesktopNotification(prNotificationTitle(item), {
+      body: contentPreview ? prNotificationBody(event.organizationName, item) : "Open AzDoDeck to review this pull request update.",
+      onClick: item.webUrl ? () =&gt; { void openExternalUrl(item.webUrl!); } : undefined,
+    });
+  }
+  return result;
+}
+
+function prNotificationTitle(item: PullRequestNotificationItem): string {
+  switch (item.kind) {
+    case "reviewRequested": return `Review requested: !${item.pullRequestId}`;
+    case "voteReset": return `Vote reset: !${item.pullRequestId}`;
+    case "commentReply": return `New reply: !${item.pullRequestId}`;
+  }
+}
+
+function prNotificationBody(orgName: string, item: PullRequestNotificationItem): string {
+  const title = truncate(item.title, 90);
+  if (item.kind === "commentReply") {
+    const who = item.commentAuthor ?? "Someone";
+    const snippet = item.snippet ? `\n${truncate(item.snippet, 90)}` : "";
+    return `${who} on "${title}"${snippet}\n${item.repositoryName} / ${orgName}`;
+  }
+  return `${title}\n${item.repositoryName} / ${orgName}`;
+}</code></pre>
+<p>（<code>truncate</code> は既存のものを再利用。<code>prNotificationTitle</code> の網羅 switch は既存 lint 設定に合わせ default 不要。）</p>
+<ul>
+  <li><input disabled="" type="checkbox"> <strong>Step 3: 型チェック</strong></li>
+</ul>
+<p>Run: <code>pnpm tsc --noEmit 2&gt;&amp;1 | tail -20</code> Expected: エラーなし。</p>
+<ul>
+  <li><input disabled="" type="checkbox"> <strong>Step 4: Commit</strong></li>
+</ul>
+<pre><code class="language-bash">git add src/lib/desktopNotifications.ts
+git commit -m "feat(frontend): render PR desktop notifications"</code></pre>
+
+<h2 id="task-10-イベント購読apptsx">Task 10: イベント購読（App.tsx）</h2>
+<p><strong>Files:</strong></p>
+<ul>
+  <li>
+    <p>Modify: <code>src/App.tsx</code>（import と listener useEffect）</p>
+  </li>
+  <li>
+    <p><input disabled="" type="checkbox"> <strong>Step 1: import を追加</strong></p>
+  </li>
+</ul>
+<p><code>desktopNotifications</code> からの import に <code>showPullRequestNotificationEvent</code> と型 <code>PullRequestNotificationEvent</code> を追加。</p>
+<ul>
+  <li><input disabled="" type="checkbox"> <strong>Step 2: listener を追加</strong></li>
+</ul>
+<p>既存の <code>notifications:work-items</code> の useEffect の直後に複製して追加:</p>
+<pre><code class="language-tsx">  useEffect(() =&gt; {
+    if (!isTauriRuntime()) return;
+    let cleanup: (() =&gt; void) | undefined;
+    listen&lt;PullRequestNotificationEvent&gt;("notifications:pull-requests", (event) =&gt; {
+      const settings = appSettingsRef.current;
+      if (!settings) return;
+      void showPullRequestNotificationEvent(event.payload, settings);
+    })
+      .then((unlisten) =&gt; { cleanup = unlisten; })
+      .catch((e) =&gt; console.error("notifications:pull-requests listen failed", e));
+    return () =&gt; cleanup?.();
+  }, []);</code></pre>
+<ul>
+  <li><input disabled="" type="checkbox"> <strong>Step 3: 型チェック</strong></li>
+</ul>
+<p>Run: <code>pnpm tsc --noEmit 2&gt;&amp;1 | tail -20</code> Expected: エラーなし。</p>
+<ul>
+  <li><input disabled="" type="checkbox"> <strong>Step 4: Commit</strong></li>
+</ul>
+<pre><code class="language-bash">git add src/App.tsx
+git commit -m "feat(frontend): subscribe to PR notification events"</code></pre>
+
+<h2 id="task-11-設定uiのトグルorganizationsettingstsx">Task 11: 設定UIのトグル（OrganizationSettings.tsx）</h2>
+<p><strong>Files:</strong></p>
+<ul>
+  <li>
+    <p>Modify: <code>src/features/settings/OrganizationSettings.tsx</code>（<code>DesktopNotificationSettings</code>）</p>
+  </li>
+  <li>
+    <p><input disabled="" type="checkbox"> <strong>Step 1: state を追加</strong></p>
+  </li>
+</ul>
+<p><code>DesktopNotificationSettings</code> 内に追加（既存 state 群の付近）:</p>
+<pre><code class="language-tsx">  const [prReviewRequests, setPrReviewRequests] = useState(true);
+  const [prVoteResets, setPrVoteResets] = useState(true);
+  const [prCommentReplies, setPrCommentReplies] = useState(true);</code></pre>
+<p>設定読込 useEffect に追加:</p>
+<pre><code class="language-tsx">    setPrReviewRequests(settings?.notifyPrReviewRequests ?? true);
+    setPrVoteResets(settings?.notifyPrVoteResets ?? true);
+    setPrCommentReplies(settings?.notifyPrCommentReplies ?? true);</code></pre>
+<ul>
+  <li><input disabled="" type="checkbox"> <strong>Step 2: 保存ペイロードに追加</strong></li>
+</ul>
+<p><code>onSubmit</code> の <code>mutate(settingsInput(... { ... }))</code> に追加:</p>
+<pre><code class="language-tsx">        notifyPrReviewRequests: prReviewRequests,
+        notifyPrVoteResets: prVoteResets,
+        notifyPrCommentReplies: prCommentReplies,</code></pre>
+<ul>
+  <li><input disabled="" type="checkbox"> <strong>Step 3: UI（Pull requests サブ区画）を追加</strong></li>
+</ul>
+<p>作業項目用チェック群（<code>md:grid-cols-3</code> の div）の後に追加:</p>
+<pre><code class="language-tsx">        &lt;div className="border-t border-border pt-3"&gt;
+          &lt;p className="mb-2 text-sm font-medium"&gt;Pull requests&lt;/p&gt;
+          &lt;div className="grid gap-2 md:grid-cols-3"&gt;
+            &lt;label className="flex items-center gap-2 text-sm"&gt;
+              &lt;input type="checkbox" checked={prReviewRequests}
+                onChange={(e) =&gt; setPrReviewRequests(e.target.checked)}
+                className="h-4 w-4 rounded border-input" /&gt;
+              New review requests
+            &lt;/label&gt;
+            &lt;label className="flex items-center gap-2 text-sm"&gt;
+              &lt;input type="checkbox" checked={prVoteResets}
+                onChange={(e) =&gt; setPrVoteResets(e.target.checked)}
+                className="h-4 w-4 rounded border-input" /&gt;
+              Vote resets
+            &lt;/label&gt;
+            &lt;label className="flex items-center gap-2 text-sm"&gt;
+              &lt;input type="checkbox" checked={prCommentReplies}
+                onChange={(e) =&gt; setPrCommentReplies(e.target.checked)}
+                className="h-4 w-4 rounded border-input" /&gt;
+              Comment replies &amp; mentions
+            &lt;/label&gt;
+          &lt;/div&gt;
+        &lt;/div&gt;</code></pre>
+<p>説明文（<code>Notify when assigned work items or states change after sync.</code>）も「…and on review requests, vote resets, and replies.」へ更新する。</p>
+<ul>
+  <li><input disabled="" type="checkbox"> <strong>Step 4: 型チェック + フロントテスト</strong></li>
+</ul>
+<p>Run: <code>pnpm tsc --noEmit 2&gt;&amp;1 | tail -20</code> Run: <code>pnpm test -- --run 2&gt;&amp;1 | tail -30</code> Expected: いずれも成功。</p>
+<ul>
+  <li><input disabled="" type="checkbox"> <strong>Step 5: Commit</strong></li>
+</ul>
+<pre><code class="language-bash">git add src/features/settings/OrganizationSettings.tsx
+git commit -m "feat(settings-ui): add PR notification toggles"</code></pre>
+
+<h2 id="task-12-最終検証">Task 12: 最終検証</h2>
+<ul>
+  <li><input disabled="" type="checkbox"> <strong>Step 1: フロント型 + テスト</strong></li>
+</ul>
+<p>Run: <code>pnpm tsc --noEmit &amp;&amp; pnpm test -- --run 2&gt;&amp;1 | tail -30</code> Expected: 成功。</p>
+<ul>
+  <li><input disabled="" type="checkbox"> <strong>Step 2: Rust テスト + clippy</strong></li>
+</ul>
+<p>Run: <code>cargo test --workspace 2&gt;&amp;1 | tail -30</code> Run: <code>cargo clippy --workspace --all-targets -- -D warnings 2&gt;&amp;1 | tail -30</code> Expected: 成功・警告なし。</p>
+<ul>
+  <li><input disabled="" type="checkbox"> <strong>Step 3: （任意）デモUIで設定トグルが表示されることを確認</strong></li>
+</ul>
+<p><code>pnpm dev</code> で Settings を開き、Desktop notifications に「Pull requests」3トグルが出ること。</p>
+
+<h2 id="self-review-メモ計画作成者による確認">Self-Review メモ（計画作成者による確認）</h2>
+<ul>
+  <li>スペック §2 の3トリガー → Task 4（review/vote）・Task 5,6（comment）で網羅。</li>
+  <li>§3 初回抑止 → Task 4（previous空）・Task 5（last_seen=None）で実装。</li>
+  <li>§5 v11/pr_comment_seen → Task 3。 §6 設定3項目 → Task 1,2,8,11。</li>
+  <li>§7 型/関数分離 → Task 4（sync 純関数）・Task 5,6（prs）。</li>
+  <li>§8 フロント4点 → Task 8,9,10,11。 §11 テスト → Task 3,4,5,12。</li>
+  <li>メンション厳密形式は <code>mentions_user</code>（GUID 部分一致）で近似。Task 5 実装時に既存メンション符号化を確認し、必要なら <code>@&lt;{guid}&gt;</code> 厳密一致へ寄せる（<strong>実装時の確認事項</strong>）。</li>
+  <li>型整合: <code>PrNotificationItem</code> / <code>PrNotificationKind</code> は sync.rs で定義し prs.rs から参照。<code>CommentHit</code> は prs.rs 内部。<code>CachedReviewPr</code> は db.rs 既存。</li>
+</ul>
+</main>
+</body>
+</html>

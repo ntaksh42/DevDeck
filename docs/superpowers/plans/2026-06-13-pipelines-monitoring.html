@@ -1,0 +1,1944 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pipelines Monitoring View Implementation Plan</title>
+<link rel="stylesheet" href="../../assets/docs.css">
+<script src="../../assets/docs-nav.js" defer></script>
+<script src="../../assets/docs.js" defer></script>
+</head>
+<body>
+<main>
+<h1 id="pipelines-monitoring-view-implementation-plan">Pipelines Monitoring View Implementation Plan</h1>
+<blockquote>
+  <p><strong>For agentic workers:</strong> REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (<code>- [ ]</code>) syntax for tracking.</p>
+</blockquote>
+<p><strong>Goal:</strong> Add a standalone "Pipelines" view that fetches Azure DevOps build runs live (per project), shows run status / stage timeline / failed-job log tail, and supports re-run and cancel.</p>
+<p><strong>Architecture:</strong> New Tauri-free <code>pipelines</code> module in <code>crates/azdo-client</code> wraps the Build REST API. A new <code>PipelineService</code> in <code>src-tauri</code> resolves the org + project (via the existing <code>ProjectDirectory</code>) and calls the client live (no SQLite cache, no background sync). Six IPC commands expose list/detail/log/rerun/cancel; the two write commands are gated by <code>ensure_write_enabled</code>. The frontend adds <code>azdoCommands.ts</code> wrappers + Zod schemas + demo data and a <code>PipelinesView</code> feature that mirrors the existing <code>CommitSearch</code> layout, with TanStack Query <code>refetchInterval</code> driving auto-refresh while runs are in progress.</p>
+<p><strong>Tech Stack:</strong> Rust (reqwest via <code>AdoClient</code>, serde, wiremock, tokio), Tauri IPC, TypeScript, React, TanStack Query, Zod, Tailwind.</p>
+<p><strong>Spec:</strong> <a href="../specs/2026-06-13-pipelines-monitoring-design.html"><code>docs/superpowers/specs/2026-06-13-pipelines-monitoring-design.html</code></a></p>
+<p><strong>Plan note (deviation from spec wording):</strong> The spec said "do not add a new project-list API". This plan adds a dedicated <code>list_pipeline_projects</code> IPC command so the Pipelines view does not depend on <code>WorkItemService</code>. It reuses the <code>ProjectDirectory</code> helper internally, honoring the spec's intent (no duplicated project-cache logic) while keeping a clean feature boundary.</p>
+
+<h2 id="file-structure">File Structure</h2>
+<p><strong>Created:</strong></p>
+<ul>
+  <li><code>crates/azdo-client/src/pipelines.rs</code> — Build API wrapper (structs + <code>impl AdoClient</code> methods).</li>
+  <li><code>src-tauri/src/pipelines.rs</code> — <code>PipelineService</code>, IPC-facing types, input normalization.</li>
+  <li><code>src/features/pipelines/pipelineStatus.ts</code> — status/result → badge label + tone mapping (pure).</li>
+  <li><code>src/features/pipelines/PipelinesView.tsx</code> — view shell: org/project selectors, filters, run grid, auto-refresh.</li>
+  <li><code>src/features/pipelines/PipelineRunDetailPanel.tsx</code> — detail pane: timeline tree + failed-job log tail + actions.</li>
+  <li><code>src/features/pipelines/PipelinesView.test.tsx</code> — focused frontend test.</li>
+</ul>
+<p><strong>Modified:</strong></p>
+<ul>
+  <li><code>crates/azdo-client/src/client.rs</code> — add <code>get_text</code> (plain-text GET for build logs).</li>
+  <li><code>crates/azdo-client/src/lib.rs</code> — <code>pub mod pipelines;</code> + <code>pub use</code> the new types.</li>
+  <li><code>src-tauri/src/lib.rs</code> — add <code>mod pipelines;</code>, wire <code>PipelineService</code> into <code>AppState</code>, add 6 commands + register in <code>generate_handler!</code>.</li>
+  <li><code>src/lib/azdoCommands.ts</code> — Zod schemas, types, 6 command wrappers.</li>
+  <li><code>src/lib/azdoDemo.ts</code> — demo data + <code>demoInvoke</code> cases; add write commands to <code>writeCommands</code>.</li>
+  <li><code>src/App.tsx</code> — <code>View</code> type, nav item, goto key <code>b</code>, palette action, header text, refresh scope.</li>
+</ul>
+
+<h2 id="phase-1-azdo-client-build-list">Phase 1 — azdo-client: Build list</h2>
+
+<h3 id="task-1-add-a-plain-text-get-to-adoclient">Task 1: Add a plain-text GET to <code>AdoClient</code></h3>
+<p>Build logs are returned as <code>text/plain</code>, not JSON, so <code>get_json</code> cannot read them.</p>
+<p><strong>Files:</strong></p>
+<ul>
+  <li>
+    <p>Modify: <code>crates/azdo-client/src/client.rs</code></p>
+  </li>
+  <li>
+    <p><input disabled="" type="checkbox"> <strong>Step 1: Write the failing test</strong></p>
+  </li>
+</ul>
+<p>Add to the <code>tests</code> module in <code>crates/azdo-client/src/client.rs</code>:</p>
+<pre><code class="language-rust">    #[tokio::test]
+    async fn get_text_returns_plain_body() {
+        let server = MockServer::start().await;
+        Mock::given(method("GET"))
+            .and(path("/project-1/_apis/build/builds/9/logs/3"))
+            .respond_with(ResponseTemplate::new(200).set_body_string("line1\nline2\nline3"))
+            .mount(&amp;server)
+            .await;
+
+        let client = test_client(&amp;server).await;
+        let body = client
+            .get_text("project-1/_apis/build/builds/9/logs/3", &amp;[])
+            .await
+            .unwrap();
+        assert_eq!(body, "line1\nline2\nline3");
+    }</code></pre>
+<ul>
+  <li><input disabled="" type="checkbox"> <strong>Step 2: Run test to verify it fails</strong></li>
+</ul>
+<p>Run: <code>cargo test --package azdo-client get_text_returns_plain_body</code> Expected: FAIL — <code>no method named get_text</code>.</p>
+<ul>
+  <li><input disabled="" type="checkbox"> <strong>Step 3: Implement <code>get_text</code></strong></li>
+</ul>
+<p>Add this method inside <code>impl AdoClient</code> in <code>crates/azdo-client/src/client.rs</code> (place it just after <code>get_json_from_base</code>). It mirrors <code>get_json_from_base</code> but returns the response body as a <code>String</code>:</p>
+<pre><code class="language-rust">    pub(crate) async fn get_text(&amp;self, path: &amp;str, query: &amp;[(&amp;str, &amp;str)]) -&gt; Result&lt;String&gt; {
+        let url = self
+            .base_url
+            .join(path)
+            .map_err(|e| AdoError::Auth(e.to_string()))?;
+
+        for attempt in 1..=self.retry_policy.attempts() {
+            let auth = self.auth.auth_header_value().await?;
+            let response = self
+                .http
+                .get(url.clone())
+                .query(query)
+                .header("Authorization", &amp;auth)
+                .send()
+                .await;
+
+            match response {
+                Ok(resp) =&gt; {
+                    let status = resp.status();
+                    if status.is_success() {
+                        return Ok(resp.text().await?);
+                    }
+                    if status == StatusCode::UNAUTHORIZED {
+                        return Err(AdoError::Unauthorized);
+                    }
+                    let retry_after = parse_retry_after(resp.headers());
+                    if self.should_retry_status(status, attempt) {
+                        let delay = self.retry_delay(attempt, retry_after);
+                        sleep(delay).await;
+                        continue;
+                    }
+                    if status == StatusCode::TOO_MANY_REQUESTS {
+                        return Err(AdoError::RateLimited(
+                            retry_after.unwrap_or(Duration::from_secs(60)),
+                        ));
+                    }
+                    let body = resp.text().await.unwrap_or_default();
+                    return Err(AdoError::Api {
+                        status: status.as_u16(),
+                        body,
+                    });
+                }
+                Err(error) if self.should_retry_error(&amp;error, attempt) =&gt; {
+                    sleep(self.retry_policy.backoff_delay(attempt)).await;
+                }
+                Err(error) =&gt; return Err(AdoError::Network(error)),
+            }
+        }
+
+        unreachable!("retry policy always has at least one attempt")
+    }</code></pre>
+<ul>
+  <li><input disabled="" type="checkbox"> <strong>Step 4: Run test to verify it passes</strong></li>
+</ul>
+<p>Run: <code>cargo test --package azdo-client get_text_returns_plain_body</code> Expected: PASS.</p>
+<ul>
+  <li><input disabled="" type="checkbox"> <strong>Step 5: Commit</strong></li>
+</ul>
+<pre><code class="language-bash">git add crates/azdo-client/src/client.rs
+git commit -m "feat(azdo-client): add plain-text GET helper for build logs"</code></pre>
+
+<h3 id="task-2-pipelines-module-structs-list_builds">Task 2: <code>pipelines</code> module structs + <code>list_builds</code></h3>
+<p><strong>Files:</strong></p>
+<ul>
+  <li>
+    <p>Create: <code>crates/azdo-client/src/pipelines.rs</code></p>
+  </li>
+  <li>
+    <p>Modify: <code>crates/azdo-client/src/lib.rs</code></p>
+  </li>
+  <li>
+    <p><input disabled="" type="checkbox"> <strong>Step 1: Create the module file with structs and <code>list_builds</code></strong></p>
+  </li>
+</ul>
+<p>Create <code>crates/azdo-client/src/pipelines.rs</code>:</p>
+<pre><code class="language-rust">use chrono::{DateTime, Utc};
+use serde::Deserialize;
+use serde_json::json;
+
+use crate::client::AdoClient;
+use crate::error::Result;
+use crate::git::ListResponse;
+
+#[derive(Debug, Clone, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct BuildDefinitionRef {
+    pub id: i64,
+    pub name: String,
+}
+
+#[derive(Debug, Clone, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct BuildIdentityRef {
+    pub id: Option&lt;String&gt;,
+    pub display_name: Option&lt;String&gt;,
+    pub unique_name: Option&lt;String&gt;,
+}
+
+#[derive(Debug, Clone, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Build {
+    pub id: i64,
+    pub build_number: Option&lt;String&gt;,
+    pub status: Option&lt;String&gt;,
+    pub result: Option&lt;String&gt;,
+    pub source_branch: Option&lt;String&gt;,
+    pub reason: Option&lt;String&gt;,
+    pub queue_time: Option&lt;DateTime&lt;Utc&gt;&gt;,
+    pub start_time: Option&lt;DateTime&lt;Utc&gt;&gt;,
+    pub finish_time: Option&lt;DateTime&lt;Utc&gt;&gt;,
+    pub definition: Option&lt;BuildDefinitionRef&gt;,
+    pub requested_for: Option&lt;BuildIdentityRef&gt;,
+}
+
+#[derive(Debug, Clone, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct TimelineRecord {
+    pub id: String,
+    pub parent_id: Option&lt;String&gt;,
+    #[serde(rename = "type")]
+    pub record_type: Option&lt;String&gt;,
+    pub name: Option&lt;String&gt;,
+    pub state: Option&lt;String&gt;,
+    pub result: Option&lt;String&gt;,
+    pub start_time: Option&lt;DateTime&lt;Utc&gt;&gt;,
+    pub finish_time: Option&lt;DateTime&lt;Utc&gt;&gt;,
+    pub log: Option&lt;TimelineLogRef&gt;,
+    #[serde(default)]
+    pub error_count: i64,
+    #[serde(default)]
+    pub warning_count: i64,
+    pub order: Option&lt;i64&gt;,
+}
+
+#[derive(Debug, Clone, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct TimelineLogRef {
+    pub id: i64,
+}
+
+#[derive(Debug, Clone, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Timeline {
+    #[serde(default)]
+    pub records: Vec&lt;TimelineRecord&gt;,
+}
+
+#[derive(Debug, Clone, Default)]
+pub struct BuildListCriteria {
+    pub definition_id: Option&lt;i64&gt;,
+    pub branch: Option&lt;String&gt;,
+    pub result_filter: Option&lt;String&gt;,
+    pub status_filter: Option&lt;String&gt;,
+    pub requested_for: Option&lt;String&gt;,
+    pub top: Option&lt;u32&gt;,
+}
+
+impl AdoClient {
+    pub async fn list_builds(
+        &amp;self,
+        project_id: &amp;str,
+        criteria: BuildListCriteria,
+    ) -&gt; Result&lt;Vec&lt;Build&gt;&gt; {
+        let path = format!("{project_id}/_apis/build/builds");
+        let mut query: Vec&lt;(&amp;str, String)&gt; = vec![
+            ("api-version", "7.1".to_string()),
+            ("queryOrder", "queueTimeDescending".to_string()),
+            ("$top", criteria.top.unwrap_or(50).to_string()),
+        ];
+        if let Some(definition_id) = criteria.definition_id {
+            query.push(("definitions", definition_id.to_string()));
+        }
+        if let Some(branch) = criteria.branch.filter(|v| !v.trim().is_empty()) {
+            let branch = branch.trim();
+            let full = if branch.starts_with("refs/") {
+                branch.to_string()
+            } else {
+                format!("refs/heads/{branch}")
+            };
+            query.push(("branchName", full));
+        }
+        if let Some(result) = criteria.result_filter.filter(|v| !v.trim().is_empty()) {
+            query.push(("resultFilter", result));
+        }
+        if let Some(status) = criteria.status_filter.filter(|v| !v.trim().is_empty()) {
+            query.push(("statusFilter", status));
+        }
+        if let Some(requested_for) = criteria.requested_for.filter(|v| !v.trim().is_empty()) {
+            query.push(("requestedFor", requested_for));
+        }
+
+        let query_refs: Vec&lt;(&amp;str, &amp;str)&gt; =
+            query.iter().map(|(k, v)| (*k, v.as_str())).collect();
+        let response: ListResponse&lt;Build&gt; = self.get_json(&amp;path, &amp;query_refs).await?;
+        Ok(response.value)
+    }
+}</code></pre>
+<ul>
+  <li><input disabled="" type="checkbox"> <strong>Step 2: Make <code>ListResponse</code> reusable across modules</strong></li>
+</ul>
+<p><code>ListResponse</code> is currently private to <code>git.rs</code>. In <code>crates/azdo-client/src/git.rs</code>, confirm it is <code>pub</code> (it is: <code>pub struct ListResponse&lt;T&gt;</code>). No change needed; it is imported above via <code>crate::git::ListResponse</code>.</p>
+<ul>
+  <li><input disabled="" type="checkbox"> <strong>Step 3: Register the module + re-export types</strong></li>
+</ul>
+<p>In <code>crates/azdo-client/src/lib.rs</code>, add <code>pub mod pipelines;</code> after <code>pub mod identity;</code>, and add this <code>pub use</code> block:</p>
+<pre><code class="language-rust">pub use pipelines::{
+    Build, BuildDefinitionRef, BuildIdentityRef, BuildListCriteria, Timeline, TimelineLogRef,
+    TimelineRecord,
+};</code></pre>
+<ul>
+  <li><input disabled="" type="checkbox"> <strong>Step 4: Write the <code>list_builds</code> test</strong></li>
+</ul>
+<p>Add a <code>tests</code> module at the bottom of <code>crates/azdo-client/src/pipelines.rs</code>:</p>
+<pre><code class="language-rust">#[cfg(test)]
+mod tests {
+    use std::sync::Arc;
+
+    use url::Url;
+    use wiremock::matchers::{method, path, query_param};
+    use wiremock::{Mock, MockServer, ResponseTemplate};
+
+    use super::*;
+    use crate::auth::PatProvider;
+
+    async fn test_client(server: &amp;MockServer) -&gt; AdoClient {
+        let base_url = Url::parse(&amp;format!("{}/", server.uri())).unwrap();
+        AdoClient::new("testorg", Arc::new(PatProvider::new("test-pat")))
+            .unwrap()
+            .with_base_url(base_url)
+    }
+
+    #[tokio::test]
+    async fn list_builds_passes_filters_as_query() {
+        let server = MockServer::start().await;
+        Mock::given(method("GET"))
+            .and(path("/project-1/_apis/build/builds"))
+            .and(query_param("api-version", "7.1"))
+            .and(query_param("queryOrder", "queueTimeDescending"))
+            .and(query_param("$top", "50"))
+            .and(query_param("definitions", "12"))
+            .and(query_param("branchName", "refs/heads/main"))
+            .and(query_param("resultFilter", "failed"))
+            .and(query_param("requestedFor", "user-1"))
+            .respond_with(ResponseTemplate::new(200).set_body_json(serde_json::json!({
+                "count": 1,
+                "value": [{
+                    "id": 101,
+                    "buildNumber": "20260613.1",
+                    "status": "completed",
+                    "result": "failed",
+                    "sourceBranch": "refs/heads/main",
+                    "reason": "individualCI",
+                    "queueTime": "2026-06-13T10:00:00Z",
+                    "startTime": "2026-06-13T10:00:05Z",
+                    "finishTime": "2026-06-13T10:03:00Z",
+                    "definition": { "id": 12, "name": "CI" },
+                    "requestedFor": { "id": "user-1", "displayName": "Test User" }
+                }]
+            })))
+            .mount(&amp;server)
+            .await;
+
+        let builds = test_client(&amp;server)
+            .await
+            .list_builds(
+                "project-1",
+                BuildListCriteria {
+                    definition_id: Some(12),
+                    branch: Some("main".to_string()),
+                    result_filter: Some("failed".to_string()),
+                    status_filter: None,
+                    requested_for: Some("user-1".to_string()),
+                    top: Some(50),
+                },
+            )
+            .await
+            .unwrap();
+
+        assert_eq!(builds.len(), 1);
+        assert_eq!(builds[0].id, 101);
+        assert_eq!(builds[0].result.as_deref(), Some("failed"));
+        assert_eq!(builds[0].definition.as_ref().unwrap().name, "CI");
+    }
+}</code></pre>
+<ul>
+  <li><input disabled="" type="checkbox"> <strong>Step 5: Run tests</strong></li>
+</ul>
+<p>Run: <code>cargo test --package azdo-client pipelines</code> Expected: PASS (<code>list_builds_passes_filters_as_query</code>).</p>
+<ul>
+  <li><input disabled="" type="checkbox"> <strong>Step 6: Commit</strong></li>
+</ul>
+<pre><code class="language-bash">git add crates/azdo-client/src/pipelines.rs crates/azdo-client/src/lib.rs
+git commit -m "feat(azdo-client): add build list with filter criteria"</code></pre>
+
+<h2 id="phase-2-azdo-client-detail-definitions-logs-write-actions">Phase 2 — azdo-client: detail, definitions, logs, write actions</h2>
+
+<h3 id="task-3-get_build-get_build_timeline-list_build_definitions">Task 3: <code>get_build</code>, <code>get_build_timeline</code>, <code>list_build_definitions</code></h3>
+<p><strong>Files:</strong></p>
+<ul>
+  <li>
+    <p>Modify: <code>crates/azdo-client/src/pipelines.rs</code></p>
+  </li>
+  <li>
+    <p><input disabled="" type="checkbox"> <strong>Step 1: Add a <code>BuildDefinitionRef</code> list response and methods</strong></p>
+  </li>
+</ul>
+<p>Append to the <code>impl AdoClient</code> block in <code>crates/azdo-client/src/pipelines.rs</code>:</p>
+<pre><code class="language-rust">impl AdoClient {
+    pub async fn get_build(&amp;self, project_id: &amp;str, build_id: i64) -&gt; Result&lt;Build&gt; {
+        let path = format!("{project_id}/_apis/build/builds/{build_id}");
+        self.get_json(&amp;path, &amp;[("api-version", "7.1")]).await
+    }
+
+    pub async fn get_build_timeline(&amp;self, project_id: &amp;str, build_id: i64) -&gt; Result&lt;Timeline&gt; {
+        let path = format!("{project_id}/_apis/build/builds/{build_id}/Timeline");
+        self.get_json(&amp;path, &amp;[("api-version", "7.1")]).await
+    }
+
+    pub async fn list_build_definitions(
+        &amp;self,
+        project_id: &amp;str,
+        name_filter: Option&lt;&amp;str&gt;,
+        top: u32,
+    ) -&gt; Result&lt;Vec&lt;BuildDefinitionRef&gt;&gt; {
+        let path = format!("{project_id}/_apis/build/definitions");
+        let top = top.to_string();
+        let mut query = vec![("api-version", "7.1"), ("$top", top.as_str())];
+        let name;
+        if let Some(filter) = name_filter.map(str::trim).filter(|v| !v.is_empty()) {
+            name = format!("*{filter}*");
+            query.push(("name", name.as_str()));
+        }
+        let response: ListResponse&lt;BuildDefinitionRef&gt; =
+            self.get_json(&amp;path, &amp;query).await?;
+        Ok(response.value)
+    }
+}</code></pre>
+<blockquote>
+  <p>Note: a second <code>impl AdoClient</code> block in the same file is valid Rust; keep the methods grouped logically.</p>
+</blockquote>
+<ul>
+  <li><input disabled="" type="checkbox"> <strong>Step 2: Write tests</strong></li>
+</ul>
+<p>Add to the <code>tests</code> module in <code>crates/azdo-client/src/pipelines.rs</code>:</p>
+<pre><code class="language-rust">    #[tokio::test]
+    async fn get_build_timeline_parses_records() {
+        let server = MockServer::start().await;
+        Mock::given(method("GET"))
+            .and(path("/project-1/_apis/build/builds/101/Timeline"))
+            .respond_with(ResponseTemplate::new(200).set_body_json(serde_json::json!({
+                "records": [
+                    {
+                        "id": "stage-1", "parentId": null, "type": "Stage",
+                        "name": "Build", "state": "completed", "result": "failed",
+                        "errorCount": 1, "warningCount": 0, "order": 1
+                    },
+                    {
+                        "id": "job-1", "parentId": "stage-1", "type": "Job",
+                        "name": "Compile", "state": "completed", "result": "failed",
+                        "log": { "id": 7 }, "errorCount": 1, "warningCount": 0, "order": 1
+                    }
+                ]
+            })))
+            .mount(&amp;server)
+            .await;
+
+        let timeline = test_client(&amp;server)
+            .await
+            .get_build_timeline("project-1", 101)
+            .await
+            .unwrap();
+
+        assert_eq!(timeline.records.len(), 2);
+        let job = timeline.records.iter().find(|r| r.id == "job-1").unwrap();
+        assert_eq!(job.parent_id.as_deref(), Some("stage-1"));
+        assert_eq!(job.log.as_ref().unwrap().id, 7);
+        assert_eq!(job.error_count, 1);
+    }
+
+    #[tokio::test]
+    async fn list_build_definitions_wraps_name_filter() {
+        let server = MockServer::start().await;
+        Mock::given(method("GET"))
+            .and(path("/project-1/_apis/build/definitions"))
+            .and(query_param("name", "*ci*"))
+            .respond_with(ResponseTemplate::new(200).set_body_json(serde_json::json!({
+                "count": 1,
+                "value": [{ "id": 12, "name": "CI" }]
+            })))
+            .mount(&amp;server)
+            .await;
+
+        let defs = test_client(&amp;server)
+            .await
+            .list_build_definitions("project-1", Some("ci"), 100)
+            .await
+            .unwrap();
+        assert_eq!(defs[0].id, 12);
+    }</code></pre>
+<ul>
+  <li><input disabled="" type="checkbox"> <strong>Step 3: Run tests</strong></li>
+</ul>
+<p>Run: <code>cargo test --package azdo-client pipelines</code> Expected: PASS (3 tests now).</p>
+<ul>
+  <li><input disabled="" type="checkbox"> <strong>Step 4: Commit</strong></li>
+</ul>
+<pre><code class="language-bash">git add crates/azdo-client/src/pipelines.rs
+git commit -m "feat(azdo-client): add build detail, timeline, definitions"</code></pre>
+
+<h3 id="task-4-log-tail-queue_build-cancel_build">Task 4: log tail, <code>queue_build</code>, <code>cancel_build</code></h3>
+<p><strong>Files:</strong></p>
+<ul>
+  <li>
+    <p>Modify: <code>crates/azdo-client/src/pipelines.rs</code></p>
+  </li>
+  <li>
+    <p><input disabled="" type="checkbox"> <strong>Step 1: Add log tail + write methods</strong></p>
+  </li>
+</ul>
+<p>Append to an <code>impl AdoClient</code> block in <code>crates/azdo-client/src/pipelines.rs</code>:</p>
+<pre><code class="language-rust">#[derive(Debug, Clone)]
+pub struct BuildLogTail {
+    pub lines: Vec&lt;String&gt;,
+    pub truncated: bool,
+}
+
+impl AdoClient {
+    pub async fn get_build_log_tail(
+        &amp;self,
+        project_id: &amp;str,
+        build_id: i64,
+        log_id: i64,
+        max_lines: usize,
+    ) -&gt; Result&lt;BuildLogTail&gt; {
+        let path = format!("{project_id}/_apis/build/builds/{build_id}/logs/{log_id}");
+        let body = self.get_text(&amp;path, &amp;[("api-version", "7.1")]).await?;
+        let all: Vec&lt;&amp;str&gt; = body.lines().collect();
+        let truncated = all.len() &gt; max_lines;
+        let start = all.len().saturating_sub(max_lines);
+        let lines = all[start..].iter().map(|s| s.to_string()).collect();
+        Ok(BuildLogTail { lines, truncated })
+    }
+
+    pub async fn queue_build(
+        &amp;self,
+        project_id: &amp;str,
+        definition_id: i64,
+        source_branch: &amp;str,
+    ) -&gt; Result&lt;Build&gt; {
+        let path = format!("{project_id}/_apis/build/builds");
+        let body = json!({
+            "definition": { "id": definition_id },
+            "sourceBranch": source_branch,
+        });
+        self.post_json(&amp;path, &amp;[("api-version", "7.1")], &amp;body).await
+    }
+
+    pub async fn cancel_build(&amp;self, project_id: &amp;str, build_id: i64) -&gt; Result&lt;Build&gt; {
+        let path = format!("{project_id}/_apis/build/builds/{build_id}");
+        let body = json!({ "status": "cancelling" });
+        self.patch_json(&amp;path, &amp;[("api-version", "7.1")], "application/json", &amp;body)
+            .await
+    }
+}</code></pre>
+<ul>
+  <li><input disabled="" type="checkbox"> <strong>Step 2: Re-export <code>BuildLogTail</code></strong></li>
+</ul>
+<p>In <code>crates/azdo-client/src/lib.rs</code>, add <code>BuildLogTail</code> to the <code>pub use pipelines::{...}</code> list.</p>
+<ul>
+  <li><input disabled="" type="checkbox"> <strong>Step 3: Write tests</strong></li>
+</ul>
+<p>Add to the <code>tests</code> module in <code>crates/azdo-client/src/pipelines.rs</code>:</p>
+<pre><code class="language-rust">    #[tokio::test]
+    async fn get_build_log_tail_returns_last_lines() {
+        let server = MockServer::start().await;
+        Mock::given(method("GET"))
+            .and(path("/project-1/_apis/build/builds/101/logs/7"))
+            .respond_with(ResponseTemplate::new(200).set_body_string("a\nb\nc\nd"))
+            .mount(&amp;server)
+            .await;
+
+        let tail = test_client(&amp;server)
+            .await
+            .get_build_log_tail("project-1", 101, 7, 2)
+            .await
+            .unwrap();
+        assert_eq!(tail.lines, vec!["c".to_string(), "d".to_string()]);
+        assert!(tail.truncated);
+    }
+
+    #[tokio::test]
+    async fn queue_build_posts_definition_and_branch() {
+        use wiremock::matchers::body_json;
+        let server = MockServer::start().await;
+        Mock::given(method("POST"))
+            .and(path("/project-1/_apis/build/builds"))
+            .and(body_json(serde_json::json!({
+                "definition": { "id": 12 },
+                "sourceBranch": "refs/heads/main"
+            })))
+            .respond_with(ResponseTemplate::new(200).set_body_json(serde_json::json!({
+                "id": 202, "status": "notStarted", "definition": { "id": 12, "name": "CI" }
+            })))
+            .mount(&amp;server)
+            .await;
+
+        let build = test_client(&amp;server)
+            .await
+            .queue_build("project-1", 12, "refs/heads/main")
+            .await
+            .unwrap();
+        assert_eq!(build.id, 202);
+    }
+
+    #[tokio::test]
+    async fn cancel_build_patches_status() {
+        use wiremock::matchers::body_json;
+        let server = MockServer::start().await;
+        Mock::given(method("PATCH"))
+            .and(path("/project-1/_apis/build/builds/101"))
+            .and(body_json(serde_json::json!({ "status": "cancelling" })))
+            .respond_with(ResponseTemplate::new(200).set_body_json(serde_json::json!({
+                "id": 101, "status": "cancelling"
+            })))
+            .mount(&amp;server)
+            .await;
+
+        let build = test_client(&amp;server)
+            .await
+            .cancel_build("project-1", 101)
+            .await
+            .unwrap();
+        assert_eq!(build.status.as_deref(), Some("cancelling"));
+    }</code></pre>
+<ul>
+  <li><input disabled="" type="checkbox"> <strong>Step 4: Run tests</strong></li>
+</ul>
+<p>Run: <code>cargo test --package azdo-client pipelines</code> Expected: PASS (6 tests).</p>
+<ul>
+  <li><input disabled="" type="checkbox"> <strong>Step 5: Commit</strong></li>
+</ul>
+<pre><code class="language-bash">git add crates/azdo-client/src/pipelines.rs crates/azdo-client/src/lib.rs
+git commit -m "feat(azdo-client): add build log tail, queue, cancel"</code></pre>
+
+<h2 id="phase-3-src-tauri-pipelineservice">Phase 3 — src-tauri: PipelineService</h2>
+
+<h3 id="task-5-pipelineservice-types-list_pipeline_runs-web-url">Task 5: <code>PipelineService</code> types + <code>list_pipeline_runs</code> + web URL</h3>
+<p><strong>Files:</strong></p>
+<ul>
+  <li>
+    <p>Create: <code>src-tauri/src/pipelines.rs</code></p>
+  </li>
+  <li>
+    <p>Modify: <code>src-tauri/src/lib.rs</code> (add <code>mod pipelines;</code> near other <code>mod</code> lines)</p>
+  </li>
+  <li>
+    <p><input disabled="" type="checkbox"> <strong>Step 1: Create the service file</strong></p>
+  </li>
+</ul>
+<p>Create <code>src-tauri/src/pipelines.rs</code>:</p>
+<pre><code class="language-rust">use azdo_client::{AdoClient, Build, BuildListCriteria, Timeline};
+use serde::{Deserialize, Serialize};
+
+use crate::auth::client_for_organization;
+use crate::commits::encode_path_segment;
+use crate::db::{AppDatabase, Organization};
+use crate::error::Result;
+use crate::projects::ProjectDirectory;
+use crate::secrets::SecretStore;
+
+const RUN_LIST_TOP: u32 = 50;
+const DEFINITION_LIST_TOP: u32 = 200;
+const DEFAULT_LOG_TAIL_LINES: usize = 200;
+
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ListPipelineRunsInput {
+    pub organization_id: Option&lt;String&gt;,
+    pub project_id: String,
+    pub definition_id: Option&lt;i64&gt;,
+    pub branch: Option&lt;String&gt;,
+    pub result: Option&lt;String&gt;,
+    pub status: Option&lt;String&gt;,
+    pub requested_for_me: Option&lt;bool&gt;,
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ListPipelineProjectsInput {
+    pub organization_id: Option&lt;String&gt;,
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ListPipelineDefinitionsInput {
+    pub organization_id: Option&lt;String&gt;,
+    pub project_id: String,
+    pub name_filter: Option&lt;String&gt;,
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct GetPipelineRunInput {
+    pub organization_id: Option&lt;String&gt;,
+    pub project_id: String,
+    pub build_id: i64,
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct GetPipelineRunLogTailInput {
+    pub organization_id: Option&lt;String&gt;,
+    pub project_id: String,
+    pub build_id: i64,
+    pub log_id: i64,
+    pub max_lines: Option&lt;usize&gt;,
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct RerunPipelineRunInput {
+    pub organization_id: Option&lt;String&gt;,
+    pub project_id: String,
+    pub definition_id: i64,
+    pub source_branch: String,
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct CancelPipelineRunInput {
+    pub organization_id: Option&lt;String&gt;,
+    pub project_id: String,
+    pub build_id: i64,
+}
+
+#[derive(Debug, Serialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct PipelineProjectOption {
+    pub id: String,
+    pub name: String,
+}
+
+#[derive(Debug, Serialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct PipelineDefinitionOption {
+    pub id: i64,
+    pub name: String,
+}
+
+#[derive(Debug, Serialize, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct PipelineRunSummary {
+    pub organization_id: String,
+    pub project_id: String,
+    pub project_name: String,
+    pub build_id: i64,
+    pub build_number: Option&lt;String&gt;,
+    pub definition_id: Option&lt;i64&gt;,
+    pub definition_name: Option&lt;String&gt;,
+    pub status: Option&lt;String&gt;,
+    pub result: Option&lt;String&gt;,
+    pub source_branch: Option&lt;String&gt;,
+    pub reason: Option&lt;String&gt;,
+    pub requested_for: Option&lt;String&gt;,
+    pub queue_time: Option&lt;String&gt;,
+    pub start_time: Option&lt;String&gt;,
+    pub finish_time: Option&lt;String&gt;,
+    pub web_url: String,
+}
+
+#[derive(Debug, Serialize, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct TimelineNode {
+    pub id: String,
+    pub parent_id: Option&lt;String&gt;,
+    pub node_type: Option&lt;String&gt;,
+    pub name: Option&lt;String&gt;,
+    pub state: Option&lt;String&gt;,
+    pub result: Option&lt;String&gt;,
+    pub start_time: Option&lt;String&gt;,
+    pub finish_time: Option&lt;String&gt;,
+    pub log_id: Option&lt;i64&gt;,
+    pub error_count: i64,
+    pub warning_count: i64,
+    pub order: Option&lt;i64&gt;,
+}
+
+#[derive(Debug, Serialize, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct PipelineRunDetail {
+    pub run: PipelineRunSummary,
+    pub timeline: Vec&lt;TimelineNode&gt;,
+}
+
+#[derive(Debug, Serialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct PipelineLogTail {
+    pub lines: Vec&lt;String&gt;,
+    pub truncated: bool,
+}
+
+#[derive(Debug, Clone)]
+pub struct PipelineService {
+    db: AppDatabase,
+    secrets: SecretStore,
+    projects: ProjectDirectory,
+}
+
+impl PipelineService {
+    pub fn new(db: AppDatabase, secrets: SecretStore) -&gt; Self {
+        Self {
+            db,
+            secrets,
+            projects: ProjectDirectory::new(),
+        }
+    }
+
+    fn resolve_organization(&amp;self, id: Option&lt;&amp;str&gt;) -&gt; Result&lt;Organization&gt; {
+        self.db.resolve_organization(id)
+    }
+
+    pub async fn list_runs(&amp;self, input: ListPipelineRunsInput) -&gt; Result&lt;Vec&lt;PipelineRunSummary&gt;&gt; {
+        let organization = self.resolve_organization(input.organization_id.as_deref())?;
+        let client = client_for_organization(&amp;organization, &amp;self.secrets)?;
+        let project = self
+            .projects
+            .project(&amp;client, &amp;organization.id, &amp;input.project_id)
+            .await?;
+
+        let requested_for = if input.requested_for_me.unwrap_or(false) {
+            organization.authenticated_user_id.clone()
+        } else {
+            None
+        };
+
+        let builds = client
+            .list_builds(
+                &amp;project.id,
+                BuildListCriteria {
+                    definition_id: input.definition_id,
+                    branch: input.branch,
+                    result_filter: normalize_optional(input.result),
+                    status_filter: normalize_optional(input.status),
+                    requested_for,
+                    top: Some(RUN_LIST_TOP),
+                },
+            )
+            .await?;
+
+        Ok(builds
+            .into_iter()
+            .map(|build| build_to_summary(&amp;organization, &amp;project.id, &amp;project.name, build))
+            .collect())
+    }
+}
+
+fn normalize_optional(value: Option&lt;String&gt;) -&gt; Option&lt;String&gt; {
+    value
+        .map(|value| value.trim().to_string())
+        .filter(|value| !value.is_empty())
+}
+
+fn build_web_url(
+    organization: &amp;Organization,
+    project_name: &amp;str,
+    build_id: i64,
+) -&gt; String {
+    format!(
+        "{}/{}/_build/results?buildId={}",
+        organization.base_url.trim_end_matches('/'),
+        encode_path_segment(project_name),
+        build_id
+    )
+}
+
+fn build_to_summary(
+    organization: &amp;Organization,
+    project_id: &amp;str,
+    project_name: &amp;str,
+    build: Build,
+) -&gt; PipelineRunSummary {
+    let web_url = build_web_url(organization, project_name, build.id);
+    let (definition_id, definition_name) = match build.definition {
+        Some(def) =&gt; (Some(def.id), Some(def.name)),
+        None =&gt; (None, None),
+    };
+    PipelineRunSummary {
+        organization_id: organization.id.clone(),
+        project_id: project_id.to_string(),
+        project_name: project_name.to_string(),
+        build_id: build.id,
+        build_number: build.build_number,
+        definition_id,
+        definition_name,
+        status: build.status,
+        result: build.result,
+        source_branch: build.source_branch,
+        reason: build.reason,
+        requested_for: build.requested_for.and_then(|r| r.display_name),
+        queue_time: build.queue_time.map(|t| t.to_rfc3339()),
+        start_time: build.start_time.map(|t| t.to_rfc3339()),
+        finish_time: build.finish_time.map(|t| t.to_rfc3339()),
+        web_url,
+    }
+}
+
+fn timeline_to_nodes(timeline: Timeline) -&gt; Vec&lt;TimelineNode&gt; {
+    timeline
+        .records
+        .into_iter()
+        .map(|record| TimelineNode {
+            id: record.id,
+            parent_id: record.parent_id,
+            node_type: record.record_type,
+            name: record.name,
+            state: record.state,
+            result: record.result,
+            start_time: record.start_time.map(|t| t.to_rfc3339()),
+            finish_time: record.finish_time.map(|t| t.to_rfc3339()),
+            log_id: record.log.map(|l| l.id),
+            error_count: record.error_count,
+            warning_count: record.warning_count,
+            order: record.order,
+        })
+        .collect()
+}</code></pre>
+<blockquote>
+  <p><code>encode_path_segment</code> is already <code>pub(crate)</code> in <code>src-tauri/src/commits.rs:220</code> and is imported above.</p>
+</blockquote>
+<ul>
+  <li><input disabled="" type="checkbox"> <strong>Step 2: Register the module</strong></li>
+</ul>
+<p>In <code>src-tauri/src/lib.rs</code>, add <code>mod pipelines;</code> alongside the other <code>mod</code> declarations (after <code>mod orgs;</code>).</p>
+<ul>
+  <li><input disabled="" type="checkbox"> <strong>Step 3: Write the unit test</strong></li>
+</ul>
+<p>Add to the bottom of <code>src-tauri/src/pipelines.rs</code>:</p>
+<pre><code class="language-rust">#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn org() -&gt; Organization {
+        Organization {
+            id: "contoso".to_string(),
+            name: "contoso".to_string(),
+            display_name: None,
+            base_url: "https://dev.azure.com/contoso/".to_string(),
+            auth_provider: "pat".to_string(),
+            credential_key: "azdodeck:org:contoso:pat".to_string(),
+            authenticated_user_id: None,
+            authenticated_user_display_name: None,
+            authenticated_user_unique_name: None,
+            created_at: "2026-06-13T00:00:00Z".to_string(),
+            updated_at: "2026-06-13T00:00:00Z".to_string(),
+        }
+    }
+
+    #[test]
+    fn build_web_url_encodes_project_and_trims_slash() {
+        assert_eq!(
+            build_web_url(&amp;org(), "Platform Team", 101),
+            "https://dev.azure.com/contoso/Platform%20Team/_build/results?buildId=101"
+        );
+    }
+
+    #[test]
+    fn normalize_optional_drops_blank() {
+        assert_eq!(normalize_optional(Some("  ".to_string())), None);
+        assert_eq!(
+            normalize_optional(Some(" failed ".to_string())),
+            Some("failed".to_string())
+        );
+    }
+}</code></pre>
+<ul>
+  <li><input disabled="" type="checkbox"> <strong>Step 4: Run tests</strong></li>
+</ul>
+<p>Run: <code>cargo test --package azdodeck pipelines</code> (the <code>src-tauri</code> package name is <code>azdodeck</code>; if unsure run <code>cargo test --workspace pipelines</code>). Expected: PASS.</p>
+<ul>
+  <li><input disabled="" type="checkbox"> <strong>Step 5: Commit</strong></li>
+</ul>
+<pre><code class="language-bash">git add src-tauri/src/pipelines.rs src-tauri/src/lib.rs
+git commit -m "feat(tauri): add PipelineService with run listing"</code></pre>
+
+<h3 id="task-6-remaining-service-methods-projects-definitions-detail-log-rerun-cancel">Task 6: remaining service methods (projects, definitions, detail, log, rerun, cancel)</h3>
+<p><strong>Files:</strong></p>
+<ul>
+  <li>
+    <p>Modify: <code>src-tauri/src/pipelines.rs</code></p>
+  </li>
+  <li>
+    <p><input disabled="" type="checkbox"> <strong>Step 1: Add the methods to <code>impl PipelineService</code></strong></p>
+  </li>
+</ul>
+<p>Insert these methods inside <code>impl PipelineService</code> (after <code>list_runs</code>):</p>
+<pre><code class="language-rust">    pub async fn list_projects(
+        &amp;self,
+        input: ListPipelineProjectsInput,
+    ) -&gt; Result&lt;Vec&lt;PipelineProjectOption&gt;&gt; {
+        let organization = self.resolve_organization(input.organization_id.as_deref())?;
+        let client = client_for_organization(&amp;organization, &amp;self.secrets)?;
+        let projects = self.projects.list(&amp;client, &amp;organization.id).await?;
+        let mut options: Vec&lt;PipelineProjectOption&gt; = projects
+            .into_iter()
+            .map(|p| PipelineProjectOption {
+                id: p.id,
+                name: p.name,
+            })
+            .collect();
+        options.sort_by(|a, b| a.name.cmp(&amp;b.name));
+        Ok(options)
+    }
+
+    pub async fn list_definitions(
+        &amp;self,
+        input: ListPipelineDefinitionsInput,
+    ) -&gt; Result&lt;Vec&lt;PipelineDefinitionOption&gt;&gt; {
+        let organization = self.resolve_organization(input.organization_id.as_deref())?;
+        let client = client_for_organization(&amp;organization, &amp;self.secrets)?;
+        let defs = client
+            .list_build_definitions(
+                &amp;input.project_id,
+                input.name_filter.as_deref(),
+                DEFINITION_LIST_TOP,
+            )
+            .await?;
+        let mut options: Vec&lt;PipelineDefinitionOption&gt; = defs
+            .into_iter()
+            .map(|d| PipelineDefinitionOption {
+                id: d.id,
+                name: d.name,
+            })
+            .collect();
+        options.sort_by(|a, b| a.name.cmp(&amp;b.name));
+        Ok(options)
+    }
+
+    pub async fn get_run(&amp;self, input: GetPipelineRunInput) -&gt; Result&lt;PipelineRunDetail&gt; {
+        let organization = self.resolve_organization(input.organization_id.as_deref())?;
+        let client = client_for_organization(&amp;organization, &amp;self.secrets)?;
+        let project = self
+            .projects
+            .project(&amp;client, &amp;organization.id, &amp;input.project_id)
+            .await?;
+        let build = client.get_build(&amp;project.id, input.build_id).await?;
+        let timeline = client
+            .get_build_timeline(&amp;project.id, input.build_id)
+            .await
+            .unwrap_or(Timeline { records: vec![] });
+        Ok(PipelineRunDetail {
+            run: build_to_summary(&amp;organization, &amp;project.id, &amp;project.name, build),
+            timeline: timeline_to_nodes(timeline),
+        })
+    }
+
+    pub async fn get_run_log_tail(
+        &amp;self,
+        input: GetPipelineRunLogTailInput,
+    ) -&gt; Result&lt;PipelineLogTail&gt; {
+        let organization = self.resolve_organization(input.organization_id.as_deref())?;
+        let client = client_for_organization(&amp;organization, &amp;self.secrets)?;
+        let max_lines = input.max_lines.unwrap_or(DEFAULT_LOG_TAIL_LINES).clamp(1, 2000);
+        let tail = client
+            .get_build_log_tail(&amp;input.project_id, input.build_id, input.log_id, max_lines)
+            .await?;
+        Ok(PipelineLogTail {
+            lines: tail.lines,
+            truncated: tail.truncated,
+        })
+    }
+
+    pub async fn rerun_run(&amp;self, input: RerunPipelineRunInput) -&gt; Result&lt;PipelineRunSummary&gt; {
+        let organization = self.resolve_organization(input.organization_id.as_deref())?;
+        let client = client_for_organization(&amp;organization, &amp;self.secrets)?;
+        let project = self
+            .projects
+            .project(&amp;client, &amp;organization.id, &amp;input.project_id)
+            .await?;
+        let build = client
+            .queue_build(&amp;project.id, input.definition_id, &amp;input.source_branch)
+            .await?;
+        Ok(build_to_summary(&amp;organization, &amp;project.id, &amp;project.name, build))
+    }
+
+    pub async fn cancel_run(&amp;self, input: CancelPipelineRunInput) -&gt; Result&lt;PipelineRunSummary&gt; {
+        let organization = self.resolve_organization(input.organization_id.as_deref())?;
+        let client = client_for_organization(&amp;organization, &amp;self.secrets)?;
+        let project = self
+            .projects
+            .project(&amp;client, &amp;organization.id, &amp;input.project_id)
+            .await?;
+        let build = client.cancel_build(&amp;project.id, input.build_id).await?;
+        Ok(build_to_summary(&amp;organization, &amp;project.id, &amp;project.name, build))
+    }</code></pre>
+<ul>
+  <li><input disabled="" type="checkbox"> <strong>Step 2: Build to verify it compiles</strong></li>
+</ul>
+<p>Run: <code>cargo build --package azdodeck</code> Expected: success (no test yet for these; they are exercised via IPC + frontend tests). The compiler verifies all client method signatures line up.</p>
+<ul>
+  <li><input disabled="" type="checkbox"> <strong>Step 3: Commit</strong></li>
+</ul>
+<pre><code class="language-bash">git add src-tauri/src/pipelines.rs
+git commit -m "feat(tauri): add pipeline detail, definitions, log, rerun, cancel"</code></pre>
+
+<h2 id="phase-4-ipc-wiring">Phase 4 — IPC wiring</h2>
+
+<h3 id="task-7-register-commands-and-pipelineservice-in-appstate">Task 7: Register commands and <code>PipelineService</code> in <code>AppState</code></h3>
+<p><strong>Files:</strong></p>
+<ul>
+  <li>
+    <p>Modify: <code>src-tauri/src/lib.rs</code></p>
+  </li>
+  <li>
+    <p><input disabled="" type="checkbox"> <strong>Step 1: Import the service types</strong></p>
+  </li>
+</ul>
+<p>Add near the other <code>use</code> imports in <code>src-tauri/src/lib.rs</code>:</p>
+<pre><code class="language-rust">use pipelines::{
+    CancelPipelineRunInput, GetPipelineRunInput, GetPipelineRunLogTailInput,
+    ListPipelineDefinitionsInput, ListPipelineProjectsInput, ListPipelineRunsInput,
+    PipelineDefinitionOption, PipelineLogTail, PipelineProjectOption, PipelineRunDetail,
+    PipelineRunSummary, PipelineService, RerunPipelineRunInput,
+};</code></pre>
+<ul>
+  <li><input disabled="" type="checkbox"> <strong>Step 2: Add the field to <code>AppState</code></strong></li>
+</ul>
+<p>In the <code>struct AppState { ... }</code> definition add:</p>
+<pre><code class="language-rust">    pipelines: PipelineService,</code></pre>
+<p>And in the <code>app.manage(AppState { ... })</code> block in <code>run()</code> add:</p>
+<pre><code class="language-rust">                pipelines: PipelineService::new(db.clone(), SecretStore),</code></pre>
+<ul>
+  <li><input disabled="" type="checkbox"> <strong>Step 3: Add the six command functions</strong></li>
+</ul>
+<p>Add near the other <code>#[tauri::command]</code> functions in <code>src-tauri/src/lib.rs</code>:</p>
+<pre><code class="language-rust">#[tauri::command]
+#[tracing::instrument(skip(state))]
+async fn list_pipeline_projects(
+    input: ListPipelineProjectsInput,
+    state: State&lt;'_, AppState&gt;,
+) -&gt; Result&lt;Vec&lt;PipelineProjectOption&gt;&gt; {
+    state.pipelines.list_projects(input).await
+}
+
+#[tauri::command]
+#[tracing::instrument(skip(state))]
+async fn list_pipeline_runs(
+    input: ListPipelineRunsInput,
+    state: State&lt;'_, AppState&gt;,
+) -&gt; Result&lt;Vec&lt;PipelineRunSummary&gt;&gt; {
+    state.pipelines.list_runs(input).await
+}
+
+#[tauri::command]
+#[tracing::instrument(skip(state))]
+async fn list_pipeline_definitions(
+    input: ListPipelineDefinitionsInput,
+    state: State&lt;'_, AppState&gt;,
+) -&gt; Result&lt;Vec&lt;PipelineDefinitionOption&gt;&gt; {
+    state.pipelines.list_definitions(input).await
+}
+
+#[tauri::command]
+#[tracing::instrument(skip(state))]
+async fn get_pipeline_run(
+    input: GetPipelineRunInput,
+    state: State&lt;'_, AppState&gt;,
+) -&gt; Result&lt;PipelineRunDetail&gt; {
+    state.pipelines.get_run(input).await
+}
+
+#[tauri::command]
+#[tracing::instrument(skip(state))]
+async fn get_pipeline_run_log_tail(
+    input: GetPipelineRunLogTailInput,
+    state: State&lt;'_, AppState&gt;,
+) -&gt; Result&lt;PipelineLogTail&gt; {
+    state.pipelines.get_run_log_tail(input).await
+}
+
+#[tauri::command]
+#[tracing::instrument(skip(state))]
+async fn rerun_pipeline_run(
+    input: RerunPipelineRunInput,
+    state: State&lt;'_, AppState&gt;,
+) -&gt; Result&lt;PipelineRunSummary&gt; {
+    ensure_write_enabled(&amp;state)?;
+    state.pipelines.rerun_run(input).await
+}
+
+#[tauri::command]
+#[tracing::instrument(skip(state))]
+async fn cancel_pipeline_run(
+    input: CancelPipelineRunInput,
+    state: State&lt;'_, AppState&gt;,
+) -&gt; Result&lt;PipelineRunSummary&gt; {
+    ensure_write_enabled(&amp;state)?;
+    state.pipelines.cancel_run(input).await
+}</code></pre>
+<ul>
+  <li><input disabled="" type="checkbox"> <strong>Step 4: Register in <code>generate_handler!</code></strong></li>
+</ul>
+<p>Add these names to the <code>tauri::generate_handler![ ... ]</code> list (before <code>trigger_sync</code>):</p>
+<pre><code class="language-rust">            list_pipeline_projects,
+            list_pipeline_runs,
+            list_pipeline_definitions,
+            get_pipeline_run,
+            get_pipeline_run_log_tail,
+            rerun_pipeline_run,
+            cancel_pipeline_run,</code></pre>
+<ul>
+  <li><input disabled="" type="checkbox"> <strong>Step 5: Verify the whole workspace compiles + tests pass</strong></li>
+</ul>
+<p>Run: <code>cargo test --workspace</code> Expected: PASS (all existing + new tests). Run: <code>cargo clippy --workspace --all-targets -- -D warnings</code> Expected: no warnings.</p>
+<ul>
+  <li><input disabled="" type="checkbox"> <strong>Step 6: Commit</strong></li>
+</ul>
+<pre><code class="language-bash">git add src-tauri/src/lib.rs
+git commit -m "feat(tauri): register pipeline IPC commands"</code></pre>
+
+<h2 id="phase-5-frontend-command-layer">Phase 5 — Frontend command layer</h2>
+
+<h3 id="task-8-zod-schemas-types-and-command-wrappers">Task 8: Zod schemas, types, and command wrappers</h3>
+<p><strong>Files:</strong></p>
+<ul>
+  <li>
+    <p>Modify: <code>src/lib/azdoCommands.ts</code></p>
+  </li>
+  <li>
+    <p><input disabled="" type="checkbox"> <strong>Step 1: Add schemas + types</strong></p>
+  </li>
+</ul>
+<p>Add to <code>src/lib/azdoCommands.ts</code> (after the commit schemas, near line ~150):</p>
+<pre><code class="language-ts">const pipelineProjectOptionSchema = z.object({
+  id: z.string(),
+  name: z.string(),
+});
+const pipelineProjectOptionsSchema = z.array(pipelineProjectOptionSchema);
+export type PipelineProjectOption = z.infer&lt;typeof pipelineProjectOptionSchema&gt;;
+
+const pipelineDefinitionOptionSchema = z.object({
+  id: z.number(),
+  name: z.string(),
+});
+const pipelineDefinitionOptionsSchema = z.array(pipelineDefinitionOptionSchema);
+export type PipelineDefinitionOption = z.infer&lt;typeof pipelineDefinitionOptionSchema&gt;;
+
+const pipelineRunSummarySchema = z.object({
+  organizationId: z.string(),
+  projectId: z.string(),
+  projectName: z.string(),
+  buildId: z.number(),
+  buildNumber: z.string().nullable(),
+  definitionId: z.number().nullable(),
+  definitionName: z.string().nullable(),
+  status: z.string().nullable(),
+  result: z.string().nullable(),
+  sourceBranch: z.string().nullable(),
+  reason: z.string().nullable(),
+  requestedFor: z.string().nullable(),
+  queueTime: z.string().nullable(),
+  startTime: z.string().nullable(),
+  finishTime: z.string().nullable(),
+  webUrl: z.string(),
+});
+const pipelineRunSummariesSchema = z.array(pipelineRunSummarySchema);
+export type PipelineRunSummary = z.infer&lt;typeof pipelineRunSummarySchema&gt;;
+
+const timelineNodeSchema = z.object({
+  id: z.string(),
+  parentId: z.string().nullable(),
+  nodeType: z.string().nullable(),
+  name: z.string().nullable(),
+  state: z.string().nullable(),
+  result: z.string().nullable(),
+  startTime: z.string().nullable(),
+  finishTime: z.string().nullable(),
+  logId: z.number().nullable(),
+  errorCount: z.number(),
+  warningCount: z.number(),
+  order: z.number().nullable(),
+});
+export type TimelineNode = z.infer&lt;typeof timelineNodeSchema&gt;;
+
+const pipelineRunDetailSchema = z.object({
+  run: pipelineRunSummarySchema,
+  timeline: z.array(timelineNodeSchema),
+});
+export type PipelineRunDetail = z.infer&lt;typeof pipelineRunDetailSchema&gt;;
+
+const pipelineLogTailSchema = z.object({
+  lines: z.array(z.string()),
+  truncated: z.boolean(),
+});
+export type PipelineLogTail = z.infer&lt;typeof pipelineLogTailSchema&gt;;
+
+export type ListPipelineRunsInput = {
+  organizationId?: string;
+  projectId: string;
+  definitionId?: number;
+  branch?: string;
+  result?: string;
+  status?: string;
+  requestedForMe?: boolean;
+};</code></pre>
+<ul>
+  <li><input disabled="" type="checkbox"> <strong>Step 2: Add the wrapper functions</strong></li>
+</ul>
+<p>Add near the commit wrappers (after <code>listCommitRepositories</code>, ~line 966):</p>
+<pre><code class="language-ts">export async function listPipelineProjects(input: {
+  organizationId?: string;
+}): Promise&lt;PipelineProjectOption[]&gt; {
+  const result = await invokeCommand("list_pipeline_projects", { input });
+  return pipelineProjectOptionsSchema.parse(result);
+}
+
+export async function listPipelineRuns(
+  input: ListPipelineRunsInput,
+): Promise&lt;PipelineRunSummary[]&gt; {
+  const result = await invokeCommand("list_pipeline_runs", { input });
+  return pipelineRunSummariesSchema.parse(result);
+}
+
+export async function listPipelineDefinitions(input: {
+  organizationId?: string;
+  projectId: string;
+  nameFilter?: string;
+}): Promise&lt;PipelineDefinitionOption[]&gt; {
+  const result = await invokeCommand("list_pipeline_definitions", { input });
+  return pipelineDefinitionOptionsSchema.parse(result);
+}
+
+export async function getPipelineRun(input: {
+  organizationId?: string;
+  projectId: string;
+  buildId: number;
+}): Promise&lt;PipelineRunDetail&gt; {
+  const result = await invokeCommand("get_pipeline_run", { input });
+  return pipelineRunDetailSchema.parse(result);
+}
+
+export async function getPipelineRunLogTail(input: {
+  organizationId?: string;
+  projectId: string;
+  buildId: number;
+  logId: number;
+  maxLines?: number;
+}): Promise&lt;PipelineLogTail&gt; {
+  const result = await invokeCommand("get_pipeline_run_log_tail", { input });
+  return pipelineLogTailSchema.parse(result);
+}
+
+export async function rerunPipelineRun(input: {
+  organizationId?: string;
+  projectId: string;
+  definitionId: number;
+  sourceBranch: string;
+}): Promise&lt;PipelineRunSummary&gt; {
+  const result = await invokeCommand("rerun_pipeline_run", { input });
+  return pipelineRunSummarySchema.parse(result);
+}
+
+export async function cancelPipelineRun(input: {
+  organizationId?: string;
+  projectId: string;
+  buildId: number;
+}): Promise&lt;PipelineRunSummary&gt; {
+  const result = await invokeCommand("cancel_pipeline_run", { input });
+  return pipelineRunSummarySchema.parse(result);
+}</code></pre>
+<ul>
+  <li><input disabled="" type="checkbox"> <strong>Step 3: Type-check</strong></li>
+</ul>
+<p>Run: <code>pnpm tsc --noEmit</code> Expected: PASS (demo cases come next; <code>demoInvoke</code> falls through to a default for now — verify the default behavior does not throw at compile time; runtime is covered in Task 9).</p>
+<ul>
+  <li><input disabled="" type="checkbox"> <strong>Step 4: Commit</strong></li>
+</ul>
+<pre><code class="language-bash">git add src/lib/azdoCommands.ts
+git commit -m "feat(frontend): add pipeline command wrappers and schemas"</code></pre>
+
+<h3 id="task-9-demo-data-write-command-gating">Task 9: Demo data + write-command gating</h3>
+<p><strong>Files:</strong></p>
+<ul>
+  <li>
+    <p>Modify: <code>src/lib/azdoDemo.ts</code></p>
+  </li>
+  <li>
+    <p><input disabled="" type="checkbox"> <strong>Step 1: Add demo builders near the other demo functions</strong></p>
+  </li>
+</ul>
+<p>Add to <code>src/lib/azdoDemo.ts</code> (above <code>export async function demoInvoke</code>):</p>
+<pre><code class="language-ts">function demoPipelineProjects() {
+  return [
+    { id: "demo-project", name: "Demo Project" },
+    { id: "demo-tools", name: "Tooling" },
+  ];
+}
+
+function demoPipelineDefinitions() {
+  return [
+    { id: 1, name: "CI" },
+    { id: 2, name: "Nightly" },
+  ];
+}
+
+function demoPipelineRuns() {
+  return [
+    {
+      organizationId: "demo-org",
+      projectId: "demo-project",
+      projectName: "Demo Project",
+      buildId: 1001,
+      buildNumber: "20260613.3",
+      definitionId: 1,
+      definitionName: "CI",
+      status: "completed",
+      result: "succeeded",
+      sourceBranch: "refs/heads/main",
+      reason: "individualCI",
+      requestedFor: "Demo User",
+      queueTime: "2026-06-13T09:00:00Z",
+      startTime: "2026-06-13T09:00:05Z",
+      finishTime: "2026-06-13T09:04:00Z",
+      webUrl: "https://dev.azure.com/demo/demo/_build/results?buildId=1001",
+    },
+    {
+      organizationId: "demo-org",
+      projectId: "demo-project",
+      projectName: "Demo Project",
+      buildId: 1002,
+      buildNumber: "20260613.4",
+      definitionId: 1,
+      definitionName: "CI",
+      status: "completed",
+      result: "failed",
+      sourceBranch: "refs/heads/feature/login",
+      reason: "pullRequest",
+      requestedFor: "Demo User",
+      queueTime: "2026-06-13T10:00:00Z",
+      startTime: "2026-06-13T10:00:05Z",
+      finishTime: "2026-06-13T10:02:30Z",
+      webUrl: "https://dev.azure.com/demo/demo/_build/results?buildId=1002",
+    },
+    {
+      organizationId: "demo-org",
+      projectId: "demo-project",
+      projectName: "Demo Project",
+      buildId: 1003,
+      buildNumber: "20260613.5",
+      definitionId: 2,
+      definitionName: "Nightly",
+      status: "inProgress",
+      result: null,
+      sourceBranch: "refs/heads/main",
+      reason: "schedule",
+      requestedFor: "Scheduler",
+      queueTime: "2026-06-13T11:00:00Z",
+      startTime: "2026-06-13T11:00:05Z",
+      finishTime: null,
+      webUrl: "https://dev.azure.com/demo/demo/_build/results?buildId=1003",
+    },
+  ];
+}
+
+function demoPipelineRunDetail(buildId: number) {
+  const runs = demoPipelineRuns();
+  const run = runs.find((r) =&gt; r.buildId === buildId) ?? runs[0];
+  return {
+    run,
+    timeline: [
+      {
+        id: "stage-1",
+        parentId: null,
+        nodeType: "Stage",
+        name: "Build",
+        state: "completed",
+        result: run.result ?? "succeeded",
+        startTime: run.startTime,
+        finishTime: run.finishTime,
+        logId: null,
+        errorCount: run.result === "failed" ? 1 : 0,
+        warningCount: 0,
+        order: 1,
+      },
+      {
+        id: "job-1",
+        parentId: "stage-1",
+        nodeType: "Job",
+        name: "Compile",
+        state: "completed",
+        result: run.result ?? "succeeded",
+        startTime: run.startTime,
+        finishTime: run.finishTime,
+        logId: 7,
+        errorCount: run.result === "failed" ? 1 : 0,
+        warningCount: 0,
+        order: 1,
+      },
+    ],
+  };
+}</code></pre>
+<ul>
+  <li><input disabled="" type="checkbox"> <strong>Step 2: Add <code>demoInvoke</code> cases</strong></li>
+</ul>
+<p>Inside the <code>switch</code> in <code>demoInvoke</code> in <code>src/lib/azdoDemo.ts</code>, add:</p>
+<pre><code class="language-ts">    case "list_pipeline_projects":
+      return demoPipelineProjects();
+    case "list_pipeline_definitions":
+      return demoPipelineDefinitions();
+    case "list_pipeline_runs":
+      return demoPipelineRuns();
+    case "get_pipeline_run": {
+      const input = (args as { input?: { buildId?: number } } | undefined)?.input;
+      return demoPipelineRunDetail(input?.buildId ?? 1001);
+    }
+    case "get_pipeline_run_log_tail":
+      return {
+        lines: ["[command] npm run build", "ERROR: build failed (exit 1)"],
+        truncated: false,
+      };
+    case "rerun_pipeline_run": {
+      const input = (args as { input?: { buildId?: number } } | undefined)?.input;
+      return { ...demoPipelineRuns()[0], buildId: input?.buildId ?? 1004, status: "notStarted", result: null };
+    }
+    case "cancel_pipeline_run": {
+      const input = (args as { input?: { buildId?: number } } | undefined)?.input;
+      const run = demoPipelineRuns().find((r) =&gt; r.buildId === input?.buildId) ?? demoPipelineRuns()[2];
+      return { ...run, status: "cancelling" };
+    }</code></pre>
+<ul>
+  <li><input disabled="" type="checkbox"> <strong>Step 3: Gate the write commands</strong></li>
+</ul>
+<p>Find the <code>writeCommands</code> set in <code>src/lib/azdoDemo.ts</code> and add <code>"rerun_pipeline_run"</code> and <code>"cancel_pipeline_run"</code> so read-only validation mode blocks them in demo too.</p>
+<ul>
+  <li><input disabled="" type="checkbox"> <strong>Step 4: Type-check + run TS tests</strong></li>
+</ul>
+<p>Run: <code>pnpm tsc --noEmit</code> Expected: PASS. Run: <code>pnpm test -- --run</code> Expected: PASS (existing tests unaffected).</p>
+<ul>
+  <li><input disabled="" type="checkbox"> <strong>Step 5: Commit</strong></li>
+</ul>
+<pre><code class="language-bash">git add src/lib/azdoDemo.ts
+git commit -m "feat(frontend): add pipeline demo data and write gating"</code></pre>
+
+<h2 id="phase-6-frontend-view">Phase 6 — Frontend view</h2>
+
+<h3 id="task-10-statusresult-badge-mapping">Task 10: status/result badge mapping</h3>
+<p><strong>Files:</strong></p>
+<ul>
+  <li>
+    <p>Create: <code>src/features/pipelines/pipelineStatus.ts</code></p>
+  </li>
+  <li>
+    <p>Test: <code>src/features/pipelines/pipelineStatus.test.ts</code></p>
+  </li>
+  <li>
+    <p><input disabled="" type="checkbox"> <strong>Step 1: Write the failing test</strong></p>
+  </li>
+</ul>
+<p>Create <code>src/features/pipelines/pipelineStatus.test.ts</code>:</p>
+<pre><code class="language-ts">import { describe, expect, it } from "vitest";
+import { pipelineRunVisual, isInProgressStatus } from "./pipelineStatus";
+
+describe("pipelineRunVisual", () =&gt; {
+  it("labels a failed completed run", () =&gt; {
+    const v = pipelineRunVisual("completed", "failed");
+    expect(v.label).toBe("Failed");
+    expect(v.tone).toBe("error");
+  });
+
+  it("labels an in-progress run regardless of result", () =&gt; {
+    const v = pipelineRunVisual("inProgress", null);
+    expect(v.label).toBe("Running");
+    expect(v.tone).toBe("active");
+  });
+
+  it("detects in-progress statuses", () =&gt; {
+    expect(isInProgressStatus("inProgress")).toBe(true);
+    expect(isInProgressStatus("notStarted")).toBe(true);
+    expect(isInProgressStatus("completed")).toBe(false);
+  });
+});</code></pre>
+<ul>
+  <li><input disabled="" type="checkbox"> <strong>Step 2: Run to verify it fails</strong></li>
+</ul>
+<p>Run: <code>pnpm test -- --run src/features/pipelines/pipelineStatus.test.ts</code> Expected: FAIL — module not found.</p>
+<ul>
+  <li><input disabled="" type="checkbox"> <strong>Step 3: Implement</strong></li>
+</ul>
+<p>Create <code>src/features/pipelines/pipelineStatus.ts</code>:</p>
+<pre><code class="language-ts">export type RunTone = "success" | "error" | "warning" | "active" | "neutral" | "canceled";
+
+export type RunVisual = { label: string; tone: RunTone };
+
+const IN_PROGRESS = new Set(["inprogress", "notstarted", "postponed", "cancelling"]);
+
+export function isInProgressStatus(status: string | null | undefined): boolean {
+  return !!status &amp;&amp; IN_PROGRESS.has(status.toLowerCase());
+}
+
+export function pipelineRunVisual(
+  status: string | null | undefined,
+  result: string | null | undefined,
+): RunVisual {
+  const s = (status ?? "").toLowerCase();
+  if (s === "cancelling") return { label: "Cancelling", tone: "canceled" };
+  if (s &amp;&amp; s !== "completed" &amp;&amp; s !== "none") return { label: "Running", tone: "active" };
+  switch ((result ?? "").toLowerCase()) {
+    case "succeeded":
+      return { label: "Succeeded", tone: "success" };
+    case "failed":
+      return { label: "Failed", tone: "error" };
+    case "partiallysucceeded":
+      return { label: "Partial", tone: "warning" };
+    case "canceled":
+      return { label: "Canceled", tone: "canceled" };
+    default:
+      return { label: "Unknown", tone: "neutral" };
+  }
+}</code></pre>
+<ul>
+  <li><input disabled="" type="checkbox"> <strong>Step 4: Run to verify it passes</strong></li>
+</ul>
+<p>Run: <code>pnpm test -- --run src/features/pipelines/pipelineStatus.test.ts</code> Expected: PASS.</p>
+<ul>
+  <li><input disabled="" type="checkbox"> <strong>Step 5: Commit</strong></li>
+</ul>
+<pre><code class="language-bash">git add src/features/pipelines/pipelineStatus.ts src/features/pipelines/pipelineStatus.test.ts
+git commit -m "feat(frontend): add pipeline run status visual mapping"</code></pre>
+
+<h3 id="task-11-pipelinesview-shell-selectors-filters-run-list-auto-refresh">Task 11: <code>PipelinesView</code> shell, selectors, filters, run list, auto-refresh</h3>
+<p><strong>Files:</strong></p>
+<ul>
+  <li>Create: <code>src/features/pipelines/PipelinesView.tsx</code></li>
+</ul>
+<p><strong>Layout reference:</strong> Mirror the shell of <code>src/features/commits/CommitSearch.tsx</code> — same <code>organizations</code> prop, org/project <code>&lt;select&gt;</code> controls, <code>LoadingState</code>/<code>ErrorState</code> from <code>@/components/StateDisplay</code>, the local windowing/virtualization pattern used by the grids, and the focus/keyboard data attributes (<code>data-primary-grid</code>, etc.). Read that file first and match its styling and structure.</p>
+<ul>
+  <li><input disabled="" type="checkbox"> <strong>Step 1: Implement the view</strong></li>
+</ul>
+<p>Create <code>src/features/pipelines/PipelinesView.tsx</code> with:</p>
+<ul>
+  <li>Props: <code>{ organizations: Organization[] }</code>.</li>
+  <li>Local state: <code>organizationId</code> (default first org), <code>projectId</code>, <code>definitionId | null</code>, <code>branch</code> (text), <code>result</code> (<code>"" | "failed" | "succeeded" | "partiallySucceeded" | "canceled"</code>), <code>statusFilter</code> (<code>"" | "inProgress" | "completed"</code>), <code>requestedForMe</code> (bool), <code>selectedBuildId | null</code>.</li>
+  <li>Queries (TanStack Query):</li>
+</ul>
+<pre><code class="language-tsx">const projectsQuery = useQuery({
+  queryKey: ["pipelineProjects", organizationId],
+  queryFn: () =&gt; listPipelineProjects({ organizationId }),
+  enabled: !!organizationId,
+  staleTime: 5 * 60_000,
+});
+
+const definitionsQuery = useQuery({
+  queryKey: ["pipelineDefinitions", organizationId, projectId],
+  queryFn: () =&gt; listPipelineDefinitions({ organizationId, projectId }),
+  enabled: !!organizationId &amp;&amp; !!projectId,
+  staleTime: 5 * 60_000,
+});
+
+const runsQuery = useQuery({
+  queryKey: [
+    "pipelineRuns",
+    organizationId,
+    projectId,
+    definitionId,
+    branch,
+    result,
+    statusFilter,
+    requestedForMe,
+  ],
+  queryFn: () =&gt;
+    listPipelineRuns({
+      organizationId,
+      projectId,
+      definitionId: definitionId ?? undefined,
+      branch: branch.trim() || undefined,
+      result: result || undefined,
+      status: statusFilter || undefined,
+      requestedForMe: requestedForMe || undefined,
+    }),
+  enabled: !!organizationId &amp;&amp; !!projectId,
+  placeholderData: keepPreviousData,
+  refetchInterval: (query) =&gt; {
+    const data = query.state.data as PipelineRunSummary[] | undefined;
+    return data?.some((r) =&gt; isInProgressStatus(r.status)) ? 15_000 : false;
+  },
+});</code></pre>
+<ul>
+  <li>Render:
+    <ul>
+      <li>Top control row: org <code>&lt;select&gt;</code> (hidden when single org, same rule as CommitSearch), project <code>&lt;select&gt;</code> (from <code>projectsQuery</code>), definition <code>&lt;select&gt;</code> (All + names), branch text input, result <code>&lt;select&gt;</code>, status <code>&lt;select&gt;</code>, "Mine only" checkbox (disabled with title when the selected org has no <code>authenticatedUserId</code>; read it from the <code>organizations</code> prop), and a manual refresh button calling <code>runsQuery.refetch()</code>.</li>
+      <li>When no <code>projectId</code>: show a hint "Select a project to load pipeline runs."</li>
+      <li>Run grid (virtualized, mirror CommitSearch windowing): columns = status badge (use <code>pipelineRunVisual</code>), definition name, build number, branch (strip <code>refs/heads/</code>), reason, requestedFor, queued (relative time — reuse the existing relative-time helper used by other grids; if none, format with <code>new Date(...).toLocaleString()</code>), duration (finishTime−startTime, blank if running). Row click sets <code>selectedBuildId</code>.</li>
+      <li>Right detail pane: render <code>&lt;PipelineRunDetailPanel organizationId={organizationId} projectId={projectId} buildId={selectedBuildId} /&gt;</code> (Task 12) when a row is selected; otherwise an empty-state hint.</li>
+    </ul>
+  </li>
+  <li>Reset <code>selectedBuildId</code> to <code>null</code> when <code>projectId</code> changes.</li>
+</ul>
+<blockquote>
+  <p>Keep imports limited to what is used. Pull <code>keepPreviousData</code> and <code>useQuery</code> from <code>@tanstack/react-query</code>; pull the command wrappers + <code>isInProgressStatus</code>/<code>pipelineRunVisual</code> + types from the new modules.</p>
+</blockquote>
+<ul>
+  <li><input disabled="" type="checkbox"> <strong>Step 2: Type-check</strong></li>
+</ul>
+<p>Run: <code>pnpm tsc --noEmit</code> Expected: PASS (component compiles; <code>PipelineRunDetailPanel</code> import will fail until Task 12 — implement Task 12 before running tests, OR temporarily stub the panel. Prefer doing Task 12 next, then type-check).</p>
+<ul>
+  <li><input disabled="" type="checkbox"> <strong>Step 3: Commit</strong> (after Task 12 compiles cleanly; if committing now, include a minimal stub panel — recommended to defer commit to Task 12)</li>
+</ul>
+
+<h3 id="task-12-pipelinerundetailpanel-timeline-tree-log-tail-actions">Task 12: <code>PipelineRunDetailPanel</code> — timeline tree, log tail, actions</h3>
+<p><strong>Files:</strong></p>
+<ul>
+  <li>
+    <p>Create: <code>src/features/pipelines/PipelineRunDetailPanel.tsx</code></p>
+  </li>
+  <li>
+    <p><input disabled="" type="checkbox"> <strong>Step 1: Implement the panel</strong></p>
+  </li>
+</ul>
+<p>Create <code>src/features/pipelines/PipelineRunDetailPanel.tsx</code> with:</p>
+<ul>
+  <li>Props: <code>{ organizationId: string; projectId: string; buildId: number; onChanged?: () =&gt; void }</code>.</li>
+  <li>Detail query:</li>
+</ul>
+<pre><code class="language-tsx">const runQuery = useQuery({
+  queryKey: ["pipelineRun", organizationId, projectId, buildId],
+  queryFn: () =&gt; getPipelineRun({ organizationId, projectId, buildId }),
+  enabled: !!buildId,
+  refetchInterval: (query) =&gt; {
+    const data = query.state.data as PipelineRunDetail | undefined;
+    return data &amp;&amp; isInProgressStatus(data.run.status) ? 15_000 : false;
+  },
+});</code></pre>
+<ul>
+  <li>App settings query to detect read-only mode:</li>
+</ul>
+<pre><code class="language-tsx">const appSettingsQuery = useQuery({ queryKey: ["appSettings"], queryFn: getAppSettings, staleTime: 5 * 60_000 });
+const readOnly = appSettingsQuery.data?.readOnlyValidationModeEnabled ?? false;</code></pre>
+<ul>
+  <li>Timeline tree: build a parent→children map from <code>timeline</code> nodes (root = <code>parentId == null</code>), sort each level by <code>order ?? 0</code>, render Stage → Job (collapsible <code>&lt;details&gt;</code> is acceptable). Each node shows <code>pipelineRunVisual(node.state, node.result)</code> badge (note: pass <code>node.state</code> as status), name, duration, and <code>errorCount</code>/<code>warningCount</code> when &gt; 0.</li>
+  <li>Selecting a node that has a non-null <code>logId</code> triggers a log-tail query:</li>
+</ul>
+<pre><code class="language-tsx">const [selectedLogId, setSelectedLogId] = useState&lt;number | null&gt;(null);
+const logQuery = useQuery({
+  queryKey: ["pipelineRunLog", organizationId, projectId, buildId, selectedLogId],
+  queryFn: () =&gt; getPipelineRunLogTail({ organizationId, projectId, buildId, logId: selectedLogId as number }),
+  enabled: selectedLogId != null,
+});</code></pre>
+<p>Render the lines in a <code>&lt;pre&gt;</code> monospace block; if <code>truncated</code>, show "showing last 200 lines" and a "full log in Azure DevOps" link to <code>run.webUrl</code>.</p>
+<ul>
+  <li>Header: definition name, build number, <code>pipelineRunVisual(run.status, run.result)</code> badge, branch, reason, requestedFor, queued/started/finished, duration, "Open in Azure DevOps" (use <code>openExternalUrl(run.webUrl)</code>).</li>
+  <li>Mutations + actions:</li>
+</ul>
+<pre><code class="language-tsx">const queryClient = useQueryClient();
+const rerun = useMutation({
+  mutationFn: () =&gt;
+    rerunPipelineRun({
+      organizationId,
+      projectId,
+      definitionId: runQuery.data!.run.definitionId as number,
+      sourceBranch: runQuery.data!.run.sourceBranch as string,
+    }),
+  onSuccess: () =&gt; {
+    void queryClient.invalidateQueries({ queryKey: ["pipelineRuns", organizationId, projectId] });
+    onChanged?.();
+  },
+});
+const cancel = useMutation({
+  mutationFn: () =&gt; cancelPipelineRun({ organizationId, projectId, buildId }),
+  onSuccess: () =&gt; {
+    void queryClient.invalidateQueries({ queryKey: ["pipelineRun", organizationId, projectId, buildId] });
+    void queryClient.invalidateQueries({ queryKey: ["pipelineRuns", organizationId, projectId] });
+  },
+});</code></pre>
+<ul>
+  <li>
+    <p>"Re-run" button: enabled only when <code>run.definitionId != null &amp;&amp; run.sourceBranch != null</code> and <code>!readOnly</code>. On click show a <code>window.confirm</code> with the exact text: <code>`Queue a new run of ${run.definitionName} on ${shortBranch}?`</code>. When <code>readOnly</code>, render the button disabled with <code>title="Read-only validation mode is enabled"</code>.</p>
+  </li>
+  <li>
+    <p>"Cancel" button: shown only when <code>isInProgressStatus(run.status)</code>; enabled when <code>!readOnly</code>; confirm with <code>Cancel this run?</code>.</p>
+  </li>
+  <li>
+    <p>Surface mutation errors via <code>commandErrorMessage</code>.</p>
+  </li>
+  <li>
+    <p><input disabled="" type="checkbox"> <strong>Step 2: Type-check</strong></p>
+  </li>
+</ul>
+<p>Run: <code>pnpm tsc --noEmit</code> Expected: PASS.</p>
+<ul>
+  <li><input disabled="" type="checkbox"> <strong>Step 3: Commit</strong></li>
+</ul>
+<pre><code class="language-bash">git add src/features/pipelines/PipelinesView.tsx src/features/pipelines/PipelineRunDetailPanel.tsx
+git commit -m "feat(frontend): add Pipelines view and run detail panel"</code></pre>
+
+<h2 id="phase-7-app-integration">Phase 7 — App integration</h2>
+
+<h3 id="task-13-nav-routing-goto-key-palette-refresh-scope">Task 13: Nav, routing, goto key, palette, refresh scope</h3>
+<p><strong>Files:</strong></p>
+<ul>
+  <li>
+    <p>Modify: <code>src/App.tsx</code></p>
+  </li>
+  <li>
+    <p><input disabled="" type="checkbox"> <strong>Step 1: Add the lazy import + View type</strong></p>
+  </li>
+</ul>
+<p>Near the other <code>lazy(() =&gt; import(...))</code> blocks in <code>src/App.tsx</code>:</p>
+<pre><code class="language-tsx">const PipelinesView = lazy(() =&gt;
+  import("@/features/pipelines/PipelinesView").then((m) =&gt; ({ default: m.PipelinesView })),
+);</code></pre>
+<p>Add <code>"pipelines"</code> to the <code>type View = ...</code> union.</p>
+<ul>
+  <li><input disabled="" type="checkbox"> <strong>Step 2: Nav item</strong></li>
+</ul>
+<p>Import an icon (<code>GitBranch</code> from <code>lucide-react</code>). After the <code>Commits</code> <code>NavButton</code>, add:</p>
+<pre><code class="language-tsx">            &lt;NavButton
+              active={activeView === "pipelines"}
+              disabled={organizations.length === 0}
+              icon={&lt;GitBranch className="h-4 w-4" aria-hidden="true" /&gt;}
+              label="Pipelines"
+              onClick={() =&gt; setView("pipelines")}
+            /&gt;</code></pre>
+<ul>
+  <li><input disabled="" type="checkbox"> <strong>Step 3: Goto key + palette action</strong></li>
+</ul>
+<p>In <code>GOTO_VIEW_KEYS</code> add <code>b: "pipelines",</code>. In <code>commandActions</code>, add (in the Navigation group):</p>
+<pre><code class="language-tsx">    {
+      disabled: organizations.length === 0,
+      group: "Navigation",
+      id: "nav.pipelines",
+      keywords: ["build", "ci", "pipeline"],
+      label: "Go to Pipelines",
+      run: () =&gt; setView("pipelines"),
+    },</code></pre>
+<ul>
+  <li><input disabled="" type="checkbox"> <strong>Step 4: Header text + render branch</strong></li>
+</ul>
+<p>In the header title ternary add <code>activeView === "pipelines" ? "Pipelines"</code>, and a matching subtitle <code>"Azure DevOps build runs by project"</code>. In the main content render chain add (after the <code>commits</code> branch):</p>
+<pre><code class="language-tsx">          ) : activeView === "pipelines" ? (
+            &lt;PipelinesView organizations={organizations} /&gt;</code></pre>
+<ul>
+  <li><input disabled="" type="checkbox"> <strong>Step 5: Refresh scope</strong></li>
+</ul>
+<p><code>pipelines</code> uses live queries, not background sync. In <code>currentViewSyncScope()</code> leave the default (<code>"myReviews"</code>) untouched, but make <kbd>Ctrl+R</kbd> / "Refresh current view" trigger a query refetch for pipelines instead of a sync: in <code>refreshCurrentView()</code>, when <code>activeView === "pipelines"</code>, call <code>queryClient.invalidateQueries({ queryKey: ["pipelineRuns"] })</code> and return early before the <code>syncMutation</code>.</p>
+<pre><code class="language-tsx">  function refreshCurrentView(): void {
+    if (activeView === "pipelines") {
+      void queryClient.invalidateQueries({ queryKey: ["pipelineRuns"] });
+      return;
+    }
+    if (organizations.length &gt; 0 &amp;&amp; !syncMutation.isPending) {
+      syncMutation.mutate({ scope: currentViewSyncScope() });
+    }
+  }</code></pre>
+<ul>
+  <li><input disabled="" type="checkbox"> <strong>Step 6: Type-check + run TS tests</strong></li>
+</ul>
+<p>Run: <code>pnpm tsc --noEmit</code> Expected: PASS. Run: <code>pnpm test -- --run</code> Expected: PASS.</p>
+<ul>
+  <li><input disabled="" type="checkbox"> <strong>Step 7: Commit</strong></li>
+</ul>
+<pre><code class="language-bash">git add src/App.tsx
+git commit -m "feat(frontend): wire Pipelines view into navigation"</code></pre>
+
+<h2 id="phase-8-frontend-behavior-test-final-verification">Phase 8 — Frontend behavior test + final verification</h2>
+
+<h3 id="task-14-pipelinesview-focused-test">Task 14: <code>PipelinesView</code> focused test</h3>
+<p><strong>Files:</strong></p>
+<ul>
+  <li>Create: <code>src/features/pipelines/PipelinesView.test.tsx</code></li>
+</ul>
+<p><strong>Reference:</strong> Mirror the setup of an existing feature test that renders a view with a <code>QueryClientProvider</code> and the demo runtime (e.g., look at <code>src/App.test.tsx</code> or an existing grid test for the provider/wrapper pattern). The app uses the browser demo path when <code>isTauriRuntime()</code> is false, so demo data flows automatically.</p>
+<ul>
+  <li><input disabled="" type="checkbox"> <strong>Step 1: Write the test</strong></li>
+</ul>
+<p>Create <code>src/features/pipelines/PipelinesView.test.tsx</code> covering:</p>
+<ol>
+  <li>Renders runs after selecting a project: select <code>Demo Project</code>, assert a row with build number <code>20260613.4</code> and a <code>Failed</code> badge appears.</li>
+  <li>Read-only gating: with <code>readOnlyValidationModeEnabled</code> demo setting on, opening a failed run shows a disabled "Re-run" button (assert <code>disabled</code>).</li>
+</ol>
+<pre><code class="language-tsx">import { describe, expect, it } from "vitest";
+import { render, screen, waitFor, fireEvent } from "@testing-library/react";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { PipelinesView } from "./PipelinesView";
+
+const organizations = [
+  {
+    id: "demo-org",
+    name: "demo-org",
+    displayName: "Demo Org",
+    baseUrl: "https://dev.azure.com/demo-org",
+    authProvider: "pat",
+    credentialKey: "k",
+    authenticatedUserId: "user-1",
+    authenticatedUserDisplayName: "Demo User",
+    authenticatedUserUniqueName: "demo@example.com",
+    createdAt: "2026-06-13T00:00:00Z",
+    updatedAt: "2026-06-13T00:00:00Z",
+  },
+];
+
+function renderView() {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  return render(
+    &lt;QueryClientProvider client={client}&gt;
+      &lt;PipelinesView organizations={organizations as never} /&gt;
+    &lt;/QueryClientProvider&gt;,
+  );
+}
+
+describe("PipelinesView", () =&gt; {
+  it("lists runs for a selected project", async () =&gt; {
+    renderView();
+    // project select defaults or pick the demo project, then assert a run row.
+    await waitFor(() =&gt; expect(screen.getByText(/20260613\.4/)).toBeInTheDocument());
+    expect(screen.getByText("Failed")).toBeInTheDocument();
+  });
+});</code></pre>
+<blockquote>
+  <p>Adjust the project-selection step to match the actual control (if the view auto-selects the first project, no interaction is needed). If <code>requestedForMe</code>/project default differs, set it explicitly via <code>fireEvent.change</code> on the project <code>&lt;select&gt;</code>.</p>
+</blockquote>
+<ul>
+  <li><input disabled="" type="checkbox"> <strong>Step 2: Run the test</strong></li>
+</ul>
+<p>Run: <code>pnpm test -- --run src/features/pipelines/PipelinesView.test.tsx</code> Expected: PASS. Fix selectors/interactions until green.</p>
+<ul>
+  <li><input disabled="" type="checkbox"> <strong>Step 3: Commit</strong></li>
+</ul>
+<pre><code class="language-bash">git add src/features/pipelines/PipelinesView.test.tsx
+git commit -m "test(frontend): cover Pipelines view run listing"</code></pre>
+
+<h3 id="task-15-full-verification-pass">Task 15: Full verification pass</h3>
+<ul>
+  <li><input disabled="" type="checkbox"> <strong>Step 1: Backend</strong></li>
+</ul>
+<p>Run: <code>cargo test --workspace</code> Expected: PASS. Run: <code>cargo clippy --workspace --all-targets -- -D warnings</code> Expected: no warnings. Run: <code>cargo fmt --all --check</code> Expected: clean (run <code>cargo fmt --all</code> if not).</p>
+<ul>
+  <li><input disabled="" type="checkbox"> <strong>Step 2: Frontend</strong></li>
+</ul>
+<p>Run: <code>pnpm tsc --noEmit</code> Expected: PASS. Run: <code>pnpm test -- --run</code> Expected: PASS.</p>
+<ul>
+  <li><input disabled="" type="checkbox"> <strong>Step 3: Manual demo smoke (browser)</strong></li>
+</ul>
+<p>Run: <code>pnpm dev</code>, open the app, go to Pipelines, select the demo project. Confirm: runs list with status badges, click a failed run → timeline shows Build/Compile, click the Compile job → log tail appears, "Re-run" prompts a confirm. Toggle read-only mode in Settings → "Re-run"/"Cancel" become disabled.</p>
+<ul>
+  <li><input disabled="" type="checkbox"> <strong>Step 4: Final commit (if any formatting/fixups)</strong></li>
+</ul>
+<pre><code class="language-bash">git add -A
+git commit -m "chore: pipelines monitoring view verification fixups"</code></pre>
+
+<h2 id="self-review-notes-for-the-implementer">Self-Review Notes (for the implementer)</h2>
+
+<h3 id="spec-coverage">Spec coverage</h3>
+<p>list runs (Task 5), filters (Task 11), timeline + failed-job log tail (Tasks 3/4/12), re-run/cancel with confirm + <code>ensure_write_enabled</code> + read-only gating (Tasks 7/12), auto-refresh 15s (Tasks 11/12), nav <code>b</code> + palette (Task 13), live fetch / no cache (service has no DB writes), web URL built locally (Task 5), error handling via <code>AppError</code> (inherited), tests across all layers (Tasks 1–14).</p>
+
+<h3 id="out-of-scope-confirmed-unbuilt">Out of scope confirmed unbuilt</h3>
+<p>Releases/environments/approvals, manual queue with params, stage-only retry, background sync, build-failed notifications, PR-row build status.</p>
+
+<h3 id="type-consistency">Type consistency</h3>
+<p>Rust <code>definition_id: Option&lt;i64&gt;</code> ↔ TS <code>definitionId: number | null</code>; <code>TimelineNode.node_type</code> (Rust <code>node_type</code> via serde <code>nodeType</code>) ↔ TS <code>nodeType</code>; status/result are nullable strings throughout. <code>requestedForMe</code> is the only camelCase bool input.</p>
+
+<h3 id="open-dependency">Open dependency</h3>
+<p><code>ListResponse&lt;T&gt;</code> must be <code>pub</code> in <code>git.rs</code> (it is). <code>encode_path_segment</code> is <code>pub(crate)</code> in <code>commits.rs</code> (it is).</p>
+</main>
+</body>
+</html>

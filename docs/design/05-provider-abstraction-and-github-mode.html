@@ -1,0 +1,151 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>05 — プロバイダ抽象化と GitHub Mode</title>
+<link rel="stylesheet" href="../assets/docs.css">
+<script src="../assets/docs-nav.js" defer></script>
+<script src="../assets/docs.js" defer></script>
+</head>
+<body>
+<main>
+<h1 id="05-プロバイダ抽象化と-github-mode">05 — プロバイダ抽象化と GitHub Mode</h1>
+<p>DevDeck を Azure DevOps 専用から、複数の開発プラットフォーム（まず Azure DevOps と GitHub）を扱える汎用ダッシュボードへ拡張するための設計。</p>
+
+<h2 id="ゴールと非ゴール">ゴールと非ゴール</h2>
+<ul>
+  <li>ゴール: GitHub に対しても Azure DevOps と同等（フルパリティ）の閲覧・操作を提供する。最終的に PR / Issue(=WorkItem 相当) / Commits / Code 検索 / Actions(=Pipelines 相当) / PR レビュー / 横断検索 / バックグラウンド同期を GitHub でも動かす。</li>
+  <li>非ゴール（現時点）: GitLab/Bitbucket 等の追加プロバイダ。OAuth デバイスフロー（初期は PAT のみ）。GitHub Enterprise Server も将来対応（base_url 差し替えで入る余地を残すが初期検証対象は github.com）。</li>
+</ul>
+
+<h2 id="中心概念-connection接続">中心概念: Connection（接続）</h2>
+<p>既存の「Organization（組織）」を、プロバイダ非依存の「Connection（接続）」概念へ一般化する。実装上は <strong>DB テーブル名 <code>organizations</code> と Rust 構造体 <code>Organization</code> は据え置き</strong>（移行コストを避ける）、<code>provider_kind</code> 列を追加して種別を持たせる。</p>
+<div class="table-wrap">
+  <table>
+    <thead>
+      <tr>
+        <th>フィールド</th>
+        <th>Azure DevOps</th>
+        <th>GitHub</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td><code>provider_kind</code></td>
+        <td><code>"azdo"</code></td>
+        <td><code>"github"</code></td>
+      </tr>
+      <tr>
+        <td><code>id</code> / <code>name</code></td>
+        <td>org slug（例 <code>contoso</code>）</td>
+        <td>owner（user/org ログイン名）</td>
+      </tr>
+      <tr>
+        <td><code>base_url</code></td>
+        <td><code>https://dev.azure.com/{org}</code></td>
+        <td><code>https://api.github.com</code>（GHE は将来）</td>
+      </tr>
+      <tr>
+        <td><code>auth_provider</code></td>
+        <td><code>pat</code> | <code>azure_cli</code></td>
+        <td><code>github_pat</code></td>
+      </tr>
+      <tr>
+        <td><code>credential_key</code></td>
+        <td><code>azdodeck:org:{org}:pat</code> 等</td>
+        <td><code>azdodeck:github:{owner}:pat</code></td>
+      </tr>
+      <tr>
+        <td><code>authenticated_user_*</code></td>
+        <td>connection_data から</td>
+        <td><code>GET /user</code> から</td>
+      </tr>
+    </tbody>
+  </table>
+</div>
+<p>「<strong>GitHub Mode</strong>」とは UI 上の独立モードではなく、<strong>選択中の Connection が GitHub 種別であること</strong>。接続ピッカーが azdo/github 双方の接続を一覧し、選択に応じて各画面が対応プロバイダのデータを表示する。これにより画面側の分岐を最小化する。</p>
+
+<h2 id="アーキテクチャ方針-正規化-dto-ディスパッチ">アーキテクチャ方針: 正規化 DTO + ディスパッチ</h2>
+<p>フルパリティをコスト最小で実現する鍵は <strong>フロントエンドの DTO をプロバイダ非依存に保つ</strong> こと。GitHub サービスは GitHub REST 応答を、既存の AzDO サービスが返すのと同じシリアライズ形（<code>PrSummary</code>, <code>WorkItemSummary</code> 等）へマップして返す。結果、画面・Zod スキーマ・TanStack Query キーは原則変更不要で「GitHub Mode」がほぼ無償。</p>
+<pre><code>React component
+  -&gt; azdoCommands.ts（プロバイダ非依存の DTO / Zod は共通）
+  -&gt; Tauri invoke()
+  -&gt; #[tauri::command]（src-tauri/src/lib.rs）
+  -&gt; provider dispatch（org.provider_kind で分岐）
+       ├─ azdo: 既存サービス（prs.rs 等） -&gt; AdoClient -&gt; Azure DevOps REST
+       └─ github: 新サービス（github/*.rs） -&gt; GitHubClient -&gt; GitHub REST</code></pre>
+
+<h3 id="ディスパッチの実装">ディスパッチの実装</h3>
+<p>各 <code>#[tauri::command]</code> 内で <code>db.resolve_organization(org_id)</code> 後に <code>organization.provider_kind</code> で azdo/github のサービスへ振り分ける薄いルータを置く。重い trait 化は避け、まずは enum/match による分岐とする（必要が出た領域だけ trait を切る）。サービスメソッドのシグネチャ（入力型・戻り DTO）は azdo/github で一致させる。</p>
+
+<h3 id="クレート構成">クレート構成</h3>
+<ul>
+  <li><code>crates/azdo-client/</code> は現状維持（Tauri 非依存の AzDO REST クライアント）。</li>
+  <li><code>crates/github-client/</code> を <strong>新設</strong>（同じく Tauri 非依存の GitHub REST クライアント）。
+    <ul>
+      <li><code>reqwest</code> ベースで <code>get_json</code>/<code>post_json</code> のリトライ・401/403・ 429(<code>Retry-After</code>)・5xx リトライ方針を azdo-client と揃える。</li>
+      <li>GitHub 固有のページネーション（Link ヘッダ）と Rate Limit ヘッダを扱う。</li>
+    </ul>
+  </li>
+  <li><code>src-tauri/src/github/</code> に GitHub ドメインサービス（<code>prs.rs</code> 等、azdo 側と対称）。</li>
+</ul>
+
+<h2 id="認証とシークレット">認証とシークレット</h2>
+<ul>
+  <li><code>auth_provider</code> に <code>github_pat</code> を追加。<code>client_for_organization</code> を <code>provider_kind</code> も見るディスパッチへ拡張（azdo→AdoClient, github→GitHubClient）。</li>
+  <li>keyring サービス名は <code>AzDoDeck</code> のまま（保存済み認証情報の互換）。資格情報キーは <code>azdodeck:github:{owner}:pat</code>。GitHub PAT は <code>Authorization: Bearer {pat}</code> （fine-grained/classic 双方）または <code>token {pat}</code>。</li>
+  <li>PAT は SQLite/ログ/テスト/デモに保存しない（既存ルール踏襲）。</li>
+</ul>
+
+<h2 id="db-スキーマ">DB スキーマ</h2>
+<p><code>SCHEMA_VERSION</code> を 17 へ。<code>migrate()</code> に <code>if current &lt; 17</code> を追加:</p>
+<pre><code class="language-sql">ALTER TABLE organizations ADD COLUMN provider_kind TEXT NOT NULL DEFAULT 'azdo';</code></pre>
+<p>既存行は <code>azdo</code> 既定で互換。キャッシュ用テーブル（pull_requests 等）は org 単位で分離済みのため、GitHub データも同テーブルへ格納する。カラム意味のズレ（例: project=AzDO は必須、GitHub は repo owner/リポジトリで代替）は GitHub 側で妥当な値へマップして格納（<code>project_id</code>/<code>project_name</code> に owner を入れる等）。</p>
+
+<h2 id="フロントエンド">フロントエンド</h2>
+<ul>
+  <li>接続追加 UI（SetupPanel/OrganizationSettings）に種別選択（Azure DevOps / GitHub）を追加。GitHub は「owner + PAT」を入力。</li>
+  <li>接続ピッカーは provider_kind を示すアイコン/ラベル付きで azdo/github を併記。</li>
+  <li>画面側は DTO 非依存のため大きな変更なし。プロバイダ非依存にできない箇所（例: AzDO 固有の vote 概念 vs GitHub の review state）は DTO 段階で共通語彙へマップし、ラベルのみ差し替える。</li>
+</ul>
+
+<h2 id="デモブラウザモード">デモ（ブラウザ）モード</h2>
+<p><code>azdoCommands.ts</code> の demo 分岐に GitHub 種別のデモ接続とデモデータを追加し、 <code>pnpm dev</code> のブラウザプレビューで GitHub Mode も確認できるようにする。</p>
+
+<h2 id="フェーズ計画">フェーズ計画</h2>
+<ol>
+  <li>基盤: <code>provider_kind</code> 移行(v17) + auth ディスパッチ + 接続追加(GitHub PAT) + <code>github-client</code> クレート雛形 + <code>GET /user</code> 検証。</li>
+  <li>PR 縦スライス: My Pull Requests / Reviews を GitHub で表示（list→DTO マップ→ キャッシュ→画面）。<strong>パターン確立の検証点</strong>。</li>
+  <li>以降パリティ: Issues / Commits / Code 検索 / Actions / PR レビュー(threads, diffs) / 横断検索 / 同期 を順次 GitHub 対応。</li>
+</ol>
+<p>各フェーズで TypeScript 型チェック・Rust テスト・必要なら Playwright を通す。 GitHub REST の挙動は <code>crates/github-client/</code> で <code>wiremock</code> テストを置く。</p>
+
+<h2 id="実装状況">実装状況</h2>
+<p><strong>実装済み（GitHub 接続で動作）</strong>:</p>
+<ul>
+  <li>接続追加: GitHub PAT（<code>add_github_organization</code>、<code>GET /user</code> 検証、SetupPanel の Azure DevOps / GitHub トグル、デモ分岐）。</li>
+  <li>Pull Requests: My Pull Requests（authored）、My Reviews（review-requested）、 PR 検索（<code>involves:@me</code> スコープ、<code>is:open</code> 等）。<code>src-tauri/src/github/prs.rs</code>。</li>
+  <li>Work Items → Issues: My Work Items（assignee:@me）、Issue 検索。 <code>src-tauri/src/github/work_items.rs</code>。</li>
+  <li>Commits: コミット検索（<code>GET /search/commits</code>、<code>author:@me</code> 既定）。 <code>src-tauri/src/github/commits.rs</code>。</li>
+  <li>Code 検索: <code>GET /search/code</code>（<code>user:</code> スコープ）。<code>src-tauri/src/github/code.rs</code>。</li>
+  <li>一覧/フィルタ系の互換: Work Items / Pipelines の projects 一覧は GitHub 接続では空を返し、画面がエラーにならないようにしている。</li>
+</ul>
+<p>すべて service 層で <code>organization.provider_kind == "github"</code> を分岐し、GitHub REST 応答を既存の DTO（<code>PullRequestSummary</code> / <code>WorkItemSummary</code> / <code>CommitSummary</code> 等）へマップする方式。フロントの画面・Zod スキーマは変更不要。</p>
+<p><strong>未実装（残課題）</strong>:</p>
+<ul>
+  <li>Pipelines → GitHub Actions: Actions はリポジトリ単位のため、リポジトリ一覧 → workflow → runs という別 UI スコープが必要。現状は projects 空で degrade。</li>
+  <li>PR レビュー詳細（threads / diffs / vote / コメント投稿）と Issue/Work Item の詳細・編集系コマンド: GitHub のモデル差が大きく、各 <code>#[tauri::command]</code> 単位で GitHub REST への対応が必要。現状 GitHub 接続でこれらを開くと <code>AppError</code>（明示エラー）になる。</li>
+  <li>バックグラウンド同期 / デスクトップ通知の GitHub 対応: 現状 GitHub の読み取りはすべて on-demand。<code>sync.rs</code> への GitHub 取り込みは未対応。</li>
+  <li>横断検索（command palette <code>search_all</code>）の GitHub 対応。</li>
+  <li>ブラウザデモでの GitHub Mode 表示（デモは Azure DevOps 接続のまま）。</li>
+</ul>
+
+<h2 id="互換と移行の注意">互換と移行の注意</h2>
+<ul>
+  <li>既存ユーザーの AzDO 接続・保存済み PAT・ローカルキャッシュは無変更で動作継続（keyring サービス名と Tauri identifier 据え置き、移行は列追加のみ）。</li>
+  <li>仕様の正典 <a href="../spec-overview.html"><code>docs/spec-overview.html</code></a> は各フェーズ着地時に追随更新する。</li>
+</ul>
+</main>
+</body>
+</html>

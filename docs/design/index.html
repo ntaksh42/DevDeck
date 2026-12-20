@@ -1,0 +1,179 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>DevDeck 設計資料（初心者向け）</title>
+<link rel="stylesheet" href="../assets/docs.css">
+<script src="../assets/docs-nav.js" defer></script>
+<script src="../assets/docs.js" defer></script>
+</head>
+<body>
+<main>
+<h1 id="devdeck-設計資料初心者向け">DevDeck 設計資料（初心者向け）</h1>
+<p>このフォルダは、DevDeck というアプリが <strong>どんな技術で・どう動いているか</strong> を、プログラミングや技術スタックにまだ詳しくない人にも分かるように図解した設計資料です。</p>
+<blockquote>
+  <p>DevDeck は「Azure DevOps（マイクロソフトの開発管理サービス）の中身を、自分のパソコンのデスクトップアプリから素早く検索・操作する」ための Windows アプリです。プルリクエスト（コードレビュー依頼）、作業項目（チケット）、コミット（変更履歴）を 1つの画面から横断して探せます。</p>
+</blockquote>
+
+<h2 id="読む順番目次">読む順番（目次）</h2>
+<p>上から順に読むと、全体像 → 部品 → 動きの流れ、と理解が深まる構成になっています。</p>
+<div class="table-wrap">
+  <table>
+    <thead>
+      <tr>
+        <th>#</th>
+        <th>ファイル</th>
+        <th>内容</th>
+        <th>こんな疑問に答えます</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td>1</td>
+        <td><a href="01-tech-stack.html">01-tech-stack.html</a></td>
+        <td><strong>技術スタック入門</strong></td>
+        <td>「React って何？Tauri って何？」を1つずつ平易に</td>
+      </tr>
+      <tr>
+        <td>2</td>
+        <td><a href="02-architecture.html">02-architecture.html</a></td>
+        <td><strong>全体アーキテクチャ</strong></td>
+        <td>「どんな部品が、どう組み合わさっている？」</td>
+      </tr>
+      <tr>
+        <td>3</td>
+        <td><a href="03-data-flow.html">03-data-flow.html</a></td>
+        <td><strong>データフロー</strong></td>
+        <td>「ボタンを押すと、裏側で何が起きる？」</td>
+      </tr>
+      <tr>
+        <td>4</td>
+        <td><a href="04-data-and-sync.html">04-data-and-sync.html</a></td>
+        <td><strong>データと同期</strong></td>
+        <td>「どこに何が保存され、どう最新化される？」</td>
+      </tr>
+    </tbody>
+  </table>
+</div>
+<p>最初の1ページだけ読むなら <strong><a href="01-tech-stack.html">01-tech-stack.html</a></strong> から始めてください。</p>
+
+<h2 id="技術スタック早見表">技術スタック早見表</h2>
+<p>詳しい説明は <a href="01-tech-stack.html">01-tech-stack.html</a> にありますが、まずは全体を一覧で。</p>
+<div class="table-wrap">
+  <table>
+    <thead>
+      <tr>
+        <th>役割</th>
+        <th>使っている技術</th>
+        <th>ひとことで言うと</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td>アプリの「外側の枠」</td>
+        <td><strong>Tauri 2</strong>（Rust製）</td>
+        <td>Web画面とRustのプログラムをくっつけてWindowsアプリにする道具</td>
+      </tr>
+      <tr>
+        <td>画面（見た目・操作）</td>
+        <td><strong>React 19 + TypeScript</strong></td>
+        <td>ボタンや表など、目に見える部分を作る</td>
+      </tr>
+      <tr>
+        <td>画面の組み立て補助</td>
+        <td>Vite / Tailwind CSS / TanStack Query / Zod</td>
+        <td>開発を速く・見た目を整え・データ取得と検証を助ける</td>
+      </tr>
+      <tr>
+        <td>アプリの「頭脳」</td>
+        <td><strong>Rust</strong></td>
+        <td>データの加工・判断などの中身の処理</td>
+      </tr>
+      <tr>
+        <td>外部との通信</td>
+        <td><strong>azdo-client クレート</strong>（reqwest）</td>
+        <td>Azure DevOps とインターネット越しにやり取りする係</td>
+      </tr>
+      <tr>
+        <td>データの保存（キャッシュ）</td>
+        <td><strong>SQLite</strong>（rusqlite）</td>
+        <td>取得したデータをパソコン内に一時保存して高速化</td>
+      </tr>
+      <tr>
+        <td>パスワードの保管</td>
+        <td><strong>Windows 資格情報マネージャ</strong>（keyring）</td>
+        <td>アクセストークンを安全に保管</td>
+      </tr>
+      <tr>
+        <td>連携先</td>
+        <td><strong>Azure DevOps REST API 7.1</strong></td>
+        <td>クラウド上にある本物のデータの置き場所</td>
+      </tr>
+    </tbody>
+  </table>
+</div>
+
+<h2 id="図の見方">図の見方</h2>
+<p>この資料の図は <strong>2つの形式</strong> で用意しています。目的に応じて使い分けてください。</p>
+
+<h3 id="1-mermaid-図各-html-に直接埋め込み">1. Mermaid 図（各 HTML に直接埋め込み）</h3>
+<p>各ページの本文中に「コードで書かれた図」が埋め込まれています。 ページを<strong>ブラウザ</strong>で開くと、そのまま図として表示されます。</p>
+<ul>
+  <li>図の描画ライブラリ（Mermaid）は CDN から読み込みます。オフラインのときは図がコードのまま表示されます。</li>
+</ul>
+
+<h3 id="2-drawio-図diagrams-フォルダの-drawio-ファイル">2. drawio 図（<code>diagrams/</code> フォルダの <code>.drawio</code> ファイル）</h3>
+<p>主要な図は、自由に編集できる <strong>drawio 形式</strong> でも置いています。レイアウトを変えたい・図を追加したい時はこちらを編集します。</p>
+<ul>
+  <li><code>diagrams/architecture.drawio</code> … 全体アーキテクチャの図</li>
+  <li><code>diagrams/data-flow.drawio</code> … データの流れ（PR検索を例にした処理の道のり）</li>
+</ul>
+<p><strong>drawio の開き方（どちらか）:</strong></p>
+<ul>
+  <li><strong>ブラウザ</strong>: <a href="https://app.diagrams.net/">https://app.diagrams.net/</a> を開き、<code>Open Existing Diagram</code> から <code>.drawio</code> ファイルを選ぶ。</li>
+  <li><strong>VS Code</strong>: 拡張機能「<strong>Draw.io Integration</strong>（<code>hediet.vscode-drawio</code>）」をインストールすると、 <code>.drawio</code> ファイルをクリックするだけで編集画面が開きます（おすすめ）。</li>
+</ul>
+<blockquote>
+  <p>Mermaid と drawio は <strong>同じ内容を別の形式で</strong> 表したものです。「読むだけ」なら Mermaid、「図を直したい」なら drawio、と覚えてください。</p>
+</blockquote>
+
+<h2 id="このアプリの全体像1枚">このアプリの全体像（1枚）</h2>
+<p>細かい説明の前に、まず1枚で。各部品の詳細は <a href="02-architecture.html">02-architecture.html</a> で解説します。</p>
+<pre class="mermaid">flowchart TD
+    User([あなた / 利用者])
+    UI["画面 (React)&lt;br/&gt;ボタン・表・プレビュー"]
+    Bridge["フロント境界&lt;br/&gt;azdoCommands.ts"]
+    Rust["Rust バックエンド&lt;br/&gt;(頭脳)"]
+    Client["azdo-client&lt;br/&gt;(通信係)"]
+    Cloud["Azure DevOps&lt;br/&gt;(クラウド)"]
+    DB[("SQLite&lt;br/&gt;キャッシュ")]
+    Key[("資格情報&lt;br/&gt;マネージャ")]
+
+    User --&gt; UI
+    UI --&gt; Bridge
+    Bridge --&gt; Rust
+    Rust --&gt; Client
+    Client --&gt;|HTTPS| Cloud
+    Rust &lt;--&gt;|読み書き| DB
+    Rust --&gt;|トークン取得| Key
+
+    classDef front fill:#dbeafe,stroke:#3b82f6,color:#1e3a8a;
+    classDef back fill:#dcfce7,stroke:#22c55e,color:#14532d;
+    classDef ext fill:#fee2e2,stroke:#ef4444,color:#7f1d1d;
+    classDef store fill:#fef9c3,stroke:#eab308,color:#713f12;
+    class UI,Bridge front;
+    class Rust,Client back;
+    class Cloud ext;
+    class DB,Key store;</pre>
+
+<h2 id="この資料を更新するときは">この資料を更新するときは</h2>
+<ul>
+  <li>文章を直す → 対応する <code>.html</code> を編集。</li>
+  <li>Mermaid 図を直す → <code>.html</code> 内の <code>&lt;pre class="mermaid"&gt;</code> を編集。</li>
+  <li>drawio 図を直す → <code>diagrams/*.drawio</code> を drawio で開いて編集。</li>
+  <li><strong>コードの事実と図がずれていないか</strong> を確認してください。図はあくまで現状コードの説明です。</li>
+</ul>
+</main>
+</body>
+</html>

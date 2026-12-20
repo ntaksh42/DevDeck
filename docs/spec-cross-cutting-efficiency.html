@@ -1,0 +1,183 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>仕様書: 横断・運用効率 (カテゴリ D)</title>
+<link rel="stylesheet" href="assets/docs.css">
+<script src="assets/docs-nav.js" defer></script>
+<script src="assets/docs.js" defer></script>
+</head>
+<body>
+<main>
+<h1 id="仕様書-横断運用効率-カテゴリ-d">仕様書: 横断・運用効率 (カテゴリ D)</h1>
+<p>作成日: 2026-06-18 / ステータス: 提案 (未着手)</p>
+
+<h2 id="概要">概要</h2>
+<p>DevDeck は「自分宛の PR レビュー・作業項目・コミット・パイプライン・コード」をブラウザに移動せず高速に捌くデッキ型ツールである。現状は機能ごとにビューが独立しており、ユーザーは「今日何をすべきか」を把握するために複数ビューを巡回する必要がある。</p>
+<p>このカテゴリは、複数組織・複数機能を横断して「やること」を 1 画面に集約し、運用効率を最大化するための機能群をまとめる。AGENTS.md の 4 層 IPC 契約と、dense/keyboard-first の UI 方針に従う。</p>
+
+<h2 id="対象項目">対象項目</h2>
+<div class="table-wrap">
+  <table>
+    <thead>
+      <tr>
+        <th>#</th>
+        <th>項目</th>
+        <th>概要</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td>D-28</td>
+        <td>統合インボックス / 通知センター</td>
+        <td>自分宛のメンション・割当・レビュー依頼・スレッド返信を 1 画面に集約</td>
+      </tr>
+      <tr>
+        <td>D-29</td>
+        <td>未読バッジ / カウント</td>
+        <td>ナビ各項目に件数バッジを表示</td>
+      </tr>
+      <tr>
+        <td>D-30</td>
+        <td>同期状態の可視化</td>
+        <td>最終同期時刻・同期失敗・オフラインをヘッダに明示</td>
+      </tr>
+      <tr>
+        <td>D-31</td>
+        <td>横断検索の対象拡大</td>
+        <td>コマンドパレットの横断検索にコードを追加</td>
+      </tr>
+      <tr>
+        <td>D-32</td>
+        <td>複数組織クロス集計ビュー</td>
+        <td>組織を跨いだ「今日やること」サマリ</td>
+      </tr>
+    </tbody>
+  </table>
+</div>
+
+<h2 id="d-28-統合インボックス-通知センター">D-28 統合インボックス / 通知センター</h2>
+
+<h3 id="目的">目的</h3>
+<p>レビュー依頼・作業項目の割当/状態変化・自分へのメンション・PR スレッドへの返信を、 1 つの時系列リストに集約し、未対応のものへ即座にジャンプできるようにする。</p>
+
+<h3 id="取り込み元-既存資産の再利用">取り込み元 (既存資産の再利用)</h3>
+<ul>
+  <li><strong>PR レビュー依頼</strong>: <code>myReviews</code> 同期キャッシュ (<code>CachedReviewPr</code>)。</li>
+  <li><strong>作業項目の割当 / 状態変化</strong>: <code>sync.rs</code> の <code>WorkItemNotificationEvent</code> (kind = <code>Assigned</code> / <code>StateChanged</code>) を永続化して履歴化する。</li>
+  <li><strong>PR の状態変化</strong>: <code>PullRequestNotificationEvent</code>。</li>
+  <li><strong>メンション</strong>: PR / 作業項目スレッドの自分宛メンション。新規取得が必要。</li>
+</ul>
+
+<h3 id="バックエンド方針">バックエンド方針</h3>
+<ul>
+  <li><code>sync.rs</code> が現在イベントとして emit している通知を、SQLite の新規テーブル <code>inbox_items</code> に追記する (db.rs <code>migrate()</code> でスキーマバージョンを上げる)。
+    <ul>
+      <li>列: <code>id</code>, <code>org_id</code>, <code>kind</code>, <code>subject_id</code>, <code>title</code>, <code>detail</code>, <code>web_url</code>, <code>occurred_at</code>, <code>read_at</code> (nullable)。</li>
+    </ul>
+  </li>
+  <li>新規 IPC: <code>list_inbox_items</code> (フィルタ: 未読のみ / 種別 / 組織)、 <code>mark_inbox_item_read</code>、<code>mark_all_inbox_read</code>。</li>
+  <li>通知の発火と永続化を 1 経路にまとめ、デスクトップ通知と画面内インボックスが同じソースを使うようにする。</li>
+</ul>
+
+<h3 id="フロントエンド方針">フロントエンド方針</h3>
+<ul>
+  <li>新規 view <code>inbox</code> をナビ最上部に追加 (<code>G i</code> 等のショートカット)。</li>
+  <li>時系列の dense リスト。行から PR レビュー / 作業項目プレビューへ直接遷移。</li>
+  <li>既読/未読のトグル、<kbd>Enter</kbd> で開いて既読化。</li>
+  <li>TanStack Query キー <code>["inbox"]</code>。同期完了イベントで invalidate。</li>
+</ul>
+
+<h3 id="受け入れ基準">受け入れ基準</h3>
+<ul>
+  <li>レビュー依頼・割当・状態変化・メンションが 1 リストに時系列で出る。</li>
+  <li>行を開くと該当の PR / 作業項目に遷移し、既読になる。</li>
+  <li>デモモードでサンプルのインボックス項目が表示される。</li>
+</ul>
+
+<h2 id="d-29-未読バッジ-カウント">D-29 未読バッジ / カウント</h2>
+
+<h3 id="目的-1">目的</h3>
+<p>ナビゲーションの各項目 (My Reviews / My Items / Inbox 等) に未対応件数を表示し、ビューを開かずに「どこに作業があるか」を把握できるようにする。</p>
+
+<h3 id="方針">方針</h3>
+<ul>
+  <li>カウントは既存の同期キャッシュ件数 + D-28 のインボックス未読数から算出。新規の重い問い合わせは避け、<code>list_sync_states</code> / <code>list_inbox_items</code> の集計を再利用する。</li>
+  <li><code>NavButton</code> / <code>NavSubItem</code> に <code>badge?: number</code> を追加。0 のときは非表示。</li>
+  <li>バッジは件数の意味を <code>aria-label</code> で明示 (例: "3 未読")。</li>
+</ul>
+
+<h3 id="受け入れ基準-1">受け入れ基準</h3>
+<ul>
+  <li>My Reviews / My Items / Inbox にバッジが出る。</li>
+  <li>同期完了でバッジが更新される。</li>
+  <li>件数 0 でバッジが消える。</li>
+</ul>
+
+<h2 id="d-30-同期状態の可視化">D-30 同期状態の可視化</h2>
+
+<h3 id="目的-2">目的</h3>
+<p>バックグラウンド同期がいつ走り、成功したか失敗したかをユーザーが把握できるようにする。現状ヘッダの Sync ボタンは進行中スピナーのみで、最終同期時刻や失敗が見えない。</p>
+
+<h3 id="方針-1">方針</h3>
+<ul>
+  <li><code>list_sync_states</code> は既に各スコープの最終同期メタを持つ。これを使い、ヘッダの Sync ボタン近傍に「最終同期: N 分前」を表示。</li>
+  <li>直近の同期がエラーで終わった場合は警告アイコン + ツールチップにエラーメッセージ (<code>commandErrorMessage()</code>)。クリックで再同期。</li>
+  <li>ネットワーク断・認証失敗 (401) を「オフライン/要再認証」として区別表示。</li>
+</ul>
+
+<h3 id="受け入れ基準-2">受け入れ基準</h3>
+<ul>
+  <li>最終同期時刻がヘッダに出る。</li>
+  <li>同期失敗時に警告とエラー内容が見える。</li>
+  <li>再認証が必要なケースが識別できる。</li>
+</ul>
+
+<h2 id="d-31-横断検索の対象拡大-コード">D-31 横断検索の対象拡大 (コード)</h2>
+
+<h3 id="目的-3">目的</h3>
+<p>コマンドパレットの横断検索 (<code>searchAll</code>) は現在 Work Items / Pull Requests / Commits を返す。コード検索もここに統合し、<kbd>Ctrl+K</kbd> 1 つで全リソースに到達できるようにする。</p>
+
+<h3 id="方針-2">方針</h3>
+<ul>
+  <li><code>search.rs</code> の <code>SearchAllResult</code> に <code>code</code> を追加。1 組織あたりの上限件数を設け、 <code>totals.code</code> で「全件表示…」へのフォールバックを既存パターンで提供。</li>
+  <li>コードは取得コストが高いため、パレットでは件数を絞り (例: 上限 5)、本格的な検索は Code Search ビューに委譲する。</li>
+  <li>パレット接頭辞に <code>co:</code> を追加 (<code>wi:</code> / <code>pr:</code> / <code>c:</code> と同系統)。</li>
+</ul>
+
+<h3 id="受け入れ基準-3">受け入れ基準</h3>
+<ul>
+  <li>パレットでコード結果がグループ表示される。</li>
+  <li>「全件表示…」で Code Search ビューに query が引き継がれる。</li>
+  <li>デモモードでコード結果のサンプルが返る。</li>
+</ul>
+
+<h2 id="d-32-複数組織クロス集計ビュー">D-32 複数組織クロス集計ビュー</h2>
+
+<h3 id="目的-4">目的</h3>
+<p>複数組織を登録しているユーザー向けに、組織を跨いだ「今日やること」を 1 画面で俯瞰する。</p>
+
+<h3 id="方針-3">方針</h3>
+<ul>
+  <li>D-28 インボックスと同期キャッシュを横断集計するダッシュボード。組織別ではなく「自分視点」で、レビュー待ち N 件 / 自分の作業項目 N 件 / 失敗パイプライン N 件等のサマリカードを並べる。</li>
+  <li>カードからそれぞれのビュー (組織フィルタ適用済み) に遷移。</li>
+  <li>新規の重い IPC は追加せず、既存の同期済みデータの集計で構成する。</li>
+</ul>
+
+<h3 id="受け入れ基準-4">受け入れ基準</h3>
+<ul>
+  <li>複数組織のレビュー待ち / 作業項目 / 失敗ビルドが 1 画面に集約される。</li>
+  <li>カードから各ビューに遷移できる。</li>
+  <li>組織が 1 つだけのときも破綻しない (単一組織サマリとして機能)。</li>
+</ul>
+
+<h2 id="共通の非機能要件">共通の非機能要件</h2>
+<ul>
+  <li>すべてのインタラクティブ要素にキーボード経路を用意する (AGENTS.md hard requirement)。</li>
+  <li>デモモード (<code>isTauriRuntime()</code> false) で破綻しないこと。新規コマンドはデモ実装と Zod スキーマを必須成果物とする。</li>
+  <li>検証: <code>pnpm tsc --noEmit</code>, <code>pnpm test -- --run</code>, <code>cargo test --workspace</code>。</li>
+</ul>
+</main>
+</body>
+</html>
