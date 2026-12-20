@@ -121,7 +121,9 @@ export function ThemeSettings() {
             >
               <span
                 aria-hidden="true"
-                className="h-3.5 w-3.5 rounded-sm border border-border"
+                className={`h-3.5 w-3.5 rounded-sm border ${
+                  frame === value ? "border-black/25 dark:border-slate-900/40" : "border-border"
+                }`}
                 style={{ backgroundColor: swatch }}
               />
               {label}

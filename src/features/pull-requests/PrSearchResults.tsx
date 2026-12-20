@@ -403,7 +403,7 @@ export function PullRequestResults({
         summary={[countLabel, selection.isMultiSelect ? `${selection.selectedKeys.size} selected` : null]}
         filters={<ActiveFilters count={activeFilterCount} onClear={clearAllFilters} />}
         fitWidths={{ auto: autoColumnWidths, onFit: resetColumnWidths }}
-        onColumns={setColumnMenuRect}
+        onColumns={searched && results.length > 0 ? setColumnMenuRect : undefined}
         helpSection="pr-search"
       ><PrSearchProgressControls progress={progress} loading={loading} /></ListStatusBar>
       </div>

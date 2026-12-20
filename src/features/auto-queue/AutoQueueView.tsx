@@ -18,7 +18,6 @@ import { ListStatusBar } from "@/components/ListStatusBar";
 import { DockFilterBar, DockFilterInput, useDockFilter } from "@/components/DockFilterBar";
 import { DockableWorkspace, type DockablePanelSpec } from "@/components/DockableWorkspace";
 import { MarkdownView } from "@/lib/markdown";
-import { HeaderToolbarPortal } from "@/components/HeaderToolbarSlot";
 
 const QUEUE_KEY = ["autoQueue"];
 
@@ -237,22 +236,44 @@ export function AutoQueueView({ tabs }: { tabs?: ReactNode }) {
 
   const listPane = (
     <div className="flex h-full min-h-0 flex-col">
-      <label className="flex shrink-0 items-center gap-2 border-b border-border bg-muted/40 px-3 py-0.5 text-xs text-muted-foreground">
-        <input
-          ref={selectAllRef}
-          type="checkbox"
-          tabIndex={-1}
-          aria-label="Select all shown"
-          checked={allSelected}
-          disabled={items.length === 0}
-          onChange={() => {
-            toggleAll();
-            listRef.current?.focus();
-          }}
-          className="h-3.5 w-3.5"
-        />
-        Select all shown <kbd>A</kbd>
-      </label>
+      <div className="flex shrink-0 items-center justify-between gap-2 border-b border-border bg-muted/40 px-3 py-1 text-xs text-muted-foreground">
+        <label className="flex items-center gap-2">
+          <input
+            ref={selectAllRef}
+            type="checkbox"
+            tabIndex={-1}
+            aria-label="Select all shown"
+            checked={allSelected}
+            disabled={items.length === 0}
+            onChange={() => {
+              toggleAll();
+              listRef.current?.focus();
+            }}
+            className="h-3.5 w-3.5"
+          />
+          Select all shown <kbd>A</kbd>
+        </label>
+        <div className="flex shrink-0 items-center gap-1.5">
+          <button
+            type="button"
+            className="inline-flex h-6 shrink-0 items-center gap-1 rounded border border-border bg-card px-2 text-xs text-foreground hover:bg-secondary disabled:opacity-50"
+            onClick={exclude}
+            disabled={items.length === 0 || excludeMutation.isPending}
+            title="Exclude the focused candidate from automatic runs (X)"
+          >
+            Exclude <kbd className="text-muted-foreground">X</kbd>
+          </button>
+          <button
+            type="button"
+            className="inline-flex h-6 shrink-0 items-center gap-1 rounded bg-primary px-2 text-xs font-semibold text-primary-foreground hover:bg-primary/90 disabled:opacity-50"
+            onClick={run}
+            disabled={selected.length === 0 || runMutation.isPending}
+            title="Run the checked candidates now. Eligible items also run automatically when enabled in Settings."
+          >
+            Run selected <kbd className="opacity-80">Ctrl+Enter</kbd>
+          </button>
+        </div>
+      </div>
       <div
         ref={attachList}
         data-primary-grid="true"
@@ -318,26 +339,6 @@ export function AutoQueueView({ tabs }: { tabs?: ReactNode }) {
 
   return (
     <div className="flex h-full min-h-0 flex-col" onKeyDown={onKeyDown}>
-      <HeaderToolbarPortal>
-        <button
-          type="button"
-          className="inline-flex h-7 shrink-0 items-center gap-1.5 rounded-md border border-border px-2.5 text-xs hover:bg-secondary disabled:opacity-50"
-          onClick={exclude}
-          disabled={items.length === 0 || excludeMutation.isPending}
-          title="Exclude the focused candidate from automatic runs (X)"
-        >
-          Exclude <kbd className="text-muted-foreground">X</kbd>
-        </button>
-        <button
-          type="button"
-          className="inline-flex h-7 shrink-0 items-center gap-1.5 rounded-md bg-primary px-2.5 text-xs font-semibold text-primary-foreground disabled:opacity-50"
-          onClick={run}
-          disabled={selected.length === 0 || runMutation.isPending}
-          title="Run the checked candidates now. Eligible items also run automatically when enabled in Settings."
-        >
-          Run selected <kbd className="opacity-80">Ctrl+Enter</kbd>
-        </button>
-      </HeaderToolbarPortal>
       <div className="flex min-h-0 flex-1">
         <DockableWorkspace
           storageKey="azdodeck:agentWorkCandidates:dockview:v1"

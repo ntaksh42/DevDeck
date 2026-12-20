@@ -18,7 +18,7 @@ import { type AddReviewerRequest, PrReviewerAdder } from "./PrReviewerAdder";
 import { PrLabelsRow } from "./PrLabelsRow";
 
 const BADGE_BASE =
-  "inline-flex shrink-0 items-center gap-1 rounded border px-1.5 py-0.5 text-2xs font-medium";
+  "inline-flex h-5 shrink-0 items-center gap-1 rounded border px-1.5 text-2xs font-medium leading-4";
 
 function shortRef(refName: string): string {
   return refName.replace(/^refs\/heads\//, "");
@@ -308,7 +308,7 @@ export function PrReviewHeader({
               {reviewers.map((reviewer) => (
                 <span
                   key={reviewer.id ?? `${reviewer.displayName}-${reviewer.isMe}`}
-                  className="group/rev relative inline-flex max-w-full flex-wrap items-center gap-1 rounded border border-border bg-muted px-1.5 py-0.5 text-2xs text-foreground [overflow-wrap:anywhere]"
+                  className="group/rev relative inline-flex h-5 max-w-full flex-wrap items-center gap-1 rounded border border-border bg-muted px-1.5 text-2xs leading-4 text-foreground [overflow-wrap:anywhere]"
                   title={`${reviewer.voteLabel}${reviewer.isRequired ? " (Required)" : ""}`}
                 >
                   <span aria-hidden="true" className={`absolute inset-x-0 top-0 h-0.5 rounded-t ${VOTE_DOT_CLASSES[voteTone(reviewer.vote)]}`} />

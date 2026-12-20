@@ -178,8 +178,8 @@ export function useMyReviewsGrid({
     keys,
     visibleColumns,
     flexibleKey: 'title',
-    // The preview names the author too. Keep the column while it is filtered.
-    autoHide: authored ? ['targetRefName', 'creationDate'] : ['targetRefName', 'myIsRequired', 'creationDate', 'reviewAge', ...(columnFilters.createdBy ? [] : ['createdBy' as const])],
+    // The preview names the author and repository too. Keep filtered columns visible.
+    autoHide: authored ? ['targetRefName', 'creationDate'] : ['targetRefName', 'myIsRequired', 'creationDate', 'reviewAge', ...(columnFilters.createdBy ? [] : ['createdBy' as const]), ...(columnFilters.repositoryName ? [] : ['repositoryName' as const])],
     flexibleRoom: 280,
     keepWidth: ['pullRequestId'],
     defaults: authored ? created.DEFAULT_COLUMN_WIDTHS : DEFAULT_PR_GRID_COLUMN_WIDTHS,

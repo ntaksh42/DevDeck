@@ -115,7 +115,6 @@ export const WorkItemGridRow = forwardRef<
             <span aria-hidden="true" className="absolute top-0 h-1/2 w-2 border-b border-l border-muted-foreground/60"
               style={{ left: Math.min(item.depth, 8) * 14 - 11 }} />
           )}
-          {isTitle ? <AgentResultMark target="work-item" itemId={item.id} /> : null}
           {isTitle && unread ? (
             <span
               role="img"
@@ -124,6 +123,13 @@ export const WorkItemGridRow = forwardRef<
               className="h-2 w-2 shrink-0 rounded-full bg-blue-500"
             />
           ) : null}
+          {isTitle ? (
+            <span className="min-w-0 flex-1 truncate">
+              {workItemCellValue(item, column)}
+            </span>
+          ) : (
+            <div className="truncate">{workItemCellValue(item, column)}</div>
+          )}
           {isTitle && isStale ? (
             <AlertTriangle
               role="img"
@@ -143,13 +149,7 @@ export const WorkItemGridRow = forwardRef<
             </Star>
           ) : null}
           {isTitle ? <LinkedPullRequestBadge item={item} /> : null}
-          {isTitle ? (
-            <span className="min-w-0 flex-1 truncate">
-              {workItemCellValue(item, column)}
-            </span>
-          ) : (
-            <div className="truncate">{workItemCellValue(item, column)}</div>
-          )}
+          {isTitle ? <AgentResultMark target="work-item" itemId={item.id} /> : null}
           {isTitle ? <AgentNotesBadge target="work-item" itemId={item.id} /> : null}
         </div>
       );

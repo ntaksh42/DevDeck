@@ -21,7 +21,7 @@ import { useHomeBot } from "./useHomeBot";
 
 function shortTime(iso: string | null): string {
   if (!iso) return "";
-  return new Date(iso).toLocaleString([], { weekday: "short", hour: "2-digit", minute: "2-digit" });
+  return new Date(iso).toLocaleString("en-US", { weekday: "short", hour: "2-digit", minute: "2-digit", hour12: false });
 }
 
 /**

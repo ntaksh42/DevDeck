@@ -117,7 +117,11 @@ export function AppHeader({
                   <span
                     className={
                       // The last segment (e.g. a long view name) is capped so a header toolbar keeps room.
-                      isLast ? "max-w-[16rem] truncate" : "shrink-0 font-normal text-muted-foreground"
+                      isLast
+                        ? activeView === "workItemViews"
+                          ? "max-w-[9.5rem] truncate"
+                          : "max-w-[16rem] truncate"
+                        : "shrink-0 font-normal text-muted-foreground"
                     }
                   >
                     {segment}
