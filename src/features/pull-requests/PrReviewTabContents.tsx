@@ -22,7 +22,6 @@ import { PrLinkedWorkItems } from "./PrLinkedWorkItems";
 import { PrChangedFiles } from "./PrChangedFiles";
 import { PrCommentsSection } from "./PrCommentsSection";
 import { PrOverflowMenu } from "./PrOverflowMenu";
-import { openPrDiffReview } from "./diff-review/openPrDiffReview";
 import { PREVIEW_TEXT_INSET } from "@/components/PreviewBand";
 import { VOTE_BADGE_CLASSES, voteTone } from "./voteVisual";
 import { usePrReviewActions } from "./usePrReviewActions";
@@ -138,17 +137,9 @@ export function ReviewTab({
   return (
     <div className="flex min-h-0 flex-1 flex-col" data-pane-editable={readOnly ? undefined : "true"}>
       {confirmDialogProps ? <ConfirmDialog {...confirmDialogProps} /> : null}
-      {/* Primary diff action + vote on the left; merge controls + overflow menu on the right. */}
+      {/* Vote on the left; merge controls + overflow menu on the right. */}
       <div className="flex shrink-0 flex-wrap items-center gap-x-1.5 gap-y-1 border-b border-border px-2 py-1 text-xs">
         <div className="flex items-center gap-1.5">
-          <button
-            type="button"
-            onClick={() => openPrDiffReview(pr)}
-            title="Review the changed files (V)"
-            className="inline-flex h-7 items-center gap-1.5 rounded-md bg-primary px-2.5 text-xs font-semibold text-primary-foreground hover:bg-primary/90 focus:outline-none focus:ring-2 focus:ring-ring"
-          >
-            Review files <kbd className="rounded bg-primary-foreground/20 px-1 font-mono text-3xs">V</kbd>
-          </button>
           {isReviewer ? (
             <label htmlFor="pr-vote-select" className="sr-only sm:not-sr-only font-medium text-muted-foreground">
               Vote
