@@ -67,23 +67,27 @@ pub fn migrate(conn: &Connection) -> Result<()> {
         )?;
     }
     if current < 13 {
-        if !table_column_exists(conn, "review_pull_requests", "ci_status")? {
-            conn.execute_batch("ALTER TABLE review_pull_requests ADD COLUMN ci_status TEXT;")?;
+        let tx = conn.unchecked_transaction()?;
+        if table_exists(&tx, "review_pull_requests")? {
+            if !table_column_exists(&tx, "review_pull_requests", "ci_status")? {
+                tx.execute_batch("ALTER TABLE review_pull_requests ADD COLUMN ci_status TEXT;")?;
+            }
+            if !table_column_exists(&tx, "review_pull_requests", "ci_context")? {
+                tx.execute_batch("ALTER TABLE review_pull_requests ADD COLUMN ci_context TEXT;")?;
+            }
+            if !table_column_exists(&tx, "review_pull_requests", "ci_check_count")? {
+                tx.execute_batch(
+                    "ALTER TABLE review_pull_requests ADD COLUMN ci_check_count INTEGER NOT NULL DEFAULT 0;",
+                )?;
+            }
+            if !table_column_exists(&tx, "review_pull_requests", "ci_status_updated_at")? {
+                tx.execute_batch(
+                    "ALTER TABLE review_pull_requests ADD COLUMN ci_status_updated_at TEXT;",
+                )?;
+            }
         }
-        if !table_column_exists(conn, "review_pull_requests", "ci_context")? {
-            conn.execute_batch("ALTER TABLE review_pull_requests ADD COLUMN ci_context TEXT;")?;
-        }
-        if !table_column_exists(conn, "review_pull_requests", "ci_check_count")? {
-            conn.execute_batch(
-                "ALTER TABLE review_pull_requests ADD COLUMN ci_check_count INTEGER NOT NULL DEFAULT 0;",
-            )?;
-        }
-        if !table_column_exists(conn, "review_pull_requests", "ci_status_updated_at")? {
-            conn.execute_batch(
-                "ALTER TABLE review_pull_requests ADD COLUMN ci_status_updated_at TEXT;",
-            )?;
-        }
-        conn.execute_batch("PRAGMA user_version = 13;")?;
+        tx.execute_batch("PRAGMA user_version = 13;")?;
+        tx.commit()?;
     }
     if current < 14 {
         // On-demand cache of the pull requests that contain a given commit.
@@ -114,46 +118,49 @@ pub fn migrate(conn: &Connection) -> Result<()> {
     if current < 15 {
         // Rebuild the work item FTS index so unique names (e.g. email
         // addresses) are full-text searchable, not just display names.
-        conn.execute_batch(
-            r#"
-            DROP TRIGGER IF EXISTS work_items_fts_au;
-            DROP TRIGGER IF EXISTS work_items_fts_ad;
-            DROP TRIGGER IF EXISTS work_items_fts_ai;
-            DROP TABLE IF EXISTS work_items_fts;
+        let tx = conn.unchecked_transaction()?;
+        if table_exists(&tx, "work_items")? {
+            tx.execute_batch(
+                r#"
+                DROP TRIGGER IF EXISTS work_items_fts_au;
+                DROP TRIGGER IF EXISTS work_items_fts_ad;
+                DROP TRIGGER IF EXISTS work_items_fts_ai;
+                DROP TABLE IF EXISTS work_items_fts;
 
-            CREATE VIRTUAL TABLE work_items_fts USING fts5(
-                org_id UNINDEXED,
-                item_id UNINDEXED,
-                title,
-                work_item_type,
-                assigned_to,
-                assigned_to_unique_name
-            );
+                CREATE VIRTUAL TABLE work_items_fts USING fts5(
+                    org_id UNINDEXED,
+                    item_id UNINDEXED,
+                    title,
+                    work_item_type,
+                    assigned_to,
+                    assigned_to_unique_name
+                );
 
-            CREATE TRIGGER work_items_fts_ai
-                AFTER INSERT ON work_items BEGIN
-                    INSERT INTO work_items_fts(rowid, org_id, item_id, title, work_item_type, assigned_to, assigned_to_unique_name)
-                    VALUES (new.rowid, new.org_id, new.id, new.title, new.work_item_type, new.assigned_to, new.assigned_to_unique_name);
-                END;
+                CREATE TRIGGER work_items_fts_ai
+                    AFTER INSERT ON work_items BEGIN
+                        INSERT INTO work_items_fts(rowid, org_id, item_id, title, work_item_type, assigned_to, assigned_to_unique_name)
+                        VALUES (new.rowid, new.org_id, new.id, new.title, new.work_item_type, new.assigned_to, new.assigned_to_unique_name);
+                    END;
 
-            CREATE TRIGGER work_items_fts_ad
-                AFTER DELETE ON work_items BEGIN
-                    DELETE FROM work_items_fts WHERE rowid = old.rowid;
-                END;
+                CREATE TRIGGER work_items_fts_ad
+                    AFTER DELETE ON work_items BEGIN
+                        DELETE FROM work_items_fts WHERE rowid = old.rowid;
+                    END;
 
-            CREATE TRIGGER work_items_fts_au
-                AFTER UPDATE ON work_items BEGIN
-                    DELETE FROM work_items_fts WHERE rowid = old.rowid;
-                    INSERT INTO work_items_fts(rowid, org_id, item_id, title, work_item_type, assigned_to, assigned_to_unique_name)
-                    VALUES (new.rowid, new.org_id, new.id, new.title, new.work_item_type, new.assigned_to, new.assigned_to_unique_name);
-                END;
+                CREATE TRIGGER work_items_fts_au
+                    AFTER UPDATE ON work_items BEGIN
+                        DELETE FROM work_items_fts WHERE rowid = old.rowid;
+                        INSERT INTO work_items_fts(rowid, org_id, item_id, title, work_item_type, assigned_to, assigned_to_unique_name)
+                        VALUES (new.rowid, new.org_id, new.id, new.title, new.work_item_type, new.assigned_to, new.assigned_to_unique_name);
+                    END;
 
-            INSERT INTO work_items_fts(rowid, org_id, item_id, title, work_item_type, assigned_to, assigned_to_unique_name)
-                SELECT rowid, org_id, id, title, work_item_type, assigned_to, assigned_to_unique_name FROM work_items;
-
-            PRAGMA user_version = 15;
-            "#,
-        )?;
+                INSERT INTO work_items_fts(rowid, org_id, item_id, title, work_item_type, assigned_to, assigned_to_unique_name)
+                    SELECT rowid, org_id, id, title, work_item_type, assigned_to, assigned_to_unique_name FROM work_items;
+                "#,
+            )?;
+        }
+        tx.execute_batch("PRAGMA user_version = 15;")?;
+        tx.commit()?;
     }
     if current < 16 {
         // PR search can now exclude draft PRs, so the active-PR cache needs to
@@ -351,14 +358,18 @@ pub fn migrate(conn: &Connection) -> Result<()> {
         // Inbox: where a PR comment thread sits in the code, so a row can say
         // `File.cs:42` without loading the PR. Older rows are filled in by the
         // next PR sync while they are still open.
+        let tx = conn.unchecked_transaction()?;
         for (column, kind) in [("file_path", "TEXT"), ("line", "INTEGER")] {
-            if !table_column_exists(conn, "action_inbox_items", column)? {
-                conn.execute_batch(&format!(
+            if table_exists(&tx, "action_inbox_items")?
+                && !table_column_exists(&tx, "action_inbox_items", column)?
+            {
+                tx.execute_batch(&format!(
                     "ALTER TABLE action_inbox_items ADD COLUMN {column} {kind};"
                 ))?;
             }
         }
-        conn.execute_batch("PRAGMA user_version = 25;")?;
+        tx.execute_batch("PRAGMA user_version = 25;")?;
+        tx.commit()?;
     }
     if current < 26 {
         // Inbox: Claude Code's summary / recommendation per item.

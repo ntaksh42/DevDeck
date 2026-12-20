@@ -194,12 +194,13 @@ function AppShell() {
   // Record each visited view so Alt+Left / Alt+Right can replay them. Skip the
   // push when the change was itself triggered by a history navigation.
   useEffect(() => {
+    if (organizationsQuery.isLoading) return;
     if (navigatingHistoryRef.current) {
       navigatingHistoryRef.current = false;
       return;
     }
     setViewHistory((history) => pushView(history, activeView));
-  }, [activeView]);
+  }, [activeView, organizationsQuery.isLoading]);
 
   const navigateHistory = useCallback((direction: "back" | "forward") => {
     const result =
@@ -477,8 +478,4 @@ function AppShell() {
   );
 }
 
-function App() {
-  return <AppShell />;
-}
-
-export default App;
+export default AppShell;

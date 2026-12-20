@@ -2,7 +2,17 @@ import type { ReactNode } from "react";
 import { act, renderHook } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { useSyncManager } from "./useSyncManager";
+import { useSyncManager, currentViewSyncScope } from "./useSyncManager";
+
+describe("currentViewSyncScope", () => {
+  it("refreshes the data the view shows", () => {
+    expect(currentViewSyncScope("myReviews")).toBe("myReviews");
+    expect(currentViewSyncScope("myWorkItems")).toBe("myWorkItems");
+    expect(currentViewSyncScope("inbox")).toBe("all");
+    expect(currentViewSyncScope("autoQueue")).toBe("all");
+    expect(currentViewSyncScope("crossOrgSummary")).toBe("all");
+  });
+});
 
 describe("useSyncManager", () => {
   it("refreshes the live pipeline queries on the Pipelines view", () => {

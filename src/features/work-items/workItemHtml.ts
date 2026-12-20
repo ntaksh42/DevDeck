@@ -112,6 +112,8 @@ function setImageReferrerPolicy(node: Element) {
   }
 }
 
+const workItemPurify = DOMPurify(window);
+
 function sanitizeRichHtml(html: string, deferAttachmentBaseUrl?: string | null): string {
   const defer = deferAttachmentBaseUrl !== undefined;
   const hook = (node: Element) => {
@@ -129,14 +131,14 @@ function sanitizeRichHtml(html: string, deferAttachmentBaseUrl?: string | null):
       node.removeAttribute("sizes");
     }
   };
-  DOMPurify.addHook("afterSanitizeAttributes", hook);
+  workItemPurify.addHook("afterSanitizeAttributes", hook);
   try {
-    return DOMPurify.sanitize(html, {
+    return workItemPurify.sanitize(html, {
       USE_PROFILES: { html: true },
       ADD_ATTR: ["target", "referrerpolicy", "data-azdo-src"],
     });
   } finally {
-    DOMPurify.removeHook("afterSanitizeAttributes");
+    workItemPurify.removeHook("afterSanitizeAttributes", hook);
   }
 }
 

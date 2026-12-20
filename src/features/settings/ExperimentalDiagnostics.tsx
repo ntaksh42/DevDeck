@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useMutation } from '@tanstack/react-query';
 import { FileText, Loader2 } from 'lucide-react';
-import { openPath } from '@tauri-apps/plugin-opener';
+import { openLocalPath } from '@/lib/openExternal';
 import {
   commandErrorMessage,
   exportDiagnostics,
@@ -73,7 +73,7 @@ export function ExperimentalDiagnostics() {
                 <button
                   type="button"
                   onClick={() => {
-                    void openPath(result.filePath);
+                    void openLocalPath(result.filePath);
                   }}
                   className="inline-flex h-9 items-center gap-1.5 rounded-md border border-border px-3 text-sm font-medium hover:bg-secondary"
                 >

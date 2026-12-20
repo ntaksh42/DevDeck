@@ -117,12 +117,14 @@ const SAFE_IMAGE_SCHEME = /^(https?:|data:|blob:)/i;
 // but still resolves to an external host, so it is treated as unsafe.
 const EXPLICIT_SCHEME = /^[a-z][a-z0-9+.-]*:/i;
 
+const markdownPurify = DOMPurify(window);
+
 // Harden the sanitized output: external links must not leak the opener or
 // referrer (tabnabbing), and images must not act as trackers via referrer or
 // unsafe schemes. DOMPurify already drops javascript: URLs; this also strips
 // any other unexpected image scheme so only safe fetches (and same-origin
 // relative paths) remain.
-DOMPurify.addHook("afterSanitizeAttributes", (node) => {
+markdownPurify.addHook("afterSanitizeAttributes", (node) => {
   if (node.tagName === "A" && node.getAttribute("target") === "_blank") {
     node.setAttribute("rel", "noopener noreferrer");
   }
@@ -150,7 +152,7 @@ export function renderMarkdownHtml(
   } finally {
     activeMentionNames = undefined;
   }
-  return DOMPurify.sanitize(html, {
+  return markdownPurify.sanitize(html, {
     USE_PROFILES: { html: true },
     ADD_ATTR: ["target"],
   });

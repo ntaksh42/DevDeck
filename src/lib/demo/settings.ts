@@ -21,7 +21,6 @@ export const demoOrganization: Organization = {
   displayName: "Contoso",
   baseUrl: "https://dev.azure.com/contoso",
   authProvider: "pat",
-  credentialKey: "azdodeck:org:contoso:pat",
   authenticatedUserId: "demo-user",
   authenticatedUserDisplayName: "Demo User",
   authenticatedUserUniqueName: "demo.user@example.com",

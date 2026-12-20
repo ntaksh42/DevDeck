@@ -94,6 +94,10 @@ impl WorkItemService {
         query: &str,
         limit: usize,
     ) -> Result<Vec<WorkItemSummary>> {
+        let query = query.trim();
+        if query.is_empty() {
+            return Ok(Vec::new());
+        }
         // Only bare digits are an id: "-5" or "+5" is text to search for.
         let id = Some(query)
             .filter(|q| q.bytes().all(|b| b.is_ascii_digit()))

@@ -203,7 +203,6 @@ export async function demoInvoke(command: string, args?: unknown): Promise<unkno
         name: input?.organization || demoOrganization.name,
         baseUrl: `https://dev.azure.com/${input?.organization || demoOrganization.name}`,
         authProvider: "azure_cli",
-        credentialKey: `azdodeck:org:${input?.organization || demoOrganization.name}:azure-cli`,
       };
     }
     case "add_github_organization": {
@@ -214,7 +213,6 @@ export async function demoInvoke(command: string, args?: unknown): Promise<unkno
         displayName: "octocat",
         baseUrl: "https://api.github.com",
         authProvider: "github_pat",
-        credentialKey: "azdodeck:github:octocat:pat",
         authenticatedUserDisplayName: "The Octocat",
         authenticatedUserUniqueName: "octocat@github.com",
         providerKind: "github",

@@ -4,6 +4,7 @@ import { isTauriRuntime } from "@/lib/runtime";
 import {
   checkForUpdate,
   installUpdateAndRelaunch,
+  isUpdaterConfigured,
   type AvailableUpdate,
 } from "@/lib/softwareUpdate";
 import { useExperimentalFlag } from "./useExperimentalFlags";
@@ -26,6 +27,7 @@ function updateErrorMessage(error: unknown, fallback: string): string {
 export function SoftwareUpdateSettings() {
   const [status, setStatus] = useState<Status>({ kind: "idle" });
   const supported = isTauriRuntime();
+  const configured = isUpdaterConfigured();
   const autoCheck = useExperimentalFlag("autoUpdateCheck");
   const autoChecked = useRef(false);
 
@@ -46,12 +48,12 @@ export function SoftwareUpdateSettings() {
   // Experimental: check once per mount instead of waiting for the button. The
   // ref keeps a settings refetch from re-triggering the check.
   useEffect(() => {
-    if (!supported || !autoCheck || autoChecked.current) {
+    if (!supported || !configured || !autoCheck || autoChecked.current) {
       return;
     }
     autoChecked.current = true;
     void check();
-  }, [supported, autoCheck]);
+  }, [supported, configured, autoCheck]);
 
   async function install() {
     setStatus({ kind: "installing" });
@@ -75,6 +77,10 @@ export function SoftwareUpdateSettings() {
         {!supported ? (
           <p className="text-sm text-muted-foreground">
             Updates are available in the installed desktop app.
+          </p>
+        ) : !configured ? (
+          <p className="text-sm text-muted-foreground">
+            Signed auto-updates are not configured in this build. Download new releases from GitHub Releases.
           </p>
         ) : (
           <>

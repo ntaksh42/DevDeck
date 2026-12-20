@@ -128,18 +128,18 @@ export const WorkItemGridRow = forwardRef<
             <AlertTriangle
               role="img"
               className="h-3.5 w-3.5 shrink-0 text-orange-600 dark:text-orange-400"
-              aria-label={`${staleDays} 日間更新なし`}
+              aria-label={`Not updated for ${staleDays} days`}
             >
-              <title>{staleDays} 日間更新なし</title>
+              <title>Not updated for {staleDays} days</title>
             </AlertTriangle>
           ) : null}
           {isTitle && isFollowed ? (
             <Star
               role="img"
               className="h-3.5 w-3.5 shrink-0 fill-current text-yellow-500"
-              aria-label="フォロー中"
+              aria-label="Following"
             >
-              <title>フォロー中</title>
+              <title>Following</title>
             </Star>
           ) : null}
           {isTitle ? <LinkedPullRequestBadge item={item} /> : null}

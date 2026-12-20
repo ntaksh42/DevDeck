@@ -75,7 +75,7 @@ describe("LinkedPullRequestBadge", () => {
       <LinkedPullRequestBadge item={item({ pullRequestIds: [101], hasActivePullRequest: true })} />,
     );
     await waitFor(() => expect(lookup).toHaveBeenCalled());
-    expect(await screen.findByRole("img", { name: "関連PRあり (Active)" })).toBeTruthy();
+    expect(await screen.findByRole("img", { name: "Has linked PR (Active)" })).toBeTruthy();
   });
 });
 
@@ -103,7 +103,7 @@ describe("LinkedPullRequestBadge with several pull requests", () => {
     await waitFor(() => expect(lookup).toHaveBeenCalledTimes(2));
     await new Promise((resolve) => setTimeout(resolve, 50));
     expect(screen.queryByText("Merged")).toBeNull();
-    expect(screen.getByRole("img", { name: "関連PRあり (Active)" })).toBeTruthy();
+    expect(screen.getByRole("img", { name: "Has linked PR (Active)" })).toBeTruthy();
   });
 });
 

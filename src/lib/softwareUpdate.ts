@@ -4,6 +4,15 @@
 // so the UI can skip safely rather than crash.
 
 import { isTauriRuntime } from "./runtime";
+import tauriConfig from "../../src-tauri/tauri.conf.json";
+
+const PLACEHOLDER_PUBKEY = "REPLACE_WITH_TAURI_SIGNING_PUBLIC_KEY";
+
+/** True when a real signing public key is configured for the desktop updater. */
+export function isUpdaterConfigured(): boolean {
+  const pubkey = tauriConfig?.plugins?.updater?.pubkey?.trim() ?? "";
+  return pubkey.length > 0 && pubkey !== PLACEHOLDER_PUBKEY;
+}
 
 export type AvailableUpdate = {
   version: string;

@@ -435,8 +435,9 @@ pub(crate) fn update_app_settings(conn: &Connection, settings: AppSettings) -> R
         "work_item_stale_threshold_days",
         Some(&work_item_stale_days.to_string()),
     )?;
-    let rules_json =
-        serde_json::to_string(&settings.notification_rules).unwrap_or_else(|_| "[]".to_string());
+    let rules_json = serde_json::to_string(&settings.notification_rules).map_err(|e| {
+        crate::error::AppError::InvalidInput(format!("failed to encode notification rules: {e}"))
+    })?;
     set_setting(conn, "notification_rules", Some(&rules_json))?;
     set_bool_setting(
         conn,

@@ -282,7 +282,8 @@ async fn list_pull_requests_closed_in_range_pages_and_filters_by_close_time() {
         })))
         .mount(&server)
         .await;
-    // Second page (skip=2) is short, so paging stops here.
+    // Second page (skip=2) is short; Azure DevOps may cap pages below $top,
+    // so paging continues by the actual count returned until an empty page.
     Mock::given(method("GET"))
         .and(path("/project-1/_apis/git/pullrequests"))
         .and(query_param("$skip", "2"))
@@ -295,6 +296,17 @@ async fn list_pull_requests_closed_in_range_pages_and_filters_by_close_time() {
                   "sourceRefName": "refs/heads/c", "targetRefName": "refs/heads/main",
                   "repository": { "id": "r1", "name": "repo", "project": { "id": "project-1", "name": "Platform" } } }
             ]
+        })))
+        .mount(&server)
+        .await;
+    // Empty page (skip=3) ends paging.
+    Mock::given(method("GET"))
+        .and(path("/project-1/_apis/git/pullrequests"))
+        .and(query_param("$skip", "3"))
+        .and(query_param("$top", "2"))
+        .respond_with(ResponseTemplate::new(200).set_body_json(serde_json::json!({
+            "count": 0,
+            "value": []
         })))
         .mount(&server)
         .await;

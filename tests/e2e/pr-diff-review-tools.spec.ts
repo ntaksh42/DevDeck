@@ -119,7 +119,7 @@ test('traces a line, opens a definition, and switches between code and test', as
 
   await review.locator('[data-diff-side="right"]').filter({ hasText: 'import { formatAmount }' }).first().click();
   await page.keyboard.press('F12');
-  const definition = review.getByRole('complementary', { name: '定義候補' });
+  const definition = review.getByRole('complementary', { name: 'Possible definitions' });
   await expect(definition.locator('pre')).toContainText('export function formatAmount');
   await page.keyboard.press('Escape');
   await expect(review).toBeFocused();

@@ -191,7 +191,13 @@ fn wiki_page_path(file_path: &str, mapped_path: Option<&str>) -> String {
         .map(|mapped| mapped.trim_end_matches('/'))
         .filter(|mapped| !mapped.is_empty())
     {
-        path = path.strip_prefix(mapped).unwrap_or(path);
+        if path == mapped {
+            path = "";
+        } else if let Some(rest) = path.strip_prefix(mapped) {
+            if rest.starts_with('/') {
+                path = rest;
+            }
+        }
     }
     let path = path
         .strip_suffix(".md")

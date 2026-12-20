@@ -60,7 +60,17 @@ export function SyncStatusIndicator({
     refetchInterval: 60_000,
   });
   const states = statesQuery.data ?? [];
-  const summary = useMemo(() => summarizeSyncStates(states), [states]);
+  const summary = useMemo<SyncStatusSummary>(
+    () =>
+      statesQuery.isError
+        ? {
+            lastSyncedAt: null,
+            status: "failed",
+            errorMessage: "Could not read sync status from the local cache.",
+          }
+        : summarizeSyncStates(states),
+    [states, statesQuery.isError],
+  );
 
   useEffect(() => {
     if (!detailsOpen) return;

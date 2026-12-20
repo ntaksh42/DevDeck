@@ -21,5 +21,5 @@ it("retains current PR callers and skips deleted files if Code Search fails", as
   </QueryClientProvider>);
   expect(await screen.findByRole("button", { name: /app.ts:1/ })).not.toBeNull();
   expect(screen.queryByText(/old.ts/)).toBeNull();
-  expect(screen.getByRole("status").textContent).toContain("Code Search を利用できません");
+  expect(screen.getByRole("status").textContent).toContain("Code Search is unavailable.");
 });

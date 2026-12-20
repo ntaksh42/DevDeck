@@ -1,6 +1,7 @@
 //! Environment variables for running the desktop app against a fake Azure
 //! DevOps server (`pnpm tauri:fake`, see `scripts/fake-ado/`). Both are unset
-//! in normal use.
+//! in normal use and only honored in debug builds so release binaries cannot
+//! have credentials redirected by ambient environment variables.
 //!
 //! - `DEVDECK_DATA_DIR`: keep the SQLite database and the shared cache in this
 //!   folder instead of the real ones, so fake data never reaches them (or
@@ -14,11 +15,17 @@ use std::path::PathBuf;
 use azdo_client::AdoClient;
 use url::Url;
 
+#[cfg(debug_assertions)]
 fn non_empty(name: &str) -> Option<String> {
     std::env::var(name)
         .ok()
         .map(|value| value.trim().to_string())
         .filter(|value| !value.is_empty())
+}
+
+#[cfg(not(debug_assertions))]
+fn non_empty(_name: &str) -> Option<String> {
+    None
 }
 
 pub fn data_dir() -> Option<PathBuf> {
