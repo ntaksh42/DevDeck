@@ -191,6 +191,7 @@ pub struct WorkItemFieldUpdate {
 
 #[derive(Debug, Deserialize)]
 pub struct WorkItemTypeState {
+    pub category: Option<String>,
     pub name: String,
 }
 

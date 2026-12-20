@@ -170,6 +170,7 @@ pub(crate) fn summarize_work_item_preview(
             .map(summarize_work_item_comment)
             .collect(),
         comments_unavailable: false,
+        relations_unavailable: false,
         relations: Vec::new(),
         pull_requests: Vec::new(),
         attachments: Vec::new(),

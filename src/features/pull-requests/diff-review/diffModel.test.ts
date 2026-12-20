@@ -105,6 +105,15 @@ describe("file tree", () => {
 });
 
 describe("viewed marks", () => {
+  it("evicts legacy entries before low-numbered PRs in a new organization", () => {
+    for (let id = 100; id < 300; id++) localStorage.setItem("prDiffViewed:old:repo:" + id, "{}");
+    const next = { organizationId: "new", repositoryId: "repo", pullRequestId: 1 };
+    saveViewedMarks(next, { "/file": "blob" });
+    expect(loadViewedMarks(next)).toEqual({ "/file": "blob" });
+    expect(Object.keys(localStorage).filter(k => k.startsWith("prDiffViewed:"))).toHaveLength(200);
+    localStorage.clear();
+  });
+
   const pr = { organizationId: "org", repositoryId: "repo", pullRequestId: 7 };
 
   it("stays viewed across a push that leaves the file alone", () => {

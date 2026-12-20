@@ -42,6 +42,14 @@ pub struct WorkItemProjectOption {
 
 #[derive(Debug, Serialize, PartialEq, Eq)]
 #[serde(rename_all = "camelCase")]
+pub struct PreviewLinks {
+    pub relations: Vec<WorkItemRelationSummary>,
+    pub pull_requests: Vec<WorkItemPullRequestLink>,
+    pub attachments: Vec<WorkItemAttachment>,
+}
+
+#[derive(Debug, Serialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
 pub struct WorkItemPreview {
     pub organization_id: String,
     pub project_id: String,
@@ -77,6 +85,7 @@ pub struct WorkItemPreview {
     /// True when the comment fetch failed, so the UI can distinguish "no
     /// comments" from "comments could not be loaded".
     pub comments_unavailable: bool,
+    pub relations_unavailable: bool,
     pub relations: Vec<WorkItemRelationSummary>,
     /// Pull requests linked to this work item via `ArtifactLink` relations.
     pub pull_requests: Vec<WorkItemPullRequestLink>,

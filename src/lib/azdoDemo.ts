@@ -332,6 +332,7 @@ export async function demoInvoke(command: string, args?: unknown): Promise<unkno
       const input = (args as { input?: RunWorkItemQueryInput } | undefined)?.input;
       return demoCountWorkItemQuery(input, demoSnoozedKeys("work_item"));
     }
+    case "get_work_item_preview_links":
     case "get_work_item_preview": {
       const input = (args as { input?: GetWorkItemPreviewInput } | undefined)?.input;
       return demoWorkItemPreview(input);

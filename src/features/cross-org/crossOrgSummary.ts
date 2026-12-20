@@ -3,8 +3,8 @@ import type { ReviewPullRequestSummary, WorkItemSummary } from '@/lib/azdoComman
 export type OrgSummary = {
   organizationId: string;
   organizationLabel: string;
-  needsMyReview: number;
-  myWorkItems: number;
+  needsMyReview: number | null;
+  myWorkItems: number | null;
 };
 
 export type CrossOrgTotals = {
@@ -29,16 +29,16 @@ export function summarizeOrganization(
   return {
     organizationId,
     organizationLabel,
-    needsMyReview: prs ? needsMyReviewCount(prs) : 0,
-    myWorkItems: workItems?.length ?? 0,
+    needsMyReview: prs ? needsMyReviewCount(prs) : null,
+    myWorkItems: workItems?.length ?? null,
   };
 }
 
 export function totalsFor(summaries: OrgSummary[]): CrossOrgTotals {
   return summaries.reduce<CrossOrgTotals>(
     (acc, summary) => ({
-      needsMyReview: acc.needsMyReview + summary.needsMyReview,
-      myWorkItems: acc.myWorkItems + summary.myWorkItems,
+      needsMyReview: acc.needsMyReview + (summary.needsMyReview ?? 0),
+      myWorkItems: acc.myWorkItems + (summary.myWorkItems ?? 0),
     }),
     { needsMyReview: 0, myWorkItems: 0 },
   );

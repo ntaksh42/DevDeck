@@ -32,9 +32,32 @@ export function SettingsTransferSettings() {
     setMessage({ text: `Exported ${count} settings. Organizations and credentials are not included.`, error: false });
   }
 
+  const [pending, setPending] = useState<{ failed: Record<string, string>; count: number } | null>(null);
+
+  function importEntries(entries: Record<string, string>, count: number) {
+    const failed = Object.fromEntries(
+      Object.entries(entries).filter(([key, value]) => !applySettingsImport({ [key]: value })),
+    );
+    const keys = Object.keys(failed);
+    if (!keys.length) {
+      window.location.reload();
+      return;
+    }
+    setPending({ failed, count });
+    setMessage({ text: "Saved " + (count - keys.length) + "/" + count + ". Failed: " + keys.join(", "), error: true });
+  }
+
   async function onFileChosen(file: File | undefined) {
     if (!file) return;
-    const parsed = parseSettingsImport(await file.text());
+    let text: string;
+    try {
+      text = await file.text();
+    } catch {
+      setMessage({ text: "Could not read the settings file.", error: true });
+      importButtonRef.current?.focus();
+      return;
+    }
+    const parsed = parseSettingsImport(text);
     if (!parsed.ok) {
       setMessage({ text: parsed.error, error: true });
       importButtonRef.current?.focus();
@@ -49,8 +72,7 @@ export function SettingsTransferSettings() {
       confirmLabel: "Import and reload",
       destructive: true,
       onConfirm: () => {
-        applySettingsImport(parsed.entries);
-        window.location.reload();
+        importEntries(parsed.entries, count);
       },
     });
   }
@@ -84,6 +106,11 @@ export function SettingsTransferSettings() {
             void onFileChosen(file);
           }}
         />
+        {pending && (
+          <button type="button" className={buttonClass} onClick={() => importEntries(pending.failed, pending.count)}>
+            Retry failed settings
+          </button>
+        )}
         {message ? (
           <span role="status" className={`text-xs ${message.error ? "text-destructive" : "text-muted-foreground"}`}>
             {message.text}

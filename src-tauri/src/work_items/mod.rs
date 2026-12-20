@@ -254,6 +254,25 @@ impl WorkItemService {
         Ok(count + usize::from(overflow))
     }
 
+    pub async fn preview_links(&self, input: GetWorkItemPreviewInput) -> Result<PreviewLinks> {
+        let organization = self.resolve_organization(input.organization_id.as_deref())?;
+        let client = client_for_organization(&organization, &self.secrets)?;
+        let project = self
+            .projects
+            .project(&client, &organization.id, &input.project_id)
+            .await?;
+        let raw = client
+            .get_work_item_relations(&project.id, input.work_item_id)
+            .await?;
+        Ok(PreviewLinks {
+            pull_requests: self.resolve_pull_request_links(&organization, &raw),
+            attachments: extract_attachments(&raw),
+            relations: self
+                .resolve_preview_relations(&client, &organization, &project.id, &project.name, raw)
+                .await,
+        })
+    }
+
     pub async fn preview(&self, input: GetWorkItemPreviewInput) -> Result<WorkItemPreview> {
         let organization = self.resolve_organization(input.organization_id.as_deref())?;
         let client = client_for_organization(&organization, &self.secrets)?;
@@ -279,7 +298,7 @@ impl WorkItemService {
         })?;
         let comments_unavailable = comments_result.is_err();
         let comments = comments_result.unwrap_or_default();
-        // Relations are a progressive enhancement; ignore failures.
+        let relations_unavailable = relations_result.is_err();
         let raw_relations = relations_result.unwrap_or_default();
 
         let mut preview = summarize_work_item_preview(
@@ -290,6 +309,7 @@ impl WorkItemService {
             comments,
         );
         preview.comments_unavailable = comments_unavailable;
+        preview.relations_unavailable = relations_unavailable;
         preview.pull_requests = self.resolve_pull_request_links(&organization, &raw_relations);
         preview.attachments = extract_attachments(&raw_relations);
         preview.relations = self

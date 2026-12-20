@@ -100,7 +100,11 @@ fn mentions_of_finished_work_items_are_finished() {
     let work_item = |id: i64, state: &str| azdo_client::WorkItem {
         id,
         rev: None,
-        fields: HashMap::from([("System.State".to_string(), state.into())]),
+        fields: HashMap::from([
+            ("System.State".to_string(), state.into()),
+            ("System.TeamProject".into(), "Project".into()),
+            ("System.WorkItemType".into(), "Bug".into()),
+        ]),
         links: None,
         relations: Vec::new(),
     };
@@ -113,11 +117,16 @@ fn mentions_of_finished_work_items_are_finished() {
         comment_id: 1,
     });
     let items = [
-        work_item(42, "Closed"),
-        work_item(43, "Active"),
+        work_item(42, "Shipped"),
+        work_item(43, "Closed"),
         work_item(44, "Removed"),
     ];
-    assert_eq!(finished_mention_ids(&items, &open), vec![1, 3]);
+    let states = HashMap::from([(
+        ("Project".into(), "Bug".into()),
+        vec!["Shipped".into(), "Removed".into()],
+    )]);
+    assert!(finished_mention_ids(&items, &open, &HashMap::new()).is_empty());
+    assert_eq!(finished_mention_ids(&items, &open, &states), vec![1, 3]);
 }
 
 #[test]

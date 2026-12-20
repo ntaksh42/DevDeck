@@ -162,22 +162,31 @@ export function useQueueRunForm({
       setQueueError("Enter a branch.");
       return;
     }
-    const parameters: Record<string, string> = {};
+    const parameters: Record<string, string> = Object.create(null);
     for (const line of queueParams.split("\n")) {
       const trimmed = line.trim();
       if (!trimmed) continue;
       const eq = trimmed.indexOf("=");
       if (eq <= 0) {
-        setQueueError(`Parameters must be name=value (got "${trimmed}").`);
+        setQueueError(`Parameters must be name=value.`);
         return;
       }
-      parameters[trimmed.slice(0, eq).trim()] = trimmed.slice(eq + 1).trim();
+      const name = trimmed.slice(0, eq).trim();
+      if (Object.prototype.hasOwnProperty.call(parameters, name)) {
+        setQueueError("Duplicate parameter in additional parameters: " + name + ". Keep only one line.");
+        return;
+      }
+      parameters[name] = trimmed.slice(eq + 1).trim();
     }
-    // Item inputs win over a same-named textarea entry, and only variables
+    // Reject collisions with additional parameters. Only variables
     // actually changed from their default are sent.
     for (const variable of overridableVariables) {
       const current = queueParamValues[variable.name];
       if (current === undefined || current === queueParamDefault(variable)) continue;
+      if (Object.prototype.hasOwnProperty.call(parameters, variable.name)) {
+        setQueueError(variable.name + " is set in both Variables and additional parameters. Remove one entry.");
+        return;
+      }
       parameters[variable.name] = current;
     }
     // Remember the branch and any non-secret variable the user changed.

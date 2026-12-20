@@ -23,6 +23,47 @@ import { summarizeBy } from './BulkActionBar';
 
 const COMMON_STATES = ["New", "Active", "Resolved", "Closed", "To Do", "Doing", "Done"];
 
+export async function runBulkGroups(
+  checked: WorkItemSummary[],
+  send: (input: { organizationId: string; projectId: string; workItemIds: number[] }) => Promise<BulkWorkItemResult[]>,
+) {
+  const groups = new Map<string, WorkItemSummary[]>();
+  for (const item of checked) {
+    const key = JSON.stringify([item.organizationId, item.projectId]);
+    const group = groups.get(key) ?? [];
+    group.push(item);
+    groups.set(key, group);
+  }
+  const results: BulkWorkItemResult[] = [];
+  const succeededKeys = new Set<string>();
+  const succeededOrgIds = new Set<string>();
+  let stopped = false;
+  for (const items of groups.values()) {
+    const { organizationId, projectId } = items[0];
+    if (stopped) {
+      for (const { id } of items) results.push({ id, error: "Not attempted after an earlier request failed." });
+      continue;
+    }
+    try {
+      const response = await send({ organizationId, projectId, workItemIds: items.map(item => item.id) });
+      const byId = new Map(response.map(row => [row.id, row]));
+      for (const item of items) {
+        const result = byId.get(item.id) ?? { id: item.id, error: "No result returned. Check before retrying." };
+        results.push(result);
+        if (result.error !== null) continue;
+        succeededKeys.add(workItemSummaryKey(item));
+        succeededOrgIds.add(organizationId);
+      }
+    } catch (error) {
+      stopped = true;
+      for (const { id } of items) {
+        results.push({ id, error: "Outcome unknown. Check before retrying. " + commandErrorMessage(error) });
+      }
+    }
+  }
+  return { results, succeededKeys, succeededOrgIds };
+}
+
 export function useBulkActions({
   checkedItems,
   queryClient,
@@ -134,32 +175,12 @@ export function useBulkActions({
 
   const bulkStateMutation = useMutation({
     mutationFn: async (state: string) => {
-      const groups = new Map<string, typeof checkedItems>();
-      for (const item of checkedItems) {
-        const key = `${item.organizationId}:${item.projectId}`;
-        if (!groups.has(key)) groups.set(key, []);
-        groups.get(key)!.push(item);
-      }
-      const allResults: BulkWorkItemResult[] = [];
-      // BulkWorkItemResult carries only the work item id, which collides across
-      // organizations/projects. Track succeeded items by their fully-qualified
-      // summary key so optimistic overrides land on the right rows.
-      const succeededKeys = new Set<string>();
-      for (const [, items] of groups) {
-        const r = await setWorkItemsState({
-          organizationId: items[0].organizationId,
-          projectId: items[0].projectId,
-          workItemIds: items.map((i) => i.id),
+      return runBulkGroups(checkedItems, (input) =>
+        setWorkItemsState({
+          ...input,
           state,
-        });
-        allResults.push(...r);
-        const failedIds = new Set(r.filter((result) => result.error).map((result) => result.id));
-        for (const item of items) {
-          if (failedIds.has(item.id)) continue;
-          succeededKeys.add(workItemSummaryKey(item));
-        }
-      }
-      return { results: allResults, succeededKeys };
+        }),
+      );
     },
     onSuccess: ({ results, succeededKeys }, state) => {
       recordUsage('stateChanges', experimental.usageStats, succeededKeys.size);
@@ -178,7 +199,7 @@ export function useBulkActions({
         });
       }
       setBulkStateOpen(false);
-      setCheckedIds(new Set());
+      setCheckedIds(current => new Set([...current].filter(key => !succeededKeys.has(key))));
       setLastCheckedIndex(null);
       showBulkToast(results);
       invalidateWorkItemMutationCaches(queryClient);
@@ -191,34 +212,12 @@ export function useBulkActions({
 
   const bulkAssignMutation = useMutation({
     mutationFn: async (candidate: WorkItemAssigneeCandidate) => {
-      const groups = new Map<string, typeof checkedItems>();
-      for (const item of checkedItems) {
-        const key = `${item.organizationId}:${item.projectId}`;
-        if (!groups.has(key)) groups.set(key, []);
-        groups.get(key)!.push(item);
-      }
-      const allResults: BulkWorkItemResult[] = [];
-      // BulkWorkItemResult carries only the work item id, which collides across
-      // organizations/projects. Track succeeded items by their fully-qualified
-      // summary key so optimistic overrides and history land on the right items.
-      const succeededKeys = new Set<string>();
-      const succeededOrgIds = new Set<string>();
-      for (const [, items] of groups) {
-        const r = await assignWorkItems({
-          organizationId: items[0].organizationId,
-          projectId: items[0].projectId,
-          workItemIds: items.map((i) => i.id),
+      return runBulkGroups(checkedItems, (input) =>
+        assignWorkItems({
+          ...input,
           assignedTo: candidate.assignValue,
-        });
-        allResults.push(...r);
-        const failedIds = new Set(r.filter((result) => result.error).map((result) => result.id));
-        for (const item of items) {
-          if (failedIds.has(item.id)) continue;
-          succeededKeys.add(workItemSummaryKey(item));
-          succeededOrgIds.add(item.organizationId);
-        }
-      }
-      return { results: allResults, succeededKeys, succeededOrgIds };
+        }),
+      );
     },
     onSuccess: ({ results, succeededKeys, succeededOrgIds }, candidate) => {
       if (succeededKeys.size > 0 && candidate.uniqueName) {
@@ -249,7 +248,7 @@ export function useBulkActions({
       }
       setBulkAssignOpen(false);
       setBulkAssignQuery("");
-      setCheckedIds(new Set());
+      setCheckedIds(current => new Set([...current].filter(key => !succeededKeys.has(key))));
       setLastCheckedIndex(null);
       showBulkToast(results);
       invalidateWorkItemMutationCaches(queryClient);
@@ -262,32 +261,12 @@ export function useBulkActions({
 
   const bulkPriorityMutation = useMutation({
     mutationFn: async (priority: number) => {
-      const groups = new Map<string, typeof checkedItems>();
-      for (const item of checkedItems) {
-        const key = `${item.organizationId}:${item.projectId}`;
-        if (!groups.has(key)) groups.set(key, []);
-        groups.get(key)!.push(item);
-      }
-      const allResults: BulkWorkItemResult[] = [];
-      // BulkWorkItemResult carries only the work item id, which collides across
-      // organizations/projects. Track succeeded items by their fully-qualified
-      // summary key so optimistic overrides land on the right rows.
-      const succeededKeys = new Set<string>();
-      for (const [, items] of groups) {
-        const r = await setWorkItemsPriority({
-          organizationId: items[0].organizationId,
-          projectId: items[0].projectId,
-          workItemIds: items.map((i) => i.id),
+      return runBulkGroups(checkedItems, (input) =>
+        setWorkItemsPriority({
+          ...input,
           priority,
-        });
-        allResults.push(...r);
-        const failedIds = new Set(r.filter((result) => result.error).map((result) => result.id));
-        for (const item of items) {
-          if (failedIds.has(item.id)) continue;
-          succeededKeys.add(workItemSummaryKey(item));
-        }
-      }
-      return { results: allResults, succeededKeys };
+        }),
+      );
     },
     onSuccess: ({ results, succeededKeys }, priority) => {
       if (succeededKeys.size > 0) {
@@ -308,7 +287,7 @@ export function useBulkActions({
         });
       }
       setBulkPriorityOpen(false);
-      setCheckedIds(new Set());
+      setCheckedIds(current => new Set([...current].filter(key => !succeededKeys.has(key))));
       setLastCheckedIndex(null);
       showBulkToast(results);
       invalidateWorkItemMutationCaches(queryClient);
@@ -321,27 +300,16 @@ export function useBulkActions({
 
   const bulkTagsMutation = useMutation({
     mutationFn: async (change: { tag: string; mode: "add" | "remove" }) => {
-      const groups = new Map<string, typeof checkedItems>();
-      for (const item of checkedItems) {
-        const key = `${item.organizationId}:${item.projectId}`;
-        if (!groups.has(key)) groups.set(key, []);
-        groups.get(key)!.push(item);
-      }
-      const allResults: BulkWorkItemResult[] = [];
-      for (const [, items] of groups) {
-        const r = await setWorkItemsTags({
-          organizationId: items[0].organizationId,
-          projectId: items[0].projectId,
-          workItemIds: items.map((i) => i.id),
+      return runBulkGroups(checkedItems, (input) =>
+        setWorkItemsTags({
+          ...input,
           addTags: change.mode === "add" ? [change.tag] : [],
           removeTags: change.mode === "remove" ? [change.tag] : [],
-        });
-        allResults.push(...r);
-      }
-      return allResults;
+        }),
+      );
     },
-    onSuccess: (results) => {
-      setCheckedIds(new Set());
+    onSuccess: ({ results, succeededKeys }) => {
+      setCheckedIds(current => new Set([...current].filter(key => !succeededKeys.has(key))));
       setLastCheckedIndex(null);
       showBulkToast(results);
       // Tag changes are a server-side merge; refetch rather than guessing the

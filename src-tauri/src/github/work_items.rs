@@ -145,6 +145,7 @@ pub async fn get_preview(
         web_url: Some(issue.html_url),
         comments,
         comments_unavailable,
+        relations_unavailable: false,
         relations: Vec::new(),
         pull_requests: Vec::new(),
         attachments: Vec::new(),

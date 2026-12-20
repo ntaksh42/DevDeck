@@ -1,9 +1,4 @@
-import {
-  useEffect,
-  useMemo,
-  useRef,
-  useState,
-} from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   commandErrorMessage,
   type WorkItemPreview,
@@ -33,6 +28,7 @@ import {
   StatePicker,
 } from './PreviewEditors';
 import { CommentComposer } from './CommentComposer';
+import { PreviewLinksRetry } from "./PreviewLinksRetry";
 import { WorkItemPreviewDetails } from './WorkItemPreviewDetails';
 import { PendingComparison, StagedStatusChip } from './StagedStatusChip';
 import { useWorkItemStagedChanges } from './useWorkItemStagedChanges';
@@ -255,6 +251,7 @@ export function WorkItemPreviewPanel({
             </div>
           ) : preview ? (
             <>
+              {preview.relationsUnavailable && <PreviewLinksRetry key={preview.organizationId + ":" + preview.id} preview={preview} onRestored={focusPanelBody} />}
               <WorkItemPreviewDetails
                 composer={
                   <CommentComposer

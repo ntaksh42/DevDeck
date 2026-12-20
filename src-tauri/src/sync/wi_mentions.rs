@@ -325,25 +325,32 @@ async fn scan_candidates(
     update
 }
 
-/// States that end a work item; the same list My Work Items leaves out.
-const FINISHED_STATES: [&str; 4] = ["Closed", "Done", "Completed", "Removed"];
+type TerminalStates = HashMap<(String, String), Vec<String>>;
 
-/// Ids of open mention items whose work item reached a finished state.
+fn project_type(item: &azdo_client::WorkItem) -> Option<(String, String)> {
+    Some((
+        field_str(item, "System.TeamProject")?,
+        field_str(item, "System.WorkItemType")?,
+    ))
+}
+
 pub(super) fn finished_mention_ids(
     items: &[azdo_client::WorkItem],
     open: &[StateInboxRef],
+    states: &TerminalStates,
 ) -> Vec<i64> {
-    let finished: Vec<i64> = items
+    let finished: HashSet<_> = items
         .iter()
-        .filter(|item| {
-            field_str(item, "System.State")
-                .is_some_and(|state| FINISHED_STATES.contains(&state.as_str()))
+        .filter_map(|item| {
+            let names = states.get(&project_type(item)?)?;
+            names
+                .contains(&field_str(item, "System.State")?)
+                .then_some(item.id)
         })
-        .map(|item| item.id)
         .collect();
     open.iter()
-        .filter(|item| finished.contains(&item.subject_id))
-        .map(|item| item.id)
+        .filter(|row| finished.contains(&row.subject_id))
+        .map(|row| row.id)
         .collect()
 }
 
@@ -371,7 +378,14 @@ pub(super) async fn finish_closed_work_item_mentions(
             return update;
         };
         match client
-            .get_work_items_batch_org(ids, vec!["System.State".to_string()])
+            .get_work_items_batch_org(
+                ids,
+                vec![
+                    "System.State".into(),
+                    "System.TeamProject".into(),
+                    "System.WorkItemType".into(),
+                ],
+            )
             .await
         {
             Ok(items) => items,
@@ -381,7 +395,27 @@ pub(super) async fn finish_closed_work_item_mentions(
             }
         }
     };
-    let finished = finished_mention_ids(&items, &open);
+    // Fetch once per distinct process scope in this pass. Missing metadata
+    // must leave the corresponding mentions open.
+    let mut states = TerminalStates::new();
+    for (project, kind) in items
+        .iter()
+        .filter_map(project_type)
+        .collect::<HashSet<_>>()
+    {
+        let Ok(_permit) = budget.clone().acquire_owned().await else {
+            return update;
+        };
+        match client.terminal_state_names(&project, &kind).await {
+            Ok(names) => {
+                states.insert((project, kind), names);
+            }
+            Err(error) => {
+                tracing::warn!(%project, %kind, ?error, "inbox: state categories unavailable")
+            }
+        }
+    }
+    let finished = finished_mention_ids(&items, &open, &states);
     if finished.is_empty() {
         return update;
     }
