@@ -19,7 +19,7 @@ export function PrLinkedWorkItems({ pr }: { pr: ReviewPullRequestSummary }) {
   const byId = new Map(summariesQuery.data?.map((item) => [item.id, item]));
 
   return (
-    <PrPreviewSection title={`Work Items (${ids.length})`} collapseId="workItems" className="px-2">
+    <PrPreviewSection title={`Linked work items (${ids.length})`} collapseId="workItems" className="px-2">
       <div className="space-y-1 pb-2">
         {ids.map((id) => {
           const item = byId.get(id);

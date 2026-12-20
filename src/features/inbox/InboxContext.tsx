@@ -101,8 +101,9 @@ export function InboxContextCode({ item, review, thread }: ContextProps) {
   return (
     <section aria-label="Context" tabIndex={-1} data-inbox-context="true" className="space-y-1.5 py-1">
       {code ? (
-        <h3 className="border-b border-l-4 border-border border-l-primary bg-card px-1.5 py-0.5 text-sm font-semibold leading-5">
-          Code
+        <h3 className="flex items-center gap-2 border-b border-l-4 border-border border-l-primary bg-card px-1.5 py-0.5 text-sm font-semibold leading-5">
+          <span>Code</span>
+          <span className="min-w-0 truncate font-mono text-2xs font-normal text-muted-foreground">{thread?.filePath}</span>
         </h3>
       ) : null}
       {code}

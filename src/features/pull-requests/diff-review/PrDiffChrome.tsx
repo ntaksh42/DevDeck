@@ -119,6 +119,7 @@ export function PrDiffHeader({
   review,
   voteMutation,
   pendingCount = 0,
+  hasOverlay = false,
   onSubmitReview,
   onClose,
   children,
@@ -128,17 +129,22 @@ export function PrDiffHeader({
   voteMutation: UseMutationResult<unknown, unknown, SubmitPullRequestVoteInput>;
   /** Comments kept until the review is sent. */
   pendingCount?: number;
+  /** True when a side panel, composer, or search bar will consume the first Esc. */
+  hasOverlay?: boolean;
   onSubmitReview?: () => void;
   onClose: () => void;
   /** The view settings and progress (PrDiffToolbar). */
   children?: ReactNode;
 }) {
+  const escTitle = hasOverlay
+    ? "Press Esc to close the open panel/bar, then press Esc twice to leave the review"
+    : "Press Esc twice to leave the review";
   return (
     <header className="flex min-h-11 shrink-0 flex-wrap items-center gap-x-2 gap-y-1 border-b border-border bg-card px-3 py-1 text-sm">
       <button
         type="button"
         onClick={onClose}
-        title="Back (or press Esc twice)"
+        title={escTitle}
         className="inline-flex h-7 items-center gap-1 rounded-md px-2 text-muted-foreground hover:bg-accent focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring"
       >
         <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />

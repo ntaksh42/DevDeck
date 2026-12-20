@@ -41,7 +41,7 @@ export function useCommandActions({
     activeView === "workItems" ||
     activeView === "workItemViews";
   const keys = resolveKeybindings();
-  const chord = (second: string) => `${keys.gotoLeader} ${second}`;
+  const gotoHint = (id: keyof typeof keys) => `${keys.gotoLeader} ${keys[id]}`;
 
   return [
     {
@@ -50,8 +50,8 @@ export function useCommandActions({
       id: "nav.home",
       keywords: ["home", "suggestions", "orchestrator", "brief", "next"],
       label: "Go to Home",
-      shortcut: chord(keys.gotoHome),
       run: () => setView("home"),
+      shortcut: gotoHint("gotoHome"),
     },
     {
       disabled: organizationsLength === 0,
@@ -59,8 +59,8 @@ export function useCommandActions({
       id: "nav.inbox",
       keywords: ["mention", "reply", "action", "todo"],
       label: "Go to Inbox",
-      shortcut: chord(keys.gotoInbox),
       run: () => setView("inbox"),
+      shortcut: gotoHint("gotoInbox"),
     },
     {
       disabled: organizationsLength === 0,
@@ -68,8 +68,8 @@ export function useCommandActions({
       id: "nav.autoQueue",
       keywords: ["agent", "auto", "queue", "review", "investigate", "result", "failed"],
       label: "Go to Agent Work",
-      shortcut: chord(keys.gotoAutoQueue),
       run: () => setView("autoQueue"),
+      shortcut: gotoHint("gotoAutoQueue"),
     },
     {
       disabled: organizationsLength === 0,
@@ -77,8 +77,8 @@ export function useCommandActions({
       id: "nav.myReviews",
       keywords: ["pull request", "review"],
       label: "Go to My Reviews",
-      shortcut: chord(keys.gotoMyReviews),
       run: () => setView("myReviews"),
+      shortcut: gotoHint("gotoMyReviews"),
     },
     {
       disabled: organizationsLength === 0,
@@ -86,8 +86,8 @@ export function useCommandActions({
       id: "nav.pullRequestSearch",
       keywords: ["pull request", "search"],
       label: "Go to Pull Request Search",
-      shortcut: chord(keys.gotoPullRequestSearch),
       run: () => setView("pullRequestSearch"),
+      shortcut: gotoHint("gotoPullRequestSearch"),
     },
     {
       disabled: organizationsLength === 0,
@@ -103,8 +103,8 @@ export function useCommandActions({
       id: "nav.myWorkItems",
       keywords: ["work item", "assigned"],
       label: "Go to My Work Items",
-      shortcut: chord(keys.gotoMyWorkItems),
       run: () => setView("myWorkItems"),
+      shortcut: gotoHint("gotoMyWorkItems"),
     },
     {
       disabled: organizationsLength === 0,
@@ -112,8 +112,8 @@ export function useCommandActions({
       id: "nav.workItemViews",
       keywords: ["wiql", "query", "saved"],
       label: "Go to Work Item Views",
-      shortcut: chord(keys.gotoWorkItemViews),
       run: () => setView("workItemViews"),
+      shortcut: gotoHint("gotoWorkItemViews"),
     },
     {
       disabled: organizationsLength === 0,
@@ -121,8 +121,8 @@ export function useCommandActions({
       id: "nav.workItemSearch",
       keywords: ["work item", "search"],
       label: "Go to Work Item Search",
-      shortcut: chord(keys.gotoWorkItemSearch),
       run: () => setView("workItems"),
+      shortcut: gotoHint("gotoWorkItemSearch"),
     },
     {
       disabled: organizationsLength === 0,
@@ -130,16 +130,16 @@ export function useCommandActions({
       id: "nav.pipelines",
       keywords: ["build", "ci", "pipeline"],
       label: "Go to Pipelines",
-      shortcut: chord(keys.gotoPipelines),
       run: () => setView("pipelines"),
+      shortcut: gotoHint("gotoPipelines"),
     },
     {
       group: "Navigation",
       id: "nav.notifications",
       keywords: ["history", "unread"],
       label: "Go to Notifications",
-      shortcut: chord(keys.gotoNotifications),
       run: () => setView("notifications"),
+      shortcut: gotoHint("gotoNotifications"),
     },
     {
       group: "Navigation",

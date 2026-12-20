@@ -25,7 +25,7 @@ export function HelpDialog({ onClose, section: targetSection }: { onClose: () =>
       if (event.key === "Escape") {
         event.preventDefault();
         event.stopPropagation();
-        if (query) setQuery("");
+        if (query.trim()) setQuery("");
         else onClose();
       }
     }
@@ -144,6 +144,9 @@ export function HelpDialog({ onClose, section: targetSection }: { onClose: () =>
             </div>
           )}
         </div>
+        <p className="mt-3 shrink-0 border-t border-border pt-2 text-xs text-muted-foreground">
+          {query.trim() ? "Press Esc to clear filter, Esc again to close." : "Scroll for more shortcuts · Press Esc to close."}
+        </p>
       </div>
     </div>
   );

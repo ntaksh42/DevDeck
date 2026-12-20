@@ -15,6 +15,7 @@ export function InboxCodeSnippet({ item, thread }: { item: InboxEntry; thread: P
       filePath={thread.filePath}
       line={thread.rightLine ?? thread.leftLine}
       onNewSide={thread.rightLine != null}
+      showHeader={false}
     />
   );
 }

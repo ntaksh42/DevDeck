@@ -11,26 +11,33 @@ import {
 import { commitSeenBefore } from "@/lib/lastSeen";
 import { PrPreviewSection } from "./PrPreviewSection";
 import { reviewTriageKey } from "./myReviewsHelpers";
+import { CHANGE_LETTER_CLASS, changeLetter } from "./diff-review/fileTree";
 import { openPrDiffReview } from "./diff-review/openPrDiffReview";
 
 /** Each file opens the file review at that file. */
 function FileList({ files, onOpen }: { files: PrChangedFile[]; onOpen: (path: string) => void }) {
   return (
     <ul className="max-h-40 space-y-0.5 overflow-y-auto pb-2 font-mono text-2xs">
-      {files.map((file) => (
-        <li key={file.path} title={file.path}>
-          <button
-            type="button"
-            className="flex w-full items-center gap-1.5 truncate rounded-sm text-left hover:bg-accent focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring"
-            onClick={() => onOpen(file.path)}
-          >
-            <span className="w-4 shrink-0 text-center font-semibold uppercase text-muted-foreground">
-              {file.changeType.slice(0, 1)}
-            </span>
-            <span className="min-w-0 truncate text-foreground">{file.path}</span>
-          </button>
-        </li>
-      ))}
+      {files.map((file) => {
+        const change = changeLetter(file.changeType);
+        return (
+          <li key={file.path} title={`${change.label}: ${file.path}`}>
+            <button
+              type="button"
+              className="flex w-full items-center gap-1.5 truncate rounded-sm text-left hover:bg-accent focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring"
+              onClick={() => onOpen(file.path)}
+            >
+              <span
+                className={`w-4 shrink-0 text-center font-semibold uppercase ${CHANGE_LETTER_CLASS[change.letter] ?? "text-muted-foreground"}`}
+                title={change.label}
+              >
+                {change.letter}
+              </span>
+              <span className="min-w-0 truncate text-foreground">{file.path}</span>
+            </button>
+          </li>
+        );
+      })}
     </ul>
   );
 }

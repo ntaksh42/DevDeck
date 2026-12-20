@@ -253,7 +253,7 @@ export function AutoQueueView({ tabs }: { tabs?: ReactNode }) {
           />
           Select all shown <kbd>A</kbd>
         </label>
-        <div className="flex items-center gap-1.5">
+        <div className="flex shrink-0 items-center gap-1.5">
           <button
             type="button"
             className="inline-flex h-6 shrink-0 items-center gap-1 rounded border border-border bg-card px-2 text-xs text-foreground hover:bg-secondary disabled:opacity-50"
@@ -265,7 +265,7 @@ export function AutoQueueView({ tabs }: { tabs?: ReactNode }) {
           </button>
           <button
             type="button"
-            className="inline-flex h-6 shrink-0 items-center gap-1 rounded bg-primary px-2 text-xs font-semibold text-primary-foreground disabled:opacity-50"
+            className="inline-flex h-6 shrink-0 items-center gap-1 rounded bg-primary px-2 text-xs font-semibold text-primary-foreground hover:bg-primary/90 disabled:opacity-50"
             onClick={run}
             disabled={selected.length === 0 || runMutation.isPending}
             title="Run the checked candidates now. Eligible items also run automatically when enabled in Settings."

@@ -115,7 +115,6 @@ export const WorkItemGridRow = forwardRef<
             <span aria-hidden="true" className="absolute top-0 h-1/2 w-2 border-b border-l border-muted-foreground/60"
               style={{ left: Math.min(item.depth, 8) * 14 - 11 }} />
           )}
-          {isTitle ? <AgentResultMark target="work-item" itemId={item.id} /> : null}
           {isTitle && unread ? (
             <span
               role="img"
@@ -152,6 +151,7 @@ export const WorkItemGridRow = forwardRef<
                 </AlertTriangle>
               ) : null}
               <LinkedPullRequestBadge item={item} />
+              <AgentResultMark target="work-item" itemId={item.id} />
               <AgentNotesBadge target="work-item" itemId={item.id} />
             </span>
           ) : null}

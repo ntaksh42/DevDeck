@@ -18,6 +18,7 @@ import {
 } from '@/lib/azdoCommands';
 import { focusPrimaryPreview, isEditableTarget } from '@/lib/utils';
 import { openExternalUrl } from '@/lib/openExternal';
+import { itemCount, ListStatusBar } from '@/components/ListStatusBar';
 import { useActiveWorkItemSnoozes } from './useActiveWorkItemSnoozes';
 import { WorkItemPreviewPanel } from './WorkItemPreviewPanel';
 import {
@@ -32,6 +33,7 @@ import {
   workItemKey,
   columnStateKey,
   BoardColumnView,
+  BoardJumpBar,
 } from './BoardColumn';
 
 export type { BoardColumn };
@@ -403,93 +405,77 @@ export function WorkItemBoard({
   }
 
   return (
-    <div className="flex min-h-0 min-w-0 flex-1 flex-col gap-2 px-2 pb-2">
-      <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 text-2xs text-muted-foreground">
-        <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="Populated board columns">
-          <span>{effectiveResults.length} items:</span>
-          {populatedColumns.map(({ col, idx }) => (
-            <button
-              key={col.state}
-              type="button"
-              onClick={() => jumpToColumn(idx)}
-              className={`rounded border px-1.5 py-0.5 text-2xs font-medium ${
-                idx === selected.column
-                  ? 'border-primary bg-primary/10 text-primary'
-                  : 'border-border bg-card text-foreground hover:bg-secondary'
-              }`}
-            >
-              {col.state} <span className="tabular-nums">{col.items.length}</span>
-            </button>
+    <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden rounded-md border border-border bg-card">
+      <BoardJumpBar
+        totalCount={effectiveResults.length}
+        populatedColumns={populatedColumns}
+        selectedColumn={selected.column}
+        emptyColumnCount={emptyColumnCount}
+        hideEmpty={hideEmpty}
+        onJump={jumpToColumn}
+        onToggleHideEmpty={() => setHideEmpty((current) => !current)}
+      />
+      <div className="flex min-h-0 min-w-0 flex-1 gap-2 p-2">
+        <div
+          ref={containerRef}
+          data-focus-pane="board"
+          data-pane-focus-target="true"
+          data-pane-arrow-keys="local"
+          tabIndex={-1}
+          role="group"
+          aria-label="Work item board. Use arrow keys to move between cards, Shift+Arrow to change a card's state, Enter to open the preview."
+          onKeyDown={handleKeyDown}
+          className="flex min-h-0 min-w-0 flex-1 gap-2 overflow-x-auto pb-1 outline-none"
+        >
+          {toast ? (
+            <div role="alert" aria-live="assertive" className="fixed bottom-4 left-1/2 z-50 -translate-x-1/2 rounded-md bg-foreground px-3 py-1 text-xs text-background shadow-lg">
+              {toast}
+            </div>
+          ) : null}
+          {columns.map((column, columnIndex) => (
+            <BoardColumnView
+              key={column.state}
+              column={column}
+              columnIndex={columnIndex}
+              selectedKey={columnIndex === selected.column ? selectedKey : null}
+              draggingKey={draggingKey}
+              dropActive={dropColumn === columnIndex}
+              registerCard={registerCard}
+              onSelectCard={(c, card) => selectCard(c, card)}
+              onDragStartCard={(key) => setDraggingKey(key)}
+              onDragEndCard={() => {
+                setDraggingKey(null);
+                setDropColumn(null);
+              }}
+              onDragOverColumn={handleDragOverColumn}
+              onDragLeaveColumn={() => setDropColumn(null)}
+              onDropColumn={handleDropColumn}
+            />
           ))}
         </div>
-        {emptyColumnCount > 0 ? (
-          <button
-            type="button"
-            aria-pressed={hideEmpty}
-            onClick={() => setHideEmpty((current) => !current)}
-            className={`rounded border px-2 py-0.5 text-2xs ${
-              hideEmpty
-                ? 'border-primary bg-primary/10 text-primary'
-                : 'border-border bg-card text-muted-foreground hover:bg-secondary hover:text-foreground'
-            }`}
-          >
-            {hideEmpty ? `Show empty (${emptyColumnCount})` : `Hide empty (${emptyColumnCount})`}
-          </button>
-        ) : null}
-      </div>
-    <div className="flex min-h-0 min-w-0 flex-1 gap-3">
-      <div
-        ref={containerRef}
-        data-focus-pane="board"
-        data-pane-focus-target="true"
-        data-pane-arrow-keys="local"
-        tabIndex={-1}
-        role="group"
-        aria-label="Work item board. Use arrow keys to move between cards, Shift+Arrow to change a card's state, Enter to open the preview."
-        onKeyDown={handleKeyDown}
-        className="flex min-h-0 min-w-0 flex-1 gap-2 overflow-x-auto pb-1 outline-none"
-      >
-        {toast ? (
-          <div role="alert" aria-live="assertive" className="fixed bottom-4 left-1/2 z-50 -translate-x-1/2 rounded-md bg-foreground px-3 py-1 text-xs text-background shadow-lg">
-            {toast}
-          </div>
-        ) : null}
-        {columns.map((column, columnIndex) => (
-          <BoardColumnView
-            key={column.state}
-            column={column}
-            columnIndex={columnIndex}
-            selectedKey={columnIndex === selected.column ? selectedKey : null}
-            draggingKey={draggingKey}
-            dropActive={dropColumn === columnIndex}
-            registerCard={registerCard}
-            onSelectCard={(c, card) => selectCard(c, card)}
-            onDragStartCard={(key) => setDraggingKey(key)}
-            onDragEndCard={() => {
-              setDraggingKey(null);
-              setDropColumn(null);
+        <div className="hidden w-[320px] shrink-0 lg:flex lg:flex-col" data-focus-pane="board-preview" tabIndex={-1}>
+          <WorkItemPreviewPanel
+            customPreviewFields={customPreviewFields}
+            onCustomPreviewFieldsChange={(fields) => {
+              storeCustomPreviewFields(fields);
+              setCustomPreviewFields(fields);
             }}
-            onDragOverColumn={handleDragOverColumn}
-            onDragLeaveColumn={() => setDropColumn(null)}
-            onDropColumn={handleDropColumn}
+            preview={previewQuery.data ?? null}
+            previewError={previewQuery.isError ? commandErrorMessage(previewQuery.error) : null}
+            previewLoading={previewQuery.isFetching}
+            selectedItem={selectedItem}
+            onPreviewUpdated={handlePreviewUpdated}
           />
-        ))}
+        </div>
       </div>
-      <div className="hidden w-[380px] shrink-0 lg:flex lg:flex-col" data-focus-pane="board-preview" tabIndex={-1}>
-        <WorkItemPreviewPanel
-          customPreviewFields={customPreviewFields}
-          onCustomPreviewFieldsChange={(fields) => {
-            storeCustomPreviewFields(fields);
-            setCustomPreviewFields(fields);
-          }}
-          preview={previewQuery.data ?? null}
-          previewError={previewQuery.isError ? commandErrorMessage(previewQuery.error) : null}
-          previewLoading={previewQuery.isFetching}
-          selectedItem={selectedItem}
-          onPreviewUpdated={handlePreviewUpdated}
-        />
-      </div>
-    </div>
+      <ListStatusBar
+        summary={[
+          itemCount(effectiveResults.length),
+          snoozed.size > 0 && `${snoozed.size} snoozed`,
+          "Arrows move · Shift+Arrow changes state · Enter preview",
+        ]}
+        helpSection="work-items"
+      />
     </div>
   );
 }

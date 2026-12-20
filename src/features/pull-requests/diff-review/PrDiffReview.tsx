@@ -369,7 +369,7 @@ export function PrDiffReview({ pr, initialPath, onClose }: { pr: ReviewPullReque
     >
       <PrDiffHeader
         pr={pr} review={reviewQuery.data} voteMutation={actions.voteMutation}
-        pendingCount={pending.length} onSubmitReview={() => setSubmitting(true)} onClose={onClose}
+        pendingCount={pending.length} hasOverlay={Boolean(composerTarget || panel || search.open)} onSubmitReview={() => setSubmitting(true)} onClose={onClose}
       >
         <PrDiffToolbar
           prefs={prefs}
