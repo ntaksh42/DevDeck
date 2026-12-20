@@ -27,6 +27,7 @@ test("Work Item Views keeps compact rows and shows pending values until discarde
 
 test("My Reviews distinguishes the target, reviewer votes and commented line", async ({ page }) => {
   await page.goto("/?scenario=rich-text");
+  await page.locator("[data-pr-comments-toggle]").click();
   const review = page.locator('[data-focus-pane="review"]:visible').first();
   const target = review.getByText("→ main", { exact: true }).first();
   await expect(target).toBeVisible();
@@ -42,6 +43,7 @@ test("both comment destinations remain visible while typing", async ({ page }) =
   await page.setViewportSize({ width: 1650, height: 1000 });
   await page.goto("/?scenario=rich-text");
   const review = page.locator('[data-focus-pane="review"]:visible').first();
+  await review.getByRole("button", { name: /comments/ }).click();
   const general = review.getByRole("button", { name: "Add a comment…" });
   await expect(general).toHaveAccessibleDescription(/Comment on PR.*!101/);
   await review.getByRole("button", { name: "Reply", exact: true }).first().press("Enter");
@@ -69,6 +71,7 @@ test("both comment destinations remain visible while typing", async ({ page }) =
 test("M focuses the PR comment box and Shift+M the thread reply box", async ({ page }) => {
   await page.goto("/?scenario=rich-text");
   const review = page.locator('[data-focus-pane="review"]:visible').first();
+  await review.getByRole("button", { name: /comments/ }).click();
   await review.getByRole("button", { name: "Add a comment…" }).waitFor();
   const reply = review.locator('[data-thread-reply="true"]').first();
   await reply.waitFor();
@@ -86,13 +89,14 @@ test("M focuses the PR comment box and Shift+M the thread reply box", async ({ p
   await page.getByRole("grid", { name: "My review pull requests" }).focus();
   await page.keyboard.press("m");
   await expect(review.getByRole("textbox", { name: "Add a comment…" })).toBeFocused();
-  await review.getByRole("button", { name: /^Comments \(/ }).click();
+  await review.getByRole("heading", { name: /^Comments \(/ }).click();
   await expect(review.getByRole("button", { name: "Add a comment…" })).toBeVisible();
 });
 
 test("clicking the disabled Comment button keeps an empty box open", async ({ page }) => {
   await page.goto("/?scenario=rich-text");
   const review = page.locator('[data-focus-pane="review"]:visible').first();
+  await review.getByRole("button", { name: /comments/ }).click();
   await review.getByRole("button", { name: "Add a comment…" }).click();
   const box = review.getByRole("textbox", { name: "Add a comment…" });
   await expect(box).toBeFocused();
@@ -104,8 +108,9 @@ test("clicking the disabled Comment button keeps an empty box open", async ({ pa
 test("F reaches the comment filter and status narrows the threads", async ({ page }) => {
   await page.goto("/?scenario=rich-text");
   const review = page.locator('[data-focus-pane="review"]:visible').first();
+  await review.getByRole("button", { name: /comments/ }).click();
   await review.getByRole("button", { name: "Add a comment…" }).waitFor();
-  const heading = review.getByRole("button", { name: /^Comments \(/ });
+  const heading = review.getByRole("heading", { name: /^Comments \(/ });
   await expect(heading).toHaveText("Comments (2)");
   await page.getByRole("grid", { name: "My review pull requests" }).focus();
   await page.keyboard.press("f");
@@ -160,6 +165,7 @@ test("filter fields and values stay editable as one query", async ({ page }) => 
 
 test("the thread code starts short and expands from the keyboard", async ({ page }) => {
   await page.goto("/?scenario=rich-text");
+  await page.locator("[data-pr-comments-toggle]").click();
   const review = page.locator('[data-focus-pane="review"]:visible').first();
   const rows = review.getByRole("table", { name: /Code around line/ }).first().getByRole("row");
   await expect(rows).toHaveCount(5);

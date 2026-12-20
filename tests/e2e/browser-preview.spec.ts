@@ -29,6 +29,7 @@ test.describe("browser preview", () => {
     // The PR review panel shows the selected PR with vote actions and comments.
     // Voting is a "Your vote" combobox (Approve/Suggestions/Wait/Reject/No vote).
     await expect(main.getByRole("combobox", { name: "Your vote" })).toBeVisible();
+    await main.locator("[data-pr-comments-toggle]").click();
     await expect(main.getByText("Could you add a test for the empty case?")).toBeVisible();
 
     // The local review-result preview lives on the Result tab.
