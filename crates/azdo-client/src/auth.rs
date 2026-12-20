@@ -17,11 +17,47 @@ const DEFAULT_AZURE_DEVOPS_RESOURCE: &str = "499b84ac-1321-427f-aa17-267ca697579
 /// different audience can set this; when unset the cloud-neutral default is used.
 const AZURE_CLI_RESOURCE_ENV: &str = "AZDO_CLI_RESOURCE";
 
-/// Resolve the resource ID for the Azure CLI token request. An explicit, non-empty
-/// `AZDO_CLI_RESOURCE` override wins; otherwise the cloud-neutral default applies.
+/// Returns `true` when `value` is a safe Azure CLI `--resource` value: either a
+/// canonical GUID or an `https://` URL free of whitespace, control characters,
+/// and shell metacharacters.
+fn is_safe_cli_resource(value: &str) -> bool {
+    if value.chars().any(|ch| {
+        ch.is_whitespace()
+            || ch.is_control()
+            || matches!(
+                ch,
+                '&' | '|' | ';' | '"' | '\'' | '%' | '^' | '$' | '`' | '!' | '(' | ')' | '<' | '>'
+            )
+    }) {
+        return false;
+    }
+    if is_guid(value) {
+        return true;
+    }
+    url::Url::parse(value)
+        .map(|url| url.scheme() == "https" && url.host_str().is_some())
+        .unwrap_or(false)
+}
+
+fn is_guid(value: &str) -> bool {
+    let parts: Vec<&str> = value.split('-').collect();
+    matches!(parts.as_slice(), [a, b, c, d, e]
+        if a.len() == 8 && b.len() == 4 && c.len() == 4 && d.len() == 4 && e.len() == 12
+        && parts.iter().all(|p| p.bytes().all(|byte| byte.is_ascii_hexdigit())))
+}
+
+/// Resolve the resource ID for the Azure CLI token request. An explicit, valid
+/// `AZDO_CLI_RESOURCE` override wins; blank or unsafe values fall back to the
+/// cloud-neutral default so untrusted strings never reach `cmd /C`.
 fn resolve_cli_resource(override_value: Option<&str>) -> String {
     match override_value.map(str::trim) {
-        Some(value) if !value.is_empty() => value.to_string(),
+        Some(value) if !value.is_empty() && is_safe_cli_resource(value) => value.to_string(),
+        Some(value) if !value.is_empty() => {
+            tracing::warn!(
+                "ignoring unsafe AZDO_CLI_RESOURCE override; using default Azure DevOps resource"
+            );
+            DEFAULT_AZURE_DEVOPS_RESOURCE.to_string()
+        }
         _ => DEFAULT_AZURE_DEVOPS_RESOURCE.to_string(),
     }
 }

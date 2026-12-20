@@ -175,18 +175,7 @@ fn strip_heads_prefix(ref_name: &str) -> &str {
 
 /// Percent-encodes one URL path segment (project or repository name) for
 /// Azure DevOps web links.
-pub(crate) fn encode_path_segment(value: &str) -> String {
-    let mut encoded = String::new();
-    for byte in value.as_bytes() {
-        match byte {
-            b'A'..=b'Z' | b'a'..=b'z' | b'0'..=b'9' | b'-' | b'.' | b'_' | b'~' => {
-                encoded.push(*byte as char);
-            }
-            byte => encoded.push_str(&format!("%{byte:02X}")),
-        }
-    }
-    encoded
-}
+pub(crate) use azdo_client::encode_path_segment;
 
 #[cfg(test)]
 mod tests {

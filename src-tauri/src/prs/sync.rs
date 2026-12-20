@@ -237,7 +237,11 @@ pub(crate) async fn do_sync_prs(
         }
         Some(Ok(mut review)) => {
             let mut synced = std::mem::take(&mut review.synced_project_ids);
-            let groups = groups.as_ref().expect("review pass implies a known user");
+            let Some(groups) = groups.as_ref() else {
+                return Err(AppError::Database(
+                    "review pass ran without a known user".into(),
+                ));
+            };
             let review_synced: std::collections::HashSet<String> = synced.iter().cloned().collect();
             if !groups.ids.is_empty() {
                 // Group reviews come from the active list, so a project is only

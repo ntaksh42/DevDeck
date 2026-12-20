@@ -25,6 +25,13 @@ pub(super) fn is_valid_hh_mm(value: &str) -> bool {
     let Some((h, m)) = value.trim().split_once(':') else {
         return false;
     };
+    if h.len() != 2
+        || m.len() != 2
+        || !h.bytes().all(|b| b.is_ascii_digit())
+        || !m.bytes().all(|b| b.is_ascii_digit())
+    {
+        return false;
+    }
     matches!((h.parse::<u32>(), m.parse::<u32>()), (Ok(hour), Ok(minute)) if hour < 24 && minute < 60)
 }
 

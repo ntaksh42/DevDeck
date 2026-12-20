@@ -1,4 +1,4 @@
-use std::sync::Arc;
+use std::sync::{Arc, OnceLock};
 use std::time::Duration;
 
 use url::Url;
@@ -7,6 +7,7 @@ use crate::auth::AdoCredentialProvider;
 use crate::error::{AdoError, Result};
 
 mod helpers;
+pub use helpers::encode_path_segment;
 mod requests;
 mod throttle;
 
@@ -80,11 +81,32 @@ pub struct BinaryResponse {
 
 impl AdoClient {
     pub fn new(organization: &str, auth: Arc<dyn AdoCredentialProvider>) -> Result<Self> {
-        let http = reqwest::Client::builder()
-            .connect_timeout(Duration::from_secs(10))
-            .timeout(Duration::from_secs(30))
-            .user_agent(format!("DevDeck/{}", env!("CARGO_PKG_VERSION")))
-            .build()?;
+        let organization = organization.trim();
+        if organization.is_empty()
+            || matches!(organization, "." | "..")
+            || organization.chars().any(|ch| {
+                ch.is_whitespace()
+                    || ch.is_control()
+                    || matches!(ch, '/' | '\\' | '?' | '#' | '%' | ':')
+            })
+        {
+            return Err(AdoError::Auth(format!(
+                "invalid organization name: {organization}"
+            )));
+        }
+        static SHARED_HTTP: OnceLock<reqwest::Client> = OnceLock::new();
+        let http = match SHARED_HTTP.get() {
+            Some(client) => client.clone(),
+            None => {
+                let built = reqwest::Client::builder()
+                    .connect_timeout(Duration::from_secs(10))
+                    .timeout(Duration::from_secs(30))
+                    .user_agent(format!("DevDeck/{}", env!("CARGO_PKG_VERSION")))
+                    .build()?;
+                SHARED_HTTP.set(built.clone()).ok();
+                built
+            }
+        };
         let base_url = Url::parse(&format!("https://dev.azure.com/{organization}/"))
             .map_err(|e| AdoError::Auth(format!("invalid organization: {e}")))?;
         Ok(Self {

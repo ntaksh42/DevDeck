@@ -146,11 +146,22 @@ export function SetupPanel({
           role="radiogroup"
           aria-label="Platform"
           className="inline-flex w-fit rounded-md border border-input p-0.5"
+          onKeyDown={(event) => {
+            if (event.key === "ArrowLeft" || event.key === "ArrowRight" || event.key === "Home" || event.key === "End") {
+              event.preventDefault();
+              event.stopPropagation();
+              const next = event.key === "Home" ? "azdo" : event.key === "End" ? "github" : isGithub ? "azdo" : "github";
+              selectProvider(next);
+              const buttons = event.currentTarget.querySelectorAll<HTMLButtonElement>('[role="radio"]');
+              buttons[next === "azdo" ? 0 : 1]?.focus();
+            }
+          }}
         >
           <button
             type="button"
             role="radio"
             aria-checked={!isGithub}
+            tabIndex={!isGithub ? 0 : -1}
             onClick={() => selectProvider("azdo")}
             className={`inline-flex h-8 items-center gap-2 rounded px-3 text-sm font-medium ${
               !isGithub ? "bg-primary text-primary-foreground" : "text-foreground hover:bg-secondary"
@@ -163,6 +174,7 @@ export function SetupPanel({
             type="button"
             role="radio"
             aria-checked={isGithub}
+            tabIndex={isGithub ? 0 : -1}
             onClick={() => selectProvider("github")}
             className={`inline-flex h-8 items-center gap-2 rounded px-3 text-sm font-medium ${
               isGithub ? "bg-primary text-primary-foreground" : "text-foreground hover:bg-secondary"

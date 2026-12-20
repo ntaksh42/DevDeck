@@ -75,7 +75,7 @@ export function PipelineLogViewer({
     () => lines.map((line, index) => ({ line, no: index + 1, severity: logLineSeverity(line) as LogSeverity })),
     [lines],
   );
-  const issueCount = classified.filter((l) => l.severity !== null).length;
+  const issueCount = useMemo(() => classified.filter((l) => l.severity !== null).length, [classified]);
   const shown = useMemo(
     () => (errorsOnly ? classified.filter((l) => l.severity !== null) : classified),
     [classified, errorsOnly],
@@ -263,22 +263,47 @@ export function PipelineLogViewer({
         >
           {shown.length === 0 ? (
             <div className="px-2">{errorsOnly ? "(no error or warning lines)" : "(empty log)"}</div>
-          ) : (
-            shown.map(({ line, no, severity }, index) => (
-              <div
-                key={index}
-                data-line={index}
-                className={`flex gap-2 px-2 ${severity ? LOG_SEVERITY_CLASS[severity] : ""} ${
-                  index === currentLine ? "outline outline-1 outline-orange-400" : ""
-                }`}
-              >
-                <span className="w-8 shrink-0 select-none text-right text-zinc-400">{no}</span>
-                <span className={wrap ? "min-w-0 whitespace-pre-wrap [overflow-wrap:anywhere]" : "whitespace-pre"}>
-                  {highlight(line, query, index === currentLine)}
-                </span>
-              </div>
-            ))
-          )}
+          ) : (() => {
+            const MAX_DOM_LINES = 1500;
+            const windowStart =
+              shown.length > MAX_DOM_LINES
+                ? currentLine >= 0
+                  ? Math.max(0, Math.min(currentLine - Math.floor(MAX_DOM_LINES / 2), shown.length - MAX_DOM_LINES))
+                  : shown.length - MAX_DOM_LINES
+                : 0;
+            const visible = shown.slice(windowStart, windowStart + MAX_DOM_LINES);
+            return (
+              <>
+                {windowStart > 0 ? (
+                  <div className="px-2 py-1 text-zinc-400">
+                    … {windowStart.toLocaleString()} earlier lines omitted from DOM (use search or copy to inspect all)
+                  </div>
+                ) : null}
+                {visible.map(({ line, no, severity }, offset) => {
+                  const index = windowStart + offset;
+                  return (
+                    <div
+                      key={index}
+                      data-line={index}
+                      className={`flex gap-2 px-2 ${severity ? LOG_SEVERITY_CLASS[severity] : ""} ${
+                        index === currentLine ? "outline outline-1 outline-orange-400" : ""
+                      }`}
+                    >
+                      <span className="w-8 shrink-0 select-none text-right text-zinc-400">{no}</span>
+                      <span className={wrap ? "min-w-0 whitespace-pre-wrap [overflow-wrap:anywhere]" : "whitespace-pre"}>
+                        {highlight(line, query, index === currentLine)}
+                      </span>
+                    </div>
+                  );
+                })}
+                {windowStart + MAX_DOM_LINES < shown.length ? (
+                  <div className="px-2 py-1 text-zinc-400">
+                    … {(shown.length - windowStart - MAX_DOM_LINES).toLocaleString()} later lines omitted from DOM
+                  </div>
+                ) : null}
+              </>
+            );
+          })()}
         </div>
       </div>
     </div>

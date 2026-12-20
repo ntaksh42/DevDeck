@@ -14,6 +14,7 @@ pub struct Organization {
     pub display_name: Option<String>,
     pub base_url: String,
     pub auth_provider: String,
+    #[serde(skip_serializing)]
     pub credential_key: String,
     pub authenticated_user_id: Option<String>,
     pub authenticated_user_display_name: Option<String>,
@@ -178,6 +179,8 @@ fn delete_organization(conn: &Connection, id: &str) -> Result<()> {
         "DELETE FROM work_item_pull_requests WHERE org_id = ?1",
         [id],
     )?;
+    tx.execute("DELETE FROM pr_reviewer_counts WHERE org_id = ?1", [id])?;
+    tx.execute("DELETE FROM pr_merge_readiness WHERE org_id = ?1", [id])?;
     tx.execute("DELETE FROM organizations WHERE id = ?1", [id])?;
     tx.commit()?;
     Ok(())

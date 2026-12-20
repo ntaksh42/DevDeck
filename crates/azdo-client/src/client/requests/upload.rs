@@ -14,13 +14,18 @@ impl AdoClient {
         name: &str,
         bytes: Vec<u8>,
     ) -> Result<String> {
+        let project = crate::encode_path_segment(project);
         let (path, query) = match pr {
-            Some((repo, id)) => (
-                format!(
-                    "{project}/_apis/git/repositories/{repo}/pullRequests/{id}/attachments/{name}"
-                ),
-                vec![("api-version", "7.1")],
-            ),
+            Some((repo, id)) => {
+                let repo = crate::encode_path_segment(repo);
+                let name = crate::encode_path_segment(name);
+                (
+                    format!(
+                        "{project}/_apis/git/repositories/{repo}/pullRequests/{id}/attachments/{name}"
+                    ),
+                    vec![("api-version", "7.1")],
+                )
+            }
             None => (
                 format!("{project}/_apis/wit/attachments"),
                 vec![("api-version", "7.1"), ("fileName", name)],

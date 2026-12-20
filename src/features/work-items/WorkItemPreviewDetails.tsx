@@ -411,22 +411,29 @@ export function WorkItemPreviewDetails({
       {sections.renderColumn(mainColumn, renderSection)}
       {sections.appendIndicator(mainColumn)}
       {lightboxSrc ? (
-        <button
-          type="button"
-          autoFocus
-          className="fixed inset-0 z-50 flex cursor-zoom-out items-center justify-center bg-black/75 p-6"
-          onClick={() => {
-            setLightboxSrc(null);
-            rootRef.current?.focus();
-          }}
-          aria-label="Close image preview"
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label="Image preview"
+          className="fixed inset-0 z-50"
         >
-          <img
-            src={lightboxSrc}
-            alt=""
-            className="max-h-full max-w-full rounded-md bg-white object-contain shadow-2xl"
-          />
-        </button>
+          <button
+            type="button"
+            autoFocus
+            className="flex h-full w-full cursor-zoom-out items-center justify-center bg-black/75 p-6"
+            onClick={() => {
+              setLightboxSrc(null);
+              rootRef.current?.focus();
+            }}
+            aria-label="Close image preview"
+          >
+            <img
+              src={lightboxSrc}
+              alt=""
+              className="max-h-full max-w-full rounded-md bg-white object-contain shadow-2xl"
+            />
+          </button>
+        </div>
       ) : null}
     </div>
   );

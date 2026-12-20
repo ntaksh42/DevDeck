@@ -107,14 +107,14 @@ export function WorkItemInsights({
   useEffect(() => saveInsightsPrefs(viewId, prefs), [viewId, prefs]);
   const [drill, setDrill] = useState<Drill | null>(null);
 
-  const resolve = (value: string, fallback: string): InsightsAxis =>
-    parseAxisId(optionIds.has(value) ? value : fallback) ?? { kind: "builtin", id: "state" };
+  const resolveId = (v: string, fb: string) => (optionIds.has(v) ? v : fb);
   const defaultHeatRows = areaId ? `f:${areaId}` : customId ? `f:${customId}` : "b:workItemType";
   const defaultHeatCols = customId && `f:${customId}` !== defaultHeatRows ? `f:${customId}` : "b:state";
-  const groupAxis = resolve(groupBy, "b:assignedTo");
-  const colorAxis = resolve(colorBy, "b:state");
-  const heatRowAxis = resolve(heatRows ?? defaultHeatRows, "b:workItemType");
-  const heatColAxis = resolve(heatCols ?? defaultHeatCols, "b:state");
+  const groupKey = resolveId(groupBy, "b:assignedTo"), colorKey = resolveId(colorBy, "b:state");
+  const heatRowKey = resolveId(heatRows ?? defaultHeatRows, "b:workItemType"), heatColKey = resolveId(heatCols ?? defaultHeatCols, "b:state");
+  const fbAxis = useMemo<InsightsAxis>(() => ({ kind: "builtin", id: "state" }), []);
+  const groupAxis = useMemo(() => parseAxisId(groupKey) ?? fbAxis, [groupKey, fbAxis]), colorAxis = useMemo(() => parseAxisId(colorKey) ?? fbAxis, [colorKey, fbAxis]);
+  const heatRowAxis = useMemo(() => parseAxisId(heatRowKey) ?? fbAxis, [heatRowKey, fbAxis]), heatColAxis = useMemo(() => parseAxisId(heatColKey) ?? fbAxis, [heatColKey, fbAxis]);
 
   const distribution = useMemo(
     () => buildInsightsTable(results, groupAxis, colorAxis, { pathDepth }),

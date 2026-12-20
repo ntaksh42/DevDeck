@@ -143,7 +143,10 @@ export function useWorkItemStagedChanges({
               }
             : current,
       );
-      void queryClient.invalidateQueries({ queryKey: workItemQueryKeys.previewRoot() });
+      void queryClient.invalidateQueries({
+        queryKey: workItemQueryKeys.previewRoot(),
+        refetchType: "none",
+      });
     },
   });
 
@@ -169,7 +172,10 @@ export function useWorkItemStagedChanges({
               }
             : current,
       );
-      void queryClient.invalidateQueries({ queryKey: workItemQueryKeys.previewRoot() });
+      void queryClient.invalidateQueries({
+        queryKey: workItemQueryKeys.previewRoot(),
+        refetchType: "none",
+      });
     },
   });
 
@@ -185,6 +191,9 @@ export function useWorkItemStagedChanges({
         ),
       });
     },
+    onError: (error) => {
+      setApplyError(`Failed to update comment reaction: ${commandErrorMessage(error)}`);
+    },
   });
   const reactionPendingCommentId = reactionMutation.isPending
     ? (reactionMutation.variables?.commentId ?? null)
@@ -193,6 +202,7 @@ export function useWorkItemStagedChanges({
   const updateFieldsMutation = useMutation({
     mutationFn: updateWorkItemFields,
     onSuccess: (updatedPreview) => {
+      setApplyError(null);
       onPreviewUpdated?.(updatedPreview);
       queryClient.setQueryData(
         workItemQueryKeys.preview(
@@ -212,6 +222,9 @@ export function useWorkItemStagedChanges({
       });
       void queryClient.invalidateQueries({ queryKey: workItemQueryKeys.myItemsRoot() });
       void queryClient.invalidateQueries({ queryKey: workItemQueryKeys.updatesRoot() });
+      void queryClient.invalidateQueries({ queryKey: workItemQueryKeys.followsRoot() });
+      void queryClient.invalidateQueries({ queryKey: ["actionInbox"] });
+      void queryClient.invalidateQueries({ queryKey: ["inboxWorkItem"] });
       invalidateWorkItemQueryViews(queryClient);
     },
   });
@@ -285,22 +298,44 @@ export function useWorkItemStagedChanges({
 
   function applyTitle(title: string) {
     if (!selectedItem) return;
-    updateFieldsMutation.mutate({
-      organizationId: selectedItem.organizationId,
-      projectId: selectedItem.projectId,
-      workItemId: selectedItem.id,
-      fields: [{ referenceName: "System.Title", value: title }],
-    });
+    const epoch = selectionEpochRef.current;
+    const id = selectedItem.id;
+    updateFieldsMutation.mutate(
+      {
+        organizationId: selectedItem.organizationId,
+        projectId: selectedItem.projectId,
+        workItemId: id,
+        fields: [{ referenceName: "System.Title", value: title }],
+      },
+      {
+        onError: (error) => {
+          const msg = `Failed to update #${id}: ${commandErrorMessage(error)}`;
+          if (selectionEpochRef.current === epoch) setApplyError(msg);
+          else pushToast(msg);
+        },
+      },
+    );
   }
 
   function applyClassification(referenceName: string, path: string) {
     if (!selectedItem) return;
-    updateFieldsMutation.mutate({
-      organizationId: selectedItem.organizationId,
-      projectId: selectedItem.projectId,
-      workItemId: selectedItem.id,
-      fields: [{ referenceName, value: path }],
-    });
+    const epoch = selectionEpochRef.current;
+    const id = selectedItem.id;
+    updateFieldsMutation.mutate(
+      {
+        organizationId: selectedItem.organizationId,
+        projectId: selectedItem.projectId,
+        workItemId: id,
+        fields: [{ referenceName, value: path }],
+      },
+      {
+        onError: (error) => {
+          const msg = `Failed to update #${id}: ${commandErrorMessage(error)}`;
+          if (selectionEpochRef.current === epoch) setApplyError(msg);
+          else pushToast(msg);
+        },
+      },
+    );
   }
 
   function restorePanelFocus(previousFocus: Element | null) {
@@ -355,7 +390,7 @@ export function useWorkItemStagedChanges({
         setApplyError(commandErrorMessage(error));
       } else {
         // The panel no longer shows this item, so surface the failure as a toast.
-        pushToast(`#${workItemId} の更新に失敗しました: ${commandErrorMessage(error)}`);
+        pushToast(`Failed to update #${workItemId}: ${commandErrorMessage(error)}`);
       }
     } finally {
       if (selectionEpochRef.current === epoch) {
@@ -384,7 +419,7 @@ export function useWorkItemStagedChanges({
         setApplyError(commandErrorMessage(error));
         setUndoState(undo);
       } else {
-        pushToast(`#${undo.workItemId} の取り消しに失敗しました: ${commandErrorMessage(error)}`);
+        pushToast(`Failed to undo #${undo.workItemId}: ${commandErrorMessage(error)}`);
       }
     } finally {
       if (selectionEpochRef.current === epoch) {

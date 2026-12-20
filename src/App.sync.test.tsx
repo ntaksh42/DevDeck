@@ -79,6 +79,9 @@ describe("App — Sync", () => {
       if (command === "get_review_result_preview") {
         return Promise.resolve(null);
       }
+      if (command === "list_sync_states") {
+        return Promise.resolve([]);
+      }
       if (command === "list_my_review_pull_requests") {
         return Promise.resolve([]);
       }
@@ -223,6 +226,9 @@ describe("App — Sync", () => {
       }
       if (command === "get_review_result_preview") {
         return Promise.resolve(null);
+      }
+      if (command === "list_sync_states") {
+        return Promise.resolve([]);
       }
       if (command === "list_my_review_pull_requests") {
         return Promise.resolve([]);

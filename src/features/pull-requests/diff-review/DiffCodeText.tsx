@@ -104,7 +104,7 @@ export const DiffCodeText = memo(function DiffCodeText({
       parts.push(
         <span
           key={from}
-          title={`呼び出し元候補 · ${match[0]} · Ctrl+Click / Shift+F12`}
+          title={`Possible callers · ${match[0]} · Ctrl+Click / Shift+F12`}
           onClick={(event) => {
             if (event.ctrlKey || event.metaKey) onCallers(match[0]);
           }}

@@ -71,7 +71,7 @@ pub async fn list_pull_request_changes(
     state: State<'_, AppState>,
 ) -> Result<PullRequestChanges> {
     state
-        .provider()
+        .provider_for_organization(input.organization_id.as_deref())
         .await?
         .list_pull_request_changes(input)
         .await

@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
+import { useFocusTrap } from "@/lib/useFocusTrap";
 import {
   SNOOZE_PRESETS,
   localInputToIso,
@@ -43,6 +44,8 @@ export function SnoozeMenu({
   // because a re-render — e.g. after confirming a snooze removes the row — can
   // replace its DOM node. Deferred a frame so it wins over the grid's own
   // post-data-change focus restore.
+  const customInputId = useId();
+  useFocusTrap(menuRef);
   useEffect(() => {
     const menu = menuRef.current;
     const first = menu?.querySelector<HTMLElement>(
@@ -54,6 +57,8 @@ export function SnoozeMenu({
         // StrictMode re-runs this effect without unmounting; only a menu that
         // actually left the DOM should hand focus back to the grid.
         if (menu?.isConnected) return;
+        const active = document.activeElement;
+        if (active && active !== document.body) return;
         document
           .querySelector<HTMLElement>('[data-primary-grid="true"]')
           ?.focus();
@@ -137,8 +142,8 @@ export function SnoozeMenu({
     }
   }
 
-  const top = Math.min(anchorRect.bottom + 2, window.innerHeight - (note || extraAction ? 360 : 280));
-  const left = Math.min(anchorRect.left, window.innerWidth - 240);
+  const top = Math.max(8, Math.min(anchorRect.bottom + 2, window.innerHeight - (note || extraAction ? 360 : 280)));
+  const left = Math.max(8, Math.min(anchorRect.left, window.innerWidth - 240));
 
   return (
     <div
@@ -182,10 +187,11 @@ export function SnoozeMenu({
         ) : null}
       </div>
       <div className="border-t border-border p-2">
-        <label className="mb-1 block text-xs text-muted-foreground">
+        <label htmlFor={customInputId} className="mb-1 block text-xs text-muted-foreground">
           Custom date &amp; time
         </label>
         <input
+          id={customInputId}
           type="datetime-local"
           value={customValue}
           data-snooze-item="true"

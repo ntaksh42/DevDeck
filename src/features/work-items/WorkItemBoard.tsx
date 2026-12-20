@@ -386,7 +386,7 @@ export function WorkItemBoard({
         className="flex min-h-0 min-w-0 flex-1 gap-3 overflow-x-auto pb-1 outline-none"
       >
         {toast ? (
-          <div className="fixed bottom-4 left-1/2 z-50 -translate-x-1/2 rounded-md bg-foreground px-3 py-1 text-xs text-background shadow-lg">
+          <div role="alert" aria-live="assertive" className="fixed bottom-4 left-1/2 z-50 -translate-x-1/2 rounded-md bg-foreground px-3 py-1 text-xs text-background shadow-lg">
             {toast}
           </div>
         ) : null}
