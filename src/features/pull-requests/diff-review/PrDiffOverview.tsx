@@ -1,4 +1,4 @@
-import { useEffect, useState, type MouseEvent, type RefObject } from "react";
+import { useEffect, useMemo, useState, type MouseEvent, type RefObject } from "react";
 import { pairSplitRows, type DiffLine } from "./diffModel";
 
 type Block = { start: number; length: number; tone: string };
@@ -87,18 +87,21 @@ export function PrDiffOverview({
   onJump: (index: number) => void;
 }) {
   const visible = useVisibleLines(scrollRef, lines, split);
+  const { rowOf, total, lanes } = useMemo(() => {
+    const { rowOf, total } = overviewRows(lines, split);
+    const lanes: Record<"del" | "add", Block[]> = { del: [], add: [] };
+    lines.forEach((line, index) => {
+      if (line.kind === "context") return;
+      const tone = moves.has(index) ? "moved" : line.kind;
+      const blocks = lanes[line.kind];
+      const row = rowOf[index];
+      const last = blocks[blocks.length - 1];
+      if (last && last.tone === tone && last.start + last.length === row) last.length += 1;
+      else blocks.push({ start: row, length: 1, tone });
+    });
+    return { rowOf, total, lanes };
+  }, [lines, split, moves]);
   if (lines.length === 0) return null;
-  const { rowOf, total } = overviewRows(lines, split);
-  const lanes: Record<"del" | "add", Block[]> = { del: [], add: [] };
-  lines.forEach((line, index) => {
-    if (line.kind === "context") return;
-    const tone = moves.has(index) ? "moved" : line.kind;
-    const blocks = lanes[line.kind];
-    const row = rowOf[index];
-    const last = blocks[blocks.length - 1];
-    if (last && last.tone === tone && last.start + last.length === row) last.length += 1;
-    else blocks.push({ start: row, length: 1, tone });
-  });
   const at = (row: number) => `${(row / total) * 100}%`;
   const inView = visible && visible.last < lines.length
     ? { start: rowOf[visible.first], end: rowOf[visible.last] + 1 }

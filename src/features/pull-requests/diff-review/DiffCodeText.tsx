@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import { memo, type ReactNode } from "react";
 import { symbols } from "./callers";
 import type { DiffLine } from "./diffModel";
 import type { SearchHit } from "./PrDiffSearchBar";
@@ -54,7 +54,7 @@ function splitTokens(tokens: Token[], at: number): [Token[], Token[]] {
  * the columns being commented on and search hits on top. Falls back to plain
  * text when the tokens do not match the line.
  */
-export function DiffCodeText({
+export const DiffCodeText = memo(function DiffCodeText({
   line,
   tokens,
   intraline = [],
@@ -142,4 +142,4 @@ export function DiffCodeText({
       {draw(tail, lead + first.reduce((sum, piece) => sum + piece.text.length, 0))}
     </>
   );
-}
+});

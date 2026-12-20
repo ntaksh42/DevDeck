@@ -1,3 +1,4 @@
+import { useEffect } from "react";
 import { useQuery } from "@tanstack/react-query";
 import {
   commandErrorMessage,
@@ -49,6 +50,16 @@ function ReviewFilesButton({ onClick }: { onClick: () => void }) {
 
 /** The files pushed since the user last looked at this PR, then all of them. */
 export function PrChangedFiles({ pr }: { pr: ReviewPullRequestSummary }) {
+  // Warm the review UI while the PR preview is idle. No file contents are fetched.
+  useEffect(() => {
+    if (typeof requestIdleCallback === "undefined") return;
+    const idle = requestIdleCallback(() => {
+      void import("./diff-review/PrDiffReview").catch(() => {
+        // The lazy import can retry when the user opens the review.
+      });
+    });
+    return () => cancelIdleCallback(idle);
+  }, []);
   const previousCommit = commitSeenBefore(reviewTriageKey(pr), pr.sourceCommitId);
   const changesQuery = useQuery({
     queryKey: ["pullRequestChanges", pr.organizationId, pr.repositoryId, pr.pullRequestId],

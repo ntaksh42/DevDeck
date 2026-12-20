@@ -1,7 +1,7 @@
 import { DiffCodeText, hangingIndent } from "./DiffCodeText";
 import type { SearchHit, SearchScope } from "./PrDiffSearchBar";
 import { ChangeBadge } from "./ChangeBadge";
-import { Fragment, useEffect, useRef, useState, type ReactNode, type RefObject } from "react";
+import { Fragment, useCallback, useMemo, useEffect, useRef, useState, type ReactNode, type RefObject } from "react";
 import type { PrThread } from "@/lib/azdoCommands";
 import { pairSplitRows, type DiffLine, type DiffSegment } from "./diffModel";
 import { computeRowWindow, VIRTUALIZE_THRESHOLD } from "./diffWindow";
@@ -15,7 +15,10 @@ import {
 import type { Token } from "./syntax";
 import { SplitDivider } from "./SplitDivider";
 import { threadSide, type DiffSide, type LineThreads, type SideHighlights } from "./threadPlacement";
+import { useLatestRef } from "@/lib/useLatestRef";
 import "./syntax.css";
+
+const NO_RANGES: [number, number][] = [];
 
 /** Syntax tokens per line of each side (null: plain text), and in-line change ranges. */
 export type DiffColoring = {
@@ -144,9 +147,14 @@ export function PrDiffFileView({
     if (split && kind === "context" && mirror === left) return [];
     return [[index === startIndex ? startOffset - 1 : 0, index === endIndex ? endOffset - 1 : lines[index].text.length]];
   }
-  const indexOf = new Map<DiffLine, number>();
-  lines.forEach((line, index) => indexOf.set(line, index));
-  const maxLine = lines.reduce((max, line) => Math.max(max, line.baseLine ?? 0, line.targetLine ?? 0), 0);
+  const { indexOf, maxLine } = useMemo(() => {
+    const indexOf = new Map<DiffLine, number>();
+    lines.forEach((line, index) => indexOf.set(line, index));
+    const maxLine = lines.reduce((max, line) => Math.max(max, line.baseLine ?? 0, line.targetLine ?? 0), 0);
+    return { indexOf, maxLine };
+  }, [lines]);
+  const callers = useLatestRef(onCallers);
+  const showCallers = useCallback((name: string) => callers.current(name), [callers]);
   // Gutters tightly fit the longest line number (Azure DevOps / Monaco density).
   const digits = `${Math.max(2, String(maxLine).length) + 1}ch`;
   const gutter = { width: digits };
@@ -209,17 +217,19 @@ export function PrDiffFileView({
     const sides: DiffSide[] = split && line.kind === "context" ? [mirror ? "right" : "left"] : ["left", "right"];
     // An unchanged line shows on both halves of the split view; mark only the searched one.
     const unsearched = split && line.kind === "context" && searchScope === (mirror ? "before" : "after");
+    const comments = sides.flatMap((half) => threadHighlights?.[half].get(index) ?? []);
+    const selected = composingRange(index, mirror);
     return (
       <DiffCodeText
         line={line}
         tokens={number != null ? tokens?.[number - 1] : undefined}
         intraline={coloring.intraline.get(index)}
-        commentRanges={sides.flatMap((half) => threadHighlights?.[half].get(index) ?? [])}
-        selected={composingRange(index, mirror)}
+        commentRanges={comments.length ? comments : NO_RANGES}
+        selected={selected.length ? selected : NO_RANGES}
         hits={unsearched ? undefined : searchMatches?.get(index)}
         activeHit={activeSearchHit}
         glueLead={wraps}
-        onCallers={onCallers}
+        onCallers={showCallers}
       />
     );
   }
@@ -401,45 +411,48 @@ export function PrDiffFileView({
     | { kind: "unified"; line: DiffLine }
     | { kind: "split"; left: DiffLine | null; right: DiffLine | null; key: number; emptyLabel?: string };
 
-  const displayItems: DisplayItem[] = [];
-  for (const chunk of expandSegmentsWithGaps(segments, expandedGaps)) {
-    if (chunk.kind !== "rows") {
-      displayItems.push({ kind: "bar", chunk });
-      continue;
-    }
-    if (!split) {
-      for (const line of chunk.rows) displayItems.push({ kind: "unified", line });
-    } else {
-      const pairs = pairSplitRows(chunk.rows);
-      const runLength = (from: number, side: "left" | "right") => {
-        let end = from;
-        while (end < pairs.length && !pairs[end][side]) end += 1;
-        return end - from;
-      };
-      pairs.forEach((pair, at) => {
-        let emptyLabel: string | undefined;
-        const previous = pairs[at - 1];
-        if (!pair.left && (at === 0 || previous.left)) {
-          const count = runLength(at, "left");
-          emptyLabel = `${count} ${count === 1 ? "line" : "lines"} added →`;
-        } else if (!pair.right && (at === 0 || previous.right)) {
-          const count = runLength(at, "right");
-          emptyLabel = `← ${count} ${count === 1 ? "line" : "lines"} removed`;
-        }
-        displayItems.push({
-          kind: "split",
-          left: pair.left,
-          right: pair.right,
-          key: indexOf.get((pair.left ?? pair.right) as DiffLine) ?? at,
-          emptyLabel,
+  const displayItems = useMemo(() => {
+    const items: DisplayItem[] = [];
+    for (const chunk of expandSegmentsWithGaps(segments, expandedGaps)) {
+      if (chunk.kind !== "rows") {
+        items.push({ kind: "bar", chunk });
+        continue;
+      }
+      if (!split) {
+        for (const line of chunk.rows) items.push({ kind: "unified", line });
+      } else {
+        const pairs = pairSplitRows(chunk.rows);
+        const runLength = (from: number, side: "left" | "right") => {
+          let end = from;
+          while (end < pairs.length && !pairs[end][side]) end += 1;
+          return end - from;
+        };
+        pairs.forEach((pair, at) => {
+          let emptyLabel: string | undefined;
+          const previous = pairs[at - 1];
+          if (!pair.left && (at === 0 || previous.left)) {
+            const count = runLength(at, "left");
+            emptyLabel = `${count} ${count === 1 ? "line" : "lines"} added →`;
+          } else if (!pair.right && (at === 0 || previous.right)) {
+            const count = runLength(at, "right");
+            emptyLabel = `← ${count} ${count === 1 ? "line" : "lines"} removed`;
+          }
+          items.push({
+            kind: "split",
+            left: pair.left,
+            right: pair.right,
+            key: indexOf.get((pair.left ?? pair.right) as DiffLine) ?? at,
+            emptyLabel,
+          });
         });
-      });
+      }
     }
-  }
+    return items;
+  }, [segments, expandedGaps, split, indexOf]);
 
   // Pin only during a jump. Wheel scrolling must not render every row back to the cursor.
   const pinnedRow =
-    cursor == null || scrollState.jumpKey === jumpKey
+    displayItems.length <= VIRTUALIZE_THRESHOLD || cursor == null || scrollState.jumpKey === jumpKey
       ? null
       : displayItems.findIndex(
           (item) =>
