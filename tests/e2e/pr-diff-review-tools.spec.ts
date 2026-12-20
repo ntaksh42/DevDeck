@@ -49,7 +49,7 @@ test('keeps unsent text, adds a suggestion after it, and sends pending comments 
   await expect(dialog).toBeHidden();
   await expect(review.getByText(/Pending · only you see it/)).toBeHidden();
   await expect(review.getByText('Use debug here')).toBeVisible();
-  await expect(review.getByRole('combobox', { name: 'Your vote' })).toHaveValue('-5');
+  await expect(review.getByRole('button', { name: 'Submit review · Wait for author' })).toBeVisible();
 });
 
 test('shows my comment with the code then and now, and goes to its line', async ({ page }) => {
@@ -265,12 +265,13 @@ test('asks the agent about the selected lines beside the diff', async ({ page })
   await expect(agent.getByRole('textbox').first()).toBeFocused();
 });
 
-test('lists every tool with its key in the Tools menu, and steps through commits', async ({ page }) => {
+test('groups the tools with their keys in the Tools menu, and steps through commits', async ({ page }) => {
   const review = await openReview(page);
   await review.getByRole('button', { name: 'Tools' }).focus();
   await page.keyboard.press('Enter');
   const menu = page.getByRole('menu', { name: 'Review tools' });
   await expect(menu.getByRole('menuitem').first()).toBeFocused();
+  await expect(menu.getByRole('menuitem')).toHaveCount(9);
   await page.keyboard.press('ArrowDown');
   await expect(menu.getByRole('menuitem').nth(1)).toBeFocused();
   await page.keyboard.press('Escape');
@@ -377,4 +378,69 @@ test('filters by review status and advances through unviewed files with the keyb
   await popup.getByRole('button', { name: 'Reset' }).click();
   await popup.getByRole('button', { name: 'Done' }).click();
   await expect(review.getByText('8 files', { exact: true }).first()).toBeVisible();
+});
+
+test('keeps the file name and change position readable beside a panel, with the buttons in a menu', async ({ page }) => {
+  const review = await openReview(page);
+  await goTo(page, 'receipt.ts');
+  await page.keyboard.press('m');
+  for (const width of [1100, 1280, 1440]) {
+    await page.setViewportSize({ width, height: 800 });
+    const name = review.locator('section[aria-label="Diff"] [title="/mobile/checkout/receipt.ts"]').first();
+    await expect.poll(async () => (await name.boundingBox())!.width).toBeGreaterThan(50);
+    await expect(review.locator('[data-change-label]').first()).toBeInViewport({ ratio: 1 });
+  }
+  await page.keyboard.press('Escape');
+  await expect(review).toBeFocused();
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await review.getByRole('button', { name: 'More file actions' }).focus();
+  await page.keyboard.press('Enter');
+  const menu = page.getByRole('menu', { name: 'File actions' });
+  await expect(menu.getByRole('menuitem', { name: /Find in file/ })).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(review).toBeFocused();
+  await review.getByRole('button', { name: 'More file actions' }).click();
+  await menu.getByRole('menuitem', { name: /Find in file/ }).click();
+  await expect(review.getByRole('textbox', { name: 'Find in file' })).toBeFocused();
+});
+
+test('names where moved lines went and goes there', async ({ page }) => {
+  const review = await openReview(page);
+  await goTo(page, 'cart.ts');
+  await review.getByRole('button', { name: '← 5 lines moved to money.ts · 1 removed' }).click();
+  await expect(review.locator('[data-diff-file][aria-current="true"]')).toHaveAttribute('data-diff-file', /money\.ts$/);
+  await expect(review.locator('[data-diff-cursor="true"]')).toContainText('formatAmount');
+});
+
+test('steps through the active comments from the count, and starts over after the last', async ({ page }) => {
+  const review = await openReview(page);
+  await goTo(page, 'receipt.ts');
+  const count = review.getByRole('button', { name: /3 active comments/ });
+  const current = review.locator('[data-diff-file][aria-current="true"]');
+  const visited: string[] = [];
+  for (let step = 0; step < 4; step += 1) {
+    const before = await current.getAttribute('data-diff-file');
+    await count.click();
+    await expect(current).not.toHaveAttribute('data-diff-file', before!);
+    visited.push((await current.getAttribute('data-diff-file'))!);
+    await expect(review).toBeFocused();
+  }
+  expect(new Set(visited).size).toBe(3);
+  expect(visited[3]).toBe(visited[0]);
+});
+
+test('keeps wrapped rows in place when the syntax colors arrive', async ({ page }) => {
+  let release = () => {};
+  const held = new Promise<void>((resolve) => { release = resolve; });
+  await page.route(/syntax\.worker/, async (route) => { await held; await route.continue(); });
+  await page.setViewportSize({ width: 1100, height: 800 });
+  const review = await openReview(page);
+  await goTo(page, 'receipt.ts');
+  const rows = review.locator('[data-diff-side="right"]');
+  const heights = () => rows.evaluateAll((all) => all.map((row) => Math.round(row.getBoundingClientRect().height)));
+  const before = await heights();
+  expect(Math.max(...before)).toBeGreaterThan(Math.min(...before));
+  release();
+  await expect(review.locator('.shiki-token').first()).toBeAttached();
+  expect(await heights()).toEqual(before);
 });

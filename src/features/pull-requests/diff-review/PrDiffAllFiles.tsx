@@ -95,6 +95,7 @@ function FileBody({ file, live, height, ...shared }: Shared & { file: PrChangedF
           threadHighlights: highlights,
           onCallers: (name) => onCallers(file.path, name),
           onPickLine: (index, comment, _extend, side = "right") => onActivate(file.path, index, side, comment),
+          onJumpToMoved: (path, index, side) => onActivate(path ?? file.path, index, side, false),
           threadsByLine: placed.byLine,
           closed,
           renderThread: draw,
