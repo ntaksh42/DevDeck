@@ -34,9 +34,10 @@ import { PrDiffQuickOpen } from "./PrDiffQuickOpen";
 import { PrDiffHeader, PrDiffShortcutBar } from "./PrDiffChrome";
 import { PrDiffFileHeader, PrDiffToolbar } from "./PrDiffToolbar";
 import { clampFileListWidth, maxFileListWidth, useReviewPrefs, useWindowWidth } from "./reviewPrefs";
-import { PrDiffRangeSelect, diffRangeKey, stepCommit, type DiffRange } from "./PrDiffRangeSelect";
+import { PrDiffRangeSelect, diffRangeKey, sinceToggle, stepCommit, type DiffRange } from "./PrDiffRangeSelect";
 import { PrDiffSearchBar, usePrDiffSearch } from "./PrDiffSearchBar";
 import { nearestExpandedGapToFold, nearestGapToExpand, stepGapExpansion } from "./PrDiffGapBar";
+import { PrDiffNextFile } from "./PrDiffNextFile";
 import { PrDiffStickyScope } from "./PrDiffStickyScope";
 import { FileNotices, insteadOfLines, NewPushNotice } from "./FileNotices";
 import { isMarkdown } from "./MarkdownDiffView";
@@ -366,22 +367,18 @@ export function PrDiffReview({ pr, initialPath, onClose }: { pr: ReviewPullReque
       <PrDiffHeader
         pr={pr} review={reviewQuery.data} voteMutation={actions.voteMutation}
         pendingCount={pending.length} onSubmitReview={() => setSubmitting(true)} onClose={onClose}
-      />
-      <PrDiffToolbar
-        prefs={prefs}
-        setPref={setPref}
-        rangeSlot={<PrDiffRangeSelect range={range} iterations={iterations} commits={commits} previousCommit={previousCommit} onChange={setRange} />}
-        since={{
-          available: !!previousCommit && (range.kind === "all" || range.kind === "since"),
-          pressed: range.kind === "since",
-          count: sincePaths.size,
-          toggle: () => setRange(range.kind === "since" || !previousCommit ? { kind: "all" } : { kind: "since", commitId: previousCommit }),
-        }}
-        viewedCount={viewedCount}
-        fileCount={allFiles.length}
-        actionError={comments.notes.saveFailed ? "Notes could not be saved on this computer." : (comments.writeError ?? actions.actionError ?? null)}
-        toolsSlot={<ReviewToolsMenu tools={tools.map(({ label, keys, count, disabled, run }) => ({ label, keys, count, disabled, run }))} onClosed={backToReview} />}
-      />
+      >
+        <PrDiffToolbar
+          prefs={prefs}
+          setPref={setPref}
+          rangeSlot={<PrDiffRangeSelect range={range} iterations={iterations} commits={commits} previousCommit={previousCommit} onChange={setRange} />}
+          since={sinceToggle(range, previousCommit, sincePaths.size, setRange)}
+          viewedCount={viewedCount}
+          fileCount={allFiles.length}
+          actionError={comments.notes.saveFailed ? "Notes could not be saved on this computer." : (comments.writeError ?? actions.actionError ?? null)}
+          toolsSlot={<ReviewToolsMenu tools={tools.map(({ label, keys, count, disabled, run }) => ({ label, keys, count, disabled, run }))} onClosed={backToReview} />}
+        />
+      </PrDiffHeader>
       {data.newPush ? <NewPushNotice onShow={() => { data.showNewPush(); backToReview(); }} /> : null}
       <div className="flex min-h-0 flex-1 p-2">
         <PrDiffFileSidebar
@@ -461,12 +458,15 @@ export function PrDiffReview({ pr, initialPath, onClose }: { pr: ReviewPullReque
                   <>
                     {notices}
                     {instead ? null : <PrDiffFileView {...view} />}
+                    {selectedFile && diff && !computing ? (
+                      <PrDiffNextFile file={selectedFile} files={files} stats={corpus.stats} isViewed={checkViewed} onNext={() => { markViewedAndNext(selectedFile); backToReview(); }} />
+                    ) : null}
                   </>
                 )}
               </div>
             </div>
             {showsCode ? (
-              <PrDiffOverview lines={lines} split={split} scrollRef={diffScrollRef} moves={coloring.moves} threadLines={[...placed.byLine.keys()]} cursor={cursor} onJump={(index) => moveCursor(index, { align: "center" })} />
+              <PrDiffOverview lines={lines} split={split} scrollRef={diffScrollRef} moves={coloring.moves} elsewhere={elsewhere} threadLines={[...placed.byLine.keys()]} cursor={cursor} onJump={(index) => moveCursor(index, { align: "center" })} />
             ) : null}
           </div>
         </section>

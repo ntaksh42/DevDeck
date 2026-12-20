@@ -1,5 +1,6 @@
 import type { KeyboardEvent } from "react";
 import type { PrChangedFile } from "@/lib/azdoCommands";
+import { requestHelp } from "@/lib/helpEvents";
 import { isEditableTarget, isImeComposing } from "@/lib/utils";
 
 export type PrDiffKeyboardOptions = {
@@ -166,6 +167,9 @@ export function usePrDiffKeyboard(options: PrDiffKeyboardOptions) {
         if (target != null) options.moveCursor(target);
         break;
       }
+      case "?":
+        requestHelp("file-review");
+        break;
       case "/":
         options.focusFilter();
         break;
