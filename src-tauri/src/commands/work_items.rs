@@ -85,6 +85,15 @@ pub async fn count_work_item_query(
 
 #[tauri::command]
 #[tracing::instrument(skip(state))]
+pub async fn get_work_item_preview_links(
+    input: GetWorkItemPreviewInput,
+    state: State<'_, AppState>,
+) -> Result<crate::work_items::PreviewLinks> {
+    state.work_items.preview_links(input).await
+}
+
+#[tauri::command]
+#[tracing::instrument(skip(state))]
 pub async fn get_work_item_preview(
     input: GetWorkItemPreviewInput,
     state: State<'_, AppState>,

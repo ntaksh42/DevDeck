@@ -431,7 +431,7 @@ crates/azdo-client/                            — Tauri 非依存の独立 ADO 
   <li>リポジトリ情報が無い/TfsGit 以外/ブランチ取得失敗の場合は従来どおりの自由入力欄にフォールバックする。</li>
   <li>選択・入力したブランチ名は <code>refs/heads/</code> 形式に正規化してから <code>queue_pipeline_run</code> に渡す。</li>
   <li>Queue run のパラメータ欄は、選択中の定義が上書き可能な変数 (<code>allowOverride === true</code>) を持つ場合、変数ごとのラベル付き入力欄 (シークレット変数は空欄始まりのパスワード入力) を表示し、既定値から変更した変数のみを <code>parameters</code> として送信する。</li>
-  <li>上書き可能な変数が無い/定義詳細が未取得の場合は従来どおり <code>name=value</code> 改行区切りの自由入力欄のみを表示する (両方表示時は「追加パラメータ」欄として残り、変数入力欄と同名キーがあれば変数入力欄側が優先される)。</li>
+  <li>上書き可能な変数が無い/定義詳細が未取得の場合は従来どおり <code>name=value</code> 改行区切りの自由入力欄のみを表示する (両方表示時は「追加パラメータ」欄として残り、同じキーを複数行に記入した場合や変更した変数と重複する場合は、値をエラーに含めず実行を止める)。</li>
 </ul>
 </details>
 <details class="topic"><summary><h4 id="定義の編集-書き込み">定義の編集: 書き込み</h4><span>変数と CI トリガーだけを変える。シークレット変数には触れない。</span></summary>
@@ -855,7 +855,8 @@ crates/azdo-client/                            — Tauri 非依存の独立 ADO 
   </li>
 </ul>
 </details>
-<details class="topic"><summary><b>設定の書き出しと読み込み</b><span>レイアウトやキーを JSON で移す。資格情報は含めない。</span></summary>
+<details class="topic"><summary><b>設定の書き出しと読み込み</b><span>レイアウトやキーを JSON で移す。部分失敗時は再試行できる。</span></summary>
+<p>資格情報は含めない。保存に失敗した場合は件数とキーを表示し、失敗分だけ再試行する。全件成功後に再読み込みする。</p>
 <ul>
   <li>Settings &gt; Data &amp; sync の「Export / import settings」で、レイアウト・ビュー・キー割り当て等のローカル設定を JSON で書き出し/読み込みできる (許可リスト方式。組織・資格情報・行動履歴は含めない)。</li>
 </ul>
@@ -3457,6 +3458,15 @@ crates/azdo-client/                            — Tauri 非依存の独立 ADO 
     <p>エージェント向け規約: <a href="../AGENTS.md"><code>AGENTS.md</code></a></p>
   </li>
 </ul>
+<details class="topic"><summary><b>取得不足と更新結果の表示</b><span>未取得と0件を分け、再試行の対象を絞る。</span></summary>
+<ul>
+  <li>組織一覧の取得失敗時は再試行を表示する。組織横断の件数は種類別に取得できた接続だけを合計し、不完全なら対象接続数を添える。</li>
+  <li>作業項目の関連取得が失敗すると <code>relationsUnavailable</code> を返す。本文はそのままに、関連項目・添付・PRだけを <code>get_work_item_preview_links</code> で再取得する。</li>
+  <li>状態・担当・優先度・タグの一括更新で通信例外が起きた場合は後続を止め、成功済みを選択から外す。結果不明と未実行は分けて表示する。</li>
+  <li>受信箱ではプロジェクトと作業項目種別ごとに Completed または Removed カテゴリに属する状態の言及を完了にする。カテゴリ不明時は維持する。</li>
+  <li>差分の Viewed は最後に印を変更した順に200件まで保持する。順序の記録がない旧データを先に整理する。</li>
+</ul>
+</details>
 </main>
 </body>
 </html>

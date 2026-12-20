@@ -5,10 +5,12 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { CrossOrgSummaryView } from "./CrossOrgSummaryView";
 
 const switchConnection = vi.fn();
+const connections = vi.fn(async () => [{ id: "a", name: "First" }, { id: "b", name: "Second" }]);
+const reviews = vi.fn(async () => []);
 vi.mock("@/lib/azdoCommands", async (original) => ({
   ...await original<typeof import("@/lib/azdoCommands")>(),
-  listOrganizations: async () => [{ id: "a", name: "First" }, { id: "b", name: "Second" }],
-  listMyReviewPullRequests: async () => [],
+  listOrganizations: () => connections(),
+  listMyReviewPullRequests: () => reviews(),
   listMyWorkItems: async () => [],
   setActiveOrganization: (id: string) => switchConnection(id),
 }));
@@ -24,6 +26,23 @@ function mount() {
 
 beforeEach(() => { switchConnection.mockReset(); });
 afterEach(cleanup);
+
+it("retries an unavailable connection list without prompting to add one", async () => {
+  connections.mockRejectedValueOnce(new Error("Offline"));
+  mount();
+  fireEvent.click(await screen.findByRole("button", { name: "Retry" }));
+  expect(screen.queryByText(/Add a connection/)).toBeNull();
+  await screen.findByText("First");
+});
+
+it("reports partial coverage and retries only the failed count", async () => {
+  reviews.mockClear().mockRejectedValueOnce(new Error("Offline"));
+  mount();
+  await screen.findByText("Partial (1/2 connections)");
+  fireEvent.click(await screen.findByRole("button", { name: "Retry failed counts" }));
+  await waitFor(() => expect(screen.queryByText(/Partial/)).toBeNull());
+  expect(reviews).toHaveBeenCalledTimes(3);
+});
 
 describe("CrossOrgSummaryView connection switching", () => {
   it("keeps the summary open and shows the error if switching fails", async () => {

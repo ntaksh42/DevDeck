@@ -41,28 +41,36 @@ export function loadViewedMarks(pr: PrViewedKey): ViewedMarks {
   }
 }
 
-function pruneOldest(): void {
-  const keys: string[] = [];
-  for (let i = 0; i < window.localStorage.length; i += 1) {
-    const key = window.localStorage.key(i);
-    if (key?.startsWith(PREFIX)) keys.push(key);
+const ORDER_KEY = "prDiffViewedOrder";
+
+function remember(key: string, present: boolean) {
+  const storage = window.localStorage;
+  let order: string[] = [];
+  try {
+    const saved: unknown = JSON.parse(storage.getItem(ORDER_KEY) ?? "[]");
+    if (Array.isArray(saved)) order = saved.filter((k) => typeof k === "string" && k.startsWith(PREFIX));
+  } catch { /* Rebuild a damaged index from legacy entries. */ }
+  const keys = new Set<string>();
+  for (let i = 0; i < storage.length; i++) {
+    const k = storage.key(i);
+    if (k?.startsWith(PREFIX) && k !== key) keys.add(k);
   }
-  if (keys.length <= MAX_PRS) return;
-  // Insertion order is not kept by localStorage; PR ids grow over time, so the
-  // lowest ids are the oldest PRs.
-  const id = (key: string) => Number(key.slice(key.lastIndexOf(":") + 1)) || 0;
-  keys.sort((a, b) => id(a) - id(b));
-  for (const key of keys.slice(0, keys.length - MAX_PRS)) window.localStorage.removeItem(key);
+  const known = order.filter((k) => keys.delete(k));
+  // Legacy marks have no timestamp. Evict them before any known recent edits.
+  const next = [...keys, ...known, ...(present ? [key] : [])];
+  for (const old of next.slice(0, -MAX_PRS)) storage.removeItem(old);
+  storage.setItem(ORDER_KEY, JSON.stringify(next.slice(-MAX_PRS)));
 }
 
 export function saveViewedMarks(pr: PrViewedKey, marks: ViewedMarks): void {
   try {
     if (Object.keys(marks).length === 0) {
       window.localStorage.removeItem(storageKey(pr));
+      remember(storageKey(pr), false);
       return;
     }
     window.localStorage.setItem(storageKey(pr), JSON.stringify(marks));
-    pruneOldest();
+    remember(storageKey(pr), true);
   } catch {
     // Storage full or unavailable: viewed marks are a convenience only.
   }

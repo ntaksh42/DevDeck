@@ -158,6 +158,7 @@ export const workItemPreviewSchema = z.object({
   webUrl: z.string().nullable(),
   comments: z.array(workItemCommentSchema).default([]),
   commentsUnavailable: z.boolean().default(false),
+  relationsUnavailable: z.boolean().optional(),
   relations: z.array(workItemRelationSchema).default([]),
   pullRequests: z.array(workItemPullRequestLinkSchema).default([]),
   attachments: z.array(workItemAttachmentSchema).default([]),
@@ -381,6 +382,11 @@ export async function countWorkItemQuery(
 ): Promise<number> {
   const result = await invokeCommand("count_work_item_query", { input });
   return z.number().parse(result);
+}
+
+export async function getWorkItemPreviewLinks(input: GetWorkItemPreviewInput) {
+  const result = await invokeCommand("get_work_item_preview_links", { input });
+  return workItemPreviewSchema.pick({ relations: true, attachments: true, pullRequests: true }).parse(result);
 }
 
 export async function getWorkItemPreview(

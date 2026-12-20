@@ -52,12 +52,36 @@ impl AdoClient {
         project_id: &str,
         work_item_type: &str,
     ) -> Result<Vec<String>> {
+        Ok(self
+            .type_states(project_id, work_item_type)
+            .await?
+            .into_iter()
+            .map(|s| s.name)
+            .collect())
+    }
+
+    pub async fn terminal_state_names(&self, project: &str, kind: &str) -> Result<Vec<String>> {
+        Ok(self
+            .type_states(project, kind)
+            .await?
+            .into_iter()
+            .filter(|s| matches!(s.category.as_deref(), Some("Completed" | "Removed")))
+            .map(|s| s.name)
+            .collect())
+    }
+
+    async fn type_states(
+        &self,
+        project_id: &str,
+        work_item_type: &str,
+    ) -> Result<Vec<super::types::WorkItemTypeState>> {
         let encoded_type = encode_path_segment(work_item_type);
+        let project_id = encode_path_segment(project_id);
         let path = format!("{project_id}/_apis/wit/workitemtypes/{encoded_type}/states");
         let response: WorkItemTypeStatesList = self
             .get_json(&path, &[("api-version", "7.1-preview.1")])
             .await?;
-        Ok(response.value.into_iter().map(|s| s.name).collect())
+        Ok(response.value)
     }
 
     pub async fn list_work_item_fields(
