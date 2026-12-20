@@ -49,8 +49,8 @@ export function PipelineBoardToolbar({
         className="inline-flex h-5 items-center gap-1 rounded border border-border bg-card px-1.5 text-2xs text-muted-foreground hover:bg-secondary hover:text-foreground focus:outline-none focus:ring-2 focus:ring-ring"
       >
         <RefreshCw className={`h-3 w-3 ${refreshing ? "animate-spin" : ""}`} aria-hidden="true" />
-        {/* The time moves into the tooltip in a narrow pane so the tab title keeps its room. */}
-        {lastUpdated ? <span className="hidden tabular-nums xl:inline">{formatClock(lastUpdated)}</span> : null}
+        {/* Clarify this refreshes pipeline runs (distinct from global Synced indicator). */}
+        {lastUpdated ? <span className="hidden tabular-nums xl:inline">Runs {formatClock(lastUpdated)}</span> : null}
       </button>
     </>
   );

@@ -346,28 +346,6 @@ export function PipelinesView() {
               ) : null}
             </button>
           </div>
-
-          <div className="min-w-[8rem] flex-1">
-          {projectId && (approvalsQuery.data?.length || approvalMutation.isError) ? (
-            <PipelineApprovalsPanel
-              approvals={approvalsQuery.data ?? []}
-              pendingApprovalId={pendingApprovalId}
-              error={
-                approvalMutation.isError ? commandErrorMessage(approvalMutation.error) : null
-              }
-              expanded={approvalsOpen}
-              onExpandedChange={setApprovalsOpen}
-              onAct={(approvalId, status) =>
-                approvalMutation.mutate({
-                  organizationId: selectedOrganizationId,
-                  projectId,
-                  approvalId,
-                  status,
-                })
-              }
-            />
-          ) : null}
-          </div>
         </div>
 
         {queueOpen && canQueue ? (
@@ -379,6 +357,27 @@ export function PipelinesView() {
         ) : null}
       </div>
       </HeaderToolbarPortal>
+      {projectId && (approvalsQuery.data?.length || approvalMutation.isError) ? (
+        <div className="shrink-0 px-2 pt-1">
+          <PipelineApprovalsPanel
+            approvals={approvalsQuery.data ?? []}
+            pendingApprovalId={pendingApprovalId}
+            error={
+              approvalMutation.isError ? commandErrorMessage(approvalMutation.error) : null
+            }
+            expanded={approvalsOpen}
+            onExpandedChange={setApprovalsOpen}
+            onAct={(approvalId, status) =>
+              approvalMutation.mutate({
+                organizationId: selectedOrganizationId,
+                projectId,
+                approvalId,
+                status,
+              })
+            }
+          />
+        </div>
+      ) : null}
       {queueNotice ? (
         <p role="status" className="shrink-0 text-xs text-success">{queueNotice}</p>
       ) : null}
