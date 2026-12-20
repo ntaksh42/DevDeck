@@ -133,9 +133,18 @@ export function revealCommentPanel(id: "review" | "preview", focus: () => void):
 
 export function revealExpandedComment(container: HTMLElement) {
   requestAnimationFrame(() => {
-    if (container.contains(document.activeElement)) {
-      container.scrollIntoView?.({ block: "nearest", inline: "nearest" });
-    }
+    if (!container.contains(document.activeElement)) return;
+    const reveal = () => container.scrollIntoView?.({ block: "nearest", inline: "nearest" });
+    reveal();
+    // Code snippets of the threads above can still be loading and push the box out of view.
+    const content = container.closest("[data-primary-preview]")?.firstElementChild;
+    if (!content || typeof ResizeObserver === "undefined") return;
+    const observer = new ResizeObserver(() => {
+      if (container.contains(document.activeElement)) reveal();
+      else observer.disconnect();
+    });
+    observer.observe(content);
+    container.addEventListener("focusout", () => observer.disconnect(), { once: true });
   });
 }
 
