@@ -41,17 +41,22 @@ export function WiSearchFiltersPopover({
   onClose: () => void;
 }) {
   const dialogRef = useRef<HTMLDivElement>(null);
+  const onCloseRef = useRef(onClose);
+  onCloseRef.current = onClose;
 
   useEffect(() => {
-    dialogRef.current?.querySelector<HTMLElement>("button, input, select")?.focus();
+    dialogRef.current?.querySelector<HTMLElement>("button[aria-haspopup], input, select, button")?.focus();
+  }, []);
+
+  useEffect(() => {
     const onDown = (event: MouseEvent) => {
       const target = event.target as HTMLElement | null;
       if (target?.closest('[data-wi-filters-trigger="true"]')) return;
-      if (!dialogRef.current?.contains(target)) onClose();
+      if (!dialogRef.current?.contains(target)) onCloseRef.current();
     };
     document.addEventListener("mousedown", onDown);
     return () => document.removeEventListener("mousedown", onDown);
-  }, [onClose]);
+  }, []);
 
   function onKeyDown(event: KeyboardEvent<HTMLDivElement>) {
     if (event.key === "Escape") {
