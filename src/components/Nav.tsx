@@ -90,14 +90,12 @@ export function NavSection({
   );
 }
 
-// A monochrome count shown on the right of a nav item. Hidden for null/0 so an
-// empty inbox doesn't show a noisy "0". Purely visual: the count is announced via
-// the owning button's aria-label (see navItemAriaLabel) because a button's
-// aria-label otherwise overrides any nested text/aria from this badge.
+// Alert badges (failed agent runs, direct Inbox mentions, pending approvals)
+// carry a subtle destructive pill so urgent counts stand out from routine totals.
 const BADGE_TONE_CLASS: Record<NavBadgeTone, string> = {
-  neutral: "font-medium",
-  info: "font-semibold",
-  alert: "font-bold",
+  neutral: "font-medium text-muted-foreground",
+  info: "font-semibold text-foreground/80",
+  alert: "rounded-full bg-destructive/15 font-bold text-destructive",
 };
 
 function NavBadge({ count, tone = "neutral" }: { count: number | null | undefined; tone?: NavBadgeTone }) {
@@ -105,7 +103,8 @@ function NavBadge({ count, tone = "neutral" }: { count: number | null | undefine
   return (
     <span
       aria-hidden="true"
-      className={`ml-auto shrink-0 px-1.5 text-2xs text-muted-foreground tabular-nums ${BADGE_TONE_CLASS[tone]}`}
+      data-badge-tone={tone}
+      className={`ml-auto shrink-0 px-1.5 py-px text-2xs tabular-nums ${BADGE_TONE_CLASS[tone]}`}
     >
       {count > 99 ? "99+" : count}
     </span>
