@@ -227,9 +227,6 @@ export function useWorkItemStagedChanges({
       void queryClient.invalidateQueries({ queryKey: ["inboxWorkItem"] });
       invalidateWorkItemQueryViews(queryClient);
     },
-    onError: (error) => {
-      setApplyError(`Failed to update work item: ${commandErrorMessage(error)}`);
-    },
   });
 
   function toggleCommentReaction(commentId: number, reactionType: string, engaged: boolean) {
@@ -301,22 +298,44 @@ export function useWorkItemStagedChanges({
 
   function applyTitle(title: string) {
     if (!selectedItem) return;
-    updateFieldsMutation.mutate({
-      organizationId: selectedItem.organizationId,
-      projectId: selectedItem.projectId,
-      workItemId: selectedItem.id,
-      fields: [{ referenceName: "System.Title", value: title }],
-    });
+    const epoch = selectionEpochRef.current;
+    const id = selectedItem.id;
+    updateFieldsMutation.mutate(
+      {
+        organizationId: selectedItem.organizationId,
+        projectId: selectedItem.projectId,
+        workItemId: id,
+        fields: [{ referenceName: "System.Title", value: title }],
+      },
+      {
+        onError: (error) => {
+          const msg = `Failed to update #${id}: ${commandErrorMessage(error)}`;
+          if (selectionEpochRef.current === epoch) setApplyError(msg);
+          else pushToast(msg);
+        },
+      },
+    );
   }
 
   function applyClassification(referenceName: string, path: string) {
     if (!selectedItem) return;
-    updateFieldsMutation.mutate({
-      organizationId: selectedItem.organizationId,
-      projectId: selectedItem.projectId,
-      workItemId: selectedItem.id,
-      fields: [{ referenceName, value: path }],
-    });
+    const epoch = selectionEpochRef.current;
+    const id = selectedItem.id;
+    updateFieldsMutation.mutate(
+      {
+        organizationId: selectedItem.organizationId,
+        projectId: selectedItem.projectId,
+        workItemId: id,
+        fields: [{ referenceName, value: path }],
+      },
+      {
+        onError: (error) => {
+          const msg = `Failed to update #${id}: ${commandErrorMessage(error)}`;
+          if (selectionEpochRef.current === epoch) setApplyError(msg);
+          else pushToast(msg);
+        },
+      },
+    );
   }
 
   function restorePanelFocus(previousFocus: Element | null) {
