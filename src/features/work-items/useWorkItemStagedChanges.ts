@@ -143,7 +143,10 @@ export function useWorkItemStagedChanges({
               }
             : current,
       );
-      void queryClient.invalidateQueries({ queryKey: workItemQueryKeys.previewRoot() });
+      void queryClient.invalidateQueries({
+        queryKey: workItemQueryKeys.previewRoot(),
+        refetchType: "none",
+      });
     },
   });
 
@@ -169,7 +172,10 @@ export function useWorkItemStagedChanges({
               }
             : current,
       );
-      void queryClient.invalidateQueries({ queryKey: workItemQueryKeys.previewRoot() });
+      void queryClient.invalidateQueries({
+        queryKey: workItemQueryKeys.previewRoot(),
+        refetchType: "none",
+      });
     },
   });
 
@@ -185,6 +191,9 @@ export function useWorkItemStagedChanges({
         ),
       });
     },
+    onError: (error) => {
+      setApplyError(`Failed to update comment reaction: ${commandErrorMessage(error)}`);
+    },
   });
   const reactionPendingCommentId = reactionMutation.isPending
     ? (reactionMutation.variables?.commentId ?? null)
@@ -193,6 +202,7 @@ export function useWorkItemStagedChanges({
   const updateFieldsMutation = useMutation({
     mutationFn: updateWorkItemFields,
     onSuccess: (updatedPreview) => {
+      setApplyError(null);
       onPreviewUpdated?.(updatedPreview);
       queryClient.setQueryData(
         workItemQueryKeys.preview(
@@ -212,7 +222,13 @@ export function useWorkItemStagedChanges({
       });
       void queryClient.invalidateQueries({ queryKey: workItemQueryKeys.myItemsRoot() });
       void queryClient.invalidateQueries({ queryKey: workItemQueryKeys.updatesRoot() });
+      void queryClient.invalidateQueries({ queryKey: workItemQueryKeys.followsRoot() });
+      void queryClient.invalidateQueries({ queryKey: ["actionInbox"] });
+      void queryClient.invalidateQueries({ queryKey: ["inboxWorkItem"] });
       invalidateWorkItemQueryViews(queryClient);
+    },
+    onError: (error) => {
+      setApplyError(`Failed to update work item: ${commandErrorMessage(error)}`);
     },
   });
 

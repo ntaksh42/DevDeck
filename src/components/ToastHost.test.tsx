@@ -75,7 +75,7 @@ describe("ToastHost", () => {
     expect(screen.getByText("#12 の更新に失敗しました")).toBeTruthy();
   });
 
-  it("hides retry toasts while retryToasts is off", () => {
+  it("shows the message without a Retry button while retryToasts is off", () => {
     retryToastsFlag.mockReturnValue(false);
     render(<ToastHost />);
 
@@ -83,7 +83,8 @@ describe("ToastHost", () => {
       pushToast("vote failed", () => {});
     });
 
-    expect(screen.queryByText("vote failed")).toBeNull();
+    expect(screen.getByText("vote failed")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Retry" })).toBeNull();
   });
 
   it("shows retry toasts when retryToasts is on", () => {

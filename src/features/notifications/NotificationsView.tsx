@@ -16,6 +16,7 @@ import {
 } from "@/lib/azdoCommands";
 import { navigateToWorkItem } from "@/lib/crossLinks";
 import { openExternalUrl } from "@/lib/openExternal";
+import { pushToast } from "@/lib/toast";
 import { clamp } from "@/lib/utils";
 import { useGridVirtualizer } from "@/lib/useGridVirtualizer";
 import { parkGridFocus } from "@/lib/parkGridFocus";
@@ -140,11 +141,17 @@ export function NotificationsView({
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: ["notifications"] });
     },
+    onError: (error) => {
+      pushToast(`Failed to mark notification as read: ${commandErrorMessage(error)}`);
+    },
   });
   const markAllReadMutation = useMutation({
     mutationFn: markAllNotificationsRead,
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: ["notifications"] });
+    },
+    onError: (error) => {
+      pushToast(`Failed to mark notifications as read: ${commandErrorMessage(error)}`);
     },
   });
 
@@ -201,7 +208,7 @@ export function NotificationsView({
     }
     restoreFocusRef.current = false;
     row.focus({ preventScroll: true });
-  });
+  }, [selectedIndex, firstVirtualRow, lastVirtualRow, items]);
 
   function moveSelectionTo(index: number) {
     const next = clamp(index, 0, items.length - 1);

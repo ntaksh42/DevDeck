@@ -146,10 +146,16 @@ export function useMyReviewsGrid({
   });
   const snoozeMutation = useMutation({
     mutationFn: snoozeItems,
-    onSuccess: () => {
+    onSuccess: (_result, variables) => {
       void queryClient.invalidateQueries({ queryKey: ['myCreatedPullRequests'] });
       void queryClient.invalidateQueries({ queryKey: ['myReviews'] });
       void queryClient.invalidateQueries({ queryKey: ['snoozedItems', 'pull_request'] });
+      setCopyToast(`Snoozed ${variables.length} PR${variables.length === 1 ? '' : 's'}`);
+      setTimeout(() => setCopyToast(null), 1500);
+    },
+    onError: (error) => {
+      setCopyToast(`Snooze failed: ${commandErrorMessage(error)}`);
+      setTimeout(() => setCopyToast(null), 3000);
     },
   });
 
@@ -351,9 +357,8 @@ export function useMyReviewsGrid({
     else setCollapsedSections(toggle);
   }
 
-  function voteSelected(vote: -10 | -5 | 0 | 5 | 10, label: string) {
-    const pr = sortedPrs[selection.selectedIndex];
-    if (!pr || voteMutation.isPending) return;
+  function submitVote(pr: (typeof sortedPrs)[number], vote: -10 | -5 | 0 | 5 | 10, label: string) {
+    if (voteMutation.isPending) return;
     voteMutation.mutate(
       { ...prLocator(pr), vote },
       {
@@ -365,17 +370,16 @@ export function useMyReviewsGrid({
         },
         onError: (error) => {
           const message = `Vote failed: ${commandErrorMessage(error)}`;
-          // Experimental: a retryable toast replaces the transient message so
-          // the vote can be reissued without finding the row again.
-          if (experimental.retryToasts) {
-            pushToast(message, () => voteSelected(vote, label));
-            return;
-          }
+          if (experimental.retryToasts) { pushToast(message, () => submitVote(pr, vote, label)); return; }
           setCopyToast(message);
           setTimeout(() => setCopyToast(null), 3000);
         },
       },
     );
+  }
+  function voteSelected(vote: -10 | -5 | 0 | 5 | 10, label: string) {
+    const pr = sortedPrs[selection.selectedIndex];
+    if (pr) submitVote(pr, vote, label);
   }
 
   function applySnooze(snoozeUntil: string) {
@@ -387,8 +391,6 @@ export function useMyReviewsGrid({
         itemKey: `${target.repositoryId}:${target.pullRequestId}`,
         snoozeUntil,
       })));
-      setCopyToast(`Snoozed ${targets.length} PR${targets.length === 1 ? '' : 's'}`);
-      setTimeout(() => setCopyToast(null), 1500);
     }
     setSnoozeAnchorRect(null);
   }
