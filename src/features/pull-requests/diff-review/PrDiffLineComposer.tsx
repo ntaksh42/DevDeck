@@ -171,7 +171,7 @@ export function PrDiffLineComposer({
         onSubmit={(content) => onPost(payload(content))}
         onAltSubmit={(content) => onAddToReview(payload(content))}
         altSubmitLabel="Add to review"
-        altSubmitHint="Ctrl+Shift+Enter to add to review"
+        altSubmitHint="Keep it until you submit the review (Ctrl+Shift+Enter)"
         onSubmitted={onSubmitted}
       />
     </div>

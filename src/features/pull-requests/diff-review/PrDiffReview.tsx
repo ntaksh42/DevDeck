@@ -27,8 +27,9 @@ import { pickLineThread, usePrDiffThreadRenderer } from "./PrDiffThread";
 import { nextUnviewedFile, usePrDiffKeyboard } from "./usePrDiffKeyboard";
 import { EMPTY_FILE_FILTER, isThreadShown, type FileFilter } from "./fileFilter";
 import { PrDiffQuickOpen } from "./PrDiffQuickOpen";
-import { PrDiffHeader, PrDiffShortcutBar } from "./PrDiffChrome";
-import { PrDiffFileHeader, PrDiffToolbar } from "./PrDiffToolbar";
+import { myVoteLabel, PrDiffHeader, PrDiffShortcutBar } from "./PrDiffChrome";
+import { PrDiffToolbar } from "./PrDiffToolbar";
+import { PrDiffFileHeader } from "./PrDiffFileHeader";
 import { clampFileListWidth, maxFileListWidth, useReviewPrefs, useWindowWidth } from "./reviewPrefs";
 import { PrDiffRangeSelect, diffRangeKey, sinceToggle, stepCommit, type DiffRange } from "./PrDiffRangeSelect";
 import { PrDiffSearchBar, usePrDiffSearch } from "./PrDiffSearchBar";
@@ -194,8 +195,8 @@ export function PrDiffReview({ pr, initialPath, onClose }: { pr: ReviewPullReque
     diffScrollRef.current?.querySelector<HTMLElement>(".diff-code mark[aria-current]")?.scrollIntoView?.({ block: "nearest", inline: "nearest" });
   }, [search.activeHit, cursor]);
 
-  const { moveChange, moveThread } = buildDiffSteppers({
-    files, selectedFile, starts, cursor, placedThreadLines: [...placed.byLine.keys()], threads,
+  const { moveChange, moveThread, nextActiveComment } = buildDiffSteppers({
+    files, allFiles, selectedFile, starts, cursor, threadsByLine: placed.byLine, threads,
     shownThread: (thread) => isThreadShown(thread, fileFilter.comments),
     onJumpInFile: (index) => moveCursor(index, { align: "center" }),
     onJumpOtherFile: jumpTo,
@@ -221,7 +222,7 @@ export function PrDiffReview({ pr, initialPath, onClose }: { pr: ReviewPullReque
 
   const tools = reviewTools({
     panel, setPanel,
-    counts: { pending: pending.length, later: comments.notes.later.length, moved: moved.length },
+    counts: { later: comments.notes.later.length, moved: moved.length },
     canMark: cursor != null, markdown, counterpart, newPush: data.newPush, canStep: commits.length > 1,
     movedHere: () => movedAt(selectedFile?.path, cursor),
     toggleLater: () => { if (selectedFile && cursor != null) comments.toggleLater(selectedFile.path, lines, cursor, split ? side : "right"); },
@@ -246,7 +247,6 @@ export function PrDiffReview({ pr, initialPath, onClose }: { pr: ReviewPullReque
     toggleFoldComments: () => setPref("foldComments", (value) => !value),
     showNewPush: data.showNewPush,
     stepCommit: (direction) => changeRange(stepCommit(commits, range, direction)),
-    submitReview: () => setSubmitting(true),
   });
 
   const fileUrl = selectedFile ? fileWebUrl(pr.webUrl, selectedFile.path) : null;
@@ -331,7 +331,8 @@ export function PrDiffReview({ pr, initialPath, onClose }: { pr: ReviewPullReque
   const fileComposer = composerTarget?.kind === "file" ? composerElement : null;
   const notices = instead ?? <FileNotices file={selectedFile} diff={diff} stats={stats} unplaced={placed.unplaced} renderThread={renderThread} composer={fileComposer} />;
   const view: Parameters<typeof PrDiffFileView>[0] = {
-    lines, segments, expandedGaps, cursor, jumpSeq, selectionRange, side, split, language, onPickLine, renderThread, composerLine, coloring, elsewhere, dimmed,
+    lines, segments, expandedGaps, cursor, jumpSeq, selectionRange, side, split, language, onPickLine, renderThread, onJumpToMoved: (path, line, at) => { if (path ?? selectedFile) jumpTo({ kind: "line", path: path ?? selectedFile!.path, line, side: at }); },
+    composerLine, coloring, elsewhere, dimmed,
     onGapAction: (id, totalRows, action) => setExpandedGaps((prev) => stepGapExpansion(prev, id, totalRows, action)),
     searchMatches: search.byLine,
     activeSearchHit: search.activeHit,
@@ -368,32 +369,26 @@ export function PrDiffReview({ pr, initialPath, onClose }: { pr: ReviewPullReque
       className="fixed inset-0 z-40 flex flex-col bg-background text-foreground outline-none"
     >
       <PrDiffHeader
-        pr={pr} review={reviewQuery.data} voteMutation={actions.voteMutation}
+        pr={pr} review={reviewQuery.data}
         pendingCount={pending.length} hasOverlay={Boolean(composerTarget || panel || search.open)} onSubmitReview={() => setSubmitting(true)} onClose={onClose}
       >
         <PrDiffToolbar
-          prefs={prefs}
-          setPref={setPref}
+          prefs={prefs} setPref={setPref}
           rangeSlot={<PrDiffRangeSelect range={range} iterations={iterations} commits={commits} previousCommit={previousCommit} onChange={setRange} />}
           since={sinceToggle(range, previousCommit, sincePaths.size, setRange)}
-          viewedCount={viewedCount}
-          fileCount={allFiles.length}
+          viewedCount={viewedCount} fileCount={allFiles.length}
           actionError={comments.notes.saveFailed ? "Notes could not be saved on this computer." : (comments.writeError ?? actions.actionError ?? null)}
-          toolsSlot={<ReviewToolsMenu tools={tools.map(({ label, keys, count, disabled, run }) => ({ label, keys, count, disabled, run }))} onClosed={backToReview} />}
+          toolsSlot={<ReviewToolsMenu tools={tools.filter((tool) => tool.group)} onClosed={backToReview} />}
         />
       </PrDiffHeader>
       {data.newPush ? <NewPushNotice onShow={() => { data.showNewPush(); backToReview(); }} /> : null}
       <div className="flex min-h-0 flex-1 p-2">
         <PrDiffFileSidebar
-          hidden={prefs.fileListHidden}
-          width={listWidth}
-          maxWidth={listMax}
+          hidden={prefs.fileListHidden} width={listWidth} maxWidth={listMax}
           onResize={(width) => setPref("fileListWidth", width)}
-          fileFilter={fileFilter}
-          onFilterChange={setFileFilter}
+          fileFilter={fileFilter} onFilterChange={setFileFilter}
           filterInputRef={filterInputRef}
-          listedCount={files.length}
-          totalCount={allFiles.length}
+          listedCount={files.length} totalCount={allFiles.length}
           onFilterSubmit={() => { selectFile(files[0]); backToReview(); }}
           onFilterLeave={backToReview}
           hasPreviousReview={!!previousCommit}
@@ -419,10 +414,10 @@ export function PrDiffReview({ pr, initialPath, onClose }: { pr: ReviewPullReque
               nextAction={!onePage && diff && !computing ? {
                 files, isViewed: checkViewed, onNext: () => { markViewedAndNext(selectedFile); backToReview(); },
               } : null}
-              fileUrl={fileUrl}
-              link={link}
+              fileUrl={fileUrl} link={link}
               listHidden={prefs.fileListHidden}
               changePosition={changePosition}
+              titleBelow={onePage} onMenuClosed={backToReview}
               onToggleList={() => setPref("fileListHidden", (value) => !value)}
               onCommentFile={() => setComposerTarget({ kind: "file" })}
               onCommentSelection={textSelection ? openComposer : undefined}
@@ -479,7 +474,9 @@ export function PrDiffReview({ pr, initialPath, onClose }: { pr: ReviewPullReque
         <ReviewAgentPanel />
       </div>
       {escape.hint}
-      <PrDiffShortcutBar unresolved={unresolvedCount} />
+      <PrDiffShortcutBar unresolved={unresolvedCount}
+        onNextUnresolved={() => { if (!["all", "active"].includes(prefs.comments)) setPref("comments", "all"); nextActiveComment(); backToReview(); }}
+      />
       {quickOpen ? (
         <PrDiffQuickOpen
           files={orderedFiles(buildFileTree(allFiles))}
@@ -489,7 +486,7 @@ export function PrDiffReview({ pr, initialPath, onClose }: { pr: ReviewPullReque
       ) : null}
       {submitting ? (
         <SubmitReviewDialog
-          pr={pr} pending={pending} actions={actions}
+          pr={pr} pending={pending} currentVote={myVoteLabel(pr, reviewQuery.data)} actions={actions}
           onPosted={(note) => comments.notes.removePending(note.id)}
           onRemove={(note) => comments.notes.removePending(note.id)}
           onClose={() => { setSubmitting(false); backToReview(); }}

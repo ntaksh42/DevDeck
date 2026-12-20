@@ -349,7 +349,7 @@ export function CommentComposer({
         placeholder={placeholder}
         aria-describedby={destination ? destinationId : undefined}
         aria-label={placeholder}
-        hint={`Ctrl+Enter to ${submitLabel === "Save" ? "save" : "post"}${altSubmitHint ? ` · ${altSubmitHint}` : ""} · Esc to ${escapeToGrid ? "return to list" : "cancel"}`}
+        hint={`Ctrl+Enter to ${submitLabel === "Save" ? "save" : "post"}${altSubmitHint && !altSubmitLabel ? ` · ${altSubmitHint}` : ""} · Esc to ${escapeToGrid ? "return to list" : "cancel"}`}
         overlay={
           showMentions ? (
             <MentionPickerDropdown
@@ -371,6 +371,7 @@ export function CommentComposer({
               type="button"
               disabled={!text.trim() || submitting || busy}
               onClick={() => void submit(onAltSubmit)}
+              title={altSubmitHint}
               className={commentSecondaryButtonClass}
             >
               {altSubmitLabel}

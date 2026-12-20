@@ -2,15 +2,10 @@ import { DiffCodeText, hangingIndent } from "./DiffCodeText";
 import type { SearchHit, SearchScope } from "./PrDiffSearchBar";
 import { Fragment, useCallback, useMemo, useEffect, useRef, useState, type ReactNode, type RefObject } from "react";
 import type { PrThread } from "@/lib/azdoCommands";
-import { pairSplitRows, type DiffLine, type DiffSegment } from "./diffModel";
+import type { DiffLine, DiffSegment } from "./diffModel";
+import { buildDisplayItems, type EmptyRun } from "./splitItems";
 import { computeRowWindow, VIRTUALIZE_THRESHOLD } from "./diffWindow";
-import {
-  expandSegmentsWithGaps,
-  PrDiffGapBar,
-  type ExpandedChunk,
-  type GapAction,
-  type GapExpansionMap,
-} from "./PrDiffGapBar";
+import { PrDiffGapBar, type GapAction, type GapExpansionMap } from "./PrDiffGapBar";
 import type { ElsewhereLine } from "./crossFile";
 import { LineEndMarks } from "./LineEndMarks";
 import type { Token } from "./syntax";
@@ -37,8 +32,8 @@ const ROW_BG: Record<DiffLine["kind"], string> = {
   add: "bg-success/10",
   del: "bg-destructive/10",
 };
-// The side with no line: a faint wash, quieter than the code beside it.
-const EMPTY_CELL = "bg-muted/50 bg-[repeating-linear-gradient(135deg,transparent_0_7px,hsl(var(--border)/0.28)_7px_8px)]";
+// The side with no line: hatched, so it never reads as an empty line of code.
+const EMPTY_CELL = "bg-muted/60 bg-[repeating-linear-gradient(135deg,transparent_0_6px,hsl(var(--muted-foreground)/0.17)_6px_7.5px)]";
 // Painted via ::after so the opaque line-number gutter never covers the left cursor bar.
 const CURSOR_FRAME =
   "relative after:pointer-events-none after:absolute after:inset-0 after:z-[1] after:shadow-[inset_4px_0_0_hsl(var(--primary)),inset_0_1px_0_hsl(var(--primary)/0.75),inset_0_-1px_0_hsl(var(--primary)/0.75)]";
@@ -73,6 +68,7 @@ export function PrDiffFileView({
   side = "right",
   onCallers,
   onPickLine,
+  onJumpToMoved,
   threadsByLine,
   renderThread,
   composerLine,
@@ -103,6 +99,8 @@ export function PrDiffFileView({
   side?: DiffSide;
   onCallers: (name: string) => void;
   onPickLine: (index: number, comment: boolean, extend?: boolean, side?: DiffSide) => void;
+  /** Goes to the other side of moved lines; `path` is null within this file. */
+  onJumpToMoved?: (path: string | null, index: number, side: DiffSide) => void;
   threadsByLine: LineThreads;
   renderThread: (thread: PrThread) => ReactNode;
   composerLine: number | null;
@@ -327,12 +325,26 @@ export function PrDiffFileView({
 
   const sideStyle = (side: "left" | "right") => ({ flex: `${side === "left" ? splitRatio : 1 - splitRatio} 1 0%` });
 
-  function half(line: DiffLine | null, at: DiffSide, emptyLabel?: string) {
+  function half(line: DiffLine | null, at: DiffSide, empty?: EmptyRun) {
     if (!line) {
+      const moved = onJumpToMoved ? empty?.moved : undefined;
+      const labelClass = "ml-2 block w-fit max-w-full truncate rounded-sm bg-card px-1 font-sans text-2xs leading-[1.45]";
       return (
-        <div className={`min-w-0 ${EMPTY_CELL}`} style={sideStyle(at)} aria-hidden="true">
-          {emptyLabel ? (
-            <span className="block truncate px-3 font-sans text-2xs leading-[1.45] text-muted-foreground">{emptyLabel}</span>
+        <div className={`min-w-0 ${EMPTY_CELL}`} style={sideStyle(at)} aria-hidden={moved ? undefined : "true"}>
+          {empty && moved ? (
+            <button
+              type="button"
+              tabIndex={-1}
+              title={`${empty.text} · click to go there (D compares moved code)`}
+              className={`${labelClass} text-link hover:underline`}
+              // Keep the keys on the review.
+              onMouseDown={(event) => event.preventDefault()}
+              onClick={() => onJumpToMoved?.(moved.path, moved.index, moved.side)}
+            >
+              {empty.text}
+            </button>
+          ) : empty ? (
+            <span className={`${labelClass} text-muted-foreground`}>{empty.text}</span>
           ) : null}
         </div>
       );
@@ -355,7 +367,7 @@ export function PrDiffFileView({
     );
   }
 
-  function splitRow(left: DiffLine | null, right: DiffLine | null, key: number, emptyLabel?: string) {
+  function splitRow(left: DiffLine | null, right: DiffLine | null, key: number, empty?: EmptyRun) {
     const leftIndex = left ? (indexOf.get(left) ?? null) : null;
     const rightIndex = right && right !== left ? (indexOf.get(right) ?? null) : null;
     const hasExtras = [leftIndex, rightIndex].some((i) => i != null && (threadsByLine.has(i) || composerLine === i));
@@ -373,7 +385,7 @@ export function PrDiffFileView({
     return (
       <Fragment key={key}>
         <div className="flex divide-x divide-border">
-          {half(left, "left", emptyLabel)}
+          {half(left, "left", empty)}
           {left && left === right ? (
             <div
               data-diff-line-mirror={leftIndex ?? undefined}
@@ -387,7 +399,7 @@ export function PrDiffFileView({
               {code(left, true)}
             </div>
           ) : (
-            half(right, "right", emptyLabel)
+            half(right, "right", empty)
           )}
         </div>
         {hasExtras ? (
@@ -406,49 +418,11 @@ export function PrDiffFileView({
   }
 
   // Flatten visible items so very long diffs (> VIRTUALIZE_THRESHOLD) only render the visible window.
-  type DisplayItem =
-    | { kind: "bar"; chunk: Extract<ExpandedChunk, { kind: "gapBar" | "foldBar" }> }
-    | { kind: "unified"; line: DiffLine }
-    | { kind: "split"; left: DiffLine | null; right: DiffLine | null; key: number; emptyLabel?: string };
-
-  const displayItems = useMemo(() => {
-    const items: DisplayItem[] = [];
-    for (const chunk of expandSegmentsWithGaps(segments, expandedGaps)) {
-      if (chunk.kind !== "rows") {
-        items.push({ kind: "bar", chunk });
-        continue;
-      }
-      if (!split) {
-        for (const line of chunk.rows) items.push({ kind: "unified", line });
-      } else {
-        const pairs = pairSplitRows(chunk.rows);
-        const runLength = (from: number, side: "left" | "right") => {
-          let end = from;
-          while (end < pairs.length && !pairs[end][side]) end += 1;
-          return end - from;
-        };
-        pairs.forEach((pair, at) => {
-          let emptyLabel: string | undefined;
-          const previous = pairs[at - 1];
-          if (!pair.left && (at === 0 || previous.left)) {
-            const count = runLength(at, "left");
-            emptyLabel = `${count} ${count === 1 ? "line" : "lines"} added →`;
-          } else if (!pair.right && (at === 0 || previous.right)) {
-            const count = runLength(at, "right");
-            emptyLabel = `← ${count} ${count === 1 ? "line" : "lines"} removed`;
-          }
-          items.push({
-            kind: "split",
-            left: pair.left,
-            right: pair.right,
-            key: indexOf.get((pair.left ?? pair.right) as DiffLine) ?? at,
-            emptyLabel,
-          });
-        });
-      }
-    }
-    return items;
-  }, [segments, expandedGaps, split, indexOf]);
+  const { moves } = coloring;
+  const displayItems = useMemo(
+    () => buildDisplayItems(segments, expandedGaps, split, indexOf, { lines, moves, elsewhere }),
+    [segments, expandedGaps, split, indexOf, lines, moves, elsewhere],
+  );
 
   // Pin only during a jump. Wheel scrolling must not render every row back to the cursor.
   const pinnedRow =
@@ -475,7 +449,7 @@ export function PrDiffFileView({
       {windowSlice.topPadding > 0 ? <div style={{ height: windowSlice.topPadding }} aria-hidden="true" /> : null}
       {visibleItems.map((item, position) => {
         if (item.kind === "unified") return unifiedRow(item.line);
-        if (item.kind === "split") return splitRow(item.left, item.right, item.key, item.emptyLabel);
+        if (item.kind === "split") return splitRow(item.left, item.right, item.key, item.empty);
         return (
           <PrDiffGapBar
             key={`g${item.chunk.kind}-${item.chunk.id}-${position}`}
