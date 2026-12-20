@@ -18,6 +18,9 @@ test("marks several Inbox items, finishes them together and undoes them together
   await page.keyboard.press("e");
   await expect(rows).toHaveCount(1);
   await expect(page.getByRole("status").filter({ hasText: "Marked done (3)" })).toBeVisible();
+  // The marked rows take focus with them; it reaches the remaining row a moment
+  // later, and U pressed before that would go to <body>.
+  await expect(list.getByRole("option", { selected: true })).toBeFocused();
 
   // U brings all of them back.
   await page.keyboard.press("u");
