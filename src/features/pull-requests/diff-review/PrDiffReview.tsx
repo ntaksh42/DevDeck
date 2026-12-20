@@ -60,6 +60,7 @@ export function PrDiffReview({ pr, initialPath, onClose }: { pr: ReviewPullReque
   const [selectionAnchor, setSelectionAnchor] = useState<number | null>(null);
   const [textSelection, setTextSelection] = useState<CodeTextSelection | null>(null);
   const [composerTarget, setComposerTarget] = useState<ComposerTarget | null>(null);
+  const openTarget = useRef(composerTarget); openTarget.current = composerTarget;
   const [listFilter, setListFilter] = useState<FileFilter>(EMPTY_FILE_FILTER);
   const fileFilter = useMemo(() => ({ ...listFilter, comments: prefs.comments }), [listFilter, prefs.comments]);
   const setFileFilter = (value: FileFilter) => { setListFilter(value); setPref("comments", value.comments); };
@@ -308,6 +309,7 @@ export function PrDiffReview({ pr, initialPath, onClose }: { pr: ReviewPullReque
             : null)
         }
         onClose={closeComposer}
+        onSubmitted={() => { if (openTarget.current === composerTarget) closeComposer(); }}
       />
     ) : null;
 

@@ -198,6 +198,9 @@ test("Settings body can reach the Agent drawer without stealing control arrows",
   await view.focus();
   await page.keyboard.press("Control+j");
   await expect(agent).toBeVisible();
+  // Opening the panel moves focus to its input a moment later; wait for it so
+  // it does not take the focus back from the view.
+  await expect(page.locator("[data-agent-composer] textarea")).toBeFocused();
   await view.focus();
   await page.keyboard.press("ArrowRight");
   await expect(agent).toBeFocused();
