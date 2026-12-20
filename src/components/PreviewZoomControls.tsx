@@ -21,6 +21,7 @@ export function PreviewZoomControls({
   onZoomOut: () => void;
   onReset: () => void;
 }) {
+  const zoomed = Math.round(zoom * 100) !== 100;
   return (
     <div className="flex shrink-0 items-center gap-0.5">
       <button
@@ -29,7 +30,7 @@ export function PreviewZoomControls({
         disabled={!canZoomOut}
         aria-label="Zoom out preview"
         title="Zoom out (Ctrl+-)"
-        className={BUTTON_CLASS}
+        className={`${BUTTON_CLASS} ${zoomed ? "inline-flex" : "hidden 2xl:inline-flex"}`}
       >
         <ZoomOut className="h-3.5 w-3.5" aria-hidden="true" />
       </button>
@@ -38,7 +39,9 @@ export function PreviewZoomControls({
         onClick={onReset}
         aria-label="Reset preview zoom"
         title="Reset zoom (Ctrl+0)"
-        className="w-9 shrink-0 rounded px-0.5 py-0.5 text-center text-2xs text-muted-foreground tabular-nums hover:bg-secondary hover:text-foreground focus:outline-none focus:ring-2 focus:ring-ring"
+        className={`w-8 shrink-0 rounded px-0.5 py-0.5 text-center text-2xs tabular-nums hover:bg-secondary hover:text-foreground focus:outline-none focus:ring-2 focus:ring-ring ${
+          zoomed ? "font-semibold text-primary" : "text-muted-foreground"
+        }`}
       >
         {Math.round(zoom * 100)}%
       </button>
@@ -48,7 +51,7 @@ export function PreviewZoomControls({
         disabled={!canZoomIn}
         aria-label="Zoom in preview"
         title="Zoom in (Ctrl++)"
-        className={BUTTON_CLASS}
+        className={`${BUTTON_CLASS} ${zoomed ? "inline-flex" : "hidden 2xl:inline-flex"}`}
       >
         <ZoomIn className="h-3.5 w-3.5" aria-hidden="true" />
       </button>

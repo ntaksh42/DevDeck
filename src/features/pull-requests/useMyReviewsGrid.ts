@@ -167,6 +167,15 @@ export function useMyReviewsGrid({
     requiredColumns: PR_GRID_REQUIRED_COLUMNS,
     initialColumns: initialViewState.visibleColumns,
   });
+  // Status groups already separate rows by vote, so omit redundant My Vote when grouped by status
+  // unless actively filtered, freeing horizontal room for PR titles.
+  const effectiveVisibleColumns = useMemo(
+    () =>
+      !authored && groupBy === 'status' && !columnFilters.myVote
+        ? visibleColumns.filter((k) => k !== 'myVote')
+        : visibleColumns,
+    [authored, groupBy, columnFilters.myVote, visibleColumns],
+  );
   const {
     template: COLS,
     minWidth: gridMinWidth,
@@ -176,7 +185,7 @@ export function useMyReviewsGrid({
     resizeProps: columnResizeProps,
   } = useGridColumns({
     keys,
-    visibleColumns,
+    visibleColumns: effectiveVisibleColumns,
     flexibleKey: 'title',
     // The preview names the author too. Keep the column while it is filtered.
     autoHide: authored ? ['targetRefName', 'creationDate'] : ['targetRefName', 'myIsRequired', 'creationDate', 'reviewAge', ...(columnFilters.createdBy ? [] : ['createdBy' as const])],

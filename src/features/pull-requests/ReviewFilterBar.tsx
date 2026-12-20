@@ -46,7 +46,7 @@ export function ReviewFilterBar({
   if (textFilter) chips.push({ label: `“${textFilter}”`, onEdit: onOpen, onClear: () => onTextFilterChange('') });
 
   return (
-    <div className="flex h-full min-w-0 items-center">
+    <div className="flex h-full min-w-0 items-center gap-2">
       {stateView ? <ListStateChip {...stateView} /> : null}
       <DockFilterBar
         label={authored ? "Filter pull requests" : "Filter reviews"}
