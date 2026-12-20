@@ -296,7 +296,6 @@ export function PrDiffFileSidebar({
           total={totalCount}
           onSubmit={onFilterSubmit}
           onLeave={onFilterLeave}
-          compact={width < 280}
         />
         <div className="min-h-0 flex-1 overflow-auto">
           <PrDiffFileList

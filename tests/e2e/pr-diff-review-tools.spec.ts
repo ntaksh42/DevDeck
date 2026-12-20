@@ -232,7 +232,7 @@ test('folds every comment to one line with Z, and R still opens the reply box', 
   await review.getByRole('button', { name: 'Edit', exact: true }).last().click();
   const edit = review.getByPlaceholder('Edit pending comment…');
   await edit.fill('Half a thought');
-  await review.getByRole('button', { name: /^View/ }).click();
+  await review.getByRole('button', { name: /^View\b/ }).click();
   await page.getByRole('menuitemcheckbox', { name: /Fold comments/ }).click();
   await page.keyboard.press('Escape');
   await expect(review.getByRole('button', { name: 'Expand thread' })).toBeVisible();
@@ -318,10 +318,10 @@ test('shows what changed inside moved code', async ({ page }) => {
   await expect(review.locator('[data-diff-line]').filter({ hasText: 'const sign' })).toContainText('↘');
 });
 
-test('marks a file viewed and opens the next one from the end of the diff', async ({ page }) => {
+test('marks a file viewed and opens the next one from the file header', async ({ page }) => {
   const review = await openReview(page);
   await goTo(page, 'cart.ts');
-  await review.getByRole('button', { name: /Mark viewed and open money\.ts/ }).click();
+  await review.getByRole('button', { name: /Viewed & next/ }).click();
   await expect(review.locator('[data-diff-file][aria-current="true"]')).toHaveAttribute('data-diff-file', /money\.ts$/);
   await expect(review.getByRole('checkbox', { name: 'Viewed: /mobile/checkout/cart.ts' })).toHaveAttribute('aria-checked', 'true');
   // Back on the review, so Enter cannot mark the next file unread.
@@ -350,4 +350,29 @@ test('keeps the comment count and whole key hints in view, and ? lists all keys'
   await page.keyboard.press('Escape');
   await expect(help).toBeHidden();
   await expect(review).toBeFocused();
+});
+test('filters by review status and advances through unviewed files with the keyboard', async ({ page }) => {
+  const review = await openReview(page);
+  const filters = review.getByRole('button', { name: 'Filters', exact: true });
+  const popup = review.getByRole('dialog', { name: 'File filters' });
+  await filters.focus();
+  await page.keyboard.press('Enter');
+  await expect(popup.getByRole('button', { name: 'All' })).toBeFocused();
+  await page.keyboard.press('ArrowRight');
+  await page.keyboard.press('Space');
+  await page.keyboard.press('Escape');
+  await expect(filters).toBeFocused();
+  await review.getByRole('button', { name: /Viewed & next/ }).focus();
+  await page.keyboard.press('Enter');
+  await expect(review).toBeFocused();
+  await expect(review.locator('[data-diff-file][aria-current="true"]')).toHaveAttribute('data-diff-file', /money\.ts$/);
+  await expect(review.getByText('7 / 8 files', { exact: true })).toBeVisible();
+  await filters.click();
+  await popup.getByRole('button', { name: 'Viewed', exact: true }).click();
+  await popup.getByRole('button', { name: 'Done' }).click();
+  await expect(review.locator('[data-diff-file]')).toHaveCount(1);
+  await filters.click();
+  await popup.getByRole('button', { name: 'Reset' }).click();
+  await popup.getByRole('button', { name: 'Done' }).click();
+  await expect(review.getByText('8 files', { exact: true }).first()).toBeVisible();
 });

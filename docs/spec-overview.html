@@ -189,7 +189,7 @@ crates/azdo-client/                            — Tauri 非依存の独立 ADO 
 <p>自分が作成した active PR を一覧 (行は共有 <code>useGridVirtualizer</code> で仮想化し、<code>MemoReviewPrRow</code> で描く。<code>list_my_created_pull_requests</code>、同期済みの active PR キャッシュ (<code>pull_requests</code>) から作成者の ID (<code>created_by_id</code>、大文字小文字を無視) で絞り込み、<code>mergeStatus</code> / <code>ciStatus</code> / <code>ciContext</code> / <code>ciCheckCount</code> を併せて返す。Approvals は PR 同期が保存する <code>pr_reviewer_counts</code> の集計 (vote==10 の人数/レビュアー総数)。プロジェクトの active PR が同期上限の 500 件に達すると、作成者を指定して自分の active PR を全ページ取得する。追加取得に失敗した場合は既存のキャッシュを保持し、Sync health に警告を出す)。</p>
 </details>
 <details class="topic"><summary><h4 id="グリッド">グリッド</h4><span>My Reviews と同じ作り。並べ替え、列幅、表示列を変えられる。</span></summary>
-<p>グリッドは My Reviews と同じ CSS グリッド構成・行スタイル・ステータスバーで、列 (PR# / Repository / Title〔Draft / Ready to merge / CI / Conflicts / Agent 結果・メモ印込み〕/ Created / Target / Approvals〔vote==10 の人数/レビュアー総数〕) はヘッダクリックでソート可能、ドラッグで列幅リサイズ (localStorage 永続化)、Columns メニューで表示列を切替 (PR#/Title は必須)。</p>
+<p>グリッドは My Reviews と同じ CSS グリッド構成・行スタイル・ステータスバーで、列 (PR# / Repository / Title〔Draft / CI / Conflicts / Agent 結果・メモ印込み〕/ Created / Target / Approvals〔vote==10 の人数/レビュアー総数〕) はヘッダクリックでソート可能、ドラッグで列幅リサイズ (localStorage 永続化)、Columns メニューで表示列を切替 (PR#/Title は必須)。</p>
 </details>
 <details class="topic"><summary><h4 id="フィルタとドラフト表示-1">フィルタとドラフト表示</h4><span>操作は My Reviews と同じ。ドラフトは既定で表示する。</span></summary>
 <ul>
@@ -625,7 +625,7 @@ crates/azdo-client/                            — Tauri 非依存の独立 ADO 
 </details>
 <details class="topic"><summary><b>PR 一覧の題名と投票</b><span>題名を先に、状態ラベルを右端にそろえる。</span></summary>
 <ul>
-  <li>PR 一覧 (My Reviews・My Pull Requests・PR Search) のタイトル列は、タイトルを先に置き、Returned・Updated・Draft・Ready to merge・Conflicts のラベルをセルの右端にそろえる。
+  <li>PR 一覧 (My Reviews・My Pull Requests・PR Search) のタイトル列は、タイトルを先に置き、Returned・Updated・Draft・Conflicts のラベルをセルの右端にそろえる。
     <ul>
       <li>My Vote は文字の幅に合わせたラベルにし、記号を付けて短い語 (Approved w/ Suggestions は Suggestions) で表示する。</li>
       <li>元の語はツールチップに出す。</li>
@@ -881,7 +881,7 @@ crates/azdo-client/                            — Tauri 非依存の独立 ADO 
   <li>フォルダ行のチェックボックス (または行にフォーカスして <kbd>V</kbd>) で、配下 (サブフォルダ含む。絞り込み中は一覧に出ているファイル) をまとめて Viewed にする / 外す。</li>
   <li>一部だけ Viewed のときは中間表示。</li>
   <li>lock ファイルや <code>*.Designer.cs</code> などの生成物は、一覧の末尾の「Generated files」に畳んでまとめる (<code>fileTree.ts</code> の <code>isGenerated</code>)。</li>
-  <li>ファイル一覧の上にパス文字列の絞り込み欄、変更種別 (Added / Modified / Deleted / Renamed) の切替、「With comments」(コメントフィルタで表示されるスレッドがあるファイルだけ) を置く。</li>
+  <li>ファイル一覧の上にパス文字列の絞り込み欄を置く。<code>Filters</code> に変更種別 (Added / Modified / Deleted / Renamed) の切替、「With comments」(コメントフィルタで表示されるスレッドがあるファイルだけ) を置く。</li>
 </ul>
 </details>
 <details class="topic"><summary><h6 id="比較範囲">比較範囲</h6><span>全体、Update 間、単一コミット、前回レビュー以降から選ぶ。</span></summary>
@@ -921,7 +921,8 @@ crates/azdo-client/                            — Tauri 非依存の独立 ADO 
   <li>表示設定 (一覧の幅・表示、Split、Full file、Wrap、空白無視、コメントフィルタ) は   localStorage <code>prDiffReviewPrefs</code> に保存して次回も引き継ぐ。</li>
   <li>上端は、PR 名・表示設定・Viewed の進み・投票・Submit review を 1 段にまとめ、入りきらない幅では折り返す。</li>
   <li>下端のキー案内は 1 行で、よく使う順に収まる分だけ出す。右端に「All keys」(<kbd>?</kbd>、ヘルプの「PR file review」を開く) と未解決コメント数を常に出す。</li>
-  <li>差分の末尾には「Mark viewed and open &lt;次の未 Viewed ファイル&gt;」(<kbd>Shift+V</kbd> と同じ) と残りのファイル数を出す (All files 表示では出さない)。</li>
+  <li>ファイル一覧の <code>Filters</code> で確認状態 (All / Unviewed / Viewed)、変更種別、コメント有無を組み合わせる。<kbd>Esc</kbd> で閉じる。</li>
+  <li>ファイルヘッダーの「Viewed &amp; next」(<kbd>Shift+V</kbd>) で確認済みにして絞り込み内の次の未確認ファイルへ進む。最後は「Mark viewed」となる。All files 表示ではボタンを出さない。</li>
   <li>ヘッダーに自分の投票セレクトを置く。</li>
 </ul>
 </details>
@@ -2200,7 +2201,6 @@ crates/azdo-client/                            — Tauri 非依存の独立 ADO 
     <ul>
       <li>Draft ではなく <code>mergeStatus=succeeded</code>、必須レビュアー全員が承認 (vote 5 または 10)、有効・必須・未削除ポリシーがすべて <code>approved</code> / <code>notApplicable</code> の場合に <code>readyToMerge=true</code>。</li>
       <li>必須ポリシーには CI を含み、取得失敗・不明状態は Ready としない。</li>
-      <li>My Pull Requests の Title 列に Ready to merge バッジを表示する。</li>
       <li>初回に Ready と判定した時も通知対象とし、組織・リポジトリ・PR ごとの通知済みフラグと通知履歴 (<code>prReadyToMerge</code>) を同一トランザクションで保存する。</li>
       <li>再起動や Ready 再到達でも一度通知した PR は再通知しない。</li>
       <li>ミュート・allow 条件 (<code>readyToMerge</code>)・スヌーズに従い、 Quiet hours / デスクトップ通知無効中は履歴とバッジのみ更新する。</li>

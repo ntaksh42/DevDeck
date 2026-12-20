@@ -3,6 +3,7 @@ import { ExternalLink, FolderSearch, Link, MessageSquarePlus, PanelLeftClose, Pa
 import type { PrChangedFile } from "@/lib/azdoCommands";
 import { openExternalUrl } from "@/lib/openExternal";
 import { ToggleButton } from "./PrDiffChrome";
+import { PrDiffNextFile } from "./PrDiffNextFile";
 import { CommentFilterSelect } from "./PrDiffFilterBar";
 import { PrDiffViewMenu } from "./PrDiffViewMenu";
 import { changeLetter } from "./fileTree";
@@ -116,6 +117,7 @@ export function PrDiffFileHeader({
   file,
   stats,
   viewed,
+  nextAction,
   onToggleViewed,
   fileUrl,
   link,
@@ -134,6 +136,7 @@ export function PrDiffFileHeader({
   file: PrChangedFile;
   stats: { added: number; removed: number } | null;
   viewed: boolean;
+  nextAction: Omit<React.ComponentProps<typeof PrDiffNextFile>, "file"> | null;
   onToggleViewed: () => void;
   fileUrl: string | null;
   link: { message: string | null; copy: (wholeFile: boolean) => void };
@@ -261,6 +264,7 @@ export function PrDiffFileHeader({
         <input type="checkbox" checked={viewed} onChange={onToggleViewed} />
         Viewed <kbd className={kbd}>V</kbd>
       </label>
+      {nextAction && <PrDiffNextFile file={file} {...nextAction} />}
       <span role="status" className="shrink-0 whitespace-nowrap text-xs text-muted-foreground">{link.message}</span>
       {fileUrl ? (
         <button

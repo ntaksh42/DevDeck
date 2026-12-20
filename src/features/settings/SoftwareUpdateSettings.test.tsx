@@ -9,6 +9,7 @@ vi.mock("@/lib/softwareUpdate", () => ({
     throw "Could not fetch a valid release JSON from the remote";
   }),
   installUpdateAndRelaunch: vi.fn(),
+  isUpdaterConfigured: () => true,
 }));
 vi.mock("./useExperimentalFlags", () => ({ useExperimentalFlag: () => false }));
 

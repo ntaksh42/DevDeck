@@ -1,12 +1,12 @@
-import type { KeyboardEvent, RefObject } from "react";
-import { MessageSquare, Search, X } from "lucide-react";
+import { useRef, type KeyboardEvent, type RefObject } from "react";
+import { ListFilter, Search, X } from "lucide-react";
 import { CHANGE_KINDS, COMMENT_FILTERS, type CommentFilter, type FileFilter } from "./fileFilter";
 
 const chip =
   "inline-flex h-6 items-center rounded border px-1.5 text-2xs font-semibold focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring";
 
 /**
- * Filters above the file list: path text (/ focuses it), change kinds and
+ * Filters above the file list: path text (/ focuses it), review status, change kinds and
  * "only files with comments". Escape in the box clears it, a second Escape
  * (or Enter, which also opens the first match) hands focus back to the review.
  */
@@ -18,7 +18,6 @@ export function PrDiffFilterBar({
   total,
   onSubmit,
   onLeave,
-  compact = false,
 }: {
   filter: FileFilter;
   onChange: (filter: FileFilter) => void;
@@ -27,9 +26,18 @@ export function PrDiffFilterBar({
   total: number;
   onSubmit: () => void;
   onLeave: () => void;
-  /** Narrow list: the comments chip shows only its icon. */
-  compact?: boolean;
 }) {
+  const popup = useRef<HTMLDialogElement>(null);
+  const trigger = useRef<HTMLButtonElement>(null);
+  const count = filter.kinds.size + Number(filter.withComments);
+  function openFilters() {
+    const dialog = popup.current!;
+    const rect = trigger.current!.getBoundingClientRect();
+    dialog.style.left = Math.max(0, Math.min(rect.left, window.innerWidth - 260)) + "px";
+    dialog.style.top = Math.max(0, Math.min(rect.bottom + 4, window.innerHeight - 340)) + "px";
+    dialog.showModal();
+    dialog.querySelector<HTMLButtonElement>('[aria-pressed="true"]')?.focus();
+  }
   function onKeyDown(event: KeyboardEvent<HTMLInputElement>) {
     if (event.nativeEvent.isComposing) return;
     if (event.key === "Escape") {
@@ -76,37 +84,66 @@ export function PrDiffFilterBar({
           </button>
         ) : null}
       </div>
-      <div className="flex items-center gap-1">
-        <div role="group" aria-label="Filter by change type" className="flex gap-1">
-          {CHANGE_KINDS.map((kind) => (
-            <button
-              key={kind.letter}
-              type="button"
-              aria-pressed={filter.kinds.has(kind.letter)}
-              aria-label={`Only ${kind.label.toLowerCase()} files`}
-              title={`Only ${kind.label.toLowerCase()} files`}
-              onClick={() => toggleKind(kind.letter)}
-              className={`${chip} w-6 justify-center ${
-                filter.kinds.has(kind.letter) ? "border-primary bg-primary/15 text-link" : "border-input bg-field text-muted-foreground"
-              }`}
-            >
-              {kind.letter}
-            </button>
-          ))}
-        </div>
-        <button
-          type="button"
-          aria-pressed={filter.withComments}
-          aria-label="Only files with comments"
-          title="Only files with comments the comment filter shows"
-          onClick={() => onChange({ ...filter, withComments: !filter.withComments })}
-          className={`${chip} gap-1 ${
-            filter.withComments ? "border-primary bg-primary/15 text-link" : "border-input bg-field text-muted-foreground"
-          }`}
-        >
-          <MessageSquare className="h-3 w-3" aria-hidden="true" />
-          {compact ? null : <span className="font-normal">Comments</span>}
+      <div className="flex flex-wrap items-center gap-1">
+        <button ref={trigger} type="button" aria-haspopup="dialog" onClick={openFilters}
+          className={`${chip} gap-1 border-input bg-field hover:bg-accent`}>
+          <ListFilter size={14} /> Filters{count ? ` (${count})` : ""}
         </button>
+        {filter.status !== "All" && (
+          <button type="button" className={`${chip} gap-1 border-primary/40 bg-primary/10 text-link`}
+            onClick={() => { onChange({ ...filter, status: "All" }); trigger.current?.focus(); }}>
+            {filter.status} <X size={12} />
+          </button>
+        )}
+        <dialog ref={popup} aria-label="File filters" onClose={() => trigger.current?.focus()}
+          className="fixed m-0 max-h-[90vh] w-64 rounded-lg border border-border bg-card p-0 text-sm text-foreground shadow-lg backdrop:bg-transparent"
+          onClick={(event) => { if (event.target === event.currentTarget) popup.current?.close(); }}
+          onKeyDown={(event) => {
+            event.stopPropagation();
+            if (event.key === "Escape") {
+              event.preventDefault();
+              popup.current?.close();
+              return;
+            }
+            if (event.key === "Enter" && event.target instanceof HTMLInputElement) {
+              event.preventDefault();
+              event.target.click();
+            }
+            if (!event.key.startsWith("Arrow")) return;
+            event.preventDefault();
+            const controls = Array.from(event.currentTarget.querySelectorAll<HTMLElement>("button,input"));
+            const step = ["ArrowDown", "ArrowRight"].includes(event.key) ? 1 : -1;
+            controls[(controls.indexOf(event.target as HTMLElement) + step + controls.length) % controls.length].focus();
+          }}>
+          <div className="space-y-2 p-3">
+            <div className="font-semibold">Review status</div>
+            <div role="group" aria-label="Review status" className="flex">
+              {(["All", "Unviewed", "Viewed"] as const).map((status) => (
+                <button key={status} type="button" aria-pressed={filter.status === status}
+                  className={`${chip} flex-1 justify-center border-input aria-pressed:bg-primary aria-pressed:text-primary-foreground`}
+                  onClick={() => onChange({ ...filter, status })}>{status}</button>
+              ))}
+            </div>
+            <div className="border-t border-border pt-2 font-semibold">Change type</div>
+            {CHANGE_KINDS.map(({ letter, label }) => (
+              <label key={letter} className="flex items-center gap-2">
+                <input type="checkbox" checked={filter.kinds.has(letter)} onChange={() => toggleKind(letter)} />
+                {label}
+              </label>
+            ))}
+            <label className="flex items-center gap-2 border-y border-border py-2">
+              <input type="checkbox" checked={filter.withComments}
+                onChange={() => onChange({ ...filter, withComments: !filter.withComments })} />
+              With comments
+            </label>
+            <div className="flex justify-between">
+              <button type="button" className={chip}
+                onClick={() => onChange({ ...filter, status: "All", kinds: new Set(), withComments: false })}>Reset</button>
+              <button type="button" className={`${chip} bg-primary text-primary-foreground`}
+                onClick={() => popup.current?.close()}>Done</button>
+            </div>
+          </div>
+        </dialog>
         <span className="ml-auto whitespace-nowrap pl-1 text-2xs tabular-nums text-muted-foreground">
           {shown === total ? "" : `${shown} / `}
           {total} {total === 1 ? "file" : "files"}

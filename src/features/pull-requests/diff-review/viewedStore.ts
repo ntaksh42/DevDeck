@@ -12,7 +12,6 @@
 
 import { useState } from "react";
 import type { PrChangedFile } from "@/lib/azdoCommands";
-import { nextUnviewedFile } from "./usePrDiffKeyboard";
 
 const PREFIX = "prDiffViewed:";
 /** Older PRs are dropped once more than this many are remembered. */
@@ -95,9 +94,7 @@ export function withViewed(
 export function useViewedMarks(
   pr: PrViewedKey,
   allFiles: PrChangedFile[],
-  files: PrChangedFile[],
   targetCommitId: string | null,
-  onSelect: (file: PrChangedFile | undefined) => void,
 ) {
   const [marks, setMarks] = useState(() => loadViewedMarks(pr));
   const checkViewed = (file: PrChangedFile) => isViewed(marks, file, targetCommitId);
@@ -111,9 +108,5 @@ export function useViewedMarks(
   const toggleViewed = (file: PrChangedFile) => {
     setViewed([file], !isViewed(marks, file, targetCommitId));
   };
-  const markViewedAndNext = (file: PrChangedFile) => {
-    const next = setViewed([file], true);
-    onSelect(nextUnviewedFile(files, file, (f) => isViewed(next, f, targetCommitId)));
-  };
-  return { marks, checkViewed, viewedCount, setViewed, toggleViewed, markViewedAndNext };
+  return { marks, checkViewed, viewedCount, setViewed, toggleViewed };
 }

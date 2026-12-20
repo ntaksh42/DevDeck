@@ -24,7 +24,7 @@ import { PrDiffFileView } from "./PrDiffFileView";
 import { PrDiffAllFiles } from "./PrDiffAllFiles";
 import type { DiffSide } from "./threadPlacement";
 import { pickLineThread, usePrDiffThreadRenderer } from "./PrDiffThread";
-import { usePrDiffKeyboard } from "./usePrDiffKeyboard";
+import { nextUnviewedFile, usePrDiffKeyboard } from "./usePrDiffKeyboard";
 import { EMPTY_FILE_FILTER, isThreadShown, type FileFilter } from "./fileFilter";
 import { PrDiffQuickOpen } from "./PrDiffQuickOpen";
 import { PrDiffHeader, PrDiffShortcutBar } from "./PrDiffChrome";
@@ -33,7 +33,6 @@ import { clampFileListWidth, maxFileListWidth, useReviewPrefs, useWindowWidth } 
 import { PrDiffRangeSelect, diffRangeKey, sinceToggle, stepCommit, type DiffRange } from "./PrDiffRangeSelect";
 import { PrDiffSearchBar, usePrDiffSearch } from "./PrDiffSearchBar";
 import { nearestExpandedGapToFold, nearestGapToExpand, stepGapExpansion } from "./PrDiffGapBar";
-import { PrDiffNextFile } from "./PrDiffNextFile";
 import { PrDiffStickyScope } from "./PrDiffStickyScope";
 import { FileNotices, insteadOfLines, NewPushNotice } from "./FileNotices";
 import { isMarkdown } from "./MarkdownDiffView";
@@ -73,7 +72,9 @@ export function PrDiffReview({ pr, initialPath, onClose }: { pr: ReviewPullReque
   const data = usePrDiffData(pr, range);
   const { changes, latest, reviewQuery, sincePaths, previousCommit, iterations, commits } = data;
   const threads = useMemo(() => reviewQuery.data?.threads ?? [], [reviewQuery.data]);
-  const { allFiles, tree, files, selected: selectedFile, next } = selectFiles(changes, threads, selectedPath, fileFilter);
+  const targetCommit = changes?.targetCommitId ?? null;
+  const { checkViewed, viewedCount, setViewed, toggleViewed } = useViewedMarks(pr, changes?.files ?? [], targetCommit);
+  const { allFiles, tree, files, selected: selectedFile, next } = selectFiles(changes, threads, selectedPath, fileFilter, checkViewed);
   const { collapsedFolders, toggleFolder } = useCollapsedFolders(selectedFile?.path);
   const diffQuery = useOpenFileDiff(pr, changes, selectedFile, next);
   const diff = diffQuery.data;
@@ -89,7 +90,6 @@ export function PrDiffReview({ pr, initialPath, onClose }: { pr: ReviewPullReque
     pr, file: selectedFile, diff, lines, shown: changes, latest, threads, notes: comments.visible, filter: fileFilter.comments,
   });
   const renderThread = (thread: PrThread) => comments.renderThread(thread, lines, noteById);
-  const targetCommit = changes?.targetCommitId ?? null;
 
   const composerLine = composerTarget?.kind === "lines" ? Math.max(composerTarget.startIndex, composerTarget.endIndex) : null;
   const fullFile = prefs.fullFile && !onePage;
@@ -159,7 +159,10 @@ export function PrDiffReview({ pr, initialPath, onClose }: { pr: ReviewPullReque
     setPendingJump(jump);
     setSelectedPath(jump.path);
   };
-  const { checkViewed, viewedCount, setViewed, toggleViewed, markViewedAndNext } = useViewedMarks(pr, allFiles, files, targetCommit, selectFile);
+  const markViewedAndNext = (file: PrChangedFile) => {
+    setViewed([file], true);
+    selectFile(nextUnviewedFile(files, file, checkViewed));
+  };
 
   function moveCursor(index: number, options?: { keepAnchor?: boolean; align?: DiffScrollAlign }) {
     if (index < 0 || index >= lines.length) return;
@@ -411,6 +414,9 @@ export function PrDiffReview({ pr, initialPath, onClose }: { pr: ReviewPullReque
               stats={diff && !unavailable && !computing ? stats : null}
               viewed={checkViewed(selectedFile)}
               onToggleViewed={() => toggleViewed(selectedFile)}
+              nextAction={!onePage && diff && !computing ? {
+                files, isViewed: checkViewed, onNext: () => { markViewedAndNext(selectedFile); backToReview(); },
+              } : null}
               fileUrl={fileUrl}
               link={link}
               listHidden={prefs.fileListHidden}
@@ -453,13 +459,7 @@ export function PrDiffReview({ pr, initialPath, onClose }: { pr: ReviewPullReque
                     onCallers={(path, name) => { setSelectedPath(path); window.setTimeout(() => setPanel({ kind: "callers", name, names: [name] }), 0); }}
                   />
                 ) : (
-                  <>
-                    {notices}
-                    {instead ? null : <PrDiffFileView {...view} />}
-                    {selectedFile && diff && !computing ? (
-                      <PrDiffNextFile file={selectedFile} files={files} stats={corpus.stats} isViewed={checkViewed} onNext={() => { markViewedAndNext(selectedFile); backToReview(); }} />
-                    ) : null}
-                  </>
+                  <>{notices}{instead ? null : <PrDiffFileView {...view} />}</>
                 )}
               </div>
             </div>
