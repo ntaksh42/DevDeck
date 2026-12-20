@@ -273,6 +273,9 @@ and no generation step. `docs/index.html` is the entry point.
   identifiers, and wrap tables in `<div class="table-wrap">`.
 - Put one fact in each `<li>`. When a list covers more than one topic, split it
   under its own subheading instead of growing a paragraph or table cell.
+- In `docs/spec-overview.html`, put details inside `<details class="topic">`
+  with a one-line takeaway in its `<summary>`. When a change affects a section,
+  update its takeaway and figure together with the details.
 - When adding, renaming, or removing a document, update
   `docs/assets/docs-nav.js` in the same change.
 

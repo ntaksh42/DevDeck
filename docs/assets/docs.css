@@ -117,7 +117,77 @@ main .doc-list li { margin: 0; }
 .doc-list a { display: block; height: 100%; padding: 12px 14px; border: 1px solid var(--line); border-radius: 8px; text-decoration: none; }
 .doc-list a:hover { background: var(--tint); }
 
+/* 図と、要点だけを見せて詳細を畳む行 */
+:root {
+  --add: light-dark(#dff5e3, #173a24);
+  --del: light-dark(#fde4e4, #472025);
+  --move: light-dark(#dcecff, #1b3658);
+}
+.topic { border: 1px solid var(--line); border-radius: 8px; margin: 6px 0; }
+.topic > summary { display: grid; grid-template-columns: 14px 210px 1fr; gap: 10px; align-items: baseline; padding: 8px 12px; border-radius: 8px; cursor: pointer; list-style: none; }
+.topic > summary::-webkit-details-marker { display: none; }
+.topic > summary::before { content: "▸"; color: var(--accent); }
+.topic[open] > summary::before { content: "▾"; }
+.topic > summary:hover, .topic[open] > summary { background: var(--soft); }
+.topic > summary > :is(b, h4, h5, h6) { margin: 0; color: var(--ink); font-size: 14.5px; line-height: 1.6; }
+.topic > summary .anchor { position: absolute; }
+.topic > :not(summary) { margin-left: 24px; margin-right: 16px; }
+.mock-screen {
+  display: grid; gap: 6px; margin: 16px 0; padding: 8px; border: 1px solid var(--line); border-radius: 10px; background: var(--soft);
+  grid-template: "top top top top" auto "list diff map tools" 110px "list thread map tools" 80px "keys keys keys keys" auto / 1.1fr 3fr 92px 1fr;
+}
+.mock { margin: 14px 0; padding: 8px; border: 1px solid var(--line); border-radius: 10px; background: var(--soft); }
+.mock > div { display: flex; gap: 6px; }
+.mock > div + div { margin-top: 6px; }
+.mock .w2 { flex: 2; }
+.mock .w4 { flex: 4; }
+.mock .w5 { flex: 5; }
+.mock .w9 { flex: 9; }
+:is(.mock, .mock-screen) a { padding: 8px 10px; border: 1px solid var(--line); border-radius: 6px; background: var(--card); color: inherit; font-weight: 700; line-height: 1.5; text-decoration: none; }
+:is(.mock, .mock-screen) a:hover { border-color: var(--accent); background: var(--tint); }
+:is(.mock, .mock-screen) small { display: block; color: var(--muted); font-size: 12px; font-weight: 400; }
+:is(.mock, .mock-screen) i { display: inline-block; width: 20px; margin-right: 6px; border-radius: 50%; background: var(--accent); color: var(--card); font: 700 12px/20px var(--mono); text-align: center; }
+.mock-screen .top { grid-area: top; }
+.mock-screen .list { grid-area: list; }
+.mock-screen .diff { grid-area: diff; background: linear-gradient(90deg, var(--del) 50%, var(--add) 50%); }
+.mock-screen .thread { grid-area: thread; }
+.mock-screen .map { grid-area: map; }
+.mock-screen .tools { grid-area: tools; border-style: dashed; }
+.mock-screen .keys { grid-area: keys; }
+.chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 10px 0; font-size: 13px; }
+.chips span { padding: 1px 10px; border: 1px solid var(--line); border-radius: 99px; background: var(--soft); }
+.mock-diff { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 6px; margin: 12px 0; }
+.mock-diff b { font-size: 13px; }
+.mock-diff code { display: block; min-height: 27px; padding: 3px 10px; border-radius: 0; background: var(--card); white-space: pre; overflow-x: auto; }
+.mock-diff mark { background: color-mix(in srgb, currentColor 22%, transparent); color: inherit; }
+.mock-diff figcaption { grid-column: 1 / -1; }
+:is(.mock-diff, .chips) .del { background: var(--del); }
+:is(.mock-diff, .chips) .add { background: var(--add); }
+:is(.mock-diff, .chips) .move { background: var(--move); }
+.mock-diff .empty { background: repeating-linear-gradient(135deg, var(--soft) 0 5px, var(--line) 5px 6px); }
+.mock-diff .fold { background: var(--soft); color: var(--muted); }
+main .flow { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 26px; padding: 0; list-style: none; font-size: 13px; }
+main .flow li { position: relative; margin: 0; padding: 10px 12px; border: 1px solid var(--line); border-radius: 8px; background: var(--tint); }
+.flow b { display: block; font-size: 14.5px; }
+.flow li + li::before { content: "→"; position: absolute; left: -21px; top: calc(50% - 13px); color: var(--accent); font-size: 16px; }
+.bar { display: flex; flex-wrap: wrap; gap: 4px; margin: 12px 0; font-size: 13px; }
+.bar span { padding: 3px 10px; border: 1px solid var(--line); border-radius: 4px; background: var(--soft); }
+.bar span:first-child { flex: 1; }
+.key-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 10px; margin: 12px 0; }
+.key-cards dl { margin: 0; padding: 10px 14px; border: 1px solid var(--line); border-radius: 8px; font-size: 13.5px; }
+.key-cards dt { font-weight: 700; }
+.key-cards dd { margin: 4px 0; }
+@media (max-width: 700px) {
+  .topic > summary { grid-template-columns: 14px 1fr; }
+  .topic > summary > span { grid-column: 2; }
+  .mock-screen { grid-template: "top" "list" "diff" "thread" "map" "tools" "keys" / 1fr; }
+  .mock > div { flex-direction: column; }
+  main .flow { grid-auto-flow: row; }
+  .flow li + li::before { content: "↓"; left: 50%; top: -27px; }
+}
+
 @media print {
+  .topic::details-content { content-visibility: visible; block-size: auto; }
   .sidebar, .menu-button, .anchor { display: none; }
   body.has-sidebar { padding: 0; }
   main { max-width: none; margin: 0; padding: 0; border: 0; }
