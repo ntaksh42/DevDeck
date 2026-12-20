@@ -478,8 +478,4 @@ function AppShell() {
   );
 }
 
-function App() {
-  return <AppShell />;
-}
-
-export default App;
+export default AppShell;
