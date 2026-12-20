@@ -67,12 +67,10 @@ export function WorkItemsGrid({
   storageKeyScope,
   triageScope,
   snoozeOrganizationId,
-  filterBar,
-  agentList,
-  filterResetKey,
+  filterBar, agentList, filterResetKey, investigateAllAction,
 }: {
-  /** Offered to the Agent panel as "This list" (the visible rows and these notes). */
   agentList?: WiAgentListInfo;
+  investigateAllAction?: { label: string; onRun: () => void; pending?: boolean };
   results: WorkItemSummary[];
   loading: boolean;
   searched: boolean;
@@ -124,7 +122,9 @@ export function WorkItemsGrid({
       : undefined,
   );
   const investigation = useWorkItemInvestigation(g.checkedItems.length ? g.checkedItems : g.selectedItem ? [g.selectedItem] : []);
-  const investigateButton = <InvestigateSplitButton {...investigation} title="Investigate selected work items (I)" />;
+  const investigateButton = (
+    <InvestigateSplitButton {...investigation} title="Investigate selected work items (I)" secondaryAction={investigateAllAction} />
+  );
   const selectedForAgent = g.selectedItem;
   usePublishAgentSubject(
     selectedForAgent

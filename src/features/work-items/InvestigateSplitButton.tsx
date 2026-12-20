@@ -26,6 +26,7 @@ export function InvestigateSplitButton({
   title,
   label = "Investigate",
   collapseLabel = false,
+  secondaryAction,
 }: {
   agent: InvestigateAgentChoice;
   onAgentChange: (next: InvestigateAgentChoice) => void;
@@ -35,6 +36,8 @@ export function InvestigateSplitButton({
   label?: string;
   /** Show only the icon below the xl breakpoint (used in the crowded app header). */
   collapseLabel?: boolean;
+  /** Optional bulk action offered in the split menu (e.g. "Investigate all assigned…"). */
+  secondaryAction?: { label: string; onRun: () => void; pending?: boolean };
 }) {
   const [open, setOpen] = useState(false);
   const wrapRef = useRef<HTMLDivElement>(null);
@@ -59,7 +62,7 @@ export function InvestigateSplitButton({
 
   function onMenuKeyDown(event: KeyboardEvent<HTMLDivElement>) {
     event.stopPropagation();
-    const items = Array.from(menuRef.current?.querySelectorAll<HTMLElement>('[role="menuitemradio"]') ?? []);
+    const items = Array.from(menuRef.current?.querySelectorAll<HTMLElement>('[role="menuitemradio"], [role="menuitem"]') ?? []);
     const index = items.indexOf(document.activeElement as HTMLElement);
     if (event.key === "ArrowDown") items[(index + 1) % items.length]?.focus();
     else if (event.key === "ArrowUp") items[(index - 1 + items.length) % items.length]?.focus();
@@ -130,6 +133,23 @@ export function InvestigateSplitButton({
               {choice.label}
             </button>
           ))}
+          {secondaryAction ? (
+            <>
+              <div role="separator" className="my-1 border-t border-border" />
+              <button
+                type="button"
+                role="menuitem"
+                disabled={secondaryAction.pending}
+                onClick={() => {
+                  close();
+                  secondaryAction.onRun();
+                }}
+                className="flex w-full items-center px-3 py-1.5 text-left text-xs font-medium text-foreground hover:bg-muted disabled:opacity-60"
+              >
+                {secondaryAction.label}
+              </button>
+            </>
+          ) : null}
         </div>,
         document.body,
       ) : null}
