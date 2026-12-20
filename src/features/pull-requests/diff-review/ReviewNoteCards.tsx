@@ -1,22 +1,42 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { Bookmark, Bot, Clock } from "lucide-react";
+import { Bookmark, ChevronDown, ChevronRight, Clock } from "lucide-react";
 import { MarkdownView } from "@/lib/markdown";
 import { CommentComposer } from "../CommentComposer";
 import type { MentionSearch } from "../prMentionSearch";
 import { PlaceLabel, ReviewSidePanel } from "./ReviewSidePanel";
-import type { Finding, LaterMark, PendingComment } from "./reviewNotes";
+import type { LaterMark, PendingComment } from "./reviewNotes";
 
 const button = "h-7 rounded-md border border-input bg-field px-2 text-xs hover:bg-accent disabled:opacity-50";
 
 /** Notes look unlike threads: dashed, with what they are and who sees them on top. */
-function NoteCard({ icon, title, children }: { icon: ReactNode; title: string; children: ReactNode }) {
+function NoteCard({ icon, title, summary, folded, children }: {
+  icon: ReactNode;
+  title: string;
+  /** What the card says, for its one-line form. */
+  summary: string;
+  folded: boolean;
+  children: ReactNode;
+}) {
+  const [collapsed, setCollapsed] = useState(folded);
+  useEffect(() => setCollapsed(folded), [folded]);
+  const Chevron = collapsed ? ChevronRight : ChevronDown;
   return (
     <div className="rounded-md border border-dashed border-primary/60 bg-primary/5 px-2 py-1.5 text-xs">
-      <p className="mb-1 flex items-center gap-1.5 text-2xs font-semibold text-link">
+      <div className={`flex items-center gap-1.5 text-2xs font-semibold text-link ${collapsed ? "" : "mb-1"}`}>
         {icon}
-        {title}
-      </p>
-      {children}
+        <span className="shrink-0">{collapsed ? title.split(" · ")[0] : title}</span>
+        {collapsed ? <span className="min-w-0 flex-1 truncate text-xs font-normal text-muted-foreground">{summary}</span> : null}
+        <button
+          type="button"
+          onClick={() => setCollapsed((value) => !value)}
+          aria-expanded={!collapsed}
+          aria-label={collapsed ? "Expand note" : "Collapse note"}
+          className="ml-auto shrink-0 rounded p-0.5 text-muted-foreground hover:bg-secondary hover:text-foreground focus:outline-none focus:ring-1 focus:ring-ring"
+        >
+          <Chevron className="h-3 w-3" aria-hidden="true" />
+        </button>
+      </div>
+      {collapsed ? null : children}
     </div>
   );
 }
@@ -24,12 +44,14 @@ function NoteCard({ icon, title, children }: { icon: ReactNode; title: string; c
 /** A comment kept until the review is sent. */
 export function PendingCard({
   note,
+  folded,
   mentionSearch,
   onEdit,
   onDelete,
   onReturnFocus,
 }: {
   note: PendingComment;
+  folded: boolean;
   mentionSearch?: MentionSearch;
   onEdit: (content: string) => void;
   onDelete: () => void;
@@ -41,7 +63,7 @@ export function PendingCard({
     onReturnFocus();
   };
   return (
-    <NoteCard icon={<Clock className="h-3 w-3" aria-hidden="true" />} title="Pending · only you see it until you submit the review">
+    <NoteCard icon={<Clock className="h-3 w-3" aria-hidden="true" />} title="Pending · only you see it until you submit the review" summary={note.comment.content} folded={folded && !editing}>
       {editing ? (
         <CommentComposer
           placeholder="Edit pending comment…"
@@ -69,15 +91,20 @@ export function PendingCard({
 /** A line to come back to, with a note only this user sees. */
 export function LaterCard({
   mark,
+  folded,
   autoFocus,
   onChange,
   onDone,
+  onLeave,
   onReturnFocus,
 }: {
   mark: LaterMark;
+  folded: boolean;
   autoFocus: boolean;
   onChange: (note: string) => void;
   onDone: () => void;
+  /** The caret left the note. */
+  onLeave: () => void;
   onReturnFocus: () => void;
 }) {
   const inputRef = useRef<HTMLInputElement>(null);
@@ -85,7 +112,7 @@ export function LaterCard({
     if (autoFocus) inputRef.current?.focus();
   }, [autoFocus]);
   return (
-    <NoteCard icon={<Bookmark className="h-3 w-3" aria-hidden="true" />} title="Check later · only you see this">
+    <NoteCard icon={<Bookmark className="h-3 w-3" aria-hidden="true" />} title="Check later · only you see this" summary={mark.note} folded={folded && !autoFocus}>
       <div className="flex items-center gap-1.5">
         <input
           ref={inputRef}
@@ -93,6 +120,7 @@ export function LaterCard({
           aria-label="Note to self"
           placeholder="Note to self (optional)"
           onChange={(event) => onChange(event.target.value)}
+          onBlur={onLeave}
           onKeyDown={(event) => {
             event.stopPropagation();
             if (event.nativeEvent.isComposing || (event.key !== "Enter" && event.key !== "Escape")) return;
@@ -102,35 +130,6 @@ export function LaterCard({
           className="h-7 min-w-0 flex-1 rounded border border-input bg-field px-2 focus:outline-none focus:ring-2 focus:ring-ring"
         />
         <button type="button" className={button} onClick={() => { onDone(); onReturnFocus(); }}>Done</button>
-      </div>
-    </NoteCard>
-  );
-}
-
-/** A comment the automatic review suggests, on the line it is about. */
-export function FindingCard({
-  finding,
-  busy,
-  onPost,
-  onAddToReview,
-  onDismiss,
-  onReturnFocus,
-}: {
-  finding: Finding;
-  busy: boolean;
-  onPost: () => Promise<void>;
-  onAddToReview: () => void;
-  onDismiss: () => void;
-  onReturnFocus: () => void;
-}) {
-  return (
-    <NoteCard icon={<Bot className="h-3 w-3" aria-hidden="true" />} title="Automatic review · not posted">
-      <MarkdownView text={finding.content} className="text-sm" />
-      <div className="mt-1 flex gap-1.5">
-        {/* A failure is shown in the toolbar; the card stays for another try. */}
-        <button type="button" className={button} disabled={busy} onClick={() => void onPost().then(onReturnFocus, () => undefined)}>Post now</button>
-        <button type="button" className={button} onClick={() => { onAddToReview(); onReturnFocus(); }}>Add to review</button>
-        <button type="button" className={button} onClick={() => { onDismiss(); onReturnFocus(); }}>Dismiss</button>
       </div>
     </NoteCard>
   );

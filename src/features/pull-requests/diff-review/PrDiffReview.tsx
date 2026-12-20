@@ -86,8 +86,8 @@ export function PrDiffReview({ pr, initialPath, onClose }: { pr: ReviewPullReque
   const { elsewhere, dimmed } = useMemo(() => lineMarks(selectedFile?.path ?? "", lines), [lineMarks, selectedFile?.path, lines]);
 
   const { renderThread: drawThread, mentionSearch, imageTarget, requestReply, toggleThreadStatus } =
-    usePrDiffThreadRenderer(pr, actions, reviewQuery.data?.participants, backToReview);
-  const comments = useReviewComments({ pr, range, shown: changes, latest, threads, actions, mentionSearch, drawThread, backToReview });
+    usePrDiffThreadRenderer(pr, actions, reviewQuery.data?.participants, backToReview, prefs.foldComments);
+  const comments = useReviewComments({ pr, range, shown: changes, latest, actions, mentionSearch, drawThread, backToReview, folded: prefs.foldComments });
   const { placed, highlights, noteById } = useFileThreads({
     pr, file: selectedFile, diff, lines, shown: changes, latest, threads, notes: comments.visible, filter: fileFilter.comments,
   });
@@ -241,6 +241,7 @@ export function PrDiffReview({ pr, initialPath, onClose }: { pr: ReviewPullReque
     },
     toggleRendered: () => setPref("renderedMarkdown", (value) => !value),
     toggleAllFiles: () => setPref("allFiles", (value) => !value),
+    toggleFoldComments: () => setPref("foldComments", (value) => !value),
     showNewPush: data.showNewPush,
     stepCommit: (direction) => changeRange(stepCommit(commits, range, direction)),
     submitReview: () => setSubmitting(true),

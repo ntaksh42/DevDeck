@@ -168,7 +168,7 @@ My Pull Requests の `list_my_created_pull_requests` は `{ pullRequests, warnin
     行番号の幅はファイルの最大行番号の桁数に合わせる。折り返した続きの行はその行のインデント + 2 文字下げて表示する。インデントの段ごとに VS Code 風の縦線 (インデントガイド) を引く (段の幅はインデント行の 8 割以上が 4 の倍数なら 4 桁、それ以外は 2 桁、タブは 4。空行は前後の浅い方に合わせる)。長い行は単語単位で折り返す (「Wrap lines」を外すと横スクロール。
     Split では常に折り返す)。ファイル一覧と差分の間のバーはドラッグ、またはフォーカスして `←` / `→` (`Shift` で大きく)、
     `Home` / `End`、`Enter` / ダブルクリックで既定幅 (288px) に戻す (幅は 240px 以上、差分側に 640px を残す範囲)。一覧は差分ヘッダー左のボタンか `\` で隠せる。
-    長いパスは先頭側を省略してファイル名を残す。`All files` / `Full file` / `Wrap lines` / `Whitespace` はツールバーの `View` メニューにまとめ、既定と異なる項目があれば件数バッジを出す。表示設定 (一覧の幅・表示、Split、Full file、Wrap、空白無視、コメントフィルタ) は
+    長いパスは先頭側を省略してファイル名を残す。`All files` / `Full file` / `Wrap lines` / `Fold comments` / `Whitespace` はツールバーの `View` メニューにまとめ、既定と異なる項目があれば件数バッジを出す。表示設定 (一覧の幅・表示、Split、Full file、Wrap、空白無視、コメントフィルタ) は
     localStorage `prDiffReviewPrefs` に保存して次回も引き継ぐ。下端のキー案内は 1 行で、使用頻度の低いものは広い画面だけに出し、
     全キーはヘルプの「PR file review」に載せる。
     差分はクライアント側で `diff` パッケージにより計算し (CRLF は LF に正規化、改行コードだけの変更はその旨を表示。片側だけ末尾に改行が無い行には「No newline at end」と添える)、
@@ -181,6 +181,7 @@ My Pull Requests の `list_my_created_pull_requests` は `{ pullRequests, warnin
     コンポーザーの「Insert suggestion」で選択行の ```` ```suggestion ```` ブロックを、書いた文の後に追記できる。書きかけの文は行ごとに localStorage (`azdodeck:commentDrafts:v1`、最大 100 件) に残り、Esc やファイル移動の後に同じ行で開くと戻る (スレッドへの返信も同じ)。ヘッダーの「Comment file」または `Shift+C` でファイル単位コメントを作成できる。
     関数名を Ctrl+クリックするか Shift+F12 でカーソル行の呼び出し元候補を右に表示する（同じ行の次の関数は Shift+F12、候補間の移動は ↑↓、Esc で戻る）。
     `F12` は同じパネルで定義の候補を表示する (宣言の形をした行を言語共通の規則で選ぶ)。
+    `Z` (View の「Fold comments」) はスレッド・送信前のコメント・印をすべて 1 行に畳み、もう一度押すと戻す (解決済みは畳んだまま)。畳んでいる間もカードごとに開け、`R` は返信欄ごと開く。返信や編集の途中のカードは、書き終えるまで開いたままにする。設定は次回も引き継ぐ。
     比較範囲にかかわらず最新 PR の変更後と、Azure Repos の既定ブランチを検索する（search_pr_caller_files）。
     変更・削除・改名前のパスを既定側から除外し、各50ファイル・50件まで名前で照合する。Code Search が使えない場合は PR 内のみ。
     `Esc` は開いているコメント欄・検索・呼び出し元候補を先に閉じる。何も開いていなければ 2 秒以内に 2 回押すと元の画面へ戻る (ヘッダーの Back は 1 回)。コメント欄を開くと投稿ボタンまで見える位置へスクロールする。
@@ -199,8 +200,8 @@ My Pull Requests の `list_my_created_pull_requests` は `{ pullRequests, warnin
     - `B` でカーソル行に「Check later」の印と自分用メモを付け、`Shift+B` で一覧を開く。
     - `I` で選択行を引用して Agent パネルを画面の右に開く。画面を開いている間、Agent パネルはこの画面の中に出る。
   - コメントは `Ctrl+Shift+Enter` /「Add to review」で送らずにためられ、`Shift+S` /「Submit review」で投票と一緒に順に送る。途中で失敗したら、送れていない分だけが残る。
-    自動レビューの結果 HTML にある投稿候補 (`data-ado-comment`) は該当行に「Automatic review · not posted」として重ね、Post now / Add to review / Dismiss を選べる。
-    ためたコメント・印・却下した候補は localStorage (`prDiffNotes:{org}:{repo}:{pr}`) に保存する。
+    自動レビューの投稿候補は diff には重ねず、Result タブから投稿する。
+    ためたコメント・印は localStorage (`prDiffNotes:{org}:{repo}:{pr}`) に保存する。
   - スレッド内の ```` ```suggestion ```` は差分で表示し、「Apply」(確認あり) でソースブランチへコミットしてスレッドを解決する (`apply_pull_request_suggestion`)。
     ブランチ先端の該当行が表示と違う場合、フォークの PR、UTF-8 でないファイルでは適用しない。BOM と改行コードは保つ。Azure DevOps のみ。
   - `A`「All files」で全ファイルを 1 画面に続けて表示する。キーはカーソルのあるファイルに働き、別のファイルの行をクリックするか、手でスクロールすると対象が移る。Viewed と生成物は畳んで始まる。Full file は効かない。
