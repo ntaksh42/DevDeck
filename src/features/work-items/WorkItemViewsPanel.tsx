@@ -407,6 +407,7 @@ export function WorkItemViewsPanel({
           ) : null}
 
           {layout === "board" || layout === "insights" ? (
+          <div className="px-2 pt-2">
           <div className="flex h-7 shrink-0 items-center rounded-md border border-input bg-field px-2 focus-within:ring-2 focus-within:ring-ring">
             <Search className="mr-1.5 h-3.5 w-3.5 shrink-0 text-muted-foreground" aria-hidden="true" />
             <input
@@ -423,6 +424,7 @@ export function WorkItemViewsPanel({
                 <X className="h-3 w-3" aria-hidden="true" />
               </button>
             ) : null}
+          </div>
           </div>
           ) : null}
 
