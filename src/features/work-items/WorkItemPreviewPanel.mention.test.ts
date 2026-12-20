@@ -21,7 +21,6 @@ function makeOrg(overrides: {
     displayName: "Contoso",
     baseUrl: "https://dev.azure.com/contoso",
     authProvider: "pat",
-    credentialKey: "azdodeck:org:contoso:pat",
     authenticatedUserId: overrides.authenticatedUserId,
     authenticatedUserDisplayName: overrides.authenticatedUserDisplayName,
     authenticatedUserUniqueName: overrides.authenticatedUserUniqueName ?? null,

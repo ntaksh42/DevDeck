@@ -46,8 +46,23 @@ pub(crate) fn is_legacy_visualstudio_org_url(url: &Url, base_url: &Url) -> bool 
 /// `/_apis/git/repositories/{repo}/pullrequests/{id}/attachments/{fileName}`.
 pub(crate) fn is_allowed_attachment_path(path: &str) -> bool {
     let path = path.to_ascii_lowercase();
-    if path.contains("/_apis/wit/attachments/") {
-        return true;
+    let trimmed = path.trim_start_matches('/');
+    // Work item attachment: `/_apis/wit/attachments/{id}`,
+    // `/{project}/_apis/wit/attachments/{id}`, or
+    // `/{org}/{project}/_apis/wit/attachments/{id}`.
+    if let Some((prefix, rest)) = trimmed.split_once("_apis/wit/attachments/") {
+        let prefix_ok = if prefix.is_empty() {
+            true
+        } else if let Some(stripped) = prefix.strip_suffix('/') {
+            let segs: Vec<&str> = stripped.split('/').collect();
+            !segs.is_empty()
+                && segs.len() <= 2
+                && segs.iter().all(|seg| !seg.is_empty() && *seg != "..")
+        } else {
+            false
+        };
+        let id = rest.split('/').next().unwrap_or("");
+        return prefix_ok && !id.is_empty();
     }
     let Some(rest) = path.split("/_apis/git/repositories/").nth(1) else {
         return false;
@@ -129,4 +144,18 @@ pub(crate) fn join_api_path(base_url: &Url, path: &str) -> Result<Url> {
     base_url
         .join(&escaped)
         .map_err(|e| AdoError::Auth(e.to_string()))
+}
+
+/// Percent-encodes one URL path segment according to RFC 3986 unreserved characters.
+pub fn encode_path_segment(value: &str) -> String {
+    let mut encoded = String::with_capacity(value.len());
+    for byte in value.as_bytes() {
+        match byte {
+            b'A'..=b'Z' | b'a'..=b'z' | b'0'..=b'9' | b'-' | b'.' | b'_' | b'~' => {
+                encoded.push(*byte as char);
+            }
+            byte => encoded.push_str(&format!("%{byte:02X}")),
+        }
+    }
+    encoded
 }

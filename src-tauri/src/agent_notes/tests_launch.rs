@@ -155,9 +155,23 @@ fn a_repository_name_cannot_leave_the_workspace() {
     std::fs::create_dir_all(&outside).unwrap();
     let result = root.path().join("results");
 
-    for name in ["..", "../outside", "a/b", "a\\b", "C:", ""] {
+    for name in [
+        "..",
+        "../outside",
+        "a/b",
+        "a\\b",
+        "C:",
+        "",
+        "repo & calc",
+        "repo|whoami",
+        "repo;id",
+        "repo\"quoted",
+        "repo%PATH%",
+        "repo$(id)",
+    ] {
         let ctx = launch(&result, Some(&workspace), Some(name));
         assert_eq!(ctx.work_dir(), workspace, "name {name:?}");
+        assert!(!is_plain_folder_name(name), "expected unsafe: {name:?}");
         let cmd = expand(
             AgentKind::Claude,
             Some("run {repo}"),

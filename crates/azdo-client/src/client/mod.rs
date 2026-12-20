@@ -7,6 +7,7 @@ use crate::auth::AdoCredentialProvider;
 use crate::error::{AdoError, Result};
 
 mod helpers;
+pub use helpers::encode_path_segment;
 mod requests;
 mod throttle;
 
@@ -80,6 +81,19 @@ pub struct BinaryResponse {
 
 impl AdoClient {
     pub fn new(organization: &str, auth: Arc<dyn AdoCredentialProvider>) -> Result<Self> {
+        let organization = organization.trim();
+        if organization.is_empty()
+            || matches!(organization, "." | "..")
+            || organization.chars().any(|ch| {
+                ch.is_whitespace()
+                    || ch.is_control()
+                    || matches!(ch, '/' | '\\' | '?' | '#' | '%' | ':')
+            })
+        {
+            return Err(AdoError::Auth(format!(
+                "invalid organization name: {organization}"
+            )));
+        }
         let http = reqwest::Client::builder()
             .connect_timeout(Duration::from_secs(10))
             .timeout(Duration::from_secs(30))

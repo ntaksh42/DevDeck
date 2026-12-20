@@ -14,7 +14,7 @@ pub mod wiki;
 pub mod work_items;
 
 pub use auth::{AdoCredentialProvider, AzureCliProvider, PatProvider};
-pub use client::{AdoClient, RetryPolicy};
+pub use client::{encode_path_segment, AdoClient, RetryPolicy};
 pub use code_search::{CodeSearchRequest, CodeSearchResponse, CodeSearchResult};
 pub use error::{AdoError, Result};
 pub use git::{
