@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { gotoViewMapFromKeybindings } from "@/app/appHelpers";
 import {
   KEYBINDINGS_STORAGE_KEY,
   comboFromEvent,
@@ -139,6 +140,18 @@ describe("findConflicts", () => {
     // global gotoSettings "S" lives in the goto scope; no global binding
     // collides with another global binding -> no conflict.
     expect(findConflicts(map).size).toBe(0);
+  });
+
+  it("keeps a saved M goto key ahead of the My Pull Requests default", () => {
+    saveKeybindingOverrides({ gotoMyReviews: "M" });
+    const map = resolveKeybindings();
+    expect(gotoViewMapFromKeybindings(map).M).toBe("myReviews");
+    expect(findConflicts(map).size).toBe(0);
+  });
+
+  it("opens My Pull Requests with M by default", () => {
+    window.localStorage.clear();
+    expect(gotoViewMapFromKeybindings(resolveKeybindings()).M).toBe("myPullRequests");
   });
 
   it("flags duplicate goto keys", () => {

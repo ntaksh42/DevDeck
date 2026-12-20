@@ -41,7 +41,8 @@ export function useCommandActions({
     activeView === "workItems" ||
     activeView === "workItemViews";
   const keys = resolveKeybindings();
-  const gotoHint = (id: keyof typeof keys) => `${keys.gotoLeader} ${keys[id]}`;
+  const gotoHint = (id: keyof typeof keys) =>
+    keys[id] ? `${keys.gotoLeader} ${keys[id]}` : undefined;
 
   return [
     {
@@ -95,6 +96,7 @@ export function useCommandActions({
       id: "nav.myPullRequests",
       keywords: ["pull request", "authored", "mine"],
       label: "Go to My Pull Requests",
+      shortcut: gotoHint("gotoMyPullRequests"),
       run: () => setView("myPullRequests"),
     },
     {

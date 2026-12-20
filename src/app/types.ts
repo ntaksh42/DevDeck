@@ -32,6 +32,7 @@ export const HOT_SYNC_FOCUS_MIN_INTERVAL_MS = 2 * 60_000;
 // registry so users can rebind them in Settings.
 export const GOTO_BINDING_VIEWS = {
   gotoMyReviews: "myReviews",
+  gotoMyPullRequests: "myPullRequests",
   gotoPullRequestSearch: "pullRequestSearch",
   gotoMyWorkItems: "myWorkItems",
   gotoWorkItemSearch: "workItems",

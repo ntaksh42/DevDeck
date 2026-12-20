@@ -31,6 +31,7 @@ export type KeybindingId =
   | "openSettings"
   | "gotoLeader"
   | "gotoMyReviews"
+  | "gotoMyPullRequests"
   | "gotoPullRequestSearch"
   | "gotoMyWorkItems"
   | "gotoWorkItemSearch"
@@ -87,6 +88,7 @@ export const KEYBINDINGS: readonly Keybinding[] = [
 
   { id: "gotoLeader", label: "Go to view (leader key, then a letter below)", group: "Go to view", defaultCombo: "G", scope: "global", reserved: true },
   { id: "gotoMyReviews", label: "My Reviews", group: "Go to view", defaultCombo: "R", scope: "goto" },
+  { id: "gotoMyPullRequests", label: "My Pull Requests", group: "Go to view", defaultCombo: "M", scope: "goto" },
   { id: "gotoPullRequestSearch", label: "Pull Request Search", group: "Go to view", defaultCombo: "Q", scope: "goto" },
   { id: "gotoMyWorkItems", label: "My Work Items", group: "Go to view", defaultCombo: "W", scope: "goto" },
   { id: "gotoWorkItemSearch", label: "Work Item Search", group: "Go to view", defaultCombo: "F", scope: "goto" },
@@ -166,6 +168,11 @@ export function resolveKeybindings(): KeybindingMap {
     const value = overrides[binding.id];
     if (value) map[binding.id] = value;
   }
+  // "M" was free before this binding existed: a saved goto key keeps it.
+  const takesM = KEYBINDINGS.some(
+    (b) => b.scope === "goto" && normalizeKey(overrides[b.id] ?? "") === "M",
+  );
+  if (takesM && !overrides.gotoMyPullRequests) map.gotoMyPullRequests = "";
   return map;
 }
 
