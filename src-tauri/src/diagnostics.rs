@@ -108,7 +108,7 @@ impl OrgLabels {
             .filter(|(_, id)| !id.is_empty())
             .map(|(i, id)| (i, id.as_str()))
             .collect();
-        pairs.sort_by(|a, b| b.1.len().cmp(&a.1.len()));
+        pairs.sort_by_key(|b| std::cmp::Reverse(b.1.len()));
 
         let mut out = text.to_string();
         for (index, id) in pairs {
