@@ -208,7 +208,7 @@ describe("App — Layout", () => {
     expect(
       await screen.findByText("Add pull request search dashboard"),
     ).toBeTruthy();
-    fireEvent.click(screen.getByRole("button", { name: "#42" }));
+    fireEvent.click(screen.getByRole("button", { name: "!42" }));
 
     expect(windowOpenSpy).toHaveBeenCalledWith(
       "https://dev.azure.com/contoso/Platform/_git/azdo-dashboard/pullrequest/42",
@@ -313,7 +313,7 @@ describe("App — Layout", () => {
       });
     });
     expect(await screen.findByText("#123 Fix save workflow")).toBeTruthy();
-    expect(screen.getByText("PR 1230 Add retry backoff")).toBeTruthy();
+    expect(screen.getByText("!1230 Add retry backoff")).toBeTruthy();
 
     fireEvent.click(screen.getByText("#123 Fix save workflow"));
 

@@ -70,12 +70,14 @@ describe("App — Work Items", () => {
 
     await screen.findByText("No pull requests assigned to you.");
     fireEvent.click(within(screen.getByRole("navigation", { name: "Primary navigation" })).getAllByRole("button", { name: "Search" })[1]);
-    // Projects load into the multi-select project filter; opening it reveals them.
-    const projectFilter = await main.findByRole("button", { name: "Filter by project" });
+    // Projects load into the Filters popover's multi-select project filter.
+    fireEvent.click(await main.findByRole("button", { name: /^Filters/ }));
+    const filtersDialog = within(await screen.findByRole("dialog", { name: "Work item search filters" }));
+    const projectFilter = await filtersDialog.findByRole("button", { name: "Filter by project" });
     await waitFor(() => expect(projectFilter.hasAttribute("disabled")).toBe(false));
     fireEvent.click(projectFilter);
-    await main.findByRole("option", { name: "Platform" });
-    fireEvent.click(projectFilter);
+    await screen.findByRole("option", { name: "Platform" });
+    fireEvent.click(filtersDialog.getByRole("button", { name: "Close filters" }));
     fireEvent.change(await main.findByPlaceholderText("Search work items…"), {
       target: { value: "save" },
     });
@@ -405,8 +407,6 @@ describe("App — Work Items", () => {
         screen.getByRole("navigation", { name: "Primary navigation" }),
       ).getAllByRole("button", { name: "Search" })[1],
     );
-    const projectFilter = await main.findByRole("button", { name: "Filter by project" });
-    await waitFor(() => expect(projectFilter.hasAttribute("disabled")).toBe(false));
     fireEvent.change(await main.findByPlaceholderText("Search work items…"), {
       target: { value: "save" },
     });
@@ -458,8 +458,6 @@ describe("App — Work Items", () => {
         screen.getByRole("navigation", { name: "Primary navigation" }),
       ).getAllByRole("button", { name: "Search" })[1],
     );
-    const projectFilter = await main.findByRole("button", { name: "Filter by project" });
-    await waitFor(() => expect(projectFilter.hasAttribute("disabled")).toBe(false));
     fireEvent.change(await main.findByPlaceholderText("Search work items…"), {
       target: { value: "save" },
     });
