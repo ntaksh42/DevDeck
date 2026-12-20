@@ -23,7 +23,6 @@ export function PrCommentsSection({
   return (
     <PrPreviewSection
       title={`Comments (${count})`}
-      collapseId="comments"
       className="px-2"
       headerAction={threads.length > 0 ? <PrCommentFilter state={state} /> : null}
       pinned={pinned}

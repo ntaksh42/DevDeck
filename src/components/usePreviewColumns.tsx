@@ -5,7 +5,6 @@ import { ResizeHandle } from "./ResizeHandle";
 
 const previewNames = {
   workItems: "Work Items",
-  pullRequests: "PR",
   inbox: "Inbox",
   pipelines: "Pipelines",
 };

@@ -172,6 +172,7 @@ test("reply inputs and Agent conversation rows keep their arrow behavior", async
   await start(page, "r");
   await openAgent(page);
   const preview = page.locator("[data-focus-pane='review']");
+  await preview.locator("[data-pr-comments-toggle]").click();
   await preview.getByRole("button", { name: "Reply", exact: true }).click();
   const reply = preview.getByPlaceholder("Reply…", { exact: true });
   await reply.fill("abc");

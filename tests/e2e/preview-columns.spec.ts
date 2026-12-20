@@ -23,23 +23,6 @@ async function expectColumns(left: Locator, right: Locator) {
   }).toBe(true);
 }
 
-test("PR keeps discussion beside details and stacks it below on resize", async ({ page }) => {
-  await openView(page, "r");
-  const panel = page.locator('[data-focus-pane="review"] [data-primary-preview="true"]');
-  const description = panel.getByRole("heading", { name: "Description", exact: true });
-  const comments = panel.getByRole("heading", { name: /^Comments/ });
-  // The unmet merge requirements lead the details column.
-  const requirements = panel.getByRole("heading", { name: /^Merge requirements/ });
-  await expectColumns(requirements, comments);
-  await expect(description).toBeVisible();
-  const button = panel.getByRole("button", { name: /^Changed files/ });
-  await button.press("Enter");
-  await expect(button).toHaveAttribute("aria-expanded", "true");
-  await page.setViewportSize(narrow);
-  await expect.poll(async () => (await comments.boundingBox())!.y - (await description.boundingBox())!.y).toBeGreaterThan(30);
-  await expect(button).toHaveAttribute("aria-expanded", "true");
-});
-
 test("Inbox preserves the reply draft when preview width changes", async ({ page }) => {
   await openView(page, "i");
   const insight = page.getByRole("heading", { name: "Insight", exact: true });

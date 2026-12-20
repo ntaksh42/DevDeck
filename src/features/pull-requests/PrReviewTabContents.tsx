@@ -1,4 +1,3 @@
-import { usePreviewColumns } from "@/components/usePreviewColumns";
 import { useCallback, useMemo } from "react";
 import { createPrMentionSearch } from "./prMentionSearch";
 import { useQuery } from "@tanstack/react-query";
@@ -19,7 +18,7 @@ import { PrThreadCard } from "./PrThreadCard";
 import { PrPreviewSection } from "./PrPreviewSection";
 import { PrMergeRequirements } from "./PrMergeRequirements";
 import { PrLinkedWorkItems } from "./PrLinkedWorkItems";
-import { PrChangedFiles } from "./PrChangedFiles";
+import { PrStatusLine } from "./PrStatusLine";
 import { PrCommentsSection } from "./PrCommentsSection";
 import { PrOverflowMenu } from "./PrOverflowMenu";
 import { VOTE_BADGE_CLASSES, voteTone } from "./voteVisual";
@@ -103,7 +102,6 @@ export function ReviewTab({
   const readOnly = settingsQuery.data?.readOnlyValidationModeEnabled ?? false;
 
   // Keep a focus target (Ctrl+P) present even on loading/error states.
-  const columns = usePreviewColumns("pullRequests");
   if (loading) {
     return (
       <div data-primary-preview="true" tabIndex={-1} className="min-h-0 flex-1 outline-none">
@@ -235,192 +233,192 @@ export function ReviewTab({
         aria-keyshortcuts="Control+P"
         tabIndex={-1}
       >
-        <div ref={columns.ref} style={columns.style} className={`min-h-full ${columns.className}`}>
-          <div className="min-w-0">
-            <PrMergeRequirements pr={pr} reviewers={review.reviewers} />
-            {/* Description (title and author/branch are shown in the header above). */}
-            <PrPreviewSection
-              title="Description"
-              collapseId="description"
-              className="px-2"
-              headerAction={
-                !editingDetails ? (
+        <div className="min-w-0">
+          <PrMergeRequirements pr={pr} reviewers={review.reviewers} />
+          {/* Description (title and author/branch are shown in the header above). */}
+          <PrPreviewSection
+            title="Description"
+            collapseId="description"
+            className="px-2"
+            headerAction={
+              !editingDetails ? (
+                <button
+                  type="button"
+                  onClick={() => startEditingDetails(review.title ?? "", review.description ?? "")}
+                  aria-label="Edit title and description"
+                  title="Edit title and description"
+                  className="rounded p-0.5 text-muted-foreground hover:bg-background hover:text-foreground focus:outline-none focus:ring-2 focus:ring-ring"
+                >
+                  <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
+                </button>
+              ) : null
+            }
+          >
+            {editingDetails ? (
+              <div className="grid gap-2 pb-2">
+                <label className="grid gap-1">
+                  <span className="text-2xs font-semibold uppercase tracking-wide text-muted-foreground">
+                    Title
+                  </span>
+                  <input
+                    autoFocus
+                    value={draftTitle}
+                    onChange={(event) => setDraftTitle(event.target.value)}
+                    onKeyDown={(event) => {
+                      // Enter / Escape that confirm or cancel an IME conversion belong to the IME.
+                      if (isImeComposing(event)) return;
+                      if (event.key === "Escape") {
+                        event.stopPropagation();
+                        setEditingDetails(false);
+                      } else if (event.key === "Enter" && (event.ctrlKey || event.metaKey)) {
+                        event.preventDefault();
+                        saveDetails();
+                      }
+                    }}
+                    className="h-8 rounded-md border border-input bg-field px-2 text-sm outline-none focus:ring-2 focus:ring-ring"
+                    aria-label="Pull request title"
+                  />
+                </label>
+                <label className="grid gap-1">
+                  <span className="text-2xs font-semibold uppercase tracking-wide text-muted-foreground">
+                    Description
+                  </span>
+                  <textarea
+                    value={draftDescription}
+                    onChange={(event) => setDraftDescription(event.target.value)}
+                    onKeyDown={(event) => {
+                      // Enter / Escape that confirm or cancel an IME conversion belong to the IME.
+                      if (isImeComposing(event)) return;
+                      if (event.key === "Escape") {
+                        event.stopPropagation();
+                        setEditingDetails(false);
+                      } else if (event.key === "Enter" && (event.ctrlKey || event.metaKey)) {
+                        event.preventDefault();
+                        saveDetails();
+                      }
+                    }}
+                    rows={4}
+                    className="resize-y rounded-md border border-input bg-field px-2 py-1 text-xs outline-none focus:ring-2 focus:ring-ring"
+                    aria-label="Pull request description"
+                  />
+                </label>
+                <div className="flex items-center gap-2">
                   <button
                     type="button"
-                    onClick={() => startEditingDetails(review.title ?? "", review.description ?? "")}
-                    aria-label="Edit title and description"
-                    title="Edit title and description"
-                    className="rounded p-0.5 text-muted-foreground hover:bg-background hover:text-foreground focus:outline-none focus:ring-2 focus:ring-ring"
+                    onClick={saveDetails}
+                    disabled={!draftTitle.trim() || detailsMutation.isPending}
+                    className="inline-flex h-7 items-center gap-1 rounded-md bg-primary px-2 text-xs font-medium text-primary-foreground hover:bg-primary/90 disabled:cursor-not-allowed disabled:opacity-60"
                   >
-                    <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
+                    <Check className="h-3.5 w-3.5" aria-hidden="true" />
+                    Save
                   </button>
-                ) : null
-              }
-            >
-              {editingDetails ? (
-                <div className="grid gap-2 pb-2">
-                  <label className="grid gap-1">
-                    <span className="text-2xs font-semibold uppercase tracking-wide text-muted-foreground">
-                      Title
-                    </span>
-                    <input
-                      autoFocus
-                      value={draftTitle}
-                      onChange={(event) => setDraftTitle(event.target.value)}
-                      onKeyDown={(event) => {
-                        // Enter / Escape that confirm or cancel an IME conversion belong to the IME.
-                        if (isImeComposing(event)) return;
-                        if (event.key === "Escape") {
-                          event.stopPropagation();
-                          setEditingDetails(false);
-                        } else if (event.key === "Enter" && (event.ctrlKey || event.metaKey)) {
-                          event.preventDefault();
-                          saveDetails();
-                        }
-                      }}
-                      className="h-8 rounded-md border border-input bg-field px-2 text-sm outline-none focus:ring-2 focus:ring-ring"
-                      aria-label="Pull request title"
-                    />
-                  </label>
-                  <label className="grid gap-1">
-                    <span className="text-2xs font-semibold uppercase tracking-wide text-muted-foreground">
-                      Description
-                    </span>
-                    <textarea
-                      value={draftDescription}
-                      onChange={(event) => setDraftDescription(event.target.value)}
-                      onKeyDown={(event) => {
-                        // Enter / Escape that confirm or cancel an IME conversion belong to the IME.
-                        if (isImeComposing(event)) return;
-                        if (event.key === "Escape") {
-                          event.stopPropagation();
-                          setEditingDetails(false);
-                        } else if (event.key === "Enter" && (event.ctrlKey || event.metaKey)) {
-                          event.preventDefault();
-                          saveDetails();
-                        }
-                      }}
-                      rows={4}
-                      className="resize-y rounded-md border border-input bg-field px-2 py-1 text-xs outline-none focus:ring-2 focus:ring-ring"
-                      aria-label="Pull request description"
-                    />
-                  </label>
-                  <div className="flex items-center gap-2">
-                    <button
-                      type="button"
-                      onClick={saveDetails}
-                      disabled={!draftTitle.trim() || detailsMutation.isPending}
-                      className="inline-flex h-7 items-center gap-1 rounded-md bg-primary px-2 text-xs font-medium text-primary-foreground hover:bg-primary/90 disabled:cursor-not-allowed disabled:opacity-60"
-                    >
-                      <Check className="h-3.5 w-3.5" aria-hidden="true" />
-                      Save
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setEditingDetails(false)}
-                      className="inline-flex h-7 items-center gap-1 rounded-md border border-border px-2 text-xs hover:bg-accent"
-                    >
-                      <X className="h-3.5 w-3.5" aria-hidden="true" />
-                      Cancel
-                    </button>
-                    <span className="text-2xs text-muted-foreground">Ctrl+Enter to save · Esc to cancel</span>
-                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setEditingDetails(false)}
+                    className="inline-flex h-7 items-center gap-1 rounded-md border border-border px-2 text-xs hover:bg-accent"
+                  >
+                    <X className="h-3.5 w-3.5" aria-hidden="true" />
+                    Cancel
+                  </button>
+                  <span className="text-2xs text-muted-foreground">Ctrl+Enter to save · Esc to cancel</span>
                 </div>
-              ) : (
-                <div className="pb-1">
-                  {review.description ? (
-                    <MarkdownView
-                      text={review.description}
-                      className="text-xs text-foreground"
-                      resolveImageSource={resolvePreviewImage}
-                      baseUrl={pr.webUrl}
-                      mentionDisplayNames={descriptionMentionNames}
-                    />
-                  ) : (
-                    <p className="text-xs italic text-muted-foreground">No description.</p>
-                  )}
-                </div>
-              )}
-            </PrPreviewSection>
-
-            <PrLinkedWorkItems pr={pr} />
-            <PrChangedFiles pr={pr} />
-          </div>
-          {columns.divider}
-          <div className="min-w-0">
-            <PrCommentsSection
-              threads={userThreads}
-              reviewers={review.reviewers}
-              prKey={`${pr.organizationId}/${pr.repositoryId}/${pr.pullRequestId}`}
-              pinned={
-              <div data-pr-comment-composer="true" className="py-1.5">
-                <CommentComposer
-                  collapsible
-                  destination={{ scope: "Comment on PR", detail: `#${pr.pullRequestId}` }}
-                  placeholder="Add a comment…"
-                  shortcut="M"
-                  busy={commentMutation.isPending}
-                  mentionSearch={mentionSearch}
-                  imageTarget={imageTarget}
-                  onSubmit={(content) =>
-                    commentMutation.mutateAsync({ ...prLocator(pr), content }).then(() => undefined)
-                  }
-                  onSubmitted={() => {
-                    focusPrimaryPreview();
-                  }}
-                />
               </div>
-              }
-              renderThread={(thread) => (
-              <PrThreadCard
-                key={thread.id}
-                thread={thread}
-                reviewNavigation
-                busy={commentMutation.isPending || statusMutation.isPending}
+            ) : (
+              <div className="pb-1">
+                {review.description ? (
+                  <MarkdownView
+                    text={review.description}
+                    className="text-xs text-foreground"
+                    resolveImageSource={resolvePreviewImage}
+                    baseUrl={pr.webUrl}
+                    mentionDisplayNames={descriptionMentionNames}
+                  />
+                ) : (
+                  <p className="text-xs italic text-muted-foreground">No description.</p>
+                )}
+              </div>
+            )}
+          </PrPreviewSection>
+
+          <PrLinkedWorkItems pr={pr} />
+          <PrStatusLine
+            key={`${pr.organizationId}/${pr.repositoryId}/${pr.pullRequestId}`}
+            pr={pr}
+            threads={userThreads}
+          >
+          <PrCommentsSection
+            threads={userThreads}
+            reviewers={review.reviewers}
+            prKey={`${pr.organizationId}/${pr.repositoryId}/${pr.pullRequestId}`}
+            pinned={
+            <div data-pr-comment-composer="true" className="py-1.5">
+              <CommentComposer
+                collapsible
+                destination={{ scope: "Comment on PR", detail: `#${pr.pullRequestId}` }}
+                placeholder="Add a comment…"
+                shortcut="M"
+                busy={commentMutation.isPending}
                 mentionSearch={mentionSearch}
                 imageTarget={imageTarget}
-                resolveImageSource={resolvePreviewImage}
-                baseUrl={pr.webUrl}
-                organizationId={pr.organizationId}
-                codeContext={{
-                  organizationId: pr.organizationId,
-                  projectId: pr.projectId,
-                  repositoryId: pr.repositoryId,
-                  pullRequestId: pr.pullRequestId,
+                onSubmit={(content) =>
+                  commentMutation.mutateAsync({ ...prLocator(pr), content }).then(() => undefined)
+                }
+                onSubmitted={() => {
+                  focusPrimaryPreview();
                 }}
-                onReply={(content) =>
-                  commentMutation.mutateAsync({
-                    ...prLocator(pr),
-                    threadId: thread.id,
-                    content,
-                  }).then(() => undefined)
-                }
-                onToggleStatus={() => {
-                  statusMutation.mutate({
-                    ...prLocator(pr),
-                    threadId: thread.id,
-                    status: thread.isResolved ? "active" : "closed",
-                  });
-                }}
-                onEditComment={(commentId, content) =>
-                  editMutation.mutateAsync({
-                    ...prLocator(pr),
-                    threadId: thread.id,
-                    commentId,
-                    content,
-                  }).then(() => undefined)
-                }
-                onDeleteComment={(commentId) =>
-                  deleteMutation.mutateAsync({
-                    ...prLocator(pr),
-                    threadId: thread.id,
-                    commentId,
-                  })
-                }
               />
-              )}
+            </div>
+            }
+            renderThread={(thread) => (
+            <PrThreadCard
+              key={thread.id}
+              thread={thread}
+              reviewNavigation
+              busy={commentMutation.isPending || statusMutation.isPending}
+              mentionSearch={mentionSearch}
+              imageTarget={imageTarget}
+              resolveImageSource={resolvePreviewImage}
+              baseUrl={pr.webUrl}
+              organizationId={pr.organizationId}
+              codeContext={{
+                organizationId: pr.organizationId,
+                projectId: pr.projectId,
+                repositoryId: pr.repositoryId,
+                pullRequestId: pr.pullRequestId,
+              }}
+              onReply={(content) =>
+                commentMutation.mutateAsync({
+                  ...prLocator(pr),
+                  threadId: thread.id,
+                  content,
+                }).then(() => undefined)
+              }
+              onToggleStatus={() => {
+                statusMutation.mutate({
+                  ...prLocator(pr),
+                  threadId: thread.id,
+                  status: thread.isResolved ? "active" : "closed",
+                });
+              }}
+              onEditComment={(commentId, content) =>
+                editMutation.mutateAsync({
+                  ...prLocator(pr),
+                  threadId: thread.id,
+                  commentId,
+                  content,
+                }).then(() => undefined)
+              }
+              onDeleteComment={(commentId) =>
+                deleteMutation.mutateAsync({
+                  ...prLocator(pr),
+                  threadId: thread.id,
+                  commentId,
+                })
+              }
             />
-          </div>
+            )}
+          />
+          </PrStatusLine>
         </div>
       </div>
 

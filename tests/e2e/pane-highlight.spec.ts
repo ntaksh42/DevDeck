@@ -5,7 +5,7 @@ test("pane highlight follows comment input and Agent focus but skips grid panes"
   await page.goto("/");
   const grid = page.getByRole("grid", { name: "My review pull requests" });
   await expect(grid).toBeVisible();
-  await expect(page.getByRole("button", { name: "Add a comment…", exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: /comments/ })).toBeVisible();
   const highlighted = () => page.locator("[data-focus-pane]").evaluateAll((panes) =>
     panes.filter((pane) => getComputedStyle(pane, "::after").boxShadow !== "none")
       .map((pane) => pane.getAttribute("data-focus-pane")),
