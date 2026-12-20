@@ -98,7 +98,7 @@
 
 <h3 id="13-ui">1.3 UI</h3>
 <ul>
-  <li>判定は <code>nextAction.ts</code> の純関数として実装済み。既存のバッジ (Ready to merge / Conflicts / Returned) は変えない。</li>
+  <li>判定は <code>nextAction.ts</code> の純関数として実装済み。既存のバッジ (Conflicts / Returned) は変えない。</li>
   <li>My Pull Requests では <kbd>N</kbd> / <kbd>Shift+N</kbd> で、一覧内の次/前の「自分の対応が要る行」 (<code>needsMe</code>・<code>conflict</code>・<code>ciFailed</code>・<code>readyToMerge</code>) へ選択を移す (端で折り返す。該当なしなら動かない)。入力欄にフォーカスがある間は無効。ヘルプ (<kbd>?</kbd>) に載せる。</li>
   <li>My Reviews への <kbd>N</kbd> 配線は未実装 (グリッドが 500 行上限に近いため、キー処理を分割してから行う)。</li>
 </ul>

@@ -6,9 +6,7 @@ test("PR result envelopes work in browser demo mode", async ({ page }) => {
   await navigation.getByRole("button", { name: /^My Pull Requests\b/ }).click();
   const grid = page.getByRole("grid", { name: "My pull requests" });
   await expect(grid.getByText("Add request tracing to the gateway")).toBeVisible();
-  // Once as the group heading, once as the row's own label.
-  await expect(grid.locator('[data-created-group="merge"]')).toBeVisible();
-  await expect(grid.getByRole("row").getByText("Ready to merge", { exact: true })).toBeVisible();
+  await expect(grid.getByRole("button", { name: /^Ready to merge/ })).toBeVisible();
   await grid.getByRole("row").first().focus();
   await page.keyboard.press("ArrowDown");
 
