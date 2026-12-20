@@ -15,11 +15,17 @@ test("posts a thread from rendered Markdown and returns focus after keyboard can
   const rendered = review.getByLabel("Rendered Markdown diff");
   const paragraph = rendered.locator('[data-markdown-side="right"] p').filter({ hasText: "Payments are retried three times." });
   await expect(paragraph).toBeVisible();
-  await paragraph.evaluate((node) => {
-    window.getSelection()?.selectAllChildren(node);
-    node.dispatchEvent(new MouseEvent("mouseup", { bubbles: true }));
-  });
-  await rendered.getByRole("button", { name: "Comment on selected Markdown" }).click();
+  const commentOnSelection = rendered.getByRole("button", { name: "Comment on selected Markdown" });
+  // The paragraph is drawn again shortly after the view opens, which drops a
+  // selection made before that.
+  await expect(async () => {
+    await paragraph.evaluate((node) => {
+      window.getSelection()?.selectAllChildren(node);
+      node.dispatchEvent(new MouseEvent("mouseup", { bubbles: true }));
+    });
+    await expect(commentOnSelection).toBeVisible({ timeout: 1_000 });
+  }).toPass();
+  await commentOnSelection.click();
   const editor = rendered.getByPlaceholder("Write a comment…");
   await expect(editor).toBeFocused();
   await expect(rendered.getByText("New comment on line 3")).toBeVisible();

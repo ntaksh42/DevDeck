@@ -23,7 +23,7 @@ for (const view of [
     await page.keyboard.press("Control+k");
     const palette = page.getByRole("dialog", { name: "Command palette" });
     await palette.getByPlaceholder("Type a command or search…").fill(`${view.prefix}${view.query}`);
-    const target = palette.getByRole("button", { name: new RegExp(`^${view.prefix === "pr:" ? "PR " : "#"}${view.query} ${view.title}`) });
+    const target = palette.getByRole("option", { name: new RegExp(`^${view.prefix === "pr:" ? "PR " : "#"}${view.query} ${view.title}`) });
     await expect(target).toBeVisible();
     await target.click();
     await expect(palette).toBeHidden();
