@@ -114,7 +114,7 @@
     </ul>
   </li>
   <li>同期後の指紋かコミットが保存済みのものと異なる行に「Updated」バッジを出す。一度も開いていない項目は対象外。「Returned」バッジが出ている行では重ねて出さない。開いた時点で既読になる。</li>
-  <li>push があった PR のプレビューには「Changed since your last view」として、前回見たコミットから変わったファイルを出す (<code>commitSeenBefore</code>)。既読になった後も、アプリを閉じるまでは次の push まで表示を残す。</li>
+  <li>push があった PR のプレビューには「N changed since your last view」として、前回見たコミットから変わったファイル数を出す (<code>commitSeenBefore</code>)。既読になった後も、アプリを閉じるまでは次の push まで表示を残す。</li>
   <li>保存は localStorage (<code>azdodeck:lastSeen:v1</code>)。上限 2000 件で古い順に捨てる。サーバ側の既読情報は使わない (Azure DevOps に公開 API が無いため)。</li>
 </ul>
 

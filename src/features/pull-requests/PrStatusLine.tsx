@@ -29,8 +29,6 @@ export function PrStatusLine({
   children: ReactNode;
 }) {
   const [open, setOpen] = useState(false);
-  // Stays mounted once opened, so closing keeps an unsent comment.
-  const [opened, setOpened] = useState(false);
   // Warm the review UI while the PR preview is idle. No file contents are fetched.
   useEffect(() => {
     if (typeof requestIdleCallback === "undefined") return;
@@ -78,7 +76,7 @@ export function PrStatusLine({
         {since.length > 0 ? (
           <span className="font-medium text-info">{`${since.length} changed since your last view`}</span>
         ) : null}
-        {files.length > 0 ? (
+        {files.length > 0 || since.length > 0 ? (
           <button
             type="button"
             onClick={() => openPrDiffReview(pr, since[0]?.path)}
@@ -92,14 +90,11 @@ export function PrStatusLine({
           type="button"
           aria-expanded={open}
           data-pr-comments-toggle="true"
-          onClick={() => {
-            setOpen((value) => !value);
-            setOpened(true);
-          }}
+          onClick={() => setOpen((value) => !value)}
           onKeyDown={(event) => {
             if (event.key === "Enter" || event.key === " ") event.stopPropagation();
           }}
-          title="Show or hide the comments (M)"
+          title="Show or hide the comments (M opens them)"
           className={`${BUTTON} ml-auto`}
         >
           {threads.length === 0 ? "No comments" : `${unresolved} unresolved / ${threads.length} comments`}
@@ -111,7 +106,8 @@ export function PrStatusLine({
           Could not compare with your last view: {commandErrorMessage(sinceQuery.error)}
         </p>
       ) : null}
-      {opened ? <div hidden={!open}>{children}</div> : null}
+      {/* Mounted while closed: code snippets are loaded before the first open, and an unsent comment survives closing. */}
+      <div hidden={!open}>{children}</div>
     </>
   );
 }
