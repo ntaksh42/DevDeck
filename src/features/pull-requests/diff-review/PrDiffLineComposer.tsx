@@ -102,6 +102,7 @@ export function PrDiffLineComposer({
   onPost,
   onAddToReview,
   onClose,
+  onSubmitted,
 }: {
   pr: ReviewPullRequestSummary;
   filePath: string;
@@ -114,6 +115,8 @@ export function PrDiffLineComposer({
   /** Keeps the comment until the review is sent (Ctrl+Shift+Enter). */
   onAddToReview: (comment: WrittenComment) => Promise<void>;
   onClose: () => void;
+  /** The comment was sent; another box may have been opened while it was on its way. */
+  onSubmitted: () => void;
 }) {
   const [append, setAppend] = useState({ seq: 0, text: "" });
 
@@ -169,7 +172,7 @@ export function PrDiffLineComposer({
         onAltSubmit={(content) => onAddToReview(payload(content))}
         altSubmitLabel="Add to review"
         altSubmitHint="Ctrl+Shift+Enter to add to review"
-        onSubmitted={onClose}
+        onSubmitted={onSubmitted}
       />
     </div>
   );

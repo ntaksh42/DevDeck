@@ -209,6 +209,8 @@ test('folds every comment to one line with Z, and R still opens the reply box', 
   await expect(review.getByText(/Pending · only you see it/)).toBeVisible();
   await expect(review.getByRole('button', { name: 'Reply', exact: true })).toBeVisible();
 
+  // The box hands focus back a moment after it closes; a key before that is lost.
+  await expect(review).toBeFocused();
   await page.keyboard.press('z');
   await expect(review.getByRole('button', { name: 'Reply', exact: true })).toBeHidden();
   await expect(review.getByText('This runs four times, not three. Is that intended?')).toBeVisible();
