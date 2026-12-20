@@ -21,6 +21,7 @@ import { useSnoozedCount } from '@/lib/useSnoozedCount';
 import { useGridVirtualizer } from '@/lib/useGridVirtualizer';
 import * as created from './myPullRequestsTypes';
 import { toReviewSummary } from './toReviewSummary';
+const EMPTY_PRS: ReviewPullRequestSummary[] = [];
 import {
   activeColumnFilterCount,
   applyColumnFilters,
@@ -189,8 +190,8 @@ export function useMyReviewsGrid({
 
   // ── Derived data ───────────────────────────────────────────────────────────
   const allPrs = useMemo(() => authored
-    ? (mine.data ? selectAuthoredRows(mine.data) : [])
-    : inbox.data ?? [], [authored, mine.data, inbox.data]);
+    ? (mine.data ? selectAuthoredRows(mine.data) : EMPTY_PRS)
+    : inbox.data ?? EMPTY_PRS, [authored, mine.data, inbox.data]);
 
   const filterSuggestionPool = useMemo(() => {
     const values = new Set<string>();
