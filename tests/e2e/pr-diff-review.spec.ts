@@ -111,7 +111,7 @@ test('jumps and filters in the file review by keyboard', async ({ page }) => {
 
   // The whole file and the split view are the defaults; F folds unchanged lines.
   const viewMenu = async (checked: 'true' | 'false') => {
-    const btn = review.getByRole('button', { name: /^View/ });
+    const btn = review.getByRole('button', { name: /^View\b/ });
     await btn.click(); await expect(review.getByRole('menuitemcheckbox', { name: /Full file/ })).toHaveAttribute('aria-checked', checked); await page.keyboard.press('Escape'); await expect(btn).toBeFocused();
   };
   await viewMenu('true'); await page.keyboard.press('f'); await viewMenu('false'); await page.keyboard.press('f'); await viewMenu('true');

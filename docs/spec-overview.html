@@ -618,7 +618,7 @@ crates/azdo-client/                            — Tauri 非依存の独立 ADO 
   <li>フォルダ行のチェックボックス (または行にフォーカスして <kbd>V</kbd>) で、配下 (サブフォルダ含む。絞り込み中は一覧に出ているファイル) をまとめて Viewed にする / 外す。</li>
   <li>一部だけ Viewed のときは中間表示。</li>
   <li>lock ファイルや <code>*.Designer.cs</code> などの生成物は、一覧の末尾の「Generated files」に畳んでまとめる (<code>fileTree.ts</code> の <code>isGenerated</code>)。</li>
-  <li>ファイル一覧の上にパス文字列の絞り込み欄、変更種別 (Added / Modified / Deleted / Renamed) の切替、「With comments」(コメントフィルタで表示されるスレッドがあるファイルだけ) を置く。</li>
+  <li>ファイル一覧の上にパス文字列の絞り込み欄を置く。<code>Filters</code> に変更種別 (Added / Modified / Deleted / Renamed) の切替、「With comments」(コメントフィルタで表示されるスレッドがあるファイルだけ) を置く。</li>
 </ul>
 <h5 id="比較範囲">比較範囲</h5>
 <ul>
@@ -666,7 +666,8 @@ crates/azdo-client/                            — Tauri 非依存の独立 ADO 
   <li>表示設定 (一覧の幅・表示、Split、Full file、Wrap、空白無視、コメントフィルタ) は   localStorage <code>prDiffReviewPrefs</code> に保存して次回も引き継ぐ。</li>
   <li>上端は、PR 名・表示設定・Viewed の進み・投票・Submit review を 1 段にまとめ、入りきらない幅では折り返す。</li>
   <li>下端のキー案内は 1 行で、よく使う順に収まる分だけ出す。右端に「All keys」(<kbd>?</kbd>、ヘルプの「PR file review」を開く) と未解決コメント数を常に出す。</li>
-  <li>差分の末尾には「Mark viewed and open &lt;次の未 Viewed ファイル&gt;」(<kbd>Shift+V</kbd> と同じ) と残りのファイル数を出す (All files 表示では出さない)。</li>
+  <li>ファイル一覧の <code>Filters</code> で確認状態 (All / Unviewed / Viewed)、変更種別、コメント有無を組み合わせる。<kbd>Esc</kbd> で閉じる。</li>
+  <li>ファイルヘッダーの「Viewed &amp; next」(<kbd>Shift+V</kbd>) で確認済みにして絞り込み内の次の未確認ファイルへ進む。最後は「Mark viewed」となる。All files 表示ではボタンを出さない。</li>
 </ul>
 <h5 id="差分の計算">差分の計算</h5>
 <ul>

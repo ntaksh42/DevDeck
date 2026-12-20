@@ -137,9 +137,12 @@ export function selectFiles(
   threads: PrThread[],
   selectedPath: string | null,
   filter: FileFilter,
+  isViewed: (file: PrChangedFile) => boolean,
 ) {
   const allFiles = changes?.files ?? [];
-  const tree = buildFileTree(filterFiles(allFiles, filter, threads));
+  const matches = filterFiles(allFiles, filter, threads);
+  const tree = buildFileTree(filter.status === "All" ? matches :
+    matches.filter((file) => isViewed(file) === (filter.status === "Viewed")));
   const files = orderedFiles(tree);
   const index = files.findIndex((file) => file.path === selectedPath);
   return {

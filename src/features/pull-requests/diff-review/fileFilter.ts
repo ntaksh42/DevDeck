@@ -21,6 +21,7 @@ export const CHANGE_KINDS = [
 export type FileFilter = {
   /** Text the path must contain (case ignored). */
   query: string;
+  status: "All" | "Unviewed" | "Viewed";
   /** Change letters to keep; empty keeps every kind. */
   kinds: ReadonlySet<string>;
   /** Keep only files that have a thread the comment filter shows. */
@@ -28,7 +29,7 @@ export type FileFilter = {
   comments: CommentFilter;
 };
 
-export const EMPTY_FILE_FILTER: FileFilter = { query: "", kinds: new Set(), withComments: false, comments: "all" };
+export const EMPTY_FILE_FILTER: FileFilter = { query: "", status: "All", kinds: new Set(), withComments: false, comments: "all" };
 
 /** Whether the comment filter shows this thread. System-only threads are never shown. */
 export function isThreadShown(thread: PrThread, filter: CommentFilter): boolean {
@@ -40,7 +41,7 @@ export function isThreadShown(thread: PrThread, filter: CommentFilter): boolean 
 }
 
 export function isFileFilterActive(filter: FileFilter): boolean {
-  return filter.query.trim() !== "" || filter.kinds.size > 0 || filter.withComments;
+  return filter.status !== "All" || filter.query.trim() !== "" || filter.kinds.size > 0 || filter.withComments;
 }
 
 export function filterFiles(files: PrChangedFile[], filter: FileFilter, threads: PrThread[]): PrChangedFile[] {
