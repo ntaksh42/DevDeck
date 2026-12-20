@@ -7,8 +7,8 @@ import { markRanges, type Token } from "./syntax";
 
 const CHANGED: Record<DiffLine["kind"], string> = {
   context: "",
-  add: "diff-changed rounded-sm bg-success/25",
-  del: "diff-changed rounded-sm bg-destructive/25",
+  add: "diff-changed rounded-sm bg-success/[0.18] [box-decoration-break:clone]",
+  del: "diff-changed rounded-sm bg-destructive/[0.18] [box-decoration-break:clone]",
 };
 
 /** The leading whitespace of a line and its width in columns (tab = 4). */

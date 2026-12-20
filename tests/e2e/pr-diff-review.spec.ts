@@ -110,11 +110,11 @@ test('jumps and filters in the file review by keyboard', async ({ page }) => {
   await expect(review).toBeFocused();
 
   // The whole file and the split view are the defaults; F folds unchanged lines.
-  await expect(review.getByRole('checkbox', { name: 'Full file' })).toBeChecked();
-  await page.keyboard.press('f');
-  await expect(review.getByRole('checkbox', { name: 'Full file' })).not.toBeChecked();
-  await page.keyboard.press('f');
-  await expect(review.getByRole('checkbox', { name: 'Full file' })).toBeChecked();
+  const viewMenu = async (checked: 'true' | 'false') => {
+    const btn = review.getByRole('button', { name: /^View/ });
+    await btn.click(); await expect(review.getByRole('menuitemcheckbox', { name: /Full file/ })).toHaveAttribute('aria-checked', checked); await page.keyboard.press('Escape'); await expect(btn).toBeFocused();
+  };
+  await viewMenu('true'); await page.keyboard.press('f'); await viewMenu('false'); await page.keyboard.press('f'); await viewMenu('true');
   await expect(review.getByRole('button', { name: /unchanged lines/ })).toHaveCount(0);
 
   // S switches between unified and split; the old and new copies of a line sit side by side.

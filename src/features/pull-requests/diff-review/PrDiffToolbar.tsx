@@ -4,6 +4,7 @@ import type { PrChangedFile } from "@/lib/azdoCommands";
 import { openExternalUrl } from "@/lib/openExternal";
 import { ToggleButton } from "./PrDiffChrome";
 import { CommentFilterSelect } from "./PrDiffFilterBar";
+import { PrDiffViewMenu } from "./PrDiffViewMenu";
 import { changeLetter } from "./fileTree";
 import type { ReviewPrefs } from "./reviewPrefs";
 
@@ -52,7 +53,7 @@ export function PrDiffToolbar({
 }) {
   const percent = fileCount ? Math.round((viewedCount / fileCount) * 100) : 0;
   return (
-    <div className="flex min-h-10 shrink-0 flex-wrap items-center gap-x-3 gap-y-1 border-b border-border bg-muted/50 px-3 py-1 text-sm">
+    <div className="flex min-h-10 shrink-0 flex-wrap items-center gap-x-2.5 gap-y-1 border-b border-border bg-muted/50 px-3 py-1 text-sm">
       {rangeSlot}
       {since.available ? (
         <ToggleButton pressed={since.pressed} onClick={since.toggle}>
@@ -78,50 +79,26 @@ export function PrDiffToolbar({
           </button>
         ))}
       </div>
-      <Check checked={prefs.allFiles} onChange={(v) => setPref("allFiles", v)} title="Every changed file one under another (A)">
-        All files <kbd className={kbd}>A</kbd>
-      </Check>
       <CommentFilterSelect value={prefs.comments} onChange={(comments) => setPref("comments", comments)} />
-      <Check checked={prefs.fullFile && !prefs.allFiles} disabled={prefs.allFiles} onChange={(v) => setPref("fullFile", v)} title="Show every line of the file, not only the changes (F)">
-        Full file <kbd className={kbd}>F</kbd>
-      </Check>
-      <Check
-        checked={prefs.wrapLines || prefs.split}
-        disabled={prefs.split}
-        onChange={(v) => setPref("wrapLines", v)}
-        title={prefs.split ? "Split view always wraps long lines" : "Wrap long lines instead of scrolling sideways"}
-      >
-        Wrap lines
-      </Check>
-      <label className="flex shrink-0 items-center gap-1.5 whitespace-nowrap" title="Which whitespace changes to leave out (W switches)">
-        Whitespace
-        <select
-          value={String(prefs.ignoreWhitespace)}
-          onChange={(event) => setPref("ignoreWhitespace", event.target.value === "all" ? "all" : event.target.value === "true")}
-          className="h-7 rounded-md border border-input bg-field px-1.5 text-xs"
-        >
-          <option value="false">Show all</option>
-          <option value="true">Ignore at line ends</option>
-          <option value="all">Ignore everywhere</option>
-        </select>
-        <kbd className={kbd}>W</kbd>
-      </label>
+      <PrDiffViewMenu prefs={prefs} setPref={setPref} />
       {toolsSlot}
       <span className="flex-1" />
       {actionError ? <span className="min-w-0 truncate text-xs text-destructive">{actionError}</span> : null}
-      <span className="shrink-0 whitespace-nowrap text-muted-foreground" title={`${percent}% of files viewed`}>
-        Viewed <strong className="font-semibold tabular-nums text-foreground">{viewedCount} / {fileCount}</strong>
-      </span>
-      <span
-        role="progressbar"
-        aria-label="Files viewed"
-        aria-valuenow={viewedCount}
-        aria-valuemin={0}
-        aria-valuemax={fileCount}
-        className="h-1.5 w-24 shrink-0 overflow-hidden rounded-full bg-border"
-      >
-        <span className="block h-full bg-success transition-[width]" style={{ width: `${percent}%` }} />
-      </span>
+      <div className="flex shrink-0 items-center gap-2 whitespace-nowrap">
+        <span className="text-muted-foreground" title={`${percent}% of files viewed`}>
+          Viewed <strong className="font-semibold tabular-nums text-foreground">{viewedCount} / {fileCount}</strong>
+        </span>
+        <span
+          role="progressbar"
+          aria-label="Files viewed"
+          aria-valuenow={viewedCount}
+          aria-valuemin={0}
+          aria-valuemax={fileCount}
+          className="h-1.5 w-20 shrink-0 overflow-hidden rounded-full bg-input/40"
+        >
+          <span className="block h-full bg-success transition-[width]" style={{ width: `${percent}%` }} />
+        </span>
+      </div>
     </div>
   );
 }
@@ -200,11 +177,20 @@ export function PrDiffFileHeader({
         </span>
       ) : null}
       {changePosition ? (
-        <span className="flex min-w-0 max-w-[24ch] items-center gap-1 overflow-hidden font-mono text-xs">
-          <span className="truncate font-semibold" title={changePosition.declaration ?? undefined}>
-            {changePosition.declaration?.match(/([\w$]+)\s*\(/)?.[1] ?? changePosition.declaration}
+        <span className="flex min-w-0 max-w-[38ch] items-center gap-1.5 overflow-hidden font-mono text-xs">
+          {changePosition.declaration ? (
+            <span className="truncate font-semibold text-foreground" title={changePosition.declaration}>
+              {changePosition.declaration.match(/([\w$]+)\s*\(/)?.[1] ?? changePosition.declaration}
+            </span>
+          ) : null}
+          <span
+            data-change-label={`${changePosition.current} / ${changePosition.total}${changePosition.lineNumber ? ` · L${changePosition.lineNumber}` : ""}`}
+            title={`Change ${changePosition.current} of ${changePosition.total}${changePosition.lineNumber ? ` at line ${changePosition.lineNumber}` : ""}`}
+            className="shrink-0 rounded border border-primary/25 bg-primary/10 px-1.5 py-px font-mono text-2xs font-semibold tabular-nums text-link"
+          >
+            {changePosition.current} / {changePosition.total}
+            {changePosition.lineNumber ? ` · L${changePosition.lineNumber}` : ""}
           </span>
-          {changePosition.lineNumber && <span className="text-muted-foreground">L{changePosition.lineNumber}</span>}
         </span>
       ) : null}
       <span className="flex-1" />

@@ -1,0 +1,74 @@
+import { fireEvent, render, screen } from "@testing-library/react";
+import { describe, expect, it, vi } from "vitest";
+import { activeViewOptionCount, PrDiffViewMenu } from "./PrDiffViewMenu";
+import type { ReviewPrefs } from "./reviewPrefs";
+
+const DEFAULT_PREFS: ReviewPrefs = {
+  fileListWidth: 288,
+  fileListHidden: false,
+  fullFile: true,
+  ignoreWhitespace: false,
+  wrapLines: true,
+  split: true,
+  splitRatio: 0.5,
+  comments: "all",
+  allFiles: false,
+  renderedMarkdown: false,
+};
+
+describe("PrDiffViewMenu", () => {
+  it("counts only settings that differ from defaults", () => {
+    expect(activeViewOptionCount(DEFAULT_PREFS)).toBe(0);
+    expect(activeViewOptionCount({ ...DEFAULT_PREFS, fullFile: false, ignoreWhitespace: "all" })).toBe(2);
+    expect(activeViewOptionCount({ ...DEFAULT_PREFS, allFiles: true, fullFile: false })).toBe(1);
+    expect(activeViewOptionCount({ ...DEFAULT_PREFS, split: false, wrapLines: false })).toBe(1);
+  });
+
+  it("opens focused on the first item, contains arrow keys, and restores focus on Escape", () => {
+    const setPref = vi.fn();
+    const parentKeyDown = vi.fn();
+    render(
+      <div onKeyDown={parentKeyDown}>
+        <PrDiffViewMenu prefs={{ ...DEFAULT_PREFS, split: false }} setPref={setPref} />
+      </div>,
+    );
+
+    const trigger = screen.getByRole("button", { name: /^View/ });
+    fireEvent.click(trigger);
+
+    const menu = screen.getByRole("menu", { name: "View options" });
+    const allFiles = screen.getByRole("menuitemcheckbox", { name: /All files/ });
+    const fullFile = screen.getByRole("menuitemcheckbox", { name: /Full file/ });
+    const ignoreAll = screen.getByRole("menuitemradio", { name: "Ignore everywhere" });
+
+    expect(document.activeElement).toBe(allFiles);
+
+    fireEvent.keyDown(menu, { key: "ArrowDown" });
+    expect(document.activeElement).toBe(fullFile);
+    expect(parentKeyDown).not.toHaveBeenCalled();
+
+    fireEvent.keyDown(menu, { key: "End" });
+    expect(document.activeElement).toBe(ignoreAll);
+
+    fireEvent.keyDown(menu, { key: "Home" });
+    expect(document.activeElement).toBe(allFiles);
+
+    fireEvent.click(fullFile);
+    expect(setPref).toHaveBeenCalledWith("fullFile", false);
+
+    fireEvent.click(ignoreAll);
+    expect(setPref).toHaveBeenCalledWith("ignoreWhitespace", "all");
+
+    fireEvent.keyDown(menu, { key: "Escape" });
+    expect(screen.queryByRole("menu", { name: "View options" })).toBeNull();
+    expect(document.activeElement).toBe(trigger);
+    expect(parentKeyDown).not.toHaveBeenCalled();
+  });
+
+  it("disables Full file in All files mode and Wrap lines in Split mode", () => {
+    render(<PrDiffViewMenu prefs={{ ...DEFAULT_PREFS, allFiles: true, split: true }} setPref={vi.fn()} />);
+    fireEvent.click(screen.getByRole("button", { name: /^View/ }));
+    expect(screen.getByRole("menuitemcheckbox", { name: /Full file/ })).toHaveProperty("disabled", true);
+    expect(screen.getByRole("menuitemcheckbox", { name: /Wrap lines/ })).toHaveProperty("disabled", true);
+  });
+});

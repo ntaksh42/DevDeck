@@ -25,7 +25,7 @@ test('centers the target change vertically when jumping with N and P', async ({ 
   await page.keyboard.press('p');
   await expect(badge).toHaveAttribute('data-change-label', /^1 \/ 2/);
   const metricsOnP = await pane.evaluate((el) => {
-    const activeRow = el.querySelector<HTMLElement>('[data-change-label]')?.closest<HTMLElement>('[data-diff-line]');
+    const activeRow = el.querySelector<HTMLElement>('[data-diff-cursor="true"]');
     if (!activeRow) return { diff: Infinity, scrollTop: el.scrollTop };
     const paneRect = el.getBoundingClientRect();
     const rowRect = activeRow.getBoundingClientRect();
