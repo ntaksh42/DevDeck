@@ -7,6 +7,7 @@ import {
   type ReviewPullRequestSummary,
   type SubmitPullRequestVoteInput,
 } from "@/lib/azdoCommands";
+import { requestHelp } from "@/lib/helpEvents";
 import { openExternalUrl } from "@/lib/openExternal";
 
 export const VOTES: { vote: SubmitPullRequestVoteInput["vote"]; label: string }[] = [
@@ -55,26 +56,25 @@ export function PrDiffVoteSelect({
 }) {
   const myVote = review?.reviewers.find((reviewer) => reviewer.isMe)?.vote ?? pr.myVote ?? 0;
   return (
-    <label className="flex shrink-0 items-center gap-1.5 text-xs text-muted-foreground">
-      Your vote
-      <select
-        value={String(myVote)}
-        disabled={voteMutation.isPending}
-        onChange={(event) =>
-          voteMutation.mutate({
-            ...prLocator(pr),
-            vote: Number(event.target.value) as SubmitPullRequestVoteInput["vote"],
-          })
-        }
-        className="h-7 rounded-md border border-input bg-field px-1.5 text-sm text-foreground"
-      >
-        {VOTES.map((option) => (
-          <option key={option.vote} value={option.vote}>
-            {option.label}
-          </option>
-        ))}
-      </select>
-    </label>
+    <select
+      aria-label="Your vote"
+      title="Your vote"
+      value={String(myVote)}
+      disabled={voteMutation.isPending}
+      onChange={(event) =>
+        voteMutation.mutate({
+          ...prLocator(pr),
+          vote: Number(event.target.value) as SubmitPullRequestVoteInput["vote"],
+        })
+      }
+      className="h-7 w-32 shrink-0 rounded-md border border-input bg-field px-1.5 text-sm text-foreground"
+    >
+      {VOTES.map((option) => (
+        <option key={option.vote} value={option.vote}>
+          {option.label}
+        </option>
+      ))}
+    </select>
   );
 }
 
@@ -101,29 +101,32 @@ export function UnavailableNotice({ reason, url }: { reason: string; url: string
   );
 }
 
-const SHORTCUTS: { keys: string[]; label: string; wide?: boolean }[] = [
+/** Most used first: the bar shows as many as fit. */
+const SHORTCUTS: { keys: string[]; label: string }[] = [
   { keys: ["J", "K"], label: "File" },
-  { keys: ["F12"], label: "Definition", wide: true },
-  { keys: ["Shift+F12"], label: "Callers", wide: true },
-  { keys: ["Ctrl+P"], label: "Go to file" },
-  { keys: ["Ctrl+Shift+F"], label: "Search PR", wide: true },
-  { keys: ["/"], label: "Filter" },
   { keys: ["N", "P"], label: "Change" },
-  { keys: ["Shift+N", "Shift+P"], label: "Comment" },
-  { keys: ["R"], label: "Reply", wide: true },
-  { keys: ["↑", "↓"], label: "Line", wide: true },
-  { keys: ["]"], label: "Next unviewed", wide: true },
   { keys: ["V", "Shift+V"], label: "Viewed" },
   { keys: ["C"], label: "New comment" },
-  { keys: ["L"], label: "Copy link", wide: true },
-  { keys: ["E"], label: "Expand +20", wide: true },
+  { keys: ["Shift+N", "Shift+P"], label: "Comment" },
+  { keys: ["R"], label: "Reply" },
+  { keys: ["Z"], label: "Fold comments" },
+  { keys: ["Ctrl+P"], label: "Go to file" },
+  { keys: ["/"], label: "Filter" },
   { keys: ["S"], label: "Split" },
   { keys: ["F"], label: "Full file" },
-  { keys: ["\\"], label: "File list", wide: true },
-  { keys: ["W"], label: "Whitespace", wide: true },
-  { keys: ["O"], label: "Open in web", wide: true },
+  { keys: ["]"], label: "Next unviewed" },
+  { keys: ["Ctrl+Shift+F"], label: "Search PR" },
+  { keys: ["F12"], label: "Definition" },
+  { keys: ["Shift+F12"], label: "Callers" },
+  { keys: ["L"], label: "Copy link" },
+  { keys: ["E"], label: "Expand +20" },
+  { keys: ["W"], label: "Whitespace" },
+  { keys: ["\\"], label: "File list" },
+  { keys: ["O"], label: "Open in web" },
+  { keys: ["↑", "↓"], label: "Line" },
 ];
 
+/** The one row above the files; it wraps when the window is too narrow for everything. */
 export function PrDiffHeader({
   pr,
   review,
@@ -131,6 +134,7 @@ export function PrDiffHeader({
   pendingCount = 0,
   onSubmitReview,
   onClose,
+  children,
 }: {
   pr: ReviewPullRequestSummary;
   review: PullRequestReview | undefined;
@@ -139,9 +143,11 @@ export function PrDiffHeader({
   pendingCount?: number;
   onSubmitReview?: () => void;
   onClose: () => void;
+  /** The view settings and progress (PrDiffToolbar). */
+  children?: ReactNode;
 }) {
   return (
-    <header className="flex h-11 shrink-0 items-center gap-2 border-b border-border bg-card px-3 text-sm">
+    <header className="flex min-h-11 shrink-0 flex-wrap items-center gap-x-2 gap-y-1 border-b border-border bg-card px-3 py-1 text-sm">
       <button
         type="button"
         onClick={onClose}
@@ -152,7 +158,8 @@ export function PrDiffHeader({
         Back
       </button>
       <span className="font-mono text-link">#{pr.pullRequestId}</span>
-      <h1 className="min-w-0 flex-1 truncate font-semibold">{pr.title}</h1>
+      <h1 className="min-w-0 flex-1 basis-24 truncate font-semibold" title={pr.title}>{pr.title}</h1>
+      {children}
       <PrDiffVoteSelect pr={pr} review={review} voteMutation={voteMutation} />
       {onSubmitReview ? (
         <button
@@ -168,21 +175,30 @@ export function PrDiffHeader({
   );
 }
 
-/** One line of key hints; the less used ones show only on wide windows (all are in the app's Help). */
+/** One line of key hints, as many as fit whole (all are in the app's Help), and the open comment count. */
 export function PrDiffShortcutBar({ unresolved }: { unresolved: number }) {
   return (
-    <footer className="flex h-8 shrink-0 items-center gap-x-3.5 overflow-hidden whitespace-nowrap border-t border-border bg-card px-3 text-xs text-muted-foreground">
-      {SHORTCUTS.map((shortcut) => (
-        <span key={shortcut.label} className={shortcut.wide ? "hidden 2xl:inline" : undefined}>
-          {shortcut.keys.map((key) => (
-            <Fragment key={key}>
-              <Kbd>{key}</Kbd>{" "}
-            </Fragment>
-          ))}
-          {shortcut.label}
-        </span>
-      ))}
-      <span className="flex-1" />
+    <footer className="flex h-8 shrink-0 items-center gap-x-3.5 whitespace-nowrap border-t border-border bg-card px-3 text-xs text-muted-foreground">
+      {/* One row high: hints that do not fit wrap out of sight instead of being cut. */}
+      <div className="flex h-5 min-w-0 flex-1 flex-wrap items-center gap-x-3.5 overflow-hidden leading-5">
+        {SHORTCUTS.map((shortcut) => (
+          <span key={shortcut.label} className="h-5">
+            {shortcut.keys.map((key) => (
+              <Fragment key={key}>
+                <Kbd>{key}</Kbd>{" "}
+              </Fragment>
+            ))}
+            {shortcut.label}
+          </span>
+        ))}
+      </div>
+      <button
+        type="button"
+        onClick={() => requestHelp("file-review")}
+        className="shrink-0 rounded px-1 hover:bg-accent hover:text-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring"
+      >
+        <Kbd>?</Kbd> All keys
+      </button>
       <span className="shrink-0">
         {unresolved} active {unresolved === 1 ? "comment" : "comments"}
       </span>

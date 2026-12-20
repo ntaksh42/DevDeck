@@ -31,7 +31,7 @@ function Check({
   );
 }
 
-/** The bar under the header: view settings on the left, Viewed progress on the right. */
+/** The header's view settings and Viewed progress. */
 export function PrDiffToolbar({
   prefs,
   setPref,
@@ -53,7 +53,7 @@ export function PrDiffToolbar({
 }) {
   const percent = fileCount ? Math.round((viewedCount / fileCount) * 100) : 0;
   return (
-    <div className="flex min-h-10 shrink-0 flex-wrap items-center gap-x-2.5 gap-y-1 border-b border-border bg-muted/50 px-3 py-1 text-sm">
+    <>
       {rangeSlot}
       {since.available ? (
         <ToggleButton pressed={since.pressed} onClick={since.toggle}>
@@ -82,11 +82,9 @@ export function PrDiffToolbar({
       <CommentFilterSelect value={prefs.comments} onChange={(comments) => setPref("comments", comments)} />
       <PrDiffViewMenu prefs={prefs} setPref={setPref} />
       {toolsSlot}
-      <span className="flex-1" />
-      {actionError ? <span className="min-w-0 truncate text-xs text-destructive">{actionError}</span> : null}
       <div className="flex shrink-0 items-center gap-2 whitespace-nowrap">
-        <span className="text-muted-foreground" title={`${percent}% of files viewed`}>
-          Viewed <strong className="font-semibold tabular-nums text-foreground">{viewedCount} / {fileCount}</strong>
+        <span className="text-muted-foreground" title={`${viewedCount} of ${fileCount} files viewed`}>
+          <strong className="font-semibold tabular-nums text-foreground">{viewedCount} / {fileCount}</strong>
         </span>
         <span
           role="progressbar"
@@ -94,12 +92,13 @@ export function PrDiffToolbar({
           aria-valuenow={viewedCount}
           aria-valuemin={0}
           aria-valuemax={fileCount}
-          className="h-1.5 w-20 shrink-0 overflow-hidden rounded-full bg-input/40"
+          className="h-1.5 w-10 shrink-0 max-xl:hidden overflow-hidden rounded-full bg-input/40"
         >
           <span className="block h-full bg-success transition-[width]" style={{ width: `${percent}%` }} />
         </span>
       </div>
-    </div>
+      {actionError ? <p className="order-last w-full truncate text-xs text-destructive">{actionError}</p> : null}
+    </>
   );
 }
 

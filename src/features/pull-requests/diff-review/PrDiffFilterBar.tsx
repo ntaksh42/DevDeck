@@ -124,20 +124,18 @@ export function CommentFilterSelect({
   onChange: (value: CommentFilter) => void;
 }) {
   return (
-    <label className="flex items-center gap-1.5 text-sm">
-      <span className="text-muted-foreground">Comments</span>
-      <select
-        aria-label="Comment filter"
-        value={value}
-        onChange={(event) => onChange(event.target.value as CommentFilter)}
-        className="h-7 rounded-md border border-input bg-field px-1.5 text-sm"
-      >
-        {COMMENT_FILTERS.map((option) => (
-          <option key={option.value} value={option.value}>
-            {option.label}
-          </option>
-        ))}
-      </select>
-    </label>
+    <select
+      aria-label="Comment filter"
+      title="Comments shown in the diff"
+      value={value}
+      onChange={(event) => onChange(event.target.value as CommentFilter)}
+      className="h-7 max-xl:w-32 rounded-md border border-input bg-field px-1.5 text-sm"
+    >
+      {COMMENT_FILTERS.map((option) => (
+        <option key={option.value} value={option.value}>
+          {option.label}
+        </option>
+      ))}
+    </select>
   );
 }
