@@ -13,7 +13,7 @@ import { TailTruncate } from "./PrDiffToolbar";
 import type { ReviewNote } from "./reviewNotes";
 import type { DiffSide } from "./threadPlacement";
 import { useDiffModel } from "./useDiffModel";
-import { useFileThreads } from "./useFileThreads";
+import { useFileThreads, type OpenedClosed } from "./useFileThreads";
 
 type FileViewProps = Parameters<typeof PrDiffFileView>[0];
 /** The file with the cursor: everything above its lines, and the lines with their full set of handlers. */
@@ -27,6 +27,7 @@ type Shared = {
   threads: PrThread[];
   notes: ReviewNote[];
   commentFilter: CommentFilter;
+  openedClosed: OpenedClosed;
   ignoreWhitespace: WhitespaceMode;
   split: boolean;
   wrap: boolean;
@@ -66,8 +67,8 @@ function FileBody({ file, live, height, ...shared }: Shared & { file: PrChangedF
   const query = useQuery({ ...fileDiffQuery(pr, changes, file), enabled: near });
   // The live file is compared and colored by the review itself.
   const { lines, coloring, language, computing } = useDiffModel(live ? undefined : query.data, ignoreWhitespace, true);
-  const { placed, highlights, noteById } = useFileThreads({
-    pr, file, diff: query.data, lines, shown: changes, latest, threads: shared.threads, notes: shared.notes, filter: shared.commentFilter,
+  const { placed, highlights, noteById, closed } = useFileThreads({
+    pr, file, diff: query.data, lines, shown: changes, latest, threads: shared.threads, notes: shared.notes, filter: shared.commentFilter, openedClosed: shared.openedClosed,
   });
   const segments = useMemo(() => buildSegments(lines, { keep: new Set(placed.byLine.keys()) }), [lines, placed]);
   const [gaps, setGaps] = useState(NO_GAPS);
@@ -96,6 +97,7 @@ function FileBody({ file, live, height, ...shared }: Shared & { file: PrChangedF
           onPickLine: (index, comment, _extend, side = "right") => onActivate(file.path, index, side, comment),
           onJumpToMoved: (path, index, side) => onActivate(path ?? file.path, index, side, false),
           threadsByLine: placed.byLine,
+          closed,
           renderThread: draw,
           composerLine: null,
           composer: null,

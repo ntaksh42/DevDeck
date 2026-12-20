@@ -69,6 +69,7 @@ export function buildHelpGroups(keys: KeybindingMap): HelpShortcutGroup[] {
         ["Line cursor · select range · copy link", "↑/↓ · Shift+↑↓ · L / Shift+L"],
         ["Comment on line / file · reply · resolve", "C / Shift+C · R / Shift+R"],
         ["Fold comments · split · full file · whitespace", "Z · S · F · W"],
+        ["Show / hide closed comments · open on line", "Q · Enter"],
         ["Filter files · find in file · search PR", "/ · Ctrl+F · Ctrl+Shift+F"],
         ["Toggle file list · leave review", "Ctrl+B / \\ · Esc ×2"],
       ],

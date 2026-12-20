@@ -49,6 +49,8 @@ export type PrDiffKeyboardOptions = {
   /** Keys of the review tools; true when it was one of them. */
   toolKey?: (key: string, shift: boolean) => boolean;
   close: () => void;
+  /** Enter: open or close the hidden closed threads on the cursor line. */
+  toggleClosedAtCursor?: () => void;
 };
 
 /** The next index in `starts` after (or before) `from`, if any. */
@@ -167,6 +169,11 @@ export function usePrDiffKeyboard(options: PrDiffKeyboardOptions) {
         if (target != null) options.moveCursor(target);
         break;
       }
+      case "Enter":
+        // A focused button or link keeps its own Enter.
+        if (event.target === event.currentTarget) options.toggleClosedAtCursor?.();
+        else handled = false;
+        break;
       case "?":
         requestHelp("file-review");
         break;

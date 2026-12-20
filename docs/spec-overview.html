@@ -1033,6 +1033,17 @@ crates/azdo-client/                            — Tauri 非依存の独立 ADO 
 <details class="topic"><summary><h6 id="コメントフィルタ">コメントフィルタ</h6><span>差分の中に出すスレッドを状態で選ぶ。</span></summary>
 <p>ツールバーのコメントフィルタ   (All / Active / Resolved / Hide comments) は diff 内に表示するスレッドを選ぶ。</p>
 </details>
+<details class="topic"><summary><h6 id="閉じたコメントの表示切り替え">閉じたコメントの表示切り替え</h6><span><kbd>Q</kbd> で隠す。隠した行には件数の印が残る。</span></summary>
+<ul>
+  <li>ツールバーの「Show closed · n」(<kbd>Q</kbd>) は、コメントフィルタの All と Active を切り替える。</li>
+  <li>Active のときは、解決済みスレッドがある行の末尾に件数の印を出す。</li>
+  <li>印のクリック、またはカーソル行での <kbd>Enter</kbd> で、その行の解決済みスレッドを開閉する。</li>
+  <li>diff の返信がない Active なコメントは、Reply と Resolve を投稿者の行に置く。</li>
+</ul>
+</details>
+<details class="topic"><summary><h6 id="インデントの幅">インデントの幅</h6><span>折り返し表示ではソースの 4 桁を 3 桁の幅で描く。</span></summary>
+<p>タブと空白のどちらの行頭インデントも 0.75 倍で描く。2 桁インデントのファイルは縮めない。コピーされる文字は変えない。</p>
+</details>
 <details class="topic"><summary><h6 id="コメントの折りたたみ">コメントの折りたたみ</h6><span><kbd>Z</kbd> ですべて 1 行に畳む。もう一度押すと戻る。</span></summary>
 <ul>
   <li><kbd>Z</kbd> (View の「Fold comments」) はスレッド・送信前のコメント・印をすべて 1 行に畳み、もう一度押すと戻す (解決済みは畳んだまま)。</li>
