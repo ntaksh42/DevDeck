@@ -85,7 +85,7 @@ crates/azdo-client/                            — Tauri 非依存の独立 ADO 
 
 <h2 id="3-機能-ビュー一覧">3. 機能 / ビュー一覧</h2>
 <div class="key-cards">
-  <dl><dt>PR</dt><dd><a href="#my-reviews">My Reviews</a> <kbd>G</kbd> <kbd>R</kbd></dd><dd><a href="#my-pull-requests">My Pull Requests</a></dd><dd><a href="#pull-request-search">PR Search</a> <kbd>G</kbd> <kbd>Q</kbd></dd></dl>
+  <dl><dt>PR</dt><dd><a href="#my-reviews">My Reviews</a> <kbd>G</kbd> <kbd>R</kbd></dd><dd><a href="#my-pull-requests">My Pull Requests</a> <kbd>G</kbd> <kbd>M</kbd></dd><dd><a href="#pull-request-search">PR Search</a> <kbd>G</kbd> <kbd>Q</kbd></dd></dl>
   <dl><dt>作業項目</dt><dd><a href="#my-work-items">My Work Items</a> <kbd>G</kbd> <kbd>W</kbd></dd><dd><a href="#work-item-views">Work Item Views</a> <kbd>G</kbd> <kbd>V</kbd></dd><dd><a href="#work-item-search">Work Item Search</a> <kbd>G</kbd> <kbd>F</kbd></dd></dl>
   <dl><dt>自分宛て・提案</dt><dd><a href="#home">Home</a> <kbd>G</kbd> <kbd>H</kbd></dd><dd><a href="#inbox">Inbox</a> <kbd>G</kbd> <kbd>I</kbd></dd><dd><a href="#notifications">Notifications</a> <kbd>G</kbd> <kbd>N</kbd></dd></dl>
   <dl><dt>実行と設定</dt><dd><a href="#pipelines">Pipelines</a> <kbd>G</kbd> <kbd>P</kbd></dd><dd><a href="#agent-work">Agent Work</a> <kbd>G</kbd> <kbd>A</kbd></dd><dd><a href="#settings">Settings</a> <kbd>G</kbd> <kbd>S</kbd></dd></dl>
@@ -2685,17 +2685,17 @@ crates/azdo-client/                            — Tauri 非依存の独立 ADO 
 
 <h3 id="go-to-チェーン-g-リーダー-第-2-キー">Go-To チェーン (<kbd>G</kbd> リーダー + 第 2 キー)</h3>
 <div class="key-cards">
-  <dl><dt>PR</dt><dd><kbd>R</kbd> My Reviews</dd><dd><kbd>Q</kbd> PR Search</dd></dl>
+  <dl><dt>PR</dt><dd><kbd>R</kbd> My Reviews</dd><dd><kbd>M</kbd> My Pull Requests</dd><dd><kbd>Q</kbd> PR Search</dd></dl>
   <dl><dt>作業項目</dt><dd><kbd>W</kbd> My Work Items</dd><dd><kbd>F</kbd> Work Item Search</dd><dd><kbd>V</kbd> Work Item Views</dd></dl>
   <dl><dt>自分宛て</dt><dd><kbd>H</kbd> Home</dd><dd><kbd>I</kbd> Inbox</dd><dd><kbd>N</kbd> Notifications</dd></dl>
   <dl><dt>その他</dt><dd><kbd>P</kbd> Pipelines</dd><dd><kbd>A</kbd> Agent Work</dd><dd><kbd>O</kbd> Cross-org summary</dd><dd><kbd>S</kbd> Settings</dd></dl>
 </div>
 <details class="topic"><summary><b>詳細</b><span><kbd>G</kbd> のあとにもう 1 つ押す。移動先の一覧にフォーカスする。</span></summary>
-<p><kbd>R</kbd> My Reviews / <kbd>Q</kbd> PR Search / <kbd>W</kbd> My Work Items / <kbd>F</kbd> Work Item Search / <kbd>V</kbd> Work Item Views / <kbd>P</kbd> Pipelines / <kbd>N</kbd> Notifications / <kbd>I</kbd> Inbox / <kbd>H</kbd> Home / <kbd>O</kbd> Cross-org summary / <kbd>A</kbd> Agent Work / <kbd>S</kbd> Settings。</p>
+<p><kbd>R</kbd> My Reviews / <kbd>M</kbd> My Pull Requests / <kbd>Q</kbd> PR Search / <kbd>W</kbd> My Work Items / <kbd>F</kbd> Work Item Search / <kbd>V</kbd> Work Item Views / <kbd>P</kbd> Pipelines / <kbd>N</kbd> Notifications / <kbd>I</kbd> Inbox / <kbd>H</kbd> Home / <kbd>O</kbd> Cross-org summary / <kbd>A</kbd> Agent Work / <kbd>S</kbd> Settings。</p>
 <ul>
   <li>移動後はコマンドパレットと同じく、遅延読み込みの完了を待って移動先の一覧 (選択行、無ければ一覧領域。 Pipelines は Watched pipelines の見出し) にフォーカスする。</li>
   <li>Work Item Search は以前 <kbd>I</kbd> だったが、Inbox の追加で <kbd>F</kbd> (Find) へ移した。</li>
-  <li>Settings で上書き済みのキー割当はそのまま残る。</li>
+  <li>Settings で上書き済みのキー割当はそのまま残る (移動キーに <kbd>M</kbd> を割り当て済みなら、My Pull Requests は未割り当てになる)。</li>
 </ul>
 </details>
 

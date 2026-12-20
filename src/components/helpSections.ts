@@ -8,7 +8,7 @@ export interface HelpShortcutGroup {
 }
 
 export function buildHelpGroups(keys: KeybindingMap): HelpShortcutGroup[] {
-  const combo = (id: KeybindingId) => keys[id];
+  const combo = (id: KeybindingId) => keys[id] || "—";
   const gotoLeader = combo("gotoLeader");
   return [
     {
@@ -35,7 +35,7 @@ export function buildHelpGroups(keys: KeybindingMap): HelpShortcutGroup[] {
       title: `Go to view (${gotoLeader} then …)`,
       items: [
         ["Home · Inbox · Agent Work", `${combo("gotoHome")} · ${combo("gotoInbox")} · ${combo("gotoAutoQueue")}`],
-        ["My Reviews · PR Search", `${combo("gotoMyReviews")} · ${combo("gotoPullRequestSearch")}`],
+        ["My Reviews · My PRs · PR Search", `${combo("gotoMyReviews")} · ${combo("gotoMyPullRequests")} · ${combo("gotoPullRequestSearch")}`],
         ["My Items · Work Item Views · WI Search", `${combo("gotoMyWorkItems")} · ${combo("gotoWorkItemViews")} · ${combo("gotoWorkItemSearch")}`],
         ["Pipelines · Notifications · Settings", `${combo("gotoPipelines")} · ${combo("gotoNotifications")} · ${combo("gotoSettings")}`],
       ],
