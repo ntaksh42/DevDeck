@@ -25,3 +25,17 @@ export function fileWebUrl(prWebUrl: string | null, path: string): string | null
   if (!prWebUrl) return null;
   return `${prWebUrl}?_a=files&path=${encodeURIComponent(path)}`;
 }
+
+/**
+ * Azure DevOps' link to lines of a file. Without columns the lines are taken
+ * whole: up to the first column of the line after the last one.
+ */
+export function linesWebUrl(
+  fileUrl: string,
+  start: number,
+  end: number,
+  columns?: { startOffset: number; endOffset: number },
+): string {
+  const lineEnd = columns ? end : end + 1;
+  return `${fileUrl}&line=${start}&lineEnd=${lineEnd}&lineStartColumn=${columns?.startOffset ?? 1}&lineEndColumn=${columns?.endOffset ?? 1}&lineStyle=plain`;
+}

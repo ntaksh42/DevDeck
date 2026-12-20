@@ -190,6 +190,7 @@ My Pull Requests の `list_my_created_pull_requests` は `{ pullRequests, warnin
     コメントは見ていた版の Update 番号 (`iterationId` / `compareTo` / `changeTrackingId`) を付けて投稿し、スレッドは最新の Update 上の行で取得する
     (`$iteration`。取得できなければ書かれたときの行のまま)。古い Update などを表示中は、スレッドの行を内容の対応で表示中の版へ移し、対応する行が無ければファイル先頭にまとめる。
     単一コミットと前回レビュー以降の表示から書いたコメントは、最新版の対応する行へ投稿する。行が無くなっていれば、コードを引用してファイル単位で投稿する (`commentVersions.ts`)。
+    `L` (またはヘッダーの「Copy link」) は選択した行、なければカーソル行の Azure DevOps リンクをコピーする (テキストを選んでいれば列まで含む)。`Shift+L` はファイルのリンク。削除行は、ファイルのリンクになる。
     表示中に新しい push が同期されても差分は切り替えず、帯で知らせて「Show new changes」(`U`) で切り替える。
   - ファイルレビュー画面の右には道具のパネルを 1 つ開ける。一覧とキーはツールバーの「Tools」メニューに出し、`↑` / `↓` で選択、`Enter` で該当行へ移動、`Esc` で閉じる。
     - `M` My comments: 自分が始めたスレッドを順に開き、書いた版と最新版の該当箇所を差分で見せる。`R` で解決・再開。書いた版が分からなければ「Position unknown」と出す。

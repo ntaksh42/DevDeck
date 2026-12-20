@@ -17,6 +17,8 @@ export type PrDiffKeyboardOptions = {
   moveCursor: (index: number) => void;
   extendSelection?: (index: number) => void;
   openComposer: () => void;
+  /** L: copy the link to the selected lines; Shift+L: to the file. */
+  copyLink?: (wholeFile: boolean) => void;
   openFileComposer?: () => void;
   /** R: open the reply box on the thread at the cursor line. */
   replyToThread?: () => void;
@@ -188,6 +190,10 @@ export function usePrDiffKeyboard(options: PrDiffKeyboardOptions) {
       case "C":
         if (event.shiftKey && options.openFileComposer) options.openFileComposer();
         else options.openComposer();
+        break;
+      case "l":
+      case "L":
+        options.copyLink?.(event.shiftKey);
         break;
       case "o":
       case "O":

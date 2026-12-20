@@ -10,6 +10,7 @@ import { buildSegments, changeStarts, enclosingDeclaration } from "./diffModel";
 import { useCrossFile } from "./useCrossFile";
 import { identifiers, symbols } from "./callers";
 import { fileWebUrl } from "./openPrDiffReview";
+import { useCopyDiffLink } from "./useCopyDiffLink";
 import { useLayeredEscape, useRevealComposer } from "./useLayeredEscape";
 import { PrDiffOverview } from "./PrDiffOverview";
 import { useDiffModel } from "./useDiffModel";
@@ -244,11 +245,13 @@ export function PrDiffReview({ pr, initialPath, onClose }: { pr: ReviewPullReque
     submitReview: () => setSubmitting(true),
   });
 
+  const fileUrl = selectedFile ? fileWebUrl(pr.webUrl, selectedFile.path) : null;
+  const link = useCopyDiffLink({ fileUrl, lines, cursor, anchor: selectionAnchor, textSelection });
   const cursorThread = cursor != null ? pickLineThread(placed.byLine.get(cursor)) : null;
   const onKeyDown = usePrDiffKeyboard({
     files, selectedFile, isViewed: checkViewed, selectFile, toggleViewed, markViewedAndNext,
     cursor, lineCount: lines.length, starts, moveCursor: (index) => moveCursor(index), extendSelection,
-    openComposer,
+    openComposer, copyLink: link.copy,
     openFileComposer: () => { if (selectedFile) setComposerTarget({ kind: "file" }); },
     replyToThread: () => { if (cursorThread) requestReply(cursorThread); },
     toggleResolveThread: () => { if (cursorThread) toggleThreadStatus(cursorThread); },
@@ -284,7 +287,6 @@ export function PrDiffReview({ pr, initialPath, onClose }: { pr: ReviewPullReque
     close: escape.press,
   });
 
-  const fileUrl = selectedFile ? fileWebUrl(pr.webUrl, selectedFile.path) : null;
   const unavailable = diff?.targetUnavailableReason ?? diff?.baseUnavailableReason ?? null;
   const composerElement =
     composerTarget && selectedFile && diff ? (
@@ -414,6 +416,7 @@ export function PrDiffReview({ pr, initialPath, onClose }: { pr: ReviewPullReque
               viewed={checkViewed(selectedFile)}
               onToggleViewed={() => toggleViewed(selectedFile)}
               fileUrl={fileUrl}
+              link={link}
               listHidden={prefs.fileListHidden}
               changePosition={changePosition}
               onToggleList={() => setPref("fileListHidden", (value) => !value)}
