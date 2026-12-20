@@ -134,7 +134,9 @@ jobs:
           $cargoToml = $cargoToml -replace '(?m)^version = "[^"]+"', "version = `"$version`""
           Set-Content src-tauri/Cargo.toml -Value $cargoToml -NoNewline -Encoding utf8
 
-          cargo update -p azdo-dashboard --offline
+          # Only the workspace's own versions change in Cargo.lock. Not --offline: the
+          # runner has no crates.io index yet at this point.
+          cargo update --workspace
 
       - name: Create release tag
         if: steps.release.outputs.create_tag == 'true'
