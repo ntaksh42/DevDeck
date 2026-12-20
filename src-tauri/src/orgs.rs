@@ -65,27 +65,36 @@ impl OrganizationService {
         );
         let connection_data = client.connection_data().await?;
         let credential_key = credential_key(&organization);
-        self.purge_stale_credential(&organization, &credential_key)?;
+        let existed = self.db.get_organization(&organization)?.is_some();
         self.secrets.set_pat(&credential_key, pat)?;
 
         let authenticated_user_unique_name =
             authenticated_user_unique_name(&connection_data.authenticated_user);
-        let organization = self.db.upsert_organization(OrganizationDraft {
+        let organization_row = match self.db.upsert_organization(OrganizationDraft {
             id: organization.clone(),
             name: organization.clone(),
             display_name: Some(organization.clone()),
             base_url: crate::dev_overrides::organization_base_url(&organization),
             auth_provider: "pat".to_string(),
-            credential_key,
+            credential_key: credential_key.clone(),
             authenticated_user_id: Some(connection_data.authenticated_user.id),
             authenticated_user_display_name: connection_data
                 .authenticated_user
                 .provider_display_name,
             authenticated_user_unique_name,
             provider_kind: "azdo".to_string(),
-        })?;
+        }) {
+            Ok(row) => row,
+            Err(error) => {
+                if !existed {
+                    let _ = self.secrets.delete_credential(&credential_key);
+                }
+                return Err(error);
+            }
+        };
+        let _ = self.purge_stale_credential(&organization, &credential_key);
         cache_epoch::bump();
-        Ok(organization)
+        Ok(organization_row)
     }
 
     pub fn delete(&self, id: &str) -> Result<()> {
@@ -142,17 +151,16 @@ impl OrganizationService {
         );
         let connection_data = client.connection_data().await?;
         let credential_key = azure_cli_credential_key(&organization);
-        self.purge_stale_credential(&organization, &credential_key)?;
 
         let authenticated_user_unique_name =
             authenticated_user_unique_name(&connection_data.authenticated_user);
-        let organization = self.db.upsert_organization(OrganizationDraft {
+        let organization_row = self.db.upsert_organization(OrganizationDraft {
             id: organization.clone(),
             name: organization.clone(),
             display_name: Some(organization.clone()),
             base_url: crate::dev_overrides::organization_base_url(&organization),
             auth_provider: "azure_cli".to_string(),
-            credential_key,
+            credential_key: credential_key.clone(),
             authenticated_user_id: Some(connection_data.authenticated_user.id),
             authenticated_user_display_name: connection_data
                 .authenticated_user
@@ -160,11 +168,12 @@ impl OrganizationService {
             authenticated_user_unique_name,
             provider_kind: "azdo".to_string(),
         })?;
+        let _ = self.purge_stale_credential(&organization, &credential_key);
         // The shared provider may still hold a token for the previous `az`
         // account; validation above used a fresh one.
         crate::auth::invalidate_azure_cli_token();
         cache_epoch::bump();
-        Ok(organization)
+        Ok(organization_row)
     }
 
     /// Validates a GitHub personal access token and stores it as a new
@@ -188,22 +197,31 @@ impl OrganizationService {
         let login = user.login;
         let login_key = login.to_ascii_lowercase();
 
+        let org_id = format!("github:{login_key}");
+        let existed = self.db.get_organization(&org_id)?.is_some();
         let credential_key = github_credential_key(&login_key);
-        self.secrets.delete_credential(&credential_key)?;
         self.secrets.set_pat(&credential_key, pat)?;
 
-        let organization = self.db.upsert_organization(OrganizationDraft {
-            id: format!("github:{login_key}"),
-            name: format!("github:{login_key}"),
+        let organization = match self.db.upsert_organization(OrganizationDraft {
+            id: org_id.clone(),
+            name: org_id,
             display_name: Some(login.clone()),
             base_url: "https://api.github.com".to_string(),
             auth_provider: "github_pat".to_string(),
-            credential_key,
+            credential_key: credential_key.clone(),
             authenticated_user_id: Some(user.id.to_string()),
             authenticated_user_display_name: user.name.or(Some(login)),
             authenticated_user_unique_name: user.email,
             provider_kind: "github".to_string(),
-        })?;
+        }) {
+            Ok(row) => row,
+            Err(error) => {
+                if !existed {
+                    let _ = self.secrets.delete_credential(&credential_key);
+                }
+                return Err(error);
+            }
+        };
         cache_epoch::bump();
         Ok(organization)
     }

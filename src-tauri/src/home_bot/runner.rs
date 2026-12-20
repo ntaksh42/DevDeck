@@ -109,6 +109,14 @@ pub(crate) fn run(
     for var in AZURE_TOKEN_VARS {
         cmd.env_remove(var);
     }
+    struct RemoveOnDrop(std::path::PathBuf);
+    impl Drop for RemoveOnDrop {
+        fn drop(&mut self) {
+            let _ = std::fs::remove_file(&self.0);
+        }
+    }
+    let _cleanup = (agent == ReadAgent::Codex).then(|| RemoveOnDrop(last_message.clone()));
+
     let mut child = cmd
         .current_dir(work_dir)
         .stdin(Stdio::piped())
@@ -118,19 +126,25 @@ pub(crate) fn run(
         .map_err(|e| failed(format!("could not start {}: {e}", agent.name())))?;
     if let Some(mut stdin) = child.stdin.take() {
         if let Err(e) = stdin.write_all(prompt.as_bytes()) {
-            let _ = child.kill();
+            kill_tree(&mut child);
             return Err(failed(e.to_string()));
         }
     }
     // Read on other threads so a full pipe cannot stall the wait below.
-    let mut stdout = child
-        .stdout
-        .take()
-        .ok_or_else(|| failed("no stdout".into()))?;
-    let mut stderr = child
-        .stderr
-        .take()
-        .ok_or_else(|| failed("no stderr".into()))?;
+    let mut stdout = match child.stdout.take() {
+        Some(pipe) => pipe,
+        None => {
+            kill_tree(&mut child);
+            return Err(failed("no stdout".into()));
+        }
+    };
+    let mut stderr = match child.stderr.take() {
+        Some(pipe) => pipe,
+        None => {
+            kill_tree(&mut child);
+            return Err(failed("no stderr".into()));
+        }
+    };
     let out_reader = std::thread::spawn(move || {
         let mut out = String::new();
         let _ = stdout.read_to_string(&mut out);
@@ -146,7 +160,7 @@ pub(crate) fn run(
         match child.try_wait().map_err(|e| failed(e.to_string()))? {
             Some(status) => break status,
             None if started.elapsed() > timeout => {
-                let _ = child.kill();
+                kill_tree(&mut child);
                 return Err(failed(format!(
                     "{} did not finish within {} minutes",
                     agent.name(),
@@ -162,7 +176,6 @@ pub(crate) fn run(
         ReadAgent::Claude => parse_claude(&stdout),
         ReadAgent::Codex => {
             let text = std::fs::read_to_string(&last_message).unwrap_or_default();
-            let _ = std::fs::remove_file(&last_message);
             if status.success() && !text.trim().is_empty() {
                 Ok(text)
             } else {
@@ -171,6 +184,11 @@ pub(crate) fn run(
         }
     };
     result.map(|text| text.trim().to_string())
+}
+
+fn kill_tree(child: &mut std::process::Child) {
+    crate::inbox_insight::kill_tree(child);
+    let _ = child.wait();
 }
 
 fn scratch_file(agent: ReadAgent) -> Result<PathBuf, RunError> {
