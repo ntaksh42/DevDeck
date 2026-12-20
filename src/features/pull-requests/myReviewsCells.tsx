@@ -1,3 +1,6 @@
+import { isAuthoredRow } from './toReviewSummary';
+import { GRID_KEYS, type SortKey as CreatedKey } from './myPullRequestsTypes';
+import { renderCell } from './MyPullRequestsRow';
 import { type ReactNode } from 'react';
 import {
   Check,
@@ -112,6 +115,9 @@ export function renderPrCell(
   returned: boolean,
   updated = false,
 ): ReactNode {
+  if (isAuthoredRow(pr) && GRID_KEYS.some(column => column === key)) {
+    return renderCell(key as CreatedKey, pr);
+  }
   switch (key) {
     case 'pullRequestId':
       return (

@@ -186,7 +186,7 @@ crates/azdo-client/                            — Tauri 非依存の独立 ADO 
 <h3 id="my-pull-requests">My Pull Requests</h3>
 <div class="chips" role="group" aria-label="一覧の見出し"><span class="del">Needs your fix</span><span class="add">Ready to merge</span><span class="move">CI running</span><span>In review</span><span>Drafts</span></div>
 <details class="topic"><summary><b>一覧の作り方</b><span>キャッシュから自分の PR を絞る。上限に達したら全ページを取り直す。</span></summary>
-<p>自分が作成した active PR を一覧 (行は共有 <code>useGridVirtualizer</code> で仮想化し、<code>MemoCreatedPrRow</code> で描く。<code>list_my_created_pull_requests</code>、同期済みの active PR キャッシュ (<code>pull_requests</code>) から作成者の ID (<code>created_by_id</code>、大文字小文字を無視) で絞り込み、<code>mergeStatus</code> / <code>ciStatus</code> / <code>ciContext</code> / <code>ciCheckCount</code> を併せて返す。Approvals は PR 同期が保存する <code>pr_reviewer_counts</code> の集計 (vote==10 の人数/レビュアー総数)。プロジェクトの active PR が同期上限の 500 件に達すると、作成者を指定して自分の active PR を全ページ取得する。追加取得に失敗した場合は既存のキャッシュを保持し、Sync health に警告を出す)。</p>
+<p>自分が作成した active PR を一覧 (行は共有 <code>useGridVirtualizer</code> で仮想化し、<code>MemoReviewPrRow</code> で描く。<code>list_my_created_pull_requests</code>、同期済みの active PR キャッシュ (<code>pull_requests</code>) から作成者の ID (<code>created_by_id</code>、大文字小文字を無視) で絞り込み、<code>mergeStatus</code> / <code>ciStatus</code> / <code>ciContext</code> / <code>ciCheckCount</code> を併せて返す。Approvals は PR 同期が保存する <code>pr_reviewer_counts</code> の集計 (vote==10 の人数/レビュアー総数)。プロジェクトの active PR が同期上限の 500 件に達すると、作成者を指定して自分の active PR を全ページ取得する。追加取得に失敗した場合は既存のキャッシュを保持し、Sync health に警告を出す)。</p>
 </details>
 <details class="topic"><summary><h4 id="グリッド">グリッド</h4><span>My Reviews と同じ作り。並べ替え、列幅、表示列を変えられる。</span></summary>
 <p>グリッドは My Reviews と同じ CSS グリッド構成・行スタイル・ステータスバーで、列 (PR# / Repository / Title〔Draft / Ready to merge / CI / Conflicts / Agent 結果・メモ印込み〕/ Created / Target / Approvals〔vote==10 の人数/レビュアー総数〕) はヘッダクリックでソート可能、ドラッグで列幅リサイズ (localStorage 永続化)、Columns メニューで表示列を切替 (PR#/Title は必須)。</p>
@@ -196,6 +196,19 @@ crates/azdo-client/                            — Tauri 非依存の独立 ADO 
   <li>タブ帯のフィルタ横に Show Drafts チェックボックス (既定オン、ドラフト件数付き) を常時表示し、オフでドラフトを除外する。</li>
   <li>テキストフィルタは読み込み済みデータの値 (リポジトリ/タイトル/ターゲット) をオートコンプリート候補表示するクライアント側絞り込み (<code>FilterAutocomplete</code>)。</li>
   <li>フィルタはグリッド上端のタイトル帯に「Ctrl+F」ボタンとして畳んでおき、My Reviews と同じ操作 (<code>DockFilterBar</code>: <kbd>Ctrl+F</kbd>/<kbd>/</kbd>/ボタンで開く、<kbd>Escape</kbd> で畳んで行へフォーカスを戻す、値はチップで残す) で使う。</li>
+</ul>
+</details>
+<details class="topic"><summary><h4 id="一覧の操作">一覧の操作</h4><span>My Reviews と同じ一覧を使い、投票、完了、スヌーズ、AI レビューの依頼ができる。</span></summary>
+<div class="key-cards">
+  <dl><dt>並べる・絞る</dt><dd><kbd>B</kbd> グループ</dd><dd><kbd>D</kbd> Draft</dd></dl>
+  <dl><dt>片付ける</dt><dd><kbd>E</kbd> 完了・復元</dd><dd><kbd>Z</kbd> スヌーズ</dd></dl>
+  <dl><dt>調べる</dt><dd><kbd>T</kbd> Work Items</dd><dd><kbd>R</kbd> Result にコメント</dd><dd><kbd>I</kbd> AI レビューを依頼</dd></dl>
+</div>
+<ul>
+  <li>My Reviews と一覧を共用する。<kbd>B</kbd> で作成者向けの状態別とリポジトリ別を切り替える。グループの折りたたみ・並べ替え、列表示、絞り込み、Done は画面ごとに保存する。テキスト検索は画面を離れると解除する。</li>
+  <li>Repository、Target、Approvals の列で値を選んで絞り込める。<kbd>D</kbd> で Draft の表示を切り替える。<kbd>PageUp</kbd> / <kbd>PageDown</kbd> で 10 行ずつ移動する。</li>
+  <li><kbd>T</kbd> で関連 Work Items を開き、<kbd>R</kbd> で Result のコメント入力に移る。複数選択すると変更ファイルの重複を調べる。<kbd>I</kbd> で選択した PR の AI レビューを手動で依頼できる。自動レビューの対象は変わらない。</li>
+  <li><kbd>E</kbd> で完了と復元、<kbd>Z</kbd> でスヌーズ。スヌーズは組織内の同じ PR に対して両画面に適用する。<kbd>A</kbd> / <kbd>S</kbd> / <kbd>W</kbd> / <kbd>X</kbd> / <kbd>0</kbd> は My Reviews と同じく現在の 1 件に投票する。</li>
 </ul>
 </details>
 <details class="topic"><summary><h4 id="プレビューとキー操作">プレビューとキー操作</h4><span>右に My Reviews と同じパネル。<kbd>V</kbd> で差分、<kbd>O</kbd> でブラウザを開く。</span></summary>

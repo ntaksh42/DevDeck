@@ -165,11 +165,15 @@ pub(super) fn find(db: &AppDatabase, target: &AutoQueueTarget) -> Result<(Organi
         .get_organization(&target.organization_id)?
         .ok_or_else(|| AppError::InvalidInput("organization not found".to_string()))?;
     let item = match target.target {
-        NoteTarget::PullRequest => db
-            .list_review_pull_requests(&org.id)?
-            .into_iter()
-            .find(|pr| pr.pull_request_id == target.id)
-            .map(AutoItem::PullRequest),
+        NoteTarget::PullRequest => {
+            let mut rows = db.list_review_pull_requests(&org.id)?;
+            if !rows.iter().any(|pr| pr.pull_request_id == target.id) {
+                rows = db.authored_reviews(&org)?;
+            }
+            rows.into_iter()
+                .find(|pr| pr.pull_request_id == target.id)
+                .map(AutoItem::PullRequest)
+        }
         NoteTarget::WorkItem => db
             .list_my_work_items(&org.id)?
             .into_iter()

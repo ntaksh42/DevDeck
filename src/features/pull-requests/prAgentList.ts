@@ -57,13 +57,15 @@ export function prAgentList(id: string, title: string, prs: readonly ListedPr[],
 
 /** My Reviews' list scope: the visible (filtered, sorted) PRs plus the active filters. */
 export function myReviewsAgentList(g: {
+  authored?: boolean;
   sortedPrs: readonly ListedPr[];
   textFilter: string;
   columnFilters: Partial<Record<string, Set<string>>>;
   showDrafts: boolean;
   showDone: boolean;
 }): AgentListScope {
-  return prAgentList("my-reviews", "My Reviews", g.sortedPrs, () => [
+  const rows = g.authored ? g.sortedPrs.map(pr => ({ ...pr, myVoteLabel: undefined })) : g.sortedPrs;
+  return prAgentList(g.authored ? "my-pull-requests" : "my-reviews", g.authored ? "My Pull Requests" : "My Reviews", rows, () => [
     g.textFilter.trim() && `Text filter: ${g.textFilter.trim()}`,
     ...columnFilterNotes(g.columnFilters),
     !g.showDrafts && "Drafts hidden",

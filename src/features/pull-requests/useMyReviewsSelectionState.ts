@@ -1,3 +1,4 @@
+import { isAuthoredRow } from './toReviewSummary';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useQueries } from '@tanstack/react-query';
 import { listPullRequestChanges, prLocator, type ReviewPullRequestSummary } from '@/lib/azdoCommands';
@@ -176,6 +177,7 @@ export function useMyReviewsSelectionState({
   useEffect(() => {
     if (!selectedPr) return;
     recordRecentPullRequest(selectedPr);
+    if (isAuthoredRow(selectedPr)) return;
     const seen = reviewSeenState(selectedPr);
     const { key } = seen;
     const timer = window.setTimeout(() => {

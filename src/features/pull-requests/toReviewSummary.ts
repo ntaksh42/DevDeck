@@ -15,3 +15,7 @@ export function toReviewSummary(pr: MyCreatedPullRequestSummary): ReviewPullRequ
     ciCheckCount: pr.ciCheckCount ?? 0,
   };
 }
+
+export function isAuthoredRow(pr: ReviewPullRequestSummary): pr is ReviewPullRequestSummary & MyCreatedPullRequestSummary {
+  return "approvals" in pr && "readyToMerge" in pr;
+}

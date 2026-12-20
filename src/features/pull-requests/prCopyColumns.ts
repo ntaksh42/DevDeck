@@ -1,3 +1,4 @@
+import { isAuthoredRow } from "./toReviewSummary";
 import type {
   MyCreatedPullRequestSummary,
   PullRequestSummary,
@@ -57,6 +58,8 @@ function reviewCellText(pr: ReviewPullRequestSummary, key: ReviewKey): string {
       return pr.targetRefName;
     case "myIsRequired":
       return pr.myIsRequired ? "Required" : "Optional";
+    case "approvals":
+      return isAuthoredRow(pr) ? `${pr.approvals}/${pr.reviewerCount}` : "";
     case "myVote":
       return pr.myVoteLabel;
   }

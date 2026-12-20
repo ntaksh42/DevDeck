@@ -3,6 +3,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   commandErrorMessage,
   getAppSettings,
+  listMyCreatedPullRequests,
   listMyReviewPullRequests,
   prLocator,
   snoozeItems,
@@ -18,7 +19,8 @@ import { useGridColumns } from '@/lib/useGridColumns';
 import { useColumnVisibility } from '@/lib/useColumnVisibility';
 import { useSnoozedCount } from '@/lib/useSnoozedCount';
 import { useGridVirtualizer } from '@/lib/useGridVirtualizer';
-import { isTauriRuntime } from '@/lib/runtime';
+import * as created from './myPullRequestsTypes';
+import { toReviewSummary } from './toReviewSummary';
 import {
   activeColumnFilterCount,
   applyColumnFilters,
@@ -26,8 +28,8 @@ import {
   toggleColumnFilterValue,
 } from '@/lib/columnFilters';
 import { activeArchivedKeys } from '@/lib/triage';
-import { reconcileReturns, recordOwnVote, seedDemoReturn } from './reviewReturnTracking';
-import { reviewFingerprint, updatedReviewKeys } from './reviewFingerprint';
+import { recordOwnVote } from './reviewReturnTracking';
+import { useReviewBadges } from './useReviewBadges';
 import {
   compareReviewPrs,
   DEFAULT_REVIEW_STALE_THRESHOLD_DAYS,
@@ -50,7 +52,7 @@ import {
   type FilterableColumn,
   type MyReviewsSelectRequest,
   type ReviewGroupBy,
-  type ReviewSection,
+  type GridSection,
   type SortKey,
   type SortState,
 } from './myReviewsTypes';
@@ -58,14 +60,20 @@ import { buildReviewRows, compareReviewGroups, reviewGroupKeyOf } from './myRevi
 import { useReviewGroupReorder } from './useReviewGroupReorder';
 import { useMyReviewsSelectionState } from './useMyReviewsSelectionState';
 
+function selectAuthoredRows(data: Awaited<ReturnType<typeof listMyCreatedPullRequests>>) {
+  return data.pullRequests.map(toReviewSummary);
+}
+
 export function useMyReviewsGrid({
+  authored = false,
   selectRequest,
   onSelectRequestHandled,
 }: {
+  authored?: boolean;
   selectRequest?: MyReviewsSelectRequest | null;
   onSelectRequestHandled?: () => void;
 }) {
-  const initialViewState = useMemo(() => loadMyReviewsGridViewState(), []);
+  const initialViewState = useMemo(() => loadMyReviewsGridViewState(authored), [authored]);
 
   // ── State ──────────────────────────────────────────────────────────────────
   // The app points at a single active connection chosen in Settings.
@@ -75,7 +83,7 @@ export function useMyReviewsGrid({
   const snoozeTargetRef = useRef<ReviewPullRequestSummary[]>([]);
   // The filter text intentionally resets when the view is left (remount on nav).
   const [textFilter, setTextFilter] = useState('');
-  const [collapsedSections, setCollapsedSections] = useState<Set<ReviewSection>>(
+  const [collapsedSections, setCollapsedSections] = useState<Set<GridSection>>(
     initialViewState.collapsedSections,
   );
   const [groupOrder, setGroupOrder] = useState(initialViewState.groupOrder);
@@ -103,12 +111,18 @@ export function useMyReviewsGrid({
   const rowRefs = useRef<(HTMLDivElement | null)[]>([]);
 
   // ── Queries ────────────────────────────────────────────────────────────────
-  const query = useQuery({
+  const inbox = useQuery({
     queryKey: ['myReviews', organizationId],
     queryFn: () => listMyReviewPullRequests({ organizationId }),
-    enabled: !!organizationId,
+    enabled: !authored && !!organizationId,
     staleTime: 5 * 60_000,
   });
+  const mine = useQuery({
+    queryKey: ['myCreatedPullRequests', organizationId],
+    queryFn: () => listMyCreatedPullRequests({ organizationId }),
+    enabled: authored && !!organizationId,
+  });
+  const query = authored ? mine : inbox;
   const settingsQuery = useQuery({
     queryKey: ['appSettings'],
     queryFn: getAppSettings,
@@ -122,6 +136,7 @@ export function useMyReviewsGrid({
   const voteMutation = useMutation({
     mutationFn: submitPullRequestVote,
     onSuccess: (_data, variables) => {
+      void queryClient.invalidateQueries({ queryKey: ['myCreatedPullRequests'] });
       void queryClient.invalidateQueries({ queryKey: ['myReviews', organizationId] });
       // The preview reads "Your vote" from the PR's review, cached separately.
       void queryClient.invalidateQueries({
@@ -132,14 +147,16 @@ export function useMyReviewsGrid({
   const snoozeMutation = useMutation({
     mutationFn: snoozeItems,
     onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: ['myCreatedPullRequests'] });
       void queryClient.invalidateQueries({ queryKey: ['myReviews'] });
       void queryClient.invalidateQueries({ queryKey: ['snoozedItems', 'pull_request'] });
     },
   });
 
   // ── Column hooks ───────────────────────────────────────────────────────────
+  const keys: SortKey[] = authored ? created.GRID_KEYS : PR_GRID_KEYS;
   const { visibleColumns, toggleColumn, moveColumn, reorderColumn, resetColumns } = useColumnVisibility({
-    keys: PR_GRID_KEYS,
+    keys,
     requiredColumns: PR_GRID_REQUIRED_COLUMNS,
     initialColumns: initialViewState.visibleColumns,
   });
@@ -151,63 +168,36 @@ export function useMyReviewsGrid({
     gridRef, shownColumns,
     resizeProps: columnResizeProps,
   } = useGridColumns({
-    keys: PR_GRID_KEYS,
+    keys,
     visibleColumns,
     flexibleKey: 'title',
     // The preview names the author too. Keep the column while it is filtered.
-    autoHide: ['targetRefName', 'myIsRequired', 'creationDate', 'reviewAge', ...(columnFilters.createdBy ? [] : ['createdBy' as const])],
+    autoHide: authored ? ['targetRefName', 'creationDate'] : ['targetRefName', 'myIsRequired', 'creationDate', 'reviewAge', ...(columnFilters.createdBy ? [] : ['createdBy' as const])],
     flexibleRoom: 280,
     keepWidth: ['pullRequestId'],
-    defaults: DEFAULT_PR_GRID_COLUMN_WIDTHS,
-    min: PR_GRID_COLUMN_MIN_WIDTHS,
-    max: PR_GRID_COLUMN_MAX_WIDTHS,
-    storageKey: PR_GRID_COLUMN_WIDTHS_STORAGE_KEY,
+    defaults: authored ? created.DEFAULT_COLUMN_WIDTHS : DEFAULT_PR_GRID_COLUMN_WIDTHS,
+    min: authored ? created.COLUMN_MIN_WIDTHS : PR_GRID_COLUMN_MIN_WIDTHS,
+    max: authored ? created.COLUMN_MAX_WIDTHS : PR_GRID_COLUMN_MAX_WIDTHS,
+    storageKey: authored ? created.COLUMN_WIDTHS_STORAGE_KEY : PR_GRID_COLUMN_WIDTHS_STORAGE_KEY,
   });
 
   // ── Derived data ───────────────────────────────────────────────────────────
-  const allPrs = query.data ?? [];
+  const allPrs = useMemo(() => authored
+    ? (mine.data ? selectAuthoredRows(mine.data) : [])
+    : inbox.data ?? [], [authored, mine.data, inbox.data]);
 
   const filterSuggestionPool = useMemo(() => {
     const values = new Set<string>();
     for (const pr of allPrs) {
       if (pr.repositoryName) values.add(pr.repositoryName);
-      if (pr.createdBy) values.add(pr.createdBy);
+      if (authored) { values.add(pr.title); values.add(pr.targetRefName); }
+      else if (pr.createdBy) values.add(pr.createdBy);
     }
     return [...values];
-  }, [allPrs]);
+  }, [allPrs, authored]);
 
-  const [returnedKeys, setReturnedKeys] = useState<Set<string>>(new Set());
-  const demoSeededRef = useRef(false);
-  const voteSignature = useMemo(
-    () => allPrs.map((pr) => `${reviewTriageKey(pr)}:${pr.myVote}`).join('|'),
-    [allPrs],
-  );
-  useEffect(() => {
-    if (!demoSeededRef.current && !isTauriRuntime()) {
-      demoSeededRef.current = true;
-      const candidate = allPrs.find((pr) => pr.myVote === 0 && !pr.isDraft);
-      if (candidate) seedDemoReturn(reviewTriageKey(candidate));
-    }
-    setReturnedKeys(
-      reconcileReturns(
-        allPrs.map((pr) => ({ key: reviewTriageKey(pr), myVote: pr.myVote })),
-      ),
-    );
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [voteSignature]);
-
-  // PRs whose observable state changed since the user last opened them.
-  const [updatedKeys, setUpdatedKeys] = useState<Set<string>>(new Set());
-  const fingerprintSignature = useMemo(
-    () => allPrs.map((pr) => `${reviewTriageKey(pr)}:${reviewFingerprint(pr)}:${pr.sourceCommitId ?? ''}`).join('|'),
-    [allPrs],
-  );
-  useEffect(() => {
-    setUpdatedKeys(updatedReviewKeys(allPrs));
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [fingerprintSignature]);
-
-  const triageScope = `myReviews:${organizationId}`;
+  const { returnedKeys, setReturnedKeys, updatedKeys, setUpdatedKeys } = useReviewBadges(allPrs, authored);
+  const triageScope = `${authored ? 'myPullRequests' : 'myReviews'}:${organizationId}`;
   const archivedKeys = useMemo(() => {
     const snapshots = new Map(
       allPrs.map((pr) => [reviewTriageKey(pr), reviewTriageSnapshot(pr)]),
@@ -226,15 +216,15 @@ export function useMyReviewsGrid({
           `#${pr.pullRequestId}`, // as the row shows it; "77" still matches
           pr.repositoryName,
           pr.title,
-          pr.createdBy,
+          authored ? '' : pr.createdBy,
           pr.targetRefName,
-          pr.myVoteLabel,
+          authored ? '' : pr.myVoteLabel,
         ])
       )
         return false;
       return true;
     });
-  }, [allPrs, archivedKeys, showDone, textFilter, showDrafts]);
+  }, [authored, allPrs, archivedKeys, showDone, textFilter, showDrafts]);
 
   const columnUniqueValues = useMemo(
     () => columnFilterUniqueValues(baseFiltered, FILTERABLE_COLUMNS),
@@ -342,8 +332,8 @@ export function useMyReviewsGrid({
       showDrafts,
       sort,
       visibleColumns,
-    });
-  }, [groupOrder, collapsedSections, collapsedRepos, columnFilters, groupBy, organizationId, showDrafts, sort, visibleColumns]);
+    }, authored);
+  }, [authored, groupOrder, collapsedSections, collapsedRepos, columnFilters, groupBy, organizationId, showDrafts, sort, visibleColumns]);
 
   useEffect(() => {
     containerRef.current?.focus();
@@ -368,7 +358,7 @@ export function useMyReviewsGrid({
       { ...prLocator(pr), vote },
       {
         onSuccess: () => {
-          recordOwnVote(reviewTriageKey(pr), vote);
+          if (!authored) recordOwnVote(reviewTriageKey(pr), vote);
           recordUsage('votes', experimental.usageStats);
           setCopyToast(`Voted: ${label}`);
           setTimeout(() => setCopyToast(null), 1500);
@@ -458,6 +448,7 @@ export function useMyReviewsGrid({
   const isFiltered = activeFilterCount > 0;
 
   return {
+    keys, authored, warnings: authored ? mine.data?.warnings : undefined,
     // queries
     query, queryClient, staleThresholdDays, snoozeMutation,
     // grid layout
