@@ -137,7 +137,7 @@ crates/azdo-client/                            — Tauri 非依存の独立 ADO 
 <h3 id="my-pull-requests">My Pull Requests</h3>
 <p>自分が作成した active PR を一覧 (行は共有 <code>useGridVirtualizer</code> で仮想化し、<code>MemoReviewPrRow</code> で描く。<code>list_my_created_pull_requests</code>、同期済みの active PR キャッシュ (<code>pull_requests</code>) から作成者の ID (<code>created_by_id</code>、大文字小文字を無視) で絞り込み、<code>mergeStatus</code> / <code>ciStatus</code> / <code>ciContext</code> / <code>ciCheckCount</code> を併せて返す。Approvals は PR 同期が保存する <code>pr_reviewer_counts</code> の集計 (vote==10 の人数/レビュアー総数)。プロジェクトの active PR が同期上限の 500 件に達すると、作成者を指定して自分の active PR を全ページ取得する。追加取得に失敗した場合は既存のキャッシュを保持し、Sync health に警告を出す)。</p>
 <h4 id="グリッド">グリッド</h4>
-<p>グリッドは My Reviews と同じ CSS グリッド構成・行スタイル・ステータスバーで、列 (PR# / Repository / Title〔Draft / Ready to merge / CI / Conflicts / Agent 結果・メモ印込み〕/ Created / Target / Approvals〔vote==10 の人数/レビュアー総数〕) はヘッダクリックでソート可能、ドラッグで列幅リサイズ (localStorage 永続化)、Columns メニューで表示列を切替 (PR#/Title は必須)。</p>
+<p>グリッドは My Reviews と同じ CSS グリッド構成・行スタイル・ステータスバーで、列 (PR# / Repository / Title〔Draft / CI / Conflicts / Agent 結果・メモ印込み〕/ Created / Target / Approvals〔vote==10 の人数/レビュアー総数〕) はヘッダクリックでソート可能、ドラッグで列幅リサイズ (localStorage 永続化)、Columns メニューで表示列を切替 (PR#/Title は必須)。</p>
 <h4 id="フィルタとドラフト表示-1">フィルタとドラフト表示</h4>
 <ul>
   <li>タブ帯のフィルタ横に Show Drafts チェックボックス (既定オン、ドラフト件数付き) を常時表示し、オフでドラフトを除外する。</li>
@@ -463,7 +463,7 @@ crates/azdo-client/                            — Tauri 非依存の独立 ADO 
 <ul>
   <li>Work Item のグリッドは行高 29px のまま、並べ替え中の列を見出しの下線と列の背景で示す。リンククエリの子行には深さに応じた字下げと枝線を表示する。ソートや絞り込みで親が直前にいない場合もあるため、行をまたいで結ばない。折りたたんだスマートフィルターでは条件名と値を塗り分け、編集・解除の単位は検索文字列全体のままとする。</li>
   <li>Work Item プレビューでは Area / Iteration の末尾を強調し、未適用の編集は項目ごとに元の値と適用後の値を横に並べる。履歴は更新単位で時刻と更新者をまとめ、変更前後の列をそろえる。</li>
-  <li>PR 一覧 (My Reviews・My Pull Requests・PR Search) のタイトル列は、タイトルを先に置き、Returned・Updated・Draft・Ready to merge・Conflicts のラベルをセルの右端にそろえる。
+  <li>PR 一覧 (My Reviews・My Pull Requests・PR Search) のタイトル列は、タイトルを先に置き、Returned・Updated・Draft・Conflicts のラベルをセルの右端にそろえる。
     <ul>
       <li>My Vote は文字の幅に合わせたラベルにし、記号を付けて短い語 (Approved w/ Suggestions は Suggestions) で表示する。</li>
       <li>元の語はツールチップに出す。</li>
@@ -1620,7 +1620,6 @@ crates/azdo-client/                            — Tauri 非依存の独立 ADO 
     <ul>
       <li>Draft ではなく <code>mergeStatus=succeeded</code>、必須レビュアー全員が承認 (vote 5 または 10)、有効・必須・未削除ポリシーがすべて <code>approved</code> / <code>notApplicable</code> の場合に <code>readyToMerge=true</code>。</li>
       <li>必須ポリシーには CI を含み、取得失敗・不明状態は Ready としない。</li>
-      <li>My Pull Requests の Title 列に Ready to merge バッジを表示する。</li>
       <li>初回に Ready と判定した時も通知対象とし、組織・リポジトリ・PR ごとの通知済みフラグと通知履歴 (<code>prReadyToMerge</code>) を同一トランザクションで保存する。</li>
       <li>再起動や Ready 再到達でも一度通知した PR は再通知しない。</li>
       <li>ミュート・allow 条件 (<code>readyToMerge</code>)・スヌーズに従い、 Quiet hours / デスクトップ通知無効中は履歴とバッジのみ更新する。</li>

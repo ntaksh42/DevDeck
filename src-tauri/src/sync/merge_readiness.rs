@@ -42,7 +42,7 @@ pub(super) async fn collect_ready_prs(
             Ok(value) => value,
             Err(error) => {
                 // Keep the stored state: a failed check says nothing about the
-                // PR, and writing `false` would hide the Ready to merge badge
+                // PR, and writing `false` would drop the PR out of "Ready to merge"
                 // until the next sync.
                 tracing::warn!(pr = pr.pull_request_id, %error, "merge readiness fetch failed");
                 continue;
