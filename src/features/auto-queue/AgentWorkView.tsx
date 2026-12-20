@@ -86,7 +86,8 @@ export function AgentWorkView() {
     listRef.current = element;
     if (element && wantsFocusRef.current) {
       wantsFocusRef.current = false;
-      element.focus();
+      // The list can attach after the tab segment took focus; keep it there.
+      if (!document.activeElement?.closest('[role="tablist"][aria-label="Agent work"]')) element.focus();
     }
   }, []);
   useEffect(() => {
