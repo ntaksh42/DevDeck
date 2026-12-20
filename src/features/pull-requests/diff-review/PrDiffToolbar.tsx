@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { ExternalLink, FolderSearch, MessageSquarePlus, PanelLeftClose, PanelLeftOpen, Search } from "lucide-react";
+import { ExternalLink, FolderSearch, Link, MessageSquarePlus, PanelLeftClose, PanelLeftOpen, Search } from "lucide-react";
 import type { PrChangedFile } from "@/lib/azdoCommands";
 import { openExternalUrl } from "@/lib/openExternal";
 import { ToggleButton } from "./PrDiffChrome";
@@ -119,6 +119,7 @@ export function PrDiffFileHeader({
   viewed,
   onToggleViewed,
   fileUrl,
+  link,
   listHidden,
   onToggleList,
   changePosition,
@@ -136,6 +137,7 @@ export function PrDiffFileHeader({
   viewed: boolean;
   onToggleViewed: () => void;
   fileUrl: string | null;
+  link: { message: string | null; copy: (wholeFile: boolean) => void };
   listHidden: boolean;
   onToggleList: () => void;
   changePosition: { current: number; total: number; declaration: string | null; lineNumber?: number | null } | null;
@@ -260,6 +262,18 @@ export function PrDiffFileHeader({
         <input type="checkbox" checked={viewed} onChange={onToggleViewed} />
         Viewed <kbd className={kbd}>V</kbd>
       </label>
+      <span role="status" className="shrink-0 whitespace-nowrap text-xs text-muted-foreground">{link.message}</span>
+      {fileUrl ? (
+        <button
+          type="button"
+          onClick={(event) => link.copy(event.shiftKey)}
+          title="Copy link to the selected lines (L) · to the file (Shift+L)"
+          aria-label="Copy link"
+          className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-md text-muted-foreground hover:bg-accent hover:text-foreground"
+        >
+          <Link className="h-3.5 w-3.5" aria-hidden="true" />
+        </button>
+      ) : null}
       {fileUrl ? (
         <button
           type="button"

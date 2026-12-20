@@ -10,6 +10,7 @@ import { buildSegments, changeStarts, enclosingDeclaration } from "./diffModel";
 import { useCrossFile } from "./useCrossFile";
 import { identifiers, symbols } from "./callers";
 import { fileWebUrl } from "./openPrDiffReview";
+import { useCopyDiffLink } from "./useCopyDiffLink";
 import { useLayeredEscape, useRevealComposer } from "./useLayeredEscape";
 import { PrDiffOverview } from "./PrDiffOverview";
 import { useDiffModel } from "./useDiffModel";
@@ -125,7 +126,7 @@ export function PrDiffReview({ pr, initialPath, onClose }: { pr: ReviewPullReque
     setSelectionAnchor(null);
     setTextSelection(null);
     setSide("right");
-  }, [selectedFile?.path, ignoreWhitespace, range]);
+  }, [selectedFile?.path, ignoreWhitespace, range, targetCommit]);
   usePendingDiffJump({
     pendingJump,
     setPendingJump,
@@ -138,7 +139,7 @@ export function PrDiffReview({ pr, initialPath, onClose }: { pr: ReviewPullReque
     setCursor,
     setExpandedGaps,
     onArrive: (jump, line) => {
-      setSelectionAnchor(null);
+      setSelectionAnchor(null); setTextSelection(null);
       if (jump.kind !== "line" || line == null) return;
       if (jump.side) setSide(jump.side);
       if (jump.comment) setComposerTarget({ kind: "lines", startIndex: line, endIndex: line, side: jump.side });
@@ -167,6 +168,7 @@ export function PrDiffReview({ pr, initialPath, onClose }: { pr: ReviewPullReque
     const gap = segments.find((segment) => segment.kind === "gap" && segment.rows.includes(lines[index]));
     if (gap?.kind === "gap") setExpandedGaps((prev) => stepGapExpansion(prev, gap.id, gap.rows.length, "all"));
     if (!options?.keepAnchor) setSelectionAnchor(null);
+    setTextSelection(null);
     setCursor(index, options?.align ?? "nearest");
   }
   function extendSelection(index: number) {
@@ -244,11 +246,13 @@ export function PrDiffReview({ pr, initialPath, onClose }: { pr: ReviewPullReque
     submitReview: () => setSubmitting(true),
   });
 
+  const fileUrl = selectedFile ? fileWebUrl(pr.webUrl, selectedFile.path) : null;
+  const link = useCopyDiffLink({ fileUrl, lines, cursor: markdown && prefs.renderedMarkdown ? null : cursor, anchor: selectionAnchor, textSelection });
   const cursorThread = cursor != null ? pickLineThread(placed.byLine.get(cursor)) : null;
   const onKeyDown = usePrDiffKeyboard({
     files, selectedFile, isViewed: checkViewed, selectFile, toggleViewed, markViewedAndNext,
     cursor, lineCount: lines.length, starts, moveCursor: (index) => moveCursor(index), extendSelection,
-    openComposer,
+    openComposer, copyLink: link.copy,
     openFileComposer: () => { if (selectedFile) setComposerTarget({ kind: "file" }); },
     replyToThread: () => { if (cursorThread) requestReply(cursorThread); },
     toggleResolveThread: () => { if (cursorThread) toggleThreadStatus(cursorThread); },
@@ -284,7 +288,6 @@ export function PrDiffReview({ pr, initialPath, onClose }: { pr: ReviewPullReque
     close: escape.press,
   });
 
-  const fileUrl = selectedFile ? fileWebUrl(pr.webUrl, selectedFile.path) : null;
   const unavailable = diff?.targetUnavailableReason ?? diff?.baseUnavailableReason ?? null;
   const composerElement =
     composerTarget && selectedFile && diff ? (
@@ -413,6 +416,7 @@ export function PrDiffReview({ pr, initialPath, onClose }: { pr: ReviewPullReque
               viewed={checkViewed(selectedFile)}
               onToggleViewed={() => toggleViewed(selectedFile)}
               fileUrl={fileUrl}
+              link={link}
               listHidden={prefs.fileListHidden}
               changePosition={changePosition}
               onToggleList={() => setPref("fileListHidden", (value) => !value)}

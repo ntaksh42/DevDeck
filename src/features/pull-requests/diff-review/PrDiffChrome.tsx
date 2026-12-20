@@ -115,6 +115,7 @@ const SHORTCUTS: { keys: string[]; label: string; wide?: boolean }[] = [
   { keys: ["]"], label: "Next unviewed", wide: true },
   { keys: ["V", "Shift+V"], label: "Viewed" },
   { keys: ["C"], label: "New comment" },
+  { keys: ["L"], label: "Copy link", wide: true },
   { keys: ["E"], label: "Expand +20", wide: true },
   { keys: ["S"], label: "Split" },
   { keys: ["F"], label: "Full file" },
