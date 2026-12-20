@@ -75,6 +75,14 @@ export function changeLetter(changeType: string): { letter: string; label: strin
   return { letter: "M", label: "Modified" };
 }
 
+/** Shared text color classes for change letters across Preview and Diff. */
+export const CHANGE_LETTER_CLASS: Record<string, string> = {
+  A: "text-success",
+  D: "text-destructive",
+  R: "text-info",
+  M: "text-warning",
+};
+
 /** Tracks collapsed folders in the file list and auto-expands the active file's folder on selection. */
 export function useCollapsedFolders(selectedPath: string | null | undefined) {
   const [collapsedFolders, setCollapsedFolders] = useState<ReadonlySet<string>>(new Set([GENERATED_FOLDER]));

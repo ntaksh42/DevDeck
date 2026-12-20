@@ -1,5 +1,5 @@
 import { useRef } from "react";
-import { nextSegmentIndex, SEGMENT_GROUP, segmentClass } from "@/components/segmentedFilter";
+import { nextSegmentIndex } from "@/components/segmentedFilter";
 
 /** Back to the focused pipeline on the board (its header is the list's tab stop). */
 export function focusPipelineList() {
@@ -14,8 +14,9 @@ const TABS: { id: PipelinePreviewTab; label: string; title: string }[] = [
 ];
 
 /**
- * Run / Definition switch in the preview pane's tab band. Arrows move between
- * the two, Enter / Escape go back to the pipeline list.
+ * Run / Definition switch in the preview pane's tab band, styled as underline
+ * tabs to match Conversation / Preview / Details on other views. Arrows move
+ * between the two, Enter / Escape go back to the pipeline list.
  */
 export function PipelinePreviewTabs({
   active,
@@ -28,7 +29,7 @@ export function PipelinePreviewTabs({
 }) {
   const buttons = useRef<(HTMLButtonElement | null)[]>([]);
   return (
-    <div role="tablist" aria-label="Preview" className={SEGMENT_GROUP}>
+    <div role="tablist" aria-label="Preview" className="flex h-full items-stretch gap-1">
       {TABS.map((tab, index) => {
         const selected = tab.id === active;
         return (
@@ -60,7 +61,11 @@ export function PipelinePreviewTabs({
               onChange(TABS[next].id);
               buttons.current[next]?.focus();
             }}
-            className={segmentClass(selected)}
+            className={`inline-flex h-full items-center border-b-2 px-2 text-xs font-medium outline-none transition-colors focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50 ${
+              selected
+                ? "border-primary text-foreground"
+                : "border-transparent text-muted-foreground hover:text-foreground"
+            }`}
           >
             {tab.label}
           </button>

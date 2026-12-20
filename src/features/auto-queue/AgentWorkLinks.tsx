@@ -107,9 +107,10 @@ function Row({ kind, id, title, relation, onOpen, webUrl, self }: Omit<Link, "re
   return (
     <li className={`grid grid-cols-[24px_1fr_auto_auto] items-center gap-2 px-2 py-0.5 ${self ? "bg-primary/10" : ""}`}>
       <span className={`text-xs font-bold ${kind === "PR" ? "text-link" : "text-success"}`}>{kind}</span>
-      <span className="truncate">
-        <span className="text-muted-foreground tabular-nums">{label}</span> {title}{" "}
-        <span className="text-muted-foreground">· {relation}</span>
+      <span className="flex min-w-0 items-baseline gap-1">
+        <span className="shrink-0 text-muted-foreground tabular-nums">{label}</span>
+        <span className="min-w-0 truncate" title={title}>{title}</span>
+        <span className="shrink-0 whitespace-nowrap text-muted-foreground">· {relation}</span>
       </span>
       <button type="button" className={linkButton} onClick={onOpen} aria-label={`Open ${label} in DevDeck`}>
         Open

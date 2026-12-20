@@ -2,18 +2,11 @@ import { useEffect, useRef, type RefObject } from "react";
 import { Check, ChevronDown, ChevronRight, Folder, MessageSquare, Minus } from "lucide-react";
 import type { PrChangedFile } from "@/lib/azdoCommands";
 import type { FileFilter } from "./fileFilter";
-import { changeLetter, GENERATED_FOLDER, isGenerated, orderedFiles, type FileTreeRow } from "./fileTree";
+import { CHANGE_LETTER_CLASS, changeLetter, GENERATED_FOLDER, isGenerated, orderedFiles, type FileTreeRow } from "./fileTree";
 import { PaneSplitter } from "./PaneSplitter";
 import { PrDiffFilterBar } from "./PrDiffFilterBar";
 import { TailTruncate } from "./PrDiffToolbar";
 import type { DiffStats } from "./diffModel";
-
-const LETTER_CLASS: Record<string, string> = {
-  A: "text-success",
-  D: "text-destructive",
-  R: "text-info",
-  M: "text-warning",
-};
 
 /**
  * The changed files, grouped by collapsible folder. J / K move through files,
@@ -197,7 +190,7 @@ function PrDiffFileListBody({
               title={file.originalPath ? `${file.originalPath} → ${file.path}` : file.path}
               onClick={() => onSelect(file)}
             >
-              <span className={`w-3 shrink-0 text-xs font-semibold ${LETTER_CLASS[change.letter]}`} title={change.label}>
+              <span className={`w-3 shrink-0 text-xs font-semibold ${CHANGE_LETTER_CLASS[change.letter]}`} title={change.label}>
                 {change.letter}
               </span>
               <span

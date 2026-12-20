@@ -228,7 +228,7 @@ export function ViewCompactRow({
       title={metaTitle}
       className={`group inline-flex items-center text-left outline-none transition-colors focus:ring-2 focus:ring-inset focus:ring-ring ${
         chip
-          ? "h-7 shrink-0 gap-1.5 rounded-md border px-2"
+          ? "h-7 shrink-0 gap-1 rounded-md border px-1.5"
           : "w-fit max-w-full gap-2 justify-self-start rounded border px-2 py-1"
       } ${drag ? REORDER_CLASSES : ""} ${selectionClasses(
         selected,
