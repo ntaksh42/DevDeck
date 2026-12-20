@@ -46,6 +46,8 @@ export interface AppSidebarProps {
   /// loading shows everything.
   capabilities: ProviderCapabilities | null;
   sidebarCollapsed: boolean;
+  narrowDrawerOpen?: boolean;
+  onCloseNarrowDrawer?: () => void;
   sidebarWidth: number;
   setSidebarWidth: (w: number) => void;
   workItemNavViews: WorkItemQueryView[];
@@ -67,6 +69,8 @@ export const AppSidebar = forwardRef<AppSidebarHandle, AppSidebarProps>(function
     organizationId,
     capabilities,
     sidebarCollapsed,
+    narrowDrawerOpen = false,
+    onCloseNarrowDrawer,
     sidebarWidth,
     setSidebarWidth,
     workItemNavViews, setWorkItemNavViews,
@@ -234,33 +238,31 @@ export const AppSidebar = forwardRef<AppSidebarHandle, AppSidebarProps>(function
     if (event.key === "ArrowRight" && current.dataset.navSection === "true") {
       event.preventDefault();
       const sectionId = current.dataset.sectionId as NavSectionId | undefined;
-      if (sectionId && !navExpanded[sectionId]) {
-        setNavSectionExpanded(sectionId, true);
-      } else {
-        focusNavItem(current, 1);
-      }
+      if (sectionId && !navExpanded[sectionId]) setNavSectionExpanded(sectionId, true);
+      else focusNavItem(current, 1);
       return;
     }
     if (event.key === "ArrowLeft" && current.dataset.navSection === "true") {
       event.preventDefault();
       const sectionId = current.dataset.sectionId as NavSectionId | undefined;
-      if (sectionId && navExpanded[sectionId]) {
-        setNavSectionExpanded(sectionId, false);
-      }
+      if (sectionId && navExpanded[sectionId]) setNavSectionExpanded(sectionId, false);
       return;
     }
     if (event.key === "ArrowRight" && current.dataset.navSubgroup === "true") {
       event.preventDefault();
-      if (!pinnedViewsExpanded) {
-        setPinnedViewsExpanded(true);
-      } else {
-        focusNavItem(current, 1);
-      }
+      if (!pinnedViewsExpanded) setPinnedViewsExpanded(true);
+      else focusNavItem(current, 1);
       return;
     }
     if (event.key === "ArrowLeft" && current.dataset.navSubgroup === "true") {
       event.preventDefault();
       if (pinnedViewsExpanded) setPinnedViewsExpanded(false);
+      return;
+    }
+    if (event.key === "Escape" && narrowDrawerOpen && onCloseNarrowDrawer) {
+      event.preventDefault();
+      event.stopPropagation();
+      onCloseNarrowDrawer();
       return;
     }
     if (event.key === "Enter" || event.key === " ") {
@@ -392,12 +394,17 @@ export const AppSidebar = forwardRef<AppSidebarHandle, AppSidebarProps>(function
   };
 
   return (
-    <aside
-      className={`app-frame fixed inset-y-0 left-0 flex-col border-r border-border bg-background ${
-        sidebarCollapsed ? "hidden" : "hidden lg:flex"
-      }`}
-      style={{ width: sidebarWidth }}
-    >
+    <>
+      {narrowDrawerOpen ? (
+        <div aria-hidden="true" onClick={onCloseNarrowDrawer} className="fixed inset-0 z-30 bg-black/40 lg:hidden" />
+      ) : null}
+      <aside
+        aria-label={narrowDrawerOpen ? "Navigation drawer" : undefined}
+        className={`app-frame fixed inset-y-0 left-0 flex-col border-r border-border bg-background ${
+          narrowDrawerOpen ? "z-40 flex shadow-xl" : sidebarCollapsed ? "hidden" : "hidden lg:flex"
+        }`}
+        style={{ width: sidebarWidth }}
+      >
       <nav
         ref={navRef}
         aria-label="Primary navigation"
@@ -484,5 +491,6 @@ export const AppSidebar = forwardRef<AppSidebarHandle, AppSidebarProps>(function
         value={sidebarWidth}
       />
     </aside>
+    </>
   );
 });

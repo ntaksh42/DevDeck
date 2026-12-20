@@ -83,11 +83,13 @@ export function AppHeader({
       <div className="flex min-w-0 flex-1 items-center gap-2">
         <button
           type="button"
+          data-sidebar-toggle="true"
           onClick={onToggleSidebar}
+          aria-expanded={!sidebarCollapsed}
           aria-label={sidebarCollapsed ? "Expand left navigation" : "Collapse left navigation"}
           aria-keyshortcuts={keybindings.toggleSidebar}
           title={`${sidebarCollapsed ? "Expand" : "Collapse"} navigation (${keybindings.toggleSidebar})`}
-          className="hidden shrink-0 rounded-md p-1.5 text-muted-foreground outline-none hover:bg-secondary focus:ring-2 focus:ring-ring lg:flex"
+          className="flex shrink-0 rounded-md p-1.5 text-muted-foreground outline-none hover:bg-secondary focus:ring-2 focus:ring-ring"
         >
           {sidebarCollapsed ? (
             <PanelLeft className="h-4 w-4" aria-hidden="true" />
