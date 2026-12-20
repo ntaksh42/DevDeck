@@ -99,9 +99,9 @@ export function InboxContextCode({ item, review, thread }: ContextProps) {
   const code = thread?.filePath ? <InboxCodeSnippet key={thread.id} item={item} thread={thread} /> : null;
   if (!code && !(counts && counts.total > 0)) return null;
   return (
-    <section aria-label="Context" data-inbox-context="true" className="space-y-1.5 py-1">
+    <section aria-label="Context" tabIndex={-1} data-inbox-context="true" className="space-y-1.5 py-1">
       {code ? (
-        <h3 className="hidden border-b border-l-4 border-border border-l-primary bg-card px-1.5 py-0.5 text-sm font-semibold leading-5 group-[]/columns:block">
+        <h3 className="border-b border-l-4 border-border border-l-primary bg-card px-1.5 py-0.5 text-sm font-semibold leading-5">
           Code
         </h3>
       ) : null}
