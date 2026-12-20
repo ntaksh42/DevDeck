@@ -58,6 +58,7 @@ export function WorkItemBoard({
   const [selected, setSelected] = useState<{ column: number; card: number }>({ column: 0, card: 0 });
   const [draggingKey, setDraggingKey] = useState<string | null>(null);
   const [dropColumn, setDropColumn] = useState<number | null>(null);
+  const [hideEmpty, setHideEmpty] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
   const focusKeyRef = useRef<string | null>(null);
   // A card just moved to another column; its new row index is only known once
@@ -123,9 +124,22 @@ export function WorkItemBoard({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [stateQueries.map((query) => (query.data ?? []).join(',')).join('|')]);
 
-  const columns = useMemo(
+  const allColumns = useMemo(
     () => buildColumns(effectiveResults, orderedStates),
     [effectiveResults, orderedStates],
+  );
+  const emptyColumnCount = useMemo(
+    () => allColumns.filter((col) => col.items.length === 0).length,
+    [allColumns],
+  );
+  // While dragging a card, reveal all empty columns so every state remains a drop target.
+  const columns = useMemo(
+    () => (hideEmpty && !draggingKey ? allColumns.filter((col) => col.items.length > 0) : allColumns),
+    [allColumns, hideEmpty, draggingKey],
+  );
+  const populatedColumns = useMemo(
+    () => columns.map((col, idx) => ({ col, idx })).filter(({ col }) => col.items.length > 0),
+    [columns],
   );
 
   // Keep the selection in range as columns/cards change, and follow a card that
@@ -147,7 +161,13 @@ export function WorkItemBoard({
     }
     setSelected((current) => {
       if (columns.length === 0) return { column: 0, card: 0 };
-      const column = Math.min(current.column, columns.length - 1);
+      const clamped = Math.min(current.column, columns.length - 1);
+      // If the currently selected column is empty, land on the first populated
+      // column so the preview opens with a real item instead of a dead empty pane.
+      const column =
+        (columns[clamped]?.items.length ?? 0) > 0
+          ? clamped
+          : Math.max(0, columns.findIndex((c) => c.items.length > 0));
       const cardCount = columns[column]?.items.length ?? 0;
       const card = cardCount === 0 ? 0 : Math.min(current.card, cardCount - 1);
       return { column, card };
@@ -372,7 +392,51 @@ export function WorkItemBoard({
     );
   }
 
+  function jumpToColumn(columnIndex: number) {
+    selectCard(columnIndex, 0, true);
+    const state = columns[columnIndex]?.state;
+    if (state) {
+      containerRef.current
+        ?.querySelector<HTMLElement>(`[data-board-column="${CSS.escape(state)}"]`)
+        ?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
+    }
+  }
+
   return (
+    <div className="flex min-h-0 min-w-0 flex-1 flex-col gap-2">
+      <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 px-0.5 text-2xs text-muted-foreground">
+        <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="Populated board columns">
+          <span>{effectiveResults.length} items:</span>
+          {populatedColumns.map(({ col, idx }) => (
+            <button
+              key={col.state}
+              type="button"
+              onClick={() => jumpToColumn(idx)}
+              className={`rounded border px-1.5 py-0.5 text-2xs font-medium ${
+                idx === selected.column
+                  ? 'border-primary bg-primary/10 text-primary'
+                  : 'border-border bg-card text-foreground hover:bg-secondary'
+              }`}
+            >
+              {col.state} <span className="tabular-nums">{col.items.length}</span>
+            </button>
+          ))}
+        </div>
+        {emptyColumnCount > 0 ? (
+          <button
+            type="button"
+            aria-pressed={hideEmpty}
+            onClick={() => setHideEmpty((current) => !current)}
+            className={`rounded border px-2 py-0.5 text-2xs ${
+              hideEmpty
+                ? 'border-primary bg-primary/10 text-primary'
+                : 'border-border bg-card text-muted-foreground hover:bg-secondary hover:text-foreground'
+            }`}
+          >
+            {hideEmpty ? `Show empty (${emptyColumnCount})` : `Hide empty (${emptyColumnCount})`}
+          </button>
+        ) : null}
+      </div>
     <div className="flex min-h-0 min-w-0 flex-1 gap-3">
       <div
         ref={containerRef}
@@ -383,7 +447,7 @@ export function WorkItemBoard({
         role="group"
         aria-label="Work item board. Use arrow keys to move between cards, Shift+Arrow to change a card's state, Enter to open the preview."
         onKeyDown={handleKeyDown}
-        className="flex min-h-0 min-w-0 flex-1 gap-3 overflow-x-auto pb-1 outline-none"
+        className="flex min-h-0 min-w-0 flex-1 gap-2 overflow-x-auto pb-1 outline-none"
       >
         {toast ? (
           <div role="alert" aria-live="assertive" className="fixed bottom-4 left-1/2 z-50 -translate-x-1/2 rounded-md bg-foreground px-3 py-1 text-xs text-background shadow-lg">
@@ -425,6 +489,7 @@ export function WorkItemBoard({
           onPreviewUpdated={handlePreviewUpdated}
         />
       </div>
+    </div>
     </div>
   );
 }
