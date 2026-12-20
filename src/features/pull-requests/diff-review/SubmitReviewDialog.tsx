@@ -15,6 +15,7 @@ const KEEP = "keep";
 export function SubmitReviewDialog({
   pr,
   pending,
+  currentVote,
   actions,
   onPosted,
   onRemove,
@@ -22,6 +23,8 @@ export function SubmitReviewDialog({
 }: {
   pr: ReviewPullRequestSummary;
   pending: PendingComment[];
+  /** The label of the vote already given. */
+  currentVote: string;
   actions: ReturnType<typeof usePrReviewActions>;
   onPosted: (note: PendingComment) => void;
   onRemove: (note: PendingComment) => void;
@@ -95,7 +98,7 @@ export function SubmitReviewDialog({
           <label className="flex items-center gap-1.5">
             Vote
             <select autoFocus value={vote} disabled={sending} onChange={(event) => setVote(event.target.value)} className="h-7 rounded-md border border-input bg-field px-1.5">
-              <option value={KEEP}>Keep as is</option>
+              <option value={KEEP}>Keep as is ({currentVote})</option>
               {VOTES.map((option) => <option key={option.vote} value={option.vote}>{option.label}</option>)}
             </select>
           </label>

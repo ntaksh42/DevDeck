@@ -1,8 +1,9 @@
-import { memo, type ReactNode } from "react";
+import { Fragment, memo, type ReactNode } from "react";
 import { symbols } from "./callers";
 import type { DiffLine } from "./diffModel";
 import type { SearchHit } from "./PrDiffSearchBar";
 import { renderSearchHits } from "./renderSearchHits";
+import { codeBreaks, firstWordLength, withBreaks } from "./codeBreaks";
 import { markRanges, type Token } from "./syntax";
 
 const CHANGED: Record<DiffLine["kind"], string> = {
@@ -89,6 +90,7 @@ export const DiffCodeText = memo(function DiffCodeText({
   decorate(selected, "diff-selected");
 
   const names = symbols(line.text);
+  const breaks = glueLead ? codeBreaks(line.text) : [];
   let offset = 0;
   /** Function names answer Ctrl+Click. Called once per piece, in text order. */
   function link(text: string) {
@@ -100,7 +102,7 @@ export const DiffCodeText = memo(function DiffCodeText({
       const from = Math.max(start, match.index);
       const to = Math.min(offset, match.index + match[0].length);
       if (from >= to) continue;
-      parts.push(line.text.slice(pos, from));
+      parts.push(<Fragment key={`t${pos}`}>{withBreaks(line.text.slice(pos, from), pos, breaks)}</Fragment>);
       parts.push(
         <span
           key={from}
@@ -114,7 +116,8 @@ export const DiffCodeText = memo(function DiffCodeText({
       );
       pos = to;
     }
-    return parts.length ? [...parts, line.text.slice(pos, offset)] : text;
+    const rest = withBreaks(line.text.slice(pos, offset), pos, breaks);
+    return parts.length ? [...parts, <Fragment key="rest">{rest}</Fragment>] : rest;
   }
   const draw = (pieces: Token[], base: number) =>
     hits
@@ -128,16 +131,16 @@ export const DiffCodeText = memo(function DiffCodeText({
   // otherwise a long first word wraps past the spaces and leaves the first row empty.
   const [spaces, rest] = splitTokens(shown, lead);
   // A hit on the first character must stay in one mark, so it is not cut off.
-  // A short first word stays whole, a long one may wrap after its first character.
-  const word = rest[0]?.text.length ?? 0;
-  const [first, tail] = splitTokens(rest, hits?.some((hit) => hit.start === lead) ? 0 : word <= 20 ? word : 1);
+  // Counted in the text, not in the pieces, so the rows stay put when the syntax colors arrive.
+  const word = firstWordLength(line.text.slice(lead));
+  const [first, tail] = splitTokens(rest, hits?.some((hit) => hit.start === lead) ? 0 : word);
   return (
     <>
       <span className="whitespace-pre">
         {lead > 0 ? (
           <span className="text-[0px]">{spaces.map((piece, at) => <span key={at} className={piece.cls}>{link(piece.text)}</span>)}</span>
         ) : null}
-        {first.map((piece) => <span key="first" className={piece.cls} style={piece.style}>{link(piece.text)}</span>)}
+        {first.map((piece, at) => <span key={at} className={piece.cls} style={piece.style}>{link(piece.text)}</span>)}
       </span>
       {draw(tail, lead + first.reduce((sum, piece) => sum + piece.text.length, 0))}
     </>

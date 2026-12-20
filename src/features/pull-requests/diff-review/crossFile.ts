@@ -103,6 +103,8 @@ function nextMatch(old: DiffLine[], current: DiffLine[], a: number, b: number, s
 /** Where a moved line's other side is, and what was edited on the way. */
 export type ElsewhereLine = {
   title: string;
+  /** The other side: its file and its index in that file's diff lines. */
+  to: { path: string; index: number };
   /** Only on a line that also changed: the columns that did, and what they replaced. */
   edit?: { ranges: [number, number][]; was: string | null };
 };
@@ -122,7 +124,10 @@ export function movedElsewhere(blocks: MovedBlock[], corpus: DiffCorpus, path: s
       const current = corpus.get(to.path)?.[pair.to];
       if (!old || !current) continue;
       const where = `${leaves ? "Moved to" : "Moved from"} ${other}:${(leaves ? current.targetLine : old.baseLine) ?? ""}`;
-      const entry: ElsewhereLine = { title: `${where}${pair.exact ? "" : " and changed"} (D compares)` };
+      const entry: ElsewhereLine = {
+        to: { path: other, index: leaves ? pair.to : pair.from },
+        title: `${where}${pair.exact ? "" : " and changed"} (D compares)`,
+      };
       if (!pair.exact) {
         const marks = intralineChanges([old, current]);
         const replaced = [...new Set((marks.get(0) ?? []).map(([start, end]) => old.text.slice(start, end).trim()).filter(Boolean))].join(" · ");

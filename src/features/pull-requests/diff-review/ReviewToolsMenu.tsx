@@ -1,13 +1,13 @@
-import { useEffect, useRef, useState, type KeyboardEvent } from "react";
-import { Wrench } from "lucide-react";
+import { Fragment, useEffect, useRef, useState, type KeyboardEvent } from "react";
+import { MoreHorizontal, Wrench } from "lucide-react";
 
-export type ReviewTool = { label: string; keys: string; count?: number; disabled?: boolean; run: () => void };
+export type ReviewTool = { label: string; /** Heading it is listed under. */ group?: string; keys: string; count?: number; disabled?: boolean; run: () => void };
 
 /**
- * All review tools with their keys, so they can be found without the help
- * page. ↑ / ↓ move, Enter runs, Esc goes back to the diff.
+ * Tools with their keys, so they can be found without the help page. With
+ * `more` it is the ⋯ button at the end of the file header. ↑ / ↓ move, Enter runs, Esc goes back to the diff.
  */
-export function ReviewToolsMenu({ tools, onClosed }: { tools: ReviewTool[]; onClosed: () => void }) {
+export function ReviewToolsMenu({ tools, more = false, onClosed }: { tools: ReviewTool[]; more?: boolean; onClosed: () => void }) {
   const [open, setOpen] = useState(false);
   const rootRef = useRef<HTMLDivElement>(null);
   const items = () => [...(rootRef.current?.querySelectorAll<HTMLButtonElement>('[role="menuitem"]:not(:disabled)') ?? [])];
@@ -44,17 +44,21 @@ export function ReviewToolsMenu({ tools, onClosed }: { tools: ReviewTool[]; onCl
         type="button"
         aria-haspopup="menu"
         aria-expanded={open}
+        aria-label={more ? "More file actions" : undefined}
+        title={more ? "More file actions" : undefined}
         onClick={() => setOpen((value) => !value)}
-        className="inline-flex h-7 items-center gap-1.5 rounded-md border border-input bg-field px-2.5 hover:bg-accent"
+        className={`inline-flex h-7 items-center gap-1.5 rounded-md ${more ? "px-1.5 text-muted-foreground hover:bg-accent hover:text-foreground" : "border border-input bg-field px-2.5 hover:bg-accent"}`}
       >
-        <Wrench className="h-3.5 w-3.5" aria-hidden="true" />
-        Tools
+        {more ? <MoreHorizontal className="h-4 w-4" aria-hidden="true" /> : <><Wrench className="h-3.5 w-3.5" aria-hidden="true" /> Tools</>}
       </button>
       {open ? (
-        <div role="menu" aria-label="Review tools" className="fixed z-50 mt-1 w-72 rounded-md border border-border bg-card py-1 shadow-lg">
-          {tools.map((tool) => (
+        <div role="menu" aria-label={more ? "File actions" : "Review tools"} className={`z-50 mt-1 rounded-md border border-border bg-card py-1 text-sm shadow-lg ${more ? "absolute right-0 top-full w-60" : "fixed w-72"}`}>
+          {tools.map((tool, at) => (
+            <Fragment key={tool.label}>
+            {tool.group && tool.group !== tools[at - 1]?.group ? (
+              <div role="presentation" className={`px-3 pb-0.5 pt-1.5 text-2xs font-semibold text-muted-foreground ${at > 0 ? "mt-1 border-t border-border" : ""}`}>{tool.group}</div>
+            ) : null}
             <button
-              key={tool.label}
               type="button"
               role="menuitem"
               tabIndex={-1}
@@ -73,6 +77,7 @@ export function ReviewToolsMenu({ tools, onClosed }: { tools: ReviewTool[]; onCl
               {tool.count ? <span className="tabular-nums text-muted-foreground">{tool.count}</span> : null}
               <kbd className="rounded-sm border border-border bg-muted px-1 font-mono text-2xs text-muted-foreground">{tool.keys}</kbd>
             </button>
+            </Fragment>
           ))}
         </div>
       ) : null}

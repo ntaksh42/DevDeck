@@ -2,6 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useState, type RefObject, type SetS
 import type { PrChangedFile, PrThread } from "@/lib/azdoCommands";
 import type { DiffLine, DiffSegment } from "./diffModel";
 import { stepGapExpansion, type GapExpansionMap, type GapSlice } from "./PrDiffGapBar";
+import { isThreadShown } from "./fileFilter";
 import type { DiffSide, LineThreads } from "./threadPlacement";
 import { nextChangeTarget, nextThreadTarget } from "./usePrDiffKeyboard";
 
@@ -172,13 +173,17 @@ export function usePendingDiffJump({
   ]);
 }
 
-/** Builds `moveChange` (N/P) and `moveThread` (Shift+N/Shift+P) handlers across files. */
+/** An unresolved comment of the pull request itself; private notes have negative ids. */
+const isActiveComment = (thread: PrThread) => thread.id > 0 && isThreadShown(thread, "active");
+
+/** Builds the handlers that step through changes (N/P), threads (Shift+N/Shift+P) and active comments across files. */
 export function buildDiffSteppers({
   files,
   selectedFile,
   starts,
   cursor,
-  placedThreadLines,
+  allFiles,
+  threadsByLine,
   threads,
   shownThread,
   onJumpInFile,
@@ -188,7 +193,9 @@ export function buildDiffSteppers({
   selectedFile: PrChangedFile | null;
   starts: number[];
   cursor: number | null;
-  placedThreadLines: number[];
+  /** Also the files the list filter hides. */
+  allFiles: PrChangedFile[];
+  threadsByLine: LineThreads;
   threads: PrThread[];
   shownThread: (thread: PrThread) => boolean;
   onJumpInFile: (lineIndex: number) => void;
@@ -203,7 +210,7 @@ export function buildDiffSteppers({
       else onJumpOtherFile({ kind: "change", path: target.file.path, edge: target.edge });
     },
     moveThread: (direction: 1 | -1) => {
-      const target = nextThreadTarget(placedThreadLines, cursor, direction, files, index, (file) =>
+      const target = nextThreadTarget([...threadsByLine.keys()], cursor, direction, files, index, (file) =>
         threads.some(
           (t) => t.filePath === file.path && (t.rightLine != null || t.leftLine != null) && shownThread(t),
         ),
@@ -211,6 +218,18 @@ export function buildDiffSteppers({
       if (!target) return;
       if ("line" in target) onJumpInFile(target.line);
       else onJumpOtherFile({ kind: "thread", path: target.file.path, edge: target.edge });
+    },
+    /** The next active comment, from the first one again after the last. */
+    nextActiveComment: () => {
+      const find = (_lines: DiffLine[], placed: LineThreads) =>
+        [...placed].filter(([, on]) => on.some(isActiveComment)).map(([line]) => line).sort((a, b) => a - b)[0] ?? null;
+      const here = [...threadsByLine].filter(([, on]) => on.some(isActiveComment)).map(([line]) => line);
+      const at = allFiles.findIndex((file) => file.path === selectedFile?.path);
+      const has = (file: PrChangedFile) => threads.some((thread) => thread.filePath === file.path && isActiveComment(thread));
+      const target = nextThreadTarget(here, cursor, 1, allFiles, at, has);
+      if (target && "line" in target) onJumpInFile(target.line);
+      else if (target) onJumpOtherFile({ kind: "find", path: target.file.path, find });
+      else if (selectedFile && has(selectedFile)) onJumpOtherFile({ kind: "find", path: selectedFile.path, find });
     },
   };
 }

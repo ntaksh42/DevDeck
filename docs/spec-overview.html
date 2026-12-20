@@ -864,7 +864,7 @@ crates/azdo-client/                            — Tauri 非依存の独立 ADO 
 <p class="meta"><code>src/features/pull-requests/diff-review/</code></p>
 <p>PR の変更ファイルを全画面で読み、コメントと投票まで済ませる画面。番号を押すと、その部分の仕様を開く。</p>
 <figure class="mock-screen" aria-label="ファイルレビュー画面の配置">
-  <a class="top" href="#一覧の幅と表示設定"><i>1</i>PR 名・表示設定・Viewed の進み・投票・Submit review</a>
+  <a class="top" href="#一覧の幅と表示設定"><i>1</i>PR 名・表示設定・Viewed の進み・Submit review (投票)</a>
   <a class="list" href="#ファイル一覧"><i>2</i>ファイル一覧<small>選ぶ・絞る・Viewed</small></a>
   <a class="diff" href="#unified-と-split"><i>3</i>差分<small>変更前｜変更後</small></a>
   <a class="thread" href="#スレッドとコメントの投稿"><i>4</i>コメント<small>該当行の直下</small></a>
@@ -907,7 +907,7 @@ crates/azdo-client/                            — Tauri 非依存の独立 ADO 
 </ul>
 </details>
 <details class="topic"><summary><h6 id="道具のパネル">道具のパネル</h6><span>右側に My comments、Moved code、Line history などを 1 つ開く。</span></summary>
-<p>ファイルレビュー画面の右には道具のパネルを 1 つ開ける。一覧とキーはツールバーの「Tools」メニューに出し、<kbd>↑</kbd> / <kbd>↓</kbd> で選択、<kbd>Enter</kbd> で該当行へ移動、<kbd>Esc</kbd> で閉じる。</p>
+<p>ファイルレビュー画面の右には道具のパネルを 1 つ開ける。「Tools」メニューには、見出しのボタンや View メニューと重ならない 9 項目を This line / Across files / My notes に分けて出し、<kbd>↑</kbd> / <kbd>↓</kbd> で選択、<kbd>Enter</kbd> で該当行へ移動、<kbd>Esc</kbd> で閉じる。</p>
 <ul>
   <li><kbd>M</kbd> My comments: 自分が始めたスレッドを順に開き、書いた版と最新版の該当箇所を差分で見せる。<kbd>R</kbd> で解決・再開。書いた版が分からなければ「Position unknown」と出す。</li>
   <li><kbd>D</kbd> Moved code: 別ファイルへ移ったコード (3 行以上) を移動元と比べる。差分上の行は青系にし、相手の場所をツールチップに出す。移動のついでに書き換わった行は赤緑のまま変わった箇所を強調し、追加側の行末に「was &lt;元の値&gt;」を添える (40 文字まで)。移動の途中で足した行・消した行は通常の追加・削除として出す。<kbd>X</kbd> Repeated changes: 3 行以上で同じ置き換えをまとめ、ほかの変更も混じる行を先に示す。「Dim in diff」で置き換えだけの行を薄くする。</li>
@@ -923,11 +923,14 @@ crates/azdo-client/                            — Tauri 非依存の独立 ADO 
   <li>長いパスは先頭側を省略してファイル名を残す。</li>
   <li><code>All files</code> / <code>Full file</code> / <code>Wrap lines</code> / <code>Fold comments</code> / <code>Whitespace</code> はツールバーの <code>View</code> メニューにまとめ、既定と異なる項目があれば件数バッジを出す。</li>
   <li>表示設定 (一覧の幅・表示、Split、Full file、Wrap、空白無視、コメントフィルタ) は   localStorage <code>prDiffReviewPrefs</code> に保存して次回も引き継ぐ。</li>
-  <li>上端は、PR 名・表示設定・Viewed の進み・投票・Submit review を 1 段にまとめ、入りきらない幅では折り返す。</li>
+  <li>上端は、PR 名・表示設定・Viewed の進み・Submit review を 1 段にまとめ、入りきらない幅では折り返す。</li>
   <li>下端のキー案内は 1 行で、よく使う順に収まる分だけ出す。右端に「All keys」(<kbd>?</kbd>、ヘルプの「PR file review」を開く) と未解決コメント数を常に出す。</li>
+  <li>未解決コメント数はボタンで、押すと次の未解決コメントへ移る。最後まで進むと最初へ戻る。</li>
   <li>ファイル一覧の <code>Filters</code> で確認状態 (All / Unviewed / Viewed)、変更種別、コメント有無を組み合わせる。<kbd>Esc</kbd> で閉じる。</li>
   <li>ファイルヘッダーの「Viewed &amp; next」(<kbd>Shift+V</kbd>) で確認済みにして絞り込み内の次の未確認ファイルへ進む。最後は「Mark viewed」となる。All files 表示ではボタンを出さない。</li>
-  <li>ヘッダーに自分の投票セレクトを置く。</li>
+  <li>自分の投票は「Submit review · Approve」のようにボタンに出し、変更は Submit review の画面から送る。</li>
+  <li>ファイルヘッダーの幅が足りないときは、検索・コメント・リンクなどのボタンを <code>⋯</code> メニューに移し、ファイル名と変更位置を残す。</li>
+  <li>All files 表示では、ファイル名と増減行数を各ファイルの見出しだけに出す。</li>
 </ul>
 </details>
 <details class="topic"><summary><h6 id="画面を閉じる">画面を閉じる</h6><span><kbd>Esc</kbd> を 2 秒以内に 2 回。開いている欄があれば先に閉じる。</span></summary>
@@ -946,7 +949,9 @@ crates/azdo-client/                            — Tauri 非依存の独立 ADO 
 <ul>
   <li>差分は Unified (1 列) と Split (左に変更前・右に変更後。削除と追加の連続は、単語の一致が半分以上ある行どうしを同じ段に並べ、残りは上から順に組にする (<code>splitPairs.ts</code>)。短い側は斜線の空セル。コメントや入力欄が片側だけにある行は、反対側も斜線で埋める) を切り替えられ、追加・削除だけのファイルは Split でも 1 列で表示する。</li>
   <li>Split の左右の境目はドラッグ、またはフォーカスして <kbd>←</kbd> / <kbd>→</kbd> (<kbd>Shift</kbd> で大きく) で 30〜70% の範囲で動かせ (狭い側が 1 文字ずつ折り返さないため)、<kbd>Enter</kbd> / ダブルクリックで半々に戻す (比率も保存)。</li>
-  <li>片側が空の行は薄い塗りにし、連続の先頭に「N lines added →」「← N lines removed」と添える。</li>
+  <li>片側が空の行は斜線にし、連続の先頭に「N lines added →」「← N lines removed」と添える。</li>
+  <li>移動した行は分けて数え、「← 5 lines moved to money.ts · 1 removed」のように移動先を出す。押すと移動先へ移る。</li>
+  <li>折り返しは、空白のほか、開き括弧・ドット・カンマの後ろで行う。</li>
 </ul>
 </details>
 <details class="topic"><summary><h6 id="色付けと移動行">色付けと移動行</h6><span>変わった単語を濃く示し、移動した行は青系で区別する。</span></summary>
