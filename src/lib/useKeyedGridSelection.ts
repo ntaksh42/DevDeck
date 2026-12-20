@@ -1,4 +1,4 @@
-import { useCallback, useState } from "react";
+import { useCallback, useMemo, useState } from "react";
 import { useLatestRef } from "./useLatestRef";
 
 // Keep the focused item across refreshes; only fall back to its previous
@@ -12,10 +12,21 @@ export function useKeyedGridSelection<T>(
     key: null,
     index: 0,
   });
+  const visiblePositions = useMemo(() => {
+    if (!visibleIndexes) return undefined;
+    const positions = new Map<number, number>();
+    visibleIndexes.forEach((index, position) => positions.set(index, position));
+    return positions;
+  }, [visibleIndexes]);
+  // An arrow move already supplies the index. Only search again when the
+  // selected row moved or disappeared during refresh, sorting or filtering.
+  const candidate = rows[selection.index];
   const keyedIndex = selection.key === null
     ? -1
-    : rows.findIndex((row) => keyOf(row) === selection.key);
-  const selectedIndex = keyedIndex >= 0 && (!visibleIndexes || visibleIndexes.includes(keyedIndex))
+    : candidate !== undefined && keyOf(candidate) === selection.key
+      ? selection.index
+      : rows.findIndex((row) => keyOf(row) === selection.key);
+  const selectedIndex = keyedIndex >= 0 && (!visiblePositions || visiblePositions.has(keyedIndex))
     ? keyedIndex
     : visibleIndexes
       ? visibleIndexes.find((index) => index >= selection.index) ?? visibleIndexes[visibleIndexes.length - 1] ?? 0
@@ -36,5 +47,5 @@ export function useKeyedGridSelection<T>(
     if (row) setSelection({ key: keyOf(row), index });
   }, []);
 
-  return { selectedIndex: selectedRow === null ? -1 : selectedIndex, setSelectedIndex, selectedRow };
+  return { visiblePositions, selectedIndex: selectedRow === null ? -1 : selectedIndex, setSelectedIndex, selectedRow };
 }

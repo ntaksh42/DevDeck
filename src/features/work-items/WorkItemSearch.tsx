@@ -52,7 +52,13 @@ export function WorkItemSearch({
   onExternalSearchHandled?: () => void;
 }) {
   const organizationId = useActiveOrganizationId();
-  const [query, setQuery] = useState("");
+  // The query only affects results on submit. Keep keystrokes local to the input.
+  const inputRef = useRef<HTMLInputElement>(null);
+  const query = useRef("");
+  function setQuery(text: string) {
+    query.current = text;
+    if (inputRef.current) inputRef.current.value = text;
+  }
   const [states, setStates] = useState<string[]>([]);
   const [workItemTypes, setWorkItemTypes] = useState<string[]>([]);
   const [projectIds, setProjectIds] = useState<string[]>([]);
@@ -120,7 +126,7 @@ export function WorkItemSearch({
 
   function onSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    runSearch(query, { states, workItemTypes, projectIds });
+    runSearch(query.current, { states, workItemTypes, projectIds });
   }
 
   function applyAndRun(text: string, filters: WiSearchFilters, record = true) {
@@ -149,8 +155,9 @@ export function WorkItemSearch({
           <div className="flex h-7 min-w-[180px] flex-1 items-center rounded-md border border-input bg-field px-2 focus-within:ring-2 focus-within:ring-ring">
             <Search className="mr-1.5 h-3.5 w-3.5 shrink-0 text-muted-foreground" aria-hidden="true" />
             <input
-              value={query}
-              onChange={(event) => setQuery(event.target.value)}
+              ref={inputRef}
+              defaultValue={query.current}
+              onChange={(event) => { query.current = event.target.value; }}
               onKeyDown={handleSearchInputEscape}
               placeholder="Search work items…"
               aria-label="Search"
@@ -168,7 +175,7 @@ export function WorkItemSearch({
               <button
                 type="button"
                 aria-label="Clear search filters"
-                onClick={() => applyAndRun(query, { projectIds: [], states: [], workItemTypes: [] })}
+                onClick={() => applyAndRun(query.current, { projectIds: [], states: [], workItemTypes: [] })}
                 className="rounded p-0.5 hover:bg-primary/20"
               >
                 <X className="h-3 w-3" aria-hidden="true" />
@@ -224,7 +231,7 @@ export function WorkItemSearch({
           onProjectIdsChange={setProjectIds}
           onStatesChange={setStates}
           onWorkItemTypesChange={setWorkItemTypes}
-          onApply={() => runSearch(query, { projectIds, states, workItemTypes })}
+          onApply={() => runSearch(query.current, { projectIds, states, workItemTypes })}
           onReset={() => {
             setProjectIds([]);
             setStates([]);

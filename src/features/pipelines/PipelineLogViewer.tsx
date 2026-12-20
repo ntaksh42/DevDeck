@@ -75,11 +75,9 @@ export function PipelineLogViewer({
     () => lines.map((line, index) => ({ line, no: index + 1, severity: logLineSeverity(line) as LogSeverity })),
     [lines],
   );
-  const issueCount = useMemo(() => classified.filter((l) => l.severity !== null).length, [classified]);
-  const shown = useMemo(
-    () => (errorsOnly ? classified.filter((l) => l.severity !== null) : classified),
-    [classified, errorsOnly],
-  );
+  const issues = useMemo(() => classified.filter((l) => l.severity !== null), [classified]);
+  const issueCount = issues.length;
+  const shown = errorsOnly ? issues : classified;
 
   const matches = useMemo(() => {
     if (!query) return [] as number[];

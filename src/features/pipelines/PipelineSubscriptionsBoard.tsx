@@ -1,4 +1,4 @@
-import { useQueries } from "@tanstack/react-query";
+import { useQueries, type UseQueryResult } from "@tanstack/react-query";
 import { type KeyboardEvent, type ReactNode, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { usePublishAgentSubject } from "@/components/agent/agentSubject";
@@ -41,6 +41,12 @@ export type BoardTarget = {
   isTemp: boolean;
   latest: PipelineRunSummary | undefined;
 };
+
+function combineRunQueries(results: UseQueryResult<PipelineRunSummary[]>[]) {
+  return results.map(({ data, isFetching, isLoading, isError, error, dataUpdatedAt, refetch }) => ({
+    data, isFetching, isLoading, isError, error, dataUpdatedAt, refetch,
+  }));
+}
 
 export function PipelineSubscriptionsBoard({
   organizationId,
@@ -133,6 +139,7 @@ export function PipelineSubscriptionsBoard({
   // interval is reserved for expanded (visible) pipelines with a live run, so
   // watching many pipelines does not flood the API with short-interval polls.
   const queries = useQueries({
+    combine: combineRunQueries,
     queries: querySubs.map((sub) => {
       const key = subscriptionKey(sub.organizationId, sub.projectId, sub.definitionId);
       const isOpen = expanded.has(key);

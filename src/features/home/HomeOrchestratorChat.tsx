@@ -1,18 +1,8 @@
-import { Fragment, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { Fragment, useMemo, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { ArrowDown, Bot, Info } from "lucide-react";
 import { NoteMarkdown } from "@/components/agent-notes/NoteMarkdown";
 import type { HomeChatMessage, HomeChatView, HomeWorker } from "@/lib/azdoCommands";
 import { WorkerStatusPill, workerDetail } from "./HomeWorkersPanel";
-
-export type HomeDraft = {
-  key: number;
-  text: string;
-  target: string | null;
-  targetLabel: string | null;
-  suggestionId: string | null;
-};
-
-export const EMPTY_DRAFT: HomeDraft = { key: 0, text: "", target: null, targetLabel: null, suggestionId: null };
 
 /** Starters shown on an empty chat when there is no brief; one click puts it in the input. */
 const STARTERS = ["What should I prioritize today?", "What is waiting on me?", "Which of my PRs are stalled?"];
@@ -84,11 +74,10 @@ function time(iso: string): string {
   return new Date(iso).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
 }
 
-function dayLabel(iso: string): string {
+function dayLabel(iso: string, today: string): string {
   const date = new Date(iso);
-  const today = new Date();
-  const yesterday = new Date(today.getTime() - 86_400_000);
-  if (date.toDateString() === today.toDateString()) return "Today";
+  const yesterday = new Date(Date.now() - 86_400_000);
+  if (date.toDateString() === today) return "Today";
   if (date.toDateString() === yesterday.toDateString()) return "Yesterday";
   return date.toLocaleDateString([], { month: "short", day: "numeric", weekday: "short" });
 }
@@ -218,8 +207,32 @@ export function HomeOrchestratorChat({
   const scrollRef = useRef<HTMLDivElement>(null);
   const stickRef = useRef(true);
   const [showJump, setShowJump] = useState(false);
-  const messages = chat?.messages ?? [];
-  const workers = new Map((chat?.workers ?? []).map((worker) => [worker.id, worker]));
+  const messages = chat?.messages;
+  const today = new Date().toDateString();
+  const history = useMemo(() => {
+    if (!messages?.length) return null;
+    const workers = new Map((chat?.workers ?? []).map((worker) => [worker.id, worker]));
+    let lastLabel = "";
+    return messages.map((message, index) => {
+      const previous = messages[index - 1];
+      const label = dayLabel(message.createdAt, today);
+      const newDay = !previous || lastLabel !== label;
+      lastLabel = label;
+      const first = newDay || previous.author !== message.author;
+      return (
+        <Fragment key={message.id}>
+          {newDay ? (
+            <div className="flex items-center gap-3 py-1 text-xs text-muted-foreground" role="separator">
+              <span className="h-px flex-1 bg-border" />
+              {label}
+              <span className="h-px flex-1 bg-border" />
+            </div>
+          ) : null}
+          <Message message={message} first={first} workers={workers} onOpenWorker={onOpenWorker} />
+        </Fragment>
+      );
+    });
+  }, [messages, chat?.workers, today, onOpenWorker]);
   const thinking = chat?.state === "thinking";
 
   const toBottom = () => {
@@ -231,7 +244,7 @@ export function HomeOrchestratorChat({
   useEffect(() => {
     if (stickRef.current) toBottom();
     else setShowJump(true);
-  }, [messages.length, thinking]);
+  }, [(messages?.length ?? 0), thinking]);
 
   return (
     <div className="flex h-full min-h-0 flex-col bg-card" data-home-chat="true">
@@ -247,7 +260,7 @@ export function HomeOrchestratorChat({
           }}
           className="h-full space-y-3 overflow-auto px-4 py-4"
         >
-          {messages.length === 0 && !thinking ? (
+          {(messages?.length ?? 0) === 0 && !thinking ? (
             <div className="flex h-full flex-col items-center justify-center gap-3 text-center">
               <span className="flex h-12 w-12 items-center justify-center rounded-full bg-violet-600 text-white dark:bg-violet-500">
                 <Bot className="h-6 w-6" aria-hidden="true" />
@@ -267,24 +280,8 @@ export function HomeOrchestratorChat({
               </div>
             </div>
           ) : null}
-          {messages.map((message, index) => {
-            const previous = messages[index - 1];
-            const newDay = !previous || dayLabel(previous.createdAt) !== dayLabel(message.createdAt);
-            const first = newDay || previous.author !== message.author;
-            return (
-              <Fragment key={message.id}>
-                {newDay ? (
-                  <div className="flex items-center gap-3 py-1 text-xs text-muted-foreground" role="separator">
-                    <span className="h-px flex-1 bg-border" />
-                    {dayLabel(message.createdAt)}
-                    <span className="h-px flex-1 bg-border" />
-                  </div>
-                ) : null}
-                <Message message={message} first={first} workers={workers} onOpenWorker={onOpenWorker} />
-              </Fragment>
-            );
-          })}
-          {messages.length > 0 && messages.length <= 1 && !thinking ? (
+          {history}
+          {messages?.length === 1 && !thinking ? (
             <div className="pt-2">
               <p className="mb-1.5 text-2xs font-medium text-muted-foreground">Quick follow-ups</p>
               <div className="flex flex-wrap gap-1.5">

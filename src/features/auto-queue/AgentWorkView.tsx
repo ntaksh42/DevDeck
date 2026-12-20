@@ -42,9 +42,18 @@ export function AgentWorkView() {
 
   // Default to Runs when failed/partial runs need attention (matching the red sidebar badge);
   // otherwise land on Candidates. Once the user picks a tab manually, keep their choice.
-  const hasAttention = entries.some((entry) => !entry.excluded && (entry.status === "failed" || entry.status === "partial"));
+  const { doneCount, runningCount, hasAttention } = useMemo(() => {
+    let hasAttention = false;
+    let doneCount = 0;
+    let runningCount = 0;
+    for (const entry of entries) {
+      if (!entry.excluded && (entry.status === "failed" || entry.status === "partial")) hasAttention = true;
+      if (entry.status === "succeeded") doneCount++;
+      if (!entry.excluded && entry.status === "running") runningCount++;
+    }
+    return { doneCount, runningCount, hasAttention };
+  }, [entries]);
   const activeTab = TABS.find((tab) => tab.id === tabId) ?? (hasAttention ? TABS[1] : TABS[0]);
-  const doneCount = entries.filter((entry) => entry.status === "succeeded").length;
   const items = useMemo(() => {
     if (activeTab.id !== "runs") return [];
     return sortRuns(entries.filter((entry) => (entry.status === "succeeded") === doneView));
@@ -221,8 +230,8 @@ export function AgentWorkView() {
       <ListStatusBar
         summary={[
           itemCount(items.length, doneView ? "done" : ""),
-          !doneView && entries.some((entry) => !entry.excluded && entry.status === "running")
-            ? `${entries.filter((entry) => !entry.excluded && entry.status === "running").length} running`
+          !doneView && runningCount > 0
+            ? `${runningCount} running`
             : null,
         ]}
         done={{ count: doneCount, active: doneView, onToggle: () => setDoneView((current) => !current) }}

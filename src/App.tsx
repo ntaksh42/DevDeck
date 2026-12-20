@@ -390,11 +390,16 @@ function AppShell() {
     focusNavigation: narrow.focusNav,
   });
 
+  const onPullRequestSearchHandled = useCallback(() => setPullRequestSearchRequest(null), []);
+  const onWorkItemSearchHandled = useCallback(() => setWorkItemSearchRequest(null), []);
+  const onMyReviewsSelectHandled = useCallback(() => setMyReviewsSelectRequest(null), []);
+  const onSelectedViewRequestHandled = useCallback(() => setSelectedWorkItemViewRequestId(null), []);
+  const onOpenSettings = useCallback(() => setView("settings"), []);
   // Notifications pass a PR query upward; resolve it as a PR search.
-  function openPullRequestSearch(query: string, organizationId?: string): void {
+  const openPullRequestSearch = useCallback((query: string, organizationId?: string): void => {
     setPullRequestSearchRequest({ query, requestId: Date.now(), organizationId });
     setView("pullRequestSearch");
-  }
+  }, []);
   return (
     <div className="h-screen overflow-hidden bg-background text-foreground">
       <AppSidebar
@@ -441,18 +446,21 @@ function AppShell() {
         <AppContent
           activeView={activeView}
           organizations={organizations}
-          organizationsQuery={organizationsQuery}
+          isLoading={organizationsQuery.isLoading}
+          isError={organizationsQuery.isError}
+          error={organizationsQuery.error}
+          refetch={organizationsQuery.refetch}
           pullRequestSearchRequest={pullRequestSearchRequest}
           workItemSearchRequest={workItemSearchRequest}
           myReviewsSelectRequest={myReviewsSelectRequest}
           selectedWorkItemViewRequestId={selectedWorkItemViewRequestId}
-          onPullRequestSearchHandled={() => setPullRequestSearchRequest(null)}
-          onWorkItemSearchHandled={() => setWorkItemSearchRequest(null)}
-          onMyReviewsSelectHandled={() => setMyReviewsSelectRequest(null)}
+          onPullRequestSearchHandled={onPullRequestSearchHandled}
+          onWorkItemSearchHandled={onWorkItemSearchHandled}
+          onMyReviewsSelectHandled={onMyReviewsSelectHandled}
           onSelectedViewChange={setActiveWorkItemViewId}
-          onSelectedViewRequestHandled={() => setSelectedWorkItemViewRequestId(null)}
+          onSelectedViewRequestHandled={onSelectedViewRequestHandled}
           workItemNavViews={workItemNavViews} setWorkItemNavViews={setWorkItemNavViews}
-          onOpenSettings={() => setView("settings")}
+          onOpenSettings={onOpenSettings}
           onOpenPullRequest={openPullRequestSearch}
           onOpenView={setView}
         />

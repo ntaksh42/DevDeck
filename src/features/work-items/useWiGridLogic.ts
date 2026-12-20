@@ -89,23 +89,20 @@ export function useWiGridLogic(
             (!triageScope || archivedKeys.has(workItemSummaryKey(item)) === showDone) &&
             !snoozedKeys.has(String(item.id)),
         )
-        .map((item) => ({
-          ...item,
-          ...(itemOverrides.get(workItemSummaryKey(item)) ?? {}),
-        })),
+        .map((item) => {
+          if (!itemOverrides.size) return item;
+          const override = itemOverrides.get(workItemSummaryKey(item));
+          return override ? { ...item, ...override } : item;
+        }),
     [archivedKeys, itemOverrides, results, showDone, snoozedKeys, triageScope],
   );
 
   const sorted = useMemo(
     () =>
-      effectiveResults
-        .map((item, index) => ({ item, index }))
-        .sort((a, b) => {
-          const result = compareWorkItems(a.item, b.item, sort.key);
-          const directed = sort.direction === "asc" ? result : -result;
-          return directed || a.index - b.index;
-        })
-        .map(({ item }) => item),
+      effectiveResults.slice().sort((a, b) => {
+        const result = compareWorkItems(a, b, sort.key);
+        return sort.direction === "asc" ? result : -result;
+      }),
     [effectiveResults, sort],
   );
 

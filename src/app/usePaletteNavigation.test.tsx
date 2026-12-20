@@ -73,3 +73,19 @@ it("skips the previous view's list while the destination is still loading", asyn
   document.body.append(next);
   await waitFor(() => expect(document.activeElement).toBe(next));
 });
+
+it("keeps the pipeline picker focused when the collapsed board updates after navigation", async () => {
+  const { result } = renderHook(() => usePaletteNavigation(vi.fn()));
+  act(() => result.current("pipelines"));
+  const header = document.createElement("button");
+  header.dataset.gridFocusFallback = "true";
+  header.dataset.boardHeader = "ci";
+  header.setAttribute("aria-expanded", "false");
+  const picker = document.createElement("input");
+  document.body.append(header, picker);
+  await waitFor(() => expect(document.activeElement).toBe(header));
+  picker.focus();
+  header.append("Updated");
+  await act(async () => { await new Promise((resolve) => setTimeout(resolve, 20)); });
+  expect(document.activeElement).toBe(picker);
+});

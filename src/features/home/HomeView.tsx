@@ -11,10 +11,10 @@ import { commandErrorMessage, getAppSettings, startHomeSuggestion, type AgentKin
 import { openExternalUrl } from "@/lib/openExternal";
 import { pushNotice, pushToast } from "@/lib/toast";
 import { clamp, formatRelativeDate } from "@/lib/utils";
-import { useLatestRef } from "@/lib/useLatestRef";
+import { createHomeDraft, type HomeDraft } from "./homeDraft";
 import { shareWithLookAround } from "@/features/pipelines/pipelineSubscriptionsStorage";
 import { HomeChatComposer } from "./HomeChatComposer";
-import { EMPTY_DRAFT, HomeOrchestratorChat, OrchestratorStatePill, type HomeDraft } from "./HomeOrchestratorChat";
+import { HomeOrchestratorChat, OrchestratorStatePill } from "./HomeOrchestratorChat";
 import { HOME_SUGGESTIONS_SHOWN, HomeSuggestionList } from "./HomeSuggestionList";
 import { HomeWorkersPanel } from "./HomeWorkersPanel";
 import { useHomeBot } from "./useHomeBot";
@@ -34,8 +34,7 @@ export function HomeView() {
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [showAll, setShowAll] = useState(false);
   const [errorOpen, setErrorOpen] = useState(false);
-  const [draft, setDraft] = useState<HomeDraft>(EMPTY_DRAFT);
-  const draftRef = useLatestRef(draft);
+  const [draft] = useState(createHomeDraft);
   const { confirm, dialogProps } = useConfirm();
   const draftRequest = useRef(0);
   const [choice, setChoice] = useState<{ agent: AgentKind | null; model: string | null }>({ agent: null, model: null });
@@ -87,10 +86,10 @@ export function HomeView() {
 
   function offerDraft(next: Omit<HomeDraft, "key">) {
     const apply = () => {
-      setDraft((current) => ({ ...next, key: current.key + 1 }));
+      draft.set({ ...next, key: draft.get().key + 1 });
       showPanel("chat");
     };
-    if (draftRef.current.text.trim()) {
+    if (draft.get().text.trim()) {
       confirm({
         title: "Replace your draft?",
         message: "Your current message will be replaced.",
@@ -132,14 +131,15 @@ export function HomeView() {
   }
 
   async function sendMessage(text: string) {
-    await send.mutateAsync({ text, target: draft.target, suggestionId: draft.suggestionId, agent, model });
-    setDraft((current) => current === draft ? { ...EMPTY_DRAFT, key: current.key + 1 } : current);
+    const sent = draft.get();
+    await send.mutateAsync({ text, target: sent.target, suggestionId: sent.suggestionId, agent, model });
+    draft.clearIfUnchanged(sent);
     setChoice({ agent: null, model: null });
     focusList();
   }
 
   /** A PR / WI worker answers in that item's notes; others in their own request. */
-  function openWorker(worker: HomeWorker) {
+  const openWorker = useCallback((worker: HomeWorker) => {
     const subject = worker.subject;
     if (subject?.kind === "pull-request" && subject.repositoryId && subject.repositoryName) {
       openAgentPanel({
@@ -168,7 +168,7 @@ export function HomeView() {
     } else {
       openAgentPanel({ askId: worker.askId });
     }
-  }
+  }, []);
 
   function onListKeyDown(event: KeyboardEvent<HTMLDivElement>) {
     if (event.target !== listRef.current || event.metaKey || event.altKey) return;
@@ -293,8 +293,7 @@ export function HomeView() {
   ];
   const composer = (
     <HomeChatComposer
-      draft={draft}
-      onChange={(text) => setDraft((current) => ({ ...current, text }))}
+      draftStore={draft}
       busy={send.isPending || chatData?.state === "thinking"}
       agent={agent}
       defaultAgent={homeAgent}
@@ -302,7 +301,6 @@ export function HomeView() {
       model={model}
       models={models}
       onModelChange={(next) => setChoice((current) => ({ ...current, model: next }))}
-      onClearTarget={() => setDraft((current) => ({ ...current, target: null, targetLabel: null }))}
       onSend={sendMessage}
       onLeave={focusList}
     />

@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState, type KeyboardEvent } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore, type KeyboardEvent } from "react";
+import type { createHomeDraft } from "./homeDraft";
 import { ArrowUp, X } from "lucide-react";
 import type { AgentKind } from "@/lib/azdoCommands";
 
@@ -8,8 +9,6 @@ const AGENTS: { kind: AgentKind; label: string }[] = [
 ];
 const MAX_HEIGHT = 200;
 
-export type ComposerDraft = { key: number; text: string; targetLabel: string | null; suggestionId?: string | null };
-
 /**
  * The chat input as chat apps have it: one rounded box that is always open,
  * grows with its text, Enter sends and Shift+Enter breaks the line. The
@@ -17,8 +16,7 @@ export type ComposerDraft = { key: number; text: string; targetLabel: string | n
  * bottom. Esc leaves the box (the text stays).
  */
 export function HomeChatComposer({
-  draft,
-  onChange,
+  draftStore,
   busy,
   agent,
   defaultAgent,
@@ -26,12 +24,10 @@ export function HomeChatComposer({
   model,
   models,
   onModelChange,
-  onClearTarget,
   onSend,
   onLeave,
 }: {
-  draft: ComposerDraft;
-  onChange: (text: string) => void;
+  draftStore: ReturnType<typeof createHomeDraft>;
   busy: boolean;
   agent: AgentKind;
   defaultAgent: AgentKind;
@@ -39,10 +35,10 @@ export function HomeChatComposer({
   model: string;
   models: string[];
   onModelChange: (next: string) => void;
-  onClearTarget: () => void;
   onSend: (text: string) => Promise<void>;
   onLeave: () => void;
 }) {
+  const draft = useSyncExternalStore(draftStore.subscribe, draftStore.get);
   const { key: draftKey, text } = draft;
   const [sending, setSending] = useState(false);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
@@ -120,7 +116,7 @@ export function HomeChatComposer({
               About {draft.targetLabel}
               <button
                 type="button"
-                onClick={onClearTarget}
+                onClick={() => draftStore.set({ ...draft, target: null, targetLabel: null })}
                 aria-label={`Remove ${draft.targetLabel}`}
                 className="rounded-full hover:bg-primary/20"
               >
@@ -137,7 +133,7 @@ export function HomeChatComposer({
           value={text}
           readOnly={sending}
           rows={1}
-          onChange={(event) => onChange(event.target.value)}
+          onChange={(event) => draftStore.set({ ...draft, text: event.target.value })}
           onKeyDown={onKeyDown}
           placeholder={busy ? "The Orchestrator is replying…" : "Message the Orchestrator…"}
           aria-label="Message the Orchestrator"

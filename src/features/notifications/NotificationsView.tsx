@@ -131,9 +131,10 @@ export function NotificationsView({
     return counts;
   }, [allItems]);
   const items = useMemo(
-    () => listQuery.data?.pages.flatMap((page) => page.items) ?? [],
-    [listQuery.data],
+    () => category === "all" ? allItems : categoryQuery.data?.pages.flatMap((page) => page.items) ?? [],
+    [category, allItems, categoryQuery.data],
   );
+  const unreadCount = useMemo(() => items.reduce((n, item) => n + Number(!item.isRead), 0), [items]);
   const { entries, entryIndexOf } = useMemo(() => buildEntries(items), [items]);
 
   const markReadMutation = useMutation({
@@ -481,7 +482,7 @@ export function NotificationsView({
           </div>
         ) : null}
         <ListStatusBar
-          summary={[itemCount(items.length), `${items.filter((record) => !record.isRead).length} unread`]}
+          summary={[itemCount(items.length), `${unreadCount} unread`]}
           helpSection="notifications"
         >
           <button

@@ -60,8 +60,12 @@ export function AutoQueueView({ tabs }: { tabs?: ReactNode }) {
   );
 
   const allItems = useMemo(
-    () =>
-      (queueQuery.data ?? []).filter((item) => !started.includes(autoQueueKey(item))),
+    () => {
+      const rows = queueQuery.data ?? [];
+      if (!started.length) return rows;
+      const keys = new Set(started);
+      return rows.filter((item) => !keys.has(autoQueueKey(item)));
+    },
     [queueQuery.data, started],
   );
   // The filter narrows the list; only the rows shown can be selected and run.
@@ -76,7 +80,10 @@ export function AutoQueueView({ tabs }: { tabs?: ReactNode }) {
   }, [allItems, query]);
   const focused = items.find((item) => autoQueueKey(item) === focusKey) ?? items[0] ?? null;
   const focusedIndex = focused ? items.indexOf(focused) : -1;
-  const selected = items.filter((item) => checked.has(autoQueueKey(item)));
+  const selected = useMemo(
+    () => items.filter((item) => checked.has(autoQueueKey(item))),
+    [items, checked],
+  );
   const allSelected = items.length > 0 && selected.length === items.length;
 
   useEffect(() => {
