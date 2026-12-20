@@ -478,6 +478,7 @@ export function NotificationsView({
         ) : null}
         <ListStatusBar
           summary={[itemCount(items.length), `${items.filter((record) => !record.isRead).length} unread`]}
+          helpSection="notifications"
         >
           <button
             type="button"
