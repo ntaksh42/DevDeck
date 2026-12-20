@@ -79,6 +79,10 @@ export default defineConfig(async () => ({
     environment: "jsdom",
     setupFiles: ["./src/test/setup.ts"],
     testTimeout: 30000,
+    // Node 26 ships its own localStorage global, which shadows jsdom's.
+    execArgv: process.allowedNodeEnvironmentFlags.has("--no-experimental-webstorage")
+      ? ["--no-experimental-webstorage"]
+      : [],
     include: ["src/**/*.test.{ts,tsx}"],
     exclude: ["tests/e2e/**", "node_modules/**", "dist/**", "src-tauri/**", ".claude/**", ".worktrees/**"],
   },

@@ -11,6 +11,7 @@ test("keeps the reviewed PR and comment draft while sorting from the keyboard", 
   const selected = grid.locator('[role="row"][aria-selected="true"]');
   const selectedText = (await selected.textContent()) ?? "";
 
+  await main.locator("[data-pr-comments-toggle]").click();
   await main.getByRole("button", { name: "Add a comment…" }).focus();
   await page.keyboard.press("Enter");
   const editor = main.getByRole("textbox", { name: "Add a comment…" });

@@ -150,8 +150,18 @@ export function focusWorkItemCommentInput(): boolean {
   return true;
 }
 
+/** Opens the PR preview's comments, then runs `focus` once they are on screen. */
+export function openPrComments(focus: () => void): boolean {
+  const toggle = document.querySelector<HTMLButtonElement>('[data-pr-comments-toggle][aria-expanded="false"]');
+  if (!toggle) return false;
+  toggle.click();
+  requestAnimationFrame(() => focus());
+  return true;
+}
+
 export function focusPullRequestCommentInput(): boolean {
   if (revealCommentPanel("review", focusPullRequestCommentInput)) return true;
+  if (openPrComments(focusPullRequestCommentInput)) return true;
   const composer = document.querySelector<HTMLElement>("[data-pr-comment-composer='true']");
   const input = composer?.querySelector<HTMLTextAreaElement>("textarea");
   if (input) {
@@ -185,6 +195,7 @@ function focusThreadReply(thread: HTMLElement) {
 
 export function focusNextPullRequestThreadReply(): boolean {
   if (revealCommentPanel("review", focusNextPullRequestThreadReply)) return true;
+  if (openPrComments(focusNextPullRequestThreadReply)) return true;
   const threads = [...document.querySelectorAll<HTMLElement>("[data-unresolved-thread]")]
     .filter((thread) => thread.getClientRects().length > 0);
   if (!threads.length) return false;

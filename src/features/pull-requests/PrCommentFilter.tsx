@@ -1,5 +1,5 @@
 import type { KeyboardEvent } from "react";
-import { focusPrimaryPreview } from "@/lib/utils";
+import { focusPrimaryPreview, openPrComments } from "@/lib/utils";
 import type { CommentStatusFilter, PrCommentFilterState } from "./usePrCommentFilter";
 
 const STATUS_OPTIONS: { value: CommentStatusFilter; label: string }[] = [
@@ -10,6 +10,7 @@ const STATUS_OPTIONS: { value: CommentStatusFilter; label: string }[] = [
 
 /** Focuses the comment filter of the visible PR preview (`F`). */
 export function focusPrCommentFilter(): boolean {
+  if (openPrComments(focusPrCommentFilter)) return true;
   const toolbar = [...document.querySelectorAll<HTMLElement>("[data-pr-comment-filter='true']")]
     .find((element) => element.getClientRects().length > 0);
   // The selected status first, so Enter / Space never changes it by accident.

@@ -35,7 +35,7 @@ test("return to a thread draft after navigating back to the grid", async ({ page
   await page.goto("/?scenario=rich-text");
   const grid = page.getByRole("grid", { name: "My review pull requests" });
   const reply = page.getByRole("button", { name: "Reply", exact: true }).first();
-  await expect(reply).toBeVisible();
+  await page.getByRole("button", { name: /comments/ }).waitFor();
   await grid.focus();
   await page.keyboard.press("Shift+M");
   await expect(reply).toBeFocused();
@@ -57,7 +57,7 @@ test("Shift+M keeps the comment and reply visible, Escape returns to the list wi
   await page.goto("/?scenario=rich-text");
   const grid = page.getByRole("grid", { name: "My review pull requests" });
   const reply = page.getByRole("button", { name: "Reply", exact: true }).first();
-  await reply.waitFor();
+  await page.getByRole("button", { name: /comments/ }).waitFor();
   await grid.focus();
   await page.keyboard.press("Shift+M");
   await expect(reply).toBeFocused();
@@ -82,7 +82,7 @@ test("Shift+M keeps the comment and reply visible, Escape returns to the list wi
 test("Shift+M expands a folded discussion and wraps past an expanded resolved thread", async ({ page }) => {
   await page.goto("/?scenario=rich-text");
   const grid = page.getByRole("grid", { name: "My review pull requests" });
-  await page.getByRole("button", { name: "Add a comment…", exact: true }).waitFor();
+  await page.getByRole("button", { name: /comments/ }).waitFor();
   await grid.focus();
   await page.keyboard.press("m");
   const comment = page.getByPlaceholder("Add a comment…", { exact: true });

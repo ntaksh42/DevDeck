@@ -107,7 +107,7 @@ crates/azdo-client/                            — Tauri 非依存の独立 ADO 
 <figure class="mock" aria-label="My Reviews の配置">
   <div><a class="w5" href="#フィルタとドラフト表示"><i>1</i>絞り込み・グループ</a><a class="w4" href="#タブ帯とツールバー"><i>2</i>タブと操作</a></div>
   <div><a class="w5" href="#一覧と行の強調"><i>3</i>PR の一覧<small>投票・CI・競合・経過日数</small></a><a class="w4" href="#プレビューのヘッダー"><i>4</i>題名・レビュアー・投票</a></div>
-  <div><a class="w5" href="#work-items-ドックペイン"><i>5</i>Work Items<small>ふだんは畳む</small></a><a class="w4" href="#conversation-タブの構成"><i>6</i>Conversation / Result<small>マージ条件・変更ファイル</small></a></div>
+  <div><a class="w5" href="#work-items-ドックペイン"><i>5</i>Work Items<small>ふだんは畳む</small></a><a class="w4" href="#conversation-タブの構成"><i>6</i>Conversation / Result<small>マージ条件・状況の 1 行</small></a></div>
 </figure>
 <details class="topic"><summary><h4 id="一覧と行の強調">一覧と行の強調</h4><span>投票・CI・競合・経過日数を行に出し、投票がリセットされた PR を目立たせる。</span></summary>
 <ul>
@@ -149,14 +149,14 @@ crates/azdo-client/                            — Tauri 非依存の独立 ADO 
   <li>View options メニューは開くと先頭項目にフォーカスし、↑↓ で移動、Enter/Space で実行、Escape で閉じてトリガーへフォーカスを返す (ズーム項目は実行後も開いたまま)。</li>
 </ul>
 </details>
-<details class="topic"><summary><h4 id="conversation-タブの構成">Conversation タブの構成</h4><span>未達のマージ条件、Work Items、変更ファイルを 1 列で見せる。コメントは差分側に集める。</span></summary>
+<details class="topic"><summary><h4 id="conversation-タブの構成">Conversation タブの構成</h4><span>未達のマージ条件、説明、Work Items と状況の 1 行を 1 列で見せる。コメントは必要なときに開く。</span></summary>
 <ul>
-  <li>PR / Work Item プレビューのセクション見出し (Description・Changed files・Comments など) は白地（ダークモードではカード色）に青い左線と下線を付ける。</li>
-  <li>Conversation タブには変更ファイル一覧 (<code>Changed files (N)</code>) を既定展開のセクションとして表示し、ファイル/行コメントがある場合は見出し右端に <code>N unresolved in diff</code> / <code>N in diff</code> ボタンを出して Diff 画面へ誘導する。</li>
+  <li>PR / Work Item プレビューのセクション見出し (Description・Comments など) は白地（ダークモードではカード色）に青い左線と下線を付ける。</li>
   <li>先頭には、未達の必須ブランチポリシーがあるときだけ <code>Merge requirements (N not met)</code> を出し、ポリシー名と状態 (<code>1 of 2 approvals</code>・<code>Running</code> など) を並べる (<code>list_pull_request_policies</code>。PR を開いたときに取得し、失敗はその場に 1 行で示す。Azure DevOps のみ)。</li>
   <li><code>Work Items (N)</code> は 1 件 1 行で種別・番号・タイトル・状態を出す (<code>get_work_item_summaries</code>)。</li>
   <li>Result タブでは結果を広く見せるため、<code>#ID タイトル</code> だけの 1 行に縮める。</li>
-  <li>コメント一覧・新規コメント欄は Preview には置かず (1 列のサマリー表示)、ファイル/行コメントは Diff 本文に集約する。</li>
+  <li>変更ファイル一覧は Preview に置かず、状況の 1 行に件数と「Review files」ボタンを出す。</li>
+  <li>同じ行の <code>N unresolved / M comments</code> ボタンで、コメント一覧と入力欄を開閉する。<kbd>M</kbd>・<kbd>Shift+M</kbd>・<kbd>F</kbd> は閉じていれば開く (閉じるのはボタン)。</li>
   <li>PR 全体コメント (<code>filePath == null</code>) の閲覧・返信・投稿・絞り込みは、Diff 画面の <code>PR comments</code> サイドパネル (<code>PrGeneralCommentsPanel</code>) に集約する。</li>
   <li><code>PR comments</code> サイドパネルは、Diff 内のツールバーボタン / <kbd>Shift+M</kbd>、または PR 一覧からの <kbd>M</kbd> / <kbd>Ctrl+M</kbd> / <kbd>Shift+M</kbd> / View options「PR comments」で開く。</li>
   <li>システムスレッド (投票・push などの自動イベント) は表示しない。</li>
@@ -849,7 +849,7 @@ crates/azdo-client/                            — Tauri 非依存の独立 ADO 
 <ul>
   <li>My Reviews は、開いた時点の PR 状態の指紋 (タイトル・ドラフト・マージ状態・CI・ターゲット) とソースブランチ先端のコミットを <code>azdodeck:lastSeen:v1</code> に保存し、同期後に指紋かコミットが変わった行 (追加 push を含む) へ「Updated」バッジを出す (最大 2000 件)。
     <ul>
-      <li>push があった PR を開くと、プレビューに「Changed since your last view」として前回見たコミットから変わったファイルを出す (<code>list_pull_request_changes_since</code>。PR の変更ファイルに含まれるものだけ)。</li>
+      <li>push があった PR を開くと、プレビューに状況の 1 行に「N changed since your last view」を出し、「Review files」は前回見たコミットから変わった最初のファイルを開く (<code>list_pull_request_changes_since</code>。PR の変更ファイルに含まれるものだけ)。</li>
       <li>push が無ければ取得しない。</li>
     </ul>
   </li>
@@ -873,7 +873,7 @@ crates/azdo-client/                            — Tauri 非依存の独立 ADO 
   <a class="keys" href="#ファイルレビュー画面のキー"><i>7</i>キー案内・未解決コメント数</a>
 </figure>
 <details class="topic"><summary><h5 id="開き方と実装場所">開き方</h5><span><kbd>V</kbd>、または「Review files」ボタンかファイル名から開く。</span></summary>
-<p>My Reviews の <kbd>V</kbd>、またはプレビューの   Changed files の「Review files」ボタン / ファイル名で、選択中の PR の変更ファイルをウィンドウ全体で開く   (アプリのルートに 1 つだけ置いた <code>PrDiffReviewHost</code> が <code>openPrDiffReview()</code> のイベントを受けて表示)。</p>
+<p>My Reviews の <kbd>V</kbd>、またはプレビューの   状況の 1 行の「Review files」ボタンで、選択中の PR の変更ファイルをウィンドウ全体で開く   (アプリのルートに 1 つだけ置いた <code>PrDiffReviewHost</code> が <code>openPrDiffReview()</code> のイベントを受けて表示)。</p>
 </details>
 <h5 id="レビュー-画面とファイル一覧">画面とファイル一覧</h5>
 <div class="chips" role="group" aria-label="ファイル一覧の 1 行の見方">

@@ -75,7 +75,7 @@ describe("App — Reviews", () => {
     delete (window as Window & { __TAURI_INTERNALS__?: unknown }).__TAURI_INTERNALS__;
     renderApp();
     const grid = await screen.findByRole("grid", { name: "My review pull requests" });
-    await screen.findByRole("button", { name: "Add a comment…" });
+    await screen.findByRole("button", { name: /comments/ });
     grid.focus();
     fireEvent.keyDown(grid, { key: "m" });
     const input = await screen.findByRole("textbox", { name: "Add a comment…" });
