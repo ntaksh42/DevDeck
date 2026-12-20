@@ -92,6 +92,7 @@ export function useKeyboardShortcuts({
     const gotoViewKeys = gotoViewMapFromKeybindings(keybindings);
 
     function onKeyDownCapture(event: KeyboardEvent) {
+      if (isImeComposing(event)) return;
       if (event.ctrlKey || event.metaKey || event.altKey || event.shiftKey) return;
       // A modal dialog owns the keyboard: no view switch may start behind it.
       if (isEditableTarget(event.target) || document.querySelector('[aria-modal="true"]')) {
@@ -119,7 +120,7 @@ export function useKeyboardShortcuts({
       window.removeEventListener("keydown", onKeyDownCapture, true);
       disarm();
     };
-  }, [organizationsLength, keybindings]);
+  }, [organizationsLength, keybindings, setView]);
 
   useEffect(() => {
     const isWorkItemView =

@@ -156,7 +156,10 @@ export function DockableWorkspace({
 
       const saved = readStoredJson<SerializedDockview | undefined>(
         layoutStorageKey,
-        (raw) => raw as SerializedDockview,
+        (raw) =>
+          raw && typeof raw === "object" && "grid" in raw && "panels" in raw
+            ? (raw as SerializedDockview)
+            : undefined,
         undefined,
       );
 

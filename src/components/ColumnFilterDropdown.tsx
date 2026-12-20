@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { useFocusTrap } from "@/lib/useFocusTrap";
 import { isImeComposing } from "@/lib/utils";
 
 // Per-column value filter dropdown shared by the grids that support filtering a
@@ -28,6 +29,7 @@ export function ColumnFilterDropdown({
   fallbackFocusRef?: React.RefObject<HTMLElement | null>;
 }) {
   const dropdownRef = useRef<HTMLDivElement>(null);
+  useFocusTrap(dropdownRef);
   const [search, setSearch] = useState("");
 
   useEffect(() => {
@@ -61,6 +63,8 @@ export function ColumnFilterDropdown({
     return () => {
       window.setTimeout(() => {
         if (dropdown?.isConnected) return;
+        const active = document.activeElement;
+        if (active && active !== document.body) return;
         (restore?.current?.isConnected ? restore : fallbackFocusRef)?.current?.focus();
       }, 0);
     };
@@ -102,12 +106,14 @@ export function ColumnFilterDropdown({
   const filteredValues = search.trim()
     ? allValues.filter((value) => value.toLowerCase().includes(search.trim().toLowerCase()))
     : allValues;
-  const top = Math.min(anchorRect.bottom + 2, window.innerHeight - 280);
-  const left = Math.min(anchorRect.left, window.innerWidth - 208);
+  const top = Math.max(8, Math.min(anchorRect.bottom + 2, window.innerHeight - 280));
+  const left = Math.max(8, Math.min(anchorRect.left, window.innerWidth - 208));
 
   return (
     <div
       ref={dropdownRef}
+      role="dialog"
+      aria-label="Filter values"
       onKeyDown={handleKeyDown}
       className="fixed z-50 w-52 rounded-md border border-border bg-popover shadow-lg"
       style={{ top, left }}
