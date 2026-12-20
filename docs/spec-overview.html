@@ -91,27 +91,28 @@ crates/azdo-client/                            — Tauri 非依存の独立 ADO 
 </ul>
 <h4 id="プレビューのヘッダー">プレビューのヘッダー</h4>
 <ul>
-  <li>プレビューヘッダー (<code>PrReviewHeader</code>) は上から「PR タイトル + Active/Draft/Completed/Abandoned/Auto-complete → 問題点のバッジ (CI〔失敗時はチェック名併記〕・Conflicts・コメント、該当時のみ) → <code>source → target</code> と <code>#ID · 作成者 · 経過</code> → Reviewers (承認数 + レビュアー) → Labels」の順にコンパクトに並べる。</li>
+  <li>プレビューヘッダー (<code>PrReviewHeader</code>) は上から「PR タイトル + Active/Draft/Completed/Abandoned → <code>#ID · 作成者 · 経過</code> + <code>source → target</code> + 問題点のバッジ (CI〔失敗時はチェック名併記〕・Conflicts・未解決コメント・Auto-complete、該当時のみ) → Reviewers (2人以上時は承認数 + レビュアー) と Labels をまとめた 1 行のチップ列」の 3 段にコンパクトに並べる。</li>
   <li>完了・破棄済み PR では投票・マージ・Complete を無効化する。</li>
-  <li>タイトルとメタデータは省略せず幅に応じて折り返し、Reviewers / Labels は見出し幅を揃え、チップは折り返す。</li>
-  <li>その直下に投票を左、マージ戦略 / Complete / その他操作を右に置き、狭い幅では操作グループ単位で折り返す。</li>
-  <li>コメントバッジは未解決があれば「N unresolved」で強調し、すべて解決済みなら「N resolved」を控えめに表示する (人間コメントを含むスレッドのみ集計しシステムスレッドは除外、0件は非表示)。</li>
+  <li>その直下のアクションバーは左に <code>Review files [V]</code> 主ボタンと投票セレクト、右に <code>Complete</code> と <code>⋯</code> メニュー (マージ戦略ラジオ・Publish/Draft・Auto-complete・ブランチ削除・作業項目遷移・Abandon/Reactivate) を置く。</li>
+  <li>ヘッダーのコメントバッジは未解決スレッドが 1 件以上あるときだけクリック可能な「N unresolved」ボタンとして表示し、クリックで Diff 画面を開く (未解決の PR 全体コメントがあれば <code>PR comments</code> サイドパネルも同時に開く)。</li>
 </ul>
 <h4 id="タブ帯とツールバー">タブ帯とツールバー</h4>
 <ul>
-  <li>再読込・ズーム・Email a link・Work Items・最大化の操作ボタン (<code>PrReviewToolbar</code>) はヘッダーではなく、Conversation / Result の各タブのドックのタブ帯右端に置く。</li>
+  <li>再読込・最大化・「⋯」(View options: Email a link・Work Items・ズーム) の操作ボタン (<code>PrReviewToolbar</code>) はヘッダーではなく、Conversation / Result の各タブのドックのタブ帯右端に置く。</li>
   <li>Result タブの見出しには未読メモ件数 (<code>Result (N!)</code>) または結果有無 (<code>Result •</code>) を動的に表示する。</li>
-  <li>タブ帯の幅がタブ全部とアイコン全部に足りないとき (初期幅など) は、最大化以外を「⋯」(View options) メニューにまとめ、タブが dockview のオーバーフローに隠れないようにする。</li>
-  <li>メニューは開くと先頭項目にフォーカスし、↑↓ で移動、Enter/Space で実行、Escape で閉じてトリガーへフォーカスを返す (ズーム項目は実行後も開いたまま)。</li>
+  <li>View options メニューは開くと先頭項目にフォーカスし、↑↓ で移動、Enter/Space で実行、Escape で閉じてトリガーへフォーカスを返す (ズーム項目は実行後も開いたまま)。</li>
 </ul>
 <h4 id="conversation-タブの構成">Conversation タブの構成</h4>
 <ul>
   <li>PR / Work Item プレビューのセクション見出し (Description・Changed files・Comments など) は白地（ダークモードではカード色）に青い左線と下線を付ける。</li>
-  <li>Conversation タブには変更ファイル一覧 (<code>Changed files (N)</code>) を既定折りたたみのセクションとして表示する。</li>
+  <li>Conversation タブには変更ファイル一覧 (<code>Changed files (N)</code>) を既定展開のセクションとして表示し、ファイル/行コメントがある場合は見出し右端に <code>N unresolved in diff</code> / <code>N in diff</code> ボタンを出して Diff 画面へ誘導する。</li>
   <li>先頭には、未達の必須ブランチポリシーがあるときだけ <code>Merge requirements (N not met)</code> を出し、ポリシー名と状態 (<code>1 of 2 approvals</code>・<code>Running</code> など) を並べる (<code>list_pull_request_policies</code>。PR を開いたときに取得し、失敗はその場に 1 行で示す。Azure DevOps のみ)。</li>
   <li><code>Work Items (N)</code> は 1 件 1 行で種別・番号・タイトル・状態を出す (<code>get_work_item_summaries</code>)。</li>
   <li>Result タブでは結果を広く見せるため、<code>#ID タイトル</code> だけの 1 行に縮める。</li>
-  <li>システムスレッド (投票・push などの自動イベント) は Conversation に表示しない。</li>
+  <li>コメント一覧・新規コメント欄は Preview には置かず (1 列のサマリー表示)、ファイル/行コメントは Diff 本文に集約する。</li>
+  <li>PR 全体コメント (<code>filePath == null</code>) の閲覧・返信・投稿・絞り込みは、Diff 画面の <code>PR comments</code> サイドパネル (<code>PrGeneralCommentsPanel</code>) に集約する。</li>
+  <li><code>PR comments</code> サイドパネルは、Diff 内のツールバーボタン / <kbd>Shift+M</kbd>、または PR 一覧からの <kbd>M</kbd> / <kbd>Ctrl+M</kbd> / <kbd>Shift+M</kbd> / View options「PR comments」で開く。</li>
+  <li>システムスレッド (投票・push などの自動イベント) は表示しない。</li>
 </ul>
 <h4 id="work-items-ドックペイン">Work Items ドックペイン</h4>
 <ul>
@@ -657,7 +658,7 @@ crates/azdo-client/                            — Tauri 非依存の独立 ADO 
   <li>ファイル一覧と差分の間のバーはドラッグ、またはフォーカスして <kbd>←</kbd> / <kbd>→</kbd> (<kbd>Shift</kbd> で大きく)、   <kbd>Home</kbd> / <kbd>End</kbd>、<kbd>Enter</kbd> / ダブルクリックで既定幅 (288px) に戻す (幅は 240px 以上、差分側に 640px を残す範囲)。</li>
   <li>一覧は差分ヘッダー左のボタンか <kbd>\</kbd> で隠せる。</li>
   <li>長いパスは先頭側を省略してファイル名を残す。</li>
-  <li><code>All files</code> / <code>Full file</code> / <code>Wrap lines</code> / <code>Whitespace</code> はツールバーの <code>View</code> メニューにまとめ、既定と異なる項目があれば件数バッジを出す。</li>
+  <li><code>All files</code> / <code>Full file</code> / <code>Wrap lines</code> / <code>Fold comments</code> / <code>Whitespace</code> はツールバーの <code>View</code> メニューにまとめ、既定と異なる項目があれば件数バッジを出す。</li>
   <li>表示設定 (一覧の幅・表示、Split、Full file、Wrap、空白無視、コメントフィルタ) は   localStorage <code>prDiffReviewPrefs</code> に保存して次回も引き継ぐ。</li>
   <li>下端のキー案内は 1 行で、使用頻度の低いものは広い画面だけに出し、全キーはヘルプの「PR file review」に載せる。</li>
 </ul>
@@ -678,6 +679,13 @@ crates/azdo-client/                            — Tauri 非依存の独立 ADO 
   <li>書きかけの文は行ごとに localStorage (<code>azdodeck:commentDrafts:v1</code>、最大 100 件) に残り、Esc やファイル移動の後に同じ行で開くと戻る (スレッドへの返信も同じ)。</li>
   <li>ヘッダーの「Comment file」または <kbd>Shift+C</kbd> でファイル単位コメントを作成できる。</li>
   <li>コメント欄を開くと投稿ボタンまで見える位置へスクロールする。</li>
+</ul>
+<h5 id="コメントの折りたたみ">コメントの折りたたみ</h5>
+<ul>
+  <li><kbd>Z</kbd> (View の「Fold comments」) はスレッド・送信前のコメント・印をすべて 1 行に畳み、もう一度押すと戻す (解決済みは畳んだまま)。</li>
+  <li>畳んでいる間もカードごとに開け、<kbd>R</kbd> は返信欄ごと開く。</li>
+  <li>返信や編集の途中のカードは、書き終えるまで開いたままにする。</li>
+  <li>設定は次回も引き継ぐ。</li>
 </ul>
 <h5 id="呼び出し元と定義">呼び出し元と定義</h5>
 <ul>
@@ -737,8 +745,8 @@ crates/azdo-client/                            — Tauri 非依存の独立 ADO 
   <li>コメントは <kbd>Ctrl+Shift+Enter</kbd> /「Add to review」で送らずにためられ、<kbd>Shift+S</kbd> /「Submit review」で投票と一緒に順に送る。
     <ul>
       <li>途中で失敗したら、送れていない分だけが残る。</li>
-      <li>自動レビューの結果 HTML にある投稿候補 (<code>data-ado-comment</code>) は該当行に「Automatic review · not posted」として重ね、Post now / Add to review / Dismiss を選べる。</li>
-      <li>ためたコメント・印・却下した候補は localStorage (<code>prDiffNotes:{org}:{repo}:{pr}</code>) に保存する。</li>
+      <li>自動レビューの投稿候補は diff には重ねず、Result タブから投稿する。</li>
+      <li>ためたコメント・印は localStorage (<code>prDiffNotes:{org}:{repo}:{pr}</code>) に保存する。</li>
     </ul>
   </li>
   <li>スレッド内の <code>```suggestion</code> は差分で表示し、「Apply」(確認あり) でソースブランチへコミットしてスレッドを解決する (<code>apply_pull_request_suggestion</code>)。ブランチ先端の該当行が表示と違う場合、フォークの PR、UTF-8 でないファイルでは適用しない。BOM と改行コードは保つ。Azure DevOps のみ。</li>
@@ -1981,21 +1989,18 @@ crates/azdo-client/                            — Tauri 非依存の独立 ADO 
   <li><kbd>Esc</kbd> で閉じて開いた元 (グリッドの行) へフォーカスを戻す (コメント入力中の <kbd>Esc</kbd> はコメント欄だけを閉じる)。</li>
   <li>画面内のキーは下の一覧へ伝えず、ショートカット一覧を下端に常時表示する。</li>
 </ul>
-<h4 id="コメント欄と未解決スレッドの移動">コメント欄と未解決スレッドの移動</h4>
+<h4 id="コメント欄と-pr-comments-パネル">コメント欄と PR comments パネル</h4>
 <ul>
-  <li>PR と Work Items で <kbd>M</kbd> / <kbd>Ctrl+M</kbd> を押すと、Result を表示中でも新規コメント欄が開き、入力欄が見える位置までスクロールする。</li>
-  <li>PR で <kbd>Shift+M</kbd> を押すと、Conversation で絞り込みに合う未解決スレッドを順に巡回し、末尾から先頭に戻る。</li>
-  <li>折りたたんだスレッドは開き、直前のコメントと返信ボタンが見える位置までスクロールする。</li>
-  <li><kbd>Enter</kbd> で返信を始め、<kbd>Esc</kbd> で一覧に戻る。</li>
-  <li>入力済みの返信はそのまま残す。</li>
-  <li>返信欄がすでに開いていれば、<kbd>Shift+M</kbd> で直接その欄に移る。</li>
+  <li>Work Items で <kbd>M</kbd> / <kbd>Ctrl+M</kbd> を押すと、Result を表示中でも新規コメント欄が開き、入力欄が見える位置までスクロールする。</li>
+  <li>PR 一覧 (My Reviews / My Pull Requests / PR Search) で <kbd>M</kbd> / <kbd>Ctrl+M</kbd> を押すと、Result を表示中でも Diff 画面の <code>PR comments</code> サイドパネルを開いて新規コメント欄にフォーカスする。</li>
+  <li><kbd>Shift+M</kbd> は Diff 画面の <code>PR comments</code> サイドパネルを開く (Diff 内でも <kbd>Shift+M</kbd> で同じパネルを開閉でき、パネル内は <kbd>M</kbd> で新規コメント、<kbd>F</kbd> で絞り込み、<kbd>Esc</kbd> で閉じる)。</li>
   <li>入力欄で編集中は発動しない。</li>
   <li>コメント欄の <kbd>Ctrl+Enter</kbd> は投稿 (+保留変更の適用) と同時にコメント入力からフォーカスを外し、プレビューパネルへ返す。</li>
   <li>PR のコメント投稿 (Review タブ・返信・インライン) も投稿完了後にフォーカスをプレビューへ返し、キーボード操作がそのまま続けられる。</li>
   <li>作業項目と PR のコメント入力欄 (新規・返信・編集・インライン) は縦方向にリサイズできる。</li>
   <li>作業項目プレビューの新規コメント欄も、空でフォーカスが無い間は1行 (投稿ボタン非表示) に畳み、フォーカス (<code>m</code> / <kbd>Ctrl+M</kbd> を含む) または入力中は元の高さに戻す。</li>
-  <li>PR の Conversation タブ下部の新規コメント欄は、空の間は1行のボタンに畳んでおき、クリック / Enter で展開してフォーカスする。</li>
-  <li>空のまま <kbd>Escape</kbd> またはフォーカスが外れると畳み、<kbd>Escape</kbd> のときはその PR のプレビューへフォーカスを返す。</li>
+  <li>Diff 画面の <code>PR comments</code> サイドパネル内の新規コメント欄は、空の間は1行のボタンに畳んでおき、クリック / <kbd>M</kbd> で展開してフォーカスする。</li>
+  <li>空のまま <kbd>Escape</kbd> またはフォーカスが外れると畳み、<kbd>Escape</kbd> のときはパネルへフォーカスを返す。</li>
 </ul>
 <h4 id="作業項目の複製">作業項目の複製</h4>
 <p>プレビューの <kbd>D</kbd> は選択中の作業項目を複製ドラフト (タイトル <code>[Copy] </code> 接頭辞 + 種別・優先度・エリア/イテレーション・タグ・担当者) として作成ダイアログに引き継ぐ。</p>
@@ -2032,7 +2037,7 @@ crates/azdo-client/                            — Tauri 非依存の独立 ADO 
       <li>「Email a link」はタイトルと URL を本文に入れた <code>mailto:</code> リンクで既定のメールクライアントを開く (Azure DevOps Web の Share 相当)。</li>
     </ul>
   </li>
-  <li>PR レビューパネル: <code>⋯</code> に Email a link (件名 <code>!{id} {title}</code>、本文にタイトルと URL を入れた <code>mailto:</code>) と Preview linked work items (<kbd>T</kbd>)。</li>
+  <li>PR レビューパネル: タブ帯のズームボタンは <code>⋯</code> メニュー内 (Zoom in / Zoom out / Reset zoom) へまとめ、<code>⋯</code> に PR comments (<kbd>M</kbd>)・Email a link (件名 <code>!{id} {title}</code>、本文にタイトルと URL を入れた <code>mailto:</code>)・Preview linked work items (<kbd>T</kbd>) を並べる。</li>
   <li>Inbox: Open in DevDeck / Open in Azure DevOps はツールチップとアクセシブル名にショートカットを含むアイコンボタンで、ズームの左に置く。<code>⋯</code> は Copy URL (<kbd>C</kbd>) と Ask the agent (<kbd>Q</kbd>)。</li>
   <li>Pipelines: <code>⋯</code> に Open in Azure DevOps・Re-run (<kbd>R</kbd>)・Cancel run (<kbd>X</kbd>、実行中のみ)。
     <ul>
@@ -2043,13 +2048,12 @@ crates/azdo-client/                            — Tauri 非依存の独立 ADO 
       <li>倍率表示ボタンをクリックすると 100% にリセットする。</li>
       <li>ボタンのほか各プレビューパネル上で <kbd>Ctrl+=</kbd>/<kbd>Ctrl+-</kbd>/<kbd>Ctrl+0</kbd> (Cmd 系も可) でも拡大・縮小・リセットでき、テキスト入力欄にフォーカスがあっても効く。</li>
       <li>PR・作業項目・Inbox・Pipelines のプレビューでは、セクション見出しの左に青い線を引き、下に細い区切り線を引く。</li>
-      <li>PR・Inbox・Pipelines は本文の表示幅が 720px 以上なら 2 列にし、狭い場合は 1 列で表示する。</li>
-      <li>作業項目を含む 4 画面のプレビューでは、2 列の境界線をドラッグして幅を調整できる。</li>
+      <li>Inbox・Pipelines は本文の表示幅が 720px 以上なら 2 列にし、狭い場合は 1 列で表示する (PR の Conversation はコメントを Diff 側へ集約したため 1 列サマリー表示)。</li>
+      <li>作業項目・Inbox・Pipelines のプレビューでは、2 列の境界線をドラッグして幅を調整できる。</li>
       <li>Tab で境界線に移り、左右キーで 16px ずつ、Home / End で左列を最小幅 / 最大幅に調整する。</li>
       <li>ダブルクリックか境界線にフォーカスした状態で Esc を押すと、左 36%・右 64% に戻る。</li>
       <li>列幅の比率は画面ごとに <code>azdodeck:preview:{workItems|pullRequests|inbox|pipelines}:leftRatio:v1</code> に保存する。</li>
       <li>表示幅に合わせて左右に必要な幅を確保し、画面を広げると保存した比率に戻す。</li>
-      <li>PR の Conversation は左に説明・関連作業項目・変更ファイル、右にコメントを置く。</li>
       <li>Inbox のスレッドと作業項目は左に調査結果・説明・関連リンク、右に会話や該当コードを置く。</li>
       <li>スレッドの返信欄は右下に表示する。</li>
       <li>PR と Inbox のコード抜粋は 2 列表示で長い行を折り返す。</li>

@@ -13,6 +13,7 @@ const DEFAULT_PREFS: ReviewPrefs = {
   splitRatio: 0.5,
   comments: "all",
   allFiles: false,
+  foldComments: false,
   renderedMarkdown: false,
 };
 
@@ -22,6 +23,7 @@ describe("PrDiffViewMenu", () => {
     expect(activeViewOptionCount({ ...DEFAULT_PREFS, fullFile: false, ignoreWhitespace: "all" })).toBe(2);
     expect(activeViewOptionCount({ ...DEFAULT_PREFS, allFiles: true, fullFile: false })).toBe(1);
     expect(activeViewOptionCount({ ...DEFAULT_PREFS, split: false, wrapLines: false })).toBe(1);
+    expect(activeViewOptionCount({ ...DEFAULT_PREFS, foldComments: true })).toBe(1);
   });
 
   it("opens focused on the first item, contains arrow keys, and restores focus on Escape", () => {
@@ -55,6 +57,9 @@ describe("PrDiffViewMenu", () => {
 
     fireEvent.click(fullFile);
     expect(setPref).toHaveBeenCalledWith("fullFile", false);
+
+    fireEvent.click(screen.getByRole("menuitemcheckbox", { name: /Fold comments/ }));
+    expect(setPref).toHaveBeenCalledWith("foldComments", true);
 
     fireEvent.click(ignoreAll);
     expect(setPref).toHaveBeenCalledWith("ignoreWhitespace", "all");

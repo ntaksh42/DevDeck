@@ -163,6 +163,7 @@ export function HelpDialog({ onClose, section: targetSection }: { onClose: () =>
           <div className={row}><span>Copy link to line(s) · to file</span><kbd className={kbd}>L · Shift+L</kbd></div>
           <div className={row}><span>Comment on line(s) · comment on file</span><kbd className={kbd}>C · Shift+C</kbd></div>
           <div className={row}><span>Reply to line thread · resolve / reactivate</span><kbd className={kbd}>R · Shift+R</kbd></div>
+          <div className={row}><span>Fold all comments to one line · unfold</span><kbd className={kbd}>Z</kbd></div>
           <div className={row}><span>Viewed (file / folder) · viewed &amp; next · open in web</span><kbd className={kbd}>V · Shift+V · O</kbd></div>
           <div className={row}><span>Expand +20 context lines · fold context</span><kbd className={kbd}>E · Shift+E</kbd></div>
           <div className={row}><span>Split view · full file · whitespace</span><kbd className={kbd}>S · F · W</kbd></div>

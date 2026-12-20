@@ -17,13 +17,14 @@ export function activeViewOptionCount(prefs: ReviewPrefs): number {
   if (prefs.allFiles) count += 1;
   if (!prefs.fullFile && !prefs.allFiles) count += 1;
   if (!prefs.wrapLines && !prefs.split) count += 1;
+  if (prefs.foldComments) count += 1;
   if (prefs.ignoreWhitespace !== false) count += 1;
   return count;
 }
 
 /**
  * Display-option popover for the diff toolbar (All files, Full file, Wrap lines,
- * Whitespace). Keeps the toolbar on one calm row while preserving keyboard access:
+ * Fold comments, Whitespace). Keeps the toolbar on one calm row while preserving keyboard access:
  * ArrowUp/ArrowDown/Home/End move, Enter/Space toggle, Esc/Tab return focus to View.
  */
 export function PrDiffViewMenu({
@@ -82,11 +83,12 @@ export function PrDiffViewMenu({
   if (prefs.allFiles) summaryParts.push("All files");
   if (!prefs.fullFile && !prefs.allFiles) summaryParts.push("Changes only");
   if (!prefs.wrapLines && !prefs.split) summaryParts.push("No wrap");
+  if (prefs.foldComments) summaryParts.push("Comments folded");
   if (prefs.ignoreWhitespace === true) summaryParts.push("Trim EOL whitespace");
   if (prefs.ignoreWhitespace === "all") summaryParts.push("Ignore whitespace");
   const triggerTitle = summaryParts.length
     ? `View options · ${summaryParts.join(", ")}`
-    : "View options (All files, Full file, Wrap lines, Whitespace)";
+    : "View options (All files, Full file, Wrap lines, Fold comments, Whitespace)";
 
   const rowClass =
     "flex h-7 w-full items-center gap-2 rounded-sm px-2 text-left text-xs hover:bg-accent focus:bg-accent focus:outline-none disabled:cursor-not-allowed disabled:opacity-50";
@@ -164,6 +166,19 @@ export function PrDiffViewMenu({
             <CheckMark checked={prefs.wrapLines || prefs.split} />
             <span>Wrap lines</span>
             {prefs.split ? <span className="ml-auto text-2xs text-muted-foreground">On in Split</span> : null}
+          </button>
+          <button
+            type="button"
+            role="menuitemcheckbox"
+            aria-checked={prefs.foldComments}
+            tabIndex={-1}
+            title="Show every comment on one line (Z)"
+            onClick={() => setPref("foldComments", !prefs.foldComments)}
+            className={rowClass}
+          >
+            <CheckMark checked={prefs.foldComments} />
+            <span>Fold comments</span>
+            <kbd className={kbd}>Z</kbd>
           </button>
           <div className="my-1 border-t border-border" />
           <div className="flex items-center px-2 pb-1 text-2xs font-semibold uppercase tracking-wide text-muted-foreground">

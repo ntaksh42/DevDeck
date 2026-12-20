@@ -92,6 +92,7 @@ export function PrThreadCard({
   codeContext,
   reviewNavigation = false,
   replyRequest,
+  folded = false,
   onReturnFocus = focusPrimaryPreview,
   draftKey,
   renderSuggestion,
@@ -122,6 +123,8 @@ export function PrThreadCard({
   };
   /** Incrementing signal that expands this thread and focuses its reply box. */
   replyRequest?: number;
+  /** Show the thread on one line; each card can still be opened. */
+  folded?: boolean;
   /** Keeps an unsent reply under this name (see CommentComposer). */
   draftKey?: string;
   /** Draws a ```suggestion block; without it the block shows as code. */
@@ -133,10 +136,15 @@ export function PrThreadCard({
   );
   const [replying, setReplying] = useState(false);
   const [editingId, setEditingId] = useState<number | null>(null);
-  const [collapsed, setCollapsed] = useState(thread.isResolved);
+  const [collapsed, setCollapsed] = useState(thread.isResolved || folded);
+  // A card being written in stays open, or folding would drop the text.
+  const writing = replying || editingId != null;
   useEffect(() => {
-    setCollapsed(thread.isResolved);
+    setCollapsed(thread.isResolved || (folded && !writing));
   }, [thread.isResolved]);
+  useEffect(() => {
+    setCollapsed(!writing && (thread.isResolved || folded));
+  }, [folded, folded && writing]);
   useEffect(() => {
     if (replyRequest) {
       setCollapsed(false);
