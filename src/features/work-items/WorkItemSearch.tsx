@@ -1,7 +1,7 @@
-import { type FormEvent, useEffect, useMemo, useState } from "react";
+import { type FormEvent, useEffect, useMemo, useRef, useState } from "react";
 import { HeaderToolbarPortal } from '@/components/HeaderToolbarSlot';
 import { useMutation, useQuery } from "@tanstack/react-query";
-import { Info, Loader2, Search } from "lucide-react";
+import { Info, Loader2, Search, SlidersHorizontal, X } from "lucide-react";
 import {
   searchWorkItems,
   type WorkItemSummary,
@@ -12,7 +12,7 @@ import { useActiveOrganizationId } from "@/lib/useActiveConnection";
 import { matchesWorkItemQuery, parseSearchQuery } from "@/lib/searchQuery";
 import { handleSearchInputEscape } from "@/lib/utils";
 import { ErrorState } from "@/components/StateDisplay";
-import { MultiSelectFilter } from "@/components/MultiSelectFilter";
+import { WiSearchFiltersPopover } from "./WiSearchFiltersPopover";
 import { WorkItemsGrid } from "./WorkItemsGrid";
 import { WorkItemFilterBar } from "./WorkItemFilterBar";
 import { toMatchTarget } from "./workItemMatchTarget";
@@ -56,6 +56,8 @@ export function WorkItemSearch({
   const [states, setStates] = useState<string[]>([]);
   const [workItemTypes, setWorkItemTypes] = useState<string[]>([]);
   const [projectIds, setProjectIds] = useState<string[]>([]);
+  const [filterAnchor, setFilterAnchor] = useState<DOMRect | null>(null);
+  const filterButtonRef = useRef<HTMLButtonElement | null>(null);
 
   const projectsQuery = useQuery({
     queryKey: workItemQueryKeys.searchProjects(organizationId),
@@ -129,6 +131,16 @@ export function WorkItemSearch({
     runSearch(text, filters, record);
   }
 
+  const activeFilterCount = projectIds.length + states.length + workItemTypes.length;
+  const projectOptions = useMemo(
+    () => projects.map((p) => ({ value: p.projectId, label: p.projectName })),
+    [projects],
+  );
+  function closeFilters() {
+    setFilterAnchor(null);
+    window.setTimeout(() => filterButtonRef.current?.focus(), 0);
+  }
+
   return (
     <div className="flex min-h-0 flex-1 flex-col gap-3">
       {/* The search row lives in the header next to the breadcrumb. */}
@@ -146,38 +158,37 @@ export function WorkItemSearch({
               className="min-w-0 flex-1 bg-transparent text-sm outline-none"
             />
           </div>
-          <div className="w-44 shrink-0">
-            <MultiSelectFilter
-              options={projects.map((p) => ({ value: p.projectId, label: p.projectName }))}
-              selected={projectIds}
-              onChange={setProjectIds}
-              placeholder="All projects"
-              ariaLabel="Filter by project"
-              searchable
-              disabled={projectsQuery.isLoading}
-              className="h-7"
-            />
-          </div>
-          <div className="w-36 shrink-0">
-            <MultiSelectFilter
-              options={WORK_ITEM_STATE_OPTIONS}
-              selected={states}
-              onChange={setStates}
-              placeholder="All states"
-              ariaLabel="Filter by state"
-              className="h-7"
-            />
-          </div>
-          <div className="w-36 shrink-0">
-            <MultiSelectFilter
-              options={WORK_ITEM_TYPE_OPTIONS}
-              selected={workItemTypes}
-              onChange={setWorkItemTypes}
-              placeholder="Any type"
-              ariaLabel="Filter by type"
-              className="h-7"
-            />
-          </div>
+          {activeFilterCount > 0 ? (
+            <span className="inline-flex h-7 shrink-0 items-center gap-1 rounded-md border border-primary/30 bg-primary/10 px-2 text-xs font-medium text-link">
+              {[
+                projectIds.length ? `${projectIds.length} project${projectIds.length > 1 ? "s" : ""}` : null,
+                states.length ? `${states.length} state${states.length > 1 ? "s" : ""}` : null,
+                workItemTypes.length ? `${workItemTypes.length} type${workItemTypes.length > 1 ? "s" : ""}` : null,
+              ].filter(Boolean).join(" · ")}
+              <button
+                type="button"
+                aria-label="Clear search filters"
+                onClick={() => applyAndRun(query, { projectIds: [], states: [], workItemTypes: [] })}
+                className="rounded p-0.5 hover:bg-primary/20"
+              >
+                <X className="h-3 w-3" aria-hidden="true" />
+              </button>
+            </span>
+          ) : null}
+          <button
+            ref={filterButtonRef}
+            type="button"
+            data-wi-filters-trigger="true"
+            aria-expanded={!!filterAnchor}
+            onClick={(event) => {
+              const rect = event.currentTarget.getBoundingClientRect();
+              setFilterAnchor((cur) => (cur ? null : rect));
+            }}
+            className="inline-flex h-7 shrink-0 items-center gap-1.5 rounded-md border border-input bg-card px-2.5 text-sm text-foreground hover:bg-muted focus:outline-none focus:ring-2 focus:ring-ring"
+          >
+            <SlidersHorizontal className="h-3.5 w-3.5" aria-hidden="true" />
+            Filters{activeFilterCount > 0 ? ` (${activeFilterCount})` : ""}
+          </button>
           <button
             type="submit"
             disabled={mutation.isPending || !organizationId}
@@ -200,6 +211,28 @@ export function WorkItemSearch({
           </span>
         </form>
       </HeaderToolbarPortal>
+      {filterAnchor ? (
+        <WiSearchFiltersPopover
+          anchor={filterAnchor}
+          projects={projectOptions}
+          projectsLoading={projectsQuery.isLoading}
+          stateOptions={WORK_ITEM_STATE_OPTIONS}
+          typeOptions={WORK_ITEM_TYPE_OPTIONS}
+          projectIds={projectIds}
+          states={states}
+          workItemTypes={workItemTypes}
+          onProjectIdsChange={setProjectIds}
+          onStatesChange={setStates}
+          onWorkItemTypesChange={setWorkItemTypes}
+          onApply={() => runSearch(query, { projectIds, states, workItemTypes })}
+          onReset={() => {
+            setProjectIds([]);
+            setStates([]);
+            setWorkItemTypes([]);
+          }}
+          onClose={closeFilters}
+        />
+      ) : null}
 
       {mutation.isError ? (
         <ErrorState message={commandErrorMessage(mutation.error)} />
@@ -223,7 +256,7 @@ export function WorkItemSearch({
         }
         filterBar={
           mutation.isSuccess ? (
-            <WorkItemFilterBar value={resultFilter} onChange={setResultFilter} ariaLabel="Filter results" />
+            <WorkItemFilterBar value={resultFilter} onChange={setResultFilter} ariaLabel="Filter results" label="Filter results" />
           ) : undefined
         }
         snoozeOrganizationId={organizationId}

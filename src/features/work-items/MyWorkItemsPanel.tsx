@@ -14,7 +14,6 @@ import { WorkItemFilterBar } from './WorkItemFilterBar';
 import { WorkItemTemplatesPanel } from './WorkItemTemplatesPanel';
 import { CreateWorkItemDialog, type CreateWorkItemDraft } from './CreateWorkItemDialog';
 import { toMatchTarget } from './workItemMatchTarget';
-import { InvestigateSplitButton, type InvestigateAgentChoice } from './InvestigateSplitButton';
 import { workItemQueryKeys } from './queryKeys';
 
 export function MyWorkItemsPanel() {
@@ -40,9 +39,8 @@ export function MyWorkItemsPanel() {
   // One list: what is assigned to me plus what I follow locally (starred in the grid).
   const query = assignedQuery;
   const { confirm, dialogProps } = useConfirm();
-  const [investigateAgent, setInvestigateAgent] = useState<InvestigateAgentChoice>('');
   const investigateAll = useMutation({
-    mutationFn: () => runAssignedWorkItemInvestigations(investigateAgent || undefined),
+    mutationFn: () => runAssignedWorkItemInvestigations(undefined),
     onSuccess: (count) =>
       pushToast(
         count === 0
@@ -103,24 +101,6 @@ export function MyWorkItemsPanel() {
             })
           }
         />
-        <span aria-hidden="true" className="h-4 w-px bg-border" />
-        <InvestigateSplitButton
-          agent={investigateAgent}
-          onAgentChange={setInvestigateAgent}
-          pending={investigateAll.isPending}
-          label="Investigate all"
-          collapseLabel
-          title="Investigate every unhandled work item assigned to you, three at a time"
-          onRun={() =>
-            confirm({
-              title: 'Investigate all assigned work items?',
-              message:
-                'The agent investigates every New or Active work item assigned to you that was changed in the last 30 days and has no result yet, three at a time. This uses the agent and its model for each one.',
-              confirmLabel: 'Start',
-              onConfirm: () => investigateAll.mutate(),
-            })
-          }
-        />
         </div>
       </HeaderToolbarPortal>
       {createdStatus ? (
@@ -147,6 +127,18 @@ export function MyWorkItemsPanel() {
         triageScope={`myWorkItems:${selectedOrganizationId}`}
         snoozeOrganizationId={selectedOrganizationId}
         filterBar={<WorkItemFilterBar value={filter} onChange={setFilter} />}
+        investigateAllAction={{
+          label: 'Investigate all assigned…',
+          pending: investigateAll.isPending,
+          onRun: () =>
+            confirm({
+              title: 'Investigate all assigned work items?',
+              message:
+                'The agent investigates every New or Active work item assigned to you that was changed in the last 30 days and has no result yet, three at a time. This uses the agent and its model for each one.',
+              confirmLabel: 'Start',
+              onConfirm: () => investigateAll.mutate(),
+            }),
+        }}
         agentList={{
           id: 'my-work-items',
           title: 'My work items (assigned to me, plus followed)',

@@ -26,10 +26,12 @@ export function WorkItemFilterBar({
   value,
   onChange,
   ariaLabel = "Filter",
+  label = "Filter work items",
 }: {
   value: string;
   onChange: (value: string) => void;
   ariaLabel?: string;
+  label?: string;
 }) {
   const inputRef = useRef<HTMLInputElement | null>(null);
   const filter = useDockFilter(inputRef, focusPrimaryGrid);
@@ -37,7 +39,7 @@ export function WorkItemFilterBar({
 
   return (
     <DockFilterBar
-      label="Filter work items"
+      label={label}
       open={filter.open}
       onOpen={filter.onOpen}
       onClose={filter.onClose}

@@ -160,7 +160,7 @@ export function PrCodeSnippet({
                   )}
                   {row.number}
                 </td>
-                <td className="whitespace-pre pr-2 group-[]/columns:whitespace-pre-wrap group-[]/columns:[overflow-wrap:anywhere]">{row.text}</td>
+                <td className="whitespace-pre-wrap [overflow-wrap:anywhere] pr-2">{row.text}</td>
               </tr>
             ))}
           </tbody>

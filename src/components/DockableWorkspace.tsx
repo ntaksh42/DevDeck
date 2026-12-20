@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
-import { useAgentDock } from "@/components/agent/useAgentDock";
+import { X } from "lucide-react";
+import { useAgentDock, AGENT_DOCK_PANEL_ID } from "@/components/agent/useAgentDock";
+import { closeAgentPanel } from "@/components/agent/agentPanelStore";
 import {
   DockviewReact,
   DockviewDefaultTab,
@@ -291,7 +293,21 @@ export function DockableWorkspace({
   // Layout effect so header content (e.g. a filter that opened on Ctrl+F) is
   // in the DOM -- and can take focus -- before the next keystroke is handled.
   useLayoutEffect(() => {
-    headerSlots.set(new Map(panels.map((panel) => [panel.id, panel.headerActions])));
+    const entries: [string, ReactNode][] = panels.map((panel) => [panel.id, panel.headerActions]);
+    entries.push([
+      AGENT_DOCK_PANEL_ID,
+      <button
+        key="close-agent"
+        type="button"
+        onClick={() => closeAgentPanel()}
+        aria-label="Close Agent panel"
+        title="Close Agent panel (Ctrl+J)"
+        className="inline-flex h-5 w-5 items-center justify-center rounded text-muted-foreground hover:bg-secondary hover:text-foreground focus:outline-none focus:ring-2 focus:ring-ring"
+      >
+        <X className="h-3.5 w-3.5" aria-hidden="true" />
+      </button>,
+    ]);
+    headerSlots.set(new Map(entries));
   });
 
   // The app-wide Agent panel joins this workspace while it is open (Ctrl+J).

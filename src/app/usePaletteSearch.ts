@@ -17,6 +17,7 @@ import { isTauriRuntime } from "@/lib/runtime";
 import { openExternalUrl } from "@/lib/openExternal";
 import { useActiveOrganizationId } from "@/lib/useActiveConnection";
 import { loadRecentPaletteEntries } from "@/lib/recentItems";
+import { formatPrNumber } from "@/lib/prNumber";
 import { SNOOZE_PRESETS, presetToIso } from "@/lib/snoozePresets";
 import type { CommandPaletteSearchItem } from "@/components/CommandPalette";
 import { invalidateSyncedDataQueries, parsePaletteSearch } from "./appHelpers";
@@ -303,7 +304,7 @@ export function usePaletteSearch(
         items.push({
           id: `pr:${pr.organizationId}:${pr.repositoryId}:${pr.pullRequestId}`,
           group: "Pull Requests (active)",
-          label: `PR ${pr.pullRequestId} ${pr.title}`,
+          label: `${formatPrNumber(pr.pullRequestId)} ${pr.title}`,
           detail: [pr.projectName, pr.repositoryName, pr.createdBy]
             .filter(Boolean)
             .join(" · "),

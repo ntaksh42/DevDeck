@@ -13,7 +13,7 @@ import { ErrorState, LoadingState, PreviewEmptyState } from "@/components/StateD
 import { WorkItemPreviewPanel } from "@/features/work-items/WorkItemPreviewPanel";
 import { useLinkedWorkItemIds } from "./useLinkedWorkItemIds";
 import { workItemQueryKeys } from "@/features/work-items/queryKeys";
-import { workItemStateDotClass } from "@/features/work-items/WorkItemPreviewDetails";
+import { WorkItemStatePill, WorkItemTypeBadge } from "@/features/work-items/WorkItemBadges";
 
 export const LINKED_WORK_ITEMS_PANEL_ID = "linkedWorkItems";
 const CHOOSER_ATTR = "data-linked-work-item-chooser";
@@ -99,7 +99,7 @@ export function LinkedWorkItemsPanel({ pr }: { pr: ReviewPullRequestSummary }) {
           aria-label="Linked work items"
           {...{ [CHOOSER_ATTR]: "true" }}
           onKeyDown={handleChooserKeyDown}
-          className="flex max-h-32 shrink-0 flex-col overflow-y-auto border-b border-border"
+          className="grid max-h-32 shrink-0 grid-cols-[auto_fit-content(30%)_minmax(0,1fr)_auto] overflow-y-auto border-b border-border"
         >
           {ids.map((id) => {
             const preview = previews.get(id);
@@ -112,18 +112,16 @@ export function LinkedWorkItemsPanel({ pr }: { pr: ReviewPullRequestSummary }) {
                 aria-checked={checked}
                 tabIndex={checked ? 0 : -1}
                 onClick={() => setSelectedId(id)}
-                className={`flex items-center gap-2 px-3 py-1 text-left text-xs focus:outline-none focus:ring-2 focus:ring-inset focus:ring-ring ${
+                className={`col-span-4 grid grid-cols-subgrid items-center gap-x-2 px-3 py-1 text-left text-xs focus:outline-none focus:ring-2 focus:ring-inset focus:ring-ring ${
                   checked ? "bg-secondary font-medium" : "hover:bg-secondary/60"
                 }`}
               >
-                <span className="shrink-0 font-mono text-muted-foreground">#{id}</span>
-                {preview?.state ? (
-                  <span className={`h-2 w-2 shrink-0 rounded-full ${workItemStateDotClass(preview.state)}`} aria-hidden="true" />
-                ) : null}
-                <span className="min-w-0 flex-1 truncate">{preview?.title ?? "Loading…"}</span>
-                {preview?.workItemType ? (
-                  <span className="shrink-0 text-muted-foreground">{preview.workItemType}</span>
-                ) : null}
+                <span className="font-mono text-2xs text-link">#{id}</span>
+                <span className="flex min-w-0">
+                  {preview?.workItemType ? <WorkItemTypeBadge type={preview.workItemType} /> : null}
+                </span>
+                <span className="truncate">{preview?.title ?? "Loading…"}</span>
+                {preview?.state ? <WorkItemStatePill state={preview.state} /> : <span />}
               </button>
             );
           })}

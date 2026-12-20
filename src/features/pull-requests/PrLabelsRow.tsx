@@ -3,7 +3,7 @@ import { Plus, X } from "lucide-react";
 import type { PrLabel } from "@/lib/azdoCommands";
 
 const CHIP_BUTTON =
-  "inline-flex items-center gap-0.5 rounded border border-border bg-card px-1.5 py-0.5 text-2xs text-muted-foreground hover:bg-secondary hover:text-foreground focus:outline-none focus:ring-2 focus:ring-ring disabled:opacity-50";
+  "inline-flex items-center gap-0.5 rounded px-1 py-0.5 text-2xs text-link hover:bg-secondary focus:outline-none focus:ring-2 focus:ring-ring disabled:opacity-50";
 
 // The pull request's labels as chips, with an inline "Label" box to add one
 // (Enter adds, Esc cancels and hands focus back to the button) and an X on each

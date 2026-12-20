@@ -93,7 +93,8 @@ crates/azdo-client/                            — Tauri 非依存の独立 ADO 
 <details class="topic"><summary><b>サイドバーと共通の見た目</b><span>件数バッジ、選択中の表示、ナビの並べ替え。</span></summary>
 <p>サイドバーのナビには件数バッジを表示する: My Reviews (未投票=要レビューの件数)、 My Pull Requests (自分の active PR 件数)、My Items (割当件数)、ピン留めした Work Item View (最後に取得した件数)、 Pipelines (Watch 中プロジェクトの保留承認件数)、Agent Work (要対応件数、なければ実行中件数)、 Notifications (未読通知件数、99 超は「99+」)。</p>
 <ul>
-  <li>0/未取得時は非表示とし、件数は単色で緊急度に応じて太さを変える。</li>
+  <li>0/未取得時は非表示とし、緊急度が高い項目 (Inbox・失敗のある Agent Work・保留承認のある Pipelines) は赤系のピル、それ以外は単色で表示する。</li>
+  <li>ウィンドウ幅が 1024px 未満のときはヘッダー左端のトグルボタンからオーバーレイドロワーとして開閉できる (項目選択または <kbd>Escape</kbd> で閉じる)。</li>
   <li>選択中のナビ項目は青い背景と左線で示す。</li>
   <li>ライトテーマの白フレームではサイドバーを薄いグレーにする。</li>
 </ul>
@@ -135,7 +136,7 @@ crates/azdo-client/                            — Tauri 非依存の独立 ADO 
 </details>
 <details class="topic"><summary><h4 id="プレビューのヘッダー">プレビューのヘッダー</h4><span>題名、問題点、レビュアーの 3 段と、投票・Complete の操作を並べる。</span></summary>
 <ul>
-  <li>プレビューヘッダー (<code>PrReviewHeader</code>) は上から「PR タイトル + Active/Draft/Completed/Abandoned → <code>#ID · 作成者 · 経過</code> + <code>source → target</code> + 問題点のバッジ (CI〔失敗時はチェック名併記〕・Conflicts・未解決コメント・Auto-complete、該当時のみ) → Reviewers (2人以上時は承認数 + レビュアー) と Labels をまとめた 1 行のチップ列」の 3 段にコンパクトに並べる。</li>
+  <li>プレビューヘッダー (<code>PrReviewHeader</code>) は上から「PR タイトル → 状態 (Active/Draft/Completed/Abandoned) と問題点・Auto-complete のバッジを並べた行 (CI〔失敗時はチェック名併記〕・Conflicts・未解決コメント、該当時のみ) + <code>#ID · 作成者 · 経過</code> + <code>source → target</code> → Reviewers (2人以上時は承認数 + レビュアー) と Labels をまとめた 1 行のチップ列」の 3 段にコンパクトに並べる。</li>
   <li>完了・破棄済み PR では投票・マージ・Complete を無効化する。</li>
   <li>その直下のアクションバーは左に <code>Review files [V]</code> 主ボタンと投票セレクト、右に <code>Complete</code> と <code>⋯</code> メニュー (マージ戦略ラジオ・Publish/Draft・Auto-complete・ブランチ削除・作業項目遷移・Abandon/Reactivate) を置く。</li>
   <li>ヘッダーのコメントバッジは未解決スレッドが 1 件以上あるときだけクリック可能な「N unresolved」ボタンとして表示し、クリックで Diff 画面を開く (未解決の PR 全体コメントがあれば <code>PR comments</code> サイドパネルも同時に開く)。</li>
@@ -256,7 +257,7 @@ crates/azdo-client/                            — Tauri 非依存の独立 ADO 
 <details class="topic"><summary><b>詳細</b><span>未完了の担当項目を並べ、最後に開いてから変わった項目に印を付ける。</span></summary>
 <p>自分に割当中の未完了の作業項目 (同期 WIQL で <code>System.State</code> が Closed / Done / Completed / Removed の項目は除外 (<code>System.StateCategory</code> は WIQL で参照できない)。サイドバーのバッジも同じ集合の件数)。</p>
 <ul>
-  <li>ヘッダーの一括調査ボタンは「Investigate all」と表記して個別調査と区別する。</li>
+  <li>一括調査は一覧の「Investigate」分割ボタンのメニュー内「Investigate all assigned…」から起動する。</li>
   <li>スマートフィルタは Work items ペインのタブ帯に「Ctrl+F」ボタンとして畳んでおく (<code>WorkItemFilterBar</code>、操作は My Reviews と同じ。Work Item Views の list レイアウトと Work Items Search の結果フィルタも同じ)。</li>
   <li>状態・種別・割当先・タグ (<code>System.Tags</code>、先頭 2 件をチップ表示し超過分は <code>+N</code> で省略)・更新日時。</li>
   <li>最後に開いてから変更された項目に未読マーカー (ChangedDate の差分でローカル検出、開くと消える)。</li>
@@ -285,13 +286,13 @@ crates/azdo-client/                            — Tauri 非依存の独立 ADO 
 <details class="topic"><summary><h4 id="フィルタと-board">フィルタと Board</h4><span>一覧と Board の両方に同じ絞り込みが効く。</span></summary>
 <ul>
   <li>テキストフィルタ (<kbd>Ctrl+F</kbd>/<kbd>/</kbd> でフォーカス、<code>parseSearchQuery</code>/<code>matchesWorkItemQuery</code> によるスマート検索、list/board 両レイアウトに適用)。</li>
-  <li>Board では 0 件の状態の列を狭く表示する。</li>
+  <li>Board では 0 件の状態の列を狭く表示し、上部に件数のある列へのジャンプボタンと「Hide empty」トグルを置く (ドラッグ中は空列を自動表示する)。初期表示時は最初の件数あり列を自動選択する。</li>
   <li>カードはその列にもドロップできる。</li>
 </ul>
 </details>
 <details class="topic"><summary><h4 id="ビュー一覧のチップ表示とカード表示">ビュー一覧のチップ表示とカード表示</h4><span>ふだんは 1 行のチップ。<kbd>Ctrl+B</kbd> でカード表示に切り替える。</span></summary>
 <ul>
-  <li>ビュー一覧は既定で<strong>枠なし 1 行のチップ列</strong> (ビュー名 + 件数 + 差分。選択中は強調、アラート中・ピン留めはチップ内のアイコン/色で示す。高さは操作ボタンと同じ <code>h-7</code>) で、同じ行の右端に List / Board / Insights の切替・「⋯」・+ Add を置く。</li>
+  <li>ビュー一覧は既定でビュー直下のサブバーに<strong>1 行のチップ列</strong>として置く (ビュー名 + 件数 + 差分。選択中は強調、アラート中・ピン留めはチップ内のアイコン/色で示す。高さは操作ボタンと同じ <code>h-7</code>)。同じ行の右端に List / Board / Insights の切替・「⋯」・+ New view を置く。</li>
   <li>チップは <code>role="option"</code> で、<kbd>←→</kbd> (<kbd>↑↓</kbd> も同じく前後) で移動、<kbd>Home</kbd> / <kbd>End</kbd>、クリック・フォーカス移動で選択、<kbd>Shift+←→</kbd> で並べ替え、<kbd>Delete</kbd> / <kbd>N</kbd> / <kbd>E</kbd> / <kbd>R</kbd> はカード表示と同じ。</li>
   <li>幅が足りなければチップ列だけが横スクロールする。</li>
   <li>チップ表示ではカード用の Pin / 左右移動 / Preview 表示切替ボタンと表示密度スイッチは行から外し、Edit・Run all・Pin・Preview 表示切替・左右移動は「⋯」メニューの先頭に置く (<kbd>E</kbd> / <kbd>R</kbd> はそのまま使える)。</li>
@@ -340,6 +341,7 @@ crates/azdo-client/                            — Tauri 非依存の独立 ADO 
   <li>カードの Enter/クリックで期間内に作成された項目の一覧を開く。</li>
   <li>解決日はビューが完了済みの項目を含むときだけ値が入る。</li>
   <li>ブラウザのデモには Area / 日付 / Customer Impact などのダミー値がある。</li>
+  <p>ブラウザの共有クエリ「Bugs by rank (Insights demo)」など、WIQL に <code>Custom.BugRank</code> を含む場合は、担当者・Area・不具合ランク・重大度・日付に偏りを持たせた、固定シードのデモ用バグ 200 件を返す。</p>
 </ul>
 </details>
 <details class="topic"><summary><h4 id="export">Export</h4><span>ビューを JSON で書き出す。</span></summary>
@@ -391,7 +393,7 @@ crates/azdo-client/                            — Tauri 非依存の独立 ADO 
 <details class="topic"><summary><h4 id="承認">承認</h4><span>自分宛ての保留中の承認を、アプリ内で承認・却下する。</span></summary>
 <ul>
   <li>自分に割り当てられた保留中の承認 (manual approval) をアプリ内で承認/却下 (<code>list_pipeline_approvals</code> / <code>update_pipeline_approval</code>)。</li>
-  <li>承認待ちは件数と先頭の依頼だけを1行の帯に畳んで表示し、帯のボタン (Enter/Space) で一覧を開閉する。</li>
+  <li>承認待ちはヘッダーではなくボード直上の1行の帯に件数と先頭の依頼を畳んで表示し、帯のボタン (Enter/Space) で一覧を開閉する。</li>
 </ul>
 </details>
 <details class="topic"><summary><h4 id="ツールバーと対象の選択">ツールバーと対象の選択</h4><span>操作の対象は、ボードでフォーカスしている行になる。</span></summary>
@@ -523,13 +525,13 @@ crates/azdo-client/                            — Tauri 非依存の独立 ADO 
   <li><b>Runs</b>実行中・失敗・部分レビュー</li>
   <li><b>Result</b>結果を読み、質問する</li>
 </ol>
-<details class="topic"><summary><h4 id="タブと切り替え">タブと切り替え</h4><span><kbd>1</kbd> Candidates、<kbd>2</kbd> Runs。開いたときは常に Candidates。</span></summary>
+<details class="topic"><summary><h4 id="タブと切り替え">タブと切り替え</h4><span><kbd>1</kbd> Candidates、<kbd>2</kbd> Runs。要対応があれば Runs を先に開く。</span></summary>
 <ul>
   <li>タブは Candidates (未実行の候補。手動実行の入口なので先頭) / Runs (実行履歴のある項目) の 2 つで、Inbox の Priority / Other / All と同じ区切りボタンとして一覧ペインのタブ帯に置く。</li>
-  <li>Candidates の Exclude / Run selected はヘッダー行のパンくずの右に置く。</li>
+  <li>Candidates の Exclude / Run selected は一覧上部の選択バー右端に置く。</li>
   <li>Runs には未完了の件数に続けて「N need attention」(失敗・部分レビュー。非選択時は赤字) を出す。</li>
   <li><kbd>1</kbd> (Candidates) / <kbd>2</kbd> (Runs) で切り替えるほか、Tab で区切りボタンへ移って矢印で切り替え、Enter / Esc で一覧へ戻る。</li>
-  <li>開いたときは常に Candidates を表示する (失敗は Runs タブの赤字の件数で気づく)。</li>
+  <li>開いたときは失敗・部分レビューがあれば Runs、なければ Candidates を表示する。</li>
 </ul>
 </details>
 <details class="topic"><summary><h4 id="runs-の一覧">Runs の一覧</h4><span>要対応、実行中・待機、除外の順に並べる。完了は <kbd>D</kbd> で見る。</span></summary>
@@ -650,9 +652,11 @@ crates/azdo-client/                            — Tauri 非依存の独立 ADO 
   <li>PR のスレッド見出しには、ファイル名と行番号 (<code>L7</code>) と、そのスレッドを Azure DevOps で開くボタンを置く。開く URL は PR の Web URL に <code>?_a=overview&amp;discussionId={スレッド ID}</code> を付けたもの。コード抜粋の中ではパスを繰り返さない。Resolve / Reactivate は返信欄と同じ高さのボタンにする。</li>
 </ul>
 </details>
-<details class="topic"><summary><b>PR のプレビュー</b><span>レビュアーを投票の色で示し、コード抜粋は前後 2 行から広げる。</span></summary>
+<details class="topic"><summary><b>PR のプレビュー</b><span>レビュアーの投票を色付きの印で示し、コード抜粋は前後 2 行から広げる。</span></summary>
 <ul>
-  <li>PR プレビューではマージ先をブランチ情報の右端に表示し、各レビュアーの上端に投票状態と同じ色の線を描く。スレッドのコード抜粋は指摘行の前後 2 行を表示し、「Show n more lines」で前後 5 行に広げる (Inbox と Agent パネルは常に前後 5 行)。指摘行から下へ目印を伸ばし、コメント本文の引用は左線と背景色で区別する。</li>
+  <li>PR と Work Item のプレビューでは、各節の本文を見出しの文字と同じ左端 (<code>PREVIEW_TEXT_INSET</code>) から始める。コメントや入力欄のような枠は見出しの帯の左端にそろえる。</li>
+  <li>関連する Work Item・PR・リンク・添付は 1 件ごとに枠で囲まず、区切り線の一覧にする。</li>
+  <li>PR プレビューではマージ先を <code>source → target</code> の形でソースブランチの隣に表示する。各レビュアーは枠で囲まず、投票状態を色付きの印 (✓ / ✕ / 時計 / −) で名前の左に示す。スレッドのコード抜粋は指摘行の前後 2 行を表示し、「Show n more lines」で前後 5 行に広げる (Inbox と Agent パネルは常に前後 5 行)。指摘行から下へ目印を伸ばし、コメント本文の引用は左線と背景色で区別する。</li>
 </ul>
 </details>
 <details class="topic"><summary><b>返信欄とコメント欄</b><span>どこへ投稿するかを常に見せ、使わない間は 1 行に畳む。</span></summary>
@@ -1527,7 +1531,7 @@ crates/azdo-client/                            — Tauri 非依存の独立 ADO 
 </ul>
 </details>
 <details class="topic"><summary><h5 id="自分の-wi-を一括調査">自分の WI を一括調査</h5><span>未調査の担当 WI を、確認のあと同時に 3 件まで並べて調べる。</span></summary>
-<p class="meta">Work Items → My Items のツールバー「Investigate all」、<code>run_assigned_work_item_investigations</code></p>
+<p class="meta">Work Items → My Items の一覧「Investigate」分割メニュー内「Investigate all assigned…」、<code>run_assigned_work_item_investigations</code></p>
 <p>確認ダイアログの後、全組織の「自分にアサイン・状態 New/Active・30 日以内・notes フォルダ/結果 HTML/自動実行の履歴が無い」WI を、同時に 3 件まで並列で <code>runner::process_item</code> に流す (自動バッチ・Agent Work からの実行とは同時に走らず、全体で 1 バッチ)。</p>
 <ul>
   <li>Agent Work で除外した WI は含めない。</li>
@@ -1642,23 +1646,8 @@ crates/azdo-client/                            — Tauri 非依存の独立 ADO 
   <li>返信は 3 行以内・結論先頭で書くよう指示する (細い Agent パネルで読めるようにするため。詳細は結果 HTML / ファイルに書く)。</li>
 </ul>
 </details>
-<details class="topic"><summary><h5 id="skill-devdeck-notes">Skill (devdeck-notes)</h5><span>同じガイドを Claude Code と Codex のスキルとしても置く。</span></summary>
-<p>同じ時点で、同じガイド本文を Claude Code / Codex の skill として <code>{CLAUDE_CONFIG_DIR または %USERPROFILE%\.claude}\skills\devdeck-notes\SKILL.md</code> と <code>{CODEX_HOME または %USERPROFILE%\.codex}\skills\devdeck-notes\SKILL.md</code> に置く / 更新する (<code>agent_notes/skill.rs</code>)。</p>
-<ul>
-  <li>設定フォルダ (<code>.claude</code> / <code>.codex</code>) が無いエージェントには置かない。</li>
-  <li>DevDeck 製の印 (<code>&lt;!-- devdeck:managed ... --&gt;</code>) が無い既存の <code>SKILL.md</code> は変更しない。</li>
-  <li>配置失敗は警告ログのみ。</li>
-</ul>
-</details>
-<details class="topic"><summary><h5 id="pr-レビューのスキル-devdeck-pr-review">PR レビューのスキル (devdeck-pr-review)</h5><span>レビューの観点と章立てを、利用者が編集できるファイルに置く。</span></summary>
-<p>PR レビューの観点・章立て・変更の種類ごとの図 (機能追加は「追加された機能」、バグ修正は「バグの起きる仕組み」と「直し方」) は、利用者が編集するスキル <code>{CLAUDE_CONFIG_DIR または %USERPROFILE%\.claude}\skills\devdeck-pr-review\SKILL.md</code> に置く (<code>agent_notes/review_skill.rs</code>)。</p>
-<ul>
-  <li>DevDeck は無いときだけ既定の文を置き、上書きしない。</li>
-  <li>Codex 側には起動時に印付きの写しを置く。</li>
-  <li><code>result_format.md</code> の PR の節と自動実行・Home の worker の依頼文は、このファイルの絶対パスを名指しする。</li>
-  <li>詳細は <a href="spec-home-bot.html"><code>docs/spec-home-bot.html</code></a>。</li>
-</ul>
-</details>
+<details class="topic"><summary><h5 id="skill-devdeck-notes">旧スキルの移行</h5><span>起動時と設定保存時に旧スキルを整理する。</span></summary><p><code>devdeck-notes</code> と <code>devdeck-result-html</code> は DevDeck 製の印があるものだけを削除する。<code>devdeck-pr-review</code> は本文を基準ファイルへ移してから削除する。既存の基準ファイルとも既定の文とも異なる本文は残し、警告を記録する。</p></details>
+<details class="topic"><summary><h5 id="pr-レビューのスキル-devdeck-pr-review">PR レビューの基準</h5><span>利用者が編集できる基準ファイルを使う。</span></summary><p><code>agent-notes/review-guide.md</code> にレビューの観点、章立て、変更の種類に応じた図の指示を置く。DevDeck は初回に既定の文を置き、利用者の編集は上書きしない。自動レビュー、Home の worker、結果フォルダの <code>AGENTS.md</code> はこのファイルの絶対パスを参照する。</p></details>
 <h5 id="結果-html-の書式">結果 HTML の書式</h5>
 <p class="meta"><code>agent_notes/result_format.md</code></p>
 <p>skill は置かず、WI / PR の結果フォルダの <code>AGENTS.md</code> (管理区間) にだけ書く (ask の <code>AGENTS.md</code> には書かない)。</p>

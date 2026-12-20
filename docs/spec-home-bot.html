@@ -214,14 +214,8 @@
   <li>終了時に Running だった worker は、次の起動時に Failed として要約対象にする。</li>
 </ul>
 
-<h2 id="pr-レビューのスキル-devdeck-pr-review">PR レビューのスキル (<code>devdeck-pr-review</code>)</h2>
-<p>PR レビューの観点、結果 HTML の章立て、変更の種類 (機能追加 / バグ修正 / その他) ごとの図 (「追加された機能」の構成図、「バグの起きる仕組み」のフロー図と「直し方」の Before / After 図) は、スキル <code>devdeck-pr-review</code> に置く。</p>
-<ul>
-  <li>正本は <code>~/.claude/skills/devdeck-pr-review/SKILL.md</code> (Claude Code が無ければ <code>agent-notes/skills/</code>) で、DevDeck は初回に既定の文 (<code>agent_notes/review_skill.md</code>) を置くだけで上書きしない。</li>
-  <li>利用者が編集してよい。</li>
-  <li>Codex には起動時に <code>~/.codex/skills/devdeck-pr-review/SKILL.md</code> へ写す (印の付いた写しだけを更新する)。</li>
-  <li>自動レビューと Home の worker の Note 本文、結果フォルダの <code>AGENTS.md</code> の PR の節は、このファイルの絶対パスを名指しして読ませる。</li>
-</ul>
+<h2 id="pr-レビューのスキル-devdeck-pr-review">PR レビューの基準</h2>
+<p><code>agent-notes/review-guide.md</code> にレビューの観点、章立て、変更の種類に応じた図の指示を置く。DevDeck は初回に既定の文を置き、利用者の編集は上書きしない。自動レビュー、Home の worker、結果フォルダの <code>AGENTS.md</code> はこのファイルの絶対パスを参照する。</p>
 
 <h2 id="設定">設定</h2>
 <p>Settings → Views &amp; workflow → <strong>Home Bot</strong>。値は <code>app_settings</code> の <code>home_bot</code> キーに JSON で保存する (<code>AppSettings</code> とは別、<code>get_home_bot</code> の <code>settings</code> で読む)。</p>

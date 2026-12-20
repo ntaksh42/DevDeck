@@ -46,7 +46,7 @@ export function demoAutoQueuePreview(target: AutoQueueTarget): AutoQueuePreview 
   const document =
     entry.target === "pull-request"
       ? [
-          `# Pull request !${entry.id} ${entry.title}`,
+          `## Pull request !${entry.id} ${entry.title}`,
           `Repository: ${entry.scope}`,
           "",
           "## Changes",
@@ -61,7 +61,7 @@ export function demoAutoQueuePreview(target: AutoQueueTarget): AutoQueuePreview 
           "const rows = await buildRowsAsync(data);\nawait queue.enqueue(() => writeFile(path, rows));",
           "```",
         ].join("\n")
-      : [`# Work item #${entry.id} ${entry.title}`, `Project: ${entry.scope}`, "", "## Description", "(demo)"].join(
+      : [`## Work item #${entry.id} ${entry.title}`, `Project: ${entry.scope}`, "", "## Description", "(demo)"].join(
           "\n",
         );
   const chars = document.length * (entry.target === "pull-request" ? 40 : 6);

@@ -112,14 +112,11 @@ export function CrossOrgSummaryView({
 
   return (
     <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-auto p-4">
-      <div>
-        <h1 className="text-lg font-semibold">Cross-organization summary</h1>
-        <p className="text-sm text-muted-foreground">
-          Totals across {organizations.length}{' '}
-          {organizations.length === 1 ? 'connection' : 'connections'}, from data
-          already synced.
-        </p>
-      </div>
+      <p className="text-sm text-muted-foreground">
+        Totals across {organizations.length}{' '}
+        {organizations.length === 1 ? 'connection' : 'connections'}, from data
+        already synced.
+      </p>
 
       {switchMutation.isError ? (
         <p role="alert" className="text-sm text-destructive">

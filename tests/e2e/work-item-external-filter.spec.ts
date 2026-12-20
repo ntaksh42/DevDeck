@@ -9,7 +9,7 @@ test("opening a work item from the palette clears the old result filter", async 
   await page.keyboard.press("Enter");
   const grid = page.getByRole("grid", { name: "Work items", exact: true });
   await expect(grid.getByText("Validate onboarding with PAT credentials")).toBeVisible();
-  await page.getByRole("button", { name: /Filter work items/ }).click();
+  await page.getByRole("button", { name: /Filter results/ }).click();
   await page.getByLabel("Filter results").fill("no-such-work-item");
   await expect(page.getByText("No work items matched.", { exact: true })).toBeVisible();
 

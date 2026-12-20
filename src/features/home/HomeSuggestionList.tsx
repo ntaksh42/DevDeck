@@ -122,7 +122,7 @@ export const HomeSuggestionList = forwardRef<
                   </div>
                 ) : null}
               </div>
-              {suggestion.targetLabel ? (
+              {suggestion.targetLabel && !suggestion.title.includes(suggestion.targetLabel) ? (
                 <span className="shrink-0 rounded bg-muted px-1 font-mono text-2xs tabular-nums text-muted-foreground">
                   {suggestion.targetLabel}
                 </span>

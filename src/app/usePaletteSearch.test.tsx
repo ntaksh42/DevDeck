@@ -211,7 +211,7 @@ describe("usePaletteSearch cross-organization targets", () => {
     const { result } = renderHook(() => usePaletteSearch(true, organizations, callbacks), { wrapper });
     act(() => result.current.setPaletteSearchText("42"));
     await waitFor(() => expect(result.current.paletteSearchItems).toHaveLength(2));
-    expect(result.current.paletteSearchItems[0].label).toBe("PR 42 Target PR");
+    expect(result.current.paletteSearchItems[0].label).toBe("!42 Target PR");
   });
 
   it("shows partial-search warnings and an honest limit notice", async () => {

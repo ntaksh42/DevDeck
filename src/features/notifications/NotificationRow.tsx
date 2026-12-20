@@ -61,6 +61,15 @@ export const NotificationRow = forwardRef<
 >(({ record, selected, organizationLabel, onSelect, onMarkRead }, ref) => {
   const webUrl = notificationWebUrl(record);
   const detail = record.body?.split("\n")[0]?.trim() || "";
+  const kindLabel = notificationKindLabel(record.kind);
+  // Skip the English kind prefix on line 2 when the title already carries a
+  // localized/explicit kind prefix (e.g. "レビュー依頼: ..." or "Review requested: ...").
+  const titleHasPrefix = /^[^:：]{2,24}[:：]/.test(record.title) || record.title.toLowerCase().startsWith(kindLabel.toLowerCase());
+  const subParts = [
+    !titleHasPrefix || !detail ? kindLabel : null,
+    organizationLabel || null,
+    detail || null,
+  ].filter(Boolean);
 
   return (
     <div
@@ -96,9 +105,7 @@ export const NotificationRow = forwardRef<
           </span>
         </div>
         <div className="truncate text-xs leading-4 text-muted-foreground">
-          {notificationKindLabel(record.kind)}
-          {organizationLabel ? ` · ${organizationLabel}` : ""}
-          {detail ? ` · ${detail}` : ""}
+          {subParts.join(" · ")}
         </div>
       </div>
       {webUrl ? (

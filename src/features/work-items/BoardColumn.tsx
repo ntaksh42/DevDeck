@@ -157,6 +157,60 @@ function BoardCard({
   );
 }
 
+export function BoardJumpBar({
+  totalCount,
+  populatedColumns,
+  selectedColumn,
+  emptyColumnCount,
+  hideEmpty,
+  onJump,
+  onToggleHideEmpty,
+}: {
+  totalCount: number;
+  populatedColumns: { col: BoardColumn; idx: number }[];
+  selectedColumn: number;
+  emptyColumnCount: number;
+  hideEmpty: boolean;
+  onJump: (columnIndex: number) => void;
+  onToggleHideEmpty: () => void;
+}) {
+  return (
+    <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-border px-2 py-1.5 text-2xs text-muted-foreground">
+      <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="Populated board columns">
+        <span>{totalCount} items:</span>
+        {populatedColumns.map(({ col, idx }) => (
+          <button
+            key={col.state}
+            type="button"
+            onClick={() => onJump(idx)}
+            className={`rounded border px-1.5 py-0.5 text-2xs font-medium ${
+              idx === selectedColumn
+                ? 'border-primary bg-primary/10 text-primary'
+                : 'border-border bg-card text-foreground hover:bg-secondary'
+            }`}
+          >
+            {col.state} <span className="tabular-nums">{col.items.length}</span>
+          </button>
+        ))}
+      </div>
+      {emptyColumnCount > 0 ? (
+        <button
+          type="button"
+          aria-pressed={hideEmpty}
+          onClick={onToggleHideEmpty}
+          className={`rounded border px-2 py-0.5 text-2xs ${
+            hideEmpty
+              ? 'border-primary bg-primary/10 text-primary'
+              : 'border-border bg-card text-muted-foreground hover:bg-secondary hover:text-foreground'
+          }`}
+        >
+          {hideEmpty ? `Show empty (${emptyColumnCount})` : `Hide empty (${emptyColumnCount})`}
+        </button>
+      ) : null}
+    </div>
+  );
+}
+
 export function BoardColumnView({
   column,
   columnIndex,
@@ -222,7 +276,7 @@ export function BoardColumnView({
     // An empty state stays visible as a drop target but gives its room to the others.
     <div
       data-board-column={column.state}
-      className={`flex min-h-0 shrink-0 flex-col rounded-md border border-border bg-muted/30 ${column.items.length === 0 ? 'w-[116px]' : 'w-56'}`}
+      className={`flex min-h-0 shrink-0 flex-col rounded-md border border-border bg-muted/30 ${column.items.length === 0 ? 'w-20' : 'w-60'}`}
     >
       <div className="flex items-center justify-between gap-1 border-b border-border px-1.5 py-2">
         <span className="truncate text-xs font-semibold" title={column.state}>

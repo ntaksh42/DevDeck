@@ -64,7 +64,7 @@ describe("PR Search recent / saved searches", () => {
     } as ReviewPullRequestSummary);
     mount();
     expect(await screen.findByText("Recently viewed")).toBeTruthy();
-    expect(rows()[0].textContent).toContain("#101 Add rate limiting");
+    expect(rows()[0].textContent).toContain("!101 Add rate limiting");
     fireEvent.keyDown(rows()[0], { key: "Enter" });
     await waitFor(() =>
       expect((screen.getByPlaceholderText("Search pull requests…") as HTMLInputElement).value).toBe("#101"));

@@ -4,7 +4,6 @@ import type { PrChangedFile } from "@/lib/azdoCommands";
 import { openExternalUrl } from "@/lib/openExternal";
 import { ToggleButton } from "./PrDiffChrome";
 import { PrDiffNextFile } from "./PrDiffNextFile";
-import { CommentFilterSelect } from "./PrDiffFilterBar";
 import { PrDiffViewMenu } from "./PrDiffViewMenu";
 import { changeLetter } from "./fileTree";
 import type { ReviewPrefs } from "./reviewPrefs";
@@ -61,26 +60,14 @@ export function PrDiffToolbar({
           Since your last review · {since.count} {since.count === 1 ? "file" : "files"}
         </ToggleButton>
       ) : null}
-      <div role="group" aria-label="Diff layout" className="flex shrink-0 overflow-hidden rounded-md border border-input">
-        {[
-          { split: false, label: "Unified" },
-          { split: true, label: "Split" },
-        ].map((option) => (
-          <button
-            key={option.label}
-            type="button"
-            aria-pressed={prefs.split === option.split}
-            title={`${option.label} view (S toggles)`}
-            onClick={() => setPref("split", option.split)}
-            className={`h-7 px-2.5 text-sm ${
-              prefs.split === option.split ? "bg-primary/15 font-medium text-link" : "bg-field text-muted-foreground hover:bg-accent"
-            }`}
-          >
-            {option.label}
-          </button>
-        ))}
+      <div className="inline-flex shrink-0 items-center rounded-md border border-border bg-muted/40 p-0.5" role="group" aria-label="Diff layout">
+        <ToggleButton pressed={!prefs.split} onClick={() => setPref("split", false)}>
+          Unified
+        </ToggleButton>
+        <ToggleButton pressed={prefs.split} onClick={() => setPref("split", true)}>
+          Split
+        </ToggleButton>
       </div>
-      <CommentFilterSelect value={prefs.comments} onChange={(comments) => setPref("comments", comments)} />
       <PrDiffViewMenu prefs={prefs} setPref={setPref} />
       {toolsSlot}
       <div className="flex shrink-0 items-center gap-2 whitespace-nowrap">

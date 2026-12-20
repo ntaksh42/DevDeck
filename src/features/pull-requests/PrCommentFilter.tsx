@@ -45,7 +45,7 @@ export function PrCommentFilter({ state }: { state: PrCommentFilterState }) {
     next?.focus();
   }
 
-  const toggle = "rounded-full border px-2 py-px text-2xs font-medium focus:outline-none focus:ring-2 focus:ring-ring";
+  const toggle = "rounded border px-2 py-px text-2xs font-medium focus:outline-none focus:ring-2 focus:ring-ring";
   return (
     <div
       role="toolbar"

@@ -167,6 +167,15 @@ export function useMyReviewsGrid({
     requiredColumns: PR_GRID_REQUIRED_COLUMNS,
     initialColumns: initialViewState.visibleColumns,
   });
+  // Status groups already separate rows by vote, so omit redundant My Vote when grouped by status
+  // unless actively filtered, freeing horizontal room for PR titles.
+  const effectiveVisibleColumns = useMemo(
+    () =>
+      !authored && groupBy === 'status' && !columnFilters.myVote
+        ? visibleColumns.filter((k) => k !== 'myVote')
+        : visibleColumns,
+    [authored, groupBy, columnFilters.myVote, visibleColumns],
+  );
   const {
     template: COLS,
     minWidth: gridMinWidth,
@@ -176,7 +185,7 @@ export function useMyReviewsGrid({
     resizeProps: columnResizeProps,
   } = useGridColumns({
     keys,
-    visibleColumns,
+    visibleColumns: effectiveVisibleColumns,
     flexibleKey: 'title',
     // The preview names the author and repository too. Keep filtered columns visible.
     autoHide: authored ? ['targetRefName', 'creationDate'] : ['targetRefName', 'myIsRequired', 'creationDate', 'reviewAge', ...(columnFilters.createdBy ? [] : ['createdBy' as const]), ...(columnFilters.repositoryName ? [] : ['repositoryName' as const])],
@@ -220,7 +229,8 @@ export function useMyReviewsGrid({
       if (!showDrafts && pr.isDraft) return false;
       if (
         !matchesAllSearchTerms(terms, [
-          `#${pr.pullRequestId}`, // as the row shows it; "77" still matches
+          `!${pr.pullRequestId}`,
+          `#${pr.pullRequestId}`, // accept both ! and # in text filter; "77" still matches
           pr.repositoryName,
           pr.title,
           authored ? '' : pr.createdBy,

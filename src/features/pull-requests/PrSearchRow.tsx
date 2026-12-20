@@ -1,6 +1,7 @@
 import { type ReactNode, Fragment, forwardRef } from 'react';
 import { type PullRequestSummary } from '@/lib/azdoCommands';
 import { formatDate, formatRelativeDate } from '@/lib/utils';
+import { formatPrNumber } from '@/lib/prNumber';
 import { openExternalUrl } from '@/lib/openExternal';
 import { focusPrimaryPreview } from '@/lib/utils';
 import { AgentNotesBadge } from '@/components/agent-notes/AgentNotesBadge';
@@ -17,10 +18,10 @@ export function renderPrSearchCell(key: PrSearchColumnKey, pr: PullRequestSummar
           type="button"
           onClick={(e) => { e.stopPropagation(); if (pr.webUrl) openExternalUrl(pr.webUrl); }}
           className="truncate text-left font-mono text-xs text-link hover:underline"
-          title={`PR #${pr.pullRequestId} (Ctrl+Enter)`}
+          title={`PR ${formatPrNumber(pr.pullRequestId)} (Ctrl+Enter)`}
           tabIndex={-1}
         >
-          #{pr.pullRequestId}
+          {formatPrNumber(pr.pullRequestId)}
         </button>
       );
     case "status": {

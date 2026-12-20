@@ -41,12 +41,12 @@ export function WorkItemPreviewTitleRow({
           #{preview.id}
         </span>
         {preview.workItemType ? (
-          <span className="shrink-0">
+          <span className="flex shrink-0">
             <WorkItemTypeBadge type={preview.workItemType} />
           </span>
         ) : null}
         {preview.state && showState ? (
-          <span className="shrink-0">
+          <span className="flex shrink-0">
             <WorkItemStatePill state={preview.state} />
           </span>
         ) : null}
