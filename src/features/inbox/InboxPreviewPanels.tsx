@@ -67,6 +67,7 @@ export function ThreadPanel({
         busy={busy || readOnly}
         showFilePath
         showReply={false}
+        showFooterToggle={false}
         mentionSearch={mentionSearch}
         resolveImageSource={resolveImageSource}
         baseUrl={item.webUrl}

@@ -284,6 +284,23 @@ export function HomeOrchestratorChat({
               </Fragment>
             );
           })}
+          {messages.length > 0 && messages.length <= 1 && !thinking ? (
+            <div className="pt-2">
+              <p className="mb-1.5 text-2xs font-medium text-muted-foreground">Quick follow-ups</p>
+              <div className="flex flex-wrap gap-1.5">
+                {chatStarters(brief).map((starter) => (
+                  <button
+                    key={starter}
+                    type="button"
+                    onClick={() => onStarter(starter)}
+                    className="rounded-full border border-border bg-muted/40 px-2.5 py-1 text-xs text-foreground hover:border-primary/40 hover:bg-secondary"
+                  >
+                    {starter}
+                  </button>
+                ))}
+              </div>
+            </div>
+          ) : null}
           {thinking ? <Typing /> : null}
           {chat?.error ? (
             <div className="flex justify-center">

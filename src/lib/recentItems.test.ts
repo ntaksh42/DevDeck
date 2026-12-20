@@ -62,7 +62,7 @@ describe("recordRecentWorkItem / recordRecentPullRequest", () => {
     const entries = loadRecentPaletteEntries(false);
     expect(entries.map((entry) => entry.label)).toEqual([
       "#2 Newest work item",
-      "PR 10 A pull request",
+      "!10 A pull request",
       "#1 Older work item",
     ]);
   });

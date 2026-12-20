@@ -118,7 +118,6 @@ export function ViewCard({
         <span className="flex shrink-0 items-center gap-1">
           {drag ? <span title={REORDER_HINT} className="flex items-center gap-1 text-muted-foreground" aria-hidden="true">
             <GripVertical className="h-3.5 w-3.5" />
-            <span className="hidden text-2xs group-focus:inline">Shift+←/→/↑/↓</span>
           </span> : null}
           {view.pinned ? <Pin className="h-3.5 w-3.5 text-primary" aria-hidden="true" /> : null}
           {query?.isFetching ? (
@@ -152,7 +151,8 @@ export function ViewCard({
         ) : null}
       </div>
       {/* One meta line: limit, sort and the per-view options. */}
-      <p className="mt-1 truncate text-2xs text-muted-foreground">
+      <p className="mt-1 flex items-center justify-between gap-2 truncate text-2xs text-muted-foreground">
+        <span className="truncate">
         {query?.isError
           ? commandErrorMessage(query.error)
           : view.limit !== undefined
@@ -163,6 +163,8 @@ export function ViewCard({
         {view.previewVisible === false ? " · preview off" : ""}
         {view.refreshIntervalSec ? ` · auto ${view.refreshIntervalSec}s` : ""}
         {view.alertThreshold !== undefined ? ` · alert ≥${view.alertThreshold}` : ""}
+        </span>
+        {drag ? <span className="hidden shrink-0 group-focus:inline" aria-hidden="true">Shift+←/→/↑/↓</span> : null}
       </p>
     </button>
   );

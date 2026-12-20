@@ -179,7 +179,7 @@ export function HomeChatComposer({
                 textareaRef.current?.focus();
               }
             }}
-            className="h-7 rounded-md border-0 bg-transparent px-1 text-xs text-muted-foreground outline-none hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring"
+            className="h-7 rounded-md border border-border bg-card px-2 text-xs text-foreground outline-none hover:bg-secondary focus-visible:ring-2 focus-visible:ring-ring"
           >
             <option value="">Default model</option>
             {models.map((name) => (

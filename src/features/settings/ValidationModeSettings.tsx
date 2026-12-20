@@ -21,6 +21,7 @@ export function ValidationModeSettings() {
   }, [settingsQuery.data?.readOnlyValidationModeEnabled]);
 
   const mutation = useSaveAppSettings();
+  const isDirty = !!settingsQuery.data && enabled !== (settingsQuery.data.readOnlyValidationModeEnabled ?? false);
 
   function onSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -61,10 +62,10 @@ export function ValidationModeSettings() {
           <p className="text-sm text-success">Validation mode saved.</p>
         ) : null}
 
-        <div>
+        <div className="flex items-center gap-3">
           <button
             type="submit"
-            disabled={!settingsQuery.data || mutation.isPending}
+            disabled={!settingsQuery.data || !isDirty || mutation.isPending}
             className="inline-flex h-9 items-center gap-2 rounded-md bg-primary px-4 text-sm font-medium text-primary-foreground hover:bg-primary/90 disabled:cursor-not-allowed disabled:opacity-60"
           >
             {mutation.isPending ? (
@@ -74,6 +75,7 @@ export function ValidationModeSettings() {
             )}
             Save
           </button>
+          {isDirty ? <span className="text-xs font-medium text-warning">Unsaved changes</span> : null}
         </div>
       </form>
     </SettingsRow>

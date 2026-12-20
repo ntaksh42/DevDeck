@@ -1,5 +1,6 @@
 import { SearchHistoryPanel, type SearchHistoryRow } from '@/components/SearchHistoryPanel';
 import { formatRelativeDate } from '@/lib/utils';
+import { formatPrNumber } from '@/lib/prNumber';
 import type { SearchHistoryEntry, useSearchHistory } from '@/lib/searchHistory';
 import { loadRecentPullRequests, type RecentPullRequest } from '@/lib/recentItems';
 import type { PrSearchFilters } from './prSearchHistoryHelpers';
@@ -42,7 +43,7 @@ export function PrSearchHistory({
           title: "Recently viewed",
           rows: viewed.map((pr) => ({
             id: pr.key,
-            primary: `#${pr.pullRequestId} ${pr.title}`,
+            primary: `${formatPrNumber(pr.pullRequestId)} ${pr.title}`,
             secondary: pr.repositoryName,
             time: formatRelativeDate(pr.viewedAt),
           })),

@@ -22,6 +22,7 @@ import { ColumnVisibilityMenu } from '@/components/ColumnVisibilityMenu';
 import { useColumnDrag } from '@/lib/columnDrag';
 import { LoadingState, PreviewEmptyState, SEARCH_EMPTY_HINT } from '@/components/StateDisplay';
 import { ActiveFilters } from '@/components/ActiveFilters';
+import { DockFilterBar, DockFilterInput, useDockFilter } from '@/components/DockFilterBar';
 import { ListStatusBar } from '@/components/ListStatusBar';
 import { ColumnFilterDropdown } from '@/components/ColumnFilterDropdown';
 import {
@@ -85,6 +86,9 @@ export function PullRequestResults({
   onSortChange?: (value: import("./PrSearchTypes").PrSearchSortBy) => void;
 }) {
   const [columnFilters, setColumnFilters] = useState<Partial<Record<PrSearchFilterableColumn, Set<string>>>>({});
+  const [textFilter, setTextFilter] = useState("");
+  const textFilterInputRef = useRef<HTMLInputElement | null>(null);
+  const textFilterBar = useDockFilter(textFilterInputRef, () => rowRefs.current[selectedIndex]?.focus());
   const [openFilterCol, setOpenFilterCol] = useState<PrSearchFilterableColumn | null>(null);
   const [filterAnchorRect, setFilterAnchorRect] = useState<DOMRect | null>(null);
   // The filter button that opened the dropdown, so focus can return to it on close.
@@ -122,10 +126,12 @@ export function PullRequestResults({
     [results],
   );
 
-  const filteredResults = useMemo(
-    () => applyColumnFilters(results, columnFilters, PR_SEARCH_FILTERABLE_COLUMNS),
-    [columnFilters, results],
-  );
+  const filteredResults = useMemo(() => {
+    const byCol = applyColumnFilters(results, columnFilters, PR_SEARCH_FILTERABLE_COLUMNS);
+    const needle = textFilter.trim().toLowerCase();
+    if (!needle) return byCol;
+    return byCol.filter((pr) => `!${pr.pullRequestId} #${pr.pullRequestId} ${pr.title} ${pr.repositoryName} ${pr.createdBy ?? ""}`.toLowerCase().includes(needle));
+  }, [columnFilters, results, textFilter]);
 
   const {
     scrollerRef, scrollerEl,
@@ -148,7 +154,7 @@ export function PullRequestResults({
   const activeFilterCount = Math.max(0, activeExternalFilterCount) + columnFilterCount;
 
   useEffect(() => {
-    if (filterResetKey !== undefined) setColumnFilters({});
+    if (filterResetKey !== undefined) { setColumnFilters({}); setTextFilter(""); }
   }, [filterResetKey]);
 
   const countLabel = useMemo(() => {
@@ -414,7 +420,19 @@ export function PullRequestResults({
       <DockableWorkspace
         storageKey={`${PR_SEARCH_PREVIEW_WIDTH_STORAGE_KEY}:dockview:v2`}
         panels={[
-          { id: 'grid', title: 'Pull requests', content: gridPane, minWidth: 480, headerActions: sortBy && onSortChange ? <PrSearchSort value={sortBy} onChange={onSortChange} /> : undefined },
+          {
+            id: 'grid', title: 'Pull requests', content: gridPane, minWidth: 480,
+            headerActions: (
+              <div className="flex items-center gap-2">
+                {results.length > 0 ? (
+                  <DockFilterBar label="Filter results" open={textFilterBar.open} onOpen={textFilterBar.onOpen} onClose={textFilterBar.onClose} inputRef={textFilterInputRef} hasValue={!!textFilter.trim()} chips={textFilter.trim() ? [{ label: `“${textFilter.trim()}”`, onEdit: textFilterBar.onOpen, onClear: () => setTextFilter("") }] : []}>
+                    <DockFilterInput inputRef={textFilterInputRef} value={textFilter} onChange={setTextFilter} placeholder="Filter shown PRs…" ariaLabel="Filter shown pull requests" />
+                  </DockFilterBar>
+                ) : null}
+                {sortBy && onSortChange ? <PrSearchSort value={sortBy} onChange={onSortChange} /> : null}
+              </div>
+            ),
+          },
           {
             ...reviewAnchor,
             position: { relativeTo: 'grid', direction: 'right' },

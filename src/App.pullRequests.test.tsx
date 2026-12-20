@@ -167,7 +167,7 @@ describe("App — Pull Requests", () => {
       });
     });
 
-    fireEvent.click(screen.getByRole("button", { name: "#42" }));
+    fireEvent.click(screen.getByRole("button", { name: "!42" }));
 
     await waitFor(() => {
       expect(openUrlMock).toHaveBeenCalledWith(
@@ -236,16 +236,16 @@ describe("App — Pull Requests", () => {
 
     const grid = within(await main.findByRole("grid", { name: "My review pull requests" }));
 
-    expect(grid.getAllByRole("row")[0].textContent).toContain("#2");
+    expect(grid.getAllByRole("row")[0].textContent).toContain("!2");
 
     fireEvent.click(main.getByRole("button", { name: "Sort by PR#" }));
-    expect(grid.getAllByRole("row")[0].textContent).toContain("#1");
+    expect(grid.getAllByRole("row")[0].textContent).toContain("!1");
     expect(main.getByRole("columnheader", { name: "PR#" }).getAttribute("aria-sort")).toBe(
       "ascending",
     );
 
     fireEvent.click(main.getByRole("button", { name: "Sort by PR#" }));
-    expect(grid.getAllByRole("row")[0].textContent).toContain("#2");
+    expect(grid.getAllByRole("row")[0].textContent).toContain("!2");
     expect(main.getByRole("columnheader", { name: "PR#" }).getAttribute("aria-sort")).toBe(
       "descending",
     );

@@ -22,6 +22,7 @@ import { PrLinkedWorkItems } from "./PrLinkedWorkItems";
 import { PrChangedFiles } from "./PrChangedFiles";
 import { PrCommentsSection } from "./PrCommentsSection";
 import { PrOverflowMenu } from "./PrOverflowMenu";
+import { openPrDiffReview } from "./diff-review/openPrDiffReview";
 import { PREVIEW_TEXT_INSET } from "@/components/PreviewBand";
 import { VOTE_BADGE_CLASSES, voteTone } from "./voteVisual";
 import { usePrReviewActions } from "./usePrReviewActions";
@@ -128,6 +129,7 @@ export function ReviewTab({
   }
 
   const myVote = review.reviewers.find((reviewer) => reviewer.isMe)?.vote ?? pr.myVote;
+  const isReviewer = review.reviewers.some((reviewer) => reviewer.isMe);
   const isClosed = pr.status === "completed" || pr.status === "abandoned";
   const userThreads = review.threads.filter((thread) =>
     thread.comments.some((comment) => !comment.isSystem),
@@ -136,14 +138,22 @@ export function ReviewTab({
   return (
     <div className="flex min-h-0 flex-1 flex-col" data-pane-editable={readOnly ? undefined : "true"}>
       {confirmDialogProps ? <ConfirmDialog {...confirmDialogProps} /> : null}
-      {/* Vote + primary merge action in one row; secondary actions (publish,
-          auto-complete, branch / work-item toggles, abandon) live in the ⋯ menu
-          so the row stays compact, matching the reference layout. */}
+      {/* Primary diff action + vote on the left; merge controls + overflow menu on the right. */}
       <div className="flex shrink-0 flex-wrap items-center gap-x-1.5 gap-y-1 border-b border-border px-2 py-1 text-xs">
-        <div className="flex items-center gap-1">
-          <label htmlFor="pr-vote-select" className="w-16 text-muted-foreground">
-            Your vote
-          </label>
+        <div className="flex items-center gap-1.5">
+          <button
+            type="button"
+            onClick={() => openPrDiffReview(pr)}
+            title="Review the changed files (V)"
+            className="inline-flex h-7 items-center gap-1.5 rounded-md bg-primary px-2.5 text-xs font-semibold text-primary-foreground hover:bg-primary/90 focus:outline-none focus:ring-2 focus:ring-ring"
+          >
+            Review files <kbd className="rounded bg-primary-foreground/20 px-1 font-mono text-3xs">V</kbd>
+          </button>
+          {isReviewer ? (
+            <label htmlFor="pr-vote-select" className="sr-only sm:not-sr-only font-medium text-muted-foreground">
+              Vote
+            </label>
+          ) : null}
           <select
             id="pr-vote-select"
             value={myVote}
@@ -153,7 +163,7 @@ export function ReviewTab({
                 ? "Read-only validation mode is enabled"
                 : isClosed
                   ? `Pull request is ${pr.status}`
-                  : undefined
+                  : "Your vote"
             }
             onChange={(event) =>
               voteMutation.mutate({
@@ -357,7 +367,7 @@ export function ReviewTab({
               <div data-pr-comment-composer="true" className="py-1.5">
                 <CommentComposer
                   collapsible
-                  destination={{ scope: "Comment on PR", detail: `#${pr.pullRequestId}` }}
+                  destination={{ scope: "Comment on PR", detail: `!${pr.pullRequestId}` }}
                   placeholder="Add a comment…"
                   shortcut="M"
                   busy={commentMutation.isPending}

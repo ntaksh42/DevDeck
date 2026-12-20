@@ -130,27 +130,31 @@ export const WorkItemGridRow = forwardRef<
           ) : (
             <div className="truncate">{workItemCellValue(item, column)}</div>
           )}
-          {isTitle && isStale ? (
-            <AlertTriangle
-              role="img"
-              className="h-3.5 w-3.5 shrink-0 text-orange-600 dark:text-orange-400"
-              aria-label={`Not updated for ${staleDays} days`}
-            >
-              <title>Not updated for {staleDays} days</title>
-            </AlertTriangle>
+          {isTitle ? (
+            <span className="ml-auto flex shrink-0 items-center gap-1.5">
+              {isFollowed ? (
+                <Star
+                  role="img"
+                  className="h-3.5 w-3.5 shrink-0 fill-current text-yellow-500"
+                  aria-label="Following"
+                >
+                  <title>Following</title>
+                </Star>
+              ) : null}
+              {isStale ? (
+                <AlertTriangle
+                  role="img"
+                  className="h-3.5 w-3.5 shrink-0 text-orange-600 dark:text-orange-400"
+                  aria-label={`Not updated for ${staleDays} days`}
+                >
+                  <title>Not updated for {staleDays} days</title>
+                </AlertTriangle>
+              ) : null}
+              <LinkedPullRequestBadge item={item} />
+              <AgentResultMark target="work-item" itemId={item.id} />
+              <AgentNotesBadge target="work-item" itemId={item.id} />
+            </span>
           ) : null}
-          {isTitle && isFollowed ? (
-            <Star
-              role="img"
-              className="h-3.5 w-3.5 shrink-0 fill-current text-yellow-500"
-              aria-label="Following"
-            >
-              <title>Following</title>
-            </Star>
-          ) : null}
-          {isTitle ? <LinkedPullRequestBadge item={item} /> : null}
-          {isTitle ? <AgentResultMark target="work-item" itemId={item.id} /> : null}
-          {isTitle ? <AgentNotesBadge target="work-item" itemId={item.id} /> : null}
         </div>
       );
     })}

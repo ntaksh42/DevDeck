@@ -1,4 +1,5 @@
 import { Fragment, type ReactNode } from "react";
+import { formatPrNumber } from "@/lib/prNumber";
 import { ArrowLeft } from "lucide-react";
 import type { UseMutationResult } from "@tanstack/react-query";
 import {
@@ -101,29 +102,15 @@ export function UnavailableNotice({ reason, url }: { reason: string; url: string
   );
 }
 
-/** Most used first: the bar shows as many as fit. */
+/** Core daily shortcuts only (all others live in Help via ?). */
 const SHORTCUTS: { keys: string[]; label: string }[] = [
   { keys: ["J", "K"], label: "File" },
   { keys: ["N", "P"], label: "Change" },
   { keys: ["V", "Shift+V"], label: "Viewed" },
-  { keys: ["C"], label: "New comment" },
-  { keys: ["Shift+N", "Shift+P"], label: "Comment" },
+  { keys: ["C"], label: "Comment" },
   { keys: ["R"], label: "Reply" },
-  { keys: ["Z"], label: "Fold comments" },
   { keys: ["Ctrl+P"], label: "Go to file" },
   { keys: ["/"], label: "Filter" },
-  { keys: ["S"], label: "Split" },
-  { keys: ["F"], label: "Full file" },
-  { keys: ["]"], label: "Next unviewed" },
-  { keys: ["Ctrl+Shift+F"], label: "Search PR" },
-  { keys: ["F12"], label: "Definition" },
-  { keys: ["Shift+F12"], label: "Callers" },
-  { keys: ["L"], label: "Copy link" },
-  { keys: ["E"], label: "Expand +20" },
-  { keys: ["W"], label: "Whitespace" },
-  { keys: ["\\"], label: "File list" },
-  { keys: ["O"], label: "Open in web" },
-  { keys: ["↑", "↓"], label: "Line" },
 ];
 
 /** The one row above the files; it wraps when the window is too narrow for everything. */
@@ -161,9 +148,9 @@ export function PrDiffHeader({
         className="inline-flex h-7 items-center gap-1 rounded-md px-2 text-muted-foreground hover:bg-accent focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring"
       >
         <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
-        Back
+        Back <Kbd>Esc×2</Kbd>
       </button>
-      <span className="font-mono text-link">#{pr.pullRequestId}</span>
+      <span className="font-mono text-link">{formatPrNumber(pr.pullRequestId)}</span>
       <h1 className="min-w-0 flex-1 basis-24 truncate font-semibold" title={pr.title}>{pr.title}</h1>
       {children}
       <PrDiffVoteSelect pr={pr} review={review} voteMutation={voteMutation} />

@@ -26,6 +26,7 @@ export function OrganizationSettings({
   const [activeGroupId, setActiveGroupId] = useState(SETTINGS_GROUPS[0].id);
   const contentRef = useRef<HTMLDivElement>(null);
   const navRef = useRef<HTMLUListElement>(null);
+  const manualJumpRef = useRef<number>(0);
 
   const visibleGroups = useMemo(
     () => filterSettingsGroups(SETTINGS_GROUPS, "", (entry) => !entry.flag || flags[entry.flag]),
@@ -45,7 +46,19 @@ export function OrganizationSettings({
     const container = contentRef.current;
     if (!container || typeof IntersectionObserver === "undefined") return;
     const visible = new Set<string>();
-    const order = groupKey.split(",");
+    const order = groupKey.split(",").filter(Boolean);
+    const scroller = container.closest<HTMLElement>("[data-focus-pane='view']");
+    const isAtBottom = () =>
+      !!scroller && scroller.scrollHeight - scroller.scrollTop - scroller.clientHeight <= 24;
+    const syncActive = () => {
+      if (Date.now() < manualJumpRef.current) return;
+      if (isAtBottom() && order.length > 0) {
+        setActiveGroupId(order[order.length - 1]);
+        return;
+      }
+      const first = order.find((id) => visible.has(id));
+      if (first) setActiveGroupId(first);
+    };
     const observer = new IntersectionObserver(
       (entries) => {
         for (const entry of entries) {
@@ -53,15 +66,18 @@ export function OrganizationSettings({
           if (entry.isIntersecting) visible.add(id);
           else visible.delete(id);
         }
-        const first = order.find((id) => visible.has(id));
-        if (first) setActiveGroupId(first);
+        syncActive();
       },
       { rootMargin: "0px 0px -60% 0px" },
     );
     container
       .querySelectorAll<HTMLElement>("[data-settings-group]")
       .forEach((section) => observer.observe(section));
-    return () => observer.disconnect();
+    scroller?.addEventListener("scroll", syncActive, { passive: true });
+    return () => {
+      observer.disconnect();
+      scroller?.removeEventListener("scroll", syncActive);
+    };
   }, [groupKey]);
 
   function jumpToGroup(groupId: string) {
@@ -69,6 +85,7 @@ export function OrganizationSettings({
       `[data-settings-group='${groupId}']`,
     );
     if (!section) return;
+    manualJumpRef.current = Date.now() + 350;
     setActiveGroupId(groupId);
     section.scrollIntoView?.({ block: "start" });
     section.focus({ preventScroll: true });

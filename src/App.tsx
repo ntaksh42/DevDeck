@@ -66,6 +66,7 @@ import { useNotificationEvents } from "./app/useNotificationEvents";
 import { useSyncManager } from "./app/useSyncManager";
 import { useKeyboardShortcuts } from "./app/useKeyboardShortcuts";
 import { useSidebarBadges } from "./app/useSidebarBadges";
+import { useNarrowSidebar } from "./app/useNarrowSidebar";
 import { AgentPanelHost } from "@/components/agent/AgentPanelHost";
 import { PrDiffReviewHost } from "@/features/pull-requests/diff-review/PrDiffReviewHost";
 import {
@@ -107,6 +108,7 @@ function AppShell() {
       false,
     ),
   );
+  const narrow = useNarrowSidebar({ sidebarRef, setSidebarCollapsed, setView });
   const [pullRequestSearchRequest, setPullRequestSearchRequest] =
     useState<ExternalSearchRequest | null>(null);
   const [workItemSearchRequest, setWorkItemSearchRequest] =
@@ -380,9 +382,12 @@ function AppShell() {
     closeHelp,
     closeCommandPalette,
     setView: navigateFromPalette,
-    setSidebarCollapsed: setSidebarCollapsed as Dispatch<SetStateAction<boolean>>,
+    setSidebarCollapsed: ((value: SetStateAction<boolean>) => {
+      if (narrow.isNarrow) narrow.toggle();
+      else setSidebarCollapsed(value);
+    }) as Dispatch<SetStateAction<boolean>>,
     refreshCurrentView,
-    focusNavigation: () => sidebarRef.current?.focusNavigation(),
+    focusNavigation: narrow.focusNav,
   });
 
   // Notifications pass a PR query upward; resolve it as a PR search.
@@ -399,6 +404,8 @@ function AppShell() {
         organizationId={badgeOrganizationId}
         capabilities={capabilities}
         sidebarCollapsed={sidebarCollapsed}
+        narrowDrawerOpen={narrow.drawerOpen}
+        onCloseNarrowDrawer={narrow.closeDrawer}
         sidebarWidth={sidebarWidth}
         setSidebarWidth={setSidebarWidth}
         workItemNavViews={workItemNavViews} setWorkItemNavViews={setWorkItemNavViews}
@@ -406,8 +413,8 @@ function AppShell() {
         badges={sidebarBadges}
         inboxBadge={inboxBadge}
         crossOrgSummaryEnabled={crossOrgSummaryEnabled}
-        onNavigate={setView}
-        onOpenHelp={openHelp}
+        onNavigate={narrow.navigate}
+        onOpenHelp={() => { narrow.setDrawerOpen(false); openHelp(); }}
         onSetActiveWorkItemViewId={setActiveWorkItemViewId}
         onSetSelectedWorkItemViewRequestId={setSelectedWorkItemViewRequestId}
       />
@@ -418,14 +425,14 @@ function AppShell() {
         <HeaderToolbarSlotProvider>
         <AppHeader
           activeView={activeView}
-          sidebarCollapsed={sidebarCollapsed}
+          sidebarCollapsed={narrow.isNarrow ? !narrow.drawerOpen : sidebarCollapsed}
           organizationsLength={organizations.length}
           keybindings={keybindings}
           syncing={syncMutation.isPending}
           activeWorkItemViewName={
             workItemNavViews.find((view) => view.id === activeWorkItemViewId)?.name
           }
-          onToggleSidebar={() => setSidebarCollapsed((c) => !c)}
+          onToggleSidebar={narrow.toggle}
           onSync={() => syncMutation.mutate({ scope: "all", force: true })}
         />
         <div className="flex min-h-0 flex-1">

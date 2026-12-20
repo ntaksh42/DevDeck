@@ -146,8 +146,8 @@ test('jumps and filters in the file review by keyboard', async ({ page }) => {
   await page.keyboard.press('\\');
   await expect(list).toBeVisible();
 
-  // Comment filter hides resolved threads.
-  await review.getByRole('combobox', { name: 'Comment filter' }).selectOption('active');
+  // Comment filter (in View menu) hides resolved threads.
+  await review.getByRole('button', { name: /^View\b/ }).click(); await review.getByRole('menuitemradio', { name: 'Active comments' }).click(); await page.keyboard.press('Escape');
   await expect(review.getByText('This constant should be configurable.')).toBeHidden();
   await expect(review.getByText('Could you add a test for the empty case?')).toBeVisible();
 });

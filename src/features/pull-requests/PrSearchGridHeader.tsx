@@ -12,7 +12,7 @@ export function PrSearchGridHeader({ columns, template, filters, resizeProps, co
   columnDrag?: (key: PrSearchColumnKey) => ColumnDragProps;
   onFilter: (column: PrSearchFilterableColumn, owner: HTMLButtonElement) => void;
 }) {
-  return <div role="row" className="sticky top-0 z-10 grid items-center gap-2 border-b border-border bg-muted px-2 py-1 text-xs font-semibold uppercase tracking-wide text-muted-foreground" style={{ gridTemplateColumns: template }}>
+  return <div role="row" className="sticky top-0 z-10 grid items-center gap-2 border-b border-border bg-muted px-2 py-1 text-xs font-semibold text-muted-foreground" style={{ gridTemplateColumns: template }}>
     {columns.map((key, index) => {
       const filterKey = PR_SEARCH_COLUMN_FILTER_KEY[key];
       return <div key={key} role="columnheader" className="relative min-w-0 data-[drop-target=true]:bg-primary/15 data-[drop-target=true]:ring-1 data-[drop-target=true]:ring-primary" {...columnDrag?.(key).cell}>

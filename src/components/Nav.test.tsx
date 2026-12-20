@@ -29,4 +29,11 @@ describe("NavSubItem badge", () => {
     expect(screen.getByText("99+")).toBeTruthy();
     expect(screen.getByRole("button", { name: "My Items, 250" })).toBeTruthy();
   });
+
+  it("distinguishes alert badges from neutral counts visually", () => {
+    render(<NavSubItem active={false} label="Inbox" badge={4} badgeTone="alert" onClick={() => {}} />);
+    const pill = screen.getByText("4");
+    expect(pill.dataset.badgeTone).toBe("alert");
+    expect(pill.className).toContain("text-destructive");
+  });
 });

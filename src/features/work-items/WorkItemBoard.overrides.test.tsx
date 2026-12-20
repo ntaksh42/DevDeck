@@ -51,4 +51,19 @@ describe("WorkItemBoard", () => {
     rerender(board([item("Resolved")]));
     await waitFor(() => expect(screen.getByRole("listbox", { name: "Resolved (1)" })).toBeTruthy());
   });
+
+  it("auto-selects the first populated column and toggles empty columns", async () => {
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(
+      <QueryClientProvider client={client}>
+        <WorkItemBoard organizationId="org" projectId="proj" results={[item("Resolved")]} />
+      </QueryClientProvider>,
+    );
+    await screen.findByRole("listbox", { name: "Resolved (1)" });
+    // Empty columns New and Active are shown initially and can be hidden.
+    const toggle = screen.getByRole("button", { name: /Hide empty \(2\)/ });
+    fireEvent.click(toggle);
+    expect(screen.queryByRole("listbox", { name: "New (0)" })).toBeNull();
+    expect(screen.getByRole("listbox", { name: "Resolved (1)" })).toBeTruthy();
+  });
 });

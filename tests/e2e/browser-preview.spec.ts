@@ -41,9 +41,9 @@ test.describe("browser preview", () => {
     await expect(main.getByRole("separator", { name: "Resize Conversation" })).toBeVisible();
 
     await main.getByRole("button", { name: "Sort by PR#" }).click();
-    await expect(reviewGrid.getByRole("row").first()).toContainText("#98");
+    await expect(reviewGrid.getByRole("row").first()).toContainText("!98");
     await main.getByRole("button", { name: "Sort by PR#" }).click();
-    await expect(reviewGrid.getByRole("row").first()).toContainText("#101");
+    await expect(reviewGrid.getByRole("row").first()).toContainText("!101");
 
     // Sections expand by clicking their header (My Reviews groups PRs by the
     // reviewer's next action). Expanding "Waiting for author" reveals its PR
@@ -268,8 +268,10 @@ test("asks the agent about selected result text with R then C", async ({ page })
   await input.fill("Please re-check this paragraph.");
   await page.keyboard.press("Control+Enter");
   // The note is saved (the browser demo cannot start the agent itself).
-  await expect(main.getByText("2 open")).toBeVisible();
   await expect(panel.getByText("Please re-check this paragraph.").first()).toBeVisible();
+  // Below 1440px the Agent panel tabs with the Result pane; switch back to verify the open count.
+  await main.getByRole("tab", { name: "Result" }).click();
+  await expect(main.getByText("2 open")).toBeVisible();
 });
 
 test("replies to, deletes and resolves notes from the Agent panel keyboard", async ({ page }) => {

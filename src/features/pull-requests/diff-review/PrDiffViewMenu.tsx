@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type KeyboardEvent } from "react";
 import { Check, ChevronDown, SlidersHorizontal } from "lucide-react";
 import type { WhitespaceMode } from "./diffModel";
+import { COMMENT_FILTERS } from "./fileFilter";
 import type { ReviewPrefs } from "./reviewPrefs";
 
 const kbd = "ml-auto rounded-sm border border-border bg-muted px-1 font-mono text-2xs text-muted-foreground";
@@ -180,6 +181,34 @@ export function PrDiffViewMenu({
             <span>Fold comments</span>
             <kbd className={kbd}>Z</kbd>
           </button>
+          <div className="my-1 border-t border-border" />
+          <div className="px-2 pb-1 text-2xs font-semibold uppercase tracking-wide text-muted-foreground">
+            Comments
+          </div>
+          {COMMENT_FILTERS.map((option) => {
+            const checked = prefs.comments === option.value;
+            return (
+              <button
+                key={option.value}
+                type="button"
+                role="menuitemradio"
+                aria-checked={checked}
+                tabIndex={-1}
+                onClick={() => setPref("comments", option.value)}
+                className={rowClass}
+              >
+                <span
+                  aria-hidden="true"
+                  className={`flex h-3.5 w-3.5 shrink-0 items-center justify-center rounded-full border ${
+                    checked ? "border-primary bg-primary/15" : "border-input bg-field"
+                  }`}
+                >
+                  {checked ? <span className="h-1.5 w-1.5 rounded-full bg-primary" /> : null}
+                </span>
+                <span>{option.label}</span>
+              </button>
+            );
+          })}
           <div className="my-1 border-t border-border" />
           <div className="flex items-center px-2 pb-1 text-2xs font-semibold uppercase tracking-wide text-muted-foreground">
             <span>Whitespace</span>

@@ -43,7 +43,7 @@ test("both comment destinations remain visible while typing", async ({ page }) =
   await page.goto("/?scenario=rich-text");
   const review = page.locator('[data-focus-pane="review"]:visible').first();
   const general = review.getByRole("button", { name: "Add a comment…" });
-  await expect(general).toHaveAccessibleDescription(/Comment on PR.*#101/);
+  await expect(general).toHaveAccessibleDescription(/Comment on PR.*!101/);
   await review.getByRole("button", { name: "Reply", exact: true }).first().press("Enter");
   const reply = review.getByPlaceholder("Reply…");
   await reply.fill("For this line");
@@ -51,7 +51,7 @@ test("both comment destinations remain visible while typing", async ({ page }) =
   await general.press("Enter");
   const comment = review.getByPlaceholder("Add a comment…");
   await comment.fill("For the whole PR");
-  await expect(comment).toHaveAccessibleDescription(/Comment on PR.*#101/);
+  await expect(comment).toHaveAccessibleDescription(/Comment on PR.*!101/);
   await expect(review.getByText("Comment on PR", { exact: true })).toBeVisible();
   await expect(review.getByText("Reply to thread", { exact: true })).toBeVisible();
   await page.setViewportSize({ width: 1800, height: 700 });
@@ -131,12 +131,15 @@ test("F reaches the comment filter and status narrows the threads", async ({ pag
 test("My Vote is a text-width label and title labels sit on the right", async ({ page }) => {
   await page.goto("/?scenario=rich-text");
   const grid = page.getByRole("grid", { name: "My review pull requests" });
-  const row = grid.getByRole("row").filter({ hasText: "#101" }).first();
-  const vote = row.getByTitle("No Vote", { exact: true });
-  await expect(vote).toHaveText("No vote");
+  const row = grid.getByRole("row").filter({ hasText: "!101" }).first();
   const conflicts = row.getByText("Conflicts", { exact: true });
   const title = row.getByTitle(/Add rate limiting/);
   expect((await conflicts.boundingBox())!.x).toBeGreaterThan((await title.boundingBox())!.x);
+  // Status groups already separate rows by vote, so My Vote appears when grouped by repository.
+  await grid.focus();
+  await page.keyboard.press("b");
+  const vote = grid.getByRole("row").filter({ hasText: "!101" }).first().getByTitle("No Vote", { exact: true });
+  await expect(vote).toHaveText("No vote");
 });
 
 test("filter fields and values stay editable as one query", async ({ page }) => {
@@ -171,11 +174,11 @@ test("the thread code starts short and expands from the keyboard", async ({ page
 });
 
 test("a narrow review list gives up Author before the title", async ({ page }) => {
-  await page.setViewportSize({ width: 1440, height: 860 });
+  await page.setViewportSize({ width: 1200, height: 860 });
   await page.goto("/?scenario=rich-text");
   const reviews = page.locator(".dv-groupview").filter({ has: page.getByRole("grid", { name: "My review pull requests" }) }).first();
   const title = reviews.getByRole("columnheader", { name: /^Sort by Title/ });
-  await expect(reviews.getByRole("columnheader", { name: /^Sort by My Vote/ })).toBeVisible();
+  await expect(reviews.getByRole("columnheader", { name: /^Sort by PR#/ })).toBeVisible();
   await expect(reviews.getByRole("columnheader", { name: /^Sort by Author/ })).toHaveCount(0);
   // More than the 200px floor the title had before; widths settle after fonts load.
   await expect.poll(async () => (await title.boundingBox())!.width).toBeGreaterThan(250);
@@ -188,7 +191,7 @@ test("a narrow review list gives up Author before the title", async ({ page }) =
   await reviews.getByRole("button", { name: "Filter by Author" }).click();
   await page.getByRole("checkbox", { name: "Bob Tanaka" }).click();
   await page.keyboard.press("Escape");
-  await page.setViewportSize({ width: 1440, height: 860 });
+  await page.setViewportSize({ width: 1200, height: 860 });
   await expect(author).toBeVisible();
   await reviews.getByRole("button", { name: "Filter by Author" }).click();
   await page.getByRole("checkbox", { name: "Bob Tanaka" }).click();

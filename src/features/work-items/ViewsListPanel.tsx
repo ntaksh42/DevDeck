@@ -25,7 +25,6 @@ import {
   viewCardStats,
   type ViewCountQueryResult,
 } from './ViewsListItems';
-import { HeaderToolbarPortal } from '@/components/HeaderToolbarSlot';
 import { ShortcutHint } from '@/components/ShortcutHint';
 import { useColumnDrag } from '@/lib/columnDrag';
 import { WorkItemViewsOverflowMenu } from './WorkItemViewsOverflowMenu';
@@ -405,11 +404,12 @@ export function ViewsListPanel({
   return (
     <div
       className={
-        // In chip mode the row lives in the app header, so this wrapper takes no space of its own.
-        chips ? "contents" : "shrink-0 overflow-hidden rounded-md border border-border bg-card"
+        chips
+          ? "shrink-0 border-b border-border bg-card/70 px-2 py-1"
+          : "shrink-0 overflow-hidden rounded-md border border-border bg-card"
       }
     >
-      {chips ? <HeaderToolbarPortal>{headerRow}</HeaderToolbarPortal> : headerRow}
+      {headerRow}
 
       {viewMessage ? (
         <div

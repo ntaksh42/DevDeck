@@ -13,6 +13,7 @@ import { AgentNotesBadge } from '@/components/agent-notes/AgentNotesBadge';
 import { AgentResultMark } from '@/components/agent-notes/AgentResultMark';
 import { formatDate, formatRelativeDate } from '@/lib/utils';
 import { openExternalUrl } from '@/lib/openExternal';
+import { formatPrNumber } from '@/lib/prNumber';
 import { STALE_TEXT_CLASS } from '@/lib/gridRowState';
 import { VOTE_BADGE_CLASSES, VOTE_ICONS, voteTone } from './voteVisual';
 import { reviewAgeDays } from './myReviewsHelpers';
@@ -119,10 +120,10 @@ export function renderPrCell(
             if (pr.webUrl) openExternalUrl(pr.webUrl);
           }}
           className="truncate text-left font-mono text-xs text-link hover:underline"
-          title={`PR #${pr.pullRequestId} (Ctrl+Enter)`}
+          title={`PR ${formatPrNumber(pr.pullRequestId)} (Ctrl+Enter)`}
           tabIndex={-1}
         >
-          #{pr.pullRequestId}
+          {formatPrNumber(pr.pullRequestId)}
         </button>
       );
     case 'repositoryName':
