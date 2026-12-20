@@ -9,6 +9,7 @@ import {
   type ReviewPullRequestSummary,
 } from "@/lib/azdoCommands";
 import { commitSeenBefore } from "@/lib/lastSeen";
+import { PREVIEW_TEXT_INSET } from "@/components/PreviewBand";
 import { PrPreviewSection } from "./PrPreviewSection";
 import { reviewTriageKey } from "./myReviewsHelpers";
 import { CHANGE_LETTER_CLASS, changeLetter } from "./diff-review/fileTree";
@@ -17,7 +18,7 @@ import { openPrDiffReview } from "./diff-review/openPrDiffReview";
 /** Each file opens the file review at that file. */
 function FileList({ files, onOpen }: { files: PrChangedFile[]; onOpen: (path: string) => void }) {
   return (
-    <ul className="max-h-40 space-y-0.5 overflow-y-auto pb-2 font-mono text-2xs">
+    <ul className={`max-h-40 space-y-0.5 overflow-y-auto pb-2 font-mono text-2xs ${PREVIEW_TEXT_INSET}`}>
       {files.map((file) => {
         const change = changeLetter(file.changeType);
         return (
@@ -28,7 +29,7 @@ function FileList({ files, onOpen }: { files: PrChangedFile[]; onOpen: (path: st
               onClick={() => onOpen(file.path)}
             >
               <span
-                className={`w-4 shrink-0 text-center font-semibold uppercase ${CHANGE_LETTER_CLASS[change.letter] ?? "text-muted-foreground"}`}
+                className={`w-4 shrink-0 font-semibold uppercase ${CHANGE_LETTER_CLASS[change.letter] ?? "text-muted-foreground"}`}
                 title={change.label}
               >
                 {change.letter}

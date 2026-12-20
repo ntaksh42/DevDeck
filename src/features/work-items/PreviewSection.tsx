@@ -116,7 +116,7 @@ export function PreviewSection({
   }
 
   return (
-    <section className={`min-w-0 ${className}`}>
+    <section className={`mt-1.5 min-w-0 ${className}`}>
       <div className="sticky top-0 z-10 mb-0.5 bg-card/95 pt-0.5 backdrop-blur-sm">
         <button
           type="button"

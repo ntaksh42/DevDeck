@@ -254,14 +254,17 @@ export function WorkItemPreviewDetails({
             title={title}
           >
             {/* Unframed: the section header already marks where the field starts. */}
-            <RichHtmlFrame
-              baseUrl={preview.webUrl}
-              framed={false}
-              html={html ?? ""}
-              onImageOpen={setLightboxSrc}
-              resolveImageSource={resolveImageSource}
-              title={title}
-            />
+            {/* With the frame's own padding this lands under the heading text. */}
+            <div className="pl-[1.05rem]">
+              <RichHtmlFrame
+                baseUrl={preview.webUrl}
+                framed={false}
+                html={html ?? ""}
+                onImageOpen={setLightboxSrc}
+                resolveImageSource={resolveImageSource}
+                title={title}
+              />
+            </div>
           </PreviewSection>
         );
       }

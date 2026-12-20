@@ -1,6 +1,8 @@
 // Single source of truth for how a reviewer vote maps to a color tone, shared
 // by the My Reviews grid badge, the review panel vote buttons, and the
-// reviewer dot so the same vote never renders in different colors.
+// reviewer icon so the same vote never renders in different colors.
+
+import { Check, Clock, Minus, X, type LucideIcon } from "lucide-react";
 
 export type VoteTone = "approved" | "suggestions" | "waiting" | "rejected" | "none";
 
@@ -38,11 +40,20 @@ export const VOTE_BUTTON_ACTIVE_CLASSES: Record<VoteTone, string> = {
   none: "border-gray-400 bg-gray-100 text-gray-700 dark:border-input dark:bg-muted dark:text-foreground",
 };
 
-/** Reviewer dot classes (review panel). */
-export const VOTE_DOT_CLASSES: Record<VoteTone, string> = {
-  approved: "bg-green-500",
-  suggestions: "bg-teal-500",
-  waiting: "bg-yellow-500",
-  rejected: "bg-red-500",
-  none: "bg-gray-300",
+/** One icon per vote, so a vote reads without its color (grid and PR header). */
+export const VOTE_ICONS: Record<VoteTone, LucideIcon> = {
+  approved: Check,
+  suggestions: Check,
+  waiting: Clock,
+  rejected: X,
+  none: Minus,
+};
+
+/** Vote icon color next to a reviewer's name (PR header). */
+export const VOTE_TEXT_CLASSES: Record<VoteTone, string> = {
+  approved: "text-success",
+  suggestions: "text-teal-700 dark:text-teal-300",
+  waiting: "text-warning",
+  rejected: "text-destructive",
+  none: "text-muted-foreground",
 };

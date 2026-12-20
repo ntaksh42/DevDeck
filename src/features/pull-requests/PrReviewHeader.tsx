@@ -14,7 +14,7 @@ import type {
   PullRequestReview,
   ReviewPullRequestSummary,
 } from "@/lib/azdoCommands";
-import { VOTE_DOT_CLASSES, voteTone } from "./voteVisual";
+import { VOTE_ICONS, VOTE_TEXT_CLASSES, voteTone } from "./voteVisual";
 import { type AddReviewerRequest, PrReviewerAdder } from "./PrReviewerAdder";
 import { PrLabelsRow } from "./PrLabelsRow";
 
@@ -144,21 +144,12 @@ function approvedBadge(review: PullRequestReview | null) {
   const approved = review.reviewers.filter(
     (reviewer) => reviewer.vote === 10,
   ).length;
-  const complete = approved >= total;
   return (
     <span
       key="approved"
-      className={`${BADGE_BASE} ${
-        complete
-          ? "border-success/30 bg-success/10 text-success"
-          : "border-border bg-muted text-muted-foreground"
-      }`}
+      className={`shrink-0 text-xs font-semibold ${approved >= total ? "text-success" : "text-foreground"}`}
       title={`${approved} of ${total} reviewers approved`}
     >
-      <span
-        className={`h-1.5 w-1.5 rounded-full ${approved > 0 ? "bg-emerald-500" : "bg-muted-foreground/30"}`}
-        aria-hidden="true"
-      />
       {approved} / {total} approved
     </span>
   );
@@ -254,6 +245,7 @@ export function PrReviewHeader({
   // Only state and problems (CI, conflicts, open threads) sit in the colored
   // badge row; approvals live with the reviewers they summarize.
   const statusBadges = [
+    <StateBadge key="state" isDraft={isDraft} status={selectedPr.status} />,
     ciBadge(selectedPr),
     conflictsBadge(selectedPr),
     commentsBadge(review),
@@ -264,31 +256,19 @@ export function PrReviewHeader({
   // Keep title/state together, then metadata and aligned reviewer/label rows.
   return (
     <div className="flex shrink-0 flex-col gap-1 border-b border-border px-2 py-1">
-      <div className="flex min-w-0 items-start gap-2">
-        <h2
-          className="min-w-0 flex-1 break-words text-[18px] font-bold leading-snug tracking-tight text-blue-950 dark:text-blue-100"
-          title={title}
-        >
-          {title}
-        </h2>
-        <StateBadge isDraft={isDraft} status={selectedPr.status} />
-      </div>
+      <h2
+        className="min-w-0 break-words text-[18px] font-bold leading-snug tracking-tight text-blue-950 dark:text-blue-100"
+        title={title}
+      >
+        {title}
+      </h2>
       <div
         role="group"
         aria-label="Pull request metadata"
         className="flex min-w-0 flex-col gap-1"
       >
-        {statusBadges.length > 0 ? (
-          <div className="flex min-w-0 flex-wrap items-center gap-1">
-            {statusBadges}
-          </div>
-        ) : null}
-        <div className="flex min-w-0 flex-wrap items-baseline gap-x-2 gap-y-0.5">
-          {sourceRef && (
-            <p className="min-w-0 break-all font-mono text-xs text-foreground" title={branchTitle}>
-              {shortRef(sourceRef)}
-            </p>
-          )}
+        <div className="flex min-w-0 flex-wrap items-center gap-1">{statusBadges}</div>
+        <div className="flex min-w-0 flex-wrap items-baseline gap-x-4 gap-y-0.5">
           <p className="min-w-0 break-words text-xs text-muted-foreground">
             <span className="font-mono font-semibold text-foreground">
               {formatPrNumber(selectedPr.pullRequestId)}
@@ -297,28 +277,33 @@ export function PrReviewHeader({
             {createdBy ?? "Unknown"}
             {creationDate ? ` · opened ${formatRelativeDate(creationDate)}` : ""}
           </p>
-          <span className="ml-auto min-w-0 break-all rounded bg-primary/10 px-1.5 font-mono text-xs font-semibold text-link" title={branchTitle}>
-            → {shortRef(targetRef)}
-          </span>
+          <p className="min-w-0 break-all font-mono text-xs text-foreground" title={branchTitle}>
+            {sourceRef ? `${shortRef(sourceRef)} ` : ""}
+            <span className="font-semibold text-link">→ {shortRef(targetRef)}</span>
+          </p>
         </div>
         {reviewers.length > 0 || onAddReviewer ? (
           <div className="grid min-w-0 grid-cols-[4rem_minmax(0,1fr)] items-baseline gap-1">
             <span className="text-xs text-muted-foreground">Reviewers</span>
-            <div className="flex min-w-0 flex-wrap items-center gap-1">
+            <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-0.5">
               {approvedBadge(review)}
-              {reviewers.map((reviewer) => (
+              {reviewers.map((reviewer) => {
+                const tone = voteTone(reviewer.vote);
+                const VoteIcon = VOTE_ICONS[tone];
+                return (
                 <span
                   key={reviewer.id ?? `${reviewer.displayName}-${reviewer.isMe}`}
-                  className="group/rev relative inline-flex h-5 max-w-full flex-wrap items-center gap-1 rounded border border-border bg-muted px-1.5 text-2xs leading-4 text-foreground [overflow-wrap:anywhere]"
+                  className="group/rev inline-flex max-w-full flex-wrap items-center gap-1 text-xs text-foreground [overflow-wrap:anywhere]"
                   title={`${reviewer.voteLabel}${reviewer.isRequired ? " (Required)" : ""}`}
                 >
-                  <span aria-hidden="true" className={`absolute inset-x-0 top-0 h-0.5 rounded-t ${VOTE_DOT_CLASSES[voteTone(reviewer.vote)]}`} />
+                  <VoteIcon
+                    className={`h-3.5 w-3.5 shrink-0 ${VOTE_TEXT_CLASSES[tone]}`}
+                    strokeWidth={2.75}
+                    role="img"
+                    aria-label={reviewer.voteLabel}
+                  />
                   {reviewer.displayName}
                   {reviewer.isMe ? " (you)" : ""}
-                  <span
-                    className={`inline-block h-1.5 w-1.5 rounded-full ${VOTE_DOT_CLASSES[voteTone(reviewer.vote)]}`}
-                    aria-hidden="true"
-                  />
                   {reviewer.id && onToggleReviewerRequired && onRemoveReviewer ? (
                     <>
                       <button
@@ -327,13 +312,13 @@ export function PrReviewHeader({
                         onClick={() => onToggleReviewerRequired(reviewer)}
                         title={reviewer.isRequired ? "Make optional" : "Make required"}
                         aria-label={`${reviewer.isRequired ? "Make optional" : "Make required"}: ${reviewer.displayName}`}
-                        className={`rounded px-1 text-2xs font-medium uppercase tracking-wide text-muted-foreground transition-opacity hover:bg-background hover:text-foreground disabled:opacity-50 ${
+                        className={`rounded px-0.5 text-2xs text-muted-foreground transition-opacity hover:bg-background hover:text-foreground disabled:opacity-50 ${
                           reviewer.isRequired
                             ? ""
                             : "opacity-0 group-hover/rev:opacity-100 group-focus-within/rev:opacity-100"
                         }`}
                       >
-                        {reviewer.isRequired ? "Req" : "Opt"}
+                        {reviewer.isRequired ? "Required" : "Optional"}
                       </button>
                       <button
                         type="button"
@@ -348,7 +333,8 @@ export function PrReviewHeader({
                     </>
                   ) : null}
                 </span>
-              ))}
+                );
+              })}
               {onAddReviewer ? (
                 <PrReviewerAdder
                   organizationId={selectedPr.organizationId}

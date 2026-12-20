@@ -23,6 +23,7 @@ import { PrChangedFiles } from "./PrChangedFiles";
 import { PrCommentsSection } from "./PrCommentsSection";
 import { PrOverflowMenu } from "./PrOverflowMenu";
 import { openPrDiffReview } from "./diff-review/openPrDiffReview";
+import { PREVIEW_TEXT_INSET } from "@/components/PreviewBand";
 import { VOTE_BADGE_CLASSES, voteTone } from "./voteVisual";
 import { usePrReviewActions } from "./usePrReviewActions";
 import { NativeSelect } from "@/components/SearchBar";
@@ -337,7 +338,7 @@ export function ReviewTab({
                   </div>
                 </div>
               ) : (
-                <div className="pb-1">
+                <div className={`pb-1 ${PREVIEW_TEXT_INSET}`}>
                   {review.description ? (
                     <MarkdownView
                       text={review.description}

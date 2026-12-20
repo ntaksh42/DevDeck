@@ -7,6 +7,7 @@ import { openExternalUrl } from "@/lib/openExternal";
 import { parseLinkTargetId } from "./parseLinkTargetId";
 import { workItemQueryKeys } from "./queryKeys";
 import { REMOVABLE_LINK_TYPES, WORK_ITEM_LINK_TYPES } from "./workItemPreviewHelpers";
+import { PREVIEW_TEXT_INSET } from "@/components/PreviewBand";
 import { WorkItemStatePill, WorkItemTypeBadge } from "./WorkItemBadges";
 import { PreviewSection } from "./PreviewSection";
 import { NativeSelect } from "@/components/SearchBar";
@@ -68,7 +69,7 @@ function WorkItemLinks({ preview }: { preview: WorkItemPreview }) {
 
   return (
     <PreviewSection collapseId="links" title={`Links (${preview.relations.length})`}>
-      <div className="space-y-1">
+      <div className="divide-y divide-border">
         {preview.relations.map((relation) => (
           <div key={`${relation.relationType}:${relation.id}`} className="flex items-center gap-1">
             <button
@@ -76,18 +77,18 @@ function WorkItemLinks({ preview }: { preview: WorkItemPreview }) {
               onClick={() => {
                 if (relation.webUrl) openExternalUrl(relation.webUrl);
               }}
-              className="flex min-w-0 flex-1 flex-wrap items-center gap-x-1.5 gap-y-0.5 rounded border border-border bg-card px-1.5 py-1 text-left text-xs hover:bg-secondary"
+              className={`flex min-w-0 flex-1 flex-wrap items-center gap-x-1.5 gap-y-0.5 py-1 pr-1.5 text-left text-xs hover:bg-secondary ${PREVIEW_TEXT_INSET}`}
               title={relation.webUrl ?? undefined}
             >
               <span className="max-w-16 shrink-0 truncate text-2xs font-bold text-muted-foreground">
                 {relation.relationType}
               </span>
-              {relation.workItemType ? (
-                <WorkItemTypeBadge type={relation.workItemType} />
-              ) : null}
               <span className="shrink-0 font-mono text-2xs text-primary">
                 #{relation.id}
               </span>
+              {relation.workItemType ? (
+                <WorkItemTypeBadge type={relation.workItemType} />
+              ) : null}
               <span className="order-last min-w-0 flex-[1_0_min(100%,9rem)] truncate">
                 {relation.title ?? "(unresolved)"}
               </span>
