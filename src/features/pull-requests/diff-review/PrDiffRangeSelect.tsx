@@ -13,6 +13,16 @@ export function diffRangeKey(range: DiffRange): string {
   return `iter:${range.iterationId}:${range.compareTo}`;
 }
 
+/** The toolbar's shortcut between all changes and what is new since the last review. */
+export function sinceToggle(range: DiffRange, previousCommit: string | null | undefined, count: number, onChange: (next: DiffRange) => void) {
+  return {
+    available: !!previousCommit && (range.kind === "all" || range.kind === "since"),
+    pressed: range.kind === "since",
+    count,
+    toggle: () => onChange(range.kind === "since" || !previousCommit ? { kind: "all" } : { kind: "since", commitId: previousCommit }),
+  };
+}
+
 /** The commit before (-1) or after (1) the one on screen; from all changes, the last or the first one. */
 export function stepCommit(commits: PrCommit[], range: DiffRange, direction: 1 | -1): DiffRange | null {
   // Azure DevOps lists the newest commit first; read them in the order they were made.
@@ -91,7 +101,7 @@ export function PrDiffRangeSelect({
             onChange({ kind: "commit", commitId: picked.slice(7) });
           }
         }}
-        className="h-7 max-w-[14rem] rounded-md border border-input bg-field px-2 text-xs text-foreground focus:outline-none focus:ring-2 focus:ring-ring"
+        className="h-7 max-w-44 max-xl:w-36 rounded-md border border-input bg-field px-2 text-xs text-foreground focus:outline-none focus:ring-2 focus:ring-ring"
       >
         <option value="all">All changes</option>
         {previousCommit ? <option value="since">Since your last review</option> : null}
@@ -118,7 +128,7 @@ export function PrDiffRangeSelect({
       {commits.length > 1 ? (
         <span className="flex items-center gap-1 text-xs tabular-nums text-muted-foreground">
           {stepButton(-1)}
-          {range.kind === "commit" ? `${commitAt} / ${commits.length}` : "Commits"}
+          {range.kind === "commit" ? `${commitAt} / ${commits.length}` : null}
           {stepButton(1)}
         </span>
       ) : null}

@@ -1,5 +1,5 @@
 import { diffWordsWithSpace } from "diff";
-import { pairSplitRows, type DiffLine } from "./diffModel";
+import { intralineChanges, pairSplitRows, type DiffLine } from "./diffModel";
 import type { DiffCorpus } from "./prepareDiff";
 import { lineSimilarity } from "./splitPairs";
 
@@ -8,7 +8,9 @@ import { lineSimilarity } from "./splitPairs";
 
 /** Lines `start`–`end` (indexes into the file's diff lines). */
 export type BlockSide = { path: string; start: number; end: number };
-export type MovedBlock = { from: BlockSide; to: BlockSide; lines: number; changed: number };
+/** A removed and an added line of a moved block (indexes) that are the same line; `exact` when only indentation differs. */
+export type MovedPair = { from: number; to: number; exact: boolean };
+export type MovedBlock = { from: BlockSide; to: BlockSide; lines: number; changed: number; pairs: MovedPair[] };
 
 /** Shorter lines (`}`, `return;`) are in every file. */
 const MIN_SEED = 12;
@@ -56,6 +58,7 @@ function growBlock(corpus: DiffCorpus, from: Place, to: Place): MovedBlock {
   const current = corpus.get(to.path) ?? [];
   let lines = 1;
   let changed = 0;
+  const pairs: MovedPair[] = [{ from: from.index, to: to.index, exact: true }];
   const walk = (step: 1 | -1) => {
     let a = from.index;
     let b = to.index;
@@ -63,6 +66,7 @@ function growBlock(corpus: DiffCorpus, from: Place, to: Place): MovedBlock {
       const next = nextMatch(old, current, a, b, step);
       if (!next) return [a, b];
       [a, b] = [next.a, next.b];
+      pairs.push({ from: a, to: b, exact: next.likeness === 1 });
       if (old[a].text.trim()) lines += 1;
       if (next.likeness < 1 || next.skipped) changed += 1;
     }
@@ -74,6 +78,7 @@ function growBlock(corpus: DiffCorpus, from: Place, to: Place): MovedBlock {
     to: { path: to.path, start: startB, end: endB },
     lines,
     changed,
+    pairs,
   };
 }
 
@@ -95,18 +100,36 @@ function nextMatch(old: DiffLine[], current: DiffLine[], a: number, b: number, s
   return null;
 }
 
+/** Where a moved line's other side is, and what was edited on the way. */
+export type ElsewhereLine = {
+  title: string;
+  /** Only on a line that also changed: the columns that did, and what they replaced. */
+  edit?: { ranges: [number, number][]; was: string | null };
+};
+
+/** Longer replaced text is left to the Moved code panel. */
+const MAX_WAS = 40;
+
 /** For each line of a file that moved between files: where the other side is. */
-export function movedElsewhere(blocks: MovedBlock[], corpus: DiffCorpus, path: string): Map<number, string> {
-  const result = new Map<number, string>();
-  for (const { from, to } of blocks) {
-    const here = from.path === path ? from : to.path === path ? to : null;
-    if (!here) continue;
-    const other = here === from ? to : from;
-    const line = corpus.get(other.path)?.[other.start];
-    const title = `${here === from ? "Moved to" : "Moved from"} ${other.path}:${line?.targetLine ?? line?.baseLine ?? ""} (D compares)`;
-    const kind = here === from ? "del" : "add";
-    const lines = corpus.get(path) ?? [];
-    for (let i = here.start; i <= here.end; i += 1) if (lines[i]?.kind === kind) result.set(i, title);
+export function movedElsewhere(blocks: MovedBlock[], corpus: DiffCorpus, path: string): Map<number, ElsewhereLine> {
+  const result = new Map<number, ElsewhereLine>();
+  for (const { from, to, pairs } of blocks) {
+    const leaves = from.path === path;
+    if (!leaves && to.path !== path) continue;
+    const other = leaves ? to.path : from.path;
+    for (const pair of pairs) {
+      const old = corpus.get(from.path)?.[pair.from];
+      const current = corpus.get(to.path)?.[pair.to];
+      if (!old || !current) continue;
+      const where = `${leaves ? "Moved to" : "Moved from"} ${other}:${(leaves ? current.targetLine : old.baseLine) ?? ""}`;
+      const entry: ElsewhereLine = { title: `${where}${pair.exact ? "" : " and changed"} (D compares)` };
+      if (!pair.exact) {
+        const marks = intralineChanges([old, current]);
+        const replaced = [...new Set((marks.get(0) ?? []).map(([start, end]) => old.text.slice(start, end).trim()).filter(Boolean))].join(" · ");
+        entry.edit = { ranges: marks.get(leaves ? 0 : 1) ?? [], was: replaced && replaced.length <= MAX_WAS ? replaced : null };
+      }
+      result.set(leaves ? pair.from : pair.to, entry);
+    }
   }
   return result;
 }

@@ -307,3 +307,47 @@ test('keeps a text selection when the syntax colors arrive after it', async ({ p
   await code.click();
   await expect(code.locator('.shiki-token').first()).toBeAttached();
 });
+
+test('shows what changed inside moved code', async ({ page }) => {
+  const review = await openReview(page);
+  await goTo(page, 'money.ts');
+  const edited = review.locator('[data-diff-line]').filter({ hasText: 'value * 1000' });
+  await expect(edited).toHaveAttribute('title', /Moved from \/mobile\/checkout\/cart\.ts:10 and changed/);
+  await expect(edited.getByRole('img', { name: 'Was 100 before the move' })).toBeVisible();
+  await expect(edited).not.toContainText('↘');
+  await expect(review.locator('[data-diff-line]').filter({ hasText: 'const sign' })).toContainText('↘');
+});
+
+test('marks a file viewed and opens the next one from the end of the diff', async ({ page }) => {
+  const review = await openReview(page);
+  await goTo(page, 'cart.ts');
+  await review.getByRole('button', { name: /Mark viewed and open money\.ts/ }).click();
+  await expect(review.locator('[data-diff-file][aria-current="true"]')).toHaveAttribute('data-diff-file', /money\.ts$/);
+  await expect(review.getByRole('checkbox', { name: 'Viewed: /mobile/checkout/cart.ts' })).toHaveAttribute('aria-checked', 'true');
+  // Back on the review, so Enter cannot mark the next file unread.
+  await expect(review).toBeFocused();
+});
+
+test('lines the overview up with a diff that fits on screen', async ({ page }) => {
+  await page.setViewportSize({ width: 1600, height: 900 });
+  const review = await openReview(page);
+  await goTo(page, 'receipt.ts');
+  const row = review.locator('[data-diff-side="left"]').nth(1);
+  const mark = review.locator('[data-diff-overview] [data-lane="del"] > span').first();
+  await expect.poll(async () => Math.abs((await mark.boundingBox())!.y - (await row.boundingBox())!.y)).toBeLessThan(2);
+});
+
+test('keeps the comment count and whole key hints in view, and ? lists all keys', async ({ page }) => {
+  const review = await openReview(page);
+  for (const width of [1000, 1600, 1920]) {
+    await page.setViewportSize({ width, height: 900 });
+    await expect(review.getByText(/\d+ active comments?/)).toBeInViewport({ ratio: 1 });
+  }
+  await review.focus();
+  await page.keyboard.press('?');
+  const help = page.getByText('PR file review', { exact: true });
+  await expect(help).toBeInViewport();
+  await page.keyboard.press('Escape');
+  await expect(help).toBeHidden();
+  await expect(review).toBeFocused();
+});

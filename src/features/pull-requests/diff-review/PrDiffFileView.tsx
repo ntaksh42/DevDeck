@@ -11,6 +11,8 @@ import {
   type GapAction,
   type GapExpansionMap,
 } from "./PrDiffGapBar";
+import type { ElsewhereLine } from "./crossFile";
+import { LineEndMarks } from "./LineEndMarks";
 import type { Token } from "./syntax";
 import { SplitDivider } from "./SplitDivider";
 import { threadSide, type DiffSide, type LineThreads, type SideHighlights } from "./threadPlacement";
@@ -118,8 +120,8 @@ export function PrDiffFileView({
   scrollContainerRef?: RefObject<HTMLDivElement | null>;
   /** Lines to fade: only a change repeated across the pull request. */
   dimmed?: ReadonlySet<number>;
-  /** Lines moved to or from another file, with the tooltip that says where. */
-  elsewhere?: ReadonlyMap<number, string>;
+  /** Lines moved to or from another file; one edited on the way keeps its add / remove colors. */
+  elsewhere?: ReadonlyMap<number, ElsewhereLine>;
 }) {
   const rootRef = useRef<HTMLDivElement>(null);
   const jumpKey = `${cursor ?? ""}:${jumpSeq ?? 0}`;
@@ -166,7 +168,8 @@ export function PrDiffFileView({
 
   const isMoved = (line: DiffLine) => {
     const index = indexOf.get(line) ?? -1;
-    return coloring.moves.has(index) || !!elsewhere?.has(index);
+    const other = elsewhere?.get(index);
+    return coloring.moves.has(index) || (!!other && !other.edit);
   };
   const rowBg = (line: DiffLine) =>
     `${isMoved(line) ? "bg-info/10" : ROW_BG[line.kind]} ${dimmed?.has(indexOf.get(line) ?? -1) ? "opacity-40" : ""}`;
@@ -181,7 +184,7 @@ export function PrDiffFileView({
   };
   const movedTitle = (line: DiffLine) => {
     const other = coloring.moves.get(indexOf.get(line) ?? -1);
-    if (other == null) return elsewhere?.get(indexOf.get(line) ?? -1);
+    if (other == null) return elsewhere?.get(indexOf.get(line) ?? -1)?.title;
     return line.kind === "del" ? `Moved to line ${other}` : `Moved from line ${other}`;
   };
 
@@ -226,7 +229,7 @@ export function PrDiffFileView({
       <DiffCodeText
         line={line}
         tokens={number != null ? tokens?.[number - 1] : undefined}
-        intraline={coloring.intraline.get(index)}
+        intraline={elsewhere?.get(index)?.edit?.ranges ?? coloring.intraline.get(index)}
         commentRanges={comments.length ? comments : NO_RANGES}
         selected={selected.length ? selected : NO_RANGES}
         hits={unsearched ? undefined : searchMatches?.get(index)}
@@ -275,15 +278,7 @@ export function PrDiffFileView({
         >
           {guideLines(indexOf.get(line) ?? 0, indent?.guideLimit)}
           {line.text ? pieces(line, indexOf.get(line) ?? 0, mirror) : " "}
-          {line.noNewline ? (
-            // The text is drawn by CSS so it is neither copied nor counted in comment columns.
-            <span
-              role="img"
-              aria-label="No newline at end of file"
-              title="No newline at end of file"
-              className="ml-2 select-none rounded bg-warning/15 px-1 font-sans text-2xs text-warning before:content-['No_newline_at_end']"
-            />
-          ) : null}
+          <LineEndMarks line={line} moved={elsewhere?.get(indexOf.get(line) ?? -1)} />
         </span>
       </>
     );

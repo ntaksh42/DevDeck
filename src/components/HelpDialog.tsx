@@ -146,7 +146,7 @@ export function HelpDialog({ onClose, section: targetSection }: { onClose: () =>
 
         </div>
         <div className={group}>
-          <p className={section}>PR file review</p>
+          <p {...sectionProps("file-review")}>PR file review</p>
           <div className={row}><span>Definition · callers · move · close</span><kbd className={kbd}>F12 · Ctrl+Click / Shift+F12 · ↑ / ↓ · Esc</kbd></div>
           <div className={row}><span>My comments: the code then and now</span><kbd className={kbd}>M</kbd></div>
           <div className={row}><span>Add comment to review · submit review</span><kbd className={kbd}>Ctrl+Shift+Enter · Shift+S</kbd></div>
@@ -164,6 +164,7 @@ export function HelpDialog({ onClose, section: targetSection }: { onClose: () =>
           <div className={row}><span>Comment on line(s) · comment on file</span><kbd className={kbd}>C · Shift+C</kbd></div>
           <div className={row}><span>Reply to line thread · resolve / reactivate</span><kbd className={kbd}>R · Shift+R</kbd></div>
           <div className={row}><span>Fold all comments to one line · unfold</span><kbd className={kbd}>Z</kbd></div>
+          <div className={row}><span>This list of keys</span><kbd className={kbd}>?</kbd></div>
           <div className={row}><span>Viewed (file / folder) · viewed &amp; next · open in web</span><kbd className={kbd}>V · Shift+V · O</kbd></div>
           <div className={row}><span>Expand +20 context lines · fold context</span><kbd className={kbd}>E · Shift+E</kbd></div>
           <div className={row}><span>Split view · full file · whitespace</span><kbd className={kbd}>S · F · W</kbd></div>
