@@ -144,7 +144,7 @@ export function ProjectQueryPicker({
             setActiveIndex(0);
           }
         }}
-        className="h-9 rounded-md border border-input bg-background px-3 text-sm outline-none focus:ring-2 focus:ring-ring disabled:opacity-60"
+        className="h-9 rounded-md border border-input bg-field px-3 text-sm outline-none focus:ring-2 focus:ring-ring disabled:opacity-60"
       />
       {!disabled && queries.length > 0 ? (
         <ul

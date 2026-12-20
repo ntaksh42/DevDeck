@@ -20,19 +20,24 @@ use crate::projects::ProjectDirectory;
 use crate::repos::encode_path_segment;
 use crate::secrets::SecretStore;
 
+mod branches;
 mod candidates;
 mod conversions;
 mod follows;
+mod linked_prs;
 mod metadata;
 mod mutations;
+mod my_pull_requests;
 mod query;
 mod search;
 mod sync;
 mod types;
 mod types_views;
 mod view_cache;
+pub use branches::{CreateWorkItemBranchInput, WorkItemBranchResult};
 pub(crate) use candidates::*;
 use conversions::*;
+pub use linked_prs::{GetLinkedPullRequestStatusInput, LinkedPullRequestStatus};
 pub(crate) use query::*;
 pub(crate) use sync::*;
 pub use types::*;
@@ -57,6 +62,7 @@ pub struct WorkItemService {
     secrets: SecretStore,
     projects: ProjectDirectory,
     update_candidates: UpdateCandidatesCache,
+    linked_prs: linked_prs::LinkedPrLookups,
 }
 
 impl WorkItemService {
@@ -66,6 +72,7 @@ impl WorkItemService {
             secrets,
             projects: ProjectDirectory::new(),
             update_candidates: UpdateCandidatesCache::default(),
+            linked_prs: linked_prs::LinkedPrLookups::default(),
         }
     }
 
@@ -83,11 +90,13 @@ impl WorkItemService {
             .filter(|row| crate::snooze::snooze_is_active(now, &row.snooze_until))
             .map(|row| row.item_key)
             .collect();
-        Ok(cached
+        let mut items: Vec<WorkItemSummary> = cached
             .into_iter()
             .filter(|item| !snoozed.contains(&item.id.to_string()))
             .map(cached_wi_to_summary)
-            .collect())
+            .collect();
+        self.attach_pull_requests(&organization.id, &mut items)?;
+        Ok(items)
     }
 
     pub async fn run_query(&self, input: RunWorkItemQueryInput) -> Result<Vec<WorkItemSummary>> {
@@ -179,6 +188,7 @@ impl WorkItemService {
                 let depth = depths
                     .as_ref()
                     .and_then(|depth_by_id| depth_by_id.get(&work_item.id).copied());
+                let pull_request_ids = pull_request_ids_from_relations(&work_item.relations);
                 let has_active_pull_request =
                     work_item_has_active_pull_request(&work_item.relations, &active_pr_ids);
                 let has_draft_pull_request =
@@ -201,6 +211,7 @@ impl WorkItemService {
                 );
                 summary.extra_fields = extra;
                 summary.depth = depth;
+                summary.pull_request_ids = pull_request_ids;
                 summary.has_active_pull_request = has_active_pull_request;
                 summary.has_draft_pull_request = has_draft_pull_request;
                 summary

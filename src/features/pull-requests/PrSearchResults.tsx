@@ -104,7 +104,7 @@ export function PullRequestResults({
   } = useGridColumns({
     keys: PR_SEARCH_KEYS,
     visibleColumns,
-    flexibleKey: "title", autoHide: ["branch", "date"],
+    flexibleKey: "title", autoHide: ["branch", "date"], keepWidth: ["pullRequestId"],
     defaults: DEFAULT_PR_SEARCH_COLUMN_WIDTHS,
     min: PR_SEARCH_COLUMN_MIN_WIDTHS,
     max: PR_SEARCH_COLUMN_MAX_WIDTHS,
@@ -403,7 +403,7 @@ export function PullRequestResults({
         summary={[countLabel, selection.isMultiSelect ? `${selection.selectedKeys.size} selected` : null]}
         filters={<ActiveFilters count={activeFilterCount} onClear={clearAllFilters} />}
         fitWidths={{ auto: autoColumnWidths, onFit: resetColumnWidths }}
-        onColumns={setColumnMenuRect}
+        onColumns={searched && results.length > 0 ? setColumnMenuRect : undefined}
         helpSection="pr-search"
       ><PrSearchProgressControls progress={progress} loading={loading} /></ListStatusBar>
       </div>

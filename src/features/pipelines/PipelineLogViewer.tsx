@@ -49,17 +49,20 @@ const TOOL_BUTTON =
 // per-log state (search, scroll) resets when another node is picked.
 export function PipelineLogViewer({
   title,
+  defaultWrap = false,
   lines,
   truncated,
   webUrl,
 }: {
   title: string;
+  defaultWrap?: boolean;
   lines: string[];
   truncated: boolean;
   webUrl: string;
 }) {
   const [errorsOnly, setErrorsOnly] = useState(false);
-  const [wrap, setWrap] = useState(false);
+  const [wrapOverride, setWrap] = useState<boolean>();
+  const wrap = wrapOverride ?? defaultWrap;
   const [follow, setFollow] = useState(true);
   const [searchOpen, setSearchOpen] = useState(false);
   const [query, setQuery] = useState("");
@@ -72,7 +75,7 @@ export function PipelineLogViewer({
     () => lines.map((line, index) => ({ line, no: index + 1, severity: logLineSeverity(line) as LogSeverity })),
     [lines],
   );
-  const issueCount = classified.filter((l) => l.severity !== null).length;
+  const issueCount = useMemo(() => classified.filter((l) => l.severity !== null).length, [classified]);
   const shown = useMemo(
     () => (errorsOnly ? classified.filter((l) => l.severity !== null) : classified),
     [classified, errorsOnly],
@@ -138,7 +141,7 @@ export function PipelineLogViewer({
     } else if (event.key.toLowerCase() === "w") {
       event.preventDefault();
       event.stopPropagation();
-      setWrap((value) => !value);
+      setWrap(!wrap);
     }
   }
 
@@ -163,7 +166,7 @@ export function PipelineLogViewer({
               aria-keyshortcuts="/"
               title="Search the log (/)"
               onClick={() => (searchOpen ? closeSearch() : openSearch())}
-              className={TOOL_BUTTON}
+              className={`${TOOL_BUTTON} ${searchOpen ? "border-primary/50 bg-primary/15 text-primary" : ""}`}
             >
               <Search className="h-3 w-3" aria-hidden="true" /> Search
             </button>
@@ -172,8 +175,8 @@ export function PipelineLogViewer({
               aria-pressed={wrap}
               aria-keyshortcuts="W"
               title="Wrap long lines (W)"
-              onClick={() => setWrap((value) => !value)}
-              className={TOOL_BUTTON}
+              onClick={() => setWrap(!wrap)}
+              className={`${TOOL_BUTTON} ${wrap ? "border-primary/50 bg-primary/15 text-primary" : ""}`}
             >
               <WrapText className="h-3 w-3" aria-hidden="true" /> Wrap
             </button>
@@ -182,7 +185,7 @@ export function PipelineLogViewer({
               aria-pressed={follow}
               title="Keep the view on the newest line"
               onClick={() => setFollow((value) => !value)}
-              className={TOOL_BUTTON}
+              className={`${TOOL_BUTTON} ${follow ? "border-primary/50 bg-primary/15 text-primary" : ""}`}
             >
               Follow
             </button>
@@ -260,22 +263,47 @@ export function PipelineLogViewer({
         >
           {shown.length === 0 ? (
             <div className="px-2">{errorsOnly ? "(no error or warning lines)" : "(empty log)"}</div>
-          ) : (
-            shown.map(({ line, no, severity }, index) => (
-              <div
-                key={index}
-                data-line={index}
-                className={`flex gap-2 px-2 ${severity ? LOG_SEVERITY_CLASS[severity] : ""} ${
-                  index === currentLine ? "outline outline-1 outline-orange-400" : ""
-                }`}
-              >
-                <span className="w-8 shrink-0 select-none text-right text-zinc-600">{no}</span>
-                <span className={wrap ? "whitespace-pre-wrap break-all" : "whitespace-pre"}>
-                  {highlight(line, query, index === currentLine)}
-                </span>
-              </div>
-            ))
-          )}
+          ) : (() => {
+            const MAX_DOM_LINES = 1500;
+            const windowStart =
+              shown.length > MAX_DOM_LINES
+                ? currentLine >= 0
+                  ? Math.max(0, Math.min(currentLine - Math.floor(MAX_DOM_LINES / 2), shown.length - MAX_DOM_LINES))
+                  : shown.length - MAX_DOM_LINES
+                : 0;
+            const visible = shown.slice(windowStart, windowStart + MAX_DOM_LINES);
+            return (
+              <>
+                {windowStart > 0 ? (
+                  <div className="px-2 py-1 text-zinc-400">
+                    … {windowStart.toLocaleString()} earlier lines omitted from DOM (use search or copy to inspect all)
+                  </div>
+                ) : null}
+                {visible.map(({ line, no, severity }, offset) => {
+                  const index = windowStart + offset;
+                  return (
+                    <div
+                      key={index}
+                      data-line={index}
+                      className={`flex gap-2 px-2 ${severity ? LOG_SEVERITY_CLASS[severity] : ""} ${
+                        index === currentLine ? "outline outline-1 outline-orange-400" : ""
+                      }`}
+                    >
+                      <span className="w-8 shrink-0 select-none text-right text-zinc-400">{no}</span>
+                      <span className={wrap ? "min-w-0 whitespace-pre-wrap [overflow-wrap:anywhere]" : "whitespace-pre"}>
+                        {highlight(line, query, index === currentLine)}
+                      </span>
+                    </div>
+                  );
+                })}
+                {windowStart + MAX_DOM_LINES < shown.length ? (
+                  <div className="px-2 py-1 text-zinc-400">
+                    … {(shown.length - windowStart - MAX_DOM_LINES).toLocaleString()} later lines omitted from DOM
+                  </div>
+                ) : null}
+              </>
+            );
+          })()}
         </div>
       </div>
     </div>

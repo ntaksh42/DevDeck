@@ -6,7 +6,7 @@ import { useDebouncedValue } from "@/lib/useDebouncedValue";
 
 const MAX_RESULTS = 8;
 const CHIP_BUTTON =
-  "inline-flex items-center gap-0.5 rounded border border-border bg-card px-1.5 py-0.5 text-2xs text-muted-foreground hover:bg-secondary hover:text-foreground focus:outline-none focus:ring-2 focus:ring-ring disabled:opacity-50";
+  "inline-flex items-center gap-0.5 rounded px-1 py-0.5 text-2xs text-link hover:bg-secondary focus:outline-none focus:ring-2 focus:ring-ring disabled:opacity-50";
 
 export type AddReviewerRequest = { reviewerId?: string; isRequired: boolean };
 
@@ -123,7 +123,7 @@ export function PrReviewerAdder({
               onChange={(event) => setQuery(event.target.value)}
               onKeyDown={onInputKeyDown}
               placeholder="Search people (2+ characters)"
-              className="min-w-0 flex-1 rounded border border-input bg-background px-1.5 py-0.5 text-xs focus:outline-none focus:ring-2 focus:ring-ring"
+              className="min-w-0 flex-1 rounded border border-input bg-field px-1.5 py-0.5 text-xs focus:outline-none focus:ring-2 focus:ring-ring"
             />
             <label className="flex shrink-0 items-center gap-1 text-2xs text-muted-foreground">
               <input

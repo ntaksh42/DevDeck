@@ -32,24 +32,26 @@ mod sync;
 mod wiki;
 mod work_items;
 
-use agent_notes::AgentNoteService;
-use app_state::AppState;
-use db::AppDatabase;
-use error::{AppError, Result};
-use orgs::OrganizationService;
-use pipelines::PipelineService;
-use pr_review::PrReviewService;
-use project_info::ProjectInfoService;
-use prs::PullRequestService;
-use repos::RepoService;
-use secrets::SecretStore;
-use settings::SettingsService;
-use snooze::SnoozeService;
-use sync::SyncRunner;
 use tauri::{AppHandle, Manager};
 use tauri_plugin_global_shortcut::{GlobalShortcutExt, Shortcut, ShortcutState};
-use wiki::WikiService;
-use work_items::WorkItemService;
+use {
+    agent_notes::AgentNoteService,
+    app_state::AppState,
+    db::AppDatabase,
+    error::{AppError, Result},
+    orgs::OrganizationService,
+    pipelines::PipelineService,
+    pr_review::PrReviewService,
+    project_info::ProjectInfoService,
+    prs::PullRequestService,
+    repos::RepoService,
+    secrets::SecretStore,
+    settings::SettingsService,
+    snooze::SnoozeService,
+    sync::SyncRunner,
+    wiki::WikiService,
+    work_items::WorkItemService,
+};
 
 pub(crate) fn save_with_show_window_hotkey<T>(
     app: &AppHandle,
@@ -163,8 +165,18 @@ pub fn run() {
     // Without this, a panic during startup leaves only a blank window and no
     // trace of why. Print it to stderr (visible under `tauri dev` / a console
     // build) before the default hook aborts.
-    std::panic::set_hook(Box::new(|info| {
+    let _ = tracing_subscriber::fmt()
+        .with_env_filter(
+            tracing_subscriber::EnvFilter::try_from_default_env()
+                .unwrap_or_else(|_| tracing_subscriber::EnvFilter::new("info")),
+        )
+        .with_target(false)
+        .try_init();
+
+    let default_hook = std::panic::take_hook();
+    std::panic::set_hook(Box::new(move |info| {
         eprintln!("DevDeck panic: {info}");
+        default_hook(info);
     }));
 
     tauri::Builder::default()
@@ -312,8 +324,17 @@ pub fn run() {
             commands::prs::list_my_created_pull_requests,
             commands::pr_review::get_pull_request_review,
             commands::pr_review::list_pull_request_changes,
+            commands::pr_review::list_pull_request_changes_since,
+            commands::pr_review::list_pull_request_iterations,
+            commands::pr_review::list_pull_request_changes_for_range,
+            commands::pr_review::get_pull_request_file_images,
+            commands::pr_review::toggle_pull_request_comment_like,
+            commands::pr_review::list_pull_request_policies,
             commands::pr_review::get_pull_request_file_diff,
+            commands::pr_review::search_pr_caller_files,
             commands::pr_review::list_pull_request_commits,
+            commands::pr_review::list_file_commits,
+            commands::pr_review::apply_pull_request_suggestion,
             commands::pr_review::list_pull_request_work_items,
             commands::pr_review::post_pull_request_comment,
             commands::pr_review::upload_comment_image,
@@ -337,6 +358,7 @@ pub fn run() {
             commands::work_items::get_cached_work_item_query,
             commands::work_items::count_work_item_query,
             commands::work_items::get_work_item_preview,
+            commands::work_items::get_linked_pull_request_status,
             commands::work_items::search_work_item_mentions,
             commands::work_items::resolve_mention_identities,
             commands::work_items::record_mention_interaction,
@@ -351,6 +373,8 @@ pub fn run() {
             commands::work_items::set_work_item_comment_reaction,
             commands::work_items::update_work_item_fields,
             commands::work_items::create_work_item,
+            commands::work_items::create_work_item_branch,
+            commands::work_items::get_work_item_summaries,
             commands::work_items::list_work_item_updates,
             commands::work_items::list_work_item_field_allowed_values,
             commands::work_items::list_work_item_type_states,
@@ -408,85 +432,4 @@ pub fn run() {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn parse_show_window_hotkey_validates_before_registration_changes() {
-        assert!(parse_show_window_hotkey(Some("Ctrl+Alt+D"))
-            .unwrap()
-            .is_some());
-        assert!(parse_show_window_hotkey(Some("   ")).unwrap().is_none());
-        assert!(parse_show_window_hotkey(Some("not a shortcut")).is_err());
-    }
-
-    #[test]
-    fn rejected_shortcut_keeps_the_old_shortcut_registered() {
-        let old = Shortcut::from_str("Ctrl+Alt+D").unwrap();
-        let unavailable = Shortcut::from_str("Ctrl+Alt+F").unwrap();
-        let mut registered = Some(old);
-        let result = apply_hotkey_change(
-            Some(old),
-            Some(unavailable),
-            |_| Err(AppError::InvalidInput("Shortcut is in use".into())),
-            |key| {
-                assert_eq!(registered, Some(key));
-                registered = None;
-                Ok(())
-            },
-        );
-        assert!(result.is_err());
-        assert_eq!(registered, Some(old));
-    }
-
-    #[test]
-    fn failed_settings_write_restores_the_old_shortcut() {
-        let old = Shortcut::from_str("Ctrl+Alt+D").unwrap();
-        let new = Shortcut::from_str("Ctrl+Alt+F").unwrap();
-        let registered = std::cell::RefCell::new(std::collections::HashSet::from([old.id()]));
-        let save: Result<()> = change_hotkey_and_save(
-            Some(old),
-            Some(new),
-            false,
-            |key| {
-                registered.borrow_mut().insert(key.id());
-                Ok(())
-            },
-            |key| {
-                registered.borrow_mut().remove(&key.id());
-                Ok(())
-            },
-            || Err(AppError::Database("Settings are unavailable".into())),
-        );
-        assert!(save.is_err());
-        assert_eq!(
-            registered.into_inner(),
-            std::collections::HashSet::from([old.id()])
-        );
-    }
-
-    #[test]
-    fn successful_shortcut_change_registers_the_replacement_before_releasing_the_old_key() {
-        let old = Shortcut::from_str("Ctrl+Alt+D").unwrap();
-        let new = Shortcut::from_str("Ctrl+Alt+F").unwrap();
-        let registered = std::cell::RefCell::new(std::collections::HashSet::from([old.id()]));
-        apply_hotkey_change(
-            Some(old),
-            Some(new),
-            |key| {
-                assert!(registered.borrow().contains(&old.id()));
-                registered.borrow_mut().insert(key.id());
-                Ok(())
-            },
-            |key| {
-                registered.borrow_mut().remove(&key.id());
-                Ok(())
-            },
-        )
-        .unwrap();
-        assert_eq!(
-            registered.into_inner(),
-            std::collections::HashSet::from([new.id()])
-        );
-    }
-}
+mod hotkey_tests;

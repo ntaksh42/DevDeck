@@ -105,6 +105,13 @@ impl AdoClient {
             ));
             query.push(("searchCriteria.itemVersion.version", branch));
         }
+        if let Some(commit) = criteria.commit.filter(|value| !value.trim().is_empty()) {
+            query.push((
+                "searchCriteria.itemVersion.versionType",
+                "commit".to_string(),
+            ));
+            query.push(("searchCriteria.itemVersion.version", commit));
+        }
         if let Some(item_path) = criteria.item_path.filter(|value| !value.trim().is_empty()) {
             query.push(("searchCriteria.itemPath", item_path));
         }

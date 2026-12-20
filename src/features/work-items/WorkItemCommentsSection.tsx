@@ -63,8 +63,6 @@ export function WorkItemCommentsSection({
 
   return preview.comments.length > 0 ? (
     <PreviewSection
-      accentColor="border-l-muted-foreground"
-      primary
       className={className}
       collapseId="comments"
       title={`Comments (${preview.comments.length})`}
@@ -79,7 +77,7 @@ export function WorkItemCommentsSection({
           {editCommentError}
         </p>
       ) : null}
-      <div className="divide-y divide-border">
+      <div className="space-y-1.5 pt-1">
         {visibleComments.map((comment) => {
           const deleting = deletingCommentId === comment.id;
           const editing = editingCommentId === comment.id;
@@ -135,8 +133,6 @@ export function WorkItemCommentsSection({
     </PreviewSection>
   ) : preview.commentsUnavailable ? (
     <PreviewSection
-      accentColor="border-l-muted-foreground"
-      primary
       className={className}
       collapseId="comments"
       title="Comments"

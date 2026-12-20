@@ -1,3 +1,4 @@
+import { usePreviewColumns } from "@/components/usePreviewColumns";
 import {
   Fragment,
   type ReactNode,
@@ -14,8 +15,7 @@ import { richFieldHtml } from "./workItemHtml";
 import { focusPrimaryGrid, formatRelativeDate, isEditableTarget } from "@/lib/utils";
 import { readStoredJson, writeStoredJson } from "@/lib/storage";
 import type { CustomPreviewField, PreviewFieldKey } from "./previewFieldsStorage";
-import { TitleEditor } from "./PreviewEditors";
-import { WorkItemStatePill, WorkItemTypeBadge } from "./WorkItemBadges";
+import { WorkItemPreviewTitleRow } from "./WorkItemPreviewTitleRow";
 import { WorkItemAttachmentsSection, WorkItemPullRequestsSection } from "./WorkItemPreviewLinkedSections";
 import { usePreviewSectionMover } from "./PreviewSectionMover";
 import { type PreviewSectionId, sectionColumn } from "./previewSectionLayout";
@@ -35,7 +35,7 @@ import {
 export { workItemStateDotClass, workItemTypeColor } from "./WorkItemBadges";
 
 /** Panel width (CSS px, before zoom) at which comments go beside the details by default. */
-const SIDE_BY_SIDE_MIN_WIDTH = 880;
+const SIDE_BY_SIDE_MIN_WIDTH = 720;
 const COMMENTS_LAYOUT_KEY = "azdodeck:wiPreview:commentsLayout";
 const FIELDS_EXPANDED_KEY = "azdodeck:wiPreview:fieldsExpanded";
 type CommentsLayout = "auto" | "side" | "below";
@@ -67,6 +67,7 @@ export function WorkItemPreviewDetails({
   resolveImageSource,
   selectedFieldKeys,
   stateControl,
+  pendingComparison,
   statusChip,
   tagsPending,
   onTagsChange,
@@ -102,6 +103,7 @@ export function WorkItemPreviewDetails({
   resolveImageSource: (url: string) => Promise<string | null>;
   selectedFieldKeys: PreviewFieldKey[];
   stateControl: ReactNode;
+  pendingComparison?: ReactNode;
   statusChip?: ReactNode;
   tagsPending: boolean;
   onTagsChange: (tags: string[]) => void;
@@ -115,6 +117,7 @@ export function WorkItemPreviewDetails({
 }) {
   const rootRef = useRef<HTMLDivElement>(null);
   const [lightboxSrc, setLightboxSrc] = useState<string | null>(null);
+  const columns = usePreviewColumns("workItems");
   const outerRef = useRef<HTMLDivElement>(null);
   // Comments (and the composer) either sit in a column beside the details or
   // follow them below. Until the user picks one with the header toggle, wide
@@ -196,13 +199,18 @@ export function WorkItemPreviewDetails({
       onImageOpen={setLightboxSrc}
     />
   );
-  const descriptionHtml = richFieldHtml(preview.descriptionHtml);
-  const acceptanceCriteriaHtml = richFieldHtml(preview.acceptanceCriteriaHtml);
+  const richSections = {
+    description: { title: "Description", html: richFieldHtml(preview.descriptionHtml) },
+    reproSteps: { title: "Repro steps", html: richFieldHtml(preview.reproStepsHtml) },
+    systemInfo: { title: "System info", html: richFieldHtml(preview.systemInfoHtml) },
+    acceptanceCriteria: { title: "Acceptance Criteria", html: richFieldHtml(preview.acceptanceCriteriaHtml) },
+  };
   const selectedFieldDefinitions = selectedPreviewFieldDefinitions(selectedFieldKeys);
   const hasComments = preview.comments.length > 0 || preview.commentsUnavailable;
   const visibleSections = new Set<PreviewSectionId>(["links", "history"]);
-  if (descriptionHtml) visibleSections.add("description");
-  if (acceptanceCriteriaHtml) visibleSections.add("acceptanceCriteria");
+  for (const id of Object.keys(richSections) as (keyof typeof richSections)[]) {
+    if (richSections[id].html) visibleSections.add(id);
+  }
   if (hasComments) visibleSections.add("comments");
   if (preview.pullRequests.length > 0) visibleSections.add("pullRequests");
   if (preview.attachments.length > 0) visibleSections.add("attachments");
@@ -211,16 +219,19 @@ export function WorkItemPreviewDetails({
     sideBySide,
     visible: visibleSections,
   });
-  // Only State / Assigned / Priority stay in view; the other field pills sit
-  // behind a "+N" toggle so the header isn't three rows of chips.
-  const isPrimaryField = (editable: string | undefined) =>
-    editable === "state" || editable === "assignee" || editable === "priority";
+  // Keep State / Assigned / Priority plus populated Tags in view; remaining
+  // fields sit behind "+N" so the header stays compact without hiding tags.
+  const isPrimaryField = (fieldKey: string, editable: string | undefined) =>
+    editable === "state" ||
+    editable === "assignee" ||
+    editable === "priority" ||
+    (fieldKey === "tags" && !!previewFieldValue(preview, "tags"));
   const secondaryFieldCount =
-    selectedFieldDefinitions.filter((field) => !isPrimaryField(field.editable)).length +
+    selectedFieldDefinitions.filter((field) => !isPrimaryField(field.key, field.editable)).length +
     customPreviewFields.length;
   // Hidden with CSS rather than unmounted so the pickers keep their state.
   function wrapSecondaryField(node: ReactNode, key: string, editable: string | undefined) {
-    if (isPrimaryField(editable)) return node;
+    if (isPrimaryField(key, editable)) return node;
     return (
       <span key={key} className={fieldsExpanded ? "contents" : "hidden"}>
         {node}
@@ -233,24 +244,27 @@ export function WorkItemPreviewDetails({
   function renderSection(id: PreviewSectionId): ReactNode {
     switch (id) {
       case "description":
+      case "reproSteps":
+      case "systemInfo":
       case "acceptanceCriteria": {
-        const title = id === "description" ? "Description" : "Acceptance Criteria";
+        const { title, html } = richSections[id];
         return (
           <PreviewSection
-            accentColor="border-l-primary"
-            primary={id === "description"}
             collapseId={id}
             title={title}
           >
-            {/* Unframed: the section band already marks where the field starts. */}
-            <RichHtmlFrame
-              baseUrl={preview.webUrl}
-              framed={false}
-              html={(id === "description" ? descriptionHtml : acceptanceCriteriaHtml) ?? ""}
-              onImageOpen={setLightboxSrc}
-              resolveImageSource={resolveImageSource}
-              title={title}
-            />
+            {/* Unframed: the section header already marks where the field starts. */}
+            {/* With the frame's own padding this lands under the heading text. */}
+            <div className="pl-[1.05rem]">
+              <RichHtmlFrame
+                baseUrl={preview.webUrl}
+                framed={false}
+                html={html ?? ""}
+                onImageOpen={setLightboxSrc}
+                resolveImageSource={resolveImageSource}
+                title={title}
+              />
+            </div>
           </PreviewSection>
         );
       }
@@ -267,81 +281,16 @@ export function WorkItemPreviewDetails({
     }
   }
 
-  const details = (
-    <div
-      ref={rootRef}
-      aria-keyshortcuts="Control+P"
-      aria-label="Work item preview"
-      className={`min-h-0 flex-1 overflow-auto bg-card px-2.5 pb-2 pt-1.5 text-[13px] outline-none focus:bg-primary/[0.02] ${
-        sections.dragging ? "[&_iframe]:pointer-events-none" : ""
-      }`}
-      data-primary-preview="true"
-      data-pane-editable="true"
-      data-focus-pane={sideBySide ? "work-item-details" : undefined}
-      {...sections.columnDropProps(mainColumn)}
-      style={sideBySide ? undefined : { zoom }}
-      onKeyDown={(event) => {
-        // ← steps back to the grid (mirrors the grid's → into the preview).
-        if (
-          event.key === "ArrowLeft" &&
-          !event.ctrlKey &&
-          !event.metaKey &&
-          !event.altKey &&
-          !isEditableTarget(event.target)
-        ) {
-          event.preventDefault();
-          event.stopPropagation();
-          focusPrimaryGrid();
-          return;
-        }
-        stopPreviewNavigationKeyDown(event);
-      }}
-      tabIndex={-1}
-    >
-      <div className="border-b-2 border-border pb-1.5">
-        <TitleEditor
-          key={JSON.stringify([preview.organizationId, preview.projectId, preview.id])}
-          current={preview.title}
-          onSubmit={onTitleChange}
-          pending={titlePending}
-        />
-        <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
-          <div className="flex min-w-0 items-center gap-1.5">
-            <span className="shrink-0 font-mono text-2xs font-bold leading-5 text-muted-foreground">
-              #{preview.id}
-            </span>
-            {/* Type and state stay whole; the "updated" text is what gives way. */}
-            {preview.workItemType ? (
-              <span className="shrink-0">
-                <WorkItemTypeBadge type={preview.workItemType} />
-              </span>
-            ) : null}
-            {preview.state ? (
-              <span className="shrink-0">
-                <WorkItemStatePill state={preview.state} />
-              </span>
-            ) : null}
-            {preview.changedDate ? (
-              <span
-                className="hidden min-w-0 truncate text-2xs font-medium text-muted-foreground sm:inline"
-                title={preview.changedDate}
-              >
-                updated {formatRelativeDate(preview.changedDate)}
-              </span>
-            ) : null}
-            {statusChip}
-          </div>
-          {/* In the dock tab strip when the host provides a slot (Work Items
-              grid); inline at the end of this row otherwise (board, PR pane). */}
-          <PreviewToolbarPortal>
-            {renderToolbar({ sideBySide, onToggle: toggleCommentsLayout })}
-          </PreviewToolbarPortal>
-        </div>
-        {/* Chips instead of a fixed-column grid: a short value (e.g. Priority
-            "2") only takes the width its own text needs rather than a forced
-            minmax(120px,...) column, so more fields pack per row and the
-            block doesn't leave dead space when values are short. */}
-        <div className="flex flex-wrap items-center gap-1 pt-1.5">
+  const header = (
+    <div className="bg-card py-1.5 text-[13px]">
+      <WorkItemPreviewTitleRow
+        preview={preview}
+        showState={!selectedFieldKeys.includes("state")}
+        onTitleChange={onTitleChange}
+        titlePending={titlePending}
+      />
+      <div className="flex flex-wrap items-center gap-x-2 gap-y-1 pt-1">
+        <div className="flex min-w-0 flex-wrap items-center gap-1">
           {selectedFieldDefinitions.map((field) =>
             wrapSecondaryField(field.editable === "state" ? (
               <PreviewControl key={field.key} label={field.label} shortcut={field.shortcut}>
@@ -408,27 +357,86 @@ export function WorkItemPreviewDetails({
             </button>
           ) : null}
         </div>
+        <div className="ml-auto flex min-w-0 items-center gap-1.5">
+          {preview.changedDate ? (
+            <span
+              className="hidden min-w-0 truncate text-2xs font-medium text-muted-foreground sm:inline"
+              title={preview.changedDate}
+            >
+              updated {formatRelativeDate(preview.changedDate)}
+            </span>
+          ) : null}
+          {statusChip}
+        </div>
+        {/* In the dock tab strip when the host provides a slot (Work Items
+            grid); inline at the end of this row otherwise (board, PR pane). */}
+        <PreviewToolbarPortal>
+          {renderToolbar({ sideBySide, onToggle: toggleCommentsLayout })}
+        </PreviewToolbarPortal>
       </div>
+    </div>
+  );
 
+  const details = (
+    <div
+      ref={rootRef}
+      aria-keyshortcuts="Control+P"
+      aria-label="Work item preview"
+      className={`min-h-0 flex-1 overflow-auto px-2.5 pb-2 bg-card text-[13px] outline-none focus:bg-primary/[0.02] ${
+        sections.dragging ? "[&_iframe]:pointer-events-none" : ""
+      }`}
+      data-primary-preview="true"
+      data-pane-editable="true"
+      data-focus-pane={sideBySide ? "work-item-details" : undefined}
+      {...sections.columnDropProps(mainColumn)}
+      style={sideBySide ? undefined : { zoom }}
+      onKeyDown={(event) => {
+        // ← steps back to the grid (mirrors the grid's → into the preview).
+        if (
+          event.key === "ArrowLeft" &&
+          !event.ctrlKey &&
+          !event.metaKey &&
+          !event.altKey &&
+          !isEditableTarget(event.target)
+        ) {
+          event.preventDefault();
+          event.stopPropagation();
+          focusPrimaryGrid();
+          return;
+        }
+        stopPreviewNavigationKeyDown(event);
+      }}
+      tabIndex={-1}
+    >
+      {sideBySide ? null : <div className="border-b border-border">{header}</div>}
+
+      {pendingComparison}
       {sections.renderColumn(mainColumn, renderSection)}
       {sections.appendIndicator(mainColumn)}
       {lightboxSrc ? (
-        <button
-          type="button"
-          autoFocus
-          className="fixed inset-0 z-50 flex cursor-zoom-out items-center justify-center bg-black/75 p-6"
-          onClick={() => {
-            setLightboxSrc(null);
-            rootRef.current?.focus();
-          }}
-          aria-label="Close image preview"
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label="Image preview"
+          className="fixed inset-0 z-50"
         >
-          <img
-            src={lightboxSrc}
-            alt=""
-            className="max-h-full max-w-full rounded-md bg-white object-contain shadow-2xl"
-          />
-        </button>
+          <button
+            type="button"
+            autoFocus
+            className="flex h-full w-full cursor-zoom-out items-center justify-center bg-black/75 p-6"
+            onClick={() => {
+              setLightboxSrc(null);
+              rootRef.current?.focus();
+            }}
+            aria-label="Close image preview"
+          >
+            <img
+              src={lightboxSrc}
+              alt=""
+              className="max-h-full max-w-full rounded-md bg-white object-contain shadow-2xl"
+            />
+          </button>
+        </div>
       ) : null}
     </div>
   );
@@ -436,37 +444,41 @@ export function WorkItemPreviewDetails({
   return (
     <div ref={outerRef} className="flex min-h-0 flex-1 flex-col">
       {sideBySide ? (
-        <div className="flex min-h-0 flex-1" style={{ zoom }}>
-          <div className="flex min-w-0 flex-1 flex-col">
-            <div data-focus-frame className="flex min-h-0 flex-1 flex-col">
-              {details}
-            </div>
-            {commentsInSide ? null : composer}
-          </div>
-          <div className="flex w-[42%] min-w-48 max-w-xl shrink-0 flex-col border-l border-border bg-card text-xs">
-            <div data-focus-frame className="flex min-h-0 flex-1 flex-col">
-              <div
-                data-focus-pane="work-item-side"
-                data-pane-editable={commentsInSide && composer ? "true" : undefined}
-                data-pane-focus-target="true"
-                tabIndex={-1}
-                className={`min-h-0 flex-1 overflow-auto px-2 pb-2 pt-1.5 outline-none focus:ring-2 focus:ring-inset focus:ring-ring ${
-                  sections.dragging ? "[&_iframe]:pointer-events-none" : ""
-                }`}
-                {...sections.columnDropProps("side")}
-              >
-                {sections.renderColumn("side", renderSection)}
-                {sections.appendIndicator("side")}
-                {commentsInSide && !hasComments ? (
-                  <p className="px-1 py-2 text-muted-foreground">No comments yet.</p>
-                ) : sections.visibleIn("side").length === 0 ? (
-                  <p className="rounded border border-dashed border-border px-2 py-3 text-center text-2xs text-muted-foreground">
-                    Drag a section header here (or focus it and press Alt+→).
-                  </p>
-                ) : null}
+        <div className="flex min-h-0 flex-1 flex-col" style={{ zoom }}>
+          <div className="border-b border-border px-2.5">{header}</div>
+          <div ref={columns.ref} style={columns.style} className={`min-h-0 flex-1 grid-rows-1 ${columns.className}`}>
+            <div className="flex min-h-0 flex-col">
+              <div data-focus-frame className="flex min-h-0 flex-1 flex-col">
+                {details}
               </div>
+              {commentsInSide ? null : composer}
             </div>
-            {commentsInSide ? composer : null}
+            {columns.divider}
+            <div className="flex min-h-0 flex-col bg-card text-[13px]">
+              <div data-focus-frame className="flex min-h-0 flex-1 flex-col">
+                <div
+                  data-focus-pane="work-item-side"
+                  data-pane-editable={commentsInSide && composer ? "true" : undefined}
+                  data-pane-focus-target="true"
+                  tabIndex={-1}
+                  className={`min-h-0 flex-1 overflow-auto px-3 pb-2 outline-none focus:ring-2 focus:ring-inset focus:ring-ring ${
+                    sections.dragging ? "[&_iframe]:pointer-events-none" : ""
+                  }`}
+                  {...sections.columnDropProps("side")}
+                >
+                  {sections.renderColumn("side", renderSection)}
+                  {sections.appendIndicator("side")}
+                  {commentsInSide && !hasComments ? (
+                    <p className="px-1 py-2 text-muted-foreground">No comments yet.</p>
+                  ) : sections.visibleIn("side").length === 0 ? (
+                    <p className="rounded border border-dashed border-border px-2 py-3 text-center text-2xs text-muted-foreground">
+                      Drag a section header here (or focus it and press Alt+→).
+                    </p>
+                  ) : null}
+                </div>
+              </div>
+              {commentsInSide ? composer : null}
+            </div>
           </div>
         </div>
       ) : (

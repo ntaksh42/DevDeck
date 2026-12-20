@@ -64,6 +64,8 @@ export const reviewPullRequestSummarySchema = z.object({
   ciStatus: z.string().nullable().default(null),
   ciContext: z.string().nullable().default(null),
   ciCheckCount: z.number().default(0),
+  // Tip of the source branch; null when the sync has not seen it.
+  sourceCommitId: z.string().nullable().optional(),
 });
 
 export const reviewPullRequestSummariesSchema = z.array(reviewPullRequestSummarySchema);
@@ -85,6 +87,10 @@ export const myCreatedPullRequestSummarySchema = z.object({
   approvals: z.number(),
   reviewerCount: z.number(),
   readyToMerge: z.boolean().default(false),
+  mergeStatus: z.string().nullable().optional(),
+  ciStatus: z.string().nullable().optional(),
+  ciContext: z.string().nullable().optional(),
+  ciCheckCount: z.number().optional(),
 });
 
 export const myCreatedPullRequestSummariesSchema = z.array(myCreatedPullRequestSummarySchema);

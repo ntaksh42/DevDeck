@@ -17,9 +17,9 @@ const ERROR_ATTR = "data-ado-comment-error";
 // note quotes are matched against the result's text and must not pick it up.
 export const RESULT_COMMENT_CSS =
   `a[${POST_STATE_ATTR}]::after{margin-left:6px;font-size:.85em;opacity:.8}` +
-  `a[${POST_STATE_ATTR}="posting"]::after{content:"投稿中…"}` +
-  `a[${POST_STATE_ATTR}="posted"]::after{content:"投稿済み"}` +
-  `a[${POST_STATE_ATTR}="failed"]::after{content:"投稿できません: " attr(${ERROR_ATTR})}`;
+  `a[${POST_STATE_ATTR}="posting"]::after{content:"Posting…"}` +
+  `a[${POST_STATE_ATTR}="posted"]::after{content:"Posted"}` +
+  `a[${POST_STATE_ATTR}="failed"]::after{content:"Could not post: " attr(${ERROR_ATTR})}`;
 
 export function readResultComment(link: Element): ResultComment | null {
   const content = link.getAttribute(RESULT_COMMENT_ATTR)?.trim();
@@ -85,7 +85,7 @@ export function prepareResultLinks(doc: Document, poster: CommentPoster | undefi
   doc.querySelectorAll(`a[${RESULT_COMMENT_ATTR}]`).forEach((link) => {
     const comment = readResultComment(link);
     if (!comment) return;
-    link.setAttribute("title", `押すと PR のこの行に投稿します:\n${comment.content}`);
+    link.setAttribute("title", `Click to post on this line of the PR:\n${comment.content}`);
     if (wasPosted(commentKey(poster.scope, comment))) link.setAttribute(POST_STATE_ATTR, "posted");
   });
 }

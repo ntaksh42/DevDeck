@@ -1,3 +1,6 @@
+import { isAuthoredRow } from './toReviewSummary';
+import { GRID_KEYS, type SortKey as CreatedKey } from './myPullRequestsTypes';
+import { renderCell } from './MyPullRequestsRow';
 import { type ReactNode } from 'react';
 import {
   CheckCircle2,
@@ -11,29 +14,32 @@ import { AgentResultMark } from '@/components/agent-notes/AgentResultMark';
 import { formatDate, formatRelativeDate } from '@/lib/utils';
 import { openExternalUrl } from '@/lib/openExternal';
 import { STALE_TEXT_CLASS } from '@/lib/gridRowState';
-import { VOTE_BADGE_CLASSES, voteTone } from './voteVisual';
+import { VOTE_BADGE_CLASSES, VOTE_ICONS, voteTone } from './voteVisual';
 import { reviewAgeDays } from './myReviewsHelpers';
 import type { SortKey, VoteValue } from './myReviewsTypes';
 
+const VOTE_SHORT_LABELS = { approved: 'Approved', suggestions: 'Suggestions', waiting: 'Waiting', rejected: 'Rejected', none: 'No vote' };
+
+/** Sized to its text (not the column) so the freed width goes to the title. */
 export function VoteBadge({ vote, label }: { vote: VoteValue; label: string }) {
+  const tone = voteTone(vote);
+  const Icon = VOTE_ICONS[tone];
   return (
     <span
-      className={`inline-flex items-center rounded border px-1.5 py-0.5 text-xs font-medium ${VOTE_BADGE_CLASSES[voteTone(vote)]}`}
+      title={label}
+      className={`inline-flex w-fit min-w-0 items-center gap-1 justify-self-start rounded-full border px-2 py-px text-xs font-medium ${VOTE_BADGE_CLASSES[tone]}`}
     >
-      {label}
+      <Icon className="h-3 w-3 shrink-0" aria-hidden="true" />
+      <span className="truncate">{VOTE_SHORT_LABELS[tone]}</span>
     </span>
   );
 }
 
 export function RequiredBadge({ required }: { required: boolean }) {
   return required ? (
-    <span className="inline-flex items-center rounded border border-info/30 bg-info/10 px-1.5 py-0.5 text-xs font-medium text-info">
-      Required
-    </span>
+    <span className="truncate text-xs font-semibold text-info">Required</span>
   ) : (
-    <span className="inline-flex items-center rounded border border-border bg-muted px-1.5 py-0.5 text-xs font-medium text-muted-foreground">
-      Optional
-    </span>
+    <span className="truncate text-xs text-muted-foreground">Optional</span>
   );
 }
 
@@ -100,6 +106,9 @@ export function renderPrCell(
   returned: boolean,
   updated = false,
 ): ReactNode {
+  if (isAuthoredRow(pr) && GRID_KEYS.some(column => column === key)) {
+    return renderCell(key as CreatedKey, pr);
+  }
   switch (key) {
     case 'pullRequestId':
       return (
@@ -126,39 +135,41 @@ export function renderPrCell(
       return (
         <div className="flex min-w-0 items-center gap-1.5">
           <AgentResultMark target="pull-request" itemId={pr.pullRequestId} />
-          {returned ? (
-            <span
-              className="inline-flex shrink-0 items-center rounded border border-purple-300 bg-purple-100 px-1.5 py-0.5 text-2xs font-medium text-purple-800 dark:border-purple-800 dark:bg-purple-950 dark:text-purple-300"
-              title="The author pushed new changes after your review — returned to you"
-            >
-              Returned
-            </span>
-          ) : null}
-          {updated && !returned ? (
-            <span
-              className="inline-flex shrink-0 items-center rounded border border-info/30 bg-info/10 px-1.5 py-0.5 text-2xs font-medium text-info"
-              title="Changed since you last viewed this pull request"
-            >
-              Updated
-            </span>
-          ) : null}
-          {pr.isDraft && (
-            <span className="inline-flex shrink-0 items-center rounded border border-input bg-muted px-1.5 py-0.5 text-xs text-muted-foreground">
-              Draft
-            </span>
-          )}
           <span className="truncate font-medium text-foreground" title={pr.title}>
             {pr.title}
           </span>
-          {pr.mergeStatus === 'conflicts' ? (
-            <span
-              className="inline-flex shrink-0 items-center rounded border border-destructive/30 bg-destructive/10 px-1.5 py-0.5 text-2xs font-medium text-destructive"
-              title="This pull request has merge conflicts"
-            >
-              Conflicts
-            </span>
-          ) : null}
-          <AgentNotesBadge target="pull-request" itemId={pr.pullRequestId} />
+          <span className="ml-auto flex shrink-0 items-center gap-1">
+            {returned ? (
+              <span
+                className="inline-flex items-center rounded border border-purple-300 bg-purple-100 px-1.5 py-0.5 text-2xs font-medium text-purple-800 dark:border-purple-800 dark:bg-purple-950 dark:text-purple-300"
+                title="The author pushed new changes after your review — returned to you"
+              >
+                Returned
+              </span>
+            ) : null}
+            {updated && !returned ? (
+              <span
+                className="inline-flex items-center rounded border border-info/30 bg-info/10 px-1.5 py-0.5 text-2xs font-medium text-info"
+                title="Changed since you last viewed this pull request"
+              >
+                Updated
+              </span>
+            ) : null}
+            {pr.isDraft && (
+              <span className="inline-flex items-center rounded border border-input bg-muted px-1.5 py-0.5 text-2xs text-muted-foreground">
+                Draft
+              </span>
+            )}
+            {pr.mergeStatus === 'conflicts' ? (
+              <span
+                className="inline-flex items-center rounded border border-destructive/30 bg-destructive/10 px-1.5 py-0.5 text-2xs font-medium text-destructive"
+                title="This pull request has merge conflicts"
+              >
+                Conflicts
+              </span>
+            ) : null}
+            <AgentNotesBadge target="pull-request" itemId={pr.pullRequestId} />
+          </span>
         </div>
       );
     case 'createdBy':

@@ -4,9 +4,9 @@ import { Kbd } from "./InboxPreviewPanels";
 
 /** `rowClassName` is the small pill on the list row. */
 export const VERDICTS: Record<string, { label: string; className: string; rowClassName: string }> = {
-  reply: { label: "Reply", rowClassName: "border-violet-600/40 bg-violet-500/10 text-violet-700 dark:text-violet-300", className: "border-info/40 text-info" },
-  fix: { label: "Fix first", rowClassName: "border-destructive/40 bg-destructive/10 text-destructive", className: "border-warning/40 text-warning" },
-  none: { label: "No action", rowClassName: "border-border text-muted-foreground", className: "border-border text-muted-foreground" },
+  reply: { label: "Reply", rowClassName: "border-info/40 bg-info/10 text-info", className: "border-info/40 bg-info/10 text-info" },
+  fix: { label: "Fix first", rowClassName: "border-destructive/40 bg-destructive/10 text-destructive", className: "border-destructive/40 bg-destructive/10 text-destructive" },
+  none: { label: "No action", rowClassName: "border-border bg-muted text-muted-foreground", className: "border-border bg-muted text-muted-foreground" },
 };
 
 /**
@@ -45,7 +45,7 @@ export function InboxInsightPanel({
     return generateButton ? (
       <section
         aria-label="Notes by Claude"
-        className="mt-1.5 flex items-center gap-2 rounded border border-border bg-muted/40 px-2 py-1.5 text-xs"
+        className="mt-1.5 flex flex-wrap items-center gap-2 rounded border border-border bg-muted/40 px-2 py-1.5 text-xs"
       >
         <span className="font-semibold text-muted-foreground">Claude</span>
         <span className="text-muted-foreground">No notes yet.</span>
@@ -61,7 +61,7 @@ export function InboxInsightPanel({
       aria-label="Notes by Claude"
       className="mt-1.5 rounded border border-border bg-muted/40 px-2 py-1.5 text-xs"
     >
-      <div className="flex items-start gap-2">
+      <div className="flex flex-wrap items-start gap-2">
         <span className="shrink-0 font-semibold text-muted-foreground">Claude</span>
         {insight.status === "pending" ? (
           <span className="text-muted-foreground">Looking into this item…</span>
@@ -83,7 +83,7 @@ export function InboxInsightPanel({
       </div>
 
       {hasDetails ? (
-        <div className="mt-1 flex items-center gap-2">
+        <div className="mt-1 flex flex-wrap items-center gap-2">
           <button
             type="button"
             aria-expanded={expanded}

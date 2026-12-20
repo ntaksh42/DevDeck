@@ -130,7 +130,7 @@ export const PR_SEARCH_COLUMN_FILTER_KEY: Partial<Record<PrSearchColumnKey, PrSe
 export const PR_SEARCH_VISIBLE_COLUMNS_STORAGE_KEY = "azdodeck:layout:prSearchVisibleColumns:v1";
 
 export const PR_STATUS_COLORS: Record<string, string> = {
-  active: "bg-blue-50 text-blue-700 border-blue-200 dark:bg-blue-950/40 dark:text-blue-300 dark:border-blue-900",
-  completed: "bg-green-50 text-green-700 border-green-200 dark:bg-green-950/40 dark:text-green-300 dark:border-green-900",
-  abandoned: "bg-gray-50 text-gray-500 border-gray-200 dark:bg-muted dark:text-muted-foreground dark:border-border",
+  active: "bg-info/10 text-info border-info/30",
+  completed: "bg-success/10 text-success border-success/30",
+  abandoned: "bg-muted text-muted-foreground border-border",
 };

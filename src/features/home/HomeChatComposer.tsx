@@ -112,7 +112,7 @@ export function HomeChatComposer({
     <div className="shrink-0 px-3 pb-3 pt-1">
       <div
         data-home-composer="true"
-        className="rounded-xl border border-input bg-background shadow-sm transition-colors focus-within:border-primary focus-within:ring-2 focus-within:ring-primary/20"
+        className="rounded-xl border border-input bg-field shadow-sm transition-colors focus-within:border-primary focus-within:ring-2 focus-within:ring-primary/20"
       >
         {draft.targetLabel ? (
           <div className="flex px-3 pt-2">

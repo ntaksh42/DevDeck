@@ -53,7 +53,7 @@ import {
   type NavigateWorkItemDetail,
   type NavigatePullRequestDetail,
 } from "@/lib/crossLinks";
-import { subscribeTauriEvent } from "@/lib/tauriEvents";
+import { useAppEvents } from "./app/useAppEvents";
 import { AppSidebar, type AppSidebarHandle } from "./app/AppSidebar";
 import { AppHeader } from "./app/AppHeader";
 import { HeaderToolbarSlotProvider } from "./components/HeaderToolbarSlot";
@@ -67,6 +67,7 @@ import { useSyncManager } from "./app/useSyncManager";
 import { useKeyboardShortcuts } from "./app/useKeyboardShortcuts";
 import { useSidebarBadges } from "./app/useSidebarBadges";
 import { AgentPanelHost } from "@/components/agent/AgentPanelHost";
+import { PrDiffReviewHost } from "@/features/pull-requests/diff-review/PrDiffReviewHost";
 import {
   DEFAULT_SIDEBAR_WIDTH,
   SIDEBAR_WIDTH_STORAGE_KEY,
@@ -148,7 +149,7 @@ function AppShell() {
 
   // Sidebar count badges follow the active connection, matching the grids.
   const badgeOrganizationId = useActiveOrganizationId();
-  const { myReviewsBadge, myWorkItemsBadge, notificationsBadge } = useSidebarBadges(badgeOrganizationId);
+  const sidebarBadges = useSidebarBadges(badgeOrganizationId);
 
   // Open Inbox items, kept current by `action-inbox:updated`.
   const inboxBadge = useInboxBadge();
@@ -193,12 +194,13 @@ function AppShell() {
   // Record each visited view so Alt+Left / Alt+Right can replay them. Skip the
   // push when the change was itself triggered by a history navigation.
   useEffect(() => {
+    if (organizationsQuery.isLoading) return;
     if (navigatingHistoryRef.current) {
       navigatingHistoryRef.current = false;
       return;
     }
     setViewHistory((history) => pushView(history, activeView));
-  }, [activeView]);
+  }, [activeView, organizationsQuery.isLoading]);
 
   const navigateHistory = useCallback((direction: "back" | "forward") => {
     const result =
@@ -244,22 +246,7 @@ function AppShell() {
     };
   }, []);
 
-  // The notification history inbox changes app-wide (sync loop, frontend-recorded
-  // pipeline events), so the badge and any open Notifications view stay current
-  // regardless of which view is active.
-  useEffect(() => {
-    return subscribeTauriEvent("notifications:inbox-updated", () => {
-      void queryClient.invalidateQueries({ queryKey: ["notifications"] });
-    });
-  }, [queryClient]);
-
-  // The Inbox (mentions / replies to handle) is a separate store from the
-  // notification history above; its sync pass emits its own event.
-  useEffect(() => {
-    return subscribeTauriEvent("action-inbox:updated", () => {
-      void queryClient.invalidateQueries({ queryKey: ["actionInbox"] });
-    });
-  }, [queryClient]);
+  useAppEvents(queryClient);
 
   useEffect(() => {
     writeStoredString(SIDEBAR_WIDTH_STORAGE_KEY, String(Math.round(sidebarWidth)));
@@ -416,9 +403,7 @@ function AppShell() {
         setSidebarWidth={setSidebarWidth}
         workItemNavViews={workItemNavViews} setWorkItemNavViews={setWorkItemNavViews}
         activeWorkItemViewId={activeWorkItemViewId}
-        myReviewsBadge={myReviewsBadge}
-        myWorkItemsBadge={myWorkItemsBadge}
-        notificationsBadge={notificationsBadge}
+        badges={sidebarBadges}
         inboxBadge={inboxBadge}
         crossOrgSummaryEnabled={crossOrgSummaryEnabled}
         onNavigate={setView}
@@ -471,6 +456,7 @@ function AppShell() {
       </main>
       <ToastHost />
       <WikiPreviewHost />
+      <PrDiffReviewHost />
       {helpOpen && <HelpDialog section={helpSection} onClose={() => closeHelp()} />}
       {commandPaletteOpen && (
         <CommandPalette
@@ -492,8 +478,4 @@ function AppShell() {
   );
 }
 
-function App() {
-  return <AppShell />;
-}
-
-export default App;
+export default AppShell;

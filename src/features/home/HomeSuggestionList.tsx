@@ -10,8 +10,8 @@ const URGENCY_TAG: Record<string, { label: string; className: string }> = {
   today: { label: "Today", className: "bg-muted text-muted-foreground" },
 };
 
-/** How many suggestions show before "Show n more" (Orca's Up next shows 3). */
-export const HOME_SUGGESTIONS_SHOWN = 3;
+/** Show all five prioritized suggestions immediately so vertical space isn't left empty. */
+export const HOME_SUGGESTIONS_SHOWN = 5;
 
 /**
  * The brief and the suggestions, as one listbox. The selected row shows the
@@ -122,7 +122,13 @@ export const HomeSuggestionList = forwardRef<
                   </div>
                 ) : null}
               </div>
-              <span className="text-xs tabular-nums text-link">{suggestion.targetLabel ?? ""}</span>
+              {suggestion.targetLabel ? (
+                <span className="shrink-0 rounded bg-muted px-1 font-mono text-2xs tabular-nums text-muted-foreground">
+                  {suggestion.targetLabel}
+                </span>
+              ) : (
+                <span />
+              )}
             </div>
           );
         })}

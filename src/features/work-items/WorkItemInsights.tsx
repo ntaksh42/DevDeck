@@ -38,9 +38,9 @@ const PALETTE = [
   "hsl(0 0% 55%)",
 ];
 
-const panelClass = "rounded-lg border border-border bg-background p-4 shadow-sm";
+const panelClass = "rounded-md border border-border bg-card p-4";
 const selectClass =
-  "h-7 rounded border border-input bg-background px-1.5 text-xs outline-none focus:ring-1 focus:ring-ring";
+  "h-7 rounded border border-input bg-field px-1.5 text-xs outline-none focus:ring-1 focus:ring-ring";
 
 type AxisOption = { id: string; label: string };
 
@@ -69,20 +69,13 @@ function AxisSelect({
   );
 }
 
-type Drill = { title: string; items: WorkItemSummary[] };
+type Drill = { title: string; itemIds: Set<number> };
 
 export function WorkItemInsights({
-  results,
-  viewId,
-  organizationId,
-  extraColumns,
-  onExtraColumnsChange,
+  results, loading = false, viewId, organizationId, extraColumns, onExtraColumnsChange, autoFocus = false,
 }: {
-  results: WorkItemSummary[];
-  viewId: string;
-  organizationId: string;
-  extraColumns: string[];
-  onExtraColumnsChange: (columns: string[]) => void;
+  results: WorkItemSummary[]; loading?: boolean; viewId: string; organizationId: string;
+  extraColumns: string[]; onExtraColumnsChange: (columns: string[]) => void; autoFocus?: boolean;
 }) {
   const fieldLabel = useExtraColumnLabel(organizationId);
   const rootRef = useRef<HTMLDivElement>(null);
@@ -114,14 +107,14 @@ export function WorkItemInsights({
   useEffect(() => saveInsightsPrefs(viewId, prefs), [viewId, prefs]);
   const [drill, setDrill] = useState<Drill | null>(null);
 
-  const resolve = (value: string, fallback: string): InsightsAxis =>
-    parseAxisId(optionIds.has(value) ? value : fallback) ?? { kind: "builtin", id: "state" };
+  const resolveId = (v: string, fb: string) => (optionIds.has(v) ? v : fb);
   const defaultHeatRows = areaId ? `f:${areaId}` : customId ? `f:${customId}` : "b:workItemType";
   const defaultHeatCols = customId && `f:${customId}` !== defaultHeatRows ? `f:${customId}` : "b:state";
-  const groupAxis = resolve(groupBy, "b:assignedTo");
-  const colorAxis = resolve(colorBy, "b:state");
-  const heatRowAxis = resolve(heatRows ?? defaultHeatRows, "b:workItemType");
-  const heatColAxis = resolve(heatCols ?? defaultHeatCols, "b:state");
+  const groupKey = resolveId(groupBy, "b:assignedTo"), colorKey = resolveId(colorBy, "b:state");
+  const heatRowKey = resolveId(heatRows ?? defaultHeatRows, "b:workItemType"), heatColKey = resolveId(heatCols ?? defaultHeatCols, "b:state");
+  const fbAxis = useMemo<InsightsAxis>(() => ({ kind: "builtin", id: "state" }), []);
+  const groupAxis = useMemo(() => parseAxisId(groupKey) ?? fbAxis, [groupKey, fbAxis]), colorAxis = useMemo(() => parseAxisId(colorKey) ?? fbAxis, [colorKey, fbAxis]);
+  const heatRowAxis = useMemo(() => parseAxisId(heatRowKey) ?? fbAxis, [heatRowKey, fbAxis]), heatColAxis = useMemo(() => parseAxisId(heatColKey) ?? fbAxis, [heatColKey, fbAxis]);
 
   const distribution = useMemo(
     () => buildInsightsTable(results, groupAxis, colorAxis, { pathDepth }),
@@ -168,8 +161,12 @@ export function WorkItemInsights({
   }
   function openItems(event: { currentTarget: HTMLElement }, title: string, items: WorkItemSummary[]) {
     drillOriginRef.current = event.currentTarget;
-    setDrill({ title, items });
+    setDrill({ title, itemIds: new Set(items.map((item) => item.id)) });
   }
+  const drillItems = useMemo(
+    () => (drill ? results.filter((item) => drill.itemIds.has(item.id)) : []),
+    [drill, results],
+  );
 
   useEffect(() => {
     if (!fieldsOpen) return;
@@ -179,6 +176,17 @@ export function WorkItemInsights({
     document.addEventListener("pointerdown", close);
     return () => document.removeEventListener("pointerdown", close);
   }, [fieldsOpen]);
+
+  const didAutoFocusRef = useRef(false);
+  useEffect(() => {
+    if (!autoFocus) {
+      didAutoFocusRef.current = false;
+      return;
+    }
+    if (didAutoFocusRef.current || !rootRef.current) return;
+    didAutoFocusRef.current = true;
+    rootRef.current.focus();
+  }, [autoFocus, loading, results.length]);
 
   useEffect(() => {
     if (drill) drillListRef.current?.querySelector<HTMLElement>("button:not(:disabled)")?.focus();
@@ -219,9 +227,17 @@ export function WorkItemInsights({
     next?.focus();
   }
 
+  if (loading && results.length === 0) {
+    return <div className="flex flex-1 items-center justify-center text-sm text-muted-foreground">Loading insights…</div>;
+  }
   if (results.length === 0) {
     return (
-      <div className="flex min-h-0 flex-1 items-center justify-center text-sm text-muted-foreground">
+      <div
+        ref={rootRef}
+        tabIndex={-1}
+        aria-label="Work item insights"
+        className="flex min-h-0 flex-1 items-center justify-center text-sm text-muted-foreground outline-none"
+      >
         No work items in this view to aggregate.
       </div>
     );
@@ -272,7 +288,10 @@ export function WorkItemInsights({
           <summary className="cursor-pointer select-none rounded border border-border bg-background px-2 py-1 hover:bg-secondary">
             Fields ({extraColumns.length})
           </summary>
-          <div className="absolute right-0 z-20 mt-1 w-72 rounded-md border border-border bg-popover p-1 shadow-md">
+          <div
+            data-view-switch-overlay={fieldsOpen ? "true" : undefined}
+            className="absolute right-0 z-20 mt-1 w-72 rounded-md border border-border bg-popover p-1 shadow-md"
+          >
             <p className="px-2 py-1 text-3xs text-muted-foreground">
               Add any field (for example your bug rank) to use it as an axis. It is also added as a grid column.
             </p>
@@ -433,7 +452,7 @@ export function WorkItemInsights({
         <section className={panelClass} aria-label="Matching items">
           <div className="mb-1 flex items-center justify-between text-sm">
             <h3 className="font-semibold">
-              {drill.title} · {drill.items.length}
+              {drill.title} · {drillItems.length}
             </h3>
             <button
               type="button"
@@ -444,7 +463,7 @@ export function WorkItemInsights({
             </button>
           </div>
           <ul ref={drillListRef} className="flex flex-col text-xs">
-            {drill.items.map((item) => (
+            {drillItems.map((item) => (
               <li key={item.id}>
                 <button
                   type="button"
@@ -472,9 +491,6 @@ export function WorkItemInsights({
           </ul>
         </section>
       ) : null}
-      <p className="text-xs text-muted-foreground">
-        Keyboard: arrow keys move between heatmap cells · Enter lists the items · Esc closes the list
-      </p>
     </div>
   );
 }

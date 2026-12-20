@@ -137,7 +137,9 @@ pub(super) async fn process_item(
                     note.id
                 }
             };
-            history.runs.last_mut().unwrap().note_id = Some(note_id);
+            if let Some(last) = history.runs.last_mut() {
+                last.note_id = Some(note_id);
+            }
             history.save(&path)?;
             return Err(error);
         }
@@ -401,9 +403,10 @@ async fn execute_attempt(
         path.file_stem().unwrap_or_default().to_string_lossy(),
         history.runs.len()
     ));
-    let last = history.runs.last_mut().unwrap();
-    last.note_id = Some(note.id.clone());
-    last.log_path = Some(log_path.clone());
+    if let Some(last) = history.runs.last_mut() {
+        last.note_id = Some(note.id.clone());
+        last.log_path = Some(log_path.clone());
+    }
     history.save(path)?;
     if !material.has_content {
         history.finish(false, None, None);
@@ -454,13 +457,12 @@ async fn execute_attempt(
         error = Some("Agent did not finish the note and update its result HTML".into());
     }
     let insufficient = reported_insufficient || material.document.ends_with(context::TRUNCATED);
-    let failed = error.is_some();
     history.finish(material.complete && !insufficient, error.clone(), exit_code);
     history.save(path)?;
-    if failed {
+    if let Some(err) = error {
         automation::append_status(&service, item.target(), item.id(), &note.id,
             &format!("Automatic review failed. The reviewed commit was not advanced; retry is scheduled after a delay. Log: {}", log_path.display()), false)?;
-        return Err(AppError::InvalidInput(error.unwrap()));
+        return Err(AppError::InvalidInput(err));
     }
     if !material.complete || insufficient {
         automation::append_status(&service, item.target(), item.id(), &note.id,

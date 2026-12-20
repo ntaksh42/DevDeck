@@ -28,7 +28,7 @@ import {
 } from "./workItemMentions";
 import { useWorkItemMentionPicker } from "./useWorkItemMentionPicker";
 import { MentionPickerDropdown } from "./MentionPickerDropdown";
-import { isImeComposing } from "@/lib/utils";
+import { isImeComposing, revealExpandedComment } from "@/lib/utils";
 import { useLatestRef } from "@/lib/useLatestRef";
 
 type CommentSubmission = {
@@ -202,7 +202,10 @@ export function CommentComposer({
   return (
     <div
       className={`bg-muted/70 ${active ? "p-2" : "px-2 py-1"}`}
-      onFocus={() => setFocused(true)}
+      onFocus={(event) => {
+        setFocused(true);
+        revealExpandedComment(event.currentTarget);
+      }}
       onBlur={(event) => {
         if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setFocused(false);
       }}

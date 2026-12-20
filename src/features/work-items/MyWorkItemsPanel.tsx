@@ -91,22 +91,6 @@ export function MyWorkItemsPanel() {
           <Plus className="h-3.5 w-3.5" aria-hidden="true" />
           New item
         </button>
-        <InvestigateSplitButton
-          agent={investigateAgent}
-          onAgentChange={setInvestigateAgent}
-          pending={investigateAll.isPending}
-          collapseLabel
-          title="Investigate every unhandled work item assigned to you, three at a time"
-          onRun={() =>
-            confirm({
-              title: 'Investigate all assigned work items?',
-              message:
-                'The agent investigates every New or Active work item assigned to you that was changed in the last 30 days and has no result yet, three at a time. This uses the agent and its model for each one.',
-              confirmLabel: 'Start',
-              onConfirm: () => investigateAll.mutate(),
-            })
-          }
-        />
         <WorkItemTemplatesPanel
           onApplyTemplate={(fields) =>
             setCreateDraft({
@@ -119,6 +103,24 @@ export function MyWorkItemsPanel() {
             })
           }
         />
+        <span aria-hidden="true" className="h-4 w-px bg-border" />
+        <InvestigateSplitButton
+          agent={investigateAgent}
+          onAgentChange={setInvestigateAgent}
+          pending={investigateAll.isPending}
+          label="Investigate all"
+          collapseLabel
+          title="Investigate every unhandled work item assigned to you, three at a time"
+          onRun={() =>
+            confirm({
+              title: 'Investigate all assigned work items?',
+              message:
+                'The agent investigates every New or Active work item assigned to you that was changed in the last 30 days and has no result yet, three at a time. This uses the agent and its model for each one.',
+              confirmLabel: 'Start',
+              onConfirm: () => investigateAll.mutate(),
+            })
+          }
+        />
         </div>
       </HeaderToolbarPortal>
       {createdStatus ? (
@@ -128,13 +130,15 @@ export function MyWorkItemsPanel() {
       ) : null}
       {query.isError ? (
         <ErrorState message={commandErrorMessage(query.error)} onRetry={() => void query.refetch()} />
+      ) : followedQuery.isError ? (
+        <ErrorState message={commandErrorMessage(followedQuery.error)} onRetry={() => void followedQuery.refetch()} />
       ) : null}
 
       <FollowedWorkItemsProvider value={followedKeys}>
       <WorkItemsGrid
         activeExternalFilterCount={filter.trim() ? 1 : 0}
         dataUpdatedAt={query.dataUpdatedAt}
-        isFetching={query.isFetching && query.data !== undefined}
+        isFetching={(query.isFetching && query.data !== undefined) || followedQuery.isFetching}
         loading={query.isFetching && query.data === undefined}
         onClearExternalFilters={() => setFilter("")}
         results={results}

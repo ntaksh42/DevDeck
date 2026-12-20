@@ -1,0 +1,34 @@
+.diff-code .shiki-token {
+  color: var(--diff-light);
+}
+
+.dark .diff-code .shiki-token {
+  color: var(--diff-dark);
+}
+
+/* The words that changed inside a line: the tinted background carries the
+   meaning, so the text takes the plain foreground to stay readable on it. */
+.diff-code .diff-changed { color: hsl(var(--foreground)) !important; }
+
+.diff-code mark {
+  color: #241900;
+  background: #ffeb70;
+  border-radius: 2px;
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone;
+}
+.diff-code mark[aria-current] {
+  background: #ffad42;
+  outline: 1px solid #713600;
+  box-shadow: inset 0 0 0 1px #713600;
+}
+.diff-code mark > span {
+  color: inherit !important;
+  background: transparent;
+}
+
+/* The columns a comment is being written on. */
+.diff-code .diff-selected {
+  background-color: rgb(255 196 0 / 0.45);
+  box-shadow: inset 0 -2px 0 rgb(176 112 0);
+}

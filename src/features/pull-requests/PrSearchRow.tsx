@@ -3,6 +3,8 @@ import { type PullRequestSummary } from '@/lib/azdoCommands';
 import { formatDate, formatRelativeDate } from '@/lib/utils';
 import { openExternalUrl } from '@/lib/openExternal';
 import { focusPrimaryPreview } from '@/lib/utils';
+import { AgentNotesBadge } from '@/components/agent-notes/AgentNotesBadge';
+import { AgentResultMark } from '@/components/agent-notes/AgentResultMark';
 import { PR_STATUS_COLORS, type PrSearchColumnKey } from './PrSearchTypes';
 import { gridRowStateClass } from '@/lib/gridRowState';
 
@@ -31,9 +33,20 @@ export function renderPrSearchCell(key: PrSearchColumnKey, pr: PullRequestSummar
     }
     case "title":
       return (
-        <span className="truncate font-medium text-foreground" title={pr.title}>
-          {pr.title}
-        </span>
+        <div className="flex min-w-0 items-center gap-1.5">
+          <AgentResultMark target="pull-request" itemId={pr.pullRequestId} />
+          <span className="truncate font-medium text-foreground" title={pr.title}>
+            {pr.title}
+          </span>
+          <span className="ml-auto flex shrink-0 items-center gap-1">
+            {pr.isDraft ? (
+              <span className="inline-flex items-center rounded border border-input bg-muted px-1.5 py-0.5 text-2xs text-muted-foreground">
+                Draft
+              </span>
+            ) : null}
+            <AgentNotesBadge target="pull-request" itemId={pr.pullRequestId} />
+          </span>
+        </div>
       );
     case "repository":
       return (
@@ -47,12 +60,15 @@ export function renderPrSearchCell(key: PrSearchColumnKey, pr: PullRequestSummar
           {pr.createdBy ?? "Unknown"}
         </span>
       );
-    case "date":
+    case "date": {
+      const dateValue = pr.status !== "active" && pr.closedDate ? pr.closedDate : pr.creationDate;
+      const datePrefix = pr.status !== "active" && pr.closedDate ? "Closed " : "Created ";
       return (
-        <span className="text-xs text-muted-foreground" title={formatDate(pr.creationDate)}>
-          {formatRelativeDate(pr.creationDate)}
+        <span className="text-xs text-muted-foreground" title={`${datePrefix}${formatDate(dateValue)}`}>
+          {formatRelativeDate(dateValue)}
         </span>
       );
+    }
     case "branch":
       return (
         <span className="truncate text-xs text-muted-foreground" title={`${pr.sourceRefName} → ${pr.targetRefName}`}>

@@ -76,3 +76,19 @@ export function StagedStatusChip({
     </>
   );
 }
+
+export function PendingComparison({ entries }: { entries: StagedEntry[] }) {
+  if (!entries.length) return null;
+  return (
+    <div role="group" aria-label="Pending changes" className="my-1 grid grid-cols-[minmax(0,1fr)_minmax(0,1.5fr)_auto_minmax(0,1.5fr)] items-center gap-x-2 gap-y-1 text-xs [overflow-wrap:anywhere]">
+      {entries.map(({ key, label, from, to }) => (
+        <div className="contents" key={key}>
+          <span className="font-medium">{label}</span>
+          <span className="text-muted-foreground">{from || "—"}</span>
+          <span aria-hidden="true">→</span>
+          <span className="rounded bg-primary/10 px-1.5 py-0.5 font-semibold text-link">{to || "—"}</span>
+        </div>
+      ))}
+    </div>
+  );
+}

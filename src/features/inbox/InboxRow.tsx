@@ -89,6 +89,20 @@ export const InboxRow = forwardRef<
         >
           {verdict.label}
         </span>
+      ) : item.insight?.status === "pending" ? (
+        <span
+          className="shrink-0 rounded border border-border bg-muted px-1 text-2xs font-medium leading-4 text-muted-foreground"
+          title="Claude is analyzing this item"
+        >
+          Analyzing…
+        </span>
+      ) : item.insight?.status === "failed" ? (
+        <span
+          className="shrink-0 rounded border border-warning/40 bg-warning/10 px-1 text-2xs font-semibold leading-4 text-warning"
+          title={item.insight.error ?? "Claude analysis failed"}
+        >
+          Note failed
+        </span>
       ) : null}
       {item.hitCount > 1 ? (
         <span

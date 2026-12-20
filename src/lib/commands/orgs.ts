@@ -128,7 +128,6 @@ const organizationSchema = z.object({
   displayName: z.string().nullable(),
   baseUrl: z.string(),
   authProvider: z.string(),
-  credentialKey: z.string(),
   authenticatedUserId: z.string().nullable(),
   authenticatedUserDisplayName: z.string().nullable(),
   authenticatedUserUniqueName: z.string().nullish(),

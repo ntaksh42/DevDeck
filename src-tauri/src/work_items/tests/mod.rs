@@ -9,6 +9,7 @@ use super::*;
 mod authenticated_user;
 mod candidates;
 mod conversions;
+mod linked_prs;
 mod mutations;
 mod pull_request_links;
 mod query_folders;

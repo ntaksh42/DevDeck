@@ -137,7 +137,10 @@ export function workItemInboxLinks(item: InboxEntry, workItem: WorkItemPreview |
     mergeInboxLinks(
       relations,
       pullRequests,
-      extractInboxLinks(richTextSources(workItem.descriptionHtml), "description"),
+      extractInboxLinks(
+        [...richTextSources(workItem.descriptionHtml), ...richTextSources(workItem.reproStepsHtml ?? null)],
+        "description",
+      ),
       extractInboxLinks(commentSources.length > 0 ? commentSources : [item.snippet], "comment"),
       attachments,
     ),

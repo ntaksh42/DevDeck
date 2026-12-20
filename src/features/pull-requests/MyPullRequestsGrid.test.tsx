@@ -76,6 +76,40 @@ describe("MyPullRequestsGrid copy shortcuts", () => {
     expect(selectedTitle()).toContain("Older change");
   });
 
+  it("jumps between conflicting, CI-failed and ready PRs with N / Shift+N", async () => {
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: Infinity } } });
+    client.setQueryData(["activeOrganization"], { id: "contoso" });
+    const row = (id: number, title: string, extra: Partial<MyCreatedPullRequestSummary>) => ({
+      ...pr, pullRequestId: id, title, creationDate: `2026-06-${id}T00:00:00Z`, ...extra,
+    });
+    client.setQueryData(["myCreatedPullRequests", "contoso"], {
+      pullRequests: [
+        row(25, "Waiting one", {}),
+        row(24, "Conflicting one", { mergeStatus: "conflicts" }),
+        row(23, "Waiting two", { ciStatus: "succeeded" }),
+        row(22, "Failing one", { ciStatus: "failed" }),
+        row(21, "Ready one", { readyToMerge: true }),
+      ],
+      warnings: [],
+    });
+    render(
+      <QueryClientProvider client={client}>
+        <MyPullRequestsGrid />
+      </QueryClientProvider>,
+    );
+    const grid = await screen.findByRole("grid", { name: "My pull requests" });
+    const selected = () =>
+      within(grid).getAllByRole("row").find((r) => r.getAttribute("aria-selected") === "true")?.textContent ?? "";
+    // Groups put what needs the author first, so the list opens on it.
+    await waitFor(() => expect(selected()).toContain("Conflicting one"));
+    for (const title of ["Failing one", "Ready one", "Conflicting one"]) {
+      fireEvent.keyDown(grid, { key: "n" });
+      await waitFor(() => expect(selected()).toContain(title));
+    }
+    fireEvent.keyDown(grid, { key: "N", shiftKey: true });
+    await waitFor(() => expect(selected()).toContain("Ready one"));
+  });
+
   it("copies the selected PR as a Markdown link with L", async () => {
     const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
     client.setQueryData(["activeOrganization"], { id: "contoso" });

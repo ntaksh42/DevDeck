@@ -37,3 +37,27 @@ test("Ctrl+G returns from Agent conversations to the Inbox row", async ({ page }
   await page.keyboard.press("Control+g");
   await expect(row).toBeFocused();
 });
+
+test("Inbox ties the selected notification to its reply action", async ({ page }) => {
+  await page.goto("/");
+  await page.getByRole("complementary").first().getByRole("button", { name: /^Inbox/ }).click();
+  const list = page.getByRole("listbox", { name: "Inbox items" });
+  await list.getByRole("option").filter({ hasText: "!42 " }).click();
+  const notification = page.getByRole("region", { name: "Selected notification" });
+  await expect(notification).toContainText("未指定の場合も確認してください");
+  await expect(notification).toContainText("dashboard.ts:7");
+  const jump = notification.getByRole("button", { name: /dashboard.ts:7/ });
+  await jump.focus();
+  await page.keyboard.press("Enter");
+  await expect(page.locator("[data-inbox-context]")).toBeFocused();
+  await page.keyboard.press("Control+g");
+  await expect(list.getByRole("option", { selected: true })).toBeFocused();
+  await page.keyboard.press("j");
+  await expect(notification).toContainText("影響範囲");
+  await expect(notification).not.toContainText("dashboard.ts:7");
+  await page.keyboard.press("k");
+  const reply = notification.getByRole("button", { name: /Reply to thread/ });
+  await reply.focus();
+  await page.keyboard.press("Enter");
+  await expect(page.getByPlaceholder("Reply…", { exact: true })).toBeFocused();
+});

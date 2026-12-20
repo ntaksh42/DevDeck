@@ -39,7 +39,7 @@ export function ReviewResultFolderSettings() {
             value={folderPath}
             onChange={(event) => setFolderPath(event.target.value)}
             placeholder="C:\\reports\\azdo-reviews"
-            className="h-9 rounded-md border border-input bg-background px-3 text-sm outline-none focus:ring-2 focus:ring-ring"
+            className="h-9 rounded-md border border-input bg-field px-3 text-sm outline-none focus:ring-2 focus:ring-ring"
           />
         </label>
 

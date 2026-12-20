@@ -261,6 +261,10 @@ export function demoMyCreatedPullRequests(): MyCreatedPullRequestSummary[] {
       approvals: 1,
       reviewerCount: 2,
       readyToMerge: true,
+      mergeStatus: null,
+      ciStatus: "succeeded",
+      ciContext: "ci-build",
+      ciCheckCount: 4,
     },
     {
       organizationId: "contoso",
@@ -278,6 +282,10 @@ export function demoMyCreatedPullRequests(): MyCreatedPullRequestSummary[] {
       approvals: 0,
       reviewerCount: 1,
       readyToMerge: false,
+      mergeStatus: "conflicts",
+      ciStatus: "failed",
+      ciContext: "unit-tests",
+      ciCheckCount: 2,
     },
   ];
 }
@@ -442,8 +450,8 @@ export function demoReviewPullRequests(): ReviewPullRequestSummary[] {
 
 // Reflects votes cast through submit_pull_request_vote in the demo session.
 function withDemoVotes(prs: ReviewPullRequestSummary[]): ReviewPullRequestSummary[] {
-  if (demoPrVotes.size === 0) return prs;
-  return prs.map((pr) => {
+  return prs.map((summary) => {
+    const pr = { ...summary, sourceCommitId: `demo-commit-${summary.pullRequestId}` };
     const vote = demoPrVotes.get(pr.pullRequestId);
     if (vote == null) return pr;
     return { ...pr, myVote: vote, myVoteLabel: demoVoteLabel(vote) };
@@ -468,5 +476,6 @@ export function demoPrReviewDetail(prId: number): PullRequestReview {
     labels: demoPrLabels.get(prId) ?? initialPrLabels,
     reviewers: demoReviewersFor(prId, myVote, summary?.myIsRequired ?? true),
     threads: demoThreadsFor(prId),
+    participants: [{ id: "riley-reviewer", displayName: "Riley Reviewer", uniqueName: "riley@contoso.example" }],
   };
 }

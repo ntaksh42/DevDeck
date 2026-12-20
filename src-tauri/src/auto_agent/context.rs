@@ -20,7 +20,7 @@ pub(super) const TRUNCATED: &str = "[Context truncated: remaining metadata was o
 /// `review-guide.md` (`review_guide`, an absolute path), so they can be tuned without a build.
 pub(super) fn note_body(target: NoteTarget, result_folder: &str, review_guide: &str) -> String {
     let guide_line = format!(
-        "レビューの観点・変更の種類 (機能追加 / バグ修正) に応じた図・章立ては、レビューの基準ファイル (`{review_guide}`) を最初に読んで従う。確信が持てない指摘は `unverified` に分ける。"
+        "レビューの観点・変更の種類 (機能追加 / バグ修正) に応じた図・章立ては、レビューの基準ファイル (`{review_guide}`) を最初に読んで従う。結果 HTML はガイドの「PR の見せ方」を優先し、全体判定を省いて PR の変更と重要な指摘を別々に図示する。確信が持てない指摘は `unverified` に分ける。"
     );
     let (what, folder, approach): (_, _, Vec<&str>) = match target {
         NoteTarget::PullRequest => (

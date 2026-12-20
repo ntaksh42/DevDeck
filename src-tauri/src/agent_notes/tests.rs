@@ -258,6 +258,29 @@ fn the_guide_carries_the_result_html_format_except_for_free_standing_requests() 
 }
 
 #[test]
+fn result_guide_refreshes_pr_and_work_item_diagrams() {
+    let temp = tempfile::tempdir().unwrap();
+    let path = temp.path().join("AGENTS.md");
+    fs::write(&path, "# 申し送りの読み方\n旧書式").unwrap();
+    ensure_guide(temp.path(), NoteTarget::WorkItem, temp.path()).unwrap();
+    let guide = fs::read_to_string(path).unwrap();
+    let (_, pr) = guide.split_once("### PR の見せ方").unwrap();
+    let (pr, _) = pr.split_once("## Work Item の調査").unwrap();
+    assert!(pr.contains("この PR の変更 → 重要な指摘 → 根拠・未確認事項"));
+    assert!(pr.contains("修正前") && pr.contains("修正案・未実装"));
+    assert!(!pr.contains("{判定}"));
+    let (_, wi) = guide.split_once("## Work Item の調査").unwrap();
+    let mut remaining = wi;
+    for heading in ["**状態と判定**", "**要約**", "**図解**", "**次の一手**"] {
+        remaining = remaining.split_once(heading).unwrap().1;
+    }
+    assert!(wi.contains("「✓ 正常」と「× 不具合」"));
+    assert!(wi.contains("仮説・未検証"));
+    assert!(wi.contains("「現在」と「変更案」"));
+    assert!(!guide.contains("旧書式"));
+}
+
+#[test]
 fn ensure_guide_skips_missing_folder() {
     let temp = tempfile::tempdir().unwrap();
     let missing = temp.path().join("missing");

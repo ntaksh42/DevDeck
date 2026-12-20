@@ -29,9 +29,9 @@ function parseFilterLines(text: string): string[] {
 }
 
 const inputClass =
-  "h-7 min-w-0 rounded-md border border-input bg-background px-2 text-xs outline-none focus:ring-2 focus:ring-ring";
+  "h-7 min-w-0 rounded-md border border-input bg-field px-2 text-xs outline-none focus:ring-2 focus:ring-ring";
 const textareaClass =
-  "resize-y rounded-md border border-input bg-background px-2 py-1 font-mono text-xs outline-none focus:ring-2 focus:ring-ring disabled:cursor-not-allowed disabled:opacity-60";
+  "resize-y rounded-md border border-input bg-field px-2 py-1 font-mono text-xs outline-none focus:ring-2 focus:ring-ring disabled:cursor-not-allowed disabled:opacity-60";
 
 /**
  * Inline editor for a pipeline definition's non-secret variables and CI

@@ -29,11 +29,25 @@ export function demoRepositories(): RepositoryOption[] {
   ];
 }
 
+const createdBranches: string[] = [];
+
+/** Refuses a name that exists, like the server does. */
+export function demoCreateWorkItemBranch(input: { branchName: string; linkOnly?: boolean }) {
+  if (!input.linkOnly) {
+    if (demoRepoBranches().some((branch) => branch.name === input.branchName)) {
+      throw new Error(`could not create ${input.branchName}: the branch already exists`);
+    }
+    createdBranches.push(input.branchName);
+  }
+  return { branchName: input.branchName, linkError: null };
+}
+
 // Demo branches. `main` is the default and sorts first.
 export function demoRepoBranches() {
   return [
     { name: "main", isDefault: true },
     { name: "develop", isDefault: false },
     { name: "feature/dashboard", isDefault: false },
+    ...createdBranches.map((name) => ({ name, isDefault: false })),
   ];
 }

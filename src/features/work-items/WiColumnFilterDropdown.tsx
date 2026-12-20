@@ -99,6 +99,7 @@ export function WiColumnFilterDropdown({
   return (
     <div
       ref={dropdownRef}
+      data-view-switch-overlay="true"
       onKeyDown={handleKeyDown}
       className="fixed z-50 w-52 rounded-md border border-border bg-popover shadow-lg"
       style={{ top, left }}
@@ -110,7 +111,7 @@ export function WiColumnFilterDropdown({
           value={search}
           onChange={e => setSearch(e.target.value)}
           placeholder="Search…"
-          className="w-full rounded border border-input bg-background px-2 py-0.5 text-xs outline-none focus:ring-1 focus:ring-ring"
+          className="w-full rounded border border-input bg-field px-2 py-0.5 text-xs outline-none focus:ring-1 focus:ring-ring"
         />
       </div>
       <div className="flex items-center gap-1 border-b border-border p-1">

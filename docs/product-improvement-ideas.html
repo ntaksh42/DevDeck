@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>DevDeck Product Improvement Ideas</title>
+<link rel="stylesheet" href="assets/docs.css">
+<script src="assets/docs-nav.js" defer></script>
+<script src="assets/docs.js" defer></script>
+</head>
+<body>
+<main>
+<h1 id="devdeck-product-improvement-ideas">DevDeck Product Improvement Ideas</h1>
+<p>This backlog summarizes ideas from a quick review of adjacent tools such as Azure DevOps Boards, GitHub Issues and Projects, Jira, Linear, YouTrack, Trello, GitLab, and GitKraken.</p>
+
+<h2 id="implemented">Implemented</h2>
+<ul>
+  <li>Keyboard shortcut help with <kbd>?</kbd> / <kbd>F1</kbd>.</li>
+  <li>Command palette with <kbd>Ctrl+K</kbd>.</li>
+  <li>Grid-first keyboard navigation with <kbd>J</kbd> / <kbd>K</kbd>, arrows, <kbd>Enter</kbd>, and <kbd>Esc</kbd>.</li>
+  <li>Inline Work Item editing for state, assignee, and priority.</li>
+  <li>Work Item Views with saved WIQL, counts, result grid, preview, pinning, manual ordering, per-view sort, and per-view preview visibility.</li>
+  <li>Work Item Grid virtualization for large result sets.</li>
+  <li>Settings cache controls for data cache and layout cache.</li>
+  <li>Built-in Work Item Views for Assigned to me, Following, Mentioned, and My Activity.</li>
+  <li><code>state:Doing assignee:me</code> style My Work Items filtering and filter helper chips.</li>
+  <li>Recent Work Item local tracking for selected/opened items.</li>
+  <li>Long comment folding with quick expand.</li>
+  <li>Image lightbox previews for rich Work Item description and comment images.</li>
+  <li>Clear image load failure state for Azure DevOps attachment auth/permission issues.</li>
+  <li>Work Item type specific fields such as Severity, Points, and Remaining Work.</li>
+  <li>WIQL macro insertion helpers for <code>@Me</code>, <code>@Today</code>, <code>@CurrentIteration</code>, and <code>@Follows</code>.</li>
+  <li>Command palette ranking based on recently used commands.</li>
+  <li>Adjacent Work Item preview prefetch and visible cache age.</li>
+  <li>Work Item Grid column visibility customization, saved per grid/view.</li>
+  <li>WIQL editor completions and lightweight validation.</li>
+  <li>Bulk Work Item state, assignee, and priority updates with failure details.</li>
+  <li>Staged Work Item edits applied as one JSON Patch request, with 10-second undo.</li>
+  <li>Field presets for re-staging common Work Item changes.</li>
+  <li>Local done/archive triage for My Reviews and My Work Items.</li>
+  <li>Reviewer-action sections and merge-conflict badges in My Reviews.</li>
+  <li>Command palette cross-entity search across organizations with recent items.</li>
+  <li>GitHub-style two-key navigation (<kbd>G</kbd> then a view key).</li>
+  <li>Back and forward history with <code>Alt+Left</code> and <code>Alt+Right</code>.</li>
+</ul>
+
+<h2 id="planned-spec-exists">Planned / Spec Exists</h2>
+<ul>
+  <li>Reliability foundation work is specified in <a href="spec-reliability-foundation.html"><code>docs/spec-reliability-foundation.html</code></a>: incremental synchronization, retry UI, diagnostic export, and local usage statistics.</li>
+  <li>Cross-cutting efficiency work is specified in <a href="spec-cross-cutting-efficiency.html"><code>docs/spec-cross-cutting-efficiency.html</code></a>: notification improvements, synchronization visibility, expanded search, and cross-organization views.</li>
+</ul>
+
+<h2 id="blocked-by-azure-devops-api-coverage">Blocked By Azure DevOps API Coverage</h2>
+<p>These remain product ideas because they need additional Azure DevOps endpoints, data modeling, or event history support beyond the current command surface.</p>
+
+<h3 id="work-item-views">Work Item Views</h3>
+<ul>
+  <li>View folders and shared/team view grouping.</li>
+  <li>Recently commented Work Items.</li>
+  <li>Unread comment and unread mention indicators.</li>
+  <li>Follow and unfollow actions from the preview header.</li>
+</ul>
+
+<h3 id="preview-and-comments">Preview And Comments</h3>
+<ul>
+  <li>Comment editing.</li>
+  <li>Timeline events for state changes, assignee changes, and comments.</li>
+  <li>Relation sections for parent, children, related work, linked PRs, branches, and commits.</li>
+  <li>Shared Azure DevOps query folder import.</li>
+</ul>
+
+<h2 id="candidate-pull-request-review">Candidate: Pull Request Review</h2>
+<ul>
+  <li>Add review inbox states for waiting on me, waiting on author, updated since last view, and CI failed.</li>
+  <li>Show unresolved thread count, policy status, build status, and reviewer vote in the grid.</li>
+  <li>Add preview summary for changed files and risk markers.</li>
+  <li>Add keyboard actions for approve, reject, and wait for author.</li>
+  <li>Highlight files or commits changed since the last time the PR was viewed.</li>
+</ul>
+
+<h2 id="candidate-navigation-and-keyboard">Candidate: Navigation And Keyboard</h2>
+<ul>
+  <li>Show only context-relevant shortcuts in a compact status bar.</li>
+  <li>Teach shortcuts opportunistically after mouse actions.</li>
+</ul>
+
+<h2 id="candidate-scale-and-reliability">Candidate: Scale And Reliability</h2>
+<ul>
+  <li>Add paged or incremental query result fetching for very large WIQL results.</li>
+  <li>Keep the last successful list visible during API failures.</li>
+  <li>Add background bulk operation progress for long-running multi-project updates.</li>
+  <li>Centralize retry and backoff display for throttling and transient Azure DevOps errors.</li>
+</ul>
+
+<h2 id="candidate-azure-devops-integration">Candidate: Azure DevOps Integration</h2>
+<ul>
+  <li>Move "Open in Azure DevOps" into a compact icon or context menu where possible.</li>
+</ul>
+</main>
+</body>
+</html>

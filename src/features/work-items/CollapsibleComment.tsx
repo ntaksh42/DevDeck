@@ -29,6 +29,19 @@ const COMMENT_REACTIONS: { type: string; emoji: string; label: string }[] = [
 
 type CommentReaction = { reactionType: string; count: number; isMine: boolean };
 
+const authorColors = [
+  "bg-info/10 text-info",
+  "bg-success/10 text-success",
+  "bg-violet-100 text-violet-700 dark:bg-violet-950 dark:text-violet-300",
+  "bg-rose-100 text-rose-700 dark:bg-rose-950 dark:text-rose-300",
+];
+
+function authorColor(name: string | null | undefined) {
+  let hash = 0;
+  for (const char of name ?? "") hash = (hash * 31 + char.charCodeAt(0)) >>> 0;
+  return authorColors[(hash >>> 4) % authorColors.length];
+}
+
 export function CollapsibleComment({
   baseUrl,
   commentHtml,
@@ -217,19 +230,17 @@ export function CollapsibleComment({
   }, [editing]);
 
   return (
-    // No card frame: comments are separated by the list's divider lines so the
-    // text, not chrome, carries each entry.
-    <article className="group min-w-0 py-1">
+    <article className="group min-w-0 rounded-md border border-border bg-card px-2 py-1">
       <div className="flex min-w-0 items-center gap-1.5">
-        <span className="inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-info/10 text-2xs font-semibold text-info">
+        <span aria-hidden="true" className={`inline-flex h-5 w-5 shrink-0 items-center justify-center whitespace-nowrap rounded-full text-2xs font-semibold ${authorColor(createdBy)}`}>
           {commentAuthorInitials(createdBy)}
         </span>
-        <span className="min-w-0 truncate font-bold">
+        <span className="min-w-0 truncate text-xs font-medium">
           {createdBy ?? "Unknown"}
         </span>
         {createdDate ? (
           <span
-            className="shrink-0 text-2xs font-medium text-muted-foreground"
+            className="shrink-0 text-2xs text-muted-foreground"
             title={formatDate(createdDate)}
           >
             {formatRelativeDate(createdDate)}
@@ -316,7 +327,7 @@ export function CollapsibleComment({
           </button>
         </div>
       </div>
-      <div className="pl-[18px]">
+      <div className="pl-[26px]">
         {editMode ? (
           <CommentField
             textareaRef={editTextareaRef}
@@ -377,7 +388,7 @@ export function CollapsibleComment({
             <div className={expanded || !collapsible ? "" : "max-h-32 overflow-hidden"}>
               <RichHtmlFrame
                 baseUrl={baseUrl}
-                density="compact"
+                density="comment"
                 framed={false}
                 html={commentHtml}
                 lazy

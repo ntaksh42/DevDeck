@@ -6,6 +6,7 @@ import { DraftsCheckbox } from './DraftsCheckbox';
 import type { ReviewGroupBy } from './myReviewsTypes';
 
 type ReviewFilterBarProps = {
+  authored?: boolean;
   textFilter: string;
   onTextFilterChange: (value: string) => void;
   filterInputRef: RefObject<HTMLInputElement | null>;
@@ -26,6 +27,7 @@ type ReviewFilterBarProps = {
 
 /** The Reviews filter, folded into the grid's dock tab strip. */
 export function ReviewFilterBar({
+  authored,
   textFilter,
   onTextFilterChange,
   filterInputRef,
@@ -47,7 +49,7 @@ export function ReviewFilterBar({
     <div className="flex h-full min-w-0 items-center">
       {stateView ? <ListStateChip {...stateView} /> : null}
       <DockFilterBar
-        label="Filter reviews"
+        label={authored ? "Filter pull requests" : "Filter reviews"}
         open={open}
         onOpen={onOpen}
         onClose={onClose}
@@ -61,7 +63,8 @@ export function ReviewFilterBar({
             value={textFilter}
             onChange={onTextFilterChange}
             onClear={() => onTextFilterChange('')}
-            placeholder="Filter by repo, title, author…"
+            ariaLabel={authored ? "Filter pull requests" : undefined}
+            placeholder={authored ? "Filter by repo, title, target…" : "Filter by repo, title, author…"}
             suggestionPool={filterSuggestionPool}
             inputRef={filterInputRef}
           />
@@ -76,10 +79,10 @@ export function ReviewFilterBar({
       <label title="Group rows by (B)" className="flex shrink-0 items-center gap-1 pr-1 text-2xs text-muted-foreground">
         Group
         <select
-          aria-label="Group reviews by"
+          aria-label={authored ? "Group pull requests by" : "Group reviews by"}
           value={groupBy}
           onChange={(e) => onGroupByChange(e.target.value as ReviewGroupBy)}
-          className="h-5 rounded border border-input bg-background px-1 text-2xs text-foreground"
+          className="h-5 rounded border border-input bg-field px-1 text-2xs text-foreground"
         >
           <option value="status">Status</option>
           <option value="repository">Repository</option>

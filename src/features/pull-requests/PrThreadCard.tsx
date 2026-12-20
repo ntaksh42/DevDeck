@@ -1,13 +1,17 @@
-import { useEffect, useRef, useState } from "react";
+import { Fragment, useEffect, useState, type ReactNode } from "react";
 import type { MentionSearch } from "./prMentionSearch";
-import { Check, ChevronDown, ChevronRight } from "lucide-react";
-import { type PrThread } from "@/lib/azdoCommands";
+import { Check, ChevronDown, ChevronRight, ExternalLink, FileCode, ThumbsUp } from "lucide-react";
+import { openExternalUrl } from "@/lib/openExternal";
+import { ThreadStatusDropdown } from "./PrThreadStatusDropdown";
+import { type PrThread, type PrThreadStatus } from "@/lib/azdoCommands";
 import { focusPrimaryPreview, formatDate, formatRelativeDate } from "@/lib/utils";
 import { ConfirmDialog, useConfirm } from "@/components/ConfirmDialog";
 import { MarkdownView } from "@/lib/markdown";
 import { useMentionIdentityNames } from "@/lib/useMentionIdentityNames";
 import type { CommentImageTarget } from "@/lib/commands/commentImages";
+import { PrCodeSnippet } from "./PrCodeSnippet";
 import { CommentComposer } from "./CommentComposer";
+import { splitSuggestions } from "./suggestions";
 import { markdownMentionsToEditable } from "@/features/work-items/mentionEditDraft";
 
 function editDraftProps(
@@ -51,179 +55,17 @@ export function CommentAvatar({ name }: { name: string | null | undefined }) {
   );
 }
 
-/**
- * Active/Resolved status dropdown (Azure DevOps "Active ▾" style). Only two
- * options exist because `setPullRequestThreadStatus` only accepts
- * "active" | "closed" — do not add more statuses here without backend support.
- * Keyboard: opens focused on the first option, arrows move, Enter/Space
- * activate the focused option (native button behavior), Escape closes and
- * returns focus to the trigger.
- */
-function ThreadStatusDropdown({
-  resolved,
-  busy,
-  onSetResolved,
-}: {
-  resolved: boolean;
-  busy: boolean;
-  onSetResolved: () => void;
-}) {
-  const [open, setOpen] = useState(false);
-  const triggerRef = useRef<HTMLButtonElement>(null);
-
-  function close() {
-    setOpen(false);
-    triggerRef.current?.focus();
+/** Azure DevOps opens the PR with this thread scrolled into view and highlighted. */
+export function threadWebUrl(baseUrl: string | null | undefined, threadId: number): string | null {
+  if (!baseUrl || !/\/pullrequest\/\d+/.test(baseUrl)) return null;
+  try {
+    const url = new URL(baseUrl);
+    url.searchParams.set("_a", "overview");
+    url.searchParams.set("discussionId", String(threadId));
+    return url.toString();
+  } catch {
+    return null;
   }
-
-  return (
-    <div className="relative shrink-0">
-      <button
-        ref={triggerRef}
-        type="button"
-        aria-haspopup="listbox"
-        aria-expanded={open}
-        disabled={busy}
-        onClick={() => setOpen((value) => !value)}
-        className={`inline-flex shrink-0 items-center gap-0.5 rounded border px-1.5 py-px text-2xs font-medium disabled:opacity-50 ${
-          resolved
-            ? "border-border bg-muted text-muted-foreground"
-            : "border-info/30 bg-info/10 text-info"
-        }`}
-      >
-        {resolved ? "Resolved" : "Active"}
-        <ChevronDown className="h-2.5 w-2.5" aria-hidden="true" />
-      </button>
-      {open ? (
-        <ThreadStatusPopup
-          resolved={resolved}
-          triggerRef={triggerRef}
-          onClose={close}
-          onSelect={(next) => {
-            close();
-            if (next !== resolved) onSetResolved();
-          }}
-        />
-      ) : null}
-    </div>
-  );
-}
-
-function ThreadStatusPopup({
-  resolved,
-  triggerRef,
-  onClose,
-  onSelect,
-}: {
-  resolved: boolean;
-  triggerRef: React.RefObject<HTMLButtonElement | null>;
-  onClose: () => void;
-  onSelect: (resolved: boolean) => void;
-}) {
-  const menuRef = useRef<HTMLDivElement>(null);
-
-  // Focus the first option on open so the whole flow is keyboard-driven.
-  useEffect(() => {
-    menuRef.current?.querySelector<HTMLElement>('[data-status-item="true"]')?.focus();
-  }, []);
-
-  useEffect(() => {
-    function onMouseDown(e: MouseEvent) {
-      const target = e.target as Node;
-      if (menuRef.current?.contains(target)) return;
-      if (triggerRef.current?.contains(target)) return;
-      onClose();
-    }
-    document.addEventListener("mousedown", onMouseDown);
-    return () => document.removeEventListener("mousedown", onMouseDown);
-  }, [onClose, triggerRef]);
-
-  // Capture-phase guard so no keystroke reaches whatever grid sits behind the
-  // popup, matching PrOverflowMenu/SnoozeMenu.
-  useEffect(() => {
-    function onKeyDown(e: KeyboardEvent) {
-      if (e.key === "Escape") {
-        e.preventDefault();
-        e.stopPropagation();
-        onClose();
-        return;
-      }
-      if (menuRef.current?.contains(e.target as Node)) return;
-      if (e.key === "ArrowDown") {
-        e.preventDefault();
-        e.stopPropagation();
-        moveFocus(1);
-      } else if (e.key === "ArrowUp") {
-        e.preventDefault();
-        e.stopPropagation();
-        moveFocus(-1);
-      }
-    }
-    document.addEventListener("keydown", onKeyDown, true);
-    return () => document.removeEventListener("keydown", onKeyDown, true);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [onClose]);
-
-  function moveFocus(delta: number) {
-    const items = Array.from(
-      menuRef.current?.querySelectorAll<HTMLElement>('[data-status-item="true"]') ?? [],
-    );
-    if (items.length === 0) return;
-    const active = document.activeElement as HTMLElement | null;
-    const current = active ? items.indexOf(active) : -1;
-    const next = (current + delta + items.length) % items.length;
-    items[next]?.focus();
-  }
-
-  function handleMenuKeyDown(e: React.KeyboardEvent) {
-    if (e.key === "ArrowDown") {
-      e.preventDefault();
-      e.stopPropagation();
-      moveFocus(1);
-    } else if (e.key === "ArrowUp") {
-      e.preventDefault();
-      e.stopPropagation();
-      moveFocus(-1);
-    } else if (e.key === "Enter" || e.key === " ") {
-      // Let the focused option's own click fire; just keep it off the grid.
-      e.stopPropagation();
-    }
-  }
-
-  const rect = triggerRef.current?.getBoundingClientRect() ?? null;
-  const top = rect ? Math.min(rect.bottom + 2, window.innerHeight - 90) : 40;
-  const left = rect ? Math.min(rect.left, window.innerWidth - 130) : 8;
-
-  return (
-    <div
-      ref={menuRef}
-      role="listbox"
-      aria-label="Thread status"
-      onKeyDown={handleMenuKeyDown}
-      className="fixed z-50 w-28 rounded-md border border-border bg-popover p-1 shadow-lg"
-      style={{ top, left }}
-    >
-      {([false, true] as const).map((isResolved) => {
-        const selected = isResolved === resolved;
-        return (
-          <button
-            key={String(isResolved)}
-            type="button"
-            role="option"
-            aria-selected={selected}
-            data-status-item="true"
-            onClick={() => onSelect(isResolved)}
-            className={`flex w-full items-center justify-between gap-2 rounded px-2 py-1 text-left text-xs hover:bg-secondary focus:outline-none focus:ring-1 focus:ring-ring focus:bg-secondary ${
-              selected ? "font-medium" : ""
-            }`}
-          >
-            {isResolved ? "Resolved" : "Active"}
-            {selected ? <Check className="h-3 w-3" aria-hidden="true" /> : null}
-          </button>
-        );
-      })}
-    </div>
-  );
 }
 
 /**
@@ -238,6 +80,8 @@ export function PrThreadCard({
   showReply = true,
   onReply,
   onToggleStatus,
+  onSetStatus,
+  onToggleLike,
   onEditComment,
   onDeleteComment,
   mentionSearch,
@@ -245,13 +89,23 @@ export function PrThreadCard({
   imageTarget,
   baseUrl,
   organizationId,
+  codeContext,
+  reviewNavigation = false,
+  replyRequest,
+  folded = false,
+  onReturnFocus = focusPrimaryPreview,
+  draftKey,
+  renderSuggestion,
 }: {
   thread: PrThread;
   busy: boolean;
   showFilePath?: boolean;
   showReply?: boolean;
+  reviewNavigation?: boolean;
   onReply: (content: string) => Promise<void>;
   onToggleStatus: () => void;
+  onSetStatus?: (status: PrThreadStatus) => void;
+  onToggleLike?: (commentId: number, liked: boolean) => void;
   onEditComment?: (commentId: number, content: string) => Promise<void>;
   onDeleteComment?: (commentId: number) => Promise<void>;
   mentionSearch?: MentionSearch;
@@ -259,6 +113,22 @@ export function PrThreadCard({
   resolveImageSource?: (url: string) => Promise<string | null>;
   baseUrl?: string | null;
   organizationId?: string;
+  /** Where focus goes when a reply or edit box closes. */
+  onReturnFocus?: () => void;
+  codeContext?: {
+    organizationId: string;
+    projectId: string;
+    repositoryId: string;
+    pullRequestId: number;
+  };
+  /** Incrementing signal that expands this thread and focuses its reply box. */
+  replyRequest?: number;
+  /** Show the thread on one line; each card can still be opened. */
+  folded?: boolean;
+  /** Keeps an unsent reply under this name (see CommentComposer). */
+  draftKey?: string;
+  /** Draws a ```suggestion block; without it the block shows as code. */
+  renderSuggestion?: (code: string | null) => ReactNode;
 }) {
   const mentionDisplayNames = useMentionIdentityNames(
     organizationId,
@@ -266,16 +136,39 @@ export function PrThreadCard({
   );
   const [replying, setReplying] = useState(false);
   const [editingId, setEditingId] = useState<number | null>(null);
-  // Resolved threads start folded to one line so open discussions stand out.
-  const [collapsed, setCollapsed] = useState(thread.isResolved);
+  const [collapsed, setCollapsed] = useState(thread.isResolved || folded);
+  // A card being written in stays open, or folding would drop the text.
+  const writing = replying || editingId != null;
+  useEffect(() => {
+    setCollapsed(thread.isResolved || (folded && !writing));
+  }, [thread.isResolved]);
+  useEffect(() => {
+    setCollapsed(!writing && (thread.isResolved || folded));
+  }, [folded, folded && writing]);
+  useEffect(() => {
+    if (replyRequest) {
+      setCollapsed(false);
+      setReplying(true);
+    }
+  }, [replyRequest]);
   const { confirm, dialogProps } = useConfirm();
   const resolved = thread.isResolved;
   const visibleComments = thread.comments.filter((comment) => !comment.isSystem);
   const firstComment = visibleComments[0];
   const filePath = showFilePath && thread.filePath ? thread.filePath : null;
-  // Without a file path the first comment's author line doubles as the
-  // thread's header row, instead of a row holding only the controls.
+  const threadLine = thread.rightLine ?? thread.leftLine;
+  const threadLineEnd = thread.rightLine != null ? thread.rightLineEnd : thread.leftLineEnd;
+  const lineRangeText =
+    threadLine != null
+      ? threadLineEnd != null && threadLineEnd > threadLine
+        ? `L${threadLine}–${threadLineEnd}`
+        : `L${threadLine}`
+      : null;
+  const onNewSide = thread.rightLine != null;
+  const replyTarget = thread.filePath ? `${thread.filePath.split("/").pop()}${threadLine != null ? ":" + threadLine : ""}`
+    : firstComment?.author ?? `Thread #${thread.id}`;
   const firstAuthorInHeader = !filePath && !collapsed;
+  const threadUrl = threadWebUrl(baseUrl, thread.id);
 
   function commentHeader(comment: PrThread["comments"][number], inThreadHeader = false) {
     return (
@@ -289,6 +182,24 @@ export function PrThreadCard({
           >
             {formatRelativeDate(comment.publishedDate)}
           </span>
+        ) : null}
+        {onToggleLike ? (
+          <button
+            type="button"
+            disabled={busy}
+            aria-pressed={comment.isLikedByMe}
+            aria-label={comment.isLikedByMe ? "Unlike comment" : "Like comment"}
+            title={comment.isLikedByMe ? "Unlike" : "Like"}
+            onClick={() => onToggleLike(comment.id, !comment.isLikedByMe)}
+            className={`inline-flex shrink-0 items-center gap-0.5 rounded px-1 py-px text-2xs transition-colors disabled:opacity-50 ${
+              comment.isLikedByMe
+                ? "bg-primary/15 font-medium text-link"
+                : "text-muted-foreground hover:bg-secondary hover:text-foreground"
+            }`}
+          >
+            <ThumbsUp className="h-2.5 w-2.5" aria-hidden="true" />
+            {comment.likesCount > 0 ? <span className="tabular-nums">{comment.likesCount}</span> : null}
+          </button>
         ) : null}
         {comment.isMine && editingId !== comment.id && (onEditComment || onDeleteComment) ? (
           <span
@@ -329,21 +240,32 @@ export function PrThreadCard({
 
   return (
     <div
+      data-unresolved-thread={reviewNavigation && !resolved && showReply || undefined}
       className={`rounded-md border px-2 py-1.5 ${
         resolved
           ? "border-border bg-muted/60"
-          : "border-border border-l-[3px] border-l-warning bg-card"
+          : showFilePath
+            ? "border-border border-l-[3px] border-l-warning bg-card"
+            : "border-border border-l-[3px] border-l-primary/70 bg-card"
       }`}
     >
       <div className="group/comment flex min-w-0 items-center gap-1.5 text-xs">
         {filePath ? (
           <span
-            className="min-w-0 shrink truncate font-mono text-2xs text-muted-foreground"
-            title={`${filePath}${thread.rightLine ? `:${thread.rightLine}` : ""}`}
+            className="flex min-w-0 shrink items-center gap-1 font-mono text-2xs"
+            title={`${filePath}${threadLine ? `:${threadLine}` : ""}`}
           >
-            {/* Folded to one line, the file name leaves room for the comment. */}
-            {collapsed ? filePath.split("/").pop() : filePath}
-            {thread.rightLine ? `:${thread.rightLine}` : ""}
+            <FileCode className="h-3 w-3 shrink-0 text-muted-foreground" aria-hidden="true" />
+            {/* Folded to one line, only the file name leaves room for the comment. */}
+            {collapsed ? null : (
+              <span className="min-w-0 truncate text-muted-foreground">{filePath.slice(0, filePath.lastIndexOf("/") + 1)}</span>
+            )}
+            <span className="shrink-0 font-semibold text-foreground">{filePath.split("/").pop()}</span>
+            {lineRangeText ? (
+              <span className="shrink-0 rounded bg-warning/15 px-1 font-semibold text-warning">
+                {lineRangeText}{onNewSide ? "" : " (removed)"}
+              </span>
+            ) : null}
           </span>
         ) : null}
         {collapsed ? (
@@ -368,9 +290,21 @@ export function PrThreadCard({
           commentHeader(firstComment, true)
         ) : null}
         <div className="ml-auto flex shrink-0 items-center gap-1">
+          {threadUrl ? (
+            <button
+              type="button"
+              onClick={() => void openExternalUrl(threadUrl).catch(() => undefined)}
+              aria-label="Open thread in Azure DevOps"
+              title="Open thread in Azure DevOps"
+              className="shrink-0 rounded p-0.5 text-muted-foreground hover:bg-secondary hover:text-foreground focus:outline-none focus:ring-1 focus:ring-ring"
+            >
+              <ExternalLink className="h-3 w-3" aria-hidden="true" />
+            </button>
+          ) : null}
           <button
             type="button"
             onClick={() => setCollapsed((value) => !value)}
+            data-thread-toggle="true"
             aria-expanded={!collapsed}
             aria-label={collapsed ? "Expand thread" : "Collapse thread"}
             className="shrink-0 rounded p-0.5 text-muted-foreground hover:bg-secondary hover:text-foreground focus:outline-none focus:ring-1 focus:ring-ring"
@@ -383,11 +317,22 @@ export function PrThreadCard({
           </button>
           {/* Threads without a status are still user discussions; default them to
               active so the dropdown stays available (issue #434). */}
-          <ThreadStatusDropdown resolved={resolved} busy={busy} onSetResolved={onToggleStatus} />
+          <ThreadStatusDropdown
+            status={thread.status}
+            resolved={resolved}
+            busy={busy}
+            onSetResolved={onToggleStatus}
+            onSelectStatus={onSetStatus}
+          />
         </div>
       </div>
       {collapsed ? null : (
         <>
+          {codeContext && filePath && threadLine != null ? (
+            <div className="mt-1">
+              <PrCodeSnippet {...codeContext} filePath={filePath} line={threadLine} onNewSide={onNewSide} showHeader={false} compact />
+            </div>
+          ) : null}
           <div className={`space-y-1.5 ${firstAuthorInHeader ? "" : "mt-1"}`}>
             {visibleComments.map((comment, index) => (
               <div key={comment.id} className="group/comment text-xs">
@@ -409,23 +354,27 @@ export function PrThreadCard({
                       onSubmit={(content) => onEditComment(comment.id, content)}
                       onCancel={() => {
                         setEditingId(null);
-                        focusPrimaryPreview();
+                        onReturnFocus();
                       }}
                       onSubmitted={() => {
                         setEditingId(null);
-                        focusPrimaryPreview();
+                        onReturnFocus();
                       }}
                     />
                   </div>
                 ) : (
                   <div className="pl-[26px]">
-                    <MarkdownView
-                      text={comment.content ?? ""}
-                      className="text-foreground"
+                    {splitSuggestions(comment.content ?? "", !!renderSuggestion).map((part, at) => part.kind === "suggestion" ? <Fragment key={at}>{renderSuggestion?.(part.text)}</Fragment> : <MarkdownView
+                      key={at}
+                      text={part.text}
+                      className={`text-sm ${showFilePath
+                        ? "rounded bg-blue-50 px-2 py-px text-blue-950 dark:bg-blue-950/60 dark:text-blue-100"
+                        : "py-px text-foreground"
+                      } [&_blockquote]:rounded-r [&_blockquote]:border-primary/50 [&_blockquote]:bg-primary/[0.07] [&_blockquote]:py-1 [&_blockquote]:pr-2`}
                       resolveImageSource={resolveImageSource}
                       baseUrl={baseUrl}
                       mentionDisplayNames={mentionDisplayNames}
-                    />
+                    />)}
                   </div>
                 )}
               </div>
@@ -434,6 +383,8 @@ export function PrThreadCard({
           <div className="mt-1" data-thread-reply-area="true">
             {replying ? (
               <CommentComposer
+                destination={{ scope: "Reply to thread", detail: replyTarget }}
+                draftKey={draftKey}
                 placeholder="Reply…"
                 submitLabel="Reply"
                 autoFocus
@@ -441,33 +392,41 @@ export function PrThreadCard({
                 mentionSearch={mentionSearch}
                 imageTarget={imageTarget}
                 onSubmit={onReply}
+                escapeToGrid={reviewNavigation}
                 onCancel={() => {
                   setReplying(false);
-                  focusPrimaryPreview();
+                  onReturnFocus();
                 }}
                 onSubmitted={() => {
                   setReplying(false);
-                  focusPrimaryPreview();
+                  onReturnFocus();
                 }}
               />
             ) : (
-              <div className="flex items-center gap-3 pl-[26px]">
+              <div className="flex items-center gap-1.5">
                 {showReply ? (
                   <button
                     type="button"
                     data-thread-reply="true"
                     onClick={() => setReplying(true)}
-                    className="rounded text-xs font-medium text-primary hover:underline focus:outline-none focus:ring-2 focus:ring-ring"
+                    aria-label="Reply"
+                    className={`flex h-7 min-w-0 flex-1 items-center rounded border px-2 text-left text-xs text-muted-foreground hover:border-ring focus:outline-none focus:ring-2 focus:ring-ring ${showFilePath ? "border-input bg-field" : "border-border bg-muted/50 hover:bg-field"}`}
                   >
-                    Reply
+                    <span className="truncate">Reply to thread…</span><kbd aria-hidden="true" className="ml-auto pl-2 font-mono text-2xs">{showFilePath ? (resolved ? "" : "Shift+M") : "R"}</kbd>
                   </button>
                 ) : null}
                 <button
                   type="button"
                   disabled={busy}
                   onClick={onToggleStatus}
-                  className="rounded text-xs text-muted-foreground hover:text-foreground hover:underline focus:outline-none focus:ring-2 focus:ring-ring disabled:opacity-50"
+                  title={showFilePath ? undefined : `${resolved ? "Reactivate" : "Resolve"} thread (Shift+R)`}
+                  className={`inline-flex h-7 shrink-0 items-center gap-1 rounded border px-2 text-xs font-medium focus:outline-none focus:ring-2 focus:ring-ring disabled:opacity-50 ${resolved
+                    ? "border-border bg-field text-muted-foreground hover:text-foreground"
+                    : showFilePath
+                      ? "border-success/40 bg-success/10 text-success hover:bg-success/20"
+                      : "border-border text-foreground hover:border-success/40 hover:bg-success/10 hover:text-success"}`}
                 >
+                  {resolved ? null : <Check className="h-3 w-3" aria-hidden="true" />}
                   {resolved ? "Reactivate" : "Resolve"}
                 </button>
               </div>

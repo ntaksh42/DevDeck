@@ -282,7 +282,7 @@ export function ResultFrame({
         srcDoc={html}
         tabIndex={-1}
         onLoad={handleLoad}
-        className="min-h-0 w-full flex-1 bg-white outline-none"
+        className="min-h-0 w-full flex-1 bg-white dark:invert-[0.9] dark:hue-rotate-180 outline-none"
       />
       <div className="pointer-events-none absolute inset-y-0 left-0 w-6 overflow-hidden">
         {markers.map((m) =>

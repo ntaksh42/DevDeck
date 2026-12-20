@@ -149,7 +149,7 @@ export function MultiSelectFilter({
         aria-label={ariaLabel}
         onClick={() => (open ? close(false) : setOpen(true))}
         onKeyDown={onTriggerKeyDown}
-        className={`flex w-full items-center justify-between gap-2 rounded-md border bg-background px-3 text-sm outline-none focus:ring-2 focus:ring-ring disabled:opacity-60 ${
+        className={`flex w-full items-center justify-between gap-2 rounded-md border bg-field px-3 text-sm outline-none focus:ring-2 focus:ring-ring disabled:opacity-60 ${
           selected.length > 0 ? "border-primary text-foreground" : "border-input"
         } ${className || "h-7"}`}
       >
@@ -187,7 +187,7 @@ export function MultiSelectFilter({
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
                 placeholder="Search…"
-                className="w-full rounded border border-input bg-background px-2 py-0.5 text-xs outline-none focus:ring-1 focus:ring-ring"
+                className="w-full rounded border border-input bg-field px-2 py-0.5 text-xs outline-none focus:ring-1 focus:ring-ring"
               />
             </div>
           ) : null}

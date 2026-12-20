@@ -238,6 +238,46 @@ impl Provider for AzdoProvider {
         self.pr_review.list_commits(input).await
     }
 
+    async fn list_pull_request_changes_since(
+        &self,
+        input: crate::pr_review::ListPullRequestChangesSinceInput,
+    ) -> Result<PullRequestChanges> {
+        self.pr_review
+            .list_changes_since(input.pr, Some(&input.previous_commit_id))
+            .await
+    }
+    async fn list_pull_request_iterations(
+        &self,
+        input: PrLocator,
+    ) -> Result<Vec<crate::pr_review::PrIteration>> {
+        self.pr_review.list_iterations(input).await
+    }
+    async fn list_pull_request_changes_for_range(
+        &self,
+        input: crate::pr_review::ListPullRequestChangesForRangeInput,
+    ) -> Result<PullRequestChanges> {
+        self.pr_review.list_changes_for_range(input).await
+    }
+    async fn get_pull_request_file_images(
+        &self,
+        input: GetPullRequestFileDiffInput,
+    ) -> Result<crate::pr_review::PrFileImages> {
+        self.pr_review.get_file_images(input).await
+    }
+    async fn toggle_pull_request_comment_like(
+        &self,
+        input: crate::pr_review::TogglePullRequestCommentLikeInput,
+    ) -> Result<PrThread> {
+        self.pr_review.toggle_comment_like(input).await
+    }
+
+    async fn list_pull_request_policies(
+        &self,
+        input: PrLocator,
+    ) -> Result<Vec<crate::pr_review::PrPolicy>> {
+        self.pr_review.list_policies(input).await
+    }
+
     async fn list_pull_request_work_items(&self, input: PrLocator) -> Result<Vec<i64>> {
         self.pr_review.list_work_item_ids(input).await
     }

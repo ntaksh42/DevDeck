@@ -62,7 +62,12 @@ export function ToastHost() {
 function ToastList({ toasts }: { toasts: Toast[] }) {
   const retryEnabled = useExperimentalFlag("retryToasts");
   const visible = useMemo(
-    () => (retryEnabled ? toasts : toasts.filter((toast) => !toast.onRetry)),
+    () =>
+      retryEnabled
+        ? toasts
+        : toasts.map((toast) =>
+            toast.onRetry ? { ...toast, onRetry: undefined } : toast,
+          ),
     [retryEnabled, toasts],
   );
 

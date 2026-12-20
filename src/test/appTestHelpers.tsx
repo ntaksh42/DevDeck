@@ -8,7 +8,6 @@ export const organization = {
   displayName: "Contoso",
   baseUrl: "https://dev.azure.com/contoso",
   authProvider: "pat",
-  credentialKey: "azdodeck:org:contoso:pat",
   authenticatedUserId: "user-1",
   authenticatedUserDisplayName: "Test User",
   createdAt: "2026-05-24T00:00:00Z",

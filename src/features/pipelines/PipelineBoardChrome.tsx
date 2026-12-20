@@ -34,7 +34,7 @@ export function PipelineBoardToolbar({
         aria-label="Sort pipelines"
         aria-description="Drag a pipeline or press Alt+Up / Down on it to reorder; the sort switches to Manual"
         title="Drag a pipeline or press Alt + Up / Down on it to reorder (switches to Manual)"
-        className="h-5 rounded border border-input bg-background px-1 text-2xs outline-none focus:ring-2 focus:ring-ring"
+        className="h-5 rounded border border-input bg-field px-1 text-2xs outline-none focus:ring-2 focus:ring-ring"
       >
         <option value="status">Sort: Status</option>
         <option value="name">Sort: Name</option>
@@ -46,7 +46,7 @@ export function PipelineBoardToolbar({
         onClick={onRefresh}
         title={lastUpdated ? `Updated ${formatClock(lastUpdated)} — click to refresh` : "Refresh runs"}
         aria-label="Refresh runs"
-        className="inline-flex h-4 items-center gap-1 rounded border border-border bg-card px-1.5 text-2xs text-muted-foreground hover:bg-accent hover:text-foreground focus:outline-none focus:ring-2 focus:ring-ring"
+        className="inline-flex h-5 items-center gap-1 rounded border border-border bg-card px-1.5 text-2xs text-muted-foreground hover:bg-secondary hover:text-foreground focus:outline-none focus:ring-2 focus:ring-ring"
       >
         <RefreshCw className={`h-3 w-3 ${refreshing ? "animate-spin" : ""}`} aria-hidden="true" />
         {/* The time moves into the tooltip in a narrow pane so the tab title keeps its room. */}

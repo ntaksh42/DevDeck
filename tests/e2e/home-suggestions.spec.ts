@@ -14,16 +14,14 @@ test("Home lists suggestions by urgency and moves, expands and dismisses them by
   const list = await openHome(page);
   const options = list.getByRole("option");
 
-  // Three rows show first; the Now rows lead.
-  await expect(options).toHaveCount(3);
+  // Up to five rows show initially; the Now rows lead.
+  await expect(options).toHaveCount(5);
   await expect(options.nth(0)).toContainText("Now");
   await expect(options.nth(0)).toContainText("!798 の CI を直す");
   await expect(options.nth(0)).toHaveAttribute("aria-selected", "true");
-  await expect(page.getByRole("button", { name: "Show 2 more" })).toBeVisible();
 
-  // Arrowing past the third row reveals the rest.
+  // Arrowing down moves to the last suggestion and clamps at the end.
   for (let i = 0; i < 4; i += 1) await page.keyboard.press("ArrowDown");
-  await expect(options).toHaveCount(5);
   await expect(options.nth(4)).toHaveAttribute("aria-selected", "true");
   await expect(options.nth(4)).toContainText("!790 の衝突を解消");
   await page.keyboard.press("ArrowDown");

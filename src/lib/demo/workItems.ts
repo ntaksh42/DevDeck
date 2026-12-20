@@ -9,6 +9,7 @@ import type {
 import {
   applyWorkItemScenario,
 } from "@/lib/azdoDemoHarness";
+import { DEMO_BULK_QUERY_MARKER, demoBulkBugs, demoBulkFieldValue } from "@/lib/demo/workItemsBulk";
 
 
 // Demo seed rows omit the derived `extraFields`/`depth` and treat `tags` as
@@ -89,6 +90,7 @@ export function demoWorkItems(input?: SearchWorkItemsInput): WorkItemSummary[] {
       projectId: "platform",
       projectName: "Platform",
       id: 118,
+      pullRequestIds: [101, 9001],
       title: "Rate limiting middleware causes 429 cascade on retries",
       workItemType: "Bug",
       state: "Active",
@@ -102,6 +104,7 @@ export function demoWorkItems(input?: SearchWorkItemsInput): WorkItemSummary[] {
       projectId: "platform",
       projectName: "Platform",
       id: 110,
+      pullRequestIds: [102],
       title: "Migrate token signing to RS256",
       workItemType: "User Story",
       state: "Resolved",
@@ -127,6 +130,7 @@ export function demoWorkItems(input?: SearchWorkItemsInput): WorkItemSummary[] {
       projectId: "mobile",
       projectName: "Mobile",
       id: 187,
+      pullRequestIds: [103],
       title: "Fix crash on launch for Android 14",
       workItemType: "Bug",
       state: "Active",
@@ -139,6 +143,7 @@ export function demoWorkItems(input?: SearchWorkItemsInput): WorkItemSummary[] {
       projectId: "mobile",
       projectName: "Mobile",
       id: 175,
+      pullRequestIds: [104, 103],
       title: "Add biometric auth for payment screen",
       workItemType: "User Story",
       state: "Active",
@@ -177,6 +182,7 @@ export function demoWorkItems(input?: SearchWorkItemsInput): WorkItemSummary[] {
       projectId: "infrastructure",
       projectName: "Infrastructure",
       id: 44,
+      pullRequestIds: [9001],
       title: "Set up Datadog APM for production workloads",
       workItemType: "Task",
       state: "Closed",
@@ -237,6 +243,8 @@ export function demoMyWorkItems(): WorkItemSummary[] {
       assignedTo: "Demo User",
       changedDate: "2026-05-26T10:00:00Z",
       webUrl: "https://dev.azure.com/contoso/Platform/_workitems/edit/123",
+      hasActivePullRequest: true,
+      pullRequestIds: [101, 9001],
     },
     {
       organizationId: "contoso",
@@ -328,12 +336,29 @@ export function demoProjectQueries(): ProjectQueryOption[] {
         "ORDER BY [System.ChangedDate] DESC",
       ].join("\n"),
     },
+    {
+      id: "demo-query-insights-bugs",
+      name: "Bugs by rank (Insights demo)",
+      folderPath: "Shared Queries",
+      isPublic: true,
+      wiql: [
+        "SELECT [System.Id]",
+        "FROM WorkItems",
+        "WHERE [System.WorkItemType] = 'Bug'",
+        "AND [Custom.BugRank] <> ''",
+        "ORDER BY [System.ChangedDate] DESC",
+      ].join("\n"),
+    },
   ];
 }
 
 export function demoRunWorkItemQuery(input?: RunWorkItemQueryInput): WorkItemSummary[] {
   const wiql = input?.wiql.toLowerCase() ?? "";
   let results = demoWorkItems({ projectIds: input?.projectId ? [input.projectId] : undefined });
+  if (wiql.includes(DEMO_BULK_QUERY_MARKER)) {
+    // Opt-in fake data set for the Insights layout; plain queries stay small.
+    results = demoBulkBugs().filter((item) => !input?.projectId || item.projectId === input.projectId);
+  }
 
   const stateMatch = /\[system\.state\]\s*=\s*'([^']+)'/.exec(wiql);
   if (stateMatch) {
@@ -377,6 +402,8 @@ export function demoCountWorkItemQuery(
 }
 
 function demoExtraFieldValue(referenceName: string, item: WorkItemSummary): string | null {
+  const bulk = demoBulkFieldValue(item.id, referenceName);
+  if (bulk !== undefined) return bulk;
   const lower = referenceName.toLowerCase();
   if (lower.endsWith(".priority")) return String((item.id % 4) + 1);
   if (lower.endsWith(".storypoints")) return String((item.id % 8) + 1);

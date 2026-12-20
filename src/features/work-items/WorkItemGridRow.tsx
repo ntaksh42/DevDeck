@@ -1,6 +1,7 @@
 import { forwardRef, useEffect, useState } from 'react';
-import { AlertTriangle, GitPullRequest, Star } from 'lucide-react';
+import { AlertTriangle, Star } from 'lucide-react';
 import { useIsFollowedWorkItem } from './FollowedWorkItemsContext';
+import { LinkedPullRequestBadge } from './LinkedPullRequestBadge';
 import type { WorkItemSummary } from '@/lib/azdoCommands';
 import { focusPrimaryPreview } from '@/lib/utils';
 import {
@@ -14,6 +15,7 @@ import {
   workItemCellValue,
   extraFieldValue,
   type WiSortKey,
+  type WiSortColumn,
 } from './workItemsGridHelpers';
 import { gridRowStateClass } from '@/lib/gridRowState';
 import { AgentNotesBadge } from '@/components/agent-notes/AgentNotesBadge';
@@ -43,6 +45,7 @@ export const WorkItemGridRow = forwardRef<
     checked: boolean;
     unread: boolean;
     columnTemplate: string;
+    sortKey?: WiSortColumn;
     visibleColumns: WiSortKey[];
     extraColumns: string[];
     staleThresholdDays: number;
@@ -50,7 +53,7 @@ export const WorkItemGridRow = forwardRef<
     onSelect: (modifiers: { shiftKey: boolean; ctrlKey: boolean }) => void;
     onCheckedChange: (checked: boolean, shiftKey: boolean) => void;
   }
->(({ item, selected, checked, unread, columnTemplate, visibleColumns, extraColumns, staleThresholdDays, rowColorClass, onSelect, onCheckedChange }, ref) => {
+>(({ item, selected, checked, unread, columnTemplate, sortKey, visibleColumns, extraColumns, staleThresholdDays, rowColorClass, onSelect, onCheckedChange }, ref) => {
   const staleDays = workItemStaleDays(item, Date.now());
   const isStale = staleDays !== null && staleDays >= staleThresholdDays;
   const isFollowed = useIsFollowedWorkItem(item.organizationId, item.id);
@@ -100,14 +103,18 @@ export const WorkItemGridRow = forwardRef<
       return (
         <div
           key={column}
-          className={isTitle ? "flex min-w-0 items-center gap-1" : "min-w-0 truncate"}
+          data-sorted={sortKey === column || undefined}
+          className={`flex h-full min-w-0 items-center gap-1 data-[sorted]:bg-primary/[0.07] ${isTitle ? "relative" : "[&>*]:min-w-0"}`}
           style={
             isTitle && item.depth
               ? { paddingLeft: Math.min(item.depth, 8) * 14 }
               : undefined
           }
         >
-          {isTitle ? <AgentResultMark target="work-item" itemId={item.id} /> : null}
+          {isTitle && !!item.depth && (
+            <span aria-hidden="true" className="absolute top-0 h-1/2 w-2 border-b border-l border-muted-foreground/60"
+              style={{ left: Math.min(item.depth, 8) * 14 - 11 }} />
+          )}
           {isTitle && unread ? (
             <span
               role="img"
@@ -116,49 +123,33 @@ export const WorkItemGridRow = forwardRef<
               className="h-2 w-2 shrink-0 rounded-full bg-blue-500"
             />
           ) : null}
+          {isTitle ? (
+            <span className="min-w-0 flex-1 truncate">
+              {workItemCellValue(item, column)}
+            </span>
+          ) : (
+            <div className="truncate">{workItemCellValue(item, column)}</div>
+          )}
           {isTitle && isStale ? (
             <AlertTriangle
               role="img"
               className="h-3.5 w-3.5 shrink-0 text-orange-600 dark:text-orange-400"
-              aria-label={`${staleDays} 日間更新なし`}
+              aria-label={`Not updated for ${staleDays} days`}
             >
-              <title>{staleDays} 日間更新なし</title>
+              <title>Not updated for {staleDays} days</title>
             </AlertTriangle>
           ) : null}
           {isTitle && isFollowed ? (
             <Star
               role="img"
               className="h-3.5 w-3.5 shrink-0 fill-current text-yellow-500"
-              aria-label="フォロー中"
+              aria-label="Following"
             >
-              <title>フォロー中</title>
+              <title>Following</title>
             </Star>
           ) : null}
-          {isTitle && item.hasActivePullRequest ? (
-            <GitPullRequest
-              role="img"
-              className="h-3.5 w-3.5 shrink-0 text-primary"
-              aria-label="関連PRあり (Active)"
-            >
-              <title>関連PRあり (Active)</title>
-            </GitPullRequest>
-          ) : null}
-          {isTitle && item.hasDraftPullRequest ? (
-            <GitPullRequest
-              role="img"
-              className="h-3.5 w-3.5 shrink-0 text-warning"
-              aria-label="関連PRあり (Draft)"
-            >
-              <title>関連PRあり (Draft)</title>
-            </GitPullRequest>
-          ) : null}
-          {isTitle ? (
-            <span className="min-w-0 flex-1 truncate">
-              {workItemCellValue(item, column)}
-            </span>
-          ) : (
-            workItemCellValue(item, column)
-          )}
+          {isTitle ? <LinkedPullRequestBadge item={item} /> : null}
+          {isTitle ? <AgentResultMark target="work-item" itemId={item.id} /> : null}
           {isTitle ? <AgentNotesBadge target="work-item" itemId={item.id} /> : null}
         </div>
       );
@@ -166,7 +157,7 @@ export const WorkItemGridRow = forwardRef<
     {extraColumns.map((referenceName) => {
       const value = extraFieldValue(item, referenceName);
       return (
-        <div key={referenceName} className="min-w-0 truncate">
+        <div key={referenceName} data-sorted={sortKey === `field:${referenceName}` || undefined} className="flex h-full min-w-0 items-center data-[sorted]:bg-primary/[0.07]">
           <span className="truncate text-xs text-muted-foreground" title={value ?? undefined}>
             {value ?? "—"}
           </span>

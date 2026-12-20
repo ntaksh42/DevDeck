@@ -51,8 +51,10 @@ for (const view of [
 
 test("My Pull Requests uses the same arrow navigation", async ({ page }) => {
   await start(page, "r");
-  await page.getByRole("complementary").first().getByRole("button", { name: "My Pull Requests", exact: true }).click();
+  await page.getByRole("complementary").first().getByRole("button", { name: /^My Pull Requests\b/ }).click();
   const row = page.getByRole("grid", { name: "My pull requests" }).getByRole("row", { selected: true }).first();
+  // ArrowRight has no pane to move to until the review has loaded.
+  await page.locator("[data-focus-pane='review'] [data-pane-editable='true']").waitFor();
   await row.focus();
   await page.keyboard.press("ArrowRight");
   await expect(page.locator("[data-focus-pane='review'] [data-primary-preview='true']")).toBeFocused();
@@ -67,6 +69,7 @@ test("PR preview and Agent body support a complete left/right round trip", async
   await openAgent(page);
   const row = page.getByRole("grid", { name: "My review pull requests" }).getByRole("row", { selected: true }).first();
   const preview = page.locator("[data-focus-pane='review'] [data-primary-preview='true']");
+  await page.locator("[data-focus-pane='review'] [data-pane-editable='true']").waitFor();
   const agent = page.getByLabel("Agent conversations");
   await row.focus();
   await page.keyboard.press("ArrowRight");
@@ -90,6 +93,7 @@ test("moving Conversation to the left changes arrow focus direction", async ({ p
   await page.getByRole("menuitem", { name: "Split left of Reviews", exact: true }).click();
   const row = page.getByRole("grid", { name: "My review pull requests" }).getByRole("row", { selected: true }).first();
   const preview = page.locator("[data-focus-pane='review'] [data-primary-preview='true']");
+  await page.locator("[data-focus-pane='review'] [data-pane-editable='true']").waitFor();
   await row.focus();
   await page.keyboard.press("ArrowLeft");
   await expect(preview).toBeFocused();
@@ -109,6 +113,7 @@ test("Work Item preview columns and iframe body follow pane focus", async ({ pag
   const row = page.locator("[data-primary-grid='true']:visible [role='row'][aria-selected='true']").first();
   const main = page.locator("[data-focus-pane='work-item-details']");
   const side = page.locator("[data-focus-pane='work-item-side']");
+  await side.waitFor();
   await row.focus();
   await page.keyboard.press("ArrowRight");
   await expect(main).toBeFocused();
@@ -193,6 +198,9 @@ test("Settings body can reach the Agent drawer without stealing control arrows",
   await view.focus();
   await page.keyboard.press("Control+j");
   await expect(agent).toBeVisible();
+  // Opening the panel moves focus to its input a moment later; wait for it so
+  // it does not take the focus back from the view.
+  await expect(page.locator("[data-agent-composer] textarea")).toBeFocused();
   await view.focus();
   await page.keyboard.press("ArrowRight");
   await expect(agent).toBeFocused();
@@ -203,8 +211,8 @@ test("Settings body can reach the Agent drawer without stealing control arrows",
 test("Result HTML is skipped between editable Conversation and Agent panes", async ({ page }) => {
   await start(page, "r");
   await openAgent(page);
-  await page.getByRole("tab", { name: "Result", exact: true }).click();
-  await page.getByRole("button", { name: "Move Result panel", exact: true }).click();
+  await page.getByRole("tab", { name: /^Result\b/ }).click();
+  await page.getByRole("button", { name: /^Move Result\b/ }).click();
   await page.getByRole("menuitem", { name: "Split right of Conversation", exact: true }).click();
   const preview = page.locator("[data-focus-pane='review'] [data-primary-preview='true']");
   const agent = page.getByLabel("Agent conversations");
@@ -217,4 +225,35 @@ test("Result HTML is skipped between editable Conversation and Agent panes", asy
   await result.focus();
   await page.keyboard.press("ArrowRight");
   await expect(agent).toBeFocused();
+});
+
+test("My Pull Requests opens the diff and restores row focus after commenting", async ({ page }) => {
+  await start(page, "r");
+  await page.getByRole("complementary").first().getByRole("button", { name: /^My Pull Requests\b/ }).click();
+  const row = page.getByRole("grid", { name: "My pull requests" }).getByRole("row", { selected: true }).first();
+  await page.locator("[data-focus-pane='review'] [data-pane-editable='true']").waitFor();
+  await row.focus();
+  await expect(row).toBeFocused();
+  await page.keyboard.press("v");
+  const review = page.getByRole('dialog', { name: /Review files of pull request/ });
+  await expect(review).toBeVisible();
+  await expect(review).toBeFocused();
+  await expect(review.locator('[data-diff-line]').first()).toBeVisible();
+
+  await page.keyboard.press('n');
+  await page.keyboard.press('c');
+  const box = review.getByPlaceholder('Write a comment…');
+  await expect(box).toBeFocused();
+  await box.fill('Needs a test');
+  await page.keyboard.press('Control+Enter');
+  await expect(review.getByText('Needs a test')).toBeVisible();
+  await expect(review).toBeFocused();
+
+  // Leaving takes Esc twice, so one stray Esc keeps the review open.
+  await page.keyboard.press('Escape');
+  await expect(review.getByText('Press Esc again to leave the review')).toBeVisible();
+  await expect(review).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(review).toBeHidden();
+  await expect(row).toBeFocused();
 });

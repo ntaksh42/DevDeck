@@ -28,6 +28,8 @@ pub struct ReviewPullRequestSummary {
     pub ci_status: Option<String>,
     pub ci_context: Option<String>,
     pub ci_check_count: i64,
+    /// Tip of the source branch; a change means the author pushed.
+    pub source_commit_id: Option<String>,
 }
 
 #[derive(Debug, Deserialize)]
@@ -57,6 +59,10 @@ pub struct MyCreatedPullRequestSummary {
     pub approvals: i64,
     pub reviewer_count: i64,
     pub ready_to_merge: bool,
+    pub merge_status: Option<String>,
+    pub ci_status: Option<String>,
+    pub ci_context: Option<String>,
+    pub ci_check_count: i64,
 }
 
 #[derive(Debug, Serialize, Default)]

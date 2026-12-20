@@ -39,9 +39,9 @@ describe("AgentResultPanel HTML limits", () => {
 
   it("omits the iframe for large HTML and opens its path from the button or o key", async () => {
     const { container } = renderPanel(true);
-    expect(screen.getByText(/ファイルが大きすぎます/)).toBeTruthy();
+    expect(screen.getByText(/File is too large/)).toBeTruthy();
     expect(container.querySelector("iframe")).toBeNull();
-    const button = screen.getByRole("button", { name: "外部ブラウザで開く (o)" });
+    const button = screen.getByRole("button", { name: "Open in browser (o)" });
     button.focus();
     expect(document.activeElement).toBe(button);
     fireEvent.click(button);

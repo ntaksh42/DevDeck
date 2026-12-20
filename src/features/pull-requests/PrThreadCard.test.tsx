@@ -9,7 +9,9 @@ const thread: PrThread = {
   isResolved: false,
   filePath: null,
   rightLine: null,
+  rightLineEnd: null,
   leftLine: null,
+  leftLineEnd: null,
   comments: [
     {
       id: 10,
@@ -19,6 +21,8 @@ const thread: PrThread = {
       publishedDate: "2026-06-20T00:00:00Z",
       isSystem: false,
       isMine: true,
+      likesCount: 0,
+      isLikedByMe: false,
     },
   ],
 };
@@ -30,7 +34,9 @@ function makeThread(overrides: Partial<PrThread> = {}): PrThread {
     isResolved: false,
     filePath: null,
     rightLine: null,
+    rightLineEnd: null,
     leftLine: null,
+    leftLineEnd: null,
     comments: [
       {
         id: 10,
@@ -40,6 +46,8 @@ function makeThread(overrides: Partial<PrThread> = {}): PrThread {
         publishedDate: "2026-06-24T00:00:00Z",
         isSystem: false,
         isMine: false,
+        likesCount: 0,
+        isLikedByMe: false,
       },
     ],
     ...overrides,
@@ -64,6 +72,21 @@ function renderInPreview() {
 
 describe("PrThreadCard focus restoration", () => {
   afterEach(cleanup);
+
+  it("keeps the thread author as the destination when there is no file", () => {
+    renderInPreview();
+    fireEvent.click(screen.getByRole("button", { name: "Reply" }));
+    const editor = screen.getByRole("textbox");
+    fireEvent.change(editor, { target: { value: "Draft" } });
+    const label = document.getElementById(editor.getAttribute("aria-describedby")!);
+    expect(label?.textContent).toContain("Reply to thread");
+    expect(label?.textContent).toContain("Reviewer");
+    expect(screen.getByRole("button", { name: "Reply" })).toBeTruthy();
+    fireEvent.blur(editor);
+    expect(screen.queryByRole("button", { name: "Reply" })).toBeNull();
+    expect((editor as HTMLTextAreaElement).rows).toBe(1);
+    expect((editor as HTMLTextAreaElement).value).toBe("Draft");
+  });
 
   it("returns focus to the preview pane when the reply composer is cancelled", () => {
     const preview = renderInPreview();
@@ -243,6 +266,8 @@ describe("PrThreadCard comment deletion", () => {
               publishedDate: "2026-06-24T00:00:00Z",
               isSystem: false,
               isMine: true,
+              likesCount: 0,
+              isLikedByMe: false,
             },
           ],
         })}

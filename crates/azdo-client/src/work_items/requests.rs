@@ -115,15 +115,15 @@ impl AdoClient {
         ids: Vec<i64>,
         fields: Vec<String>,
     ) -> Result<Vec<WorkItem>> {
-        let mut items = self
-            .fetch_work_items_batch(project_id, ids.clone(), Some(fields), None)
-            .await?;
-        let mut relations_by_id: std::collections::HashMap<i64, Vec<WorkItemRelation>> = self
-            .fetch_work_items_batch(project_id, ids, None, Some(WorkItemExpand::Relations))
-            .await?
-            .into_iter()
-            .map(|item| (item.id, item.relations))
-            .collect();
+        let (mut items, relation_items) = tokio::try_join!(
+            self.fetch_work_items_batch(project_id, ids.clone(), Some(fields), None),
+            self.fetch_work_items_batch(project_id, ids, None, Some(WorkItemExpand::Relations)),
+        )?;
+        let mut relations_by_id: std::collections::HashMap<i64, Vec<WorkItemRelation>> =
+            relation_items
+                .into_iter()
+                .map(|item| (item.id, item.relations))
+                .collect();
         for item in &mut items {
             if let Some(relations) = relations_by_id.remove(&item.id) {
                 item.relations = relations;
@@ -301,6 +301,9 @@ impl AdoClient {
         project_id: &str,
         work_item_type: &str,
         fields: &[(String, Value)],
+        // `(link type reference name, related work item REST URL)` pairs,
+        // added in the same request so an item is never left without them.
+        relations: &[(&str, String)],
     ) -> Result<WorkItem> {
         let encoded_type = encode_path_segment(work_item_type);
         let path = format!("{project_id}/_apis/wit/workitems/${encoded_type}");
@@ -311,6 +314,11 @@ impl AdoClient {
                 path: format!("/fields/{reference_name}"),
                 value: value.clone(),
             })
+            .chain(relations.iter().map(|(rel, url)| WorkItemPatchOperation {
+                op: "add",
+                path: "/relations/-".to_string(),
+                value: serde_json::json!({ "rel": rel, "url": url }),
+            }))
             .collect();
         self.post_json_with_content_type(
             &path,
@@ -439,15 +447,4 @@ impl AdoClient {
     }
 }
 
-pub(crate) fn encode_path_segment(value: &str) -> String {
-    let mut encoded = String::new();
-    for byte in value.as_bytes() {
-        match byte {
-            b'A'..=b'Z' | b'a'..=b'z' | b'0'..=b'9' | b'-' | b'.' | b'_' | b'~' => {
-                encoded.push(*byte as char);
-            }
-            byte => encoded.push_str(&format!("%{byte:02X}")),
-        }
-    }
-    encoded
-}
+pub(crate) use crate::client::encode_path_segment;

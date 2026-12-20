@@ -42,7 +42,7 @@ function WiSortHeaderButton({
       role="columnheader"
       title={title}
       aria-sort={active ? (sort.direction === "asc" ? "ascending" : "descending") : "none"}
-      className="relative min-w-0 data-[drop-target=true]:bg-primary/15 data-[drop-target=true]:ring-1 data-[drop-target=true]:ring-primary"
+      className={`relative min-w-0 data-[drop-target=true]:bg-primary/15 data-[drop-target=true]:ring-1 data-[drop-target=true]:ring-primary ${active ? "bg-primary/10 shadow-[0_3px_0_hsl(var(--primary))]" : ""}`}
       {...dragProps?.cell}
     >
       <div className="flex min-w-0 items-center">

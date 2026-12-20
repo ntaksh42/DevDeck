@@ -57,6 +57,8 @@ export function useQueueRunForm({
   // the form opens. Held in a ref so loading them does not re-render the form.
   const recentRef = useRef<QueueRecent | null>(null);
   const formRevision = useRef(0);
+  const noticeTimer = useRef<number | undefined>(undefined);
+  useEffect(() => () => window.clearTimeout(noticeTimer.current), []);
   const setQueueOpen = useCallback((open: boolean) => {
     formRevision.current += 1;
     setQueueOpenState(open);
@@ -142,7 +144,8 @@ export function useQueueRunForm({
       const target = submission.input;
       saveQueueRecent(target.organizationId, target.projectId, target.definitionId, submission.recent);
       setQueueNotice(`Queued ${submission.definitionName ?? "pipeline"} #${run.buildId}.`);
-      window.setTimeout(() => setQueueNotice(null), 4000);
+      window.clearTimeout(noticeTimer.current);
+      noticeTimer.current = window.setTimeout(() => setQueueNotice(null), 4000);
       void queryClient.invalidateQueries({ queryKey: ["pipelineSubscriptionHistory"] });
     },
     onError: (error, submission) => {

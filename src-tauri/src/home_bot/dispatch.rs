@@ -285,6 +285,11 @@ fn run_worker(bot: &HomeBot, row: &DispatchRow) {
     let child = match launch(bot, row) {
         Ok(child) => child,
         Err(error) => {
+            if !still_running(bot, &row.id) {
+                // Stopped while launching: keep the "stopped" status.
+                pump(bot);
+                return;
+            }
             tracing::warn!(worker = %row.id, %error, "home bot: worker did not start");
             if let Ok(conn) = bot.db.open() {
                 let _ = store_chat::set_status(&conn, &row.id, "failed", now_ms());
@@ -297,7 +302,11 @@ fn run_worker(bot: &HomeBot, row: &DispatchRow) {
     loop {
         let exited = match child.lock() {
             Ok(mut c) => !matches!(c.try_wait(), Ok(None)),
-            Err(_) => true,
+            Err(poisoned) => {
+                let mut c = poisoned.into_inner();
+                let _ = c.kill();
+                true
+            }
         };
         if exited {
             break;
@@ -357,6 +366,19 @@ fn launch(bot: &HomeBot, row: &DispatchRow) -> Result<Arc<Mutex<TrackedChild>>> 
         .lock()
         .map_err(|_| AppError::Database("worker lock poisoned".into()))?
         .insert(row.id.clone(), child.clone());
+    // Close the stop/launch race: if the user clicked Stop while the child was
+    // spawning, `stop()` saw an empty map and marked the DB row "stopped".
+    if !still_running(bot, &row.id) {
+        if let Ok(mut map) = running().lock() {
+            map.remove(&row.id);
+        }
+        if let Ok(mut c) = child.lock() {
+            let _ = c.kill();
+        }
+        return Err(AppError::InvalidInput(
+            "worker stopped during launch".into(),
+        ));
+    }
     Ok(child)
 }
 

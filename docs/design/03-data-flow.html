@@ -1,0 +1,200 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>03. データフロー（処理の流れ）</title>
+<link rel="stylesheet" href="../assets/docs.css">
+<script src="../assets/docs-nav.js" defer></script>
+<script src="../assets/docs.js" defer></script>
+</head>
+<body>
+<main>
+<h1 id="03-データフロー処理の流れ">03. データフロー（処理の流れ）</h1>
+<p>このページは、画面で操作したことが <strong>裏側でどう処理され、結果が返ってくるか</strong> を追います。「ボタンを押すと何が起きるの？」に答えるページです。</p>
+<blockquote>
+  <p>編集可能な drawio 版: <a href="diagrams/data-flow.drawio"><code>diagrams/data-flow.drawio</code></a></p>
+</blockquote>
+
+<h2 id="まず大前提2つの実行モード">まず大前提：2つの実行モード</h2>
+<p>DevDeck は <strong>2通りの動かし方</strong> があり、データの行き先が変わります。ここを理解すると、後の図がぐっと分かりやすくなります。</p>
+<pre class="mermaid">flowchart TD
+    Start["画面が azdoCommands の関数を呼ぶ"]
+    Check{"isTauriRuntime()&lt;br/&gt;デスクトップ？"}
+    Desktop["デスクトップ (pnpm tauri dev / 配布アプリ)&lt;br/&gt;invoke() で Rust を呼ぶ&lt;br/&gt;→ 本物の Azure DevOps"]
+    Browser["ブラウザ (pnpm dev)&lt;br/&gt;demoInvoke() を呼ぶ&lt;br/&gt;→ 偽のデモデータを返す"]
+
+    Start --&gt; Check
+    Check --&gt;|はい| Desktop
+    Check --&gt;|いいえ| Browser
+
+    classDef d fill:#dcfce7,stroke:#22c55e,color:#14532d;
+    classDef b fill:#f3e8ff,stroke:#a855f7,color:#581c87;
+    class Desktop d;
+    class Browser b;</pre>
+<ul>
+  <li><strong>デスクトップモード</strong>（<code>pnpm tauri dev</code>、または配布された <code>.exe</code>/<code>.msi</code>） … 本物の Tauri が動いており、<code>invoke()</code> で Rust を呼び、実際の Azure DevOps に繋がります。</li>
+  <li><strong>ブラウザモード</strong>（<code>pnpm dev</code>） … Tauri が無い環境。UI開発を素早く回すために、<code>demoInvoke()</code> が <strong>偽のデモデータ</strong> を返します。本物のクラウドには一切繋がりません。</li>
+</ul>
+<blockquote>
+  <p><strong>なぜ2モードあるの？</strong> 画面（UI）の見た目や操作を試すだけなら、毎回クラウドに繋ぐのは遅くて不便です。ブラウザモードなら、ネット接続も認証もなしに、すぐ画面を確認できます。この切り替えは <code>src/lib/azdoCommands.ts</code> が自動で行うため、画面側のコードは同じまま動きます。</p>
+</blockquote>
+
+<h2 id="読み取りの流れ例プルリクエスト検索">読み取りの流れ（例：プルリクエスト検索）</h2>
+<p>「PR検索」で[検索]ボタンを押したときの、デスクトップモードでの道のりです。</p>
+<pre class="mermaid">sequenceDiagram
+    autonumber
+    participant UI as 画面 (React)
+    participant Cmd as azdoCommands.ts&lt;br/&gt;(フロント境界)
+    participant Tauri as Tauri IPC
+    participant Lib as lib.rs&lt;br/&gt;(コマンド層)
+    participant Svc as PullRequestService&lt;br/&gt;(ドメインサービス)
+    participant DB as SQLite キャッシュ
+    participant Client as azdo-client
+    participant ADO as Azure DevOps REST
+
+    UI-&gt;&gt;Cmd: searchPullRequests(条件)
+    Cmd-&gt;&gt;Tauri: invoke("search_pull_requests", 条件)
+    Tauri-&gt;&gt;Lib: search_pull_requests(入力)
+    Lib-&gt;&gt;Svc: service.search(入力)
+    Svc-&gt;&gt;DB: キャッシュを参照
+    alt 新しく取得が必要
+        Svc-&gt;&gt;Client: get_json(...)
+        Client-&gt;&gt;ADO: HTTPS リクエスト
+        ADO--&gt;&gt;Client: JSON 応答
+        Client--&gt;&gt;Svc: 変換済みデータ
+        Svc-&gt;&gt;DB: 結果を保存（キャッシュ更新）
+    end
+    Svc--&gt;&gt;Lib: 結果
+    Lib--&gt;&gt;Tauri: 結果(JSON)
+    Tauri--&gt;&gt;Cmd: 結果(JSON)
+    Cmd-&gt;&gt;Cmd: Zod で形を検証
+    Cmd--&gt;&gt;UI: 検証済みデータ
+    UI-&gt;&gt;UI: TanStack Query が表を更新</pre>
+<p>ポイント:</p>
+<ul>
+  <li>画面は <strong>直接クラウドを呼ばない</strong>。必ず「フロント境界 → IPC → コマンド層 → サービス → 通信係」の順。</li>
+  <li>サービスは <strong>まず SQLite キャッシュ</strong> を見て、必要に応じて Azure DevOps に取りに行きます。</li>
+  <li>返り値は <strong>Zod で検証</strong> されてから画面に渡るので、壊れたデータが表示されにくい。</li>
+</ul>
+
+<h2 id="書き込みの流れ例prへのコメント投稿投票">書き込みの流れ（例：PRへのコメント投稿・投票）</h2>
+<p>データを「読む」だけでなく「変更する」操作（コメント投稿、投票、作業項目の状態変更など）もあります。読み取りとの違いは、<strong>書き込みガード</strong> が入る点です。</p>
+<pre class="mermaid">sequenceDiagram
+    autonumber
+    participant UI as 画面 (React)
+    participant Cmd as azdoCommands.ts
+    participant Lib as lib.rs (コマンド層)
+    participant Guard as ensure_write_enabled()
+    participant Svc as PrReviewService
+    participant Client as azdo-client
+    participant ADO as Azure DevOps REST
+
+    UI-&gt;&gt;Cmd: postPullRequestComment(...)
+    Cmd-&gt;&gt;Lib: invoke("post_pull_request_comment", ...)
+    Lib-&gt;&gt;Guard: 書き込み可否を確認
+    alt 読み取り専用モードが有効
+        Guard--&gt;&gt;UI: エラー（書き込み禁止）
+    else 通常モード
+        Lib-&gt;&gt;Svc: post_comment(...)
+        Svc-&gt;&gt;Client: post_json(...) で送信
+        Client-&gt;&gt;ADO: HTTPS (POST)
+        ADO--&gt;&gt;Client: 作成結果
+        Client--&gt;&gt;Svc: 結果
+        Svc--&gt;&gt;UI: 投稿されたスレッド
+    end</pre>
+<p>ポイント:</p>
+<ul>
+  <li>書き込み系コマンド（<code>post_pull_request_comment</code>、<code>submit_pull_request_vote</code>、 <code>set_work_items_state</code> など）は、最初に <strong><code>ensure_write_enabled()</code></strong> を通ります。</li>
+  <li>設定で <strong>「読み取り専用バリデーションモード」</strong> が有効なときは、ここで止めて誤って本番データを変更しないようにします（動作確認時の安全装置）。</li>
+  <li>画面に変更が反映されるよう、フロント側では関連する <strong>TanStack Query のキャッシュを更新/無効化</strong> します。</li>
+</ul>
+
+<h2 id="通信の信頼性リトライとエラー処理">通信の信頼性：リトライとエラー処理</h2>
+<p>クラウドとの通信は、混雑や一時的な障害で失敗することがあります。 <code>azdo-client</code>（<code>AdoClient</code>）は、共通の入口（<code>get_json</code> / <code>post_json</code> 等）で次のように対処します。</p>
+<pre class="mermaid">flowchart TD
+    Req["リクエスト送信"]
+    Resp{"応答は？"}
+    OK["成功 (2xx)&lt;br/&gt;→ JSON を返す"]
+    U401["401 認証切れ&lt;br/&gt;→ Unauthorized エラー"]
+    R429["429 混雑&lt;br/&gt;(Retry-After 尊重)"]
+    E5xx["5xx サーバ障害"]
+    Retry{"再試行の&lt;br/&gt;余地あり？"}
+    Wait["少し待つ&lt;br/&gt;(指数バックオフ)"]
+    Fail["エラーを返す&lt;br/&gt;(AppError → 画面へ)"]
+
+    Req --&gt; Resp
+    Resp --&gt;|2xx| OK
+    Resp --&gt;|401| U401
+    Resp --&gt;|429| R429
+    Resp --&gt;|5xx| E5xx
+    R429 --&gt; Retry
+    E5xx --&gt; Retry
+    Retry --&gt;|あり| Wait --&gt; Req
+    Retry --&gt;|なし| Fail
+
+    classDef ok fill:#dcfce7,stroke:#22c55e,color:#14532d;
+    classDef err fill:#fee2e2,stroke:#ef4444,color:#7f1d1d;
+    class OK ok;
+    class U401,Fail err;</pre>
+<p>具体的な既定値（<code>crates/azdo-client/src/client.rs</code>）:</p>
+<ul>
+  <li><strong>試行回数</strong>: 最大 3 回</li>
+  <li><strong>待ち時間の基準</strong>: 250 ミリ秒から始め、回を追うごとに倍に（指数バックオフ。上限 2 秒）</li>
+  <li><strong>429（混雑）</strong>: サーバが返す <code>Retry-After</code> を尊重（上限 5 秒でキャップ）</li>
+  <li><strong>再試行する条件</strong>: 429 / 5xx の応答、または接続・タイムアウトのネットワークエラー</li>
+  <li><strong>401（認証切れ）</strong>: 再試行せず、すぐ認証エラーとして返す</li>
+</ul>
+<p>エラーは Rust 側で <strong><code>AppError</code></strong>（<code>src-tauri/src/error.rs</code>）にまとめられ、JSON の <code>message</code> として画面へ届きます。画面側は <code>commandErrorMessage()</code> でその文言を取り出して表示します。</p>
+
+<h2 id="ipc-を増やす変えるときの4点契約">IPC を増やす/変えるときの「4点契約」</h2>
+<p>新しいコマンド（機能）を1つ足すときは、<strong>4か所をセットで</strong> 直すのがこのプロジェクトの決まりです（<code>AGENTS.md</code> 由来）。1か所でも欠けると、ブラウザモードや型チェックが壊れます。</p>
+<pre class="mermaid">flowchart LR
+    A["① lib.rs&lt;br/&gt;#[tauri::command] を追加し&lt;br/&gt;generate_handler![] に登録"]
+    B["② ドメインサービス&lt;br/&gt;(prs.rs など) に&lt;br/&gt;実処理を書く"]
+    C["③ azdoCommands.ts&lt;br/&gt;呼び出し関数 + Zodスキーマ&lt;br/&gt;+ ブラウザ用デモ分岐"]
+    D["④ React の画面&lt;br/&gt;その関数を呼ぶ"]
+    A --&gt; B --&gt; C --&gt; D</pre>
+<div class="table-wrap">
+  <table>
+    <thead>
+      <tr>
+        <th>#</th>
+        <th>場所</th>
+        <th>やること</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td>1</td>
+        <td><code>src-tauri/src/lib.rs</code></td>
+        <td><code>#[tauri::command]</code> 関数を追加し、<code>generate_handler![]</code> に登録</td>
+      </tr>
+      <tr>
+        <td>2</td>
+        <td>対応するサービス（<code>prs.rs</code> 等）</td>
+        <td>ドメインの実処理を実装</td>
+      </tr>
+      <tr>
+        <td>3</td>
+        <td><code>src/lib/azdoCommands.ts</code></td>
+        <td>呼び出し関数・<strong>Zodスキーマ</strong>・<strong>ブラウザ用デモ分岐</strong> を追加</td>
+      </tr>
+      <tr>
+        <td>4</td>
+        <td>React の機能コンポーネント</td>
+        <td>追加した関数を呼ぶ</td>
+      </tr>
+    </tbody>
+  </table>
+</div>
+<blockquote>
+  <p>③のデモ分岐とスキーマは「後回しの飾り」ではなく <strong>必須作業</strong> です。これが無いとブラウザモードが動かなくなります。</p>
+</blockquote>
+
+<h2 id="次のページへ">次のページへ</h2>
+<p>最後に、データが「どこに保存され、どう最新化されるか」を見ていきます。</p>
+<p>→ <a href="04-data-and-sync.html">04-data-and-sync.html</a></p>
+</main>
+</body>
+</html>

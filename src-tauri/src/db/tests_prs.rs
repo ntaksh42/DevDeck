@@ -24,6 +24,7 @@ fn make_review_pr(org_id: &str, repository_id: &str, pull_request_id: i64) -> Ca
         ci_status: None,
         ci_context: None,
         ci_check_count: 0,
+        source_commit_id: None,
     }
 }
 
@@ -90,6 +91,7 @@ fn pull_requests_search() {
         target_ref_name: "refs/heads/main".to_string(),
         web_url: None,
         is_draft: false,
+        source_commit_id: None,
     };
     db.replace_pull_requests_for_projects("org1", &["p1"], &[pr])
         .unwrap();
@@ -123,6 +125,7 @@ fn cached_pr(id: i64, creator: &str, status: &str) -> CachedPr {
         target_ref_name: "main".to_string(),
         web_url: None,
         is_draft: false,
+        source_commit_id: None,
     }
 }
 
@@ -158,6 +161,19 @@ fn created_pull_requests_are_the_users_active_prs_with_their_approvals() {
     assert_eq!((rows[0].approvals, rows[0].reviewer_count), (2, 3));
     // A PR whose tally was never saved reads as 0 of 0.
     assert_eq!((rows[1].approvals, rows[1].reviewer_count), (0, 0));
+
+    let mut org = db.get_organization("org1").unwrap().unwrap();
+    assert!(db.authored_reviews(&org).unwrap().is_empty());
+    org.authenticated_user_id = Some("me-id".into());
+    let authored = db.authored_reviews(&org).unwrap();
+    assert_eq!(
+        authored
+            .iter()
+            .map(|pr| pr.pull_request_id)
+            .collect::<Vec<_>>(),
+        [2, 1]
+    );
+    assert!(db.list_review_pull_requests("org1").unwrap().is_empty());
 
     // Tallies of PRs that left the cache are dropped.
     db.replace_pull_requests_for_projects("org1", &["proj1"], &[cached_pr(1, "me-id", "active")])

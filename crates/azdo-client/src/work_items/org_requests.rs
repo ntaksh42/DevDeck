@@ -63,8 +63,7 @@ impl AdoClient {
         ids: Vec<i64>,
         fields: Vec<String>,
     ) -> Result<Vec<WorkItem>> {
-        self.get_work_items_batch_org_with_policy(ids, fields, None)
-            .await
+        self.fetch_batch_org(&ids, Some(fields), None, None).await
     }
 
     /// Fetches accessible work items and omits deleted or inaccessible IDs.
@@ -73,31 +72,40 @@ impl AdoClient {
         ids: Vec<i64>,
         fields: Vec<String>,
     ) -> Result<Vec<WorkItem>> {
-        self.get_work_items_batch_org_with_policy(ids, fields, Some("omit"))
+        self.fetch_batch_org(&ids, Some(fields), None, Some("omit"))
             .await
     }
 
-    async fn get_work_items_batch_org_with_policy(
+    /// The relations (links) of the given work items, without their fields.
+    /// Deleted or inaccessible ids are omitted.
+    pub async fn get_work_item_relations_batch_org(&self, ids: &[i64]) -> Result<Vec<WorkItem>> {
+        self.fetch_batch_org(ids, None, Some(WorkItemExpand::Relations), Some("omit"))
+            .await
+    }
+
+    async fn fetch_batch_org(
         &self,
-        ids: Vec<i64>,
-        fields: Vec<String>,
+        ids: &[i64],
+        fields: Option<Vec<String>>,
+        expand: Option<WorkItemExpand>,
         error_policy: Option<&'static str>,
     ) -> Result<Vec<WorkItem>> {
         let mut items = Vec::with_capacity(ids.len());
         for chunk in ids.chunks(ORG_BATCH_LIMIT) {
-            let response: crate::git::ListResponse<WorkItem> = self
+            // With `errorPolicy: omit` the skipped ids can come back as null.
+            let response: crate::git::ListResponse<Option<WorkItem>> = self
                 .post_json_read(
                     "_apis/wit/workitemsbatch",
                     &[("api-version", "7.1-preview")],
                     &WorkItemsBatchRequest {
                         ids: chunk.to_vec(),
-                        fields: Some(fields.clone()),
-                        expand: None,
+                        fields: fields.clone(),
+                        expand,
                         error_policy,
                     },
                 )
                 .await?;
-            items.extend(response.value);
+            items.extend(response.value.into_iter().flatten());
         }
         Ok(items)
     }
@@ -182,6 +190,31 @@ mod tests {
             .await
             .unwrap();
         assert_eq!(ids, vec![7, 9]);
+    }
+
+    #[tokio::test]
+    async fn omitted_ids_returned_as_null_are_skipped() {
+        let server = MockServer::start().await;
+        Mock::given(method("POST"))
+            .and(path("/_apis/wit/workitemsbatch"))
+            .respond_with(ResponseTemplate::new(200).set_body_json(serde_json::json!({
+                "value": [null, { "id": 7, "fields": {} }]
+            })))
+            .expect(2)
+            .mount(&server)
+            .await;
+        let client = test_client(&server).await;
+        let visible = client
+            .get_visible_work_items_batch_org(vec![1, 7], vec!["System.Title".into()])
+            .await
+            .unwrap();
+        let related = client
+            .get_work_item_relations_batch_org(&[1, 7])
+            .await
+            .unwrap();
+        for items in [visible, related] {
+            assert_eq!(items.iter().map(|item| item.id).collect::<Vec<_>>(), [7]);
+        }
     }
 
     #[tokio::test]

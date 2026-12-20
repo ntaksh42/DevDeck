@@ -1,3 +1,4 @@
+import { isAuthoredRow } from './toReviewSummary';
 import type { Organization, ReviewPullRequestSummary } from '@/lib/azdoCommands';
 import type { SortDirection } from '@/lib/utils';
 
@@ -8,8 +9,8 @@ export const DEFAULT_REVIEW_PREVIEW_WIDTH = 420;
 export const MIN_REVIEW_PREVIEW_WIDTH = 280;
 export const MAX_REVIEW_PREVIEW_WIDTH = 8192;
 export const REVIEW_PREVIEW_WIDTH_STORAGE_KEY = 'azdodeck:layout:reviewPreviewWidth';
-export const DEFAULT_PR_GRID_COLUMN_WIDTHS = [52, 36, 110, 240, 82, 68, 84, 76, 68, 88];
-export const PR_GRID_COLUMN_MIN_WIDTHS = [48, 36, 96, 240, 72, 68, 84, 68, 62, 88];
+export const DEFAULT_PR_GRID_COLUMN_WIDTHS = [60, 40, 110, 260, 82, 68, 84, 76, 68, 88];
+export const PR_GRID_COLUMN_MIN_WIDTHS = [58, 38, 96, 240, 72, 68, 84, 68, 62, 88];
 export const PR_GRID_COLUMN_MAX_WIDTHS = [120, 60, 520, 960, 240, 120, 120, 240, 180, 240];
 export const PR_GRID_COLUMN_WIDTHS_STORAGE_KEY =
   'azdodeck:layout:myReviewsGridColumnWidths:v4';
@@ -21,6 +22,7 @@ export const PR_GRID_OVERSCAN = 8;
 export type VoteValue = -10 | -5 | 0 | 5 | 10 | number;
 
 // ── Section model ───────────────────────────────────────────────────────────
+export type GridSection = ReviewSection | import('./myPullRequestsGrouping').CreatedGroup;
 export type ReviewSection =
   | 'needsReview'
   | 'waitingAuthor'
@@ -62,6 +64,7 @@ export type SortKey =
   | 'reviewAge'
   | 'targetRefName'
   | 'myIsRequired'
+  | 'approvals'
   | 'myVote';
 
 export type SortState = { key: SortKey; direction: SortDirection };
@@ -76,6 +79,7 @@ export const sortLabels: Record<SortKey, string> = {
   reviewAge: 'Review age',
   targetRefName: 'Target',
   myIsRequired: 'Role',
+  approvals: 'Approvals',
   myVote: 'My Vote',
 };
 
@@ -100,6 +104,7 @@ export type FilterableColumn =
   | 'createdBy'
   | 'targetRefName'
   | 'myIsRequired'
+  | 'approvals'
   | 'myVote';
 
 export const FILTERABLE_COLUMNS: Record<
@@ -110,6 +115,7 @@ export const FILTERABLE_COLUMNS: Record<
   createdBy: (pr) => pr.createdBy ?? 'Unknown',
   targetRefName: (pr) => pr.targetRefName,
   myIsRequired: (pr) => (pr.myIsRequired ? 'Required' : 'Optional'),
+  approvals: (pr) => isAuthoredRow(pr) ? `${pr.approvals}/${pr.reviewerCount}` : '',
   myVote: (pr) => pr.myVoteLabel,
 };
 
@@ -120,7 +126,7 @@ export function isFilterableColumn(column: SortKey): column is FilterableColumn 
 // ── View state ──────────────────────────────────────────────────────────────
 export type MyReviewsGridViewState = {
   groupOrder: Record<ReviewGroupBy, string[]>;
-  collapsedSections: Set<ReviewSection>;
+  collapsedSections: Set<GridSection>;
   /** Collapsed repository groups (repositoryId) while grouping by repository. */
   collapsedRepos: Set<string>;
   columnFilters: Partial<Record<FilterableColumn, Set<string>>>;
@@ -147,6 +153,7 @@ export type MyReviewsSelectRequest = {
 };
 
 export type MyReviewsGridProps = {
+  authored?: boolean;
   selectRequest?: MyReviewsSelectRequest | null;
   onSelectRequestHandled?: () => void;
 };

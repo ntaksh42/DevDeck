@@ -34,7 +34,7 @@ import {
 } from './PreviewEditors';
 import { CommentComposer } from './CommentComposer';
 import { WorkItemPreviewDetails } from './WorkItemPreviewDetails';
-import { StagedStatusChip } from './StagedStatusChip';
+import { PendingComparison, StagedStatusChip } from './StagedStatusChip';
 import { useWorkItemStagedChanges } from './useWorkItemStagedChanges';
 import { useWorkItemPickerState } from './useWorkItemPickerState';
 import { usePreviewZoom } from '@/lib/usePreviewZoom';
@@ -271,6 +271,7 @@ export function WorkItemPreviewPanel({
                 }
                 customPreviewFields={customPreviewFields}
                 zoom={zoom}
+                pendingComparison={<PendingComparison entries={stagedEntries} />}
                 statusChip={
                   <StagedStatusChip
                     stagedEntries={stagedEntries}

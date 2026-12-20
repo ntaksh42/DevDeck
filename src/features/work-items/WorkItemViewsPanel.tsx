@@ -8,15 +8,15 @@ import {
   useState,
 } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { Search } from 'lucide-react';
 import {
   listWorkItemProjects,
   commandErrorMessage,
 } from '@/lib/azdoCommands';
 import { useActiveOrganizationId } from '@/lib/useActiveConnection';
-import { clamp, handleSearchInputEscape, isEditableTarget } from '@/lib/utils';
+import { clamp, isEditableTarget } from '@/lib/utils';
 import { matchesWorkItemQuery, parseSearchQuery } from '@/lib/searchQuery';
 import { ErrorState } from '@/components/StateDisplay';
+import { itemCount, ListStatusBar } from '@/components/ListStatusBar';
 import { WorkItemsGrid } from './WorkItemsGrid';
 import { WorkItemFilterBar } from './WorkItemFilterBar';
 import { WorkItemBoard } from './WorkItemBoard';
@@ -47,6 +47,7 @@ import { useWorkItemViewQuery } from './useWorkItemViewQuery';
 import { useViewEditorDraft } from './useViewEditorDraft';
 import { ViewEditorDialog } from './ViewEditorDialog';
 import { ViewsListPanel } from './ViewsListPanel';
+import { useViewSwitchShortcuts } from './workItemViewsShortcuts';
 
 type WorkItemViewsPanelProps = {
   selectedViewRequestId?: string | null;
@@ -73,6 +74,7 @@ export function WorkItemViewsPanel({
   );
   const [listCollapsed, setListCollapsed] = useState<boolean>(loadWorkItemViewsCollapsed);
   const [cardMode, setCardMode] = useState<WorkItemViewsCardMode>(loadWorkItemViewsCardMode);
+  const [focusResultOnMount, setFocusResultOnMount] = useState(true);
   const viewButtonRefs = useRef<(HTMLButtonElement | null)[]>([]);
   const restoreViewFocusIndexRef = useRef<number | null>(null);
   const importInputRef = useRef<HTMLInputElement | null>(null);
@@ -170,7 +172,8 @@ export function WorkItemViewsPanel({
     const index = restoreViewFocusIndexRef.current;
     if (index === null) return;
     restoreViewFocusIndexRef.current = null;
-    window.setTimeout(() => viewButtonRefs.current[index]?.focus(), 0);
+    const timer = window.setTimeout(() => viewButtonRefs.current[index]?.focus(), 0);
+    return () => window.clearTimeout(timer);
   }, [selectedViewId, views]);
 
   useEffect(() => {
@@ -242,15 +245,29 @@ export function WorkItemViewsPanel({
     reorderView(selectedView.id, target.id);
   }
 
-  function selectViewAt(index: number) {
+  function selectViewAt(index: number, focusList = true) {
     const nextIndex = clamp(index, 0, views.length - 1);
     const view = views[nextIndex];
     if (!view) return;
-    restoreViewFocusIndexRef.current = nextIndex;
+    setFocusResultOnMount(!focusList);
+    if (focusList) {
+      restoreViewFocusIndexRef.current = nextIndex;
+    } else {
+      restoreViewFocusIndexRef.current = null;
+    }
     setSelectedViewId(view.id);
     draft.loadDraft(view);
-    viewButtonRefs.current[nextIndex]?.focus();
+    if (focusList) {
+      viewButtonRefs.current[nextIndex]?.focus();
+    }
   }
+
+  useViewSwitchShortcuts({
+    disabled: draft.dialogOpen,
+    viewsCount: views.length,
+    selectedIndex: selectedViewIndex,
+    onSelectIndex: (index, keepListFocus) => selectViewAt(index, keepListFocus),
+  });
 
   function handleViewListKeyDown(event: ReactKeyboardEvent<HTMLDivElement>) {
     if (isEditableTarget(event.target) || views.length === 0) return;
@@ -371,6 +388,8 @@ export function WorkItemViewsPanel({
         onRun={runViews}
         onAddOpen={draft.openAddDialog}
         onSelectView={(view) => {
+          setFocusResultOnMount(true);
+          restoreViewFocusIndexRef.current = null;
           setSelectedViewId(view.id);
           draft.loadDraft(view);
         }}
@@ -388,37 +407,27 @@ export function WorkItemViewsPanel({
           ) : null}
 
           {layout === "board" || layout === "insights" ? (
-          <div className="flex h-7 shrink-0 items-center rounded-md border border-input bg-background px-2 focus-within:ring-2 focus-within:ring-ring">
-            <Search className="mr-1.5 h-3.5 w-3.5 shrink-0 text-muted-foreground" aria-hidden="true" />
-            <input
-              value={filter}
-              onChange={(event) => setFilter(event.target.value)}
-              onKeyDown={(event) => handleSearchInputEscape(event, () => setFilter(""))}
-              placeholder="Filter… try #1234, p:1, @user, s:active, t:bug"
-              aria-label="Filter"
-              title="Smart search: #1234 jumps to an id, p:1–4 priority, @user assignee, s:active state, t:bug type. Unknown prefixes are searched as text."
-              className="min-w-0 flex-1 bg-transparent text-sm outline-none"
-            />
-          </div>
+            <div className="flex h-8 shrink-0 items-center justify-between gap-2 rounded-md border border-border bg-card px-2">
+              <span className="text-xs font-medium text-muted-foreground">
+                {layout === "board" ? "Board" : "Insights"}
+              </span>
+              <WorkItemFilterBar value={filter} onChange={setFilter} />
+            </div>
           ) : null}
 
           {layout === "insights" ? (
-            <WorkItemInsights
-              key={`insights-${selectedView.id}`}
-              results={filteredResults}
-              viewId={selectedView.id}
-              organizationId={selectedOrganizationId}
-              extraColumns={selectedViewExtraColumns}
-              onExtraColumnsChange={(extraColumns) => updateSelectedView({ extraColumns })}
-            />
+            <div className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-md border border-border bg-card">
+              <WorkItemInsights key={`insights-${selectedView.id}`} results={filteredResults} loading={selectedQueryInitialLoading} viewId={selectedView.id} organizationId={selectedOrganizationId} extraColumns={selectedViewExtraColumns} onExtraColumnsChange={(extraColumns) => updateSelectedView({ extraColumns })} autoFocus={focusResultOnMount} />
+              <ListStatusBar
+                summary={[
+                  itemCount(filteredResults.length),
+                  "Arrows move heatmap · Enter lists items · Esc closes list",
+                ]}
+                helpSection="work-items"
+              />
+            </div>
           ) : layout === "board" ? (
-            <WorkItemBoard
-              key={`board-${selectedView.id}`}
-              organizationId={selectedOrganizationId}
-              projectId={selectedViewProjectId}
-              results={filteredResults}
-              autoFocus
-            />
+            <WorkItemBoard key={`board-${selectedView.id}`} organizationId={selectedOrganizationId} projectId={selectedViewProjectId} results={filteredResults} loading={selectedQueryInitialLoading} autoFocus={focusResultOnMount} />
           ) : (
             <WorkItemsGrid
               key={selectedView.id}
@@ -429,7 +438,7 @@ export function WorkItemViewsPanel({
               loading={selectedQueryInitialLoading}
               results={filteredResults}
               searched={!!selectedQuery}
-              autoFocus
+              autoFocus={focusResultOnMount}
               emptyMessage="Select or save a WIQL view to load work items."
               initialSort={{
                 key: selectedView.sortKey ?? "changedDate",

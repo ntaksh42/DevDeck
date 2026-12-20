@@ -115,7 +115,7 @@ describe("App — Inbox", () => {
       expect(within(list).getAllByRole("option")).toHaveLength(1);
     });
     // The thread loads from the shared review cache and shows its file context.
-    expect(await main.findByText("src/retry.rs:12")).toBeTruthy();
+    expect(await main.findByTitle("src/retry.rs:12")).toBeTruthy();
   });
 
   it("counts only stored items in the sidebar badge, not approvals or agent replies", async () => {

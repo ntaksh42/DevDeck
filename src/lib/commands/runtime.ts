@@ -34,6 +34,9 @@ export function commandErrorMessage(error: unknown): string {
     return error;
   }
   if (error instanceof z.ZodError) {
+    if (import.meta.env.DEV) {
+      console.error("IPC response failed schema validation:", error.issues);
+    }
     return "Received an unexpected response format from the server.";
   }
   if (

@@ -34,6 +34,7 @@ pub(crate) const WORK_ITEM_PREVIEW_FIELDS: &[&str] = &[
     "System.Tags",
     "System.Description",
     "Microsoft.VSTS.TCM.ReproSteps",
+    "Microsoft.VSTS.TCM.SystemInfo",
     "Microsoft.VSTS.CMMI.Symptom",
     "Microsoft.VSTS.Common.AcceptanceCriteria",
     "Microsoft.VSTS.Common.Priority",

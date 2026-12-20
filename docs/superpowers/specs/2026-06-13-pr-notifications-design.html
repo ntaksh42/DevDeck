@@ -1,0 +1,333 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PR通知 設計仕様 (Pull Request Notifications)</title>
+<link rel="stylesheet" href="../../assets/docs.css">
+<script src="../../assets/docs-nav.js" defer></script>
+<script src="../../assets/docs.js" defer></script>
+</head>
+<body>
+<main>
+<h1 id="pr通知-設計仕様-pull-request-notifications">PR通知 設計仕様 (Pull Request Notifications)</h1>
+<ul>
+  <li>日付: 2026-06-13</li>
+  <li>対象アプリ: AzDoDeck (Tauri + React + Rust)</li>
+  <li>ステータス: 設計合意済み（実装計画はこの後 writing-plans で作成）</li>
+</ul>
+
+<h2 id="1-概要-背景">1. 概要 / 背景</h2>
+<p>現状、デスクトップ通知は <strong>作業項目（Work Item）</strong> のみが対象で、PR（プルリクエスト）に関する通知は存在しない（<code>sync.rs</code> は <code>notifications:work-items</code> のみ emit、設定UIも作業項目用のみ）。</p>
+<p>本仕様は、Azure DevOps が通知を送るのと同等のタイミング（ただし本アプリは5分間隔のポーリング同期のため「最大5分以内」）で、以下の3種類のPRイベントをデスクトップ通知する機能を追加する。</p>
+
+<h2 id="2-ゴール-非ゴール">2. ゴール / 非ゴール</h2>
+
+<h3 id="ゴール">ゴール</h3>
+<ul>
+  <li>次の3トリガーでデスクトップ通知を出す:
+    <ol>
+      <li><strong>新規レビュー依頼</strong> — 自分がレビュアーに追加されたPR</li>
+      <li><strong>投票リセット</strong> — 自分の投票が「非0 → 0」に戻った（新規プッシュ等によるリセット相当）</li>
+      <li><strong>コメント返信＋メンション</strong> — 自分が参加するスレッドへの他者の返信、または自分への@メンション</li>
+    </ol>
+  </li>
+  <li>既存の作業項目通知の構造・設定パターンを踏襲し、一貫性を保つ。</li>
+  <li>ブラウザ（デモ）モードを壊さない。</li>
+</ul>
+
+<h3 id="非ゴール">非ゴール</h3>
+<ul>
+  <li>リアルタイム（サーバープッシュ/Webhook）通知。ポーリング同期前提。</li>
+  <li>レビュー対象外PR（自分がレビュアーでないPR）の通知。</li>
+  <li>通知の inbox 集約・既読管理・Quiet hours 等（<a href="../../spec-ideas-market-research.html"><code>spec-ideas-market-research.html</code></a> の将来案。範囲外）。</li>
+  <li>「レビュー対象PRの全コメント」通知（ノイズ回避のため、返信＋メンションに限定）。</li>
+</ul>
+
+<h2 id="3-トリガー定義と検知ルール">3. トリガー定義と検知ルール</h2>
+<p>検知は既存の作業項目通知と同じく「<strong>同期前スナップショット → 同期 → 差分</strong>」で行う。コメント返信のみ、スレッド取得という追加のAPI呼び出しを伴う。</p>
+<div class="table-wrap">
+  <table>
+    <thead>
+      <tr>
+        <th>トリガー</th>
+        <th>kind</th>
+        <th>検知ロジック</th>
+        <th>初回（バックフィル）抑止</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td>新規レビュー依頼</td>
+        <td><code>reviewRequested</code></td>
+        <td>同期前後の <code>review_pull_requests</code> を比較し、previous に無く current に有る <code>pull_request_id</code></td>
+        <td>previous が空（初回同期）なら抑止</td>
+      </tr>
+      <tr>
+        <td>投票リセット</td>
+        <td><code>voteReset</code></td>
+        <td>同一 <code>pull_request_id</code> で <code>my_vote</code> が <strong>非0 → 0</strong> に変化</td>
+        <td>previous にそのPRが非0で存在する場合のみ発火</td>
+      </tr>
+      <tr>
+        <td>コメント返信＋メンション</td>
+        <td><code>commentReply</code></td>
+        <td>下記「コメント検知ルール」参照</td>
+        <td>seen記録の無いPRは現在の最大コメントidを記録し通知抑止</td>
+      </tr>
+    </tbody>
+  </table>
+</div>
+
+<h3 id="投票値の前提">投票値の前提</h3>
+<p><code>review_pull_requests.my_vote</code> は Azure DevOps の投票値（10=approve, 5=approve with suggestions, 0=no vote, -5=waiting for author, -10=rejected）。「投票リセット」は <strong>非0 → 0</strong>。新規レビュー依頼で最初から 0 のものは「previous に存在しない」ため voteReset にはならない。</p>
+
+<h3 id="コメント検知ルールcommentreply">コメント検知ルール（<code>commentReply</code>）</h3>
+<p>対象: current のレビューPRのうち、最大 <code>PR_COMMENT_SCAN_LIMIT</code>（=50）件。 <code>db.list_review_pull_requests</code> は <code>creation_date DESC</code> 順で返るため、その先頭から <code>limit</code> 件を取る（新しいPR優先）。各PRについて <code>list_pull_request_threads</code> を取得し、各スレッドの各コメントを評価:</p>
+<p>あるコメント <code>c</code> を通知対象とする条件（すべて満たす）:</p>
+<ol>
+  <li><code>c.author</code> が自分以外（<code>c.is_mine == false</code> / system でない）</li>
+  <li><code>c.id &gt; last_seen_comment_id</code>（そのPRの <code>pr_comment_seen</code> 記録値。未記録は下記参照）</li>
+  <li>次のいずれか:
+    <ul>
+      <li><strong>返信</strong>: <code>c</code> の属するスレッドに、自分のコメント（<code>is_mine == true</code>）が1つ以上含まれる</li>
+      <li><strong>メンション</strong>: <code>c.content</code> に自分への mention トークンが含まれる（Azure DevOps のPRコメントはメンションを <code>@&lt;GUID&gt;</code> 形式で保持する。 <code>organization.authenticated_user_id</code> の GUID を含むかで判定。 <strong>厳密なトークン形式は実装時に既存のメンション符号化コードで確認する</strong>）</li>
+    </ul>
+  </li>
+</ol>
+<p>処理後、そのPRの <code>last_seen_comment_id</code> を「今回観測したコメントidの最大値」に更新する。 seen記録が無いPR（初めて観測したPR）は、通知せずに現在の最大idだけ記録する（過去コメントの一斉通知を防ぐ。作業項目通知の「初回スナップショットでは assignment を出さない」と同じ思想）。</p>
+
+<h2 id="4-アーキテクチャ-データフロー">4. アーキテクチャ / データフロー</h2>
+<p><code>sync.rs</code> の MyReviews 同期パス（<code>SyncScope::All | Hot | MyReviews</code>）内に組み込む。</p>
+<pre><code>1. settings 読込
+   should_collect_pr_notifications =
+       desktop_notifications_enabled &amp;&amp; (notify_pr_review_requests
+            || notify_pr_vote_resets || notify_pr_comment_replies)
+2. should_collect_pr_notifications なら:
+       previous = db.list_review_pull_requests(org)   // 同期前スナップショット
+3. sync_prs_for_org(db, client, org)                  // 既存処理
+4. emit_sync_updated(MyReviews)                        // 既存
+5. should_collect_pr_notifications なら:
+       current = db.list_review_pull_requests(org)     // 同期後スナップショット
+       items  = pr_review_notification_items(previous, current, settings)   // reviewRequested / voteReset
+       if settings.notify_pr_comment_replies:
+           items += collect_pr_comment_notifications(db, client, org, settings, PR_COMMENT_SCAN_LIMIT)
+       if !items.is_empty():
+           handle.emit("notifications:pull-requests", PullRequestNotificationEvent { org_id, org_name, items })</code></pre>
+<p>フロント側:</p>
+<pre><code>App.tsx: listen("notifications:pull-requests", e =&gt;
+    showPullRequestNotificationEvent(e.payload, currentSettings))</code></pre>
+
+<h2 id="5-データモデル変更スキーマ-v11">5. データモデル変更（スキーマ v11）</h2>
+<p><code>src-tauri/src/db.rs</code> の <code>migrate()</code> に v11 ステップを追加（現行は v10）。</p>
+<p>新テーブル:</p>
+<pre><code class="language-sql">CREATE TABLE IF NOT EXISTS pr_comment_seen(
+    organization_id     TEXT NOT NULL,
+    repository_id       TEXT NOT NULL,
+    pull_request_id     INTEGER NOT NULL,
+    last_seen_comment_id INTEGER NOT NULL,
+    updated_at          TEXT NOT NULL,
+    PRIMARY KEY (organization_id, repository_id, pull_request_id)
+);
+PRAGMA user_version = 11;</code></pre>
+<p>DBアクセス関数（<code>db.rs</code>）:</p>
+<ul>
+  <li><code>get_pr_comment_seen(org_id, repo_id, pr_id) -&gt; Option&lt;i64&gt;</code></li>
+  <li><code>set_pr_comment_seen(org_id, repo_id, pr_id, last_seen_comment_id)</code>（upsert）</li>
+</ul>
+<p>組織削除時のクリーンアップ: <code>organizations</code> 削除に伴い当該 org の <code>pr_comment_seen</code> も削除（既存の組織削除処理に合わせる。他キャッシュテーブルと同様の扱い）。</p>
+
+<h2 id="6-設定settings">6. 設定（Settings）</h2>
+<p><code>app_settings</code> は key/value 方式のためテーブルのスキーマ変更は不要。コード側で新キーと既定値を扱う。</p>
+<p><code>AppSettings</code>（<code>db.rs</code>）に追加するフィールド（すべて <code>bool</code>、<strong>既定 true</strong>）:</p>
+<ul>
+  <li><code>notify_pr_review_requests</code></li>
+  <li><code>notify_pr_vote_resets</code></li>
+  <li><code>notify_pr_comment_replies</code></li>
+</ul>
+<p>対応箇所:</p>
+<ul>
+  <li><code>db.rs</code>: <code>AppSettings</code> 構造体、<code>Default</code>、<code>get_app_settings</code>（読込キー）、保存ロジック。</li>
+  <li><code>settings.rs</code>: <code>normalize_app_settings</code> / <code>UpdateAppSettingsInput</code> に3項目を反映。</li>
+  <li><code>azdoCommands.ts</code>: <code>appSettingsSchema</code> に3項目（<code>z.boolean().default(true)</code>）。</li>
+  <li>デモ設定（<code>azdoDemo.ts</code> の <code>get_app_settings</code> 相当）に既定値を反映。</li>
+</ul>
+<p>マスタースイッチは既存の <code>desktop_notifications_enabled</code> を共用（作業項目通知と同じ）。</p>
+
+<h2 id="7-バックエンド構成と型">7. バックエンド構成と型</h2>
+
+<h3 id="型syncrs-もしくは新規-pr_notifications-補助実装時に判断既存パターンは-syncrs-内定義">型（<code>sync.rs</code> もしくは新規 <code>pr_notifications</code> 補助。実装時に判断。既存パターンは sync.rs 内定義）</h3>
+<pre><code class="language-rust">#[serde(rename_all = "camelCase")]
+struct PullRequestNotificationEvent {
+    organization_id: String,
+    organization_name: String,
+    items: Vec&lt;PrNotificationItem&gt;,
+}
+
+#[serde(rename_all = "camelCase")]
+struct PrNotificationItem {
+    kind: PrNotificationKind,        // reviewRequested | voteReset | commentReply
+    pull_request_id: i64,
+    title: String,
+    repository_name: String,
+    project_name: String,
+    web_url: Option&lt;String&gt;,
+    comment_author: Option&lt;String&gt;,  // commentReply のみ
+    snippet: Option&lt;String&gt;,         // commentReply のみ（本文の短い抜粋）
+}
+
+#[serde(rename_all = "camelCase")]
+enum PrNotificationKind { ReviewRequested, VoteReset, CommentReply }</code></pre>
+
+<h3 id="関数の責務分離">関数の責務分離</h3>
+<ul>
+  <li><code>sync.rs</code>:
+    <ul>
+      <li><code>pr_review_notification_items(previous: &amp;[CachedReviewPr], current: &amp;[CachedReviewPr], settings: &amp;AppSettings) -&gt; Vec&lt;PrNotificationItem&gt;</code>（<strong>純関数</strong>。reviewRequested / voteReset を生成。単体テスト対象。<code>CachedReviewPr</code> は <code>db.rs</code> 既存型で <code>pull_request_id</code> / <code>title</code> / <code>repository_name</code> / <code>project_name</code> / <code>web_url</code> / <code>my_vote</code> 等を持つ）</li>
+      <li>オーケストレーション（スナップショット取得・emit）</li>
+    </ul>
+  </li>
+  <li><code>prs.rs</code>:
+    <ul>
+      <li><code>collect_pr_comment_notifications(db, client, org, settings, limit) -&gt; Vec&lt;PrNotificationItem&gt;</code> （スレッド取得＋seen更新というコスト処理をPRドメインに集約）</li>
+      <li>コメント評価の純粋部分は <code>pr_comment_notification_items(threads, me, last_seen, settings) -&gt; (Vec&lt;PrNotificationItem&gt;, new_max_id)</code> のように切り出し、単体テスト可能にする。</li>
+      <li>1PRのスレッド取得失敗は warn ログでスキップし、他PRの処理を止めない（既存の per-project/per-repo エラー分離方針に倣う）。</li>
+    </ul>
+  </li>
+</ul>
+<p>azdo-client: <code>list_pull_request_threads</code> は既存（<code>pr_review.get_review</code> が使用）。再利用する。</p>
+
+<h2 id="8-フロントエンド変更ipc-4点契約のうち-frontend-側">8. フロントエンド変更（IPC 4点契約のうち frontend 側）</h2>
+<ul>
+  <li><code>src/lib/desktopNotifications.ts</code>:
+    <ul>
+      <li>型 <code>PullRequestNotificationEvent</code> / <code>PullRequestNotificationItem</code></li>
+      <li><code>showPullRequestNotificationEvent(event, settings): Promise&lt;DesktopNotificationResult&gt;</code>
+        <ul>
+          <li><code>desktopNotificationsEnabled</code> が false or items 空なら <code>skipped</code></li>
+          <li>件数が多い場合（&gt;3）は「N件のPR更新」に集約。各 kind に応じたタイトル/本文。</li>
+          <li>クリックで <code>web_url</code> を <code>openExternalUrl</code> で開く（既存の作業項目通知と同じ作法）。</li>
+        </ul>
+      </li>
+      <li>タイトル例: <code>Review requested: !{id}</code> / <code>Vote reset: !{id}</code> / <code>Reply: !{id}</code>（最終文言は実装時に調整）</li>
+    </ul>
+  </li>
+  <li><code>src/App.tsx</code>:
+    <ul>
+      <li><code>listen&lt;PullRequestNotificationEvent&gt;("notifications:pull-requests", ...)</code> を追加。現在の settings を参照して <code>showPullRequestNotificationEvent</code> を呼ぶ（work-items リスナと同形）。</li>
+    </ul>
+  </li>
+  <li><code>src/features/settings/OrganizationSettings.tsx</code>:
+    <ul>
+      <li><code>DesktopNotificationSettings</code> 内に「Pull requests」サブ区画を追加。チェックボックス3つ: New review requests / Vote resets / Comment replies &amp; mentions。</li>
+      <li>保存ペイロードに3項目を含める。</li>
+    </ul>
+  </li>
+</ul>
+
+<h2 id="9-パフォーマンスエラー処理上限">9. パフォーマンス・エラー処理・上限</h2>
+<ul>
+  <li><code>PR_COMMENT_SCAN_LIMIT = 50</code>（定数）。<code>list_review_pull_requests</code> の <code>creation_date DESC</code> 順の先頭50件のみスレッド取得。</li>
+  <li>スレッド取得は <code>notify_pr_comment_replies</code> 有効時のみ実行（無効ならコストゼロ）。</li>
+  <li>通知バースト抑止: 1イベント内の items が多い場合はフロントで集約表示（作業項目の「N件まとめ」に倣う）。</li>
+  <li>すべての通知失敗・取得失敗は warn ログ。同期処理本体（キャッシュ更新）は通知の失敗に影響されない。</li>
+</ul>
+
+<h2 id="10-エッジケース">10. エッジケース</h2>
+<ul>
+  <li><strong>初回同期</strong>: previous が空 → reviewRequested は出さない。seen 未記録PR → commentReply は出さず max id 記録のみ。</li>
+  <li><strong>自分で投票を0に戻した場合</strong>: my_vote が非0→0 となり voteReset として検知され得る。 Azure 側の挙動とほぼ同義（投票が無くなった事実）なので許容。必要なら将来「直近の自分の操作を除外」する余地あり（本仕様では非対応）。</li>
+  <li><strong>PRがレビュー一覧から外れた（マージ/完了）</strong>: current に無くなるだけで通知は出さない。</li>
+  <li><strong>複数組織</strong>: org ごとにスナップショット・seen を分離（テーブルキーに organization_id 含む）。</li>
+  <li><strong>read-only バリデーションモード</strong>: 通知は読み取りのみのため影響なし（書き込みガード対象外）。</li>
+</ul>
+
+<h2 id="11-テスト計画">11. テスト計画</h2>
+<ul>
+  <li>Rust 単体（<code>src-tauri</code>）:
+    <ul>
+      <li><code>pr_review_notification_items</code>: 新規レビュー、投票リセット（非0→0のみ）、初回 previous 空の抑止、無関係な変化を出さないこと。</li>
+      <li>コメント検知純関数: 返信検知、メンション検知、自分のコメント除外、last_seen 以下の除外、初回 seen 未記録時の抑止＋max id 算出。</li>
+    </ul>
+  </li>
+  <li>フロント（<code>vitest</code>）:
+    <ul>
+      <li><code>showPullRequestNotificationEvent</code> の整形（単一/集約、settings 無効時の skipped）を軽くテスト。</li>
+    </ul>
+  </li>
+  <li>ブラウザ（demo）モードが壊れていないこと（settings スキーマにデフォルトが入ること）。</li>
+</ul>
+
+<h2 id="12-検証コマンド">12. 検証コマンド</h2>
+<ul>
+  <li><code>pnpm tsc --noEmit</code></li>
+  <li><code>pnpm test -- --run</code></li>
+  <li><code>cargo test --workspace</code>（PATH に cargo が無ければ <code>$env:PATH += ";$env:USERPROFILE\.cargo\bin"</code>）</li>
+  <li><code>cargo clippy --workspace --all-targets -- -D warnings</code></li>
+</ul>
+
+<h2 id="13-影響を受けるファイルipc-4点契約-db設定通知">13. 影響を受けるファイル（IPC 4点契約 + DB/設定/通知）</h2>
+<div class="table-wrap">
+  <table>
+    <thead>
+      <tr>
+        <th>層</th>
+        <th>ファイル</th>
+        <th>変更内容</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td>DB</td>
+        <td><code>src-tauri/src/db.rs</code></td>
+        <td>v11 マイグレーション、<code>pr_comment_seen</code> テーブル、seen の get/set、<code>AppSettings</code> 3項目</td>
+      </tr>
+      <tr>
+        <td>設定</td>
+        <td><code>src-tauri/src/settings.rs</code></td>
+        <td><code>normalize_app_settings</code> / 入力に3項目</td>
+      </tr>
+      <tr>
+        <td>同期</td>
+        <td><code>src-tauri/src/sync.rs</code></td>
+        <td>PR通知の型、<code>pr_review_notification_items</code>、オーケストレーション、<code>notifications:pull-requests</code> emit</td>
+      </tr>
+      <tr>
+        <td>PR</td>
+        <td><code>src-tauri/src/prs.rs</code></td>
+        <td><code>collect_pr_comment_notifications</code> ＋コメント検知純関数</td>
+      </tr>
+      <tr>
+        <td>フロント境界</td>
+        <td><code>src/lib/azdoCommands.ts</code></td>
+        <td><code>appSettingsSchema</code> 3項目、（必要なら）型</td>
+      </tr>
+      <tr>
+        <td>フロント境界</td>
+        <td><code>src/lib/azdoDemo.ts</code></td>
+        <td>デモ設定に3項目の既定値</td>
+      </tr>
+      <tr>
+        <td>通知</td>
+        <td><code>src/lib/desktopNotifications.ts</code></td>
+        <td>PR通知の型と <code>showPullRequestNotificationEvent</code></td>
+      </tr>
+      <tr>
+        <td>画面</td>
+        <td><code>src/App.tsx</code></td>
+        <td><code>notifications:pull-requests</code> リスナ</td>
+      </tr>
+      <tr>
+        <td>画面</td>
+        <td><code>src/features/settings/OrganizationSettings.tsx</code></td>
+        <td>PRサブ区画の3トグル</td>
+      </tr>
+    </tbody>
+  </table>
+</div>
+<blockquote>
+  <p>注: 新コマンド（<code>#[tauri::command]</code>）の追加は不要。通知はバックエンド発の <strong>イベント</strong> で既存の設定コマンド（<code>update_app_settings</code> / <code>get_app_settings</code>）に項目を足すだけ。そのため「4点契約」のうち lib.rs への新規ハンドラ登録は発生しない。</p>
+</blockquote>
+</main>
+</body>
+</html>

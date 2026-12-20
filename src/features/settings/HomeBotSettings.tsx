@@ -14,7 +14,7 @@ import {
 import { SettingsRow } from "./SettingsRow";
 
 const INPUT =
-  "h-9 rounded-md border border-input bg-background px-3 text-sm outline-none focus:ring-2 focus:ring-ring disabled:opacity-60";
+  "h-9 rounded-md border border-input bg-field px-3 text-sm outline-none focus:ring-2 focus:ring-ring disabled:opacity-60";
 
 /** Home: who looks around and answers in the Orchestrator chat, how often, and what to look for. */
 export function HomeBotSettingsPanel() {
@@ -37,8 +37,26 @@ export function HomeBotSettingsPanel() {
     onSuccess: () => void queryClient.invalidateQueries({ queryKey: ["homeDismissed"] }),
   });
 
-  if (!form) return null;
-  const set = (patch: Partial<HomeBotSettings>) => setForm((current) => (current ? { ...current, ...patch } : current));
+  if (botQuery.isError) {
+    return (
+      <SettingsRow title="Home Bot" description="Look around and Orchestrator settings.">
+        <p role="alert" className="text-sm text-destructive">
+          {commandErrorMessage(botQuery.error)}
+        </p>
+      </SettingsRow>
+    );
+  }
+  if (!form) {
+    return (
+      <SettingsRow title="Home Bot" description="Look around and Orchestrator settings.">
+        <p className="text-sm text-muted-foreground">Loading Home Bot settings…</p>
+      </SettingsRow>
+    );
+  }
+  const set = (patch: Partial<HomeBotSettings>) => {
+    save.reset();
+    setForm((current) => (current ? { ...current, ...patch } : current));
+  };
   const look = botQuery.data?.look;
 
   function onSubmit(event: FormEvent) {
@@ -106,7 +124,7 @@ export function HomeBotSettingsPanel() {
             rows={3}
             onChange={(e) => set({ focus: e.target.value })}
             placeholder="Empty: reviews asked of you, failing checks and conflicts on your pull requests, questions to you, and agent conversations that need you."
-            className="rounded-md border border-input bg-background px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-ring"
+            className="rounded-md border border-input bg-field px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-ring"
           />
         </label>
         <div className="flex flex-wrap items-center gap-3">
@@ -122,7 +140,7 @@ export function HomeBotSettingsPanel() {
             type="button"
             disabled={!dismissedQuery.data || clear.isPending}
             onClick={() => clear.mutate()}
-            className="h-7 rounded border border-border px-2 text-xs hover:bg-secondary disabled:opacity-50"
+            className="h-9 rounded-md border border-border px-3 text-sm font-medium hover:bg-secondary disabled:opacity-50"
           >
             Clear
           </button>

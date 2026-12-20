@@ -68,10 +68,17 @@ fn validate_vote_accepts_only_known_values() {
 }
 
 #[test]
-fn validate_thread_status_accepts_active_and_closed() {
-    assert!(validate_thread_status("active").is_ok());
-    assert!(validate_thread_status("closed").is_ok());
-    assert!(validate_thread_status("fixed").is_err());
+fn validate_thread_status_accepts_known_statuses() {
+    for status in [
+        "active", "fixed", "wontFix", "closed", "byDesign", "pending",
+    ] {
+        assert!(
+            validate_thread_status(status).is_ok(),
+            "expected {status} ok"
+        );
+    }
+    assert!(validate_thread_status("unknown").is_err());
+    assert!(validate_thread_status("").is_err());
 }
 
 #[test]
@@ -119,4 +126,45 @@ fn root_comment_id_picks_the_thread_root_not_first_visible() {
     }))
     .unwrap();
     assert_eq!(root_comment_id(&thread), 10);
+}
+
+#[test]
+fn changed_file_reads_iteration_delete_and_rename_paths() {
+    use super::helpers::changed_file;
+    let entries: Vec<azdo_client::GitChangeEntry> = serde_json::from_value(serde_json::json!([
+        { "changeType": "delete", "item": { "objectId": "a" }, "originalPath": "/web/span.html" },
+        { "changeType": "rename", "item": { "path": "/docs/Git.md" }, "originalPath": "/GitCheatSheet.md" },
+        { "changeType": "edit", "item": { "path": "/src/a.cs" }, "originalPath": "/src/a.cs" },
+        { "changeType": "rename", "item": { "path": "/new.rs" }, "sourceServerItem": "/old.rs" },
+        { "changeType": "add", "item": { "path": "/dir", "isFolder": true } }
+    ]))
+    .unwrap();
+    let files: Vec<_> = entries.into_iter().filter_map(changed_file).collect();
+    assert_eq!(files.len(), 4);
+    assert_eq!(files[0].path, "/web/span.html");
+    assert_eq!(files[0].original_path, None);
+    assert_eq!(files[1].path, "/docs/Git.md");
+    assert_eq!(files[1].original_path.as_deref(), Some("/GitCheatSheet.md"));
+    assert_eq!(files[2].original_path, None);
+    assert_eq!(files[3].original_path.as_deref(), Some("/old.rs"));
+}
+
+#[test]
+fn map_threads_keeps_the_version_a_moved_thread_was_written_on() {
+    let threads: Vec<GitThread> = serde_json::from_value(serde_json::json!([{
+        "id": 4,
+        "threadContext": { "filePath": "/a.ts", "rightFileStart": { "line": 20 } },
+        "pullRequestThreadContext": {
+            "iterationContext": { "firstComparingIteration": 1, "secondComparingIteration": 1 },
+            "trackingCriteria": { "origRightFileStart": { "line": 9 } }
+        },
+        "comments": [{ "id": 1, "content": "x" }]
+    }]))
+    .unwrap();
+    let mapped = map_threads(threads, None);
+    assert_eq!(mapped[0].right_line, Some(20));
+    let origin = mapped[0].origin.as_ref().unwrap();
+    assert_eq!(origin.iteration_id, 1);
+    assert_eq!(origin.right_line, Some(9));
+    assert_eq!(origin.file_path.as_deref(), Some("/a.ts"));
 }

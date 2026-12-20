@@ -2,6 +2,8 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { loadSearchHistory } from "@/lib/searchHistory";
+import type { ReviewPullRequestSummary } from "@/lib/azdoCommands";
+import { recordRecentPullRequest } from "@/lib/recentItems";
 import { PullRequestSearch } from "./PullRequestSearch";
 import type { PrSearchFilters } from "./prSearchHistoryHelpers";
 
@@ -53,6 +55,19 @@ describe("PR Search recent / saved searches", () => {
     fireEvent.keyDown(row, { key: "Enter" });
     await waitFor(() => expect(screen.queryByText("Recent searches")).toBeNull());
     expect((screen.getByPlaceholderText("Search pull requests…") as HTMLInputElement).value).toBe("alpha");
+  });
+
+  it("lists recently viewed PRs and looks the chosen one up by number", async () => {
+    recordRecentPullRequest({
+      organizationId: "contoso", repositoryId: "repo-1", repositoryName: "api-gateway",
+      pullRequestId: 101, title: "Add rate limiting", webUrl: null,
+    } as ReviewPullRequestSummary);
+    mount();
+    expect(await screen.findByText("Recently viewed")).toBeTruthy();
+    expect(rows()[0].textContent).toContain("#101 Add rate limiting");
+    fireEvent.keyDown(rows()[0], { key: "Enter" });
+    await waitFor(() =>
+      expect((screen.getByPlaceholderText("Search pull requests…") as HTMLInputElement).value).toBe("#101"));
   });
 
   it("pins with S, moves with arrows and removes with Delete", async () => {

@@ -2,6 +2,7 @@ import type { KeyboardEvent, RefObject } from "react";
 import { ErrorState, LoadingState } from "@/components/StateDisplay";
 import { itemCount, ListStatusBar } from "@/components/ListStatusBar";
 import { activeColumnFilterCount } from "@/lib/columnFilters";
+import { useMinuteTick } from "@/lib/useMinuteTick";
 import { isEditableTarget } from "@/lib/utils";
 import { InboxColumnFilterBar } from "./InboxColumnFilterBar";
 import type { InboxFilterColumn } from "./inboxColumnFilters";
@@ -74,6 +75,7 @@ export function InboxListPane({
   undo: InboxUndo | null;
   onUndo: () => void;
 }) {
+  useMinuteTick();
   const scanLimit = useInboxScanLimit();
   const selected = entries[selectedIndex];
   const virtualRows = entries.slice(virtual.firstRow, virtual.lastRow);

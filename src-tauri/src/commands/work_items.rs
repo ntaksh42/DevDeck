@@ -4,18 +4,20 @@ use crate::app_state::{ensure_write_enabled, run_blocking, AppState};
 use crate::error::Result;
 use crate::work_items::{
     AddWorkItemCommentInput, AddWorkItemLinkInput, AssignWorkItemsInput, BulkWorkItemResult,
-    CachedWorkItemQueryResult, ClassificationNodesResult, CreateWorkItemInput,
-    DeleteWorkItemCommentInput, FetchWorkItemImageInput, FollowWorkItemInput, GetSavedQueryInput,
-    GetWorkItemPreviewInput, ListClassificationNodesInput, ListFollowedWorkItemsInput,
-    ListMyWorkItemsInput, ListProjectQueriesInput, ListWorkItemFieldAllowedValuesInput,
-    ListWorkItemFieldsInput, ListWorkItemProjectsInput, ListWorkItemTypeStatesInput,
-    ListWorkItemTypesInput, ListWorkItemUpdatesInput, MentionCandidate, ProjectQueryOption,
-    RecordAssigneeInteractionInput, RecordMentionInteractionInput, RemoveWorkItemLinkInput,
-    ResolveMentionIdentitiesInput, RunWorkItemQueryInput, SavedQueryResult,
-    SearchWorkItemAssigneesInput, SearchWorkItemMentionsInput, SearchWorkItemsInput,
-    SetWorkItemCommentReactionInput, SetWorkItemsPriorityInput, SetWorkItemsStateInput,
-    SetWorkItemsTagsInput, UnfollowWorkItemInput, UpdateWorkItemCommentInput,
-    UpdateWorkItemFieldsInput, WorkItemAssigneeCandidate, WorkItemComment, WorkItemFieldOption,
+    CachedWorkItemQueryResult, ClassificationNodesResult, CreateWorkItemBranchInput,
+    CreateWorkItemInput, DeleteWorkItemCommentInput, FetchWorkItemImageInput, FollowWorkItemInput,
+    GetLinkedPullRequestStatusInput, GetSavedQueryInput, GetWorkItemPreviewInput,
+    GetWorkItemSummariesInput, LinkedPullRequestStatus, ListClassificationNodesInput,
+    ListFollowedWorkItemsInput, ListMyWorkItemsInput, ListProjectQueriesInput,
+    ListWorkItemFieldAllowedValuesInput, ListWorkItemFieldsInput, ListWorkItemProjectsInput,
+    ListWorkItemTypeStatesInput, ListWorkItemTypesInput, ListWorkItemUpdatesInput,
+    MentionCandidate, ProjectQueryOption, RecordAssigneeInteractionInput,
+    RecordMentionInteractionInput, RemoveWorkItemLinkInput, ResolveMentionIdentitiesInput,
+    RunWorkItemQueryInput, SavedQueryResult, SearchWorkItemAssigneesInput,
+    SearchWorkItemMentionsInput, SearchWorkItemsInput, SetWorkItemCommentReactionInput,
+    SetWorkItemsPriorityInput, SetWorkItemsStateInput, SetWorkItemsTagsInput,
+    UnfollowWorkItemInput, UpdateWorkItemCommentInput, UpdateWorkItemFieldsInput,
+    WorkItemAssigneeCandidate, WorkItemBranchResult, WorkItemComment, WorkItemFieldOption,
     WorkItemImage, WorkItemPreview, WorkItemProjectOption, WorkItemSummary, WorkItemUpdateSummary,
 };
 
@@ -92,6 +94,15 @@ pub async fn get_work_item_preview(
         .await?
         .get_work_item_preview(input)
         .await
+}
+
+#[tauri::command]
+#[tracing::instrument(skip(state))]
+pub async fn get_linked_pull_request_status(
+    input: GetLinkedPullRequestStatusInput,
+    state: State<'_, AppState>,
+) -> Result<Option<LinkedPullRequestStatus>> {
+    state.work_items.linked_pull_request_status(input).await
 }
 
 #[tauri::command]
@@ -287,6 +298,26 @@ pub async fn create_work_item(
 ) -> Result<WorkItemSummary> {
     ensure_write_enabled(&state).await?;
     state.work_items.create_item(input).await
+}
+
+/// Creates a branch and links it to the work item.
+#[tauri::command]
+#[tracing::instrument(skip(state))]
+pub async fn create_work_item_branch(
+    input: CreateWorkItemBranchInput,
+    state: State<'_, AppState>,
+) -> Result<WorkItemBranchResult> {
+    ensure_write_enabled(&state).await?;
+    state.work_items.create_branch(input).await
+}
+
+#[tauri::command]
+#[tracing::instrument(skip(state))]
+pub async fn get_work_item_summaries(
+    input: GetWorkItemSummariesInput,
+    state: State<'_, AppState>,
+) -> Result<Vec<WorkItemSummary>> {
+    state.work_items.summaries(input).await
 }
 
 #[tauri::command]

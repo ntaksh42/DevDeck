@@ -11,9 +11,9 @@ test("large result HTML has a keyboard path to external opening without an ifram
   });
   for (const key of ["Enter", "o"]) {
     await page.goto("/", { waitUntil: "domcontentloaded" });
-    await page.getByRole("tab", { name: "Result", exact: true }).click();
-    await expect(page.getByText(/ファイルが大きすぎます/)).toBeVisible();
-    const open = page.getByRole("button", { name: "外部ブラウザで開く (o)" });
+    await page.getByRole("tab", { name: /^Result\b/ }).click();
+    await expect(page.getByText(/File is too large/)).toBeVisible();
+    const open = page.getByRole("button", { name: "Open in browser (o)" });
     const panel = open.locator("xpath=ancestor::*[@data-primary-preview='true']");
     await expect(panel.locator("iframe")).toHaveCount(0);
     // Reach the explicit open action through the panel's normal tab order

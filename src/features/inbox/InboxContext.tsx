@@ -99,7 +99,13 @@ export function InboxContextCode({ item, review, thread }: ContextProps) {
   const code = thread?.filePath ? <InboxCodeSnippet key={thread.id} item={item} thread={thread} /> : null;
   if (!code && !(counts && counts.total > 0)) return null;
   return (
-    <section aria-label="Context" data-inbox-context="true" className="space-y-1.5 py-1">
+    <section aria-label="Context" tabIndex={-1} data-inbox-context="true" className="space-y-1.5 py-1">
+      {code ? (
+        <h3 className="flex items-center gap-2 border-b border-l-4 border-border border-l-primary bg-card px-1.5 py-0.5 text-sm font-semibold leading-5">
+          <span>Code</span>
+          <span className="min-w-0 truncate font-mono text-2xs font-normal text-muted-foreground">{thread?.filePath}</span>
+        </h3>
+      ) : null}
       {code}
       {counts && counts.total > 0 ? (
         <p className="text-2xs text-muted-foreground">
@@ -126,7 +132,7 @@ export function InboxContextDescription({
 }) {
   const markdown = review ? review.description : null;
   const mentionDisplayNames = useMentionIdentityNames(item.organizationId, [markdown]);
-  const html = !review && workItem ? richFieldHtml(workItem.descriptionHtml) : null;
+  const html = !review && workItem ? (richFieldHtml(workItem.descriptionHtml) ?? richFieldHtml(workItem.reproStepsHtml)) : null;
   if (!markdown && !html) return null;
   return (
     <section aria-label="Description" data-inbox-description="true" className="mt-1 text-xs">

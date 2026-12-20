@@ -6,6 +6,7 @@ import type {
   AgentWorkTarget,
   AutoQueueTarget,
   CreateAgentNoteInput,
+  GetLinkedPullRequestStatusInput,
   ListInboxItemsInput,
   ListNotificationsInput,
   SetInboxItemStateInput,
@@ -15,9 +16,20 @@ import type {
   AgentNoteTarget,
   UpdateAgentNoteInput,
 } from "@/lib/azdoCommands";
+import { demoApplySuggestion, demoFileCommits } from "./prDiffShowcase";
 import { dispatchHomeBot } from "@/lib/demo/homeBot";
+import { demoLinkedPullRequestStatus } from "@/lib/demo/linkedPullRequests";
 import { demoAddPrLabel, demoRemovePrLabel } from "@/lib/demo/prData";
-import { setDemoPrReviewer } from "@/lib/demo/prReview";
+import { demoPrPolicies } from "@/lib/demo/prPolicies";
+import {
+  demoPrChangesForRange,
+  demoPrFileImages,
+  demoPrFilesFor,
+  demoPrIterationsFor,
+  demoTogglePrCommentLike,
+  setDemoPrReviewer,
+} from "@/lib/demo/prReview";
+import { demoWorkItemSummaries } from "@/lib/demo/workItemPreview";
 import {
   demoPipelineApprovals,
   demoUpdatePipelineApproval,
@@ -34,7 +46,7 @@ import {
 } from "@/lib/demo/pipelines";
 import { demoProjectTeams, demoServiceConnections, demoServiceHooks } from "@/lib/demo/projectInfo";
 import { demoGetWikiPage, demoSearchWiki } from "@/lib/demo/wiki";
-import { demoRepoBranches, demoRepositories } from "@/lib/demo/repos";
+import { demoCreateWorkItemBranch, demoRepoBranches, demoRepositories } from "@/lib/demo/repos";
 import {
   demoListNotifications,
   demoMarkAllNotificationsRead,
@@ -75,6 +87,44 @@ export function dispatchExt(command: string, args: unknown): unknown {
   const home = dispatchHomeBot(command, args);
   if (home !== undefined) return home;
   switch (command) {
+    case "get_linked_pull_request_status":
+      return demoLinkedPullRequestStatus(
+        (args as { input?: GetLinkedPullRequestStatusInput } | undefined)?.input,
+      );
+    case "list_pull_request_policies":
+      return demoPrPolicies((args as { input?: { pullRequestId?: number } } | undefined)?.input?.pullRequestId);
+    case "list_pull_request_changes_since":
+      return {
+        baseCommitId: "demo-previous",
+        targetCommitId: "demo-target",
+        files: demoPrFilesFor(
+          (args as { input?: { pullRequestId?: number } } | undefined)?.input?.pullRequestId ?? 0,
+        ).slice(0, 1),
+      };
+    case "list_file_commits":
+      return demoFileCommits();
+    case "apply_pull_request_suggestion":
+      return demoApplySuggestion((args as { input: Parameters<typeof demoApplySuggestion>[0] }).input);
+    case "list_pull_request_iterations":
+      return demoPrIterationsFor();
+    case "list_pull_request_changes_for_range":
+      return demoPrChangesForRange(
+        (args as { input?: Parameters<typeof demoPrChangesForRange>[0] } | undefined)?.input,
+      );
+    case "get_pull_request_file_images":
+      return demoPrFileImages(
+        (args as { input?: Parameters<typeof demoPrFileImages>[0] } | undefined)?.input,
+      );
+    case "toggle_pull_request_comment_like":
+      return demoTogglePrCommentLike(
+        (args as { input: Parameters<typeof demoTogglePrCommentLike>[0] }).input,
+      );
+    case "get_work_item_summaries":
+      return demoWorkItemSummaries((args as { input?: { ids?: number[] } } | undefined)?.input?.ids ?? []);
+    case "create_work_item_branch":
+      return demoCreateWorkItemBranch(
+        (args as { input: { repositoryId: string; branchName: string; linkOnly?: boolean } }).input,
+      );
     // ── Pipelines ──────────────────────────────────────────────────────────
     case "list_pipeline_projects":
       return demoPipelineProjects();

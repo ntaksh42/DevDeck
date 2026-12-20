@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Code Search 設計 (領域 K 第1弾)</title>
+<link rel="stylesheet" href="../../assets/docs.css">
+<script src="../../assets/docs-nav.js" defer></script>
+<script src="../../assets/docs.js" defer></script>
+</head>
+<body>
+<main>
+<h1 id="code-search-設計-領域-k-第1弾">Code Search 設計 (領域 K 第1弾)</h1>
+<ul>
+  <li>日付: 2026-06-14</li>
+  <li>領域: K (Search / Query UX)</li>
+  <li>スコープ: 既存の PR/WorkItem/Commit メタ検索に無い <strong>コード全文検索</strong> を追加する。</li>
+</ul>
+
+<h2 id="スコープ">スコープ</h2>
+<p>IN:</p>
+<ul>
+  <li>Azure DevOps Code Search API (<code>almsearch</code> サブドメイン) を使った横断コード検索。</li>
+  <li>結果はファイル単位 (fileName・path・project・repository・branch) + 「Azure DevOps で開く」リンク。</li>
+  <li>任意の project 名フィルタ。</li>
+  <li>Code Search 拡張が未導入の org では明確なメッセージ (404 → 案内)。</li>
+</ul>
+<p>OUT (将来): 行スニペット表示 (ファイル取得が必要)、ページング、Wiki/Package 検索、ファセット絞り込み。</p>
+
+<h2 id="バックエンド">バックエンド</h2>
+
+<h3 id="azdo-client">azdo-client</h3>
+<ul>
+  <li><code>client.rs</code>: <code>post_json</code> を base URL 引数化 (<code>post_json_to_url</code>) し、<code>post_json_almsearch</code> を追加。<code>almsearch_base_url</code> で <code>almsearch.dev.azure.com/{org}</code> に切り替え。</li>
+  <li><code>code_search.rs</code>: <code>search_code(CodeSearchRequest) -&gt; CodeSearchResponse</code> → <code>POST {almsearch}/_apis/search/codesearchresults</code>、body <code>{ searchText, $top, $skip, filters }</code>。</li>
+</ul>
+
+<h3 id="src-tauri-code_searchrs">src-tauri (<code>code_search.rs</code>)</h3>
+<ul>
+  <li><code>CodeSearchService { db, secrets }</code>、<code>search(SearchCodeInput) -&gt; CodeSearchResults</code>。</li>
+  <li>結果を <code>CodeSearchHit { fileName, path, projectName, repositoryName, branch, webUrl }</code> に変換。 web URL は <code>{base}/{project}/_git/{repo}?path=...&amp;_a=contents&amp;version=GB{branch}</code> を組み立て。</li>
+  <li>404 は「Code Search 拡張が未導入」として <code>InvalidInput</code> で surface。</li>
+</ul>
+
+<h3 id="ipc">IPC</h3>
+<ul>
+  <li><code>search_code</code> (read)。</li>
+</ul>
+
+<h2 id="フロントエンド">フロントエンド</h2>
+<ul>
+  <li><code>azdoCommands.ts</code>: <code>searchCode</code> wrapper + Zod + demo。</li>
+  <li>新規 <code>src/features/code/CodeSearchView.tsx</code>: 検索ボックス + org/project + 結果リスト (ファイル名・path・project/repo・branch、クリックで Azure DevOps を開く)。</li>
+  <li><code>App.tsx</code>: <code>Code</code> nav (<code>G d</code>)、コマンドパレット、header、ルーティング。</li>
+</ul>
+
+<h2 id="検証">検証</h2>
+<ul>
+  <li><code>cargo test --workspace</code> / <code>cargo clippy ... -D warnings</code></li>
+  <li><code>pnpm tsc --noEmit</code> / focused <code>CodeSearchView.test.tsx</code></li>
+</ul>
+</main>
+</body>
+</html>

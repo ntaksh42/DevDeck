@@ -95,7 +95,7 @@ describe("usePrReviewActions", () => {
     await act(async () => {
       finishComment({
         id: 1, status: "active", isResolved: false,
-        filePath: null, rightLine: null, leftLine: null, comments: [],
+        filePath: null, rightLine: null, rightLineEnd: null, leftLine: null, leftLineEnd: null, comments: [],
       });
       await posting;
     });

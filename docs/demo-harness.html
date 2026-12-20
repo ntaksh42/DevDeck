@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Demo Harness</title>
+<link rel="stylesheet" href="assets/docs.css">
+<script src="assets/docs-nav.js" defer></script>
+<script src="assets/docs.js" defer></script>
+</head>
+<body>
+<main>
+<h1 id="demo-harness">Demo Harness</h1>
+<p>The browser development path uses <code>demoInvoke()</code> instead of Tauri IPC. The demo harness can switch fixture behavior without connecting to Azure DevOps.</p>
+<p>Use a URL query parameter:</p>
+<pre><code class="language-text">http://127.0.0.1:1420/?scenario=rich-text</code></pre>
+<p>Or persist a scenario in local storage:</p>
+<pre><code class="language-js">localStorage.setItem("azdodeck:demo:scenario", "large-data");</code></pre>
+<p>URL parameters take precedence over local storage.</p>
+<p>With <code>large-data</code>, <code>wiCount</code> sets how many work items the demo generates (default 420), e.g. <code>?scenario=large-data&amp;wiCount=3000</code>, to profile scrolling on very long lists.</p>
+
+<h2 id="scenarios">Scenarios</h2>
+<div class="table-wrap">
+  <table>
+    <thead>
+      <tr>
+        <th>Scenario</th>
+        <th>Purpose</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td><code>default</code></td>
+        <td>Normal demo data used by the browser preview and smoke tests.</td>
+      </tr>
+      <tr>
+        <td><code>empty</code></td>
+        <td>Empty PR and work item lists.</td>
+      </tr>
+      <tr>
+        <td><code>large-data</code></td>
+        <td>Hundreds of PRs, review PRs, work items, notifications, inbox items, comments, and long rich fields.</td>
+      </tr>
+      <tr>
+        <td><code>rich-text</code></td>
+        <td>Azure DevOps-like HTML with mentions, tables, images, links, blockquotes, and code blocks.</td>
+      </tr>
+      <tr>
+        <td><code>api-errors</code></td>
+        <td>Selected commands throw errors to exercise error handling and rollback paths.</td>
+      </tr>
+      <tr>
+        <td><code>slow-network</code></td>
+        <td>Adds extra latency to every demo command.</td>
+      </tr>
+    </tbody>
+  </table>
+</div>
+
+<h2 id="intended-use">Intended Use</h2>
+<ul>
+  <li>Use <code>rich-text</code> before touching work item preview rendering, comments, mentions, image fetching, or HTML sanitization.</li>
+  <li>Use <code>large-data</code> before changing grids, filters, preview panes, virtualized lists, or keyboard navigation.</li>
+  <li>Use <code>api-errors</code> before changing mutations such as comment posting, assignee updates, or bulk work item changes.</li>
+  <li>Keep <code>default</code> stable because it backs the main Playwright smoke workflow.</li>
+</ul>
+</main>
+</body>
+</html>

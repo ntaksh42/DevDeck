@@ -10,6 +10,7 @@ import {
   WI_GRID_ROW_HEIGHT,
   workItemSummaryKey,
   type WiSortKey,
+  type WiSortColumn,
 } from './workItemsGridHelpers';
 
 export function WiGridBody({
@@ -25,6 +26,7 @@ export function WiGridBody({
   checkedIds,
   unreadKeys,
   wiColTemplate,
+  sortKey,
   visibleColumns,
   extraColumns,
   staleThresholdDays,
@@ -50,6 +52,7 @@ export function WiGridBody({
   checkedIds: Set<string>;
   unreadKeys: Set<string>;
   wiColTemplate: string;
+  sortKey: WiSortColumn;
   visibleColumns: WiSortKey[];
   extraColumns: string[];
   staleThresholdDays: number;
@@ -142,6 +145,7 @@ export function WiGridBody({
           checked={checkedIds.has(workItemSummaryKey(item))}
           unread={unreadKeys.has(workItemUnreadKey(item.organizationId, item.id))}
           columnTemplate={wiColTemplate}
+          sortKey={sortKey}
           visibleColumns={visibleColumns}
           extraColumns={extraColumns}
           staleThresholdDays={staleThresholdDays}
@@ -175,6 +179,7 @@ const MemoWiRow = memo(function MemoWiRow({
   checked,
   unread,
   columnTemplate,
+  sortKey,
   visibleColumns,
   extraColumns,
   staleThresholdDays,
@@ -194,6 +199,7 @@ const MemoWiRow = memo(function MemoWiRow({
   checked: boolean;
   unread: boolean;
   columnTemplate: string;
+  sortKey: WiSortColumn;
   visibleColumns: WiSortKey[];
   extraColumns: string[];
   staleThresholdDays: number;
@@ -274,6 +280,7 @@ const MemoWiRow = memo(function MemoWiRow({
       checked={checked}
       unread={unread}
       columnTemplate={columnTemplate}
+      sortKey={sortKey}
       visibleColumns={visibleColumns}
       extraColumns={extraColumns}
       staleThresholdDays={staleThresholdDays}

@@ -135,7 +135,7 @@ export function KeyboardShortcutSettings() {
                         className={`h-8 min-w-[7rem] rounded-md border px-2 text-xs font-mono outline-none focus:ring-2 focus:ring-ring ${
                           conflictIds
                             ? "border-destructive text-destructive"
-                            : "border-input bg-background"
+                            : "border-input bg-field"
                         } ${reserved ? "cursor-not-allowed opacity-60" : ""}`}
                       >
                         {capturingId === id ? "Press keys…" : draft[id] || "—"}

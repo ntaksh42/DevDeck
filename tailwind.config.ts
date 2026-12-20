@@ -17,20 +17,19 @@ export default {
         sans: ["var(--font-ui)"],
         mono: ['"Atkinson Hyperlegible Mono Variable"', '"BIZ UDPGothic"', ...defaultTheme.fontFamily.mono],
       },
-      // Compact text sizes. rem-based (12.5px / 12px / 12px at the 15px root)
-      // so they follow the root font-size tiers in index.css, unlike
-      // `text-[11px]`. `xs` is a notch above Tailwind's 0.75rem so the bulk of
-      // list and preview text stays at 12px or more.
+      // Compact text sizes with explicit line-heights so chips and dense rows
+      // keep clean visual hierarchy (12.5px / 11.25px / 10.3px at 15px root).
       fontSize: {
-        xs: ["0.8333rem", { lineHeight: "1rem" }],
-        "2xs": "0.8rem",
-        "3xs": "0.8rem",
+        xs: ["0.8333rem", { lineHeight: "1.125rem" }],
+        "2xs": ["0.75rem", { lineHeight: "1rem" }],
+        "3xs": ["0.6875rem", { lineHeight: "0.9375rem" }],
       },
       colors: {
         border: "hsl(var(--border))",
         input: "hsl(var(--input))",
         ring: "hsl(var(--ring))",
         background: "hsl(var(--background))",
+        field: "hsl(var(--field))",
         foreground: "hsl(var(--foreground))",
         primary: {
           DEFAULT: "hsl(var(--primary))",

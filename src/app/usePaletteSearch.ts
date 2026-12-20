@@ -19,7 +19,7 @@ import { useActiveOrganizationId } from "@/lib/useActiveConnection";
 import { loadRecentPaletteEntries } from "@/lib/recentItems";
 import { SNOOZE_PRESETS, presetToIso } from "@/lib/snoozePresets";
 import type { CommandPaletteSearchItem } from "@/components/CommandPalette";
-import { parsePaletteSearch } from "./appHelpers";
+import { invalidateSyncedDataQueries, parsePaletteSearch } from "./appHelpers";
 import { paletteUrlItems, parsePaletteUrl } from "./paletteUrl";
 import type { ExternalSearchRequest, View } from "./types";
 
@@ -144,7 +144,9 @@ export function usePaletteSearch(
     void (async () => {
       if (organizationId !== activeOrganizationId) {
         await setActiveOrganization(organizationId);
-        await queryClient.invalidateQueries();
+        void queryClient.invalidateQueries({ queryKey: ["organizations"] });
+        void queryClient.invalidateQueries({ queryKey: ["activeOrganization"] });
+        invalidateSyncedDataQueries(queryClient, ["all"]);
       }
       if (!target) {
         const result = await searchAll({ organizationId, query, kind });
@@ -179,6 +181,7 @@ export function usePaletteSearch(
         })
         .catch((error) => {
           console.error("Failed to submit pull request vote from palette", error);
+          pushToast(`Vote failed: ${commandErrorMessage(error)}`);
         });
     },
     [queryClient],
@@ -192,6 +195,7 @@ export function usePaletteSearch(
         .then(() => queryClient.invalidateQueries({ queryKey: ["actionInbox"] }))
         .catch((error) => {
           console.error("Failed to update Inbox item from palette", error);
+          pushToast(`Failed to update Inbox item: ${commandErrorMessage(error)}`);
         });
     },
     [queryClient],
@@ -355,6 +359,7 @@ export function usePaletteSearch(
     paletteCodeOrgId,
     paletteUrl,
     activeOrganizationId,
+    organizations.length,
   ]);
 
   // The palette surfaces recently opened Work Items and PRs. With an empty query

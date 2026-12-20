@@ -107,10 +107,10 @@ export function DockableWorkspace({
           .filter(
             (panel) =>
               panel.position &&
-              panel.minWidth !== undefined ||
-              panel.maxWidth !== undefined ||
-              panel.minHeight !== undefined ||
-              panel.maxHeight !== undefined,
+              (panel.minWidth !== undefined ||
+                panel.maxWidth !== undefined ||
+                panel.minHeight !== undefined ||
+                panel.maxHeight !== undefined),
           )
           .map((panel) => [
             panel.id,
@@ -137,7 +137,10 @@ export function DockableWorkspace({
     const api = apiRef.current;
     if (!api) return;
     for (const spec of panelsRef.current) {
-      api.getPanel(spec.id)?.api.updateParameters({ content: spec.content });
+      const panel = api.getPanel(spec.id);
+      if (!panel) continue;
+      panel.api.updateParameters({ content: spec.content });
+      if (panel.title !== spec.title) panel.api.setTitle(spec.title);
     }
   }
 
@@ -153,7 +156,10 @@ export function DockableWorkspace({
 
       const saved = readStoredJson<SerializedDockview | undefined>(
         layoutStorageKey,
-        (raw) => raw as SerializedDockview,
+        (raw) =>
+          raw && typeof raw === "object" && "grid" in raw && "panels" in raw
+            ? (raw as SerializedDockview)
+            : undefined,
         undefined,
       );
 
@@ -312,6 +318,19 @@ export function DockableWorkspace({
       api.exitMaximizedGroup();
     }
   }, [maximizedId]);
+
+  useEffect(() => {
+    function reveal(event: Event) {
+      const api = apiRef.current;
+      const panel = api?.getPanel((event as CustomEvent<string>).detail);
+      if (!api || !panel || panel.api.isVisible) return;
+      if (api.hasMaximizedGroup()) api.exitMaximizedGroup();
+      panel.api.setActive();
+      event.preventDefault();
+    }
+    window.addEventListener("azdodeck:reveal-panel", reveal);
+    return () => window.removeEventListener("azdodeck:reveal-panel", reveal);
+  }, []);
 
   useEffect(() => {
     if (!activatePanel) return;

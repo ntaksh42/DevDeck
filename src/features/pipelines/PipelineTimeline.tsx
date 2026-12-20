@@ -161,7 +161,7 @@ export function PipelineTimeline({
               <span className="inline-block w-3.5 shrink-0" aria-hidden="true" />
             )}
             <RunBadge visual={visual} size="xs" />
-            <span className="truncate">{node.name ?? "(unnamed)"}</span>
+            <span className="truncate group-[]/columns:whitespace-normal group-[]/columns:[overflow-wrap:anywhere]">{node.name ?? "(unnamed)"}</span>
             {node.errorCount > 0 ? (
               <span className="shrink-0 text-xs text-destructive">{node.errorCount} err</span>
             ) : null}

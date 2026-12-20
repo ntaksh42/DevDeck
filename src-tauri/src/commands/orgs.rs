@@ -41,7 +41,12 @@ pub async fn delete_organization(id: String, state: State<'_, AppState>) -> Resu
 #[tracing::instrument(skip(state))]
 pub async fn get_active_organization(state: State<'_, AppState>) -> Result<Option<Organization>> {
     let db = state.db.clone();
-    run_blocking(move || Ok(db.resolve_organization(None).ok())).await
+    run_blocking(move || match db.resolve_organization(None) {
+        Ok(org) => Ok(Some(org)),
+        Err(crate::error::AppError::InvalidInput(_)) => Ok(None),
+        Err(error) => Err(error),
+    })
+    .await
 }
 
 /// Points the app at a different connection and swaps the API-layer provider.
@@ -53,8 +58,9 @@ pub async fn set_active_organization(
 ) -> Result<Organization> {
     let db = state.db.clone();
     let org = run_blocking(move || {
+        let org = db.resolve_organization(Some(&id))?;
         db.set_active_organization_id(Some(&id))?;
-        db.resolve_organization(Some(&id))
+        Ok(org)
     })
     .await?;
     state.refresh_provider().await?;

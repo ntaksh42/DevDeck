@@ -61,6 +61,7 @@ async fn ready_sync_obeys_routing_and_snooze_without_hiding_badge() {
             target_ref_name: "main".into(),
             web_url: None,
             is_draft: false,
+            source_commit_id: None,
         }],
     )
     .unwrap();

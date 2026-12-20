@@ -1,3 +1,4 @@
+import { usePreviewColumns } from "@/components/usePreviewColumns";
 import { type KeyboardEvent as ReactKeyboardEvent, useEffect, useMemo, useRef, useState } from "react";
 import { usePublishAgentSubject } from "@/components/agent/agentSubject";
 import { pipelineRunSubject } from "./pipelineAgent";
@@ -60,6 +61,7 @@ function PipelineRunDetail({
   buildId,
 }: PipelineRunDetailPanelProps) {
   const queryClient = useQueryClient();
+  const columns = usePreviewColumns("pipelines");
   const [selectedLogId, setSelectedLogId] = useState<number | null>(null);
   const [expanded, setExpanded] = useState<Set<string>>(() => new Set());
   const [confirm, setConfirm] = useState<PendingConfirm>(null);
@@ -95,13 +97,23 @@ function PipelineRunDetail({
   const firstFailure = useMemo(() => findFirstFailure(tree), [tree]);
 
   // On first load of a run: fold the branches that succeeded and open the
-  // first failed step's log, so a failure is one glance away.
+  // first failed step's log, so a failure is one glance away. Also auto-expand
+  // if a failure appears during live polling while no log is selected yet.
   useEffect(() => {
-    if (!detail || tree.length === 0 || timelineInitialized.current) return;
-    timelineInitialized.current = true;
-    setExpanded(defaultExpandedIds(tree));
-    if (firstFailure?.logId != null) setSelectedLogId(firstFailure.logId);
-  }, [detail, tree, firstFailure]);
+    if (!detail || tree.length === 0) return;
+    if (!timelineInitialized.current) {
+      timelineInitialized.current = true;
+      setExpanded(defaultExpandedIds(tree));
+      if (firstFailure?.logId != null) setSelectedLogId(firstFailure.logId);
+    } else if (firstFailure?.logId != null && selectedLogId == null) {
+      setExpanded((current) => {
+        const next = new Set(current);
+        for (const id of ancestorIdsOfLog(tree, firstFailure.logId!)) next.add(id);
+        return next;
+      });
+      setSelectedLogId(firstFailure.logId);
+    }
+  }, [detail, tree, firstFailure, selectedLogId]);
 
   // A running build's duration ticks live; the clock only runs while it does.
   useEffect(() => {
@@ -125,13 +137,19 @@ function PipelineRunDetail({
     refetchInterval: () => (inProgress ? LOG_REFRESH_INTERVAL_MS : false),
   });
 
-  // When the run finishes, fetch the log once more: the last poll can be up to
-  // an interval old and miss the closing lines (often the error itself).
+  // When the run finishes, fetch the log, test results, and artifacts once more
+  // so closing lines, test summaries, and published artifacts appear live.
   const wasInProgress = useRef(inProgress);
   useEffect(() => {
     if (wasInProgress.current && !inProgress) {
       void queryClient.invalidateQueries({
         queryKey: ["pipelineRunLog", organizationId, projectId, buildId],
+      });
+      void queryClient.invalidateQueries({
+        queryKey: ["pipelineTestResults", organizationId, projectId, buildId],
+      });
+      void queryClient.invalidateQueries({
+        queryKey: ["pipelineArtifacts", organizationId, projectId, buildId],
       });
     }
     wasInProgress.current = inProgress;
@@ -343,127 +361,134 @@ function PipelineRunDetail({
               />
             ) : null}
 
-            <PreviewBand
-              action={
-                tree.length > 0 ? (
-                  <span className="flex items-center gap-1">
-                    <button
-                      type="button"
-                      onClick={() => setExpanded(allExpanded ? new Set() : allBranchIds(tree))}
-                      className={BAND_BUTTON}
-                    >
-                      {allExpanded ? "Collapse all" : "Expand all"}
-                    </button>
-                    <button
-                      type="button"
-                      onClick={jumpToFirstFailure}
-                      disabled={!firstFailure}
-                      aria-keyshortcuts="F"
-                      title={firstFailure ? "Jump to the first failed step (F)" : "No failed step"}
-                      className={BAND_BUTTON}
-                    >
-                      First failure
-                    </button>
-                  </span>
-                ) : undefined
-              }
-            >
-              Timeline
-            </PreviewBand>
-            <div ref={timelineRef} className="border-b border-border">
-              {tree.length === 0 ? (
-                detail?.timelineUnavailable ? (
-                  <p className="px-3 py-3 text-xs text-warning">
-                    Failed to load the timeline. It may be a transient error — try refreshing.
-                  </p>
-                ) : (
-                  <p className="px-3 py-3 text-xs text-muted-foreground">No timeline available.</p>
-                )
-              ) : (
-                <PipelineTimeline
-                  tree={tree}
-                  expanded={expanded}
-                  onToggle={toggleNode}
-                  selectedLogId={selectedLogId}
-                  onSelectLog={setSelectedLogId}
-                  retry={
-                    offerStageRetry
-                      ? {
-                          isRetryable: isRetryableStage,
-                          onRetry: stageRetry.ask,
-                          disabled: stageRetry.disabled,
-                          busyIdentifier: stageRetry.busyIdentifier,
-                        }
-                      : undefined
-                  }
-                />
-              )}
-            </div>
-
-            {offerStageRetry ? <PipelineStageRetryConfirm retry={stageRetry} /> : null}
-
-            {/* The log follows the Timeline it belongs to; a failed run opens it on the first failure. */}
-            {selectedLogId == null ? (
-              <p className="px-3 py-2 text-xs text-muted-foreground">
-                Select a stage or job to view its log tail.
-              </p>
-            ) : logQuery.isLoading ? (
-              <div className="pb-2">
-                <PreviewBand>Log</PreviewBand>
-                <p className="px-3 text-xs text-muted-foreground">Loading log…</p>
-              </div>
-            ) : logQuery.isError ? (
-              <div className="pb-2">
-                <PreviewBand>Log</PreviewBand>
-                <p className="px-3 text-xs text-destructive">
-                  {commandErrorMessage(logQuery.error) || "Log unavailable."}
-                </p>
-              </div>
-            ) : (
-              <PipelineLogViewer
-                key={selectedLogId}
-                title={selectedNode?.name ?? "Log"}
-                lines={logQuery.data?.lines ?? NO_LINES}
-                truncated={logQuery.data?.truncated ?? false}
-                webUrl={run.webUrl}
-              />
-            )}
-
-            <PipelineTestResultsPanel
-              organizationId={organizationId}
-              projectId={projectId}
-              buildId={buildId}
-              definitionId={run.definitionId}
-              sourceBranch={run.sourceBranch}
-            />
-
-            {artifacts.length > 0 ? (
-              <div className="border-b border-border pb-2">
-                <PreviewBand>Artifacts ({artifacts.length})</PreviewBand>
-                <ul className="flex flex-col gap-1 px-3">
-                  {artifacts.map((artifact) => (
-                    <li key={artifact.name} className="flex items-center gap-2">
-                      <span className="truncate text-xs text-foreground" title={artifact.name}>
-                        {artifact.name}
-                      </span>
-                      {artifact.downloadUrl ? (
+            <div ref={columns.ref} style={columns.style} className={`flex-1 ${columns.className}`}>
+              <div className="min-w-0">
+                <PreviewBand
+                  action={
+                    tree.length > 0 ? (
+                      <span className="flex items-center gap-1">
                         <button
                           type="button"
-                          onClick={() => {
-                            if (artifact.downloadUrl) openExternalUrl(artifact.downloadUrl);
-                          }}
-                          title={`Download ${artifact.name}`}
-                          aria-label={`Download artifact ${artifact.name}`}
-                          className="ml-auto inline-flex shrink-0 items-center gap-1 rounded border border-border bg-card px-1.5 py-px text-2xs text-primary hover:bg-secondary"
+                          onClick={() => setExpanded(allExpanded ? new Set() : allBranchIds(tree))}
+                          className={BAND_BUTTON}
                         >
-                          <ExternalLink className="h-3 w-3" aria-hidden="true" /> Download
+                          {allExpanded ? "Collapse all" : "Expand all"}
                         </button>
-                      ) : null}
-                    </li>
-                  ))}
-                </ul>
+                        <button
+                          type="button"
+                          onClick={jumpToFirstFailure}
+                          disabled={!firstFailure}
+                          aria-keyshortcuts="F"
+                          title={firstFailure ? "Jump to the first failed step (F)" : "No failed step"}
+                          className={BAND_BUTTON}
+                        >
+                          First failure
+                        </button>
+                      </span>
+                    ) : undefined
+                  }
+                >
+                  Timeline
+                </PreviewBand>
+                <div ref={timelineRef} className="border-b border-border">
+                  {tree.length === 0 ? (
+                    detail?.timelineUnavailable ? (
+                      <p className="px-3 py-3 text-xs text-warning">
+                        Failed to load the timeline. It may be a transient error — try refreshing.
+                      </p>
+                    ) : (
+                      <p className="px-3 py-3 text-xs text-muted-foreground">No timeline available.</p>
+                    )
+                  ) : (
+                    <PipelineTimeline
+                      tree={tree}
+                      expanded={expanded}
+                      onToggle={toggleNode}
+                      selectedLogId={selectedLogId}
+                      onSelectLog={setSelectedLogId}
+                      retry={
+                        offerStageRetry
+                          ? {
+                              isRetryable: isRetryableStage,
+                              onRetry: stageRetry.ask,
+                              disabled: stageRetry.disabled,
+                              busyIdentifier: stageRetry.busyIdentifier,
+                            }
+                          : undefined
+                      }
+                    />
+                  )}
+                </div>
+
+                {offerStageRetry ? <PipelineStageRetryConfirm retry={stageRetry} /> : null}
               </div>
-            ) : null}
+              {columns.divider}
+              <div className="flex min-w-0 flex-1 flex-col">
+                {/* The log follows the Timeline it belongs to; a failed run opens it on the first failure. */}
+                {selectedLogId == null ? (
+                  <p className="px-3 py-2 text-xs text-muted-foreground">
+                    Select a stage or job to view its log tail.
+                  </p>
+                ) : logQuery.isLoading ? (
+                  <div className="pb-2">
+                    <PreviewBand>Log</PreviewBand>
+                    <p className="px-3 text-xs text-muted-foreground">Loading log…</p>
+                  </div>
+                ) : logQuery.isError ? (
+                  <div className="pb-2">
+                    <PreviewBand>Log</PreviewBand>
+                    <p className="px-3 text-xs text-destructive">
+                      {commandErrorMessage(logQuery.error) || "Log unavailable."}
+                    </p>
+                  </div>
+                ) : (
+                  <PipelineLogViewer
+                    key={selectedLogId}
+                    defaultWrap={columns.split}
+                    title={selectedNode?.name ?? "Log"}
+                    lines={logQuery.data?.lines ?? NO_LINES}
+                    truncated={logQuery.data?.truncated ?? false}
+                    webUrl={run.webUrl}
+                  />
+                )}
+
+                <PipelineTestResultsPanel
+                  organizationId={organizationId}
+                  projectId={projectId}
+                  buildId={buildId}
+                  definitionId={run.definitionId}
+                  sourceBranch={run.sourceBranch}
+                />
+
+                {artifacts.length > 0 ? (
+                  <div className="border-b border-border pb-2">
+                    <PreviewBand>Artifacts ({artifacts.length})</PreviewBand>
+                    <ul className="flex flex-col gap-1 px-3">
+                      {artifacts.map((artifact) => (
+                        <li key={artifact.name} className="flex items-center gap-2">
+                          <span className="truncate text-xs text-foreground" title={artifact.name}>
+                            {artifact.name}
+                          </span>
+                          {artifact.downloadUrl ? (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                if (artifact.downloadUrl) openExternalUrl(artifact.downloadUrl);
+                              }}
+                              title={`Download ${artifact.name}`}
+                              aria-label={`Download artifact ${artifact.name}`}
+                              className="ml-auto inline-flex shrink-0 items-center gap-1 rounded border border-border bg-card px-1.5 py-px text-2xs text-primary hover:bg-secondary"
+                            >
+                              <ExternalLink className="h-3 w-3" aria-hidden="true" /> Download
+                            </button>
+                          ) : null}
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                ) : null}
+              </div>
+            </div>
           </div>
         )}
       </div>

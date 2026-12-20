@@ -108,7 +108,7 @@ test("read-only validation mode turns off pipeline re-run and stage retry", asyn
   await validation.getByRole("button", { name: "Save" }).click();
   await expect(page.getByText("Validation mode saved.")).toBeVisible();
 
-  await page.getByRole("button", { name: "Pipelines", exact: true }).click();
+  await page.getByRole("button", { name: /^Pipelines\b/ }).click();
   const ci = page.locator("[data-board-header]").filter({ hasText: "CI" });
   await ci.focus();
   await page.keyboard.press("Enter");

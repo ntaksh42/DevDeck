@@ -54,10 +54,11 @@ pub(super) fn delta_mark_scope(org_id: &str) -> String {
 }
 
 pub(super) fn wiql_with_changed_date_filter(base: &str, since_date: &str) -> String {
-    base.replace(
-        " ORDER BY",
-        &format!(" AND [System.ChangedDate] >= '{since_date}' ORDER BY"),
-    )
+    let Ok(date) = chrono::NaiveDate::parse_from_str(since_date, "%Y-%m-%d") else {
+        return base.to_string();
+    };
+    let cond = format!(" AND [System.ChangedDate] >= '{date}' ORDER BY");
+    base.replacen(" ORDER BY", &cond, 1)
 }
 
 // Returns the day-precision date for a delta sync, or None when a full sync
@@ -364,6 +365,10 @@ pub(super) async fn do_sync_work_items(
         }
     }
 
+    let my_revisions: Vec<(i64, Option<String>)> = my_cached
+        .iter()
+        .map(|item| (item.id, item.changed_date.clone()))
+        .collect();
     let synced_ids: Vec<&str> = synced_project_ids.iter().map(String::as_str).collect();
     if was_full_sync {
         // A full sync replaces a project's rows, deleting any that are missing
@@ -389,6 +394,8 @@ pub(super) async fn do_sync_work_items(
     } else {
         db.apply_work_items_delta(&org.id, &synced_ids, &all_cached, &my_cached)?;
     }
+
+    my_pull_requests::refresh(db, client, &org.id, &my_revisions).await;
 
     Ok(SyncWorkItemsResult {
         warning: sync_warning(&skipped_projects, capped_query_count),

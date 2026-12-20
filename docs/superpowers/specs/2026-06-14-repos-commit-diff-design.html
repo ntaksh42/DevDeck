@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Commit Detail + Diff 設計 (領域 E 第1弾)</title>
+<link rel="stylesheet" href="../../assets/docs.css">
+<script src="../../assets/docs-nav.js" defer></script>
+<script src="../../assets/docs.js" defer></script>
+</head>
+<body>
+<main>
+<h1 id="commit-detail-diff-設計-領域-e-第1弾">Commit Detail + Diff 設計 (領域 E 第1弾)</h1>
+<ul>
+  <li>日付: 2026-06-14</li>
+  <li>領域: E (Repos)</li>
+  <li>スコープ: 既存「Commits 検索」を完成させる。選択 commit の <strong>変更ファイル一覧 + インライン diff</strong> (read-only, unified) を preview に追加する。</li>
+</ul>
+
+<h2 id="スコープ">スコープ</h2>
+<p>IN:</p>
+<ul>
+  <li>commit の変更ファイル一覧 (path・change type・rename 元)</li>
+  <li>ファイル選択でその commit と第1親の差分を unified で表示 (read-only)</li>
+  <li>diff 計算は既存 <code>@/lib/diffView</code> を再利用 (PR diff と同じエンジン)</li>
+</ul>
+<p>OUT (将来):</p>
+<ul>
+  <li>Branches / Tags 一覧、ファイルブラウズ、blame、split view、コメント</li>
+  <li>merge commit の複数親比較 (第1親のみ使用)</li>
+</ul>
+
+<h2 id="データ取得">データ取得</h2>
+<p>PR diff と同じく <strong>on-demand ライブ取得</strong>。SQLite キャッシュは既存 commit 一覧のみ。</p>
+
+<h2 id="バックエンド">バックエンド</h2>
+
+<h3 id="azdo-client-gitrs">azdo-client (<code>git.rs</code>)</h3>
+<ul>
+  <li><code>GitCommitRef</code> に <code>parents: Option&lt;Vec&lt;String&gt;&gt;</code> を追加 (serde default、後方互換)。</li>
+  <li><code>get_commit(project, repo, commit_id) -&gt; GitCommitRef</code> → <code>GET {project}/_apis/git/repositories/{repo}/commits/{commitId}</code></li>
+  <li><code>get_commit_changes(project, repo, commit_id) -&gt; Vec&lt;GitChangeEntry&gt;</code> → <code>GET .../commits/{commitId}/changes</code> (レスポンスは <code>{ changes: [...] }</code>) → <code>GitChangeEntry</code> は <code>pr_review</code> のものを再利用。</li>
+  <li>ファイル内容は既存 <code>get_item_content(project, repo, path, commit_id)</code> を再利用。</li>
+</ul>
+
+<h3 id="src-tauri-commitsrs">src-tauri (<code>commits.rs</code>)</h3>
+<p><code>CommitService</code> に async メソッドを追加 (既存は sync キャッシュ検索):</p>
+<ul>
+  <li><code>get_commit_changes(input{org?, projectId, repositoryId, commitId})</code> → <code>CommitChangeSet { commitId, parentCommitId: Option&lt;String&gt;, files: Vec&lt;CommitChangedFile{path, changeType, originalPath}&gt; }</code>
+    <ul>
+      <li><code>parentCommitId</code> = <code>get_commit</code> の parents の先頭 (なければ None)</li>
+      <li>フォルダ item は除外</li>
+    </ul>
+  </li>
+  <li><code>get_commit_file_diff(input{org?, projectId, repositoryId, filePath, originalPath?, changeType, commitId, parentCommitId?})</code> → <code>CommitFileDiff { filePath, baseContent, targetContent, baseUnavailableReason, targetUnavailableReason }</code>   (= 既存 <code>PrFileDiff</code> と同形)
+    <ul>
+      <li>target = <code>commitId</code> の filePath 内容、base = <code>parentCommitId</code> の originalPath(無ければ filePath) 内容</li>
+      <li>add は base 省略、delete は target 省略 (change type で判定)</li>
+      <li>取得は <code>fetch_side</code> 相当 (binary / tooLarge / missing の理由付き、256KB 上限)</li>
+    </ul>
+  </li>
+</ul>
+
+<h3 id="ipc-librs">IPC (<code>lib.rs</code>)</h3>
+<ul>
+  <li><code>get_commit_changes</code>、<code>get_commit_file_diff</code> (どちらも read、write ゲート不要)</li>
+</ul>
+
+<h2 id="フロントエンド">フロントエンド</h2>
+<ul>
+  <li><code>azdoCommands.ts</code>: 2コマンドの wrapper + Zod + demo。</li>
+  <li>新規 <code>src/features/commits/CommitFilesPanel.tsx</code>:
+    <ul>
+      <li>commit 選択時に <code>get_commit_changes</code> を取得し、変更ファイルを flat list (change badge 付き) で表示。</li>
+      <li>ファイル選択で <code>get_commit_file_diff</code> を取得し、read-only unified diff を表示 (<code>buildDiffLines</code> + <code>collapseDiff</code> を再利用、gap は "expand all" のみ、最大2000行)。</li>
+    </ul>
+  </li>
+  <li><code>CommitSearch</code> の preview pane に「Changed files」セクションとして組み込む。</li>
+</ul>
+
+<h2 id="検証">検証</h2>
+<ul>
+  <li><code>cargo test --workspace</code> / <code>cargo clippy ... -D warnings</code></li>
+  <li><code>pnpm tsc --noEmit</code> / <code>pnpm test -- --run</code></li>
+  <li>browser demo で commit 選択 → 変更ファイル → diff 表示</li>
+</ul>
+</main>
+</body>
+</html>
