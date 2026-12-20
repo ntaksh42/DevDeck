@@ -1,6 +1,7 @@
 import { Fragment } from "react";
 import type { LinkedPullRequestStatus, WorkItemPreview, WorkItemPullRequestLink } from "@/lib/azdoCommands";
 import { openExternalUrl } from "@/lib/openExternal";
+import { PREVIEW_TEXT_INSET } from "@/components/PreviewBand";
 import { PreviewSection } from "./PreviewSection";
 import { WorkItemStatePill } from "./WorkItemBadges";
 import { ownVoteBadge, prDetailParts, prStatusLabel } from "./linkedPullRequestStatus";
@@ -20,7 +21,7 @@ export function WorkItemPullRequestsSection({ preview }: { preview: WorkItemPrev
       collapseId="pullRequests"
       title={`Pull Requests (${preview.pullRequests.length})`}
     >
-      <div className="space-y-1">
+      <div className="divide-y divide-border">
         {preview.pullRequests.map((pr, index) => (
           <PullRequestRow
             key={pr.pullRequestId}
@@ -55,7 +56,7 @@ function PullRequestRow({
         if (pr.webUrl) openExternalUrl(pr.webUrl);
       }}
       disabled={!pr.webUrl}
-      className="block w-full min-w-0 rounded border border-border bg-card px-1.5 py-1 text-left text-xs hover:bg-secondary disabled:cursor-default disabled:opacity-60"
+      className={`block w-full min-w-0 py-1 pr-1.5 text-left text-xs hover:bg-secondary disabled:cursor-default disabled:opacity-60 ${PREVIEW_TEXT_INSET}`}
       title={pr.webUrl ?? "Pull request link unavailable"}
     >
       <span className="flex items-center gap-1.5">
@@ -88,7 +89,7 @@ export function WorkItemAttachmentsSection({ preview }: { preview: WorkItemPrevi
       collapseId="attachments"
       title={`Attachments (${preview.attachments.length})`}
     >
-      <div className="space-y-1">
+      <div className="divide-y divide-border">
         {preview.attachments.map((attachment) => (
           <button
             key={attachment.url}
@@ -96,7 +97,7 @@ export function WorkItemAttachmentsSection({ preview }: { preview: WorkItemPrevi
             onClick={() => openExternalUrl(attachment.url)}
             title={`Download ${attachment.name}`}
             aria-label={`Download attachment ${attachment.name}`}
-            className="flex w-full min-w-0 items-center gap-1.5 rounded border border-border bg-card px-1.5 py-1 text-left text-xs hover:bg-secondary"
+            className={`flex w-full min-w-0 items-center gap-1.5 py-1 pr-1.5 text-left text-xs hover:bg-secondary ${PREVIEW_TEXT_INSET}`}
           >
             <span className="min-w-0 flex-1 truncate">{attachment.name}</span>
             <span className="shrink-0 text-2xs text-primary">Download</span>

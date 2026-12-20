@@ -135,7 +135,7 @@ crates/azdo-client/                            — Tauri 非依存の独立 ADO 
 </details>
 <details class="topic"><summary><h4 id="プレビューのヘッダー">プレビューのヘッダー</h4><span>題名、問題点、レビュアーの 3 段と、投票・Complete の操作を並べる。</span></summary>
 <ul>
-  <li>プレビューヘッダー (<code>PrReviewHeader</code>) は上から「PR タイトル + Active/Draft/Completed/Abandoned → <code>#ID · 作成者 · 経過</code> + <code>source → target</code> + 問題点のバッジ (CI〔失敗時はチェック名併記〕・Conflicts・未解決コメント・Auto-complete、該当時のみ) → Reviewers (2人以上時は承認数 + レビュアー) と Labels をまとめた 1 行のチップ列」の 3 段にコンパクトに並べる。</li>
+  <li>プレビューヘッダー (<code>PrReviewHeader</code>) は上から「PR タイトル → 状態 (Active/Draft/Completed/Abandoned) と問題点・Auto-complete のバッジを並べた行 (CI〔失敗時はチェック名併記〕・Conflicts・未解決コメント、該当時のみ) + <code>#ID · 作成者 · 経過</code> + <code>source → target</code> → Reviewers (2人以上時は承認数 + レビュアー) と Labels をまとめた 1 行のチップ列」の 3 段にコンパクトに並べる。</li>
   <li>完了・破棄済み PR では投票・マージ・Complete を無効化する。</li>
   <li>その直下のアクションバーは左に <code>Review files [V]</code> 主ボタンと投票セレクト、右に <code>Complete</code> と <code>⋯</code> メニュー (マージ戦略ラジオ・Publish/Draft・Auto-complete・ブランチ削除・作業項目遷移・Abandon/Reactivate) を置く。</li>
   <li>ヘッダーのコメントバッジは未解決スレッドが 1 件以上あるときだけクリック可能な「N unresolved」ボタンとして表示し、クリックで Diff 画面を開く (未解決の PR 全体コメントがあれば <code>PR comments</code> サイドパネルも同時に開く)。</li>
@@ -650,9 +650,11 @@ crates/azdo-client/                            — Tauri 非依存の独立 ADO 
   <li>PR のスレッド見出しには、ファイル名と行番号 (<code>L7</code>) と、そのスレッドを Azure DevOps で開くボタンを置く。開く URL は PR の Web URL に <code>?_a=overview&amp;discussionId={スレッド ID}</code> を付けたもの。コード抜粋の中ではパスを繰り返さない。Resolve / Reactivate は返信欄と同じ高さのボタンにする。</li>
 </ul>
 </details>
-<details class="topic"><summary><b>PR のプレビュー</b><span>レビュアーを投票の色で示し、コード抜粋は前後 2 行から広げる。</span></summary>
+<details class="topic"><summary><b>PR のプレビュー</b><span>レビュアーの投票を色付きの印で示し、コード抜粋は前後 2 行から広げる。</span></summary>
 <ul>
-  <li>PR プレビューではマージ先をブランチ情報の右端に表示し、各レビュアーの上端に投票状態と同じ色の線を描く。スレッドのコード抜粋は指摘行の前後 2 行を表示し、「Show n more lines」で前後 5 行に広げる (Inbox と Agent パネルは常に前後 5 行)。指摘行から下へ目印を伸ばし、コメント本文の引用は左線と背景色で区別する。</li>
+  <li>PR と Work Item のプレビューでは、各節の本文を見出しの文字と同じ左端 (<code>PREVIEW_TEXT_INSET</code>) から始める。コメントや入力欄のような枠は見出しの帯の左端にそろえる。</li>
+  <li>関連する Work Item・PR・リンク・添付は 1 件ごとに枠で囲まず、区切り線の一覧にする。</li>
+  <li>PR プレビューではマージ先を <code>source → target</code> の形でソースブランチの隣に表示する。各レビュアーは枠で囲まず、投票状態を色付きの印 (✓ / ✕ / 時計 / −) で名前の左に示す。スレッドのコード抜粋は指摘行の前後 2 行を表示し、「Show n more lines」で前後 5 行に広げる (Inbox と Agent パネルは常に前後 5 行)。指摘行から下へ目印を伸ばし、コメント本文の引用は左線と背景色で区別する。</li>
 </ul>
 </details>
 <details class="topic"><summary><b>返信欄とコメント欄</b><span>どこへ投稿するかを常に見せ、使わない間は 1 行に畳む。</span></summary>
