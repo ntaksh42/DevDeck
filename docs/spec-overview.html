@@ -1646,23 +1646,8 @@ crates/azdo-client/                            — Tauri 非依存の独立 ADO 
   <li>返信は 3 行以内・結論先頭で書くよう指示する (細い Agent パネルで読めるようにするため。詳細は結果 HTML / ファイルに書く)。</li>
 </ul>
 </details>
-<details class="topic"><summary><h5 id="skill-devdeck-notes">Skill (devdeck-notes)</h5><span>同じガイドを Claude Code と Codex のスキルとしても置く。</span></summary>
-<p>同じ時点で、同じガイド本文を Claude Code / Codex の skill として <code>{CLAUDE_CONFIG_DIR または %USERPROFILE%\.claude}\skills\devdeck-notes\SKILL.md</code> と <code>{CODEX_HOME または %USERPROFILE%\.codex}\skills\devdeck-notes\SKILL.md</code> に置く / 更新する (<code>agent_notes/skill.rs</code>)。</p>
-<ul>
-  <li>設定フォルダ (<code>.claude</code> / <code>.codex</code>) が無いエージェントには置かない。</li>
-  <li>DevDeck 製の印 (<code>&lt;!-- devdeck:managed ... --&gt;</code>) が無い既存の <code>SKILL.md</code> は変更しない。</li>
-  <li>配置失敗は警告ログのみ。</li>
-</ul>
-</details>
-<details class="topic"><summary><h5 id="pr-レビューのスキル-devdeck-pr-review">PR レビューのスキル (devdeck-pr-review)</h5><span>レビューの観点と章立てを、利用者が編集できるファイルに置く。</span></summary>
-<p>PR レビューの観点・章立て・変更の種類ごとの図 (機能追加は「追加された機能」、バグ修正は「バグの起きる仕組み」と「直し方」) は、利用者が編集するスキル <code>{CLAUDE_CONFIG_DIR または %USERPROFILE%\.claude}\skills\devdeck-pr-review\SKILL.md</code> に置く (<code>agent_notes/review_skill.rs</code>)。</p>
-<ul>
-  <li>DevDeck は無いときだけ既定の文を置き、上書きしない。</li>
-  <li>Codex 側には起動時に印付きの写しを置く。</li>
-  <li><code>result_format.md</code> の PR の節と自動実行・Home の worker の依頼文は、このファイルの絶対パスを名指しする。</li>
-  <li>詳細は <a href="spec-home-bot.html"><code>docs/spec-home-bot.html</code></a>。</li>
-</ul>
-</details>
+<details class="topic"><summary><h5 id="skill-devdeck-notes">旧スキルの移行</h5><span>起動時と設定保存時に旧スキルを整理する。</span></summary><p><code>devdeck-notes</code> と <code>devdeck-result-html</code> は DevDeck 製の印があるものだけを削除する。<code>devdeck-pr-review</code> は本文を基準ファイルへ移してから削除する。既存の基準ファイルとも既定の文とも異なる本文は残し、警告を記録する。</p></details>
+<details class="topic"><summary><h5 id="pr-レビューのスキル-devdeck-pr-review">PR レビューの基準</h5><span>利用者が編集できる基準ファイルを使う。</span></summary><p><code>agent-notes/review-guide.md</code> にレビューの観点、章立て、変更の種類に応じた図の指示を置く。DevDeck は初回に既定の文を置き、利用者の編集は上書きしない。自動レビュー、Home の worker、結果フォルダの <code>AGENTS.md</code> はこのファイルの絶対パスを参照する。</p></details>
 <h5 id="結果-html-の書式">結果 HTML の書式</h5>
 <p class="meta"><code>agent_notes/result_format.md</code></p>
 <p>skill は置かず、WI / PR の結果フォルダの <code>AGENTS.md</code> (管理区間) にだけ書く (ask の <code>AGENTS.md</code> には書かない)。</p>
