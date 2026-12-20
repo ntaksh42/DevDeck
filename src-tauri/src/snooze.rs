@@ -110,7 +110,8 @@ impl SnoozeService {
 
         let summaries = match item_type {
             ITEM_TYPE_PULL_REQUEST => {
-                let prs = self.db.list_review_pull_requests(&organization.id)?;
+                let mut prs = self.db.authored_reviews(&organization)?;
+                prs.extend(self.db.list_review_pull_requests(&organization.id)?);
                 let by_key: HashMap<String, &CachedReviewPr> =
                     prs.iter().map(|pr| (pr_item_key(pr), pr)).collect();
                 rows.into_iter()

@@ -1,3 +1,4 @@
+import { SHOWCASE_FINDINGS, SHOWCASE_PR } from "./prDiffShowcase";
 import type {
   AppSettings,
   Organization,
@@ -20,7 +21,6 @@ export const demoOrganization: Organization = {
   displayName: "Contoso",
   baseUrl: "https://dev.azure.com/contoso",
   authProvider: "pat",
-  credentialKey: "azdodeck:org:contoso:pat",
   authenticatedUserId: "demo-user",
   authenticatedUserDisplayName: "Demo User",
   authenticatedUserUniqueName: "demo.user@example.com",
@@ -49,6 +49,7 @@ export const writeCommands = new Set([
   "post_agent_comment",
   "upload_comment_image",
   "set_pull_request_thread_status",
+  "toggle_pull_request_comment_like",
   "submit_pull_request_vote",
   "update_pull_request",
   "set_pull_request_reviewer_required",
@@ -354,7 +355,7 @@ export function demoDiagnosticsExport(
   };
 }
 
-const DEMO_REVIEW_RESULT_IDS = [101, 189];
+const DEMO_REVIEW_RESULT_IDS = [101, 98, 189];
 const DEMO_WORK_ITEM_RESULT_IDS = [118, 123];
 
 export function demoResultItemIds(
@@ -402,7 +403,8 @@ export function demoReviewResultPreview(
   <body>
     <h1>${title}</h1>
     <p class="status">Review result file matched by <code>PR${pullRequestId}</code>.</p>
-    <p>No blocking issues found in the generated review summary.</p>
+    <p>No blocking issues found in the generated review summary.</p>${pullRequestId === SHOWCASE_PR ? `
+    <p>Check ${SHOWCASE_FINDINGS}</p>` : ""}
   </body>
 </html>`,
   };

@@ -143,7 +143,6 @@ describe("App — Setup", () => {
       .mockResolvedValueOnce({
         ...organization,
         authProvider: "azure_cli",
-        credentialKey: "azdodeck:org:contoso:azure-cli",
       })
       .mockResolvedValueOnce([]);
 

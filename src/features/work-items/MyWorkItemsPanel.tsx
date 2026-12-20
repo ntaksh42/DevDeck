@@ -91,6 +91,19 @@ export function MyWorkItemsPanel() {
           <Plus className="h-3.5 w-3.5" aria-hidden="true" />
           New item
         </button>
+        <WorkItemTemplatesPanel
+          onApplyTemplate={(fields) =>
+            setCreateDraft({
+              workItemType: fields.workItemType,
+              title: fields.title,
+              priority: fields.priority != null ? String(fields.priority) : undefined,
+              areaPath: fields.areaPath,
+              iterationPath: fields.iteration,
+              tags: fields.tags.join("; "),
+            })
+          }
+        />
+        <span aria-hidden="true" className="h-4 w-px bg-border" />
         <InvestigateSplitButton
           agent={investigateAgent}
           onAgentChange={setInvestigateAgent}
@@ -105,18 +118,6 @@ export function MyWorkItemsPanel() {
                 'The agent investigates every New or Active work item assigned to you that was changed in the last 30 days and has no result yet, three at a time. This uses the agent and its model for each one.',
               confirmLabel: 'Start',
               onConfirm: () => investigateAll.mutate(),
-            })
-          }
-        />
-        <WorkItemTemplatesPanel
-          onApplyTemplate={(fields) =>
-            setCreateDraft({
-              workItemType: fields.workItemType,
-              title: fields.title,
-              priority: fields.priority != null ? String(fields.priority) : undefined,
-              areaPath: fields.areaPath,
-              iterationPath: fields.iteration,
-              tags: fields.tags.join("; "),
             })
           }
         />

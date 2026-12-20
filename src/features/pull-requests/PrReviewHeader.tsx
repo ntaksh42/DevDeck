@@ -18,7 +18,7 @@ import { type AddReviewerRequest, PrReviewerAdder } from "./PrReviewerAdder";
 import { PrLabelsRow } from "./PrLabelsRow";
 
 const BADGE_BASE =
-  "inline-flex shrink-0 items-center gap-1 rounded border px-1.5 py-0.5 text-2xs font-medium";
+  "inline-flex h-5 shrink-0 items-center gap-1 rounded border px-1.5 text-2xs font-medium leading-4";
 
 function shortRef(refName: string): string {
   return refName.replace(/^refs\/heads\//, "");
@@ -77,7 +77,7 @@ function ciBadge(pr: ReviewPullRequestSummary) {
     return (
       <span
         key="ci"
-        className={`${BADGE_BASE} border-transparent bg-destructive text-destructive-foreground`}
+        className={`${BADGE_BASE} border-destructive/30 bg-destructive/10 text-destructive`}
         title={pr.ciContext ? `Failed pipeline: ${pr.ciContext} (${pr.ciCheckCount} checks)` : `${pr.ciCheckCount} checks failed`}
       >
         <XCircle className="h-3 w-3" aria-hidden="true" />
@@ -115,7 +115,7 @@ function conflictsBadge(pr: ReviewPullRequestSummary) {
   return (
     <span
       key="conflicts"
-      className={`${BADGE_BASE} border-transparent text-destructive`}
+      className={`${BADGE_BASE} border-destructive/30 bg-destructive/10 text-destructive`}
       title="This pull request has merge conflicts"
     >
       <AlertTriangle className="h-3 w-3" aria-hidden="true" />
@@ -174,7 +174,7 @@ function commentsBadge(review: PullRequestReview | null) {
       key="comments"
       className={`${BADGE_BASE} ${
         hasUnresolved
-          ? "border-transparent text-warning"
+          ? "border-warning/30 bg-warning/10 text-warning"
           : "border-border bg-muted text-muted-foreground"
       }`}
       title={`${commentThreads.length} comment thread${

@@ -1,9 +1,9 @@
-import { useEffect, useState } from "react";
+import { Fragment, useEffect, useState, type ReactNode } from "react";
 import type { MentionSearch } from "./prMentionSearch";
-import { Check, ChevronDown, ChevronRight, ExternalLink, FileCode } from "lucide-react";
+import { Check, ChevronDown, ChevronRight, ExternalLink, FileCode, ThumbsUp } from "lucide-react";
 import { openExternalUrl } from "@/lib/openExternal";
 import { ThreadStatusDropdown } from "./PrThreadStatusDropdown";
-import { type PrThread } from "@/lib/azdoCommands";
+import { type PrThread, type PrThreadStatus } from "@/lib/azdoCommands";
 import { focusPrimaryPreview, formatDate, formatRelativeDate } from "@/lib/utils";
 import { ConfirmDialog, useConfirm } from "@/components/ConfirmDialog";
 import { MarkdownView } from "@/lib/markdown";
@@ -11,6 +11,7 @@ import { useMentionIdentityNames } from "@/lib/useMentionIdentityNames";
 import type { CommentImageTarget } from "@/lib/commands/commentImages";
 import { PrCodeSnippet } from "./PrCodeSnippet";
 import { CommentComposer } from "./CommentComposer";
+import { splitSuggestions } from "./suggestions";
 import { markdownMentionsToEditable } from "@/features/work-items/mentionEditDraft";
 
 function editDraftProps(
@@ -79,6 +80,8 @@ export function PrThreadCard({
   showReply = true,
   onReply,
   onToggleStatus,
+  onSetStatus,
+  onToggleLike,
   onEditComment,
   onDeleteComment,
   mentionSearch,
@@ -87,13 +90,22 @@ export function PrThreadCard({
   baseUrl,
   organizationId,
   codeContext,
+  reviewNavigation = false,
+  replyRequest,
+  folded = false,
+  onReturnFocus = focusPrimaryPreview,
+  draftKey,
+  renderSuggestion,
 }: {
   thread: PrThread;
   busy: boolean;
   showFilePath?: boolean;
   showReply?: boolean;
+  reviewNavigation?: boolean;
   onReply: (content: string) => Promise<void>;
   onToggleStatus: () => void;
+  onSetStatus?: (status: PrThreadStatus) => void;
+  onToggleLike?: (commentId: number, liked: boolean) => void;
   onEditComment?: (commentId: number, content: string) => Promise<void>;
   onDeleteComment?: (commentId: number) => Promise<void>;
   mentionSearch?: MentionSearch;
@@ -101,12 +113,22 @@ export function PrThreadCard({
   resolveImageSource?: (url: string) => Promise<string | null>;
   baseUrl?: string | null;
   organizationId?: string;
+  /** Where focus goes when a reply or edit box closes. */
+  onReturnFocus?: () => void;
   codeContext?: {
     organizationId: string;
     projectId: string;
     repositoryId: string;
     pullRequestId: number;
   };
+  /** Incrementing signal that expands this thread and focuses its reply box. */
+  replyRequest?: number;
+  /** Show the thread on one line; each card can still be opened. */
+  folded?: boolean;
+  /** Keeps an unsent reply under this name (see CommentComposer). */
+  draftKey?: string;
+  /** Draws a ```suggestion block; without it the block shows as code. */
+  renderSuggestion?: (code: string | null) => ReactNode;
 }) {
   const mentionDisplayNames = useMentionIdentityNames(
     organizationId,
@@ -114,16 +136,34 @@ export function PrThreadCard({
   );
   const [replying, setReplying] = useState(false);
   const [editingId, setEditingId] = useState<number | null>(null);
-  const [collapsed, setCollapsed] = useState(thread.isResolved);
+  const [collapsed, setCollapsed] = useState(thread.isResolved || folded);
+  // A card being written in stays open, or folding would drop the text.
+  const writing = replying || editingId != null;
   useEffect(() => {
-    setCollapsed(thread.isResolved);
+    setCollapsed(thread.isResolved || (folded && !writing));
   }, [thread.isResolved]);
+  useEffect(() => {
+    setCollapsed(!writing && (thread.isResolved || folded));
+  }, [folded, folded && writing]);
+  useEffect(() => {
+    if (replyRequest) {
+      setCollapsed(false);
+      setReplying(true);
+    }
+  }, [replyRequest]);
   const { confirm, dialogProps } = useConfirm();
   const resolved = thread.isResolved;
   const visibleComments = thread.comments.filter((comment) => !comment.isSystem);
   const firstComment = visibleComments[0];
   const filePath = showFilePath && thread.filePath ? thread.filePath : null;
   const threadLine = thread.rightLine ?? thread.leftLine;
+  const threadLineEnd = thread.rightLine != null ? thread.rightLineEnd : thread.leftLineEnd;
+  const lineRangeText =
+    threadLine != null
+      ? threadLineEnd != null && threadLineEnd > threadLine
+        ? `L${threadLine}–${threadLineEnd}`
+        : `L${threadLine}`
+      : null;
   const onNewSide = thread.rightLine != null;
   const replyTarget = thread.filePath ? `${thread.filePath.split("/").pop()}${threadLine != null ? ":" + threadLine : ""}`
     : firstComment?.author ?? `Thread #${thread.id}`;
@@ -142,6 +182,24 @@ export function PrThreadCard({
           >
             {formatRelativeDate(comment.publishedDate)}
           </span>
+        ) : null}
+        {onToggleLike ? (
+          <button
+            type="button"
+            disabled={busy}
+            aria-pressed={comment.isLikedByMe}
+            aria-label={comment.isLikedByMe ? "Unlike comment" : "Like comment"}
+            title={comment.isLikedByMe ? "Unlike" : "Like"}
+            onClick={() => onToggleLike(comment.id, !comment.isLikedByMe)}
+            className={`inline-flex shrink-0 items-center gap-0.5 rounded px-1 py-px text-2xs transition-colors disabled:opacity-50 ${
+              comment.isLikedByMe
+                ? "bg-primary/15 font-medium text-link"
+                : "text-muted-foreground hover:bg-secondary hover:text-foreground"
+            }`}
+          >
+            <ThumbsUp className="h-2.5 w-2.5" aria-hidden="true" />
+            {comment.likesCount > 0 ? <span className="tabular-nums">{comment.likesCount}</span> : null}
+          </button>
         ) : null}
         {comment.isMine && editingId !== comment.id && (onEditComment || onDeleteComment) ? (
           <span
@@ -182,10 +240,13 @@ export function PrThreadCard({
 
   return (
     <div
+      data-unresolved-thread={reviewNavigation && !resolved && showReply || undefined}
       className={`rounded-md border px-2 py-1.5 ${
         resolved
           ? "border-border bg-muted/60"
-          : "border-border border-l-[3px] border-l-warning bg-card"
+          : showFilePath
+            ? "border-border border-l-[3px] border-l-warning bg-card"
+            : "border-border border-l-[3px] border-l-primary/70 bg-card"
       }`}
     >
       <div className="group/comment flex min-w-0 items-center gap-1.5 text-xs">
@@ -200,9 +261,9 @@ export function PrThreadCard({
               <span className="min-w-0 truncate text-muted-foreground">{filePath.slice(0, filePath.lastIndexOf("/") + 1)}</span>
             )}
             <span className="shrink-0 font-semibold text-foreground">{filePath.split("/").pop()}</span>
-            {threadLine ? (
+            {lineRangeText ? (
               <span className="shrink-0 rounded bg-warning/15 px-1 font-semibold text-warning">
-                L{threadLine}{onNewSide ? "" : " (removed)"}
+                {lineRangeText}{onNewSide ? "" : " (removed)"}
               </span>
             ) : null}
           </span>
@@ -243,6 +304,7 @@ export function PrThreadCard({
           <button
             type="button"
             onClick={() => setCollapsed((value) => !value)}
+            data-thread-toggle="true"
             aria-expanded={!collapsed}
             aria-label={collapsed ? "Expand thread" : "Collapse thread"}
             className="shrink-0 rounded p-0.5 text-muted-foreground hover:bg-secondary hover:text-foreground focus:outline-none focus:ring-1 focus:ring-ring"
@@ -255,7 +317,13 @@ export function PrThreadCard({
           </button>
           {/* Threads without a status are still user discussions; default them to
               active so the dropdown stays available (issue #434). */}
-          <ThreadStatusDropdown resolved={resolved} busy={busy} onSetResolved={onToggleStatus} />
+          <ThreadStatusDropdown
+            status={thread.status}
+            resolved={resolved}
+            busy={busy}
+            onSetResolved={onToggleStatus}
+            onSelectStatus={onSetStatus}
+          />
         </div>
       </div>
       {collapsed ? null : (
@@ -286,23 +354,27 @@ export function PrThreadCard({
                       onSubmit={(content) => onEditComment(comment.id, content)}
                       onCancel={() => {
                         setEditingId(null);
-                        focusPrimaryPreview();
+                        onReturnFocus();
                       }}
                       onSubmitted={() => {
                         setEditingId(null);
-                        focusPrimaryPreview();
+                        onReturnFocus();
                       }}
                     />
                   </div>
                 ) : (
                   <div className="pl-[26px]">
-                    <MarkdownView
-                      text={comment.content ?? ""}
-                      className="rounded bg-blue-50 px-2 py-px text-sm text-blue-950 dark:bg-blue-950/60 dark:text-blue-100 [&_blockquote]:rounded-r [&_blockquote]:border-primary/50 [&_blockquote]:bg-primary/[0.07] [&_blockquote]:py-1 [&_blockquote]:pr-2"
+                    {splitSuggestions(comment.content ?? "", !!renderSuggestion).map((part, at) => part.kind === "suggestion" ? <Fragment key={at}>{renderSuggestion?.(part.text)}</Fragment> : <MarkdownView
+                      key={at}
+                      text={part.text}
+                      className={`text-sm ${showFilePath
+                        ? "rounded bg-blue-50 px-2 py-px text-blue-950 dark:bg-blue-950/60 dark:text-blue-100"
+                        : "py-px text-foreground"
+                      } [&_blockquote]:rounded-r [&_blockquote]:border-primary/50 [&_blockquote]:bg-primary/[0.07] [&_blockquote]:py-1 [&_blockquote]:pr-2`}
                       resolveImageSource={resolveImageSource}
                       baseUrl={baseUrl}
                       mentionDisplayNames={mentionDisplayNames}
-                    />
+                    />)}
                   </div>
                 )}
               </div>
@@ -312,6 +384,7 @@ export function PrThreadCard({
             {replying ? (
               <CommentComposer
                 destination={{ scope: "Reply to thread", detail: replyTarget }}
+                draftKey={draftKey}
                 placeholder="Reply…"
                 submitLabel="Reply"
                 autoFocus
@@ -319,13 +392,14 @@ export function PrThreadCard({
                 mentionSearch={mentionSearch}
                 imageTarget={imageTarget}
                 onSubmit={onReply}
+                escapeToGrid={reviewNavigation}
                 onCancel={() => {
                   setReplying(false);
-                  focusPrimaryPreview();
+                  onReturnFocus();
                 }}
                 onSubmitted={() => {
                   setReplying(false);
-                  focusPrimaryPreview();
+                  onReturnFocus();
                 }}
               />
             ) : (
@@ -336,18 +410,21 @@ export function PrThreadCard({
                     data-thread-reply="true"
                     onClick={() => setReplying(true)}
                     aria-label="Reply"
-                    className="flex h-7 min-w-0 flex-1 items-center rounded border border-input bg-field px-2 text-left text-xs text-muted-foreground hover:border-ring focus:outline-none focus:ring-2 focus:ring-ring"
+                    className={`flex h-7 min-w-0 flex-1 items-center rounded border px-2 text-left text-xs text-muted-foreground hover:border-ring focus:outline-none focus:ring-2 focus:ring-ring ${showFilePath ? "border-input bg-field" : "border-border bg-muted/50 hover:bg-field"}`}
                   >
-                    <span className="truncate">Reply to thread…</span><kbd aria-hidden="true" className="ml-auto pl-2 font-mono text-2xs">Shift+M</kbd>
+                    <span className="truncate">Reply to thread…</span><kbd aria-hidden="true" className="ml-auto pl-2 font-mono text-2xs">{showFilePath ? (resolved ? "" : "Shift+M") : "R"}</kbd>
                   </button>
                 ) : null}
                 <button
                   type="button"
                   disabled={busy}
                   onClick={onToggleStatus}
+                  title={showFilePath ? undefined : `${resolved ? "Reactivate" : "Resolve"} thread (Shift+R)`}
                   className={`inline-flex h-7 shrink-0 items-center gap-1 rounded border px-2 text-xs font-medium focus:outline-none focus:ring-2 focus:ring-ring disabled:opacity-50 ${resolved
                     ? "border-border bg-field text-muted-foreground hover:text-foreground"
-                    : "border-success/40 bg-success/10 text-success hover:bg-success/20"}`}
+                    : showFilePath
+                      ? "border-success/40 bg-success/10 text-success hover:bg-success/20"
+                      : "border-border text-foreground hover:border-success/40 hover:bg-success/10 hover:text-success"}`}
                 >
                   {resolved ? null : <Check className="h-3 w-3" aria-hidden="true" />}
                   {resolved ? "Reactivate" : "Resolve"}

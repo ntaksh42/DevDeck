@@ -1,8 +1,7 @@
-import { type KeyboardEvent as ReactKeyboardEvent, useEffect, useId, useState } from "react";
+import { type KeyboardEvent as ReactKeyboardEvent, useEffect, useId, useRef, useState } from "react";
 import type { CommentImageTarget } from "@/lib/commands/commentImages";
-import { CommentField } from "@/components/CommentField";
-import { FloatingOverlay } from "@/components/FloatingOverlay";
-import { focusPrimaryPreview, isImeComposing } from "@/lib/utils";
+import { CommentField, commentSecondaryButtonClass } from "@/components/CommentField";
+import { focusPrimaryGrid, focusPrimaryPreview, isImeComposing, revealExpandedComment } from "@/lib/utils";
 import { type MentionCandidate } from "@/lib/azdoCommands";
 import {
   activeMentionAt,
@@ -11,14 +10,15 @@ import {
   mentionTokenDeletionStart,
   mentionTokenPattern,
   renderAzureMentionMarkdown,
-  scrollMentionOptionIntoView,
   type SelectedMention,
 } from "@/features/work-items/workItemMentions";
 import {
   PULL_REQUEST_COMMENT_HEIGHT_STORAGE_KEY,
   usePersistedTextareaHeight,
 } from "@/lib/usePersistedTextareaHeight";
-import type { MentionSearch } from "./prMentionSearch";
+import { MentionPickerDropdown } from "@/features/work-items/MentionPickerDropdown";
+import { loadCommentDraft, saveCommentDraft } from "./commentDrafts";
+import { mergeMentionCandidates, type MentionSearch } from "./prMentionSearch";
 
 const NO_MENTIONS: SelectedMention[] = [];
 
@@ -40,11 +40,15 @@ export function CommentComposer({
   onAltSubmit,
   altSubmitHint,
   onCancel,
+  escapeToGrid,
   onSubmitted,
   mentionSearch,
   collapsible = false,
   onCollapse,
   imageTarget,
+  draftKey,
+  append,
+  altSubmitLabel,
 }: {
   placeholder: string;
   destination?: { scope: "Reply to thread" | "Comment on PR"; detail: string };
@@ -62,14 +66,22 @@ export function CommentComposer({
   /** Hint for `onAltSubmit`, appended to the shortcut line. */
   altSubmitHint?: string;
   onCancel?: () => void;
+  escapeToGrid?: boolean;
   onSubmitted?: () => void;
   mentionSearch?: MentionSearch;
   /** Folds to a one-line button while empty and unfocused; Esc folds it back. */
   collapsible?: boolean;
   /** Where focus goes after Esc folds it (default: the owning preview). */
   onCollapse?: () => void;
+  /** Keeps unsent text under this name until it is posted, also after Esc. */
+  draftKey?: string;
+  /** Text to add after what is written; a new `seq` adds it once. */
+  append?: { seq: number; text: string };
+  /** Shows `onAltSubmit` as a button too. */
+  altSubmitLabel?: string;
 }) {
-  const [text, setText] = useState(initialValue);
+  const [draft] = useState(() => (draftKey ? loadCommentDraft(draftKey) : null));
+  const [text, setText] = useState(draft?.text ?? initialValue);
   // A prefilled draft (e.g. "Use as reply") opens straight away instead of hiding behind the fold.
   const [expanded, setExpanded] = useState(!collapsible || initialValue.trim().length > 0);
   const [submitting, setSubmitting] = useState(false);
@@ -86,7 +98,18 @@ export function CommentComposer({
   // Mentions chosen from the picker, kept so their plain "@Name" text can be
   // converted back to the "@<guid>" markdown Azure DevOps needs to create a
   // real (notifying) mention instead of leaving inert text.
-  const [selectedMentions, setSelectedMentions] = useState<SelectedMention[]>(initialMentions);
+  const [selectedMentions, setSelectedMentions] = useState<SelectedMention[]>(draft?.mentions ?? initialMentions);
+  useEffect(() => {
+    if (draftKey) saveCommentDraft(draftKey, { text, mentions: selectedMentions });
+  }, [draftKey, text, selectedMentions]);
+
+  const appended = useRef(append?.seq ?? 0);
+  useEffect(() => {
+    if (!append || append.seq === appended.current) return;
+    appended.current = append.seq;
+    setText((current) => (current.trim() ? `${current.trimEnd()}\n\n${append.text}` : append.text));
+    textareaRef.current?.focus();
+  }, [append, textareaRef]);
 
   async function submit(handler = onSubmit) {
     const trimmed = text.trim();
@@ -105,6 +128,8 @@ export function CommentComposer({
       setText("");
       setMention(null);
       setSelectedMentions([]);
+      // The box may unmount before the effect above sees the empty text.
+      if (draftKey) saveCommentDraft(draftKey, null);
       if (collapsible) setExpanded(false);
       onSubmitted?.();
     } catch {
@@ -135,18 +160,24 @@ export function CommentComposer({
       return;
     }
     let cancelled = false;
-    const handle = window.setTimeout(() => {
-      mentionSearch(mentionQuery)
-        .then((list) => {
-          if (!cancelled) {
-            setCandidates(list.slice(0, 8));
-            setActiveIndex(0);
-          }
-        })
-        .catch(() => {
-          if (!cancelled) setCandidates([]);
-        });
-    }, 150);
+    setActiveIndex(0);
+    // Known people show at once; directory matches are added below them.
+    const known = mentionSearch.instant?.(mentionQuery) ?? Promise.resolve([]);
+    void known.then((list) => {
+      if (!cancelled && mentionSearch.instant) setCandidates(list.slice(0, 8));
+    });
+    const remote = mentionSearch.instant && !mentionQuery.trim();
+    const handle = remote
+      ? undefined
+      : window.setTimeout(() => {
+          Promise.all([known, mentionSearch(mentionQuery)])
+            .then(([first, found]) => {
+              if (!cancelled) setCandidates(mergeMentionCandidates(first, found));
+            })
+            .catch(() => {
+              if (!cancelled) void known.then(setCandidates);
+            });
+        }, 150);
     return () => {
       cancelled = true;
       window.clearTimeout(handle);
@@ -212,6 +243,7 @@ export function CommentComposer({
       }
       if (event.key === "Escape") {
         event.preventDefault();
+        event.stopPropagation();
         setMention(null);
         return;
       }
@@ -223,7 +255,9 @@ export function CommentComposer({
     }
     if (event.key === "Escape" && onCancel) {
       event.stopPropagation();
+      if (escapeToGrid && text.trim() && focusPrimaryGrid()) return;
       onCancel();
+      if (escapeToGrid) focusPrimaryGrid();
     } else if (event.key === "Escape" && collapsible) {
       event.stopPropagation();
       // A draft stays open (and kept); focus still leaves the box for its owner.
@@ -279,6 +313,7 @@ export function CommentComposer({
       className={`outline-none ${compact ? "flex min-w-0 items-center gap-1.5" : ""}`}
       onFocus={(event) => {
         setFocused(true);
+        if (destination) revealExpandedComment(event.currentTarget);
         if (event.target === event.currentTarget) textareaRef.current?.focus();
       }}
       onBlur={(event) => {
@@ -303,6 +338,8 @@ export function CommentComposer({
           refreshMention(event.target.value, event.target.selectionStart ?? event.target.value.length);
         }}
         onKeyUp={(event) => {
+          // Releasing the Esc that closed the list must not open it again.
+          if (event.key === "Escape") return;
           const target = event.currentTarget;
           refreshMention(target.value, target.selectionStart ?? target.value.length);
         }}
@@ -312,45 +349,34 @@ export function CommentComposer({
         placeholder={placeholder}
         aria-describedby={destination ? destinationId : undefined}
         aria-label={placeholder}
-        hint={`Ctrl+Enter to ${submitLabel === "Save" ? "save" : "post"}${altSubmitHint ? ` · ${altSubmitHint}` : ""} · Esc to cancel`}
+        hint={`Ctrl+Enter to ${submitLabel === "Save" ? "save" : "post"}${altSubmitHint ? ` · ${altSubmitHint}` : ""} · Esc to ${escapeToGrid ? "return to list" : "cancel"}`}
         overlay={
           showMentions ? (
-            <FloatingOverlay
-              preferred="below"
-              maxHeight={160}
-              inset={8}
-              width={256}
-              className="rounded-md border border-border bg-popover shadow-lg"
-            >
-              <ul>
-                {candidates.map((candidate, index) => (
-                  <li key={candidate.id}>
-                    <button
-                      type="button"
-                      ref={index === activeIndex ? scrollMentionOptionIntoView : undefined}
-                      onMouseDown={(event) => {
-                        event.preventDefault();
-                        insertMention(candidate);
-                      }}
-                      className={`flex w-full flex-col px-2 py-1 text-left text-xs ${
-                        index === activeIndex ? "bg-secondary" : "hover:bg-muted/50"
-                      }`}
-                    >
-                      <span className="font-medium">{candidate.displayName}</span>
-                      {candidate.uniqueName ? (
-                        <span className="text-2xs text-muted-foreground">{candidate.uniqueName}</span>
-                      ) : null}
-                    </button>
-                  </li>
-                ))}
-              </ul>
-            </FloatingOverlay>
+            <MentionPickerDropdown
+              options={candidates}
+              activeIndex={activeIndex}
+              query={mention.query}
+              errorMessage={null}
+              onSelect={insertMention}
+            />
           ) : null
         }
         submitLabel={submitLabel}
         submitDisabled={!text.trim()}
         pending={submitting || busy}
         onSubmit={() => void submit()}
+        extraActions={
+          altSubmitLabel && onAltSubmit ? (
+            <button
+              type="button"
+              disabled={!text.trim() || submitting || busy}
+              onClick={() => void submit(onAltSubmit)}
+              className={commentSecondaryButtonClass}
+            >
+              {altSubmitLabel}
+            </button>
+          ) : undefined
+        }
         onCancel={onCancel}
         showActions={!compact}
       />

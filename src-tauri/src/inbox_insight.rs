@@ -42,6 +42,13 @@ const NO_TOOLS: &str = "--tools \"\"";
 
 static RUNNING: AtomicBool = AtomicBool::new(false);
 
+struct RunningGuard;
+impl Drop for RunningGuard {
+    fn drop(&mut self) {
+        RUNNING.store(false, Ordering::SeqCst);
+    }
+}
+
 /// Comment threads fetched by the PR sync, keyed by repository and thread id,
 /// as plain text (`Author: comment` per line).
 pub(crate) type ThreadTexts = HashMap<(String, i64), String>;
@@ -89,26 +96,25 @@ pub(crate) fn start(
     if !settings.inbox_insight_enabled || RUNNING.swap(true, Ordering::SeqCst) {
         return;
     }
+    let _guard = RunningGuard;
     let items = match db.inbox_items_needing_insight(
         org_id,
         kinds,
         settings.inbox_insight_max_per_sync as u32,
     ) {
         Ok(items) if !items.is_empty() => items,
-        Ok(_) => {
-            RUNNING.store(false, Ordering::SeqCst);
-            return;
-        }
+        Ok(_) => return,
         Err(e) => {
             tracing::warn!(error = ?e, "inbox insight: failed to read items");
-            RUNNING.store(false, Ordering::SeqCst);
             return;
         }
     };
     let (model, workspace) = run_settings(settings);
     let db = db.clone();
     let handle = handle.clone();
+    // Move the guard into the worker thread so RUNNING always clears even on panic.
     std::thread::spawn(move || {
+        let _guard = _guard;
         for item in &items {
             let thread = threads.get(&(item.repository_id.clone(), item.thread_id));
             write_insight(
@@ -120,7 +126,6 @@ pub(crate) fn start(
                 workspace.as_deref(),
             );
         }
-        RUNNING.store(false, Ordering::SeqCst);
     });
 }
 
@@ -148,12 +153,13 @@ pub(crate) fn start_one(
     if RUNNING.swap(true, Ordering::SeqCst) {
         return Err("another summary is being written; try again in a moment".into());
     }
+    let guard = RunningGuard;
     let (model, workspace) = run_settings(settings);
     let db = db.clone();
     let handle = handle.clone();
     std::thread::spawn(move || {
+        let _guard = guard;
         write_insight(&db, &handle, &item, None, &model, workspace.as_deref());
-        RUNNING.store(false, Ordering::SeqCst);
     });
     Ok(())
 }
@@ -258,7 +264,13 @@ fn run_claude(
         }
     }
     // Read on another thread so a full pipe cannot stall the wait below.
-    let mut stdout = child.stdout.take().ok_or("no stdout")?;
+    let mut stdout = match child.stdout.take() {
+        Some(pipe) => pipe,
+        None => {
+            kill_tree(&mut child);
+            return Err("no stdout".into());
+        }
+    };
     let reader = std::thread::spawn(move || {
         let mut out = String::new();
         let _ = stdout.read_to_string(&mut out);
@@ -281,7 +293,7 @@ fn run_claude(
 
 /// Stops the run. `claude` runs under `cmd /C` on Windows, and killing `cmd`
 /// alone would leave `claude` working and holding the output pipe open.
-fn kill_tree(child: &mut std::process::Child) {
+pub(crate) fn kill_tree(child: &mut std::process::Child) {
     #[cfg(windows)]
     {
         use std::os::windows::process::CommandExt;
@@ -323,6 +335,9 @@ fn build_prompt(item: &InboxItem, thread: Option<&str>, has_clone: bool) -> Stri
     let text = thread.or(item.snippet.as_deref()).unwrap_or("");
     let skip = text.chars().count().saturating_sub(MAX_THREAD_CHARS);
     let text: String = text.chars().skip(skip).collect();
+    // Neutralize delimiter markers inside untrusted comment text so it cannot
+    // break out of the data fence.
+    let text = text.replace("<<<", "< < <").replace(">>>", "> > >");
     let investigate = if has_clone {
         "The current folder is a clone of the repository. Check the claim or question against \
          the code with Read / Grep / Glob (read only): open the commented line and what it calls \

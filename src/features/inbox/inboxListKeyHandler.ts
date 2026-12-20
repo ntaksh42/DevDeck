@@ -6,6 +6,16 @@ import type { useInboxChecked } from "./useInboxChecked";
 import type { useInboxStateChanges } from "./useInboxStateChanges";
 import type { useInboxDetail } from "./useInboxDetail";
 
+export function focusInboxReply(preview: HTMLElement | null) {
+  const target =
+    preview?.querySelector<HTMLElement>('[data-inbox-mention-reply="true"], [data-thread-reply="true"]') ??
+    preview?.querySelector<HTMLElement>('[data-inbox-composer="true"] textarea') ??
+    // Folded to one line: clicking it opens the box and focuses the textarea.
+    preview?.querySelector<HTMLElement>('[data-inbox-composer="true"] > button');
+  if (target instanceof HTMLTextAreaElement) target.focus();
+  else target?.click();
+}
+
 export function inboxListKeyHandler({
   selected, entries, index, tab, checked, stateChanges, detail, readOnly,
   filterBar, moveSelectionTo, openInBrowser, openInApp, toggleThreadStatus,
@@ -44,14 +54,7 @@ export function inboxListKeyHandler({
     activatePanel("conversation");
     // Wait for the panel to mount if it was stacked behind the agent's tab.
     window.setTimeout(() => {
-      const preview = previewRef.current;
-      const target =
-        preview?.querySelector<HTMLElement>('[data-inbox-mention-reply="true"], [data-thread-reply="true"]') ??
-        preview?.querySelector<HTMLElement>('[data-inbox-composer="true"] textarea') ??
-        // Folded to one line: clicking it opens the box and focuses the textarea.
-        preview?.querySelector<HTMLElement>('[data-inbox-composer="true"] > button');
-      if (target instanceof HTMLTextAreaElement) target.focus();
-      else target?.click();
+      focusInboxReply(previewRef.current);
     }, 0);
   }
 

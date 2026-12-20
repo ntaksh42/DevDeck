@@ -1,0 +1,156 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>In-App PR Review Phase 2 Implementation Plan</title>
+<link rel="stylesheet" href="../../assets/docs.css">
+<script src="../../assets/docs-nav.js" defer></script>
+<script src="../../assets/docs.js" defer></script>
+</head>
+<body>
+<main>
+<h1 id="in-app-pr-review-phase-2-implementation-plan">In-App PR Review Phase 2 Implementation Plan</h1>
+<blockquote>
+  <p><strong>For agentic workers:</strong> REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (<code>- [ ]</code>) syntax for tracking.</p>
+</blockquote>
+<p><strong>Goal:</strong> GitHub の Web PR ビューとのギャップ補填(spec: <a href="../../spec-pr-review.html"><code>docs/spec-pr-review.html</code></a> 第 2 弾)。差分内スレッド表示・インラインコメント作成・Markdown 描画・コミット一覧タブ・side-by-side 切替。</p>
+<p><strong>Architecture:</strong> 既存の PR レビュー基盤(フェーズ 1)を拡張。新規バックエンドはコミット一覧 1 コマンドのみ。残りはフロントエンド(共有 ThreadCard 抽出、diffView の split ビルダー、 MarkdownView コンポーネント)。</p>
+<p><strong>Tech Stack:</strong> 追加 deps: <code>marked</code>, <code>dompurify</code>(両方 TS 型同梱)。</p>
+
+<h2 id="file-structure">File Structure</h2>
+<div class="table-wrap">
+  <table>
+    <thead>
+      <tr>
+        <th>ファイル</th>
+        <th>役割</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td><code>crates/azdo-client/src/pr_review.rs</code></td>
+        <td><code>list_pull_request_commits</code> 追加</td>
+      </tr>
+      <tr>
+        <td><code>src-tauri/src/pr_review.rs</code></td>
+        <td><code>PrCommit</code> 型 + <code>list_commits</code> + コマンド</td>
+      </tr>
+      <tr>
+        <td><code>src-tauri/src/lib.rs</code></td>
+        <td><code>list_pull_request_commits</code> 登録</td>
+      </tr>
+      <tr>
+        <td><code>src/lib/azdoCommands.ts</code></td>
+        <td><code>prCommitSchema</code> + ラッパー</td>
+      </tr>
+      <tr>
+        <td><code>src/lib/azdoDemo.ts</code></td>
+        <td>コミットのデモ fixture</td>
+      </tr>
+      <tr>
+        <td><code>src/lib/markdown.tsx</code></td>
+        <td>新規: <code>MarkdownView</code>(marked + DOMPurify、リンクは openExternalUrl)</td>
+      </tr>
+      <tr>
+        <td><code>src/lib/markdown.test.tsx</code></td>
+        <td>サニタイズと描画のテスト</td>
+      </tr>
+      <tr>
+        <td><code>src/lib/diffView.ts</code></td>
+        <td><code>buildSideBySideRows</code> 追加</td>
+      </tr>
+      <tr>
+        <td><code>src/lib/diffView.test.ts</code></td>
+        <td>split ビルダーのテスト</td>
+      </tr>
+      <tr>
+        <td><code>src/features/pull-requests/PrThreadCard.tsx</code></td>
+        <td>新規: 共有スレッドカード(返信状態を内包)</td>
+      </tr>
+      <tr>
+        <td><code>src/features/pull-requests/PrReviewPanel.tsx</code></td>
+        <td>Commits タブ、Markdown 化、ThreadCard 差替</td>
+      </tr>
+      <tr>
+        <td><code>src/features/pull-requests/PrFilesTab.tsx</code></td>
+        <td>インラインスレッド・行コメント作成・split 切替</td>
+      </tr>
+    </tbody>
+  </table>
+</div>
+
+<h2 id="task-1-azdo-client-pr-コミット一覧">Task 1: azdo-client — PR コミット一覧</h2>
+<ul>
+  <li><input disabled="" type="checkbox"> <code>list_pull_request_commits(project, repo, pr_id) -&gt; Vec&lt;GitCommitRef&gt;</code> (<code>GET .../pullRequests/{id}/commits</code>, ListResponse, 既存 <code>GitCommitRef</code> を再利用)</li>
+  <li><input disabled="" type="checkbox"> wiremock テスト(commitId / comment / author.date をアサート)</li>
+  <li><input disabled="" type="checkbox"> <code>cargo test --package azdo-client</code> → コミット</li>
+</ul>
+
+<h2 id="task-2-src-tauri-list_pull_request_commits-コマンド">Task 2: src-tauri — list_pull_request_commits コマンド</h2>
+<ul>
+  <li><input disabled="" type="checkbox"> <code>ListPullRequestCommitsInput { #[serde(flatten)] pr: PrLocator }</code></li>
+  <li><input disabled="" type="checkbox"> <code>PrCommit { commit_id, short_commit_id(先頭8), comment(1行目), author_name, author_date }</code></li>
+  <li><input disabled="" type="checkbox"> <code>PrReviewService::list_commits</code> → client 呼び出し + マップ</li>
+  <li><input disabled="" type="checkbox"> lib.rs にコマンド追加・登録、<code>cargo test --workspace</code> + clippy → コミット</li>
+</ul>
+
+<h2 id="task-3-フロント配線-デモ">Task 3: フロント配線 + デモ</h2>
+<ul>
+  <li><input disabled="" type="checkbox"> azdoCommands.ts: <code>prCommitSchema</code>(commitId, shortCommitId, comment, authorName, authorDate nullable)+ <code>listPullRequestCommits</code> ラッパー</li>
+  <li><input disabled="" type="checkbox"> azdoDemo.ts: <code>list_pull_request_commits</code> fixture(3 件)</li>
+  <li><input disabled="" type="checkbox"> <code>pnpm tsc --noEmit</code> → コミット</li>
+</ul>
+
+<h2 id="task-4-markdownview">Task 4: MarkdownView</h2>
+<ul>
+  <li><input disabled="" type="checkbox"> <code>pnpm add marked dompurify</code></li>
+  <li><input disabled="" type="checkbox"> <code>src/lib/markdown.tsx</code>: <code>renderMarkdownHtml(text): string</code> = DOMPurify.sanitize(marked.parse(text, {async:false})) + <code>MarkdownView({ text, className })</code> コンポーネント。
+    <ul>
+      <li>クリックを intercept して <code>&lt;a&gt;</code> は <code>openExternalUrl(href)</code>(preventDefault)。</li>
+      <li>最低限のタイポグラフィはコンポーネント内の Tailwind クラス(<code>[&amp;_p]:my-1</code> 系の arbitrary variants)で付与。</li>
+    </ul>
+  </li>
+  <li><input disabled="" type="checkbox"> テスト: script タグ除去、リスト/コードの描画、リンク href 保持</li>
+  <li><input disabled="" type="checkbox"> <code>pnpm test -- --run src/lib/markdown.test.tsx</code> → コミット</li>
+</ul>
+
+<h2 id="task-5-diffview-split-ビルダー">Task 5: diffView split ビルダー</h2>
+<ul>
+  <li><input disabled="" type="checkbox"> <code>SideBySideRow = { left: {line,text,kind:"context"|"del"} | null, right: {line,text,kind:"context"|"add"} | null }</code></li>
+  <li><input disabled="" type="checkbox"> <code>buildSideBySideRows(base, target)</code>: diffLines のパートを走査し、del 連続 + add 連続をインデックスでペアリング。context は両側同行</li>
+  <li><input disabled="" type="checkbox"> テスト 3 件(編集・追加のみ・削除のみ)→ コミット</li>
+</ul>
+
+<h2 id="task-6-prthreadcard-抽出">Task 6: PrThreadCard 抽出</h2>
+<ul>
+  <li><input disabled="" type="checkbox"> <code>PrThreadCard.tsx</code>: 返信テキストの state を内部に持つ。 props: <code>{ thread, busy, compact?, onReply(content), onToggleStatus() }</code> コメント本文は <code>MarkdownView</code> で描画</li>
+  <li><input disabled="" type="checkbox"> <code>PrReviewPanel.tsx</code> の ReviewTab を新カードに差し替え(reply 系 state 削除)、説明文も <code>MarkdownView</code> に</li>
+  <li><input disabled="" type="checkbox"> 検証: tsc + vitest + デモ目視 → コミット</li>
+</ul>
+
+<h2 id="task-7-files-タブインラインスレッド行コメントsplit">Task 7: Files タブ(インラインスレッド・行コメント・split)</h2>
+<ul>
+  <li><input disabled="" type="checkbox"> props に threads と PR を既に持つ → 選択ファイルのスレッドを <code>rightLine</code> でグルーピング(<code>filePath === file.path</code>)</li>
+  <li><input disabled="" type="checkbox"> unified: <code>targetLine</code> が一致する行の直下に <code>PrThreadCard</code>(compact)</li>
+  <li><input disabled="" type="checkbox"> 行 hover で「+」ボタン(targetLine がある行のみ)→ コメント入力ボックス → <code>postPullRequestComment({filePath, rightLine, content})</code></li>
+  <li><input disabled="" type="checkbox"> mutations(post/status)は PrFilesTab 内で useMutation、成功時 <code>invalidateQueries(["prReview"])</code></li>
+  <li><input disabled="" type="checkbox"> unified/split トグル(useState、ボタンはファイルリスト上部)。split は <code>buildSideBySideRows</code> で 2 カラム描画、スレッド/コメントボックスは right 行の下に全幅表示</li>
+  <li><input disabled="" type="checkbox"> 検証: tsc + vitest + デモ目視 → コミット</li>
+</ul>
+
+<h2 id="task-8-commits-タブ">Task 8: Commits タブ</h2>
+<ul>
+  <li><input disabled="" type="checkbox"> PrReviewPanel に Commits タブ追加(Review | Files | Commits | Result)</li>
+  <li><input disabled="" type="checkbox"> <code>useQuery(["prCommits", ...])</code>、一覧: short sha(クリックで <code>pr.webUrl.replace(/\/pullrequest\/\d+$/, "/commit/"+sha)</code> を openExternalUrl)、メッセージ 1 行目、author、相対日時</li>
+  <li><input disabled="" type="checkbox"> 検証 → コミット</li>
+</ul>
+
+<h2 id="task-9-全体検証">Task 9: 全体検証</h2>
+<ul>
+  <li><input disabled="" type="checkbox"> <code>pnpm tsc --noEmit</code> / <code>pnpm test -- --run</code> / <code>cargo test --workspace</code> / clippy / fmt / <code>pnpm test:e2e</code>(壊れたら新 UI に合わせ更新)</li>
+  <li><input disabled="" type="checkbox"> デモモードでスクリーンショット確認(インラインコメント作成、split 表示、 Commits タブ、Markdown 描画)</li>
+</ul>
+</main>
+</body>
+</html>

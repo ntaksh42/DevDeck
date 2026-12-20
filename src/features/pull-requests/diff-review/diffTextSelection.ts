@@ -1,0 +1,107 @@
+import type { PrThread } from "@/lib/azdoCommands";
+import type { DiffLine } from "./diffModel";
+
+/** 1-based line-and-column text selection inside the diff code view. */
+export type CodeTextSelection = {
+  startIndex: number;
+  endIndex: number;
+  startOffset: number;
+  endOffset: number;
+  /** Set when the selection starts on the old (left) half of the split view. */
+  side?: "left";
+};
+
+function findCodeCell(node: Node | null, container: HTMLElement): HTMLElement | null {
+  let current: Node | null = node;
+  while (current && current !== container) {
+    if (current instanceof HTMLElement && current.hasAttribute("data-diff-code-line")) {
+      return current;
+    }
+    current = current.parentNode;
+  }
+  return null;
+}
+
+function offsetInCodeCell(cell: HTMLElement, targetNode: Node, targetOffset: number): number {
+  const probe = document.createRange();
+  probe.selectNodeContents(cell);
+  probe.setEnd(targetNode, targetOffset);
+  // Azure DevOps offsets are 1-based character columns.
+  return probe.toString().length + 1;
+}
+
+/**
+ * Reads the current DOM text selection when it starts and ends inside diff code
+ * cells of `container`. Returns null when collapsed or outside the code area.
+ */
+export function readCodeSelection(container: HTMLElement | null): CodeTextSelection | null {
+  if (!container) return null;
+  const sel = window.getSelection();
+  if (!sel || sel.isCollapsed || sel.rangeCount === 0) return null;
+  const range = sel.getRangeAt(0);
+  if (!range.toString()) return null;
+  if (!container.contains(range.startContainer) || !container.contains(range.endContainer)) return null;
+
+  const startCell = findCodeCell(range.startContainer, container);
+  const endCell = findCodeCell(range.endContainer, container);
+  if (!startCell || !endCell) return null;
+
+  const startIndex = Number(startCell.getAttribute("data-diff-code-line"));
+  const endIndex = Number(endCell.getAttribute("data-diff-code-line"));
+  if (!Number.isInteger(startIndex) || !Number.isInteger(endIndex)) return null;
+
+  const startOffset = offsetInCodeCell(startCell, range.startContainer, range.startOffset);
+  const endOffset = offsetInCodeCell(endCell, range.endContainer, range.endOffset);
+  if (startIndex === endIndex && endOffset <= startOffset) return null;
+  const side = startCell.closest('[data-diff-side="left"]') ? ("left" as const) : undefined;
+
+  if (startIndex <= endIndex) {
+    return { startIndex, endIndex, startOffset, endOffset, side };
+  }
+  return {
+    startIndex: endIndex,
+    endIndex: startIndex,
+    startOffset: endOffset,
+    endOffset: startOffset,
+    side,
+  };
+}
+
+/**
+ * Maps threads that carry column offsets to 0-based `[start, end]` character
+ * ranges per diff line index, so commented spans can be highlighted inline.
+ */
+export function threadHighlightRanges(
+  lines: DiffLine[],
+  threads: PrThread[],
+): Map<number, [number, number][]> {
+  const map = new Map<number, [number, number][]>();
+  const add = (index: number, start: number, end: number) => {
+    const len = lines[index]?.text.length ?? 0;
+    const s = Math.max(0, Math.min(len, start));
+    const e = Math.max(s, Math.min(len, end));
+    if (e <= s) return;
+    map.set(index, [...(map.get(index) ?? []), [s, e]]);
+  };
+
+  for (const thread of threads) {
+    const isRight = thread.rightLine != null;
+    const startLine = isRight ? thread.rightLine : thread.leftLine;
+    const endLine = (isRight ? thread.rightLineEnd : thread.leftLineEnd) ?? startLine;
+    const startOff = isRight ? thread.rightOffset : thread.leftOffset;
+    const endOff = isRight ? thread.rightOffsetEnd : thread.leftOffsetEnd;
+    if (startLine == null || endLine == null || startOff == null || endOff == null) continue;
+    // Skip default whole-line anchors (offset 1..1 on a single line).
+    if (startLine === endLine && endOff <= startOff) continue;
+
+    for (let i = 0; i < lines.length; i += 1) {
+      const line = lines[i];
+      const num = isRight ? (line.kind !== "del" ? line.targetLine : null) : (line.kind !== "add" ? line.baseLine : null);
+      if (num == null || num < startLine || num > endLine) continue;
+      const from = num === startLine ? startOff - 1 : 0;
+      const to = num === endLine ? endOff - 1 : line.text.length;
+      add(i, from, to);
+    }
+  }
+  return map;
+}

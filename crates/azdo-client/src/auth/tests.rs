@@ -59,6 +59,28 @@ fn resolve_cli_resource_uses_trimmed_override() {
     );
 }
 
+#[test]
+fn resolve_cli_resource_accepts_guid_and_rejects_shell_injection() {
+    assert_eq!(
+        resolve_cli_resource(Some("499b84ac-1321-427f-aa17-267ca6975798")),
+        "499b84ac-1321-427f-aa17-267ca6975798"
+    );
+    for unsafe_val in [
+        "https://example.com & calc",
+        "499b84ac-1321-427f-aa17-267ca6975798|whoami",
+        "http://insecure.example.com",
+        "not-a-guid",
+        "\"quoted\"",
+        "%PATH%",
+    ] {
+        assert_eq!(
+            resolve_cli_resource(Some(unsafe_val)),
+            DEFAULT_AZURE_DEVOPS_RESOURCE,
+            "should reject {unsafe_val:?}"
+        );
+    }
+}
+
 #[tokio::test]
 async fn azure_cli_provider_returns_bearer_token() {
     let source = Arc::new(StaticTokenSource::new("test-token"));

@@ -99,7 +99,7 @@ export function PipelineApprovalsPanel({
         type="button"
         onClick={() => setExpanded((value) => !value)}
         aria-expanded={expanded}
-        title={`Pending approvals (${approvals.length})`}
+        title={`Pending approvals (${approvals.length})${approvals.length > 0 ? `: ${first}` : ""}`}
         className="flex h-7 w-full items-center gap-1.5 overflow-hidden rounded-md bg-warning/10 px-2.5 text-left text-xs focus:outline-none focus:ring-2 focus:ring-inset focus:ring-ring"
       >
         {expanded ? (
@@ -107,13 +107,12 @@ export function PipelineApprovalsPanel({
         ) : (
           <ChevronRight className="h-3.5 w-3.5 shrink-0 text-warning" aria-hidden="true" />
         )}
-        {/* The label truncates before the count so a narrow header never hides how many are waiting. */}
-        <span className="flex min-w-0 items-center gap-1 font-medium text-warning">
-          <span className="min-w-0 truncate">Pending approvals</span>
+        <span className="flex shrink-0 items-center gap-1 whitespace-nowrap font-medium text-warning">
+          <span>Pending approvals</span>
           <span className="shrink-0 tabular-nums">({approvals.length})</span>
         </span>
         {!expanded && approvals.length > 0 ? (
-          <span className="min-w-0 flex-1 basis-0 truncate text-2xs text-muted-foreground">
+          <span className="hidden min-w-0 flex-1 basis-0 truncate text-2xs text-muted-foreground 2xl:inline">
             {first}
             {approvals.length > 1 ? ` · +${approvals.length - 1} more` : ""}
           </span>

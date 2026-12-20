@@ -39,6 +39,7 @@ jobs:
       - run: pnpm check:lines
       - run: pnpm tsc --noEmit
       - run: pnpm test -- --run
+      - run: pnpm test:fake-ado
       - run: pnpm build
 
   e2e:

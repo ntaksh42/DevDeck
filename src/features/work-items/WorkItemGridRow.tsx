@@ -115,7 +115,6 @@ export const WorkItemGridRow = forwardRef<
             <span aria-hidden="true" className="absolute top-0 h-1/2 w-2 border-b border-l border-muted-foreground/60"
               style={{ left: Math.min(item.depth, 8) * 14 - 11 }} />
           )}
-          {isTitle ? <AgentResultMark target="work-item" itemId={item.id} /> : null}
           {isTitle && unread ? (
             <span
               role="img"
@@ -124,25 +123,6 @@ export const WorkItemGridRow = forwardRef<
               className="h-2 w-2 shrink-0 rounded-full bg-blue-500"
             />
           ) : null}
-          {isTitle && isStale ? (
-            <AlertTriangle
-              role="img"
-              className="h-3.5 w-3.5 shrink-0 text-orange-600 dark:text-orange-400"
-              aria-label={`${staleDays} 日間更新なし`}
-            >
-              <title>{staleDays} 日間更新なし</title>
-            </AlertTriangle>
-          ) : null}
-          {isTitle && isFollowed ? (
-            <Star
-              role="img"
-              className="h-3.5 w-3.5 shrink-0 fill-current text-yellow-500"
-              aria-label="フォロー中"
-            >
-              <title>フォロー中</title>
-            </Star>
-          ) : null}
-          {isTitle ? <LinkedPullRequestBadge item={item} /> : null}
           {isTitle ? (
             <span className="min-w-0 flex-1 truncate">
               {workItemCellValue(item, column)}
@@ -150,6 +130,26 @@ export const WorkItemGridRow = forwardRef<
           ) : (
             <div className="truncate">{workItemCellValue(item, column)}</div>
           )}
+          {isTitle && isStale ? (
+            <AlertTriangle
+              role="img"
+              className="h-3.5 w-3.5 shrink-0 text-orange-600 dark:text-orange-400"
+              aria-label={`Not updated for ${staleDays} days`}
+            >
+              <title>Not updated for {staleDays} days</title>
+            </AlertTriangle>
+          ) : null}
+          {isTitle && isFollowed ? (
+            <Star
+              role="img"
+              className="h-3.5 w-3.5 shrink-0 fill-current text-yellow-500"
+              aria-label="Following"
+            >
+              <title>Following</title>
+            </Star>
+          ) : null}
+          {isTitle ? <LinkedPullRequestBadge item={item} /> : null}
+          {isTitle ? <AgentResultMark target="work-item" itemId={item.id} /> : null}
           {isTitle ? <AgentNotesBadge target="work-item" itemId={item.id} /> : null}
         </div>
       );

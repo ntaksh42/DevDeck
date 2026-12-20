@@ -132,7 +132,7 @@ export function ViewsListPanel({
     <div
       className={
         chips
-          ? "flex min-w-0 flex-1 items-center gap-2"
+          ? "flex min-w-0 flex-1 items-center gap-1.5"
           : "flex items-center justify-between border-b border-border px-2 py-1"
       }
     >

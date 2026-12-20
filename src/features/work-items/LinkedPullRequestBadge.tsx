@@ -81,8 +81,8 @@ function SyncedBadge({ item }: { item: WorkItemSummary }) {
   const shown = useShownPrMarks();
   return (
     <>
-      {item.hasActivePullRequest && shown("In review") ? <PrIcon className="text-primary" label="関連PRあり (Active)" /> : null}
-      {item.hasDraftPullRequest && shown("Draft") ? <PrIcon className="text-warning" label="関連PRあり (Draft)" /> : null}
+      {item.hasActivePullRequest && shown("In review") ? <PrIcon className="text-primary" label="Has linked PR (Active)" /> : null}
+      {item.hasDraftPullRequest && shown("Draft") ? <PrIcon className="text-warning" label="Has linked PR (Draft)" /> : null}
     </>
   );
 }

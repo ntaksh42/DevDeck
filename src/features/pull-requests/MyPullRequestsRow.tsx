@@ -57,11 +57,6 @@ export function renderCell(key: SortKey, pr: MyCreatedPullRequestSummary): React
             {pr.title}
           </span>
           <span className="ml-auto flex shrink-0 items-center gap-1">
-            {pr.readyToMerge && !pr.isDraft && (
-              <span className="rounded border border-success/30 bg-success/10 px-1.5 py-0.5 text-2xs font-medium text-success">
-                Ready to merge
-              </span>
-            )}
             {pr.isDraft && (
               <span className="inline-flex items-center rounded border border-input bg-muted px-1.5 py-0.5 text-2xs text-muted-foreground">
                 Draft

@@ -7,6 +7,7 @@ import {
   focusPrimaryPreview,
 } from "@/lib/utils";
 import { resetLayoutWidths } from "@/lib/layoutReset";
+import { resolveKeybindings } from "@/lib/keybindings";
 import { dispatchWorkItemCommand } from "./appHelpers";
 import type { View } from "./types";
 
@@ -39,6 +40,8 @@ export function useCommandActions({
     activeView === "myWorkItems" ||
     activeView === "workItems" ||
     activeView === "workItemViews";
+  const keys = resolveKeybindings();
+  const gotoHint = (id: keyof typeof keys) => `${keys.gotoLeader} ${keys[id]}`;
 
   return [
     {
@@ -48,6 +51,7 @@ export function useCommandActions({
       keywords: ["home", "suggestions", "orchestrator", "brief", "next"],
       label: "Go to Home",
       run: () => setView("home"),
+      shortcut: gotoHint("gotoHome"),
     },
     {
       disabled: organizationsLength === 0,
@@ -56,6 +60,7 @@ export function useCommandActions({
       keywords: ["mention", "reply", "action", "todo"],
       label: "Go to Inbox",
       run: () => setView("inbox"),
+      shortcut: gotoHint("gotoInbox"),
     },
     {
       disabled: organizationsLength === 0,
@@ -64,6 +69,7 @@ export function useCommandActions({
       keywords: ["agent", "auto", "queue", "review", "investigate", "result", "failed"],
       label: "Go to Agent Work",
       run: () => setView("autoQueue"),
+      shortcut: gotoHint("gotoAutoQueue"),
     },
     {
       disabled: organizationsLength === 0,
@@ -72,6 +78,7 @@ export function useCommandActions({
       keywords: ["pull request", "review"],
       label: "Go to My Reviews",
       run: () => setView("myReviews"),
+      shortcut: gotoHint("gotoMyReviews"),
     },
     {
       disabled: organizationsLength === 0,
@@ -80,6 +87,7 @@ export function useCommandActions({
       keywords: ["pull request", "search"],
       label: "Go to Pull Request Search",
       run: () => setView("pullRequestSearch"),
+      shortcut: gotoHint("gotoPullRequestSearch"),
     },
     {
       disabled: organizationsLength === 0,
@@ -96,6 +104,7 @@ export function useCommandActions({
       keywords: ["work item", "assigned"],
       label: "Go to My Work Items",
       run: () => setView("myWorkItems"),
+      shortcut: gotoHint("gotoMyWorkItems"),
     },
     {
       disabled: organizationsLength === 0,
@@ -104,6 +113,7 @@ export function useCommandActions({
       keywords: ["wiql", "query", "saved"],
       label: "Go to Work Item Views",
       run: () => setView("workItemViews"),
+      shortcut: gotoHint("gotoWorkItemViews"),
     },
     {
       disabled: organizationsLength === 0,
@@ -112,6 +122,7 @@ export function useCommandActions({
       keywords: ["work item", "search"],
       label: "Go to Work Item Search",
       run: () => setView("workItems"),
+      shortcut: gotoHint("gotoWorkItemSearch"),
     },
     {
       disabled: organizationsLength === 0,
@@ -120,6 +131,7 @@ export function useCommandActions({
       keywords: ["build", "ci", "pipeline"],
       label: "Go to Pipelines",
       run: () => setView("pipelines"),
+      shortcut: gotoHint("gotoPipelines"),
     },
     {
       group: "Navigation",
@@ -127,6 +139,7 @@ export function useCommandActions({
       keywords: ["history", "unread"],
       label: "Go to Notifications",
       run: () => setView("notifications"),
+      shortcut: gotoHint("gotoNotifications"),
     },
     {
       group: "Navigation",

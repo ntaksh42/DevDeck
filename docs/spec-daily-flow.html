@@ -1,0 +1,167 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>仕様書: 日常フロー改善 (トレイ常駐 / PR 次アクション / 前回閲覧以降の差分 / ディープリンク / 設定の移行)</title>
+<link rel="stylesheet" href="assets/docs.css">
+<script src="assets/docs-nav.js" defer></script>
+<script src="assets/docs.js" defer></script>
+</head>
+<body>
+<main>
+<h1 id="仕様書-日常フロー改善-トレイ常駐-pr-次アクション-前回閲覧以降の差分-ディープリンク-設定の移行">仕様書: 日常フロー改善 (トレイ常駐 / PR 次アクション / 前回閲覧以降の差分 / ディープリンク / 設定の移行)</h1>
+<p>ステータス: 提案 + 一部実装。各節の「実装状況」を参照。</p>
+<p>目的: 「ウィンドウを閉じても通知が届き」「一覧を見れば次にやることが分かり」「前回から何が変わったかが分かり」「外部の URL からそのまま開け」「環境を持ち運べる」状態にする。新しい Azure DevOps API は使わず、同期済みキャッシュとローカル保存だけで成立させる。</p>
+
+<h2 id="1-pr-の次アクション判定-next-action">1. PR の「次アクション」判定 (Next action)</h2>
+<p>実装状況: 実装 (フロント純関数 + 列/バッジ)。</p>
+
+<h3 id="11-状態">1.1 状態</h3>
+<div class="table-wrap">
+  <table>
+    <thead>
+      <tr>
+        <th>状態</th>
+        <th>意味</th>
+        <th>表示</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td><code>needsMe</code></td>
+        <td>自分の投票/対応待ち</td>
+        <td>赤</td>
+      </tr>
+      <tr>
+        <td><code>waitingAuthor</code></td>
+        <td>自分は投票済み (待機/要修正)。著者の更新待ち</td>
+        <td>琥珀</td>
+      </tr>
+      <tr>
+        <td><code>ciFailed</code></td>
+        <td>CI 失敗。著者が直すまで待ち</td>
+        <td>赤</td>
+      </tr>
+      <tr>
+        <td><code>ciRunning</code></td>
+        <td>CI 実行中</td>
+        <td>青</td>
+      </tr>
+      <tr>
+        <td><code>conflict</code></td>
+        <td>マージコンフリクトあり</td>
+        <td>赤</td>
+      </tr>
+      <tr>
+        <td><code>readyToMerge</code></td>
+        <td>承認済みでマージ可 (自分の PR)</td>
+        <td>緑</td>
+      </tr>
+      <tr>
+        <td><code>waitingReviewers</code></td>
+        <td>レビュー待ち (自分の PR)</td>
+        <td>灰</td>
+      </tr>
+      <tr>
+        <td><code>draft</code></td>
+        <td>ドラフト</td>
+        <td>灰</td>
+      </tr>
+      <tr>
+        <td><code>done</code></td>
+        <td>自分の対応は不要 (承認/却下済みなど)</td>
+        <td>灰</td>
+      </tr>
+    </tbody>
+  </table>
+</div>
+
+<h3 id="12-判定規則-srcfeaturespull-requestsnextactionts純関数">1.2 判定規則 (<code>src/features/pull-requests/nextAction.ts</code>、純関数)</h3>
+<p>My Reviews (<code>ReviewPullRequestSummary</code>) — 先に当たった規則を採用:</p>
+<ol>
+  <li><code>isDraft</code> → <code>draft</code></li>
+  <li><code>mergeStatus</code> が conflicts → <code>conflict</code></li>
+  <li><code>ciStatus === "failed"</code> → <code>ciFailed</code></li>
+  <li><code>myVote === 0</code> → <code>needsMe</code></li>
+  <li><code>myVote</code> が 5 (承認+コメント) または -5 (待機)、-10 (却下) → <code>waitingAuthor</code></li>
+  <li>それ以外 (10 = 承認) → <code>done</code></li>
+</ol>
+<p>My Pull Requests (<code>MyCreatedPullRequestSummary</code>):</p>
+<ol>
+  <li><code>isDraft</code> → <code>draft</code></li>
+  <li><code>mergeStatus === "conflicts"</code> → <code>conflict</code></li>
+  <li><code>ciStatus === "failed"</code> → <code>ciFailed</code></li>
+  <li><code>readyToMerge</code> → <code>readyToMerge</code></li>
+  <li>それ以外 → <code>waitingReviewers</code></li>
+</ol>
+
+<h3 id="13-ui">1.3 UI</h3>
+<ul>
+  <li>判定は <code>nextAction.ts</code> の純関数として実装済み。既存のバッジ (Conflicts / Returned) は変えない。</li>
+  <li>My Pull Requests では <kbd>N</kbd> / <kbd>Shift+N</kbd> で、一覧内の次/前の「自分の対応が要る行」 (<code>needsMe</code>・<code>conflict</code>・<code>ciFailed</code>・<code>readyToMerge</code>) へ選択を移す (端で折り返す。該当なしなら動かない)。入力欄にフォーカスがある間は無効。ヘルプ (<kbd>?</kbd>) に載せる。</li>
+  <li>My Reviews への <kbd>N</kbd> 配線は未実装 (グリッドが 500 行上限に近いため、キー処理を分割してから行う)。</li>
+</ul>
+
+<h2 id="2-前回閲覧以降の差分-changed-since-last-view">2. 前回閲覧以降の差分 (Changed since last view)</h2>
+<p>実装状況: 実装 (ローカル保存 + 判定 + バッジ)。</p>
+<ul>
+  <li>項目を選択して開いたとき、その項目の観測可能な状態の指紋 (fingerprint) をローカルに保存する (<code>src/lib/lastSeen.ts</code>: <code>markSeen</code> / <code>changedSince</code> / <code>fingerprintOf</code>)。
+    <ul>
+      <li>My Reviews の PR の指紋: タイトル・ドラフト・マージ状態・CI 結果・ターゲットブランチ (<code>reviewFingerprint.ts</code>)。自分の投票は含めない (自分の操作は更新ではないため)。</li>
+      <li>ソースブランチ先端のコミット (<code>sourceCommitId</code>) は指紋と別に保存し、変わったら追加 push とみなす。どちらかが不明なときは変化とみなさない。コミットを記録していない古い保存分には、次の同期でその時点のコミットを補う (一斉に「Updated」が付くのを避けるため)。GitHub 接続では常に不明。</li>
+      <li>作業項目 (rev) への適用は未実装。</li>
+    </ul>
+  </li>
+  <li>同期後の指紋かコミットが保存済みのものと異なる行に「Updated」バッジを出す。一度も開いていない項目は対象外。「Returned」バッジが出ている行では重ねて出さない。開いた時点で既読になる。</li>
+  <li>push があった PR のプレビューには「Changed since your last view」として、前回見たコミットから変わったファイルを出す (<code>commitSeenBefore</code>)。既読になった後も、アプリを閉じるまでは次の push まで表示を残す。</li>
+  <li>保存は localStorage (<code>azdodeck:lastSeen:v1</code>)。上限 2000 件で古い順に捨てる。サーバ側の既読情報は使わない (Azure DevOps に公開 API が無いため)。</li>
+</ul>
+
+<h2 id="3-設定のエクスポート-インポート">3. 設定のエクスポート / インポート</h2>
+<p>実装状況: 実装 (Settings &gt; Data &amp; sync)。</p>
+<ul>
+  <li>エクスポート: ローカル設定を 1 つの JSON ファイルにする。
+    <ul>
+      <li>対象: <strong>許可リスト</strong>の接頭辞に一致する localStorage キーのみ (<code>src/lib/settingsTransfer.ts</code>): レイアウト、ビュー、キー割り当て、行の色ルール、保存済み Work Item View / テンプレート / フィールドプリセット、 Quick Pipelines、パイプライン購読、テーマ、UI スケール。</li>
+      <li><strong>除外</strong>: 許可リストに無いキー全般 (最終閲覧、返却追跡、最近開いた項目、検索履歴など個人の行動履歴)。加えて、許可リストに一致しても <code>pat|token|secret|password|credential|azure-cli</code> を含むキーは拒否する (二重防御)。</li>
+    </ul>
+  </li>
+  <li>インポート: JSON を検証 (<code>app: "devdeck"</code>、<code>version: 1</code>、値は文字列のみ、許可リストのキーのみ。それ以外は件数を数えて無視) し、確認ダイアログ (<code>ConfirmDialog</code>、初期フォーカスは Cancel) の後に上書き保存して再読み込みする。不正なファイルはエラー表示のみで何も書かない。</li>
+  <li>アプリ設定 (SQLite の <code>AppSettings</code>) は対象外 (組織・シークレットとの関係が複雑なため、将来拡張)。</li>
+</ul>
+
+<h2 id="4-トレイ常駐">4. トレイ常駐</h2>
+<p>実装状況: 仕様のみ (Rust/Tauri 側の実装が必要。本環境では Tauri のビルド依存が無く検証できないため未実装)。</p>
+<ul>
+  <li>ウィンドウの閉じるボタンで終了せずトレイに格納する (設定 <code>close_to_tray</code>、既定 off)。格納中も同期ループと通知は動き続ける。</li>
+  <li>トレイアイコン: 未対応件数 (My Reviews の未投票 + Inbox の Open) をツールチップに出す。左クリックでウィンドウを表示/前面化、右クリックメニューに「Open」「Sync now」「Quit」。</li>
+  <li>起動時に自動開始する設定 (<code>launch_at_startup</code>) を追加する。</li>
+  <li>実装方針: Tauri 2 の <code>tray-icon</code> feature、<code>on_window_event</code> の <code>CloseRequested</code> で <code>prevent_close()</code> + <code>hide()</code>。<code>SCHEMA_VERSION</code> の移行で設定列を追加し、 IPC 4 層契約 (lib.rs / settings.rs / azdoCommands.ts + デモ / Settings UI) に従う。</li>
+  <li>受け入れ基準: 閉じても <code>sync:updated</code> が発火し続ける。トレイの Quit で完全終了する。</li>
+</ul>
+
+<h2 id="5-ディープリンク">5. ディープリンク</h2>
+<p>実装状況: 仕様のみ (Rust/Tauri 側の実装が必要。上と同じ理由で未実装)。</p>
+<ul>
+  <li>スキーム <code>devdeck://</code> を登録する (<code>tauri-plugin-deep-link</code> + 単一インスタンス)。</li>
+  <li>形式:
+    <ul>
+      <li><code>devdeck://pr/{org}/{project}/{repo}/{id}</code></li>
+      <li><code>devdeck://wi/{org}/{id}</code></li>
+    </ul>
+  </li>
+  <li>既に起動中なら新規ウィンドウを作らず既存ウィンドウへ渡す。受け取ったら、既存のコマンドパレット URL 解決 (<code>src/app/paletteUrl.ts</code>) と同じ経路で PR Search / Work Item Search を開く。</li>
+  <li>未登録の組織名は「not registered」を表示し、何も開かない。</li>
+  <li>受け入れ基準: 不正な形式・余分なパスは無視する。外部入力なので ID は数値のみ許可する。</li>
+</ul>
+
+<h2 id="6-横断する制約">6. 横断する制約</h2>
+<ul>
+  <li>ブラウザデモ (<code>pnpm dev</code>) を壊さない。本書の実装済み部分はすべてフロントのみで、デモでも動く。</li>
+  <li>配色はデザイントークンを使い、手書きのライト/ダーク色ペアを増やさない。</li>
+  <li>新規 UI は完全にキーボード操作できること。</li>
+</ul>
+</main>
+</body>
+</html>

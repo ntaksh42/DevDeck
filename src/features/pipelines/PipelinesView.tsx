@@ -272,7 +272,7 @@ export function PipelinesView() {
       <HeaderToolbarPortal>
       <div className="relative flex min-w-0 flex-1 items-center">
         <div className="flex min-w-0 flex-1 items-center gap-2">
-          <div className="w-64 shrink">
+          <div className="w-44 shrink xl:w-52">
             <FilterableSelect
               ariaLabel="Project"
               value={projectId}
@@ -283,7 +283,7 @@ export function PipelinesView() {
             />
           </div>
 
-          <div className="w-64 shrink">
+          <div className="w-44 shrink xl:w-52">
             <FilterableSelect
               ariaLabel="Pipeline"
               value={targetSub && targetSub.projectId === projectId ? String(targetSub.definitionId) : ""}
@@ -340,14 +340,14 @@ export function PipelinesView() {
               <Play className="h-3.5 w-3.5" aria-hidden="true" />
               <span className="hidden xl:inline">Queue run</span>
               {targetLabel ? (
-                <span aria-hidden="true" className="hidden max-w-[10rem] truncate font-semibold text-foreground xl:inline">
+                <span aria-hidden="true" className="hidden max-w-[7rem] truncate font-semibold text-foreground xl:inline 2xl:max-w-[10rem]">
                   {targetLabel}
                 </span>
               ) : null}
             </button>
           </div>
 
-          <div className="min-w-[8rem] flex-1">
+          <div className="max-w-[16rem] shrink-0 2xl:max-w-[26rem]">
           {projectId && (approvalsQuery.data?.length || approvalMutation.isError) ? (
             <PipelineApprovalsPanel
               approvals={approvalsQuery.data ?? []}

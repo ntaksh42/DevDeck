@@ -123,7 +123,24 @@ export function hasTextSelectionWithin(target: EventTarget | null): boolean {
   return !!selection.anchorNode && target.contains(selection.anchorNode);
 }
 
+// Dockview mounts an inactive tab's content after activation.
+export function revealCommentPanel(id: "review" | "preview", focus: () => void): boolean {
+  const event = new CustomEvent("azdodeck:reveal-panel", { detail: id, cancelable: true });
+  if (window.dispatchEvent(event)) return false;
+  requestAnimationFrame(() => focus());
+  return true;
+}
+
+export function revealExpandedComment(container: HTMLElement) {
+  requestAnimationFrame(() => {
+    if (container.contains(document.activeElement)) {
+      container.scrollIntoView?.({ block: "nearest", inline: "nearest" });
+    }
+  });
+}
+
 export function focusWorkItemCommentInput(): boolean {
+  if (revealCommentPanel("preview", focusWorkItemCommentInput)) return true;
   const textarea = document.querySelector<HTMLTextAreaElement>(
     "[data-work-item-comment-input='true']",
   );
@@ -134,6 +151,7 @@ export function focusWorkItemCommentInput(): boolean {
 }
 
 export function focusPullRequestCommentInput(): boolean {
+  if (revealCommentPanel("review", focusPullRequestCommentInput)) return true;
   const composer = document.querySelector<HTMLElement>("[data-pr-comment-composer='true']");
   const input = composer?.querySelector<HTMLTextAreaElement>("textarea");
   if (input) {
@@ -147,14 +165,38 @@ export function focusPullRequestCommentInput(): boolean {
   return true;
 }
 
-/** Focuses the next thread's reply box in the PR preview, wrapping around. */
+/** Follow the reply while asynchronously loaded snippets change its position. */
+function focusThreadReply(thread: HTMLElement) {
+  const target = thread.querySelector<HTMLElement>(
+    "[data-thread-reply='true'], [data-thread-reply-area='true'] textarea",
+  );
+  if (!target) return;
+  target.focus({ preventScroll: true });
+  const reveal = () => target.scrollIntoView({ block: "center", inline: "nearest" });
+  reveal();
+  if (!thread.parentElement || typeof ResizeObserver === "undefined") return;
+  const observer = new ResizeObserver(() => {
+    if (document.activeElement !== target) observer.disconnect();
+    else reveal();
+  });
+  observer.observe(thread.parentElement);
+  target.addEventListener("blur", () => observer.disconnect(), { once: true });
+}
+
 export function focusNextPullRequestThreadReply(): boolean {
-  const boxes = [...document.querySelectorAll<HTMLElement>("[data-thread-reply='true']")]
-    .filter((box) => box.getClientRects().length > 0);
-  if (!boxes.length) return false;
-  const next = boxes[(boxes.indexOf(document.activeElement as HTMLElement) + 1) % boxes.length];
-  next.focus();
-  next.scrollIntoView?.({ block: "nearest" });
+  if (revealCommentPanel("review", focusNextPullRequestThreadReply)) return true;
+  const threads = [...document.querySelectorAll<HTMLElement>("[data-unresolved-thread]")]
+    .filter((thread) => thread.getClientRects().length > 0);
+  if (!threads.length) return false;
+  const current = threads.findIndex((thread) => thread.contains(document.activeElement));
+  const next = threads[(current + 1) % threads.length];
+  const expand = next.querySelector<HTMLButtonElement>('[data-thread-toggle][aria-expanded="false"]');
+  if (expand) {
+    expand.click();
+    requestAnimationFrame(() => focusThreadReply(next));
+  } else {
+    focusThreadReply(next);
+  }
   return true;
 }
 
@@ -202,12 +244,36 @@ export function focusPrimaryPreview(): boolean {
 
 // Focuses the active view's main filter/search input (shared by Ctrl+F and the
 // per-grid "/" shortcut so they target the same field everywhere).
-export function focusFilterInput(): boolean {
+export function selectedFindText(): string {
+  const active = document.activeElement;
+  if (active instanceof HTMLInputElement || active instanceof HTMLTextAreaElement) {
+    if (active.type === "password") return "";
+    return active.value.slice(active.selectionStart ?? 0, active.selectionEnd ?? 0).trim();
+  }
+  return window.getSelection()?.toString().trim() ?? "";
+}
+
+function fillFilter(input: HTMLInputElement, text: string) {
+  // Notify controlled filters just like typed input.
+  input.setRangeText(text, 0, input.value.length, "select");
+  input.dispatchEvent(new Event("input", { bubbles: true }));
+}
+
+export function focusFilterInput(text = ""): boolean {
   // A view whose filter is folded away until needed exposes a reveal control
   // instead of an always-present input; activating it opens and focuses it.
   const reveal = document.querySelector<HTMLElement>("[data-filter-reveal='true']");
   if (reveal) {
     reveal.click();
+    if (text) {
+      // Wait for the folded filter to mount and focus.
+      requestAnimationFrame(() => {
+        const input = document.activeElement;
+        if (input instanceof HTMLInputElement && input.closest("[data-filter-reveal='true']")) {
+          fillFilter(input, text);
+        }
+      });
+    }
     return true;
   }
   const input = document.querySelector<HTMLInputElement>(
@@ -221,6 +287,9 @@ export function focusFilterInput(): boolean {
   );
   if (!input || input.disabled || input.hidden) return false;
   input.focus();
+  if (text && input.matches("[data-filter-input='true'], [aria-label='Filter'], [type='search'], [placeholder*='Filter']")) {
+    fillFilter(input, text);
+  }
   input.select();
   return true;
 }

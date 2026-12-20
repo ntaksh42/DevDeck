@@ -198,6 +198,9 @@ test("Settings body can reach the Agent drawer without stealing control arrows",
   await view.focus();
   await page.keyboard.press("Control+j");
   await expect(agent).toBeVisible();
+  // Opening the panel moves focus to its input a moment later; wait for it so
+  // it does not take the focus back from the view.
+  await expect(page.locator("[data-agent-composer] textarea")).toBeFocused();
   await view.focus();
   await page.keyboard.press("ArrowRight");
   await expect(agent).toBeFocused();
@@ -222,4 +225,35 @@ test("Result HTML is skipped between editable Conversation and Agent panes", asy
   await result.focus();
   await page.keyboard.press("ArrowRight");
   await expect(agent).toBeFocused();
+});
+
+test("My Pull Requests opens the diff and restores row focus after commenting", async ({ page }) => {
+  await start(page, "r");
+  await page.getByRole("complementary").first().getByRole("button", { name: /^My Pull Requests\b/ }).click();
+  const row = page.getByRole("grid", { name: "My pull requests" }).getByRole("row", { selected: true }).first();
+  await page.locator("[data-focus-pane='review'] [data-pane-editable='true']").waitFor();
+  await row.focus();
+  await expect(row).toBeFocused();
+  await page.keyboard.press("v");
+  const review = page.getByRole('dialog', { name: /Review files of pull request/ });
+  await expect(review).toBeVisible();
+  await expect(review).toBeFocused();
+  await expect(review.locator('[data-diff-line]').first()).toBeVisible();
+
+  await page.keyboard.press('n');
+  await page.keyboard.press('c');
+  const box = review.getByPlaceholder('Write a comment…');
+  await expect(box).toBeFocused();
+  await box.fill('Needs a test');
+  await page.keyboard.press('Control+Enter');
+  await expect(review.getByText('Needs a test')).toBeVisible();
+  await expect(review).toBeFocused();
+
+  // Leaving takes Esc twice, so one stray Esc keeps the review open.
+  await page.keyboard.press('Escape');
+  await expect(review.getByText('Press Esc again to leave the review')).toBeVisible();
+  await expect(review).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(review).toBeHidden();
+  await expect(row).toBeFocused();
 });

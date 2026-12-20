@@ -28,8 +28,8 @@ import { usePrReviewActions } from "./usePrReviewActions";
 import { NativeSelect } from "@/components/SearchBar";
 import { ConfirmDialog } from "@/components/ConfirmDialog";
 
-function usePrMentionSearch(organizationId: string) {
-  return useMemo(() => createPrMentionSearch(organizationId), [organizationId]);
+function usePrMentionSearch(organizationId: string, participants?: PullRequestReview["participants"]) {
+  return useMemo(() => createPrMentionSearch(organizationId, participants), [organizationId, participants]);
 }
 
 type VoteValue = -10 | -5 | 0 | 5 | 10;
@@ -87,7 +87,7 @@ export function ReviewTab({
     projectId: pr.projectId,
     pr: { repositoryId: pr.repositoryId, pullRequestId: pr.pullRequestId },
   } : undefined;
-  const mentionSearch = usePrMentionSearch(pr.organizationId);
+  const mentionSearch = usePrMentionSearch(pr.organizationId, review?.participants);
   const descriptionMentionNames = useMentionIdentityNames(pr.organizationId, [
     review?.description,
   ]);
@@ -376,6 +376,7 @@ export function ReviewTab({
               <PrThreadCard
                 key={thread.id}
                 thread={thread}
+                reviewNavigation
                 busy={commentMutation.isPending || statusMutation.isPending}
                 mentionSearch={mentionSearch}
                 imageTarget={imageTarget}

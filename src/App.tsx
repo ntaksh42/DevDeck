@@ -67,6 +67,7 @@ import { useSyncManager } from "./app/useSyncManager";
 import { useKeyboardShortcuts } from "./app/useKeyboardShortcuts";
 import { useSidebarBadges } from "./app/useSidebarBadges";
 import { AgentPanelHost } from "@/components/agent/AgentPanelHost";
+import { PrDiffReviewHost } from "@/features/pull-requests/diff-review/PrDiffReviewHost";
 import {
   DEFAULT_SIDEBAR_WIDTH,
   SIDEBAR_WIDTH_STORAGE_KEY,
@@ -193,12 +194,13 @@ function AppShell() {
   // Record each visited view so Alt+Left / Alt+Right can replay them. Skip the
   // push when the change was itself triggered by a history navigation.
   useEffect(() => {
+    if (organizationsQuery.isLoading) return;
     if (navigatingHistoryRef.current) {
       navigatingHistoryRef.current = false;
       return;
     }
     setViewHistory((history) => pushView(history, activeView));
-  }, [activeView]);
+  }, [activeView, organizationsQuery.isLoading]);
 
   const navigateHistory = useCallback((direction: "back" | "forward") => {
     const result =
@@ -454,6 +456,7 @@ function AppShell() {
       </main>
       <ToastHost />
       <WikiPreviewHost />
+      <PrDiffReviewHost />
       {helpOpen && <HelpDialog section={helpSection} onClose={() => closeHelp()} />}
       {commandPaletteOpen && (
         <CommandPalette
@@ -475,8 +478,4 @@ function AppShell() {
   );
 }
 
-function App() {
-  return <AppShell />;
-}
-
-export default App;
+export default AppShell;

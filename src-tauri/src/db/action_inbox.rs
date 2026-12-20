@@ -190,12 +190,14 @@ fn insert_inbox_items(
     items: &[NewInboxItem],
     now: DateTime<Utc>,
 ) -> Result<usize> {
-    let changed = super::inbox_threads::insert_inbox_items(conn, items, now)?;
+    let tx = conn.unchecked_transaction()?;
+    let changed = super::inbox_threads::insert_inbox_items(&tx, items, now)?;
     let cutoff = format_time(now - Duration::days(DONE_RETENTION_DAYS));
-    conn.execute(
+    tx.execute(
         "DELETE FROM action_inbox_items WHERE state = 'done' AND done_at < ?1",
         params![cutoff],
     )?;
+    tx.commit()?;
     Ok(changed)
 }
 

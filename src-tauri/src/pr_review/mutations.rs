@@ -6,7 +6,8 @@ use crate::error::{AppError, Result};
 use crate::prs::vote_label;
 
 use super::helpers::{
-    map_threads, root_comment_id, validate_merge_strategy, validate_thread_status, validate_vote,
+    map_threads, root_comment_id, thread_version, validate_merge_strategy, validate_thread_status,
+    validate_vote,
 };
 use super::types::*;
 
@@ -87,16 +88,18 @@ impl PrReviewService {
                 )
                 .await?
         } else {
-            let context = match &input.file_path {
-                Some(file_path) if input.right_line.is_some() || input.left_line.is_some() => {
-                    Some(NewThreadContext {
-                        file_path: file_path.clone(),
-                        right_line: input.right_line,
-                        left_line: input.left_line,
-                    })
-                }
-                _ => None,
-            };
+            let context = input.file_path.as_ref().map(|file_path| NewThreadContext {
+                file_path: file_path.clone(),
+                right_line: input.right_line,
+                right_line_end: input.right_line_end,
+                right_offset: input.right_offset,
+                right_offset_end: input.right_offset_end,
+                left_line: input.left_line,
+                left_line_end: input.left_line_end,
+                left_offset: input.left_offset,
+                left_offset_end: input.left_offset_end,
+                iteration: thread_version(&input),
+            });
             client
                 .create_pull_request_thread(
                     &input.pr.project_id,

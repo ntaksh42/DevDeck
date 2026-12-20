@@ -94,6 +94,7 @@ pub async fn get_review(
     threads.extend(fetch_review_threads(&client, &owner, &repo, pr.pull_request_id, &me).await?);
 
     Ok(PullRequestReview {
+        participants: Vec::new(),
         labels: Vec::new(),
         pull_request_id: detail.number as i64,
         title: detail.title,
@@ -185,7 +186,14 @@ fn issue_comment_thread(comment: IssueComment, me: &str) -> PrThread {
         is_resolved: false,
         file_path: None,
         right_line: None,
+        right_line_end: None,
+        right_offset: None,
+        right_offset_end: None,
         left_line: None,
+        left_line_end: None,
+        left_offset: None,
+        left_offset_end: None,
+        origin: None,
         comments: vec![PrComment {
             id: comment.id as i64,
             parent_comment_id: None,
@@ -194,6 +202,8 @@ fn issue_comment_thread(comment: IssueComment, me: &str) -> PrThread {
             published_date: Some(comment.created_at),
             is_system: false,
             is_mine,
+            likes_count: 0,
+            is_liked_by_me: false,
         }],
     }
 }
@@ -318,6 +328,8 @@ async fn fetch_review_threads(
                         .map(str::to_string),
                     is_system: false,
                     is_mine,
+                    likes_count: 0,
+                    is_liked_by_me: false,
                 }
             })
             .collect();
@@ -327,7 +339,14 @@ async fn fetch_review_threads(
             is_resolved,
             file_path,
             right_line,
+            right_line_end: None,
+            right_offset: None,
+            right_offset_end: None,
             left_line,
+            left_line_end: None,
+            left_offset: None,
+            left_offset_end: None,
+            origin: None,
             comments,
         });
     }
@@ -358,6 +377,8 @@ pub async fn list_changes(
                 .unwrap_or(detail.base.sha),
         ),
         target_commit_id: Some(detail.head.sha),
+        iteration_id: None,
+        compare_to: None,
         files: files.into_iter().map(file_to_changed).collect(),
     })
 }
@@ -375,6 +396,8 @@ fn file_to_changed(file: PrFileItem) -> PrChangedFile {
         path: file.filename,
         change_type,
         original_path: file.previous_filename,
+        content_id: file.sha,
+        change_tracking_id: None,
     }
 }
 

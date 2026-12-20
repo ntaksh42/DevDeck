@@ -122,17 +122,19 @@ jobs:
           $ErrorActionPreference = "Stop"
           $version = "${{ steps.release.outputs.version }}"
 
-          $packageJson = Get-Content package.json -Raw | ConvertFrom-Json
-          $packageJson.version = $version
-          $packageJson | ConvertTo-Json -Depth 100 | Set-Content package.json -Encoding utf8
+          $packageJson = Get-Content package.json -Raw
+          $packageJson = $packageJson -replace '(?m)^(\s*"version"\s*:\s*)"[^"]+"', "`${1}`"$version`""
+          Set-Content package.json -Value $packageJson -NoNewline -Encoding utf8
 
-          $tauriConfig = Get-Content src-tauri/tauri.conf.json -Raw | ConvertFrom-Json
-          $tauriConfig.version = $version
-          $tauriConfig | ConvertTo-Json -Depth 100 | Set-Content src-tauri/tauri.conf.json -Encoding utf8
+          $tauriConfig = Get-Content src-tauri/tauri.conf.json -Raw
+          $tauriConfig = $tauriConfig -replace '(?m)^(\s*"version"\s*:\s*)"[^"]+"', "`${1}`"$version`""
+          Set-Content src-tauri/tauri.conf.json -Value $tauriConfig -NoNewline -Encoding utf8
 
           $cargoToml = Get-Content src-tauri/Cargo.toml -Raw
           $cargoToml = $cargoToml -replace '(?m)^version = "[^"]+"', "version = `"$version`""
-          Set-Content src-tauri/Cargo.toml -Value $cargoToml -Encoding utf8
+          Set-Content src-tauri/Cargo.toml -Value $cargoToml -NoNewline -Encoding utf8
+
+          cargo update -p azdo-dashboard --offline
 
       - name: Create release tag
         if: steps.release.outputs.create_tag == 'true'
@@ -143,10 +145,11 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
 
-          $versionChanges = git status --short -- package.json src-tauri/tauri.conf.json src-tauri/Cargo.toml
+          $versionChanges = git status --short -- package.json src-tauri/tauri.conf.json src-tauri/Cargo.toml Cargo.lock
           if ($versionChanges) {
-            git add package.json src-tauri/tauri.conf.json src-tauri/Cargo.toml
+            git add package.json src-tauri/tauri.conf.json src-tauri/Cargo.toml Cargo.lock
             git commit -m "Release ${{ steps.release.outputs.tag }}"
+            git push origin HEAD:main
           }
 
           git tag -a "${{ steps.release.outputs.tag }}" -m "Release ${{ steps.release.outputs.tag }}"
@@ -178,11 +181,18 @@ jobs:
 
       - name: Check frontend
         if: steps.release.outputs.should_release == 'true'
-        run: pnpm build
+        run: |
+          pnpm check:lines
+          pnpm tsc --noEmit
+          pnpm test -- --run
+          pnpm build
 
       - name: Check Rust
         if: steps.release.outputs.should_release == 'true'
-        run: cargo test --workspace --target x86_64-pc-windows-msvc
+        run: |
+          cargo fmt --all --check
+          cargo clippy --workspace --all-targets -- -D warnings
+          cargo test --workspace --target x86_64-pc-windows-msvc
 
       - name: Build and publish release
         if: steps.release.outputs.should_release == 'true'

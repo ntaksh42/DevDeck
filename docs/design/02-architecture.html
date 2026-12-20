@@ -1,0 +1,302 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>02. 全体アーキテクチャ</title>
+<link rel="stylesheet" href="../assets/docs.css">
+<script src="../assets/docs-nav.js" defer></script>
+<script src="../assets/docs.js" defer></script>
+</head>
+<body>
+<main>
+<h1 id="02-全体アーキテクチャ">02. 全体アーキテクチャ</h1>
+<p>このページは、<a href="01-tech-stack.html">01</a> で名前を知った部品が <strong>どう組み合わさっているか</strong> を説明します。 DevDeck は大きく <strong>4つの層 + 2つの保存先</strong> でできています。</p>
+<blockquote>
+  <p>編集可能な drawio 版: <a href="diagrams/architecture.drawio"><code>diagrams/architecture.drawio</code></a></p>
+</blockquote>
+
+<h2 id="全体図">全体図</h2>
+<pre class="mermaid">flowchart TD
+    UI["① 画面 (UI)&lt;br/&gt;React + TypeScript&lt;br/&gt;src/features, src/components"]
+    Bridge["② フロント境界&lt;br/&gt;src/lib/azdoCommands.ts&lt;br/&gt;Zodで結果を検証 / 実行環境を判定"]
+
+    Demo["ブラウザ (pnpm dev)&lt;br/&gt;demoInvoke()&lt;br/&gt;デモ用の偽データ"]
+    Invoke["デスクトップ (pnpm tauri dev)&lt;br/&gt;Tauri invoke() = IPC"]
+
+    Cmd["③ Tauri コマンド層&lt;br/&gt;src-tauri/src/lib.rs&lt;br/&gt;#[tauri::command]"]
+    Svc["③ ドメインサービス (Rust)&lt;br/&gt;prs / work_items / commits / search&lt;br/&gt;orgs / projects / settings / pr_review / sync"]
+    ClientCrate["④ azdo-client クレート&lt;br/&gt;AdoClient: get_json / post_json&lt;br/&gt;リトライ・401/429/5xx 処理"]
+    REST["Azure DevOps REST API 7.1&lt;br/&gt;クラウド上の外部サービス"]
+
+    DB[("SQLite キャッシュ&lt;br/&gt;azdodeck.sqlite3&lt;br/&gt;rusqlite / スキーマ v10")]
+    Key[("Windows 資格情報マネージャ&lt;br/&gt;keyring / PAT・トークン")]
+
+    UI --&gt; Bridge
+    Bridge --&gt;|ブラウザ時| Demo
+    Bridge --&gt;|デスクトップ時| Invoke
+    Invoke --&gt; Cmd
+    Cmd --&gt; Svc
+    Svc --&gt; ClientCrate
+    ClientCrate --&gt;|HTTPS| REST
+    Svc &lt;--&gt;|読み書き| DB
+    Svc --&gt;|トークン取得| Key
+
+    classDef front fill:#dbeafe,stroke:#3b82f6,color:#1e3a8a;
+    classDef back fill:#dcfce7,stroke:#22c55e,color:#14532d;
+    classDef ext fill:#fee2e2,stroke:#ef4444,color:#7f1d1d;
+    classDef store fill:#fef9c3,stroke:#eab308,color:#713f12;
+    classDef demo fill:#f3e8ff,stroke:#a855f7,color:#581c87;
+    class UI,Bridge front;
+    class Cmd,Svc,ClientCrate back;
+    class REST ext;
+    class DB,Key store;
+    class Demo,Invoke demo;</pre>
+
+<h2 id="4つの層の役割">4つの層の役割</h2>
+
+<h3 id="①-画面react-src">① 画面（React / <code>src/</code>）</h3>
+<p>ユーザーが直接触る部分です。検索フォーム、結果の一覧表、プレビュー、設定画面などがここにあります。</p>
+<ul>
+  <li><strong>重要なルール</strong>: 画面は Azure DevOps と直接やり取り <strong>しません</strong>。必ず次の「② フロント境界」を経由してデータを取りに行きます。</li>
+  <li>サーバ由来のデータ（PR一覧など）は <strong>TanStack Query</strong> で管理し、取得・キャッシュ・再取得を任せます。</li>
+</ul>
+
+<h3 id="②-フロント境界srclibazdocommandsts">② フロント境界（<code>src/lib/azdoCommands.ts</code>）</h3>
+<p>画面と中身（Rust）の <strong>唯一の出入り口</strong> です。ここがこのアプリの設計の要になっています。</p>
+<p>このファイルが担う3つの仕事:</p>
+<ol>
+  <li><strong>コマンドの呼び出し</strong> … 「PR検索」などの依頼を、関数呼び出しの形で画面に提供する。</li>
+  <li><strong>実行環境の判定</strong> … いまブラウザかデスクトップかを <code>isTauriRuntime()</code> で見分け、行き先を切り替える（後述の「2つの実行モード」）。</li>
+  <li><strong>結果の検証</strong> … Rust から返ってきたデータを <strong>Zod</strong> で検査し、形が想定どおりか確かめてから画面に渡す。</li>
+</ol>
+
+<h3 id="③-rust-バックエンドsrc-taurisrc">③ Rust バックエンド（<code>src-tauri/src/</code>）</h3>
+<p>アプリの「頭脳」です。さらに2段に分かれています。</p>
+<ul>
+  <li><strong>コマンド層（<code>lib.rs</code>）</strong> … 画面からの依頼（IPC）を受け取る「受付窓口」。 <code>#[tauri::command]</code> という印の付いた関数が窓口で、<code>generate_handler![]</code> に一覧登録されています。受付はすぐに各専門の「ドメインサービス」へ処理を渡します。</li>
+  <li><strong>ドメインサービス</strong> … 機能ごとに分かれた実処理。PRはPR担当、作業項目は作業項目担当、という具合に責務が分けられています（下の表）。</li>
+</ul>
+
+<h3 id="④-通信係cratesazdo-client">④ 通信係（<code>crates/azdo-client/</code>）</h3>
+<p>Azure DevOps と実際にインターネット越しに通信する独立部品（クレート）です。</p>
+<ul>
+  <li>すべての通信は <code>AdoClient::get_json</code> / <code>post_json</code> などの共通入口を通ります。これにより、<strong>再試行（リトライ）</strong> や <strong>401（認証切れ）・429（混雑）・5xx（サーバ障害）の扱い</strong> が全機能で統一されます。</li>
+  <li>Tauri に依存しないため、本物のクラウドなしで偽サーバ（wiremock）を使ってテストできます。</li>
+</ul>
+
+<h2 id="各モジュールの責務一覧">各モジュールの責務一覧</h2>
+
+<h3 id="フロントsrc">フロント（<code>src/</code>）</h3>
+<div class="table-wrap">
+  <table>
+    <thead>
+      <tr>
+        <th>場所</th>
+        <th>役割</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td><code>src/App.tsx</code></td>
+        <td>アプリの土台。ナビゲーション、表示中の画面（ビュー）の切り替え、キーボード操作の管理。</td>
+      </tr>
+      <tr>
+        <td><code>src/features/pull-requests/</code></td>
+        <td>My Reviews / PR検索 / PRレビュー（差分・コメント・投票）画面。</td>
+      </tr>
+      <tr>
+        <td><code>src/features/work-items/</code></td>
+        <td>My Work Items / 作業項目検索 / 保存ビュー / プレビュー・編集画面。</td>
+      </tr>
+      <tr>
+        <td><code>src/features/commits/</code></td>
+        <td>コミット検索画面。</td>
+      </tr>
+      <tr>
+        <td><code>src/features/settings/</code></td>
+        <td>組織の追加・認証・各種設定画面。</td>
+      </tr>
+      <tr>
+        <td><code>src/components/</code></td>
+        <td>共通UI部品（コマンドパレット、ヘルプ、ナビ、リサイズ等）。</td>
+      </tr>
+      <tr>
+        <td><code>src/lib/azdoCommands.ts</code></td>
+        <td><strong>フロント境界</strong>（コマンド・Zodスキーマ・デモ分岐）。</td>
+      </tr>
+      <tr>
+        <td><code>src/lib/azdoDemo.ts</code></td>
+        <td>ブラウザ時に使う偽データ（デモ）の実装。</td>
+      </tr>
+      <tr>
+        <td><code>src/lib/runtime.ts</code></td>
+        <td><code>isTauriRuntime()</code>（実行環境の判定）。</td>
+      </tr>
+      <tr>
+        <td><code>src/lib/markdown.tsx</code> ほか</td>
+        <td>リッチテキストの整形・サニタイズ等の補助。</td>
+      </tr>
+    </tbody>
+  </table>
+</div>
+
+<h3 id="rust-バックエンドsrc-taurisrc">Rust バックエンド（<code>src-tauri/src/</code>）</h3>
+<div class="table-wrap">
+  <table>
+    <thead>
+      <tr>
+        <th>ファイル</th>
+        <th>役割</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td><code>lib.rs</code></td>
+        <td>Tauri コマンドの定義と一覧登録。アプリ起動時の初期化。</td>
+      </tr>
+      <tr>
+        <td><code>main.rs</code></td>
+        <td>実行のエントリポイント（<code>lib.rs</code> の <code>run()</code> を呼ぶだけ）。</td>
+      </tr>
+      <tr>
+        <td><code>prs.rs</code></td>
+        <td>プルリクエストの検索・一覧・同期。</td>
+      </tr>
+      <tr>
+        <td><code>pr_review.rs</code></td>
+        <td>PRレビュー（差分取得・コメント投稿/編集/削除・スレッド状態・投票）。</td>
+      </tr>
+      <tr>
+        <td><code>work_items.rs</code></td>
+        <td>作業項目の検索・一覧・プレビュー・編集・コメント・画像取得・同期。</td>
+      </tr>
+      <tr>
+        <td><code>commits.rs</code></td>
+        <td>コミットの検索・リポジトリ一覧・同期。</td>
+      </tr>
+      <tr>
+        <td><code>search.rs</code></td>
+        <td>横断検索（コマンドパレットの <code>search_all</code>）。</td>
+      </tr>
+      <tr>
+        <td><code>orgs.rs</code></td>
+        <td>組織の追加・削除・一覧（認証の検証を含む）。</td>
+      </tr>
+      <tr>
+        <td><code>projects.rs</code></td>
+        <td>プロジェクト情報の取り扱い。</td>
+      </tr>
+      <tr>
+        <td><code>settings.rs</code></td>
+        <td>アプリ設定（DBのみ使用。レビュー結果プレビューなど）。</td>
+      </tr>
+      <tr>
+        <td><code>sync.rs</code></td>
+        <td>バックグラウンド同期ループ。<code>sync:updated</code> イベントと通知。</td>
+      </tr>
+      <tr>
+        <td><code>auth.rs</code></td>
+        <td>認証情報の提供（PAT / Azure CLI）と組織向けクライアント生成。</td>
+      </tr>
+      <tr>
+        <td><code>secrets.rs</code></td>
+        <td>keyring（Windows 資格情報マネージャ）への秘密情報アクセス。</td>
+      </tr>
+      <tr>
+        <td><code>db.rs</code></td>
+        <td>SQLite アクセスとスキーマ移行（マイグレーション）。</td>
+      </tr>
+      <tr>
+        <td><code>error.rs</code></td>
+        <td>IPC向けエラー型 <code>AppError</code>（各種エラーをまとめて画面へ返す）。</td>
+      </tr>
+    </tbody>
+  </table>
+</div>
+
+<h3 id="通信係クレートcratesazdo-clientsrc">通信係クレート（<code>crates/azdo-client/src/</code>）</h3>
+<div class="table-wrap">
+  <table>
+    <thead>
+      <tr>
+        <th>ファイル</th>
+        <th>役割</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td><code>client.rs</code></td>
+        <td><code>AdoClient</code> 本体。HTTP送信・リトライ・ステータス処理。</td>
+      </tr>
+      <tr>
+        <td><code>auth.rs</code></td>
+        <td>認証ヘッダの提供（PAT / Azure CLI トークン）。</td>
+      </tr>
+      <tr>
+        <td><code>git.rs</code></td>
+        <td>Git 関連（PR・コミット・差分）の REST 呼び出し。</td>
+      </tr>
+      <tr>
+        <td><code>work_items.rs</code></td>
+        <td>作業項目関連の REST 呼び出し（WIQL など）。</td>
+      </tr>
+      <tr>
+        <td><code>pr_review.rs</code></td>
+        <td>PRレビュー関連の REST 呼び出し。</td>
+      </tr>
+      <tr>
+        <td><code>identity.rs</code></td>
+        <td>認証ユーザー情報（connectionData）。</td>
+      </tr>
+      <tr>
+        <td><code>error.rs</code></td>
+        <td>クライアント層のエラー型 <code>AdoError</code>。</td>
+      </tr>
+      <tr>
+        <td><code>lib.rs</code></td>
+        <td>クレートの公開窓口。</td>
+      </tr>
+    </tbody>
+  </table>
+</div>
+
+<h2 id="設計判断なぜこうなっているか">設計判断（なぜこうなっているか）</h2>
+<p>初心者の方が「なぜわざわざ複雑にしているの？」と感じやすい点を、理由とともに説明します。</p>
+
+<h3 id="なぜ-tauri-なのか">なぜ Tauri なのか</h3>
+<ul>
+  <li>Web技術（React）で画面を作りつつ、Windows の機能（資格情報マネージャなど）も使いたいから。</li>
+  <li>ブラウザエンジンを同梱せず <strong>WebView2</strong> を借りるため、インストーラが小さく軽い。</li>
+</ul>
+
+<h3 id="なぜフロント境界azdocommandstsを1か所に集めるのか">なぜ「フロント境界（azdoCommands.ts）」を1か所に集めるのか</h3>
+<ul>
+  <li>画面のあちこちから直接 Rust を呼ぶと、検証や環境判定が散らばって壊れやすい。</li>
+  <li>出入り口を1つにすると、<strong>Zod検証・デモ分岐・環境判定</strong> をまとめて面倒見られる。</li>
+</ul>
+
+<h3 id="なぜ通信係を別クレートazdo-clientに分けるのか">なぜ通信係を別クレート（azdo-client）に分けるのか</h3>
+<ul>
+  <li>Tauri に依存しない純粋な通信部品にすると、<strong>偽サーバ（wiremock）で単体テスト</strong> できる。</li>
+  <li>再試行やエラー処理を1か所に集約でき、全機能で挙動が揃う。</li>
+</ul>
+
+<h3 id="なぜ-sqlite-にキャッシュするのか">なぜ SQLite にキャッシュするのか</h3>
+<ul>
+  <li>毎回クラウドに問い合わせると遅く、回数制限（429）にも当たりやすい。</li>
+  <li>いったん手元に保存しておけば、起動直後でも素早く表示でき、裏で静かに最新化できる。</li>
+</ul>
+
+<h3 id="なぜ秘密情報を-keyring資格情報マネージャに置くのか">なぜ秘密情報を keyring（資格情報マネージャ）に置くのか</h3>
+<ul>
+  <li>PAT などのトークンは漏れると危険。SQLite・設定ファイル・ログに平文で残すのは厳禁。</li>
+  <li>OS標準の安全な保管場所（金庫）に預けるのが最も安全だから。</li>
+</ul>
+
+<h2 id="次のページへ">次のページへ</h2>
+<p>部品の組み合わせが分かったら、次は「ボタンを押してから結果が出るまでの流れ」を追います。</p>
+<p>→ <a href="03-data-flow.html">03-data-flow.html</a></p>
+</main>
+</body>
+</html>

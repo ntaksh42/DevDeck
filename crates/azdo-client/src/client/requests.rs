@@ -58,7 +58,7 @@ impl AdoClient {
                     .and_then(|value| value.to_str().ok())
                     .map(str::to_string);
                 Ok(BinaryResponse {
-                    bytes: resp.bytes().await?.to_vec(),
+                    bytes: super::helpers::read_bounded_bytes(resp, 32 * 1024 * 1024).await?,
                     content_type,
                 })
             },
@@ -133,7 +133,7 @@ impl AdoClient {
                     .and_then(|value| value.to_str().ok())
                     .map(str::to_string);
                 Ok(BinaryResponse {
-                    bytes: resp.bytes().await?.to_vec(),
+                    bytes: super::helpers::read_bounded_bytes(resp, 32 * 1024 * 1024).await?,
                     content_type,
                 })
             },

@@ -24,6 +24,7 @@ fn comment(id: i64, author_id: &str, content: &str) -> GitThreadComment {
         }),
         published_date: None,
         is_deleted: false,
+        users_liked: vec![],
     }
 }
 
@@ -34,6 +35,7 @@ fn thread(id: i64, status: &str, comments: Vec<GitThreadComment>) -> GitThread {
         is_deleted: false,
         comments: Some(comments),
         thread_context: None,
+        pull_request_thread_context: None,
     }
 }
 
@@ -366,8 +368,10 @@ fn without_a_known_user_nothing_is_detected() {
 fn on_line(mut thread: GitThread, path: &str, right: Option<i64>, left: Option<i64>) -> GitThread {
     thread.thread_context = Some(GitThreadContext {
         file_path: Some(path.into()),
-        right_file_start: right.map(|line| GitFilePosition { line }),
-        left_file_start: left.map(|line| GitFilePosition { line }),
+        right_file_start: right.map(|line| GitFilePosition { line, offset: None }),
+        right_file_end: None,
+        left_file_start: left.map(|line| GitFilePosition { line, offset: None }),
+        left_file_end: None,
     });
     thread
 }

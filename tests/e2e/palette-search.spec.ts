@@ -7,11 +7,11 @@ test("palette opens exact work item and active PR IDs with the keyboard", async 
   await initialGrid.focus();
   await page.keyboard.press("Control+k");
   const palette = page.getByRole("dialog", { name: "Command palette" });
-  const input = palette.getByRole("textbox");
+  const input = palette.getByRole("combobox");
   await expect(input).toBeFocused();
   await expect(palette.getByRole("status")).toContainText("Demo data only");
   await input.fill("#123");
-  await expect(palette.getByRole("button", { name: /#123 Validate onboarding/ })).toBeVisible();
+  await expect(palette.getByRole("option", { name: /#123 Validate onboarding/ })).toBeVisible();
   await page.keyboard.press("Enter");
   await expect(palette).toBeHidden();
   const wiGrid = page.getByRole("grid", { name: "Work items" });
@@ -26,7 +26,7 @@ test("palette opens exact work item and active PR IDs with the keyboard", async 
 
   await page.keyboard.press("Control+k");
   await input.fill("pr: 42");
-  await expect(palette.getByRole("button", { name: /^PR 42 Add pull request search dashboard/ })).toBeVisible();
+  await expect(palette.getByRole("option", { name: /^PR 42 Add pull request search dashboard/ })).toBeVisible();
   await page.keyboard.press("Enter");
   await expect(palette).toBeHidden();
   const prGrid = page.getByRole("grid", { name: "Pull request search results" });
@@ -38,10 +38,10 @@ test("palette does not use numeric prefixes and contains Tab navigation", async 
   await page.getByRole("grid", { name: "My review pull requests" }).waitFor();
   await page.keyboard.press("Control+k");
   const palette = page.getByRole("dialog", { name: "Command palette" });
-  const input = palette.getByRole("textbox");
+  const input = palette.getByRole("combobox");
   await input.fill("wi: 12");
   await expect(palette.getByText(/No matching items or commands/)).toBeVisible();
-  await expect(palette.getByRole("button", { name: /#123/ })).toHaveCount(0);
+  await expect(palette.getByRole("option", { name: /#123/ })).toHaveCount(0);
   await page.keyboard.press("Shift+Tab");
   await expect(palette.getByRole("button", { name: "Close command palette" })).toBeFocused();
   await page.keyboard.press("Tab");
