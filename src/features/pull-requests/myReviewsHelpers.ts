@@ -1,3 +1,6 @@
+import { GRID_KEYS, VISIBLE_COLUMNS_STORAGE_KEY } from './myPullRequestsTypes';
+import { CREATED_GROUPS } from './myPullRequestsGrouping';
+import { isAuthoredRow } from './toReviewSummary';
 import { DEFAULT_REVIEW_STALE_THRESHOLD_DAYS, type ReviewPullRequestSummary } from '@/lib/azdoCommands';
 import { normalizeVisibleColumns } from '@/lib/useColumnVisibility';
 import type { SortDirection } from '@/lib/utils';
@@ -8,12 +11,14 @@ import {
   PR_GRID_REQUIRED_COLUMNS,
   PR_GRID_VIEW_STORAGE_KEY,
   REVIEW_SECTION_ORDER,
-  sortLabels,
+  type GridSection,
   type FilterableColumn,
   type MyReviewsGridViewState,
   type ReviewSection,
   type SortKey,
 } from './myReviewsTypes';
+
+const AUTHORED_VIEW_KEY = 'azdodeck:view:myPullRequestsGrid:v1';
 
 export function reviewSectionOf(pr: ReviewPullRequestSummary): ReviewSection {
   if (pr.isDraft) return 'draft';
@@ -33,6 +38,7 @@ export function reviewTriageKey(
 }
 
 export function reviewTriageSnapshot(pr: ReviewPullRequestSummary): string {
+  if (isAuthoredRow(pr)) return JSON.stringify([pr.title, pr.isDraft, pr.approvals, pr.reviewerCount, pr.readyToMerge, pr.ciStatus, pr.mergeStatus]);
   return `${pr.myVote}|${pr.isDraft}|${pr.title}|${pr.creationDate}`;
 }
 
@@ -105,6 +111,8 @@ export function compareReviewPrs(
       return compareStrings(a.targetRefName, b.targetRefName);
     case 'myIsRequired':
       return Number(a.myIsRequired) - Number(b.myIsRequired);
+    case 'approvals':
+      return isAuthoredRow(a) && isAuthoredRow(b) ? a.approvals - b.approvals : 0;
     case 'myVote':
       return a.myVote - b.myVote;
   }
@@ -130,16 +138,24 @@ export function defaultMyReviewsGridViewState(): MyReviewsGridViewState {
   };
 }
 
-export function loadMyReviewsGridViewState(): MyReviewsGridViewState {
+export function loadMyReviewsGridViewState(authored = false): MyReviewsGridViewState {
   const fallback = defaultMyReviewsGridViewState();
+  const keys = authored ? GRID_KEYS : PR_GRID_KEYS;
+  if (authored) {
+    fallback.showDrafts = true;
+    fallback.collapsedSections.clear();
+    fallback.visibleColumns = [...GRID_KEYS];
+  }
   try {
+    if (authored) fallback.visibleColumns = normalizeVisibleColumns(GRID_KEYS, PR_GRID_REQUIRED_COLUMNS,
+      JSON.parse(window.localStorage.getItem(VISIBLE_COLUMNS_STORAGE_KEY) ?? 'null'));
     const parsed = JSON.parse(
-      window.localStorage.getItem(PR_GRID_VIEW_STORAGE_KEY) ?? 'null',
+      window.localStorage.getItem(authored ? AUTHORED_VIEW_KEY : PR_GRID_VIEW_STORAGE_KEY) ?? 'null',
     );
     if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return fallback;
     const sort =
       parsed.sort &&
-      Object.keys(sortLabels).includes(parsed.sort.key) &&
+      keys.includes(parsed.sort.key) &&
       (parsed.sort.direction === 'asc' || parsed.sort.direction === 'desc')
         ? {
             key: parsed.sort.key as SortKey,
@@ -149,8 +165,8 @@ export function loadMyReviewsGridViewState(): MyReviewsGridViewState {
     const collapsedSections = Array.isArray(parsed.collapsedSections)
       ? new Set(
           (parsed.collapsedSections as unknown[]).filter(
-            (value): value is ReviewSection =>
-              REVIEW_SECTION_ORDER.includes(value as ReviewSection),
+            (value): value is GridSection =>
+              authored ? CREATED_GROUPS.some(group => group.id === value) : REVIEW_SECTION_ORDER.includes(value as ReviewSection),
           ),
         )
       : fallback.collapsedSections;
@@ -162,6 +178,7 @@ export function loadMyReviewsGridViewState(): MyReviewsGridViewState {
       !Array.isArray(parsedFilters)
     ) {
       for (const column of Object.keys(FILTERABLE_COLUMNS) as FilterableColumn[]) {
+        if (!keys.includes(column)) continue;
         const values = parsedFilters[column];
         if (Array.isArray(values)) {
           const cleaned = values.filter(
@@ -192,7 +209,7 @@ export function loadMyReviewsGridViewState(): MyReviewsGridViewState {
         typeof parsed.showDrafts === 'boolean' ? parsed.showDrafts : fallback.showDrafts,
       sort,
       visibleColumns: normalizeVisibleColumns(
-        PR_GRID_KEYS,
+        keys,
         PR_GRID_REQUIRED_COLUMNS,
         parsed.visibleColumns,
       ),
@@ -202,14 +219,14 @@ export function loadMyReviewsGridViewState(): MyReviewsGridViewState {
   }
 }
 
-export function storeMyReviewsGridViewState(state: MyReviewsGridViewState) {
+export function storeMyReviewsGridViewState(state: MyReviewsGridViewState, authored = false) {
   const columnFilters: Partial<Record<FilterableColumn, string[]>> = {};
   for (const column of Object.keys(FILTERABLE_COLUMNS) as FilterableColumn[]) {
     const values = state.columnFilters[column];
     if (values) columnFilters[column] = [...values];
   }
   window.localStorage.setItem(
-    PR_GRID_VIEW_STORAGE_KEY,
+    authored ? AUTHORED_VIEW_KEY : PR_GRID_VIEW_STORAGE_KEY,
     JSON.stringify({
       ...state,
       columnFilters,

@@ -103,6 +103,7 @@ import {
   demoListSnoozedItems,
   demoSnoozeItem,
   demoSnoozedKeys,
+  demoOpenPrs,
   demoUnsnoozeItem,
 } from "@/lib/demo/snooze";
 import {
@@ -223,14 +224,10 @@ export async function demoInvoke(command: string, args?: unknown): Promise<unkno
       const input = (args as { input?: SearchPullRequestsInput } | undefined)?.input;
       return demoPullRequests(input);
     }
-    case "list_my_review_pull_requests": {
-      const snoozed = demoSnoozedKeys("pull_request");
-      return demoReviewPullRequests().filter(
-        (pr) => !snoozed.has(`${pr.repositoryId}:${pr.pullRequestId}`),
-      );
-    }
+    case "list_my_review_pull_requests":
+      return demoOpenPrs(demoReviewPullRequests());
     case "list_my_created_pull_requests":
-      return { pullRequests: demoMyCreatedPullRequests(), warnings: [] };
+      return { pullRequests: demoOpenPrs(demoMyCreatedPullRequests()), warnings: [] };
     case "get_pull_request_review": {
       const input = (args as { input?: GetPullRequestReviewInput } | undefined)?.input;
       return demoPrReviewDetail(input?.pullRequestId ?? 0);

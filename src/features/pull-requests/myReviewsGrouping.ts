@@ -1,3 +1,5 @@
+import { CREATED_GROUPS, compareCreatedGroups, createdGroupOf } from './myPullRequestsGrouping';
+import { isAuthoredRow } from './toReviewSummary';
 import type { ReviewPullRequestSummary } from '@/lib/azdoCommands';
 import { reviewSectionOf, sectionPreview } from './myReviewsHelpers';
 import {
@@ -10,7 +12,8 @@ import {
 
 /** Status mode keys rows by review section; repository mode by repositoryId. */
 export function reviewGroupKeyOf(pr: ReviewPullRequestSummary, groupBy: ReviewGroupBy): string {
-  return groupBy === 'repository' ? pr.repositoryId : reviewSectionOf(pr);
+  if (groupBy === 'repository') return pr.repositoryId;
+  return isAuthoredRow(pr) ? createdGroupOf(pr) : reviewSectionOf(pr);
 }
 
 /** Uses saved ranks first, then the default order for newly encountered groups. */
@@ -31,6 +34,7 @@ export function compareReviewGroups(
       a.repositoryId.localeCompare(b.repositoryId)
     );
   }
+  if (isAuthoredRow(a) && isAuthoredRow(b)) return compareCreatedGroups(a, b);
   return (
     REVIEW_SECTION_ORDER.indexOf(reviewSectionOf(a)) -
     REVIEW_SECTION_ORDER.indexOf(reviewSectionOf(b))
@@ -67,7 +71,7 @@ export function buildReviewRows(
         label:
           groupBy === 'repository'
             ? pr.repositoryName
-            : REVIEW_SECTION_LABELS[key as ReviewSection],
+            : CREATED_GROUPS.find(group => group.id === key)?.label ?? REVIEW_SECTION_LABELS[key as ReviewSection],
         count: prs.length,
         preview: collapsed.has(key) ? sectionPreview(prs) : '',
       });

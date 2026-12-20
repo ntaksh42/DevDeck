@@ -135,7 +135,7 @@ crates/azdo-client/                            — Tauri 非依存の独立 ADO 
 </ul>
 
 <h3 id="my-pull-requests">My Pull Requests</h3>
-<p>自分が作成した active PR を一覧 (行は共有 <code>useGridVirtualizer</code> で仮想化し、<code>MemoCreatedPrRow</code> で描く。<code>list_my_created_pull_requests</code>、同期済みの active PR キャッシュ (<code>pull_requests</code>) から作成者の ID (<code>created_by_id</code>、大文字小文字を無視) で絞り込み、<code>mergeStatus</code> / <code>ciStatus</code> / <code>ciContext</code> / <code>ciCheckCount</code> を併せて返す。Approvals は PR 同期が保存する <code>pr_reviewer_counts</code> の集計 (vote==10 の人数/レビュアー総数)。プロジェクトの active PR が同期上限の 500 件に達すると、作成者を指定して自分の active PR を全ページ取得する。追加取得に失敗した場合は既存のキャッシュを保持し、Sync health に警告を出す)。</p>
+<p>自分が作成した active PR を一覧 (行は共有 <code>useGridVirtualizer</code> で仮想化し、<code>MemoReviewPrRow</code> で描く。<code>list_my_created_pull_requests</code>、同期済みの active PR キャッシュ (<code>pull_requests</code>) から作成者の ID (<code>created_by_id</code>、大文字小文字を無視) で絞り込み、<code>mergeStatus</code> / <code>ciStatus</code> / <code>ciContext</code> / <code>ciCheckCount</code> を併せて返す。Approvals は PR 同期が保存する <code>pr_reviewer_counts</code> の集計 (vote==10 の人数/レビュアー総数)。プロジェクトの active PR が同期上限の 500 件に達すると、作成者を指定して自分の active PR を全ページ取得する。追加取得に失敗した場合は既存のキャッシュを保持し、Sync health に警告を出す)。</p>
 <h4 id="グリッド">グリッド</h4>
 <p>グリッドは My Reviews と同じ CSS グリッド構成・行スタイル・ステータスバーで、列 (PR# / Repository / Title〔Draft / Ready to merge / CI / Conflicts / Agent 結果・メモ印込み〕/ Created / Target / Approvals〔vote==10 の人数/レビュアー総数〕) はヘッダクリックでソート可能、ドラッグで列幅リサイズ (localStorage 永続化)、Columns メニューで表示列を切替 (PR#/Title は必須)。</p>
 <h4 id="フィルタとドラフト表示-1">フィルタとドラフト表示</h4>
@@ -146,6 +146,10 @@ crates/azdo-client/                            — Tauri 非依存の独立 ADO 
 </ul>
 <h4 id="プレビューとキー操作">プレビューとキー操作</h4>
 <ul>
+  <li>My Reviews と一覧を共用する。<kbd>B</kbd> で作成者向けの状態別とリポジトリ別を切り替える。グループの折りたたみ・並べ替え、列表示、絞り込み、Done は画面ごとに保存する。テキスト検索は画面を離れると解除する。</li>
+  <li>Repository、Target、Approvals の列で値を選んで絞り込める。<kbd>D</kbd> で Draft の表示を切り替える。<kbd>PageUp</kbd> / <kbd>PageDown</kbd> で 10 行ずつ移動する。</li>
+  <li><kbd>T</kbd> で関連 Work Items を開き、<kbd>R</kbd> で Result のコメント入力に移る。複数選択すると変更ファイルの重複を調べる。<kbd>I</kbd> で選択した PR の AI レビューを手動で依頼できる。自動レビューの対象は変わらない。</li>
+  <li><kbd>E</kbd> で完了と復元、<kbd>Z</kbd> でスヌーズ。スヌーズは組織内の同じ PR に対して両画面に適用する。<kbd>A</kbd> / <kbd>S</kbd> / <kbd>W</kbd> / <kbd>X</kbd> / <kbd>0</kbd> は My Reviews と同じく現在の 1 件に投票する。</li>
   <li>右側には My Reviews と同じ PR レビューパネル (Conversation / Result) をドックし、選択中の PR を表示する (レイアウトは <code>azdodeck:layout:myPullRequestsPreview:dockview:v1</code> に保存)。</li>
   <li>キーボード操作 (<kbd>V</kbd> で My Reviews と同じ差分画面を開く（Viewed・行コメント対応）、<kbd>↑↓</kbd>/<code>J K</code>/<kbd>Home</kbd>/<kbd>End</kbd>、<kbd>Enter</kbd>/<kbd>→</kbd> でプレビューへフォーカス、<kbd>O</kbd>/<kbd>Ctrl+Enter</kbd> でブラウザ、<kbd>\</kbd> でプレビュー最大化、<kbd>C</kbd> で URL コピー)。</li>
 </ul>

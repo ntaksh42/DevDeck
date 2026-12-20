@@ -8,6 +8,7 @@ use rusqlite::Connection;
 use crate::error::Result;
 
 mod action_inbox;
+mod authored_reviews;
 mod home_bot;
 mod inbox_comment_cursor;
 mod inbox_insight;
