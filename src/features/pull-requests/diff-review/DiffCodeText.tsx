@@ -17,6 +17,9 @@ export function leadOf(text: string): { length: number; columns: number } {
   return { length: lead.length, columns: [...lead].reduce((sum, char) => sum + (char === "\t" ? 4 : 1), 0) };
 }
 
+/** Four-column indents are drawn three wide, so deep code keeps its width; two-column ones stay as they are. */
+export const indentScale = (unit: number) => (unit === 4 ? 0.75 : 1);
+
 /**
  * How a wrapped line is indented. The leading spaces stay in the text (so a
  * copy keeps them) but are drawn at zero width; the indent comes from CSS
@@ -24,8 +27,8 @@ export function leadOf(text: string): { length: number; columns: number } {
  * keeps its text in view. Continuation rows hang two columns further in.
  * `guideLimit` is where indent guides must stop so they never cross text.
  */
-export function hangingIndent(text: string): { paddingLeft: string; textIndent: string; guideLimit: string } {
-  const { columns } = leadOf(text);
+export function hangingIndent(text: string, scale = 1): { paddingLeft: string; textIndent: string; guideLimit: string } {
+  const columns = leadOf(text).columns * scale;
   const hang = `min(${columns + 2}ch, 35%)`;
   const first = `min(${columns}ch, max(0px, 35% - 2ch))`;
   return {

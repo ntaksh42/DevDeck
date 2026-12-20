@@ -60,6 +60,7 @@ export function usePrDiffThreadRenderer(
       renderSuggestion={renderSuggestion}
       thread={thread}
       folded={folded}
+      compact
       busy={commentMutation.isPending || statusMutation.isPending || likeMutation.isPending}
       showFilePath={false}
       onReturnFocus={returnFocus}

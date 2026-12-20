@@ -37,6 +37,7 @@ export function PrDiffToolbar({
   setPref,
   since,
   rangeSlot,
+  closedCount,
   viewedCount,
   fileCount,
   actionError,
@@ -46,11 +47,14 @@ export function PrDiffToolbar({
   setPref: <K extends keyof ReviewPrefs>(key: K, value: ReviewPrefs[K]) => void;
   since: { available: boolean; pressed: boolean; count: number; toggle: () => void };
   rangeSlot?: ReactNode;
+  /** Closed (resolved) threads in the pull request. */
+  closedCount: number;
   viewedCount: number;
   fileCount: number;
   actionError: string | null;
   toolsSlot?: ReactNode;
 }) {
+  const closedShown = prefs.comments === "all" || prefs.comments === "resolved";
   const percent = fileCount ? Math.round((viewedCount / fileCount) * 100) : 0;
   return (
     <>
@@ -68,6 +72,12 @@ export function PrDiffToolbar({
           Split
         </ToggleButton>
       </div>
+      {closedCount > 0 ? (
+        <ToggleButton pressed={closedShown} onClick={() => setPref("comments", closedShown ? "active" : "all")}>
+          <span className="mr-1.5">Show closed · {closedCount}</span>
+          <kbd className={kbd}>Q</kbd>
+        </ToggleButton>
+      ) : null}
       <PrDiffViewMenu prefs={prefs} setPref={setPref} />
       {toolsSlot}
       <div className="flex shrink-0 items-center gap-2 whitespace-nowrap">

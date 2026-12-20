@@ -68,7 +68,7 @@ export function PrDiffReview({ pr, initialPath, onClose }: { pr: ReviewPullReque
   const [submitting, setSubmitting] = useState(false);
   const [quickOpen, setQuickOpen] = useState(false);
   const [pendingJump, setPendingJump] = useState<PendingDiffJump | null>(null);
-
+  const openedClosed = useState<ReadonlySet<number>>(() => new Set());
   const actions = usePrReviewActions(pr);
   const data = usePrDiffData(pr, range);
   const { changes, latest, reviewQuery, sincePaths, previousCommit, iterations, commits } = data;
@@ -87,8 +87,8 @@ export function PrDiffReview({ pr, initialPath, onClose }: { pr: ReviewPullReque
   const { renderThread: drawThread, mentionSearch, imageTarget, requestReply, toggleThreadStatus } =
     usePrDiffThreadRenderer(pr, actions, reviewQuery.data?.participants, backToReview, prefs.foldComments);
   const comments = useReviewComments({ pr, range, shown: changes, latest, actions, mentionSearch, drawThread, backToReview, folded: prefs.foldComments });
-  const { placed, highlights, noteById } = useFileThreads({
-    pr, file: selectedFile, diff, lines, shown: changes, latest, threads, notes: comments.visible, filter: fileFilter.comments,
+  const { placed, highlights, noteById, closed } = useFileThreads({
+    pr, file: selectedFile, diff, lines, shown: changes, latest, threads, notes: comments.visible, filter: fileFilter.comments, openedClosed,
   });
   const renderThread = (thread: PrThread) => comments.renderThread(thread, lines, noteById);
 
@@ -112,8 +112,7 @@ export function PrDiffReview({ pr, initialPath, onClose }: { pr: ReviewPullReque
   const lineNumber = active?.targetLine ?? active?.baseLine;
   const declaration = useMemo(() => (cursor == null ? null : enclosingDeclaration(lines, cursor - 1, language)), [lines, cursor, language]);
   const changePosition = starts.length ? { current, total: starts.length, lineNumber, declaration } : null;
-  const selectionRange =
-    cursor != null && selectionAnchor != null && selectionAnchor !== cursor
+  const selectionRange = cursor != null && selectionAnchor != null && selectionAnchor !== cursor
       ? { start: Math.min(selectionAnchor, cursor), end: Math.max(selectionAnchor, cursor) }
       : null;
   const split = prefs.split && selectedFile != null && !["A", "D"].includes(changeLetter(selectedFile.changeType).letter);
@@ -244,6 +243,7 @@ export function PrDiffReview({ pr, initialPath, onClose }: { pr: ReviewPullReque
     toggleRendered: () => setPref("renderedMarkdown", (value) => !value),
     toggleAllFiles: () => setPref("allFiles", (value) => !value),
     toggleFoldComments: () => setPref("foldComments", (value) => !value),
+    toggleClosed: () => setPref("comments", (value) => (value === "all" || value === "resolved" ? "active" : "all")),
     showNewPush: data.showNewPush,
     stepCommit: (direction) => changeRange(stepCommit(commits, range, direction)),
     submitReview: () => setSubmitting(true),
@@ -288,7 +288,7 @@ export function PrDiffReview({ pr, initialPath, onClose }: { pr: ReviewPullReque
     openQuickOpen: () => setQuickOpen(true),
     submitReview: () => setSubmitting(true),
     toolKey: (key, shift) => toolForKey(tools, key, shift),
-    close: escape.press,
+    close: escape.press, toggleClosedAtCursor: () => { if (cursor != null) closed.toggle(cursor); },
   });
 
   const unavailable = diff?.targetUnavailableReason ?? diff?.baseUnavailableReason ?? null;
@@ -339,7 +339,7 @@ export function PrDiffReview({ pr, initialPath, onClose }: { pr: ReviewPullReque
     threadHighlights: highlights,
     composing: composerTarget?.kind === "lines" ? composerTarget : null,
     onCallers: (name) => setPanel({ kind: "callers", name, names: [...new Set([name, ...symbols(active?.text ?? "").map(([found]) => found)])] }),
-    threadsByLine: placed.byLine,
+    threadsByLine: placed.byLine, closed,
     composer: composerTarget?.kind === "lines" ? composerElement : null,
     wrap: prefs.wrapLines,
     splitRatio: prefs.splitRatio,
@@ -347,7 +347,6 @@ export function PrDiffReview({ pr, initialPath, onClose }: { pr: ReviewPullReque
     scrollContainerRef: diffScrollRef,
   };
   const showsCode = !instead && !onePage;
-
   const unresolvedCount = useMemo(() => threads.filter((t) => !t.isResolved && t.filePath).length, [threads]);
   return (
     <div
@@ -376,6 +375,7 @@ export function PrDiffReview({ pr, initialPath, onClose }: { pr: ReviewPullReque
           setPref={setPref}
           rangeSlot={<PrDiffRangeSelect range={range} iterations={iterations} commits={commits} previousCommit={previousCommit} onChange={setRange} />}
           since={sinceToggle(range, previousCommit, sincePaths.size, setRange)}
+          closedCount={threads.filter((thread) => thread.filePath && isThreadShown(thread, "resolved")).length}
           viewedCount={viewedCount}
           fileCount={allFiles.length}
           actionError={comments.notes.saveFailed ? "Notes could not be saved on this computer." : (comments.writeError ?? actions.actionError ?? null)}
@@ -451,7 +451,7 @@ export function PrDiffReview({ pr, initialPath, onClose }: { pr: ReviewPullReque
               <div ref={diffScrollRef} data-diff-scroll onMouseUp={() => setTextSelection(readCodeSelection(onePage ? fileSection(diffScrollRef.current, selectedFile?.path) : diffScrollRef.current))} className="min-h-0 min-w-0 flex-1 overflow-auto">
                 {onePage && changes && files.length > 0 ? (
                   <PrDiffAllFiles
-                    pr={pr} changes={changes} latest={latest} threads={threads} notes={comments.visible} commentFilter={fileFilter.comments}
+                    pr={pr} changes={changes} latest={latest} threads={threads} notes={comments.visible} commentFilter={fileFilter.comments} openedClosed={openedClosed}
                     ignoreWhitespace={ignoreWhitespace} split={prefs.split} wrap={prefs.wrapLines} splitRatio={prefs.splitRatio} scrollRef={diffScrollRef}
                     renderThread={comments.renderThread} extras={lineMarks}
                     files={files} stats={corpus.stats} isViewed={checkViewed} onToggleViewed={toggleViewed} onSelect={selectFile}

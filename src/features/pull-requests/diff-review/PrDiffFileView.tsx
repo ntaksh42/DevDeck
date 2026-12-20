@@ -1,4 +1,6 @@
-import { DiffCodeText, hangingIndent } from "./DiffCodeText";
+import { ClosedCommentMark } from "./ClosedCommentMark";
+import type { ClosedComments } from "./useFileThreads";
+import { DiffCodeText, hangingIndent, indentScale } from "./DiffCodeText";
 import type { SearchHit, SearchScope } from "./PrDiffSearchBar";
 import { Fragment, useCallback, useMemo, useEffect, useRef, useState, type ReactNode, type RefObject } from "react";
 import type { PrThread } from "@/lib/azdoCommands";
@@ -87,6 +89,7 @@ export function PrDiffFileView({
   scrollContainerRef,
   dimmed,
   elsewhere,
+  closed,
 }: {
   lines: DiffLine[];
   segments: DiffSegment[];
@@ -122,6 +125,7 @@ export function PrDiffFileView({
   dimmed?: ReadonlySet<number>;
   /** Lines moved to or from another file; one edited on the way keeps its add / remove colors. */
   elsewhere?: ReadonlyMap<number, ElsewhereLine>;
+  closed?: ClosedComments;
 }) {
   const rootRef = useRef<HTMLDivElement>(null);
   const jumpKey = `${cursor ?? ""}:${jumpSeq ?? 0}`;
@@ -251,7 +255,7 @@ export function PrDiffFileView({
           <span
             key={step}
             className="absolute inset-y-0 border-l border-foreground/20"
-            style={{ left: `calc(0.25rem + ${step * coloring.guides.unit}ch)` }}
+            style={{ left: `calc(0.25rem + ${step * coloring.guides.unit * (wraps ? indentScale(coloring.guides.unit) : 1)}ch)` }}
           />
         ))}
       </span>
@@ -259,7 +263,7 @@ export function PrDiffFileView({
   }
 
   function code(line: DiffLine, mirror = false) {
-    const indent = wraps ? hangingIndent(line.text) : null;
+    const indent = wraps ? hangingIndent(line.text, indentScale(coloring.guides.unit)) : null;
     return (
       <>
         <span
@@ -279,6 +283,7 @@ export function PrDiffFileView({
           {guideLines(indexOf.get(line) ?? 0, indent?.guideLimit)}
           {line.text ? pieces(line, indexOf.get(line) ?? 0, mirror) : " "}
           <LineEndMarks line={line} moved={elsewhere?.get(indexOf.get(line) ?? -1)} />
+          <ClosedCommentMark closed={closed} index={indexOf.get(line) ?? 0} half={split && line.kind === "context" ? (mirror ? "right" : "left") : null} />
         </span>
       </>
     );
@@ -291,11 +296,11 @@ export function PrDiffFileView({
     return (
       <>
         {threads?.map((thread) => (
-          <div key={thread.id} className="my-1.5 max-w-3xl pr-3">
+          <div key={thread.id} className="my-0.5 max-w-3xl pr-3">
             {renderThread(thread)}
           </div>
         ))}
-        {composerLine === index && (!half || half === composerSide) ? <div className="my-1.5 max-w-3xl pr-3">{composer}</div> : null}
+        {composerLine === index && (!half || half === composerSide) ? <div className="my-0.5 max-w-3xl pr-3">{composer}</div> : null}
       </>
     );
   }
@@ -332,7 +337,7 @@ export function PrDiffFileView({
       return (
         <div className={`min-w-0 ${EMPTY_CELL}`} style={sideStyle(at)} aria-hidden="true">
           {emptyLabel ? (
-            <span className="block truncate px-3 font-sans text-2xs leading-[1.45] text-muted-foreground">{emptyLabel}</span>
+            <span className="block truncate px-3 font-sans text-2xs leading-[1.3] text-muted-foreground">{emptyLabel}</span>
           ) : null}
         </div>
       );
@@ -470,7 +475,7 @@ export function PrDiffFileView({
   const visibleItems = displayItems.slice(windowSlice.start, windowSlice.end);
 
   return (
-    <div ref={rootRef} className={`relative py-0.5 font-mono text-xs leading-[1.45] ${wraps ? "" : "w-max min-w-full"}`}>
+    <div ref={rootRef} className={`relative py-0.5 font-mono text-xs leading-[1.3] ${wraps ? "" : "w-max min-w-full"}`}>
       {split && onSplitRatio ? <SplitDivider ratio={splitRatio} onChange={onSplitRatio} /> : null}
       {windowSlice.topPadding > 0 ? <div style={{ height: windowSlice.topPadding }} aria-hidden="true" /> : null}
       {visibleItems.map((item, position) => {

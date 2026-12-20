@@ -28,6 +28,7 @@ export function reviewTools(input: {
   toggleAllFiles: () => void;
   toggleFoldComments: () => void;
   showNewPush: () => void;
+  toggleClosed: () => void;
   stepCommit: (direction: 1 | -1) => void;
   submitReview: () => void;
 }): KeyedTool[] {
@@ -47,6 +48,7 @@ export function reviewTools(input: {
     { label: "Rendered Markdown", keys: "G", key: "g", disabled: !input.markdown, run: input.toggleRendered },
     { label: "All files on one page", keys: "A", key: "a", run: input.toggleAllFiles },
     { label: "Fold comments to one line", keys: "Z", key: "z", run: input.toggleFoldComments },
+    { label: "Show or hide closed comments", keys: "Q", key: "q", run: input.toggleClosed },
     { label: "Previous commit", keys: ",", key: ",", disabled: !input.canStep, run: () => input.stepCommit(-1) },
     { label: "Next commit", keys: ".", key: ".", disabled: !input.canStep, run: () => input.stepCommit(1) },
     { label: "Show new changes", keys: "U", key: "u", disabled: !input.newPush, run: input.showNewPush },

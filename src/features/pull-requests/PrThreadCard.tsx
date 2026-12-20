@@ -68,6 +68,9 @@ export function threadWebUrl(baseUrl: string | null | undefined, threadId: numbe
   }
 }
 
+const HEADER_BUTTON =
+  "inline-flex h-6 items-center gap-1 rounded border border-border bg-field px-2 text-xs text-muted-foreground hover:text-foreground focus:outline-none focus:ring-2 focus:ring-ring disabled:opacity-50";
+
 /**
  * Shared thread card used by the Review tab and the inline diff view.
  * Replies go through CommentComposer (plain-text editor with mentions), which
@@ -94,6 +97,7 @@ export function PrThreadCard({
   reviewNavigation = false,
   replyRequest,
   folded = false,
+  compact = false,
   onReturnFocus = focusPrimaryPreview,
   draftKey,
   renderSuggestion,
@@ -126,6 +130,8 @@ export function PrThreadCard({
   };
   /** Incrementing signal that expands this thread and focuses its reply box. */
   replyRequest?: number;
+  /** Tighter card for the diff: a lone open comment carries Reply and Resolve in its header. */
+  compact?: boolean;
   /** Show the thread on one line; each card can still be opened. */
   folded?: boolean;
   /** Keeps an unsent reply under this name (see CommentComposer). */
@@ -172,6 +178,8 @@ export function PrThreadCard({
     : firstComment?.author ?? `Thread #${thread.id}`;
   const firstAuthorInHeader = !filePath && !collapsed;
   const threadUrl = threadWebUrl(baseUrl, thread.id);
+  // A lone open comment takes Reply and Resolve into its header instead of a row of their own.
+  const headerActions = compact && !collapsed && !writing && !resolved && showReply && visibleComments.length === 1;
 
   function commentHeader(comment: PrThread["comments"][number], inThreadHeader = false) {
     return (
@@ -244,7 +252,7 @@ export function PrThreadCard({
   return (
     <div
       data-unresolved-thread={reviewNavigation && !resolved && showReply || undefined}
-      className={`rounded-md border px-2 py-1.5 ${
+      className={`rounded-md border px-2 ${compact ? "py-0.5" : "py-1.5"} ${
         resolved
           ? "border-border bg-muted/60"
           : showFilePath
@@ -293,6 +301,23 @@ export function PrThreadCard({
           commentHeader(firstComment, true)
         ) : null}
         <div className="ml-auto flex shrink-0 items-center gap-1">
+          {headerActions ? (
+            <span data-thread-reply-area="true" className="flex items-center gap-1">
+              <button type="button" data-thread-reply="true" aria-label="Reply" onClick={() => setReplying(true)} className={HEADER_BUTTON}>
+                Reply <kbd aria-hidden="true" className="font-mono text-2xs">R</kbd>
+              </button>
+              <button
+                type="button"
+                disabled={busy}
+                title="Resolve thread (Shift+R)"
+                // The button goes away with the open state, so hand the focus back first.
+                onClick={() => { onToggleStatus(); onReturnFocus(); }}
+                className={HEADER_BUTTON}
+              >
+                <Check className="h-3 w-3" aria-hidden="true" /> Resolve
+              </button>
+            </span>
+          ) : null}
           {threadUrl ? (
             <button
               type="button"
@@ -383,7 +408,7 @@ export function PrThreadCard({
               </div>
             ))}
           </div>
-          {showReply || showFooterToggle ? (
+          {!headerActions && (showReply || showFooterToggle) ? (
           <div className="mt-1" data-thread-reply-area="true">
             {replying ? (
               <CommentComposer
