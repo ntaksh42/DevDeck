@@ -124,7 +124,7 @@ export function CustomFieldPicker({
                     }}
                     placeholder="Custom value"
                     aria-label={`Custom value for ${label}`}
-                    className="h-6 min-w-0 flex-1 rounded border border-input bg-background px-1.5 text-xs outline-none focus:border-primary"
+                    className="h-6 min-w-0 flex-1 rounded border border-input bg-field px-1.5 text-xs outline-none focus:border-primary"
                   />
                   <button
                     type="submit"
@@ -268,18 +268,25 @@ export function ClassificationPicker({
   const triggerRef = useRef<HTMLButtonElement>(null);
   const wasOpenRef = useRef(false);
   useEffect(() => {
-    if (wasOpenRef.current && !open) triggerRef.current?.focus();
+    const active = document.activeElement;
+    if (wasOpenRef.current && !open && (active === document.body || pickerRef.current?.contains(active))) {
+      triggerRef.current?.focus();
+    }
     wasOpenRef.current = open;
-  }, [open]);
+  }, [open, pickerRef]);
 
   // The current value is the full backslash path that always starts with the
   // project name. Drop that redundant root and join the rest with " › " so the
   // trigger shows the full classification path compactly; keep the complete
   // backslash path as the title for disambiguation.
   const segments = current?.split("\\").filter(Boolean) ?? [];
-  const display = segments.length
-    ? (segments.length > 1 ? segments.slice(1) : segments).join(" › ")
-    : null;
+  const ancestors = segments.slice(1, -1);
+  const display = segments.length ? (
+    <>
+      {ancestors.length > 0 && <span className="font-normal text-muted-foreground">{ancestors.join(" › ")} › </span>}
+      <span className="text-link">{segments[segments.length - 1]}</span>
+    </>
+  ) : null;
   const selectedIndex = options.findIndex((option) => option.path === current);
   const autoFocusIndex = selectedIndex >= 0 ? selectedIndex : 0;
 

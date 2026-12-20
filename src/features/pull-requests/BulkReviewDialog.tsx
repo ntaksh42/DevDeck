@@ -90,7 +90,7 @@ export function BulkReviewDialog({
           rows={4}
           maxLength={2000}
           placeholder="e.g. Is the error handling safe? Any change that breaks existing callers?"
-          className="mt-1 w-full resize-y rounded-md border border-border bg-background px-2 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-ring"
+          className="mt-1 w-full resize-y rounded-md border border-input bg-field px-2 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-ring"
         />
         <div className="mt-4 flex items-center justify-end gap-2">
           <span className="mr-auto text-2xs text-muted-foreground">Ctrl+Enter to request · Esc to cancel</span>
@@ -104,7 +104,7 @@ export function BulkReviewDialog({
           <button
             type="button"
             onClick={() => onConfirm(focus)}
-            className="rounded-md bg-primary px-3 py-1.5 text-sm font-medium text-white hover:bg-primary/90 focus:outline-none focus:ring-2 focus:ring-ring"
+            className="rounded-md bg-primary px-3 py-1.5 text-sm font-medium text-primary-foreground hover:bg-primary/90 focus:outline-none focus:ring-2 focus:ring-ring"
           >
             Request review
           </button>

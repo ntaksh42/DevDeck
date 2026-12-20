@@ -8,14 +8,13 @@ const LIMIT = 500;
 const EXTENSIONS = /\.(ts|tsx|mts|js|mjs|rs|css)$/;
 const BASELINE = {
   "src/App.settings.test.tsx": 590,
-  "crates/azdo-client/src/git/tests_commits.rs": 575,
-  "src-tauri/src/prs/tests.rs": 574,
-  "crates/azdo-client/src/work_items/tests_b.rs": 574,
-  "crates/azdo-client/src/pr_review/tests/pr_ops.rs": 538,
+  "crates/azdo-client/src/git/tests_commits.rs": 574,
+  "crates/azdo-client/src/pr_review/tests/pr_ops.rs": 534,
   "crates/azdo-client/src/work_items/tests_a.rs": 532,
   "crates/azdo-client/src/client/tests.rs": 530,
   "src/components/DockableWorkspace.test.tsx": 517,
   "crates/azdo-client/src/pipelines/tests.rs": 506,
+  "crates/azdo-client/src/work_items/tests_b.rs": 504,
 };
 
 const files = execFileSync("git", ["ls-files", "--cached", "--others", "--exclude-standard"], {

@@ -117,7 +117,8 @@ async fn client_with_live_pr(server: &MockServer) -> AdoClient {
                     "project": { "id": "project-1", "name": "Platform" }
                 },
                 "sourceRefName": "refs/heads/feature",
-                "targetRefName": "refs/heads/main"
+                "targetRefName": "refs/heads/main",
+                "lastMergeSourceCommit": { "commitId": "abc123" }
             }]
         })))
         .mount(server)
@@ -128,7 +129,7 @@ async fn client_with_live_pr(server: &MockServer) -> AdoClient {
         .with_base_url(base_url)
 }
 
-fn titles(fetch: crate::prs::sync::PrProjectFetch) -> Vec<String> {
+fn titles(fetch: crate::prs::PrProjectFetch) -> Vec<String> {
     fetch
         .result
         .unwrap()
@@ -166,6 +167,8 @@ async fn forced_refresh_ignores_a_fresh_shared_cache() {
 
     let fetch = fetch_active_prs_for_project(client, org, project, true).await;
 
+    let prs = fetch.result.as_ref().unwrap();
+    assert_eq!(prs[0].source_commit_id.as_deref(), Some("abc123"));
     assert_eq!(titles(fetch), vec!["Live PR"]);
 }
 

@@ -12,12 +12,43 @@ import type { SelectedMention } from "@/features/work-items/workItemMentions";
  */
 export type MentionSearch = {
   (query: string): Promise<MentionCandidate[]>;
+  /** Matches known without asking the directory: this PR's people, then frequent mentions. */
+  instant?: (query: string) => Promise<MentionCandidate[]>;
   recordPosted?: (mentions: SelectedMention[]) => void;
 };
 
-export function createPrMentionSearch(organizationId: string | undefined): MentionSearch {
+/** The first of each person, up to what the list shows. */
+export function mergeMentionCandidates(...lists: MentionCandidate[][]): MentionCandidate[] {
+  return uniqueMentionCandidates(lists.flat()).slice(0, 8);
+}
+
+function uniqueMentionCandidates(people: MentionCandidate[]): MentionCandidate[] {
+  const seen = new Set<string>();
+  return people.filter((person) => {
+      const keys = [person.id, person.uniqueName].filter(Boolean).map((key) => key!.toLowerCase());
+      if (keys.some((key) => seen.has(key))) return false;
+      keys.forEach((key) => seen.add(key));
+      return true;
+    });
+}
+
+export function createPrMentionSearch(
+  organizationId: string | undefined,
+  participants: MentionCandidate[] = [],
+): MentionSearch {
+  let history: Promise<MentionCandidate[]> | null = null;
+  const instant = async (query: string) => {
+    history ??= searchPullRequestMentions({ organizationId, query: "" }).catch(() => []);
+    const term = query.trim().toLowerCase();
+    const matches = [...participants, ...(await history)].filter(
+      (person) =>
+        person.displayName.toLowerCase().includes(term) || person.uniqueName?.toLowerCase().includes(term),
+    );
+    return mergeMentionCandidates(matches);
+  };
   const search = (query: string) => searchPullRequestMentions({ organizationId, query });
   return Object.assign(search, {
+    instant,
     recordPosted: (mentions: SelectedMention[]) => {
       for (const mention of mentions) {
         if (!mention.uniqueName) continue;

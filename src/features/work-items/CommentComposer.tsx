@@ -19,6 +19,7 @@ import {
   WORK_ITEM_COMMENT_HEIGHT_STORAGE_KEY,
 } from "@/lib/usePersistedTextareaHeight";
 import { workItemQueryKeys } from "./queryKeys";
+import { workItemSummaryKey } from "./workItemsGridHelpers";
 import {
   isMentionResolvableId,
   markdownWithHardLineBreaks,
@@ -27,7 +28,15 @@ import {
 } from "./workItemMentions";
 import { useWorkItemMentionPicker } from "./useWorkItemMentionPicker";
 import { MentionPickerDropdown } from "./MentionPickerDropdown";
-import { isImeComposing } from "@/lib/utils";
+import { isImeComposing, revealExpandedComment } from "@/lib/utils";
+import { useLatestRef } from "@/lib/useLatestRef";
+
+type CommentSubmission = {
+  input: Parameters<typeof addWorkItemComment>[0];
+  mentions: Parameters<typeof recordMentionInteraction>[0][];
+  scopeKey: string;
+  draftRevision: number;
+};
 
 // Owns the comment draft and drives the shared mention picker so typing
 // re-renders only this subtree, not the whole preview panel with its comment
@@ -55,21 +64,26 @@ export function CommentComposer({
 }) {
   const queryClient = useQueryClient();
   const [commentText, setCommentText] = useState("");
+  const draftRevision = useRef(0);
+  const scopeKey = selectedItem ? workItemSummaryKey(selectedItem) : null;
+  const currentScopeKey = useLatestRef(scopeKey);
   // Folded to one line while empty and unfocused; the textarea stays mounted
   // so `m` / Ctrl+M and the focus-comment event still find and focus it.
   const [focused, setFocused] = useState(false);
   const active = focused || commentText.trim() !== "";
-  const mentionsToRecordRef = useRef<
-    Array<{ id: string; displayName: string; uniqueName: string; organizationId: string }>
-  >([]);
   const textareaRef = usePersistedTextareaHeight(
     WORK_ITEM_COMMENT_HEIGHT_STORAGE_KEY,
   );
   const handledFocusCommentRequest = useRef(0);
 
+  function updateCommentText(value: string) {
+    draftRevision.current += 1;
+    setCommentText(value);
+  }
+
   const mentionPicker = useWorkItemMentionPicker({
     value: commentText,
-    setValue: setCommentText,
+    setValue: updateCommentText,
     textareaRef,
     scope: selectedItem,
     recentMentionOptions,
@@ -79,19 +93,15 @@ export function CommentComposer({
   });
 
   const commentMutation = useMutation({
-    mutationFn: addWorkItemComment,
-    onSuccess: () => {
-      for (const mention of mentionsToRecordRef.current) {
-        void recordMentionInteraction({
-          organizationId: mention.organizationId,
-          userId: mention.id,
-          displayName: mention.displayName,
-          uniqueName: mention.uniqueName,
-        });
+    mutationFn: ({ input }: CommentSubmission) => addWorkItemComment(input),
+    onSuccess: (_data, submission) => {
+      for (const mention of submission.mentions) {
+        void recordMentionInteraction(mention);
       }
-      mentionsToRecordRef.current = [];
-      setCommentText("");
-      mentionPicker.resetMentions();
+      if (currentScopeKey.current === submission.scopeKey && draftRevision.current === submission.draftRevision) {
+        setCommentText("");
+        mentionPicker.resetMentions();
+      }
       void queryClient.invalidateQueries({ queryKey: workItemQueryKeys.previewRoot() });
       // A new comment is a new revision, so the History section must refetch too.
       void queryClient.invalidateQueries({ queryKey: workItemQueryKeys.updatesRoot() });
@@ -100,11 +110,11 @@ export function CommentComposer({
 
   // Switching work items clears the unsent draft and the last post's status.
   useEffect(() => {
-    setCommentText("");
+    updateCommentText("");
     mentionPicker.resetMentions();
     commentMutation.reset();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [selectedItem?.id]);
+  }, [scopeKey]);
 
   useEffect(() => {
     if (
@@ -135,8 +145,8 @@ export function CommentComposer({
   });
 
   function postComment(): boolean {
-    if (!selectedItem || !commentText.trim() || commentMutation.isPending) return false;
-    mentionsToRecordRef.current = mentionPicker.selectedMentions
+    if (!selectedItem || !scopeKey || !commentText.trim() || commentMutation.isPending) return false;
+    const mentions = mentionPicker.selectedMentions
       .filter(
         (m) =>
           m.uniqueName &&
@@ -144,18 +154,23 @@ export function CommentComposer({
           mentionTokenPattern(m.displayName).test(commentText),
       )
       .map((m) => ({
-        id: m.id,
+        userId: m.id,
         displayName: m.displayName,
         uniqueName: m.uniqueName!,
         organizationId: selectedItem.organizationId,
       }));
     commentMutation.mutate({
-      organizationId: selectedItem.organizationId,
-      projectId: selectedItem.projectId,
-      workItemId: selectedItem.id,
-      markdown: markdownWithHardLineBreaks(
-        renderAzureMentionMarkdown(commentText, mentionPicker.selectedMentions),
-      ),
+      input: {
+        organizationId: selectedItem.organizationId,
+        projectId: selectedItem.projectId,
+        workItemId: selectedItem.id,
+        markdown: markdownWithHardLineBreaks(
+          renderAzureMentionMarkdown(commentText, mentionPicker.selectedMentions),
+        ),
+      },
+      mentions,
+      scopeKey,
+      draftRevision: draftRevision.current,
     });
     return true;
   }
@@ -187,13 +202,16 @@ export function CommentComposer({
   return (
     <div
       className={`bg-muted/70 ${active ? "p-2" : "px-2 py-1"}`}
-      onFocus={() => setFocused(true)}
+      onFocus={(event) => {
+        setFocused(true);
+        revealExpandedComment(event.currentTarget);
+      }}
       onBlur={(event) => {
         if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setFocused(false);
       }}
     >
       <CommentField
-        key={selectedItem ? JSON.stringify([selectedItem.organizationId, selectedItem.projectId, selectedItem.id]) : undefined}
+        key={scopeKey}
         textareaRef={textareaRef}
         containerRef={mentionPicker.containerRef}
         data-work-item-comment-input="true"
@@ -203,11 +221,11 @@ export function CommentComposer({
           projectId: selectedItem.projectId,
         }}
         onImagePaste={(value, caret) => {
-          setCommentText(value);
+          updateCommentText(value);
           mentionPicker.handleTextChange(value, caret);
         }}
         onChange={(event) => {
-          setCommentText(event.target.value);
+          updateCommentText(event.target.value);
           mentionPicker.handleTextChange(event.target.value, event.target.selectionStart);
         }}
         onClick={(event) => {

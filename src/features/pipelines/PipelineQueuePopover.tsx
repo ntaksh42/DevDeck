@@ -7,7 +7,7 @@ import { isImeComposing } from "@/lib/utils";
 type QueueForm = ReturnType<typeof useQueueRunForm>;
 
 const INPUT_CLASS =
-  "h-8 rounded-md border border-input bg-background px-2 text-sm outline-none focus:ring-2 focus:ring-ring";
+  "h-8 rounded-md border border-input bg-field px-2 text-sm outline-none focus:ring-2 focus:ring-ring";
 
 // Queue-run form as a popover under the toolbar, so opening it does not push the
 // grid down. It opens on the Branch control, Ctrl+Enter queues, Esc closes, and
@@ -33,7 +33,6 @@ export function PipelineQueuePopover({
     queueError,
     showQueueBranchSelect,
     queueBranchOptions,
-    queueBranchesQuery,
     overridableVariables,
     queueMutation,
     submitQueue,
@@ -81,25 +80,15 @@ export function PipelineQueuePopover({
       <p className="text-sm font-medium">Queue {definitionName}</p>
       <label className="grid gap-1" data-queue-first>
         <span className="text-xs text-muted-foreground">Branch</span>
-        {showQueueBranchSelect ? (
-          <FilterableSelect
-            ariaLabel="Branch"
-            value={queueBranch}
-            options={queueBranchOptions}
-            disabled={queueBranchesQuery.isLoading}
-            placeholder={queueBranchesQuery.isLoading ? "Loading branches…" : "Select a branch"}
-            allowCustomValue
-            onChange={setQueueBranch}
-          />
-        ) : (
-          <input
-            value={queueBranch}
-            onChange={(event) => setQueueBranch(event.target.value)}
-            placeholder="main"
-            aria-label="Branch"
-            className={INPUT_CLASS}
-          />
-        )}
+        <FilterableSelect
+          ariaLabel="Branch"
+          value={queueBranch}
+          options={showQueueBranchSelect ? queueBranchOptions : undefined}
+          placeholder={showQueueBranchSelect ? "Select a branch" : "main"}
+          allowCustomValue
+          onChange={setQueueBranch}
+          onSubmitValue={submitQueue}
+        />
       </label>
       {overridableVariables.length > 0 ? (
         <div className="grid gap-2">
@@ -132,7 +121,7 @@ export function PipelineQueuePopover({
           rows={3}
           placeholder={"environment=prod\nrunTests=true"}
           aria-label="Parameters"
-          className="resize-y rounded-md border border-input bg-background px-2 py-1 font-mono text-xs outline-none focus:ring-2 focus:ring-ring"
+          className="resize-y rounded-md border border-input bg-field px-2 py-1 font-mono text-xs outline-none focus:ring-2 focus:ring-ring"
         />
       </label>
       <div className="flex items-center justify-end gap-2">
@@ -146,7 +135,7 @@ export function PipelineQueuePopover({
         </button>
         <button
           type="button"
-          onClick={submitQueue}
+          onClick={() => submitQueue()}
           disabled={queueMutation.isPending || !queueBranch.trim()}
           aria-keyshortcuts="Control+Enter"
           title="Queue (Ctrl+Enter)"

@@ -1,13 +1,12 @@
 import { type FormEvent, type ReactNode, useEffect, useState } from 'react';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useQuery } from '@tanstack/react-query';
 import { Bot, Loader2 } from 'lucide-react';
 import {
   commandErrorMessage,
   getAppSettings,
-  updateAppSettings,
   type AgentKind,
 } from '@/lib/azdoCommands';
-import { settingsInput } from './settingsHelpers';
+import { useSaveAppSettings } from './useSaveAppSettings';
 import {
   AUTO_AGENT_MAX_PER_SYNC_MAX,
   AUTO_AGENT_MAX_PER_SYNC_MIN,
@@ -23,7 +22,7 @@ const DEFAULT_CLAUDE_COMMAND =
 const DEFAULT_CODEX_COMMAND =
   'codex exec --skip-git-repo-check --sandbox workspace-write -c sandbox_workspace_write.network_access=true --add-dir "{notes}" --add-dir "{results}" "Read {guide} and handle the open notes in {notes}"';
 const INPUT_CLASS =
-  "h-9 rounded-md border border-input bg-background px-3 font-mono text-sm outline-none focus:ring-2 focus:ring-ring";
+  "h-9 rounded-md border border-input bg-field px-3 font-mono text-sm outline-none focus:ring-2 focus:ring-ring";
 const MODEL_FIELDS = [
   { key: "claudeModel", label: "Claude Code model", placeholder: "CLI default (e.g. opus)" },
   { key: "claudeModelChoices", label: "More Claude Code models", placeholder: "claude-opus-4-1, …" },
@@ -49,7 +48,6 @@ function Help({ summary, children }: { summary: ReactNode; children: ReactNode }
 }
 
 export function AgentCommandSettings() {
-  const queryClient = useQueryClient();
   const settingsQuery = useQuery({
     queryKey: ["appSettings"],
     queryFn: getAppSettings,
@@ -125,30 +123,25 @@ export function AgentCommandSettings() {
     settingsQuery.data?.codexModelChoices,
   ]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const mutation = useMutation({
-    mutationFn: updateAppSettings,
-    onSuccess: (settings) => queryClient.setQueryData(["appSettings"], settings),
-  });
+  const mutation = useSaveAppSettings();
 
   function onSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    mutation.mutate(
-      settingsInput(settingsQuery.data, {
-        agentCommand: command,
-        codexCommand,
-        defaultAgent: defaultAgent === "codex" ? "codex" : null,
-        agentAutoPostEnabled: autoPost,
-        agentWorkspacePath: workspace,
-        inboxInsightEnabled: insightEnabled,
-        inboxInsightModel: insightModel,
-        inboxInsightMaxPerSync: insightMax,
-        autoAgentEnabled: autoAgent,
-        autoAgentMaxPerSync: autoAgentMax,
-        autoAgentIntervalMinutes: autoAgentInterval,
-        autoAgentPipelinesEnabled: autoPipelines,
-        ...models,
-      }),
-    );
+    mutation.mutate({
+      agentCommand: command,
+      codexCommand,
+      defaultAgent: defaultAgent === "codex" ? "codex" : null,
+      agentAutoPostEnabled: autoPost,
+      agentWorkspacePath: workspace,
+      inboxInsightEnabled: insightEnabled,
+      inboxInsightModel: insightModel,
+      inboxInsightMaxPerSync: insightMax,
+      autoAgentEnabled: autoAgent,
+      autoAgentMaxPerSync: autoAgentMax,
+      autoAgentIntervalMinutes: autoAgentInterval,
+      autoAgentPipelinesEnabled: autoPipelines,
+      ...models,
+    });
   }
 
   return (
@@ -162,7 +155,7 @@ export function AgentCommandSettings() {
           <select
             value={defaultAgent}
             onChange={(event) => setDefaultAgent(event.target.value as AgentKind)}
-            className="h-9 w-40 rounded-md border border-input bg-background px-2 text-sm outline-none focus:ring-2 focus:ring-ring"
+            className="h-9 w-40 rounded-md border border-input bg-field px-2 text-sm outline-none focus:ring-2 focus:ring-ring"
           >
             <option value="claude">Claude Code</option>
             <option value="codex">Codex</option>

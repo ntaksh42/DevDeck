@@ -6,12 +6,15 @@ import {
 } from 'react';
 import { type WorkItemSummary } from '@/lib/azdoCommands';
 import { openExternalUrl } from '@/lib/openExternal';
+import { splitWorkItemTags } from './workItemsGridHelpers';
+import { workItemPriorityDotClass, workItemTypeColor } from './WorkItemBadges';
+import { LinkedPullRequestBadge } from './LinkedPullRequestBadge';
 
 const PRIORITY_REFERENCE_NAME = 'Microsoft.VSTS.Common.Priority';
 // Columns taller than this switch to a windowed (virtual) render so a state with
 // hundreds of cards does not mount every node at once.
 const BOARD_VIRTUALIZE_THRESHOLD = 20;
-export const BOARD_CARD_HEIGHT = 76;
+export const BOARD_CARD_HEIGHT = 90;
 const BOARD_CARD_GAP = 8;
 const BOARD_ROW_STRIDE = BOARD_CARD_HEIGHT + BOARD_CARD_GAP;
 const BOARD_OVERSCAN = 6;
@@ -84,6 +87,8 @@ function BoardCard({
   onDragEnd: () => void;
 }) {
   const priority = cardPriority(item);
+  const tags = splitWorkItemTags(item.tags);
+  const typeColor = workItemTypeColor(item.workItemType ?? "");
   return (
     <div
       ref={cardRef}
@@ -104,6 +109,26 @@ function BoardCard({
       } ${selected ? 'border-primary bg-secondary' : 'border-border hover:bg-muted/60'}`}
       style={{ height: BOARD_CARD_HEIGHT, cursor: 'grab' }}
     >
+      <div className="flex items-center gap-1.5 text-3xs text-muted-foreground">
+        {item.workItemType ? (
+          <span className="inline-flex min-w-0 items-center gap-1 truncate font-medium">
+            <span className={`h-2 w-2 shrink-0 rounded-sm ${typeColor}`} aria-hidden="true" />
+            <span className="truncate">{item.workItemType}</span>
+          </span>
+        ) : null}
+        <span className="ml-auto inline-flex shrink-0 items-center gap-1">
+          <LinkedPullRequestBadge item={item} />
+          {priority ? (
+            <span
+              className="inline-flex shrink-0 items-center gap-1 rounded border border-border px-1 font-mono"
+              title={`Priority ${priority}`}
+            >
+              <span className={`h-1.5 w-1.5 rounded-full ${workItemPriorityDotClass(priority)}`} aria-hidden="true" />
+              P{priority}
+            </span>
+          ) : null}
+        </span>
+      </div>
       <span className="line-clamp-2 text-xs font-medium leading-tight text-foreground" title={item.title}>
         {item.title}
       </span>
@@ -119,17 +144,14 @@ function BoardCard({
         >
           #{item.id}
         </button>
+        {tags.length > 0 ? (
+          <span className="min-w-0 truncate text-3xs text-muted-foreground" title={tags.join(', ')}>
+            {tags[0]}{tags.length > 1 ? ` +${tags.length - 1}` : ''}
+          </span>
+        ) : null}
         <span className="min-w-0 flex-1 truncate text-right" title={item.assignedTo ?? 'Unassigned'}>
           {item.assignedTo ?? 'Unassigned'}
         </span>
-        {priority ? (
-          <span
-            className="shrink-0 rounded border border-border px-1 font-mono"
-            title={`Priority ${priority}`}
-          >
-            P{priority}
-          </span>
-        ) : null}
       </div>
     </div>
   );
@@ -197,8 +219,12 @@ export function BoardColumnView({
   const bottomPad = virtualize ? Math.max(0, column.items.length - lastRow) * BOARD_ROW_STRIDE : 0;
 
   return (
-    <div className="flex min-h-0 w-64 shrink-0 flex-col rounded-md border border-border bg-muted/30">
-      <div className="flex items-center justify-between gap-2 border-b border-border px-3 py-2">
+    // An empty state stays visible as a drop target but gives its room to the others.
+    <div
+      data-board-column={column.state}
+      className={`flex min-h-0 shrink-0 flex-col rounded-md border border-border bg-muted/30 ${column.items.length === 0 ? 'w-[116px]' : 'w-56'}`}
+    >
+      <div className="flex items-center justify-between gap-1 border-b border-border px-1.5 py-2">
         <span className="truncate text-xs font-semibold" title={column.state}>
           {column.state}
         </span>

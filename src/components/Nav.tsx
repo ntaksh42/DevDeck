@@ -1,6 +1,10 @@
 import { type ReactNode } from "react";
 import { ChevronDown, ChevronRight } from "lucide-react";
 
+export type NavBadgeTone = "neutral" | "info" | "alert";
+
+const ACTIVE_NAV = "bg-blue-100 font-medium text-blue-800 shadow-[inset_3px_0_0_hsl(var(--primary))] dark:bg-blue-950 dark:text-blue-200";
+
 export function NavButton({
   active,
   disabled = false,
@@ -8,6 +12,7 @@ export function NavButton({
   label,
   shortcut,
   badge,
+  badgeTone = "neutral",
   onClick,
 }: {
   active: boolean;
@@ -16,6 +21,7 @@ export function NavButton({
   label: string;
   shortcut?: string;
   badge?: number | null;
+  badgeTone?: NavBadgeTone;
   onClick: () => void;
 }) {
   return (
@@ -29,12 +35,12 @@ export function NavButton({
       data-nav-active={active ? "true" : undefined}
       data-nav-label={label}
       className={`group flex h-8 w-full min-w-0 items-center gap-2 rounded-md px-2.5 text-left text-sm font-medium outline-none focus-visible:ring-2 focus-visible:ring-ring ${
-        active ? "bg-card text-foreground shadow-sm ring-1 ring-border" : "text-muted-foreground hover:bg-secondary"
+        active ? ACTIVE_NAV : "text-muted-foreground hover:bg-secondary"
       } disabled:cursor-not-allowed disabled:opacity-50`}
     >
       <span className="shrink-0">{icon}</span>
       <span className="min-w-0 truncate">{label}</span>
-      <NavBadge count={badge} />
+      <NavBadge count={badge} tone={badgeTone} />
     </button>
   );
 }
@@ -84,16 +90,22 @@ export function NavSection({
   );
 }
 
-// A small count pill shown on the right of a nav item. Hidden for null/0 so an
+// A monochrome count shown on the right of a nav item. Hidden for null/0 so an
 // empty inbox doesn't show a noisy "0". Purely visual: the count is announced via
 // the owning button's aria-label (see navItemAriaLabel) because a button's
 // aria-label otherwise overrides any nested text/aria from this badge.
-function NavBadge({ count }: { count: number | null | undefined }) {
+const BADGE_TONE_CLASS: Record<NavBadgeTone, string> = {
+  neutral: "font-medium",
+  info: "font-semibold",
+  alert: "font-bold",
+};
+
+function NavBadge({ count, tone = "neutral" }: { count: number | null | undefined; tone?: NavBadgeTone }) {
   if (count == null || count <= 0) return null;
   return (
     <span
       aria-hidden="true"
-      className="ml-auto shrink-0 rounded-full bg-secondary px-1.5 text-2xs font-medium tabular-nums text-muted-foreground group-hover:bg-background/70"
+      className={`ml-auto shrink-0 px-1.5 text-2xs text-muted-foreground tabular-nums ${BADGE_TONE_CLASS[tone]}`}
     >
       {count > 99 ? "99+" : count}
     </span>
@@ -111,6 +123,7 @@ export function NavSubItem({
   disabled = false,
   label,
   badge,
+  badgeTone = "neutral",
   reorderable = false,
   onClick,
 }: {
@@ -118,6 +131,7 @@ export function NavSubItem({
   disabled?: boolean;
   label: string;
   badge?: number | null;
+  badgeTone?: NavBadgeTone;
   reorderable?: boolean;
   onClick: () => void;
 }) {
@@ -132,11 +146,11 @@ export function NavSubItem({
       data-nav-active={active ? "true" : undefined}
       data-nav-label={label}
       className={`group flex h-7 w-full min-w-0 items-center gap-2 rounded-md px-2 text-left text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring ${
-        active ? "bg-card font-medium text-foreground shadow-sm ring-1 ring-border" : "text-muted-foreground hover:bg-secondary"
+        active ? ACTIVE_NAV : "text-muted-foreground hover:bg-secondary"
       } disabled:cursor-not-allowed disabled:opacity-50`}
     >
       <span className="min-w-0 truncate">{label}</span>
-      <NavBadge count={badge} />
+      <NavBadge count={badge} tone={badgeTone} />
       {reorderable ? <span aria-hidden="true" className="ml-auto hidden shrink-0 text-2xs group-focus:inline">Alt+↑/↓</span> : null}
     </button>
   );
@@ -182,7 +196,7 @@ export function NavSubGroup({
           data-nav-subgroup={expandable ? "true" : undefined}
           data-subgroup-id={id}
           className={`group flex h-7 min-w-0 flex-1 items-center gap-2 rounded-md px-2 text-left text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring ${
-            active ? "bg-card font-medium text-foreground shadow-sm ring-1 ring-border" : "text-muted-foreground hover:bg-secondary"
+            active ? ACTIVE_NAV : "text-muted-foreground hover:bg-secondary"
           } disabled:cursor-not-allowed disabled:opacity-50`}
         >
           <span className="min-w-0 truncate">{label}</span>

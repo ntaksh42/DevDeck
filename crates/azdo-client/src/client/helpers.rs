@@ -46,8 +46,23 @@ pub(crate) fn is_legacy_visualstudio_org_url(url: &Url, base_url: &Url) -> bool 
 /// `/_apis/git/repositories/{repo}/pullrequests/{id}/attachments/{fileName}`.
 pub(crate) fn is_allowed_attachment_path(path: &str) -> bool {
     let path = path.to_ascii_lowercase();
-    if path.contains("/_apis/wit/attachments/") {
-        return true;
+    let trimmed = path.trim_start_matches('/');
+    // Work item attachment: `/_apis/wit/attachments/{id}`,
+    // `/{project}/_apis/wit/attachments/{id}`, or
+    // `/{org}/{project}/_apis/wit/attachments/{id}`.
+    if let Some((prefix, rest)) = trimmed.split_once("_apis/wit/attachments/") {
+        let prefix_ok = if prefix.is_empty() {
+            true
+        } else if let Some(stripped) = prefix.strip_suffix('/') {
+            let segs: Vec<&str> = stripped.split('/').collect();
+            !segs.is_empty()
+                && segs.len() <= 2
+                && segs.iter().all(|seg| !seg.is_empty() && *seg != "..")
+        } else {
+            false
+        };
+        let id = rest.split('/').next().unwrap_or("");
+        return prefix_ok && !id.is_empty();
     }
     let Some(rest) = path.split("/_apis/git/repositories/").nth(1) else {
         return false;
@@ -95,8 +110,33 @@ pub(crate) fn almsearch_base_url(base_url: &Url) -> Result<Url> {
 /// Reading the body itself can still fail at the transport layer (e.g. a
 /// dropped connection mid-stream), which remains `AdoError::Network`.
 pub(crate) async fn decode_json<T: DeserializeOwned>(resp: reqwest::Response) -> Result<T> {
-    let bytes = resp.bytes().await?;
+    let bytes = read_bounded_bytes(resp, 32 * 1024 * 1024).await?;
     Ok(serde_json::from_slice(&bytes)?)
+}
+
+/// Buffers a response body only up to `max_bytes` so oversized responses cannot
+/// exhaust memory.
+pub(crate) async fn read_bounded_bytes(
+    mut resp: reqwest::Response,
+    max_bytes: u64,
+) -> Result<Vec<u8>> {
+    if let Some(len) = resp.content_length() {
+        if len > max_bytes {
+            return Err(AdoError::Parse(serde::de::Error::custom(format!(
+                "response body ({len} bytes) exceeds limit ({max_bytes} bytes)"
+            ))));
+        }
+    }
+    let mut out = Vec::new();
+    while let Some(chunk) = resp.chunk().await? {
+        if out.len() as u64 + chunk.len() as u64 > max_bytes {
+            return Err(AdoError::Parse(serde::de::Error::custom(format!(
+                "response body exceeds limit ({max_bytes} bytes)"
+            ))));
+        }
+        out.extend_from_slice(&chunk);
+    }
+    Ok(out)
 }
 
 pub(crate) fn parse_retry_after(headers: &HeaderMap) -> Option<Duration> {
@@ -129,4 +169,18 @@ pub(crate) fn join_api_path(base_url: &Url, path: &str) -> Result<Url> {
     base_url
         .join(&escaped)
         .map_err(|e| AdoError::Auth(e.to_string()))
+}
+
+/// Percent-encodes one URL path segment according to RFC 3986 unreserved characters.
+pub fn encode_path_segment(value: &str) -> String {
+    let mut encoded = String::with_capacity(value.len());
+    for byte in value.as_bytes() {
+        match byte {
+            b'A'..=b'Z' | b'a'..=b'z' | b'0'..=b'9' | b'-' | b'.' | b'_' | b'~' => {
+                encoded.push(*byte as char);
+            }
+            byte => encoded.push_str(&format!("%{byte:02X}")),
+        }
+    }
+    encoded
 }

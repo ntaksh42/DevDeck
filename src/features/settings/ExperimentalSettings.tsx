@@ -1,12 +1,11 @@
 import { type FormEvent, useEffect, useState } from 'react';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useQuery } from '@tanstack/react-query';
 import { FlaskConical, Loader2 } from 'lucide-react';
 import {
   commandErrorMessage,
   getAppSettings,
-  updateAppSettings,
 } from '@/lib/azdoCommands';
-import { settingsInput } from './settingsHelpers';
+import { useSaveAppSettings } from './useSaveAppSettings';
 import { SettingsRow } from './SettingsRow';
 
 type ExperimentFields = {
@@ -62,7 +61,6 @@ const ALL_OFF: ExperimentFields = {
 };
 
 export function ExperimentalSettings() {
-  const queryClient = useQueryClient();
   const settingsQuery = useQuery({
     queryKey: ["appSettings"],
     queryFn: getAppSettings,
@@ -94,21 +92,14 @@ export function ExperimentalSettings() {
     settingsQuery.data?.experimentalAutoUpdateCheck,
   ]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const mutation = useMutation({
-    mutationFn: updateAppSettings,
-    onSuccess: (settings) => {
-      queryClient.setQueryData(["appSettings"], settings);
-    },
-  });
+  const mutation = useSaveAppSettings();
 
   function onSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    mutation.mutate(
-      settingsInput(settingsQuery.data, {
-        experimentalFeaturesEnabled: master,
-        ...experiments,
-      }),
-    );
+    mutation.mutate({
+      experimentalFeaturesEnabled: master,
+      ...experiments,
+    });
   }
 
   return (

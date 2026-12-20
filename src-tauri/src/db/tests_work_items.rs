@@ -305,6 +305,22 @@ fn update_my_work_item_keeps_row_when_still_mine() {
 }
 
 #[test]
+fn a_created_open_work_item_assigned_to_me_is_in_both_caches() {
+    let tf = NamedTempFile::new().unwrap();
+    let db = AppDatabase::new(tf.path().to_path_buf());
+    db.initialize().unwrap();
+    db.upsert_organization(make_org_draft("org1")).unwrap();
+
+    let mut created = make_cached_wi(1, "new work item", "2026-06-01T00:00:00Z");
+    created.assigned_to_unique_name = Some("ME@example.com".into());
+    db.cache_created_work_item(&created, Some("me@example.com"))
+        .unwrap();
+
+    assert_eq!(db.search_work_items_fts("org1", "new").unwrap().len(), 1);
+    assert_eq!(db.list_my_work_items("org1").unwrap()[0].id, created.id);
+}
+
+#[test]
 fn apply_work_item_updates_batches_upsert_and_my_items() {
     let tf = NamedTempFile::new().unwrap();
     let db = AppDatabase::new(tf.path().to_path_buf());

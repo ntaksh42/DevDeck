@@ -2,7 +2,7 @@ import type { ReactNode } from "react";
 import { act, renderHook, waitFor } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { postPullRequestComment } from "@/lib/azdoCommands";
+import { postPullRequestComment, type PrThread } from "@/lib/azdoCommands";
 import { demoListInboxItems } from "@/lib/demo/actionInbox";
 import { useInboxDetail } from "./useInboxDetail";
 
@@ -17,6 +17,32 @@ function wrapper({ children }: { children: ReactNode }) {
 }
 
 describe("useInboxDetail", () => {
+  it("refreshes the PR a reply was posted on after opening another Inbox item", async () => {
+    const [first, second] = demoListInboxItems().filter((item) => item.kind.startsWith("pr_"));
+    let finishReply!: (thread: PrThread) => void;
+    const post = vi.mocked(postPullRequestComment).mockReset().mockReturnValueOnce(
+      new Promise((resolve) => { finishReply = resolve; }),
+    );
+    const client = new QueryClient();
+    const { result, rerender } = renderHook(({ item }) => useInboxDetail(item), {
+      wrapper: ({ children }) => <QueryClientProvider client={client}>{children}</QueryClientProvider>,
+      initialProps: { item: first },
+    });
+    await waitFor(() => expect(result.current.thread).not.toBeNull());
+    const thread = result.current.thread!;
+    let reply!: Promise<void>;
+    act(() => { reply = result.current.reply("hello"); });
+    await waitFor(() => expect(post).toHaveBeenCalledTimes(1));
+
+    rerender({ item: second });
+    await act(async () => {
+      finishReply(thread);
+      await reply;
+    });
+    expect(client.getQueryState(["prReview", first.organizationId, first.repositoryId, first.subjectId])?.isInvalidated)
+      .toBe(true);
+  });
+
   it("does not carry a failed reply over to the next item", async () => {
     const [first, second] = demoListInboxItems().filter((item) => item.kind.startsWith("pr_"));
     vi.mocked(postPullRequestComment).mockRejectedValueOnce(new Error("reply failed"));

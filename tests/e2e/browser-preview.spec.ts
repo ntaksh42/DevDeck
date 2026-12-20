@@ -9,7 +9,8 @@ test.describe("browser preview", () => {
     await expect(main.getByRole("heading", { name: "My Reviews" })).toBeVisible();
     await sidebar.getByRole("button", { name: "Search" }).first().click();
     await expect(main.getByRole("heading", { name: "Pull Requests" })).toBeVisible();
-    await expect(main.getByText("Run a search to load pull requests.")).toBeVisible();
+    // The PR My Reviews opened on is offered before the first search.
+    await expect(main.getByRole("heading", { name: "Recently viewed" })).toBeVisible();
 
     await main.getByRole("button", { name: "Search" }).click();
     await expect(main.getByRole("grid", { name: "Pull request search results" }).getByText("Add pull request search dashboard")).toBeVisible();
@@ -72,9 +73,16 @@ test.describe("browser preview", () => {
     await sidebar.getByRole("button", { name: "Search" }).nth(1).click();
     await main.getByPlaceholder("Search work items…").fill("onboarding");
     await main.getByRole("button", { name: "Search" }).click();
-    await expect(main.getByRole("button", { name: "Edit title" })).toContainText(
-      "Validate onboarding with PAT credentials",
-    );
+    const editTitle = main.getByRole("button", { name: "Edit title" });
+    await expect(editTitle).toContainText("Validate onboarding with PAT credentials");
+    await editTitle.focus();
+    await page.keyboard.press("Enter");
+    const titleInput = main.getByRole("textbox", { name: "Edit title" });
+    await expect(titleInput).toBeFocused();
+    await titleInput.fill("Discard this draft");
+    await page.keyboard.press("Escape");
+    await expect(editTitle).toBeFocused();
+    await expect(editTitle).toContainText("Validate onboarding with PAT credentials");
     await expect(main.getByRole("separator", { name: "Resize Preview" })).toBeVisible();
     await expect(
       main.frameLocator('iframe[title="Description"]').getByText("Fetch detail fields from Azure DevOps"),

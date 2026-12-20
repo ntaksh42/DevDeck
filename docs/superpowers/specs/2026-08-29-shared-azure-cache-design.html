@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>DevDeck/waypoint 共有 Azure DevOps キャッシュ設計</title>
+<link rel="stylesheet" href="../../assets/docs.css">
+<script src="../../assets/docs-nav.js" defer></script>
+<script src="../../assets/docs.js" defer></script>
+</head>
+<body>
+<main>
+<h1 id="devdeckwaypoint-共有-azure-devops-キャッシュ設計">DevDeck/waypoint 共有 Azure DevOps キャッシュ設計</h1>
+<ul>
+  <li>日付: 2026-08-29 (v2: 中立な共有キャッシュ方式に変更)</li>
+  <li>対象リポジトリ: DevDeck (本リポジトリ) と waypoint (<code>C:\Users\&lt;user&gt;\source\repos\waypoint</code>、別リポジトリ)</li>
+  <li>スコープ: 両アプリが同じ Azure DevOps 組織を独立にポーリングし、API 呼び出しとローカルストレージが重複していた問題を解消する。</li>
+</ul>
+
+<h2 id="背景">背景</h2>
+<p>DevDeck は Tauri アプリで、5 分間隔のバックグラウンドループ (<code>sync/runner.rs</code>) が Active PR・ Review PR・Work Item・Commit を SQLite (<code>azdodeck.sqlite3</code>) へ同期する。waypoint は Windows タスクトレイ常駐のランチャーで、Quick Launch の <code>az</code> プレフィックスから同じ組織の PR / Pipeline / Work Item を検索するために、自前で 12 時間ごとのフル同期 + Quick Launch 起動時の差分同期を行い、別の SQLite (<code>azure_devops.db</code>) にキャッシュしていた。同じユーザー・同じ組織/プロジェクトに対して両アプリが独立にポーリングするため、API 呼び出しが二重になり、ローカルストレージも同じ情報を二重に持っていた。</p>
+
+<h2 id="v1-からの変更">v1 からの変更</h2>
+<p>最初の設計 (v1) は waypoint が DevDeck の SQLite (<code>azdodeck.sqlite3</code>) を読み取り専用で直接参照する一方向の依存だった。</p>
+<ul>
+  <li>実装コストは低いが、waypoint が DevDeck の<strong>内部スキーマ</strong> (テーブル名・列名) に直接依存する形になり、「互いのアプリの存在を意識せず、対等に同期する」という要件を満たさなかった。</li>
+  <li>DevDeck が起動していない間は waypoint 側のデータが更新されない一方向の依存でもあった。</li>
+  <li>v2 ではどちらの内部スキーマにも属さない中立な第三のキャッシュへ両アプリが読み書きする形に変更した。</li>
+</ul>
+
+<h2 id="決定した設計-v2">決定した設計 (v2)</h2>
+
+<h3 id="中立な共有キャッシュ">中立な共有キャッシュ</h3>
+<p><code>%APPDATA%\AzDoSharedCache\cache.db</code>。</p>
+<ul>
+  <li>DevDeck・waypoint のどちらのクレート/型も import しない。</li>
+  <li>スキーマは Azure DevOps の生の事実のみを持ち、<code>is_mine</code> のような per-viewer の判断は持たない (各アプリが自分の <code>authenticated_user_id</code> と <code>created_by_id</code> / レビュアー一覧を突き合わせて自分で計算する)。</li>
+</ul>
+<pre><code class="language-sql">pull_requests(organization, project, repository_id, repository_name, pull_request_id,
+              title, status, created_by, created_by_id, creation_date,
+              source_ref_name, target_ref_name, is_draft, web_url)
+pull_request_reviewers(organization, project, repository_id, pull_request_id,
+                        reviewer_id, vote, is_required)
+work_items(organization, project, id, title, work_item_type, state, assigned_to,
+           assigned_to_unique_name, changed_date, web_url, tags)
+sync_state(organization, project, kind, synced_at, synced_by, last_error)  -- ヘッダ。エントリ本体とは独立
+cache_meta(key, value)  -- schema_version</code></pre>
+
+<h3 id="鮮度判定は呼び出し側のポリシー">鮮度判定は呼び出し側のポリシー</h3>
+<p><code>sync_state</code> を見て「直近 (自分でも相手でも) 更新済みか」だけを判定する。しきい値は両アプリで揃える必要はなく、各アプリが自分の同期間隔に合わせて選ぶ (DevDeck は 2 分、waypoint は 10 分。理由は後述)。</p>
+
+<h3 id="pipeline">Pipeline</h3>
+<p>どちらのアプリも元々永続キャッシュしていなかった (DevDeck はオンデマンド API 呼び出しのみ) ため、共有キャッシュの対象外のまま。waypoint は <code>az pipeline </code> に入るたびに明示的な選択 (Enter) をトリガーに Live 検索する (<code>search_pipelines_live_async</code>、v1 のまま)。</p>
+
+<h3 id="pr-の-completedabandoned-履歴-過去-90-日ぶん">PR の Completed/Abandoned 履歴 (過去 90 日ぶん)</h3>
+<p>DevDeck は Active PR しか同期しない仕様上の制約があり対象外。waypoint 自身の SQLite キャッシュとして維持する (12 時間ごとのバックグラウンド同期は履歴分だけ、v1 のまま)。</p>
+
+<h3 id="devdeck-側の変更">DevDeck 側の変更</h3>
+<ul>
+  <li>新規 <code>src-tauri/src/shared_cache/</code> (<code>mod.rs</code> / <code>pull_requests.rs</code> / <code>work_items.rs</code>): 上記スキーマの読み書きヘルパー。DevDeck は Active PR について読み書き両方、Work Item は書き込みのみ実装する (理由は下記「非対称にした理由」)。</li>
+  <li><code>prs/sync_fetch.rs::fetch_active_prs_for_project</code>: 呼び出しの先頭で共有キャッシュの鮮度を確認し、直近 2 分以内に更新済みなら Azure DevOps API を叩かずそこから読んだ内容を <code>CachedPr</code> へ変換して返す。古ければ従来通り取得し、成功後に結果 (と <code>reviewers</code> 配列から抽出したレビュアー一覧) を共有キャッシュへも書く。</li>
+  <li><code>work_items/sync.rs::fetch_project_work_items</code>: 「全件」取得結果を毎回共有キャッシュへ書き込む (読み取りゲートなし)。フル同期なら <code>write_work_items</code> (全置換)、差分同期なら <code>upsert_work_items</code> (差分件だけ upsert、既存行を消さない) を使い分ける (<code>was_full_sync</code> を <code>do_sync_work_items</code> から渡す)。</li>
+  <li><code>pull_requests.created_by_id</code> (SCHEMA_VERSION 20 で追加した列) はそのまま DevDeck 内部で使う。共有キャッシュへ書く際のソースになるだけで、直接公開されるわけではない。</li>
+</ul>
+
+<h3 id="waypoint-側の変更">waypoint 側の変更</h3>
+<ul>
+  <li><code>azure_devops/devdeck_cache.rs</code> を削除し、<code>azure_devops/shared_cache/</code> (<code>mod.rs</code> / <code>pull_requests.rs</code> / <code>work_items.rs</code>) に置き換え。DevDeck 側と同じスキーマに対する読み書きヘルパー (waypoint は PR も Work Item も読み書き両方実装)。</li>
+  <li><code>cache.rs</code> に <code>identity</code> テーブルを追加。
+    <ul>
+      <li><code>cached_candidates</code> はネットワークに触れない同期経路 (Quick Launch のキー入力経路) なので、is_mine 判定に要る「自分の <code>authenticated_user_id</code>」をその場で解決できない。</li>
+      <li><code>api.rs::refresh_project</code> が (PR/Work Item 取得の成否・スキップに関わらず毎回) <code>current_user_id</code> を解決してこのテーブルへ書いておき、<code>cached_candidates</code> はここを同期的に読む。</li>
+    </ul>
+  </li>
+  <li><code>api.rs::refresh_project</code>: PR の Completed/Abandoned 履歴は従来通り取得・ <code>replace_project_cache</code> へ保存。Active PR と Work Item は共有キャッシュの鮮度を見てスキップ判定し、取得した場合は共有キャッシュにだけ書く (waypoint 自身の DB には複製しない)。</li>
+  <li><code>mod.rs::cached_candidates</code> / <code>cached_work_item_candidates</code>: 共有キャッシュを直接読み、 is_mine は <code>created_by_id</code> / レビュアー一覧と <code>cache::read_identity</code> を突き合わせて計算する。</li>
+</ul>
+
+<h3 id="非対称にした理由-devdeck-の-work-item-は書き込みのみ">非対称にした理由 (DevDeck の Work Item は書き込みのみ)</h3>
+<p>DevDeck の Work Item 同期はフル/差分の 2 モードと「全件」「自分の担当分」の 2 系統が絡み合う既存ロジックで、読み取りスキップを安全に組み込むには "フル相当として扱うか差分として upsert するか" の判断をプロジェクト単位で持ち回る必要があり、リスクに見合わないと判断した。 DevDeck 自身の同期間隔 (5分) が waypoint (10分しきい値で判定) より確実に新しいため、書き込みのみでも実用上の効果はほぼ変わらない。PR 側は同期ロジックがシンプルなので双方向にした。</p>
+
+<h2 id="既知の制約-非対応">既知の制約 (非対応)</h2>
+<p>DevDeck は「複数組織のうち 1 つだけがアクティブ同期対象」という制約がある (<code>active_organization_id</code>)。実行環境では組織が 1 つ (<code>aksh0402</code>) しかないため問題にならないが、将来 DevDeck で 2 つ目の組織を追加した場合、waypoint がそちらのプロジェクトも監視していると同期されず空になる。今回のスコープ外として明記する。</p>
+
+<h2 id="検証">検証</h2>
+<ul>
+  <li>DevDeck: <code>cargo test --workspace</code> (231 + 154 + 6 件、全パス)、 <code>cargo clippy --workspace --all-targets -- -D warnings</code>、<code>cargo fmt</code> (変更ファイルのみ)。</li>
+  <li>waypoint: <code>cargo test</code> (lib 138 件 + 各統合テストバイナリ、全パス)、 <code>cargo clippy --all-targets -- -D warnings</code>、<code>cargo fmt</code> (変更ファイルのみ)。</li>
+</ul>
+</main>
+</body>
+</html>

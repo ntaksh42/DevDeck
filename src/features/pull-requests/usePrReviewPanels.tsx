@@ -2,7 +2,6 @@ import { useEffect, useState, type ReactNode } from "react";
 import { usePublishAgentListScope, type AgentListScope } from "@/components/agent/agentListScope";
 import { usePublishAgentSubject } from "@/components/agent/agentSubject";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Loader2 } from "lucide-react";
 import {
   commandErrorMessage,
   getPullRequestReview,
@@ -12,10 +11,12 @@ import {
   removePullRequestLabel,
   removePullRequestReviewer,
   setPullRequestReviewerRequired,
+  type PrLocatorInput,
   type ReviewPullRequestSummary,
 } from "@/lib/azdoCommands";
 import { focusPrimaryGrid, isEditableTarget } from "@/lib/utils";
 import { usePreviewZoom } from "@/lib/usePreviewZoom";
+import { useLatestRef } from "@/lib/useLatestRef";
 import { PreviewEmptyState, SELECT_EMPTY_HINT } from "@/components/StateDisplay";
 import type { DockablePanelSpec } from "@/components/DockableWorkspace";
 import { PrReviewHeader } from "./PrReviewHeader";
@@ -23,6 +24,8 @@ import { PrReviewToolbar } from "./PrReviewToolbar";
 import { ReviewTab } from "./PrReviewTabContents";
 import { ResultTab } from "./PrSecondaryTabs";
 import { LINKED_WORK_ITEMS_PANEL_ID, LinkedWorkItemsPanel } from "./LinkedWorkItemsPanel";
+import { useHasResult } from "@/components/agent-notes/AgentResultMark";
+import { useAgentNoteSummary } from "@/components/agent-notes/useAgentNoteSummaries";
 import { ConfirmDialog, useConfirm } from "@/components/ConfirmDialog";
 
 export { columnFilterNotes, prAgentList } from "./prAgentList";
@@ -102,53 +105,50 @@ export function usePrReviewPanels({
   const selectedKey = selectedPr
     ? `${selectedPr.organizationId}:${selectedPr.repositoryId}:${selectedPr.pullRequestId}`
     : null;
+  const currentSelection = useLatestRef(selectedPr);
   useEffect(() => setReviewerError(null), [selectedKey]);
-  function invalidateReviewerData() {
-    if (!selectedPr) return;
+  function isSelected(target: PrLocatorInput): boolean {
+    const selected = currentSelection.current;
+    return !!selected
+      && selected.organizationId === target.organizationId
+      && selected.repositoryId === target.repositoryId
+      && selected.pullRequestId === target.pullRequestId;
+  }
+  function onReviewerChange(_data: unknown, target: PrLocatorInput) {
+    if (isSelected(target)) setReviewerError(null);
     void queryClient.invalidateQueries({
-      queryKey: ["prReview", selectedPr.organizationId, selectedPr.repositoryId, selectedPr.pullRequestId],
+      queryKey: ["prReview", target.organizationId, target.repositoryId, target.pullRequestId],
     });
-    void queryClient.invalidateQueries({ queryKey: ["myReviews", selectedPr.organizationId] });
+    void queryClient.invalidateQueries({ queryKey: ["myReviews", target.organizationId] });
+    void queryClient.invalidateQueries({ queryKey: ["myCreatedPullRequests", target.organizationId] });
+  }
+  function onReviewerError(error: unknown, target: PrLocatorInput) {
+    if (isSelected(target)) setReviewerError(commandErrorMessage(error));
   }
   const reviewerRequiredMutation = useMutation({
     mutationFn: setPullRequestReviewerRequired,
-    onSuccess: () => {
-      setReviewerError(null);
-      invalidateReviewerData();
-    },
-    onError: (error) => setReviewerError(commandErrorMessage(error)),
+    onSuccess: onReviewerChange,
+    onError: onReviewerError,
   });
   const removeReviewerMutation = useMutation({
     mutationFn: removePullRequestReviewer,
-    onSuccess: () => {
-      setReviewerError(null);
-      invalidateReviewerData();
-    },
-    onError: (error) => setReviewerError(commandErrorMessage(error)),
+    onSuccess: onReviewerChange,
+    onError: onReviewerError,
   });
   const addReviewerMutation = useMutation({
     mutationFn: addPullRequestReviewer,
-    onSuccess: () => {
-      setReviewerError(null);
-      invalidateReviewerData();
-    },
-    onError: (error) => setReviewerError(commandErrorMessage(error)),
+    onSuccess: onReviewerChange,
+    onError: onReviewerError,
   });
   const addLabelMutation = useMutation({
     mutationFn: addPullRequestLabel,
-    onSuccess: () => {
-      setReviewerError(null);
-      invalidateReviewerData();
-    },
-    onError: (error) => setReviewerError(commandErrorMessage(error)),
+    onSuccess: onReviewerChange,
+    onError: onReviewerError,
   });
   const removeLabelMutation = useMutation({
     mutationFn: removePullRequestLabel,
-    onSuccess: () => {
-      setReviewerError(null);
-      invalidateReviewerData();
-    },
-    onError: (error) => setReviewerError(commandErrorMessage(error)),
+    onSuccess: onReviewerChange,
+    onError: onReviewerError,
   });
   const reviewerActionsBusy =
     reviewerRequiredMutation.isPending ||
@@ -244,11 +244,6 @@ export function usePrReviewPanels({
             {reviewerError}
           </div>
         ) : null}
-        {reviewQuery.isFetching ? (
-          <div className="flex h-6 shrink-0 items-center justify-end gap-2 border-b border-border px-2">
-            <Loader2 className="h-3.5 w-3.5 animate-spin text-muted-foreground" aria-hidden="true" />
-          </div>
-        ) : null}
         <div className="flex min-h-0 flex-1 flex-col overflow-auto" style={{ zoom }}>
           {body}
         </div>
@@ -256,6 +251,15 @@ export function usePrReviewPanels({
       </aside>
     );
   }
+
+  const hasResult = useHasResult("pull-request", selectedPr?.pullRequestId);
+  const noteSummary = useAgentNoteSummary("pull-request", selectedPr?.pullRequestId ?? -1);
+  const resultTabTitle =
+    noteSummary && noteSummary.needsYou > 0
+      ? `Result (${noteSummary.needsYou}!)`
+      : hasResult
+        ? "Result •"
+        : "Result";
 
   // Shared by every review tab: shown in the tab strip for whichever is active.
   const toolbar = (
@@ -265,6 +269,16 @@ export function usePrReviewPanels({
       maximized={maximized}
       onToggleMaximize={onToggleMaximize}
       onOpenLinkedWorkItems={onOpenLinkedWorkItems}
+      refreshing={reviewQuery.isFetching}
+      onRefresh={() => {
+        if (!selectedPr) return;
+        void queryClient.invalidateQueries({
+          queryKey: ["prReview", selectedPr.organizationId, selectedPr.repositoryId, selectedPr.pullRequestId],
+        });
+        void queryClient.invalidateQueries({
+          queryKey: ["pullRequestChanges", selectedPr.organizationId, selectedPr.repositoryId, selectedPr.pullRequestId],
+        });
+      }}
       zoom={zoom}
       canZoomIn={canZoomIn}
       canZoomOut={canZoomOut}
@@ -297,7 +311,7 @@ export function usePrReviewPanels({
   const secondary: DockablePanelSpec[] = [
     {
       id: "result",
-      title: "Result",
+      title: resultTabTitle,
       headerActions: toolbar,
       content: withChrome(!selectedPr ? noPrSelected : (
         <ResultTab selectedPr={selectedPr} commentModeRequest={resultCommentRequest} />

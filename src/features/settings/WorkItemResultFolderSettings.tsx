@@ -1,16 +1,14 @@
 import { type FormEvent, useEffect, useState } from 'react';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useQuery } from '@tanstack/react-query';
 import { FileText, Loader2 } from 'lucide-react';
 import {
   commandErrorMessage,
   getAppSettings,
-  updateAppSettings,
 } from '@/lib/azdoCommands';
-import { settingsInput } from './settingsHelpers';
+import { useSaveAppSettings } from './useSaveAppSettings';
 import { SettingsRow } from './SettingsRow';
 
 export function WorkItemResultFolderSettings() {
-  const queryClient = useQueryClient();
   const settingsQuery = useQuery({
     queryKey: ["appSettings"],
     queryFn: getAppSettings,
@@ -22,17 +20,11 @@ export function WorkItemResultFolderSettings() {
     setFolderPath(settingsQuery.data?.workItemResultFolderPath ?? "");
   }, [settingsQuery.data?.workItemResultFolderPath]);
 
-  const mutation = useMutation({
-    mutationFn: updateAppSettings,
-    onSuccess: (settings) => {
-      queryClient.setQueryData(["appSettings"], settings);
-      void queryClient.invalidateQueries({ queryKey: ["workItemResultPreview"] });
-    },
-  });
+  const mutation = useSaveAppSettings(["workItemResultPreview"]);
 
   function onSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    mutation.mutate(settingsInput(settingsQuery.data, { workItemResultFolderPath: folderPath }));
+    mutation.mutate({ workItemResultFolderPath: folderPath });
   }
 
   return (
@@ -47,7 +39,7 @@ export function WorkItemResultFolderSettings() {
             value={folderPath}
             onChange={(event) => setFolderPath(event.target.value)}
             placeholder="C:\\reports\\azdo-work-items"
-            className="h-9 rounded-md border border-input bg-background px-3 text-sm outline-none focus:ring-2 focus:ring-ring"
+            className="h-9 rounded-md border border-input bg-field px-3 text-sm outline-none focus:ring-2 focus:ring-ring"
           />
         </label>
 

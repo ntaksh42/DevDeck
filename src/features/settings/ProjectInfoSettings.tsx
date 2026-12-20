@@ -48,7 +48,7 @@ export function ProjectInfoSettings() {
               <select
                 value={projectId}
                 onChange={(event) => setSelectedId(event.target.value)}
-                className="rounded-md border border-input bg-background px-2 py-1 text-sm"
+                className="rounded-md border border-input bg-field px-2 py-1 text-sm"
               >
                 {projectList.map((project) => (
                   <option key={project.id} value={project.id}>

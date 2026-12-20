@@ -100,6 +100,8 @@ mod tests {
         let text = fs::read_to_string(&path).unwrap();
         assert!(text.starts_with("---\nname: devdeck-pr-review"));
         assert!(text.contains("ポイントの図"));
+        assert!(text.contains("重要な指摘の図"));
+        assert!(!text.contains("Wait for author"));
         assert!(text.contains("data-ado-comment"));
         fs::write(&path, "my own").unwrap();
         place(&path, None).unwrap();

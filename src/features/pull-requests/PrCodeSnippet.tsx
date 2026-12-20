@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import {
   commandErrorMessage,
@@ -8,6 +9,8 @@ import {
 
 /** Lines shown above and below the commented line. */
 export const SNIPPET_CONTEXT_LINES = 5;
+/** The same in a compact snippet, until it is expanded. */
+const COMPACT_CONTEXT_LINES = 2;
 
 /** The lines around `line` (1-based), clamped to the file. */
 export function snippetLines(
@@ -45,6 +48,10 @@ export type PrCodeSnippetProps = {
   line: number | null;
   /** The new (target) side; false for a removed line on the old side. */
   onNewSide: boolean;
+  /** Off when the owner already shows the path and line (thread cards). */
+  showHeader?: boolean;
+  /** Starts with fewer lines and a button for the rest. */
+  compact?: boolean;
 };
 
 /**
@@ -60,7 +67,10 @@ export function PrCodeSnippet({
   filePath,
   line,
   onNewSide,
+  showHeader = true,
+  compact = false,
 }: PrCodeSnippetProps) {
+  const [expanded, setExpanded] = useState(false);
   const locator: PrLocatorInput = {
     organizationId: organizationId ?? undefined,
     projectId,
@@ -123,31 +133,56 @@ export function PrCodeSnippet({
     const diff = diffQuery.data;
     const content = onNewSide ? diff.targetContent : diff.baseContent;
     const reason = onNewSide ? diff.targetUnavailableReason : diff.baseUnavailableReason;
+    const allLines = snippetLines(content ?? "", line);
+    const compactLines = snippetLines(content ?? "", line, COMPACT_CONTEXT_LINES);
+    // A line past the end of the file (pushed over since) leaves no compact lines.
+    const moreLines = compactLines.length > 0 ? allLines.length - compactLines.length : 0;
+    const shownLines = compact && !expanded && moreLines > 0 ? compactLines : allLines;
     body = content == null ? (
       <p className="px-2 py-1 text-2xs text-muted-foreground">{unavailableMessage(reason)}</p>
     ) : (
+      <>
       <div className="overflow-x-auto py-0.5">
         <table className="w-full border-collapse font-mono text-2xs leading-4" aria-label={`Code around line ${line}`}>
           <tbody>
-            {snippetLines(content, line).map((row) => (
+            {shownLines.map((row) => (
               <tr
                 key={row.number}
                 data-commented-line={row.number === line ? "true" : undefined}
                 className={row.number === line ? "bg-warning/10" : undefined}
               >
-                <td className="w-10 select-none pr-2 text-right align-top text-muted-foreground tabular-nums">{row.number}</td>
-                <td className="whitespace-pre pr-2">{row.text}</td>
+                <td className="relative w-10 min-w-10 select-none pr-2 text-right align-top text-muted-foreground tabular-nums">
+                  {row.number >= line && (
+                    <span
+                      aria-hidden="true"
+                      className={`pointer-events-none absolute -bottom-px left-1 w-1.5 border-l-2 border-primary/70 ${row.number === line ? "top-2 border-t-2" : "top-0"}`}
+                    />
+                  )}
+                  {row.number}
+                </td>
+                <td className="whitespace-pre pr-2 group-[]/columns:whitespace-pre-wrap group-[]/columns:[overflow-wrap:anywhere]">{row.text}</td>
               </tr>
             ))}
           </tbody>
         </table>
       </div>
+      {compact && moreLines > 0 ? (
+        <button
+          type="button"
+          aria-expanded={expanded}
+          onClick={() => setExpanded((value) => !value)}
+          className="block w-full border-t border-border px-2 text-left text-2xs leading-4 text-link hover:bg-secondary focus:outline-none focus:ring-2 focus:ring-inset focus:ring-ring"
+        >
+          {expanded ? "Show fewer lines" : `Show ${moreLines} more ${moreLines === 1 ? "line" : "lines"}`}
+        </button>
+      ) : null}
+      </>
     );
   }
 
   return (
     <div data-pr-code="true" className="rounded border border-border bg-muted/40">
-      {header}
+      {showHeader ? header : null}
       {body}
     </div>
   );

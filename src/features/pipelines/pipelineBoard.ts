@@ -138,3 +138,10 @@ export function reasonLabel(reason: string | null | undefined): string {
   if (!reason) return "—";
   return REASON_LABELS[reason.toLowerCase()] ?? reason;
 }
+
+// Matched by attribute value rather than a selector: keys contain spaces and
+// user-defined ids, and CSS.escape is missing in some test environments.
+export function findBoardHeader(root: HTMLElement | null, key: string): HTMLElement | null {
+  const headers = root?.querySelectorAll<HTMLElement>("[data-board-header]") ?? [];
+  return Array.from(headers).find((header) => header.dataset.boardHeader === key) ?? null;
+}

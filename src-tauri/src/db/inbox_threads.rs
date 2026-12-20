@@ -149,16 +149,23 @@ fn upsert_conversation_item(
 }
 
 impl AppDatabase {
-    /// Finishes PR comment items whose PR is no longer active: it is in neither
-    /// the active PR cache nor the review PR cache. Both caches keep the rows
-    /// of a project whose last fetch failed or was capped, so an item is only
-    /// finished when a complete fetch no longer lists its PR.
-    pub fn finish_inbox_items_of_closed_prs(&self, organization_id: &str) -> Result<usize> {
+    /// A missing PR is evidence of closure only for a complete project fetch.
+    pub fn finish_inbox_items_of_closed_prs(
+        &self,
+        organization_id: &str,
+        complete_project_ids: &[String],
+    ) -> Result<usize> {
+        if complete_project_ids.is_empty() {
+            return Ok(0);
+        }
         let conn = self.open()?;
-        Ok(conn.execute(
-            &format!(
+        let tx = conn.unchecked_transaction()?;
+        let now = format_time(Utc::now());
+        let mut finished = 0;
+        {
+            let mut statement = tx.prepare_cached(&format!(
                 "UPDATE action_inbox_items SET state = 'done', snoozed_until = NULL, done_at = ?2 \
-             WHERE org_id = ?1 AND state != 'done' AND kind IN {PR_COMMENT_KINDS_SQL} \
+             WHERE org_id = ?1 AND project_id = ?3 AND state != 'done' AND kind IN {PR_COMMENT_KINDS_SQL} \
                AND NOT EXISTS (SELECT 1 FROM pull_requests p WHERE p.org_id = ?1 \
                    AND p.repository_id = action_inbox_items.repository_id \
                    AND p.pull_request_id = action_inbox_items.subject_id \
@@ -166,10 +173,35 @@ impl AppDatabase {
                AND NOT EXISTS (SELECT 1 FROM review_pull_requests r WHERE r.org_id = ?1 \
                    AND r.repository_id = action_inbox_items.repository_id \
                    AND r.pull_request_id = action_inbox_items.subject_id)"
-            ),
-            params![organization_id, format_time(Utc::now())],
-        )?)
+            ))?;
+            for project_id in complete_project_ids {
+                finished += statement.execute(params![organization_id, now, project_id])?;
+            }
+        }
+        tx.commit()?;
+        Ok(finished)
     }
+}
+
+pub(super) fn finish_inbox_items_for_pr(
+    conn: &Connection,
+    org_id: &str,
+    repository_id: &str,
+    pull_request_id: i64,
+) -> Result<usize> {
+    Ok(conn.execute(
+        &format!(
+            "UPDATE action_inbox_items SET state = 'done', snoozed_until = NULL, done_at = ?4 \
+             WHERE org_id = ?1 AND repository_id = ?2 AND subject_id = ?3 \
+               AND state != 'done' AND kind IN {PR_COMMENT_KINDS_SQL}"
+        ),
+        params![
+            org_id,
+            repository_id,
+            pull_request_id,
+            format_time(Utc::now())
+        ],
+    )?)
 }
 
 /// Adds `hit_count` and folds the per-comment rows of each conversation into

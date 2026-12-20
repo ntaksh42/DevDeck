@@ -138,6 +138,8 @@ pub async fn get_preview(
         story_points: None,
         remaining_work: None,
         description_html: issue.body,
+        repro_steps_html: None,
+        system_info_html: None,
         acceptance_criteria_html: None,
         custom_fields: Vec::new(),
         web_url: Some(issue.html_url),
@@ -314,5 +316,6 @@ fn item_to_summary(
         depth: None,
         has_active_pull_request: false,
         has_draft_pull_request: false,
+        pull_request_ids: Vec::new(),
     }
 }

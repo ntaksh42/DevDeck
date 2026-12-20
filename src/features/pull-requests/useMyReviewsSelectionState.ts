@@ -1,3 +1,4 @@
+import { isAuthoredRow } from './toReviewSummary';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useQueries } from '@tanstack/react-query';
 import { listPullRequestChanges, prLocator, type ReviewPullRequestSummary } from '@/lib/azdoCommands';
@@ -9,7 +10,7 @@ import { detectFileOverlaps } from '@/lib/prOverlap';
 import { markSeen } from '@/lib/lastSeen';
 import { parkGridFocus } from '@/lib/parkGridFocus';
 import { acknowledgeReturn } from './reviewReturnTracking';
-import { reviewFingerprint } from './reviewFingerprint';
+import { reviewSeenState } from './reviewFingerprint';
 import { reviewTriageKey } from './myReviewsHelpers';
 import type { MyReviewsSelectRequest } from './myReviewsTypes';
 
@@ -168,26 +169,36 @@ export function useMyReviewsSelectionState({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [sortedPrs]);
 
-  // Record recent PR; acknowledge "returned" highlight on open.
+  const returnedKeysRef = useRef(returnedKeys);
+  returnedKeysRef.current = returnedKeys;
+
+  // Record recent PR immediately, but dwell briefly before clearing Returned /
+  // Updated badges so rapid arrow navigation does not wipe unseen rows.
   useEffect(() => {
     if (!selectedPr) return;
     recordRecentPullRequest(selectedPr);
-    const key = reviewTriageKey(selectedPr);
-    markSeen(key, reviewFingerprint(selectedPr));
-    setUpdatedKeys((prev) => {
-      if (!prev.has(key)) return prev;
-      const next = new Set(prev);
-      next.delete(key);
-      return next;
-    });
-    if (returnedKeys.has(key)) {
-      acknowledgeReturn(key);
-      setReturnedKeys((prev) => {
+    if (isAuthoredRow(selectedPr)) return;
+    const seen = reviewSeenState(selectedPr);
+    const { key } = seen;
+    const timer = window.setTimeout(() => {
+      markSeen(seen);
+      setUpdatedKeys((prev) => {
+        if (!prev.has(key)) return prev;
         const next = new Set(prev);
         next.delete(key);
         return next;
       });
-    }
+      if (returnedKeysRef.current.has(key)) {
+        acknowledgeReturn(key);
+        setReturnedKeys((prev) => {
+          if (!prev.has(key)) return prev;
+          const next = new Set(prev);
+          next.delete(key);
+          return next;
+        });
+      }
+    }, 1500);
+    return () => window.clearTimeout(timer);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [selectedPr]);
 

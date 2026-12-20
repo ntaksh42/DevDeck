@@ -1,6 +1,7 @@
 import { Suspense, type Dispatch, type SetStateAction } from "react";
 import type { UseQueryResult } from "@tanstack/react-query";
 import { commandErrorMessage, type Organization } from "@/lib/azdoCommands";
+import { AppErrorBoundary } from "@/components/AppErrorBoundary";
 import { LoadingState, ErrorState } from "@/components/StateDisplay";
 import { handlePaneFocusKey } from "@/lib/paneFocus";
 import { MyReviewsGrid } from "@/features/pull-requests/MyReviewsGrid";
@@ -73,6 +74,7 @@ export function AppContent({
           : "overflow-hidden"
       }`}
     >
+      <AppErrorBoundary key={activeView} compact>
       <Suspense fallback={<LoadingState />}>
         {organizationsQuery.isLoading ? (
           <LoadingState />
@@ -127,6 +129,7 @@ export function AppContent({
           <OrganizationSettings organizations={organizations} />
         )}
       </Suspense>
+      </AppErrorBoundary>
     </section>
   );
 }

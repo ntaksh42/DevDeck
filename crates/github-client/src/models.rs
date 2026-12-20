@@ -258,6 +258,9 @@ pub struct PrFileItem {
     pub previous_filename: Option<String>,
     #[serde(default)]
     pub patch: Option<String>,
+    /// Blob id of the file's content.
+    #[serde(default)]
+    pub sha: Option<String>,
 }
 
 /// A commit from `GET /repos/{o}/{r}/pulls/{n}/commits`.

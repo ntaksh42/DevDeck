@@ -182,21 +182,28 @@ fn insert_active_pr(db: &AppDatabase, table: &str, pr: i64) {
 }
 
 #[test]
-fn items_of_prs_missing_from_both_caches_are_finished() {
+fn items_of_prs_missing_from_both_caches_are_finished_only_in_complete_projects() {
     let (_tf, db) = setup();
     insert_active_pr(&db, "pull_requests", 1);
     insert_active_pr(&db, "review_pull_requests", 2);
     let mut wi = comment("wi_mention", 3, 0, 300);
     wi.repository_id = String::new();
+    let mut outside_window = comment("pr_reply", 4, 7, 401);
+    outside_window.project_id = "capped-project".into();
     db.insert_inbox_items(&[
         comment("pr_reply", 1, 7, 101),
         comment("pr_mention", 2, 7, 201),
         comment("pr_reply", 3, 7, 301),
+        outside_window,
         wi,
     ])
     .unwrap();
 
-    assert_eq!(db.finish_inbox_items_of_closed_prs("org1").unwrap(), 1);
+    assert_eq!(
+        db.finish_inbox_items_of_closed_prs("org1", &["proj".into()])
+            .unwrap(),
+        1
+    );
     let mut left: Vec<(String, i64)> = open(&db)
         .into_iter()
         .map(|i| (i.kind, i.subject_id))
@@ -207,9 +214,26 @@ fn items_of_prs_missing_from_both_caches_are_finished() {
         vec![
             ("pr_mention".to_string(), 2),
             ("pr_reply".to_string(), 1),
+            ("pr_reply".to_string(), 4),
             ("wi_mention".to_string(), 3)
         ]
     );
+}
+
+#[test]
+fn explicitly_closed_pr_finishes_its_inbox_items() {
+    let (_tf, db) = setup();
+    db.insert_inbox_items(&[
+        comment("pr_reply", 1, 7, 101),
+        comment("pr_reply", 2, 7, 201),
+    ])
+    .unwrap();
+
+    db.forget_closed_pull_request("org1", "repo", 1).unwrap();
+
+    let left = open(&db);
+    assert_eq!(left.len(), 1);
+    assert_eq!(left[0].subject_id, 2);
 }
 
 #[test]
@@ -233,8 +257,7 @@ fn migrating_to_v27_folds_existing_rows_per_thread() {
     insert("pr_reply", 7, 103, "open");
     insert("pr_reply", 8, 201, "done");
     insert("pr_reply", 8, 202, "done");
-    conn.execute_batch("PRAGMA user_version = 26;").unwrap();
-    migrate(&conn).unwrap();
+    inbox_threads::migrate_v27(&conn).unwrap();
 
     let rows: Vec<(i64, i64, String, String, i64)> = conn
         .prepare(

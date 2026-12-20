@@ -125,6 +125,31 @@ impl AppDatabase {
         Ok(())
     }
 
+    pub(crate) fn cache_created_work_item(
+        &self,
+        item: &CachedWorkItem,
+        my_unique_name: Option<&str>,
+    ) -> Result<()> {
+        let conn = self.open()?;
+        let tx = conn.unchecked_transaction()?;
+        let items = std::slice::from_ref(item);
+        upsert_work_items(&tx, items)?;
+        let assigned_to_me = my_unique_name
+            .zip(item.assigned_to_unique_name.as_deref())
+            .is_some_and(|(me, assignee)| me.eq_ignore_ascii_case(assignee));
+        // Match the states excluded by the My Work Items sync query.
+        let open = item.state.as_deref().is_some_and(|state| {
+            !["Closed", "Done", "Completed", "Removed"]
+                .iter()
+                .any(|closed| state.eq_ignore_ascii_case(closed))
+        });
+        if assigned_to_me && open {
+            upsert_my_work_items(&tx, items)?;
+        }
+        tx.commit()?;
+        Ok(())
+    }
+
     pub fn replace_work_items(
         &self,
         org_id: &str,

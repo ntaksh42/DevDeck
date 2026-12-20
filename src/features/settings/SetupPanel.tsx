@@ -146,11 +146,22 @@ export function SetupPanel({
           role="radiogroup"
           aria-label="Platform"
           className="inline-flex w-fit rounded-md border border-input p-0.5"
+          onKeyDown={(event) => {
+            if (event.key === "ArrowLeft" || event.key === "ArrowRight" || event.key === "Home" || event.key === "End") {
+              event.preventDefault();
+              event.stopPropagation();
+              const next = event.key === "Home" ? "azdo" : event.key === "End" ? "github" : isGithub ? "azdo" : "github";
+              selectProvider(next);
+              const buttons = event.currentTarget.querySelectorAll<HTMLButtonElement>('[role="radio"]');
+              buttons[next === "azdo" ? 0 : 1]?.focus();
+            }
+          }}
         >
           <button
             type="button"
             role="radio"
             aria-checked={!isGithub}
+            tabIndex={!isGithub ? 0 : -1}
             onClick={() => selectProvider("azdo")}
             className={`inline-flex h-8 items-center gap-2 rounded px-3 text-sm font-medium ${
               !isGithub ? "bg-primary text-primary-foreground" : "text-foreground hover:bg-secondary"
@@ -163,6 +174,7 @@ export function SetupPanel({
             type="button"
             role="radio"
             aria-checked={isGithub}
+            tabIndex={isGithub ? 0 : -1}
             onClick={() => selectProvider("github")}
             className={`inline-flex h-8 items-center gap-2 rounded px-3 text-sm font-medium ${
               isGithub ? "bg-primary text-primary-foreground" : "text-foreground hover:bg-secondary"
@@ -181,7 +193,7 @@ export function SetupPanel({
               onChange={(event) => setOrganization(event.target.value)}
               placeholder="contoso"
               autoFocus={!compact}
-              className="h-9 rounded-md border border-input bg-background px-3 text-sm outline-none ring-offset-background focus:ring-2 focus:ring-ring"
+              className="h-9 rounded-md border border-input bg-field px-3 text-sm outline-none ring-offset-background focus:ring-2 focus:ring-ring"
             />
             <span className="text-xs text-muted-foreground">
               Organization name, or paste its URL (e.g. https://dev.azure.com/contoso).
@@ -191,7 +203,7 @@ export function SetupPanel({
 
         <label className="grid gap-2">
           <span className="text-sm font-medium">Personal access token</span>
-          <div className="flex h-9 overflow-hidden rounded-md border border-input bg-background focus-within:ring-2 focus-within:ring-ring">
+          <div className="flex h-9 overflow-hidden rounded-md border border-input bg-field focus-within:ring-2 focus-within:ring-ring">
             <input
               value={pat}
               onChange={(event) => setPat(event.target.value)}

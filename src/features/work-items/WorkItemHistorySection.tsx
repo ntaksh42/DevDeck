@@ -6,6 +6,7 @@ import { commandErrorMessage, listWorkItemUpdates } from "@/lib/azdoCommands";
 import { formatDate, formatRelativeDate } from "@/lib/utils";
 import { workItemQueryKeys } from "./queryKeys";
 import { workItemFieldLabel } from "./workItemPreviewHelpers";
+import { previewHeaderClass } from "./PreviewSection";
 import { SectionGrip, usePreviewSectionHeaderMoveProps } from "./PreviewSectionMover";
 
 export function WorkItemHistorySection({ preview }: { preview: WorkItemPreview }) {
@@ -29,13 +30,14 @@ export function WorkItemHistorySection({ preview }: { preview: WorkItemPreview }
   const updates = updatesQuery.data ?? [];
 
   return (
-    <section className="min-w-0">
+    <section className="min-w-0 pt-1">
+      <div className="sticky top-0 z-10 mb-0.5 bg-card/95 pt-0.5 backdrop-blur-sm">
       <button
         type="button"
         aria-expanded={open}
         onClick={() => setOpen((value) => !value)}
         {...move}
-        className="group flex w-full items-center gap-1 rounded border-l-4 border-l-muted-foreground bg-info/10 px-1.5 py-0.5 text-left hover:bg-info/20 focus:outline-none focus:ring-1 focus:ring-ring"
+        className={previewHeaderClass}
       >
         <ChevronRight
           className={`h-3 w-3 shrink-0 text-info transition-transform ${
@@ -51,6 +53,7 @@ export function WorkItemHistorySection({ preview }: { preview: WorkItemPreview }
         ) : null}
         <SectionGrip show={move !== null} />
       </button>
+      </div>
       {open ? (
         updatesQuery.isError ? (
           <p className="mt-1 text-2xs text-destructive">
@@ -63,15 +66,15 @@ export function WorkItemHistorySection({ preview }: { preview: WorkItemPreview }
             {updates.map((update) => (
               <article
                 key={update.id}
-                className="min-w-0 rounded border border-border bg-card px-1.5 py-1"
+                className="min-w-0 border-l-2 border-primary/30 pl-2 py-0.5"
               >
                 <div className="flex min-w-0 items-baseline gap-1.5 text-2xs">
-                  <span className="min-w-0 truncate font-semibold">
+                  <span className="min-w-0 truncate font-semibold text-link">
                     {update.revisedBy ?? "Unknown"}
                   </span>
                   {update.revisedDate ? (
                     <span
-                      className="shrink-0 text-muted-foreground"
+                      className="order-first shrink-0 text-muted-foreground tabular-nums"
                       title={formatDate(update.revisedDate)}
                     >
                       {formatRelativeDate(update.revisedDate)}
@@ -82,21 +85,21 @@ export function WorkItemHistorySection({ preview }: { preview: WorkItemPreview }
                   {update.changes.map((change) => (
                     <li
                       key={change.referenceName}
-                      className="flex min-w-0 flex-wrap items-baseline gap-1 text-2xs leading-4"
+                      className="grid min-w-0 grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto_minmax(0,1fr)] items-baseline gap-1 text-2xs leading-4"
                       title={change.referenceName}
                     >
-                      <span className="text-muted-foreground">
+                      <span className="text-muted-foreground [overflow-wrap:anywhere]">
                         {workItemFieldLabel(change.referenceName)}:
                       </span>
                       {change.oldValue ? (
                         <>
-                          <span className="truncate text-muted-foreground line-through">
+                          <span title={change.oldValue} className="truncate text-muted-foreground line-through">
                             {change.oldValue}
                           </span>
                           <span aria-hidden="true" className="text-muted-foreground">→</span>
                         </>
                       ) : null}
-                      <span className="truncate font-medium">{change.newValue ?? "(cleared)"}</span>
+                      <span title={change.newValue ?? undefined} className="col-start-4 truncate font-medium">{change.newValue ?? "(cleared)"}</span>
                     </li>
                   ))}
                 </ul>

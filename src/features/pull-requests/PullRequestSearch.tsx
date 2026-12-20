@@ -124,7 +124,9 @@ export function PullRequestSearch({ externalSearch, onExternalSearchHandled }: {
       onClearExternalFilters={clearFilters} results={results} searched={search.searched}
       truncated={search.result?.truncated ?? false} total={search.result?.total ?? 0}
       progress={searchState} sortBy={filters.sortBy} onSortChange={(sortBy: PrSearchSortBy) => saveFilters({ ...filters, sortBy })}
-      emptyContent={<PrSearchHistory organizationId={organizationId} history={searchHistory} onRun={runSearch} />} />
+      emptyContent={<PrSearchHistory organizationId={organizationId} history={searchHistory} onRun={runSearch}
+        // Looked up again by number, whatever state it is in by now.
+        onOpenPullRequest={(pr) => runSearch(`#${pr.pullRequestId}`, { ...initialPrSearchFilters(), statuses: ['active', 'completed', 'abandoned'] })} />} />
     {filterAnchor ? <PrSearchFiltersDialog key={organizationId} organizationId={organizationId} azure={azure} filters={filters} anchor={filterAnchor}
       onClose={() => setFilterAnchor(null)} onApply={(next) => { setFilterAnchor(null); runSearch(query, next); }} /> : null}
   </div>;

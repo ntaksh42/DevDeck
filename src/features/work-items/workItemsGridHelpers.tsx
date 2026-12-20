@@ -266,19 +266,26 @@ export function workItemCellValue(item: WorkItemSummary, column: WiSortKey): Rea
       if (tags.length === 0) {
         return <span className="text-xs text-muted-foreground">—</span>;
       }
+      const shown = tags.slice(0, 2);
+      const overflow = tags.length - shown.length;
       return (
         <div
           className="flex min-w-0 items-center gap-1 overflow-hidden"
           title={tags.join(", ")}
         >
-          {tags.map((tag) => (
+          {shown.map((tag) => (
             <span
               key={tag}
-              className="min-w-0 max-w-full truncate rounded border border-border bg-muted px-1.5 text-2xs leading-[18px] text-muted-foreground"
+              className="min-w-0 max-w-[110px] truncate rounded border border-border bg-muted px-1.5 text-2xs leading-[18px] text-muted-foreground"
             >
               {tag}
             </span>
           ))}
+          {overflow > 0 ? (
+            <span className="shrink-0 rounded border border-border bg-secondary px-1 text-3xs font-medium text-muted-foreground">
+              +{overflow}
+            </span>
+          ) : null}
         </div>
       );
     }

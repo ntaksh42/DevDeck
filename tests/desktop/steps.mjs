@@ -12,7 +12,7 @@ export async function withConnectedDesktop(t, run) {
     await browser.keys('Tab');
     await browser.keys('fake-e2e-token');
     await browser.keys('Enter');
-    await browser.$('button[data-nav-label="My Reviews"]').waitForDisplayed();
+    await browser.$('button[data-nav-label="My Reviews"]').waitForEnabled();
     await run(app);
   } catch (error) {
     app.fail();

@@ -51,6 +51,23 @@ export function PrLabelsRow({
     }
   }
 
+  if (labels.length === 0 && !adding) {
+    return (
+      <div className="flex items-center">
+        <button
+          ref={addButtonRef}
+          type="button"
+          disabled={busy}
+          onClick={() => setAdding(true)}
+          title="Add a label"
+          className={CHIP_BUTTON}
+        >
+          <Plus className="h-3 w-3" aria-hidden="true" /> Label
+        </button>
+      </div>
+    );
+  }
+
   return (
     <div className="grid min-w-0 grid-cols-[4rem_minmax(0,1fr)] items-baseline gap-1">
       <span className="text-xs text-muted-foreground">Labels</span>
@@ -58,7 +75,7 @@ export function PrLabelsRow({
         {labels.map((label) => (
           <span
             key={label.id}
-            className="inline-flex max-w-full items-center gap-0.5 rounded-full border border-border bg-muted px-1.5 py-0.5 text-2xs text-foreground [overflow-wrap:anywhere]"
+            className="inline-flex max-w-full items-center gap-0.5 rounded border border-transparent bg-violet-100 px-1.5 py-0.5 text-2xs text-violet-800 dark:bg-violet-950 dark:text-violet-200 [overflow-wrap:anywhere]"
           >
             {label.name}
             <button
@@ -86,7 +103,7 @@ export function PrLabelsRow({
             }}
             aria-label="New label name"
             placeholder="Label, Enter to add"
-            className="w-36 rounded border border-input bg-background px-1.5 py-0.5 text-2xs focus:outline-none focus:ring-2 focus:ring-ring"
+            className="w-36 rounded border border-input bg-field px-1.5 py-0.5 text-2xs focus:outline-none focus:ring-2 focus:ring-ring"
           />
         ) : (
           <button

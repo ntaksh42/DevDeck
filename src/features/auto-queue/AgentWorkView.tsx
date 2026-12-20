@@ -182,12 +182,20 @@ export function AgentWorkView() {
                 setFocusKey(key);
                 focusList();
               }}
-              className={`grid cursor-default grid-cols-[64px_24px_1fr_auto_64px] items-center gap-2 border-b border-border px-3 py-1 text-sm ${
+              className={`grid cursor-default grid-cols-[72px_24px_1fr_auto_64px] items-center gap-2 border-b border-border px-3 py-1 text-sm ${
                 isFocused ? "bg-primary/10 outline outline-2 -outline-offset-2 outline-primary" : ""
               }`}
             >
               <StatusBadge status={item.status} />
-              <span className={`text-xs font-bold ${item.target === "pull-request" ? "text-link" : "text-success"}`}>
+              <span
+                className={`text-xs font-bold ${
+                  item.target === "pipeline"
+                    ? "text-warning"
+                    : item.target === "pull-request"
+                      ? "text-link"
+                      : "text-success"
+                }`}
+              >
                 {item.target === "pipeline" ? "CI" : item.target === "pull-request" ? "PR" : "WI"}
               </span>
               <span className="truncate">
@@ -209,7 +217,12 @@ export function AgentWorkView() {
         })}
       </div>
       <ListStatusBar
-        summary={[itemCount(items.length, doneView ? "done" : "")]}
+        summary={[
+          itemCount(items.length, doneView ? "done" : ""),
+          !doneView && entries.some((entry) => !entry.excluded && entry.status === "running")
+            ? `${entries.filter((entry) => !entry.excluded && entry.status === "running").length} running`
+            : null,
+        ]}
         done={{ count: doneCount, active: doneView, onToggle: () => setDoneView((current) => !current) }}
         helpSection="agent-work"
       />
@@ -259,7 +272,10 @@ export function AgentWorkView() {
                 // Tabbed with Details by default; drag it (or use the move
                 // menu) into its own split or a floating window.
                 id: "result",
-                title: "Result",
+                title:
+                  focused && (focused.status === "succeeded" || focused.status === "partial")
+                    ? "Result •"
+                    : "Result",
                 content: <AgentWorkResult entry={focused} />,
                 position: { relativeTo: "details", direction: "within" },
                 minWidth: 320,

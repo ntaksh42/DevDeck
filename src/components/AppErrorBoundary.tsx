@@ -1,7 +1,7 @@
 import { Component, type ErrorInfo, type ReactNode } from "react";
 import { AlertTriangle } from "lucide-react";
 
-type Props = { children: ReactNode };
+type Props = { children: ReactNode; compact?: boolean };
 type State = { error: Error | null };
 
 // Top-level boundary so a render-time exception shows the error instead of a
@@ -23,7 +23,7 @@ export class AppErrorBoundary extends Component<Props, State> {
     if (!error) return this.props.children;
 
     return (
-      <div className="flex h-screen items-center justify-center bg-background p-6 text-foreground">
+      <div className={`flex items-center justify-center bg-background p-6 text-foreground ${this.props.compact ? "h-full flex-1" : "h-screen"}`}>
         <div
           role="alert"
           className="max-w-xl rounded-md border border-destructive/30 bg-destructive/10 p-4"

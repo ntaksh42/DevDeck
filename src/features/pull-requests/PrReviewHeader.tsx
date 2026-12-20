@@ -18,13 +18,33 @@ import { type AddReviewerRequest, PrReviewerAdder } from "./PrReviewerAdder";
 import { PrLabelsRow } from "./PrLabelsRow";
 
 const BADGE_BASE =
-  "inline-flex shrink-0 items-center gap-1 rounded border px-1.5 py-0.5 text-2xs font-medium";
+  "inline-flex h-5 shrink-0 items-center gap-1 rounded border px-1.5 text-2xs font-medium leading-4";
 
 function shortRef(refName: string): string {
   return refName.replace(/^refs\/heads\//, "");
 }
 
-function StateBadge({ isDraft }: { isDraft: boolean }) {
+function StateBadge({ isDraft, status }: { isDraft: boolean; status?: string }) {
+  const normalized = status?.toLowerCase();
+  if (normalized === "completed") {
+    return (
+      <span
+        className={`${BADGE_BASE} border-success/30 bg-success/10 text-success`}
+      >
+        <CheckCircle2 className="h-3 w-3" aria-hidden="true" />
+        Completed
+      </span>
+    );
+  }
+  if (normalized === "abandoned") {
+    return (
+      <span
+        className={`${BADGE_BASE} border-border bg-muted text-muted-foreground`}
+      >
+        Abandoned
+      </span>
+    );
+  }
   if (isDraft) {
     return (
       <span
@@ -53,13 +73,15 @@ function StateBadge({ isDraft }: { isDraft: boolean }) {
 function ciBadge(pr: ReviewPullRequestSummary) {
   const status = pr.ciStatus ?? "none";
   if (status === "failed") {
+    const detail = pr.ciContext ? pr.ciContext : String(pr.ciCheckCount);
     return (
       <span
         key="ci"
         className={`${BADGE_BASE} border-destructive/30 bg-destructive/10 text-destructive`}
+        title={pr.ciContext ? `Failed pipeline: ${pr.ciContext} (${pr.ciCheckCount} checks)` : `${pr.ciCheckCount} checks failed`}
       >
         <XCircle className="h-3 w-3" aria-hidden="true" />
-        CI failed · {pr.ciCheckCount}
+        CI failed · {detail}
       </span>
     );
   }
@@ -93,11 +115,24 @@ function conflictsBadge(pr: ReviewPullRequestSummary) {
   return (
     <span
       key="conflicts"
-      className={`${BADGE_BASE} border-orange-200 bg-orange-100 text-orange-800 dark:border-orange-900 dark:bg-orange-950 dark:text-orange-300`}
+      className={`${BADGE_BASE} border-destructive/30 bg-destructive/10 text-destructive`}
       title="This pull request has merge conflicts"
     >
       <AlertTriangle className="h-3 w-3" aria-hidden="true" />
       Conflicts
+    </span>
+  );
+}
+
+function autoCompleteBadge(review: PullRequestReview | null) {
+  if (!review?.autoComplete) return null;
+  return (
+    <span
+      key="autoComplete"
+      className={`${BADGE_BASE} border-info/30 bg-info/10 text-info`}
+      title="Auto-complete is enabled for this pull request"
+    >
+      Auto-complete
     </span>
   );
 }
@@ -221,6 +256,7 @@ export function PrReviewHeader({
     ciBadge(selectedPr),
     conflictsBadge(selectedPr),
     commentsBadge(review),
+    autoCompleteBadge(review),
   ].filter(Boolean);
   const reviewers = review?.reviewers ?? [];
 
@@ -229,12 +265,12 @@ export function PrReviewHeader({
     <div className="flex shrink-0 flex-col gap-1 border-b border-border px-2 py-1">
       <div className="flex min-w-0 items-start gap-2">
         <h2
-          className="min-w-0 flex-1 break-words text-base font-semibold leading-snug text-foreground"
+          className="min-w-0 flex-1 break-words text-[18px] font-bold leading-snug tracking-tight text-blue-950 dark:text-blue-100"
           title={title}
         >
           {title}
         </h2>
-        <StateBadge isDraft={isDraft} />
+        <StateBadge isDraft={isDraft} status={selectedPr.status} />
       </div>
       <div
         role="group"
@@ -247,9 +283,11 @@ export function PrReviewHeader({
           </div>
         ) : null}
         <div className="flex min-w-0 flex-wrap items-baseline gap-x-2 gap-y-0.5">
-          <p className="min-w-0 break-all font-mono text-xs text-foreground" title={branchTitle}>
-            {branchLabel}
-          </p>
+          {sourceRef && (
+            <p className="min-w-0 break-all font-mono text-xs text-foreground" title={branchTitle}>
+              {shortRef(sourceRef)}
+            </p>
+          )}
           <p className="min-w-0 break-words text-xs text-muted-foreground">
             <span className="font-mono font-semibold text-foreground">
               #{selectedPr.pullRequestId}
@@ -258,6 +296,9 @@ export function PrReviewHeader({
             {createdBy ?? "Unknown"}
             {creationDate ? ` · opened ${formatRelativeDate(creationDate)}` : ""}
           </p>
+          <span className="ml-auto min-w-0 break-all rounded bg-primary/10 px-1.5 font-mono text-xs font-semibold text-link" title={branchTitle}>
+            → {shortRef(targetRef)}
+          </span>
         </div>
         {reviewers.length > 0 || onAddReviewer ? (
           <div className="grid min-w-0 grid-cols-[4rem_minmax(0,1fr)] items-baseline gap-1">
@@ -267,9 +308,10 @@ export function PrReviewHeader({
               {reviewers.map((reviewer) => (
                 <span
                   key={reviewer.id ?? `${reviewer.displayName}-${reviewer.isMe}`}
-                  className="inline-flex max-w-full flex-wrap items-center gap-1 rounded border border-border bg-muted px-1.5 py-0.5 text-2xs text-foreground [overflow-wrap:anywhere]"
+                  className="group/rev relative inline-flex h-5 max-w-full flex-wrap items-center gap-1 rounded border border-border bg-muted px-1.5 text-2xs leading-4 text-foreground [overflow-wrap:anywhere]"
                   title={`${reviewer.voteLabel}${reviewer.isRequired ? " (Required)" : ""}`}
                 >
+                  <span aria-hidden="true" className={`absolute inset-x-0 top-0 h-0.5 rounded-t ${VOTE_DOT_CLASSES[voteTone(reviewer.vote)]}`} />
                   {reviewer.displayName}
                   {reviewer.isMe ? " (you)" : ""}
                   <span
@@ -284,7 +326,11 @@ export function PrReviewHeader({
                         onClick={() => onToggleReviewerRequired(reviewer)}
                         title={reviewer.isRequired ? "Make optional" : "Make required"}
                         aria-label={`${reviewer.isRequired ? "Make optional" : "Make required"}: ${reviewer.displayName}`}
-                        className="rounded px-1 text-2xs font-medium uppercase tracking-wide text-muted-foreground hover:bg-background hover:text-foreground disabled:opacity-50"
+                        className={`rounded px-1 text-2xs font-medium uppercase tracking-wide text-muted-foreground transition-opacity hover:bg-background hover:text-foreground disabled:opacity-50 ${
+                          reviewer.isRequired
+                            ? ""
+                            : "opacity-0 group-hover/rev:opacity-100 group-focus-within/rev:opacity-100"
+                        }`}
                       >
                         {reviewer.isRequired ? "Req" : "Opt"}
                       </button>
@@ -294,7 +340,7 @@ export function PrReviewHeader({
                         onClick={() => onRemoveReviewer(reviewer)}
                         aria-label={`Remove reviewer ${reviewer.displayName}`}
                         title="Remove reviewer"
-                        className="rounded p-0.5 text-muted-foreground hover:bg-background hover:text-destructive disabled:opacity-50"
+                        className="rounded p-0.5 text-muted-foreground opacity-0 transition-opacity hover:bg-background hover:text-destructive group-hover/rev:opacity-100 group-focus-within/rev:opacity-100 disabled:opacity-50"
                       >
                         <X className="h-3 w-3" aria-hidden="true" />
                       </button>

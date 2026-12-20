@@ -1,6 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
-  keepPreviousData,
   useInfiniteQuery,
   useMutation,
   useQuery,
@@ -17,10 +16,12 @@ import {
 } from "@/lib/azdoCommands";
 import { navigateToWorkItem } from "@/lib/crossLinks";
 import { openExternalUrl } from "@/lib/openExternal";
+import { pushToast } from "@/lib/toast";
 import { clamp } from "@/lib/utils";
 import { useGridVirtualizer } from "@/lib/useGridVirtualizer";
 import { parkGridFocus } from "@/lib/parkGridFocus";
 import { SEGMENT_GROUP, segmentClass } from "@/components/segmentedFilter";
+import { useMinuteTick } from "@/lib/useMinuteTick";
 import { ErrorState, LoadingState } from "@/components/StateDisplay";
 import { NotificationRow, NOTIFICATION_ROW_HEIGHT } from "./NotificationRow";
 import {
@@ -75,6 +76,7 @@ export function NotificationsView({
   const [organizationId, setOrganizationId] = useState("");
   const [selectedIndex, setSelectedIndex] = useState(0);
   const rowRefs = useRef<(HTMLDivElement | null)[]>([]);
+  const gridRef = useRef<HTMLDivElement | null>(null);
   const restoreFocusRef = useRef(false);
 
   const organizationsQuery = useQuery({
@@ -101,9 +103,6 @@ export function NotificationsView({
     getNextPageParam: (lastPage: Awaited<ReturnType<typeof listNotifications>>) =>
       lastPage.hasMore ? lastPage.items[lastPage.items.length - 1]?.id : undefined,
     staleTime: 30_000,
-    // Keeps the previous page's rows on screen while a filter change refetches,
-    // instead of flashing the grid to "No notifications" mid-request.
-    placeholderData: keepPreviousData,
   };
   // The unfiltered list feeds the category counts; with "All" selected it is also the list shown.
   const allQuery = useInfiniteQuery({
@@ -142,11 +141,17 @@ export function NotificationsView({
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: ["notifications"] });
     },
+    onError: (error) => {
+      pushToast(`Failed to mark notification as read: ${commandErrorMessage(error)}`);
+    },
   });
   const markAllReadMutation = useMutation({
     mutationFn: markAllNotificationsRead,
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: ["notifications"] });
+    },
+    onError: (error) => {
+      pushToast(`Failed to mark notifications as read: ${commandErrorMessage(error)}`);
     },
   });
 
@@ -203,7 +208,7 @@ export function NotificationsView({
     }
     restoreFocusRef.current = false;
     row.focus({ preventScroll: true });
-  });
+  }, [selectedIndex, firstVirtualRow, lastVirtualRow, items]);
 
   function moveSelectionTo(index: number) {
     const next = clamp(index, 0, items.length - 1);
@@ -292,8 +297,7 @@ export function NotificationsView({
 
   function focusList() {
     const row = rowRefs.current[selectedIndex];
-    if (row) row.focus({ preventScroll: true });
-    else (document.querySelector('[data-grid-focus-fallback="true"]') as HTMLElement | null)?.focus();
+    (row ?? gridRef.current)?.focus({ preventScroll: true });
   }
 
   function handleCategoryKeyDown(event: React.KeyboardEvent, position: number) {
@@ -315,6 +319,7 @@ export function NotificationsView({
     categoryButtonRefs.current[target]?.focus();
   }
 
+  useMinuteTick();
   const showOrgFilter = organizations.length > 1;
 
   return (
@@ -370,7 +375,7 @@ export function NotificationsView({
               value={organizationId}
               onChange={(event) => setOrganizationId(event.target.value)}
               aria-label="Filter by organization"
-              className="h-4 rounded border border-input bg-background px-1 text-2xs outline-none focus:ring-2 focus:ring-ring"
+              className="h-5 rounded border border-input bg-field px-1 text-2xs outline-none focus:ring-2 focus:ring-ring"
             >
               <option value="">All organizations</option>
               {organizations.map((org) => (
@@ -381,32 +386,34 @@ export function NotificationsView({
             </select>
           ) : null}
         </div>
-        {listQuery.isLoading ? (
-          <LoadingState />
-        ) : items.length === 0 ? (
-          <div className="px-3 py-6 text-center text-sm text-muted-foreground">
-            No notifications.
-          </div>
-        ) : (
-          <div
-            role="grid"
-            aria-label="Notifications"
-            data-primary-grid="true"
-            tabIndex={-1}
-            className="flex min-h-0 flex-1 flex-col outline-none"
-            onKeyDown={handleKeyDown}
-          >
+        <div
+          ref={gridRef}
+          role="grid"
+          aria-label="Notifications"
+          aria-busy={listQuery.isLoading}
+          data-primary-grid="true"
+          tabIndex={-1}
+          className="flex min-h-0 flex-1 flex-col outline-none"
+          onKeyDown={handleKeyDown}
+        >
+          {listQuery.isLoading ? (
+            <LoadingState />
+          ) : items.length === 0 ? (
+            <div className="px-3 py-6 text-center text-sm text-muted-foreground">
+              No notifications.
+            </div>
+          ) : (
+            <>
             <div ref={scrollerRef} className="min-h-0 flex-1 overflow-y-auto [overflow-anchor:none]">
               <div style={{ minHeight: virtualTotalHeight }}>
               {virtualTopPadding > 0 ? <div style={{ height: virtualTopPadding }} /> : null}
-              {virtualEntries.map((entry) => {
+              {virtualEntries.map((entry, entryIdx) => {
                 if (entry.type === "header") {
                   return (
                     <div
                       key={`header-${entry.label}`}
                       data-testid="notification-section-header"
-                      // Fixed row height (virtualizer); the band sits at the bottom so the gap reads as section spacing.
-                      className="flex h-[44px] items-end"
+                      className={`flex h-[44px] ${virtualTopPadding === 0 && entryIdx === 0 ? "items-start" : "items-end"}`}
                     >
                       <div className="w-full border-b border-border bg-muted px-3 py-1 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
                         {entry.label} · {entry.count}
@@ -429,6 +436,7 @@ export function NotificationsView({
                         : null
                     }
                     onSelect={() => setSelectedIndex(index)}
+                    onMarkRead={() => markReadMutation.mutate([record.id])}
                   />
                 );
               })}
@@ -450,8 +458,24 @@ export function NotificationsView({
                 </button>
               </div>
             ) : null}
+            </>
+          )}
+        </div>
+        {selectedRecord ? (
+          <div className="shrink-0 border-t border-border bg-muted/30 px-3 py-2 text-xs">
+            <div className="flex items-center justify-between gap-2">
+              <span className="truncate font-semibold text-foreground">{selectedRecord.title}</span>
+              <span className="shrink-0 text-2xs text-muted-foreground">
+                Enter open · R read · Ctrl+Enter browser
+              </span>
+            </div>
+            {selectedRecord.body ? (
+              <p className="mt-1 max-h-20 overflow-y-auto whitespace-pre-wrap break-words text-xs text-muted-foreground">
+                {selectedRecord.body}
+              </p>
+            ) : null}
           </div>
-        )}
+        ) : null}
         <ListStatusBar
           summary={[itemCount(items.length), `${items.filter((record) => !record.isRead).length} unread`]}
         >

@@ -90,6 +90,7 @@ export function demoWorkItems(input?: SearchWorkItemsInput): WorkItemSummary[] {
       projectId: "platform",
       projectName: "Platform",
       id: 118,
+      pullRequestIds: [101, 9001],
       title: "Rate limiting middleware causes 429 cascade on retries",
       workItemType: "Bug",
       state: "Active",
@@ -103,6 +104,7 @@ export function demoWorkItems(input?: SearchWorkItemsInput): WorkItemSummary[] {
       projectId: "platform",
       projectName: "Platform",
       id: 110,
+      pullRequestIds: [102],
       title: "Migrate token signing to RS256",
       workItemType: "User Story",
       state: "Resolved",
@@ -128,6 +130,7 @@ export function demoWorkItems(input?: SearchWorkItemsInput): WorkItemSummary[] {
       projectId: "mobile",
       projectName: "Mobile",
       id: 187,
+      pullRequestIds: [103],
       title: "Fix crash on launch for Android 14",
       workItemType: "Bug",
       state: "Active",
@@ -140,6 +143,7 @@ export function demoWorkItems(input?: SearchWorkItemsInput): WorkItemSummary[] {
       projectId: "mobile",
       projectName: "Mobile",
       id: 175,
+      pullRequestIds: [104, 103],
       title: "Add biometric auth for payment screen",
       workItemType: "User Story",
       state: "Active",
@@ -178,6 +182,7 @@ export function demoWorkItems(input?: SearchWorkItemsInput): WorkItemSummary[] {
       projectId: "infrastructure",
       projectName: "Infrastructure",
       id: 44,
+      pullRequestIds: [9001],
       title: "Set up Datadog APM for production workloads",
       workItemType: "Task",
       state: "Closed",
@@ -238,6 +243,8 @@ export function demoMyWorkItems(): WorkItemSummary[] {
       assignedTo: "Demo User",
       changedDate: "2026-05-26T10:00:00Z",
       webUrl: "https://dev.azure.com/contoso/Platform/_workitems/edit/123",
+      hasActivePullRequest: true,
+      pullRequestIds: [101, 9001],
     },
     {
       organizationId: "contoso",
@@ -373,7 +380,7 @@ export function demoRunWorkItemQuery(input?: RunWorkItemQueryInput): WorkItemSum
 
   const extraFields = input?.extraFields ?? [];
   const isLinkQuery = /\bfrom\s+workitemlinks\b/.test(wiql);
-  return results.slice(0, input?.limit ?? 200).map((item, index) => ({
+  return results.slice(0, input?.limit || undefined).map((item, index) => ({
     ...item,
     extraFields: extraFields.map((referenceName) => ({
       referenceName,
@@ -381,6 +388,17 @@ export function demoRunWorkItemQuery(input?: RunWorkItemQueryInput): WorkItemSum
     })),
     depth: isLinkQuery ? (index % 3 === 0 ? 0 : 1) : null,
   }));
+}
+
+export function demoCountWorkItemQuery(
+  input: RunWorkItemQueryInput | undefined,
+  snoozed: ReadonlySet<string>,
+): number {
+  const limit = input?.limit || undefined;
+  const rows = demoRunWorkItemQuery(input && limit ? { ...input, limit: limit + 1 } : input);
+  const count = rows.slice(0, limit).filter((item) => !snoozed.has(String(item.id))).length;
+  const extra = limit !== undefined ? rows[limit] : undefined;
+  return count + Number(count === limit && extra !== undefined && !snoozed.has(String(extra.id)));
 }
 
 function demoExtraFieldValue(referenceName: string, item: WorkItemSummary): string | null {

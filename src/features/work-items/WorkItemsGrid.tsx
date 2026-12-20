@@ -32,7 +32,7 @@ import { useExtraColumnLabel } from './useWorkItemFields';
 import { WiGridBody } from './WiGridBody';
 import { WiGridStatusBar } from './WiGridStatusBar';
 import { WiColumnFilterDropdown } from './WiColumnFilterDropdown';
-import { WiFieldColumnsSection } from './WiFieldColumnsSection';
+import { WiColumnMenuSections } from './WiColumnMenuSections';
 import { useWiGridState } from './useWiGridState';
 import { useWiGridLogic } from './useWiGridLogic';
 import type { WorkItemSummary } from '@/lib/azdoCommands';
@@ -104,7 +104,7 @@ export function WorkItemsGrid({
     initialSort,
     extraColumns,
     onSortChange,
-    snoozeOrganizationId,
+    snoozeOrganizationId, ownItems: !!triageScope,
   });
   const columnDrag = useColumnDrag(state.reorderColumn);
   useEffect(() => {
@@ -204,6 +204,7 @@ export function WorkItemsGrid({
             extraColumnLabel={extraColumnLabel}
           />
           <WiGridBody
+            sortKey={state.sort.key}
             scroller={state.scrollerAttached}
             showBlockingLoading={g.showBlockingLoading}
             searched={searched}
@@ -456,13 +457,11 @@ export function WorkItemsGrid({
           onReset={state.resetColumnVisibility}
           onClose={() => state.setColumnMenuRect(null)}
         >
-          {fieldColumnsSource && onExtraColumnsChange ? (
-            <WiFieldColumnsSection
-              organizationId={fieldColumnsSource.organizationId}
-              extraColumns={extraColumns}
-              onExtraColumnsChange={onExtraColumnsChange}
-            />
-          ) : null}
+          <WiColumnMenuSections
+            organizationId={fieldColumnsSource?.organizationId}
+            extraColumns={extraColumns}
+            onExtraColumnsChange={onExtraColumnsChange}
+          />
         </ColumnVisibilityMenu>
       ) : null}
       {duplicateDraft ? (

@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Windows desktop E2E</title>
+<link rel="stylesheet" href="assets/docs.css">
+<script src="assets/docs-nav.js" defer></script>
+<script src="assets/docs.js" defer></script>
+</head>
+<body>
+<main>
+<h1 id="windows-desktop-e2e">Windows desktop E2E</h1>
+<p><code>pnpm test:e2e:desktop</code> uses Node's test runner, WebdriverIO and <code>tauri-driver</code> to launch the actual Tauri executable. It does not use the browser demo or mock Tauri IPC. The bundled fake Azure DevOps server supplies deterministic PR data.</p>
+
+<h2 id="prerequisites">Prerequisites</h2>
+<p>Use an interactive Windows desktop with WebView2, a Node version satisfying WebdriverIO's engines (for example 22.23.4+ on the Node 22 line), and the normal Tauri build prerequisites installed.</p>
+<pre><code class="language-powershell">pnpm install --frozen-lockfile
+cargo install tauri-driver --locked</code></pre>
+<p>Install Microsoft Edge WebDriver matching the installed WebView2 runtime version (the first three version components must match). Put <code>msedgedriver.exe</code> on PATH, or set <code>DEVDECK_E2E_NATIVE_DRIVER</code> to its absolute path. <code>tauri-driver</code> must also be on PATH, or use <code>DEVDECK_E2E_DRIVER</code> for its absolute path. Driver downloads are explicit; dependency installation does not download browser drivers.</p>
+<p>References: <a href="https://v2.tauri.app/develop/tests/webdriver/manual-setup/">Tauri WebDriver setup</a>, <a href="https://developer.microsoft.com/en-us/microsoft-edge/tools/webdriver/">Microsoft Edge WebDriver</a>.</p>
+
+<h2 id="run">Run</h2>
+<pre><code class="language-powershell">pnpm tauri build --debug --no-bundle
+pnpm test:e2e:desktop</code></pre>
+<p>Wait for the build to finish before running the tests. A binary produced by <code>tauri dev</code> expects a running Vite server; use <code>tauri build</code> for these tests. The default executable is <code>target/debug/azdo-dashboard.exe</code>; <code>CARGO_TARGET_DIR</code> is respected, or set <code>DEVDECK_E2E_APP</code> to an explicit executable. Rebuild after application changes: the test command does not build automatically.</p>
+<p>Each test registers a fresh fake organization through the UI, submitting the form using Tab/Enter. The four independent tests cover:</p>
+<ul>
+  <li>My Reviews: sync with Ctrl+E and display PR 101 (<code>Retry policy for the gateway client</code>).</li>
+  <li>My Pull Requests: display authored PR 102 (<code>Add health endpoint</code>) and exclude the review-only PR 101.</li>
+  <li>Assigned Work Items: display item 201 (<code>Gateway timeout investigation</code>), exclude item 202 assigned to someone else, and open the selected item's preview.</li>
+  <li>PR comments: create a new discussion with Ctrl+Enter, reload the WebView to discard React Query state, and display the posted comment after fetching threads again. The test also checks that POST and subsequent GET reached REST.</li>
+</ul>
+<p><code>tests/desktop/steps.mjs</code> shares connection and grid waits across the tests. The fake server stores newly created PR threads in its per-run scenario state; this state survives WebView reloads, but is discarded when the test ends.</p>
+<p>Each run starts its own loopback fake server and WebDriver ports and gets a unique data directory and organization name. The fake PAT goes through the normal Windows Credential Manager path. Teardown deletes only that run's organization and credential via the real backend, ends the WebDriver session and stops the driver/server. A forcibly killed test cannot guarantee teardown; use the organization name in <code>driver.log</code> to identify its leftover credential (<code>AzDoDeck</code>, <code>azdodeck:org:&lt;organization&gt;:pat</code>).</p>
+<p>Artifacts remain in <code>test-results/desktop/run-*</code>: a successful PR screenshot, driver and fake-server request logs, isolated SQLite data, and a failure screenshot/page source/backend diagnostic when available. These files are ignored by Git. Browser E2E remains <code>pnpm test:e2e</code>.</p>
+<p>For the fake-server pagination and comment persistence regression tests alone:</p>
+<pre><code class="language-powershell">node --test scripts/fake-ado/server.test.mjs</code></pre>
+<p>This initial suite targets local Windows runs. CI, other operating systems, native dialogs, real Azure DevOps credentials and installed release bundles are outside its coverage.</p>
+</main>
+</body>
+</html>

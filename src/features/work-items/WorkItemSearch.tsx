@@ -20,16 +20,28 @@ import { workItemQueryKeys } from "./queryKeys";
 import { WiSearchHistory, summarizeWiSearchFilters, type WiSearchFilters } from "./WiSearchHistory";
 import { useSearchHistory } from "@/lib/searchHistory";
 
-const WORK_ITEM_STATE_OPTIONS = ["New", "Active", "Resolved", "Closed"].map(
-  (value) => ({ value, label: value }),
-);
+const WORK_ITEM_STATE_OPTIONS = [
+  "New",
+  "To Do",
+  "Active",
+  "Doing",
+  "Committed",
+  "In Progress",
+  "Resolved",
+  "Done",
+  "Closed",
+  "Removed",
+].map((value) => ({ value, label: value }));
 const WORK_ITEM_TYPE_OPTIONS = [
   "Bug",
   "Epic",
   "Feature",
+  "Issue",
+  "Impediment",
+  "Product Backlog Item",
   "Task",
-  "User Story",
   "Test Case",
+  "User Story",
 ].map((value) => ({ value, label: value }));
 
 export function WorkItemSearch({
@@ -122,7 +134,7 @@ export function WorkItemSearch({
       {/* The search row lives in the header next to the breadcrumb. */}
       <HeaderToolbarPortal>
         <form className="flex min-w-0 flex-1 items-center gap-2" onSubmit={onSubmit}>
-          <div className="flex h-7 min-w-[180px] flex-1 items-center rounded-md border border-input bg-background px-2 focus-within:ring-2 focus-within:ring-ring">
+          <div className="flex h-7 min-w-[180px] flex-1 items-center rounded-md border border-input bg-field px-2 focus-within:ring-2 focus-within:ring-ring">
             <Search className="mr-1.5 h-3.5 w-3.5 shrink-0 text-muted-foreground" aria-hidden="true" />
             <input
               value={query}
@@ -169,7 +181,7 @@ export function WorkItemSearch({
           <button
             type="submit"
             disabled={mutation.isPending || !organizationId}
-            className="inline-flex h-7 shrink-0 items-center gap-1.5 rounded-md bg-primary px-3 text-sm font-medium text-primary-foreground hover:bg-primary/90 disabled:cursor-not-allowed disabled:opacity-60"
+            className="inline-flex h-7 shrink-0 items-center gap-1.5 rounded-md bg-primary px-3 text-xs font-medium text-primary-foreground hover:bg-primary/90 disabled:cursor-not-allowed disabled:opacity-60"
           >
             {mutation.isPending ? (
               <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
@@ -195,7 +207,9 @@ export function WorkItemSearch({
 
       <WorkItemsGrid
         filterResetKey={externalSearch?.requestId}
-        loading={mutation.isPending}
+        dataUpdatedAt={mutation.submittedAt || undefined}
+        isFetching={mutation.isPending && results.length > 0}
+        loading={mutation.isPending && results.length === 0}
         results={filteredResults}
         searched={openedItem !== null || mutation.isSuccess}
         emptyContent={

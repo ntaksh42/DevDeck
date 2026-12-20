@@ -54,11 +54,10 @@ pub(crate) fn load_settings(conn: &Connection) -> Result<HomeBotSettings> {
 }
 
 pub(crate) fn save_settings(conn: &Connection, settings: &HomeBotSettings) -> Result<()> {
-    set_kv(
-        conn,
-        SETTINGS_KEY,
-        &serde_json::to_string(settings).unwrap_or_default(),
-    )
+    let encoded = serde_json::to_string(settings).map_err(|e| {
+        crate::error::AppError::InvalidInput(format!("failed to encode home bot settings: {e}"))
+    })?;
+    set_kv(conn, SETTINGS_KEY, &encoded)
 }
 
 // ── Runs ─────────────────────────────────────────────────────────────────────
@@ -192,29 +191,34 @@ pub(crate) fn suggest(
     input: &NewSuggestion,
     now: i64,
 ) -> Result<SuggestOutcome> {
+    let tx = conn.unchecked_transaction()?;
     let key = dedupe_key(&input.title, input.target.as_deref());
     let title = normalize_title(&input.title);
-    let mut stmt = conn.prepare(
-        "SELECT title FROM bot_suggestions WHERE dedupe_key = ?1 AND status = 'dismissed' AND resolved_at > ?2",
-    )?;
-    let dismissed = stmt
-        .query_map(params![key, now - DISMISSED_FOR_MS], |row| {
-            row.get::<_, String>(0)
-        })?
-        .filter_map(|row| row.ok())
-        .any(|dismissed| normalize_title(&dismissed) == title);
+    let dismissed = {
+        let mut stmt = tx.prepare(
+            "SELECT title FROM bot_suggestions WHERE dedupe_key = ?1 AND status = 'dismissed' AND resolved_at > ?2",
+        )?;
+        let rows = stmt
+            .query_map(params![key, now - DISMISSED_FOR_MS], |row| {
+                row.get::<_, String>(0)
+            })?
+            .collect::<rusqlite::Result<Vec<_>>>()?;
+        rows.into_iter()
+            .any(|dismissed| normalize_title(&dismissed) == title)
+    };
     if dismissed {
         return Ok(SuggestOutcome::Dismissed);
     }
-    let updated = conn.execute(
+    let updated = tx.execute(
         "UPDATE bot_suggestions SET run_id = ?2, title = ?3, why = ?4, ask = ?5, target_label = ?6, web_url = ?7, urgency = ?8
          WHERE dedupe_key = ?1 AND status = 'open'",
         params![key, run_id, input.title, input.why, input.ask, input.target_label, input.web_url, input.urgency],
     )?;
     if updated > 0 {
+        tx.commit()?;
         return Ok(SuggestOutcome::Updated);
     }
-    conn.execute(
+    tx.execute(
         "INSERT INTO bot_suggestions(id, run_id, dedupe_key, title, why, ask, target, target_label, web_url, urgency, status, created_at)
          VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, 'open', ?11)",
         params![
@@ -231,6 +235,7 @@ pub(crate) fn suggest(
             now
         ],
     )?;
+    tx.commit()?;
     Ok(SuggestOutcome::Added)
 }
 
@@ -264,24 +269,29 @@ pub(crate) fn close_gone(
     live: &std::collections::BTreeSet<String>,
     now: i64,
 ) -> Result<usize> {
-    let mut stmt = conn.prepare(
-        "SELECT id, target FROM bot_suggestions
-         WHERE status = 'open' AND (target LIKE 'pr:%' OR target LIKE 'wi:%')",
-    )?;
-    let gone: Vec<String> = stmt
-        .query_map([], |row| {
-            Ok((row.get::<_, String>(0)?, row.get::<_, String>(1)?))
-        })?
-        .filter_map(|row| row.ok())
-        .filter(|(_, target)| !live.contains(target))
-        .map(|(id, _)| id)
-        .collect();
+    let tx = conn.unchecked_transaction()?;
+    let gone: Vec<String> = {
+        let mut stmt = tx.prepare(
+            "SELECT id, target FROM bot_suggestions
+             WHERE status = 'open' AND (target LIKE 'pr:%' OR target LIKE 'wi:%')",
+        )?;
+        let rows = stmt
+            .query_map([], |row| {
+                Ok((row.get::<_, String>(0)?, row.get::<_, String>(1)?))
+            })?
+            .collect::<rusqlite::Result<Vec<_>>>()?;
+        rows.into_iter()
+            .filter(|(_, target)| !live.contains(target))
+            .map(|(id, _)| id)
+            .collect()
+    };
     for id in &gone {
-        conn.execute(
+        tx.execute(
             "UPDATE bot_suggestions SET status = 'replaced', resolved_at = ?2 WHERE id = ?1 AND status = 'open'",
             params![id, now],
         )?;
     }
+    tx.commit()?;
     Ok(gone.len())
 }
 

@@ -43,6 +43,19 @@ pub(crate) struct AppState {
 }
 
 impl AppState {
+    pub(crate) async fn provider_for_organization(
+        &self,
+        organization_id: Option<&str>,
+    ) -> Result<Arc<dyn Provider>> {
+        let Some(organization_id) = organization_id else {
+            return self.provider().await;
+        };
+        let id = organization_id.to_owned();
+        let db = self.db.clone();
+        let org = run_blocking(move || db.resolve_organization(Some(&id))).await?;
+        Ok(self.provider_for(org))
+    }
+
     /// Returns the provider for the active connection, building and caching it on
     /// first use.
     pub(crate) async fn provider(&self) -> Result<Arc<dyn Provider>> {
@@ -98,8 +111,8 @@ pub(crate) struct TriggerSyncInput {
     /// API. Automatic triggers (startup, window focus) leave this unset.
     #[serde(default)]
     pub(crate) force: bool,
-    /// Rebuild the PR cache: the next PR sync replaces every cached row,
-    /// including projects past the sync cap. Implies `force`.
+    /// Rebuild the active connection's PR cache, including projects past the
+    /// sync cap. Implies a live refresh for that connection.
     #[serde(default)]
     pub(crate) rebuild_pull_requests: bool,
 }
@@ -133,6 +146,64 @@ pub(crate) async fn ensure_write_enabled(state: &State<'_, AppState>) -> Result<
 mod tests {
     use super::*;
     use serde_json::json;
+
+    #[tokio::test]
+    async fn explicit_organization_selects_its_provider_without_changing_the_active_one() {
+        let file = tempfile::NamedTempFile::new().unwrap();
+        let db = AppDatabase::new(file.path().to_path_buf());
+        db.initialize().unwrap();
+        for (id, kind) in [("contoso", "azdo"), ("github:demo", "github")] {
+            db.upsert_organization(crate::db::OrganizationDraft {
+                id: id.into(),
+                name: id.into(),
+                display_name: None,
+                base_url: format!("https://example.test/{kind}"),
+                auth_provider: "pat".into(),
+                credential_key: format!("test:{id}"),
+                authenticated_user_id: None,
+                authenticated_user_display_name: None,
+                authenticated_user_unique_name: None,
+                provider_kind: kind.into(),
+            })
+            .unwrap();
+        }
+        db.set_active_organization_id(Some("github:demo")).unwrap();
+        let (sync_trigger, _) = mpsc::channel(1);
+        let state = AppState {
+            db: db.clone(),
+            organizations: OrganizationService::new(db.clone(), SecretStore),
+            pull_requests: PullRequestService::new(db.clone(), SecretStore),
+            pr_review: PrReviewService::new(db.clone(), SecretStore),
+            work_items: WorkItemService::new(db.clone(), SecretStore),
+            pipelines: PipelineService::new(db.clone(), SecretStore),
+            repos: RepoService::new(db.clone(), SecretStore),
+            wiki: WikiService::new(db.clone(), SecretStore),
+            project_info: ProjectInfoService::new(db.clone(), SecretStore),
+            settings: SettingsService::new(db.clone()),
+            agent_notes: AgentNoteService::new(db.clone()),
+            snooze: SnoozeService::new(db.clone()),
+            sync_trigger,
+            active_provider: Arc::new(RwLock::new(None)),
+        };
+
+        assert_eq!(
+            state.provider().await.unwrap().capabilities().kind,
+            "github"
+        );
+        let target = state
+            .provider_for_organization(Some("contoso"))
+            .await
+            .unwrap();
+        assert_eq!(target.capabilities().kind, "azdo");
+        assert_eq!(
+            state.provider().await.unwrap().capabilities().kind,
+            "github"
+        );
+        assert!(state
+            .provider_for_organization(Some("missing"))
+            .await
+            .is_err());
+    }
 
     #[test]
     fn trigger_sync_input_rejects_unknown_scope() {

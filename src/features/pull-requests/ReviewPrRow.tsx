@@ -3,7 +3,7 @@ import type { ReviewPullRequestSummary } from '@/lib/azdoCommands';
 import { focusPrimaryPreview } from '@/lib/utils';
 import { openExternalUrl } from '@/lib/openExternal';
 import { renderPrCell } from './myReviewsCells';
-import type { SortKey } from './myReviewsTypes';
+import { PR_GRID_ROW_HEIGHT, type SortKey } from './myReviewsTypes';
 import { gridRowStateClass } from '@/lib/gridRowState';
 
 type ReviewPrRowProps = {
@@ -54,10 +54,12 @@ export const ReviewPrRow = forwardRef<HTMLDivElement, ReviewPrRowProps>(
             else focusPrimaryPreview();
           }
         }}
-        className={`grid h-[29px] cursor-pointer select-none items-center gap-2 overflow-hidden whitespace-nowrap border-b border-border px-2 text-sm outline-none
+        className={`grid cursor-pointer select-none items-center gap-2 overflow-hidden whitespace-nowrap border-b border-border px-2 text-sm outline-none
         focus:ring-2 focus:ring-inset focus:ring-ring
-        ${gridRowStateClass({ selected, inMultiSelection, isStale })}`}
-        style={{ gridTemplateColumns: columnTemplate }}
+        ${selected
+          ? 'bg-primary/[0.06] shadow-[inset_6px_0_0_hsl(var(--primary))] dark:bg-primary/15'
+          : gridRowStateClass({ selected, inMultiSelection, isStale })}`}
+        style={{ height: PR_GRID_ROW_HEIGHT, gridTemplateColumns: columnTemplate }}
       >
         {visibleColumns.map((key) => (
           <Fragment key={key}>{renderPrCell(key, pr, isStale, returned, updated)}</Fragment>

@@ -21,8 +21,9 @@ export function InboxColumnFilterBar({
     <div
       role="toolbar"
       aria-label="Inbox column filters"
-      className="flex shrink-0 items-center gap-1 border-b border-border bg-muted px-2 py-0.5 text-xs font-semibold uppercase tracking-wide text-muted-foreground"
+      className="flex shrink-0 items-center gap-1.5 border-b border-border bg-muted/40 px-2 py-1 text-2xs text-muted-foreground"
     >
+      <span className="shrink-0 font-medium text-muted-foreground">Filter:</span>
       {INBOX_FILTER_COLUMNS.map((column) => {
         const active = columnFilters[column] !== undefined;
         return (
@@ -31,12 +32,14 @@ export function InboxColumnFilterBar({
             type="button"
             aria-label={`Filter by ${INBOX_FILTER_LABELS[column]}`}
             onClick={(event) => onOpenFilter(column, event.currentTarget)}
-            className={`flex items-center gap-1 rounded px-1 py-0.5 hover:bg-secondary focus:outline-none focus:ring-2 focus:ring-ring ${
-              active ? "text-primary" : ""
+            className={`inline-flex items-center gap-1 rounded border px-1.5 py-0.5 font-medium hover:bg-secondary focus:outline-none focus:ring-2 focus:ring-ring ${
+              active
+                ? "border-primary/40 bg-primary/10 text-primary"
+                : "border-border bg-card text-muted-foreground"
             }`}
           >
             <span>{INBOX_FILTER_LABELS[column]}</span>
-            <Filter className="h-3 w-3" aria-hidden="true" />
+            <Filter className="h-2.5 w-2.5" aria-hidden="true" />
           </button>
         );
       })}

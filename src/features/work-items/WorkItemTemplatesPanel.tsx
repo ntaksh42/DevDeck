@@ -362,7 +362,7 @@ export function WorkItemTemplatesPanel({ onApplyTemplate }: WorkItemTemplatesPan
                       value={draft.name}
                       onChange={(event) => setDraft((d) => ({ ...d, name: event.target.value }))}
                       placeholder="Sprint Bug"
-                      className="h-9 rounded-md border border-input bg-background px-3 text-sm outline-none focus:ring-2 focus:ring-ring"
+                      className="h-9 rounded-md border border-input bg-field px-3 text-sm outline-none focus:ring-2 focus:ring-ring"
                     />
                   </label>
                   <label className="grid gap-1.5">
@@ -373,7 +373,7 @@ export function WorkItemTemplatesPanel({ onApplyTemplate }: WorkItemTemplatesPan
                         setDraft((d) => ({ ...d, workItemType: event.target.value }))
                       }
                       placeholder="Bug"
-                      className="h-9 rounded-md border border-input bg-background px-3 text-sm outline-none focus:ring-2 focus:ring-ring"
+                      className="h-9 rounded-md border border-input bg-field px-3 text-sm outline-none focus:ring-2 focus:ring-ring"
                     />
                   </label>
                 </div>
@@ -386,7 +386,7 @@ export function WorkItemTemplatesPanel({ onApplyTemplate }: WorkItemTemplatesPan
                   <input
                     value={draft.title}
                     onChange={(event) => setDraft((d) => ({ ...d, title: event.target.value }))}
-                    className="h-9 rounded-md border border-input bg-background px-3 text-sm outline-none focus:ring-2 focus:ring-ring"
+                    className="h-9 rounded-md border border-input bg-field px-3 text-sm outline-none focus:ring-2 focus:ring-ring"
                   />
                 </label>
 
@@ -399,7 +399,7 @@ export function WorkItemTemplatesPanel({ onApplyTemplate }: WorkItemTemplatesPan
                       max={MAX_TEMPLATE_PRIORITY}
                       value={draft.priority}
                       onChange={(event) => setDraft((d) => ({ ...d, priority: event.target.value }))}
-                      className="h-9 rounded-md border border-input bg-background px-3 text-sm outline-none focus:ring-2 focus:ring-ring"
+                      className="h-9 rounded-md border border-input bg-field px-3 text-sm outline-none focus:ring-2 focus:ring-ring"
                     />
                   </label>
                   <label className="grid gap-1.5">
@@ -408,7 +408,7 @@ export function WorkItemTemplatesPanel({ onApplyTemplate }: WorkItemTemplatesPan
                       value={draft.areaPath}
                       onChange={(event) => setDraft((d) => ({ ...d, areaPath: event.target.value }))}
                       placeholder="Contoso\\Web"
-                      className="h-9 rounded-md border border-input bg-background px-3 text-sm outline-none focus:ring-2 focus:ring-ring"
+                      className="h-9 rounded-md border border-input bg-field px-3 text-sm outline-none focus:ring-2 focus:ring-ring"
                     />
                   </label>
                 </div>
@@ -419,7 +419,7 @@ export function WorkItemTemplatesPanel({ onApplyTemplate }: WorkItemTemplatesPan
                     value={draft.iteration}
                     onChange={(event) => setDraft((d) => ({ ...d, iteration: event.target.value }))}
                     placeholder="Contoso\\Sprint 1"
-                    className="h-9 rounded-md border border-input bg-background px-3 text-sm outline-none focus:ring-2 focus:ring-ring"
+                    className="h-9 rounded-md border border-input bg-field px-3 text-sm outline-none focus:ring-2 focus:ring-ring"
                   />
                 </label>
 
@@ -432,7 +432,7 @@ export function WorkItemTemplatesPanel({ onApplyTemplate }: WorkItemTemplatesPan
                     value={draft.tags}
                     onChange={(event) => setDraft((d) => ({ ...d, tags: event.target.value }))}
                     placeholder="regression, ui"
-                    className="h-9 rounded-md border border-input bg-background px-3 text-sm outline-none focus:ring-2 focus:ring-ring"
+                    className="h-9 rounded-md border border-input bg-field px-3 text-sm outline-none focus:ring-2 focus:ring-ring"
                   />
                 </label>
 

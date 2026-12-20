@@ -28,6 +28,9 @@ pub struct WorkItemSummary {
     /// Whether an `ArtifactLink` relation points at a draft PR in the locally
     /// synced active PR cache. Only populated by `run_query` (the View grid).
     pub has_draft_pull_request: bool,
+    /// Every pull request linked to the item, open or closed. Only populated by
+    /// `run_query`; the grid looks their status up for the rows on screen.
+    pub pull_request_ids: Vec<i64>,
 }
 
 #[derive(Debug, Serialize, PartialEq, Eq)]
@@ -64,6 +67,9 @@ pub struct WorkItemPreview {
     pub story_points: Option<String>,
     pub remaining_work: Option<String>,
     pub description_html: Option<String>,
+    /// Bug fields shown next to the description, not instead of it.
+    pub repro_steps_html: Option<String>,
+    pub system_info_html: Option<String>,
     pub acceptance_criteria_html: Option<String>,
     pub custom_fields: Vec<WorkItemCustomField>,
     pub web_url: Option<String>,

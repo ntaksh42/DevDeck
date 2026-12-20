@@ -7,7 +7,7 @@ use tauri::{AppHandle, Emitter};
 use crate::agent_notes::NoteTarget;
 use crate::auth::client_for_organization;
 use crate::auto_agent::Assignments;
-use crate::db::{AppSettings, NewNotification, Organization};
+use crate::db::{AppSettings, NewNotification, Organization, ReplyReminderKind};
 use crate::prs::sync_prs_for_org;
 use crate::secrets::SecretStore;
 use crate::snooze::SnoozeService;
@@ -40,7 +40,7 @@ pub(super) async fn sync_org(
     handle: AppHandle,
     org: Organization,
     scope: SyncScope,
-    force_refresh: bool,
+    pr_sync_mode: PrSyncMode,
     settings: Arc<AppSettings>,
     budget: SyncBudget,
     now: String,
@@ -75,7 +75,7 @@ pub(super) async fn sync_org(
             &handle,
             &org,
             scope,
-            force_refresh,
+            pr_sync_mode,
             &settings,
             &snooze,
             &budget,
@@ -111,7 +111,7 @@ async fn sync_org_prs(
     handle: &AppHandle,
     org: &Organization,
     scope: SyncScope,
-    force_refresh: bool,
+    pr_sync_mode: PrSyncMode,
     settings: &AppSettings,
     snooze: &SnoozeService,
     budget: &SyncBudget,
@@ -129,11 +129,14 @@ async fn sync_org_prs(
     let should_collect = should_collect_pr_notifications(settings);
     let baseline_established = has_completed_sync(db, "prs", &org.id);
     let previous_reviews = db.list_review_pull_requests(&org.id);
-    if let Err(e) = sync_prs_for_org(db, client, org, projects, budget, force_refresh).await {
-        tracing::error!(org = %org.name, error = ?e, "sync: PR sync failed");
-        outcome.record_failure();
-        return outcome;
-    }
+    let pr_sync = match sync_prs_for_org(db, client, org, projects, budget, pr_sync_mode).await {
+        Ok(result) => result,
+        Err(e) => {
+            tracing::error!(org = %org.name, error = ?e, "sync: PR sync failed");
+            outcome.record_failure();
+            return outcome;
+        }
+    };
     outcome.record_success();
     let current_reviews = db.list_review_pull_requests(&org.id).unwrap_or_default();
     if settings.auto_agent_enabled && baseline_established {
@@ -184,9 +187,14 @@ async fn sync_org_prs(
     let inbox_update = crate::prs::update_action_inbox(db, org, &scanned, &groups);
     super::inbox::record_inbox_health(db, org, "inbox_prs", scan_warning.as_deref());
     let state_update = super::inbox::retire_condition_items(db, org);
-    let closed_update = crate::prs::finish_inbox_items_of_closed_prs(db, org);
-    super::reply_reminders::reconcile(db, handle, org);
-    if inbox_update.changed() || state_update.changed() || closed_update.changed() {
+    let closed_update =
+        crate::prs::finish_inbox_items_of_closed_prs(db, org, &pr_sync.complete_project_ids);
+    super::reply_reminders::reconcile(db, handle, org, ReplyReminderKind::PullRequest);
+    if inbox_update.changed()
+        || state_update.changed()
+        || closed_update.changed()
+        || pr_sync.finished_inbox_items > 0
+    {
         if let Err(e) = handle.emit("action-inbox:updated", serde_json::json!({})) {
             tracing::warn!(org = %org.name, error = ?e, "sync: failed to emit action inbox update");
         }
@@ -334,7 +342,7 @@ async fn sync_org_work_items(
             super::inbox::record_inbox_health(db, org, "inbox_wi", scan_warning.as_deref());
             let closed_update =
                 super::wi_mentions::finish_closed_work_item_mentions(db, client, org, budget).await;
-            super::reply_reminders::reconcile(db, handle, org);
+            super::reply_reminders::reconcile(db, handle, org, ReplyReminderKind::WorkItem);
             if inbox_update.changed() || closed_update.changed() {
                 if let Err(e) = handle.emit("action-inbox:updated", serde_json::json!({})) {
                     tracing::warn!(org = %org.name, error = ?e, "sync: failed to emit action inbox update");

@@ -26,6 +26,8 @@ pub struct CachedPr {
     pub target_ref_name: String,
     pub web_url: Option<String>,
     pub is_draft: bool,
+    /// Passed on to group review rows; not stored in `pull_requests`.
+    pub source_commit_id: Option<String>,
 }
 
 /// An active PR with how many reviewers approved it, as My Pull Requests lists it.
@@ -34,6 +36,10 @@ pub struct CachedCreatedPr {
     pub pr: CachedPr,
     pub approvals: i64,
     pub reviewer_count: i64,
+    pub merge_status: Option<String>,
+    pub ci_status: Option<String>,
+    pub ci_context: Option<String>,
+    pub ci_check_count: i64,
 }
 
 /// Approval tally of one synced PR.
@@ -71,6 +77,8 @@ pub struct CachedReviewPr {
     pub ci_context: Option<String>,
     /// How many checks the verdict was aggregated from.
     pub ci_check_count: i64,
+    /// Tip of the source branch; `None` when the sync did not see it.
+    pub source_commit_id: Option<String>,
 }
 
 impl AppDatabase {
@@ -163,10 +171,13 @@ impl AppDatabase {
             SELECT p.org_id, p.project_id, p.project_name, p.repository_id, p.repository_name,
                    p.pull_request_id, p.title, p.status, p.created_by, p.created_by_id,
                    p.creation_date, p.source_ref_name, p.target_ref_name, p.web_url, p.is_draft,
-                   COALESCE(c.approvals, 0), COALESCE(c.reviewer_count, 0)
+                   COALESCE(c.approvals, 0), COALESCE(c.reviewer_count, 0),
+                   r.merge_status, r.ci_status, r.ci_context, COALESCE(r.ci_check_count, 0)
             FROM pull_requests p
             LEFT JOIN pr_reviewer_counts c ON c.org_id = p.org_id
               AND c.repository_id = p.repository_id AND c.pull_request_id = p.pull_request_id
+            LEFT JOIN review_pull_requests r ON r.org_id = p.org_id
+              AND r.repository_id = p.repository_id AND r.pull_request_id = p.pull_request_id
             WHERE p.org_id = ?1 AND p.status = 'active' AND p.created_by_id = ?2 COLLATE NOCASE
             ORDER BY p.creation_date DESC
             LIMIT 1000
@@ -177,6 +188,10 @@ impl AppDatabase {
                 pr: map_cached_pr(row)?,
                 approvals: row.get(15)?,
                 reviewer_count: row.get(16)?,
+                merge_status: row.get(17)?,
+                ci_status: row.get(18)?,
+                ci_context: row.get(19)?,
+                ci_check_count: row.get(20)?,
             })
         })?;
         Ok(rows.collect::<rusqlite::Result<Vec<_>>>()?)
@@ -207,8 +222,11 @@ impl AppDatabase {
     ) -> Result<()> {
         let conn = self.open()?;
         let tx = conn.unchecked_transaction()?;
-        for &project_id in synced_project_ids {
-            delete_review_rows_absent_from(&tx, org_id, Some(project_id), prs)?;
+        if !synced_project_ids.is_empty() {
+            populate_sync_review_keys(&tx, prs)?;
+            for &project_id in synced_project_ids {
+                delete_review_rows_with_keys(&tx, org_id, Some(project_id))?;
+            }
         }
         upsert_review_pull_requests(&tx, prs)?;
         tx.commit()?;
@@ -324,30 +342,28 @@ fn delete_review_rows_absent_from(
     project_id: Option<&str>,
     prs: &[CachedReviewPr],
 ) -> Result<()> {
-    conn.execute_batch(
-        "CREATE TEMP TABLE IF NOT EXISTS sync_review_keys(
-            repository_id TEXT NOT NULL,
-            pull_request_id INTEGER NOT NULL,
-            PRIMARY KEY (repository_id, pull_request_id)
-        );
-        DELETE FROM sync_review_keys;",
+    populate_sync_review_keys(conn, prs)?;
+    delete_review_rows_with_keys(conn, org_id, project_id)
+}
+
+fn populate_sync_review_keys(conn: &Connection, prs: &[CachedReviewPr]) -> Result<()> {
+    conn.execute_batch("CREATE TEMP TABLE IF NOT EXISTS sync_review_keys(repository_id TEXT NOT NULL, pull_request_id INTEGER NOT NULL, PRIMARY KEY (repository_id, pull_request_id)); DELETE FROM sync_review_keys;")?;
+    let mut insert = conn.prepare_cached(
+        "INSERT OR IGNORE INTO sync_review_keys(repository_id, pull_request_id) VALUES (?1, ?2)",
     )?;
-    {
-        let mut insert = conn.prepare_cached(
-            "INSERT OR IGNORE INTO sync_review_keys(repository_id, pull_request_id) VALUES (?1, ?2)",
-        )?;
-        for pr in prs {
-            insert.execute(params![pr.repository_id, pr.pull_request_id])?;
-        }
+    for pr in prs {
+        insert.execute(params![pr.repository_id, pr.pull_request_id])?;
     }
+    Ok(())
+}
+
+fn delete_review_rows_with_keys(
+    conn: &Connection,
+    org_id: &str,
+    project_id: Option<&str>,
+) -> Result<()> {
     conn.execute(
-        "DELETE FROM review_pull_requests
-         WHERE org_id = ?1 AND (?2 IS NULL OR project_id = ?2)
-           AND NOT EXISTS (
-               SELECT 1 FROM sync_review_keys k
-               WHERE k.repository_id = review_pull_requests.repository_id
-                 AND k.pull_request_id = review_pull_requests.pull_request_id
-           )",
+        "DELETE FROM review_pull_requests WHERE org_id = ?1 AND (?2 IS NULL OR project_id = ?2) AND NOT EXISTS (SELECT 1 FROM sync_review_keys k WHERE k.repository_id = review_pull_requests.repository_id AND k.pull_request_id = review_pull_requests.pull_request_id)",
         params![org_id, project_id],
     )?;
     Ok(())
@@ -360,8 +376,8 @@ fn upsert_review_pull_requests(conn: &Connection, prs: &[CachedReviewPr]) -> Res
             org_id, project_id, project_name, repository_id, repository_name,
             pull_request_id, title, created_by, creation_date, target_ref_name,
             web_url, my_vote, my_vote_label, my_is_required, is_draft, merge_status,
-            ci_status, ci_context, ci_check_count, ci_status_updated_at
-        ) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17, ?18, ?19, ?20)
+            ci_status, ci_context, ci_check_count, ci_status_updated_at, source_commit_id
+        ) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17, ?18, ?19, ?20, ?21)
         ON CONFLICT(org_id, repository_id, pull_request_id) DO UPDATE SET
             project_id = excluded.project_id,
             project_name = excluded.project_name,
@@ -376,6 +392,7 @@ fn upsert_review_pull_requests(conn: &Connection, prs: &[CachedReviewPr]) -> Res
             my_is_required = excluded.my_is_required,
             is_draft = excluded.is_draft,
             merge_status = excluded.merge_status,
+            source_commit_id = COALESCE(excluded.source_commit_id, source_commit_id),
             -- A NULL verdict means CI was not fetched this pass (beyond the scan
             -- cap or the fetch failed); keep the last known one.
             ci_context = CASE WHEN excluded.ci_status IS NULL THEN ci_context ELSE excluded.ci_context END,
@@ -408,7 +425,8 @@ fn upsert_review_pull_requests(conn: &Connection, prs: &[CachedReviewPr]) -> Res
             pr.ci_status,
             pr.ci_context,
             pr.ci_check_count,
-            ci_updated_at
+            ci_updated_at,
+            pr.source_commit_id
         ])?;
     }
     Ok(())
@@ -420,7 +438,7 @@ fn list_review_pull_requests(conn: &Connection, org_id: &str) -> Result<Vec<Cach
         SELECT org_id, project_id, project_name, repository_id, repository_name,
                pull_request_id, title, created_by, creation_date, target_ref_name,
                web_url, my_vote, my_vote_label, my_is_required, is_draft, merge_status,
-               ci_status, ci_context, ci_check_count
+               ci_status, ci_context, ci_check_count, source_commit_id
         FROM review_pull_requests
         WHERE org_id = ?1
         ORDER BY creation_date DESC
@@ -452,6 +470,7 @@ fn map_cached_pr(row: &rusqlite::Row<'_>) -> rusqlite::Result<CachedPr> {
         target_ref_name: row.get(12)?,
         web_url: row.get(13)?,
         is_draft: row.get(14)?,
+        source_commit_id: None,
     })
 }
 
@@ -476,5 +495,6 @@ fn map_cached_review_pr(row: &rusqlite::Row<'_>) -> rusqlite::Result<CachedRevie
         ci_status: row.get(16)?,
         ci_context: row.get(17)?,
         ci_check_count: row.get(18)?,
+        source_commit_id: row.get(19)?,
     })
 }

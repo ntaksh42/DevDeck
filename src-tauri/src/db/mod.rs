@@ -8,8 +8,11 @@ use rusqlite::Connection;
 use crate::error::Result;
 
 mod action_inbox;
+mod authored_reviews;
 mod home_bot;
+mod inbox_comment_cursor;
 mod inbox_insight;
+mod inbox_item_identity;
 mod inbox_refs;
 mod inbox_threads;
 mod merge_readiness;
@@ -27,6 +30,7 @@ mod snooze;
 mod sync_state;
 mod util;
 mod work_item_follows;
+mod work_item_pull_requests;
 mod work_item_view_cache;
 mod work_items;
 mod work_items_query;
@@ -70,9 +74,10 @@ pub use sync_state::*;
 pub use work_item_follows::*;
 pub use work_items::*;
 
+pub(crate) use pr_comment_seen::{PrCommentCursor, ThreadCommentCursors};
 pub(crate) use work_items_query::*;
 
-pub(crate) const SCHEMA_VERSION: i64 = 35;
+pub(crate) const SCHEMA_VERSION: i64 = 39;
 
 // ── AppDatabase ───────────────────────────────────────────────────────────────
 
@@ -125,10 +130,17 @@ impl AppDatabase {
         // journal where synchronous=NORMAL weakens crash durability. The mode
         // persists in the file, so confirm it once per process, not per open.
         if !self.wal_ready.load(Ordering::Relaxed) {
-            conn.pragma_update_and_check(None, "journal_mode", "WAL", |_| Ok(()))?;
-            self.wal_ready.store(true, Ordering::Relaxed);
+            let mode: String =
+                conn.pragma_update_and_check(None, "journal_mode", "WAL", |row| row.get(0))?;
+            if mode.eq_ignore_ascii_case("wal") {
+                self.wal_ready.store(true, Ordering::Relaxed);
+                conn.pragma_update(None, "synchronous", "NORMAL")?;
+            } else {
+                tracing::warn!(journal_mode = %mode, "SQLite did not enter WAL mode; keeping default synchronous setting");
+            }
+        } else {
+            conn.pragma_update(None, "synchronous", "NORMAL")?;
         }
-        conn.pragma_update(None, "synchronous", "NORMAL")?;
         Ok(conn)
     }
 }

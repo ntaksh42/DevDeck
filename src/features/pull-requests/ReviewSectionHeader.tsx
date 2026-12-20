@@ -1,6 +1,7 @@
 import { ChevronDown, ChevronRight, GripVertical } from 'lucide-react';
 import type { ColumnDragProps } from '@/lib/columnDrag';
-import type { ReviewSection } from './myReviewsTypes';
+import { CREATED_GROUPS } from './myPullRequestsGrouping';
+import type { GridSection, ReviewSection } from './myReviewsTypes';
 
 interface ReviewSectionHeaderProps {
   label: string;
@@ -9,7 +10,7 @@ interface ReviewSectionHeaderProps {
   /** Muted PR-title summary; only rendered while collapsed. Display-only. */
   preview: string;
   /** Status section, used for the accent color. Omitted when grouping by repository. */
-  section?: ReviewSection;
+  section?: GridSection;
   onToggle: () => void;
   groupKey: string;
   drag: ColumnDragProps;
@@ -44,6 +45,14 @@ const ACCENTS: Record<ReviewSection, { bar: string; text: string; badge: string 
   },
 };
 
+const SECTION_ACCENTS = {
+  ...ACCENTS,
+  fix: ACCENTS.rejected,
+  merge: ACCENTS.approved,
+  ci: ACCENTS.needsReview,
+  review: ACCENTS.waitingAuthor,
+};
+
 const NEUTRAL_ACCENT = {
   bar: 'border-l-primary',
   text: 'text-foreground',
@@ -51,7 +60,7 @@ const NEUTRAL_ACCENT = {
 };
 
 export function ReviewSectionHeader({ label, count, collapsed, preview, section, onToggle, groupKey, drag, onMove }: ReviewSectionHeaderProps) {
-  const accent = section ? ACCENTS[section] : NEUTRAL_ACCENT;
+  const accent = section ? SECTION_ACCENTS[section] : NEUTRAL_ACCENT;
   return (
     <div
       {...drag.cell}
@@ -78,6 +87,7 @@ export function ReviewSectionHeader({ label, count, collapsed, preview, section,
       <button
         type="button"
         onClick={onToggle}
+        title={CREATED_GROUPS.find(group => group.id === section)?.reason}
         aria-expanded={!collapsed}
         className="flex h-full min-w-0 flex-1 items-center gap-1.5 px-1 text-left text-xs font-semibold text-muted-foreground hover:bg-muted focus:outline-none focus:ring-1 focus:ring-inset focus:ring-ring"
       >

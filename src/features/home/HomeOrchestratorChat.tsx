@@ -15,7 +15,7 @@ export type HomeDraft = {
 export const EMPTY_DRAFT: HomeDraft = { key: 0, text: "", target: null, targetLabel: null, suggestionId: null };
 
 /** Starters shown on an empty chat when there is no brief; one click puts it in the input. */
-const STARTERS = ["今日の優先は？", "自分待ちのものは？", "止まっている自分の PR は？"];
+const STARTERS = ["What should I prioritize today?", "What is waiting on me?", "Which of my PRs are stalled?"];
 
 /** Starters from the latest brief (one per line, up to three), else the fixed ones. */
 export function chatStarters(brief: string[]): string[] {
@@ -23,14 +23,14 @@ export function chatStarters(brief: string[]): string[] {
     .map((line) => line.trim())
     .filter(Boolean)
     .slice(0, 3)
-    .map((line) => `${line.replace(/[。.]$/, "")} について詳しく`);
+    .map((line) => `Tell me more about: ${line.replace(/[。.]$/, "")}`);
   return fromBrief.length ? fromBrief : STARTERS;
 }
 
-/** Orchestrator replies taller than this (four lines of text) fold behind "Show more". */
-const FOLD_PX = 96;
+/** Orchestrator replies taller than this fold behind "Show more" while normal answers stay visible. */
+const FOLD_PX = 240;
 
-/** An Orchestrator reply that folds when it runs past four lines. */
+/** An Orchestrator reply that folds when it runs past ~10 lines. */
 function FoldingBody({ text }: { text: string }) {
   const bodyRef = useRef<HTMLDivElement>(null);
   const [long, setLong] = useState(false);

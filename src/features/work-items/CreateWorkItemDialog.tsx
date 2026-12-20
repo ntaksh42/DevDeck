@@ -5,6 +5,7 @@ import {
   useRef,
   useState,
 } from "react";
+import { createPortal } from "react-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Loader2, Plus, X } from "lucide-react";
 import {
@@ -37,10 +38,12 @@ export type CreateWorkItemDraft = {
   priority?: string;
   /** ';'-joined display form, matching System.Tags. */
   tags?: string;
+  /** Creates the item as a child of this one. */
+  parent?: { id: number; title: string };
 };
 
 const inputClass =
-  "h-8 rounded-md border border-input bg-background px-2.5 text-sm outline-none focus:ring-2 focus:ring-ring";
+  "h-8 rounded-md border border-input bg-field px-2.5 text-sm outline-none focus:ring-2 focus:ring-ring";
 const labelClass = "text-xs font-medium text-muted-foreground";
 
 /**
@@ -50,14 +53,19 @@ const labelClass = "text-xs font-medium text-muted-foreground";
  */
 export function CreateWorkItemDialog({
   initialDraft,
+  organizationId: draftOrganizationId,
   onClose,
   onCreated,
 }: {
   initialDraft?: CreateWorkItemDraft | null;
+  /** Organization to create in; the active connection when omitted. */
+  organizationId?: string;
   onClose: () => void;
   onCreated?: (created: WorkItemSummary) => void;
 }) {
-  const organizationId = useActiveOrganizationId();
+  const activeOrganizationId = useActiveOrganizationId();
+  const organizationId = draftOrganizationId ?? activeOrganizationId;
+  const parent = initialDraft?.parent;
   const queryClient = useQueryClient();
 
   const [projectId, setProjectId] = useState(initialDraft?.projectId ?? "");
@@ -163,6 +171,7 @@ export function CreateWorkItemDialog({
       iterationPath: iterationPath || undefined,
       priority: priority ? Number(priority) : undefined,
       tags: parsedTags.length > 0 ? parsedTags : undefined,
+      parentId: parent?.id,
     });
   }
 
@@ -179,7 +188,8 @@ export function CreateWorkItemDialog({
     }
   }
 
-  return (
+  // A portal: the preview opens this from its tab strip, whose clicks drag the dock.
+  return createPortal(
     <div
       className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-sm"
       onMouseDown={(event) => {
@@ -196,8 +206,8 @@ export function CreateWorkItemDialog({
         onClick={(event) => event.stopPropagation()}
       >
         <div className="flex items-center justify-between border-b border-border px-4 py-3">
-          <h2 id="wi-create-dialog-title" className="text-sm font-semibold">
-            New Work Item
+          <h2 id="wi-create-dialog-title" className="min-w-0 truncate text-sm font-semibold">
+            {parent ? `New child of #${parent.id} ${parent.title}` : "New Work Item"}
           </h2>
           <button
             type="button"
@@ -274,7 +284,7 @@ export function CreateWorkItemDialog({
               value={description}
               onChange={(event) => setDescription(event.target.value)}
               rows={3}
-              className="rounded-md border border-input bg-background px-2.5 py-1.5 text-sm outline-none focus:ring-2 focus:ring-ring"
+              className="rounded-md border border-input bg-field px-2.5 py-1.5 text-sm outline-none focus:ring-2 focus:ring-ring"
             />
           </label>
 
@@ -397,6 +407,7 @@ export function CreateWorkItemDialog({
           </div>
         </form>
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 }

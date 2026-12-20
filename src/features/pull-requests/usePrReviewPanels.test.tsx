@@ -1,14 +1,18 @@
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import type { ReviewPullRequestSummary } from "@/lib/azdoCommands";
+import * as commands from "@/lib/azdoCommands";
 import { DockableWorkspace, type DockablePanelSpec } from "@/components/DockableWorkspace";
 import { usePrReviewPanels } from "./usePrReviewPanels";
 
 // This project's vitest config has no global setup, so Testing Library's
 // automatic per-test cleanup isn't registered; unmount explicitly so a prior
 // render's panel doesn't leak into the next test's `screen` queries.
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  vi.restoreAllMocks();
+});
 
 // The harness below renders a DockableWorkspace (storageKey
 // "pr-review-harness-test"), which persists its dockview layout (incl. the
@@ -67,6 +71,41 @@ function renderPanel(selectedPr: ReviewPullRequestSummary = pr) {
 }
 
 describe("PrReviewPanel status actions", () => {
+  it.each(["success", "failure"])("keeps a label removal's %s on its original PR", async (outcome) => {
+    let finishRemoval!: () => void;
+    const remove = vi.spyOn(commands, "removePullRequestLabel").mockReturnValueOnce(
+      new Promise((resolve, reject) => {
+        finishRemoval = () => {
+          if (outcome === "success") resolve();
+          else reject(new Error("Could not remove the label from PR A"));
+        };
+      }),
+    );
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const renderPr = (selectedPr: ReviewPullRequestSummary) => (
+      <QueryClientProvider client={client}>
+        <PrReviewHarness selectedPr={selectedPr} />
+      </QueryClientProvider>
+    );
+    const { rerender } = render(renderPr(pr));
+    fireEvent.click(await screen.findByRole("button", { name: "Remove label frontend" }));
+    await waitFor(() => expect(remove).toHaveBeenCalledTimes(1));
+
+    rerender(renderPr({ ...pr, pullRequestId: 1000 }));
+    await waitFor(() => expect(client.getQueryState(["prReview", pr.organizationId, pr.repositoryId, 1000])?.status)
+      .toBe("success"));
+    finishRemoval();
+    await waitFor(() => expect(client.getMutationCache().getAll().slice(-1)[0]?.state.status)
+      .toBe(outcome === "success" ? "success" : "error"));
+
+    if (outcome === "success") {
+      expect(client.getQueryState(["prReview", pr.organizationId, pr.repositoryId, pr.pullRequestId])?.isInvalidated)
+        .toBe(true);
+    } else {
+      expect(screen.queryByText("Could not remove the label from PR A")).toBeNull();
+    }
+  });
+
   it(
     "shows the Conversation tab alongside the PR metadata",
     async () => {

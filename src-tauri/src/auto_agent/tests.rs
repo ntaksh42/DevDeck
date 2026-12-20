@@ -88,6 +88,7 @@ fn pr(id: i64, is_draft: bool) -> CachedReviewPr {
         ci_status: None,
         ci_context: None,
         ci_check_count: 0,
+        source_commit_id: None,
     }
 }
 
@@ -336,6 +337,7 @@ fn the_note_asks_for_review_criteria_or_an_investigation_approach() {
     assert!(review.contains(r"C:\s\SKILL.md"));
     let investigation = super::context::note_body(NoteTarget::WorkItem, r"C:\w", r"C:\s\SKILL.md");
     assert!(investigation.contains("調査の進め方"));
+    assert!(investigation.contains("状態と判定 → 要約 → 図解 → 次の一手"));
     assert!(investigation.contains("コード未確認"));
     assert!(!investigation.contains("レビューの観点"));
 }

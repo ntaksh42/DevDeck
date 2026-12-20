@@ -1,5 +1,5 @@
 import { useMemo } from "react";
-import { keepPreviousData, useQuery } from "@tanstack/react-query";
+import { useQuery } from "@tanstack/react-query";
 import { getActionInboxCounts, listActionInboxItems } from "@/lib/azdoCommands";
 import { applyColumnFilters, columnFilterUniqueValues } from "@/lib/columnFilters";
 import { INBOX_FILTERABLE_COLUMNS, type InboxFilterColumn } from "./inboxColumnFilters";
@@ -34,7 +34,6 @@ export function useInboxEntries({
     queryFn: () =>
       listActionInboxItems({ state: tab, organizationId: organizationId || undefined }),
     staleTime: 15_000,
-    placeholderData: keepPreviousData,
   });
 
   const searchMatches = useMemo<InboxEntry[]>(

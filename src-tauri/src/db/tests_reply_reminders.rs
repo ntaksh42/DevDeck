@@ -73,20 +73,77 @@ fn rejects_unknown_kind_and_past_deadlines() {
 fn waits_until_the_deadline_then_raises_one_waiting_row() {
     let (_tf, db) = setup();
     db.set_reply_reminder(&input(48)).unwrap();
-    let before = reconcile(&db.open().unwrap(), "org1", Utc::now()).unwrap();
+    let before = reconcile(
+        &db.open().unwrap(),
+        "org1",
+        ReplyReminderKind::PullRequest,
+        Utc::now(),
+    )
+    .unwrap();
     assert!(before.fired.is_empty());
     assert!(open_kinds(&db).is_empty());
 
     let later = Utc::now() + Duration::hours(49);
-    let due = reconcile(&db.open().unwrap(), "org1", later).unwrap();
+    let due = reconcile(
+        &db.open().unwrap(),
+        "org1",
+        ReplyReminderKind::PullRequest,
+        later,
+    )
+    .unwrap();
     assert_eq!(due.fired.len(), 1);
     assert_eq!(open_kinds(&db), vec!["pr_waiting".to_string()]);
     assert!(db.list_reply_reminders().unwrap().is_empty());
 
     // The same deadline is never raised twice, even across restarts.
-    let again = reconcile(&db.open().unwrap(), "org1", later).unwrap();
+    let again = reconcile(
+        &db.open().unwrap(),
+        "org1",
+        ReplyReminderKind::PullRequest,
+        later,
+    )
+    .unwrap();
     assert!(again.fired.is_empty());
     assert_eq!(open_kinds(&db).len(), 1);
+}
+
+#[test]
+fn a_pr_sync_cannot_fire_a_work_item_reminder_before_its_reply_is_scanned() {
+    let (_file, db) = setup();
+    let mut reminder = input(1);
+    reminder.kind = "wi".into();
+    reminder.repository_id.clear();
+    reminder.repository_name.clear();
+    reminder.thread_id = 0;
+    db.set_reply_reminder(&reminder).unwrap();
+    let conn = db.open().unwrap();
+    conn.execute(
+        "UPDATE reply_reminders SET created_at = '2026-12-01T00:00:00Z' WHERE kind = 'wi'",
+        [],
+    )
+    .unwrap();
+    let now = Utc::now() + Duration::hours(2);
+
+    // The PR scan finishes while the WI sync has yet to store the reply.
+    assert!(
+        reconcile(&conn, "org1", ReplyReminderKind::PullRequest, now)
+            .unwrap()
+            .fired
+            .is_empty()
+    );
+    assert_eq!(db.list_reply_reminders().unwrap().len(), 1);
+
+    let mut reply = comment_item(6);
+    reply.kind = "wi_reply".into();
+    reply.repository_id.clear();
+    reply.repository_name.clear();
+    reply.thread_id = 0;
+    db.insert_inbox_items(&[reply]).unwrap();
+
+    let outcome = reconcile(&conn, "org1", ReplyReminderKind::WorkItem, now).unwrap();
+    assert_eq!(outcome.cleared, 1);
+    assert!(outcome.fired.is_empty());
+    assert_eq!(open_kinds(&db), ["wi_reply"]);
 }
 
 #[test]
@@ -97,7 +154,13 @@ fn a_reply_after_the_reminder_clears_it() {
     db.insert_inbox_items(&[comment_item(5)]).unwrap();
 
     let later = Utc::now() + Duration::hours(49);
-    let outcome = reconcile(&db.open().unwrap(), "org1", later).unwrap();
+    let outcome = reconcile(
+        &db.open().unwrap(),
+        "org1",
+        ReplyReminderKind::PullRequest,
+        later,
+    )
+    .unwrap();
     assert_eq!(outcome.cleared, 1);
     assert!(outcome.fired.is_empty());
     assert!(db.list_reply_reminders().unwrap().is_empty());
@@ -109,7 +172,13 @@ fn a_comment_seen_before_the_reminder_does_not_clear_it() {
     db.insert_inbox_items(&[comment_item(5)]).unwrap();
     std::thread::sleep(std::time::Duration::from_millis(1100));
     db.set_reply_reminder(&input(48)).unwrap();
-    let outcome = reconcile(&db.open().unwrap(), "org1", Utc::now()).unwrap();
+    let outcome = reconcile(
+        &db.open().unwrap(),
+        "org1",
+        ReplyReminderKind::PullRequest,
+        Utc::now(),
+    )
+    .unwrap();
     assert_eq!(outcome.cleared, 0);
     assert_eq!(db.list_reply_reminders().unwrap().len(), 1);
 }
@@ -119,7 +188,13 @@ fn a_late_reply_finishes_the_waiting_row() {
     let (_tf, db) = setup();
     db.set_reply_reminder(&input(1)).unwrap();
     let due_at = Utc::now() + Duration::hours(2);
-    reconcile(&db.open().unwrap(), "org1", due_at).unwrap();
+    reconcile(
+        &db.open().unwrap(),
+        "org1",
+        ReplyReminderKind::PullRequest,
+        due_at,
+    )
+    .unwrap();
     assert_eq!(open_kinds(&db), vec!["pr_waiting".to_string()]);
 
     // The test fired the reminder with a clock two hours ahead; put the row's
@@ -132,7 +207,13 @@ fn a_late_reply_finishes_the_waiting_row() {
         )
         .unwrap();
     db.insert_inbox_items(&[comment_item(9)]).unwrap();
-    reconcile(&db.open().unwrap(), "org1", Utc::now()).unwrap();
+    reconcile(
+        &db.open().unwrap(),
+        "org1",
+        ReplyReminderKind::PullRequest,
+        Utc::now(),
+    )
+    .unwrap();
     assert_eq!(open_kinds(&db), vec!["pr_reply".to_string()]);
 }
 
@@ -151,7 +232,13 @@ fn setting_again_restarts_the_wait_and_clear_removes_it() {
 fn a_reminder_set_again_after_firing_raises_its_row_again() {
     let (_tf, db) = setup();
     db.set_reply_reminder(&input(1)).unwrap();
-    reconcile(&db.open().unwrap(), "org1", Utc::now() + Duration::hours(2)).unwrap();
+    reconcile(
+        &db.open().unwrap(),
+        "org1",
+        ReplyReminderKind::PullRequest,
+        Utc::now() + Duration::hours(2),
+    )
+    .unwrap();
     db.open()
         .unwrap()
         .execute(
@@ -162,7 +249,13 @@ fn a_reminder_set_again_after_firing_raises_its_row_again() {
     assert!(open_kinds(&db).is_empty());
 
     db.set_reply_reminder(&input(1)).unwrap();
-    let again = reconcile(&db.open().unwrap(), "org1", Utc::now() + Duration::hours(2)).unwrap();
+    let again = reconcile(
+        &db.open().unwrap(),
+        "org1",
+        ReplyReminderKind::PullRequest,
+        Utc::now() + Duration::hours(2),
+    )
+    .unwrap();
     assert_eq!(again.fired.len(), 1);
     assert_eq!(open_kinds(&db), vec!["pr_waiting".to_string()]);
 }

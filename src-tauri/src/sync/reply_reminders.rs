@@ -5,10 +5,15 @@
 use serde_json::json;
 use tauri::{AppHandle, Emitter};
 
-use crate::db::{AppDatabase, Organization};
+use crate::db::{AppDatabase, Organization, ReplyReminderKind};
 
-pub(super) fn reconcile(db: &AppDatabase, handle: &AppHandle, org: &Organization) {
-    let outcome = match db.reconcile_reply_reminders(&org.id) {
+pub(super) fn reconcile(
+    db: &AppDatabase,
+    handle: &AppHandle,
+    org: &Organization,
+    kind: ReplyReminderKind,
+) {
+    let outcome = match db.reconcile_reply_reminders(&org.id, kind) {
         Ok(outcome) => outcome,
         Err(e) => {
             tracing::warn!(org = %org.name, error = ?e, "inbox: failed to update reply reminders");

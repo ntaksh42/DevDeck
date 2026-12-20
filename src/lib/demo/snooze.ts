@@ -1,5 +1,5 @@
 import type { SnoozedItemSummary } from "@/lib/azdoCommands";
-import { demoReviewPullRequests } from "@/lib/demo/prData";
+import { demoMyCreatedPullRequests, demoReviewPullRequests } from "@/lib/demo/prData";
 import { demoMyWorkItems } from "@/lib/demo/workItems";
 
 // In-memory snooze store for browser demo mode, keyed by `${itemType}:${itemKey}`
@@ -34,10 +34,17 @@ export function demoUnsnoozeItem(itemType: string, itemKey: string): void {
   demoSnoozes.delete(demoSnoozeStoreKey(itemType, itemKey));
 }
 
+export function demoOpenPrs<T extends { repositoryId: string; pullRequestId: number }>(prs: T[]): T[] {
+  const keys = demoSnoozedKeys("pull_request");
+  return prs.filter(pr => !keys.has(`${pr.repositoryId}:${pr.pullRequestId}`));
+}
+
 export function demoListSnoozedItems(itemType: string): SnoozedItemSummary[] {
   const snoozedKeys = demoSnoozedKeys(itemType);
   if (itemType === "pull_request") {
-    return demoReviewPullRequests()
+    const prs = [...demoReviewPullRequests(), ...demoMyCreatedPullRequests()];
+    const unique = new Map(prs.map(pr => [`${pr.repositoryId}:${pr.pullRequestId}`, pr]));
+    return [...unique.values()]
       .filter((pr) => snoozedKeys.has(`${pr.repositoryId}:${pr.pullRequestId}`))
       .map((pr) => ({
         itemType,

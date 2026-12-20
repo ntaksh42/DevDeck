@@ -13,6 +13,7 @@ function bodyOf(doc: string): string {
 describe("commentAuthorInitials", () => {
   it("uses the first letter of the first two name parts", () => {
     expect(commentAuthorInitials("Alice Walker")).toBe("AW");
+    expect(commentAuthorInitials("佐藤 美咲")).toBe("佐");
   });
 
   it("uses the first two letters of a single-word name", () => {

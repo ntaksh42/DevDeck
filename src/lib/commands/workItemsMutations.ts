@@ -1,9 +1,11 @@
+import { z } from "zod";
 import { invokeCommand } from "./runtime";
 import {
   workItemCommentSchema,
   WorkItemComment,
   workItemPreviewSchema,
   WorkItemPreview,
+  workItemSummariesSchema,
   workItemSummarySchema,
   WorkItemSummary,
   bulkWorkItemResultsSchema,
@@ -87,6 +89,8 @@ export type CreateWorkItemInput = {
   iterationPath?: string;
   priority?: number;
   tags?: string[];
+  /** Creates the item as a child of this work item. */
+  parentId?: number;
 };
 
 export type WorkItemLinkType = "Parent" | "Child" | "Related" | "Predecessor" | "Successor";
@@ -147,6 +151,41 @@ export async function createWorkItem(
 ): Promise<WorkItemSummary> {
   const result = await invokeCommand("create_work_item", { input });
   return workItemSummarySchema.parse(result);
+}
+
+export type CreateWorkItemBranchInput = {
+  organizationId?: string;
+  projectId: string;
+  workItemId: number;
+  repositoryProjectId: string;
+  repositoryId: string;
+  baseBranch: string;
+  branchName: string;
+  /** Only adds the link: the branch was created by an earlier attempt. */
+  linkOnly?: boolean;
+};
+
+const workItemBranchResultSchema = z.object({
+  branchName: z.string(),
+  /** Set when the branch exists but could not be linked to the work item. */
+  linkError: z.string().nullable(),
+});
+
+/** Creates a branch and links it to the work item. */
+export async function createWorkItemBranch(
+  input: CreateWorkItemBranchInput,
+): Promise<z.infer<typeof workItemBranchResultSchema>> {
+  const result = await invokeCommand("create_work_item_branch", { input });
+  return workItemBranchResultSchema.parse(result);
+}
+
+/** Type, title and state of specific work items; missing ones are left out. */
+export async function getWorkItemSummaries(input: {
+  organizationId?: string;
+  ids: number[];
+}): Promise<WorkItemSummary[]> {
+  const result = await invokeCommand("get_work_item_summaries", { input });
+  return workItemSummariesSchema.parse(result);
 }
 
 export async function updateWorkItemFields(

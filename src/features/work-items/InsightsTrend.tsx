@@ -1,6 +1,6 @@
 import type { WorkItemSummary } from "@/lib/azdoCommands";
 import { normalizeViewExtraColumns } from "./workItemViewsStorage";
-import { RESOLVED_FIELDS, TREND_FIELDS, sum, type Trend, type TrendSeries } from "./workItemInsights";
+import { RESOLVED_FIELDS, TREND_FIELDS, sum, type Trend, type TrendSeries } from "./computeWorkItemInsights";
 
 const W = 220;
 const H = 70;
@@ -48,7 +48,7 @@ function Chart({
           {series.key}
         </span>
         <span
-          className={`shrink-0 tabular-nums ${net > 0 ? "text-destructive" : net < 0 ? "text-green-600" : "text-muted-foreground"}`}
+          className={`shrink-0 tabular-nums ${net > 0 ? "text-destructive" : net < 0 ? "text-success" : "text-muted-foreground"}`}
         >
           {net > 0 ? "+" : ""}
           {net}
@@ -57,7 +57,7 @@ function Chart({
       <svg viewBox={`0 0 ${W} ${H}`} className="h-20 w-full" aria-hidden="true">
         <line x1={PAD} x2={W - PAD} y1={H - PAD} y2={H - PAD} stroke="hsl(var(--border))" />
         <polyline fill="none" strokeWidth="2" stroke="hsl(var(--destructive))" points={points(series.opened, max)} />
-        <polyline fill="none" strokeWidth="2" stroke="hsl(175 60% 36%)" points={points(series.resolved, max)} />
+        <polyline fill="none" strokeWidth="2" stroke="hsl(var(--success))" points={points(series.resolved, max)} />
       </svg>
       <span className="flex justify-between text-xs text-muted-foreground">
         <span>{formatWeek(weekStarts[0]!)}</span>
@@ -92,10 +92,10 @@ export function InsightsTrend({
   const missingResolved = RESOLVED_FIELDS.filter((f) => !have.has(f.toLowerCase()));
   const max = Math.max(1, ...trend.series.flatMap((s) => [...s.opened, ...s.resolved]));
   return (
-    <section className="rounded-lg border border-border bg-background p-4 shadow-sm" aria-label="Weekly trend">
+    <section className="rounded-md border border-border bg-card p-4" aria-label="Weekly trend">
       <h3 className="text-sm font-semibold">Weekly trend</h3>
       <p className="mb-2 text-xs text-muted-foreground">
-        <span className="text-destructive">━</span> opened <span style={{ color: "hsl(175 60% 36%)" }}>━</span> resolved
+        <span className="text-destructive">━</span> opened <span className="text-success">━</span> resolved
         per week, by {rowLabel}. The number is opened minus resolved.
       </p>
       <div className="mb-3 flex flex-wrap items-center gap-3">
@@ -104,7 +104,7 @@ export function InsightsTrend({
           <select
             value={weeks}
             onChange={(e) => onWeeksChange(Number(e.target.value))}
-            className="h-7 rounded border border-input bg-background px-1.5 text-xs outline-none focus:ring-1 focus:ring-ring"
+            className="h-7 rounded border border-input bg-field px-1.5 text-xs outline-none focus:ring-1 focus:ring-ring"
           >
             {[4, 8, 12, 26].map((n) => (
               <option key={n} value={n}>

@@ -142,6 +142,122 @@ describe("App — Work Item Views UX", () => {
     );
   });
 
+  it("switches views from the grid with ], [, Ctrl+PageUp/PageDown, and Ctrl+1..9", async () => {
+    await openViewsScreen();
+    const list = await screen.findByRole("listbox", { name: "Saved work item views" });
+    const initialOptions = within(list).getAllByRole("option");
+    expect(initialOptions.length).toBeGreaterThanOrEqual(3);
+    expect(initialOptions[0].getAttribute("aria-selected")).toBe("true");
+    expect(initialOptions[0].getAttribute("aria-keyshortcuts")).toContain("Control+1");
+    expect(initialOptions[0].textContent).toContain("Ctrl+1");
+    expect(initialOptions[1].getAttribute("title")).toContain("Ctrl+2");
+    expect(screen.getByTitle(/Switch previous\/next view from anywhere/)).toBeTruthy();
+
+    // Focus a row in the results grid, then step forward with `]`.
+    const row = await screen.findByRole("row", { name: /Fix view query workflow/ });
+    row.focus();
+    expect(document.activeElement).toBe(row);
+
+    fireEvent.keyDown(row, { key: "]" });
+    await waitFor(() =>
+      expect(
+        within(screen.getByRole("listbox", { name: "Saved work item views" }))
+          .getAllByRole("option")[1]
+          .getAttribute("aria-selected"),
+      ).toBe("true"),
+    );
+    // Focus stays out of the view list when switching from the grid.
+    expect(
+      (document.activeElement as HTMLElement | null)?.closest("[data-views-panel='true']"),
+    ).toBeNull();
+
+    // Jump directly to the 3rd view with Ctrl+3, then back to 1st with Ctrl+1.
+    fireEvent.keyDown(window, { key: "3", ctrlKey: true });
+    await waitFor(() =>
+      expect(
+        within(screen.getByRole("listbox", { name: "Saved work item views" }))
+          .getAllByRole("option")[2]
+          .getAttribute("aria-selected"),
+      ).toBe("true"),
+    );
+
+    fireEvent.keyDown(window, { key: "1", ctrlKey: true });
+    await waitFor(() =>
+      expect(
+        within(screen.getByRole("listbox", { name: "Saved work item views" }))
+          .getAllByRole("option")[0]
+          .getAttribute("aria-selected"),
+      ).toBe("true"),
+    );
+
+    // Stepping backward from the first view wraps around to the last view.
+    const count = within(screen.getByRole("listbox", { name: "Saved work item views" }))
+      .getAllByRole("option").length;
+    fireEvent.keyDown(window, { key: "PageUp", ctrlKey: true });
+    await waitFor(() =>
+      expect(
+        within(screen.getByRole("listbox", { name: "Saved work item views" }))
+          .getAllByRole("option")[count - 1]
+          .getAttribute("aria-selected"),
+      ).toBe("true"),
+    );
+
+    // Stepping forward from the last view wraps back to the first view.
+    fireEvent.keyDown(window, { key: "PageDown", ctrlKey: true });
+    await waitFor(() =>
+      expect(
+        within(screen.getByRole("listbox", { name: "Saved work item views" }))
+          .getAllByRole("option")[0]
+          .getAttribute("aria-selected"),
+      ).toBe("true"),
+    );
+
+    // Out-of-range Ctrl+9 is claimed without changing the selected view.
+    const outOfRange = new KeyboardEvent("keydown", { key: "9", ctrlKey: true, cancelable: true });
+    window.dispatchEvent(outOfRange);
+    expect(outOfRange.defaultPrevented).toBe(true);
+
+    // Rapid switches while focused inside the view list keep focus in the list.
+    const options = () => within(screen.getByRole("listbox", { name: "Saved work item views" })).getAllByRole("option");
+    options()[0].focus();
+    fireEvent.keyDown(options()[0], { key: "]" });
+    fireEvent.keyDown(options()[1], { key: "]" });
+    await waitFor(() => {
+      expect(options()[2].getAttribute("aria-selected")).toBe("true");
+      expect(document.activeElement).toBe(options()[2]);
+    });
+  });
+
+  it("does not switch views with shortcuts while typing in an input or when a menu or dialog is open", async () => {
+    const main = await openViewsScreen();
+    const list = await screen.findByRole("listbox", { name: "Saved work item views" });
+    expect(within(list).getAllByRole("option")[0].getAttribute("aria-selected")).toBe("true");
+
+    // Open the overflow menu: shortcuts must not switch views behind it.
+    fireEvent.click(screen.getByRole("button", { name: "More view actions" }));
+    await screen.findByRole("menu", { name: "More view actions" });
+    fireEvent.keyDown(window, { key: "]" });
+    fireEvent.keyDown(window, { key: "2", ctrlKey: true });
+    expect(
+      within(screen.getByRole("listbox", { name: "Saved work item views" }))
+        .getAllByRole("option")[0]
+        .getAttribute("aria-selected"),
+    ).toBe("true");
+    fireEvent.keyDown(window, { key: "Escape" });
+
+    // Open the Add View dialog and type inside an input: shortcuts must be ignored.
+    fireEvent.click(await main.findByRole("button", { name: /New view/ }));
+    await screen.findByRole("dialog", { name: "Add View" });
+    const nameInput = main.getByLabelText("Name");
+    fireEvent.keyDown(nameInput, { key: "]" });
+    fireEvent.keyDown(nameInput, { key: "2", ctrlKey: true });
+    expect(
+      within(screen.getByRole("listbox", { name: "Saved work item views" }))
+        .getAllByRole("option")[0]
+        .getAttribute("aria-selected"),
+    ).toBe("true");
+  });
+
   it("keeps pin, preview and reorder reachable from the chip row's more menu", async () => {
     await openViewsScreen();
     await screen.findByRole("listbox", { name: "Saved work item views" });

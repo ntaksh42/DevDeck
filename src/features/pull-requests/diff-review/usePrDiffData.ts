@@ -1,0 +1,155 @@
+import { useEffect, useMemo, useState } from "react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import {
+  getPullRequestReview,
+  listPullRequestChanges,
+  listPullRequestChangesForRange,
+  listPullRequestChangesSince,
+  listPullRequestCommits,
+  listPullRequestIterations,
+  prLocator,
+  type PrChangedFile,
+  type PrThread,
+  type PullRequestChanges,
+  type ReviewPullRequestSummary,
+} from "@/lib/azdoCommands";
+import { commitSeenBefore } from "@/lib/lastSeen";
+import { reviewTriageKey } from "../myReviewsHelpers";
+import { sameVersion } from "./commentVersions";
+import { fileDiffQuery } from "./fileDiffQuery";
+import { buildFileTree, orderedFiles } from "./fileTree";
+import { filterFiles, type FileFilter } from "./fileFilter";
+import { diffRangeKey, type DiffRange } from "./PrDiffRangeSelect";
+
+/**
+ * Keeps the version being read on screen when a sync brings in a new push, so
+ * the code does not change under the reader. `update` switches to the new one.
+ */
+export function useHeldChanges(latest: PullRequestChanges | undefined) {
+  const [held, setHeld] = useState<PullRequestChanges | undefined>(latest);
+  // An unchanged version still takes the newer object (e.g. a corrected file list).
+  if (latest && latest !== held && (!held || sameVersion(held, latest))) setHeld(latest);
+  return {
+    shown: held ?? latest,
+    newPush: !!held && !!latest && !sameVersion(held, latest),
+    update: () => setHeld(latest),
+  };
+}
+
+/**
+ * Everything the file review reads about the pull request. The changed-file
+ * and review queries share their keys with the PR preview, so opening the
+ * review costs no extra request when the preview already loaded them.
+ *
+ * `changes` is what the range on screen compares; `latest` is the newest full
+ * version, which the threads' line numbers belong to.
+ */
+export function usePrDiffData(pr: ReviewPullRequestSummary, range: DiffRange) {
+  const key = [pr.organizationId, pr.repositoryId, pr.pullRequestId] as const;
+  const latestQuery = useQuery({
+    queryKey: ["pullRequestChanges", ...key],
+    queryFn: () => listPullRequestChanges(prLocator(pr)),
+    staleTime: 5 * 60_000,
+    retry: false,
+  });
+  const latest = latestQuery.data;
+  const held = useHeldChanges(latest);
+
+  const rangeQuery = useQuery({
+    queryKey: ["pullRequestChangesRange", ...key, diffRangeKey(range)],
+    queryFn: () =>
+      listPullRequestChangesForRange({
+        ...prLocator(pr),
+        ...(range.kind === "iteration" ? { iterationId: range.iterationId, compareTo: range.compareTo } : {}),
+        ...(range.kind === "commit" ? { commitId: range.commitId } : {}),
+      }),
+    enabled: range.kind === "iteration" || range.kind === "commit",
+    staleTime: 5 * 60_000,
+    retry: false,
+  });
+
+  const iterationsQuery = useQuery({
+    queryKey: ["pullRequestIterations", ...key, held.shown?.targetCommitId],
+    queryFn: () => listPullRequestIterations(prLocator(pr)),
+    staleTime: 5 * 60_000,
+    retry: false,
+  });
+  const commitsQuery = useQuery({
+    queryKey: ["pullRequestCommits", ...key, held.shown?.targetCommitId],
+    queryFn: () => listPullRequestCommits(prLocator(pr)),
+    staleTime: 5 * 60_000,
+    retry: false,
+  });
+
+  const previousCommit = commitSeenBefore(reviewTriageKey(pr), pr.sourceCommitId);
+  const sinceQuery = useQuery({
+    queryKey: ["pullRequestChangesSince", ...key, previousCommit, held.shown?.targetCommitId ?? pr.sourceCommitId],
+    queryFn: () => listPullRequestChangesSince({ ...prLocator(pr), previousCommitId: previousCommit ?? "" }),
+    enabled: !!previousCommit && !!held.shown,
+    staleTime: Infinity,
+    retry: false,
+  });
+  const since = useMemo(() => {
+    if (!sinceQuery.data) return undefined;
+    // A merge from the target branch brings in files that are not in the PR.
+    const inPr = new Set((held.shown?.files ?? []).map((file) => file.path));
+    return { ...sinceQuery.data, files: sinceQuery.data.files.filter((file) => inPr.has(file.path)) };
+  }, [sinceQuery.data, held.shown]);
+
+  const reviewQuery = useQuery({
+    queryKey: ["prReview", ...key],
+    queryFn: () => getPullRequestReview(prLocator(pr)),
+  });
+
+  const source = range.kind === "all" ? latestQuery : range.kind === "since" ? sinceQuery : rangeQuery;
+  return {
+    changes: range.kind === "all" ? held.shown : range.kind === "since" ? since : rangeQuery.data,
+    changesError: source.isError ? source.error : null,
+    latest,
+    newPush: held.newPush,
+    showNewPush: held.update,
+    iterations: iterationsQuery.data ?? [],
+    commits: commitsQuery.data ?? [],
+    reviewQuery,
+    sincePaths: useMemo(() => new Set((since?.files ?? []).map((file) => file.path)), [since]),
+    previousCommit,
+  };
+}
+
+/** The open file's diff; the next file is fetched meanwhile so J shows it at once. */
+export function useOpenFileDiff(
+  pr: ReviewPullRequestSummary,
+  changes: PullRequestChanges | undefined,
+  selected: PrChangedFile | null,
+  next: PrChangedFile | null,
+) {
+  const queryClient = useQueryClient();
+  const diffQuery = useQuery({ ...fileDiffQuery(pr, changes, selected), enabled: !!changes && !!selected });
+  useEffect(() => {
+    if (changes && next) void queryClient.prefetchQuery(fileDiffQuery(pr, changes, next));
+  }, [changes, next, pr, queryClient]);
+  return diffQuery;
+}
+
+/** The files to list after the filters, and which one is open. */
+export function selectFiles(
+  changes: PullRequestChanges | undefined,
+  threads: PrThread[],
+  selectedPath: string | null,
+  filter: FileFilter,
+  isViewed: (file: PrChangedFile) => boolean,
+) {
+  const allFiles = changes?.files ?? [];
+  const matches = filterFiles(allFiles, filter, threads);
+  const tree = buildFileTree(filter.status === "All" ? matches :
+    matches.filter((file) => isViewed(file) === (filter.status === "Viewed")));
+  const files = orderedFiles(tree);
+  const index = files.findIndex((file) => file.path === selectedPath);
+  return {
+    allFiles,
+    tree,
+    files,
+    selected: index >= 0 ? files[index] : (allFiles.find((file) => file.path === selectedPath) ?? null),
+    next: index >= 0 ? (files[index + 1] ?? null) : null,
+  };
+}

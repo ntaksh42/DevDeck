@@ -5,7 +5,9 @@ import {
   isImeComposing,
   focusWorkItemCommentInput,
   focusPullRequestCommentInput,
+  focusNextPullRequestThreadReply,
   focusFilterInput,
+  selectedFindText,
   focusPrimaryGrid,
   focusPrimaryPreview,
   focusViewsPanel,
@@ -13,6 +15,7 @@ import {
 import { dispatchWorkItemCommand, gotoViewMapFromKeybindings } from "./appHelpers";
 import { GOTO_CHAIN_TIMEOUT_MS } from "./types";
 import { toggleAgentPanel } from "@/components/agent/agentSubject";
+import { focusPrCommentFilter } from "@/features/pull-requests/PrCommentFilter";
 import { resetUiScale, stepUiScale } from "@/lib/uiScale";
 import { bindFramePaneFocus, handlePaneCycleKey } from "@/lib/paneFocus";
 import type { View } from "./types";
@@ -89,6 +92,7 @@ export function useKeyboardShortcuts({
     const gotoViewKeys = gotoViewMapFromKeybindings(keybindings);
 
     function onKeyDownCapture(event: KeyboardEvent) {
+      if (isImeComposing(event)) return;
       if (event.ctrlKey || event.metaKey || event.altKey || event.shiftKey) return;
       // A modal dialog owns the keyboard: no view switch may start behind it.
       if (isEditableTarget(event.target) || document.querySelector('[aria-modal="true"]')) {
@@ -116,7 +120,7 @@ export function useKeyboardShortcuts({
       window.removeEventListener("keydown", onKeyDownCapture, true);
       disarm();
     };
-  }, [organizationsLength, keybindings]);
+  }, [organizationsLength, keybindings, setView]);
 
   useEffect(() => {
     const isWorkItemView =
@@ -151,7 +155,7 @@ export function useKeyboardShortcuts({
         // a filter simply swallow the shortcut instead of behaving
         // inconsistently.
         event.preventDefault();
-        focusFilterInput();
+        focusFilterInput(selectedFindText());
         return;
       }
 
@@ -227,12 +231,33 @@ export function useKeyboardShortcuts({
         return;
       }
 
-      if (!inEditableTarget && activeView === "myReviews" && (
+      const prCommentKeys = !inEditableTarget &&
+        (activeView === "myReviews" || activeView === "myPullRequests" || activeView === "pullRequestSearch") &&
+        !document.querySelector('[aria-modal="true"]');
+      if (prCommentKeys && (
         matchesCombo(keybindings.focusComment, event) ||
         (event.key.toLowerCase() === "m" && !event.ctrlKey && !event.metaKey && !event.altKey && !event.shiftKey)
       )) {
         event.preventDefault();
         focusPullRequestCommentInput();
+        return;
+      }
+
+      if (
+        prCommentKeys && event.key.toLowerCase() === "f" &&
+        !event.shiftKey && !event.ctrlKey && !event.metaKey && !event.altKey &&
+        focusPrCommentFilter()
+      ) {
+        event.preventDefault();
+        return;
+      }
+
+      if (
+        prCommentKeys && event.shiftKey &&
+        event.key.toLowerCase() === "m" && !event.ctrlKey && !event.metaKey && !event.altKey &&
+        focusNextPullRequestThreadReply()
+      ) {
+        event.preventDefault();
         return;
       }
 

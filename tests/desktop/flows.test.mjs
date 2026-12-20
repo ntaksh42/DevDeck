@@ -17,7 +17,7 @@ test('desktop: My Pull Requests shows authored PRs and excludes review-only PRs'
 
 test('desktop: assigned Work Items shows the current user item and its preview', { timeout: 120_000 }, async (t) => {
   await withConnectedDesktop(t, async ({ browser, artifacts }) => {
-    await browser.$('button[data-nav-label="Assigned to me"]').click();
+    await browser.$('button[data-nav-label="My Items"]').click();
     await browser.keys(['Control', 'e']);
     const grid = await waitForGridText(browser, 'Work items', 'Gateway timeout investigation');
     assert.doesNotMatch(await grid.getText(), /Document the retry policy/);

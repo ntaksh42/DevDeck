@@ -99,7 +99,11 @@ export function PipelineTestResultsPanel({
                     ) : null}
                     {test.durationMs != null ? (
                       <span className="shrink-0 tabular-nums text-muted-foreground">
-                        {test.durationMs} ms
+                        {test.durationMs < 1000
+                          ? `${test.durationMs} ms`
+                          : test.durationMs < 60_000
+                            ? `${(test.durationMs / 1000).toFixed(1)} s`
+                            : `${Math.floor(test.durationMs / 60_000)}m ${Math.round((test.durationMs % 60_000) / 1000)}s`}
                       </span>
                     ) : null}
                   </summary>

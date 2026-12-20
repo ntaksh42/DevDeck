@@ -44,13 +44,22 @@ impl AppDatabase {
             DO UPDATE SET ready=excluded.ready",
             params![org, repo, id, ready],
         )?;
-        let claimed = ready && record.is_some() && tx.execute(
-            "UPDATE pr_merge_readiness SET notified=1 WHERE org_id=?1 AND repository_id=?2 AND pull_request_id=?3 AND notified=0",
-            params![org, repo, id],
-        )? == 1;
-        if claimed {
-            super::notifications::insert_notifications(&tx, std::slice::from_ref(record.unwrap()))?;
-        }
+        let claimed = if ready {
+            if let Some(rec) = record {
+                let updated = tx.execute(
+                    "UPDATE pr_merge_readiness SET notified=1 WHERE org_id=?1 AND repository_id=?2 AND pull_request_id=?3 AND notified=0",
+                    params![org, repo, id],
+                )? == 1;
+                if updated {
+                    super::notifications::insert_notifications(&tx, std::slice::from_ref(rec))?;
+                }
+                updated
+            } else {
+                false
+            }
+        } else {
+            false
+        };
         tx.commit()?;
         Ok(claimed)
     }

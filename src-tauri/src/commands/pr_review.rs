@@ -4,14 +4,43 @@ use crate::app_state::{ensure_write_enabled, AppState};
 use crate::error::Result;
 use crate::pr_review::{
     AddPullRequestLabelInput, AddPullRequestReviewerInput, DeletePullRequestCommentInput,
-    EditPullRequestCommentInput, GetPullRequestFileDiffInput, PostPullRequestCommentInput,
-    PrCommit, PrDetailsResult, PrFileDiff, PrLabel, PrLocator, PrReviewer, PrStatusResult,
-    PrThread, PullRequestChanges, PullRequestReview, RemovePullRequestLabelInput,
-    RemovePullRequestReviewerInput, SearchPullRequestMentionsInput,
-    SetPullRequestReviewerRequiredInput, SetPullRequestThreadStatusInput,
-    SubmitPullRequestVoteInput, UpdatePullRequestDetailsInput, UpdatePullRequestInput,
+    EditPullRequestCommentInput, GetPullRequestFileDiffInput, ListPullRequestChangesForRangeInput,
+    PostPullRequestCommentInput, PrCommit, PrDetailsResult, PrFileDiff, PrFileImages, PrIteration,
+    PrLabel, PrLocator, PrReviewer, PrStatusResult, PrThread, PullRequestChanges,
+    PullRequestReview, RemovePullRequestLabelInput, RemovePullRequestReviewerInput,
+    SearchPullRequestMentionsInput, SetPullRequestReviewerRequiredInput,
+    SetPullRequestThreadStatusInput, SubmitPullRequestVoteInput, TogglePullRequestCommentLikeInput,
+    UpdatePullRequestDetailsInput, UpdatePullRequestInput,
 };
 use crate::work_items::MentionCandidate;
+
+#[tauri::command]
+pub(crate) async fn search_pr_caller_files(
+    input: PrLocator,
+    symbol: String,
+    state: State<'_, AppState>,
+) -> Result<crate::pr_review::callers::CallerFiles> {
+    state.pr_review.caller_files(input, symbol).await
+}
+
+#[tauri::command]
+#[tracing::instrument(skip(state))]
+pub(crate) async fn list_file_commits(
+    input: crate::pr_review::ListFileCommitsInput,
+    state: State<'_, AppState>,
+) -> Result<Vec<crate::pr_review::FileCommit>> {
+    state.pr_review.list_file_commits(input).await
+}
+
+/// Commits a comment's suggestion to the source branch; returns the commit id.
+#[tauri::command]
+pub(crate) async fn apply_pull_request_suggestion(
+    input: crate::pr_review::ApplyPullRequestSuggestionInput,
+    state: State<'_, AppState>,
+) -> Result<String> {
+    ensure_write_enabled(&state).await?;
+    state.pr_review.apply_suggestion(input).await
+}
 
 #[tauri::command]
 pub(crate) async fn upload_comment_image(
@@ -28,7 +57,11 @@ pub async fn get_pull_request_review(
     input: PrLocator,
     state: State<'_, AppState>,
 ) -> Result<PullRequestReview> {
-    state.provider().await?.get_pull_request_review(input).await
+    state
+        .provider_for_organization(input.organization_id.as_deref())
+        .await?
+        .get_pull_request_review(input)
+        .await
 }
 
 #[tauri::command]
@@ -38,9 +71,88 @@ pub async fn list_pull_request_changes(
     state: State<'_, AppState>,
 ) -> Result<PullRequestChanges> {
     state
-        .provider()
+        .provider_for_organization(input.organization_id.as_deref())
         .await?
         .list_pull_request_changes(input)
+        .await
+}
+
+#[tauri::command]
+#[tracing::instrument(skip(state))]
+pub async fn list_pull_request_changes_since(
+    input: crate::pr_review::ListPullRequestChangesSinceInput,
+    state: State<'_, AppState>,
+) -> Result<PullRequestChanges> {
+    state
+        .provider_for_organization(input.pr.organization_id.as_deref())
+        .await?
+        .list_pull_request_changes_since(input)
+        .await
+}
+
+#[tauri::command]
+#[tracing::instrument(skip(state))]
+pub async fn list_pull_request_iterations(
+    input: PrLocator,
+    state: State<'_, AppState>,
+) -> Result<Vec<PrIteration>> {
+    state
+        .provider_for_organization(input.organization_id.as_deref())
+        .await?
+        .list_pull_request_iterations(input)
+        .await
+}
+
+#[tauri::command]
+#[tracing::instrument(skip(state))]
+pub async fn list_pull_request_changes_for_range(
+    input: ListPullRequestChangesForRangeInput,
+    state: State<'_, AppState>,
+) -> Result<PullRequestChanges> {
+    state
+        .provider_for_organization(input.pr.organization_id.as_deref())
+        .await?
+        .list_pull_request_changes_for_range(input)
+        .await
+}
+
+#[tauri::command]
+#[tracing::instrument(skip(state))]
+pub async fn get_pull_request_file_images(
+    input: GetPullRequestFileDiffInput,
+    state: State<'_, AppState>,
+) -> Result<PrFileImages> {
+    state
+        .provider_for_organization(input.pr.organization_id.as_deref())
+        .await?
+        .get_pull_request_file_images(input)
+        .await
+}
+
+#[tauri::command]
+#[tracing::instrument(skip(state))]
+pub async fn toggle_pull_request_comment_like(
+    input: TogglePullRequestCommentLikeInput,
+    state: State<'_, AppState>,
+) -> Result<PrThread> {
+    ensure_write_enabled(&state).await?;
+    state
+        .provider_for_organization(input.pr.organization_id.as_deref())
+        .await?
+        .toggle_pull_request_comment_like(input)
+        .await
+}
+
+#[tauri::command]
+#[tracing::instrument(skip(state))]
+pub async fn list_pull_request_policies(
+    input: PrLocator,
+    state: State<'_, AppState>,
+) -> Result<Vec<crate::pr_review::PrPolicy>> {
+    state
+        .provider_for_organization(input.organization_id.as_deref())
+        .await?
+        .list_pull_request_policies(input)
         .await
 }
 
@@ -51,7 +163,7 @@ pub async fn get_pull_request_file_diff(
     state: State<'_, AppState>,
 ) -> Result<PrFileDiff> {
     state
-        .provider()
+        .provider_for_organization(input.pr.organization_id.as_deref())
         .await?
         .get_pull_request_file_diff(input)
         .await
@@ -77,7 +189,7 @@ pub async fn list_pull_request_work_items(
     state: State<'_, AppState>,
 ) -> Result<Vec<i64>> {
     state
-        .provider()
+        .provider_for_organization(input.organization_id.as_deref())
         .await?
         .list_pull_request_work_items(input)
         .await
@@ -91,7 +203,7 @@ pub async fn post_pull_request_comment(
 ) -> Result<PrThread> {
     ensure_write_enabled(&state).await?;
     state
-        .provider()
+        .provider_for_organization(input.pr.organization_id.as_deref())
         .await?
         .post_pull_request_comment(input)
         .await
@@ -105,7 +217,7 @@ pub async fn set_pull_request_thread_status(
 ) -> Result<PrThread> {
     ensure_write_enabled(&state).await?;
     state
-        .provider()
+        .provider_for_organization(input.pr.organization_id.as_deref())
         .await?
         .set_pull_request_thread_status(input)
         .await
@@ -252,7 +364,7 @@ pub async fn search_pull_request_mentions(
     state: State<'_, AppState>,
 ) -> Result<Vec<MentionCandidate>> {
     state
-        .provider()
+        .provider_for_organization(input.organization_id.as_deref())
         .await?
         .search_pull_request_mentions(input)
         .await

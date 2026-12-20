@@ -52,9 +52,11 @@ export function reviewNextAction(
 }
 
 export function createdNextAction(
-  pr: Pick<MyCreatedPullRequestSummary, 'isDraft' | 'readyToMerge'>,
+  pr: Pick<MyCreatedPullRequestSummary, 'isDraft' | 'readyToMerge' | 'mergeStatus' | 'ciStatus'>,
 ): NextAction {
   if (pr.isDraft) return 'draft';
+  if (pr.mergeStatus === 'conflicts') return 'conflict';
+  if (pr.ciStatus === 'failed') return 'ciFailed';
   if (pr.readyToMerge) return 'readyToMerge';
   return 'waitingReviewers';
 }

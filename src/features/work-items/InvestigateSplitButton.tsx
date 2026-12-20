@@ -24,6 +24,7 @@ export function InvestigateSplitButton({
   onRun,
   pending,
   title,
+  label = "Investigate",
   collapseLabel = false,
 }: {
   agent: InvestigateAgentChoice;
@@ -31,6 +32,7 @@ export function InvestigateSplitButton({
   onRun: () => void;
   pending: boolean;
   title: string;
+  label?: string;
   /** Show only the icon below the xl breakpoint (used in the crowded app header). */
   collapseLabel?: boolean;
 }) {
@@ -77,12 +79,12 @@ export function InvestigateSplitButton({
         disabled={pending}
         onClick={onRun}
         title={title}
-        aria-label={collapseLabel ? `Investigate${agent ? ` (${chosen?.label})` : ""}` : undefined}
+        aria-label={collapseLabel ? `${label}${agent ? ` (${chosen?.label})` : ""}` : undefined}
         className={`${buttonClass} rounded-l-md`}
       >
         {pending ? <Loader2 className="h-3 w-3 animate-spin" aria-hidden="true" /> : <Bot className="h-3 w-3" aria-hidden="true" />}
         <span className={collapseLabel ? "hidden xl:inline" : undefined}>
-          Investigate{agent ? <b className="font-semibold"> ({chosen?.label})</b> : null}
+          {label}{agent ? <b className="font-semibold"> ({chosen?.label})</b> : null}
         </span>
       </button>
       <button

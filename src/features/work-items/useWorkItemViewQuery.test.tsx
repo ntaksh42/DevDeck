@@ -35,8 +35,9 @@ function setup() {
     <QueryClientProvider client={client}>{children}</QueryClientProvider>
   );
   return renderHook(
-    () => useWorkItemViewQuery({ organizationId: 'org', view, projectId: 'p1', extraColumns: [] }),
-    { wrapper },
+    (overrides: Partial<Parameters<typeof useWorkItemViewQuery>[0]>) =>
+      useWorkItemViewQuery({ organizationId: 'org', view, projectId: 'p1', extraColumns: [], ...overrides }),
+    { wrapper, initialProps: {} },
   );
 }
 
@@ -74,5 +75,36 @@ describe('useWorkItemViewQuery', () => {
     const { result } = setup();
     expect(result.current.query.data).toBeUndefined();
     await waitFor(() => expect(result.current.query.data).toEqual([row(3, 'only')]));
+  });
+
+  it.each([
+    ['organization', { organizationId: 'other-org' }],
+    ['project', { projectId: 'p2' }],
+    ['WIQL', { view: { ...view, wiql: view.wiql + ' WHERE [System.Id] = 2' } }],
+    ['limit', { view: { ...view, limit: 1 } }],
+  ] as const)('stops showing the old rows when the %s changes within the same view', async (_, overrides) => {
+    commands.getCachedWorkItemQuery.mockResolvedValue(null);
+    commands.runWorkItemQuery
+      .mockResolvedValueOnce([row(1, 'previous results')])
+      .mockReturnValue(new Promise(() => {}));
+    const { result, rerender } = setup();
+    await waitFor(() => expect(result.current.query.data).toEqual([row(1, 'previous results')]));
+
+    rerender(overrides);
+    expect(result.current.query.data).toBeUndefined();
+    expect(result.current.query.isPending).toBe(true);
+  });
+
+  it('keeps the rows visible when only the extra columns change', async () => {
+    commands.getCachedWorkItemQuery.mockResolvedValue(null);
+    commands.runWorkItemQuery
+      .mockResolvedValueOnce([row(1, 'previous results')])
+      .mockReturnValue(new Promise(() => {}));
+    const { result, rerender } = setup();
+    await waitFor(() => expect(result.current.query.data).toEqual([row(1, 'previous results')]));
+
+    rerender({ extraColumns: ['System.Priority'] });
+    expect(result.current.query.data).toEqual([row(1, 'previous results')]);
+    expect(result.current.query.isPlaceholderData).toBe(true);
   });
 });

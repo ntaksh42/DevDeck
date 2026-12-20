@@ -95,16 +95,69 @@ impl OrgLabels {
 
     /// Sync scopes embed the organization id (`prs:contoso`), so redacting only
     /// the dedicated org fields would still leak the name through the scope.
+    /// Replace longest-first, case-insensitively, on identifier boundaries so
+    /// e.g. an org named `dev` does not corrupt `https://dev.azure.com`.
     fn scrub(&self, text: &str) -> String {
         if !self.redact {
             return text.to_string();
         }
+        let mut pairs: Vec<(usize, &str)> = self
+            .ids
+            .iter()
+            .enumerate()
+            .filter(|(_, id)| !id.is_empty())
+            .map(|(i, id)| (i, id.as_str()))
+            .collect();
+        pairs.sort_by_key(|b| std::cmp::Reverse(b.1.len()));
+
         let mut out = text.to_string();
-        for (index, id) in self.ids.iter().enumerate() {
-            out = out.replace(id.as_str(), &format!("<org-{}>", index + 1));
+        for (index, id) in pairs {
+            let label = format!("<org-{}>", index + 1);
+            out = replace_ascii_ci_bounded(&out, id, &label);
         }
         out
     }
+}
+
+fn is_ident_char(ch: char) -> bool {
+    ch.is_ascii_alphanumeric() || ch == '-' || ch == '_'
+}
+
+fn replace_ascii_ci_bounded(haystack: &str, needle: &str, replacement: &str) -> String {
+    let h_lower = haystack.to_ascii_lowercase();
+    let n_lower = needle.to_ascii_lowercase();
+    if n_lower.is_empty() {
+        return haystack.to_string();
+    }
+    let mut out = String::with_capacity(haystack.len());
+    let mut cursor = 0;
+    while let Some(rel) = h_lower[cursor..].find(&n_lower) {
+        let start = cursor + rel;
+        let end = start + needle.len();
+        let before_ok = haystack[..start]
+            .chars()
+            .next_back()
+            .is_none_or(|ch| !is_ident_char(ch));
+        let after_ok = haystack[end..]
+            .chars()
+            .next()
+            .is_none_or(|ch| !is_ident_char(ch));
+        // Avoid rewriting the host prefix of `https://dev.azure.com`.
+        let host_dot_ok = !(needle.eq_ignore_ascii_case("dev")
+            && haystack[end..]
+                .to_ascii_lowercase()
+                .starts_with(".azure.com"));
+        if before_ok && after_ok && host_dot_ok {
+            out.push_str(&haystack[cursor..start]);
+            out.push_str(replacement);
+            cursor = end;
+        } else {
+            out.push_str(&haystack[cursor..end]);
+            cursor = end;
+        }
+    }
+    out.push_str(&haystack[cursor..]);
+    out
 }
 
 pub fn build_report(input: DiagnosticsInput) -> DiagnosticsReport {
@@ -225,7 +278,7 @@ mod tests {
         );
     }
 
-    /// The acceptance criterion from docs/spec-reliability-foundation.md F-40:
+    /// The acceptance criterion from docs/spec-reliability-foundation.html F-40:
     /// a report must never carry a credential. `ConnectionFacts` has no field
     /// to put one in, so this guards against the type gaining one later.
     #[test]

@@ -3,10 +3,10 @@ import { expect, test } from "@playwright/test";
 test("PR result envelopes work in browser demo mode", async ({ page }) => {
   await page.goto("/", { waitUntil: "domcontentloaded" });
   const navigation = page.getByRole("navigation", { name: "Primary navigation" });
-  await navigation.getByRole("button", { name: "My Pull Requests", exact: true }).click();
+  await navigation.getByRole("button", { name: /^My Pull Requests\b/ }).click();
   const grid = page.getByRole("grid", { name: "My pull requests" });
   await expect(grid.getByText("Add request tracing to the gateway")).toBeVisible();
-  await expect(grid.getByText("Ready to merge", { exact: true })).toBeVisible();
+  await expect(grid.getByRole("button", { name: /^Ready to merge/ })).toBeVisible();
   await grid.getByRole("row").first().focus();
   await page.keyboard.press("ArrowDown");
 

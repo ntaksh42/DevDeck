@@ -9,6 +9,7 @@ import {
   postPullRequestComment,
   prLocator,
   setPullRequestThreadStatus,
+  type PrLocatorInput,
   type PrThread,
   type PullRequestReview,
   type WorkItemPreview,
@@ -115,12 +116,11 @@ export function useInboxDetail(item: InboxEntry | null): InboxDetail {
     return isPr ? pullRequestInboxLinks(item, review, thread, linked) : workItemInboxLinks(item, workItem);
   }, [item, isPr, review, thread, workItem, linked]);
 
-  function invalidateReview() {
-    if (!item) return;
+  function invalidateReview(_data: unknown, target: PrLocatorInput) {
     void queryClient.invalidateQueries({
-      queryKey: ["prReview", item.organizationId, item.repositoryId, item.subjectId],
+      queryKey: ["prReview", target.organizationId, target.repositoryId, target.pullRequestId],
     });
-    void queryClient.invalidateQueries({ queryKey: ["myReviews", item.organizationId] });
+    void queryClient.invalidateQueries({ queryKey: ["myReviews", target.organizationId] });
   }
 
   const replyMutation = useMutation({ mutationFn: postPullRequestComment, onSuccess: invalidateReview });
@@ -130,10 +130,9 @@ export function useInboxDetail(item: InboxEntry | null): InboxDetail {
   });
   const commentMutation = useMutation({
     mutationFn: addWorkItemComment,
-    onSuccess: () => {
-      if (!item) return;
+    onSuccess: (_data, target) => {
       void queryClient.invalidateQueries({
-        queryKey: ["inboxWorkItem", item.organizationId, item.projectId, item.subjectId],
+        queryKey: ["inboxWorkItem", target.organizationId, target.projectId, target.workItemId],
       });
     },
   });

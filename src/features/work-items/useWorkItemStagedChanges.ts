@@ -19,6 +19,7 @@ import {
 } from '@/lib/azdoCommands';
 import { pushToast } from '@/lib/toast';
 import { invalidateWorkItemQueryViews, workItemQueryKeys } from './queryKeys';
+import { workItemKey } from './wiRowSelection';
 import {
   loadFieldPresets,
   storeFieldPresets,
@@ -28,6 +29,7 @@ import {
 import {
   buildInverseChanges,
   presetFieldsFromStaged,
+  remainingStagedChanges,
   stagedChangesFromPresetFields,
   stagedEntriesForPreview,
   type StagedChanges,
@@ -49,6 +51,7 @@ export function useWorkItemStagedChanges({
   panelRef: React.RefObject<HTMLElement | null>;
 }) {
   const queryClient = useQueryClient();
+  const selectedItemKey = selectedItem ? workItemKey(selectedItem) : null;
 
   const [staged, setStaged] = useState<StagedChanges>({});
   const [presets, setPresets] = useState<WorkItemFieldPreset[]>(() => loadFieldPresets());
@@ -57,6 +60,7 @@ export function useWorkItemStagedChanges({
   const [undoState, setUndoState] = useState<{
     changes: StagedChanges;
     workItemId: number;
+    workItemKey: string;
     count: number;
   } | null>(null);
   const undoTimerRef = useRef<number | null>(null);
@@ -139,7 +143,10 @@ export function useWorkItemStagedChanges({
               }
             : current,
       );
-      void queryClient.invalidateQueries({ queryKey: workItemQueryKeys.previewRoot() });
+      void queryClient.invalidateQueries({
+        queryKey: workItemQueryKeys.previewRoot(),
+        refetchType: "none",
+      });
     },
   });
 
@@ -165,7 +172,10 @@ export function useWorkItemStagedChanges({
               }
             : current,
       );
-      void queryClient.invalidateQueries({ queryKey: workItemQueryKeys.previewRoot() });
+      void queryClient.invalidateQueries({
+        queryKey: workItemQueryKeys.previewRoot(),
+        refetchType: "none",
+      });
     },
   });
 
@@ -181,6 +191,9 @@ export function useWorkItemStagedChanges({
         ),
       });
     },
+    onError: (error) => {
+      setApplyError(`Failed to update comment reaction: ${commandErrorMessage(error)}`);
+    },
   });
   const reactionPendingCommentId = reactionMutation.isPending
     ? (reactionMutation.variables?.commentId ?? null)
@@ -189,6 +202,7 @@ export function useWorkItemStagedChanges({
   const updateFieldsMutation = useMutation({
     mutationFn: updateWorkItemFields,
     onSuccess: (updatedPreview) => {
+      setApplyError(null);
       onPreviewUpdated?.(updatedPreview);
       queryClient.setQueryData(
         workItemQueryKeys.preview(
@@ -208,6 +222,9 @@ export function useWorkItemStagedChanges({
       });
       void queryClient.invalidateQueries({ queryKey: workItemQueryKeys.myItemsRoot() });
       void queryClient.invalidateQueries({ queryKey: workItemQueryKeys.updatesRoot() });
+      void queryClient.invalidateQueries({ queryKey: workItemQueryKeys.followsRoot() });
+      void queryClient.invalidateQueries({ queryKey: ["actionInbox"] });
+      void queryClient.invalidateQueries({ queryKey: ["inboxWorkItem"] });
       invalidateWorkItemQueryViews(queryClient);
     },
   });
@@ -281,22 +298,44 @@ export function useWorkItemStagedChanges({
 
   function applyTitle(title: string) {
     if (!selectedItem) return;
-    updateFieldsMutation.mutate({
-      organizationId: selectedItem.organizationId,
-      projectId: selectedItem.projectId,
-      workItemId: selectedItem.id,
-      fields: [{ referenceName: "System.Title", value: title }],
-    });
+    const epoch = selectionEpochRef.current;
+    const id = selectedItem.id;
+    updateFieldsMutation.mutate(
+      {
+        organizationId: selectedItem.organizationId,
+        projectId: selectedItem.projectId,
+        workItemId: id,
+        fields: [{ referenceName: "System.Title", value: title }],
+      },
+      {
+        onError: (error) => {
+          const msg = `Failed to update #${id}: ${commandErrorMessage(error)}`;
+          if (selectionEpochRef.current === epoch) setApplyError(msg);
+          else pushToast(msg);
+        },
+      },
+    );
   }
 
   function applyClassification(referenceName: string, path: string) {
     if (!selectedItem) return;
-    updateFieldsMutation.mutate({
-      organizationId: selectedItem.organizationId,
-      projectId: selectedItem.projectId,
-      workItemId: selectedItem.id,
-      fields: [{ referenceName, value: path }],
-    });
+    const epoch = selectionEpochRef.current;
+    const id = selectedItem.id;
+    updateFieldsMutation.mutate(
+      {
+        organizationId: selectedItem.organizationId,
+        projectId: selectedItem.projectId,
+        workItemId: id,
+        fields: [{ referenceName, value: path }],
+      },
+      {
+        onError: (error) => {
+          const msg = `Failed to update #${id}: ${commandErrorMessage(error)}`;
+          if (selectionEpochRef.current === epoch) setApplyError(msg);
+          else pushToast(msg);
+        },
+      },
+    );
   }
 
   function restorePanelFocus(previousFocus: Element | null) {
@@ -316,7 +355,7 @@ export function useWorkItemStagedChanges({
     const currentStaged = stagedRef.current;
     const currentPreview = previewRef.current;
     const currentStagedEntries = stagedEntriesForPreview(currentPreview, currentStaged);
-    if (!selectedItem || applying || currentStagedEntries.length === 0) return;
+    if (!selectedItem || !selectedItemKey || applying || currentStagedEntries.length === 0) return;
     const previousFocus = document.activeElement;
     const inverse = currentPreview ? buildInverseChanges(currentPreview, currentStaged) : {};
     const appliedCount = currentStagedEntries.length;
@@ -339,8 +378,8 @@ export function useWorkItemStagedChanges({
       // The user moved to another item while the request ran: the staged edits,
       // undo banner and errors now belong to that item, so leave them alone.
       if (selectionEpochRef.current !== epoch) return;
-      setStagedChanges({});
-      setUndoState({ changes: inverse, workItemId, count: appliedCount });
+      setStagedChanges((latest) => remainingStagedChanges(latest, currentStaged));
+      setUndoState({ changes: inverse, workItemId, workItemKey: selectedItemKey, count: appliedCount });
       if (undoTimerRef.current !== null) window.clearTimeout(undoTimerRef.current);
       undoTimerRef.current = window.setTimeout(() => {
         setUndoState(null);
@@ -351,7 +390,7 @@ export function useWorkItemStagedChanges({
         setApplyError(commandErrorMessage(error));
       } else {
         // The panel no longer shows this item, so surface the failure as a toast.
-        pushToast(`#${workItemId} の更新に失敗しました: ${commandErrorMessage(error)}`);
+        pushToast(`Failed to update #${workItemId}: ${commandErrorMessage(error)}`);
       }
     } finally {
       if (selectionEpochRef.current === epoch) {
@@ -363,7 +402,7 @@ export function useWorkItemStagedChanges({
 
   async function undoLastApply() {
     const undo = undoState;
-    if (!undo || !selectedItem || applying || selectedItem.id !== undo.workItemId) return;
+    if (!undo || applying || selectedItemKey !== undo.workItemKey) return;
     const epoch = selectionEpochRef.current;
     const previousFocus = document.activeElement;
     if (undoTimerRef.current !== null) {
@@ -380,7 +419,7 @@ export function useWorkItemStagedChanges({
         setApplyError(commandErrorMessage(error));
         setUndoState(undo);
       } else {
-        pushToast(`#${undo.workItemId} の取り消しに失敗しました: ${commandErrorMessage(error)}`);
+        pushToast(`Failed to undo #${undo.workItemId}: ${commandErrorMessage(error)}`);
       }
     } finally {
       if (selectionEpochRef.current === epoch) {
@@ -404,7 +443,7 @@ export function useWorkItemStagedChanges({
       undoTimerRef.current = null;
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [selectedItem?.id]);
+  }, [selectedItemKey]);
 
   const applyStagedRef = useRef<() => void>(() => {});
   applyStagedRef.current = () => { void applyStaged(); };

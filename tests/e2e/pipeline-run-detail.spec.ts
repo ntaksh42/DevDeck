@@ -104,6 +104,43 @@ test("R asks before re-running; Esc keeps the run and Enter on Re-run queues it"
   await expect(page.getByRole("alertdialog", { name: "Cancel this run?" })).toBeHidden();
 });
 
+test("a failed run shows its log right under the Timeline, above Tests and Artifacts", async ({ page }) => {
+  await openPipelines(page);
+  const { preview } = await openFailedCiRun(page);
+  const log = preview.getByRole("heading", { name: "Log — Push to registry" });
+  await expect(log).toBeVisible();
+  const top = async (name: RegExp) => (await preview.getByText(name).first().boundingBox())?.y ?? 0;
+  const logY = (await log.boundingBox())?.y ?? 0;
+  expect(logY).toBeGreaterThan(await top(/^Timeline$/));
+  expect(logY).toBeLessThan(await top(/^Tests \(/));
+  expect(logY).toBeLessThan(await top(/^Artifacts \(/));
+});
+
+test("T on a failed stage row asks which jobs to retry; Esc returns to the row", async ({ page }) => {
+  await openPipelines(page);
+  const { preview } = await openFailedCiRun(page);
+  const tree = preview.getByRole("tree", { name: "Run timeline" });
+  const build = tree.getByRole("treeitem", { name: /Build/ }).first();
+  await expect(build.getByRole("button", { name: "Retry stage Build" })).toBeVisible();
+
+  await build.focus();
+  await page.keyboard.press("t");
+  const bar = page.getByRole("alertdialog", { name: "Retry stage Build in this run?" });
+  await expect(bar.getByRole("button", { name: "Cancel" })).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(bar).toBeHidden();
+  await expect(build).toBeFocused();
+
+  await page.keyboard.press("t");
+  await page.keyboard.press("Tab");
+  await expect(bar.getByRole("button", { name: "Retry all jobs" })).toBeFocused();
+  await page.keyboard.press("Tab");
+  await expect(bar.getByRole("button", { name: "Retry failed jobs" })).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(bar).toBeHidden();
+  await expect(build).toBeFocused();
+});
+
 test("Delete on a pipeline header stops watching it", async ({ page }) => {
   await openPipelines(page);
   const headers = page.locator("[data-board-header]");
@@ -118,20 +155,20 @@ test("queues a run from the keyboard: pick a pipeline, Esc cancels, Ctrl+Enter q
   await openPipelines(page);
   const picker = page.getByRole("combobox", { name: "Pipeline", exact: true });
   const queueRun = page.getByRole("button", { name: "Queue run" });
-  await expect(queueRun).toBeDisabled();
 
   // The picker stays disabled while the pipeline definitions load; focusing a
-  // disabled input is a silent no-op, so wait for it or ArrowDown goes nowhere.
+  // disabled input is a silent no-op, so wait for it or typing goes nowhere.
   await expect(picker).toBeEnabled();
   await picker.focus();
   await expect(picker).toBeFocused();
   await page.keyboard.press("ArrowDown");
   await expect(page.getByRole("listbox", { name: "Pipeline" })).toBeVisible();
-  await page.keyboard.press("ArrowDown");
-  await page.keyboard.press("ArrowDown");
+  await page.keyboard.type("Nightly");
   await page.keyboard.press("Enter");
   await expect(picker).toHaveValue("Nightly");
-  await expect(queueRun).toBeEnabled();
+  // Picking a pipeline focuses its row, which Queue run then targets.
+  await expect(page.locator("[data-board-header]").filter({ hasText: "Nightly" })).toBeFocused();
+  await expect(queueRun).toHaveAttribute("aria-description", "Nightly");
 
   await queueRun.focus();
   await page.keyboard.press("Enter");
@@ -150,4 +187,49 @@ test("queues a run from the keyboard: pick a pipeline, Esc cancels, Ctrl+Enter q
   await page.keyboard.press("Control+Enter");
   await expect(dialog).toBeHidden();
   await expect(page.getByRole("status").filter({ hasText: "Queued Nightly #1005." })).toBeVisible();
+});
+
+test("keeps Branch focused and queues typed text with Azure Repos suggestions", async ({ page }) => {
+  await page.addInitScript(() => {
+    Object.assign(window, {
+      pipelineDefinitionReady: new Promise<void>((resolve) => {
+        window.addEventListener("release-pipeline-definition", () => resolve(), { once: true });
+      }),
+    });
+  });
+  await page.route((url) => url.pathname === "/src/lib/commands/pipelines.ts", async (route) => {
+    const response = await route.fetch();
+    const command = 'const result = await invokeCommand("get_pipeline_definition", { input });';
+    const source = await response.text();
+    expect(source).toContain(command);
+    const body = source.replace(
+      command,
+      `${command}
+      await window.pipelineDefinitionReady;
+      result.repository = { id: "demo-repo", name: "Demo Repo", type: "TfsGit" };`,
+    );
+    await route.fulfill({ response, body });
+  });
+  await openPipelines(page);
+  const pipeline = page.getByRole("combobox", { name: "Pipeline", exact: true });
+  await expect(pipeline).toBeEnabled();
+  await pipeline.press("ArrowDown");
+  await pipeline.pressSequentially("CI");
+  await pipeline.press("Enter");
+  await expect(pipeline).toHaveValue("CI");
+  await page.getByRole("button", { name: "Queue run" }).press("Enter");
+  const dialog = page.getByRole("dialog", { name: "Queue CI" });
+  await expect(dialog.getByRole("textbox", { name: "Branch" })).toBeFocused();
+
+  await page.evaluate(() => window.dispatchEvent(new Event("release-pipeline-definition")));
+  const branch = dialog.getByRole("combobox", { name: "Branch" });
+  await expect(branch).toBeFocused();
+  await page.keyboard.press("ArrowDown");
+  await expect(dialog.getByRole("option", { name: "develop" })).toBeVisible();
+
+  await branch.fill("release/9");
+  await page.keyboard.press("Control+Enter");
+  await expect(page.getByText("Queued CI #1005.")).toBeVisible();
+  await page.getByRole("button", { name: "Queue run" }).press("Enter");
+  await expect(branch).toHaveValue("release/9");
 });

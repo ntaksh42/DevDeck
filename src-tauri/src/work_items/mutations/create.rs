@@ -27,13 +27,23 @@ impl WorkItemService {
             .project(&client, &organization.id, &input.project_id)
             .await?;
 
+        let parent: Vec<(&str, String)> = input
+            .parent_id
+            .map(|id| {
+                (
+                    "System.LinkTypes.Hierarchy-Reverse",
+                    format!("{}/_apis/wit/workItems/{id}", organization.base_url),
+                )
+            })
+            .into_iter()
+            .collect();
         let created = client
-            .create_work_item(&project.id, &work_item_type, &fields)
+            .create_work_item(&project.id, &work_item_type, &fields, &parent)
             .await?;
 
         let cached = work_item_to_cached(&organization, &project.id, &project.name, &created);
-        if let Err(e) = self.db.apply_work_item_updates(
-            &[cached],
+        if let Err(e) = self.db.cache_created_work_item(
+            &cached,
             organization.authenticated_user_unique_name.as_deref(),
         ) {
             tracing::warn!(error = %e, "failed to update work item cache after create");
@@ -125,6 +135,7 @@ mod tests {
             iteration_path: None,
             priority: None,
             tags: Vec::new(),
+            parent_id: None,
         }
     }
 

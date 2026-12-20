@@ -62,7 +62,7 @@ export function ViewAdvancedSettings({ draft }: ViewAdvancedSettingsProps) {
             placeholder="no limit"
             value={draftLimit}
             onChange={(event) => onLimitChange(event.target.value)}
-            className="h-9 rounded-md border border-input bg-background px-3 text-sm outline-none focus:ring-2 focus:ring-ring"
+            className="h-9 rounded-md border border-input bg-field px-3 text-sm outline-none focus:ring-2 focus:ring-ring"
           />
         </label>
 
@@ -78,7 +78,7 @@ export function ViewAdvancedSettings({ draft }: ViewAdvancedSettingsProps) {
             placeholder="off"
             value={draftRefreshInterval}
             onChange={(event) => onRefreshIntervalChange(event.target.value)}
-            className="h-9 rounded-md border border-input bg-background px-3 text-sm outline-none focus:ring-2 focus:ring-ring"
+            className="h-9 rounded-md border border-input bg-field px-3 text-sm outline-none focus:ring-2 focus:ring-ring"
           />
         </label>
 
@@ -93,7 +93,7 @@ export function ViewAdvancedSettings({ draft }: ViewAdvancedSettingsProps) {
             placeholder="off"
             value={draftAlertThreshold}
             onChange={(event) => onAlertThresholdChange(event.target.value)}
-            className="h-9 rounded-md border border-input bg-background px-3 text-sm outline-none focus:ring-2 focus:ring-ring"
+            className="h-9 rounded-md border border-input bg-field px-3 text-sm outline-none focus:ring-2 focus:ring-ring"
           />
         </label>
         </div>
@@ -135,7 +135,7 @@ export function ViewAdvancedSettings({ draft }: ViewAdvancedSettingsProps) {
               if (!referenceName) return;
               onExtraColumnsChange(normalizeViewExtraColumns([...draftExtraColumns, referenceName]));
             }}
-            className="h-9 rounded-md border border-input bg-background px-3 text-sm outline-none focus:ring-2 focus:ring-ring disabled:opacity-60"
+            className="h-9 rounded-md border border-input bg-field px-3 text-sm outline-none focus:ring-2 focus:ring-ring disabled:opacity-60"
           >
             <option value="">Add column…</option>
             {fields

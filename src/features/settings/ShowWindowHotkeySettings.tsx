@@ -1,16 +1,14 @@
 import { type FormEvent, type KeyboardEvent as ReactKeyboardEvent, useEffect, useState } from 'react';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useQuery } from '@tanstack/react-query';
 import { Keyboard, Loader2 } from 'lucide-react';
 import {
   commandErrorMessage,
   getAppSettings,
-  updateAppSettings,
 } from '@/lib/azdoCommands';
-import { settingsInput } from './settingsHelpers';
+import { useSaveAppSettings } from './useSaveAppSettings';
 import { SettingsRow } from './SettingsRow';
 
 export function ShowWindowHotkeySettings() {
-  const queryClient = useQueryClient();
   const settingsQuery = useQuery({
     queryKey: ["appSettings"],
     queryFn: getAppSettings,
@@ -22,16 +20,11 @@ export function ShowWindowHotkeySettings() {
     setHotkey(settingsQuery.data?.showWindowHotkey ?? "");
   }, [settingsQuery.data?.showWindowHotkey]);
 
-  const mutation = useMutation({
-    mutationFn: updateAppSettings,
-    onSuccess: (settings) => {
-      queryClient.setQueryData(["appSettings"], settings);
-    },
-  });
+  const mutation = useSaveAppSettings();
 
   function onSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    mutation.mutate(settingsInput(settingsQuery.data, { showWindowHotkey: hotkey }));
+    mutation.mutate({ showWindowHotkey: hotkey });
   }
 
   function handleHotkeyKeyDown(event: ReactKeyboardEvent<HTMLInputElement>) {
@@ -67,7 +60,7 @@ export function ShowWindowHotkeySettings() {
             onChange={(event) => setHotkey(event.target.value)}
             onKeyDown={handleHotkeyKeyDown}
             placeholder="Ctrl+Alt+D"
-            className="h-9 rounded-md border border-input bg-background px-3 text-sm outline-none focus:ring-2 focus:ring-ring"
+            className="h-9 rounded-md border border-input bg-field px-3 text-sm outline-none focus:ring-2 focus:ring-ring"
           />
         </label>
         <p className="text-xs text-muted-foreground">

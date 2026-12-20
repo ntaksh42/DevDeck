@@ -18,6 +18,8 @@ use super::throttle::{parse_rate_limit_delay, Gate};
 use super::{AdoClient, BinaryResponse};
 
 mod once;
+#[cfg(test)]
+mod tests_auth_throttle;
 mod upload;
 
 impl AdoClient {
@@ -56,7 +58,7 @@ impl AdoClient {
                     .and_then(|value| value.to_str().ok())
                     .map(str::to_string);
                 Ok(BinaryResponse {
-                    bytes: resp.bytes().await?.to_vec(),
+                    bytes: super::helpers::read_bounded_bytes(resp, 32 * 1024 * 1024).await?,
                     content_type,
                 })
             },
@@ -131,7 +133,7 @@ impl AdoClient {
                     .and_then(|value| value.to_str().ok())
                     .map(str::to_string);
                 Ok(BinaryResponse {
-                    bytes: resp.bytes().await?.to_vec(),
+                    bytes: super::helpers::read_bounded_bytes(resp, 32 * 1024 * 1024).await?,
                     content_type,
                 })
             },
@@ -178,10 +180,9 @@ impl AdoClient {
         let gate = Gate::for_url(&self.base_url);
         while attempt < self.retry_policy.attempts() {
             attempt += 1;
-            // The slot is held while the request is in flight and released
-            // before any backoff sleep so waiting retries don't starve others.
-            let permit = gate.acquire().await;
+            // Credentials can wait on the CLI. Check the cooldown after they arrive.
             let auth = self.auth.auth_header_value().await?;
+            let permit = gate.acquire().await;
             let response = build_request().header("Authorization", &auth).send().await;
 
             match response {
@@ -366,8 +367,8 @@ impl AdoClient {
         .await
     }
 
-    /// PATCH whose success response carries no body to decode.
-    pub(crate) async fn patch_json_empty<B: Serialize + ?Sized>(
+    /// Non-idempotent PATCH whose success response carries no body to decode.
+    pub(crate) async fn patch_json_empty_once<B: Serialize + ?Sized>(
         &self,
         path: &str,
         query: &[(&str, &str)],
@@ -378,7 +379,7 @@ impl AdoClient {
         self.send_with_retry(
             "PATCH",
             path,
-            true,
+            false,
             || {
                 self.http
                     .patch(url.clone())

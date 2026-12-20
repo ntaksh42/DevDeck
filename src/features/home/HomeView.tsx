@@ -21,7 +21,7 @@ import { useHomeBot } from "./useHomeBot";
 
 function shortTime(iso: string | null): string {
   if (!iso) return "";
-  return new Date(iso).toLocaleString([], { weekday: "short", hour: "2-digit", minute: "2-digit" });
+  return new Date(iso).toLocaleString("en-US", { weekday: "short", hour: "2-digit", minute: "2-digit", hour12: false });
 }
 
 /**
@@ -252,7 +252,7 @@ export function HomeView() {
         ]}
         helpSection="home"
       >
-        <span className="text-2xs text-muted-foreground">Q ask ・ E dismiss ・ L look</span>
+        <span className="text-2xs text-muted-foreground">Q ask · E dismiss · L look</span>
       </ListStatusBar>
     </div>
   );
@@ -281,7 +281,7 @@ export function HomeView() {
         type="button"
         onClick={() => newChat.mutate()}
         title="Start a new chat (N on the list)"
-        className="rounded border border-border bg-card px-1.5 text-2xs hover:bg-secondary"
+        className="rounded border border-border bg-card px-1.5 py-px text-2xs hover:bg-secondary"
       >
         New chat
       </button>
@@ -336,8 +336,14 @@ export function HomeView() {
           },
           {
             id: "workers",
-            // Dockview keeps the first title, so the live count sits in the panel's status bar.
-            title: "Workers",
+            title: (() => {
+              const workers = chatData?.workers ?? [];
+              const attention = workers.filter((w) => w.status === "needs_you" || w.status === "failed").length;
+              const running = workers.filter((w) => w.status === "running").length;
+              if (attention > 0) return `Workers (${attention}!)`;
+              if (running > 0) return `Workers (${running})`;
+              return workers.length > 0 ? `Workers (${workers.length})` : "Workers";
+            })(),
             content: (
               <HomeWorkersPanel
                 workers={chatData?.workers ?? []}

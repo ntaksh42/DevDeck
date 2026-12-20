@@ -91,6 +91,11 @@ fn migrate_v17_db_upgrades_to_v18() {
     conn.execute_batch(
         r#"
         CREATE TABLE organizations(id TEXT PRIMARY KEY);
+        CREATE TABLE pr_comment_seen(
+            organization_id TEXT NOT NULL REFERENCES organizations(id) ON DELETE CASCADE,
+            repository_id TEXT NOT NULL, pull_request_id INTEGER NOT NULL,
+            last_seen_comment_id INTEGER NOT NULL, updated_at TEXT NOT NULL,
+            PRIMARY KEY (organization_id, repository_id, pull_request_id));
         PRAGMA user_version = 17;
         "#,
     )

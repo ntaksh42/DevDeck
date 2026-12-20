@@ -6,6 +6,8 @@ import { itemCount, ListStatusBar } from '@/components/ListStatusBar';
 type OverlapResult = { overlaps: { path: string; prKeys: string[] }[]; fileCount: number };
 
 type ReviewStatusBarProps = {
+  authored?: boolean;
+  totalCount?: number;
   visiblePrs: ReviewPullRequestSummary[];
   noVoteCount: number;
   returnedKeys: Set<string>;
@@ -32,6 +34,7 @@ type ReviewStatusBarProps = {
 };
 
 export function ReviewStatusBar({
+  authored, totalCount,
   visiblePrs,
   noVoteCount,
   returnedKeys,
@@ -61,8 +64,10 @@ export function ReviewStatusBar({
       // selection state would describe rows that are not on screen.
       [itemCount(snoozedCount, 'snoozed')]
     : [
-        itemCount(visiblePrs.length),
-        <span key="not-voted">
+        authored && totalCount !== undefined && sortedPrsCount !== totalCount
+          ? <span key="count">{sortedPrsCount} of {totalCount} items</span>
+          : itemCount(visiblePrs.length),
+        !authored && <span key="not-voted">
           <span className="font-medium text-foreground">{noVoteCount}</span> not voted
         </span>,
         returnedKeys.size > 0 ? (

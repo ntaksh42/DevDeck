@@ -30,6 +30,7 @@ export function useWorkItemViewQuery({ organizationId, view, projectId, extraCol
     : null;
   const enabled = !!view && !!organizationId && !!projectId && !!view.wiql.trim();
   const cacheKey = workItemQueryKeys.queryViewCache(keyInput);
+  const queryKey = workItemQueryKeys.queryView(keyInput);
 
   const cached = useQuery({
     queryKey: cacheKey,
@@ -41,7 +42,7 @@ export function useWorkItemViewQuery({ organizationId, view, projectId, extraCol
   const cachedItems = cached.data?.items;
 
   const query = useQuery({
-    queryKey: workItemQueryKeys.queryView(keyInput),
+    queryKey,
     queryFn: async () => {
       const items = await runWorkItemQuery(commandInput!);
       // Keep the persisted copy in step so a later placeholder is never older
@@ -52,10 +53,12 @@ export function useWorkItemViewQuery({ organizationId, view, projectId, extraCol
     enabled,
     staleTime: 5 * 60_000,
     retry: false,
-    // Adding/removing an extra column changes the key; keep the same view's
-    // rows on screen so the grid (and its focus) isn't swapped for a spinner.
+    // Only the final key element (extra columns) may change while reusing rows.
+    // A change to the query or its organization must use the new key's cache.
     placeholderData: (previous, previousQuery) =>
-      previousQuery?.queryKey[2] === view?.id && previous ? previous : cachedItems,
+      queryKey.slice(0, -1).every((part, index) => part === previousQuery?.queryKey[index])
+        ? previous ?? cachedItems
+        : cachedItems,
     refetchInterval: view?.refreshIntervalSec ? view.refreshIntervalSec * 1000 : false,
   });
 

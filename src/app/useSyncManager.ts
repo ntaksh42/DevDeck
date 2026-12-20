@@ -1,6 +1,6 @@
 import { useEffect, useRef } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { syncUpdatedEventSchema, triggerSync, type SyncScope } from "@/lib/azdoCommands";
+import { homeBotKey, homeChatKey, syncUpdatedEventSchema, triggerSync, type SyncScope } from "@/lib/azdoCommands";
 import { subscribeTauriEvent } from "@/lib/tauriEvents";
 import { invalidateSyncedDataQueries, invalidationScopesForSyncScope } from "./appHelpers";
 import { HOT_SYNC_FOCUS_MIN_INTERVAL_MS } from "./types";
@@ -17,6 +17,7 @@ export function currentViewSyncScope(activeView: View): SyncScope {
   // These views show pull requests and work items together (the Inbox's work
   // item mentions come from the work item sync), so refresh both.
   if (
+    activeView === "home" ||
     activeView === "settings" ||
     activeView === "inbox" ||
     activeView === "notifications" ||
@@ -33,6 +34,8 @@ export function useSyncManager(organizationsLength: number, activeView: View) {
   const startupHotSyncStartedRef = useRef(false);
   const lastHotSyncRequestedAtRef = useRef(0);
 
+  const isPendingRef = useRef(false);
+
   const syncMutation = useMutation({
     mutationFn: (input: { scope?: SyncScope; force?: boolean }) => triggerSync(input),
     onSuccess: (_data, input) => {
@@ -40,6 +43,7 @@ export function useSyncManager(organizationsLength: number, activeView: View) {
       void queryClient.invalidateQueries({ queryKey: ["syncStates"] });
     },
   });
+  isPendingRef.current = syncMutation.isPending;
 
   function refreshCurrentView(): void {
     if (activeView === "pipelines") {
@@ -50,13 +54,17 @@ export function useSyncManager(organizationsLength: number, activeView: View) {
       });
       return;
     }
+    if (activeView === "home") {
+      void queryClient.invalidateQueries({ queryKey: homeBotKey });
+      void queryClient.invalidateQueries({ queryKey: homeChatKey });
+    }
     if (organizationsLength > 0 && !syncMutation.isPending) {
       syncMutation.mutate({ scope: currentViewSyncScope(activeView), force: true });
     }
   }
 
   function requestHotSync(reason: "startup" | "focus"): void {
-    if (organizationsLength === 0 || syncMutation.isPending) return;
+    if (organizationsLength === 0 || isPendingRef.current) return;
     if (reason === "focus") {
       const elapsed = Date.now() - lastHotSyncRequestedAtRef.current;
       if (elapsed < HOT_SYNC_FOCUS_MIN_INTERVAL_MS) return;
@@ -69,15 +77,23 @@ export function useSyncManager(organizationsLength: number, activeView: View) {
     if (startupHotSyncStartedRef.current || organizationsLength === 0) return;
     startupHotSyncStartedRef.current = true;
     requestHotSync("startup");
-  }, [organizationsLength, syncMutation.isPending]);
+  }, [organizationsLength]);
 
   useEffect(() => {
+    function refetchStaleActive() {
+      // Background syncs while hidden mark queries stale with refetchType: "none".
+      // Global refetchOnWindowFocus is disabled, so explicitly refetch stale active
+      // queries whenever the window returns to the foreground.
+      void queryClient.refetchQueries({ type: "active", stale: true });
+    }
     function onVisibilityChange() {
       if (document.visibilityState === "visible") {
+        refetchStaleActive();
         requestHotSync("focus");
       }
     }
     function onWindowFocus() {
+      refetchStaleActive();
       requestHotSync("focus");
     }
 
@@ -87,7 +103,7 @@ export function useSyncManager(organizationsLength: number, activeView: View) {
       document.removeEventListener("visibilitychange", onVisibilityChange);
       window.removeEventListener("focus", onWindowFocus);
     };
-  }, [organizationsLength, syncMutation.isPending]);
+  }, [organizationsLength, queryClient]);
 
   useEffect(() => {
     return subscribeTauriEvent("sync:updated", (payload) => {

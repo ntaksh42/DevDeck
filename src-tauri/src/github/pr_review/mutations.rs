@@ -75,7 +75,14 @@ fn review_comment_thread(comments: Vec<ReviewComment>, me: &str) -> PrThread {
         is_resolved: false,
         file_path,
         right_line,
+        right_line_end: None,
+        right_offset: None,
+        right_offset_end: None,
         left_line,
+        left_line_end: None,
+        left_offset: None,
+        left_offset_end: None,
+        origin: None,
         comments: comments
             .into_iter()
             .map(|c| {
@@ -89,6 +96,8 @@ fn review_comment_thread(comments: Vec<ReviewComment>, me: &str) -> PrThread {
                     published_date: Some(c.created_at),
                     is_system: false,
                     is_mine,
+                    likes_count: 0,
+                    is_liked_by_me: false,
                 }
             })
             .collect(),

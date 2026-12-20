@@ -117,7 +117,11 @@ export function AppHeader({
                   <span
                     className={
                       // The last segment (e.g. a long view name) is capped so a header toolbar keeps room.
-                      isLast ? "max-w-[16rem] truncate" : "shrink-0 font-normal text-muted-foreground"
+                      isLast
+                        ? activeView === "workItemViews"
+                          ? "max-w-[9.5rem] truncate"
+                          : "max-w-[16rem] truncate"
+                        : "shrink-0 font-normal text-muted-foreground"
                     }
                   >
                     {segment}
@@ -131,7 +135,11 @@ export function AppHeader({
       </div>
       {organizationsLength > 0 && (
         <div className="flex items-center gap-2">
-          <SyncStatusIndicator onSync={onSync} syncing={syncing} />
+          <SyncStatusIndicator
+            onSync={onSync}
+            syncing={syncing}
+            syncShortcut={keybindings.syncNow}
+          />
         </div>
       )}
     </header>

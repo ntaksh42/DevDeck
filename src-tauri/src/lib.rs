@@ -32,39 +32,114 @@ mod sync;
 mod wiki;
 mod work_items;
 
-use agent_notes::AgentNoteService;
-use app_state::AppState;
-use db::AppDatabase;
-use error::{AppError, Result};
-use orgs::OrganizationService;
-use pipelines::PipelineService;
-use pr_review::PrReviewService;
-use project_info::ProjectInfoService;
-use prs::PullRequestService;
-use repos::RepoService;
-use secrets::SecretStore;
-use settings::SettingsService;
-use snooze::SnoozeService;
-use sync::SyncRunner;
 use tauri::{AppHandle, Manager};
 use tauri_plugin_global_shortcut::{GlobalShortcutExt, Shortcut, ShortcutState};
-use wiki::WikiService;
-use work_items::WorkItemService;
+use {
+    agent_notes::AgentNoteService,
+    app_state::AppState,
+    db::AppDatabase,
+    error::{AppError, Result},
+    orgs::OrganizationService,
+    pipelines::PipelineService,
+    pr_review::PrReviewService,
+    project_info::ProjectInfoService,
+    prs::PullRequestService,
+    repos::RepoService,
+    secrets::SecretStore,
+    settings::SettingsService,
+    snooze::SnoozeService,
+    sync::SyncRunner,
+    wiki::WikiService,
+    work_items::WorkItemService,
+};
 
-pub(crate) fn configure_show_window_hotkey(app: &AppHandle, hotkey: Option<&str>) -> Result<()> {
-    let shortcut = parse_show_window_hotkey(hotkey)?;
+pub(crate) fn save_with_show_window_hotkey<T>(
+    app: &AppHandle,
+    previous: Option<&str>,
+    hotkey: Option<&str>,
+    save: impl FnOnce() -> Result<T>,
+) -> Result<T> {
+    let unchanged = previous.map(str::trim) == hotkey.map(str::trim);
+    let shortcut = match parse_show_window_hotkey(hotkey) {
+        Ok(shortcut) => shortcut,
+        Err(error) if unchanged => {
+            tracing::warn!(%error, "could not re-register the show window hotkey");
+            return save();
+        }
+        Err(error) => return Err(error),
+    };
+    let shortcuts = app.global_shortcut();
+    let previous = parse_show_window_hotkey(previous)
+        .ok()
+        .flatten()
+        .filter(|key| shortcuts.is_registered(*key));
+    let map_error =
+        |error: tauri_plugin_global_shortcut::Error| AppError::InvalidInput(error.to_string());
 
-    app.global_shortcut()
-        .unregister_all()
-        .map_err(|error| AppError::InvalidInput(error.to_string()))?;
+    change_hotkey_and_save(
+        previous,
+        shortcut,
+        unchanged,
+        |key| shortcuts.register(key).map_err(map_error),
+        |key| shortcuts.unregister(key).map_err(map_error),
+        save,
+    )
+}
 
-    let Some(shortcut) = shortcut else {
+fn change_hotkey_and_save<T>(
+    previous: Option<Shortcut>,
+    shortcut: Option<Shortcut>,
+    unchanged: bool,
+    mut register: impl FnMut(Shortcut) -> Result<()>,
+    mut unregister: impl FnMut(Shortcut) -> Result<()>,
+    save: impl FnOnce() -> Result<T>,
+) -> Result<T> {
+    match apply_hotkey_change(previous, shortcut, &mut register, &mut unregister) {
+        Err(error) if unchanged => {
+            tracing::warn!(%error, "could not re-register the show window hotkey");
+            return save();
+        }
+        other => other?,
+    }
+    save().inspect_err(|_| {
+        if previous == shortcut {
+            return;
+        }
+        if let Some(key) = shortcut {
+            if let Err(error) = unregister(key) {
+                tracing::warn!(%error, "could not remove the unsaved show window hotkey");
+            }
+        }
+        if let Some(key) = previous {
+            if let Err(error) = register(key) {
+                tracing::warn!(%error, "could not restore the previous show window hotkey");
+            }
+        }
+    })
+}
+
+fn apply_hotkey_change(
+    previous: Option<Shortcut>,
+    shortcut: Option<Shortcut>,
+    mut register: impl FnMut(Shortcut) -> Result<()>,
+    mut unregister: impl FnMut(Shortcut) -> Result<()>,
+) -> Result<()> {
+    if previous == shortcut {
+        return Ok(());
+    }
+    if let Some(shortcut) = shortcut {
+        register(shortcut)?;
+    }
+    let Some(previous) = previous else {
         return Ok(());
     };
-    app.global_shortcut()
-        .register(shortcut)
-        .map_err(|error| AppError::InvalidInput(error.to_string()))?;
-    Ok(())
+    unregister(previous).inspect_err(|_| {
+        if let Some(shortcut) = shortcut {
+            if let Err(error) = unregister(shortcut) {
+                tracing::warn!(%error, "could not roll back the new show window hotkey");
+            }
+        }
+    })
 }
 
 fn parse_show_window_hotkey(hotkey: Option<&str>) -> Result<Option<Shortcut>> {
@@ -90,8 +165,18 @@ pub fn run() {
     // Without this, a panic during startup leaves only a blank window and no
     // trace of why. Print it to stderr (visible under `tauri dev` / a console
     // build) before the default hook aborts.
-    std::panic::set_hook(Box::new(|info| {
+    let _ = tracing_subscriber::fmt()
+        .with_env_filter(
+            tracing_subscriber::EnvFilter::try_from_default_env()
+                .unwrap_or_else(|_| tracing_subscriber::EnvFilter::new("info")),
+        )
+        .with_target(false)
+        .try_init();
+
+    let default_hook = std::panic::take_hook();
+    std::panic::set_hook(Box::new(move |info| {
         eprintln!("DevDeck panic: {info}");
+        default_hook(info);
     }));
 
     tauri::Builder::default()
@@ -137,9 +222,12 @@ pub fn run() {
             // The hotkey is a convenience: registering it fails outside an
             // interactive desktop session (os error 1459), and that must not
             // stop the app from starting.
-            if let Err(e) =
-                configure_show_window_hotkey(app.handle(), settings.show_window_hotkey.as_deref())
-            {
+            if let Err(e) = save_with_show_window_hotkey(
+                app.handle(),
+                None,
+                settings.show_window_hotkey.as_deref(),
+                || Ok(()),
+            ) {
                 eprintln!("DevDeck: show window hotkey is unavailable: {e}");
                 tracing::warn!(error = ?e, "could not register the show window hotkey");
             }
@@ -236,8 +324,17 @@ pub fn run() {
             commands::prs::list_my_created_pull_requests,
             commands::pr_review::get_pull_request_review,
             commands::pr_review::list_pull_request_changes,
+            commands::pr_review::list_pull_request_changes_since,
+            commands::pr_review::list_pull_request_iterations,
+            commands::pr_review::list_pull_request_changes_for_range,
+            commands::pr_review::get_pull_request_file_images,
+            commands::pr_review::toggle_pull_request_comment_like,
+            commands::pr_review::list_pull_request_policies,
             commands::pr_review::get_pull_request_file_diff,
+            commands::pr_review::search_pr_caller_files,
             commands::pr_review::list_pull_request_commits,
+            commands::pr_review::list_file_commits,
+            commands::pr_review::apply_pull_request_suggestion,
             commands::pr_review::list_pull_request_work_items,
             commands::pr_review::post_pull_request_comment,
             commands::pr_review::upload_comment_image,
@@ -261,6 +358,7 @@ pub fn run() {
             commands::work_items::get_cached_work_item_query,
             commands::work_items::count_work_item_query,
             commands::work_items::get_work_item_preview,
+            commands::work_items::get_linked_pull_request_status,
             commands::work_items::search_work_item_mentions,
             commands::work_items::resolve_mention_identities,
             commands::work_items::record_mention_interaction,
@@ -275,6 +373,8 @@ pub fn run() {
             commands::work_items::set_work_item_comment_reaction,
             commands::work_items::update_work_item_fields,
             commands::work_items::create_work_item,
+            commands::work_items::create_work_item_branch,
+            commands::work_items::get_work_item_summaries,
             commands::work_items::list_work_item_updates,
             commands::work_items::list_work_item_field_allowed_values,
             commands::work_items::list_work_item_type_states,
@@ -332,15 +432,4 @@ pub fn run() {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn parse_show_window_hotkey_validates_before_registration_changes() {
-        assert!(parse_show_window_hotkey(Some("Ctrl+Alt+D"))
-            .unwrap()
-            .is_some());
-        assert!(parse_show_window_hotkey(Some("   ")).unwrap().is_none());
-        assert!(parse_show_window_hotkey(Some("not a shortcut")).is_err());
-    }
-}
+mod hotkey_tests;

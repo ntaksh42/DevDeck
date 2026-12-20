@@ -12,9 +12,9 @@ export type FrameState = {
 export type NoteTone = "needs" | "open" | "draft";
 
 export const PIN_CLASS: Record<NoteTone, string> = {
-  needs: "bg-red-500 text-white",
-  open: "bg-yellow-400 text-gray-900",
-  draft: "border border-dashed border-gray-500 bg-white text-gray-700",
+  needs: "bg-destructive text-destructive-foreground",
+  open: "bg-warning text-background",
+  draft: "border border-dashed border-muted-foreground bg-card text-foreground",
 };
 
 /** An open or draft note with its location in the current result, if it still resolves. */

@@ -56,3 +56,20 @@ async fn retry_build_stage_can_force_every_job() {
         .await
         .unwrap();
 }
+
+#[tokio::test]
+async fn retry_build_stage_is_sent_once_after_an_ambiguous_server_error() {
+    let server = MockServer::start().await;
+    Mock::given(method("PATCH"))
+        .and(path("/project-1/_apis/build/builds/101/stages/Build"))
+        .respond_with(ResponseTemplate::new(502))
+        .mount(&server)
+        .await;
+
+    let result = test_client(&server)
+        .await
+        .retry_build_stage("project-1", 101, "Build", false)
+        .await;
+    assert!(result.is_err());
+    assert_eq!(server.received_requests().await.unwrap().len(), 1);
+}

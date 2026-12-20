@@ -50,6 +50,7 @@ export function PresetMenu({
       {open ? (
         <div
           ref={popoverRef}
+          data-view-switch-overlay="true"
           className="absolute right-0 top-full z-30 mt-1 w-64 rounded-md border border-border bg-popover p-1 shadow-lg"
         >
           <div className="px-2 py-1 text-2xs font-semibold text-muted-foreground">
@@ -105,7 +106,7 @@ export function PresetMenu({
                   onChange={(event) => setName(event.target.value)}
                   placeholder={`Save ${stagedCount} pending as…`}
                   aria-label="New preset name"
-                  className="h-6 min-w-0 flex-1 rounded border border-input bg-background px-1.5 text-xs outline-none focus:border-primary"
+                  className="h-6 min-w-0 flex-1 rounded border border-input bg-field px-1.5 text-xs outline-none focus:border-primary"
                 />
                 <button
                   type="submit"

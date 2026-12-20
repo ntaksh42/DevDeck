@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import type { PipelineRunDetail, TimelineNode } from "@/lib/azdoCommands";
 import { PipelineRunDetailPanel } from "./PipelineRunDetailPanel";
@@ -72,11 +72,12 @@ function detail(status: string, result: string | null): PipelineRunDetail {
 
 function renderPanel() {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  return render(
+  const panel = (organizationId = "contoso", buildId = 7) => (
     <QueryClientProvider client={client}>
-      <PipelineRunDetailPanel organizationId="contoso" projectId="p1" buildId={7} />
-    </QueryClientProvider>,
+      <PipelineRunDetailPanel organizationId={organizationId} projectId="p1" buildId={buildId} />
+    </QueryClientProvider>
   );
+  return { ...render(panel()), client, panel };
 }
 
 beforeEach(() => {
@@ -177,6 +178,46 @@ describe("PipelineRunDetailPanel", () => {
     expect(within(bar).getByText("Cancel this run?")).toBeTruthy();
     fireEvent.click(within(bar).getByRole("button", { name: "Cancel run" }));
     await waitFor(() => expect(cancelPipelineRun).toHaveBeenCalledTimes(1));
+  });
+
+  it("refreshes the canceled run even if another run is opened before the request finishes", async () => {
+    let finishCancel!: () => void;
+    getPipelineRun.mockResolvedValue(detail("inProgress", null));
+    cancelPipelineRun.mockReturnValueOnce(new Promise<void>((resolve) => {
+      finishCancel = resolve;
+    }));
+    const { client, panel, rerender } = renderPanel();
+    fireEvent.click(await screen.findByRole("button", { name: "View options" }));
+    fireEvent.click(screen.getByRole("menuitem", { name: /^Cancel run/ }));
+    fireEvent.click(within(screen.getByRole("alertdialog")).getByRole("button", { name: "Cancel run" }));
+    await waitFor(() => expect(cancelPipelineRun).toHaveBeenCalledWith({
+      organizationId: "contoso", projectId: "p1", buildId: 7,
+    }));
+
+    const nextRun = detail("inProgress", null);
+    nextRun.run.buildId = 8;
+    nextRun.run.buildNumber = "20260613.8";
+    getPipelineRun.mockResolvedValue(nextRun);
+    rerender(panel("contoso", 8));
+    await screen.findByText("20260613.8");
+    await act(async () => finishCancel());
+
+    expect(client.getQueryState(["pipelineRun", "contoso", "p1", 7])?.isInvalidated).toBe(true);
+  });
+
+  it("dismisses confirmation when changing connections even if the build IDs match", async () => {
+    const { client, panel, rerender } = renderPanel();
+    fireEvent.click(await screen.findByRole("button", { name: "View options" }));
+    fireEvent.click(screen.getByRole("menuitem", { name: /^Re-run/ }));
+    expect(screen.getByRole("alertdialog")).toBeTruthy();
+
+    const nextRun = detail("completed", "failed");
+    nextRun.run.organizationId = "fabrikam";
+    client.setQueryData(["pipelineRun", "fabrikam", "p1", 7], nextRun);
+    getPipelineRun.mockResolvedValue(nextRun);
+    rerender(panel("fabrikam"));
+
+    expect(screen.queryByRole("alertdialog")).toBeNull();
   });
 
   it("searches the log and steps through matches", async () => {

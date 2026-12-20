@@ -234,6 +234,11 @@ fn migrate_v19_db_upgrades_to_v20_adds_pr_author_id_column() {
                 created_by TEXT, creation_date TEXT NOT NULL, source_ref_name TEXT NOT NULL,
                 target_ref_name TEXT NOT NULL, web_url TEXT, is_draft INTEGER NOT NULL DEFAULT 0,
                 PRIMARY KEY (org_id, repository_id, pull_request_id));
+            CREATE TABLE pr_comment_seen(
+                organization_id TEXT NOT NULL REFERENCES organizations(id) ON DELETE CASCADE,
+                repository_id TEXT NOT NULL, pull_request_id INTEGER NOT NULL,
+                last_seen_comment_id INTEGER NOT NULL, updated_at TEXT NOT NULL,
+                PRIMARY KEY (organization_id, repository_id, pull_request_id));
             INSERT INTO organizations VALUES('org1','org1',NULL,'https://dev.azure.com/org1','pat','key',NULL,NULL,'2024-01-01','2024-01-01');
             INSERT INTO pull_requests(org_id, project_id, project_name, repository_id, repository_name,
                 pull_request_id, title, status, created_by, creation_date, source_ref_name, target_ref_name, web_url, is_draft)
@@ -272,6 +277,8 @@ fn migrate_v22_db_drops_commit_cache_and_sync_rows() {
         CREATE TABLE commits(org_id TEXT, repository_id TEXT, commit_id TEXT);
         CREATE VIRTUAL TABLE commits_fts USING fts5(comment);
         CREATE TABLE commit_prs(org_id TEXT, commit_id TEXT);
+        ALTER TABLE pr_comment_seen DROP COLUMN thread_cursors_json;
+        ALTER TABLE pr_comment_seen RENAME COLUMN activity_revision TO last_seen_comment_id;
         INSERT INTO organizations(id, name, base_url, auth_provider, credential_key, created_at, updated_at)
             VALUES('org1', 'org1', 'https://dev.azure.com/org1', 'pat', 'key', '2024-01-01', '2024-01-01');
         INSERT INTO sync_state(scope, org_id) VALUES

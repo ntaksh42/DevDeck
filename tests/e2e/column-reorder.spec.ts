@@ -31,6 +31,8 @@ test("reorders grid columns from the Columns menu with Alt+Arrow and keeps the o
 });
 
 test("reorders grid columns by dragging a header onto another and keeps the order", async ({ page }) => {
+  // Wide enough for the Author column, which a narrow list hides.
+  await page.setViewportSize({ width: 2200, height: 860 });
   await page.goto("/");
   const main = page.getByRole("main");
   await expect(main.getByRole("heading", { name: "My Reviews" })).toBeVisible();

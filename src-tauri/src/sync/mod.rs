@@ -46,7 +46,15 @@ pub struct SyncTrigger {
     pub scope: SyncScope,
     /// Set for an explicit user refresh; see `TriggerSyncInput::force`.
     pub force: bool,
+    pub rebuild_prs_for: Option<String>,
     pub done: oneshot::Sender<()>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum PrSyncMode {
+    Normal,
+    Refresh,
+    Rebuild,
 }
 
 #[derive(Debug, Clone, Copy, Deserialize, Serialize, PartialEq, Eq)]

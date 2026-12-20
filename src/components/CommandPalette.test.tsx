@@ -22,7 +22,7 @@ it("runs the focused search result after results change order", async () => {
   const view = (items: typeof a[]) => <CommandPalette actions={[]} onClose={onClose}
     search={{ items, pending: false, onQueryChange: vi.fn() }} />;
   const { rerender } = render(view([a, b]));
-  const focused = screen.getByRole("button", { name: "Result B" });
+  const focused = screen.getByRole("option", { name: "Result B" });
   act(() => focused.focus());
   rerender(view([b, a]));
   expect(document.activeElement).toBe(focused);
@@ -44,7 +44,7 @@ it("keeps the row picked with the arrow keys when search results arrive above it
     <CommandPalette actions={commands} onClose={vi.fn()} search={{ items, pending: false, onQueryChange: vi.fn() }} />
   );
   const { rerender } = render(view([]));
-  const input = screen.getByRole("textbox");
+  const input = screen.getByRole("combobox");
   fireEvent.keyDown(input, { key: "ArrowDown" });
   rerender(view([{ id: "wi:42", group: "Work Items", label: "#42 Item", run: runResult }]));
   fireEvent.keyDown(input, { key: "Enter" });
@@ -71,8 +71,8 @@ it("moves keyboard focus with the selection when navigating from a result button
       { id: "b", group: "Results", label: "Result B", run: vi.fn() },
     ], pending: false, onQueryChange: vi.fn(),
   }} />);
-  const a = screen.getByRole("button", { name: "Result A" });
-  const b = screen.getByRole("button", { name: "Result B" });
+  const a = screen.getByRole("option", { name: "Result A" });
+  const b = screen.getByRole("option", { name: "Result B" });
   act(() => a.focus());
   fireEvent.keyDown(a, { key: "ArrowDown" });
   expect(document.activeElement).toBe(b);
@@ -114,7 +114,7 @@ describe("CommandPalette grouping", () => {
     render(<CommandPalette actions={actions} onClose={vi.fn()} />);
 
     const labels = screen
-      .getAllByRole("button")
+      .getAllByRole("option")
       .map((node) => node.textContent ?? "")
       .filter((text) => /Go to|Focus/.test(text));
 
@@ -151,8 +151,8 @@ describe("CommandPalette IME composition", () => {
 it("places search results before matching commands and keeps Tab inside the palette", () => {
   render(<CommandPalette actions={actions} onClose={vi.fn()}
     search={{ items: [{ id: "wi:42", group: "Work Items", label: "#42 Item", run: vi.fn() }], pending: false, onQueryChange: vi.fn() }} />);
-  const input = screen.getByRole("textbox");
-  expect(screen.getByRole("button", { name: "#42 Item" }).getAttribute("aria-current")).toBe("true");
+  const input = screen.getByRole("combobox");
+  expect(screen.getByRole("option", { name: "#42 Item" }).getAttribute("aria-current")).toBe("true");
   fireEvent.keyDown(input, { key: "Tab", shiftKey: true });
   const last = document.activeElement;
   expect(last).not.toBe(input);
@@ -166,8 +166,8 @@ it("runs the browser action with Ctrl+Enter and contains navigation keys", async
   const outsideKeyDown = vi.fn();
   render(<div onKeyDown={outsideKeyDown}><CommandPalette actions={[]} onClose={vi.fn()}
     search={{ items: [{ id: "wi:42", group: "Work Items", label: "#42 Item", run, runAlt }], pending: false, onQueryChange: vi.fn() }} /></div>);
-  fireEvent.keyDown(screen.getByRole("textbox"), { key: "ArrowDown" });
-  fireEvent.keyDown(screen.getByRole("textbox"), { key: "Enter", ctrlKey: true });
+  fireEvent.keyDown(screen.getByRole("combobox"), { key: "ArrowDown" });
+  fireEvent.keyDown(screen.getByRole("combobox"), { key: "Enter", ctrlKey: true });
   await waitFor(() => expect(runAlt).toHaveBeenCalledTimes(1));
   expect(run).not.toHaveBeenCalled();
   expect(outsideKeyDown).not.toHaveBeenCalled();

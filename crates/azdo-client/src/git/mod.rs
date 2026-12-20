@@ -1,6 +1,7 @@
 mod branch_stats;
 mod commit_comparison;
 mod palette;
+mod pushes;
 mod ref_updates;
 mod requests;
 mod requests_commits;
@@ -9,6 +10,7 @@ pub use search_page::PullRequestPageCriteria;
 mod types;
 
 pub use branch_stats::GitBranchStats;
+pub use pushes::FileEditPush;
 pub use ref_updates::{GitRefUpdateResult, ZERO_OBJECT_ID};
 pub use types::*;
 

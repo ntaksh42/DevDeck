@@ -37,7 +37,7 @@ describe("CommentComposer mentions", () => {
     const textarea = screen.getByRole("textbox");
     fireEvent.change(textarea, { target: { value: "@田中" } });
 
-    expect(await screen.findByText("田中太郎")).toBeTruthy();
+    expect(await screen.findByRole("button", { name: /田中太郎/ })).toBeTruthy();
     expect(mentionSearch).toHaveBeenCalledWith("田中");
   });
 
@@ -52,11 +52,11 @@ describe("CommentComposer mentions", () => {
     );
     const textarea = screen.getByRole("textbox") as HTMLTextAreaElement;
     fireEvent.change(textarea, { target: { value: "@田中" } });
-    expect(await screen.findByText("田中太郎")).toBeTruthy();
+    expect(await screen.findByRole("button", { name: /田中太郎/ })).toBeTruthy();
 
     fireEvent.keyDown(textarea, { key: "Enter", isComposing: true });
     expect(textarea.value).toBe("@田中");
-    expect(screen.getByText("田中太郎")).toBeTruthy();
+    expect(screen.getByRole("button", { name: /田中太郎/ })).toBeTruthy();
 
     fireEvent.keyDown(textarea, { key: "Enter" });
     expect(textarea.value).toContain("@田中太郎");
@@ -75,8 +75,8 @@ describe("CommentComposer mentions", () => {
     const textarea = screen.getByRole("textbox");
     fireEvent.change(textarea, { target: { value: "@田中" } });
 
-    const option = await screen.findByText("田中太郎");
-    fireEvent.mouseDown(option);
+    const option = await screen.findByRole("button", { name: /田中太郎/ });
+    fireEvent.click(option);
 
     expect((textarea as HTMLTextAreaElement).value).toBe("@田中太郎 ");
 
@@ -106,9 +106,9 @@ describe("CommentComposer mentions", () => {
     );
     const textarea = screen.getByRole("textbox");
     fireEvent.change(textarea, { target: { value: "@田中" } });
-    fireEvent.mouseDown(await screen.findByText("田中太郎"));
+    fireEvent.click(await screen.findByRole("button", { name: /田中太郎/ }));
     fireEvent.change(textarea, { target: { value: "@田中太郎 @佐藤" } });
-    fireEvent.mouseDown(await screen.findByText("佐藤花子"));
+    fireEvent.click(await screen.findByRole("button", { name: /佐藤花子/ }));
     // The second mention is typed over before posting.
     fireEvent.change(textarea, { target: { value: "@田中太郎 thanks!" } });
     fireEvent.click(screen.getByRole("button", { name: "Comment" }));

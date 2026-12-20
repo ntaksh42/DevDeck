@@ -15,7 +15,11 @@
     "tauri": "tauri",
     "tauri:fake": "node scripts/fake-ado/run.mjs",
     "fake-ado:next": "node scripts/fake-ado/next.mjs",
-    "test:e2e:desktop": "node --test --test-concurrency=1 tests/desktop/*.test.mjs"
+    "test:e2e:desktop": "node --test --test-concurrency=1 tests/desktop/*.test.mjs",
+    "test:fake-ado": "node --test scripts/fake-ado/server.test.mjs"
+  },
+  "engines": {
+    "node": ">=22.0.0"
   },
   "dependencies": {
     "@fontsource-variable/atkinson-hyperlegible-mono": "5.3.0",
@@ -29,12 +33,14 @@
     "@tauri-apps/plugin-opener": "^2",
     "@tauri-apps/plugin-process": "^2",
     "@tauri-apps/plugin-updater": "^2",
+    "diff": "^9.0.0",
     "dockview-react": "^8.2.0",
     "dompurify": "^3.4.10",
     "lucide-react": "^1.16.0",
     "marked": "^18.0.5",
     "react": "^19.1.0",
     "react-dom": "^19.1.0",
+    "shiki": "^4.6.1",
     "tailwindcss-animate": "^1.0.7",
     "zod": "^4.4.3"
   },

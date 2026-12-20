@@ -1,0 +1,1670 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>DevDeck 仕様アイデア調査メモ</title>
+<link rel="stylesheet" href="assets/docs.css">
+<script src="assets/docs-nav.js" defer></script>
+<script src="assets/docs.js" defer></script>
+</head>
+<body>
+<main>
+<h1 id="devdeck-仕様アイデア調査メモ">DevDeck 仕様アイデア調査メモ</h1>
+
+<h2 id="目的">目的</h2>
+<p>世の類似アプリや周辺ツールの機能を調べ、DevDeck の仕様案として使えるアイデアをできるだけ広く出す。</p>
+<p>DevDeck の現在の軸は「Azure DevOps の Pull Requests / Work Items / Commits を desktop app で横断検索・監視する」こと。<br>そのため、調査対象は単なる Git GUI ではなく、以下の観点に近いものを優先した。</p>
+<ul>
+  <li>自分が今見るべきレビュー・作業の inbox</li>
+  <li>複数 repository / project 横断の一覧</li>
+  <li>dashboard / widget / saved view</li>
+  <li>notification triage</li>
+  <li>PR / issue / commit の関連づけ</li>
+  <li>review bottleneck / risk / analytics</li>
+  <li>AI review / automation</li>
+</ul>
+
+<h2 id="参考にしたプロダクトドキュメント">参考にしたプロダクト・ドキュメント</h2>
+<div class="table-wrap">
+  <table>
+    <thead>
+      <tr>
+        <th>対象</th>
+        <th>参考 URL</th>
+        <th>観察した主な要素</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td>Azure DevOps Dashboards</td>
+        <td><a href="https://learn.microsoft.com/en-us/azure/devops/report/dashboards/dashboard-focus?view=azure-devops">https://learn.microsoft.com/en-us/azure/devops/report/dashboards/dashboard-focus?view=azure-devops</a></td>
+        <td>個人 dashboard、Assigned to me、PR / work item widgets、team dashboard</td>
+      </tr>
+      <tr>
+        <td>Azure DevOps widget catalog</td>
+        <td><a href="https://learn.microsoft.com/en-us/azure/Devops/report/dashboards/widget-catalog?view=azure-devops">https://learn.microsoft.com/en-us/azure/Devops/report/dashboards/widget-catalog?view=azure-devops</a></td>
+        <td>Pull Request widget、Pull Request multiple repos、code tracking widgets</td>
+      </tr>
+      <tr>
+        <td>Azure DevOps personal notifications</td>
+        <td><a href="https://learn.microsoft.com/en-us/azure/devops/organizations/notifications/manage-your-personal-notifications?view=azure-devops-2022">https://learn.microsoft.com/en-us/azure/devops/organizations/notifications/manage-your-personal-notifications?view=azure-devops-2022</a></td>
+        <td>work item / PR / commit / build の通知トリガー</td>
+      </tr>
+      <tr>
+        <td>GitHub Notifications Inbox</td>
+        <td><a href="https://docs.github.com/subscriptions-and-notifications/reference/inbox-filters">https://docs.github.com/subscriptions-and-notifications/reference/inbox-filters</a></td>
+        <td><code>reason:review-requested</code> などの inbox filter</td>
+      </tr>
+      <tr>
+        <td>GitHub Projects filters</td>
+        <td><a href="https://docs.github.com/issues/trying-out-the-new-projects-experience/filtering-projects">https://docs.github.com/issues/trying-out-the-new-projects-experience/filtering-projects</a></td>
+        <td>view filter、field filter、保存ビュー、reviewer / assignee filter</td>
+      </tr>
+      <tr>
+        <td>GitLab To-Do List</td>
+        <td><a href="https://docs.gitlab.com/user/todos/">https://docs.gitlab.com/user/todos/</a></td>
+        <td>自分の入力待ち item、filter、sort、done / snooze 的な処理</td>
+      </tr>
+      <tr>
+        <td>Graphite PR Inbox</td>
+        <td><a href="https://graphite.dev/docs/use-pr-inbox">https://graphite.dev/docs/use-pr-inbox</a></td>
+        <td>PR inbox、section customization、share filters、fuzzy search</td>
+      </tr>
+      <tr>
+        <td>GitKraken Launchpad</td>
+        <td><a href="https://help.gitkraken.com/gitkraken-desktop/gitkraken-launchpad/">https://help.gitkraken.com/gitkraken-desktop/gitkraken-launchpad/</a></td>
+        <td>PR / issue / WIP の統合 view、status bar summary、quick actions</td>
+      </tr>
+      <tr>
+        <td>Linear Inbox</td>
+        <td><a href="https://linear.app/docs/inbox">https://linear.app/docs/inbox</a></td>
+        <td>notification center、keyboard navigation、issue detail in inbox</td>
+      </tr>
+      <tr>
+        <td>Linear Filters</td>
+        <td><a href="https://linear.app/docs/filters">https://linear.app/docs/filters</a></td>
+        <td>自然言語風 filter、ほぼ全 view への filter 適用</td>
+      </tr>
+      <tr>
+        <td>Jira dashboard gadgets</td>
+        <td><a href="https://confluence.atlassian.com/display/SERVICEDESKCLOUD/Using%2Bdashboard%2Bgadgets">https://confluence.atlassian.com/display/SERVICEDESKCLOUD/Using%2Bdashboard%2Bgadgets</a></td>
+        <td>Assigned To Me、Activity Stream、Time Since Issues</td>
+      </tr>
+      <tr>
+        <td>YouTrack dashboards</td>
+        <td><a href="https://www.jetbrains.com/youtrack/features/dashboards.html">https://www.jetbrains.com/youtrack/features/dashboards.html</a></td>
+        <td>personal / team dashboard、widgets、sharing、custom apps</td>
+      </tr>
+      <tr>
+        <td>JetBrains Space code review search</td>
+        <td><a href="https://www.jetbrains.com/help/space/find-a-review.html">https://www.jetbrains.com/help/space/find-a-review.html</a></td>
+        <td>Needs my review などの review finder</td>
+      </tr>
+      <tr>
+        <td>CodeRabbit dashboard</td>
+        <td><a href="https://docs.coderabbit.ai/guides/dashboard">https://docs.coderabbit.ai/guides/dashboard</a></td>
+        <td>PR review metrics、repository / user / team filters、AI review impact</td>
+      </tr>
+      <tr>
+        <td>Haystack Pull Requests</td>
+        <td><a href="https://help.usehaystack.io/features/pull-requests">https://help.usehaystack.io/features/pull-requests</a></td>
+        <td>activity timeline、time in review、risk filters</td>
+      </tr>
+    </tbody>
+  </table>
+</div>
+
+<h2 id="調査から見える設計パターン">調査から見える設計パターン</h2>
+
+<h3 id="1-search-より-inbox-が強い">1. Search より Inbox が強い</h3>
+<p>検索画面は「探す」には有効だが、毎日の作業開始時には「自分が今反応すべきもの」が欲しい。GitLab To-Do、GitHub Inbox、Graphite PR Inbox、Linear Inbox はすべてこの方向。</p>
+<p>DevDeck では <code>Pull Requests &gt; My Reviews</code> がすでにこの方向に近い。次は Work Items / Commits / Notifications も inbox 化できる。</p>
+
+<h3 id="2-固定ビューより-saved-view-section-が強い">2. 固定ビューより Saved View / Section が強い</h3>
+<p>Graphite は inbox section を編集・並べ替え・共有できる。GitHub Projects は filter を view として保存できる。Linear はほぼすべての view に filter を適用できる。</p>
+<p>DevDeck でも「No Vote」「Waiting for Author」などを固定タブだけで終わらせず、ユーザーが自分用の section を作れるようにすると強い。</p>
+
+<h3 id="3-ただの一覧より-actionable-status-が重要">3. ただの一覧より Actionable status が重要</h3>
+<p>GitKraken Launchpad は PR を状態で要約し、ready to merge / CI failing / merge conflicts などを status bar で見せる。Haystack は time in review や risk を見せる。</p>
+<p>DevDeck でも「一覧にある」だけではなく、「なぜ今見るべきか」を badge / section / alert にするべき。</p>
+
+<h3 id="4-dashboard-は-widget-化すると伸びる">4. Dashboard は widget 化すると伸びる</h3>
+<p>Azure DevOps、Jira、YouTrack は dashboard + widget を中心にしている。固定画面より、個人用 dashboard に「自分のレビュー」「今日の work items」「滞留 PR」「最近の commits」などを置ける方が拡張しやすい。</p>
+
+<h3 id="5-通知は-inbox-に統合しないと散る">5. 通知は inbox に統合しないと散る</h3>
+<p>Azure DevOps の personal notifications は PR / work item / commit / build まで広い。メール通知だけだと流れるため、desktop app 側で notification source を normalizing して inbox にする価値がある。</p>
+
+<h3 id="6-pr-work-item-commit-の関連グラフが差別化になる">6. PR / Work Item / Commit の関連グラフが差別化になる</h3>
+<p>Azure DevOps は PR と work item のリンク、commit と work item のリンクを持てる。DevDeck が desktop app として価値を出すなら、単体検索より「この変更はどの work item / PR / commit / build / deployment に繋がっているか」を即座に辿れることが強い。</p>
+
+<h3 id="7-ai-はレビュー本文より-triage-補助から入るのが現実的">7. AI はレビュー本文より triage 補助から入るのが現実的</h3>
+<p>CodeRabbit のような自動レビュー全体をいきなり実装するより、まずは「この PR は何を変えたか」「自分が見るべきファイルはどれか」「関連 work item と矛盾していないか」「レビュー観点チェックリストを作る」など、ローカル補助から入る方が安全。</p>
+
+<h2 id="仕様アイデア一覧">仕様アイデア一覧</h2>
+<p>優先度は暫定:</p>
+<ul>
+  <li>P0: 近い将来に入れると product value が大きい</li>
+  <li>P1: 主要差別化になり得る</li>
+  <li>P2: 便利だが依存機能が必要</li>
+  <li>P3: 将来拡張・実験枠</li>
+</ul>
+
+<h3 id="a-information-architecture-navigation">A. Information Architecture / Navigation</h3>
+<div class="table-wrap">
+  <table>
+    <thead>
+      <tr>
+        <th>ID</th>
+        <th>優先</th>
+        <th>アイデア</th>
+        <th>仕様案</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td>IA-01</td>
+        <td>P0</td>
+        <td>Home / Today を追加</td>
+        <td>起動時の初期画面を <code>Today</code> にし、My Reviews、My Work Items、CI failing PR、最近更新された自分関連 item をまとめる</td>
+      </tr>
+      <tr>
+        <td>IA-02</td>
+        <td>P0</td>
+        <td>Work Items を section 化</td>
+        <td><code>Work Items &gt; Search</code> と <code>Work Items &gt; My Items</code> に分ける</td>
+      </tr>
+      <tr>
+        <td>IA-03</td>
+        <td>P1</td>
+        <td>Commits を section 化</td>
+        <td><code>Commits &gt; Search</code>、<code>Commits &gt; My Commits</code>、<code>Commits &gt; Recently Merged</code> を追加</td>
+      </tr>
+      <tr>
+        <td>IA-04</td>
+        <td>P1</td>
+        <td>Inbox を top-level 化</td>
+        <td>PR / work item / notification を統合した <code>Inbox</code> を置く</td>
+      </tr>
+      <tr>
+        <td>IA-05</td>
+        <td>P1</td>
+        <td>Saved Views を sidebar に pin</td>
+        <td>任意 filter の保存ビューを sidebar に pin できる</td>
+      </tr>
+      <tr>
+        <td>IA-06</td>
+        <td>P1</td>
+        <td>Section badge</td>
+        <td>My Reviews / My Items / Inbox に未処理件数 badge を表示</td>
+      </tr>
+      <tr>
+        <td>IA-07</td>
+        <td>P2</td>
+        <td>Focus mode</td>
+        <td>nav と詳細 pane を畳み、一覧だけを最大化する</td>
+      </tr>
+      <tr>
+        <td>IA-08</td>
+        <td>P2</td>
+        <td>Multi-org switcher</td>
+        <td>sidebar 上部で org を切り替える。後続で org 横断も可能にする</td>
+      </tr>
+      <tr>
+        <td>IA-09</td>
+        <td>P2</td>
+        <td>Command palette</td>
+        <td><kbd>Ctrl+K</kbd> で view 移動、PR / work item / commit 検索、open action を実行</td>
+      </tr>
+      <tr>
+        <td>IA-10</td>
+        <td>P3</td>
+        <td>Workspace profiles</td>
+        <td><code>Work</code>, <code>OSS</code>, <code>Incident</code> など dashboard / filters / org set を profile として切り替える</td>
+      </tr>
+    </tbody>
+  </table>
+</div>
+
+<h3 id="b-unified-inbox-triage">B. Unified Inbox / Triage</h3>
+<div class="table-wrap">
+  <table>
+    <thead>
+      <tr>
+        <th>ID</th>
+        <th>優先</th>
+        <th>アイデア</th>
+        <th>仕様案</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td>IN-01</td>
+        <td>P0</td>
+        <td>Unified Inbox</td>
+        <td>自分に関係する PR review request、work item assignment、mention、failed build を 1 つの時系列 inbox にする</td>
+      </tr>
+      <tr>
+        <td>IN-02</td>
+        <td>P0</td>
+        <td>Done / Archive</td>
+        <td>inbox item を手動で done にできる。source object が閉じたら自動 done</td>
+      </tr>
+      <tr>
+        <td>IN-03</td>
+        <td>P0</td>
+        <td>Snooze</td>
+        <td>明日、来週、指定日時まで inbox から隠す</td>
+      </tr>
+      <tr>
+        <td>IN-04</td>
+        <td>P0</td>
+        <td>Reason badge</td>
+        <td><code>Review requested</code>, <code>Assigned</code>, <code>Mentioned</code>, <code>Build failed</code>, <code>Returned to you</code> を明示</td>
+      </tr>
+      <tr>
+        <td>IN-05</td>
+        <td>P1</td>
+        <td>Recommended sort</td>
+        <td>snoozed return、期限、古さ、blocking 度で優先順に並べる</td>
+      </tr>
+      <tr>
+        <td>IN-06</td>
+        <td>P1</td>
+        <td>Keyboard triage</td>
+        <td><code>J/K</code> 移動、<kbd>E</kbd> done、<kbd>S</kbd> snooze、<kbd>O</kbd> open、<kbd>R</kbd> refresh</td>
+      </tr>
+      <tr>
+        <td>IN-07</td>
+        <td>P1</td>
+        <td>Inbox detail pane</td>
+        <td>item を開かずに詳細、comments、linked work items、latest activity を右 pane 表示</td>
+      </tr>
+      <tr>
+        <td>IN-08</td>
+        <td>P1</td>
+        <td>Bulk triage</td>
+        <td>複数選択して done / snooze / open</td>
+      </tr>
+      <tr>
+        <td>IN-09</td>
+        <td>P1</td>
+        <td>Triage rules</td>
+        <td>条件に合う item を自動 snooze / priority set / label 付け</td>
+      </tr>
+      <tr>
+        <td>IN-10</td>
+        <td>P2</td>
+        <td>Notification subscription mirror</td>
+        <td>Azure DevOps personal notification の対象カテゴリを app 内で見える化</td>
+      </tr>
+      <tr>
+        <td>IN-11</td>
+        <td>P2</td>
+        <td>Attention dedupe</td>
+        <td>同じ PR への複数通知を 1 item にまとめ、activity count を増やす</td>
+      </tr>
+      <tr>
+        <td>IN-12</td>
+        <td>P2</td>
+        <td>Stale pending reminders</td>
+        <td>長く未処理の inbox item を daily summary に出す</td>
+      </tr>
+      <tr>
+        <td>IN-13</td>
+        <td>P3</td>
+        <td>Inbox sharing</td>
+        <td>自分の inbox section 設定をチームメンバーに export / import</td>
+      </tr>
+      <tr>
+        <td>IN-14</td>
+        <td>P3</td>
+        <td>Triage analytics</td>
+        <td>自分の平均 triage time、snooze 回数、未処理 aging を表示</td>
+      </tr>
+    </tbody>
+  </table>
+</div>
+
+<h3 id="c-pull-request-reviews">C. Pull Request Reviews</h3>
+<div class="table-wrap">
+  <table>
+    <thead>
+      <tr>
+        <th>ID</th>
+        <th>優先</th>
+        <th>アイデア</th>
+        <th>仕様案</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td>PR-01</td>
+        <td>P0</td>
+        <td>PR status sections</td>
+        <td><code>Needs my review</code>, <code>Waiting for author</code>, <code>Approved</code>, <code>Draft</code>, <code>CI failing</code>, <code>Merge conflicts</code> の section 表示</td>
+      </tr>
+      <tr>
+        <td>PR-02</td>
+        <td>P0</td>
+        <td>CI / policy status column</td>
+        <td>Build validation、required reviewer、merge conflict、policy failure を一覧に出す</td>
+      </tr>
+      <tr>
+        <td>PR-03</td>
+        <td>P0</td>
+        <td>Review age</td>
+        <td>作成日だけでなく「review requested からの経過時間」を表示</td>
+      </tr>
+      <tr>
+        <td>PR-04</td>
+        <td>P0</td>
+        <td>Returned to me</td>
+        <td>自分がコメント/Reject 後に author が更新した PR を上位表示</td>
+      </tr>
+      <tr>
+        <td>PR-05</td>
+        <td>P1</td>
+        <td>Review checklist</td>
+        <td>repo / branch / file pattern ごとの review checklist を表示</td>
+      </tr>
+      <tr>
+        <td>PR-06</td>
+        <td>P1</td>
+        <td>File risk hints</td>
+        <td>変更ファイル数、差分行数、重要 path、テスト有無から risk badge を出す</td>
+      </tr>
+      <tr>
+        <td>PR-07</td>
+        <td>P1</td>
+        <td>Linked work item presence</td>
+        <td>work item 未リンク PR を警告する</td>
+      </tr>
+      <tr>
+        <td>PR-08</td>
+        <td>P1</td>
+        <td>PR dependency / stack view</td>
+        <td>target/source branch から stacked PR の上下関係を表示</td>
+      </tr>
+      <tr>
+        <td>PR-09</td>
+        <td>P1</td>
+        <td>Quick local checkout</td>
+        <td>PR branch をローカル worktree に checkout する action</td>
+      </tr>
+      <tr>
+        <td>PR-10</td>
+        <td>P1</td>
+        <td>Review result attachment</td>
+        <td>既存の local HTML review result を PR row と強く統合し、match confidence を表示</td>
+      </tr>
+      <tr>
+        <td>PR-11</td>
+        <td>P1</td>
+        <td>Review comments summary</td>
+        <td>未解決 thread 数、last commenter、自分宛 mention を一覧に出す</td>
+      </tr>
+      <tr>
+        <td>PR-12</td>
+        <td>P1</td>
+        <td>Author response needed</td>
+        <td>自分が author の PR で reviewer から changes requested / comment が来たものを section 化</td>
+      </tr>
+      <tr>
+        <td>PR-13</td>
+        <td>P2</td>
+        <td>Draft strategy</td>
+        <td>Draft を完全非表示ではなく <code>Draft but requested</code> や <code>Draft stale</code> で分ける</td>
+      </tr>
+      <tr>
+        <td>PR-14</td>
+        <td>P2</td>
+        <td>Approval expiry</td>
+        <td>新 commit push で過去 approval が stale になった PR を表示</td>
+      </tr>
+      <tr>
+        <td>PR-15</td>
+        <td>P2</td>
+        <td>Reviewer load</td>
+        <td>自分以外の reviewer 状態も表示し、誰で止まっているかを見る</td>
+      </tr>
+      <tr>
+        <td>PR-16</td>
+        <td>P2</td>
+        <td>PR quick commands</td>
+        <td>Open, copy URL, copy branch, copy <code>#id</code>, open linked work items</td>
+      </tr>
+      <tr>
+        <td>PR-17</td>
+        <td>P2</td>
+        <td>PR templates validation</td>
+        <td>description の required section 未記入を警告</td>
+      </tr>
+      <tr>
+        <td>PR-18</td>
+        <td>P3</td>
+        <td>AI review briefing</td>
+        <td>PR の目的、主要変更、見るべきファイル、懸念点を生成</td>
+      </tr>
+      <tr>
+        <td>PR-19</td>
+        <td>P3</td>
+        <td>AI comment clustering</td>
+        <td>review comments を issue 別に cluster し、対応漏れを見つける</td>
+      </tr>
+      <tr>
+        <td>PR-20</td>
+        <td>P3</td>
+        <td>Cross-repo PR train</td>
+        <td>複数 repo にまたがる同一 feature の PR 群を束ねて表示</td>
+      </tr>
+    </tbody>
+  </table>
+</div>
+
+<h3 id="d-work-items">D. Work Items</h3>
+<div class="table-wrap">
+  <table>
+    <thead>
+      <tr>
+        <th>ID</th>
+        <th>優先</th>
+        <th>アイデア</th>
+        <th>仕様案</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td>WI-01</td>
+        <td>P0</td>
+        <td>My Work Items</td>
+        <td><code>Assigned To = @Me</code> 相当を auto load する inbox view</td>
+      </tr>
+      <tr>
+        <td>WI-02</td>
+        <td>P0</td>
+        <td>Due / stale grouping</td>
+        <td>Due today、Overdue、No activity 7d、Blocked などで group</td>
+      </tr>
+      <tr>
+        <td>WI-03</td>
+        <td>P0</td>
+        <td>State transition quick action</td>
+        <td>Active / Resolved / Closed などへ直接更新する action</td>
+      </tr>
+      <tr>
+        <td>WI-04</td>
+        <td>P1</td>
+        <td>Work item detail pane</td>
+        <td>description、comments、links、relations、recent changes を右 pane</td>
+      </tr>
+      <tr>
+        <td>WI-05</td>
+        <td>P1</td>
+        <td>Linked PR / commit summary</td>
+        <td>work item に紐づく PR / commit を一画面に表示</td>
+      </tr>
+      <tr>
+        <td>WI-06</td>
+        <td>P1</td>
+        <td>Blocked / blocking graph</td>
+        <td>parent / child / related / predecessor を graph 表示</td>
+      </tr>
+      <tr>
+        <td>WI-07</td>
+        <td>P1</td>
+        <td>Query library</td>
+        <td>WIQL query を保存し、sidebar に pin できる</td>
+      </tr>
+      <tr>
+        <td>WI-08</td>
+        <td>P1</td>
+        <td>Natural language filter</td>
+        <td><code>assigned to me and active and changed this week</code> を filter に変換</td>
+      </tr>
+      <tr>
+        <td>WI-09</td>
+        <td>P2</td>
+        <td>Batch update</td>
+        <td>複数 work items の state / assignee / tags を一括変更</td>
+      </tr>
+      <tr>
+        <td>WI-10</td>
+        <td>P2</td>
+        <td>Time in state</td>
+        <td><code>New -&gt; Active -&gt; Resolved</code> の滞留時間を表示</td>
+      </tr>
+      <tr>
+        <td>WI-11</td>
+        <td>P2</td>
+        <td>Work item reminders</td>
+        <td>自分用 reminder / snooze を app local に持つ</td>
+      </tr>
+      <tr>
+        <td>WI-12</td>
+        <td>P2</td>
+        <td>Planning hygiene</td>
+        <td>acceptance criteria なし、親なし、見積なしなどを警告</td>
+      </tr>
+      <tr>
+        <td>WI-13</td>
+        <td>P2</td>
+        <td>Sprint focus</td>
+        <td>現 sprint の自分の work item と related PR をまとめる</td>
+      </tr>
+      <tr>
+        <td>WI-14</td>
+        <td>P3</td>
+        <td>Offline notes</td>
+        <td>work item にローカル private note を添付</td>
+      </tr>
+      <tr>
+        <td>WI-15</td>
+        <td>P3</td>
+        <td>AI issue digest</td>
+        <td>description と comments から「次にやること」を抽出</td>
+      </tr>
+    </tbody>
+  </table>
+</div>
+
+<h3 id="e-commits-code-history">E. Commits / Code History</h3>
+<div class="table-wrap">
+  <table>
+    <thead>
+      <tr>
+        <th>ID</th>
+        <th>優先</th>
+        <th>アイデア</th>
+        <th>仕様案</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td>CO-01</td>
+        <td>P0</td>
+        <td>My Commits</td>
+        <td>author = current user の commit を日付範囲で auto load</td>
+      </tr>
+      <tr>
+        <td>CO-02</td>
+        <td>P0</td>
+        <td>Recently touched repos</td>
+        <td>最近 commit があった repo をカード化</td>
+      </tr>
+      <tr>
+        <td>CO-03</td>
+        <td>P1</td>
+        <td>Commit detail pane</td>
+        <td>changed files、linked PR、linked work items、parents を表示</td>
+      </tr>
+      <tr>
+        <td>CO-04</td>
+        <td>P1</td>
+        <td>Unlinked commits</td>
+        <td>work item / PR に紐づかない commit を見つける</td>
+      </tr>
+      <tr>
+        <td>CO-05</td>
+        <td>P1</td>
+        <td>Release range compare</td>
+        <td>branch / date / tag 間の commits と work items を抽出</td>
+      </tr>
+      <tr>
+        <td>CO-06</td>
+        <td>P1</td>
+        <td>Commit activity heatmap</td>
+        <td>repo / author / day の commit activity を表示。ただし個人評価用途にしない注意書きを入れる</td>
+      </tr>
+      <tr>
+        <td>CO-07</td>
+        <td>P2</td>
+        <td>Search by touched path</td>
+        <td><code>path:src/auth</code> のような filter</td>
+      </tr>
+      <tr>
+        <td>CO-08</td>
+        <td>P2</td>
+        <td>Search by commit metadata</td>
+        <td>author email、committer、merge commit、branch、tag</td>
+      </tr>
+      <tr>
+        <td>CO-09</td>
+        <td>P2</td>
+        <td>Cherry-pick candidates</td>
+        <td>release branch に未反映の commit を検出</td>
+      </tr>
+      <tr>
+        <td>CO-10</td>
+        <td>P2</td>
+        <td>Commit message policy</td>
+        <td>work item ID 未記載などの policy warning</td>
+      </tr>
+      <tr>
+        <td>CO-11</td>
+        <td>P3</td>
+        <td>Local repo correlation</td>
+        <td>ローカル clone と Azure DevOps commit を照合し、open in editor / git log へ誘導</td>
+      </tr>
+      <tr>
+        <td>CO-12</td>
+        <td>P3</td>
+        <td>AI change narrative</td>
+        <td>指定期間の commits から「何が変わったか」を要約</td>
+      </tr>
+    </tbody>
+  </table>
+</div>
+
+<h3 id="f-cross-linking-traceability">F. Cross-Linking / Traceability</h3>
+<div class="table-wrap">
+  <table>
+    <thead>
+      <tr>
+        <th>ID</th>
+        <th>優先</th>
+        <th>アイデア</th>
+        <th>仕様案</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td>TR-01</td>
+        <td>P0</td>
+        <td>Unified entity page</td>
+        <td>PR / work item / commit のどれから開いても関連 graph を表示</td>
+      </tr>
+      <tr>
+        <td>TR-02</td>
+        <td>P0</td>
+        <td>Missing link warnings</td>
+        <td>PR without work item、commit without PR、work item without recent activity を警告</td>
+      </tr>
+      <tr>
+        <td>TR-03</td>
+        <td>P1</td>
+        <td>Change story</td>
+        <td>work item -&gt; branch -&gt; commits -&gt; PR -&gt; build -&gt; deployment の流れを timeline 表示</td>
+      </tr>
+      <tr>
+        <td>TR-04</td>
+        <td>P1</td>
+        <td>Release manifest</td>
+        <td>date range / branch range から merged PR、commits、work items を一覧化</td>
+      </tr>
+      <tr>
+        <td>TR-05</td>
+        <td>P1</td>
+        <td>Copy release notes</td>
+        <td>release manifest から markdown release notes を生成</td>
+      </tr>
+      <tr>
+        <td>TR-06</td>
+        <td>P1</td>
+        <td>Impacted areas</td>
+        <td>changed paths と work item tags から affected component を推定</td>
+      </tr>
+      <tr>
+        <td>TR-07</td>
+        <td>P2</td>
+        <td>Relation quality score</td>
+        <td>work item / PR / commit / build のリンク充足度を score 化</td>
+      </tr>
+      <tr>
+        <td>TR-08</td>
+        <td>P2</td>
+        <td>Cross-org trace</td>
+        <td>複数 org を使う会社向けに関連 URL を横断検索</td>
+      </tr>
+      <tr>
+        <td>TR-09</td>
+        <td>P3</td>
+        <td>Custom relation rules</td>
+        <td><code>AB#123</code> 以外の issue key / branch naming rule を設定</td>
+      </tr>
+    </tbody>
+  </table>
+</div>
+
+<h3 id="g-search-query-ux">G. Search / Query UX</h3>
+<div class="table-wrap">
+  <table>
+    <thead>
+      <tr>
+        <th>ID</th>
+        <th>優先</th>
+        <th>アイデア</th>
+        <th>仕様案</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td>SE-01</td>
+        <td>P0</td>
+        <td>Global search</td>
+        <td>PR / work item / commit を 1 box で横断検索</td>
+      </tr>
+      <tr>
+        <td>SE-02</td>
+        <td>P0</td>
+        <td>Scoped search syntax</td>
+        <td><code>type:pr repo:api author:alice stale:3d</code> のような filter language</td>
+      </tr>
+      <tr>
+        <td>SE-03</td>
+        <td>P1</td>
+        <td>Search suggestions</td>
+        <td>入力中に field / value suggestion を表示</td>
+      </tr>
+      <tr>
+        <td>SE-04</td>
+        <td>P1</td>
+        <td>Saved searches</td>
+        <td>query を保存し、名前・色・shortcut を付ける</td>
+      </tr>
+      <tr>
+        <td>SE-05</td>
+        <td>P1</td>
+        <td>Recent searches</td>
+        <td>最近使った検索条件を quick restore</td>
+      </tr>
+      <tr>
+        <td>SE-06</td>
+        <td>P1</td>
+        <td>Fuzzy search</td>
+        <td>PR title、description、author、repo、work item title で fuzzy match</td>
+      </tr>
+      <tr>
+        <td>SE-07</td>
+        <td>P2</td>
+        <td>Search explain</td>
+        <td>実際に適用された server-side / local filter を表示</td>
+      </tr>
+      <tr>
+        <td>SE-08</td>
+        <td>P2</td>
+        <td>Query performance hint</td>
+        <td>探索 project / repo 数、取得件数、所要時間を出す</td>
+      </tr>
+      <tr>
+        <td>SE-09</td>
+        <td>P2</td>
+        <td>Query templates</td>
+        <td><code>My stale reviews</code>, <code>Unlinked PRs</code>, <code>CI failing PRs</code> など template</td>
+      </tr>
+      <tr>
+        <td>SE-10</td>
+        <td>P3</td>
+        <td>Natural language query</td>
+        <td><code>show my PRs waiting on author for more than 3 days</code> を query に変換</td>
+      </tr>
+    </tbody>
+  </table>
+</div>
+
+<h3 id="h-dashboard-widgets">H. Dashboard / Widgets</h3>
+<div class="table-wrap">
+  <table>
+    <thead>
+      <tr>
+        <th>ID</th>
+        <th>優先</th>
+        <th>アイデア</th>
+        <th>仕様案</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td>DB-01</td>
+        <td>P0</td>
+        <td>Personal dashboard</td>
+        <td>My Reviews、My Items、Recent Commits、Notifications を 1 画面に配置</td>
+      </tr>
+      <tr>
+        <td>DB-02</td>
+        <td>P0</td>
+        <td>Widget layout</td>
+        <td>widget を追加・削除・並び替え・サイズ変更できる</td>
+      </tr>
+      <tr>
+        <td>DB-03</td>
+        <td>P1</td>
+        <td>Query tile</td>
+        <td>保存 query の count と click-through</td>
+      </tr>
+      <tr>
+        <td>DB-04</td>
+        <td>P1</td>
+        <td>Aging chart</td>
+        <td>PR / work item の age distribution</td>
+      </tr>
+      <tr>
+        <td>DB-05</td>
+        <td>P1</td>
+        <td>Activity stream</td>
+        <td>自分関連 item の recent activity</td>
+      </tr>
+      <tr>
+        <td>DB-06</td>
+        <td>P1</td>
+        <td>Build health widget</td>
+        <td>自分関連 PR の build / policy failure</td>
+      </tr>
+      <tr>
+        <td>DB-07</td>
+        <td>P1</td>
+        <td>Sprint focus widget</td>
+        <td>current sprint の自分の assigned work</td>
+      </tr>
+      <tr>
+        <td>DB-08</td>
+        <td>P2</td>
+        <td>Team dashboard</td>
+        <td>team view へ切り替え。ただし個人監視との境界を明確にする</td>
+      </tr>
+      <tr>
+        <td>DB-09</td>
+        <td>P2</td>
+        <td>Widget marketplace-ish</td>
+        <td>local plugin manifest で custom widget を追加</td>
+      </tr>
+      <tr>
+        <td>DB-10</td>
+        <td>P2</td>
+        <td>Share dashboard config</td>
+        <td>dashboard layout を JSON export / import</td>
+      </tr>
+      <tr>
+        <td>DB-11</td>
+        <td>P3</td>
+        <td>Public read-only mode</td>
+        <td>credential を使わない local report export</td>
+      </tr>
+    </tbody>
+  </table>
+</div>
+
+<h3 id="i-notifications-reminders">I. Notifications / Reminders</h3>
+<div class="table-wrap">
+  <table>
+    <thead>
+      <tr>
+        <th>ID</th>
+        <th>優先</th>
+        <th>アイデア</th>
+        <th>仕様案</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td>NT-01</td>
+        <td>P0</td>
+        <td>Desktop notifications</td>
+        <td>new review request、assigned work item、failed PR build で toast</td>
+      </tr>
+      <tr>
+        <td>NT-02</td>
+        <td>P0</td>
+        <td>Quiet hours</td>
+        <td>通知しない時間帯を設定</td>
+      </tr>
+      <tr>
+        <td>NT-03</td>
+        <td>P1</td>
+        <td>Notification digest</td>
+        <td>朝・夕方の未処理 digest</td>
+      </tr>
+      <tr>
+        <td>NT-04</td>
+        <td>P1</td>
+        <td>Notification rules</td>
+        <td>repo / project / reason / priority ごとの通知 ON/OFF</td>
+      </tr>
+      <tr>
+        <td>NT-05</td>
+        <td>P1</td>
+        <td>Local reminders</td>
+        <td>PR / work item に remind me later</td>
+      </tr>
+      <tr>
+        <td>NT-06</td>
+        <td>P2</td>
+        <td>Calendar-aware reminders</td>
+        <td>due date / sprint end 前に通知</td>
+      </tr>
+      <tr>
+        <td>NT-07</td>
+        <td>P2</td>
+        <td>Slack / Teams handoff</td>
+        <td>open in Teams / copy summary / share link</td>
+      </tr>
+      <tr>
+        <td>NT-08</td>
+        <td>P3</td>
+        <td>Notification simulation</td>
+        <td>rule 作成時に過去 7 日の item で hit preview</td>
+      </tr>
+    </tbody>
+  </table>
+</div>
+
+<h3 id="j-background-sync-cache-performance">J. Background Sync / Cache / Performance</h3>
+<div class="table-wrap">
+  <table>
+    <thead>
+      <tr>
+        <th>ID</th>
+        <th>優先</th>
+        <th>アイデア</th>
+        <th>仕様案</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td>SY-01</td>
+        <td>P0</td>
+        <td>Repository / project cache</td>
+        <td>project / repo discovery を cache し、全探索を減らす</td>
+      </tr>
+      <tr>
+        <td>SY-02</td>
+        <td>P0</td>
+        <td>Incremental sync</td>
+        <td>changed since / continuation token / updated date を使い差分取得</td>
+      </tr>
+      <tr>
+        <td>SY-03</td>
+        <td>P0</td>
+        <td>Cancellation</td>
+        <td>長い検索を cancel できる</td>
+      </tr>
+      <tr>
+        <td>SY-04</td>
+        <td>P1</td>
+        <td>Sync status bar</td>
+        <td>last sync、in progress、error、rate limit を表示</td>
+      </tr>
+      <tr>
+        <td>SY-05</td>
+        <td>P1</td>
+        <td>Per-org refresh policy</td>
+        <td>org ごとに interval / manual only を設定</td>
+      </tr>
+      <tr>
+        <td>SY-06</td>
+        <td>P1</td>
+        <td>Offline recent data</td>
+        <td>直近 cache を offline でも参照可能</td>
+      </tr>
+      <tr>
+        <td>SY-07</td>
+        <td>P1</td>
+        <td>Bounded concurrency</td>
+        <td>project / repo traversal を並列化しつつ API 負荷を制御</td>
+      </tr>
+      <tr>
+        <td>SY-08</td>
+        <td>P2</td>
+        <td>Backoff visualization</td>
+        <td>429 / 5xx retry をユーザーに見える形で表示</td>
+      </tr>
+      <tr>
+        <td>SY-09</td>
+        <td>P2</td>
+        <td>Cache inspector</td>
+        <td>cache 件数、サイズ、最終更新、clear action</td>
+      </tr>
+      <tr>
+        <td>SY-10</td>
+        <td>P3</td>
+        <td>Sync profiles</td>
+        <td>lightweight / full / analytics sync を選ぶ</td>
+      </tr>
+    </tbody>
+  </table>
+</div>
+
+<h3 id="k-analytics-bottlenecks">K. Analytics / Bottlenecks</h3>
+<div class="table-wrap">
+  <table>
+    <thead>
+      <tr>
+        <th>ID</th>
+        <th>優先</th>
+        <th>アイデア</th>
+        <th>仕様案</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td>AN-01</td>
+        <td>P1</td>
+        <td>Review bottleneck view</td>
+        <td><code>waiting on me</code>, <code>waiting on author</code>, <code>waiting on CI</code>, <code>ready to merge</code> の count</td>
+      </tr>
+      <tr>
+        <td>AN-02</td>
+        <td>P1</td>
+        <td>Time in review</td>
+        <td>PR ごとの review state 滞留時間</td>
+      </tr>
+      <tr>
+        <td>AN-03</td>
+        <td>P1</td>
+        <td>Stale PR report</td>
+        <td>3d / 7d / 14d 以上の open PR</td>
+      </tr>
+      <tr>
+        <td>AN-04</td>
+        <td>P1</td>
+        <td>Unlinked work report</td>
+        <td>PR / commit / work item のリンク欠落</td>
+      </tr>
+      <tr>
+        <td>AN-05</td>
+        <td>P2</td>
+        <td>Cycle time mini chart</td>
+        <td>work item created -&gt; closed、PR opened -&gt; merged</td>
+      </tr>
+      <tr>
+        <td>AN-06</td>
+        <td>P2</td>
+        <td>Flow efficiency</td>
+        <td>active time と idle time の推定</td>
+      </tr>
+      <tr>
+        <td>AN-07</td>
+        <td>P2</td>
+        <td>Risk dashboard</td>
+        <td>large diff、old PR、CI failing、merge conflict、no reviewer</td>
+      </tr>
+      <tr>
+        <td>AN-08</td>
+        <td>P2</td>
+        <td>Personal load</td>
+        <td>自分が抱える review / assigned work の WIP count</td>
+      </tr>
+      <tr>
+        <td>AN-09</td>
+        <td>P3</td>
+        <td>Team-level DORA</td>
+        <td>deployment frequency / lead time など。ただし scope は後続</td>
+      </tr>
+      <tr>
+        <td>AN-10</td>
+        <td>P3</td>
+        <td>Anti-vanity guardrails</td>
+        <td>個人評価に使われやすい raw metric には注意文と設計制限を入れる</td>
+      </tr>
+    </tbody>
+  </table>
+</div>
+
+<h3 id="l-actions-editing">L. Actions / Editing</h3>
+<div class="table-wrap">
+  <table>
+    <thead>
+      <tr>
+        <th>ID</th>
+        <th>優先</th>
+        <th>アイデア</th>
+        <th>仕様案</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td>AC-01</td>
+        <td>P0</td>
+        <td>Open actions everywhere</td>
+        <td>open in Azure DevOps、copy URL、copy markdown link</td>
+      </tr>
+      <tr>
+        <td>AC-02</td>
+        <td>P1</td>
+        <td>Approve / wait author quick action</td>
+        <td>PR row から vote を送る。初期は confirm 必須</td>
+      </tr>
+      <tr>
+        <td>AC-03</td>
+        <td>P1</td>
+        <td>Work item state quick action</td>
+        <td>My Items から state を更新</td>
+      </tr>
+      <tr>
+        <td>AC-04</td>
+        <td>P1</td>
+        <td>Add comment</td>
+        <td>PR / work item に comment を追加</td>
+      </tr>
+      <tr>
+        <td>AC-05</td>
+        <td>P1</td>
+        <td>Assign to me / unassign</td>
+        <td>work item / PR reviewer の assignment 操作</td>
+      </tr>
+      <tr>
+        <td>AC-06</td>
+        <td>P2</td>
+        <td>Create work item from PR</td>
+        <td>PR から linked work item を作る</td>
+      </tr>
+      <tr>
+        <td>AC-07</td>
+        <td>P2</td>
+        <td>Link existing work item</td>
+        <td>PR / commit に work item を link</td>
+      </tr>
+      <tr>
+        <td>AC-08</td>
+        <td>P2</td>
+        <td>Bulk open</td>
+        <td>選択した PR / work item を browser tabs で開く</td>
+      </tr>
+      <tr>
+        <td>AC-09</td>
+        <td>P3</td>
+        <td>Local branch checkout</td>
+        <td>PR branch を clone/worktree に checkout</td>
+      </tr>
+    </tbody>
+  </table>
+</div>
+
+<h3 id="m-ai-assistant-features">M. AI / Assistant Features</h3>
+<div class="table-wrap">
+  <table>
+    <thead>
+      <tr>
+        <th>ID</th>
+        <th>優先</th>
+        <th>アイデア</th>
+        <th>仕様案</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td>AI-01</td>
+        <td>P1</td>
+        <td>PR briefing</td>
+        <td>title、description、commits、files、linked work item から review brief を生成</td>
+      </tr>
+      <tr>
+        <td>AI-02</td>
+        <td>P1</td>
+        <td>Review checklist generator</td>
+        <td>repo rule と changed files から checklist</td>
+      </tr>
+      <tr>
+        <td>AI-03</td>
+        <td>P1</td>
+        <td>Work item summarizer</td>
+        <td>long description / comments を next action に要約</td>
+      </tr>
+      <tr>
+        <td>AI-04</td>
+        <td>P1</td>
+        <td>Release notes draft</td>
+        <td>merged PR / work items / commits から markdown 生成</td>
+      </tr>
+      <tr>
+        <td>AI-05</td>
+        <td>P2</td>
+        <td>Risk explanation</td>
+        <td><code>large diff + no tests + auth path</code> など risk badge の理由説明</td>
+      </tr>
+      <tr>
+        <td>AI-06</td>
+        <td>P2</td>
+        <td>Query builder</td>
+        <td>natural language から DevDeck filter query</td>
+      </tr>
+      <tr>
+        <td>AI-07</td>
+        <td>P2</td>
+        <td>Duplicate issue finder</td>
+        <td>similar work item / PR を候補提示</td>
+      </tr>
+      <tr>
+        <td>AI-08</td>
+        <td>P2</td>
+        <td>Comment tone helper</td>
+        <td>review comment を具体的で丁寧に書き換え</td>
+      </tr>
+      <tr>
+        <td>AI-09</td>
+        <td>P3</td>
+        <td>Automated pre-review</td>
+        <td>local diff / PR diff に対する optional AI review</td>
+      </tr>
+      <tr>
+        <td>AI-10</td>
+        <td>P3</td>
+        <td>Agent handoff bundle</td>
+        <td>selected PR / work item / commits を coding agent 用 context bundle に export</td>
+      </tr>
+    </tbody>
+  </table>
+</div>
+
+<h3 id="n-security-privacy-governance">N. Security / Privacy / Governance</h3>
+<div class="table-wrap">
+  <table>
+    <thead>
+      <tr>
+        <th>ID</th>
+        <th>優先</th>
+        <th>アイデア</th>
+        <th>仕様案</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td>SG-01</td>
+        <td>P0</td>
+        <td>Credential health</td>
+        <td>PAT expiry / Azure CLI token status / auth provider を settings に表示</td>
+      </tr>
+      <tr>
+        <td>SG-02</td>
+        <td>P0</td>
+        <td>Secret storage audit</td>
+        <td>secret は OS credential store のみ、DB に保存しないことを UI でも明示</td>
+      </tr>
+      <tr>
+        <td>SG-03</td>
+        <td>P1</td>
+        <td>Permission-aware errors</td>
+        <td>403 / missing project access を project 単位で表示</td>
+      </tr>
+      <tr>
+        <td>SG-04</td>
+        <td>P1</td>
+        <td>Local-only mode</td>
+        <td>AI / analytics / telemetry を使わず local + Azure DevOps API のみ</td>
+      </tr>
+      <tr>
+        <td>SG-05</td>
+        <td>P1</td>
+        <td>Data retention settings</td>
+        <td>cache retention、clear cache、export data</td>
+      </tr>
+      <tr>
+        <td>SG-06</td>
+        <td>P2</td>
+        <td>Audit log</td>
+        <td>app から実行した update / comment / vote を local log に残す</td>
+      </tr>
+      <tr>
+        <td>SG-07</td>
+        <td>P2</td>
+        <td>Redaction for exports</td>
+        <td>release notes / AI context export から secret-like strings を除外</td>
+      </tr>
+      <tr>
+        <td>SG-08</td>
+        <td>P3</td>
+        <td>Policy packs</td>
+        <td>org/team ごとの required links / branch rules / review rules を設定</td>
+      </tr>
+    </tbody>
+  </table>
+</div>
+
+<h3 id="o-customization-extensibility">O. Customization / Extensibility</h3>
+<div class="table-wrap">
+  <table>
+    <thead>
+      <tr>
+        <th>ID</th>
+        <th>優先</th>
+        <th>アイデア</th>
+        <th>仕様案</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td>EX-01</td>
+        <td>P1</td>
+        <td>Custom columns</td>
+        <td>PR / work item / commit grid の表示列を選ぶ</td>
+      </tr>
+      <tr>
+        <td>EX-02</td>
+        <td>P1</td>
+        <td>Custom badges</td>
+        <td>query 条件に応じて badge を付ける</td>
+      </tr>
+      <tr>
+        <td>EX-03</td>
+        <td>P1</td>
+        <td>Color rules</td>
+        <td>stale / blocked / high priority などの行色 rules</td>
+      </tr>
+      <tr>
+        <td>EX-04</td>
+        <td>P2</td>
+        <td>User scripts / plugins</td>
+        <td>local JS/WASM plugin で custom widget / action</td>
+      </tr>
+      <tr>
+        <td>EX-05</td>
+        <td>P2</td>
+        <td>Webhook import</td>
+        <td>Azure DevOps service hook を受ける local companion は将来検討</td>
+      </tr>
+      <tr>
+        <td>EX-06</td>
+        <td>P2</td>
+        <td>Export/import settings</td>
+        <td>JSON で settings / views / dashboards を移行</td>
+      </tr>
+      <tr>
+        <td>EX-07</td>
+        <td>P3</td>
+        <td>Marketplace compatibility</td>
+        <td>Azure DevOps dashboard widget と完全互換は非目標だが、概念は参考にする</td>
+      </tr>
+    </tbody>
+  </table>
+</div>
+
+<h2 id="推奨ロードマップ案">推奨ロードマップ案</h2>
+
+<h3 id="m7-a-personal-inbox">M7-A: Personal Inbox</h3>
+<p>目的: Search app から daily driver へ寄せる。</p>
+<ul>
+  <li>Unified Inbox の最小版</li>
+  <li>My Work Items</li>
+  <li>PR reason badge</li>
+  <li>Done / Snooze</li>
+  <li>desktop notification 最小版</li>
+  <li>background sync status</li>
+</ul>
+
+<h3 id="m7-b-cache-sync-foundation">M7-B: Cache / Sync Foundation</h3>
+<p>目的: 大規模 organization で実用的にする。</p>
+<ul>
+  <li>project / repository cache</li>
+  <li>incremental refresh</li>
+  <li>cancellation</li>
+  <li>bounded concurrency</li>
+  <li>sync status bar</li>
+  <li>cache inspector</li>
+</ul>
+
+<h3 id="m8-a-traceability">M8-A: Traceability</h3>
+<p>目的: Azure DevOps 横断 app として差別化する。</p>
+<ul>
+  <li>PR / work item / commit linked graph</li>
+  <li>missing link warnings</li>
+  <li>release manifest</li>
+  <li>release notes markdown export</li>
+  <li>unlinked commits / PRs report</li>
+</ul>
+
+<h3 id="m8-b-dashboard-widgets">M8-B: Dashboard Widgets</h3>
+<p>目的: ユーザーごとの daily dashboard を作れるようにする。</p>
+<ul>
+  <li>Today dashboard</li>
+  <li>query tiles</li>
+  <li>widget layout persistence</li>
+  <li>saved views</li>
+  <li>activity stream</li>
+  <li>aging / risk widgets</li>
+</ul>
+
+<h3 id="m9-review-intelligence">M9: Review Intelligence</h3>
+<p>目的: review workflow を短縮する。</p>
+<ul>
+  <li>PR risk hints</li>
+  <li>file path rules</li>
+  <li>review checklist</li>
+  <li>local HTML review result integration 強化</li>
+  <li>optional AI PR briefing</li>
+</ul>
+
+<h2 id="最初に仕様化すべき-20-件">最初に仕様化すべき 20 件</h2>
+<ol>
+  <li><code>Today</code> 初期画面</li>
+  <li>Unified Inbox data model</li>
+  <li>Inbox item reason / source / state / snooze model</li>
+  <li>My Work Items view</li>
+  <li>Project / repository cache schema</li>
+  <li>Sync status model</li>
+  <li>Saved view model</li>
+  <li>PR status section model</li>
+  <li>CI / policy status columns</li>
+  <li>PR review requested age</li>
+  <li>Work item detail pane</li>
+  <li>Commit detail pane</li>
+  <li>Entity relation graph model</li>
+  <li>Missing link warning rules</li>
+  <li>Release manifest command</li>
+  <li>Dashboard widget layout model</li>
+  <li>Query tile widget</li>
+  <li>Desktop notification settings</li>
+  <li>Credential health panel</li>
+  <li>AI PR briefing prompt boundary / privacy rules</li>
+</ol>
+
+<h2 id="注意点">注意点</h2>
+<ul>
+  <li>個人 productivity metric は誤用されやすい。DevDeck は「自分が次に何をすべきか」を助ける設計を主軸にし、個人評価 dashboard に見える表現は避ける。</li>
+  <li>Azure DevOps API は project / repository traversal が重くなりやすい。UX アイデアより先に cache / sync / cancellation の土台が必要な箇所が多い。</li>
+  <li>AI 機能は secret / proprietary code の扱いが重い。まずはローカル要約、明示 opt-in、context redaction、操作前 confirm を前提にする。</li>
+  <li>Desktop app の強みは「複数画面を開かずに今見るべきものを集約すること」。Azure DevOps Web の dashboard を再実装するより、個人 inbox / traceability / quick action に寄せる方が差別化しやすい。</li>
+</ul>
+
+<h2 id="2026-06-01-追加調査-issue-work-item-操作-ux">2026-06-01 追加調査: issue / work item 操作 UX</h2>
+<p>追加で Azure Boards、GitHub Issues / Projects、Linear、YouTrack、Trello、GitKraken Launchpad の操作仕様を確認した。今回実装対象にした <kbd>?</kbd> shortcut help、<kbd>Ctrl+K</kbd> command palette、grid keyboard navigation、WorkItem preview inline editing はこの調査から P0 として切り出した。</p>
+<p>参考 URL:</p>
+<ul>
+  <li>Azure Boards queries: <a href="https://learn.microsoft.com/en-us/azure/devops/boards/queries/view-run-query">https://learn.microsoft.com/en-us/azure/devops/boards/queries/view-run-query</a></li>
+  <li>Azure Boards work item management: <a href="https://learn.microsoft.com/en-us/azure/devops/boards/backlogs/manage-work-items">https://learn.microsoft.com/en-us/azure/devops/boards/backlogs/manage-work-items</a></li>
+  <li>Azure Boards follow / notifications: <a href="https://learn.microsoft.com/en-gb/azure/devops/boards/work-items/follow-work-items">https://learn.microsoft.com/en-gb/azure/devops/boards/work-items/follow-work-items</a></li>
+  <li>GitHub keyboard shortcuts: <a href="https://docs.github.com/en/articles/using-keyboard-shortcuts">https://docs.github.com/en/articles/using-keyboard-shortcuts</a></li>
+  <li>Linear conceptual model: <a href="https://linear.app/docs/conceptual-model">https://linear.app/docs/conceptual-model</a></li>
+  <li>Linear triage: <a href="https://linear.app/docs/triage">https://linear.app/docs/triage</a></li>
+  <li>YouTrack saved searches: <a href="https://www.jetbrains.com/help/youtrack/cloud/saved-search.html">https://www.jetbrains.com/help/youtrack/cloud/saved-search.html</a></li>
+  <li>YouTrack keyboard shortcuts: <a href="https://www.jetbrains.com/help/youtrack/cloud/keyboard-shortcuts.html">https://www.jetbrains.com/help/youtrack/cloud/keyboard-shortcuts.html</a></li>
+  <li>Trello keyboard shortcuts: <a href="https://support.atlassian.com/trello/docs/using-keyboard-shortcuts-in-trello/">https://support.atlassian.com/trello/docs/using-keyboard-shortcuts-in-trello/</a></li>
+  <li>GitKraken Launchpad: <a href="https://www.gitkraken.com/features/launchpad">https://www.gitkraken.com/features/launchpad</a></li>
+</ul>
+<p>追加アイデア:</p>
+<div class="table-wrap">
+  <table>
+    <thead>
+      <tr>
+        <th>ID</th>
+        <th>優先</th>
+        <th>アイデア</th>
+        <th>仕様案</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td>UX-01</td>
+        <td>P0</td>
+        <td><kbd>?</kbd> shortcut overlay</td>
+        <td>現在画面で使える shortcut をいつでも確認できる。GitHub / Trello / YouTrack と同系統</td>
+      </tr>
+      <tr>
+        <td>UX-02</td>
+        <td>P0</td>
+        <td><kbd>Ctrl+K</kbd> command palette</td>
+        <td>view 移動、focus 移動、WorkItem action、sync、help を検索して実行</td>
+      </tr>
+      <tr>
+        <td>UX-03</td>
+        <td>P0</td>
+        <td>Grid-first keyboard UX</td>
+        <td><code>J/K</code> と矢印で行移動、<kbd>Enter</kbd> で preview、<kbd>Esc</kbd> で入力欄から grid に戻す</td>
+      </tr>
+      <tr>
+        <td>UX-04</td>
+        <td>P0</td>
+        <td>Preview inline fields</td>
+        <td>WorkItem preview から State / Assigned / Priority を変更</td>
+      </tr>
+      <tr>
+        <td>UX-05</td>
+        <td>P0</td>
+        <td>Preview single-key actions</td>
+        <td>preview focus 中に <kbd>S</kbd> State、<kbd>A</kbd> Assigned、<kbd>P</kbd> Priority、<kbd>M</kbd> Comment</td>
+      </tr>
+      <tr>
+        <td>UX-06</td>
+        <td>P0</td>
+        <td>Shortcut discoverability</td>
+        <td>ボタンや下部 status に shortcut chip を出し、覚えなくても使えるようにする</td>
+      </tr>
+      <tr>
+        <td>UX-07</td>
+        <td>P1</td>
+        <td>Default Azure Boards views</td>
+        <td>Assigned to me、Following、Mentioned、My Activity 相当の固定 view</td>
+      </tr>
+      <tr>
+        <td>UX-08</td>
+        <td>P1</td>
+        <td>Favorite saved searches</td>
+        <td>YouTrack 風に saved WIQL query を sidebar / views に pin</td>
+      </tr>
+      <tr>
+        <td>UX-09</td>
+        <td>P1</td>
+        <td>Typed filter syntax</td>
+        <td><code>state:Doing assignee:me priority:1</code> のような field filter</td>
+      </tr>
+      <tr>
+        <td>UX-10</td>
+        <td>P1</td>
+        <td>Search suggestions</td>
+        <td>filter 入力中に State / Type / Project / Assignee / Tag の候補</td>
+      </tr>
+      <tr>
+        <td>UX-11</td>
+        <td>P1</td>
+        <td>WorkItem unread markers</td>
+        <td>未読コメント、メンション、最後に見た時刻以降の更新を強調</td>
+      </tr>
+      <tr>
+        <td>UX-12</td>
+        <td>P1</td>
+        <td>Follow / Unfollow</td>
+        <td>Azure DevOps の Follow を preview から切り替える</td>
+      </tr>
+      <tr>
+        <td>UX-13</td>
+        <td>P1</td>
+        <td>Comment saved replies</td>
+        <td>GitHub saved replies 相当の定型コメント</td>
+      </tr>
+      <tr>
+        <td>UX-14</td>
+        <td>P1</td>
+        <td>Comment edit</td>
+        <td>投稿済み WorkItem comment の編集</td>
+      </tr>
+      <tr>
+        <td>UX-15</td>
+        <td>P1</td>
+        <td>Comment long text collapse</td>
+        <td>長文コメントを折りたたみ、必要時に展開</td>
+      </tr>
+      <tr>
+        <td>UX-16</td>
+        <td>P1</td>
+        <td>Rich link rendering</td>
+        <td><code>@mention</code>、<code>#workitem</code>、PR link を本文中で正しく装飾</td>
+      </tr>
+      <tr>
+        <td>UX-17</td>
+        <td>P1</td>
+        <td>Relations section</td>
+        <td>Parent / Child / Related / Linked PR / Commit を preview 下部に表示</td>
+      </tr>
+      <tr>
+        <td>UX-18</td>
+        <td>P1</td>
+        <td>Triage inbox</td>
+        <td>Linear Triage 風に assigned / mentioned / review requested を処理する inbox</td>
+      </tr>
+      <tr>
+        <td>UX-19</td>
+        <td>P1</td>
+        <td>Snooze</td>
+        <td>WorkItem / PR を今日後で、明日、来週まで隠す</td>
+      </tr>
+      <tr>
+        <td>UX-20</td>
+        <td>P1</td>
+        <td>Reason badge</td>
+        <td><code>Assigned</code>, <code>Mentioned</code>, <code>Followed</code>, <code>Review requested</code>, <code>CI failed</code> を明示</td>
+      </tr>
+      <tr>
+        <td>UX-21</td>
+        <td>P2</td>
+        <td>Virtualized grid</td>
+        <td>大量 WorkItem / PR でも軽い一覧表示</td>
+      </tr>
+      <tr>
+        <td>UX-22</td>
+        <td>P2</td>
+        <td>Incremental preview prefetch</td>
+        <td>選択行の前後だけ詳細を先読み</td>
+      </tr>
+      <tr>
+        <td>UX-23</td>
+        <td>P2</td>
+        <td>Cache inspector</td>
+        <td>cache 件数、サイズ、最終更新、clear action</td>
+      </tr>
+      <tr>
+        <td>UX-24</td>
+        <td>P2</td>
+        <td>Query performance hint</td>
+        <td>取得件数、server-side / local filter、所要時間を表示</td>
+      </tr>
+      <tr>
+        <td>UX-25</td>
+        <td>P2</td>
+        <td>Column presets</td>
+        <td>view ごとに列表示、列幅、sort、group を保存</td>
+      </tr>
+      <tr>
+        <td>UX-26</td>
+        <td>P2</td>
+        <td>PR Launchpad</td>
+        <td>GitKraken Launchpad 風に review / issue / WIP を workspace 単位で統合</td>
+      </tr>
+      <tr>
+        <td>UX-27</td>
+        <td>P2</td>
+        <td>Review returned-to-me</td>
+        <td>自分がコメント後に author が更新した PR を上位表示</td>
+      </tr>
+      <tr>
+        <td>UX-28</td>
+        <td>P2</td>
+        <td>Missing link warnings</td>
+        <td>WorkItem 未リンク PR、PR 未リンク commit などを警告</td>
+      </tr>
+      <tr>
+        <td>UX-29</td>
+        <td>P3</td>
+        <td>AI WorkItem digest</td>
+        <td>Description / comments から次アクションを要約</td>
+      </tr>
+      <tr>
+        <td>UX-30</td>
+        <td>P3</td>
+        <td>AI PR briefing</td>
+        <td>変更概要、見るべきファイル、関連 WorkItem との整合性を要約</td>
+      </tr>
+    </tbody>
+  </table>
+</div>
+</main>
+</body>
+</html>

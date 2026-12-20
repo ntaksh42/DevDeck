@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { commentRichHtml, hydrateAuthenticatedImages } from "./workItemHtml";
+import { buildRichHtmlDocument, commentRichHtml, hydrateAuthenticatedImages } from "./workItemHtml";
 
 // Azure DevOps substitutes attachment URLs in rendered comment HTML with this
 // control character. Written via fromCharCode so the literal cannot be lost in
@@ -169,5 +169,26 @@ describe("hydrateAuthenticatedImages", () => {
     await flush();
 
     expect(resolve).toHaveBeenCalledTimes(1);
+  });
+
+  it("defers authenticated attachment URLs into data-azdo-src so iframe load is not blocked", async () => {
+    const html = buildRichHtmlDocument(
+      `<p><img src="${WIT_URL}" alt="Attachment"><img src="https://example.test/logo.png" alt="Logo"></p>`,
+      "compact",
+      "light",
+      BASE,
+    );
+    const doc = new DOMParser().parseFromString(html, "text/html");
+    const [attachment, ordinary] = Array.from(doc.querySelectorAll("img"));
+    expect(attachment?.getAttribute("src")).toBeNull();
+    expect(attachment?.getAttribute("data-azdo-src")).toBe(WIT_URL);
+    expect(ordinary?.getAttribute("src")).toBe("https://example.test/logo.png");
+
+    const resolve = vi.fn().mockResolvedValue("data:image/png;base64,FFF");
+    hydrateAuthenticatedImages(doc, BASE, resolve, () => {});
+    await flush();
+
+    expect(resolve).toHaveBeenCalledWith(WIT_URL);
+    expect(attachment?.getAttribute("src")).toBe("data:image/png;base64,FFF");
   });
 });

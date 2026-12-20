@@ -1,6 +1,22 @@
 import { useRef } from "react";
 import { DockFilterBar, DockFilterInput, useDockFilter } from "@/components/DockFilterBar";
+import { parseSearchQuery } from "@/lib/searchQuery";
 import { focusPrimaryGrid } from "@/lib/utils";
+
+function filterChipContent(value: string) {
+  if (!parseSearchQuery(value).filters.length) return undefined;
+  return value.split(/(\s+)/).map((token, index) => {
+    const [filter] = parseSearchQuery(token).filters;
+    if (!filter) return token;
+    const prefixLength = token.startsWith("@") || token.startsWith("#") ? 1 : token.indexOf(":") + 1;
+    return (
+      <span key={index}>
+        <span className="px-1 font-semibold capitalize">{filter.key}</span>
+        <span className="rounded bg-card px-1 text-foreground">{token.slice(prefixLength)}</span>
+      </span>
+    );
+  });
+}
 
 const SMART_FILTER_TITLE =
   "Smart filter: #1234 id, p:1–4 priority, @user assignee, s:active state, t:bug type. Unknown prefixes are searched as text.";
@@ -27,7 +43,7 @@ export function WorkItemFilterBar({
       onClose={filter.onClose}
       inputRef={inputRef}
       hasValue={!!trimmed}
-      chips={trimmed ? [{ label: `“${trimmed}”`, onEdit: filter.onOpen, onClear: () => onChange("") }] : []}
+      chips={trimmed ? [{ label: `“${trimmed}”`, content: filterChipContent(trimmed), onEdit: filter.onOpen, onClear: () => onChange("") }] : []}
     >
       <DockFilterInput
         inputRef={inputRef}

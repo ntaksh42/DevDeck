@@ -33,26 +33,37 @@ export function PrPreviewSection({
   children,
   className = "",
   collapseId,
+  defaultCollapsed = false,
   headerAction,
+  pinned,
   title,
 }: {
   children: ReactNode;
   className?: string;
   collapseId?: string;
+  defaultCollapsed?: boolean;
   headerAction?: ReactNode;
+  pinned?: ReactNode;
   title: string;
 }) {
-  const [collapsed, setCollapsed] = useState(() =>
-    collapseId ? loadCollapsedSections().has(collapseId) : false,
-  );
+  const [collapsed, setCollapsed] = useState(() => {
+    if (!collapseId) return defaultCollapsed;
+    const stored = loadCollapsedSections();
+    return defaultCollapsed ? !stored.has(`!${collapseId}`) : stored.has(collapseId);
+  });
 
   function toggleCollapsed() {
     if (!collapseId) return;
     setCollapsed((current) => {
       const next = !current;
       const stored = loadCollapsedSections();
-      if (next) stored.add(collapseId);
-      else stored.delete(collapseId);
+      if (defaultCollapsed) {
+        if (next) stored.delete(`!${collapseId}`);
+        else stored.add(`!${collapseId}`);
+      } else {
+        if (next) stored.add(collapseId);
+        else stored.delete(collapseId);
+      }
       storeCollapsedSections(stored);
       return next;
     });
@@ -73,14 +84,14 @@ export function PrPreviewSection({
   return (
     <section className={`min-w-0 ${className}`}>
       <div className="sticky top-0 z-10 mb-0.5 bg-card/95 pt-0.5 backdrop-blur-sm">
-        <div className="flex items-center gap-1 rounded border-l-4 border-l-primary bg-info/10">
+        <div className="flex flex-wrap items-center gap-x-1 border-b border-l-4 border-border border-l-primary bg-card">
           {collapseId ? (
             <button
               type="button"
               aria-expanded={!collapsed}
               onClick={toggleCollapsed}
               onKeyDown={handleHeaderKeyDown}
-              className="flex min-w-0 flex-1 items-center gap-1 rounded px-1.5 py-0.5 text-left hover:bg-info/20 focus:outline-none focus:ring-1 focus:ring-ring"
+              className="flex min-w-fit flex-1 items-center gap-1 rounded px-1.5 py-0.5 text-left hover:bg-info/20 focus:outline-none focus:ring-1 focus:ring-ring"
             >
               <ChevronRight
                 className={`h-3 w-3 shrink-0 text-info transition-transform ${
@@ -88,7 +99,7 @@ export function PrPreviewSection({
                 }`}
                 aria-hidden="true"
               />
-              <h3 className="truncate text-sm font-semibold leading-5 text-foreground">
+              <h3 className="whitespace-nowrap text-sm font-semibold leading-5 text-foreground">
                 {title}
               </h3>
             </button>
@@ -97,9 +108,10 @@ export function PrPreviewSection({
               {title}
             </h3>
           )}
-          {headerAction ? <div className="shrink-0 pr-1">{headerAction}</div> : null}
+          {headerAction ? <div className="ml-auto min-w-0 pr-1">{headerAction}</div> : null}
         </div>
       </div>
+      {pinned}
       {collapsed ? null : children}
     </section>
   );

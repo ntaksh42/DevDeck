@@ -7,12 +7,15 @@ export function PipelineConfirmBar({
   message,
   confirmLabel,
   cancelLabel,
+  extra,
   onConfirm,
   onCancel,
 }: {
   message: string;
   confirmLabel: string;
   cancelLabel: string;
+  /** A second confirming choice, shown between the safe choice and the main one. */
+  extra?: { label: string; onSelect: () => void };
   onConfirm: () => void;
   onCancel: () => void;
 }) {
@@ -48,6 +51,15 @@ export function PipelineConfirmBar({
       >
         {cancelLabel}
       </button>
+      {extra ? (
+        <button
+          type="button"
+          onClick={extra.onSelect}
+          className="inline-flex h-6 items-center rounded-md border border-red-600 bg-card px-2 text-xs font-medium text-red-700 hover:bg-red-50 focus:outline-none focus:ring-2 focus:ring-ring dark:text-red-300 dark:hover:bg-red-950"
+        >
+          {extra.label}
+        </button>
+      ) : null}
       <button
         type="button"
         onClick={onConfirm}

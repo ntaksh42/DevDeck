@@ -59,6 +59,9 @@
         "organizationId": "fixture-org",
         "projectId": "fixture-project",
         "projectName": "Platform",
+        "pullRequestIds": [
+          101
+        ],
         "state": "Active",
         "tags": "release; docs",
         "title": "Update the release process",
@@ -164,8 +167,12 @@
     "pullRequests": [
       {
         "approvals": 1,
+        "ciCheckCount": 0,
+        "ciContext": null,
+        "ciStatus": null,
         "creationDate": "2026-10-01T12:00:00Z",
         "isDraft": false,
+        "mergeStatus": null,
         "organizationId": "fixture-org",
         "projectId": "fixture-project",
         "projectName": "Platform",
@@ -219,6 +226,9 @@
       "organizationId": "fixture-org",
       "projectId": "fixture-project",
       "projectName": "Platform",
+      "pullRequestIds": [
+        101
+      ],
       "state": "Active",
       "tags": "release; docs",
       "title": "Update the release process",

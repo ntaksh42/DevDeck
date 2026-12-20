@@ -1,17 +1,15 @@
 import { type FormEvent, useEffect, useState } from 'react';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useQuery } from '@tanstack/react-query';
 import { Bell, Loader2, Send } from 'lucide-react';
 import {
   commandErrorMessage,
   getAppSettings,
-  updateAppSettings,
 } from '@/lib/azdoCommands';
 import { sendTestDesktopNotification } from "@/lib/desktopNotifications";
-import { settingsInput } from './settingsHelpers';
+import { useSaveAppSettings } from './useSaveAppSettings';
 import { SettingsRow } from './SettingsRow';
 
 export function DesktopNotificationSettings() {
-  const queryClient = useQueryClient();
   const settingsQuery = useQuery({
     queryKey: ["appSettings"],
     queryFn: getAppSettings,
@@ -56,30 +54,23 @@ export function DesktopNotificationSettings() {
     settingsQuery.data?.quietHoursEnd,
   ]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const mutation = useMutation({
-    mutationFn: updateAppSettings,
-    onSuccess: (settings) => {
-      queryClient.setQueryData(["appSettings"], settings);
-    },
-  });
+  const mutation = useSaveAppSettings();
 
   function onSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setTestResult(null);
-    mutation.mutate(
-      settingsInput(settingsQuery.data, {
-        desktopNotificationsEnabled: enabled,
-        notificationContentPreviewEnabled: contentPreviewEnabled,
-        notifyWorkItemAssignments: assignmentsEnabled,
-        notifyWorkItemStateChanges: stateChangesEnabled,
-        notifyPrReviewRequests: prReviewRequests,
-        notifyPrVoteResets: prVoteResets,
-        notifyPrCommentReplies: prCommentReplies,
-        quietHoursEnabled,
-        quietHoursStart,
-        quietHoursEnd,
-      }),
-    );
+    mutation.mutate({
+      desktopNotificationsEnabled: enabled,
+      notificationContentPreviewEnabled: contentPreviewEnabled,
+      notifyWorkItemAssignments: assignmentsEnabled,
+      notifyWorkItemStateChanges: stateChangesEnabled,
+      notifyPrReviewRequests: prReviewRequests,
+      notifyPrVoteResets: prVoteResets,
+      notifyPrCommentReplies: prCommentReplies,
+      quietHoursEnabled,
+      quietHoursStart,
+      quietHoursEnd,
+    });
   }
 
   async function onSendTestNotification() {
@@ -109,11 +100,12 @@ export function DesktopNotificationSettings() {
           />
           Enable desktop notifications
         </label>
-        <div className="grid gap-2 md:grid-cols-3">
+        <div className={`grid gap-2 md:grid-cols-3 ${enabled ? "" : "opacity-50"}`}>
           <label className="flex items-center gap-2 text-sm">
             <input
               type="checkbox"
               checked={assignmentsEnabled}
+              disabled={!enabled}
               onChange={(event) => setAssignmentsEnabled(event.target.checked)}
               className="h-4 w-4 rounded border-input"
             />
@@ -123,6 +115,7 @@ export function DesktopNotificationSettings() {
             <input
               type="checkbox"
               checked={stateChangesEnabled}
+              disabled={!enabled}
               onChange={(event) => setStateChangesEnabled(event.target.checked)}
               className="h-4 w-4 rounded border-input"
             />
@@ -132,19 +125,21 @@ export function DesktopNotificationSettings() {
             <input
               type="checkbox"
               checked={contentPreviewEnabled}
+              disabled={!enabled}
               onChange={(event) => setContentPreviewEnabled(event.target.checked)}
               className="h-4 w-4 rounded border-input"
             />
             Show title in notification
           </label>
         </div>
-        <div className="border-t border-border pt-3">
+        <div className={`border-t border-border pt-3 ${enabled ? "" : "opacity-50"}`}>
           <p className="mb-2 text-sm font-medium">Pull requests</p>
           <div className="grid gap-2 md:grid-cols-3">
             <label className="flex items-center gap-2 text-sm">
               <input
                 type="checkbox"
                 checked={prReviewRequests}
+                disabled={!enabled}
                 onChange={(event) => setPrReviewRequests(event.target.checked)}
                 className="h-4 w-4 rounded border-input"
               />
@@ -154,6 +149,7 @@ export function DesktopNotificationSettings() {
               <input
                 type="checkbox"
                 checked={prVoteResets}
+                disabled={!enabled}
                 onChange={(event) => setPrVoteResets(event.target.checked)}
                 className="h-4 w-4 rounded border-input"
               />
@@ -163,6 +159,7 @@ export function DesktopNotificationSettings() {
               <input
                 type="checkbox"
                 checked={prCommentReplies}
+                disabled={!enabled}
                 onChange={(event) => setPrCommentReplies(event.target.checked)}
                 className="h-4 w-4 rounded border-input"
               />
@@ -194,7 +191,7 @@ export function DesktopNotificationSettings() {
                 value={quietHoursStart}
                 disabled={!quietHoursEnabled}
                 onChange={(event) => setQuietHoursStart(event.target.value)}
-                className="h-9 rounded-md border border-input bg-background px-2 text-sm outline-none focus:ring-2 focus:ring-ring disabled:opacity-50"
+                className="h-9 rounded-md border border-input bg-field px-2 text-sm outline-none focus:ring-2 focus:ring-ring disabled:opacity-50"
               />
             </label>
             <label className="grid gap-1 text-sm">
@@ -204,7 +201,7 @@ export function DesktopNotificationSettings() {
                 value={quietHoursEnd}
                 disabled={!quietHoursEnabled}
                 onChange={(event) => setQuietHoursEnd(event.target.value)}
-                className="h-9 rounded-md border border-input bg-background px-2 text-sm outline-none focus:ring-2 focus:ring-ring disabled:opacity-50"
+                className="h-9 rounded-md border border-input bg-field px-2 text-sm outline-none focus:ring-2 focus:ring-ring disabled:opacity-50"
               />
             </label>
           </div>

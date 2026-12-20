@@ -1,21 +1,17 @@
-import { useEffect, useMemo, useState } from "react";
-import { useQueries, useQuery } from "@tanstack/react-query";
+import { useEffect, useState } from "react";
+import { useQueries } from "@tanstack/react-query";
 import { ChevronDown, ChevronUp } from "lucide-react";
 import {
   commandErrorMessage,
-  getPullRequestReview,
   getWorkItemPreview,
-  listPullRequestCommits,
-  listPullRequestWorkItems,
-  prLocator,
   type ReviewPullRequestSummary,
   type WorkItemPreview,
   type WorkItemSummary,
 } from "@/lib/azdoCommands";
-import { extractWorkItemMentions } from "@/lib/crossLinks";
 import { focusPrimaryGrid } from "@/lib/utils";
 import { ErrorState, LoadingState, PreviewEmptyState } from "@/components/StateDisplay";
 import { WorkItemPreviewPanel } from "@/features/work-items/WorkItemPreviewPanel";
+import { useLinkedWorkItemIds } from "./useLinkedWorkItemIds";
 import { workItemQueryKeys } from "@/features/work-items/queryKeys";
 import { workItemStateDotClass } from "@/features/work-items/WorkItemPreviewDetails";
 
@@ -43,46 +39,6 @@ function summaryFor(
     depth: null,
     hasActivePullRequest: false,
     hasDraftPullRequest: false,
-  };
-}
-
-/** Work items linked to the PR: Azure DevOps links plus `AB#NNN` mentions. */
-function useLinkedWorkItemIds(pr: ReviewPullRequestSummary): {
-  ids: number[];
-  loading: boolean;
-  error: string | null;
-} {
-  const linksQuery = useQuery({
-    queryKey: ["prWorkItems", pr.organizationId, pr.repositoryId, pr.pullRequestId],
-    queryFn: () => listPullRequestWorkItems(prLocator(pr)),
-    staleTime: 60_000,
-  });
-  // Same keys as the Conversation tab, so these are cache hits once it loaded;
-  // they only add AB# mentions the API link list does not carry.
-  const reviewQuery = useQuery({
-    queryKey: ["prReview", pr.organizationId, pr.repositoryId, pr.pullRequestId],
-    queryFn: () => getPullRequestReview(prLocator(pr)),
-    staleTime: 60_000,
-  });
-  const commitsQuery = useQuery({
-    queryKey: ["prCommits", pr.organizationId, pr.repositoryId, pr.pullRequestId],
-    queryFn: () => listPullRequestCommits(prLocator(pr)),
-    staleTime: 60_000,
-  });
-  const ids = useMemo(() => {
-    const merged = new Set<number>(linksQuery.data ?? []);
-    for (const id of extractWorkItemMentions([
-      reviewQuery.data?.description,
-      ...(commitsQuery.data?.map((commit) => commit.comment) ?? []),
-    ])) {
-      merged.add(id);
-    }
-    return [...merged].sort((a, b) => a - b);
-  }, [linksQuery.data, reviewQuery.data, commitsQuery.data]);
-  return {
-    ids,
-    loading: linksQuery.isLoading,
-    error: linksQuery.isError && ids.length === 0 ? commandErrorMessage(linksQuery.error) : null,
   };
 }
 

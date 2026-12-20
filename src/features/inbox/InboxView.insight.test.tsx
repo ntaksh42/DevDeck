@@ -36,10 +36,12 @@ describe("InboxView on-demand notes", () => {
     renderView();
     const list = await openList();
     fireEvent.click(rowFor(list, "!189"));
-    const notes = await screen.findByRole("region", { name: "Notes by Claude" });
-    await waitFor(() => expect(notes.textContent).toContain("did not finish"));
+    // The notes move under the thread once it loads, remounting the panel, so
+    // query them again instead of holding on to an element.
+    const notes = () => screen.getByRole("region", { name: "Notes by Claude" });
+    await waitFor(() => expect(notes().textContent).toContain("did not finish"));
 
-    fireEvent.click(within(notes).getByRole("button", { name: /Regenerate/ }));
+    fireEvent.click(within(notes()).getByRole("button", { name: /Regenerate/ }));
     expect(generateActionInboxInsight).toHaveBeenCalledTimes(1);
 
     fireEvent.keyDown(list, { key: "i" });
@@ -51,8 +53,8 @@ describe("InboxView on-demand notes", () => {
     renderView();
     const list = await openList();
     fireEvent.click(rowFor(list, "!189"));
-    const notes = await screen.findByRole("region", { name: "Notes by Claude" });
-    expect(within(notes).queryByRole("button", { name: /Regenerate/ })).toBeNull();
+    await screen.findByRole("region", { name: "Notes by Claude" });
+    expect(screen.queryByRole("button", { name: /Regenerate/ })).toBeNull();
     fireEvent.keyDown(list, { key: "i" });
     expect(generateActionInboxInsight).not.toHaveBeenCalled();
   });

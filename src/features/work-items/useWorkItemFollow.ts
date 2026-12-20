@@ -6,7 +6,6 @@ import {
   unfollowWorkItem,
   type WorkItemPreview,
 } from '@/lib/azdoCommands';
-import { useActiveOrganizationId } from '@/lib/useActiveConnection';
 import { workItemQueryKeys } from './queryKeys';
 
 /**
@@ -17,7 +16,7 @@ import { workItemQueryKeys } from './queryKeys';
  */
 export function useWorkItemFollow(preview: WorkItemPreview | null) {
   const queryClient = useQueryClient();
-  const organizationId = useActiveOrganizationId();
+  const organizationId = preview?.organizationId;
 
   const followsQuery = useQuery({
     queryKey: workItemQueryKeys.follows(organizationId),
@@ -31,42 +30,36 @@ export function useWorkItemFollow(preview: WorkItemPreview | null) {
     [followsQuery.data, preview],
   );
 
-  function invalidate() {
-    void queryClient.invalidateQueries({ queryKey: workItemQueryKeys.follows(organizationId) });
+  function invalidate(_result: void, input: { organizationId?: string }) {
+    void queryClient.invalidateQueries({ queryKey: workItemQueryKeys.follows(input.organizationId) });
   }
 
   const followMutation = useMutation({
-    mutationFn: async () => {
-      if (!preview) return;
-      await followWorkItem({
-        organizationId: preview.organizationId,
+    mutationFn: followWorkItem,
+    onSuccess: invalidate,
+  });
+
+  const unfollowMutation = useMutation({
+    mutationFn: unfollowWorkItem,
+    onSuccess: invalidate,
+  });
+
+  function toggleFollow() {
+    if (!preview) return;
+    const target = { organizationId: preview.organizationId, workItemId: preview.id };
+    if (isFollowed) {
+      unfollowMutation.mutate(target);
+    } else {
+      followMutation.mutate({
+        ...target,
         projectId: preview.projectId,
         projectName: preview.projectName,
-        workItemId: preview.id,
         title: preview.title,
         workItemType: preview.workItemType,
         state: preview.state,
         assignedTo: preview.assignedTo,
         webUrl: preview.webUrl,
       });
-    },
-    onSuccess: invalidate,
-  });
-
-  const unfollowMutation = useMutation({
-    mutationFn: async () => {
-      if (!preview) return;
-      await unfollowWorkItem({ organizationId: preview.organizationId, workItemId: preview.id });
-    },
-    onSuccess: invalidate,
-  });
-
-  function toggleFollow() {
-    if (!preview) return;
-    if (isFollowed) {
-      void unfollowMutation.mutateAsync();
-    } else {
-      void followMutation.mutateAsync();
     }
   }
 

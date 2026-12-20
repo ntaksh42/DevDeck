@@ -1,14 +1,13 @@
 import { useEffect, useState } from 'react';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useQuery } from '@tanstack/react-query';
 import { Plus, Trash2 } from 'lucide-react';
 import {
   commandErrorMessage,
   getAppSettings,
-  updateAppSettings,
   NOTIFICATION_RULE_TYPES,
   type NotificationRule,
 } from '@/lib/azdoCommands';
-import { settingsInput } from './settingsHelpers';
+import { useSaveAppSettings } from './useSaveAppSettings';
 
 // Comma-separated text <-> string[] for the project / repository filters. Empty
 // segments are kept while editing; the backend trims and drops blanks on save.
@@ -48,25 +47,19 @@ function ListTextInput({
         onChange(rulesTextToList(event.target.value));
       }}
       placeholder={placeholder}
-      className="h-9 rounded-md border border-input bg-background px-3 text-sm outline-none focus:ring-2 focus:ring-ring"
+      className="h-9 rounded-md border border-input bg-field px-3 text-sm outline-none focus:ring-2 focus:ring-ring"
     />
   );
 }
 import { SettingsRow } from './SettingsRow';
 
 export function NotificationRulesSettings() {
-  const queryClient = useQueryClient();
   const settingsQuery = useQuery({
     queryKey: ["appSettings"],
     queryFn: getAppSettings,
     staleTime: 5 * 60_000,
   });
-  const mutation = useMutation({
-    mutationFn: updateAppSettings,
-    onSuccess: (settings) => {
-      queryClient.setQueryData(["appSettings"], settings);
-    },
-  });
+  const mutation = useSaveAppSettings();
 
   const savedRules = settingsQuery.data?.notificationRules;
   const [draft, setDraft] = useState<NotificationRule[]>([]);
@@ -120,7 +113,7 @@ export function NotificationRulesSettings() {
   }
 
   function save() {
-    mutation.mutate(settingsInput(settingsQuery.data, { notificationRules: draft }));
+    mutation.mutate({ notificationRules: draft });
   }
 
   const dirty = JSON.stringify(draft) !== JSON.stringify(savedRules ?? []);

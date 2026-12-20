@@ -18,8 +18,16 @@ export function demoPipelineDefinitions() {
   ];
 }
 
-export function demoPipelineApprovals(): PipelineApprovalSummary[] {
-  return [
+const decidedApprovals = new Set<string>();
+
+type DemoApprovalScope = { organizationId?: string; projectId: string };
+
+function demoApprovalKey({ organizationId = "contoso", projectId }: DemoApprovalScope, approvalId: string) {
+  return JSON.stringify([organizationId, projectId, approvalId]);
+}
+
+export function demoPipelineApprovals(scope: DemoApprovalScope): PipelineApprovalSummary[] {
+  const pending: PipelineApprovalSummary[] = [
     {
       id: "demo-approval-1",
       status: "pending",
@@ -43,6 +51,17 @@ export function demoPipelineApprovals(): PipelineApprovalSummary[] {
       runName: null,
     },
   ];
+  return pending.filter((approval) => !decidedApprovals.has(demoApprovalKey(scope, approval.id)));
+}
+
+export function demoUpdatePipelineApproval(input: DemoApprovalScope & {
+  approvalId: string;
+  status: "approved" | "rejected";
+}): PipelineApprovalSummary[] {
+  const approval = demoPipelineApprovals(input).find(({ id }) => id === input.approvalId);
+  if (!approval) throw new Error("Approval is no longer pending");
+  decidedApprovals.add(demoApprovalKey(input, approval.id));
+  return [{ ...approval, status: input.status }];
 }
 
 export function demoPipelineRuns() {

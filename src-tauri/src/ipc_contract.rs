@@ -41,6 +41,10 @@ fn ipc_response_contract() {
             approvals: 1,
             reviewer_count: 2,
             ready_to_merge: false,
+            merge_status: None,
+            ci_status: None,
+            ci_context: None,
+            ci_check_count: 0,
         }],
         warnings: Vec::new(),
     };
@@ -64,6 +68,7 @@ fn ipc_response_contract() {
         depth: Some(1),
         has_active_pull_request: true,
         has_draft_pull_request: false,
+        pull_request_ids: vec![101],
     };
 
     let pipeline = PipelineRunSummary {

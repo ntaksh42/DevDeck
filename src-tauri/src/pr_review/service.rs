@@ -7,8 +7,35 @@ use crate::work_items::{
     MentionCandidate, MENTION_HISTORY_SCAN_LIMIT,
 };
 
-use super::helpers::{fetch_side, map_threads, ChangeFlags};
+use super::helpers::{changed_file, fetch_side, map_threads, ChangeFlags};
+use super::participants::participants;
 use super::types::*;
+
+/// The threads at their lines in the latest iteration. Without iterations (or
+/// when tracking is refused) they keep the lines they were written on.
+async fn tracked_threads(
+    client: &azdo_client::AdoClient,
+    pr: &PrLocator,
+) -> azdo_client::Result<Vec<azdo_client::GitThread>> {
+    let (project, repository, id) = (&pr.project_id, &pr.repository_id, pr.pull_request_id);
+    let latest = client
+        .list_pull_request_iterations(project, repository, id)
+        .await
+        .ok()
+        .and_then(|list| list.into_iter().map(|iteration| iteration.id).max());
+    if let Some(latest) = latest {
+        match client
+            .list_pull_request_threads_at(project, repository, id, latest)
+            .await
+        {
+            Ok(threads) => return Ok(threads),
+            Err(error) => tracing::warn!(%error, "thread tracking failed; using original lines"),
+        }
+    }
+    client
+        .list_pull_request_threads(project, repository, id)
+        .await
+}
 
 impl PrReviewService {
     pub async fn get_review(&self, pr: PrLocator) -> Result<PullRequestReview> {
@@ -18,12 +45,18 @@ impl PrReviewService {
         let client = client_for_organization(&organization, &self.secrets)?;
         let (detail, threads) = tokio::try_join!(
             client.get_pull_request_detail(&pr.project_id, &pr.repository_id, pr.pull_request_id,),
-            client
-                .list_pull_request_threads(&pr.project_id, &pr.repository_id, pr.pull_request_id,),
+            tracked_threads(&client, &pr),
         )?;
 
         let me = organization.authenticated_user_id.as_deref();
+        let participants = participants(
+            detail.created_by.as_ref(),
+            &threads,
+            detail.reviewers.as_deref().unwrap_or_default(),
+            me,
+        );
         Ok(PullRequestReview {
+            participants,
             pull_request_id: detail.pull_request_id,
             title: detail.title,
             description: detail.description,
@@ -71,6 +104,8 @@ impl PrReviewService {
             return Ok(PullRequestChanges {
                 base_commit_id: None,
                 target_commit_id: None,
+                iteration_id: None,
+                compare_to: None,
                 files: vec![],
             });
         };
@@ -82,23 +117,12 @@ impl PrReviewService {
                 latest.id,
             )
             .await?;
-        let files = entries
-            .into_iter()
-            .filter_map(|entry| {
-                let item = entry.item?;
-                if item.is_folder.unwrap_or(false) {
-                    return None;
-                }
-                Some(PrChangedFile {
-                    path: item.path?,
-                    change_type: entry.change_type.unwrap_or_else(|| "edit".to_string()),
-                    original_path: entry.source_server_item,
-                })
-            })
-            .collect();
+        let files = entries.into_iter().filter_map(changed_file).collect();
         Ok(PullRequestChanges {
             base_commit_id: latest.common_ref_commit.map(|commit| commit.commit_id),
             target_commit_id: latest.source_ref_commit.map(|commit| commit.commit_id),
+            iteration_id: Some(latest.id),
+            compare_to: Some(0),
             files,
         })
     }
@@ -144,6 +168,27 @@ impl PrReviewService {
             base_unavailable_reason,
             target_unavailable_reason,
         })
+    }
+
+    /// Branch policies that apply to the pull request, unmet ones first.
+    pub async fn list_policies(&self, pr: PrLocator) -> Result<Vec<PrPolicy>> {
+        let organization = self
+            .db
+            .resolve_organization(pr.organization_id.as_deref())?;
+        let client = client_for_organization(&organization, &self.secrets)?;
+        let mut policies: Vec<PrPolicy> = client
+            .list_pull_request_policies(&pr.project_id, pr.pull_request_id)
+            .await?
+            .into_iter()
+            .map(|policy| PrPolicy {
+                name: policy.name,
+                status: policy.status,
+                is_blocking: policy.is_blocking,
+                minimum_approver_count: policy.minimum_approver_count,
+            })
+            .collect();
+        policies.sort_by_key(|policy| (policy.status == "approved", !policy.is_blocking));
+        Ok(policies)
     }
 
     /// Ids of the work items Azure DevOps has linked to the pull request.
@@ -209,13 +254,9 @@ impl PrReviewService {
         input: SearchPullRequestMentionsInput,
     ) -> Result<Vec<MentionCandidate>> {
         let query = input.query.trim();
-        if query.is_empty() {
-            return Ok(Vec::new());
-        }
         let organization = self
             .db
             .resolve_organization(input.organization_id.as_deref())?;
-        let client = client_for_organization(&organization, &self.secrets)?;
         // People this user mentions often go first, so a common surname does
         // not bury them below the directory's own ordering.
         let mut candidates = match self
@@ -228,6 +269,15 @@ impl PrReviewService {
                 Vec::new()
             }
         };
+        // A bare "@" lists them at once, without asking the directory.
+        // Mentioning yourself is allowed, but never the first offer.
+        let me = organization.authenticated_user_id.as_deref();
+        let is_me = |person: &MentionCandidate| Some(person.id.as_str()) == me;
+        if query.is_empty() {
+            candidates.sort_by_key(is_me);
+            return Ok(candidates);
+        }
+        let client = client_for_organization(&organization, &self.secrets)?;
         let identities = client.search_identities(query, 40).await?;
         for candidate in identities
             .into_iter()
@@ -235,6 +285,7 @@ impl PrReviewService {
         {
             push_unique_mention_candidate(&mut candidates, candidate);
         }
+        candidates.sort_by_key(is_me);
         Ok(candidates)
     }
 }
