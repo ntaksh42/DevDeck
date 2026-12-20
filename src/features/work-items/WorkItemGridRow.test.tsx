@@ -58,8 +58,8 @@ describe("WorkItemGridRow", () => {
   it("labels draft pull requests separately from active pull requests", () => {
     renderRow({ hasActivePullRequest: true, hasDraftPullRequest: true });
 
-    expect(screen.getByRole("img", { name: "関連PRあり (Active)" })).toBeTruthy();
-    expect(screen.getByRole("img", { name: "関連PRあり (Draft)" })).toBeTruthy();
+    expect(screen.getByRole("img", { name: "Has linked PR (Active)" })).toBeTruthy();
+    expect(screen.getByRole("img", { name: "Has linked PR (Draft)" })).toBeTruthy();
   });
 
   it("draws a branch only on indented titles and caps deep paths", () => {
@@ -81,11 +81,11 @@ describe("WorkItemGridRow", () => {
 
   it("stars an item on the follow watchlist and not others", () => {
     const { container } = renderRow({}, ["title"], [followedWorkItemKey("org", 42)]);
-    expect(container.querySelector('[aria-label="フォロー中"]')).toBeTruthy();
+    expect(container.querySelector('[aria-label="Following"]')).toBeTruthy();
   });
 
   it("shows no star when the item is not followed", () => {
     const { container } = renderRow({}, ["title"], [followedWorkItemKey("org", 7)]);
-    expect(container.querySelector('[aria-label="フォロー中"]')).toBeNull();
+    expect(container.querySelector('[aria-label="Following"]')).toBeNull();
   });
 });

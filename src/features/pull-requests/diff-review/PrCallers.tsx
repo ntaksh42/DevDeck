@@ -66,7 +66,7 @@ export function PrCallers({ pr, find = "callers", name, names, onChange, close }
   const current = useRef<HTMLButtonElement>(null);
   useEffect(() => { panel.current?.focus(); }, []);
   useEffect(() => { current.current?.scrollIntoView?.({ block: "nearest" }); }, [index, hits.length]);
-  const title = find === "callers" ? "呼び出し元候補" : "定義候補";
+  const title = find === "callers" ? "Possible callers" : "Possible definitions";
   const loading = changes.isFetching || local.isFetching || remote.isFetching;
   return (
     <aside aria-label={title} ref={panel} tabIndex={-1}
@@ -87,7 +87,7 @@ export function PrCallers({ pr, find = "callers", name, names, onChange, close }
       <div className="flex items-center gap-2 border-b bg-muted/50 p-2">
         <strong className="truncate">{title} · {name}{find === "callers" ? "()" : ""}</strong>
         <span>{hits.length}</span>
-        <button className="ml-auto px-2 hover:bg-muted" onClick={close}>閉じる Esc</button>
+        <button className="ml-auto px-2 hover:bg-muted" onClick={close}>Close Esc</button>
       </div>
       <div className="max-h-[42%] overflow-auto">
         {hits.map((hit, i) => (
@@ -100,11 +100,11 @@ export function PrCallers({ pr, find = "callers", name, names, onChange, close }
         ))}
       </div>
       <div role="status" className="p-2 text-muted-foreground">
-        {names.length > 1 && <div>{find === "callers" ? "Shift+F12 で同じ行の次の関数へ" : "F12 で同じ行の次の名前へ"}</div>}
-        {loading ? "検索中… " : !hits.length && !changes.isError && !local.isError ? "候補なし " : ""}
-        {changes.isError || local.isError ? "PR の取得に失敗しました。 " : ""}
-        {remote.isError && "Code Search を利用できません。 "}
-        {(local.data?.partial || remote.data?.partial) && "一部のみ表示（各50ファイル・50件まで、取得不可を除外）"}
+        {names.length > 1 && <div>{find === "callers" ? "Shift+F12 for next call on this line" : "F12 for next symbol on this line"}</div>}
+        {loading ? "Searching… " : !hits.length && !changes.isError && !local.isError ? "No matches " : ""}
+        {changes.isError || local.isError ? "Failed to load pull request. " : ""}
+        {remote.isError && "Code Search is unavailable. "}
+        {(local.data?.partial || remote.data?.partial) && "Partial results (up to 50 files / 50 hits each; unreadable files omitted)"}
       </div>
       {active && <div key={id(active)} className="min-h-0 flex-1 overflow-auto border-t">
         <div className="break-all bg-muted/50 p-2">{active.source} · {id(active)}</div>
@@ -116,7 +116,7 @@ export function PrCallers({ pr, find = "callers", name, names, onChange, close }
           </div>;
         })}</pre>
       </div>}
-      <div className="mt-auto border-t p-2 text-muted-foreground">↑ ↓ で移動 · 最新PR＋既定ブランチの名前検索。同名の別の{find === "callers" ? "関数" : "定義"}も含みます。</div>
+      <div className="mt-auto border-t p-2 text-muted-foreground">↑ ↓ to move · Name search across latest PR + default branch. May include unrelated {find === "callers" ? "functions" : "definitions"} with the same name.</div>
     </aside>
   );
 }

@@ -69,10 +69,10 @@ describe("ToastHost", () => {
     render(<ToastHost />);
 
     act(() => {
-      pushToast("#12 の更新に失敗しました");
+      pushToast("Failed to update #12");
     });
 
-    expect(screen.getByText("#12 の更新に失敗しました")).toBeTruthy();
+    expect(screen.getByText("Failed to update #12")).toBeTruthy();
   });
 
   it("shows the message without a Retry button while retryToasts is off", () => {

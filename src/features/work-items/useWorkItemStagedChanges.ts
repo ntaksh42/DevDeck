@@ -371,7 +371,7 @@ export function useWorkItemStagedChanges({
         setApplyError(commandErrorMessage(error));
       } else {
         // The panel no longer shows this item, so surface the failure as a toast.
-        pushToast(`#${workItemId} の更新に失敗しました: ${commandErrorMessage(error)}`);
+        pushToast(`Failed to update #${workItemId}: ${commandErrorMessage(error)}`);
       }
     } finally {
       if (selectionEpochRef.current === epoch) {
@@ -400,7 +400,7 @@ export function useWorkItemStagedChanges({
         setApplyError(commandErrorMessage(error));
         setUndoState(undo);
       } else {
-        pushToast(`#${undo.workItemId} の取り消しに失敗しました: ${commandErrorMessage(error)}`);
+        pushToast(`Failed to undo #${undo.workItemId}: ${commandErrorMessage(error)}`);
       }
     } finally {
       if (selectionEpochRef.current === epoch) {
