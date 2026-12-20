@@ -80,13 +80,17 @@ describe("PipelinesView focused pipeline", () => {
       expect(sort.value).toBe("status");
       await header(/^CI/);
       await header(/Nightly/);
-      const before = screen.getAllByRole("button", { expanded: false }).filter((el) => el.dataset.boardHeader);
+      const shown = () => screen.getAllByRole("button", { expanded: false }).filter((el) => el.dataset.boardHeader);
+      // Status sort moves the failed Nightly to the top once the runs load. Wait
+      // for that, or the focused row can change position under the key press.
+      await waitFor(() => expect(shown()[0].textContent).toMatch(/^Nightly/), { timeout: 8000 });
+      const before = shown();
       const first = before[0];
       act(() => first.focus());
       fireEvent.keyDown(first, { key: "ArrowDown", altKey: true });
 
       await waitFor(() => expect(sort.value).toBe("manual"));
-      const after = screen.getAllByRole("button", { expanded: false }).filter((el) => el.dataset.boardHeader);
+      const after = shown();
       expect(after[1]).toBe(first);
       expect(after[0]).toBe(before[1]);
     },
