@@ -462,14 +462,18 @@ export function NotificationsView({
           )}
         </div>
         {selectedRecord ? (
-          <div className="shrink-0 border-t border-border bg-muted/30 px-3 py-2 text-xs">
+          <div className="shrink-0 border-t border-border bg-muted/30 px-3 py-1.5 text-xs">
             <div className="flex items-center justify-between gap-2">
-              <span className="truncate font-semibold text-foreground">{selectedRecord.title}</span>
+              {selectedRecord.body && (selectedRecord.body.includes("\n") || selectedRecord.body.length > 90) ? (
+                <span className="truncate font-semibold text-foreground">{selectedRecord.title}</span>
+              ) : (
+                <span className="truncate text-2xs text-muted-foreground">Selected notification</span>
+              )}
               <span className="shrink-0 text-2xs text-muted-foreground">
                 Enter open · R read · Ctrl+Enter browser
               </span>
             </div>
-            {selectedRecord.body ? (
+            {selectedRecord.body && (selectedRecord.body.includes("\n") || selectedRecord.body.length > 90) ? (
               <p className="mt-1 max-h-20 overflow-y-auto whitespace-pre-wrap break-words text-xs text-muted-foreground">
                 {selectedRecord.body}
               </p>
