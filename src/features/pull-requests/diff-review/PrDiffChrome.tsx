@@ -1,4 +1,5 @@
 import { Fragment, type ReactNode } from "react";
+import { formatPrNumber } from "@/lib/prNumber";
 import { ArrowLeft } from "lucide-react";
 import type { UseMutationResult } from "@tanstack/react-query";
 import {
@@ -157,7 +158,7 @@ export function PrDiffHeader({
         <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
         Back
       </button>
-      <span className="font-mono text-link">#{pr.pullRequestId}</span>
+      <span className="font-mono text-link">{formatPrNumber(pr.pullRequestId)}</span>
       <h1 className="min-w-0 flex-1 basis-24 truncate font-semibold" title={pr.title}>{pr.title}</h1>
       {children}
       <PrDiffVoteSelect pr={pr} review={review} voteMutation={voteMutation} />

@@ -7,6 +7,7 @@
  * the palette — and writes are best-effort.
  */
 import { readStoredJson, writeStoredJson } from "@/lib/storage";
+import { formatPrNumber } from "@/lib/prNumber";
 import type { PullRequestSummary, ReviewPullRequestSummary, WorkItemSummary } from "@/lib/azdoCommands";
 
 const RECENT_WORK_ITEMS_STORAGE_KEY = "azdodeck:workItems:recent";
@@ -168,7 +169,7 @@ export function loadRecentPaletteEntries(showOrg: boolean): RecentPaletteEntry[]
   const pullRequests: RecentPaletteEntry[] = loadRecentPullRequests().map((pr) => ({
     kind: "pullRequests",
     key: `pr:${pr.key}`,
-    label: `PR ${pr.pullRequestId} ${pr.title}`,
+    label: `${formatPrNumber(pr.pullRequestId)} ${pr.title}`,
     detail:
       [showOrg ? pr.organizationId : null, pr.repositoryName].filter(Boolean).join(" · ") ||
       undefined,

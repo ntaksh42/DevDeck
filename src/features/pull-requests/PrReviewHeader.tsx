@@ -7,6 +7,7 @@ import {
   XCircle,
 } from "lucide-react";
 import { formatRelativeDate } from "@/lib/utils";
+import { formatPrNumber } from "@/lib/prNumber";
 import type {
   PrLabel,
   PrReviewer,
@@ -233,7 +234,7 @@ export function PrReviewHeader({
     return (
       <div className="flex shrink-0 items-center gap-2 border-b border-border px-2 py-1">
         <h2 className="min-w-0 flex-1 truncate text-xs text-foreground" title={title}>
-          <span className="font-mono font-semibold">#{selectedPr.pullRequestId}</span>{" "}
+          <span className="font-mono font-semibold">{formatPrNumber(selectedPr.pullRequestId)}</span>{" "}
           {title}
         </h2>
       </div>
@@ -290,7 +291,7 @@ export function PrReviewHeader({
           )}
           <p className="min-w-0 break-words text-xs text-muted-foreground">
             <span className="font-mono font-semibold text-foreground">
-              #{selectedPr.pullRequestId}
+              {formatPrNumber(selectedPr.pullRequestId)}
             </span>
             {" · "}
             {createdBy ?? "Unknown"}

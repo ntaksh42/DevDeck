@@ -220,7 +220,8 @@ export function useMyReviewsGrid({
       if (!showDrafts && pr.isDraft) return false;
       if (
         !matchesAllSearchTerms(terms, [
-          `#${pr.pullRequestId}`, // as the row shows it; "77" still matches
+          `!${pr.pullRequestId}`,
+          `#${pr.pullRequestId}`, // accept both ! and # in text filter; "77" still matches
           pr.repositoryName,
           pr.title,
           authored ? '' : pr.createdBy,

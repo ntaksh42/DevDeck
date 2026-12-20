@@ -356,7 +356,7 @@ export function ReviewTab({
               <div data-pr-comment-composer="true" className="py-1.5">
                 <CommentComposer
                   collapsible
-                  destination={{ scope: "Comment on PR", detail: `#${pr.pullRequestId}` }}
+                  destination={{ scope: "Comment on PR", detail: `!${pr.pullRequestId}` }}
                   placeholder="Add a comment…"
                   shortcut="M"
                   busy={commentMutation.isPending}
