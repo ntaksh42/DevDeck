@@ -15,6 +15,8 @@ export type ReviewPrefs = {
   /** Share of the width the old side takes in the split view. */
   splitRatio: number;
   comments: CommentFilter;
+  /** Every comment on one line, so the code reads on. */
+  foldComments: boolean;
   /** Every changed file one under another instead of one at a time. */
   allFiles: boolean;
   /** Markdown files as they read, not as source. */
@@ -37,6 +39,7 @@ const DEFAULTS: ReviewPrefs = {
   split: true,
   splitRatio: 0.5,
   comments: "all",
+  foldComments: false,
   allFiles: false,
   renderedMarkdown: false,
 };
@@ -82,6 +85,7 @@ export function loadReviewPrefs(): ReviewPrefs {
       split: prefs.split !== false,
       splitRatio: clampSplitRatio(Number(prefs.splitRatio) || 0.5),
       comments,
+      foldComments: prefs.foldComments === true,
       allFiles: prefs.allFiles === true,
       renderedMarkdown: prefs.renderedMarkdown === true,
     };

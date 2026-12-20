@@ -21,6 +21,7 @@ export function usePrDiffThreadRenderer(
   actions: Actions,
   participants?: MentionCandidate[],
   onReturnFocus?: () => void,
+  folded = false,
 ) {
   const { commentMutation, statusMutation, likeMutation, editMutation, deleteMutation } = actions;
   const [replySignal, setReplySignal] = useState<{ threadId: number; seq: number } | null>(null);
@@ -58,6 +59,7 @@ export function usePrDiffThreadRenderer(
       draftKey={`reply:${pr.organizationId}:${pr.repositoryId}:${pr.pullRequestId}:${thread.id}`}
       renderSuggestion={renderSuggestion}
       thread={thread}
+      folded={folded}
       busy={commentMutation.isPending || statusMutation.isPending || likeMutation.isPending}
       showFilePath={false}
       onReturnFocus={returnFocus}

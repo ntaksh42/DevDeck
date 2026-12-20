@@ -196,13 +196,61 @@ test('lists generated files last and folded, with line counts for every file', a
   await expect(heading).toHaveAttribute('aria-expanded', 'true');
 });
 
-test('offers the automatic review findings on their lines', async ({ page }) => {
+test('folds every comment to one line with Z, and R still opens the reply box', async ({ page }) => {
   const review = await openReview(page);
   await goTo(page, 'cart.ts');
-  await expect(review.getByText('Automatic review · not posted')).toBeVisible();
-  await review.getByRole('button', { name: 'Add to review' }).click();
-  await expect(review.getByText('Automatic review · not posted')).toBeHidden();
-  await expect(review.getByRole('button', { name: 'Submit review (1)' })).toBeVisible();
+  // The automatic review's findings stay in the Result tab.
+  await expect(review.getByText(/Automatic review/)).toHaveCount(0);
+  const line = review.locator('[data-diff-side="right"]').filter({ hasText: 'i < 3' }).first();
+  await line.click();
+  await page.keyboard.press('c');
+  await review.getByPlaceholder('Write a comment…').fill('Kept for later');
+  await page.keyboard.press('Control+Shift+Enter');
+  await expect(review.getByText(/Pending · only you see it/)).toBeVisible();
+  await expect(review.getByRole('button', { name: 'Reply', exact: true })).toBeVisible();
+
+  await page.keyboard.press('z');
+  await expect(review.getByRole('button', { name: 'Reply', exact: true })).toBeHidden();
+  await expect(review.getByText('This runs four times, not three. Is that intended?')).toBeVisible();
+  await expect(review.getByText(/Pending · only you see it/)).toBeHidden();
+  await expect(review.getByText('Kept for later')).toBeVisible();
+  // Files opened later are folded too.
+  await goTo(page, 'money.ts');
+  await expect(review.getByRole('button', { name: 'Expand thread' })).toBeVisible();
+
+  await goTo(page, 'cart.ts');
+  await line.click();
+  await page.keyboard.press('r');
+  await expect(review.getByPlaceholder('Reply…')).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(review).toBeFocused();
+  await page.keyboard.press('z');
+  await expect(review.getByText(/Pending · only you see it/)).toBeVisible();
+  await expect(review.getByRole('button', { name: 'Collapse thread' })).toBeVisible();
+
+  // Folding from the menu keeps the card being edited, text and all.
+  await review.getByRole('button', { name: 'Edit', exact: true }).last().click();
+  const edit = review.getByPlaceholder('Edit pending comment…');
+  await edit.fill('Half a thought');
+  await review.getByRole('button', { name: /^View/ }).click();
+  await page.getByRole('menuitemcheckbox', { name: /Fold comments/ }).click();
+  await page.keyboard.press('Escape');
+  await expect(review.getByRole('button', { name: 'Expand thread' })).toBeVisible();
+  await expect(edit).toHaveValue('Half a thought');
+});
+
+test('folds a new check-later mark once the caret has left it', async ({ page }) => {
+  const review = await openReview(page);
+  await goTo(page, 'receipt.ts');
+  const lines = review.locator('[data-diff-side="right"]');
+  await lines.nth(1).click();
+  await page.keyboard.press('b');
+  await expect(review.getByLabel('Note to self')).toBeFocused();
+  await lines.nth(3).click();
+  await review.focus();
+  await page.keyboard.press('z');
+  await expect(review.getByLabel('Note to self')).toBeHidden();
+  await expect(review.getByRole('button', { name: 'Expand note' })).toBeVisible();
 });
 
 test('asks the agent about the selected lines beside the diff', async ({ page }) => {

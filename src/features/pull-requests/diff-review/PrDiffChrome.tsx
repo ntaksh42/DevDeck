@@ -145,10 +145,11 @@ export function PrDiffHeader({
       <button
         type="button"
         onClick={onClose}
+        title="Back (or press Esc twice)"
         className="inline-flex h-7 items-center gap-1 rounded-md px-2 text-muted-foreground hover:bg-accent focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring"
       >
         <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
-        Back <kbd className="ml-1 rounded-sm border border-border bg-muted px-1 font-mono text-2xs">Esc Esc</kbd>
+        Back
       </button>
       <span className="font-mono text-link">#{pr.pullRequestId}</span>
       <h1 className="min-w-0 flex-1 truncate font-semibold">{pr.title}</h1>

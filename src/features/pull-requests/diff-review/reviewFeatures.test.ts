@@ -12,7 +12,7 @@ import { pixelDifference } from "./ImageDifference";
 import { markdownRows } from "./MarkdownDiffView";
 import { changesAround } from "./MyCommentsPanel";
 import { stepCommit } from "./PrDiffRangeSelect";
-import { anchorOf, locateNote, noteThreads, openFindings, readFindings } from "./reviewNotes";
+import { anchorOf, locateNote, noteThreads } from "./reviewNotes";
 import { suggestedRange } from "./SuggestionBlock";
 import { testCounterpart } from "./testCounterpart";
 
@@ -93,14 +93,6 @@ describe("private notes", () => {
   it("puts removed lines on the old side whichever side is active", () => {
     const lines = buildDiffLines("a\nb\n", "a\n");
     expect(anchorOf(lines, 1, 1, "right")).toMatchObject({ side: "left", line: 2 });
-  });
-  it("reads findings from a review result and drops the ones already said", () => {
-    const link = (line: number, text: string) => `<a href="https://x.test/pr/1?path=/a.ts&line=${line}" data-ado-comment="${text}">x</a>`;
-    const findings = readFindings(`${link(3, "One")}${link(4, "Two")}<a href="https://x.test">no</a>`);
-    expect(findings.map((finding) => [finding.anchor.line, finding.content])).toEqual([[3, "One"], [4, "Two"]]);
-    const said = thread({ comments: [{ id: 1, parentCommentId: 0, content: "One", author: null, publishedDate: null, isSystem: false, isMine: true, likesCount: 0, isLikedByMe: false }] });
-    expect(openFindings(findings, [said], [], []).map((finding) => finding.content)).toEqual(["Two"]);
-    expect(openFindings(findings, [said], [findings[1].id], [])).toEqual([]);
   });
   it("keeps each note's card id when another note is removed", () => {
     const lines = buildDiffLines("", "a\nb\n");
