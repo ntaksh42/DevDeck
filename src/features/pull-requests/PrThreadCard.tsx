@@ -78,6 +78,7 @@ export function PrThreadCard({
   busy,
   showFilePath = true,
   showReply = true,
+  showFooterToggle = true,
   onReply,
   onToggleStatus,
   onSetStatus,
@@ -101,6 +102,8 @@ export function PrThreadCard({
   busy: boolean;
   showFilePath?: boolean;
   showReply?: boolean;
+  /** Hide the footer Resolve/Reactivate button when the host already renders a primary Resolve bar (e.g. Inbox). */
+  showFooterToggle?: boolean;
   reviewNavigation?: boolean;
   onReply: (content: string) => Promise<void>;
   onToggleStatus: () => void;
@@ -380,6 +383,7 @@ export function PrThreadCard({
               </div>
             ))}
           </div>
+          {showReply || showFooterToggle ? (
           <div className="mt-1" data-thread-reply-area="true">
             {replying ? (
               <CommentComposer
@@ -415,6 +419,7 @@ export function PrThreadCard({
                     <span className="truncate">Reply to thread…</span><kbd aria-hidden="true" className="ml-auto pl-2 font-mono text-2xs">{showFilePath ? (resolved ? "" : "Shift+M") : "R"}</kbd>
                   </button>
                 ) : null}
+                {showFooterToggle ? (
                 <button
                   type="button"
                   disabled={busy}
@@ -429,9 +434,11 @@ export function PrThreadCard({
                   {resolved ? null : <Check className="h-3 w-3" aria-hidden="true" />}
                   {resolved ? "Reactivate" : "Resolve"}
                 </button>
+                ) : null}
               </div>
             )}
           </div>
+          ) : null}
         </>
       )}
       {dialogProps ? <ConfirmDialog {...dialogProps} /> : null}
