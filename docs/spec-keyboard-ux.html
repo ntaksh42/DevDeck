@@ -1,0 +1,165 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>仕様書: キーボード / UX (カテゴリ E)</title>
+<link rel="stylesheet" href="assets/docs.css">
+<script src="assets/docs-nav.js" defer></script>
+<script src="assets/docs.js" defer></script>
+</head>
+<body>
+<main>
+<h1 id="仕様書-キーボード-ux-カテゴリ-e">仕様書: キーボード / UX (カテゴリ E)</h1>
+<p>作成日: 2026-06-18 / ステータス: 提案 (未着手)</p>
+
+<h2 id="概要">概要</h2>
+<p>DevDeck はキーボード中心の運用を hard requirement としている (AGENTS.md)。既にコマンドパレット (<kbd>Ctrl+K</kbd>)、Linear 風の <kbd>G</kbd> チェーン遷移、フォーカス移動 (<code>Ctrl+G/P/N</code>)、グリッド単文字ショートカットを備える。</p>
+<p>このカテゴリは、キーボード操作の到達範囲と一貫性をさらに広げ、マウスに頼らずすべての日常操作を完結できるようにする機能群をまとめる。</p>
+
+<h2 id="対象項目">対象項目</h2>
+<div class="table-wrap">
+  <table>
+    <thead>
+      <tr>
+        <th>#</th>
+        <th>項目</th>
+        <th>概要</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td>E-33</td>
+        <td>ショートカットのカスタマイズ UI</td>
+        <td>キーバインドを設定画面で変更可能に</td>
+      </tr>
+      <tr>
+        <td>E-34</td>
+        <td>アイテム履歴 / 戻る・進む</td>
+        <td>直近開いたアイテムをブラウザ的に戻る・進む</td>
+      </tr>
+      <tr>
+        <td>E-35</td>
+        <td>グリッドの複数行選択と一括アクション</td>
+        <td>範囲/トグル選択 → 状態・担当などを一括変更</td>
+      </tr>
+      <tr>
+        <td>E-36</td>
+        <td>コマンドパレットからの直接アクション拡張</td>
+        <td>PR 承認・WI 状態変更等をパレットから実行</td>
+      </tr>
+    </tbody>
+  </table>
+</div>
+
+<h2 id="e-33-ショートカットのカスタマイズ-ui">E-33 ショートカットのカスタマイズ UI</h2>
+
+<h3 id="目的">目的</h3>
+<p>ユーザーが既存の OS / 他ツールと衝突するキーを再割り当てできるようにする。</p>
+
+<h3 id="方針">方針</h3>
+<ul>
+  <li>現状ショートカットは <code>App.tsx</code> の <code>commandActions</code> とグローバル keydown にハードコードされている。これをキー定義のレジストリ (id → 既定キー) に集約し、ユーザー上書きを <code>localStorage</code> (<code>azdodeck:keybindings:v1</code>) に保存する。</li>
+  <li>設定画面に一覧 + 再割り当て UI を追加。キャプチャ中のキー入力を拾い、衝突を検出して警告する。リセットで既定に戻す。</li>
+  <li><code>HelpDialog</code> の表示はレジストリから動的生成し、カスタマイズが反映されるようにする。</li>
+  <li>グローバルホットキー (ウィンドウ表示) は Tauri 側設定 (<code>update_app_settings</code>) で既に扱っているため、それと整合させる (アプリ内キー = localStorage、OS グローバル = 設定)。</li>
+</ul>
+
+<h3 id="受け入れ基準">受け入れ基準</h3>
+<ul>
+  <li>設定画面でショートカットを変更でき、即座に反映される。</li>
+  <li>衝突するキーに警告が出る。</li>
+  <li>HelpDialog がカスタマイズ後のキーを表示する。</li>
+  <li>リセットで既定に戻る。</li>
+</ul>
+
+<h2 id="e-34-アイテム履歴-戻る進む">E-34 アイテム履歴 / 戻る・進む</h2>
+
+<h3 id="目的-1">目的</h3>
+<p>パレットの recent (<code>azdodeck:commandPalette:recentItems</code>) とは別に、開いたアイテムをブラウザ的に「戻る・進む」できるようにし、調査中の行き来を高速化する。</p>
+
+<h3 id="方針-1">方針</h3>
+<ul>
+  <li>ビュー + 選択アイテム (PR / 作業項目 / コミット) を 1 つのナビゲーション履歴スタックで管理する。<code>Alt+Left</code> / <code>Alt+Right</code> で戻る・進む。</li>
+  <li>履歴エントリは「ビュー種別 + 組織 + 対象 id + 検索 query」。再現に必要な最小情報のみ保持し、データ自体は TanStack Query から再取得する。</li>
+  <li>セッション内メモリで十分 (永続化は不要)。スタック上限を設ける。</li>
+</ul>
+
+<h3 id="受け入れ基準-1">受け入れ基準</h3>
+<ul>
+  <li>アイテムを複数開いた後、<code>Alt+Left</code> で直前の選択に戻れる。</li>
+  <li><code>Alt+Right</code> で進める。</li>
+  <li>戻り先のビュー・選択・検索状態が復元される。</li>
+</ul>
+
+<h2 id="e-35-グリッドの複数行選択と一括アクション">E-35 グリッドの複数行選択と一括アクション</h2>
+
+<h3 id="目的-2">目的</h3>
+<p>作業項目グリッドで複数行を選び、状態・担当・優先度をまとめて変更する。バックエンドは既に一括対応 (<code>set_work_items_state</code> / <code>assign_work_items</code> / <code>set_work_items_priority</code> が複数 id を受ける) なので、UI 側の選択モデルを整備する。</p>
+
+<h3 id="方針-2">方針</h3>
+<ul>
+  <li>グリッドに選択集合を追加。<code>Shift+↑/↓</code> で範囲選択、<kbd>Space</kbd> でトグル、<kbd>Ctrl+A</kbd> で全選択。</li>
+  <li>選択中は一括アクションバー (件数表示) を出し、既存の単文字ショートカット (<kbd>S</kbd> 状態 / <kbd>A</kbd> 担当 / <kbd>P</kbd> 優先度) を選択全行に適用。</li>
+  <li>選択と単一行ナビゲーションのフォーカス挙動を両立させる (行移動を奪わない)。</li>
+  <li>一括変更も既存のステージング → <kbd>Ctrl+S</kbd> 適用フローに乗せる。</li>
+</ul>
+
+<h3 id="受け入れ基準-2">受け入れ基準</h3>
+<ul>
+  <li>キーボードのみで複数行を選択できる。</li>
+  <li>状態/担当/優先度の一括変更が選択全行に適用される。</li>
+  <li>選択解除・全選択がキーボードで行える。</li>
+  <li>単一行ナビゲーションが従来どおり機能する。</li>
+</ul>
+
+<h2 id="e-36-コマンドパレットからの直接アクション拡張">E-36 コマンドパレットからの直接アクション拡張</h2>
+
+<h3 id="目的-3">目的</h3>
+<p>現在パレットの Work Items アクションは選択中アイテムへの操作 (状態変更等) に限られ、 PR 側のアクションはない。パレットを「移動」だけでなく「実行」のハブにする。</p>
+
+<h3 id="方針-3">方針</h3>
+<ul>
+  <li>選択中の PR に対するアクションをパレットに追加: 承認 / 却下 / 待機、スレッド解決、ブラウザで開く。<code>PrReviewService</code> の既存コマンド (<code>submit_pull_request_vote</code>, <code>set_pull_request_thread_status</code>) を再利用。</li>
+  <li>アクションの <code>disabled</code> は現在のビューと選択状態で制御 (既存 Work Items アクションと同パターン)。</li>
+  <li>破壊的になり得る操作 (却下等) は確認を挟む。</li>
+</ul>
+
+<h3 id="受け入れ基準-3">受け入れ基準</h3>
+<ul>
+  <li>PR 選択中にパレットから承認/却下/待機が実行できる。</li>
+  <li>選択がない / 対象外ビューではアクションが無効化される。</li>
+  <li>実行後に該当クエリが invalidate され UI に反映される。</li>
+</ul>
+
+<h2 id="e-37-サイドバー最上位ナビの並べ替え">E-37 サイドバー最上位ナビの並べ替え</h2>
+
+<h3 id="目的-4">目的</h3>
+<p>利用頻度に合わせて左ナビの最上位項目 (Pull Requests / Work Items / Commits / Pipelines / Code) の順序をユーザーが自由に変えられるようにする。</p>
+
+<h3 id="方針-4">方針</h3>
+<ul>
+  <li>順序は <code>NavEntryId[]</code> の state で保持し、localStorage (<code>azdodeck:layout:navOrder</code>) に永続化。読み込み時は既知 id のみ採用し、欠けた id は既定順で末尾補完 (<code>normalizeNavOrder</code>) して将来の項目追加に耐える。</li>
+  <li>並べ替えロジックは純粋関数 <code>reorderNav</code> に集約し、D&amp;D とキーボードの両経路が再利用。</li>
+  <li>マウス: HTML5 Drag &amp; Drop (<code>dragstart</code> / <code>dragover</code> で <code>preventDefault</code> / <code>drop</code>)。</li>
+  <li>キーボード: フォーカス中の項目を <kbd>Alt+↑</kbd> / <kbd>Alt+↓</kbd> で移動 (素の矢印=フォーカス移動より優先)。安定した <code>key</code> により並べ替え後もフォーカスは同じ項目に残る。</li>
+  <li>Help / Settings は下部固定で対象外。</li>
+</ul>
+
+<h3 id="受け入れ基準-4">受け入れ基準</h3>
+<ul>
+  <li>D&amp;D で最上位項目を並べ替えられ、リロード後も順序が復元される。</li>
+  <li><kbd>Alt+↑</kbd> / <kbd>Alt+↓</kbd> でマウスなしに並べ替えられ、フォーカスが移動した項目に残る。</li>
+  <li>保存データが壊れていても既定順にフォールバックする。</li>
+</ul>
+
+<h2 id="共通の非機能要件">共通の非機能要件</h2>
+<ul>
+  <li>すべての新規 UI はキーボードのみで開く・操作する・閉じる経路を持つこと (AGENTS.md: open focused / contain keys / restore focus on close)。</li>
+  <li>ショートカットは HelpDialog で discoverable にすること。</li>
+  <li>行ナビゲーション中にフォーカスを奪わないこと。</li>
+  <li>検証: <code>pnpm tsc --noEmit</code>, <code>pnpm test -- --run</code>, リスクに応じ <code>pnpm test:e2e</code>。</li>
+</ul>
+</main>
+</body>
+</html>

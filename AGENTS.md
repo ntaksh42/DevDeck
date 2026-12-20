@@ -23,7 +23,7 @@ Key areas:
   command-palette search), `sync.rs` (background cache refresh),
   `pipelines.rs`, `pr_review.rs` (PR threads/diffs), `snooze.rs`, and `home_bot/`
   (Home: Look around suggestions and the Orchestrator chat, see
-  `docs/spec-home-bot.md`). Work items are large enough to be their
+  `docs/spec-home-bot.html`). Work items are large enough to be their
   own module directory: `src-tauri/src/work_items/` (`sync`, `mutations`,
   `candidates`, `conversions`, `types`).
 - `crates/azdo-client/` is a standalone Azure DevOps REST client crate. Keep it
@@ -255,14 +255,27 @@ statuses", unless the service and cache layer are updated at the same time.
 
 ## Keeping The Spec Current
 
-`docs/spec-overview.md` is the current-state specification of the app
+`docs/spec-overview.html` is the current-state specification of the app
 (architecture, IPC contract, views, auth, sync, data model, settings,
 keyboard, constraints). When a change diverges from what that document
-describes, update `docs/spec-overview.md` as part of the same change so the
+describes, update `docs/spec-overview.html` as part of the same change so the
 spec and the code never drift apart. Treat the spec update as part of the
 work, not a follow-up: adding or changing a view, command, setting, sync
 scope, schema version, or keyboard shortcut should land together with its
 spec edit.
+
+All documents under `docs/` are hand-edited HTML; there is no Markdown source
+and no generation step. `docs/index.html` is the entry point.
+
+- Write only semantic HTML inside `<main>`. Styling lives in
+  `docs/assets/docs.css`, and the sidebar, table of contents, and search are
+  added by `docs/assets/docs.js`, so do not write them into pages.
+- Give every `h2`-`h6` a unique `id`, use `<kbd>` for keys and `<code>` for
+  identifiers, and wrap tables in `<div class="table-wrap">`.
+- Put one fact in each `<li>`. When a list covers more than one topic, split it
+  under its own subheading instead of growing a paragraph or table cell.
+- When adding, renaming, or removing a document, update
+  `docs/assets/docs-nav.js` in the same change.
 
 ## Verification Checklist
 

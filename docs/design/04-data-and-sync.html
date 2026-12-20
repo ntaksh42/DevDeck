@@ -1,0 +1,274 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>04. データと同期</title>
+<link rel="stylesheet" href="../assets/docs.css">
+<script src="../assets/docs-nav.js" defer></script>
+<script src="../assets/docs.js" defer></script>
+</head>
+<body>
+<main>
+<h1 id="04-データと同期">04. データと同期</h1>
+<p>このページは、DevDeck が <strong>どこに何を保存し、どう最新化し、秘密情報をどう守るか</strong> を説明します。</p>
+
+<h2 id="2つの保存先">2つの保存先</h2>
+<p>DevDeck はパソコン内に2か所、性格の違う保存先を持っています。</p>
+<pre class="mermaid">flowchart LR
+    App["DevDeck"]
+    DB[("SQLite&lt;br/&gt;azdodeck.sqlite3&lt;br/&gt;取得データのキャッシュ")]
+    Key[("Windows 資格情報マネージャ&lt;br/&gt;PAT・トークンなどの秘密情報")]
+
+    App --&gt;|普通のデータ| DB
+    App --&gt;|秘密情報だけ| Key
+
+    classDef store fill:#fef9c3,stroke:#eab308,color:#713f12;
+    classDef safe fill:#fee2e2,stroke:#ef4444,color:#7f1d1d;
+    class DB store;
+    class Key safe;</pre>
+<div class="table-wrap">
+  <table>
+    <thead>
+      <tr>
+        <th>保存先</th>
+        <th>入れるもの</th>
+        <th>入れないもの</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td><strong>SQLite</strong>（<code>azdodeck.sqlite3</code>）</td>
+        <td>PR・作業項目・コミット等のキャッシュ、設定、同期状態</td>
+        <td><strong>秘密情報は絶対に入れない</strong></td>
+      </tr>
+      <tr>
+        <td><strong>資格情報マネージャ</strong>（keyring）</td>
+        <td>PAT、Azure CLI トークンなどの秘密情報のみ</td>
+        <td>普通のデータは入れない</td>
+      </tr>
+    </tbody>
+  </table>
+</div>
+<blockquote>
+  <p>原則: <strong>秘密情報は SQLite・設定ファイル・ログ・テスト・デモに平文で残さない</strong>。必ず OS の金庫（資格情報マネージャ）に預けます。</p>
+</blockquote>
+
+<h2 id="sqlite-キャッシュデータモデル">SQLite キャッシュ（データモデル）</h2>
+
+<h3 id="なぜキャッシュするのか">なぜキャッシュするのか</h3>
+<p>毎回クラウドに問い合わせると遅く、混雑エラー（429）にも当たりやすくなります。そこで一度取得したデータを手元の SQLite に保存し、<strong>起動直後でも素早く表示</strong>しつつ、裏で静かに最新化します（同期は後述）。</p>
+
+<h3 id="主なテーブル">主なテーブル</h3>
+<p><code>src-tauri/src/db.rs</code> が管理します。現在のスキーマ版は <strong>10</strong> です。</p>
+<pre class="mermaid">erDiagram
+    organizations ||--o{ pull_requests : "PR検索キャッシュ"
+    organizations ||--o{ review_pull_requests : "My Reviews"
+    organizations ||--o{ work_items : "作業項目"
+    organizations ||--o{ my_work_items : "自分の作業項目(最大200)"
+    organizations ||--o{ commits : "コミット"
+    organizations ||--o{ sync_state : "同期状態"
+    organizations {
+        text id PK
+        text name
+        text base_url
+        text auth_provider "pat または azure_cli"
+        text credential_key "金庫キーへの参照(秘密情報は持たない)"
+    }
+    app_settings {
+        text key PK
+        text value "設定値"
+    }
+    mention_history {
+        text key "@メンション候補の学習履歴"
+    }
+    assignee_history {
+        text key "担当者割り当ての学習履歴"
+    }</pre>
+<div class="table-wrap">
+  <table>
+    <thead>
+      <tr>
+        <th>テーブル</th>
+        <th>役割</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td><code>organizations</code></td>
+        <td>接続中の Azure DevOps 組織。認証方式や資格情報キーへの参照を持つ（<strong>秘密情報そのものは持たない</strong>）。</td>
+      </tr>
+      <tr>
+        <td><code>app_settings</code></td>
+        <td>アプリ設定（レビュー結果フォルダ、通知、読み取り専用モードなど）。</td>
+      </tr>
+      <tr>
+        <td><code>pull_requests</code></td>
+        <td>PR検索結果のキャッシュ。</td>
+      </tr>
+      <tr>
+        <td><code>review_pull_requests</code></td>
+        <td>「My Reviews」（自分がレビュアーのPR）のキャッシュ。</td>
+      </tr>
+      <tr>
+        <td><code>work_items</code></td>
+        <td>作業項目のキャッシュ。</td>
+      </tr>
+      <tr>
+        <td><code>my_work_items</code></td>
+        <td>自分に割り当てられた作業項目のスナップショット（最大200件）。</td>
+      </tr>
+      <tr>
+        <td><code>commits</code></td>
+        <td>コミット検索結果のキャッシュ。</td>
+      </tr>
+      <tr>
+        <td><code>sync_state</code></td>
+        <td>各同期がいつ・どうなったかの状態。</td>
+      </tr>
+      <tr>
+        <td><code>mention_history</code></td>
+        <td>@メンション候補の学習用履歴。</td>
+      </tr>
+      <tr>
+        <td><code>assignee_history</code></td>
+        <td>担当者割り当ての学習用履歴。</td>
+      </tr>
+    </tbody>
+  </table>
+</div>
+
+<h3 id="スキーマ移行マイグレーションとは">スキーマ移行（マイグレーション）とは</h3>
+<p>アプリを更新すると、保存形式（テーブルの構造）が変わることがあります。 <code>db.rs</code> の <code>migrate()</code> は SQLite の <code>PRAGMA user_version</code> を見て、古い形式のDBを現在の版（11）まで <strong>段階的に作り変えます</strong>。利用者がデータを消さなくても、起動時に自動で最新形式へ更新されます。</p>
+
+<h2 id="認証と秘密情報">認証と秘密情報</h2>
+
+<h3 id="2つの認証方式">2つの認証方式</h3>
+<p>組織ごとに、次のどちらかの方式で Azure DevOps に接続します（<code>auth_provider</code> の値）。</p>
+<div class="table-wrap">
+  <table>
+    <thead>
+      <tr>
+        <th>値</th>
+        <th>方式</th>
+        <th>しくみ</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td><code>pat</code></td>
+        <td><strong>個人用アクセストークン (PAT)</strong></td>
+        <td><code>Authorization: Basic base64(":{pat}")</code> を付けて通信。</td>
+      </tr>
+      <tr>
+        <td><code>azure_cli</code></td>
+        <td><strong>Azure CLI</strong></td>
+        <td><code>az account get-access-token</code> を実行してトークンを取得し、ベアラートークンとして使用。取得後は<strong>メモリ上に5分間</strong>キャッシュ。</td>
+      </tr>
+    </tbody>
+  </table>
+</div>
+<blockquote>
+  <p>注意: コード上の値は <strong>アンダースコア形式</strong>（<code>pat</code> / <code>azure_cli</code>）です。ハイフン形式（<code>azure-cli</code>）は資格情報キーの一部としてのみ使われます。</p>
+</blockquote>
+
+<h3 id="秘密情報の保管場所">秘密情報の保管場所</h3>
+<p><code>secrets.rs</code> が keyring 経由で Windows 資格情報マネージャに読み書きします。</p>
+<ul>
+  <li><strong>サービス名</strong>: <code>AzDoDeck</code></li>
+  <li><strong>資格情報キーの形</strong>:
+    <ul>
+      <li><code>azdodeck:org:{org}:pat</code></li>
+      <li><code>azdodeck:org:{org}:azure-cli</code></li>
+    </ul>
+  </li>
+</ul>
+
+<h3 id="認証の流れ組織を追加するとき">認証の流れ（組織を追加するとき）</h3>
+<pre class="mermaid">sequenceDiagram
+    autonumber
+    participant UI as 設定画面 (React)
+    participant Cmd as azdoCommands.ts
+    participant Org as OrganizationService (Rust)
+    participant Auth as auth.rs
+    participant ADO as Azure DevOps
+    participant Key as 資格情報マネージャ
+
+    UI-&gt;&gt;Cmd: addPatOrganization(組織名, PAT)
+    Cmd-&gt;&gt;Org: invoke("add_pat_organization", ...)
+    Org-&gt;&gt;Auth: 認証クライアントを用意
+    Auth-&gt;&gt;ADO: connectionData で資格情報を検証
+    ADO--&gt;&gt;Auth: 認証ユーザー情報
+    alt 検証OK
+        Org-&gt;&gt;Key: PAT を金庫に保存
+        Org-&gt;&gt;Org: organizations テーブルに記録(秘密情報は除く)
+        Org--&gt;&gt;UI: 追加完了
+    else 検証NG
+        Org--&gt;&gt;UI: エラー（保存しない）
+    end</pre>
+<p>ポイント: <strong>先に Azure DevOps で資格情報を検証してから</strong> 保存します。無効な資格情報をそのまま保存してしまわないための順序です。</p>
+
+<h2 id="バックグラウンド同期">バックグラウンド同期</h2>
+<p>「最新の状態」を保つため、DevDeck は裏側で定期的にクラウドからデータを取り直し、 SQLite キャッシュを更新します。担当は <code>src-tauri/src/sync.rs</code> の同期ループです。</p>
+
+<h3 id="しくみ">しくみ</h3>
+<pre class="mermaid">flowchart TD
+    Timer["タイマー: 300秒(5分)ごと"]
+    Manual["手動トリガー&lt;br/&gt;trigger_sync コマンド"]
+    Loop["同期ループ (sync.rs)&lt;br/&gt;tokio の非同期タスク"]
+    Fetch["各組織のデータを取得&lt;br/&gt;PR / My Reviews / 作業項目 / コミット"]
+    Save[("SQLite を更新")]
+    Event["sync:updated イベントを発火&lt;br/&gt;→ 画面が再取得して更新"]
+    Notify["デスクトップ通知&lt;br/&gt;(設定が有効なとき)"]
+
+    Timer --&gt; Loop
+    Manual --&gt; Loop
+    Loop --&gt; Fetch --&gt; Save
+    Save --&gt; Event
+    Save --&gt; Notify
+
+    classDef back fill:#dcfce7,stroke:#22c55e,color:#14532d;
+    classDef store fill:#fef9c3,stroke:#eab308,color:#713f12;
+    class Loop,Fetch back;
+    class Save store;</pre>
+<ul>
+  <li><strong>間隔</strong>: 約 <strong>300 秒（5分）</strong> ごとに自動実行。前回の同期が長引いた場合でも、取りこぼした分を一気に連続実行しない設定になっています。</li>
+  <li><strong>手動実行</strong>: <code>trigger_sync</code> コマンドで即時に同期できます。</li>
+  <li><strong>同期の範囲（<code>SyncScope</code>）</strong>: <code>All</code>（全部）/ <code>Hot</code>（よく使う分）/ <code>MyReviews</code> / <code>MyWorkItems</code> / <code>Commits</code> を切り替え可能。</li>
+  <li><strong>完了通知</strong>: 同期後に <code>sync:updated</code> イベントを発火し、画面側がデータを取り直して表示を更新します。</li>
+</ul>
+
+<h3 id="デスクトップ通知">デスクトップ通知</h3>
+<p>設定で有効にすると、同期時に次の変化を Windows のデスクトップ通知で知らせます。</p>
+<ul>
+  <li><strong>作業項目が自分に割り当てられた</strong>（assigned）</li>
+  <li><strong>作業項目の状態が変わった</strong>（state changed）</li>
+</ul>
+<p>通知に本文プレビューを含めるか等は設定で調整できます（<code>app_settings</code>）。</p>
+
+<h2 id="まとめ">まとめ</h2>
+<pre class="mermaid">flowchart LR
+    Cloud["Azure DevOps&lt;br/&gt;(本物のデータ)"]
+    Sync["バックグラウンド同期&lt;br/&gt;5分ごと / 手動"]
+    DB[("SQLite キャッシュ&lt;br/&gt;素早い表示")]
+    UI["画面&lt;br/&gt;(キャッシュから即表示)"]
+    Key[("資格情報マネージャ&lt;br/&gt;秘密情報の金庫")]
+
+    Cloud --&gt;|取得| Sync --&gt; DB --&gt; UI
+    Key -.-&gt;|認証| Cloud
+
+    classDef ext fill:#fee2e2,stroke:#ef4444,color:#7f1d1d;
+    classDef store fill:#fef9c3,stroke:#eab308,color:#713f12;
+    classDef front fill:#dbeafe,stroke:#3b82f6,color:#1e3a8a;
+    class Cloud ext;
+    class DB,Key store;
+    class UI front;</pre>
+<ul>
+  <li><strong>本物のデータ</strong>はクラウド（Azure DevOps）にある。</li>
+  <li>それを<strong>同期</strong>で取り寄せ、<strong>SQLite</strong>にキャッシュして素早く表示する。</li>
+  <li><strong>秘密情報</strong>だけは別格で、OS の**金庫（資格情報マネージャ）**に保管する。</li>
+</ul>
+<p>最初のページに戻る → <a href="index.html">index.html</a></p>
+</main>
+</body>
+</html>

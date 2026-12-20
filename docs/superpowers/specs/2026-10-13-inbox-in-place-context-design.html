@@ -1,0 +1,222 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Inbox「その場で判断できる」改善 設計仕様案</title>
+<link rel="stylesheet" href="../../assets/docs.css">
+<script src="../../assets/docs-nav.js" defer></script>
+<script src="../../assets/docs.js" defer></script>
+</head>
+<body>
+<main>
+<h1 id="inboxその場で判断できる改善-設計仕様案">Inbox「その場で判断できる」改善 設計仕様案</h1>
+<ul>
+  <li>日付: 2026-10-13</li>
+  <li>対象アプリ: AzDoDeck (Tauri + React + Rust)</li>
+  <li>ステータス: <strong>実装済み</strong>。現行の仕様は <a href="../../spec-overview.html"><code>docs/spec-overview.html</code></a> の Inbox 節。実装時の差分は末尾「9. 実装での変更点」を参照。</li>
+</ul>
+
+<h2 id="1-背景-課題">1. 背景 / 課題</h2>
+<p>Inbox は「自分が対応すべきもの」を一覧し、その場で返信・Resolve・Done できる。しかし実際には、項目を見ても<strong>何をすればよいか判断できず、毎回ブラウザで開いている</strong>。</p>
+<p>現状のプレビュー (<code>InboxPreview</code> / <code>InboxPreviewPanels</code>) が出す情報:</p>
+<div class="table-wrap">
+  <table>
+    <thead>
+      <tr>
+        <th>項目</th>
+        <th>現状</th>
+        <th>足りないもの</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td>PR メンション / 返信 (<code>pr_mention</code> / <code>pr_reply</code>)</td>
+        <td>スレッドのコメント列 (<code>PrThreadCard</code>) とファイルパス</td>
+        <td>コメント対象の<strong>コード</strong> (該当行の前後)、PR の説明、このスレッドが PR 全体の中でどういう位置かの情報</td>
+      </tr>
+      <tr>
+        <td>自分の PR へのコメント</td>
+        <td>同上</td>
+        <td>同上</td>
+      </tr>
+      <tr>
+        <td>Returned (<code>pr_returned</code>)</td>
+        <td>自分の投票ボタンと PR 説明</td>
+        <td>何が push されたか (新しいコミット / 変更ファイル)</td>
+      </tr>
+      <tr>
+        <td>WI (<code>wi_assigned</code> / <code>wi_mention</code>)</td>
+        <td>状態・担当・優先度とコメント</td>
+        <td>本文 (Description / Repro steps)、親 / 関連</td>
+      </tr>
+      <tr>
+        <td>承認待ち</td>
+        <td>承認 / 却下ボタン</td>
+        <td>どのパイプライン・ブランチ・誰の実行か</td>
+      </tr>
+    </tbody>
+  </table>
+</div>
+<p>操作面の不足: Done / Snooze のあと次の項目へ自動で進まない、誤操作の取り消しがない、 Resolve + Done はボタンのみでキーがない、プレビューを読み進めるたびに <kbd>Enter</kbd> → <kbd>Esc</kbd> で一覧とプレビューを往復する必要がある。</p>
+
+<h2 id="2-ゴール-非ゴール">2. ゴール / 非ゴール</h2>
+
+<h3 id="ゴール">ゴール</h3>
+<ul>
+  <li>項目を選んだだけで、**「何についての、どんな依頼か」と「返信 / Done の判断材料」**がプレビュー内で揃う。</li>
+  <li>一覧 → 判断 → 処理 → 次の項目、をキーボードだけで往復できる (既存の <kbd>E</kbd> / <kbd>Z</kbd> / <kbd>R</kbd> の流れを崩さない)。</li>
+  <li>ブラウザを開くのは「Azure DevOps 固有の操作が必要なとき」だけにする。</li>
+</ul>
+
+<h3 id="非ゴール">非ゴール</h3>
+<ul>
+  <li>コードレビュー全体 (全ファイル diff、行コメント投稿) の再実装。それは My Reviews の領分。</li>
+  <li>検出対象の拡大 (新しい項目種別の追加)。本案は表示と操作の改善に限る。</li>
+  <li>状態を Azure DevOps へ書き戻すこと (従来どおりローカルのみ)。</li>
+</ul>
+
+<h2 id="3-表示の改善">3. 表示の改善</h2>
+
+<h3 id="31-context-セクション-新設conversation-パネル上部">3.1 Context セクション (新設、Conversation パネル上部)</h3>
+<p>見出し直下、<code>Thread</code> バンドの前に折りたためる <code>Context</code> を置く。既定は展開、開閉状態は項目種別ごとに <code>localStorage</code> へ保存する。</p>
+<p><strong>PR のスレッド系 (<code>pr_mention</code> / <code>pr_reply</code> / 自分の PR へのコメント)</strong></p>
+<ol>
+  <li><strong>コードスニペット</strong>: <code>thread.filePath</code> と <code>rightLine</code> (削除行なら <code>leftLine</code>) があるとき、該当行の前後 各 5 行を行番号付き・等幅で表示し、コメント行を強調する。
+    <ul>
+      <li>取得元: 既存の <code>get_pull_request_file_diff</code> (<code>baseContent</code> / <code>targetContent</code>)。新しい IPC は作らない。選択したときだけ遅延取得し、<code>prFileDiff</code> クエリキーで 5 分キャッシュする。</li>
+      <li>取得できない (<code>*UnavailableReason</code>、バイナリ、巨大ファイル) ときは理由を 1 行で出し、スニペット欄を畳む。エラーで他のプレビューを塞がない。</li>
+      <li>行コメントでないスレッド (PR 全体へのコメント) はスニペット欄を出さない。</li>
+    </ul>
+  </li>
+  <li><strong>PR 要約行</strong>: <code>!ID タイトル</code>、作成者、<code>source → target</code>、ドラフト、自分の投票、必須レビュアーの未投票数。説明 (<code>description</code>) は先頭 3 行を畳んで表示し、<kbd>D</kbd> で全文展開。</li>
+  <li><strong>スレッドの位置づけ</strong>: 同じファイルの未解決スレッド数 (<code>同じファイルに他に N 件</code>) と、 PR 全体の未解決スレッド数。押すと My Reviews の該当 PR を開く (<kbd>Shift+Enter</kbd> と同じ)。</li>
+</ol>
+<p><strong>Returned (<code>pr_returned</code>)</strong>: 要約行に加え、直近の push のコミット一覧 (最大 5 件、 <code>list_pull_request_commits</code> 既存) と変更ファイル数を出す。</p>
+<p><strong>WI (<code>wi_assigned</code> / <code>wi_mention</code>)</strong>: 状態・担当・優先度の行は現状維持。その下に Description / Repro steps (サニタイズ済み HTML、先頭を畳む。<kbd>D</kbd> で全文)、親 WI のタイトル、直近の状態変更を 1 行で出す。取得は既存の <code>getWorkItemPreview</code> の返却を拡張するか、足りなければ同コマンドへ項目を足す (IPC 4 点セットとデモ分岐を揃える)。</p>
+<p><strong>承認待ち</strong>: パイプライン名、ブランチ、実行者、待機開始からの経過時間、承認対象の環境を出す。</p>
+
+<h3 id="32-リンクの扱い">3.2 リンクの扱い</h3>
+<p>コメント内の <code>AB#n</code> / <code>!n</code> / URL は現状どおりプレビュー下部に番号付きで並べ、<kbd>1</kbd>-<kbd>9</kbd> で開く。変更点: 同一 URL の重複を除き、ラベルにリンク先の種別 (WI / PR / 外部) を添える。</p>
+
+<h3 id="33-一覧行">3.3 一覧行</h3>
+<p>行のスニペットは「最新コメントの冒頭」を維持しつつ、<strong>行コメントなら <code>ファイル名:行</code></strong> を先頭に付ける (例: <code>Foo.cs:42  null チェックが…</code>)。選ばなくてもコード上の位置が分かる。</p>
+
+<h2 id="4-操作の改善-キーボード">4. 操作の改善 (キーボード)</h2>
+<p>既存の割り当て (<code>J K ↑ ↓ Home End PageUp PageDown</code>, <code>Enter/→</code>, <kbd>Esc</kbd>, <kbd>E</kbd>, <kbd>Z</kbd>, <kbd>R</kbd>, <kbd>Q</kbd>, <kbd>C</kbd>, <kbd>O</kbd>, <kbd>Shift+Enter</kbd>, <kbd>1</kbd>-<kbd>9</kbd>, <kbd>/</kbd>) は変えない。追加するもの:</p>
+<div class="table-wrap">
+  <table>
+    <thead>
+      <tr>
+        <th>キー</th>
+        <th>動作</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td><kbd>Space</kbd> / <kbd>Shift+Space</kbd></td>
+        <td>一覧にフォーカスしたまま、プレビューを 1 画面ぶんスクロール。<kbd>Enter</kbd> / <kbd>Esc</kbd> の往復を減らす</td>
+      </tr>
+      <tr>
+        <td><kbd>D</kbd></td>
+        <td>Context の説明 / Description の展開・折りたたみ</td>
+      </tr>
+      <tr>
+        <td><kbd>Shift+E</kbd></td>
+        <td>Resolve + Done (スレッド系のみ。現状ボタンだけ)</td>
+      </tr>
+      <tr>
+        <td><kbd>U</kbd></td>
+        <td>直前の Done / Snooze / Resolve + Done を元に戻す (本セッション内、直近 1 件。5 秒間トーストで案内)</td>
+      </tr>
+      <tr>
+        <td><kbd>E</kbd> / <kbd>Z</kbd> / <kbd>Shift+E</kbd> 後</td>
+        <td>次の行を選択して一覧にフォーカスを残す (最後の行なら 1 つ前)。現行は処理後に <code>focusList()</code> するのみで、選択の移り先は実装時に確認して明示的に固定する</td>
+      </tr>
+    </tbody>
+  </table>
+</div>
+<ul>
+  <li>Snooze メニュー (<code>SnoozeMenu</code>) の既存プリセットを数字キーでも選べるようにする (割り当ては実装時に現行の並びへ合わせる)。既存の <kbd>↑↓</kbd> + <kbd>Enter</kbd> 操作は残す。</li>
+  <li>新しい <kbd>D</kbd> / <kbd>U</kbd> / <kbd>Space</kbd> は Help の Inbox 節と、プレビューのツールチップに載せる。</li>
+  <li>追加 UI (Context の折りたたみ、トースト) は、Esc で閉じてフォーカスを一覧へ戻す。</li>
+</ul>
+
+<h2 id="5-データ-ipc-への影響">5. データ / IPC への影響</h2>
+<div class="table-wrap">
+  <table>
+    <thead>
+      <tr>
+        <th>変更</th>
+        <th>影響</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td>コードスニペット</td>
+        <td>既存 <code>get_pull_request_file_diff</code> を再利用。Rust 変更なし</td>
+      </tr>
+      <tr>
+        <td>PR 要約 / Returned</td>
+        <td>既存 <code>prReview</code> キャッシュ (<code>description</code> / <code>reviewers</code> / <code>threads</code>) と <code>list_pull_request_commits</code> を再利用</td>
+      </tr>
+      <tr>
+        <td>WI Description / 親</td>
+        <td><code>getWorkItemPreview</code> の拡張が必要な場合のみ。<code>azdoCommands.ts</code> のスキーマとデモ、Rust サービス、<code>lib.rs</code> の登録を揃える</td>
+      </tr>
+      <tr>
+        <td>承認待ちの詳細</td>
+        <td><code>pipeline_approval</code> の導出データに項目を足す (Rust の導出とデモ)</td>
+      </tr>
+      <tr>
+        <td>Undo</td>
+        <td>フロントのみ。<code>set_action_inbox_item_state</code> で直前の状態へ戻す</td>
+      </tr>
+      <tr>
+        <td>スキーマ</td>
+        <td><strong>変更なし</strong> (<code>SCHEMA_VERSION</code> は据え置き)</td>
+      </tr>
+    </tbody>
+  </table>
+</div>
+
+<h2 id="6-受け入れ条件">6. 受け入れ条件</h2>
+<ul>
+  <li>PR の行コメント項目を選ぶと、ブラウザを開かずに該当行の前後コードとコメント、PR 説明の冒頭が見える。</li>
+  <li>WI 項目を選ぶと、状態・担当に加えて本文の冒頭が見える。</li>
+  <li><kbd>E</kbd> で Done にすると次の行が選択され、<kbd>U</kbd> で戻せる。すべてキーボードだけで完結する。</li>
+  <li>ファイル取得に失敗しても返信・Done・Snooze は使える。</li>
+  <li>ブラウザのデモモードで、スニペット / Description / Undo が動く (<code>azdoDemo.ts</code> に fixture を追加)。</li>
+  <li>Playwright (<code>tests/e2e/inbox-actions.spec.ts</code>, <code>inbox-focus.spec.ts</code>) に自動前進・Undo・<kbd>Space</kbd> スクロールと、 Done 後のフォーカスが一覧に残ることを追加する。</li>
+</ul>
+
+<h2 id="7-実装の分割案">7. 実装の分割案</h2>
+<ol>
+  <li>操作: 自動前進 + <kbd>U</kbd> Undo + <kbd>Shift+E</kbd> + <kbd>Space</kbd> (フロントのみ、小さい)</li>
+  <li>PR 側 Context: 要約行 + コードスニペット + 行ラベル</li>
+  <li>WI 側 Context: Description / 親 (IPC 拡張を含む)</li>
+  <li>承認待ち / Returned の詳細</li>
+</ol>
+<p>1 から順に別 PR にでき、1 だけでも体感は改善する。</p>
+
+<h2 id="8-未決事項">8. 未決事項</h2>
+<ul>
+  <li>スニペットの前後行数 (5 行で足りるか)。</li>
+  <li>Undo を複数段にするか (本案は直近 1 件)。</li>
+  <li>自動前進を設定で切れるようにするか (本案は常時オン)。</li>
+  <li>WI の Description を <code>getWorkItemPreview</code> に足すか、別コマンドにするか (返却サイズ次第)。</li>
+</ul>
+
+<h2 id="9-実装での変更点">9. 実装での変更点</h2>
+<ul>
+  <li>Undo の受付時間は 10 秒 (作業項目の Undo <code>UNDO_WINDOW_MS</code> に合わせた)。案のトーストではなくステータスバーに出す (既存トーストは自動で消えず <kbd>Esc</kbd> も Inbox と競合するため)。Undo は直近 1 件。</li>
+  <li>自動前進は常時オン (設定は設けない)。Snooze メニューの数字キーは既存プリセット 5 件に <kbd>1</kbd>-<kbd>5</kbd> を割り当てた。</li>
+  <li>Context は折りたたまず常に出し、<kbd>D</kbd> は説明 / Description の展開だけを切り替える。</li>
+  <li>一覧の <code>ファイル名:行</code> のため、スキーマを v25 に上げて <code>action_inbox_items.file_path</code> / <code>line</code> を追加した (§5 の「スキーマ変更なし」から変更)。</li>
+  <li>WI は Description のみ (Repro steps は <code>getWorkItemPreview</code> に無いため対象外)。直近の状態変更は Reason と最終更新日時で代用した。IPC の拡張は不要だった。</li>
+  <li>承認待ちのブランチと実行者は承認 API が返さないため出さない。代わりにパイプライン名・実行のビルド番号・承認者を出す。</li>
+  <li>スニペットの前後行数は 5 行。</li>
+</ul>
+</main>
+</body>
+</html>

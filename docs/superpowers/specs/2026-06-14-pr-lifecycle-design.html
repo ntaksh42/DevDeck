@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PR ライフサイクル操作 設計 (領域 F 第1弾)</title>
+<link rel="stylesheet" href="../../assets/docs.css">
+<script src="../../assets/docs-nav.js" defer></script>
+<script src="../../assets/docs.js" defer></script>
+</head>
+<body>
+<main>
+<h1 id="pr-ライフサイクル操作-設計-領域-f-第1弾">PR ライフサイクル操作 設計 (領域 F 第1弾)</h1>
+<ul>
+  <li>日付: 2026-06-14</li>
+  <li>領域: F (Pull Requests)</li>
+  <li>スコープ: 既存 PR レビュー画面から <strong>PR のステータス操作</strong> を可能にする。</li>
+</ul>
+
+<h2 id="スコープ">スコープ</h2>
+<p>IN (PR ステータス遷移、すべて <code>PATCH .../pullrequests/{id}</code>):</p>
+<ul>
+  <li>Abandon (<code>{ status: "abandoned" }</code>)</li>
+  <li>Reactivate (<code>{ status: "active" }</code>)</li>
+  <li>Publish draft → active (<code>{ isDraft: false }</code>)</li>
+  <li>Complete = マージ (<code>{ status: "completed", lastMergeSourceCommit: {...}, completionOptions: { mergeStrategy, deleteSourceBranch } }</code>)
+    <ul>
+      <li>mergeStrategy: <code>noFastForward</code>(merge) / <code>squash</code> / <code>rebase</code> / <code>rebaseMerge</code></li>
+      <li>deleteSourceBranch: 任意 (既定 false)</li>
+    </ul>
+  </li>
+  <li>すべて <code>ensure_write_enabled</code> ゲート + confirm 必須、read-only mode 時は無効化。</li>
+</ul>
+<p>OUT (将来): reviewer 追加削除、PR 作成、retarget、cherry-pick/revert、work item link、 policy/build status 表示、auto-complete 設定。</p>
+
+<h2 id="バックエンド">バックエンド</h2>
+
+<h3 id="azdo-client-pr_reviewrs">azdo-client (<code>pr_review.rs</code>)</h3>
+<ul>
+  <li><code>GitPullRequestDetail</code> に <code>status: Option&lt;String&gt;</code> と <code>last_merge_source_commit: Option&lt;GitCommitRefId&gt;</code> を追加 (serde optional、後方互換)。</li>
+  <li><code>update_pull_request(project, repo, pr_id, body: &amp;serde_json::Value) -&gt; GitPullRequestDetail</code> → <code>PATCH {project}/_apis/git/repositories/{repo}/pullrequests/{pr_id}</code></li>
+</ul>
+
+<h3 id="src-tauri-pr_reviewrs">src-tauri (<code>pr_review.rs</code>)</h3>
+<ul>
+  <li><code>UpdatePullRequestInput { pr: PrLocator, action: String, merge_strategy?: String, delete_source_branch?: bool }</code></li>
+  <li><code>PrStatusResult { status: Option&lt;String&gt;, is_draft: bool }</code></li>
+  <li><code>update_pull_request(input)</code>:
+    <ul>
+      <li>action ごとに body を組み立て PATCH。</li>
+      <li><code>complete</code> のみ: 先に <code>get_pull_request_detail</code> で <code>last_merge_source_commit.commit_id</code> を取得し body に含める (古い PR の誤マージ防止)。merge_strategy 必須 (無ければ InvalidInput)。</li>
+      <li>不正 action は InvalidInput。</li>
+    </ul>
+  </li>
+</ul>
+
+<h3 id="ipc-librs">IPC (<code>lib.rs</code>)</h3>
+<ul>
+  <li><code>update_pull_request</code>(write、<code>ensure_write_enabled</code>)。</li>
+</ul>
+
+<h2 id="フロントエンド">フロントエンド</h2>
+<ul>
+  <li><code>azdoCommands.ts</code>: wrapper + Zod + demo (write 系として <code>writeCommands</code> に追加)。</li>
+  <li><code>PrReviewPanel</code> のヘッダに操作を追加:
+    <ul>
+      <li>status により出し分け: active かつ draft → <code>Publish</code>; active → <code>Complete</code> / <code>Abandon</code>; abandoned → <code>Reactivate</code>。</li>
+      <li><code>Complete</code> は merge strategy 選択 (squash/rebase/rebaseMerge/merge) + delete source branch チェック + confirm。</li>
+      <li>read-only mode 時は無効化し理由表示。</li>
+      <li>成功時に該当 PR review と <code>myReviews</code> を invalidate。</li>
+    </ul>
+  </li>
+</ul>
+
+<h2 id="検証">検証</h2>
+<ul>
+  <li><code>cargo test --workspace</code> / <code>cargo clippy ... -D warnings</code></li>
+  <li><code>pnpm tsc --noEmit</code> / <code>pnpm test -- --run</code>(worktree 除外)</li>
+</ul>
+</main>
+</body>
+</html>

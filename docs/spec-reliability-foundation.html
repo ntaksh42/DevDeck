@@ -1,0 +1,187 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>仕様書: 信頼性・基盤 (カテゴリ F)</title>
+<link rel="stylesheet" href="assets/docs.css">
+<script src="assets/docs-nav.js" defer></script>
+<script src="assets/docs.js" defer></script>
+</head>
+<body>
+<main>
+<h1 id="仕様書-信頼性基盤-カテゴリ-f">仕様書: 信頼性・基盤 (カテゴリ F)</h1>
+<p>作成日: 2026-06-18 / ステータス: 提案 (未着手)</p>
+
+<h2 id="概要">概要</h2>
+<p>このカテゴリは、機能追加ではなく、DevDeck を日常運用に耐えるツールにするための信頼性・配布・診断まわりの改善をまとめる。同期の取得範囲・効率、エラー回復、配布の自動化、診断のしやすさが対象。</p>
+
+<h2 id="対象項目">対象項目</h2>
+<div class="table-wrap">
+  <table>
+    <thead>
+      <tr>
+        <th>#</th>
+        <th>項目</th>
+        <th>概要</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td>F-37</td>
+        <td>active 以外の PR の限定取得</td>
+        <td>completed/abandoned の履歴追跡</td>
+      </tr>
+      <tr>
+        <td>F-38</td>
+        <td>同期のインクリメンタル化</td>
+        <td>changedDate ベースの差分取得でレート最適化</td>
+      </tr>
+      <tr>
+        <td>F-39</td>
+        <td>エラーのリトライ UI</td>
+        <td>コマンド失敗をトースト + 再試行で回復可能に</td>
+      </tr>
+      <tr>
+        <td>F-40</td>
+        <td>ログ / 診断のエクスポート</td>
+        <td>不具合報告用の診断バンドル出力</td>
+      </tr>
+      <tr>
+        <td>F-41</td>
+        <td>自動アップデート</td>
+        <td>Tauri updater による更新</td>
+      </tr>
+      <tr>
+        <td>F-42</td>
+        <td>ローカル使用統計</td>
+        <td>テレメトリ無しの軽い達成サマリ</td>
+      </tr>
+    </tbody>
+  </table>
+</div>
+
+<h2 id="f-37-active-以外の-pr-の限定取得">F-37 active 以外の PR の限定取得</h2>
+
+<h3 id="背景制約">背景・制約</h3>
+<p>AGENTS.md 明記の現状制約: PR ビューはローカル同期された <strong>active</strong> PR データから動作し、「all statuses」のような未対応を示唆する UI は出さない方針。本項目はサービスとキャッシュ層を同時に更新し、completed/abandoned の <strong>限定的</strong> な追跡を可能にする。</p>
+
+<h3 id="方針">方針</h3>
+<ul>
+  <li><code>prs.rs</code> / <code>sync_prs_for_org</code> に、自分が author / reviewer の completed/abandoned PR を期間/件数で限定取得するパスを追加 (全件同期はしない)。</li>
+  <li>キャッシュテーブルに status と completed/closed 日時を持たせ、ビューでは明示的に「最近完了した PR」など限定的な表現にする (「all statuses」とは書かない)。</li>
+  <li>My Reviews / PR Search のフィルタに「最近完了」を限定追加。</li>
+</ul>
+
+<h3 id="受け入れ基準">受け入れ基準</h3>
+<ul>
+  <li>自分が関与した最近の completed/abandoned PR が限定的に閲覧できる。</li>
+  <li>未対応範囲を示唆する文言を出さない。</li>
+  <li>active 同期の挙動・件数が劣化しない。</li>
+</ul>
+
+<h2 id="f-38-同期のインクリメンタル化">F-38 同期のインクリメンタル化</h2>
+
+<h3 id="目的">目的</h3>
+<p>同期のたびに全件を取り直す箇所を、<code>changedDate</code> 等のウォーターマークによる差分取得に変え、API レートと同期時間を削減する。</p>
+
+<h3 id="方針-1">方針</h3>
+<ul>
+  <li>スコープ別 (myReviews / myWorkItems / commits) に最終同期ウォーターマークを <code>sync_states</code> に保持 (既存の最終同期メタを拡張)。</li>
+  <li>作業項目は <code>System.ChangedDate &gt; @watermark</code> を WIQL に付与。PR/コミットも各 API の時刻フィルタを使う。差分が無いときは早期リターン。</li>
+  <li>共通の <code>AdoClient::get_json</code>/<code>post_json</code> 経由を維持し、リトライ・429 Retry-After 挙動を変えない。</li>
+  <li>削除・status 変化の取りこぼしに注意 (定期的なフル同期をフォールバックとして残す)。</li>
+</ul>
+
+<h3 id="受け入れ基準-1">受け入れ基準</h3>
+<ul>
+  <li>変更が無い同期で REST 呼び出しが大幅に減る。</li>
+  <li>変更があった項目のみ更新され、既存項目が消えない。</li>
+  <li><code>cargo test --workspace</code> (wiremock) で差分取得が検証される。</li>
+</ul>
+
+<h2 id="f-39-エラーのリトライ-ui">F-39 エラーのリトライ UI</h2>
+
+<h3 id="目的-1">目的</h3>
+<p>コマンド失敗 (ネットワーク断・5xx・429 超過) を握りつぶさず、ユーザーがその場で再試行できるようにする。</p>
+
+<h3 id="方針-2">方針</h3>
+<ul>
+  <li>ミューテーション/クエリ失敗を捕捉する共通トースト機構を追加 (<code>commandErrorMessage()</code> でメッセージ抽出)。トーストに「再試行」ボタンを置き、該当の mutate/refetch を再実行。</li>
+  <li>既存の <code>ErrorState</code> (全画面エラー) は重い失敗に残し、操作系の失敗はトーストで非破壊に通知する。</li>
+  <li>401 は再認証導線、429 は自動リトライ済みである旨を区別表示。</li>
+</ul>
+
+<h3 id="受け入れ基準-2">受け入れ基準</h3>
+<ul>
+  <li>コメント投稿・投票・状態変更などの失敗がトーストで通知される。</li>
+  <li>再試行ボタンで同じ操作を再実行できる。</li>
+  <li>401 / 429 が区別して提示される。</li>
+</ul>
+
+<h2 id="f-40-ログ-診断のエクスポート">F-40 ログ / 診断のエクスポート</h2>
+
+<h3 id="目的-2">目的</h3>
+<p>不具合報告のために、秘密情報を含まない診断バンドルをワンクリックで出力する。</p>
+
+<h3 id="方針-3">方針</h3>
+<ul>
+  <li>設定画面に「診断をエクスポート」を追加。アプリバージョン、OS、スキーマバージョン、同期状態サマリ、直近のエラー (メッセージのみ) を 1 ファイルにまとめて保存。</li>
+  <li><strong>PAT / Azure CLI トークンは一切含めない</strong> (AGENTS.md secret rules)。組織名・URL も秘匿が必要なら伏字オプションを用意。</li>
+  <li><code>tracing</code> のログがファイル出力されている場合はその場所を案内 (本文は同梱しない)。</li>
+</ul>
+
+<h3 id="受け入れ基準-3">受け入れ基準</h3>
+<ul>
+  <li>診断ファイルが生成され保存できる。</li>
+  <li>ファイルに秘密情報が含まれない (テストで検証)。</li>
+  <li>バージョン・同期状態・直近エラーが含まれる。</li>
+</ul>
+
+<h2 id="f-41-自動アップデート">F-41 自動アップデート</h2>
+
+<h3 id="目的-3">目的</h3>
+<p>リリース (GitHub Actions <code>release.yml</code>、<code>vX.Y.Z</code> タグ) で配布される新版を、ユーザーが手動再インストールせず更新できるようにする。</p>
+
+<h3 id="方針-4">方針</h3>
+<ul>
+  <li>Tauri updater プラグインを導入。更新元は GitHub Releases。署名鍵をリリースフローに組み込む。</li>
+  <li>起動時 / 手動チェックで更新有無を確認し、ユーザー確認の上でダウンロード・再起動。</li>
+  <li>設定に「自動チェック」トグルと現在バージョン表示。</li>
+</ul>
+
+<h3 id="受け入れ基準-4">受け入れ基準</h3>
+<ul>
+  <li>新しいリリースが検出され、確認の上で適用できる。</li>
+  <li>自動チェックの ON/OFF が設定できる。</li>
+  <li>署名検証が有効である。</li>
+</ul>
+
+<h2 id="f-42-ローカル使用統計">F-42 ローカル使用統計</h2>
+
+<h3 id="目的-4">目的</h3>
+<p>外部送信なしで、ユーザー自身の「捌いた件数」など軽い達成サマリをローカルに表示する。</p>
+
+<h3 id="方針-5">方針</h3>
+<ul>
+  <li>ローカルのみ。レビュー投票数・解決スレッド数・状態変更数などをローカルにカウント (SQLite or localStorage)。<strong>外部テレメトリ送信は行わない</strong>。</li>
+  <li>設定 or インボックスに控えめなサマリを表示。リセット可能。</li>
+</ul>
+
+<h3 id="受け入れ基準-5">受け入れ基準</h3>
+<ul>
+  <li>自分の操作件数がローカルに集計・表示される。</li>
+  <li>一切外部送信しない。</li>
+  <li>リセットできる。</li>
+</ul>
+
+<h2 id="共通の非機能要件">共通の非機能要件</h2>
+<ul>
+  <li>秘密情報をログ・診断・統計・テストに含めない (AGENTS.md secret rules)。</li>
+  <li><code>azdo-client</code> クレートを Tauri 非依存に保つ。</li>
+  <li>REST 挙動変更は wiremock テストを優先する。</li>
+  <li>検証: <code>cargo test --workspace</code>, <code>cargo clippy --workspace --all-targets -- -D warnings</code>, リリース確認は <code>pnpm tauri build</code>。</li>
+</ul>
+</main>
+</body>
+</html>
