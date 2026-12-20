@@ -40,7 +40,8 @@ const grammars = {
   yaml: () => import("shiki/langs/yaml.mjs"),
 };
 
-// Each worker handles both revisions of one file.
+// Reuse one Shiki HighlighterCore per worker and load languages lazily instead
+// of leaking a new Oniguruma WASM instance on every language switch.
 async function loadHighlighter(language: keyof typeof grammars) {
   return createHighlighterCore({
     engine: createOnigurumaEngine(import("shiki/wasm")),
@@ -49,15 +50,31 @@ async function loadHighlighter(language: keyof typeof grammars) {
   });
 }
 
-let current: { language: string; ready: ReturnType<typeof loadHighlighter> } | undefined;
+let sharedHighlighter: Promise<Awaited<ReturnType<typeof loadHighlighter>>> | undefined;
+const loadedLanguages = new Set<string>();
+const pendingLanguages = new Map<string, Promise<void>>();
 
 export async function highlightLines(content: string | null, language: string | null): Promise<Token[][] | null> {
   if (!content || !language || content.length > MAX_HIGHLIGHT_CHARS || !Object.prototype.hasOwnProperty.call(grammars, language)) return null;
   try {
-    if (current?.language !== language) {
-      current = { language, ready: loadHighlighter(language as keyof typeof grammars) };
+    const langKey = language as keyof typeof grammars;
+    if (!sharedHighlighter) {
+      loadedLanguages.add(language);
+      sharedHighlighter = loadHighlighter(langKey);
     }
-    const highlighter = await current.ready;
+    const highlighter = await sharedHighlighter;
+    if (!loadedLanguages.has(language)) {
+      let loading = pendingLanguages.get(language);
+      if (!loading) {
+        loading = highlighter.loadLanguage(grammars[langKey]()).then(() => {
+          loadedLanguages.add(language);
+        }).finally(() => {
+          pendingLanguages.delete(language);
+        });
+        pendingLanguages.set(language, loading);
+      }
+      await loading;
+    }
     const { tokens } = highlighter.codeToTokens(content.replace(/\r\n?/g, "\n"), {
       lang: language,
       themes: { light: "light-plus", dark: "dark-plus" },

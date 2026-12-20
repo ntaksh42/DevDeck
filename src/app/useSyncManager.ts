@@ -34,6 +34,8 @@ export function useSyncManager(organizationsLength: number, activeView: View) {
   const startupHotSyncStartedRef = useRef(false);
   const lastHotSyncRequestedAtRef = useRef(0);
 
+  const isPendingRef = useRef(false);
+
   const syncMutation = useMutation({
     mutationFn: (input: { scope?: SyncScope; force?: boolean }) => triggerSync(input),
     onSuccess: (_data, input) => {
@@ -41,6 +43,7 @@ export function useSyncManager(organizationsLength: number, activeView: View) {
       void queryClient.invalidateQueries({ queryKey: ["syncStates"] });
     },
   });
+  isPendingRef.current = syncMutation.isPending;
 
   function refreshCurrentView(): void {
     if (activeView === "pipelines") {
@@ -61,7 +64,7 @@ export function useSyncManager(organizationsLength: number, activeView: View) {
   }
 
   function requestHotSync(reason: "startup" | "focus"): void {
-    if (organizationsLength === 0 || syncMutation.isPending) return;
+    if (organizationsLength === 0 || isPendingRef.current) return;
     if (reason === "focus") {
       const elapsed = Date.now() - lastHotSyncRequestedAtRef.current;
       if (elapsed < HOT_SYNC_FOCUS_MIN_INTERVAL_MS) return;
@@ -74,7 +77,7 @@ export function useSyncManager(organizationsLength: number, activeView: View) {
     if (startupHotSyncStartedRef.current || organizationsLength === 0) return;
     startupHotSyncStartedRef.current = true;
     requestHotSync("startup");
-  }, [organizationsLength, syncMutation.isPending]);
+  }, [organizationsLength]);
 
   useEffect(() => {
     function refetchStaleActive() {
@@ -100,7 +103,7 @@ export function useSyncManager(organizationsLength: number, activeView: View) {
       document.removeEventListener("visibilitychange", onVisibilityChange);
       window.removeEventListener("focus", onWindowFocus);
     };
-  }, [organizationsLength, queryClient, syncMutation.isPending]);
+  }, [organizationsLength, queryClient]);
 
   useEffect(() => {
     return subscribeTauriEvent("sync:updated", (payload) => {

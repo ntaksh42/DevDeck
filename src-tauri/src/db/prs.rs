@@ -222,8 +222,11 @@ impl AppDatabase {
     ) -> Result<()> {
         let conn = self.open()?;
         let tx = conn.unchecked_transaction()?;
-        for &project_id in synced_project_ids {
-            delete_review_rows_absent_from(&tx, org_id, Some(project_id), prs)?;
+        if !synced_project_ids.is_empty() {
+            populate_sync_review_keys(&tx, prs)?;
+            for &project_id in synced_project_ids {
+                delete_review_rows_with_keys(&tx, org_id, Some(project_id))?;
+            }
         }
         upsert_review_pull_requests(&tx, prs)?;
         tx.commit()?;
@@ -339,30 +342,28 @@ fn delete_review_rows_absent_from(
     project_id: Option<&str>,
     prs: &[CachedReviewPr],
 ) -> Result<()> {
-    conn.execute_batch(
-        "CREATE TEMP TABLE IF NOT EXISTS sync_review_keys(
-            repository_id TEXT NOT NULL,
-            pull_request_id INTEGER NOT NULL,
-            PRIMARY KEY (repository_id, pull_request_id)
-        );
-        DELETE FROM sync_review_keys;",
+    populate_sync_review_keys(conn, prs)?;
+    delete_review_rows_with_keys(conn, org_id, project_id)
+}
+
+fn populate_sync_review_keys(conn: &Connection, prs: &[CachedReviewPr]) -> Result<()> {
+    conn.execute_batch("CREATE TEMP TABLE IF NOT EXISTS sync_review_keys(repository_id TEXT NOT NULL, pull_request_id INTEGER NOT NULL, PRIMARY KEY (repository_id, pull_request_id)); DELETE FROM sync_review_keys;")?;
+    let mut insert = conn.prepare_cached(
+        "INSERT OR IGNORE INTO sync_review_keys(repository_id, pull_request_id) VALUES (?1, ?2)",
     )?;
-    {
-        let mut insert = conn.prepare_cached(
-            "INSERT OR IGNORE INTO sync_review_keys(repository_id, pull_request_id) VALUES (?1, ?2)",
-        )?;
-        for pr in prs {
-            insert.execute(params![pr.repository_id, pr.pull_request_id])?;
-        }
+    for pr in prs {
+        insert.execute(params![pr.repository_id, pr.pull_request_id])?;
     }
+    Ok(())
+}
+
+fn delete_review_rows_with_keys(
+    conn: &Connection,
+    org_id: &str,
+    project_id: Option<&str>,
+) -> Result<()> {
     conn.execute(
-        "DELETE FROM review_pull_requests
-         WHERE org_id = ?1 AND (?2 IS NULL OR project_id = ?2)
-           AND NOT EXISTS (
-               SELECT 1 FROM sync_review_keys k
-               WHERE k.repository_id = review_pull_requests.repository_id
-                 AND k.pull_request_id = review_pull_requests.pull_request_id
-           )",
+        "DELETE FROM review_pull_requests WHERE org_id = ?1 AND (?2 IS NULL OR project_id = ?2) AND NOT EXISTS (SELECT 1 FROM sync_review_keys k WHERE k.repository_id = review_pull_requests.repository_id AND k.pull_request_id = review_pull_requests.pull_request_id)",
         params![org_id, project_id],
     )?;
     Ok(())

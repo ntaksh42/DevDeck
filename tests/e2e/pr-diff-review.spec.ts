@@ -260,12 +260,12 @@ test('opens PR and default branch callers and returns to the diff', async ({ pag
   const review = page.getByRole('dialog', { name: /Review files of pull request/ });
   const symbol = review.locator('[title*="loadDashboard"][title*="Shift+F12"]').last();
   await symbol.click();
-  await expect(review.getByRole('complementary', { name: '呼び出し元候補' })).toBeHidden();
+  await expect(review.getByRole('complementary', { name: 'Possible callers' })).toBeHidden();
   await symbol.dblclick();
   expect(await page.evaluate(() => getSelection()?.toString())).toContain('loadDashboard');
-  await expect(review.getByRole('complementary', { name: '呼び出し元候補' })).toBeHidden();
+  await expect(review.getByRole('complementary', { name: 'Possible callers' })).toBeHidden();
   await symbol.click({ modifiers: ['ControlOrMeta'] });
-  const pane = review.getByRole('complementary', { name: '呼び出し元候補' });
+  const pane = review.getByRole('complementary', { name: 'Possible callers' });
   await expect(pane).toBeFocused();
   await expect(pane.locator('mark')).toHaveText('loadDashboard');
   await expect(pane.getByRole('button', { pressed: true })).toContainText('feature-');

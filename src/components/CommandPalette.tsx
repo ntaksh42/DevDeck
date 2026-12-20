@@ -253,6 +253,11 @@ export function CommandPalette({
           <Search className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden="true" />
           <input
             ref={inputRef}
+            role="combobox"
+            aria-expanded="true"
+            aria-controls="command-palette-listbox"
+            aria-activedescendant={rows[activeIndex] ? `command-palette-opt-${activeIndex}` : undefined}
+            aria-autocomplete="list"
             value={query}
             onChange={(event) => {
               setQuery(event.target.value);
@@ -276,7 +281,7 @@ export function CommandPalette({
         </div>
         {search?.status && <p role="status" className="border-b border-border px-3 py-2 text-xs text-muted-foreground">{search.status}</p>}
         {search?.error && <p role="alert" className="border-b border-border px-3 py-2 text-xs text-destructive">{search.error}</p>}
-        <div className="max-h-[50vh] overflow-auto p-1">
+        <div id="command-palette-listbox" role="listbox" aria-label="Command palette results" className="max-h-[50vh] overflow-auto p-1">
           {rows.length === 0 ? (
             <div className="px-3 py-8 text-center text-sm text-muted-foreground">
               {search?.pending ? "Searching…" : "No matching items or commands. Try an exact ID or title (2+ characters)."}
@@ -293,7 +298,10 @@ export function CommandPalette({
                     </div>
                   ) : null}
                   <button
+                    id={`command-palette-opt-${index}`}
                     type="button"
+                    role="option"
+                    aria-selected={index === activeIndex}
                     ref={(element) => {
                       rowRefs.current[index] = element;
                     }}

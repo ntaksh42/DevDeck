@@ -11,23 +11,21 @@ Rust services and the Azure DevOps REST API.
 Key areas:
 
 - `src/` contains the React app. Feature areas live under `src/features/`
-  (`pull-requests`, `work-items`, `pipelines`, `auto-queue`, `settings`),
+  (`auto-queue`, `cross-org`, `home`, `inbox`, `navigation`, `notifications`,
+  `pipelines`, `pull-requests`, `settings`, `sync`, `wiki`, `work-items`),
   shared UI under `src/components/`, and cross-cutting helpers under `src/lib/`.
-- `src/lib/azdoCommands.ts` is the frontend boundary for all backend commands.
-  It validates command results with Zod and provides browser-only demo data
-  (backed by `src/lib/azdoDemo.ts`).
-- `src-tauri/src/` contains the Tauri application, IPC commands, domain
-  services, auth, SQLite access, and error conversion. Domain services are one
-  module per area: `prs.rs`, `repos/` (repository and branch listings),
-  `orgs.rs`, `projects.rs`, `settings.rs`, `search.rs` (cross-kind
-  command-palette search), `sync.rs` (background cache refresh),
-  `pipelines.rs`, `pr_review.rs` (PR threads/diffs), `snooze.rs`, and `home_bot/`
-  (Home: Look around suggestions and the Orchestrator chat, see
-  `docs/spec-home-bot.html`). Work items are large enough to be their
-  own module directory: `src-tauri/src/work_items/` (`sync`, `mutations`,
-  `candidates`, `conversions`, `types`).
-- `crates/azdo-client/` is a standalone Azure DevOps REST client crate. Keep it
-  free of Tauri-specific dependencies.
+- `src/lib/azdoCommands.ts` is the frontend barrel re-exporting domain IPC
+  modules under `src/lib/commands/`, which validate results with Zod and fall
+  back to browser-only demo data (`src/lib/azdoDemo.ts` and `src/lib/demo/`).
+- `src-tauri/src/` contains the Tauri application, IPC commands
+  (`commands/*.rs`, registered in `lib.rs`), domain services, auth, SQLite
+  access (`db/`), and error conversion. Domain modules include `prs/`,
+  `work_items/`, `repos/`, `pipelines/`, `pr_review/`, `search/`, `settings/`,
+  `snooze/`, `sync/`, `orgs.rs`, `projects.rs`, `providers/`, `github/`,
+  `shared_cache/`, `agent_notes/`, `auto_agent/`, `inbox_insight.rs`, and
+  `home_bot/` (see `docs/spec-home-bot.html`).
+- `crates/azdo-client/` and `crates/github-client/` are standalone REST client
+  crates. Keep them free of Tauri-specific dependencies.
 - `tests/` contains Playwright coverage for the browser preview.
 
 ## Common Commands
@@ -77,13 +75,14 @@ When changing command behavior, keep both runtimes working.
 
 Treat IPC as a four-part contract:
 
-1. Add or update the `#[tauri::command]` function in `src-tauri/src/lib.rs`, and
-   register it in `generate_handler![]`.
+1. Add or update the `#[tauri::command]` function in `src-tauri/src/commands/*.rs`,
+   and register it in `generate_handler![]` in `src-tauri/src/lib.rs`.
 2. Put domain logic in the matching service module under `src-tauri/src/`
-   (`prs.rs`, `work_items/`, `repos/`, `orgs.rs`, `projects.rs`,
-   `pipelines.rs`, `pr_review.rs`, `snooze.rs`, `search.rs`, or `settings.rs`).
-3. Update `src/lib/azdoCommands.ts` with the command wrapper, Zod schema, and
-   browser demo branch.
+   (`prs/`, `work_items/`, `repos/`, `orgs.rs`, `projects.rs`,
+   `pipelines/`, `pr_review/`, `snooze/`, `search/`, `settings/`, etc.).
+3. Update the matching module under `src/lib/commands/` (re-exported from
+   `src/lib/azdoCommands.ts`) with the command wrapper, Zod schema, and browser
+   demo branch.
 4. Call the wrapper from the relevant React feature/component.
 
 Before calling the work done, make sure TypeScript still type-checks and the
@@ -139,8 +138,8 @@ candidates, so to avoid both apps hitting the API independently,
 `pull_requests` (plus reviewers) and `work_items` into a third SQLite file at
 `%APPDATA%\AzDoSharedCache\cache.db` after every successful sync
 (`prs/sync_fetch.rs`, `work_items/sync.rs`). Before fetching Active PRs,
-DevDeck also checks that shared cache and skips its own API call if waypoint
-refreshed it moments earlier — see `shared_cache::is_fresh`. This shared
+DevDeck also checks that shared cache via `shared_cache::read_active_pr_snapshot`
+and skips its own API call if waypoint refreshed it moments earlier. This shared
 schema is its own contract (raw Azure DevOps facts only, no app-specific
 fields) independent of DevDeck's own table shapes; changing DevDeck's own
 `pull_requests` / `work_items` columns does not affect it as long as the

@@ -163,14 +163,33 @@ impl AgentLaunch<'_> {
     }
 }
 
-/// A repository name becomes a path segment, so it must not be able to leave
-/// the workspace (`..`, separators, drive prefixes).
+/// A repository name becomes both a path segment and a `{repo}` shell
+/// argument, so reject path traversal, separators, drive prefixes, control
+/// characters, and shell metacharacters.
 pub(crate) fn is_plain_folder_name(name: &str) -> bool {
     !name.is_empty()
         && name != "."
         && name != ".."
         && !name.contains(['/', '\\', ':'])
-        && !name.chars().any(char::is_control)
+        && !name.chars().any(|ch| {
+            ch.is_control()
+                || matches!(
+                    ch,
+                    '&' | '|'
+                        | ';'
+                        | '"'
+                        | '\''
+                        | '%'
+                        | '^'
+                        | '$'
+                        | '`'
+                        | '!'
+                        | '('
+                        | ')'
+                        | '<'
+                        | '>'
+                )
+        })
 }
 
 /// Placeholders in the command: `{target}` (`work-item` / `pull-request`),

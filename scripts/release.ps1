@@ -145,6 +145,7 @@ if (-not $SkipChecks) {
   $env:CI = "true"
   $cargo = Get-Cargo
   Run "pnpm" @("install", "--frozen-lockfile")
+  Run "pnpm" @("check:lines")
   Run "pnpm" @("tsc", "--noEmit")
   Run "pnpm" @("test", "--", "--run")
   Run "pnpm" @("build")

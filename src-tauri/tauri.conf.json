@@ -19,7 +19,7 @@
       }
     ],
     "security": {
-      "csp": null
+      "csp": "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' ipc: http://ipc.localhost https://ipc.localhost; worker-src 'self' blob:; frame-src 'self' blob: data:; object-src 'none'; base-uri 'self'"
     }
   },
   "bundle": {
@@ -29,7 +29,7 @@
     "copyright": "Copyright © 2026 DevDeck contributors",
     "category": "DeveloperTool",
     "shortDescription": "Developer desktop dashboard",
-    "longDescription": "DevDeck is a local desktop dashboard for your development platforms. Browse pull requests assigned to you, search work items and commits across projects, and take quick actions — all from a single window backed by a local cache.",
+    "longDescription": "DevDeck is a local desktop dashboard for your development platforms. Browse pull requests assigned to you, search work items across projects, and take quick actions — all from a single window backed by a local cache.",
     "homepage": "https://github.com/ntaksh42/DevDeck",
     "icon": [
       "icons/32x32.png",

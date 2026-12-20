@@ -1,10 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import {
-  type PrChangedFile,
-  type PrThread,
-  type ReviewPullRequestSummary,
-} from "@/lib/azdoCommands";
-import { openExternalUrl } from "@/lib/openExternal";
+import { type PrChangedFile, type PrThread, type ReviewPullRequestSummary } from "@/lib/azdoCommands";
+import { useFocusTrap } from "@/lib/useFocusTrap"; import { openExternalUrl } from "@/lib/openExternal";
 import { usePrReviewActions } from "../usePrReviewActions";
 import { buildSegments, changeStarts, enclosingDeclaration } from "./diffModel";
 import { useCrossFile } from "./useCrossFile";
@@ -147,6 +143,7 @@ export function PrDiffReview({ pr, initialPath, onClose }: { pr: ReviewPullReque
     },
   });
   useEffect(() => rootRef.current?.focus(), []);
+  useFocusTrap(rootRef);
   useEffect(() => {
     if (files.length > 0 && (!selectedPath || !allFiles.some((file) => file.path === selectedPath))) setSelectedPath(files[0].path);
   }, [files, selectedPath, allFiles]);
@@ -346,6 +343,7 @@ export function PrDiffReview({ pr, initialPath, onClose }: { pr: ReviewPullReque
   };
   const showsCode = !instead && !onePage;
 
+  const unresolvedCount = useMemo(() => threads.filter((t) => !t.isResolved && t.filePath).length, [threads]);
   return (
     <div
       ref={rootRef}
@@ -479,7 +477,7 @@ export function PrDiffReview({ pr, initialPath, onClose }: { pr: ReviewPullReque
         <ReviewAgentPanel />
       </div>
       {escape.hint}
-      <PrDiffShortcutBar unresolved={threads.filter((thread) => !thread.isResolved && thread.filePath).length} />
+      <PrDiffShortcutBar unresolved={unresolvedCount} />
       {quickOpen ? (
         <PrDiffQuickOpen
           files={orderedFiles(buildFileTree(allFiles))}

@@ -28,7 +28,7 @@ test("keeps an Orchestrator draft until the user confirms replacement", async ({
   await expect(composer).toBeFocused();
 
   await page.getByRole("button", { name: "New chat", exact: true }).click();
-  const starterText = "!798 の CI 失敗が最優先 について詳しく";
+  const starterText = "Tell me more about: !798 の CI 失敗が最優先";
   const starter = page.getByRole("button", { name: starterText, exact: true });
   await starter.click();
   await dialog.getByRole("button", { name: "Replace draft" }).click();

@@ -15,9 +15,11 @@ impl AdoClient {
         path: &str,
         base_query: &[(&str, &str)],
     ) -> Result<Vec<T>> {
+        const MAX_PAGES: u32 = 200;
         let mut items = Vec::new();
         let mut continuation: Option<String> = None;
-        loop {
+        let mut seen_tokens = std::collections::HashSet::new();
+        for _ in 0..MAX_PAGES {
             let mut query = base_query.to_vec();
             query.push(("$top", LIST_PAGE_SIZE));
             if let Some(token) = continuation.as_deref() {
@@ -27,10 +29,11 @@ impl AdoClient {
                 self.get_json_with_continuation(path, &query).await?;
             items.extend(response.value);
             match next {
-                Some(token) => continuation = Some(token),
-                None => return Ok(items),
+                Some(token) if seen_tokens.insert(token.clone()) => continuation = Some(token),
+                _ => return Ok(items),
             }
         }
+        Ok(items)
     }
 
     /// Lists every project of the organization, following continuation tokens so
@@ -322,12 +325,13 @@ impl AdoClient {
         max_time: Option<&str>,
         page_size: u32,
     ) -> Result<Vec<GitPullRequest>> {
+        const MAX_PAGES: u32 = 200;
         let path = format!("{project_id}/_apis/git/pullrequests");
-        let page_size = page_size.max(1);
-        let top_str = page_size.to_string();
+        let top_str = page_size.max(1).to_string();
         let mut all = Vec::new();
+        let mut seen = std::collections::HashSet::new();
         let mut skip: u32 = 0;
-        loop {
+        for _ in 0..MAX_PAGES {
             let skip_str = skip.to_string();
             let mut params: Vec<(&str, &str)> = vec![
                 ("api-version", "7.1-preview"),
@@ -343,13 +347,19 @@ impl AdoClient {
                 params.push(("searchCriteria.maxTime", max));
             }
             let response: ListResponse<GitPullRequest> = self.get_json(&path, &params).await?;
-            let page_len = response.value.len() as u32;
-            all.extend(response.value);
-            // A short page means the server has no more results to return.
-            if page_len < page_size {
+            if response.value.is_empty() {
                 break;
             }
-            skip += page_size;
+            skip += response.value.len() as u32;
+            for pr in response.value {
+                let key = (
+                    pr.pull_request_id,
+                    pr.repository.as_ref().map(|r| r.id.clone()),
+                );
+                if seen.insert(key) {
+                    all.push(pr);
+                }
+            }
         }
         Ok(all)
     }

@@ -113,10 +113,12 @@ impl AppDatabase {
         kinds: &[&str],
         limit: u32,
     ) -> Result<Vec<InboxItem>> {
+        if kinds.is_empty() {
+            return Ok(Vec::new());
+        }
         let conn = self.open()?;
-        let kinds = kinds
-            .iter()
-            .map(|kind| format!("'{kind}'"))
+        let placeholders = (0..kinds.len())
+            .map(|i| format!("?{}", i + 4))
             .collect::<Vec<_>>()
             .join(", ");
         let sql = format!(
@@ -124,7 +126,7 @@ impl AppDatabase {
                     repository_name, thread_id, comment_id, title, author, snippet, web_url, \
                     state, snoozed_until, detected_at, done_at, file_path, line, hit_count \
              FROM action_inbox_items i \
-             WHERE org_id = ?1 AND state = 'open' AND kind IN ({kinds}) \
+             WHERE org_id = ?1 AND state = 'open' AND kind IN ({placeholders}) \
                AND NOT EXISTS (SELECT 1 FROM action_inbox_insights s WHERE s.item_id = i.id \
                    AND NOT (s.status = 'failed' AND s.updated_at < ?3)) \
              ORDER BY detected_at DESC, id DESC LIMIT ?2"
@@ -132,8 +134,15 @@ impl AppDatabase {
         let mut stmt = conn.prepare(&sql)?;
         let retry_before = (Utc::now() - chrono::Duration::hours(FAILED_RETRY_HOURS))
             .to_rfc3339_opts(SecondsFormat::Secs, true);
+        let mut bound: Vec<rusqlite::types::Value> = Vec::with_capacity(3 + kinds.len());
+        bound.push(org_id.to_string().into());
+        bound.push(i64::from(limit).into());
+        bound.push(retry_before.into());
+        for kind in kinds {
+            bound.push((*kind).to_string().into());
+        }
         let rows = stmt.query_map(
-            params![org_id, limit, retry_before],
+            rusqlite::params_from_iter(bound),
             super::action_inbox::map_inbox_item,
         )?;
         Ok(rows.collect::<rusqlite::Result<Vec<_>>>()?)

@@ -57,14 +57,15 @@ impl AppDatabase {
              (SELECT id FROM my_work_items WHERE org_id = ?1)",
             params![org_id],
         )?;
+        let mut upsert = tx.prepare_cached(
+            "INSERT OR REPLACE INTO work_item_pull_requests
+             (org_id, work_item_id, changed_date, pull_request_ids) VALUES (?1, ?2, ?3, ?4)",
+        )?;
         for (id, changed_date, pull_request_ids) in rows {
             let ids: Vec<String> = pull_request_ids.iter().map(ToString::to_string).collect();
-            tx.execute(
-                "INSERT OR REPLACE INTO work_item_pull_requests
-                 (org_id, work_item_id, changed_date, pull_request_ids) VALUES (?1, ?2, ?3, ?4)",
-                params![org_id, id, changed_date, ids.join(",")],
-            )?;
+            upsert.execute(params![org_id, id, changed_date, ids.join(",")])?;
         }
+        drop(upsert);
         tx.commit()?;
         Ok(())
     }
