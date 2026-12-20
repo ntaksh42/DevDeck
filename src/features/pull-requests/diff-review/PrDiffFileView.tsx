@@ -1,6 +1,5 @@
 import { DiffCodeText, hangingIndent } from "./DiffCodeText";
 import type { SearchHit, SearchScope } from "./PrDiffSearchBar";
-import { ChangeBadge } from "./ChangeBadge";
 import { Fragment, useCallback, useMemo, useEffect, useRef, useState, type ReactNode, type RefObject } from "react";
 import type { PrThread } from "@/lib/azdoCommands";
 import { pairSplitRows, type DiffLine, type DiffSegment } from "./diffModel";
@@ -38,8 +37,12 @@ const ROW_BG: Record<DiffLine["kind"], string> = {
 };
 // The side with no line: a faint wash, quieter than the code beside it.
 const EMPTY_CELL = "bg-muted/50 bg-[repeating-linear-gradient(135deg,transparent_0_7px,hsl(var(--border)/0.28)_7px_8px)]";
-const CURSOR = "shadow-[inset_3px_0_0_hsl(var(--primary))] ring-1 ring-inset ring-primary/40";
-const SELECTED_RANGE = "bg-primary/15 shadow-[inset_3px_0_0_hsl(var(--primary))]";
+// Painted via ::after so the opaque line-number gutter never covers the left cursor bar.
+const CURSOR_FRAME =
+  "relative after:pointer-events-none after:absolute after:inset-0 after:z-[1] after:shadow-[inset_4px_0_0_hsl(var(--primary)),inset_0_1px_0_hsl(var(--primary)/0.75),inset_0_-1px_0_hsl(var(--primary)/0.75)]";
+const CURSOR_CONTEXT = `${CURSOR_FRAME} bg-primary/[0.09] dark:bg-primary/[0.16]`;
+const SELECTED_RANGE =
+  "relative bg-primary/15 after:pointer-events-none after:absolute after:inset-0 after:z-[1] after:shadow-[inset_4px_0_0_hsl(var(--primary))]";
 const GUTTER_BG: Record<DiffLine["kind"], string> = {
   context: "bg-muted/60",
   add: "bg-success/15",
@@ -60,7 +63,6 @@ export function PrDiffFileView({
   onGapAction,
   cursor,
   jumpSeq,
-  changeLabel,
   selectionRange,
   searchMatches,
   activeSearchHit,
@@ -90,7 +92,6 @@ export function PrDiffFileView({
   onGapAction: (id: number, totalRows: number, action: GapAction) => void;
   cursor: number | null;
   jumpSeq?: number;
-  changeLabel?: string | null;
   selectionRange?: { start: number; end: number } | null;
   searchMatches?: ReadonlyMap<number, SearchHit[]>;
   activeSearchHit?: SearchHit | null;
@@ -158,7 +159,7 @@ export function PrDiffFileView({
   // Gutters tightly fit the longest line number (Azure DevOps / Monaco density).
   const digits = `${Math.max(2, String(maxLine).length) + 1}ch`;
   const gutter = { width: digits };
-  const buttonGutter = { width: `calc(${digits} + 0.75rem)` };
+  const buttonGutter = { width: `calc(${digits} + 1rem)` };
   // Split view always wraps: two sideways-scrolling halves would drift apart.
   const wraps = wrap || split;
   const codeClass = `diff-code min-w-0 flex-1 pl-1 pr-3 [tab-size:4] ${wraps ? "whitespace-pre-wrap [overflow-wrap:anywhere]" : "whitespace-pre"}`;
@@ -173,7 +174,9 @@ export function PrDiffFileView({
     // An unchanged line is on both halves of the split view: mark the one in use.
     if (half && lines[index]?.kind === "context" && half !== side) return "";
     if (selectionRange && index >= selectionRange.start && index <= selectionRange.end) return SELECTED_RANGE;
-    if (cursor === index && activeSearchHit?.line !== index) return CURSOR;
+    if (cursor === index && activeSearchHit?.line !== index) {
+      return lines[index]?.kind === "context" && !isMoved(lines[index]) ? CURSOR_CONTEXT : CURSOR_FRAME;
+    }
     return "";
   };
   const movedTitle = (line: DiffLine) => {
@@ -194,7 +197,7 @@ export function PrDiffFileView({
             tabIndex={-1}
             aria-label={`Comment on line ${line.targetLine ?? line.baseLine}`}
             title="Comment on this line (C)"
-            className="absolute left-0.5 top-0.5 z-10 hidden h-3.5 w-3.5 items-center justify-center rounded bg-primary text-[10px] leading-none text-primary-foreground shadow group-hover/cell:flex"
+            className="absolute left-0.5 top-1/2 z-10 hidden h-3.5 w-3.5 -translate-y-1/2 items-center justify-center rounded-sm bg-primary/90 text-[10px] leading-none text-primary-foreground shadow-sm group-hover/cell:flex group-focus-within/cell:flex"
             onMouseDown={(event) => {
               event.stopPropagation();
               // Keep the click from taking focus away from the comment box it opens.
@@ -281,7 +284,6 @@ export function PrDiffFileView({
               className="ml-2 select-none rounded bg-warning/15 px-1 font-sans text-2xs text-warning before:content-['No_newline_at_end']"
             />
           ) : null}
-          {!mirror && changeLabel && indexOf.get(line) === cursor && <ChangeBadge label={changeLabel} />}
         </span>
       </>
     );
@@ -310,6 +312,7 @@ export function PrDiffFileView({
       <Fragment key={index}>
         <div
           data-diff-line={index}
+          data-diff-cursor={cursor === index ? "true" : undefined}
           className={`group/cell flex ${rowBg(line)} ${lineHighlight(index)}`}
           title={movedTitle(line)}
           onMouseDown={(event) => onPickLine(index, false, event.shiftKey)}
@@ -345,6 +348,7 @@ export function PrDiffFileView({
       <div
         data-diff-line={index}
         data-diff-side={at}
+        data-diff-cursor={cursor === index ? "true" : undefined}
         className={`group/cell flex min-w-0 ${rowBg(line)} ${lineHighlight(index, at)}`}
         style={sideStyle(at)}
         title={movedTitle(line)}
@@ -379,6 +383,7 @@ export function PrDiffFileView({
             <div
               data-diff-line-mirror={leftIndex ?? undefined}
               data-diff-side="right"
+              data-diff-cursor={leftIndex != null && cursor === leftIndex ? "true" : undefined}
               className={`group/cell flex min-w-0 ${leftIndex != null ? lineHighlight(leftIndex, "right") : ""}`}
               style={sideStyle("right")}
               onMouseDown={(event) => leftIndex != null && onPickLine(leftIndex, false, event.shiftKey, "right")}
