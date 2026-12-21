@@ -1,7 +1,7 @@
 import { useMemo, useRef, useState } from "react";
 import type { PrThread } from "@/lib/azdoCommands";
 import type { AnchoredComment } from "./commentVersions";
-import type { DiffLine } from "./diffModel";
+import { oldText, type DiffLine } from "./diffModel";
 import type { DiffSide } from "./threadPlacement";
 
 // Notes only this user sees: comments kept until the review is sent, and lines
@@ -103,7 +103,7 @@ export function locateNote(lines: DiffLine[], anchor: NoteAnchor): number | null
     if (number == null) continue;
     const distance = Math.abs(number - anchor.line);
     // A blank line has no text; its number is all there is to go by.
-    if (anchor.text === "" ? distance !== 0 : lines[index].text !== anchor.text) continue;
+    if (anchor.text === "" ? distance !== 0 : (onLeft ? oldText(lines[index]) : lines[index].text) !== anchor.text) continue;
     if (!nearest || distance < nearest.distance) nearest = { index, distance };
   }
   // A blank line or a lone brace is everywhere; only its own place counts.
@@ -170,6 +170,6 @@ export function anchorOf(lines: DiffLine[], from: number, to: number, side: Diff
     side: left ? "left" : "right",
     line: numberOf(last),
     lineEnd: onSide.length > 1 ? numberOf(first) : null,
-    text: last.text,
+    text: left ? oldText(last) : last.text,
   };
 }

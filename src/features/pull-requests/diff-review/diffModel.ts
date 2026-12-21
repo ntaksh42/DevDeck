@@ -12,9 +12,14 @@ export type DiffLine = {
   /** 1-based line in the target (new) file; null for a removed line. */
   targetLine: number | null;
   text: string;
+  /** The old file's text of an unchanged line, when it differs in ignored whitespace. */
+  baseText?: string;
   /** The file ends here without a newline, unlike its other side. */
   noNewline?: true;
 };
+
+/** A line as the old file has it. */
+export const oldText = (line: DiffLine) => line.baseText ?? line.text;
 
 /** Whitespace to leave out of the comparison: none, at both ends of a line (`true`), or everywhere. */
 export type WhitespaceMode = boolean | "all";
@@ -22,6 +27,7 @@ export type WhitespaceMode = boolean | "all";
 /** A run of rows shown, or a run of unchanged rows folded away. */
 export type DiffSegment =
   | { kind: "rows"; rows: DiffLine[] }
+  /** `id` is the index of its first line, so it stays the same when other gaps come and go. */
   | { kind: "gap"; id: number; rows: DiffLine[] };
 
 export type DiffStats = { added: number; removed: number };
@@ -80,6 +86,7 @@ export function buildDiffLines(
   let targetLine = 1;
   const old = normalizeNewlines(base ?? "");
   const current = normalizeNewlines(target ?? "");
+  const oldLines = options.ignoreWhitespace ? splitLines(old) : [];
   for (const part of lineRuns(old, current, options.ignoreWhitespace ?? false)) {
     for (const text of part.lines) {
       if (part.added) {
@@ -87,7 +94,8 @@ export function buildDiffLines(
       } else if (part.removed) {
         out.push({ kind: "del", baseLine: baseLine++, targetLine: null, text });
       } else {
-        out.push({ kind: "context", baseLine: baseLine++, targetLine: targetLine++, text });
+        const before = oldLines[baseLine - 1] ?? text;
+        out.push({ kind: "context", baseLine: baseLine++, targetLine: targetLine++, text, ...(before !== text ? { baseText: before } : {}) });
       }
     }
   }
@@ -131,7 +139,6 @@ export function buildSegments(
   });
 
   const segments: DiffSegment[] = [];
-  let gapId = 0;
   let index = 0;
   while (index < lines.length) {
     const shown = visible[index];
@@ -144,7 +151,7 @@ export function buildSegments(
         for (const row of rows) previous.rows.push(row);
       } else segments.push({ kind: "rows", rows });
     } else {
-      segments.push({ kind: "gap", id: gapId++, rows });
+      segments.push({ kind: "gap", id: index, rows });
     }
     index = end;
   }
@@ -228,6 +235,9 @@ const DECLARATION =
 const indentOf = (text: string) => (/^[ \t]*/.exec(text)?.[0] ?? "").replace(/\t/g, "    ").length;
 const NOT_DECLARATION = /^\s*(?:return|if|for|foreach|while|switch|else|new|throw|await|yield|using|var\s+\w+\s*=(?!.*=>))\b/;
 
+/** A line that belongs to the declaration above it, or stands outside the indentation (labels, comments, directives). */
+const CONTINUES = /^\s*(?:[{#*]|\/[/*]|\)|[}\]>].*[{:]\s*$|where\b|\w+:\s*$)/;
+
 export type DeclarationEntry = {
   text: string;
   lineIndex: number;
@@ -256,9 +266,8 @@ export function enclosingDeclarationEntry(
     return null;
   }
   if (!next) return null;
-  const limit = indentOf(next.text);
-  if (limit === 0) return null;
-  for (let i = Math.min(index, lines.length - 1); i >= 0; i -= 1) {
+  let limit = indentOf(next.text);
+  for (let i = Math.min(index, lines.length - 1); i >= 0 && limit > 0; i -= 1) {
     const text = lines[i].text;
     if (lines[i].kind === "del" || text.trim() === "") continue;
     if (indentOf(text) >= limit) continue;
@@ -269,6 +278,8 @@ export function enclosingDeclarationEntry(
         lineNumber: lines[i].targetLine ?? lines[i].baseLine,
       };
     }
+    // Whatever is above and as deep as this line has already ended.
+    if (!CONTINUES.test(text)) limit = indentOf(text);
   }
   return null;
 }

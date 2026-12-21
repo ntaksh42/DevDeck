@@ -35,19 +35,36 @@ function nameOf(path: string): string {
   return path.slice(path.lastIndexOf("/") + 1);
 }
 
+function compareFiles(a: PrChangedFile, b: PrChangedFile): number {
+  const generated = Number(isGenerated(a.path)) - Number(isGenerated(b.path));
+  if (generated !== 0) return generated;
+  const folderA = folderOf(a.path);
+  const folderB = folderOf(b.path);
+  if (folderA !== folderB) return folderA.localeCompare(folderB);
+  return nameOf(a.path).localeCompare(nameOf(b.path));
+}
+
+/**
+ * Where a file is in the ordered list. One the filters took off the list (marked
+ * viewed, say) is halfway between its former neighbors, so stepping goes on from there.
+ */
+export function fileIndex(files: PrChangedFile[], file: PrChangedFile | null): number {
+  if (!file) return -0.5;
+  const index = files.findIndex((candidate) => candidate.path === file.path);
+  if (index >= 0) return index;
+  const after = files.findIndex((candidate) => compareFiles(candidate, file) > 0);
+  return (after < 0 ? files.length : after) - 0.5;
+}
+
+/** The place `steps` files on from an index `fileIndex` gave. */
+export const stepIndex = (index: number, steps: number) => (steps > 0 ? Math.floor(index) : Math.ceil(index)) + steps;
+
 /**
  * Orders the changed files by folder, then name, and puts a folder heading
  * above each folder's files. Generated files come last, under their own heading. The file order here is also the order J / K walk.
  */
 export function buildFileTree(files: PrChangedFile[]): FileTreeRow[] {
-  const sorted = [...files].sort((a, b) => {
-    const generated = Number(isGenerated(a.path)) - Number(isGenerated(b.path));
-    if (generated !== 0) return generated;
-    const folderA = folderOf(a.path);
-    const folderB = folderOf(b.path);
-    if (folderA !== folderB) return folderA.localeCompare(folderB);
-    return nameOf(a.path).localeCompare(nameOf(b.path));
-  });
+  const sorted = [...files].sort(compareFiles);
   const rows: FileTreeRow[] = [];
   let currentFolder: string | null = null;
   for (const file of sorted) {
@@ -68,10 +85,11 @@ export function orderedFiles(rows: FileTreeRow[]): PrChangedFile[] {
 
 /** One letter for the change type, as the web UI shows it. */
 export function changeLetter(changeType: string): { letter: string; label: string } {
-  const type = changeType.toLowerCase();
-  if (type.includes("rename")) return { letter: "R", label: "Renamed" };
-  if (type.includes("delete")) return { letter: "D", label: "Deleted" };
-  if (type.includes("add")) return { letter: "A", label: "Added" };
+  // Whole words, as the backend reads them: "undelete" brings a file back.
+  const types = changeType.toLowerCase().split(",").map((type) => type.trim());
+  if (types.includes("rename")) return { letter: "R", label: "Renamed" };
+  if (types.includes("delete")) return { letter: "D", label: "Deleted" };
+  if (types.includes("add") || types.includes("undelete")) return { letter: "A", label: "Added" };
   return { letter: "M", label: "Modified" };
 }
 

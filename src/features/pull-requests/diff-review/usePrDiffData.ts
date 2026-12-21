@@ -106,6 +106,8 @@ export function usePrDiffData(pr: ReviewPullRequestSummary, range: DiffRange) {
     changes: range.kind === "all" ? held.shown : range.kind === "since" ? since : rangeQuery.data,
     changesError: source.isError ? source.error : null,
     latest,
+    /** All changes, at the version being read. */
+    whole: held.shown,
     newPush: held.newPush,
     showNewPush: held.update,
     iterations: iterationsQuery.data ?? [],

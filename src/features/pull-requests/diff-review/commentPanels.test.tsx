@@ -148,11 +148,11 @@ it("keeps anchors off screen until the other revision loads", async () => {
     pr, [left], file, shown, { ...latest, files: [file] }, loaded ? newer : undefined,
   ), { initialProps: { loaded: false }, wrapper: ({ children }) =>
     <QueryClientProvider client={client}>{children}</QueryClientProvider> });
-  expect(result.current[0].leftLine).toBeNull();
+  expect(result.current).toMatchObject({ settled: false, threads: [{ leftLine: null }] });
   await waitFor(() => expect(client.isFetching()).toBe(0));
-  expect(result.current[0].leftLine).toBeNull();
+  expect(result.current.threads[0].leftLine).toBeNull();
   rerender({ loaded: true });
-  await waitFor(() => expect(result.current[0].leftLine).toBe(2));
+  await waitFor(() => expect(result.current.threads[0].leftLine).toBe(2));
 });
 
 it("groups closed comments and toggles the entire line without losing other lines", () => {

@@ -1,5 +1,5 @@
 import type { PrThread } from "@/lib/azdoCommands";
-import type { DiffLine } from "./diffModel";
+import { oldText, type DiffLine } from "./diffModel";
 
 /** 1-based line-and-column text selection inside the diff code view. */
 export type CodeTextSelection = {
@@ -80,8 +80,7 @@ export function threadHighlightRanges(
   threads: PrThread[],
 ): Map<number, [number, number][]> {
   const map = new Map<number, [number, number][]>();
-  const add = (index: number, start: number, end: number) => {
-    const len = lines[index].text.length;
+  const add = (index: number, len: number, start: number, end: number) => {
     const s = Math.max(0, Math.min(len, start));
     const e = Math.max(s, Math.min(len, end));
     if (e <= s) return;
@@ -103,8 +102,8 @@ export function threadHighlightRanges(
       const num = isRight ? (line.kind !== "del" ? line.targetLine : null) : (line.kind !== "add" ? line.baseLine : null);
       if (num == null || num < startLine || num > endLine) continue;
       const from = num === startLine ? startOff - 1 : 0;
-      const to = num === endLine ? endOff - 1 : line.text.length;
-      add(i, from, to);
+      const len = (isRight ? line.text : oldText(line)).length;
+      add(i, len, from, num === endLine ? endOff - 1 : len);
     }
   }
   return map;

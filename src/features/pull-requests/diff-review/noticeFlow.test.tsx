@@ -76,14 +76,14 @@ it("distinguishes loading, empty, unavailable, image, error and code states", ()
   expect(screen.queryByText(/Open in Azure/)).toBeNull();
 });
 
-it("identifies a rename and a newline change and allows loading a new push", () => {
+it("identifies a newline change in a renamed file and allows loading a new push", () => {
   const onShow = vi.fn();
   render(<>
     <FileNotices file={{ ...file, originalPath: "old.md" }} stats={{ added: 0, removed: 0 }}
       diff={{ ...diff, baseContent: "a\r\n", targetContent: "a\n" }} composer={null} unplaced={[]} renderThread={vi.fn()} />
     <NewPushNotice onShow={onShow} />
   </>);
-  expect(screen.getByText(/Renamed without/)).toBeTruthy();
+  expect(screen.queryByText(/Renamed without/)).toBeNull();
   expect(screen.getByText(/Only line endings/)).toBeTruthy();
   fireEvent.click(screen.getByText(/Show new/));
   expect(onShow).toHaveBeenCalledOnce();

@@ -1,13 +1,13 @@
 import { ClosedCommentMark } from "./ClosedCommentMark";
 import type { ClosedComments } from "./useFileThreads";
-import { DiffCodeText, hangingIndent, indentScale } from "./DiffCodeText";
+import { DiffCodeText, hangingIndent, indentScale, leadOf } from "./DiffCodeText";
 import type { SearchHit, SearchScope } from "./PrDiffSearchBar";
 import { Fragment, useCallback, useMemo, type ReactNode, type RefObject } from "react";
 import type { PrThread } from "@/lib/azdoCommands";
-import type { DiffLine, DiffSegment } from "./diffModel";
+import { oldText, type DiffLine, type DiffSegment } from "./diffModel";
 import { buildDisplayItems } from "./splitItems";
 import { useDiffWindow } from "./useDiffWindow";
-import { PrDiffGapBar, type GapAction, type GapExpansionMap } from "./PrDiffGapBar";
+import { PrDiffGapBar, type GapAction, type RevealedLines } from "./PrDiffGapBar";
 import { LineEndMarks } from "./LineEndMarks";
 import type { Token } from "./syntax";
 import { SplitDivider } from "./SplitDivider";
@@ -84,7 +84,7 @@ export function PrDiffFileView({
 }: {
   lines: DiffLine[];
   segments: DiffSegment[];
-  expandedGaps: GapExpansionMap;
+  expandedGaps: RevealedLines;
   onGapAction: (id: number, totalRows: number, action: GapAction) => void;
   cursor: number | null;
   jumpSeq?: number;
@@ -126,7 +126,10 @@ export function PrDiffFileView({
     const left = composerSide === "left" || lines.slice(startIndex, endIndex + 1).every((line) => line.kind === "del");
     if (index < startIndex || index > endIndex || kind === (left ? "add" : "del")) return [];
     if (split && kind === "context" && mirror === left) return [];
-    return [[index === startIndex ? startOffset - 1 : 0, index === endIndex ? endOffset - 1 : lines[index].text.length]];
+    const all = (split && !mirror ? oldText(lines[index]) : lines[index].text).length;
+    // Same again: an end on the other side has no column here, so whole lines are meant.
+    if ([startIndex, endIndex].some((end) => lines[end].kind === (left ? "add" : "del"))) return [[0, all]];
+    return [[index === startIndex ? startOffset - 1 : 0, index === endIndex ? endOffset - 1 : all]];
   }
   const { indexOf, maxLine } = useMemo(() => {
     const indexOf = new Map<DiffLine, number>();
@@ -185,23 +188,31 @@ export function PrDiffFileView({
   }
 
   /** The line's text as colored pieces; see DiffCodeText. */
-  function pieces(line: DiffLine, index: number, mirror: boolean) {
-    const tokens = line.kind === "del" ? coloring.base : coloring.target;
-    const number = line.kind === "del" ? line.baseLine : line.targetLine;
+  function pieces(line: DiffLine, index: number, mirror: boolean, text: string) {
+    const old = line.kind === "del" || text !== line.text;
+    const tokens = old ? coloring.base : coloring.target;
+    const number = old ? line.baseLine : line.targetLine;
     const sides: DiffSide[] = split && line.kind === "context" ? [mirror ? "right" : "left"] : ["left", "right"];
     // An unchanged line shows on both halves of the split view; mark only the searched one.
     const unsearched = split && line.kind === "context" && searchScope === (mirror ? "before" : "after");
     const comments = sides.flatMap((half) => threadHighlights?.[half].get(index) ?? []);
     const selected = composingRange(index, mirror);
+    const found = unsearched ? undefined : searchMatches?.get(index);
+    // Hits were found in the new text; the old one may only be indented differently.
+    const shift = text.trim() === line.text.trim() ? leadOf(text).length - leadOf(line.text).length : null;
+    const moved = (hit: SearchHit) => ({ ...hit, start: hit.start + (shift ?? 0), end: hit.end + (shift ?? 0) });
+    const hits = text === line.text ? found : shift == null ? undefined
+      : found?.map(moved).filter((hit) => hit.start >= 0 && hit.end <= text.length);
+    const active = hits === found ? activeSearchHit : hits?.find((hit) => activeSearchHit?.line === index && hit.start === moved(activeSearchHit).start);
     return (
       <DiffCodeText
-        line={line}
+        line={text === line.text ? line : { ...line, text }}
         tokens={number != null ? tokens?.[number - 1] : undefined}
         intraline={coloring.intraline.get(index)}
         commentRanges={comments.length ? comments : NO_RANGES}
         selected={selected.length ? selected : NO_RANGES}
-        hits={unsearched ? undefined : searchMatches?.get(index)}
-        activeHit={activeSearchHit}
+        hits={hits}
+        activeHit={active}
         glueLead={wraps}
         onCallers={showCallers}
       />
@@ -209,8 +220,8 @@ export function PrDiffFileView({
   }
 
   /** VS Code-style vertical lines at each indent step, under the text. */
-  function guideLines(index: number, limit: string | undefined) {
-    const level = coloring.guides.levels[index] ?? 0;
+  function guideLines(index: number, limit: string | undefined, text: string) {
+    const level = text === lines[index]?.text ? (coloring.guides.levels[index] ?? 0) : Math.floor(leadOf(text).columns / coloring.guides.unit);
     if (level <= 0) return null;
     // Clipped at the wrap indent, so guides never cross a wrapped row's text.
     return (
@@ -227,7 +238,9 @@ export function PrDiffFileView({
   }
 
   function code(line: DiffLine, mirror = false) {
-    const indent = wraps ? hangingIndent(line.text, indentScale(coloring.guides.unit)) : null;
+    // The left half shows the old file, also where only ignored whitespace differs.
+    const text = split && !mirror ? oldText(line) : line.text;
+    const indent = wraps ? hangingIndent(text, indentScale(coloring.guides.unit)) : null;
     return (
       <>
         <span
@@ -241,8 +254,8 @@ export function PrDiffFileView({
           className={`relative ${codeClass}`}
           style={indent ? { paddingLeft: indent.paddingLeft, textIndent: indent.textIndent } : undefined}
         >
-          {guideLines(indexOf.get(line) ?? 0, indent?.guideLimit)}
-          {line.text ? pieces(line, indexOf.get(line) ?? 0, mirror) : " "}
+          {guideLines(indexOf.get(line) ?? 0, indent?.guideLimit, text)}
+          {text ? pieces(line, indexOf.get(line) ?? 0, mirror, text) : " "}
           <LineEndMarks line={line} />
           <ClosedCommentMark closed={closed} index={indexOf.get(line) ?? 0} half={split && line.kind === "context" ? (mirror ? "right" : "left") : null} />
         </span>

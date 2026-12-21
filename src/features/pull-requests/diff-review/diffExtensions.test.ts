@@ -225,29 +225,29 @@ describe("partial gap expansion & re-folding", () => {
   }));
   const segments = [
     { kind: "rows" as const, rows: [SAMPLE_LINES[3]] },
-    { kind: "gap" as const, id: 0, rows: gapRows },
+    { kind: "gap" as const, id: 1, rows: gapRows },
     { kind: "rows" as const, rows: [SAMPLE_LINES[4]] },
   ];
 
   it("reveals 20 lines from head/tail, promotes to full when exhausted, and folds back", () => {
-    let map = stepGapExpansion(new Map(), 0, 50, "head", 20);
-    expect(map.get(0)).toEqual({ head: 20, tail: 0, all: false });
-    const chunks = expandSegmentsWithGaps(segments, map, 20);
+    let open = stepGapExpansion(new Set(), 1, 50, "head", 20);
+    expect(open.size).toBe(20);
+    const chunks = expandSegmentsWithGaps(segments, open, 20);
     const bar = chunks.find((c) => c.kind === "gapBar");
     expect(bar && bar.kind === "gapBar" ? bar.hiddenRows.length : 0).toBe(30);
 
-    map = stepGapExpansion(map, 0, 50, "tail", 20);
-    expect(map.get(0)).toEqual({ head: 20, tail: 20, all: false });
+    open = stepGapExpansion(open, 1, 50, "tail", 20);
+    expect(open.size).toBe(40);
 
-    map = stepGapExpansion(map, 0, 50, "head", 20);
-    expect(map.get(0)).toEqual({ head: 0, tail: 0, all: true });
-    expect(expandSegmentsWithGaps(segments, map, 20).some((c) => c.kind === "foldBar")).toBe(true);
+    open = stepGapExpansion(open, 1, 50, "head", 20);
+    expect(open.size).toBe(50);
+    expect(expandSegmentsWithGaps(segments, open, 20).some((c) => c.kind === "foldBar")).toBe(true);
 
     const allLines = [SAMPLE_LINES[3], ...gapRows, SAMPLE_LINES[4]];
-    expect(nearestExpandedGapToFold(allLines, segments, map, 0)).toBe(0);
-    map = stepGapExpansion(map, 0, 50, "fold", 20);
-    expect(map.size).toBe(0);
-    expect(nearestGapToExpand(allLines, segments, map, 0)).toEqual({ id: 0, totalRows: 50, action: "head" });
+    expect(nearestExpandedGapToFold(allLines, segments, open, 0)?.id).toBe(1);
+    open = stepGapExpansion(open, 1, 50, "fold", 20);
+    expect(open.size).toBe(0);
+    expect(nearestGapToExpand(allLines, segments, open, 0)).toEqual({ id: 1, totalRows: 50, action: "head" });
   });
 });
 

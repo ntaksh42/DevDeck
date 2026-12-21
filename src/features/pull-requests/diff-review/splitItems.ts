@@ -1,5 +1,5 @@
 import { pairSplitRows, type DiffLine, type DiffSegment } from "./diffModel";
-import { expandSegmentsWithGaps, type ExpandedChunk, type GapExpansionMap } from "./PrDiffGapBar";
+import { expandSegmentsWithGaps, type ExpandedChunk, type RevealedLines } from "./PrDiffGapBar";
 
 export type DisplayItem =
   | { kind: "bar"; chunk: Extract<ExpandedChunk, { kind: "gapBar" | "foldBar" }> }
@@ -9,7 +9,7 @@ export type DisplayItem =
 /** The rows on screen: folded gaps, and lines as one column or as left / right pairs. */
 export function buildDisplayItems(
   segments: DiffSegment[],
-  expandedGaps: GapExpansionMap,
+  expandedGaps: RevealedLines,
   split: boolean,
   indexOf: ReadonlyMap<DiffLine, number>,
 ): DisplayItem[] {

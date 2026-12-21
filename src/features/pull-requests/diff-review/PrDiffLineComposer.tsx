@@ -5,7 +5,7 @@ import type { CommentImageTarget } from "@/lib/commands/commentImages";
 import type { MentionSearch } from "../prMentionSearch";
 import { CommentComposer } from "../CommentComposer";
 import type { CommentAnchor } from "./commentVersions";
-import type { DiffLine } from "./diffModel";
+import { oldText, type DiffLine } from "./diffModel";
 
 export type ComposerTarget =
   | { kind: "file" }
@@ -36,18 +36,21 @@ export function buildLineCommentAnchor(
   const hi = reversed ? startIndex : endIndex;
   const offStart = reversed ? endOffset : startOffset;
   const offEnd = reversed ? startOffset : endOffset;
-  const hasColumns = offStart != null && offEnd != null && (lo !== hi || offEnd > offStart);
   const slice = lines.slice(lo, hi + 1);
   const first = slice[0];
+  // If every selected line is a deletion, anchor on the left (base) side.
+  const allDeleted = slice.every((line) => line.kind === "del");
+  const onLeft = allDeleted || (side === "left" && slice.some((line) => line.kind !== "add"));
+  // Columns belong to the line they were picked on: without that line on this side, take whole lines.
+  const endsOnSide = [slice[0], slice[slice.length - 1]].every((line) => line && line.kind !== (onLeft ? "add" : "del"));
+  const hasColumns = offStart != null && offEnd != null && endsOnSide && (lo !== hi || offEnd > offStart);
 
   const colSuffix = (singleLine: boolean) => {
     if (!hasColumns) return "";
     return singleLine ? ` (col ${offStart}–${offEnd})` : ` (col ${offStart} → ${offEnd})`;
   };
 
-  // If every selected line is a deletion, anchor on the left (base) side.
-  const allDeleted = slice.every((line) => line.kind === "del");
-  if (allDeleted || (side === "left" && slice.some((line) => line.kind !== "add"))) {
+  if (onLeft) {
     const baseLines = slice.map((line) => line.baseLine).filter((n): n is number => n != null);
     const start = baseLines[0];
     const end = baseLines[baseLines.length - 1];
@@ -62,7 +65,7 @@ export function buildLineCommentAnchor(
       leftLine: start,
       leftLineEnd: end,
       ...(hasColumns ? { leftOffset: offStart, leftOffsetEnd: offEnd } : {}),
-      suggestionCode: slice.filter((line) => line.baseLine != null).map((line) => line.text).join("\n"),
+      suggestionCode: slice.filter((line) => line.baseLine != null).map(oldText).join("\n"),
     };
   }
 

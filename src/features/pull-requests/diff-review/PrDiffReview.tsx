@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { type PrChangedFile, type PrThread, type ReviewPullRequestSummary } from "@/lib/azdoCommands";
 import { useFocusTrap } from "@/lib/useFocusTrap"; import { openExternalUrl } from "@/lib/openExternal";
+import { NOTICE_TOAST_MS, pushToast } from "@/lib/toast";
 import { usePrReviewActions } from "../usePrReviewActions";
 import { buildSegments, changeStarts } from "./diffModel";
 import { useCrossFile } from "./useCrossFile";
@@ -33,7 +34,7 @@ import { PrDiffFileHeader } from "./PrDiffFileHeader";
 import { clampFileListWidth, maxFileListWidth, useReviewPrefs, useWindowWidth } from "./reviewPrefs";
 import { PrDiffRangeSelect, diffRangeKey, sinceToggle, stepCommit, type DiffRange } from "./PrDiffRangeSelect";
 import { PrDiffSearchBar, usePrDiffSearch } from "./PrDiffSearchBar";
-import { nearestExpandedGapToFold, nearestGapToExpand, stepGapExpansion } from "./PrDiffGapBar";
+import { nearestExpandedGapToFold, nearestGapToExpand, stepGapExpansion, type GapAction } from "./PrDiffGapBar";
 import { PrDiffStickyScope } from "./PrDiffStickyScope";
 import { FileNotices, insteadOfLines, NewPushNotice } from "./FileNotices";
 import { isMarkdown } from "./MarkdownDiffView";
@@ -88,7 +89,7 @@ export function PrDiffReview({ pr, initialPath, onClose }: { pr: ReviewPullReque
   const { renderThread: drawThread, mentionSearch, imageTarget, requestReply, toggleThreadStatus } =
     usePrDiffThreadRenderer(pr, actions, reviewQuery.data?.participants, backToReview, prefs.foldComments);
   const comments = useReviewComments({ pr, range, shown: changes, latest, actions, mentionSearch, drawThread, backToReview, folded: prefs.foldComments });
-  const { placed, highlights, noteById, closed } = useFileThreads({
+  const { placed, highlights, noteById, closed, settled } = useFileThreads({
     pr, file: selectedFile, diff, lines, shown: changes, latest, threads, notes: comments.visible, filter: fileFilter.comments, openedClosed,
   });
   const renderThread = (thread: PrThread) => comments.renderThread(thread, lines, noteById);
@@ -102,10 +103,9 @@ export function PrDiffReview({ pr, initialPath, onClose }: { pr: ReviewPullReque
     return buildSegments(lines, { keep });
   }, [lines, placed, composerLine, fullFile]);
   const starts = useMemo(() => changeStarts(lines), [lines]);
-  const positionKey = diff && !computing
-    ? JSON.stringify([diffRangeKey(range), changes?.baseCommitId, targetCommit, diff.filePath, ignoreWhitespace])
-    : null;
-  const { cursor, jumpSeq, setCursor, expandedGaps, setExpandedGaps, rememberScroll } = useDiffPosition(
+  const keyOf = (path: string) => JSON.stringify([diffRangeKey(range), changes?.baseCommitId, targetCommit, path, ignoreWhitespace]);
+  const positionKey = diff && !computing ? keyOf(diff.filePath) : null;
+  const { cursor, jumpSeq, setCursor, expandedGaps, setExpandedGaps, gapsAt, setGapsAt, rememberScroll } = useDiffPosition(
     positionKey, starts[0] ?? (lines.length ? 0 : null), diffScrollRef, onePage ? (selectedFile?.path ?? "") : null,
   );
   const current = Math.max(1, starts.filter((start) => start <= (cursor ?? -1)).length);
@@ -128,7 +128,7 @@ export function PrDiffReview({ pr, initialPath, onClose }: { pr: ReviewPullReque
     pendingJump,
     setPendingJump,
     selectedPath: selectedFile?.path ?? null,
-    ready: Boolean(diff) && !computing,
+    ready: Boolean(diff) && !computing, threadsReady: settled,
     lines,
     segments,
     starts,
@@ -155,12 +155,16 @@ export function PrDiffReview({ pr, initialPath, onClose }: { pr: ReviewPullReque
   };
   const selectFile = (file: PrChangedFile | undefined) => {
     if (!file) return;
+    setPendingJump(null);
     openPath(file.path);
-    // Once the new file is the open one, show its heading at the top.
+    // Then show the new file's heading at the top.
     if (onePage) window.setTimeout(() => fileSection(diffScrollRef.current, file.path)?.scrollIntoView?.({ block: "start" }), 0);
   };
   const jumpTo = (jump: PendingDiffJump) => {
-    // A file outside the current filters is still in the pull request.
+    // A file outside the current filters is still in the pull request; one outside the range is in all changes.
+    const listed = (list = allFiles) => list.some((file) => file.path === jump.path);
+    if (changes && !listed() && !listed(data.whole?.files)) return void pushToast("This file is not in the changes of the pull request.", undefined, NOTICE_TOAST_MS);
+    if (changes && !listed()) setRange({ kind: "all" });
     setPendingJump(jump);
     openPath(jump.path);
   };
@@ -168,12 +172,15 @@ export function PrDiffReview({ pr, initialPath, onClose }: { pr: ReviewPullReque
     setViewed([file], true);
     selectFile(nextUnviewedFile(files, file, checkViewed));
   };
+  const onGapAction = (id: number, total: number, action: GapAction) => setExpandedGaps((prev) => stepGapExpansion(prev, id, total, action));
+  const stepGap = (at: { id: number; totalRows: number; action: GapAction } | null) => { if (at) onGapAction(at.id, at.totalRows, at.action); };
   function moveCursor(index: number, options?: { keepAnchor?: boolean; align?: DiffScrollAlign }) {
     if (index < 0 || index >= lines.length) return;
     const gap = segments.find((segment) => segment.kind === "gap" && segment.rows.includes(lines[index]));
-    if (gap?.kind === "gap") setExpandedGaps((prev) => stepGapExpansion(prev, gap.id, gap.rows.length, "all"));
+    if (gap?.kind === "gap") onGapAction(gap.id, gap.rows.length, "all");
     if (!options?.keepAnchor) setSelectionAnchor(null);
     setTextSelection(null);
+    if (selectedFile) revealFile.current?.(selectedFile.path);
     setCursor(index, options?.align ?? "nearest");
   }
   function extendSelection(index: number) {
@@ -260,14 +267,8 @@ export function PrDiffReview({ pr, initialPath, onClose }: { pr: ReviewPullReque
     openFileComposer: () => { if (selectedFile) setComposerTarget({ kind: "file" }); },
     replyToThread: () => { if (cursorThread) requestReply(cursorThread); },
     toggleResolveThread: () => { if (cursorThread) toggleThreadStatus(cursorThread); },
-    expandGapNearCursor: () => {
-      const target = nearestGapToExpand(lines, segments, expandedGaps, cursor);
-      if (target) setExpandedGaps((prev) => stepGapExpansion(prev, target.id, target.totalRows, target.action));
-    },
-    collapseGaps: () => {
-      const id = nearestExpandedGapToFold(lines, segments, expandedGaps, cursor);
-      if (id != null) setExpandedGaps((prev) => stepGapExpansion(prev, id, 0, "fold"));
-    },
+    expandGapNearCursor: () => stepGap(nearestGapToExpand(lines, segments, expandedGaps, cursor)),
+    collapseGaps: () => stepGap(nearestExpandedGapToFold(lines, segments, expandedGaps, cursor)),
     openSearch: () => {
       const text = window.getSelection()?.toString().trim();
       if (text) search.setQueryAndJump(text);
@@ -333,8 +334,7 @@ export function PrDiffReview({ pr, initialPath, onClose }: { pr: ReviewPullReque
   const notices = instead ?? <FileNotices file={selectedFile} diff={diff} stats={stats} unplaced={placed.unplaced} renderThread={renderThread} composer={fileComposer} />;
   const view: Parameters<typeof PrDiffFileView>[0] = {
     lines, segments, expandedGaps, cursor, jumpSeq, selectionRange, side, split, language, onPickLine, renderThread,
-    composerLine, coloring, dimmed,
-    onGapAction: (id, totalRows, action) => setExpandedGaps((prev) => stepGapExpansion(prev, id, totalRows, action)),
+    composerLine, coloring, dimmed, onGapAction,
     searchMatches: search.byLine,
     activeSearchHit: search.activeHit,
     searchScope: search.scope,
@@ -451,7 +451,8 @@ export function PrDiffReview({ pr, initialPath, onClose }: { pr: ReviewPullReque
                     ignoreWhitespace={ignoreWhitespace} split={prefs.split} wrap={prefs.wrapLines} splitRatio={prefs.splitRatio} scrollRef={diffScrollRef}
                     renderThread={comments.renderThread} extras={lineMarks}
                     files={files} stats={corpus.stats} isViewed={checkViewed} onToggleViewed={toggleViewed} onSelect={selectFile}
-                    onVisibleFile={setSelectedPath}
+                    onVisibleFile={(path) => { if (!composerTarget) setSelectedPath(path); }}
+                    gapsOf={(path) => gapsAt(keyOf(path))} onGaps={(path, change) => setGapsAt(keyOf(path), change)}
                     live={selectedFile ? { path: selectedFile.path, notices, view: instead ? null : view } : null}
                     onActivate={(path, line, at, comment) => jumpTo({ kind: "line", path, line, align: "nearest", side: at, comment })}
                     onCallers={(path, name) => { setSelectedPath(path); window.setTimeout(() => setPanel({ kind: "callers", name, names: [name] }), 0); }}
