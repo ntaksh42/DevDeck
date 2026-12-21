@@ -164,7 +164,7 @@ export function LaterPanel({
       renderRow={(mark) => (
         <>
           <PlaceLabel path={mark.filePath} line={mark.anchor.line} />
-          <span className="block truncate">{mark.note || <span className="font-mono text-muted-foreground">{mark.anchor.text.trim()}</span>}</span>
+          <span className="block truncate">{mark.note || <span className="font-code text-muted-foreground">{mark.anchor.text.trim()}</span>}</span>
         </>
       )}
     />

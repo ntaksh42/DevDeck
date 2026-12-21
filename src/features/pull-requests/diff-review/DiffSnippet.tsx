@@ -9,7 +9,7 @@ const SIGN: Record<DiffLine["kind"], string> = { context: "", add: "+", del: "âˆ
 export function DiffSnippet({ lines, highlight, label }: { lines: DiffLine[]; highlight?: DiffLine | null; label?: string }) {
   const marks = useMemo(() => intralineChanges(lines), [lines]);
   return (
-    <pre aria-label={label} className="overflow-x-auto py-1 font-mono text-xs leading-[1.5]">
+    <pre aria-label={label} className="overflow-x-auto py-1 font-code text-xs leading-[1.5]">
       {lines.map((line, index) => (
         <div key={index} className={`flex ${ROW[line.kind]} ${line === highlight ? "shadow-[inset_3px_0_0_hsl(var(--primary))]" : ""}`}>
           <span className="w-10 shrink-0 select-none pr-1.5 text-right tabular-nums text-muted-foreground">

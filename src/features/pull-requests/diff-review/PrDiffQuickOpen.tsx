@@ -84,7 +84,7 @@ export function PrDiffQuickOpen({
                 className={`flex cursor-pointer items-baseline gap-2 px-3 py-1 ${index === active ? "bg-primary/15" : ""}`}
               >
                 <span className="w-3 shrink-0 text-xs font-semibold text-muted-foreground">{changeLetter(file.changeType).letter}</span>
-                <span className="shrink-0 font-mono">{name}</span>
+                <span className="shrink-0 font-code">{name}</span>
                 <span className="min-w-0 truncate text-xs text-muted-foreground">{file.path}</span>
               </li>
             );

@@ -105,7 +105,7 @@ export function RepeatedChangesPanel({
           className="flex w-full items-baseline gap-2 px-2.5 py-0.5 text-left hover:bg-accent focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring"
         >
           <span className="max-w-[40%] shrink-0 truncate text-muted-foreground"><PlaceLabel path={line.path} line={line.line} /></span>
-          <span className="min-w-0 truncate font-mono">{line.text.trim()}</span>
+          <span className="min-w-0 truncate font-code">{line.text.trim()}</span>
         </button>
       ))}
     </section>
@@ -131,7 +131,7 @@ export function RepeatedChangesPanel({
       onClose={onClose}
       renderRow={(group) => (
         <>
-          <span className="flex min-w-0 items-center gap-1.5 font-mono">
+          <span className="flex min-w-0 items-center gap-1.5 font-code">
             <span className="truncate text-destructive">{group.before}</span>→<span className="truncate text-success">{group.after}</span>
           </span>
           <span className="text-muted-foreground">

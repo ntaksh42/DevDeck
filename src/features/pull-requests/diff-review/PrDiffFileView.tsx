@@ -426,7 +426,7 @@ export function PrDiffFileView({
   const visibleItems = displayItems.slice(windowSlice.start, windowSlice.end);
 
   return (
-    <div ref={rootRef} className={`relative py-0.5 font-mono text-xs leading-[1.3] ${wraps ? "" : "w-max min-w-full"}`}>
+    <div ref={rootRef} className={`relative py-0.5 font-code text-xs leading-[1.5] ${wraps ? "" : "w-max min-w-full"}`}>
       {split && onSplitRatio ? <SplitDivider ratio={splitRatio} onChange={onSplitRatio} /> : null}
       {windowSlice.topPadding > 0 ? <div style={{ height: windowSlice.topPadding }} aria-hidden="true" /> : null}
       {visibleItems.map((item, position) => {

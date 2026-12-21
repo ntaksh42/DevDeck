@@ -194,7 +194,7 @@ function PrDiffFileListBody({
                 {change.letter}
               </span>
               <span
-                className={`min-w-0 flex-1 truncate font-mono text-[0.85rem] ${viewed ? "text-muted-foreground" : "text-foreground"}`}
+                className={`min-w-0 flex-1 truncate text-[0.85rem] ${viewed ? "text-muted-foreground" : "text-foreground"}`}
               >
                 {row.name}
               </span>

@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { computeRowWindow, RowHeights } from "./diffWindow";
+import { computeRowWindow, ESTIMATED_ROW_HEIGHT, RowHeights } from "./diffWindow";
 
 it("keeps fractional wrapped heights and replaces the height when a thread closes", () => {
   const rows = new RowHeights(1000);
@@ -22,11 +22,11 @@ it("uses measured offsets for both spacers and the first visible row", () => {
   expect(win.start).toBeLessThan(250);
   expect(win.end).toBeGreaterThan(250);
   expect(win.topPadding).toBe(win.start * 64);
-  expect(win.bottomPadding).toBe((1000 - win.end) * 16 + 104);
+  expect(win.bottomPadding).toBe((1000 - win.end) * ESTIMATED_ROW_HEIGHT + 120 - ESTIMATED_ROW_HEIGHT);
 });
 
 it("maps every boundary after overlapping measurements in an uneven file", () => {
-  const heights = Array<number>(1031).fill(16);
+  const heights = Array<number>(1031).fill(ESTIMATED_ROW_HEIGHT);
   const rows = new RowHeights(heights.length);
   for (let i = 0; i < 50; i++) {
     const start = (i * 137) % 980;
