@@ -8,7 +8,7 @@ import { changeLetter, isGenerated } from "./fileTree";
 import type { CommentFilter } from "./fileFilter";
 import { UnavailableNotice } from "./PrDiffChrome";
 import { PrDiffFileView } from "./PrDiffFileView";
-import { stepGapExpansion, type GapExpansionMap } from "./PrDiffGapBar";
+import { stepGapExpansion, type RevealedLines } from "./PrDiffGapBar";
 import { TailTruncate } from "./PrDiffToolbar";
 import type { ReviewNote } from "./reviewNotes";
 import type { DiffSide } from "./threadPlacement";
@@ -37,6 +37,9 @@ type Shared = {
   /** Moves the cursor to a line of another file; `comment` opens the comment box on it. */
   onActivate: (path: string, line: number, side: DiffSide, comment: boolean) => void;
   onCallers: (path: string, name: string) => void;
+  /** The unchanged lines opened in a file; the review keeps them, so they stay open when the cursor moves in or out. */
+  gapsOf: (path: string) => RevealedLines;
+  onGaps: (path: string, change: (gaps: RevealedLines) => RevealedLines) => void;
   extras: (path: string, lines: DiffLine[]) => Pick<FileViewProps, "dimmed">;
 };
 
@@ -58,8 +61,6 @@ function useNear(ref: RefObject<HTMLElement | null>, scrollRef: RefObject<HTMLEl
 /** How long after a wheel turn or Page Down the view still glides. */
 const HAND_SCROLL_MS = 400;
 
-const NO_GAPS: GapExpansionMap = new Map();
-
 function FileBody({ file, live, height, ...shared }: Shared & { file: PrChangedFile; live: LiveFile | null; height: number }) {
   const { pr, changes, latest, ignoreWhitespace, scrollRef, renderThread, onActivate, onCallers } = shared;
   const ref = useRef<HTMLDivElement>(null);
@@ -71,7 +72,6 @@ function FileBody({ file, live, height, ...shared }: Shared & { file: PrChangedF
     pr, file, diff: query.data, lines, shown: changes, latest, threads: shared.threads, notes: shared.notes, filter: shared.commentFilter, openedClosed: shared.openedClosed,
   });
   const segments = useMemo(() => buildSegments(lines, { keep: new Set(placed.byLine.keys()) }), [lines, placed]);
-  const [gaps, setGaps] = useState(NO_GAPS);
   const unavailable = query.data?.targetUnavailableReason ?? query.data?.baseUnavailableReason;
   const draw = (thread: PrThread) => renderThread(thread, lines, noteById);
 
@@ -89,8 +89,8 @@ function FileBody({ file, live, height, ...shared }: Shared & { file: PrChangedF
       : {
           lines,
           segments,
-          expandedGaps: gaps,
-          onGapAction: (id, total, action) => setGaps((current) => stepGapExpansion(current, id, total, action)),
+          expandedGaps: shared.gapsOf(file.path),
+          onGapAction: (id, total, action) => shared.onGaps(file.path, (current) => stepGapExpansion(current, id, total, action)),
           cursor: null,
           threadHighlights: highlights,
           onCallers: (name) => onCallers(file.path, name),

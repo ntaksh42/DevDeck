@@ -53,7 +53,7 @@ export function threadsOnVersion(threads: PrThread[], latest: Side, shown: Side)
 export const sameVersion = (a: PullRequestChanges, b: PullRequestChanges) =>
   a.baseCommitId === b.baseCommitId && a.targetCommitId === b.targetCommitId;
 
-/** A file's threads at their lines in the version on screen. */
+/** A file's threads at their lines in the version on screen; `settled` once those lines are known. */
 export function useThreadsOnScreen(
   pr: ReviewPullRequestSummary,
   threads: PrThread[],
@@ -61,18 +61,19 @@ export function useThreadsOnScreen(
   shown: PullRequestChanges | undefined,
   latest: PullRequestChanges | undefined,
   diff: PrFileDiff | undefined,
-): PrThread[] {
+): { threads: PrThread[]; settled: boolean } {
   const same = !shown || !latest || sameVersion(shown, latest);
   const latestFile = latest?.files.find((candidate) => candidate.path === file?.path) ?? null;
   const anchored = threads.some((thread) => thread.rightLine != null || thread.leftLine != null);
   const needed = !same && anchored && !!latestFile;
-  const { data } = useQuery({ ...fileDiffQuery(pr, latest, latestFile), enabled: needed });
-  return useMemo(() => {
+  const { data, isError } = useQuery({ ...fileDiffQuery(pr, latest, latestFile), enabled: needed });
+  const placed = useMemo(() => {
     if (!needed) return threads;
     // Until the other version is known, no line is better than a wrong one.
     if (!data || !diff) return threads.map((thread) => ({ ...thread, rightLine: null, leftLine: null }));
     return threadsOnVersion(threads, data, diff);
   }, [needed, threads, data, diff]);
+  return { threads: placed, settled: !needed || !!data || isError };
 }
 
 export type CommentAnchor = Pick<

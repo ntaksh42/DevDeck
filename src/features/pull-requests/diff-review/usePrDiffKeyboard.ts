@@ -1,5 +1,6 @@
 import type { KeyboardEvent } from "react";
 import type { PrChangedFile } from "@/lib/azdoCommands";
+import { fileIndex, stepIndex } from "./fileTree";
 import { requestHelp } from "@/lib/helpEvents";
 import { isEditableTarget, isImeComposing } from "@/lib/utils";
 
@@ -109,16 +110,16 @@ export function usePrDiffKeyboard(options: PrDiffKeyboardOptions) {
     if (isEditableTarget(event.target) || event.ctrlKey || event.metaKey || event.altKey) return;
 
     const { files, selectedFile, cursor } = options;
-    const index = selectedFile ? files.findIndex((file) => file.path === selectedFile.path) : -1;
+    const index = fileIndex(files, selectedFile);
     let handled = true;
     switch (event.key) {
       case "j":
       case "J":
-        options.selectFile(files[Math.min(files.length - 1, index + 1)]);
+        options.selectFile(files[Math.min(files.length - 1, stepIndex(index, 1))]);
         break;
       case "k":
       case "K":
-        options.selectFile(files[Math.max(0, index - 1)]);
+        options.selectFile(files[Math.max(0, stepIndex(index, -1))]);
         break;
       case "]": {
         options.selectFile(nextUnviewedFile(files, selectedFile, options.isViewed));
@@ -242,8 +243,8 @@ export function nextUnviewedFile(
   current: PrChangedFile | null,
   isViewed: (file: PrChangedFile) => boolean,
 ): PrChangedFile | undefined {
-  const index = current ? files.findIndex((file) => file.path === current.path) : -1;
-  const rotated = [...files.slice(index + 1), ...files.slice(0, Math.max(0, index))];
+  const index = fileIndex(files, current);
+  const rotated = [...files.slice(stepIndex(index, 1)), ...files.slice(0, Math.max(0, Math.ceil(index)))];
   return rotated.find((file) => !isViewed(file));
 }
 
@@ -268,7 +269,7 @@ export function nextThreadTarget(
   if (here != null) return { line: here };
   const count = files.length;
   for (let step = 1; step <= count; step += 1) {
-    const index = (((selectedIndex + direction * step) % count) + count) % count;
+    const index = ((stepIndex(selectedIndex, direction * step) % count) + count) % count;
     const file = files[index];
     if (index === selectedIndex) break;
     if (fileHasThreads(file)) return { file, edge: direction === 1 ? "first" : "last" };
@@ -289,7 +290,7 @@ export function nextChangeTarget(
 ): { line: number } | { file: PrChangedFile; edge: "first" | "last" } | null {
   const here = nextChange(starts, cursor, direction);
   if (here != null) return { line: here };
-  const nextIndex = selectedIndex + direction;
+  const nextIndex = stepIndex(selectedIndex, direction);
   if (nextIndex >= 0 && nextIndex < files.length) {
     return { file: files[nextIndex], edge: direction === 1 ? "first" : "last" };
   }

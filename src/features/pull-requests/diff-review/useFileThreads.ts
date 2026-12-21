@@ -34,7 +34,7 @@ export function useFileThreads(input: {
     () => input.threads.filter((thread) => thread.filePath === path && isThreadShown(thread, filter === "active" ? "all" : filter)),
     [input.threads, path, filter],
   );
-  const onScreen = useThreadsOnScreen(pr, own, file, shown, latest, diff);
+  const { threads: onScreen, settled } = useThreadsOnScreen(pr, own, file, shown, latest, diff);
   const [opened, setOpened] = input.openedClosed;
   const threads = useMemo(
     () => (filter === "active" ? onScreen.filter((thread) => !thread.isResolved || opened.has(thread.id)) : onScreen),
@@ -69,5 +69,5 @@ export function useFileThreads(input: {
   const notes = useNoteThreads(ownNotes, lines);
   const placed = useMemo(() => placeThreads(lines, [...threads, ...notes.threads]), [lines, threads, notes]);
   const highlights = useMemo(() => sideHighlightRanges(lines, threads), [lines, threads]);
-  return { placed, highlights, noteById: notes.byId, closed };
+  return { placed, highlights, noteById: notes.byId, closed, settled };
 }

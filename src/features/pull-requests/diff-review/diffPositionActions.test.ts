@@ -61,9 +61,9 @@ it("moves only on explicit jumps inside the live section", () => {
 it("retains gap expansion independently of the cursor", () => {
   const { ref, el } = pane();
   const { result } = renderHook(() => useDiffPosition("a", null, ref));
-  const gaps = new Map([[1, { head: 1, tail: 0, all: false }]]);
+  const gaps = new Set([1]);
   act(() => result.current.setExpandedGaps(gaps));
-  act(() => result.current.setExpandedGaps(previous => new Map(previous)));
+  act(() => result.current.setExpandedGaps(previous => new Set(previous)));
   expect(result.current.expandedGaps).toEqual(gaps);
   el.scrollTop = 55;
   el.dispatchEvent(new Event("scroll"));
@@ -93,7 +93,7 @@ it("waits for the requested path before unfolding a destination", () => {
   expect(input.setCursor).not.toHaveBeenCalled();
   run({ kind: "line", path: "a", line: 1 });
   expect(input.setCursor).toHaveBeenLastCalledWith(1, "center");
-  expect(input.setExpandedGaps.mock.calls[0][0](new Map()).get(1).all).toBe(true);
+  expect(input.setExpandedGaps.mock.calls[0][0](new Set())).toEqual(new Set([1, 2]));
   run({ kind: "line", path: "a", line: 0, align: "nearest" });
   expect(input.setCursor).toHaveBeenLastCalledWith(0, "nearest");
   run({ kind: "thread", path: "a", edge: "first" });

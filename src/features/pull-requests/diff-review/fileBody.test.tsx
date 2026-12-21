@@ -8,7 +8,7 @@ import { PrDiffFileView } from "./PrDiffFileView";
 type Props = ComponentProps<typeof PrDiffFileView>;
 function body(lines = buildDiffLines("same()\n    old\nend", "same()\n    new\nend")): Props {
   return {
-    lines, segments: [{ kind: "rows", rows: lines }], expandedGaps: new Map(), onGapAction: vi.fn(),
+    lines, segments: [{ kind: "rows", rows: lines }], expandedGaps: new Set(), onGapAction: vi.fn(),
     cursor: 0, onCallers: vi.fn(), onPickLine: vi.fn(), threadsByLine: new Map(),
     renderThread: thread => "Thread " + thread.id, composerLine: null, composer: "Draft",
     split: true, wrap: false, language: "ts",

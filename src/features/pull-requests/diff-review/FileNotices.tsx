@@ -91,13 +91,16 @@ export function FileNotices({
   unplaced: PrThread[];
   renderThread: (thread: PrThread) => ReactNode;
 }) {
+  const unchanged = stats.added === 0 && stats.removed === 0;
   return (
     <>
-      {file?.originalPath && stats.added === 0 && stats.removed === 0 ? (
+      {file?.originalPath && diff && diff.baseContent === diff.targetContent ? (
         <p className="border-b border-border bg-info/10 px-3 py-1 text-xs text-info">Renamed without content changes.</p>
       ) : null}
       {diff && isLineEndingOnlyChange(diff.baseContent, diff.targetContent) ? (
         <p className="border-b border-border bg-warning/10 px-3 py-1 text-xs text-warning">Only line endings changed in this file.</p>
+      ) : diff && unchanged && diff.baseContent !== diff.targetContent ? (
+        <p className="border-b border-border bg-warning/10 px-3 py-1 text-xs text-warning">Only whitespace changed in this file. The Whitespace setting (W) hides it.</p>
       ) : null}
       {composer ? <div className="border-b border-border p-3"><div className="max-w-3xl">{composer}</div></div> : null}
       {unplaced.length > 0 ? (
