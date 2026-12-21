@@ -12,7 +12,7 @@ for (const split of [true, false]) {
         `$&
         if (input?.filePath.endsWith("config.ts")) {
           const text = Array.from({length: 4200}, (_, i) => i + " " + "word ".repeat(i % 3 ? 5 : 60)).join("\\n");
-          return {filePath: input.filePath, baseContent: "", targetContent: text, baseUnavailableReason: null, targetUnavailableReason: null};
+          return {filePath: input.filePath, baseContent: "original", targetContent: text, baseUnavailableReason: null, targetUnavailableReason: null};
         }`,
       );
       await route.fulfill({ response, body });
@@ -22,6 +22,8 @@ for (const split of [true, false]) {
     await page.keyboard.press("v");
     const pane = page.locator("[data-diff-scroll]");
     await expect(pane.locator('[data-diff-line="60"]')).toBeAttached();
+    // Added files always use one column, even with Split selected.
+    await expect(pane.getByLabel("Resize old and new sides")).toHaveCount(split ? 1 : 0);
     const drift = await pane.evaluate(async (el) => {
       const paint = () => new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
       const top = el.getBoundingClientRect().top;
@@ -41,7 +43,7 @@ for (const split of [true, false]) {
     });
     expect(drift).toBeLessThanOrEqual(1);
     await pane.evaluate(el => el.scrollTop = el.scrollHeight);
-    await expect(pane.locator('[data-diff-line="4199"]')).toBeInViewport();
+    await expect(pane.locator('[data-diff-line="4200"]')).toBeInViewport();
     expect(await pane.locator("[data-diff-line]").count()).toBeLessThan(250);
     await page.keyboard.press("ArrowDown");
     await expect(pane.locator('[data-diff-line="1"]')).toBeInViewport();

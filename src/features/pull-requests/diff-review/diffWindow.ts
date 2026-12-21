@@ -47,36 +47,43 @@ export function computeRowWindow(
 /** Offsets include the complete row (both halves, threads and gap controls).
  * Only unseen rows still use the initial estimate. */
 export class RowHeights {
-  private readonly offsets: Float64Array;
+  // Fenwick tree of deviations from the initial estimate. Resizing one row
+  // updates only its ancestors, even near the top of a very large file.
+  private readonly deltas: Float64Array;
 
   constructor(readonly count: number) {
-    this.offsets = Float64Array.from({ length: count + 1 }, (_, i) => i * ESTIMATED_ROW_HEIGHT);
+    this.deltas = new Float64Array(count + 1);
   }
 
   top(index: number) {
-    return this.offsets[index];
+    let height = index * ESTIMATED_ROW_HEIGHT;
+    for (let i = index; i > 0; i -= i & -i) height += this.deltas[i];
+    return height;
   }
 
   rowAt(y: number) {
-    let lo = 0;
-    let hi = this.count;
-    while (lo + 1 < hi) {
-      const mid = Math.floor((lo + hi) / 2);
-      if (this.top(mid) <= y) lo = mid;
-      else hi = mid;
+    let row = 0;
+    let top = 0;
+    for (let step = 2 ** Math.floor(Math.log2(this.count)); step > 0; step >>= 1) {
+      const next = row + step;
+      if (next >= this.count) continue;
+      const bottom = top + step * ESTIMATED_ROW_HEIGHT + this.deltas[next];
+      if (bottom <= y) {
+        row = next;
+        top = bottom;
+      }
     }
-    return lo;
+    return row;
   }
 
   measure(start: number, heights: number[]) {
-    const end = start + heights.length;
-    const previous = this.top(end);
-    for (const [i, height] of heights.entries()) {
-      this.offsets[start + i + 1] = this.top(start + i) + height;
-    }
-    const delta = this.top(end) - previous;
-    if (delta) {
-      for (let i = end + 1; i <= this.count; i++) this.offsets[i] += delta;
+    let top = this.top(start);
+    for (let i = 0; i < heights.length; i++) {
+      const end = start + i + 1;
+      top += heights[i];
+      const delta = top - this.top(end);
+      if (!delta) continue;
+      for (let j = end; j <= this.count; j += j & -j) this.deltas[j] += delta;
     }
   }
 }

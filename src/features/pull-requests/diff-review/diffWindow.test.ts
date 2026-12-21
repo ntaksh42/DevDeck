@@ -24,3 +24,22 @@ it("uses measured offsets for both spacers and the first visible row", () => {
   expect(win.topPadding).toBe(win.start * 64);
   expect(win.bottomPadding).toBe((1000 - win.end) * 16 + 104);
 });
+
+it("maps every boundary after overlapping measurements in an uneven file", () => {
+  const heights = Array<number>(1031).fill(16);
+  const rows = new RowHeights(heights.length);
+  for (let i = 0; i < 50; i++) {
+    const start = (i * 137) % 980;
+    const sizes = Array.from({ length: 51 }, (_, j) => 11 + ((i + j) % 30) * 1.25);
+    heights.splice(start, sizes.length, ...sizes);
+    rows.measure(start, sizes);
+  }
+  let top = 0;
+  heights.forEach((height, index) => {
+    expect(rows.top(index)).toBe(top);
+    expect(rows.rowAt(top)).toBe(index);
+    top += height;
+    expect(rows.rowAt(top - 0.25)).toBe(index);
+  });
+  expect(rows.top(heights.length)).toBe(top);
+});

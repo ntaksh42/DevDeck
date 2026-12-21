@@ -14,38 +14,55 @@ export type GlobalDiffMatch = {
   matchLength: number;
 };
 
-const MAX_MATCHES = 200;
+const PAGE_SIZE = 40;
 
 /** Pure search across pre-built diff lines of multiple PR files. */
 export function findGlobalDiffMatches(
   corpus: { path: string; lines: DiffLine[] }[],
   query: string,
-  options: { caseSensitive: boolean; changedOnly: boolean; limit?: number },
-): { matches: GlobalDiffMatch[]; truncated: boolean } {
+  options: { caseSensitive: boolean; changedOnly: boolean },
+) {
   const needle = options.caseSensitive ? query : query.toLowerCase();
-  if (!needle) return { matches: [], truncated: false };
-  const limit = options.limit ?? MAX_MATCHES;
-  const matches: GlobalDiffMatch[] = [];
-  for (const entry of corpus) {
-    for (let i = 0; i < entry.lines.length; i += 1) {
-      const line = entry.lines[i];
-      if (options.changedOnly && line.kind === "context") continue;
-      const haystack = options.caseSensitive ? line.text : line.text.toLowerCase();
-      const at = haystack.indexOf(needle);
-      if (at < 0) continue;
-      if (matches.length >= limit) return { matches, truncated: true };
-      matches.push({
-        path: entry.path,
-        lineIndex: i,
-        lineNumber: line.targetLine ?? line.baseLine,
-        kind: line.kind,
-        text: line.text,
-        matchStart: at,
-        matchLength: query.length,
-      });
+  // Store just line indices per matching file. Materialize text and offsets
+  // only for the visible page, even when every line in the PR matches.
+  const groups: { file: (typeof corpus)[number]; start: number; indices: number[] }[] = [];
+  const normalize = (text: string) => options.caseSensitive ? text : text.toLowerCase();
+  let count = 0;
+  if (needle) {
+    for (const file of corpus) {
+      const indices: number[] = [];
+      for (let i = 0; i < file.lines.length; i++) {
+        const line = file.lines[i];
+        if (options.changedOnly && line.kind === "context") continue;
+        if (normalize(line.text).includes(needle)) indices.push(i);
+      }
+      if (indices.length) groups.push({ file, start: count, indices });
+      count += indices.length;
     }
   }
-  return { matches, truncated: false };
+
+  function slice(from: number, to: number): GlobalDiffMatch[] {
+    const hits: GlobalDiffMatch[] = [];
+    for (const { file, start, indices } of groups) {
+      if (start >= to) break;
+      const end = Math.min(to - start, indices.length);
+      for (let i = Math.max(0, from - start); i < end; i++) {
+        const lineIndex = indices[i];
+        const line = file.lines[lineIndex];
+        hits.push({
+          path: file.path,
+          lineIndex,
+          lineNumber: line.targetLine ?? line.baseLine,
+          kind: line.kind,
+          text: line.text,
+          matchStart: normalize(line.text).indexOf(needle),
+          matchLength: query.length,
+        });
+      }
+    }
+    return hits;
+  }
+  return { length: count, fileCount: groups.length, slice };
 }
 
 const KIND_SIGN: Record<DiffLine["kind"], { sign: string; cls: string }> = {
@@ -91,7 +108,7 @@ export function PrDiffGlobalSearch({
     [files, corpus.lines],
   );
 
-  const { matches, truncated } = useMemo(
+  const matches = useMemo(
     () =>
       findGlobalDiffMatches(entries, query, {
         caseSensitive,
@@ -107,14 +124,24 @@ export function PrDiffGlobalSearch({
 
   const safeActive = matches.length > 0 ? Math.min(active, matches.length - 1) : 0;
 
+  const start = Math.floor(safeActive / PAGE_SIZE) * PAGE_SIZE;
+
+  const page = useMemo(() => matches.slice(start, start + PAGE_SIZE), [matches, start]);
+
+  function select(index: number) {
+    inputRef.current?.focus();
+    setLastJumped(null);
+    setActive(index);
+  }
+
   useEffect(() => {
     listRef.current
       ?.querySelector<HTMLElement>(`[data-global-hit="${safeActive}"]`)
       ?.scrollIntoView?.({ block: "nearest" });
-  }, [safeActive]);
+  }, [safeActive, query, caseSensitive, changedOnly]);
 
   function activateHit(index: number) {
-    const hit = matches[index];
+    const hit = page[index - start] ?? matches.slice(index, index + 1)[0];
     if (!hit) return;
     setActive(index);
     setLastJumped(index);
@@ -132,7 +159,7 @@ export function PrDiffGlobalSearch({
     activateHit(next);
   }
 
-  const fileCount = useMemo(() => new Set(matches.map((m) => m.path)).size, [matches]);
+  const fileCount = matches.fileCount;
 
   return (
     <aside
@@ -151,12 +178,14 @@ export function PrDiffGlobalSearch({
           event.preventDefault();
           inputRef.current?.focus();
           inputRef.current?.select();
+        } else if (event.key === "Enter" && event.target !== inputRef.current) {
+          return; // Let the focused button activate normally.
         } else if (event.key === "ArrowDown" && matches.length > 0) {
           event.preventDefault();
-          setActive((i) => (i + 1) % matches.length);
+          select((safeActive + 1) % matches.length);
         } else if (event.key === "ArrowUp" && matches.length > 0) {
           event.preventDefault();
-          setActive((i) => (i - 1 + matches.length) % matches.length);
+          select((safeActive - 1 + matches.length) % matches.length);
         } else if (event.key === "Enter" && matches.length > 0) {
           event.preventDefault();
           stepAndJump(event.shiftKey ? -1 : 1);
@@ -220,7 +249,7 @@ export function PrDiffGlobalSearch({
             {!corpus.done
               ? "Loading…"
               : query
-                ? `${matches.length}${truncated ? "+" : ""} in ${fileCount} ${fileCount === 1 ? "file" : "files"}`
+                ? `${matches.length} in ${fileCount} ${fileCount === 1 ? "file" : "files"}`
                 : ""}
           </span>
         </div>
@@ -233,8 +262,9 @@ export function PrDiffGlobalSearch({
         ) : matches.length === 0 ? (
           <p className="p-3 text-muted-foreground">No matches found.</p>
         ) : (
-          matches.map((hit, index) => {
-            const prevPath = index > 0 ? matches[index - 1].path : null;
+          page.map((hit, offset) => {
+            const index = start + offset;
+            const prevPath = offset > 0 ? page[offset - 1].path : null;
             const showHeader = hit.path !== prevPath;
             const sign = KIND_SIGN[hit.kind];
             const before = hit.text.slice(0, hit.matchStart);
@@ -254,8 +284,9 @@ export function PrDiffGlobalSearch({
                   type="button"
                   role="option"
                   aria-selected={index === safeActive}
+                  tabIndex={-1}
                   data-global-hit={index}
-                  onClick={() => activateHit(index)}
+                  onClick={() => { inputRef.current?.focus(); activateHit(index); }}
                   className={`flex w-full items-baseline gap-1.5 px-2.5 py-1 text-left font-mono text-xs ${
                     index === safeActive
                       ? "bg-primary/15 shadow-[inset_3px_0_0_hsl(var(--primary))]"
@@ -277,11 +308,26 @@ export function PrDiffGlobalSearch({
           })
         )}
       </div>
-      {corpus.partial || truncated ? (
+      {matches.length > PAGE_SIZE && (
+        <div className="flex items-center justify-between border-t border-border px-2 py-1 tabular-nums">
+          <button type="button" className="text-link disabled:text-muted-foreground" disabled={!start}
+            onClick={() => select(start - PAGE_SIZE)}>Previous</button>
+          {start + 1}–{Math.min(matches.length, start + PAGE_SIZE)} / {matches.length}
+          <button type="button" className="text-link disabled:text-muted-foreground" disabled={start + PAGE_SIZE >= matches.length}
+            onClick={() => select(start + PAGE_SIZE)}>Next</button>
+        </div>
+      )}
+      {corpus.done && corpus.remaining > 0 && (
+        <button type="button" className="border-t border-border px-2 py-1 text-link"
+          onClick={() => { inputRef.current?.focus(); corpus.loadMore?.(); }}>
+          Load more files ({corpus.remaining} remaining)
+        </button>
+      )}
+      {corpus.failed && (
         <p className="border-t border-border px-2.5 py-1 text-2xs text-muted-foreground">
-          {truncated ? `Showing first ${MAX_MATCHES} matches.` : "Some files could not be read and are left out."}
+          Some files could not be read and are left out.
         </p>
-      ) : null}
+      )}
       <div className="border-t border-border bg-muted/40 px-2.5 py-1.5 text-2xs text-muted-foreground">
         ↑↓ select · Enter jump · Esc close
       </div>
