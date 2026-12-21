@@ -270,12 +270,13 @@ describe("enclosingDeclarationEntry & findGlobalDiffMatches", () => {
       { path: "/b.ts", lines: SAMPLE_LINES },
     ];
     const all = findGlobalDiffMatches(corpus, "newval", { caseSensitive: false, changedOnly: false });
-    expect(all).toHaveLength(6);
+    // Two of the lines hold the word twice; every occurrence is a hit.
+    expect(all).toHaveLength(8);
     const changed = findGlobalDiffMatches(corpus, "newVal", { caseSensitive: true, changedOnly: true });
     expect(changed).toHaveLength(4);
     expect(changed.slice(0, changed.length).every((m) => m.kind !== "context")).toBe(true);
     expect(all.fileCount).toBe(2);
     expect(all.slice(2, 4)).toEqual(all.slice(0, 6).slice(2, 4));
-    expect(all.slice(5, 45)).toHaveLength(1);
+    expect(all.slice(7, 45)).toHaveLength(1);
   });
 });

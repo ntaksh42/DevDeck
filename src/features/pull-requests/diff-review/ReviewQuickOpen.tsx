@@ -1,0 +1,50 @@
+import { useMemo } from "react";
+import type { PrChangedFile, PrThread } from "@/lib/azdoCommands";
+import type { DiffLine } from "./diffModel";
+import { buildFileTree, orderedFiles } from "./fileTree";
+import { PrDiffQuickOpen } from "./PrDiffQuickOpen";
+import type { QuickOpenFacts } from "./quickOpenItems";
+import type { PendingDiffJump } from "./useDiffPosition";
+
+/** Go to file, wired to the review: where each kind of result leads. */
+export function ReviewQuickOpen({ files, threads, lines, recent, facts, selectFile, jumpTo, showThread, showLine, searchCode, onClose, onDismiss }: {
+  files: PrChangedFile[];
+  threads: PrThread[];
+  lines: DiffLine[];
+  recent: string[];
+  facts: (file: PrChangedFile) => QuickOpenFacts;
+  selectFile: (file: PrChangedFile) => void;
+  jumpTo: (jump: PendingDiffJump) => void;
+  showThread: (thread: PrThread) => void;
+  showLine: (index: number) => void;
+  searchCode: (text: string) => void;
+  onClose: () => void;
+  /** Closes without handing focus back to the review. */
+  onDismiss: () => void;
+}) {
+  const ordered = useMemo(() => orderedFiles(buildFileTree(files)), [files]);
+  return (
+    <PrDiffQuickOpen
+      files={ordered} threads={threads} lines={lines} recent={recent} facts={facts}
+      onPick={(file, line, keepOpen) => {
+        selectFile(file);
+        if (line != null) {
+          jumpTo({ kind: "find", path: file.path, find: (all) => {
+            const at = all.findIndex((candidate) => candidate.targetLine === line);
+            return at < 0 ? null : at;
+          } });
+        }
+        if (!keepOpen) onClose();
+      }}
+      onThread={(thread) => {
+        showThread(thread);
+        jumpTo({ kind: "find", path: thread.filePath!,
+          find: (_, byLine) => [...byLine].find(([, all]) => all.some((other) => other.id === thread.id))?.[0] ?? null });
+        onClose();
+      }}
+      onSymbol={(index) => { showLine(index); onClose(); }}
+      onSearchCode={(text) => { onDismiss(); searchCode(text); }}
+      onClose={onClose}
+    />
+  );
+}

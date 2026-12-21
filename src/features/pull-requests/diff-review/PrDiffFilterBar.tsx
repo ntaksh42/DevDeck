@@ -1,14 +1,22 @@
 import { useRef, type KeyboardEvent, type RefObject } from "react";
 import { ListFilter, Search, X } from "lucide-react";
-import { CHANGE_KINDS, COMMENT_FILTERS, type CommentFilter, type FileFilter } from "./fileFilter";
+import { CHANGE_KINDS, EMPTY_FILE_FILTER, COMMENT_FILTERS, type CommentFilter, type FileFilter, type FileSort } from "./fileFilter";
 
 const chip =
   "inline-flex h-6 items-center rounded border px-1.5 text-2xs font-semibold focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring";
 
+const TOGGLES = [
+  { key: "withComments", label: "With comments", chip: "With comments" },
+  { key: "unresolvedOnly", label: "Unresolved comments", chip: "Unresolved" },
+  { key: "newOnly", label: "New since my last review", chip: "New" },
+  { key: "hideTests", label: "Hide tests", chip: "No tests" },
+  { key: "hideGenerated", label: "Hide generated files", chip: "No generated" },
+] as const;
+
 /**
  * Filters above the file list: path text (/ focuses it), review status, change kinds and
- * "only files with comments". Escape in the box clears it, a second Escape
- * (or Enter, which also opens the first match) hands focus back to the review.
+ * the other conditions. ↑ / ↓ in the box pick a match and Enter opens it.
+ * Escape clears the box, a second Escape hands focus back to the review.
  */
 export function PrDiffFilterBar({
   filter,
@@ -18,6 +26,7 @@ export function PrDiffFilterBar({
   total,
   onSubmit,
   onLeave,
+  onMove,
 }: {
   filter: FileFilter;
   onChange: (filter: FileFilter) => void;
@@ -26,15 +35,17 @@ export function PrDiffFilterBar({
   total: number;
   onSubmit: () => void;
   onLeave: () => void;
+  onMove: (step: 1 | -1) => void;
 }) {
   const popup = useRef<HTMLDialogElement>(null);
   const trigger = useRef<HTMLButtonElement>(null);
-  const count = filter.kinds.size + Number(filter.withComments);
+  const count = filter.kinds.size + TOGGLES.filter((toggle) => filter[toggle.key]).length;
+  const chips = TOGGLES.filter((toggle) => filter[toggle.key]);
   function openFilters() {
     const dialog = popup.current!;
     const rect = trigger.current!.getBoundingClientRect();
     dialog.style.left = Math.max(0, Math.min(rect.left, window.innerWidth - 260)) + "px";
-    dialog.style.top = Math.max(0, Math.min(rect.bottom + 4, window.innerHeight - 340)) + "px";
+    dialog.style.top = Math.max(0, Math.min(rect.bottom + 4, window.innerHeight - 500)) + "px";
     dialog.showModal();
     dialog.querySelector<HTMLButtonElement>('[aria-pressed="true"]')?.focus();
   }
@@ -45,7 +56,11 @@ export function PrDiffFilterBar({
       event.stopPropagation();
       if (filter.query) onChange({ ...filter, query: "" });
       else onLeave();
-    } else if (event.key === "Enter" || event.key === "ArrowDown") {
+    } else if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+      event.preventDefault();
+      event.stopPropagation();
+      onMove(event.key === "ArrowDown" ? 1 : -1);
+    } else if (event.key === "Enter") {
       event.preventDefault();
       event.stopPropagation();
       onSubmit();
@@ -68,10 +83,11 @@ export function PrDiffFilterBar({
           type="search"
           aria-label="Filter files by path"
           placeholder="Filter files  /"
+          title="Words all match; !word excludes; *.ts is a glob. ↑↓ pick, Enter open. Alt+U unviewed, Alt+N new"
           value={filter.query}
           onChange={(event) => onChange({ ...filter, query: event.target.value })}
           onKeyDown={onKeyDown}
-          className="min-w-0 flex-1 bg-transparent text-sm outline-none"
+          className="min-w-0 flex-1 bg-transparent text-sm outline-none [&::-webkit-search-cancel-button]:appearance-none"
         />
         {filter.query ? (
           <button
@@ -95,8 +111,15 @@ export function PrDiffFilterBar({
             {filter.status} <X size={12} />
           </button>
         )}
+        {chips.map((toggle) => (
+          <button key={toggle.key} type="button" aria-label={`Remove ${toggle.chip} filter`}
+            className={`${chip} gap-1 border-primary/40 bg-primary/10 text-link`}
+            onClick={() => { onChange({ ...filter, [toggle.key]: false }); trigger.current?.focus(); }}>
+            {toggle.chip} <X size={12} />
+          </button>
+        ))}
         <dialog ref={popup} aria-label="File filters" onClose={() => trigger.current?.focus()}
-          className="fixed m-0 max-h-[90vh] w-64 rounded-lg border border-border bg-card p-0 text-sm text-foreground shadow-lg backdrop:bg-transparent"
+          className="fixed m-0 max-h-[90vh] w-64 overflow-auto rounded-lg border border-border bg-card p-0 text-sm text-foreground shadow-lg backdrop:bg-transparent"
           onClick={(event) => { if (event.target === event.currentTarget) popup.current?.close(); }}
           onKeyDown={(event) => {
             event.stopPropagation();
@@ -109,9 +132,9 @@ export function PrDiffFilterBar({
               event.preventDefault();
               event.target.click();
             }
-            if (!event.key.startsWith("Arrow")) return;
+            if (!event.key.startsWith("Arrow") || event.target instanceof HTMLSelectElement) return;
             event.preventDefault();
-            const controls = Array.from(event.currentTarget.querySelectorAll<HTMLElement>("button,input"));
+            const controls = Array.from(event.currentTarget.querySelectorAll<HTMLElement>("button,input,select"));
             const step = ["ArrowDown", "ArrowRight"].includes(event.key) ? 1 : -1;
             controls[(controls.indexOf(event.target as HTMLElement) + step + controls.length) % controls.length].focus();
           }}>
@@ -131,14 +154,30 @@ export function PrDiffFilterBar({
                 {label}
               </label>
             ))}
-            <label className="flex items-center gap-2 border-y border-border py-2">
-              <input type="checkbox" checked={filter.withComments}
-                onChange={() => onChange({ ...filter, withComments: !filter.withComments })} />
-              With comments
+            <div className="space-y-1 border-y border-border py-2">
+              {TOGGLES.map(({ key, label }) => (
+                <label key={key} className="flex items-center gap-2">
+                  <input type="checkbox" checked={!!filter[key]} onChange={() => onChange({ ...filter, [key]: !filter[key] })} />
+                  {label}
+                </label>
+              ))}
+            </div>
+            <label className="flex items-center justify-between gap-2">
+              Sort files
+              <select value={filter.sort ?? "folder"} onChange={(event) => onChange({ ...filter, sort: event.target.value as FileSort })}
+                className="h-6 rounded border border-input bg-field px-1 text-2xs">
+                <option value="folder">By folder</option>
+                <option value="lines">Most changed lines</option>
+                <option value="comments">Most comments</option>
+              </select>
+            </label>
+            <label className="flex items-center gap-2">
+              <input type="checkbox" checked={!!filter.flat} onChange={() => onChange({ ...filter, flat: !filter.flat })} />
+              Flat list
             </label>
             <div className="flex justify-between">
               <button type="button" className={chip}
-                onClick={() => onChange({ ...filter, status: "All", kinds: new Set(), withComments: false })}>Reset</button>
+                onClick={() => onChange({ ...EMPTY_FILE_FILTER, query: filter.query, comments: filter.comments })}>Reset</button>
               <button type="button" className={`${chip} bg-primary text-primary-foreground`}
                 onClick={() => popup.current?.close()}>Done</button>
             </div>

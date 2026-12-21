@@ -2,6 +2,7 @@ import { useLayoutEffect, useMemo, useRef, useState, type RefObject } from "reac
 import { ChevronDown, ChevronUp, Search, X } from "lucide-react";
 import { isImeComposing } from "@/lib/utils";
 import type { DiffLine } from "./diffModel";
+import { searchPattern, spansOf } from "./searchQuery";
 
 export type SearchHit = { line: number; start: number; end: number };
 
@@ -14,16 +15,14 @@ const SCOPES: { value: SearchScope; label: string }[] = [
   { value: "after", label: "After" },
 ];
 
-export function findSearchHits(lines: DiffLine[], query: string, caseSensitive: boolean, scope: SearchScope = "all"): SearchHit[] {
-  if (!query) return [];
-  // Match the original string so case folding cannot shift the UTF-16 offsets.
-  const pattern = new RegExp(query.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), caseSensitive ? "gu" : "giu");
+export function findSearchHits(lines: DiffLine[], query: string, caseSensitive: boolean, scope: SearchScope = "all",
+  more: { wholeWord?: boolean; regex?: boolean } = {}): SearchHit[] {
+  const pattern = query ? searchPattern(query, { caseSensitive, wholeWord: false, regex: false, ...more }) : null;
+  if (!pattern) return [];
   const hits: SearchHit[] = [];
   lines.forEach(({ text, kind }, line) => {
     if (kind === (scope === "before" ? "add" : scope === "after" ? "del" : null)) return;
-    for (const match of text.matchAll(pattern)) {
-      hits.push({ line, start: match.index!, end: match.index! + match[0].length });
-    }
+    for (const span of spansOf(text, pattern)) hits.push({ line, ...span });
   });
   return hits;
 }
@@ -42,9 +41,12 @@ export function usePrDiffSearch(
   const [matchIndex, setMatchIndex] = useState(0);
   const [scope, setScope] = useState<SearchScope>("all");
 
+  const [wholeWord, setWholeWord] = useState(false);
+  const [regex, setRegex] = useState(false);
+
   const matches = useMemo(
-    () => (open ? findSearchHits(lines, query, caseSensitive, scope) : []),
-    [open, lines, query, caseSensitive, scope],
+    () => (open ? findSearchHits(lines, query, caseSensitive, scope, { wholeWord, regex }) : []),
+    [open, lines, query, caseSensitive, scope, wholeWord, regex],
   );
   const byLine = useMemo(() => {
     const result = new Map<number, SearchHit[]>();
@@ -74,9 +76,10 @@ export function usePrDiffSearch(
     }, 0);
   }
 
-  function closeBar() {
+  /** `keepFocus`: something else is taking the focus. */
+  function closeBar(keepFocus?: boolean) {
     setOpen(false);
-    onReturnFocus();
+    if (keepFocus !== true) onReturnFocus();
   }
 
   function step(delta: 1 | -1) {
@@ -111,6 +114,16 @@ export function usePrDiffSearch(
     closeBar,
     step,
     setQueryAndJump,
+    wholeWord,
+    regex,
+    toggleWholeWord: () => {
+      setWholeWord(!wholeWord);
+      setQueryAndJump(query);
+    },
+    toggleRegex: () => {
+      setRegex(!regex);
+      setQueryAndJump(query);
+    },
     toggleCase: () => {
       setCaseSensitive(!caseSensitive);
       setQueryAndJump(query);
@@ -134,7 +147,18 @@ export function PrDiffSearchBar({
   onToggleCase,
   onStep,
   onClose,
+  wholeWord = false,
+  regex = false,
+  onToggleWholeWord,
+  onToggleRegex,
+  onSearchAll,
 }: {
+  wholeWord?: boolean;
+  regex?: boolean;
+  onToggleWholeWord?: () => void;
+  onToggleRegex?: () => void;
+  /** Carries the query over to the search of the whole pull request. */
+  onSearchAll?: (query: string) => void;
   inputRef: RefObject<HTMLInputElement | null>;
   query: string;
   caseSensitive: boolean;
@@ -191,6 +215,15 @@ export function PrDiffSearchBar({
       >
         Aa
       </button>
+      {[
+        { label: "Whole word", text: "ab", on: wholeWord, run: onToggleWholeWord },
+        { label: "Regular expression", text: ".*", on: regex, run: onToggleRegex },
+      ].map((option) => option.run ? (
+        <button key={option.label} type="button" aria-label={option.label} title={option.label} aria-pressed={option.on} onClick={option.run}
+          className={`h-6 rounded border px-1.5 font-mono text-2xs ${option.on ? "border-primary bg-primary/15 font-semibold text-link" : "border-input bg-field text-muted-foreground hover:bg-accent"}`}>
+          {option.text}
+        </button>
+      ) : null)}
       <div role="group" aria-label="Search scope" className="flex overflow-hidden rounded border border-input">
         {SCOPES.map((option) => (
           <button
@@ -236,6 +269,12 @@ export function PrDiffSearchBar({
       >
         <ChevronDown className="h-3.5 w-3.5" aria-hidden="true" />
       </button>
+      {onSearchAll ? (
+        <button type="button" onClick={() => onSearchAll(query)} title="Search in all changed files (Ctrl+Shift+F)"
+          className="h-6 rounded border border-input bg-field px-1.5 text-2xs text-link hover:bg-accent">
+          Search all files
+        </button>
+      ) : null}
       <button
         type="button"
         aria-label="Close find bar"

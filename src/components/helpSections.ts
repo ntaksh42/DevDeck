@@ -71,6 +71,8 @@ export function buildHelpGroups(keys: KeybindingMap): HelpShortcutGroup[] {
         ["Fold comments · split · full file · whitespace", "Z · S · F · W"],
         ["Show / hide closed comments · open on line", "Q · Enter"],
         ["Filter files · find in file · search PR", "/ · Ctrl+F · Ctrl+Shift+F"],
+        ["Pick a filtered file · unviewed only · new only", "/ then ↑/↓ Enter · Alt+U · Alt+N"],
+        ["Next / prev PR search hit · keep Go to file open", "F4 / Shift+F4 · Ctrl+Enter"],
         ["Toggle file list · leave review", "Ctrl+B / \\ · Esc ×2"],
       ],
     },

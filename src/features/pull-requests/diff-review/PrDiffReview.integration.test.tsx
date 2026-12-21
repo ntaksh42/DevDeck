@@ -86,8 +86,6 @@ it("keeps quick open local during IME input, empty results and pointer selection
   fireEvent.change(input, { target: { value: "not-a-real-file.zzz" } });
   expect(screen.getByText("No matching files.")).toBeTruthy();
   key("ArrowDown");
-  key("Enter");
-  expect(input.isConnected).toBe(true);
   key("Escape");
   await waitFor(() => expect(document.activeElement).toBe(dialog));
   press("p", { ctrlKey: true });

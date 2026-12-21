@@ -32,6 +32,11 @@ export type PrDiffKeyboardOptions = {
   openSearch?: () => void;
   /** Ctrl+Shift+F: search across all changed files in the PR. */
   openGlobalSearch?: () => void;
+  /** F4 / Shift+F4: the next or previous hit of the PR search, from the code. */
+  stepCodeHit?: (delta: 1 | -1) => void;
+  /** Alt+U / Alt+N: the unviewed and new-since-review filters. */
+  toggleUnviewed?: () => void;
+  toggleNew?: () => void;
   openInBrowser: () => void;
   toggleWhitespace: () => void;
   toggleFullFile: () => void;
@@ -107,7 +112,17 @@ export function usePrDiffKeyboard(options: PrDiffKeyboardOptions) {
       if (!event.repeat) options.toggleFileList();
       return;
     }
-    if (isEditableTarget(event.target) || event.ctrlKey || event.metaKey || event.altKey) return;
+    // Alt+U / Alt+N also work from the filter box, where its hint offers them.
+    if (isEditableTarget(event.target) && !(event.altKey && (event.target as HTMLInputElement).type === "search")) return;
+    const alt = event.altKey && !event.ctrlKey && !event.metaKey ? { u: options.toggleUnviewed, n: options.toggleNew }[event.key.toLowerCase()] : undefined;
+    if (alt || (event.key === "F4" && !event.ctrlKey && !event.altKey && options.stepCodeHit)) {
+      event.preventDefault();
+      event.stopPropagation();
+      if (alt) alt();
+      else options.stepCodeHit!(event.shiftKey ? -1 : 1);
+      return;
+    }
+    if (event.ctrlKey || event.metaKey || event.altKey) return;
 
     const { files, selectedFile, cursor } = options;
     const index = fileIndex(files, selectedFile);
