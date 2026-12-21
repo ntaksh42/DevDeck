@@ -60,7 +60,7 @@ export function PrDiffStickyScope({
       role="region"
       aria-label="Current scope"
       data-sticky-scope={scope.text}
-      className="pointer-events-auto absolute left-0 right-3 top-0 z-20 flex h-6 items-center justify-between gap-2 border-b border-border/80 bg-card/95 px-3 font-mono text-xs text-muted-foreground shadow-xs backdrop-blur-xs"
+      className="pointer-events-auto absolute left-0 right-3 top-0 z-20 flex h-6 items-center justify-between gap-2 border-b border-border/80 bg-card/95 px-3 font-code text-xs text-muted-foreground shadow-xs backdrop-blur-xs"
     >
       <button
         type="button"

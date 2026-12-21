@@ -216,7 +216,7 @@ export function PrDiffAllFiles({
                 <Chevron className="h-4 w-4" aria-hidden="true" />
               </button>
               <button type="button" tabIndex={-1} onClick={() => onSelect(file)} className="flex min-w-0 text-left">
-                <TailTruncate text={file.path} className="font-mono font-medium" />
+                <TailTruncate text={file.path} className="font-code font-medium" />
               </button>
               <span className="shrink-0 text-2xs text-muted-foreground">{change.label}</span>
               {counts ? (

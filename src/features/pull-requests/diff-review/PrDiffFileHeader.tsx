@@ -139,11 +139,11 @@ export function PrDiffFileHeader({
         <>
       {file.originalPath ? (
         <>
-          <TailTruncate text={file.originalPath} className="shrink font-mono text-muted-foreground line-through decoration-muted-foreground/50" />
+          <TailTruncate text={file.originalPath} className="shrink font-code text-muted-foreground line-through decoration-muted-foreground/50" />
           <span className="shrink-0 text-muted-foreground" aria-label="renamed to">→</span>
         </>
       ) : null}
-      <TailTruncate text={file.path} className="min-w-[8ch] font-mono font-medium" />
+      <TailTruncate text={file.path} className="min-w-[8ch] font-code font-medium" />
       {tight ? null : <span className="shrink-0 rounded bg-muted px-1.5 text-2xs font-medium text-muted-foreground">{change.label}</span>}
       {stats ? (
         <span className="shrink-0 text-xs tabular-nums">
@@ -155,7 +155,7 @@ export function PrDiffFileHeader({
       {changePosition ? (
         <>
           {changePosition.declaration && !tight ? (
-            <span className="max-w-[24ch] shrink-[4] truncate font-mono text-xs font-semibold text-foreground" title={changePosition.declaration}>
+            <span className="max-w-[24ch] shrink-[4] truncate font-code text-xs font-semibold text-foreground" title={changePosition.declaration}>
               {changePosition.declaration.match(/([\w$]+)\s*\(/)?.[1] ?? changePosition.declaration}
             </span>
           ) : null}

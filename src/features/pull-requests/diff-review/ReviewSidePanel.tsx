@@ -120,7 +120,7 @@ export function ReviewSidePanel<T>({
 /** A file name with its line, the folder kept in the tooltip. */
 export function PlaceLabel({ path, line }: { path: string; line?: number | null }) {
   return (
-    <span className="min-w-0 truncate font-mono" title={path}>
+    <span className="min-w-0 truncate font-code" title={path}>
       {path.slice(path.lastIndexOf("/") + 1)}
       {line != null ? `:${line}` : ""}
     </span>

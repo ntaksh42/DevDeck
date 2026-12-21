@@ -223,7 +223,7 @@ export function PrDiffGapBar({
         <span className="shrink-0">
           Show {count} unchanged {count === 1 ? "line" : "lines"}
         </span>
-        {scope ? <span className="min-w-0 truncate font-mono text-muted-foreground">· {scope}</span> : null}
+        {scope ? <span className="min-w-0 truncate font-code text-muted-foreground">· {scope}</span> : null}
       </button>
       {chunk.partial ? (
         <button

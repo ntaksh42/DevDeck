@@ -34,7 +34,7 @@ export function LineHistoryPanel({ pr, target, onClose }: { pr: ReviewPullReques
       renderRow={() => (
         <>
           <PlaceLabel path={path} line={line} />
-          <span className="block truncate font-mono text-muted-foreground">{target.text.trim() || "(blank line)"}</span>
+          <span className="block truncate font-code text-muted-foreground">{target.text.trim() || "(blank line)"}</span>
         </>
       )}
       renderDetail={() => (
@@ -57,7 +57,7 @@ export function LineHistoryPanel({ pr, target, onClose }: { pr: ReviewPullReques
               {found?.previous != null ? (
                 <div>
                   <p className="font-medium">It replaced</p>
-                  <pre className="whitespace-pre-wrap rounded bg-destructive/10 px-2 py-1 font-mono [overflow-wrap:anywhere]">{found.previous || " "}</pre>
+                  <pre className="whitespace-pre-wrap rounded bg-destructive/10 px-2 py-1 font-code [overflow-wrap:anywhere]">{found.previous || " "}</pre>
                 </div>
               ) : found?.fileStart ? (
                 <p className="text-muted-foreground">The file was added or renamed there.</p>

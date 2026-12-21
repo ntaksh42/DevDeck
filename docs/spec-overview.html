@@ -3275,6 +3275,7 @@ crates/azdo-client/                            — Tauri 非依存の独立 ADO 
       <li>枠の中で明るい面を持つ要素 (選択中のナビ項目 <code>[data-nav-active]</code>、入力欄、<code>bg-card</code> / <code>bg-background</code> / <code>bg-field</code> / <code>bg-popover</code> のボタン、メニュー・リスト・ダイアログ、<code>.frame-surface</code>) は <code>--s-*</code> に退避した通常の値へ戻す。</li>
       <li>行の強調色・状態バッジ・境目の濃さは枠の導入で変えない。</li>
       <li>書体は読みやすさを目的に設計された Atkinson Hyperlegible Next (英字)・BIZ UDPGothic (日本語)・ Atkinson Hyperlegible Mono (ID・コード) をアプリに同梱する (<code>@fontsource</code>、Webfont CDN は使わない)。</li>
+      <li>PR の Diff 画面のコード行・ファイル見出し・検索結果は、字幅の狭い Windows 同梱の等幅書体 (<code>font-code</code>: Cascadia Mono → Consolas、日本語は BIZ UDGothic) を行間 1.5 で使う。左のファイル一覧のファイル名は本文の書体にする。</li>
       <li>本文の書体は Settings の Appearance で Windows 同梱の書体 (Yu Gothic UI など) にも切り替えられる。</li>
     </ul>
   </li>

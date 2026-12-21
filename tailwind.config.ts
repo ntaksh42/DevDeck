@@ -16,6 +16,8 @@ export default {
         // --font-ui is set in index.css and switched by Settings > Appearance.
         sans: ["var(--font-ui)"],
         mono: ['"Atkinson Hyperlegible Mono Variable"', '"BIZ UDPGothic"', ...defaultTheme.fontFamily.mono],
+        // Source code in the PR diff: a narrower face than `mono`, close to the Azure DevOps web diff.
+        code: ['"Cascadia Mono"', "Consolas", '"BIZ UDGothic"', ...defaultTheme.fontFamily.mono],
       },
       // Compact text sizes with explicit line-heights so chips and dense rows
       // keep clean visual hierarchy (12.5px / 11.25px / 10.3px at 15px root).

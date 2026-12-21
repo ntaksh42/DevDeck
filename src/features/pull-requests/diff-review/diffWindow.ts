@@ -4,7 +4,7 @@
  * dependencies. Smaller files render all rows directly.
  */
 export const VIRTUALIZE_THRESHOLD = 400;
-export const ESTIMATED_ROW_HEIGHT = 16;
+export const ESTIMATED_ROW_HEIGHT = 20;
 export const OVERSCAN_ROWS = 40;
 
 export type RowWindow = {

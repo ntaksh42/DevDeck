@@ -274,7 +274,7 @@ export function PrDiffGlobalSearch({
               <div key={`${hit.path}:${hit.lineIndex}`}>
                 {showHeader ? (
                   <div
-                    className="sticky top-0 truncate border-y border-border/60 bg-muted/80 px-2.5 py-1 font-mono text-2xs font-medium text-muted-foreground"
+                    className="sticky top-0 truncate border-y border-border/60 bg-muted/80 px-2.5 py-1 font-code text-2xs font-medium text-muted-foreground"
                     title={hit.path}
                   >
                     {hit.path.replace(/^\/+/, "")}
@@ -287,7 +287,7 @@ export function PrDiffGlobalSearch({
                   tabIndex={-1}
                   data-global-hit={index}
                   onClick={() => { inputRef.current?.focus(); activateHit(index); }}
-                  className={`flex w-full items-baseline gap-1.5 px-2.5 py-1 text-left font-mono text-xs ${
+                  className={`flex w-full items-baseline gap-1.5 px-2.5 py-1 text-left font-code text-xs ${
                     index === safeActive
                       ? "bg-primary/15 shadow-[inset_3px_0_0_hsl(var(--primary))]"
                       : "hover:bg-accent"
