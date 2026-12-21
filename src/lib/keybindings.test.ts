@@ -36,12 +36,13 @@ describe("keybindings registry", () => {
     expect(resolveKeybindings()).toEqual(defaultKeybindingMap());
   });
 
-  it("uses A for Agent Work and ignores retired Analyze overrides", () => {
-    window.localStorage.setItem(KEYBINDINGS_STORAGE_KEY, JSON.stringify({ gotoAnalyze: "Z" }));
-    expect(resolveKeybindings().gotoAutoQueue).toBe("A");
+  it("ignores overrides of retired views", () => {
+    window.localStorage.setItem(
+      KEYBINDINGS_STORAGE_KEY,
+      JSON.stringify({ gotoAnalyze: "Z", gotoHome: "Y", gotoAutoQueue: "X" }),
+    );
     expect(loadKeybindingOverrides()).toEqual({});
-    saveKeybindingOverrides({ gotoAutoQueue: "Z" });
-    expect(resolveKeybindings().gotoAutoQueue).toBe("Z");
+    expect(resolveKeybindings()).toEqual(defaultKeybindingMap());
   });
 
   it("applies stored overrides and falls back to defaults for the rest", () => {

@@ -12,8 +12,8 @@
 export const LAYOUT_STORAGE_PREFIX = "azdodeck:layout:";
 
 /**
- * Every prefix that holds layout. Agent Work's dock arrangements predate the
- * `azdodeck:layout:` naming; renaming them would drop users' saved layouts.
+ * Every prefix that holds layout. The Agent Work view is gone, but its
+ * dock arrangements may still be stored, so a reset clears them too.
  */
 export const LAYOUT_STORAGE_PREFIXES = [
   LAYOUT_STORAGE_PREFIX,

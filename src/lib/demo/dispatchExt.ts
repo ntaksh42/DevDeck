@@ -3,7 +3,6 @@
 // Returns `undefined` for unrecognised commands so the caller can fall through.
 import type {
   AgentNoteItem,
-  AgentWorkTarget,
   AutoQueueTarget,
   CreateAgentNoteInput,
   GetLinkedPullRequestStatusInput,
@@ -17,7 +16,6 @@ import type {
   UpdateAgentNoteInput,
 } from "@/lib/azdoCommands";
 import { demoApplySuggestion, demoFileCommits } from "./prDiffShowcase";
-import { dispatchHomeBot } from "@/lib/demo/homeBot";
 import { demoLinkedPullRequestStatus } from "@/lib/demo/linkedPullRequests";
 import { demoAddPrLabel, demoRemovePrLabel } from "@/lib/demo/prData";
 import { demoPrPolicies } from "@/lib/demo/prPolicies";
@@ -62,13 +60,7 @@ import {
   demoSetInboxItemState,
   demoSetReplyReminder,
 } from "@/lib/demo/actionInbox";
-import { demoAutoQueuePreview, demoListAutoQueue, demoRunAssignedWorkItems, demoRunAutoQueue } from "@/lib/demo/autoQueue";
-import {
-  demoListAgentWork,
-  demoReadAgentWorkLog,
-  demoRetryAgentWork,
-  demoSetAgentWorkExcluded,
-} from "@/lib/demo/agentWork";
+import { demoRunAssignedWorkItems, demoRunAutoQueue } from "@/lib/demo/autoQueue";
 import {
   demoCreateAgentNote,
   demoDeleteAgentNote,
@@ -84,8 +76,6 @@ import {
 } from "@/lib/demo/agentNotes";
 
 export function dispatchExt(command: string, args: unknown): unknown {
-  const home = dispatchHomeBot(command, args);
-  if (home !== undefined) return home;
   switch (command) {
     case "get_linked_pull_request_status":
       return demoLinkedPullRequestStatus(
@@ -365,10 +355,6 @@ export function dispatchExt(command: string, args: unknown): unknown {
     }
     case "list_agent_asks":
       return demoListAgentAsks();
-    case "list_auto_queue":
-      return demoListAutoQueue();
-    case "get_auto_queue_preview":
-      return demoAutoQueuePreview((args as { input: AutoQueueTarget }).input);
     case "run_assigned_work_item_investigations":
       return demoRunAssignedWorkItems();
     case "run_work_item_investigations":
@@ -377,16 +363,6 @@ export function dispatchExt(command: string, args: unknown): unknown {
       return demoRunAutoQueue((args as { input: AutoQueueTarget[] }).input);
     case "start_pipeline_investigation":
       return false;
-    case "list_agent_work":
-      return demoListAgentWork();
-    case "read_agent_work_log":
-      return demoReadAgentWorkLog((args as { input: AgentWorkTarget }).input);
-    case "retry_agent_work":
-      demoRetryAgentWork((args as { input: AgentWorkTarget }).input);
-      return null;
-    case "set_agent_work_excluded":
-      demoSetAgentWorkExcluded((args as { input: Parameters<typeof demoSetAgentWorkExcluded>[0] }).input);
-      return null;
     case "run_agent":
       throw new Error("Running an agent is only available in the desktop app");
     default:

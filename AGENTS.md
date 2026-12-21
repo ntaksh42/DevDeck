@@ -55,8 +55,7 @@ Key areas:
   back to browser-only demo data (`src/lib/azdoDemo.ts` and `src/lib/demo/`).
 - `src-tauri/src/` contains the Tauri application: IPC commands
   (`commands/*.rs`, registered in `lib.rs`), one domain service module per area,
-  auth, SQLite access (`db/`), and error conversion. For `home_bot/`, see
-  `docs/spec-home-bot.html`.
+  auth, SQLite access (`db/`), and error conversion.
 - `crates/azdo-client/` and `crates/github-client/` are standalone REST client
   crates. Keep them free of Tauri-specific dependencies.
 - `tests/` contains Playwright coverage for the browser preview.

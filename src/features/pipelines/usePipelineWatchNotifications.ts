@@ -135,7 +135,6 @@ export function usePipelineWatchNotifications(settings: AppSettings | null): voi
       ) {
         void startPipelineInvestigation(latest).then((accepted) => {
           if (!accepted) return;
-          void queryClient.invalidateQueries({ queryKey: ["agentWork"] });
           recordNotification({
             organizationId: sub.organizationId,
             kind: "pipelineInvestigationStarted",

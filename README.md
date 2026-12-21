@@ -57,7 +57,7 @@ Your PAT is stored in **Windows Credential Manager** — never written to disk i
 
 ## Using the app
 
-Switch views with a `G` key chain: press `G`, then `H` (Home), `I` (Inbox), `R` (My Reviews), `Q` (PR Search), `W` (My Work Items), `F` (Work Item Search), `V` (Work Item Views), `P` (Pipelines), `N` (Notifications), `A` (Agent Work), `O` (Cross-org summary), or `S` (Settings). Press `?` or `F1` for the full in-app shortcut list.
+Switch views with a `G` key chain: press `G`, then `I` (Inbox), `R` (My Reviews), `Q` (PR Search), `W` (My Work Items), `F` (Work Item Search), `V` (Work Item Views), `P` (Pipelines), `N` (Notifications), `O` (Cross-org summary), or `S` (Settings). Press `?` or `F1` for the full in-app shortcut list.
 
 ### My Reviews (`G` `R`)
 
@@ -199,7 +199,7 @@ Rust backend (src-tauri/src/)
     ├── commands/                                — #[tauri::command] handlers (registered in lib.rs)
     ├── prs/ work_items/ pipelines/ pr_review/   — domain services
     ├── repos/ search/ settings/ snooze/         — repos, palette search, settings, snooze
-    ├── home_bot/ agent_notes/ auto_agent/       — Home orchestrator, notes, automated runs
+    ├── agent_notes/ auto_agent/                 — notes, automated runs
     ├── inbox_insight/ providers/ github/        — Inbox summaries and provider adapters
     ├── sync/                                    — background sync loop + sync:updated events
     ├── orgs.rs / projects.rs / auth.rs          — organizations, projects, auth providers

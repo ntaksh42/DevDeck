@@ -9,7 +9,6 @@ describe("currentViewSyncScope", () => {
     expect(currentViewSyncScope("myReviews")).toBe("myReviews");
     expect(currentViewSyncScope("myWorkItems")).toBe("myWorkItems");
     expect(currentViewSyncScope("inbox")).toBe("all");
-    expect(currentViewSyncScope("autoQueue")).toBe("all");
     expect(currentViewSyncScope("crossOrgSummary")).toBe("all");
   });
 });

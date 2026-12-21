@@ -1,6 +1,6 @@
 import { useEffect, useRef } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { homeBotKey, homeChatKey, syncUpdatedEventSchema, triggerSync, type SyncScope } from "@/lib/azdoCommands";
+import { syncUpdatedEventSchema, triggerSync, type SyncScope } from "@/lib/azdoCommands";
 import { subscribeTauriEvent } from "@/lib/tauriEvents";
 import { invalidateSyncedDataQueries, invalidationScopesForSyncScope } from "./appHelpers";
 import { HOT_SYNC_FOCUS_MIN_INTERVAL_MS } from "./types";
@@ -17,11 +17,9 @@ export function currentViewSyncScope(activeView: View): SyncScope {
   // These views show pull requests and work items together (the Inbox's work
   // item mentions come from the work item sync), so refresh both.
   if (
-    activeView === "home" ||
     activeView === "settings" ||
     activeView === "inbox" ||
     activeView === "notifications" ||
-    activeView === "autoQueue" ||
     activeView === "crossOrgSummary"
   ) {
     return "all";
@@ -53,10 +51,6 @@ export function useSyncManager(organizationsLength: number, activeView: View) {
         predicate: (query) => typeof query.queryKey[0] === "string" && query.queryKey[0].startsWith("pipeline"),
       });
       return;
-    }
-    if (activeView === "home") {
-      void queryClient.invalidateQueries({ queryKey: homeBotKey });
-      void queryClient.invalidateQueries({ queryKey: homeChatKey });
     }
     if (organizationsLength > 0 && !syncMutation.isPending) {
       syncMutation.mutate({ scope: currentViewSyncScope(activeView), force: true });

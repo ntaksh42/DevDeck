@@ -21,10 +21,10 @@ test("rebinds a go-to-view key with the keyboard, refuses conflicts and keeps it
   await expect(pipelines).toHaveText("P");
   await expect(pipelines).toBeFocused();
 
-  // H belongs to Home: the conflict is shown and Save stays off.
+  // I belongs to Inbox: the conflict is shown and Save stays off.
   await page.keyboard.press("Enter");
-  await page.keyboard.press("h");
-  await expect(pipelines).toHaveText("H");
+  await page.keyboard.press("i");
+  await expect(pipelines).toHaveText("I");
   await expect(page.getByText(/Conflicts with/).first()).toBeVisible();
   await expect(page.getByText("Resolve the highlighted conflicts before saving.")).toBeVisible();
   await expect(save).toBeDisabled();

@@ -34,7 +34,7 @@ export function buildHelpGroups(keys: KeybindingMap): HelpShortcutGroup[] {
     {
       title: `Go to view (${gotoLeader} then …)`,
       items: [
-        ["Home · Inbox · Agent Work", `${combo("gotoHome")} · ${combo("gotoInbox")} · ${combo("gotoAutoQueue")}`],
+        ["Inbox · Cross-org summary", `${combo("gotoInbox")} · ${combo("gotoCrossOrgSummary")}`],
         ["My Reviews · My PRs · PR Search", `${combo("gotoMyReviews")} · ${combo("gotoMyPullRequests")} · ${combo("gotoPullRequestSearch")}`],
         ["My Items · Work Item Views · WI Search", `${combo("gotoMyWorkItems")} · ${combo("gotoWorkItemViews")} · ${combo("gotoWorkItemSearch")}`],
         ["Pipelines · Notifications · Settings", `${combo("gotoPipelines")} · ${combo("gotoNotifications")} · ${combo("gotoSettings")}`],
@@ -118,25 +118,6 @@ export function buildHelpGroups(keys: KeybindingMap): HelpShortcutGroup[] {
         ["Scroll preview · toggle description · related link", "Space · D · 1–9"],
         ["Reply · reply with Claude draft · ask agent", `${combo("focusComment")} / M · Shift+R · Q`],
         ["Post reply · post & resolve", "Ctrl+Enter · Ctrl+Shift+Enter"],
-      ],
-    },
-    {
-      id: "agent-work",
-      title: "Agent Work",
-      items: [
-        ["Switch Candidates / Runs · move · show Result", "1–2 · ↑ ↓ · Enter"],
-        ["Open in DevDeck / Azure DevOps · ask agent", "O / Shift+O · Q"],
-        ["Retry failed · exclude/include · Done toggle", "R · X · D / Esc"],
-        ["Candidates: select · range · all · run selected", "Space · Shift+↑↓ · A · Ctrl+Enter"],
-      ],
-    },
-    {
-      id: "home",
-      title: "Home",
-      items: [
-        ["Move suggestion · ask Orchestrator · dismiss", "↑ ↓ · Q · E"],
-        ["Look now · chat input · Workers · new chat", "L · M · W · N"],
-        ["Open target in Azure DevOps · stop worker", "O / Ctrl+Enter · X"],
       ],
     },
     {
