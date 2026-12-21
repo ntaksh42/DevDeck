@@ -11,7 +11,6 @@ const EMPTY: PreparedDiff = {
   lines: [],
   stats: { added: 0, removed: 0 },
   intraline: new Map(),
-  moves: new Map(),
   guides: { unit: 4, levels: [] },
 };
 
@@ -149,13 +148,13 @@ export function useDiffModel(diff: PrFileDiff | undefined, ignoreWhitespace: Whi
     };
   }, [diff, language, background]);
 
-  const { lines, stats, intraline, moves, guides } = prepared ?? EMPTY;
+  const { lines, stats, intraline, guides } = prepared ?? EMPTY;
   const colors = diff ? colored.get(diff) : undefined;
   return {
     lines,
     stats,
     language,
     computing: waiting && failed !== diff,
-    coloring: { intraline, moves, guides, base: colors?.base ?? null, target: colors?.target ?? null },
+    coloring: { intraline, guides, base: colors?.base ?? null, target: colors?.target ?? null },
   };
 }

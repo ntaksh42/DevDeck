@@ -34,7 +34,7 @@ export type DiffCorpusState = {
 /**
  * Reads every changed file in the background, a few at a time. The file list
  * gets its line counts from this, and the searches across the pull request
- * (find, moved code, repeated changes) their text.
+ * (find, repeated changes) their text.
  */
 export function useDiffCorpus(
   pr: ReviewPullRequestSummary,

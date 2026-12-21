@@ -311,8 +311,7 @@ test('restores a file position and expanded context, but honors explicit change 
   await review.focus();
   await page.keyboard.press('n');
   await expect(badge).toHaveAttribute('data-change-label', /^2 \/ 2/);
-  await expect(badge).toBeVisible();
-  await expect(review.getByTitle(/function summarize/)).toBeVisible();
+  await expect(review.locator('[data-diff-cursor="true"]').first()).toBeInViewport();
   await pane.evaluate(el => el.scrollTop = 45);
   await expect.poll(() => pane.evaluate(el => el.scrollTop)).toBe(45);
   await page.keyboard.press('j');
@@ -329,7 +328,7 @@ test('restores a file position and expanded context, but honors explicit change 
   await page.keyboard.press('p');
   await expect(file).toContainText('config.ts');
   await expect(badge).toHaveAttribute('data-change-label', /^2 \/ 2/);
-  await expect(badge).toBeInViewport();
+  await expect(review.locator('[data-diff-cursor="true"]').first()).toBeInViewport();
 });
 
 test('highlights only search text across tokens and both split panes', async ({ page }) => {

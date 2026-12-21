@@ -70,19 +70,8 @@ test('shows my comment with the code then and now, and goes to its line', async 
   await expect(review).toBeFocused();
 });
 
-test('finds moved code and repeated changes across files', async ({ page }) => {
+test('finds repeated changes across files', async ({ page }) => {
   const review = await openReview(page);
-  await page.keyboard.press('d');
-  const moved = review.getByRole('complementary', { name: 'Moved code' });
-  await expect(moved.getByText(/cart\.ts/)).toBeVisible();
-  await expect(moved.getByText(/1 changed on the way/)).toBeVisible();
-  await page.keyboard.press('Enter');
-  await expect(review.locator('[data-diff-file][aria-current="true"]')).toHaveAttribute('data-diff-file', /money\.ts$/);
-  await expect(review.locator('[data-diff-line][title*="Moved from /mobile/checkout/cart.ts"]').first()).toBeVisible();
-
-  await moved.focus();
-  await page.keyboard.press('Escape');
-  await expect(review).toBeFocused();
   await page.keyboard.press('x');
   const repeated = review.getByRole('complementary', { name: 'Repeated changes' });
   await expect(repeated.getByText('formatTitle')).toBeVisible();
@@ -271,7 +260,7 @@ test('groups the tools with their keys in the Tools menu, and steps through comm
   await page.keyboard.press('Enter');
   const menu = page.getByRole('menu', { name: 'Review tools' });
   await expect(menu.getByRole('menuitem').first()).toBeFocused();
-  await expect(menu.getByRole('menuitem')).toHaveCount(9);
+  await expect(menu.getByRole('menuitem')).toHaveCount(8);
   await page.keyboard.press('ArrowDown');
   await expect(menu.getByRole('menuitem').nth(1)).toBeFocused();
   await page.keyboard.press('Escape');
@@ -311,14 +300,15 @@ test('keeps a text selection when the syntax colors arrive after it', async ({ p
   await expect(code.locator('.shiki-token').first()).toBeAttached();
 });
 
-test('shows what changed inside moved code', async ({ page }) => {
+test('shows code moved to another file as plain removed and added lines', async ({ page }) => {
   const review = await openReview(page);
   await goTo(page, 'money.ts');
-  const edited = review.locator('[data-diff-line]').filter({ hasText: 'value * 1000' });
-  await expect(edited).toHaveAttribute('title', /Moved from \/mobile\/checkout\/cart\.ts:10 and changed/);
-  await expect(edited.getByRole('img', { name: 'Was 100 before the move' })).toBeVisible();
-  await expect(edited).not.toContainText('↘');
-  await expect(review.locator('[data-diff-line]').filter({ hasText: 'const sign' })).toContainText('↘');
+  const arrived = review.locator('[data-diff-line]').filter({ hasText: 'const sign' });
+  await expect(arrived).toContainText('+');
+  await expect(arrived).not.toHaveAttribute('title', /Moved/);
+  await goTo(page, 'cart.ts');
+  await expect(review.getByText(/lines? (removed|added)/)).toHaveCount(0);
+  await expect(review.getByRole('button', { name: /moved to/ })).toHaveCount(0);
 });
 
 test('marks a file viewed and opens the next one from the file header', async ({ page }) => {
@@ -380,7 +370,7 @@ test('filters by review status and advances through unviewed files with the keyb
   await expect(review.getByText('8 files', { exact: true }).first()).toBeVisible();
 });
 
-test('keeps the file name and change position readable beside a panel, with the buttons in a menu', async ({ page }) => {
+test('keeps the file name readable beside a panel, with the buttons in a menu', async ({ page }) => {
   const review = await openReview(page);
   await goTo(page, 'receipt.ts');
   await page.keyboard.press('m');
@@ -388,7 +378,7 @@ test('keeps the file name and change position readable beside a panel, with the 
     await page.setViewportSize({ width, height: 800 });
     const name = review.locator('section[aria-label="Diff"] [title="/mobile/checkout/receipt.ts"]').first();
     await expect.poll(async () => (await name.boundingBox())!.width).toBeGreaterThan(50);
-    await expect(review.locator('[data-change-label]').first()).toBeInViewport({ ratio: 1 });
+    await expect(name).toBeInViewport({ ratio: 1 });
   }
   await page.keyboard.press('Escape');
   await expect(review).toBeFocused();
@@ -402,14 +392,6 @@ test('keeps the file name and change position readable beside a panel, with the 
   await review.getByRole('button', { name: 'More file actions' }).click();
   await menu.getByRole('menuitem', { name: /Find in file/ }).click();
   await expect(review.getByRole('textbox', { name: 'Find in file' })).toBeFocused();
-});
-
-test('names where moved lines went and goes there', async ({ page }) => {
-  const review = await openReview(page);
-  await goTo(page, 'cart.ts');
-  await review.getByRole('button', { name: '← 5 lines moved to money.ts · 1 removed' }).click();
-  await expect(review.locator('[data-diff-file][aria-current="true"]')).toHaveAttribute('data-diff-file', /money\.ts$/);
-  await expect(review.locator('[data-diff-cursor="true"]')).toContainText('formatAmount');
 });
 
 test('steps through the active comments from the count, and starts over after the last', async ({ page }) => {

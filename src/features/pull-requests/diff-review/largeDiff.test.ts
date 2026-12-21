@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { buildDiffLines, buildSegments, intralineChanges, detectMoves, indentGuides, type DiffLine } from "./diffModel";
+import { buildDiffLines, buildSegments, intralineChanges, indentGuides, type DiffLine } from "./diffModel";
 
 const added: DiffLine = { kind: "add", baseLine: null, targetLine: 1, text: "repeated text" };
 const context: DiffLine = { kind: "context", baseLine: 1, targetLine: 1, text: "" };
@@ -9,11 +9,6 @@ it("joins a short context gap to a very large run without overflowing the call s
   const segments = buildSegments(lines, { context: 0 });
   expect(segments).toHaveLength(1);
   expect(segments[0].rows.length).toBe(lines.length);
-});
-
-it("keeps repeated content out of move matches", () => {
-  const removed: DiffLine = { ...added, kind: "del", targetLine: null, baseLine: 1 };
-  expect(detectMoves([removed, context, ...Array<DiffLine>(40_000).fill(added)]).size).toBe(0);
 });
 
 it("uses the shallower indentation across a long blank run", () => {

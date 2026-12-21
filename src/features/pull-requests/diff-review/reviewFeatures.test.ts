@@ -5,7 +5,7 @@ import { splitSuggestions } from "../suggestions";
 import { loadCommentDraft, saveCommentDraft } from "../commentDrafts";
 import { definitionLines, identifiers } from "./callers";
 import { anchorComment, lineMapper, threadsOnVersion } from "./commentVersions";
-import { findMovedBlocks, findRepeatedChanges, movedElsewhere, plainRepeats } from "./crossFile";
+import { findRepeatedChanges, plainRepeats } from "./crossFile";
 import { buildDiffLines, pairSplitRows } from "./diffModel";
 import { buildFileTree, GENERATED_FOLDER, orderedFiles } from "./fileTree";
 import { pixelDifference } from "./ImageDifference";
@@ -109,24 +109,6 @@ describe("private notes", () => {
 });
 
 describe("patterns across files", () => {
-  const body = ["export function total(items: Item[]) {", "  const sum = items.reduce(add, 0);", "  const rounded = Math.round(sum);", "  return rounded;"];
-  it("finds code moved to another file and what changed on the way", () => {
-    const corpus = new Map([
-      ["/cart.ts", buildDiffLines(`keep\n${body.join("\n")}\n`, "keep\n")],
-      ["/money.ts", buildDiffLines("head\n", `head\n${body.join("\n").replace("Math.round(sum)", "Math.floor(sum)")}\n`)],
-    ]);
-    const blocks = findMovedBlocks(corpus);
-    expect(blocks).toHaveLength(1);
-    expect(blocks[0]).toMatchObject({ from: { path: "/cart.ts", start: 1, end: 4 }, to: { path: "/money.ts", start: 1, end: 4 }, lines: 4, changed: 1 });
-    const left = movedElsewhere(blocks, corpus, "/cart.ts");
-    expect(left.get(1)?.title).toContain("Moved to /money.ts:2");
-    expect(left.get(1)?.edit).toBeUndefined();
-    // The line edited on the way says so, with what it was.
-    const arrived = movedElsewhere(blocks, corpus, "/money.ts").get(3);
-    expect(arrived?.title).toContain("Moved from /cart.ts:4 and changed");
-    expect(arrived?.edit?.was).toBe("round");
-    expect(arrived?.edit?.ranges.map(([from, to]) => corpus.get("/money.ts")![3].text.slice(from, to))).toEqual(["floor"]);
-  });
   it("groups a rename and sets apart the line that also changed otherwise", () => {
     const call = (name: string, i: number, extra = "") => `const v${i} = ${name}(row${i}${extra});`;
     const lines = buildDiffLines([1, 2, 3, 4].map((i) => call("getName", i)).join("\n"), [1, 2, 3, 4].map((i) => call("getTitle", i, i === 3 ? ", true" : "")).join("\n"));

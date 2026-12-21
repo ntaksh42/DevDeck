@@ -37,7 +37,7 @@ type Shared = {
   /** Moves the cursor to a line of another file; `comment` opens the comment box on it. */
   onActivate: (path: string, line: number, side: DiffSide, comment: boolean) => void;
   onCallers: (path: string, name: string) => void;
-  extras: (path: string, lines: DiffLine[]) => Pick<FileViewProps, "dimmed" | "elsewhere">;
+  extras: (path: string, lines: DiffLine[]) => Pick<FileViewProps, "dimmed">;
 };
 
 /** True once the element has come near the visible part of the scroll area. */
@@ -95,7 +95,6 @@ function FileBody({ file, live, height, ...shared }: Shared & { file: PrChangedF
           threadHighlights: highlights,
           onCallers: (name) => onCallers(file.path, name),
           onPickLine: (index, comment, _extend, side = "right") => onActivate(file.path, index, side, comment),
-          onJumpToMoved: (path, index, side) => onActivate(path ?? file.path, index, side, false),
           threadsByLine: placed.byLine,
           closed,
           renderThread: draw,
