@@ -9,6 +9,7 @@ import { LaterPanel } from "./ReviewNoteCards";
 import { locateNote, type ReviewNotes } from "./reviewNotes";
 import type { DiffCorpusState } from "./useDiffCorpus";
 import type { PendingDiffJump } from "./useDiffPosition";
+import type { useCodeSearch } from "./useCodeSearch";
 
 /** The one panel open at the right of the diff. */
 export type ReviewPanel =
@@ -23,6 +24,8 @@ export function ReviewPanels({
   onClose,
   pr,
   files,
+  allFiles,
+  codeSearch,
   corpus,
   threads,
   iterations,
@@ -40,6 +43,9 @@ export function ReviewPanels({
   onClose: () => void;
   pr: ReviewPullRequestSummary;
   files: PrChangedFile[];
+  /** Also those the list filter hides. */
+  allFiles: PrChangedFile[];
+  codeSearch: ReturnType<typeof useCodeSearch>;
   corpus: DiffCorpusState;
   threads: PrThread[];
   iterations: PrIteration[];
@@ -70,7 +76,7 @@ export function ReviewPanels({
         />
       );
     case "search":
-      return <PrDiffGlobalSearch corpus={corpus} files={files} focusSeq={panel.seq} onJump={toLine} onClose={onClose} />;
+      return <PrDiffGlobalSearch corpus={corpus} files={files} allFiles={allFiles} search={codeSearch.state} results={codeSearch.results} focusSeq={panel.seq} onJump={toLine} onClose={onClose} />;
     case "mine":
       return (
         <MyCommentsPanel

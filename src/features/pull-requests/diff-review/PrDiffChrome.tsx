@@ -79,6 +79,7 @@ const SHORTCUTS: { keys: string[]; label: string }[] = [
   { keys: ["R"], label: "Reply" },
   { keys: ["Ctrl+P"], label: "Go to file" },
   { keys: ["/"], label: "Filter" },
+  { keys: ["Ctrl+Shift+F"], label: "Search PR" },
 ];
 
 /** The one row above the files; it wraps when the window is too narrow for everything. */

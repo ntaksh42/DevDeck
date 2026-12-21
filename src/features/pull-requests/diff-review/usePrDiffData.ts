@@ -17,8 +17,10 @@ import { commitSeenBefore } from "@/lib/lastSeen";
 import { reviewTriageKey } from "../myReviewsHelpers";
 import { sameVersion } from "./commentVersions";
 import { fileDiffQuery } from "./fileDiffQuery";
-import { buildFileTree, orderedFiles } from "./fileTree";
+import { orderedFiles } from "./fileTree";
 import { filterFiles, type FileFilter } from "./fileFilter";
+import { listRows } from "./listRows";
+import type { DiffStats } from "./diffModel";
 import { diffRangeKey, type DiffRange } from "./PrDiffRangeSelect";
 
 /**
@@ -140,11 +142,15 @@ export function selectFiles(
   selectedPath: string | null,
   filter: FileFilter,
   isViewed: (file: PrChangedFile) => boolean,
+  facts: { since?: ReadonlySet<string>; stats?: ReadonlyMap<string, DiffStats> } = {},
 ) {
   const allFiles = changes?.files ?? [];
-  const matches = filterFiles(allFiles, filter, threads);
-  const tree = buildFileTree(filter.status === "All" ? matches :
-    matches.filter((file) => isViewed(file) === (filter.status === "Viewed")));
+  const matches = filterFiles(allFiles, filter, threads, facts.since);
+  // A sorted list has no folder order to step from, so the open file stays in it after V.
+  const sorted = filter.flat || (filter.sort ?? "folder") !== "folder";
+  const listed = filter.status === "All" ? matches : matches.filter((file) =>
+    isViewed(file) === (filter.status === "Viewed") || (sorted && file.path === selectedPath));
+  const tree = listRows(listed, filter, threads, facts.stats);
   const files = orderedFiles(tree);
   // An older range may omit the selected path. Show its first file without
   // overwriting the selection to restore when the reader switches back.

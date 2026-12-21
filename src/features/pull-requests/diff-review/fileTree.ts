@@ -101,14 +101,27 @@ export const CHANGE_LETTER_CLASS: Record<string, string> = {
   M: "text-warning",
 };
 
-/** Tracks collapsed folders in the file list and auto-expands the active file's folder on selection. */
-export function useCollapsedFolders(selectedPath: string | null | undefined) {
-  const [collapsedFolders, setCollapsedFolders] = useState<ReadonlySet<string>>(new Set([GENERATED_FOLDER]));
+const NONE: ReadonlySet<string> = new Set();
+
+/**
+ * Tracks collapsed folders in the file list and auto-expands the active file's
+ * folder on selection. While a filter is on (`filterKey`), every folder is open
+ * until the reader closes it, and the folders return when the filter goes.
+ */
+export function useCollapsedFolders(selectedPath: string | null | undefined, filterKey = "") {
+  const [collapsed, setCollapsed] = useState<ReadonlySet<string>>(new Set([GENERATED_FOLDER]));
+  const [filtered, setFiltered] = useState({ key: "", folders: NONE });
   useEffect(() => {
     if (!selectedPath) return;
     const folder = listedFolderOf(selectedPath);
     if (!folder) return;
-    setCollapsedFolders((prev) => {
+    setFiltered((prev) => {
+      if (!prev.folders.has(folder)) return prev;
+      const folders = new Set(prev.folders);
+      folders.delete(folder);
+      return { ...prev, folders };
+    });
+    setCollapsed((prev) => {
       if (!prev.has(folder)) return prev;
       const next = new Set(prev);
       next.delete(folder);
@@ -116,13 +129,17 @@ export function useCollapsedFolders(selectedPath: string | null | undefined) {
     });
   }, [selectedPath]);
 
-  const toggleFolder = (folderPath: string) =>
-    setCollapsedFolders((current) => {
-      const next = new Set(current);
-      if (next.has(folderPath)) next.delete(folderPath);
-      else next.add(folderPath);
-      return next;
-    });
+  const flip = (folders: ReadonlySet<string>, folderPath: string) => {
+    const next = new Set(folders);
+    if (next.has(folderPath)) next.delete(folderPath);
+    else next.add(folderPath);
+    return next;
+  };
+  const collapsedFolders = !filterKey ? collapsed : filtered.key === filterKey ? filtered.folders : NONE;
+  const toggleFolder = (folderPath: string) => {
+    if (filterKey) setFiltered({ key: filterKey, folders: flip(collapsedFolders, folderPath) });
+    else setCollapsed((current) => flip(current, folderPath));
+  };
 
   return { collapsedFolders, toggleFolder };
 }

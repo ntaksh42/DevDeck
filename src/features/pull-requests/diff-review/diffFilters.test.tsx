@@ -8,10 +8,11 @@ import { EMPTY_FILE_FILTER, isFileFilterActive, quickOpenMatches } from "./fileF
 function setup() {
   const onSubmit = vi.fn();
   const onLeave = vi.fn();
+  const onMove = vi.fn();
   function Bar() {
     const [filter, setFilter] = useState(EMPTY_FILE_FILTER);
     const active = isFileFilterActive(filter);
-    return <PrDiffFilterBar {...{ filter, onSubmit, onLeave }} onChange={setFilter}
+    return <PrDiffFilterBar {...{ filter, onSubmit, onLeave, onMove }} onChange={setFilter}
       inputRef={useRef(null)} total={active ? 2 : 1} shown={1} />;
   }
   render(<Bar />);
@@ -19,11 +20,11 @@ function setup() {
   const dialog = screen.getByLabelText("File filters") as HTMLDialogElement;
   dialog.showModal = () => { dialog.open = true; };
   dialog.close = () => { dialog.open = false; dialog.dispatchEvent(new Event("close")); };
-  return { trigger, dialog, onSubmit, onLeave, input: screen.getByRole("searchbox") as HTMLInputElement };
+  return { trigger, dialog, onSubmit, onLeave, onMove, input: screen.getByRole("searchbox") as HTMLInputElement };
 }
 
 it("clears the path before leaving, submits by keyboard and ignores IME confirmation", () => {
-  const { input, onSubmit, onLeave } = setup();
+  const { input, onSubmit, onLeave, onMove } = setup();
   expect(screen.getByText("1 file")).toBeTruthy();
   const key = (key: string) => fireEvent.keyDown(input, { key });
   fireEvent.change(input, { target: { value: "foo" } });
@@ -33,7 +34,9 @@ it("clears the path before leaving, submits by keyboard and ignores IME confirma
   expect(key("Tab")).toBe(true);
   key("Enter");
   key("ArrowDown");
-  expect(onSubmit).toHaveBeenCalledTimes(2);
+  key("ArrowUp");
+  expect(onMove.mock.calls).toEqual([[1], [-1]]);
+  expect(onSubmit).toHaveBeenCalledOnce();
   key("Escape");
   expect(input.value).toBe("");
   expect(onLeave).not.toHaveBeenCalled();

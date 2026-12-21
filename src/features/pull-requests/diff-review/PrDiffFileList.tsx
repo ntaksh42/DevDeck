@@ -1,12 +1,11 @@
-import { useEffect, useRef, type RefObject } from "react";
+import { useEffect, useRef } from "react";
 import { Check, ChevronDown, ChevronRight, Folder, MessageSquare, Minus } from "lucide-react";
 import type { PrChangedFile } from "@/lib/azdoCommands";
-import type { FileFilter } from "./fileFilter";
-import { CHANGE_LETTER_CLASS, changeLetter, GENERATED_FOLDER, isGenerated, orderedFiles, type FileTreeRow } from "./fileTree";
-import { PaneSplitter } from "./PaneSplitter";
-import { PrDiffFilterBar } from "./PrDiffFilterBar";
+import { CHANGE_LETTER_CLASS, changeLetter, folderOf, GENERATED_FOLDER, isGenerated, orderedFiles, type FileTreeRow } from "./fileTree";
 import { TailTruncate } from "./PrDiffToolbar";
 import type { DiffStats } from "./diffModel";
+import { Highlighted } from "./Highlighted";
+import { matchFile, parseSearch, type ParsedSearch } from "./searchQuery";
 
 /**
  * The changed files, grouped by collapsible folder. J / K move through files,
@@ -27,6 +26,9 @@ export function PrDiffFileList({
   onToggleViewed,
   onSetViewed,
   emptyText,
+  query = "",
+  candidatePath,
+  searchHits,
 }: {
   rows: FileTreeRow[];
   selectedPath: string | null;
@@ -40,6 +42,12 @@ export function PrDiffFileList({
   onToggleViewed: (file: PrChangedFile) => void;
   onSetViewed: (files: PrChangedFile[], viewed: boolean) => void;
   emptyText?: string;
+  /** The text of the file filter, marked in the names. */
+  query?: string;
+  /** The match ↑ / ↓ in the filter box points at. */
+  candidatePath?: string | null;
+  /** Matches of the open PR search per file. */
+  searchHits?: ReadonlyMap<string, { count: number }>;
 }) {
   if (rows.length === 0 && emptyText) return <p className="px-3 py-2 text-sm text-muted-foreground">{emptyText}</p>;
   return <PrDiffFileListBody
@@ -54,6 +62,9 @@ export function PrDiffFileList({
     onSelect={onSelect}
     onToggleViewed={onToggleViewed}
     onSetViewed={onSetViewed}
+    query={query}
+    candidatePath={candidatePath}
+    searchHits={searchHits}
   />;
 }
 
@@ -69,12 +80,19 @@ function PrDiffFileListBody({
   onSelect,
   onToggleViewed,
   onSetViewed,
+  query = "",
+  candidatePath,
+  searchHits,
 }: Omit<Parameters<typeof PrDiffFileList>[0], "emptyText">) {
   const listRef = useRef<HTMLUListElement>(null);
   useEffect(() => {
     if (!selectedPath) return;
     listRef.current?.querySelector<HTMLElement>('[aria-current="true"]')?.scrollIntoView?.({ block: "nearest" });
   }, [selectedPath, collapsedFolders]);
+  useEffect(() => {
+    if (candidatePath) listRef.current?.querySelector<HTMLElement>('[data-candidate="true"]')?.scrollIntoView?.({ block: "nearest" });
+  }, [candidatePath]);
+  const parsed = parseSearch(query);
 
   // Group rows under their folder header so collapsing hides only that folder's files.
   const folderCounts = new Map<string, { files: number; comments: number }>();
@@ -124,7 +142,9 @@ function PrDiffFileListBody({
                 role="checkbox"
                 aria-checked={allViewed ? true : viewedUnder > 0 ? "mixed" : false}
                 aria-label={`Viewed folder: ${row.path}`}
-                title={`Mark all files in this folder as viewed (V) · ${viewedUnder} / ${under.length}`}
+                title={parsed.terms.length || query
+                  ? `Mark the ${under.length} listed file${under.length === 1 ? "" : "s"} in this folder as viewed (V) · ${viewedUnder} / ${under.length}`
+                  : `Mark all files in this folder as viewed (V) · ${viewedUnder} / ${under.length}`}
                 className={`flex h-4 w-4 shrink-0 items-center justify-center rounded border focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring ${
                   viewedUnder > 0 ? "border-success bg-success text-primary-foreground" : "border-input bg-field"
                 }`}
@@ -144,7 +164,11 @@ function PrDiffFileListBody({
                   <ChevronDown className="h-3 w-3 shrink-0" aria-hidden="true" />
                 )}
                 <Folder className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-                <TailTruncate text={row.path} className="flex-1" />
+                {parsed.terms.length ? (
+                  <span className="min-w-0 flex-1 truncate" title={row.path}>
+                    <Highlighted text={row.path} ranges={folderRanges(row.path, parsed)} />
+                  </span>
+                ) : <TailTruncate text={row.path} className="flex-1" />}
                 {isCollapsed && counts ? (
                   <span className="shrink-0 text-2xs tabular-nums text-muted-foreground">
                     {counts.files}
@@ -157,6 +181,9 @@ function PrDiffFileListBody({
         }
         if (activeFolder && collapsedFolders?.has(activeFolder)) return null;
         const { file } = row;
+        const match = parsed.terms.length ? matchFile(file, parsed) : null;
+        const candidate = file.path === candidatePath;
+        const hits = searchHits?.get(file.path)?.count;
         const selected = file.path === selectedPath;
         const viewed = isViewed(file);
         const change = changeLetter(file.changeType);
@@ -165,9 +192,10 @@ function PrDiffFileListBody({
         return (
           <li
             key={file.path}
-            className={`flex h-[26px] items-center gap-1.5 pl-5 pr-2 ${
+            data-candidate={candidate || undefined}
+            className={`flex min-h-[26px] items-center gap-1.5 pr-2 ${activeFolder ? "pl-5" : "pl-2"} ${
               selected ? "bg-primary/15 shadow-[inset_3px_0_0_hsl(var(--primary))]" : "hover:bg-accent"
-            }`}
+            } ${candidate ? "outline outline-2 -outline-offset-2 outline-ring" : ""}`}
           >
             <button
               type="button"
@@ -196,8 +224,15 @@ function PrDiffFileListBody({
               <span
                 className={`min-w-0 flex-1 truncate text-[0.85rem] ${viewed ? "text-muted-foreground" : "text-foreground"}`}
               >
-                {row.name}
+                <Highlighted text={row.name} ranges={match?.ranges ?? []} offset={file.path.length - row.name.length} />
+                {match?.viaOriginal ? <span className="block truncate text-2xs text-muted-foreground">old: {file.originalPath}</span> : null}
+                {!activeFolder && file.path.lastIndexOf("/") > 0 ? (
+                  <span className="ml-1.5 text-2xs text-muted-foreground">{folderOf(file.path)}</span>
+                ) : null}
               </span>
+              {hits ? (
+                <span className="shrink-0 rounded bg-warning/35 px-1 text-2xs tabular-nums" title={`${hits} search matches`}>{hits}</span>
+              ) : null}
               {stat && (stat.added > 0 || stat.removed > 0) ? (
                 <span className="shrink-0 font-mono text-2xs tabular-nums">
                   {stat.added > 0 ? <span className="text-success">+{stat.added}</span> : null}
@@ -224,93 +259,10 @@ function PrDiffFileListBody({
   );
 }
 
-/** Left changed-files pane and its keyboard/drag resize splitter. */
-export function PrDiffFileSidebar({
-  hidden,
-  width,
-  maxWidth,
-  onResize,
-  fileFilter,
-  onFilterChange,
-  filterInputRef,
-  listedCount,
-  totalCount,
-  onFilterSubmit,
-  onFilterLeave,
-  hasPreviousReview,
-  tree,
-  selectedPath,
-  isViewed,
-  isNew,
-  commentCount,
-  fileStats,
-  collapsedFolders,
-  onToggleFolder,
-  onSelect,
-  onToggleViewed,
-  onSetViewed,
-}: {
-  hidden: boolean;
-  width: number;
-  maxWidth: number;
-  onResize: (width: number) => void;
-  fileFilter: FileFilter;
-  onFilterChange: (next: FileFilter) => void;
-  filterInputRef: RefObject<HTMLInputElement | null>;
-  listedCount: number;
-  totalCount: number;
-  onFilterSubmit: () => void;
-  onFilterLeave: () => void;
-  hasPreviousReview: boolean;
-  tree: FileTreeRow[];
-  selectedPath: string | null;
-  isViewed: (file: PrChangedFile) => boolean;
-  isNew: (file: PrChangedFile) => boolean;
-  commentCount: (file: PrChangedFile) => number;
-  fileStats: ReadonlyMap<string, DiffStats>;
-  collapsedFolders: ReadonlySet<string>;
-  onToggleFolder: (folderPath: string) => void;
-  onSelect: (file: PrChangedFile) => void;
-  onToggleViewed: (file: PrChangedFile) => void;
-  onSetViewed: (files: PrChangedFile[], viewed: boolean) => void;
-}) {
-  return (
-    <>
-      <section
-        aria-label="Changed files"
-        style={{ width }}
-        className={`${hidden ? "hidden" : "flex"} shrink-0 flex-col overflow-hidden rounded-lg border border-border bg-card shadow-pane`}
-      >
-        <PrDiffFilterBar
-          filter={fileFilter}
-          onChange={onFilterChange}
-          inputRef={filterInputRef}
-          shown={listedCount}
-          total={totalCount}
-          onSubmit={onFilterSubmit}
-          onLeave={onFilterLeave}
-        />
-        <div className="min-h-0 flex-1 overflow-auto">
-          <PrDiffFileList
-            rows={tree}
-            selectedPath={selectedPath}
-            isViewed={isViewed}
-            isNew={isNew}
-            commentCount={commentCount}
-            fileStats={fileStats}
-            collapsedFolders={collapsedFolders}
-            onToggleFolder={onToggleFolder}
-            emptyText={totalCount > 0 ? "No files match the filter." : undefined}
-            onSelect={onSelect}
-            onToggleViewed={onToggleViewed}
-            onSetViewed={onSetViewed}
-          />
-        </div>
-        {hasPreviousReview ? (
-          <p className="border-t border-border px-2.5 py-1.5 text-2xs text-muted-foreground">New = changed since your last review</p>
-        ) : null}
-      </section>
-      {hidden ? null : <PaneSplitter width={width} max={maxWidth} onResize={onResize} />}
-    </>
-  );
+function folderRanges(folder: string, query: ParsedSearch): number[] {
+  const lower = folder.toLowerCase();
+  return query.terms.flatMap((term) => {
+    const at = lower.indexOf(term);
+    return at < 0 ? [] : Array.from({ length: term.length }, (_, index) => at + index);
+  });
 }
