@@ -41,9 +41,11 @@ export function SubmitReviewDialog({
     if (sending || nothing) return;
     setSending(true);
     setError(null);
+    let posted = 0;
     try {
       for (const note of pending) {
         await actions.commentMutation.mutateAsync({ ...prLocator(pr), ...note.comment });
+        posted += 1;
         onPosted(note);
       }
       if (vote !== KEEP) {
@@ -51,7 +53,10 @@ export function SubmitReviewDialog({
       }
       onClose();
     } catch (failure) {
-      setError(commandErrorMessage(failure));
+      const detail = posted < pending.length
+        ? "The comments listed above were not sent."
+        : posted > 0 ? "The comments were sent, the vote was not." : "The vote was not sent.";
+      setError(`${commandErrorMessage(failure)} ${detail}`);
       setSending(false);
     }
   }
@@ -93,7 +98,7 @@ export function SubmitReviewDialog({
             </li>
           ))}
         </ul>
-        {error ? <p role="alert" className="border-t border-border px-4 py-2 text-destructive">{error} {pending.length > 0 ? "The comments listed above were not sent." : "The comments were sent, the vote was not."}</p> : null}
+        {error ? <p role="alert" className="border-t border-border px-4 py-2 text-destructive">{error}</p> : null}
         <div className="flex items-center gap-2 border-t border-border px-4 py-2.5">
           <label className="flex items-center gap-1.5">
             Vote

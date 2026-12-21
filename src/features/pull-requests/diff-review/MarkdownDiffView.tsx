@@ -22,7 +22,7 @@ function markdownBlocks(text: string | null): BlockSource[] {
     const mark = /^\s*(`{3,}|~{3,})/.exec(line)?.[1];
     if (fence) {
       current.push(line);
-      if (mark && mark[0] === fence[0] && mark.length >= fence.length) fence = null;
+      if (mark && mark[0] === fence[0] && mark.length >= fence.length && line.trim() === mark) fence = null;
       continue;
     }
     if (!line.trim()) {

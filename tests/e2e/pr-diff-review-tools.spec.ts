@@ -152,8 +152,10 @@ test('reads all files on one page with the same keys', async ({ page }) => {
   const cart = review.getByRole('region', { name: '/mobile/checkout/cart.ts', exact: true });
   const current = review.locator('[data-diff-file][aria-current="true"]');
   await expect(cart).toBeVisible();
+  await cart.getByRole('button', { name: 'Fold /mobile/checkout/cart.ts' }).click();
   await goTo(page, 'cart.ts');
   await expect(cart).toBeInViewport();
+  await expect(cart.locator('[data-diff-line]').first()).toBeVisible();
   await page.keyboard.press('j');
   await expect(current).toHaveAttribute('data-diff-file', /money\.ts$/);
   await page.keyboard.press('k');

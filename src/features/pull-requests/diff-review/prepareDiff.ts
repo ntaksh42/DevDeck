@@ -79,11 +79,16 @@ function startWorker(source: DiffSource, mode: WhitespaceMode): Promise<Prepared
       worker.terminate();
       resolve(remember(source, mode, data));
     };
-    worker.onerror = () => {
+    const recover = () => {
       worker.terminate();
       fallback();
     };
-    worker.postMessage({ baseContent: source.baseContent, targetContent: source.targetContent, mode });
+    worker.onerror = recover;
+    try {
+      worker.postMessage({ baseContent: source.baseContent, targetContent: source.targetContent, mode });
+    } catch {
+      recover();
+    }
   });
 }
 

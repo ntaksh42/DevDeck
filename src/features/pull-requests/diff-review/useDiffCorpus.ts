@@ -42,7 +42,11 @@ export function useDiffCorpus(
   ignoreWhitespace: WhitespaceMode,
 ): DiffCorpusState {
   const client = useQueryClient();
-  const key = [pr.organizationId, pr.repositoryId, pr.pullRequestId, changes?.baseCommitId, changes?.targetCommitId, ignoreWhitespace].join("|");
+  // Sync can correct the paths without changing either commit or the file count.
+  const key = useMemo(() => JSON.stringify([
+    pr.organizationId, pr.repositoryId, pr.pullRequestId, changes?.baseCommitId, changes?.targetCommitId,
+    ignoreWhitespace, changes?.files.map(file => file.path),
+  ]), [pr.organizationId, pr.repositoryId, pr.pullRequestId, changes, ignoreWhitespace]);
   const [loaded, setLoaded] = useState<Loaded | null>(null);
 
   useEffect(() => {
@@ -61,7 +65,8 @@ export function useDiffCorpus(
       window.clearTimeout(timer);
       timer = window.setTimeout(() => {
         timer = undefined;
-        if (!signal.aborted) setLoaded({ key, files: new Map(files), done, failed, remaining: all.length - end, loadMore });
+        // Cleanup cancels this timer, and publish ignores late completions.
+        setLoaded({ key, files: new Map(files), done, failed, remaining: all.length - end, loadMore });
       }, done ? 0 : 150);
     };
     async function read(queue: PrChangedFile[]) {
@@ -99,7 +104,7 @@ export function useDiffCorpus(
       window.clearTimeout(timer);
     };
     // `changes` is replaced by equal data on every sync; the key says what it is.
-  }, [client, key, !changes, changes?.files.length]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [client, key]); // eslint-disable-line react-hooks/exhaustive-deps
 
   return useMemo(() => {
     const current = loaded?.key === key ? loaded : null;
@@ -113,5 +118,5 @@ export function useDiffCorpus(
       remaining: current?.remaining ?? 0,
       loadMore: current?.loadMore,
     };
-  }, [loaded, key, changes?.files.length]);
+  }, [loaded, key]);
 }

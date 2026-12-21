@@ -93,7 +93,7 @@ export function withViewed(
   viewed: boolean,
 ): ViewedMarks {
   const next = { ...marks };
-  if (viewed) next[file.path] = file.contentId ?? targetCommitId ?? "";
+  if (viewed) next[file.path] = file.contentId || targetCommitId || "";
   else delete next[file.path];
   return next;
 }

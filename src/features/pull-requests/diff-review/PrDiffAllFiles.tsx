@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from "react";
+import { useEffect, useImperativeHandle, useMemo, useRef, useState, type ReactNode, type RefObject } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { ChevronDown, ChevronRight } from "lucide-react";
 import { commandErrorMessage, type PrChangedFile, type PrThread, type PullRequestChanges, type ReviewPullRequestSummary } from "@/lib/azdoCommands";
@@ -125,6 +125,7 @@ function FileBody({ file, live, height, ...shared }: Shared & { file: PrChangedF
  * elsewhere, or scrolling there, makes that file the live one.
  */
 export function PrDiffAllFiles({
+  revealRef,
   files,
   live,
   stats,
@@ -134,6 +135,7 @@ export function PrDiffAllFiles({
   onVisibleFile,
   ...shared
 }: Shared & {
+  revealRef: RefObject<((path: string) => void) | null>;
   files: PrChangedFile[];
   live: LiveFile | null;
   stats: ReadonlyMap<string, DiffStats>;
@@ -145,6 +147,10 @@ export function PrDiffAllFiles({
 }) {
   // Viewed and generated files start folded; opening one by hand wins over that.
   const [folded, setFolded] = useState<ReadonlyMap<string, boolean>>(new Map());
+  // Explicit navigation reveals the destination. Scrolling past a folded file leaves it alone.
+  useImperativeHandle(revealRef, () => (path: string) => {
+    setFolded(current => current.get(path) ? new Map(current).set(path, false) : current);
+  }, []);
   const { scrollRef } = shared;
   const latest = useRef({ live: live?.path, onVisibleFile });
   latest.current = { live: live?.path, onVisibleFile };

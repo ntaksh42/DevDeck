@@ -127,7 +127,8 @@ export function PrDiffOverview({
       const y = event.clientY - rect.top;
       const away = ({ top, height }: Spot) => Math.max(top - y, y - top - height, 0);
       const [nearest] = [...spots].sort((a, b) => away(a[1]) - away(b[1]));
-      if (nearest) onJump(nearest[0]);
+      // A measured range exists only when at least one row is visible.
+      onJump(nearest[0]);
       return;
     }
     const fraction = (event.clientY - rect.top) / rect.height;

@@ -125,9 +125,8 @@ export function PrDiffLineComposer({
       ? buildLineCommentAnchor(lines, target.startIndex, target.endIndex, target.startOffset, target.endOffset, target.side)
       : null;
 
-  function insertSuggestion() {
-    if (!anchor) return;
-    setAppend(({ seq }) => ({ seq: seq + 1, text: `\`\`\`suggestion\n${anchor.suggestionCode}\n\`\`\`\n` }));
+  function insertSuggestion(code: string) {
+    setAppend(({ seq }) => ({ seq: seq + 1, text: `\`\`\`suggestion\n${code}\n\`\`\`\n` }));
   }
 
   const where = anchor ? `${anchor.leftLine != null ? "L" : "R"}${anchor.leftLine ?? anchor.rightLine}-${anchor.leftLineEnd ?? anchor.rightLineEnd ?? ""}` : "file";
@@ -142,14 +141,14 @@ export function PrDiffLineComposer({
     <div data-diff-composer className="rounded-md border border-primary bg-card p-2 shadow-pane">
       <div className="mb-1 flex items-center justify-between gap-2 text-xs text-muted-foreground">
         <span>
-          {target.kind === "file"
+          {!anchor
             ? `New comment on file ${filePath.split("/").pop()}`
-            : `New comment on ${anchor?.label ?? "line"}`}
+            : `New comment on ${anchor.label}`}
         </span>
         {anchor && !anchor.leftLine ? (
           <button
             type="button"
-            onClick={insertSuggestion}
+            onClick={() => insertSuggestion(anchor.suggestionCode)}
             title="Insert a code suggestion block for the selected line(s)"
             className="inline-flex items-center gap-1 rounded border border-input bg-field px-1.5 py-0.5 text-2xs font-medium text-foreground hover:bg-accent"
           >

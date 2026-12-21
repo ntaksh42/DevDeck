@@ -43,10 +43,12 @@ export function ImageDifference({ beforeUrl, afterUrl, path }: { beforeUrl: stri
 
   useEffect(() => {
     let current = true;
+    setResult("Comparing…");
+    const canvas = canvasRef.current!;
+    canvas.width = 0;
     Promise.all([load(beforeUrl), load(afterUrl)])
       .then(([before, after]) => {
-        const canvas = canvasRef.current;
-        if (!current || !canvas) return;
+        if (!current) return;
         const fullWidth = Math.max(before.naturalWidth, after.naturalWidth);
         const fullHeight = Math.max(before.naturalHeight, after.naturalHeight);
         if (!fullWidth || !fullHeight) throw new Error("The image has no size of its own to compare.");
