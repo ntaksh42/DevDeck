@@ -6,8 +6,6 @@ use super::types::{
     PostPullRequestCommentInput, PrChangedFile, PrComment, PrLocator, PrThread, PrThreadOrigin,
 };
 
-pub(super) const MAX_DIFF_CONTENT_BYTES: usize = 256 * 1024;
-
 /// Azure DevOps serializes `VersionControlChangeType` as comma-joined tokens
 /// (e.g. "edit, rename", "undelete"). Substring matching misreads "undelete" as
 /// a delete, so the tokens are parsed explicitly.
@@ -95,6 +93,19 @@ pub(super) fn validate_merge_strategy(strategy: &str) -> Result<()> {
     }
 }
 
+pub(super) fn text_side(item: azdo_client::GitItemContent) -> (Option<String>, Option<String>) {
+    if item
+        .content_metadata
+        .and_then(|metadata| metadata.is_binary)
+        != Some(true)
+    {
+        if let Some(text) = item.content {
+            return (Some(text), None);
+        }
+    }
+    (None, Some("binary".to_string()))
+}
+
 pub(super) async fn fetch_side(
     client: &azdo_client::AdoClient,
     pr: &PrLocator,
@@ -105,23 +116,7 @@ pub(super) async fn fetch_side(
         .get_item_content(&pr.project_id, &pr.repository_id, path, commit_id)
         .await
     {
-        Ok(item) => {
-            if item
-                .content_metadata
-                .as_ref()
-                .and_then(|metadata| metadata.is_binary)
-                .unwrap_or(false)
-            {
-                return Ok((None, Some("binary".to_string())));
-            }
-            match item.content {
-                Some(content) if content.len() > MAX_DIFF_CONTENT_BYTES => {
-                    Ok((None, Some("tooLarge".to_string())))
-                }
-                Some(content) => Ok((Some(content), None)),
-                None => Ok((None, Some("binary".to_string()))),
-            }
-        }
+        Ok(item) => Ok(text_side(item)),
         Err(AdoError::Api { status: 404, .. }) => Ok((None, Some("missing".to_string()))),
         Err(error) => Err(error.into()),
     }

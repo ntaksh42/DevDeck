@@ -140,8 +140,9 @@ export function buildSegments(
     const rows = lines.slice(index, end);
     const previous = segments[segments.length - 1];
     if (shown || rows.length < minGap) {
-      if (previous?.kind === "rows") previous.rows.push(...rows);
-      else segments.push({ kind: "rows", rows });
+      if (previous?.kind === "rows") {
+        for (const row of rows) previous.rows.push(row);
+      } else segments.push({ kind: "rows", rows });
     } else {
       segments.push({ kind: "gap", id: gapId++, rows });
     }
@@ -190,7 +191,10 @@ export function intralineChanges(lines: DiffLine[]): Map<number, [number, number
   lines.forEach((line, index) => indexOf.set(line, index));
   for (const { left, right } of pairSplitRows(lines)) {
     if (!left || !right || left === right) continue;
-    const parts = diffWordsWithSpace(left.text, right.text);
+    // A minified file can be a single enormous line. Keep both full lines
+    // visible even when finding word-level highlights is too expensive.
+    const parts = diffWordsWithSpace(left.text, right.text, { maxEditLength: 1024 });
+    if (!parts) continue;
     const shared = parts.filter((part) => !part.added && !part.removed).reduce((sum, part) => sum + part.value.trim().length, 0);
     // Measured against the shorter line, so a line that only grew still gets marks.
     const shorter = Math.min(left.text.trim().length, right.text.trim().length);
@@ -235,20 +239,23 @@ export function detectMoves(lines: DiffLine[]): Map<number, number> {
     if (line.kind !== "context" && (index === 0 || lines[index - 1].kind === "context")) current += 1;
     block.push(line.kind === "context" ? -1 : current);
   });
-  const removed = new Map<string, number[]>();
-  const added = new Map<string, number[]>();
+  // Only unique occurrences can move. Keep a duplicate marker instead of
+  // copying an ever-growing list of positions for repeated generated lines.
+  const removed = new Map<string, number>();
+  const added = new Map<string, number>();
   lines.forEach((line, index) => {
+    if (line.kind === "context") return;
     const key = line.text.trim();
-    if (key.length < MIN_MOVED_LENGTH || line.kind === "context") return;
+    if (key.length < MIN_MOVED_LENGTH) return;
     const bucket = line.kind === "del" ? removed : added;
-    bucket.set(key, [...(bucket.get(key) ?? []), index]);
+    bucket.set(key, bucket.has(key) ? -1 : index);
   });
   const moves = new Map<number, number>();
-  for (const [key, [from, ...moreFrom]] of removed) {
+  for (const [key, from] of removed) {
     const to = added.get(key);
-    if (moreFrom.length > 0 || !to || to.length !== 1 || block[from] === block[to[0]]) continue;
-    moves.set(from, lines[to[0]].targetLine ?? 0);
-    moves.set(to[0], lines[from].baseLine ?? 0);
+    if (from < 0 || to == null || to < 0 || block[from] === block[to]) continue;
+    moves.set(from, lines[to].targetLine ?? 0);
+    moves.set(to, lines[from].baseLine ?? 0);
   }
   return moves;
 }
@@ -288,6 +295,7 @@ export function enclosingDeclarationEntry(
   }
   if (!next) return null;
   const limit = indentOf(next.text);
+  if (limit === 0) return null;
   for (let i = Math.min(index, lines.length - 1); i >= 0; i -= 1) {
     const text = lines[i].text;
     if (lines[i].kind === "del" || text.trim() === "") continue;
@@ -336,13 +344,10 @@ export function indentGuides(lines: DiffLine[]): { unit: number; levels: number[
   const levels = columns.map((value) => (value == null ? -1 : Math.floor(value / unit)));
   for (let i = 0; i < levels.length; i += 1) {
     if (levels[i] !== -1) continue;
-    let before = i - 1;
-    while (before >= 0 && levels[before] === -1) before -= 1;
     let after = i + 1;
-    while (after < levels.length && columns[after] == null) after += 1;
-    const above = before >= 0 ? levels[before] : 0;
-    const below = after < levels.length ? Math.floor((columns[after] ?? 0) / unit) : 0;
-    levels[i] = Math.min(above, below);
+    while (after < levels.length && levels[after] === -1) after += 1;
+    levels.fill(Math.min(levels[i - 1] ?? 0, levels[after] ?? 0), i, after);
+    i = after - 1;
   }
   return { unit, levels };
 }

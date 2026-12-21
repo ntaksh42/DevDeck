@@ -2,11 +2,11 @@ import { ClosedCommentMark } from "./ClosedCommentMark";
 import type { ClosedComments } from "./useFileThreads";
 import { DiffCodeText, hangingIndent, indentScale } from "./DiffCodeText";
 import type { SearchHit, SearchScope } from "./PrDiffSearchBar";
-import { Fragment, useCallback, useMemo, useEffect, useRef, useState, type ReactNode, type RefObject } from "react";
+import { Fragment, useCallback, useMemo, type ReactNode, type RefObject } from "react";
 import type { PrThread } from "@/lib/azdoCommands";
 import type { DiffLine, DiffSegment } from "./diffModel";
 import { buildDisplayItems, type EmptyRun } from "./splitItems";
-import { computeRowWindow, VIRTUALIZE_THRESHOLD } from "./diffWindow";
+import { useDiffWindow } from "./useDiffWindow";
 import { PrDiffGapBar, type GapAction, type GapExpansionMap } from "./PrDiffGapBar";
 import type { ElsewhereLine } from "./crossFile";
 import { LineEndMarks } from "./LineEndMarks";
@@ -125,21 +125,6 @@ export function PrDiffFileView({
   elsewhere?: ReadonlyMap<number, ElsewhereLine>;
   closed?: ClosedComments;
 }) {
-  const rootRef = useRef<HTMLDivElement>(null);
-  const jumpKey = `${cursor ?? ""}:${jumpSeq ?? 0}`;
-  const [scrollState, setScrollState] = useState({ top: 0, height: 800, jumpKey: "" });
-  useEffect(() => {
-    const el = scrollContainerRef?.current;
-    if (!el || lines.length <= VIRTUALIZE_THRESHOLD) return;
-    const update = () => {
-      // Other files or notices may come before these lines in the scroll area.
-      const above = rootRef.current ? rootRef.current.getBoundingClientRect().top - el.getBoundingClientRect().top + el.scrollTop : 0;
-      setScrollState({ top: Math.max(0, el.scrollTop - above), height: el.clientHeight || 800, jumpKey });
-    };
-    update();
-    el.addEventListener("scroll", update, { passive: true });
-    return () => el.removeEventListener("scroll", update);
-  }, [scrollContainerRef, lines, jumpKey]);
   const composerSide = composing?.side ?? "right";
   /** The columns of line `index` that the open comment box was started on. */
   function composingRange(index: number, mirror: boolean): [number, number][] {
@@ -429,22 +414,14 @@ export function PrDiffFileView({
     [segments, expandedGaps, split, indexOf, lines, moves, elsewhere],
   );
 
-  // Pin only during a jump. Wheel scrolling must not render every row back to the cursor.
-  const pinnedRow =
-    displayItems.length <= VIRTUALIZE_THRESHOLD || cursor == null || scrollState.jumpKey === jumpKey
-      ? null
-      : displayItems.findIndex(
-          (item) =>
-            (item.kind === "unified" && indexOf.get(item.line) === cursor) ||
-            (item.kind === "split" &&
-              ((item.left && indexOf.get(item.left) === cursor) ||
-                (item.right && indexOf.get(item.right) === cursor))),
-        );
-  const windowSlice = computeRowWindow(
-    displayItems.length,
-    scrollState.top,
-    scrollState.height,
-    pinnedRow != null && pinnedRow >= 0 ? pinnedRow : null,
+  const { rootRef, slice: windowSlice, virtual } = useDiffWindow(
+    scrollContainerRef, lines, displayItems.length, split ? "split" : wraps ? "wrap" : "plain",
+    jumpSeq == null && cursor == null ? "passive" : `${cursor ?? ""}:${jumpSeq ?? 0}`,
+    () => cursor == null ? -1 : displayItems.findIndex((item) =>
+      (item.kind === "unified" && indexOf.get(item.line) === cursor) ||
+      (item.kind === "split" && !!((item.left && indexOf.get(item.left) === cursor) ||
+        (item.right && indexOf.get(item.right) === cursor))),
+    ),
   );
   const visibleItems = displayItems.slice(windowSlice.start, windowSlice.end);
 
@@ -453,18 +430,20 @@ export function PrDiffFileView({
       {split && onSplitRatio ? <SplitDivider ratio={splitRatio} onChange={onSplitRatio} /> : null}
       {windowSlice.topPadding > 0 ? <div style={{ height: windowSlice.topPadding }} aria-hidden="true" /> : null}
       {visibleItems.map((item, position) => {
-        if (item.kind === "unified") return unifiedRow(item.line);
-        if (item.kind === "split") return splitRow(item.left, item.right, item.key, item.empty);
-        return (
-          <PrDiffGapBar
-            key={`g${item.chunk.kind}-${item.chunk.id}-${position}`}
-            chunk={item.chunk}
-            lines={lines}
-            indexOf={indexOf}
-            language={language}
-            onGapAction={onGapAction}
-          />
-        );
+        const index = windowSlice.start + position;
+        const row = item.kind === "unified" ? unifiedRow(item.line)
+          : item.kind === "split" ? splitRow(item.left, item.right, item.key, item.empty)
+          : (
+              <PrDiffGapBar
+                key={`g${item.chunk.kind}-${item.chunk.id}-${index}`}
+                chunk={item.chunk}
+                lines={lines}
+                indexOf={indexOf}
+                language={language}
+                onGapAction={onGapAction}
+              />
+            );
+        return virtual ? <div key={row.key} data-window-row={index}>{row}</div> : row;
       })}
       {windowSlice.bottomPadding > 0 ? <div style={{ height: windowSlice.bottomPadding }} aria-hidden="true" /> : null}
     </div>

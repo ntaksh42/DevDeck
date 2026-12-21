@@ -1,0 +1,74 @@
+import { expect, test } from "@playwright/test";
+
+for (const split of [true, false]) {
+  test(`keeps wrapped rows steady while scrolling a large ${split ? "split" : "unified"} diff`, async ({ page }) => {
+    await page.addInitScript((split) => {
+      localStorage.setItem("prDiffReviewPrefs", JSON.stringify({ version: 2, split, wrapLines: true }));
+    }, split);
+    await page.route("**/demo/prReview.ts*", async (route) => {
+      const response = await route.fetch();
+      const body = (await response.text()).replace(
+        /function demoPrFileDiff\(input\)\s*\{/,
+        `$&
+        if (input?.filePath.endsWith("config.ts")) {
+          const text = Array.from({length: 4200}, (_, i) => i + " " + "word ".repeat(i % 3 ? 5 : 60)).join("\\n");
+          return {filePath: input.filePath, baseContent: "", targetContent: text, baseUnavailableReason: null, targetUnavailableReason: null};
+        }`,
+      );
+      await route.fulfill({ response, body });
+    });
+    await page.goto("/");
+    await page.getByRole("grid", { name: "My review pull requests" }).getByRole("row", { selected: true }).focus();
+    await page.keyboard.press("v");
+    const pane = page.locator("[data-diff-scroll]");
+    await expect(pane.locator('[data-diff-line="60"]')).toBeAttached();
+    const drift = await pane.evaluate(async (el) => {
+      const paint = () => new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
+      const top = el.getBoundingClientRect().top;
+      let worst = 0;
+      for (const step of [180, -180]) {
+        for (let i = 0; i < 32; i++) {
+          const row = [...el.querySelectorAll("[data-diff-line]")].find(r => r.getBoundingClientRect().bottom > top + 250);
+          if (!row) throw Error("blank viewport");
+          const before = row.getBoundingClientRect().top;
+          el.scrollTop += step;
+          await paint();
+          if (!row.isConnected) throw Error("visible row unmounted");
+          worst = Math.max(worst, Math.abs(row.getBoundingClientRect().top - before + step));
+        }
+      }
+      return worst;
+    });
+    expect(drift).toBeLessThanOrEqual(1);
+    await pane.evaluate(el => el.scrollTop = el.scrollHeight);
+    await expect(pane.locator('[data-diff-line="4199"]')).toBeInViewport();
+    expect(await pane.locator("[data-diff-line]").count()).toBeLessThan(250);
+    await page.keyboard.press("ArrowDown");
+    await expect(pane.locator('[data-diff-line="1"]')).toBeInViewport();
+  });
+}
+
+test("scrolling between files does not jump to a remembered cursor", async ({ page }) => {
+  await page.goto("/");
+  await page.getByRole("grid", { name: "My review pull requests" }).getByRole("row", { selected: true }).focus();
+  await page.keyboard.press("v");
+  const pane = page.locator("[data-diff-scroll]");
+  await expect(pane.locator("[data-diff-line]").first()).toBeVisible();
+  await page.keyboard.press("a");
+  const first = pane.locator("[data-diff-section]").first();
+  const next = pane.locator("[data-diff-section]").nth(1);
+  await expect(next.locator("[data-diff-line]").first()).toBeAttached();
+  await first.locator("[data-diff-line]").first().click();
+  const path = await next.getAttribute("data-diff-section");
+  await pane.evaluate(el => {
+    const next = el.querySelectorAll("[data-diff-section]")[1];
+    el.dispatchEvent(new WheelEvent("wheel", { deltaY: 120 }));
+    el.scrollTop += next.getBoundingClientRect().top - el.getBoundingClientRect().top + 180;
+  });
+  await expect(page.locator('[data-diff-file][aria-current="true"]')).toHaveAttribute("data-diff-file", path!);
+  const offset = await next.evaluate(async section => {
+    await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+    return section.closest("[data-diff-scroll]")!.getBoundingClientRect().top - section.getBoundingClientRect().top;
+  });
+  expect(Math.abs(offset - 180)).toBeLessThanOrEqual(1);
+});

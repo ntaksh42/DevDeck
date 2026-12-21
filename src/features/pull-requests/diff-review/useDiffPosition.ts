@@ -77,7 +77,8 @@ export function useDiffPosition(
     if (!el) return;
     const changed = previousKey.current !== key;
     previousKey.current = key;
-    const jumped = previousJump.current !== jumpSeq;
+    // Each file has its own counter. Switching files by scrolling is not a jump.
+    const jumped = !changed && previousJump.current !== jumpSeq;
     previousJump.current = jumpSeq;
     if (livePath != null) {
       const section = fileSection(el, livePath);

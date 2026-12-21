@@ -177,8 +177,9 @@ export function findRepeatedChanges(corpus: DiffCorpus): RepeatedChange[] {
 
 /** The word-for-word replacements in a changed line, and whether anything else changed too. */
 function replacements(before: string, after: string) {
-  const parts = diffWordsWithSpace(before, after);
+  const parts = diffWordsWithSpace(before, after, { maxEditLength: 1024 });
   const replaced = new Set<string>();
+  if (!parts) return { replaced, other: true };
   let other = false;
   for (let i = 0; i < parts.length; i += 1) {
     const part = parts[i];
