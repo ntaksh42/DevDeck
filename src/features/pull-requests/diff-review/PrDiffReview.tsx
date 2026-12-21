@@ -105,7 +105,7 @@ export function PrDiffReview({ pr, initialPath, onClose }: { pr: ReviewPullReque
   const positionKey = diff && !computing
     ? JSON.stringify([diffRangeKey(range), changes?.baseCommitId, targetCommit, diff.filePath, ignoreWhitespace])
     : null;
-  const { cursor, jumpSeq, setCursor, expandedGaps, setExpandedGaps } = useDiffPosition(
+  const { cursor, jumpSeq, setCursor, expandedGaps, setExpandedGaps, rememberScroll } = useDiffPosition(
     positionKey, starts[0] ?? (lines.length ? 0 : null), diffScrollRef, onePage ? (selectedFile?.path ?? "") : null,
   );
   const current = Math.max(1, starts.filter((start) => start <= (cursor ?? -1)).length);
@@ -145,25 +145,29 @@ export function PrDiffReview({ pr, initialPath, onClose }: { pr: ReviewPullReque
   useEffect(() => rootRef.current?.focus(), []);
   useFocusTrap(rootRef);
   useEffect(() => {
-    if (files.length > 0 && (!selectedPath || !allFiles.some((file) => file.path === selectedPath))) setSelectedPath(files[0].path);
-  }, [files, selectedPath, allFiles]);
-
+    if (files.length && (!selectedPath || (range.kind === "all" && !allFiles.some(file => file.path === selectedPath)))) setSelectedPath(files[0].path);
+  }, [files, selectedPath, allFiles, range.kind]);
+  const revealFile = useRef<((path: string) => void) | null>(null);
+  const openPath = (path: string) => {
+    rememberScroll();
+    revealFile.current?.(path);
+    setSelectedPath(path);
+  };
   const selectFile = (file: PrChangedFile | undefined) => {
     if (!file) return;
-    setSelectedPath(file.path);
+    openPath(file.path);
     // Once the new file is the open one, show its heading at the top.
     if (onePage) window.setTimeout(() => fileSection(diffScrollRef.current, file.path)?.scrollIntoView?.({ block: "start" }), 0);
   };
   const jumpTo = (jump: PendingDiffJump) => {
     // A file outside the current filters is still in the pull request.
     setPendingJump(jump);
-    setSelectedPath(jump.path);
+    openPath(jump.path);
   };
   const markViewedAndNext = (file: PrChangedFile) => {
     setViewed([file], true);
     selectFile(nextUnviewedFile(files, file, checkViewed));
   };
-
   function moveCursor(index: number, options?: { keepAnchor?: boolean; align?: DiffScrollAlign }) {
     if (index < 0 || index >= lines.length) return;
     const gap = segments.find((segment) => segment.kind === "gap" && segment.rows.includes(lines[index]));
@@ -186,7 +190,6 @@ export function PrDiffReview({ pr, initialPath, onClose }: { pr: ReviewPullReque
     if (trigger?.isConnected) trigger.focus();
     else backToReview();
   }
-
   const search = usePrDiffSearch(lines, selectedFile?.path ?? null, (index) => moveCursor(index, { align: "center" }), backToReview);
   useEffect(() => {
     if (!search.activeHit) return;
@@ -443,7 +446,7 @@ export function PrDiffReview({ pr, initialPath, onClose }: { pr: ReviewPullReque
               ) : null}
               <div ref={diffScrollRef} data-diff-scroll onMouseUp={() => setTextSelection(readCodeSelection(onePage ? fileSection(diffScrollRef.current, selectedFile?.path) : diffScrollRef.current))} className="min-h-0 min-w-0 flex-1 overflow-auto">
                 {onePage && changes && files.length > 0 ? (
-                  <PrDiffAllFiles
+                  <PrDiffAllFiles revealRef={revealFile}
                     pr={pr} changes={changes} latest={latest} threads={threads} notes={comments.visible} commentFilter={fileFilter.comments} openedClosed={openedClosed}
                     ignoreWhitespace={ignoreWhitespace} split={prefs.split} wrap={prefs.wrapLines} splitRatio={prefs.splitRatio} scrollRef={diffScrollRef}
                     renderThread={comments.renderThread} extras={lineMarks}

@@ -23,7 +23,7 @@ export function useCopyDiffLink({
     const timer = window.setTimeout(() => setReport(null), 2000);
     return () => window.clearTimeout(timer);
   }, [report]);
-  const copy = (wholeFile: boolean) => {
+  const copy = async (wholeFile: boolean) => {
     if (!fileUrl) return;
     let url = fileUrl;
     let copied = "File link copied";
@@ -40,10 +40,12 @@ export function useCopyDiffLink({
         copied = start === end ? `Link to line ${start} copied` : `Link to lines ${start}-${end} copied`;
       }
     }
-    void navigator.clipboard?.writeText(url).then(
-      () => setReport({ text: copied }),
-      () => setReport({ text: "Copy failed" }),
-    );
+    try {
+      await navigator.clipboard.writeText(url);
+      setReport({ text: copied });
+    } catch {
+      setReport({ text: "Copy failed" });
+    }
   };
   return { message: report?.text ?? null, copy };
 }

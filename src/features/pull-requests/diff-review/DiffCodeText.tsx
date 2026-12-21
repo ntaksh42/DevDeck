@@ -14,7 +14,7 @@ const CHANGED: Record<DiffLine["kind"], string> = {
 
 /** The leading whitespace of a line and its width in columns (tab = 4). */
 export function leadOf(text: string): { length: number; columns: number } {
-  const lead = /^[ \t]*/.exec(text)?.[0] ?? "";
+  const lead = /^[ \t]*/.exec(text)![0];
   return { length: lead.length, columns: [...lead].reduce((sum, char) => sum + (char === "\t" ? 4 : 1), 0) };
 }
 
@@ -133,10 +133,10 @@ export const DiffCodeText = memo(function DiffCodeText({
   // The leading spaces (zero width) and the first character cannot be split:
   // otherwise a long first word wraps past the spaces and leaves the first row empty.
   const [spaces, rest] = splitTokens(shown, lead);
-  // A hit on the first character must stay in one mark, so it is not cut off.
+  // A hit starting inside the first word must stay in one mark, so it is not cut off.
   // Counted in the text, not in the pieces, so the rows stay put when the syntax colors arrive.
   const word = firstWordLength(line.text.slice(lead));
-  const [first, tail] = splitTokens(rest, hits?.some((hit) => hit.start === lead) ? 0 : word);
+  const [first, tail] = splitTokens(rest, hits?.some((hit) => hit.start < lead + word) ? 0 : word);
   return (
     <>
       <span className="whitespace-pre">

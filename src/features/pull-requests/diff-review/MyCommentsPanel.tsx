@@ -8,11 +8,12 @@ import { fileAtCommitQuery } from "./fileDiffQuery";
 import { PlaceLabel, ReviewSidePanel } from "./ReviewSidePanel";
 
 const CONTEXT = 6;
+type FileThread = PrThread & { filePath: string };
 
 /** The threads I started on a line or a file, unresolved ones first. */
-export function myThreads(threads: PrThread[]): PrThread[] {
+export function myThreads(threads: PrThread[]): FileThread[] {
   return threads
-    .filter((thread) => thread.filePath && thread.comments.find((comment) => !comment.isSystem)?.isMine)
+    .filter((thread): thread is FileThread => !!thread.filePath && !!thread.comments.find((comment) => !comment.isSystem)?.isMine)
     .sort((a, b) => Number(a.isResolved) - Number(b.isResolved));
 }
 
@@ -35,7 +36,7 @@ function ThenAndNow({
   latest,
 }: {
   pr: ReviewPullRequestSummary;
-  thread: PrThread;
+  thread: FileThread;
   iterations: PrIteration[];
   latest: PullRequestChanges | undefined;
 }) {
@@ -45,10 +46,10 @@ function ThenAndNow({
   const iteration = iterations.find((candidate) => candidate.id === origin?.iterationId);
   const thenCommit = (onRight ? iteration?.targetCommitId : iteration?.baseCommitId) ?? null;
   const nowCommit = latest?.targetCommitId ?? null;
-  const thenPath = origin?.filePath ?? thread.filePath ?? "";
+  const thenPath = origin?.filePath ?? thread.filePath;
   const known = line != null && !!thenCommit && !!nowCommit;
   const then = useQuery({ ...fileAtCommitQuery(pr, thenCommit ?? "", thenPath), enabled: known });
-  const now = useQuery({ ...fileAtCommitQuery(pr, nowCommit ?? "", thread.filePath ?? ""), enabled: known });
+  const now = useQuery({ ...fileAtCommitQuery(pr, nowCommit ?? "", thread.filePath), enabled: known });
   const around = useMemo(() => {
     if (then.data?.targetContent == null || now.data?.targetContent == null || line == null) return null;
     return changesAround(then.data.targetContent, now.data.targetContent, line);
@@ -112,7 +113,7 @@ export function MyCommentsPanel({
       renderRow={(thread) => (
         <>
           <span className="flex min-w-0 items-center gap-2">
-            <PlaceLabel path={thread.filePath ?? ""} line={thread.rightLine ?? thread.leftLine} />
+            <PlaceLabel path={thread.filePath} line={thread.rightLine ?? thread.leftLine} />
             <span className={`ml-auto shrink-0 ${thread.isResolved ? "text-muted-foreground" : "font-medium text-warning"}`}>
               {thread.isResolved ? "Resolved" : "Active"}
             </span>

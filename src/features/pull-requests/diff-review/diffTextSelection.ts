@@ -46,6 +46,10 @@ export function readCodeSelection(container: HTMLElement | null): CodeTextSelect
   const endCell = findCodeCell(range.endContainer, container);
   if (!startCell || !endCell) return null;
 
+  // A comment anchor can only describe one revision.
+  if (startCell.closest("[data-diff-side]")?.getAttribute("data-diff-side") !==
+      endCell.closest("[data-diff-side]")?.getAttribute("data-diff-side")) return null;
+
   const startIndex = Number(startCell.getAttribute("data-diff-code-line"));
   const endIndex = Number(endCell.getAttribute("data-diff-code-line"));
   if (!Number.isInteger(startIndex) || !Number.isInteger(endIndex)) return null;
@@ -77,7 +81,7 @@ export function threadHighlightRanges(
 ): Map<number, [number, number][]> {
   const map = new Map<number, [number, number][]>();
   const add = (index: number, start: number, end: number) => {
-    const len = lines[index]?.text.length ?? 0;
+    const len = lines[index].text.length;
     const s = Math.max(0, Math.min(len, start));
     const e = Math.max(s, Math.min(len, end));
     if (e <= s) return;

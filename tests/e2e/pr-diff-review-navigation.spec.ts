@@ -116,3 +116,29 @@ test('supports folder auto-expand, Shift+V, R/Shift+R thread keys, E/Shift+E gap
   await expect(prSearch).toBeHidden();
   await expect(review).toBeFocused();
 });
+
+test('toggles the file list with Ctrl+B and backslash', async ({ page }) => {
+  await page.goto('/');
+  const grid = page.getByRole('grid', { name: 'My review pull requests' });
+  const row = grid.getByRole('row', { selected: true });
+  await expect(row).toBeVisible();
+  await row.focus();
+
+  await page.keyboard.press('v');
+  const review = page.getByRole('dialog', { name: /Review files of pull request/ });
+  await expect(review).toBeVisible();
+  await expect(review).toBeFocused();
+  const files = review.getByRole('list', { name: 'Changed files' });
+  // Files are listed by folder then name; the first one opens.
+  await expect(files.locator('[aria-current="true"]')).toContainText('config.ts');
+  await expect(review.locator('[data-diff-line]').first()).toBeVisible();
+
+  await page.keyboard.press('Control+b');
+  await expect(files).toBeHidden();
+  await page.keyboard.press('Control+b');
+  await expect(files).toBeVisible();
+  await page.keyboard.press('Backslash');
+  await expect(files).toBeHidden();
+  await page.keyboard.press('Control+b');
+  await expect(files).toBeVisible();
+});

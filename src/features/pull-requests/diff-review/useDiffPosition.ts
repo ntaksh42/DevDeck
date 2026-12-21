@@ -70,6 +70,12 @@ export function useDiffPosition(
     });
   }
 
+  // A file switch can unmount the rows before the browser delivers its scroll event.
+  function rememberScroll() {
+    const el = scrollRef.current;
+    if (key && el && livePath == null) offsets.current.set(key, { top: el.scrollTop, left: el.scrollLeft });
+  }
+
   const previousKey = useRef<string | null>(null);
   const previousJump = useRef(jumpSeq);
   useLayoutEffect(() => {
@@ -102,6 +108,7 @@ export function useDiffPosition(
     cursor,
     jumpSeq,
     expandedGaps: gaps,
+    rememberScroll,
     setCursor: (line: number | null, nextAlign: DiffScrollAlign = "nearest") =>
       update((p) => ({ cursor: line, align: nextAlign, jumpSeq: p.jumpSeq + 1 })),
     setExpandedGaps: (value: SetStateAction<GapExpansionMap>) =>

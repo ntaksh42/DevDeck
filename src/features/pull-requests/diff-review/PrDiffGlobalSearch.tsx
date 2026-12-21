@@ -22,19 +22,19 @@ export function findGlobalDiffMatches(
   query: string,
   options: { caseSensitive: boolean; changedOnly: boolean },
 ) {
-  const needle = options.caseSensitive ? query : query.toLowerCase();
+  const pattern = new RegExp(query.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), options.caseSensitive ? "u" : "iu");
   // Store just line indices per matching file. Materialize text and offsets
   // only for the visible page, even when every line in the PR matches.
   const groups: { file: (typeof corpus)[number]; start: number; indices: number[] }[] = [];
-  const normalize = (text: string) => options.caseSensitive ? text : text.toLowerCase();
+
   let count = 0;
-  if (needle) {
+  if (query) {
     for (const file of corpus) {
       const indices: number[] = [];
       for (let i = 0; i < file.lines.length; i++) {
         const line = file.lines[i];
         if (options.changedOnly && line.kind === "context") continue;
-        if (normalize(line.text).includes(needle)) indices.push(i);
+        if (pattern.test(line.text)) indices.push(i);
       }
       if (indices.length) groups.push({ file, start: count, indices });
       count += indices.length;
@@ -55,7 +55,7 @@ export function findGlobalDiffMatches(
           lineNumber: line.targetLine ?? line.baseLine,
           kind: line.kind,
           text: line.text,
-          matchStart: normalize(line.text).indexOf(needle),
+          matchStart: line.text.search(pattern),
           matchLength: query.length,
         });
       }
@@ -140,16 +140,15 @@ export function PrDiffGlobalSearch({
       ?.scrollIntoView?.({ block: "nearest" });
   }, [safeActive, query, caseSensitive, changedOnly]);
 
+  // Clicks use a rendered hit. Keyboard navigation wraps within a nonempty result set.
   function activateHit(index: number) {
     const hit = page[index - start] ?? matches.slice(index, index + 1)[0];
-    if (!hit) return;
     setActive(index);
     setLastJumped(index);
     onJump(hit.path, hit.lineIndex);
   }
 
   function stepAndJump(delta: 1 | -1) {
-    if (matches.length === 0) return;
     const next =
       lastJumped === safeActive
         ? (safeActive + delta + matches.length) % matches.length

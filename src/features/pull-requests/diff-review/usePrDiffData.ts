@@ -144,12 +144,15 @@ export function selectFiles(
   const tree = buildFileTree(filter.status === "All" ? matches :
     matches.filter((file) => isViewed(file) === (filter.status === "Viewed")));
   const files = orderedFiles(tree);
-  const index = files.findIndex((file) => file.path === selectedPath);
+  // An older range may omit the selected path. Show its first file without
+  // overwriting the selection to restore when the reader switches back.
+  const selected = allFiles.find(file => file.path === selectedPath) ?? files[0] ?? null;
+  const index = selected ? files.indexOf(selected) : -1;
   return {
     allFiles,
     tree,
     files,
-    selected: index >= 0 ? files[index] : (allFiles.find((file) => file.path === selectedPath) ?? null),
+    selected,
     next: index >= 0 ? (files[index + 1] ?? null) : null,
   };
 }

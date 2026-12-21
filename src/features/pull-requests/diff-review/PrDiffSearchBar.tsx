@@ -1,5 +1,6 @@
 import { useLayoutEffect, useMemo, useRef, useState, type RefObject } from "react";
 import { ChevronDown, ChevronUp, Search, X } from "lucide-react";
+import { isImeComposing } from "@/lib/utils";
 import type { DiffLine } from "./diffModel";
 
 export type SearchHit = { line: number; start: number; end: number };
@@ -63,7 +64,7 @@ export function usePrDiffSearch(
   }, [matches, onJump]);
   useLayoutEffect(() => setMatchIndex(0), [fileKey]);
 
-  const activeHit = matches.length > 0 ? (matches[matchIndex % matches.length] ?? null) : null;
+  const activeHit = matches.length > 0 ? matches[matchIndex % matches.length] : null;
 
   function openBar() {
     setOpen(true);
@@ -161,6 +162,10 @@ export function PrDiffSearchBar({
         aria-label="Find in file"
         onChange={(event) => onQueryChange(event.target.value)}
         onKeyDown={(event) => {
+          if (isImeComposing(event) || event.nativeEvent.keyCode === 229) {
+            event.stopPropagation();
+            return;
+          }
           if (event.key === "Escape") {
             event.preventDefault();
             event.stopPropagation();
