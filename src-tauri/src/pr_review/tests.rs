@@ -168,3 +168,25 @@ fn map_threads_keeps_the_version_a_moved_thread_was_written_on() {
     assert_eq!(origin.right_line, Some(9));
     assert_eq!(origin.file_path.as_deref(), Some("/a.ts"));
 }
+
+#[test]
+fn large_text_is_returned_intact_but_binary_is_not_displayed() {
+    let text = "差分の末尾まで
+"
+    .repeat(70_000);
+    let item = |binary| {
+        serde_json::from_value(serde_json::json!({
+            "content": text,
+            "contentMetadata": { "isBinary": binary }
+        }))
+        .unwrap()
+    };
+    assert_eq!(
+        super::helpers::text_side(item(false)),
+        (Some(text.clone()), None)
+    );
+    assert_eq!(
+        super::helpers::text_side(item(true)),
+        (None, Some("binary".to_string()))
+    );
+}

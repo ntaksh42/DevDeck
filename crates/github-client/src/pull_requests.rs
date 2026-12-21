@@ -1,6 +1,3 @@
-use base64::engine::general_purpose::STANDARD as BASE64;
-use base64::Engine;
-use serde::Deserialize;
 use serde_json::json;
 
 use crate::client::GitHubClient;
@@ -30,16 +27,7 @@ pub enum FileContent {
     Text(String),
     /// The path does not exist at that ref (an added or deleted file's other side).
     Missing,
-    /// Over the contents API's 1 MB limit: GitHub sends no content for it.
-    TooLarge,
-}
-
-#[derive(Debug, Deserialize)]
-struct ContentResponse {
-    #[serde(default)]
-    content: Option<String>,
-    #[serde(default)]
-    encoding: Option<String>,
+    Binary,
 }
 
 /// Items per page of a list endpoint (GitHub's maximum).
@@ -131,9 +119,7 @@ impl GitHubClient {
             .await
     }
 
-    /// Fetches and base64-decodes a file's content at a given ref. A path that
-    /// does not exist at that ref is `Missing`, so diff callers can render
-    /// one-sided diffs; a file over 1 MB is `TooLarge` rather than empty.
+    /// Raw content also works when the JSON representation omits large files.
     pub async fn get_file_content(
         &self,
         owner: &str,
@@ -142,28 +128,22 @@ impl GitHubClient {
         git_ref: &str,
     ) -> Result<FileContent> {
         let encoded = encode_path(path);
-        let result: Result<ContentResponse> = self
-            .get_json(
+        let result = self
+            .get_response(
                 &format!("repos/{owner}/{repo}/contents/{encoded}"),
                 &[("ref", git_ref)],
+                "application/vnd.github.raw+json",
             )
             .await;
         match result {
             Ok(response) => {
-                if response.encoding.as_deref() == Some("base64") {
-                    if let Some(content) = response.content {
-                        let cleaned: String =
-                            content.chars().filter(|c| !c.is_whitespace()).collect();
-                        let bytes = BASE64
-                            .decode(cleaned.as_bytes())
-                            .map_err(|e| GitHubError::Auth(format!("base64 decode: {e}")))?;
-                        return Ok(FileContent::Text(
-                            String::from_utf8_lossy(&bytes).into_owned(),
-                        ));
-                    }
+                let bytes = response.bytes().await?;
+                if bytes.contains(&0) {
+                    return Ok(FileContent::Binary);
                 }
-                // Large files come back with `encoding: "none"` and no content.
-                Ok(FileContent::TooLarge)
+                Ok(FileContent::Text(
+                    String::from_utf8_lossy(&bytes).into_owned(),
+                ))
             }
             Err(GitHubError::Api { status: 404, .. }) => Ok(FileContent::Missing),
             Err(e) => Err(e),

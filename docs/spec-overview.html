@@ -1097,22 +1097,24 @@ crates/azdo-client/                            — Tauri 非依存の独立 ADO 
 <ol class="flow">
   <li><b>取得</b>選んだファイルと次のファイル。残りは裏で 3 件ずつ</li>
   <li><b>差分を計算</b>6 万文字を超えたら Web Worker</li>
-  <li><b>先に表示</b>400 行を超えたら見える範囲だけ</li>
+  <li><b>先に表示</b>400 行を超えたら表示範囲の前後を描画し、行の高さを実測</li>
   <li><b>色付け</b>Web Worker で後から</li>
 </ol>
 <details class="topic"><summary><h6 id="差分の計算">差分の計算</h6><span>クライアント側で計算する。空白の扱いは <kbd>W</kbd> で切り替える。</span></summary>
 <ul>
-  <li>差分はクライアント側で <code>diff</code> パッケージにより計算し (CRLF は LF に正規化、改行コードだけの変更はその旨を表示。片側だけ末尾に改行が無い行には「No newline at end」と添える)、両側の合計が 6 万文字を超えるファイルは Web Worker で計算する (<code>prepareDiff.ts</code>)。</li>
+  <li>Azure DevOps で取得できたテキストはサイズで除外しない。GitHub では <a href="https://docs.github.com/en/rest/repos/contents#get-repository-content">Contents API の raw 形式</a>で本文を取得する。</li>
+  <li>長い行で単語の編集距離が 1,024 を超えるときは、行内の強調を省き、変更前後の行を全文表示する。</li>
+  <li>差分はクライアント側で <code>diff</code> パッケージにより計算し (CRLF は LF に正規化、改行コードだけの変更はその旨を表示。片側だけ末尾に改行が無い行には「No newline at end」と添える)、追加・削除を含め、両側の合計が 6 万文字を超えるファイルは Web Worker で計算する (<code>prepareDiff.ts</code>)。</li>
   <li>空白の扱いは「Show all / Ignore at line ends / Ignore everywhere」の 3 つで、<kbd>W</kbd> で順に切り替える。</li>
 </ul>
 </details>
-<details class="topic"><summary><h6 id="位置の復元と描画">位置の復元と描画</h6><span>カーソルやスクロール位置を覚え、直近 4 ファイルを再利用する。</span></summary>
+<details class="topic"><summary><h6 id="位置の復元と描画">位置の復元と描画</h6><span>行の高さを実測し、カーソルやスクロール位置を覚える。</span></summary>
 <ul>
   <li>同じレビュー内では比較範囲・コミット・空白設定・ファイルごとにカーソル、スクロール位置、展開区間を復元する。</li>
   <li>変更・コメント・検索一致・全体マップへの明示的なジャンプでは対象行を画面中央へスクロールする。</li>
   <li>差分を先に表示し、色付けは Web Worker で行う。</li>
   <li>直近 4 ファイルの差分と色付け結果を再利用する。</li>
-  <li>400 行を超える差分は表示範囲の前後だけを描画する。</li>
+  <li>400 行を超える差分は表示範囲の前後だけを描画し、折り返しやコメントを含めて実測した高さを画面外の余白に反映する。</li>
 </ul>
 </details>
 <details class="topic"><summary><h6 id="内容の取得と-viewed-の保存">内容の取得と Viewed の保存</h6><span>Viewed は端末に保存し、中身が変わったファイルだけ未 Viewed に戻す。</span></summary>

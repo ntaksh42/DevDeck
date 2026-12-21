@@ -42,21 +42,50 @@ async fn lists_every_page_of_pull_request_files() {
 }
 
 #[tokio::test]
-async fn a_file_over_the_contents_limit_is_too_large_not_empty() {
+async fn large_file_is_read_in_full_at_the_requested_ref() {
+    let server = MockServer::start().await;
+    let text = "abcあいう\n".repeat(100_000);
+    Mock::given(method("GET"))
+        .and(path("/repos/o/r/contents/src/big.ts"))
+        .and(query_param("ref", "commit"))
+        .and(wiremock::matchers::header(
+            "accept",
+            "application/vnd.github.raw+json",
+        ))
+        .respond_with(ResponseTemplate::new(200).set_body_string(text.clone()))
+        .expect(1)
+        .mount(&server)
+        .await;
+    let content = client(&server)
+        .get_file_content("o", "r", "src/big.ts", "commit")
+        .await
+        .unwrap();
+    assert_eq!(content, FileContent::Text(text));
+}
+
+#[tokio::test]
+async fn raw_binary_and_missing_files_are_distinct() {
     let server = MockServer::start().await;
     Mock::given(method("GET"))
         .and(path("/repos/o/r/contents/big.bin"))
-        .respond_with(
-            ResponseTemplate::new(200).set_body_json(json!({ "encoding": "none", "content": "" })),
-        )
+        .respond_with(ResponseTemplate::new(200).set_body_bytes(vec![1, 0, 2]))
         .mount(&server)
         .await;
-
-    let content = client(&server)
-        .get_file_content("o", "r", "big.bin", "main")
-        .await
-        .unwrap();
-    assert_eq!(content, FileContent::TooLarge);
+    let client = client(&server);
+    assert_eq!(
+        client
+            .get_file_content("o", "r", "big.bin", "main")
+            .await
+            .unwrap(),
+        FileContent::Binary
+    );
+    assert_eq!(
+        client
+            .get_file_content("o", "r", "missing.ts", "main")
+            .await
+            .unwrap(),
+        FileContent::Missing
+    );
 }
 
 #[tokio::test]

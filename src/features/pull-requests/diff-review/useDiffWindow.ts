@@ -1,0 +1,82 @@
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type RefObject } from "react";
+import { computeRowWindow, OVERSCAN_ROWS, RowHeights, VIRTUALIZE_THRESHOLD } from "./diffWindow";
+
+export function useDiffWindow(
+  container: RefObject<HTMLDivElement | null> | undefined,
+  lines: object,
+  count: number,
+  layout: string,
+  jumpKey: string,
+  locateCursor: () => number,
+) {
+  const rootRef = useRef<HTMLDivElement>(null);
+  // Keep the same pixel offsets when returning to a cached file with J/K.
+  const cache = useMemo(() => new WeakMap<object, { layout: string; heights: RowHeights }>(), []);
+  const heights = useMemo(() => {
+    if (count <= VIRTUALIZE_THRESHOLD) return;
+    const saved = cache.get(lines);
+    if (saved?.layout === layout && saved.heights.count === count) return saved.heights;
+    return new RowHeights(count);
+  }, [cache, lines, count, layout]);
+  useLayoutEffect(() => {
+    if (heights) cache.set(lines, { layout, heights });
+  }, [cache, lines, heights, layout]);
+  const [viewport, setViewport] = useState({ top: 0, height: 800, jumpKey: "" });
+  // Merely becoming the active file during manual scrolling must keep the current rows.
+  const pinned = heights && viewport.jumpKey !== "passive" && viewport.jumpKey !== jumpKey ? locateCursor() : null;
+  const slice = useMemo(
+    () => computeRowWindow(count, viewport.top, viewport.height, pinned, heights),
+    [count, viewport, pinned, heights],
+  );
+  const current = useRef(slice);
+  const atEnd = useRef(false);
+
+  useLayoutEffect(() => {
+    current.current = slice;
+    const root = rootRef.current;
+    const pane = container?.current;
+    if (!heights || !root || !pane) return;
+    const rows = [...root.querySelectorAll<HTMLElement>(":scope > [data-window-row]")];
+    const measure = () => {
+      const sizes = rows.map(row => row.getBoundingClientRect().height);
+      if (sizes.every(size => size > 0)) heights.measure(slice.start, sizes);
+    };
+    measure();
+    // A scrollbar jump to the end can replace estimates with much taller rows.
+    if (atEnd.current && slice.end === count && pinned == null) pane.scrollTop = pane.scrollHeight;
+    atEnd.current = false;
+    if (typeof ResizeObserver === "undefined") return;
+    const observer = new ResizeObserver(measure);
+    for (const row of rows) observer.observe(row);
+    return () => observer.disconnect();
+  }, [container, heights, slice.start, slice.end, count, pinned]);
+
+  useEffect(() => {
+    const pane = container?.current;
+    const root = rootRef.current;
+    if (!heights || !pane || !root) return;
+    const update = (force: boolean) => {
+      const top = Math.max(0, pane.getBoundingClientRect().top - root.getBoundingClientRect().top);
+      const height = pane.clientHeight || 800;
+      const { start, end } = current.current;
+      // Keep the existing DOM while both edges still have a buffer.
+      const margin = OVERSCAN_ROWS / 2;
+      if (!force && (start === 0 || heights.rowAt(top) >= start + margin)
+        && (end === count || heights.rowAt(top + height) < end - margin)) return;
+      atEnd.current = !force && pane.scrollTop + height >= pane.scrollHeight - 1;
+      setViewport({ top, height, jumpKey });
+    };
+    // Parent layout effects have now scrolled to the requested line.
+    update(true);
+    const scroll = () => update(false);
+    pane.addEventListener("scroll", scroll, { passive: true });
+    const observer = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(scroll);
+    observer?.observe(pane);
+    return () => {
+      pane.removeEventListener("scroll", scroll);
+      observer?.disconnect();
+    };
+  }, [container, heights, count, jumpKey]);
+
+  return { rootRef, slice, virtual: !!heights };
+}

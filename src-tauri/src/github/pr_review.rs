@@ -406,7 +406,7 @@ fn file_side(content: FileContent) -> (Option<String>, Option<String>) {
     match content {
         FileContent::Text(text) => (Some(text), None),
         FileContent::Missing => (None, None),
-        FileContent::TooLarge => (None, Some("tooLarge".to_string())),
+        FileContent::Binary => (None, Some("binary".to_string())),
     }
 }
 

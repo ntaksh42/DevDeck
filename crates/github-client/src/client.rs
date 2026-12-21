@@ -123,19 +123,36 @@ impl GitHubClient {
         path: &str,
         query: &[(&str, &str)],
     ) -> Result<T> {
+        let response = self
+            .get_response(path, query, "application/vnd.github+json")
+            .await?;
+        serde_json::from_slice(&response.bytes().await?).map_err(GitHubError::Parse)
+    }
+
+    pub(crate) async fn get_response(
+        &self,
+        path: &str,
+        query: &[(&str, &str)],
+        accept: &'static str,
+    ) -> Result<reqwest::Response> {
         let url = self
             .base_url
             .join(&escape_path(path))
             .map_err(|e| GitHubError::Auth(e.to_string()))?;
 
         for attempt in 1..=self.retry_policy.attempts() {
-            let response = self.http.get(url.clone()).query(query).send().await;
+            let response = self
+                .http
+                .get(url.clone())
+                .header(ACCEPT, accept)
+                .query(query)
+                .send()
+                .await;
             match response {
                 Ok(resp) => {
                     let status = resp.status();
                     if status.is_success() {
-                        let bytes = resp.bytes().await?;
-                        return serde_json::from_slice::<T>(&bytes).map_err(GitHubError::Parse);
+                        return Ok(resp);
                     }
                     if status == StatusCode::UNAUTHORIZED {
                         return Err(GitHubError::Unauthorized);
