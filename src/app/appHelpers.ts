@@ -1,5 +1,5 @@
 import type { QueryClient } from "@tanstack/react-query";
-import { homeBotKey, homeChatKey, type SyncScope } from "@/lib/azdoCommands";
+import { type SyncScope } from "@/lib/azdoCommands";
 import { invalidateWorkItemQueryViews, workItemQueryKeys } from "@/features/work-items/queryKeys";
 import { normalizeKey, type KeybindingMap } from "@/lib/keybindings";
 import { GOTO_BINDING_VIEWS } from "./types";
@@ -44,12 +44,6 @@ export function invalidateSyncedDataQueries(
     void queryClient.invalidateQueries({ queryKey: workItemQueryKeys.updatesRoot(), refetchType });
     void queryClient.invalidateQueries({ queryKey: ["inboxWorkItem"], refetchType });
     void queryClient.invalidateQueries({ queryKey: ["workItemResultPreview"], refetchType });
-  }
-  if (all) {
-    void queryClient.invalidateQueries({ queryKey: ["agentWork"], refetchType });
-    void queryClient.invalidateQueries({ queryKey: ["autoQueue"], refetchType });
-    void queryClient.invalidateQueries({ queryKey: homeBotKey, refetchType });
-    void queryClient.invalidateQueries({ queryKey: homeChatKey, refetchType });
   }
 }
 

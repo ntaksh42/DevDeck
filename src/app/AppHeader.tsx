@@ -14,8 +14,6 @@ const VIEW_TITLES: Record<View, string> = {
   pipelines: "Pipelines",
   notifications: "Notifications",
   inbox: "Inbox",
-  home: "Home",
-  autoQueue: "Agent Work",
   crossOrgSummary: "Cross-organization summary",
   settings: "Settings",
 };
@@ -43,8 +41,6 @@ const VIEW_DESCRIPTIONS: Record<View, string> = {
   pipelines: "Azure DevOps build runs by project",
   notifications: "History of review requests, work item updates, and pipeline alerts",
   inbox: "Mentions and replies that need your response",
-  home: "What to do next across reviews and work items, and the Orchestrator chat",
-  autoQueue: "What the agent is reviewing and investigating, what failed, and its results",
   crossOrgSummary: "Reviews and work items totalled across every connection",
   settings: "Local Azure DevOps organization setup",
 };

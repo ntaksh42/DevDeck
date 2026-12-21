@@ -17,10 +17,8 @@ import {
   PullRequestSearch,
   MyPullRequestsGrid,
   CrossOrgSummaryView,
-  HomeView,
   NotificationsView,
   InboxView,
-  AgentWorkView,
 } from "./lazyViews";
 import type { View, ExternalSearchRequest } from "./types";
 
@@ -114,10 +112,6 @@ export const AppContent = memo(function AppContent({
           <PipelinesView />
         ) : activeView === "inbox" ? (
           <InboxView />
-        ) : activeView === "home" ? (
-          <HomeView />
-        ) : activeView === "autoQueue" ? (
-          <AgentWorkView />
         ) : activeView === "notifications" ? (
           <NotificationsView onOpenPullRequest={onOpenPullRequest} onOpenView={onOpenView} />
         ) : activeView === "crossOrgSummary" ? (

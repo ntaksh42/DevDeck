@@ -4,7 +4,6 @@ window.DOCS_NAV = [
     group: "現状の仕様",
     docs: [
       ["spec-overview.html", "全体仕様"],
-      ["spec-home-bot.html", "Home"],
       ["spec-inbox.html", "Inbox"],
     ],
   },

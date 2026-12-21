@@ -415,8 +415,6 @@ export const AppSidebar = forwardRef<AppSidebarHandle, AppSidebarProps>(function
           activeView={activeView}
           disabled={organizationsLength === 0}
           inboxBadge={inboxBadge}
-          agentWorkBadge={badges.agentWorkBadge}
-          agentWorkBadgeTone={badges.agentWorkBadgeTone}
           onNavigate={onNavigate}
         />
         <div className="space-y-1">

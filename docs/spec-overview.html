@@ -87,13 +87,13 @@ crates/azdo-client/                            — Tauri 非依存の独立 ADO 
 <div class="key-cards">
   <dl><dt>PR</dt><dd><a href="#my-reviews">My Reviews</a> <kbd>G</kbd> <kbd>R</kbd></dd><dd><a href="#my-pull-requests">My Pull Requests</a> <kbd>G</kbd> <kbd>M</kbd></dd><dd><a href="#pull-request-search">PR Search</a> <kbd>G</kbd> <kbd>Q</kbd></dd></dl>
   <dl><dt>作業項目</dt><dd><a href="#my-work-items">My Work Items</a> <kbd>G</kbd> <kbd>W</kbd></dd><dd><a href="#work-item-views">Work Item Views</a> <kbd>G</kbd> <kbd>V</kbd></dd><dd><a href="#work-item-search">Work Item Search</a> <kbd>G</kbd> <kbd>F</kbd></dd></dl>
-  <dl><dt>自分宛て・提案</dt><dd><a href="#home">Home</a> <kbd>G</kbd> <kbd>H</kbd></dd><dd><a href="#inbox">Inbox</a> <kbd>G</kbd> <kbd>I</kbd></dd><dd><a href="#notifications">Notifications</a> <kbd>G</kbd> <kbd>N</kbd></dd></dl>
-  <dl><dt>実行と設定</dt><dd><a href="#pipelines">Pipelines</a> <kbd>G</kbd> <kbd>P</kbd></dd><dd><a href="#agent-work">Agent Work</a> <kbd>G</kbd> <kbd>A</kbd></dd><dd><a href="#settings">Settings</a> <kbd>G</kbd> <kbd>S</kbd></dd></dl>
+  <dl><dt>自分宛て</dt><dd><a href="#inbox">Inbox</a> <kbd>G</kbd> <kbd>I</kbd></dd><dd><a href="#notifications">Notifications</a> <kbd>G</kbd> <kbd>N</kbd></dd></dl>
+  <dl><dt>実行と設定</dt><dd><a href="#pipelines">Pipelines</a> <kbd>G</kbd> <kbd>P</kbd></dd><dd><a href="#settings">Settings</a> <kbd>G</kbd> <kbd>S</kbd></dd></dl>
 </div>
 <details class="topic"><summary><b>サイドバーと共通の見た目</b><span>件数バッジ、選択中の表示、ナビの並べ替え。</span></summary>
-<p>サイドバーのナビには件数バッジを表示する: My Reviews (未投票=要レビューの件数)、 My Pull Requests (自分の active PR 件数)、My Items (割当件数)、ピン留めした Work Item View (最後に取得した件数)、 Pipelines (Watch 中プロジェクトの保留承認件数)、Agent Work (要対応件数、なければ実行中件数)、 Notifications (未読通知件数、99 超は「99+」)。</p>
+<p>サイドバーのナビには件数バッジを表示する: My Reviews (未投票=要レビューの件数)、 My Pull Requests (自分の active PR 件数)、My Items (割当件数)、ピン留めした Work Item View (最後に取得した件数)、 Pipelines (Watch 中プロジェクトの保留承認件数)、 Notifications (未読通知件数、99 超は「99+」)。</p>
 <ul>
-  <li>0/未取得時は非表示とし、緊急度が高い項目 (Inbox・失敗のある Agent Work・保留承認のある Pipelines) は赤系のピル、それ以外は単色で表示する。</li>
+  <li>0/未取得時は非表示とし、緊急度が高い項目 (Inbox・保留承認のある Pipelines) は赤系のピル、それ以外は単色で表示する。</li>
   <li>ウィンドウ幅が 1024px 未満のときはヘッダー左端のトグルボタンからオーバーレイドロワーとして開閉できる (項目選択または <kbd>Escape</kbd> で閉じる)。</li>
   <li>選択中のナビ項目は青い背景と左線で示す。</li>
   <li>ライトテーマの白フレームではサイドバーを薄いグレーにする。</li>
@@ -518,62 +518,6 @@ crates/azdo-client/                            — Tauri 非依存の独立 ADO 
 </ul>
 </details>
 
-<h3 id="agent-work">Agent Work</h3>
-<p>自動レビュー / 自動調査の実行状況と結果を見るビュー (サイドバーの Inbox の下とコマンドパレット「Go to Agent Work」から開く。<kbd>G</kbd> → <kbd>A</kbd> で開く)。</p>
-<ol class="flow">
-  <li><b>Candidates</b>候補と資料を確かめる</li>
-  <li><b>Runs</b>実行中・失敗・部分レビュー</li>
-  <li><b>Result</b>結果を読み、質問する</li>
-</ol>
-<details class="topic"><summary><h4 id="タブと切り替え">タブと切り替え</h4><span><kbd>1</kbd> Candidates、<kbd>2</kbd> Runs。要対応があれば Runs を先に開く。</span></summary>
-<ul>
-  <li>タブは Candidates (未実行の候補。手動実行の入口なので先頭) / Runs (実行履歴のある項目) の 2 つで、Inbox の Priority / Other / All と同じ区切りボタンとして一覧ペインのタブ帯に置く。</li>
-  <li>Candidates の Exclude / Run selected は一覧上部の選択バー右端に置く。</li>
-  <li>Runs には未完了の件数に続けて「N need attention」(失敗・部分レビュー。非選択時は赤字) を出す。</li>
-  <li><kbd>1</kbd> (Candidates) / <kbd>2</kbd> (Runs) で切り替えるほか、Tab で区切りボタンへ移って矢印で切り替え、Enter / Esc で一覧へ戻る。</li>
-  <li>開いたときは失敗・部分レビューがあれば Runs、なければ Candidates を表示する。</li>
-</ul>
-</details>
-<details class="topic"><summary><h4 id="runs-の一覧">Runs の一覧</h4><span>要対応、実行中・待機、除外の順に並べる。完了は <kbd>D</kbd> で見る。</span></summary>
-<ul>
-  <li>Runs は 1 つの一覧で、完了 (Done=成功) した実行は既定で出さず、ステータスバーの Done ボタンか <kbd>D</kbd> で Done の一覧に切り替える (見出し行に Done チップ、<kbd>D</kbd> / チップの × / Esc で未完了の一覧へ戻る。他の View の Done と同じ作り)。</li>
-  <li>未完了の一覧は要対応 (失敗・部分レビュー) → 実行中・待機 → 自動実行から除外した項目の順に並べ、各グループ内はバックエンドの返す順を保つ。</li>
-  <li>除外した項目は題名の後ろに <code>(excluded)</code> を付けて出す。</li>
-</ul>
-</details>
-<details class="topic"><summary><h4 id="runs-の作業領域">Runs の作業領域</h4><span>一覧、Details、Result の 3 パネル。失敗の理由とログもここで見る。</span></summary>
-<ul>
-  <li>本体は Work Items と同じドッキングの作業領域 (配置は localStorage <code>azdodeck:agentWork:dockview:v1</code> に保存) で、Items (一覧)・Details・Result の 3 パネルを持つ。</li>
-  <li>既定では一覧の右に Details と Result を同じタブグループで並べ、ドラッグか移動メニューで分割・フローティングにできる。</li>
-  <li>Details の先頭には対象の PR / WI と、それに紐づく項目 (PR はリンクされた WI、WI は PR・親子などの関連) を最大 10 件並べ、行ごとに DevDeck で開く / Azure DevOps で開く操作を置く。</li>
-  <li>失敗時は理由をアラート枠で強調表示し、その下に開始・終了時刻、連続失敗数・次の自動再試行の時刻、終了コード、操作ボタンを出し、ログのある項目は最新の試行のログ末尾も出す。</li>
-  <li>Result は PR の Result タブ / WI の Result パネルと同じ結果 HTML の表示で (結果 HTML がある項目はタブ見出しに <code>Result •</code> を表示)、ピンと <kbd>C</kbd> の依頼もそのまま使える。</li>
-  <li>一覧で Enter を押したときは Result のタブを前に出す。</li>
-  <li>選択中の PR / WI は Agent パネルの対象になり (PR は同期キャッシュか保存した情報でプロジェクトが分かるときだけ)、<kbd>Q</kbd> か Details の「Ask the agent」でパネルを開いて、その項目の会話で追加の質問ができる。</li>
-</ul>
-</details>
-<details class="topic"><summary><h4 id="runs-のキー操作">Runs のキー操作</h4><span><kbd>Enter</kbd> 結果、<kbd>Q</kbd> 質問、<kbd>R</kbd> 再試行、<kbd>X</kbd> 除外。</span></summary>
-<ul>
-  <li>一覧のキー: ↑↓ 移動 / Enter Result を表示 / <kbd>Q</kbd> エージェントに質問 / <kbd>O</kbd> DevDeck で開く / Shift+<kbd>O</kbd> Azure DevOps で開く / <kbd>R</kbd> 失敗した項目を今すぐ再試行 / <kbd>X</kbd> 除外 / 除外の解除 (切り替え)。</li>
-  <li>未読の管理は持たない。</li>
-</ul>
-</details>
-<details class="topic"><summary><h4 id="candidates">Candidates</h4><span>未実行の候補を選び、渡す資料を確かめてから実行する。</span></summary>
-<ul>
-  <li>Candidates タブも Runs と同じドッキングの作業領域 (配置は <code>azdodeck:agentWorkCandidates:dockview:v1</code>) で、未実行の候補の一覧 (Items) を左、選択中の 1 件の資料プレビュー (Preview。整形済み Markdown で表示し、先頭 30,000 文字・文字数・トークン見積を併記) を右に並べ、チェックしたものだけエージェントに渡す。</li>
-  <li>一覧の上に「Select all shown」のチェックボックス (一部だけ選ぶと中間表示。<kbd>A</kbd> と同じ) を置き、一覧のタブ帯の Ctrl+F / <kbd>/</kbd> で絞り込める (番号・題名・リポジトリ / プロジェクト・組織名を空白区切りで AND 検索。畳んでいる間は値をチップで表示)。</li>
-  <li>全選択と実行は絞り込み後に表示している行だけが対象で、非表示の行のチェックは実行しない (ステータスバーは <code>N of M not run yet</code>)。</li>
-  <li>キー: ↑↓ 移動 / Shift+↑↓ 範囲選択 / Space 選択 / A 全選択・全解除 / <kbd>X</kbd> 除外 / Ctrl+Enter 実行。</li>
-</ul>
-</details>
-<details class="topic"><summary><h4 id="共通の表示と更新">共通の表示と更新</h4><span>開いている間は 10 秒ごとに取り直す。</span></summary>
-<ul>
-  <li>一覧の下端には他の一覧と同じ共通ステータスバー (<code>N items</code>、実行中があれば件数を併記、Candidates は未実行件数・選択数・トークン見積) と <kbd>?</kbd> を置き、キー一覧は Help の Agent Work 節に載せる。</li>
-  <li>開いた時と操作の後はフォーカスを一覧に戻す。</li>
-  <li>同期のたびと、開いている間は 10 秒ごとに再取得する。</li>
-</ul>
-</details>
-
 <h3 id="コメントの画像貼り付け">コメントの画像貼り付け</h3>
 <ol class="flow">
   <li><b>貼り付け</b><kbd>Ctrl+V</kbd></li>
@@ -586,24 +530,6 @@ crates/azdo-client/                            — Tauri 非依存の独立 ADO 
   <li>貼り付け時に添付 API へ画像を送り、本文に画像の Markdown を挿入する。</li>
   <li>PNG・JPEG・GIF・WebP に対応し、上限は画像 1 枚あたり 10 MiB。</li>
   <li>アップロード中に別の Work Item に移動すると、切り替え先の入力欄には画像を挿入しない。</li>
-</ul>
-</details>
-
-<h3 id="home">Home</h3>
-<div class="key-cards">
-  <dl><dt>Look around</dt><dd>見回りの結果と提案 (最大 5 件)</dd><dd><kbd>Q</kbd> Orchestrator に渡す</dd><dd><kbd>E</kbd> 却下する</dd></dl>
-  <dl><dt>Orchestrator</dt><dd>質問に答える</dd><dd>コード作業を worker に任せる</dd></dl>
-</div>
-<p>詳しくは <a href="spec-home-bot.html">Home Bot の仕様</a>。</p>
-<details class="topic"><summary><b>詳細</b><span>左に提案、右に Orchestrator とのチャット。Azure DevOps には書き込まない。</span></summary>
-<p>DevDeck が同期した PR・Work Item・Inbox・Agent の会話を横断して、次に手を付けるものを提案するビュー (サイドバー最上位で Inbox の上、<kbd>G</kbd> → <kbd>H</kbd>)。</p>
-<ul>
-  <li>左は Look around (1 日数回の読み取り専用の見回り) のブリーフと提案 (最大 5 件、<kbd>Q</kbd> で Orchestrator の入力欄へ、<kbd>E</kbd> で却下)、右は Orchestrator との常設チャットと Workers。</li>
-  <li>下書きがあるときに提案や質問例を選ぶと、本文を置き換えるか確認する。</li>
-  <li>Orchestrator は質問に答え、コード作業を worker (<code>ask-*</code> の Agent 会話) に任せ、結果を要約して返す。</li>
-  <li>Claude Code / Codex は Home Bot 設定と送信ごとの選択で切り替える。</li>
-  <li>Azure DevOps には書き込まない。</li>
-  <li><strong>詳細は <a href="spec-home-bot.html"><code>docs/spec-home-bot.html</code></a>。</strong></li>
 </ul>
 </details>
 
@@ -1356,7 +1282,7 @@ crates/azdo-client/                            — Tauri 非依存の独立 ADO 
   <li>このコマンドは結果フォルダのファイル名を 1 回走査し、Result タブの照合 (<code>review_result_folder_path</code> / <code>work_item_result_folder_path</code> の規則) と同じ規則で ID を取り出す。</li>
   <li>フォルダが未設定か存在しなければ空の一覧を返し、印を出さない。</li>
   <li>結果ファイルはエージェントが DevDeck の外で書くため、一覧は 15 秒ごとに取り直す (対象ごとに 1 クエリを全行で共有し、 Azure DevOps の API は呼ばない)。</li>
-  <li>印は有無だけを示し、未読や実行中・失敗は区別しない (実行状況は Agent Work で見る)。</li>
+  <li>印は有無だけを示し、未読や実行中・失敗は区別しない。</li>
 </ul>
 </details>
 <h4 id="エージェントへの申し送り-agent-notes">エージェントへの申し送り (Agent notes)</h4>
@@ -1434,9 +1360,9 @@ crates/azdo-client/                            — Tauri 非依存の独立 ADO 
 <details class="topic"><summary><h6 id="対象から外れる項目">対象から外れる項目</h6><span>結果フォルダが未設定の種類、手作業の結果がある項目、除外した項目。</span></summary>
 <ul>
   <li>結果フォルダが未設定の種類は対象外。</li>
-  <li>設定したフォルダが存在しない・フォルダでないときは、候補を空にせず <code>list_auto_queue</code> がエラーで知らせる。</li>
-  <li>手で作った結果 HTML や notes フォルダのある項目は、履歴のある PR を除き、自動バッチでは起動せず Agent Work の Candidates で選ばせる。</li>
-  <li>Agent Work で除外した項目 (アプリデータ内の <code>auto-agent/excluded.json</code>) は、自動バッチでも起動せず候補にも出さない。</li>
+  <li>設定したフォルダが存在しない・フォルダでないときは、候補を空にせず「自分の WI を一括調査」がエラーで知らせる。</li>
+  <li>手で作った結果 HTML や notes フォルダのある項目は、履歴のある PR を除き、自動バッチでは起動しない。PR は My Reviews から依頼できる。結果 HTML のある WI は、依頼しても起動しない。</li>
+  <li>アプリデータ内の <code>auto-agent/excluded.json</code> にある項目は、自動バッチでも一括調査でも起動しない。廃止した Agent Work で除外した項目の記録で、今は読むだけで画面からは変更できない。</li>
 </ul>
 </details>
 <details class="topic"><summary><h6 id="リポジトリのクローン">リポジトリのクローン</h6><span>PR レビューの前に浅いクローンを用意する。利用者のクローンには触れない。</span></summary>
@@ -1525,36 +1451,11 @@ crates/azdo-client/                            — Tauri 非依存の独立 ADO 
   </li>
 </ul>
 </details>
-<details class="topic"><summary><h5 id="agent-work-の実行状況">Agent Work の実行状況</h5><span>項目ごとに最新の状態、時刻、失敗数、ログの有無を返す。</span></summary>
-<p class="meta"><code>list_agent_work</code></p>
-<p>アプリデータ内の <code>auto-agent/</code> にある履歴を全組織分読み、項目ごとに最新の試行の状態 (<code>running</code> / <code>failed</code> / <code>partial</code> / <code>succeeded</code>)・開始と終了の時刻・連続失敗数・次の自動再試行の時刻・エラー・終了コード・ログの有無を返す。</p>
-<ul>
-  <li>リース (30 分) の切れた <code>running</code> は <code>failed</code> として返す。</li>
-  <li>手動で選んで順番を待っている項目は <code>waiting</code>、順番が来て資料を集めている間は <code>running</code> として返す (この待機はメモリ上だけで持ち、自動バッチの待機は含めない)。</li>
-  <li>除外した項目は履歴が無くても <code>none</code> として返す。</li>
-  <li>題名と範囲 (リポジトリ / プロジェクト) は、試行の直前に履歴の隣の <code>{pr|wi}-{id}.meta.json</code> に保存したものを使う。</li>
-  <li>古い履歴でこれが無いときは同期キャッシュから補い、それも無ければ空にする。</li>
-  <li><code>read_agent_work_log</code> は最新の試行のログ末尾 (64 KiB) を返す。</li>
-  <li><code>retry_agent_work</code> は最新の試行が失敗の項目だけを受け付け、履歴に <code>retry_requested</code> を立てて待機時間を飛ばし、手動実行と同じ経路で起動する (WI が同期キャッシュに無いときは保存した題名から組み立てる)。</li>
-  <li><code>set_agent_work_excluded</code> は除外の追加と解除を <code>auto-agent/excluded.json</code> に書く。</li>
-</ul>
-</details>
-<details class="topic"><summary><h5 id="agent-work-の-candidates">Agent Work の Candidates</h5><span>まだ実行していない項目を全組織分返し、選んだものだけ動かす。</span></summary>
-<p>自動レビューのオン／オフにかかわらず、候補の資料を確認し、選んだ項目を手動で実行できる。</p>
-<ul>
-  <li>候補は自動実行の初回条件と同じ項目のうち、notes フォルダ・結果 HTML・自動実行の履歴のどれも無く、除外もしていないものを全組織分、件数上限なしで返す (<code>list_auto_queue</code>)。</li>
-  <li>1 件を選ぶと、エージェントに渡す資料の先頭 30,000 文字と全体の文字数・トークン見積 (文字数 ÷ 3) を返す (<code>get_auto_queue_preview</code>。PR の差分を REST で取るため、画面で選んだ 1 件ずつ取得する。変更が読めない PR は理由を返す)。</li>
-  <li>選んだ項目は <code>run_auto_queue</code> が順にバックグラウンドで起動する (自動実行と同じ <code>runner::process_item</code> を通るので、増分レビュー・失敗時の再試行・履歴の記録も同じ。自動バッチとは同時に走らず、全組織で 1 つずつ)。</li>
-  <li>失敗した自動実行は、自動レビューがオンなら待機時間の経過後に再試行する。</li>
-  <li><kbd>X</kbd> で除外した項目は候補から消え、自動実行もされない (Runs の一覧に <code>(excluded)</code> で出るので、そこで <kbd>X</kbd> で解除できる)。</li>
-  <li>別の組織・リポジトリが同じ番号の履歴を持つ項目を選ぶと、起動せず理由をエラーで返す。</li>
-</ul>
-</details>
 <details class="topic"><summary><h5 id="自分の-wi-を一括調査">自分の WI を一括調査</h5><span>未調査の担当 WI を、確認のあと同時に 3 件まで並べて調べる。</span></summary>
 <p class="meta">Work Items → My Items の一覧「Investigate」分割メニュー内「Investigate all assigned…」、<code>run_assigned_work_item_investigations</code></p>
-<p>確認ダイアログの後、全組織の「自分にアサイン・状態 New/Active・30 日以内・notes フォルダ/結果 HTML/自動実行の履歴が無い」WI を、同時に 3 件まで並列で <code>runner::process_item</code> に流す (自動バッチ・Agent Work からの実行とは同時に走らず、全体で 1 バッチ)。</p>
+<p>確認ダイアログの後、全組織の「自分にアサイン・状態 New/Active・30 日以内・notes フォルダ/結果 HTML/自動実行の履歴が無い」WI を、同時に 3 件まで並列で <code>runner::process_item</code> に流す (自動バッチ・PR の一括レビュー依頼とは同時に走らず、全体で 1 バッチ)。</p>
 <ul>
-  <li>Agent Work で除外した WI は含めない。</li>
+  <li><code>auto-agent/excluded.json</code> にある WI は含めない。</li>
   <li>戻り値は起動した件数 (0 件ならトーストで知らせる)。</li>
   <li>Investigate all も同じ分割ボタンで実行のエージェントを選べる。</li>
   <li>自動調査の設定 (<code>auto_agent_enabled</code>) には依存しない。</li>
@@ -1573,7 +1474,7 @@ crates/azdo-client/                            — Tauri 非依存の独立 ADO 
 </details>
 <details class="topic"><summary><b>成功とエラーの表示</b><span>成功は 5 秒で閉じ、エラーは閉じるまで残す。</span></summary>
 <ul>
-  <li>WI の調査依頼（一括・選択行）の成功メッセージは 5 秒後に自動で閉じる。対象が 0 件の通知も同じ。エラーは手動で閉じるまで表示する。 Agent Work の再試行・除外、候補の実行、PR の一括レビュー依頼、Inbox の返信リマインダーの設定 / 解除の成功メッセージも同じく 5 秒で閉じる (<code>pushNotice</code>)。</li>
+  <li>WI の調査依頼（一括・選択行）の成功メッセージは 5 秒後に自動で閉じる。対象が 0 件の通知も同じ。エラーは手動で閉じるまで表示する。 PR の一括レビュー依頼、Inbox の返信リマインダーの設定 / 解除の成功メッセージも同じく 5 秒で閉じる (<code>pushNotice</code>)。</li>
 </ul>
 </details>
 <details class="topic"><summary><h5 id="選択した-pr-のレビュー依頼">選択した PR のレビュー依頼</h5><span><kbd>I</kbd> で選んだ PR を依頼する。気になる点も書き添えられる。</span></summary>
@@ -1599,7 +1500,7 @@ crates/azdo-client/                            — Tauri 非依存の独立 ADO 
   <li>資料は <code>start_pipeline_investigation</code> に渡し、バックエンドが組織・プロジェクト・実行 ID で重複を防ぐ。</li>
   <li>新規依頼は全体で 1 時間に 5 件まで受け付ける。</li>
   <li>PR・WI の自動実行と同じ順番待ちに入り、既定のエージェントで <code>kind: investigate</code> の <code>ask</code> を実行する。</li>
-  <li>Agent Work の Runs で状態・回答・ログを確認でき、失敗した調査は <code>Retry now</code> で同じ依頼を再試行できる。</li>
+  <li>回答は Agent パネルの会話で読む。調査の失敗は画面に出ず、アプリデータ内の <code>auto-agent/</code> の履歴とログにだけ残る。自動では再試行しない。もう一度調べるときは Pipelines の実行から Agent パネルで依頼する。</li>
   <li>受付時は通知履歴に <code>pipelineInvestigationStarted</code> を記録し、返信は既存の「Agent replied on your request」通知で知らせる。</li>
 </ul>
 </details>
@@ -1667,7 +1568,7 @@ crates/azdo-client/                            — Tauri 非依存の独立 ADO 
 </ul>
 </details>
 <details class="topic"><summary><h5 id="skill-devdeck-notes">旧スキルの移行</h5><span>起動時と設定保存時に旧スキルを整理する。</span></summary><p><code>devdeck-notes</code> と <code>devdeck-result-html</code> は DevDeck 製の印があるものだけを削除する。<code>devdeck-pr-review</code> は本文を基準ファイルへ移してから削除する。既存の基準ファイルとも既定の文とも異なる本文は残し、警告を記録する。</p></details>
-<details class="topic"><summary><h5 id="pr-レビューのスキル-devdeck-pr-review">PR レビューの基準</h5><span>利用者が編集できる基準ファイルを使う。</span></summary><p><code>agent-notes/review-guide.md</code> にレビューの観点、章立て、変更の種類に応じた図の指示を置く。DevDeck は初回に既定の文を置き、利用者の編集は上書きしない。自動レビュー、Home の worker、結果フォルダの <code>AGENTS.md</code> はこのファイルの絶対パスを参照する。</p></details>
+<details class="topic"><summary><h5 id="pr-レビューのスキル-devdeck-pr-review">PR レビューの基準</h5><span>利用者が編集できる基準ファイルを使う。</span></summary><p><code>agent-notes/review-guide.md</code> にレビューの観点、章立て、変更の種類に応じた図の指示を置く。DevDeck は初回に既定の文を置き、利用者の編集は上書きしない。自動レビュー、結果フォルダの <code>AGENTS.md</code> はこのファイルの絶対パスを参照する。</p></details>
 <h5 id="結果-html-の書式">結果 HTML の書式</h5>
 <p class="meta"><code>agent_notes/result_format.md</code></p>
 <p>skill は置かず、WI / PR の結果フォルダの <code>AGENTS.md</code> (管理区間) にだけ書く (ask の <code>AGENTS.md</code> には書かない)。</p>
@@ -2033,9 +1934,9 @@ crates/azdo-client/                            — Tauri 非依存の独立 ADO 
   <li>移行: <code>src-tauri/src/db.rs</code> の <code>migrate()</code> が <code>PRAGMA user_version</code> を使用。 <strong>現行スキーマバージョン: 39</strong> (v39 で My Work Items の項目に紐づく PR の ID <code>work_item_pull_requests</code> を追加、v38 でレビュー対象 PR のソースブランチ先端のコミット <code>review_pull_requests.source_commit_id</code> を追加、v37 で Inbox の項目をスレッドごとに区別、v36 で PR 通知のコメント位置をスレッドごとに記録し、スヌーズ判定用の更新番号を保持、v35 で Work Item View の前回結果 <code>work_item_view_results</code> を追加、v34 で Home の提案の緊急度 <code>bot_suggestions.urgency</code> を追加、v33 で Home の worker が答える会話 (<code>home_dispatches.note_target</code> / <code>note_id</code>) を追加、v32 で Home Bot 用に <code>bot_runs</code> / <code>bot_suggestions</code> / <code>home_chat_messages</code> / <code>home_dispatches</code> を追加、v31 で Inbox の「返信が来なければ再通知」用に <code>reply_reminders</code> を追加、v30 で Inbox の会話単位の一意インデックスを <code>pr_group_mention</code> / <code>wi_reply</code> を含む種別で作り直し、v29 で自作 PR のマージ可能判定・通知済み状態を保存する <code>pr_merge_readiness</code> を追加、v28 で My Pull Requests 用に <code>pr_reviewer_counts</code> (PR ごとの承認数・レビュアー総数) を追加、v27 で Inbox を会話ごとに 1 行にし、<code>action_inbox_items.hit_count</code> と会話単位の一意インデックスを追加、v26 で Inbox 項目ごとの Claude の判断メモ <code>action_inbox_insights</code> を追加、v25 で Inbox 項目にコメント位置 <code>action_inbox_items.file_path</code> / <code>line</code> を追加、v24 で Inbox 用の <code>action_inbox_items</code> / <code>action_inbox_cursor</code> を追加、v23 で Commits ビュー廃止に伴い <code>commits</code> / <code>commits_fts</code> / <code>commit_prs</code> と commit 同期の <code>sync_state</code> 行を削除、v22 でコミットの committer 名/メール/日時 <code>commits.committer_*</code> を追加、v21 でフォロー中の作業項目 <code>followed_work_items</code> を追加、v19 で通知履歴用の <code>notifications</code> テーブルを追加、 v20 で <code>pull_requests.created_by_id</code> を追加)。</li>
 </ul>
 </details>
-<details class="topic"><summary><b>主なテーブル</b><span>PR、作業項目、検索索引、通知、Inbox、Home など。</span></summary>
+<details class="topic"><summary><b>主なテーブル</b><span>PR、作業項目、検索索引、通知、Inbox など。</span></summary>
 <ul>
-  <li>主なテーブル: 組織、アクティブ/レビュー対象 PR、作業項目、My Work Items スナップショットと紐づく PR (<code>work_item_pull_requests</code>)、各種 FTS インデックス、同期状態、スヌーズ、フォロー中の作業項目 (<code>followed_work_items</code>)、PR コメント既読、メンション/割当先履歴、通知履歴 (<code>notifications</code>)、Inbox (<code>action_inbox_items</code> / <code>action_inbox_cursor</code> / <code>action_inbox_insights</code>)、Home Bot (<code>bot_runs</code> / <code>bot_suggestions</code> / <code>home_chat_messages</code> / <code>home_dispatches</code>)、アプリ設定。</li>
+  <li>主なテーブル: 組織、アクティブ/レビュー対象 PR、作業項目、My Work Items スナップショットと紐づく PR (<code>work_item_pull_requests</code>)、各種 FTS インデックス、同期状態、スヌーズ、フォロー中の作業項目 (<code>followed_work_items</code>)、PR コメント既読、メンション/割当先履歴、通知履歴 (<code>notifications</code>)、Inbox (<code>action_inbox_items</code> / <code>action_inbox_cursor</code> / <code>action_inbox_insights</code>)、廃止した Home の表 (今は読み書きしない。<code>bot_runs</code> / <code>bot_suggestions</code> / <code>home_chat_messages</code> / <code>home_dispatches</code>)、アプリ設定。</li>
 </ul>
 </details>
 <details class="topic"><summary><b>ジャーナル</b><span>WAL と外部キーを使う。</span></summary>
@@ -2072,7 +1973,7 @@ crates/azdo-client/                            — Tauri 非依存の独立 ADO 
   <li>スコープ: <code>All</code> / <code>Hot</code> (MyReviews + MyWorkItems の高速更新) / <code>MyReviews</code> / <code>MyWorkItems</code>。
     <ul>
       <li>コミットは同期しない (Commits ビューは API 負荷削減のため廃止)。</li>
-      <li>Ctrl+R (現在のビューを更新) は Work Item 系のビューで <code>MyWorkItems</code>、PR と作業項目を両方扱うビュー (Home・Inbox・Notifications・Agent Work・Cross-organization summary) と Settings で <code>All</code>、それ以外で <code>MyReviews</code> を同期する。</li>
+      <li>Ctrl+R (現在のビューを更新) は Work Item 系のビューで <code>MyWorkItems</code>、PR と作業項目を両方扱うビュー (Inbox・Notifications・Cross-organization summary) と Settings で <code>All</code>、それ以外で <code>MyReviews</code> を同期する。</li>
     </ul>
   </li>
 </ul>
@@ -2707,11 +2608,11 @@ crates/azdo-client/                            — Tauri 非依存の独立 ADO 
 <div class="key-cards">
   <dl><dt>PR</dt><dd><kbd>R</kbd> My Reviews</dd><dd><kbd>M</kbd> My Pull Requests</dd><dd><kbd>Q</kbd> PR Search</dd></dl>
   <dl><dt>作業項目</dt><dd><kbd>W</kbd> My Work Items</dd><dd><kbd>F</kbd> Work Item Search</dd><dd><kbd>V</kbd> Work Item Views</dd></dl>
-  <dl><dt>自分宛て</dt><dd><kbd>H</kbd> Home</dd><dd><kbd>I</kbd> Inbox</dd><dd><kbd>N</kbd> Notifications</dd></dl>
-  <dl><dt>その他</dt><dd><kbd>P</kbd> Pipelines</dd><dd><kbd>A</kbd> Agent Work</dd><dd><kbd>O</kbd> Cross-org summary</dd><dd><kbd>S</kbd> Settings</dd></dl>
+  <dl><dt>自分宛て</dt><dd><kbd>I</kbd> Inbox</dd><dd><kbd>N</kbd> Notifications</dd></dl>
+  <dl><dt>その他</dt><dd><kbd>P</kbd> Pipelines</dd><dd><kbd>O</kbd> Cross-org summary</dd><dd><kbd>S</kbd> Settings</dd></dl>
 </div>
 <details class="topic"><summary><b>詳細</b><span><kbd>G</kbd> のあとにもう 1 つ押す。移動先の一覧にフォーカスする。</span></summary>
-<p><kbd>R</kbd> My Reviews / <kbd>M</kbd> My Pull Requests / <kbd>Q</kbd> PR Search / <kbd>W</kbd> My Work Items / <kbd>F</kbd> Work Item Search / <kbd>V</kbd> Work Item Views / <kbd>P</kbd> Pipelines / <kbd>N</kbd> Notifications / <kbd>I</kbd> Inbox / <kbd>H</kbd> Home / <kbd>O</kbd> Cross-org summary / <kbd>A</kbd> Agent Work / <kbd>S</kbd> Settings。</p>
+<p><kbd>R</kbd> My Reviews / <kbd>M</kbd> My Pull Requests / <kbd>Q</kbd> PR Search / <kbd>W</kbd> My Work Items / <kbd>F</kbd> Work Item Search / <kbd>V</kbd> Work Item Views / <kbd>P</kbd> Pipelines / <kbd>N</kbd> Notifications / <kbd>I</kbd> Inbox / <kbd>O</kbd> Cross-org summary / <kbd>S</kbd> Settings。</p>
 <ul>
   <li>移動後はコマンドパレットと同じく、遅延読み込みの完了を待って移動先の一覧 (選択行、無ければ一覧領域。 Pipelines は Watched pipelines の見出し) にフォーカスする。</li>
   <li>Work Item Search は以前 <kbd>I</kbd> だったが、Inbox の追加で <kbd>F</kbd> (Find) へ移した。</li>
@@ -2752,7 +2653,7 @@ crates/azdo-client/                            — Tauri 非依存の独立 ADO 
 </details>
 <details class="topic"><summary><b>コマンドパレット</b><span>すべての画面への移動を並べる。</span></summary>
 <ul>
-  <li>コマンドパレットには全 View への移動 (Inbox / My Pull Requests / Agent Work / Notifications を含む) を並べる。</li>
+  <li>コマンドパレットには全 View への移動 (Inbox / My Pull Requests / Notifications を含む) を並べる。</li>
 </ul>
 </details>
 
@@ -2902,7 +2803,7 @@ crates/azdo-client/                            — Tauri 非依存の独立 ADO 
       <li>スレッドの返信欄は右下に表示する。</li>
       <li>PR と Inbox のコード抜粋は 2 列表示で長い行を折り返す。</li>
       <li>プレビューの見出しは <code>text-sm font-semibold</code> で表示し、すべて大文字にはしない。</li>
-      <li>プレビュー先頭の題名 (PR / 作業項目 / Inbox / Agent Work) は <code>text-base font-semibold</code>。</li>
+      <li>プレビュー先頭の題名 (PR / 作業項目 / Inbox) は <code>text-base font-semibold</code>。</li>
       <li>作業項目プレビューの優先度は 1=赤・2=橙・3=黄・4=灰の色ドットを値の前に表示する (<code>workItemPriorityDotClass</code>)。</li>
       <li>行を1件選択中は、ステータスバーに主要な行ショートカットのコンパクトな凡例を表示する (My Reviews / 作業項目グリッド)。</li>
       <li>Pipelines の監視パイプライン実行行でも <code>↑ ↓ / J K / Home / End</code> で移動、<kbd>Enter</kbd> で実行プレビュー、<kbd>Ctrl+Enter</kbd> でブラウザを開く。</li>
@@ -3005,12 +2906,12 @@ crates/azdo-client/                            — Tauri 非依存の独立 ADO 
 <details class="topic"><summary><h4 id="ヘッダー行とペインの操作">ヘッダー行とペインの操作</h4><span>画面ごとの操作はヘッダー行に集め、一覧の上端をそろえる。</span></summary>
 <ul>
   <li>各 View の最上段の操作 (高さ <code>h-7</code> (28px) のコントロール) は、すべてアプリのヘッダー行のパンくずの右に置き (<code>HeaderToolbarPortal</code> → <code>HeaderToolbarTarget</code>)、ドック (一覧のタブ帯) の上端をどの View でも同じ高さ (ヘッダー直下) に揃える。</li>
-  <li>対象は My Items の New item / Investigate / Templates、Work Item Views のビューのチップ行と List / Board / ⋯ / Add (Edit と Run all はチップ表示では ⋯ の中に置く。カード表示に広げたときは従来どおりビュー内にボタンで置く)、 PR Search の検索欄・状態と条件のチップ・Filters・Search、Work Item Search の検索欄・Project / State / Type・Search、 Pipelines の Project / Pipeline・Watch・Queue run・承認待ちの帯、Agent Work Candidates の Exclude / Run selected。</li>
+  <li>対象は My Items の New item / Investigate / Templates、Work Item Views のビューのチップ行と List / Board / ⋯ / Add (Edit と Run all はチップ表示では ⋯ の中に置く。カード表示に広げたときは従来どおりビュー内にボタンで置く)、 PR Search の検索欄・状態と条件のチップ・Filters・Search、Work Item Search の検索欄・Project / State / Type・Search、 Pipelines の Project / Pipeline・Watch・Queue run・承認待ちの帯。</li>
   <li><code>HeaderToolbarTarget</code> は行の残り幅を使い、はみ出しを切らない (ドロップダウンやポップオーバーがペインの上に重なって開く)。</li>
   <li>検索欄は残り幅に合わせて縮み、PR Search の条件チップは収まらない分を隠す (Filters ダイアログで確認・変更できる)。</li>
   <li>検証エラー・「Press Enter to search」以外の一時的な通知 (Queue run の受付など) はドックの上に 1 行で出す。</li>
   <li>パンくずの最後の区切り (長いビュー名) は 16rem で切り詰める。</li>
-  <li>一覧を絞り込む件数付きの切り替え (Inbox の Priority / Other / All、 Agent Work のタブ、Notifications のカテゴリ) は、どの View でも一覧のタブ帯に、つながった区切りボタン (<code>segmentedFilter.ts</code>) で置く。</li>
+  <li>一覧を絞り込む件数付きの切り替え (Inbox の Priority / Other / All、 Notifications のカテゴリ) は、どの View でも一覧のタブ帯に、つながった区切りボタン (<code>segmentedFilter.ts</code>) で置く。</li>
   <li>Pipelines の承認待ちの琥珀色の帯はヘッダー行の右端に 1 行で置き、開くと下に重ねて表示する。</li>
   <li>一覧ペインの名前は PR Search が「Pull requests」(Work Item Search の「Work items」と対)。</li>
   <li>プレビューが空のときは、選択を促す中央の文言 (<code>PreviewEmptyState</code>) だけを出し、「No PR selected」のような見出し行は出さない。</li>
@@ -3355,10 +3256,13 @@ crates/azdo-client/                            — Tauri 非依存の独立 ADO 
   </li>
 </ul>
 </details>
-<details class="topic"><summary><b>廃止したビュー</b><span>Analyze、Code、Commits は削除した。</span></summary>
+<details class="topic"><summary><b>廃止したビュー</b><span>Home、Agent Work、Analyze、Code、Commits は削除した。</span></summary>
 <ul>
-  <li><strong>廃止したビュー</strong>: Analyze (WIQL の履歴集計・グループ管理) は削除し、<code>G → A</code> は Agent Work (旧 Agent Auto Queue) に割り当てた。
+  <li><strong>廃止したビュー</strong>: Analyze (WIQL の履歴集計・グループ管理) は削除した。
     <ul>
+      <li>Home (Look around の提案と Orchestrator のチャット) は、設定の Home Bot と見回りの処理ごと削除した。</li>
+      <li>Agent Work (自動実行の候補・状況・ログ・再試行・除外) は画面だけを削除した。自動レビュー / 自動調査と、各ビューからの依頼は残る。</li>
+      <li><code>G → H</code> と <code>G → A</code> は割り当てなし。</li>
       <li>Code (Files) ビュー (ファイル閲覧・コード検索・ブランチ/タグ管理・PR 作成) と Commits ビュー (コミット検索・バックグラウンドのコミット同期) は、Azure DevOps のレート制限 (TSTU 遅延) を招く API 呼び出しを減らすため削除した。</li>
       <li>コマンドパレットのコミット/コード検索 (<code>c:</code> / <code>code:</code>) と Analyze のブランチ別コミット推移も併せて削除。</li>
       <li>PR プレビューの Commits / Files changed タブも同じ理由で削除した (コミット一覧 <code>list_pull_request_commits</code> は Linked Work Items の <code>AB#NNN</code> 抽出、変更ファイル一覧 <code>list_pull_request_changes</code> は複数選択時のファイル重複検出で引き続き使う)。</li>

@@ -15,9 +15,6 @@ pub(super) const TIMEOUT_SECS: u64 = 30 * 60;
 pub(super) struct History {
     pub reviewed_commit: Option<String>,
     pub runs: Vec<Run>,
-    /// Set by "Retry now" in Agent Work: the next attempt skips the backoff.
-    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
-    pub retry_requested: bool,
 }
 
 #[derive(Debug, Deserialize, Serialize)]
@@ -72,7 +69,7 @@ impl History {
         };
         match last.status {
             Status::Running => now >= last.started_at + Duration::seconds(TIMEOUT_SECS as i64),
-            Status::Failed => self.retry_requested || self.retry_at().is_none_or(|at| now >= at),
+            Status::Failed => self.retry_at().is_none_or(|at| now >= at),
             _ => true,
         }
     }
@@ -102,7 +99,6 @@ impl History {
     }
 
     pub fn begin(&mut self, base: Option<String>, head: Option<String>, now: DateTime<Utc>) {
-        self.retry_requested = false;
         // An app restart may have interrupted the previous run. Never advance
         // its reviewed commit merely because its lease expired.
         if let Some(last) = self.runs.last_mut().filter(|r| r.status == Status::Running) {

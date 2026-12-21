@@ -90,9 +90,6 @@ export async function startPipelineInvestigation(run: PipelineRunSummary): Promi
     organizationId: run.organizationId,
     projectId: run.projectId,
     buildId: run.buildId,
-    title: [run.definitionName, run.buildNumber].filter(Boolean).join(" · "),
-    projectName: run.projectName,
-    webUrl: run.webUrl,
     body: INVESTIGATION_REQUEST,
     context: contextLine(subject),
     contextDocument: [material, tests.slice(0, MAX_TESTS_CHARS)]

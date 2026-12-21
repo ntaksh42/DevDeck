@@ -12,7 +12,6 @@ import { detectPipelineTransition, usePipelineWatchNotifications } from "./usePi
 const mocks = vi.hoisted(() => ({
   listPipelineRuns: vi.fn(),
   recordNotification: vi.fn().mockResolvedValue(undefined),
-  saveHomePipelines: vi.fn().mockResolvedValue(undefined),
   showPipelineWatchNotification: vi.fn().mockResolvedValue(undefined),
 }));
 

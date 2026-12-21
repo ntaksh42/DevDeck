@@ -2,14 +2,12 @@ import { useEffect, useMemo, useState } from "react";
 import { useQueries, useQuery } from "@tanstack/react-query";
 import {
   getUnreadNotificationsCount,
-  listAgentWork,
   listMyCreatedPullRequests,
   listMyReviewPullRequests,
   listMyWorkItems,
   listPipelineApprovals,
 } from "@/lib/azdoCommands";
 import type { NavBadgeTone } from "@/components/Nav";
-import { needsAttention } from "@/features/auto-queue/agentWorkStatus";
 import {
   loadPipelineSubscriptions,
   PIPELINE_SUBSCRIPTIONS_CHANGED_EVENT,
@@ -56,27 +54,6 @@ export function useSidebarBadges(badgeOrganizationId: string) {
   });
   const notificationsBadge = notificationsUnreadQuery.data ?? null;
 
-  // Agent Work: surface failed/partial runs as an alert badge, else active runs.
-  const agentWorkQuery = useQuery({
-    queryKey: ["agentWork"],
-    queryFn: listAgentWork,
-    enabled: !!badgeOrganizationId,
-    staleTime: 30_000,
-    refetchInterval: 30_000,
-    retry: false,
-  });
-  const { agentWorkBadge, agentWorkBadgeTone } = useMemo<{
-    agentWorkBadge: number | null;
-    agentWorkBadgeTone: NavBadgeTone;
-  }>(() => {
-    const entries = agentWorkQuery.data ?? [];
-    const attention = entries.filter((entry) => !entry.excluded && needsAttention(entry)).length;
-    if (attention > 0) return { agentWorkBadge: attention, agentWorkBadgeTone: "alert" };
-    const active = entries.filter((entry) => !entry.excluded && (entry.status === "running" || entry.status === "waiting")).length;
-    if (active > 0) return { agentWorkBadge: active, agentWorkBadgeTone: "info" };
-    return { agentWorkBadge: null, agentWorkBadgeTone: "neutral" };
-  }, [agentWorkQuery.data]);
-
   // Pipelines: count pending manual approvals across watched projects for the active org.
   const [subscriptionsRevision, setSubscriptionsRevision] = useState(0);
   useEffect(() => {
@@ -121,8 +98,6 @@ export function useSidebarBadges(badgeOrganizationId: string) {
     myPullRequestsBadge,
     myWorkItemsBadge,
     notificationsBadge,
-    agentWorkBadge,
-    agentWorkBadgeTone,
     pipelinesBadge,
     pipelinesBadgeTone,
   };
