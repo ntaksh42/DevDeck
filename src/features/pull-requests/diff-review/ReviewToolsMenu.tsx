@@ -10,11 +10,11 @@ export type ReviewTool = { label: string; /** Heading it is listed under. */ gro
 export function ReviewToolsMenu({ tools, more = false, onClosed }: { tools: ReviewTool[]; more?: boolean; onClosed: () => void }) {
   const [open, setOpen] = useState(false);
   const rootRef = useRef<HTMLDivElement>(null);
-  const items = () => [...(rootRef.current?.querySelectorAll<HTMLButtonElement>('[role="menuitem"]:not(:disabled)') ?? [])];
+  const items = (root: HTMLDivElement) => [...root.querySelectorAll<HTMLButtonElement>('[role="menuitem"]:not(:disabled)')];
 
   useEffect(() => {
     if (!open) return;
-    items()[0]?.focus();
+    items(rootRef.current!)[0]?.focus();
     const onPointerDown = (event: PointerEvent) => {
       if (!rootRef.current?.contains(event.target as Node)) setOpen(false);
     };
@@ -25,7 +25,7 @@ export function ReviewToolsMenu({ tools, more = false, onClosed }: { tools: Revi
   function onKeyDown(event: KeyboardEvent<HTMLDivElement>) {
     if (!open) return;
     event.stopPropagation();
-    const list = items();
+    const list = items(event.currentTarget);
     const at = list.indexOf(document.activeElement as HTMLButtonElement);
     const target = { ArrowDown: at + 1, ArrowUp: at - 1, Home: 0, End: list.length - 1 }[event.key];
     if (target != null) {

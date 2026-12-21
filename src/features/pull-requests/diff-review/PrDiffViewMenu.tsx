@@ -40,12 +40,12 @@ export function PrDiffViewMenu({
   const triggerRef = useRef<HTMLButtonElement>(null);
   const activeCount = activeViewOptionCount(prefs);
 
-  const items = () =>
-    [...(rootRef.current?.querySelectorAll<HTMLButtonElement>('[role="menuitemcheckbox"]:not(:disabled), [role="menuitemradio"]:not(:disabled)') ?? [])];
+  const items = (root: HTMLDivElement) =>
+    [...root.querySelectorAll<HTMLButtonElement>('[role="menuitemcheckbox"]:not(:disabled), [role="menuitemradio"]:not(:disabled)')];
 
   useEffect(() => {
     if (!open) return;
-    items()[0]?.focus();
+    items(rootRef.current!)[0]?.focus();
     const onPointerDown = (event: PointerEvent) => {
       if (!rootRef.current?.contains(event.target as Node)) setOpen(false);
     };
@@ -68,7 +68,7 @@ export function PrDiffViewMenu({
       return;
     }
     event.stopPropagation();
-    const list = items();
+    const list = items(event.currentTarget);
     const at = list.indexOf(document.activeElement as HTMLButtonElement);
     const target = { ArrowDown: at + 1, ArrowUp: at - 1, Home: 0, End: list.length - 1 }[event.key];
     if (target != null && list.length > 0) {
