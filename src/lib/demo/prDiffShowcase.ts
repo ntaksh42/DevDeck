@@ -1,7 +1,7 @@
 import type { FileCommit, PrChangedFile, PrThread } from "@/lib/azdoCommands";
 
 // One demo pull request with something for every tool of the file review:
-// moved code, a rename in many places, a test, Markdown, a lock file, an old
+// code moved between files, a rename in many places, a test, Markdown, a lock file, an old
 // comment of mine, a suggestion and findings of the automatic review.
 
 export const SHOWCASE_PR = 98;

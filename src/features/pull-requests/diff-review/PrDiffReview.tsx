@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { type PrChangedFile, type PrThread, type ReviewPullRequestSummary } from "@/lib/azdoCommands";
 import { useFocusTrap } from "@/lib/useFocusTrap"; import { openExternalUrl } from "@/lib/openExternal";
 import { usePrReviewActions } from "../usePrReviewActions";
-import { buildSegments, changeStarts, enclosingDeclaration } from "./diffModel";
+import { buildSegments, changeStarts } from "./diffModel";
 import { useCrossFile } from "./useCrossFile";
 import { identifiers, symbols } from "./callers";
 import { fileWebUrl } from "./openPrDiffReview";
@@ -82,8 +82,8 @@ export function PrDiffReview({ pr, initialPath, onClose }: { pr: ReviewPullReque
   const diff = diffQuery.data;
   const { lines, coloring, language, stats, computing } = useDiffModel(diff, ignoreWhitespace);
   const corpus = useDiffCorpus(pr, changes, ignoreWhitespace);
-  const { moved, repeated, dimRepeats, setDimRepeats, lineMarks, movedAt } = useCrossFile(corpus, panel?.kind === "repeated");
-  const { elsewhere, dimmed } = useMemo(() => lineMarks(selectedFile?.path ?? "", lines), [lineMarks, selectedFile?.path, lines]);
+  const { repeated, dimRepeats, setDimRepeats, lineMarks } = useCrossFile(corpus, panel?.kind === "repeated");
+  const { dimmed } = useMemo(() => lineMarks(selectedFile?.path ?? "", lines), [lineMarks, selectedFile?.path, lines]);
 
   const { renderThread: drawThread, mentionSearch, imageTarget, requestReply, toggleThreadStatus } =
     usePrDiffThreadRenderer(pr, actions, reviewQuery.data?.participants, backToReview, prefs.foldComments);
@@ -111,8 +111,7 @@ export function PrDiffReview({ pr, initialPath, onClose }: { pr: ReviewPullReque
   const current = Math.max(1, starts.filter((start) => start <= (cursor ?? -1)).length);
   const active = cursor == null ? null : lines[cursor];
   const lineNumber = active?.targetLine ?? active?.baseLine;
-  const declaration = useMemo(() => (cursor == null ? null : enclosingDeclaration(lines, cursor - 1, language)), [lines, cursor, language]);
-  const changePosition = starts.length ? { current, total: starts.length, lineNumber, declaration } : null;
+  const changePosition = starts.length ? { current, total: starts.length, lineNumber } : null;
   const selectionRange = cursor != null && selectionAnchor != null && selectionAnchor !== cursor
       ? { start: Math.min(selectionAnchor, cursor), end: Math.max(selectionAnchor, cursor) }
       : null;
@@ -221,9 +220,8 @@ export function PrDiffReview({ pr, initialPath, onClose }: { pr: ReviewPullReque
 
   const tools = reviewTools({
     panel, setPanel,
-    counts: { later: comments.notes.later.length, moved: moved.length },
+    counts: { later: comments.notes.later.length },
     canMark: cursor != null, markdown, counterpart, newPush: data.newPush, canStep: commits.length > 1,
-    movedHere: () => movedAt(selectedFile?.path, cursor),
     toggleLater: () => { if (selectedFile && cursor != null) comments.toggleLater(selectedFile.path, lines, cursor, split ? side : "right"); },
     openHistory: () => {
       // A removed line is traced in the old file, the others in the new one.
@@ -331,8 +329,8 @@ export function PrDiffReview({ pr, initialPath, onClose }: { pr: ReviewPullReque
   const fileComposer = composerTarget?.kind === "file" ? composerElement : null;
   const notices = instead ?? <FileNotices file={selectedFile} diff={diff} stats={stats} unplaced={placed.unplaced} renderThread={renderThread} composer={fileComposer} />;
   const view: Parameters<typeof PrDiffFileView>[0] = {
-    lines, segments, expandedGaps, cursor, jumpSeq, selectionRange, side, split, language, onPickLine, renderThread, onJumpToMoved: (path, line, at) => { if (path ?? selectedFile) jumpTo({ kind: "line", path: path ?? selectedFile!.path, line, side: at }); },
-    composerLine, coloring, elsewhere, dimmed,
+    lines, segments, expandedGaps, cursor, jumpSeq, selectionRange, side, split, language, onPickLine, renderThread,
+    composerLine, coloring, dimmed,
     onGapAction: (id, totalRows, action) => setExpandedGaps((prev) => stepGapExpansion(prev, id, totalRows, action)),
     searchMatches: search.byLine,
     activeSearchHit: search.activeHit,
@@ -461,13 +459,13 @@ export function PrDiffReview({ pr, initialPath, onClose }: { pr: ReviewPullReque
               </div>
             </div>
             {showsCode ? (
-              <PrDiffOverview lines={lines} split={split} scrollRef={diffScrollRef} moves={coloring.moves} elsewhere={elsewhere} threadLines={[...placed.byLine.keys()]} cursor={cursor} onJump={(index) => moveCursor(index, { align: "center" })} />
+              <PrDiffOverview lines={lines} split={split} scrollRef={diffScrollRef} threadLines={[...placed.byLine.keys()]} cursor={cursor} onJump={(index) => moveCursor(index, { align: "center" })} />
             ) : null}
           </div>
         </section>
         <ReviewPanels
           panel={panel} setPanel={setPanel} onClose={closePanel} pr={pr} files={files} corpus={corpus} threads={threads} iterations={iterations}
-          latest={latest} notes={comments.notes} moved={moved} repeated={repeated} dimmed={dimRepeats} onDimmed={setDimRepeats}
+          latest={latest} notes={comments.notes} repeated={repeated} dimmed={dimRepeats} onDimmed={setDimRepeats}
           onJump={jumpTo} onToggleResolved={toggleThreadStatus}
           onReveal={(thread) => { if (!isThreadShown(thread, fileFilter.comments)) setPref("comments", "all"); }}
         />

@@ -38,7 +38,7 @@ const CHAR_WIDTH = 8;
 const TIGHT_WIDTH = 760;
 
 /**
- * How much the bar must give up so the path and the change position stay
+ * How much the bar must give up so the path stays
  * readable: `compact` moves buttons into the ⋯ menu, `tight` drops labels too.
  */
 function useBarSpace(pathLength: number) {
@@ -91,7 +91,8 @@ export function PrDiffFileHeader({
   link: { message: string | null; copy: (wholeFile: boolean) => void };
   listHidden: boolean;
   onToggleList: () => void;
-  changePosition: { current: number; total: number; declaration: string | null; lineNumber?: number | null } | null;
+  /** Where the cursor is among the changes; kept on the header for tests, not shown. */
+  changePosition: { current: number; total: number; lineNumber?: number | null } | null;
   onCommentFile?: () => void;
   onCommentSelection?: () => void;
   onOpenSearch?: () => void;
@@ -125,7 +126,7 @@ export function PrDiffFileHeader({
     : undefined;
   const ListIcon = listHidden ? PanelLeftOpen : PanelLeftClose;
   return (
-    <div ref={ref} className="flex h-10 shrink-0 items-center gap-2 border-b border-border px-2 text-sm">
+    <div ref={ref} data-change-label={position} className="flex h-10 shrink-0 items-center gap-2 border-b border-border px-2 text-sm">
       <button
         type="button"
         onClick={onToggleList}
@@ -152,22 +153,6 @@ export function PrDiffFileHeader({
       ) : null}
         </>
       )}
-      {changePosition ? (
-        <>
-          {changePosition.declaration && !tight ? (
-            <span className="max-w-[24ch] shrink-[4] truncate font-code text-xs font-semibold text-foreground" title={changePosition.declaration}>
-              {changePosition.declaration.match(/([\w$]+)\s*\(/)?.[1] ?? changePosition.declaration}
-            </span>
-          ) : null}
-          <span
-            data-change-label={position}
-            title={`Change ${changePosition.current} of ${changePosition.total}${changePosition.lineNumber ? ` at line ${changePosition.lineNumber}` : ""}`}
-            className="shrink-0 whitespace-nowrap rounded border border-primary/25 bg-primary/10 px-1.5 py-px font-mono text-2xs font-semibold tabular-nums text-link"
-          >
-            {position}
-          </span>
-        </>
-      ) : null}
       <span className="flex-1" />
       {rendered != null ? (
         <Check checked={rendered} onChange={() => onToggleRendered?.()} title="Show the Markdown as it reads (G)">

@@ -907,11 +907,11 @@ crates/azdo-client/                            — Tauri 非依存の独立 ADO 
   <li>Full file は効かない。</li>
 </ul>
 </details>
-<details class="topic"><summary><h6 id="道具のパネル">道具のパネル</h6><span>右側に My comments、Moved code、Line history などを 1 つ開く。</span></summary>
-<p>ファイルレビュー画面の右には道具のパネルを 1 つ開ける。「Tools」メニューには、見出しのボタンや View メニューと重ならない 9 項目を This line / Across files / My notes に分けて出し、<kbd>↑</kbd> / <kbd>↓</kbd> で選択、<kbd>Enter</kbd> で該当行へ移動、<kbd>Esc</kbd> で閉じる。</p>
+<details class="topic"><summary><h6 id="道具のパネル">道具のパネル</h6><span>右側に My comments、Repeated changes、Line history などを 1 つ開く。</span></summary>
+<p>ファイルレビュー画面の右には道具のパネルを 1 つ開ける。「Tools」メニューには、見出しのボタンや View メニューと重ならない 8 項目を This line / Across files / My notes に分けて出し、<kbd>↑</kbd> / <kbd>↓</kbd> で選択、<kbd>Enter</kbd> で該当行へ移動、<kbd>Esc</kbd> で閉じる。</p>
 <ul>
   <li><kbd>M</kbd> My comments: 自分が始めたスレッドを順に開き、書いた版と最新版の該当箇所を差分で見せる。<kbd>R</kbd> で解決・再開。書いた版が分からなければ「Position unknown」と出す。</li>
-  <li><kbd>D</kbd> Moved code: 別ファイルへ移ったコード (3 行以上) を移動元と比べる。差分上の行は青系にし、相手の場所をツールチップに出す。移動のついでに書き換わった行は赤緑のまま変わった箇所を強調し、追加側の行末に「was &lt;元の値&gt;」を添える (40 文字まで)。移動の途中で足した行・消した行は通常の追加・削除として出す。<kbd>X</kbd> Repeated changes: 3 行以上で同じ置き換えをまとめ、ほかの変更も混じる行を先に示す。「Dim in diff」で置き換えだけの行を薄くする。</li>
+  <li><kbd>X</kbd> Repeated changes: 3 行以上で同じ置き換えをまとめ、ほかの変更も混じる行を先に示す。「Dim in diff」で置き換えだけの行を薄くする。</li>
   <li><kbd>H</kbd> Line history: 行を書いたコミットと PR を、ファイルの過去の版 (最大 40 コミット、<code>list_file_commits</code>) と内容を比べてたどる。Azure DevOps のみ。</li>
   <li><kbd>B</kbd> でカーソル行に「Check later」の印と自分用メモを付け、<kbd>Shift+B</kbd> で一覧を開く。</li>
   <li><kbd>I</kbd> で選択行を引用して Agent パネルを画面の右に開く。画面を開いている間、Agent パネルはこの画面の中に出る。</li>
@@ -930,7 +930,7 @@ crates/azdo-client/                            — Tauri 非依存の独立 ADO 
   <li>ファイル一覧の <code>Filters</code> で確認状態 (All / Unviewed / Viewed)、変更種別、コメント有無を組み合わせる。<kbd>Esc</kbd> で閉じる。</li>
   <li>ファイルヘッダーの「Viewed &amp; next」(<kbd>Shift+V</kbd>) で確認済みにして絞り込み内の次の未確認ファイルへ進む。最後は「Mark viewed」となる。All files 表示ではボタンを出さない。</li>
   <li>自分の投票は「Submit review · Approve」のようにボタンに出し、変更は Submit review の画面から送る。</li>
-  <li>ファイルヘッダーの幅が足りないときは、検索・コメント・リンクなどのボタンを <code>⋯</code> メニューに移し、ファイル名と変更位置を残す。</li>
+  <li>ファイルヘッダーの幅が足りないときは、検索・コメント・リンクなどのボタンを <code>⋯</code> メニューに移し、ファイル名を残す。</li>
   <li>All files 表示では、ファイル名と増減行数を各ファイルの見出しだけに出す。</li>
 </ul>
 </details>
@@ -942,30 +942,29 @@ crates/azdo-client/                            — Tauri 非依存の独立 ADO 
 </details>
 <h5 id="レビュー-差分を読む">差分を読む</h5>
 <figure class="mock-diff" aria-label="Split 表示の例">
-  <div class="col"><b>変更前</b><code class="same">12  function total(items) {</code><code class="del">13    return <mark>sum</mark>(items);</code><code class="empty">&nbsp;</code><code class="move">15  ↘ const TAX = 0.1;</code><code class="fold">Show 24 unchanged lines</code></div>
-  <div class="col"><b>変更後</b><code class="same">12  function total(items) {</code><code class="add">13    return <mark>sumWithTax</mark>(items);</code><code class="add">14    // 税込み</code><code class="move">40  ↗ const TAX = 0.1;</code><code class="fold">Show 24 unchanged lines</code></div>
-  <figcaption class="chips"><span class="del">削除</span><span class="add">追加</span><span class="move">移動</span><span class="empty">相手側に行がない</span><span class="fold">畳んだ未変更区間</span></figcaption>
+  <div class="col"><b>変更前</b><code class="same">12  function total(items) {</code><code class="del">13    return <mark>sum</mark>(items);</code><code class="empty">&nbsp;</code><code class="del">15    const TAX = 0.1;</code><code class="fold">Show 24 unchanged lines</code></div>
+  <div class="col"><b>変更後</b><code class="same">12  function total(items) {</code><code class="add">13    return <mark>sumWithTax</mark>(items);</code><code class="add">14    // 税込み</code><code class="add">40    const TAX = 0.1;</code><code class="fold">Show 24 unchanged lines</code></div>
+  <figcaption class="chips"><span class="del">削除</span><span class="add">追加</span><span class="empty">相手側に行がない</span><span class="fold">畳んだ未変更区間</span></figcaption>
 </figure>
 <details class="topic"><summary><h6 id="unified-と-split">Unified と Split</h6><span>1 列か左右 2 列で見る。左右の境目は動かせる。</span></summary>
 <ul>
   <li>差分は Unified (1 列) と Split (左に変更前・右に変更後。削除と追加の連続は、単語の一致が半分以上ある行どうしを同じ段に並べ、残りは上から順に組にする (<code>splitPairs.ts</code>)。短い側は斜線の空セル。コメントや入力欄が片側だけにある行は、反対側も斜線で埋める) を切り替えられ、追加・削除だけのファイルは Split でも 1 列で表示する。</li>
   <li>Split の左右の境目はドラッグ、またはフォーカスして <kbd>←</kbd> / <kbd>→</kbd> (<kbd>Shift</kbd> で大きく) で 30〜70% の範囲で動かせ (狭い側が 1 文字ずつ折り返さないため)、<kbd>Enter</kbd> / ダブルクリックで半々に戻す (比率も保存)。</li>
-  <li>片側が空の行は斜線にし、連続の先頭に「N lines added →」「← N lines removed」と添える。</li>
-  <li>移動した行は分けて数え、「← 5 lines moved to money.ts · 1 removed」のように移動先を出す。押すと移動先へ移る。</li>
+  <li>片側が空の行は斜線にし、文字は添えない。</li>
   <li>折り返しは、空白のほか、開き括弧・ドット・カンマの後ろで行う。</li>
 </ul>
 </details>
-<details class="topic"><summary><h6 id="色付けと移動行">色付けと移動行</h6><span>変わった単語を濃く示し、移動した行は青系で区別する。</span></summary>
+<details class="topic"><summary><h6 id="色付け">色付け</h6><span>言語ごとに色付けし、変わった単語を濃く示す。</span></summary>
 <ul>
   <li>コードは拡張子から言語を決めて Shiki (VS Code Light+ / Dark+) で色付けし   (Azure DevOps / VS Code に近い配色、ライト・ダーク両対応。20 万文字を超えるファイルは色なし)、対になる削除行と追加行では実際に変わった単語を濃い背景で強調する (共通部分が短い側の半分未満なら書き換えとみなして強調しない。2 文字以内の隙間はつなげ、強調部分の文字は通常色にして読みやすくする)。</li>
-  <li>ファイル内で別の場所へ移動した行 (インデント違いは同一視、8 文字以上で削除側・追加側に 1 回ずつだけ現れる行) は赤緑ではなく青系で ↗ / ↘ を付け、移動先・移動元の行番号をツールチップに出す。</li>
+  <li>移動した行は検出せず、通常の削除・追加として表示する。</li>
 </ul>
 </details>
 <details class="topic"><summary><h6 id="全体マップと宣言行">全体マップと宣言行</h6><span>右端のマップで位置を示し、囲む関数名を上端に固定する。</span></summary>
 <ul>
-  <li>差分の右端に Azure DevOps と同じ形の全体マップ (左列に削除、右列に追加、表示中の範囲を示す枠。移動行 (別ファイルとの移動も含めて青)・コメント・カーソルも表示。Split では対になる削除と追加が同じ高さ) を置き、クリックでその位置へ移動する。差分全体が画面に収まるときは引き伸ばさず、印を実際の行と同じ高さに置く。</li>
+  <li>差分の右端に Azure DevOps と同じ形の全体マップ (左列に削除、右列に追加、表示中の範囲を示す枠。コメント・カーソルも表示。Split では対になる削除と追加が同じ高さ) を置き、クリックでその位置へ移動する。差分全体が画面に収まるときは引き伸ばさず、印を実際の行と同じ高さに置く。</li>
   <li>前後の変更へは P / N で移動する。</li>
-  <li>ファイル見出しには取得できる場合は宣言名と変更番号・行番号 (<code>1 / 2 · L6</code>) をまとめて表示する。</li>
+  <li>ファイル見出しには宣言名や変更番号を出さず、ファイル名を優先する。</li>
   <li>また差分を下へスクロールしている間は、画面上端の行を囲む関数・クラス・見出しの宣言行をペイン上端に固定表示し、クリックでその宣言行へ移動できる。</li>
 </ul>
 </details>
@@ -1122,7 +1121,7 @@ crates/azdo-client/                            — Tauri 非依存の独立 ADO 
 <details class="topic"><summary><h6 id="内容の取得と-viewed-の保存">内容の取得と Viewed の保存</h6><span>Viewed は端末に保存し、中身が変わったファイルだけ未 Viewed に戻す。</span></summary>
 <ul>
   <li>ファイル内容は <code>get_pull_request_file_diff</code> を選択時に取得し (コミット ID がキーなので staleTime 無期限)、次のファイルを先読みする。</li>
-  <li>バックグラウンドで同時に最大3件ずつ取得し（自動で150ファイルまで、検索パネルから追加可能）、ファイル一覧の +/- 件数、PR 内検索、Moved code、Repeated changes に使う。</li>
+  <li>バックグラウンドで同時に最大3件ずつ取得し（自動で150ファイルまで、検索パネルから追加可能）、ファイル一覧の +/- 件数、PR 内検索、Repeated changes に使う。</li>
   <li>変更ファイル一覧・PR 詳細のクエリはプレビューとキーを共有する。</li>
   <li>Viewed は Azure DevOps の REST API に公開された読み書き手段が無いため、localStorage (<code>prDiffViewed:{org}:{repo}:{pr}</code>、パス → 見た内容の blob ID、最大 200 PR) に保存し、push で中身が変わったファイルだけが未 Viewed に戻る (ID が無い場合は target コミットで判定する)。</li>
 </ul>
@@ -2809,7 +2808,7 @@ crates/azdo-client/                            — Tauri 非依存の独立 ADO 
 <details class="topic"><summary><h4 id="ファイルレビュー画面のキー">ファイルレビュー画面のキー</h4><span>ファイル、変更箇所、コメントをキーだけで行き来する。</span></summary>
 <ul>
   <li>My Reviews の <kbd>V</kbd> で選択中 PR のファイルレビュー画面を開く。</li>
-  <li>画面内では <kbd>J</kbd> / <kbd>K</kbd> でファイル移動、<kbd>]</kbd> で次の未 Viewed ファイル、<kbd>V</kbd> で Viewed 切替、<kbd>Shift+V</kbd> で Viewed にして次の未 Viewed ファイルへ移動、<kbd>N</kbd> / <kbd>P</kbd> で次・前の変更箇所 (ファイルの端を超えると次・前のファイルへ移動)、<kbd>↑</kbd> / <kbd>↓</kbd> で行カーソル (<kbd>Shift+↑</kbd> / <kbd>↓</kbd> で複数行選択)、<kbd>C</kbd> でカーソル行(範囲)にコメント、<kbd>Shift+C</kbd> でファイル単位コメント、<kbd>R</kbd> でカーソル行の既存スレッドへ返信 (畳まれていれば展開して入力欄を開く)、<kbd>Shift+R</kbd> でカーソル行スレッドの解決・再開切替、<kbd>E</kbd> でカーソル付近の未変更区間を 20 行展開、<kbd>Shift+E</kbd> で展開済み区間を再収納、 <kbd>Ctrl+F</kbd> で開いているファイル内のテキスト検索、<kbd>Ctrl+Shift+F</kbd> で PR 内の全変更ファイル横断検索、<kbd>S</kbd> で Unified / Split 切替、<kbd>\</kbd> / <kbd>Ctrl+B</kbd> でファイル一覧の表示切替、<kbd>F</kbd> でファイル全体表示 (未変更行を畳まずに全行を出す。<code>View</code> メニューの「Full file」と同じ)、<kbd>W</kbd> で空白の扱いを切替、<kbd>M</kbd> / <kbd>D</kbd> / <kbd>X</kbd> / <kbd>H</kbd> / <kbd>B</kbd> / <kbd>Shift+B</kbd> / <kbd>I</kbd> / <kbd>T</kbd> / <kbd>G</kbd> / <kbd>A</kbd> / <kbd>U</kbd> / <kbd>,</kbd> / <kbd>.</kbd> / <kbd>F12</kbd> / <kbd>Shift+S</kbd> は §3 のファイルレビュー画面の道具、<kbd>O</kbd> で Azure DevOps のそのファイルを開く。</li>
+  <li>画面内では <kbd>J</kbd> / <kbd>K</kbd> でファイル移動、<kbd>]</kbd> で次の未 Viewed ファイル、<kbd>V</kbd> で Viewed 切替、<kbd>Shift+V</kbd> で Viewed にして次の未 Viewed ファイルへ移動、<kbd>N</kbd> / <kbd>P</kbd> で次・前の変更箇所 (ファイルの端を超えると次・前のファイルへ移動)、<kbd>↑</kbd> / <kbd>↓</kbd> で行カーソル (<kbd>Shift+↑</kbd> / <kbd>↓</kbd> で複数行選択)、<kbd>C</kbd> でカーソル行(範囲)にコメント、<kbd>Shift+C</kbd> でファイル単位コメント、<kbd>R</kbd> でカーソル行の既存スレッドへ返信 (畳まれていれば展開して入力欄を開く)、<kbd>Shift+R</kbd> でカーソル行スレッドの解決・再開切替、<kbd>E</kbd> でカーソル付近の未変更区間を 20 行展開、<kbd>Shift+E</kbd> で展開済み区間を再収納、 <kbd>Ctrl+F</kbd> で開いているファイル内のテキスト検索、<kbd>Ctrl+Shift+F</kbd> で PR 内の全変更ファイル横断検索、<kbd>S</kbd> で Unified / Split 切替、<kbd>\</kbd> / <kbd>Ctrl+B</kbd> でファイル一覧の表示切替、<kbd>F</kbd> でファイル全体表示 (未変更行を畳まずに全行を出す。<code>View</code> メニューの「Full file」と同じ)、<kbd>W</kbd> で空白の扱いを切替、<kbd>M</kbd> / <kbd>X</kbd> / <kbd>H</kbd> / <kbd>B</kbd> / <kbd>Shift+B</kbd> / <kbd>I</kbd> / <kbd>T</kbd> / <kbd>G</kbd> / <kbd>A</kbd> / <kbd>U</kbd> / <kbd>,</kbd> / <kbd>.</kbd> / <kbd>F12</kbd> / <kbd>Shift+S</kbd> は §3 のファイルレビュー画面の道具、<kbd>O</kbd> で Azure DevOps のそのファイルを開く。</li>
   <li><kbd>Shift+N</kbd> / <kbd>Shift+P</kbd> で次・前のコメントスレッドへ (ファイル内に無ければ一覧順で次・前のスレッドがあるファイルへ)、<kbd>/</kbd> でファイル絞り込み欄へ (<kbd>Enter</kbd> / <kbd>↓</kbd> で先頭の一致を開いて画面へ戻る、<kbd>Esc</kbd> で文字を消し、空ならもう一度の <kbd>Esc</kbd> で画面へ戻る)、<kbd>Ctrl+P</kbd> でファイル名を入力して開く「Go to file」 (<kbd>↑</kbd> / <kbd>↓</kbd> で選択、<kbd>Enter</kbd> で開く、<kbd>Esc</kbd> で閉じて画面へフォーカスを戻す)。</li>
   <li><kbd>Esc</kbd> で閉じて開いた元 (グリッドの行) へフォーカスを戻す (コメント入力中の <kbd>Esc</kbd> はコメント欄だけを閉じる)。</li>
   <li>画面内のキーは下の一覧へ伝えず、ショートカット一覧を下端に常時表示する。</li>

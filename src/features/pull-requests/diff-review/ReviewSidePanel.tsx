@@ -3,7 +3,7 @@ import { X } from "lucide-react";
 import { isEditableTarget } from "@/lib/utils";
 
 /**
- * The list panels at the right of the review (my comments, moved code, …):
+ * The list panels at the right of the review (my comments, repeated changes, …):
  * rows on top, details of the selected one below. ↑ / ↓ select, Enter goes to
  * the row's place in the diff, Esc closes; the diff's own keys stay out.
  */

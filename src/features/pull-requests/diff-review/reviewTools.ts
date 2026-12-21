@@ -1,5 +1,4 @@
 import type { PrChangedFile } from "@/lib/azdoCommands";
-import type { MovedBlock } from "./crossFile";
 import type { ReviewPanel } from "./ReviewPanels";
 import type { ReviewTool } from "./ReviewToolsMenu";
 
@@ -10,14 +9,13 @@ export type KeyedTool = ReviewTool & { key: string | null; shift?: boolean };
 export function reviewTools(input: {
   panel: ReviewPanel | null;
   setPanel: (panel: ReviewPanel | null) => void;
-  counts: { later: number; moved: number };
+  counts: { later: number };
   /** There is a line under the cursor. */
   canMark: boolean;
   markdown: boolean;
   counterpart: PrChangedFile | null;
   newPush: boolean;
   canStep: boolean;
-  movedHere: () => MovedBlock | undefined;
   toggleLater: () => void;
   openHistory: () => void;
   openDefinition: () => void;
@@ -39,7 +37,6 @@ export function reviewTools(input: {
     { group: "This line", label: "Line history", keys: "H", key: "h", disabled: !canMark, run: input.openHistory },
     { group: "This line", label: "Ask the agent about the lines", keys: "I", key: "i", disabled: !canMark, run: input.askAgent },
     { group: "This line", label: "Check this line later", keys: "B", key: "b", disabled: !canMark, run: input.toggleLater },
-    { group: "Across files", label: "Moved code", keys: "D", key: "d", count: counts.moved, run: () => input.setPanel({ kind: "moved", initial: input.movedHere() }) },
     { group: "Across files", label: "Repeated changes", keys: "X", key: "x", run: () => input.setPanel({ kind: "repeated" }) },
     { group: "My notes", label: "My comments: then and now", keys: "M", key: "m", run: () => input.setPanel({ kind: "mine" }) },
     { group: "My notes", label: "Lines to check later", keys: "Shift+B", key: "b", shift: true, count: counts.later, run: () => input.setPanel({ kind: "later" }) },

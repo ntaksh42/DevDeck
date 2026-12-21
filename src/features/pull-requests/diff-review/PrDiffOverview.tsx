@@ -1,5 +1,4 @@
 import { useEffect, useMemo, useRef, useState, type MouseEvent, type RefObject } from "react";
-import type { ElsewhereLine } from "./crossFile";
 import { pairSplitRows, type DiffLine } from "./diffModel";
 
 type Block = { start: number; length: number; tone: string };
@@ -9,7 +8,6 @@ type Spot = { top: number; height: number };
 const TONE: Record<string, string> = {
   add: "bg-success",
   del: "bg-destructive",
-  moved: "bg-info",
 };
 
 /** Row of each line on screen: the split view puts a removed and an added line on one row. */
@@ -83,8 +81,6 @@ function useVisibleLines(scrollRef: RefObject<HTMLDivElement | null>, lines: Dif
 export function PrDiffOverview({
   lines,
   split,
-  moves,
-  elsewhere,
   threadLines,
   cursor,
   scrollRef,
@@ -92,8 +88,6 @@ export function PrDiffOverview({
 }: {
   lines: DiffLine[];
   split: boolean;
-  moves: ReadonlyMap<number, number>;
-  elsewhere?: ReadonlyMap<number, ElsewhereLine>;
   threadLines: number[];
   cursor: number | null;
   scrollRef: RefObject<HTMLDivElement | null>;
@@ -106,8 +100,7 @@ export function PrDiffOverview({
     const lanes: Record<"del" | "add", Block[]> = { del: [], add: [] };
     lines.forEach((line, index) => {
       if (line.kind === "context") return;
-      const other = elsewhere?.get(index);
-      const tone = moves.has(index) || (other && !other.edit) ? "moved" : line.kind;
+      const tone = line.kind;
       const blocks = lanes[line.kind];
       const spot = spots?.get(index);
       if (spots && !spot) return;
@@ -118,7 +111,7 @@ export function PrDiffOverview({
       else blocks.push({ start, length, tone });
     });
     return { rowOf, total, lanes };
-  }, [lines, split, moves, elsewhere, spots]);
+  }, [lines, split, spots]);
   if (lines.length === 0) return null;
   const at = (row: number) => (spots ? `${row}px` : `${(row / total) * 100}%`);
   // Nothing to point at while the line is folded away.

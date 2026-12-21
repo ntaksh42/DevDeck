@@ -5,10 +5,9 @@ import type { SearchHit, SearchScope } from "./PrDiffSearchBar";
 import { Fragment, useCallback, useMemo, type ReactNode, type RefObject } from "react";
 import type { PrThread } from "@/lib/azdoCommands";
 import type { DiffLine, DiffSegment } from "./diffModel";
-import { buildDisplayItems, type EmptyRun } from "./splitItems";
+import { buildDisplayItems } from "./splitItems";
 import { useDiffWindow } from "./useDiffWindow";
 import { PrDiffGapBar, type GapAction, type GapExpansionMap } from "./PrDiffGapBar";
-import type { ElsewhereLine } from "./crossFile";
 import { LineEndMarks } from "./LineEndMarks";
 import type { Token } from "./syntax";
 import { SplitDivider } from "./SplitDivider";
@@ -23,8 +22,6 @@ export type DiffColoring = {
   base: Token[][] | null;
   target: Token[][] | null;
   intraline: Map<number, [number, number][]>;
-  /** Lines moved within the file: index → line number on the other side. */
-  moves: Map<number, number>;
   /** Indent guides: the file's indent step in columns and guide count per line. */
   guides: { unit: number; levels: number[] };
 };
@@ -70,7 +67,6 @@ export function PrDiffFileView({
   side = "right",
   onCallers,
   onPickLine,
-  onJumpToMoved,
   threadsByLine,
   renderThread,
   composerLine,
@@ -84,7 +80,6 @@ export function PrDiffFileView({
   onSplitRatio,
   scrollContainerRef,
   dimmed,
-  elsewhere,
   closed,
 }: {
   lines: DiffLine[];
@@ -102,8 +97,6 @@ export function PrDiffFileView({
   side?: DiffSide;
   onCallers: (name: string) => void;
   onPickLine: (index: number, comment: boolean, extend?: boolean, side?: DiffSide) => void;
-  /** Goes to the other side of moved lines; `path` is null within this file. */
-  onJumpToMoved?: (path: string | null, index: number, side: DiffSide) => void;
   threadsByLine: LineThreads;
   renderThread: (thread: PrThread) => ReactNode;
   composerLine: number | null;
@@ -121,8 +114,6 @@ export function PrDiffFileView({
   scrollContainerRef?: RefObject<HTMLDivElement | null>;
   /** Lines to fade: only a change repeated across the pull request. */
   dimmed?: ReadonlySet<number>;
-  /** Lines moved to or from another file; one edited on the way keeps its add / remove colors. */
-  elsewhere?: ReadonlyMap<number, ElsewhereLine>;
   closed?: ClosedComments;
 }) {
   const composerSide = composing?.side ?? "right";
@@ -153,33 +144,23 @@ export function PrDiffFileView({
   const wraps = wrap || split;
   const codeClass = `diff-code min-w-0 flex-1 pl-1 pr-3 [tab-size:4] ${wraps ? "whitespace-pre-wrap [overflow-wrap:anywhere]" : "whitespace-pre"}`;
 
-  const isMoved = (line: DiffLine) => {
-    const index = indexOf.get(line) ?? -1;
-    const other = elsewhere?.get(index);
-    return coloring.moves.has(index) || (!!other && !other.edit);
-  };
   const rowBg = (line: DiffLine) =>
-    `${isMoved(line) ? "bg-info/10" : ROW_BG[line.kind]} ${dimmed?.has(indexOf.get(line) ?? -1) ? "opacity-40" : ""}`;
+    `${ROW_BG[line.kind]} ${dimmed?.has(indexOf.get(line) ?? -1) ? "opacity-40" : ""}`;
   const lineHighlight = (index: number, half?: DiffSide) => {
     // An unchanged line is on both halves of the split view: mark the one in use.
     if (half && lines[index]?.kind === "context" && half !== side) return "";
     if (selectionRange && index >= selectionRange.start && index <= selectionRange.end) return SELECTED_RANGE;
     if (cursor === index && activeSearchHit?.line !== index) {
-      return lines[index]?.kind === "context" && !isMoved(lines[index]) ? CURSOR_CONTEXT : CURSOR_FRAME;
+      return lines[index]?.kind === "context" ? CURSOR_CONTEXT : CURSOR_FRAME;
     }
     return "";
-  };
-  const movedTitle = (line: DiffLine) => {
-    const other = coloring.moves.get(indexOf.get(line) ?? -1);
-    if (other == null) return elsewhere?.get(indexOf.get(line) ?? -1)?.title;
-    return line.kind === "del" ? `Moved to line ${other}` : `Moved from line ${other}`;
   };
 
   function number(line: DiffLine, value: number | null, index: number, withButton: boolean, half?: DiffSide) {
     return (
       <span
         style={withButton || split ? buttonGutter : gutter}
-        className={`relative shrink-0 select-none border-r border-border/60 pr-1.5 text-right tabular-nums text-muted-foreground ${isMoved(line) ? "bg-info/15" : GUTTER_BG[line.kind]}`}
+        className={`relative shrink-0 select-none border-r border-border/60 pr-1.5 text-right tabular-nums text-muted-foreground ${GUTTER_BG[line.kind]}`}
       >
         {withButton ? (
           <button
@@ -216,7 +197,7 @@ export function PrDiffFileView({
       <DiffCodeText
         line={line}
         tokens={number != null ? tokens?.[number - 1] : undefined}
-        intraline={elsewhere?.get(index)?.edit?.ranges ?? coloring.intraline.get(index)}
+        intraline={coloring.intraline.get(index)}
         commentRanges={comments.length ? comments : NO_RANGES}
         selected={selected.length ? selected : NO_RANGES}
         hits={unsearched ? undefined : searchMatches?.get(index)}
@@ -251,12 +232,9 @@ export function PrDiffFileView({
       <>
         <span
           aria-hidden="true"
-          className={`w-4 shrink-0 select-none text-center font-semibold ${
-            isMoved(line) ? "text-info" : line.kind === "add" ? "text-success" : "text-destructive"
-          }`}
-          title={movedTitle(line)}
+          className={`w-4 shrink-0 select-none text-center font-semibold ${line.kind === "add" ? "text-success" : "text-destructive"}`}
         >
-          {isMoved(line) ? (line.kind === "del" ? "↗" : "↘") : SIGN[line.kind]}
+          {SIGN[line.kind]}
         </span>
         <span
           data-diff-code-line={indexOf.get(line) ?? 0}
@@ -265,7 +243,7 @@ export function PrDiffFileView({
         >
           {guideLines(indexOf.get(line) ?? 0, indent?.guideLimit)}
           {line.text ? pieces(line, indexOf.get(line) ?? 0, mirror) : " "}
-          <LineEndMarks line={line} moved={elsewhere?.get(indexOf.get(line) ?? -1)} />
+          <LineEndMarks line={line} />
           <ClosedCommentMark closed={closed} index={indexOf.get(line) ?? 0} half={split && line.kind === "context" ? (mirror ? "right" : "left") : null} />
         </span>
       </>
@@ -297,7 +275,6 @@ export function PrDiffFileView({
           data-diff-line={index}
           data-diff-cursor={cursor === index ? "true" : undefined}
           className={`group/cell flex ${rowBg(line)} ${lineHighlight(index)}`}
-          title={movedTitle(line)}
           onMouseDown={(event) => onPickLine(index, false, event.shiftKey)}
         >
           {number(line, line.baseLine, index, false)}
@@ -315,30 +292,8 @@ export function PrDiffFileView({
 
   const sideStyle = (side: "left" | "right") => ({ flex: `${side === "left" ? splitRatio : 1 - splitRatio} 1 0%` });
 
-  function half(line: DiffLine | null, at: DiffSide, empty?: EmptyRun) {
-    if (!line) {
-      const moved = onJumpToMoved ? empty?.moved : undefined;
-      const labelClass = "ml-2 block w-fit max-w-full truncate rounded-sm bg-card px-1 font-sans text-2xs leading-[1.3]";
-      return (
-        <div className={`min-w-0 ${EMPTY_CELL}`} style={sideStyle(at)} aria-hidden={moved ? undefined : "true"}>
-          {empty && moved ? (
-            <button
-              type="button"
-              tabIndex={-1}
-              title={`${empty.text} · click to go there (D compares moved code)`}
-              className={`${labelClass} text-link hover:underline`}
-              // Keep the keys on the review.
-              onMouseDown={(event) => event.preventDefault()}
-              onClick={() => onJumpToMoved?.(moved.path, moved.index, moved.side)}
-            >
-              {empty.text}
-            </button>
-          ) : empty ? (
-            <span className={`${labelClass} text-muted-foreground`}>{empty.text}</span>
-          ) : null}
-        </div>
-      );
-    }
+  function half(line: DiffLine | null, at: DiffSide) {
+    if (!line) return <div className={`min-w-0 ${EMPTY_CELL}`} style={sideStyle(at)} aria-hidden="true" />;
     const index = indexOf.get(line) ?? 0;
     const value = at === "left" ? line.baseLine : line.targetLine;
     return (
@@ -348,7 +303,6 @@ export function PrDiffFileView({
         data-diff-cursor={cursor === index ? "true" : undefined}
         className={`group/cell flex min-w-0 ${rowBg(line)} ${lineHighlight(index, at)}`}
         style={sideStyle(at)}
-        title={movedTitle(line)}
         onMouseDown={(event) => onPickLine(index, false, event.shiftKey, at)}
       >
         {number(line, value, index, true, at)}
@@ -357,7 +311,7 @@ export function PrDiffFileView({
     );
   }
 
-  function splitRow(left: DiffLine | null, right: DiffLine | null, key: number, empty?: EmptyRun) {
+  function splitRow(left: DiffLine | null, right: DiffLine | null, key: number) {
     const leftIndex = left ? (indexOf.get(left) ?? null) : null;
     const rightIndex = right && right !== left ? (indexOf.get(right) ?? null) : null;
     const hasExtras = [leftIndex, rightIndex].some((i) => i != null && (threadsByLine.has(i) || composerLine === i));
@@ -375,7 +329,7 @@ export function PrDiffFileView({
     return (
       <Fragment key={key}>
         <div className="flex divide-x divide-border">
-          {half(left, "left", empty)}
+          {half(left, "left")}
           {left && left === right ? (
             <div
               data-diff-line-mirror={leftIndex ?? undefined}
@@ -389,7 +343,7 @@ export function PrDiffFileView({
               {code(left, true)}
             </div>
           ) : (
-            half(right, "right", empty)
+            half(right, "right")
           )}
         </div>
         {hasExtras ? (
@@ -408,10 +362,9 @@ export function PrDiffFileView({
   }
 
   // Flatten visible items so very long diffs (> VIRTUALIZE_THRESHOLD) only render the visible window.
-  const { moves } = coloring;
   const displayItems = useMemo(
-    () => buildDisplayItems(segments, expandedGaps, split, indexOf, { lines, moves, elsewhere }),
-    [segments, expandedGaps, split, indexOf, lines, moves, elsewhere],
+    () => buildDisplayItems(segments, expandedGaps, split, indexOf),
+    [segments, expandedGaps, split, indexOf],
   );
 
   const { rootRef, slice: windowSlice, virtual } = useDiffWindow(
@@ -432,7 +385,7 @@ export function PrDiffFileView({
       {visibleItems.map((item, position) => {
         const index = windowSlice.start + position;
         const row = item.kind === "unified" ? unifiedRow(item.line)
-          : item.kind === "split" ? splitRow(item.left, item.right, item.key, item.empty)
+          : item.kind === "split" ? splitRow(item.left, item.right, item.key)
           : (
               <PrDiffGapBar
                 key={`g${item.chunk.kind}-${item.chunk.id}-${index}`}

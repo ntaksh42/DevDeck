@@ -1,6 +1,6 @@
 import type { PrChangedFile, PrIteration, PrThread, PullRequestChanges, ReviewPullRequestSummary } from "@/lib/azdoCommands";
-import type { MovedBlock, RepeatedChange } from "./crossFile";
-import { MovedCodePanel, RepeatedChangesPanel } from "./CrossFilePanels";
+import type { RepeatedChange } from "./crossFile";
+import { RepeatedChangesPanel } from "./CrossFilePanels";
 import { LineHistoryPanel, type HistoryLine } from "./LineHistoryPanel";
 import { MyCommentsPanel } from "./MyCommentsPanel";
 import { PrCallers, type SymbolSearch } from "./PrCallers";
@@ -15,7 +15,6 @@ export type ReviewPanel =
   | { kind: SymbolSearch; name: string; names: string[] }
   | { kind: "search"; seq: number }
   | { kind: "mine" | "repeated" | "later" }
-  | { kind: "moved"; initial?: MovedBlock }
   | { kind: "history"; target: HistoryLine };
 
 export function ReviewPanels({
@@ -29,7 +28,6 @@ export function ReviewPanels({
   iterations,
   latest,
   notes,
-  moved,
   repeated,
   dimmed,
   onDimmed,
@@ -47,7 +45,6 @@ export function ReviewPanels({
   iterations: PrIteration[];
   latest: PullRequestChanges | undefined;
   notes: ReviewNotes;
-  moved: MovedBlock[];
   repeated: RepeatedChange[];
   dimmed: boolean;
   onDimmed: (value: boolean) => void;
@@ -93,8 +90,6 @@ export function ReviewPanels({
           }}
         />
       );
-    case "moved":
-      return <MovedCodePanel corpus={corpus} blocks={moved} initial={panel.initial} onOpen={toLine} onClose={onClose} />;
     case "repeated":
       return <RepeatedChangesPanel corpus={corpus} groups={repeated} dimmed={dimmed} onDimmed={onDimmed} onOpen={toLine} onClose={onClose} />;
     case "later":

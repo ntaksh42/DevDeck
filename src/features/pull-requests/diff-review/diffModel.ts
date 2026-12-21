@@ -222,44 +222,6 @@ export function intralineChanges(lines: DiffLine[]): Map<number, [number, number
   return result;
 }
 
-/** Shortest trimmed text that counts as a moved line; shorter ones (`}`, `return;`) repeat too often. */
-const MIN_MOVED_LENGTH = 8;
-
-/**
- * Lines removed in one place and added unchanged (ignoring indentation) in
- * another change block. Maps each such line's index to the line number on
- * the other side: where a removed line went to, where an added line came from.
- * Only text that appears once among the removed and once among the added
- * lines counts, so common boilerplate never looks moved.
- */
-export function detectMoves(lines: DiffLine[]): Map<number, number> {
-  const block: number[] = [];
-  let current = -1;
-  lines.forEach((line, index) => {
-    if (line.kind !== "context" && (index === 0 || lines[index - 1].kind === "context")) current += 1;
-    block.push(line.kind === "context" ? -1 : current);
-  });
-  // Only unique occurrences can move. Keep a duplicate marker instead of
-  // copying an ever-growing list of positions for repeated generated lines.
-  const removed = new Map<string, number>();
-  const added = new Map<string, number>();
-  lines.forEach((line, index) => {
-    if (line.kind === "context") return;
-    const key = line.text.trim();
-    if (key.length < MIN_MOVED_LENGTH) return;
-    const bucket = line.kind === "del" ? removed : added;
-    bucket.set(key, bucket.has(key) ? -1 : index);
-  });
-  const moves = new Map<number, number>();
-  for (const [key, from] of removed) {
-    const to = added.get(key);
-    if (from < 0 || to == null || to < 0 || block[from] === block[to]) continue;
-    moves.set(from, lines[to].targetLine ?? 0);
-    moves.set(to, lines[from].baseLine ?? 0);
-  }
-  return moves;
-}
-
 const DECLARATION =
   /^\s*(?:export\s+|public\s+|private\s+|protected\s+|internal\s+|static\s+|async\s+|abstract\s+|override\s+|virtual\s+|sealed\s+|partial\s+|default\s+)*(?:function|class|interface|record|struct|enum|namespace|module|def|fn|func|impl|trait|type|(?:const|let|var)\s+\w+\s*=\s*(?:async\s*)?\([^)]*\)\s*(?::[^=]+)?=>|(?<=export\s+)(?:const|let|var)\s+\w+|[\w<>[\],.?]+\s+\w+\s*\()/;
 
