@@ -58,6 +58,7 @@ impl PrReviewService {
         Ok(PullRequestReview {
             participants,
             pull_request_id: detail.pull_request_id,
+            status: detail.status,
             title: detail.title,
             description: detail.description,
             source_ref_name: short_ref(&detail.source_ref_name),

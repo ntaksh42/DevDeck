@@ -1814,6 +1814,7 @@ crates/azdo-client/                            — Tauri 非依存の独立 ADO 
 </details>
 <details class="topic"><summary><h4 id="pr-編集">PR 編集</h4><span>状態の変更と、タイトル・説明の編集ができる。</span></summary>
 <p>ライフサイクル操作 (abandon / reactivate / publish / draft / complete、<code>update_pull_request</code>) に加え、レビューパネルからタイトル・説明をインライン編集できる (<code>update_pull_request_details</code>)。操作の結果 PR が active でなくなったとき (complete / abandon) は、次の同期を待たずにその PR をローカルキャッシュ (<code>pull_requests</code> / <code>review_pull_requests</code> / <code>pr_reviewer_counts</code>) から消し、共有キャッシュの行の <code>status</code> も更新する。</p>
+<p>ほかの人が abandon / complete した PR は、レビューパネルの取得 (<code>get_pull_request_review</code>) で active でないと分かった時点でもキャッシュから消し、<code>sync:updated</code> で一覧を読み直す。</p>
 </details>
 <h4 id="pr-操作">PR 操作</h4>
 <details class="topic"><summary><b>公開・完了・自動完了</b><span>Publish、Draft、Complete、Abandon、Auto-complete を操作する。</span></summary>
