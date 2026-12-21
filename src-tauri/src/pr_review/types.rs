@@ -273,6 +273,9 @@ pub struct PrCommit {
 #[serde(rename_all = "camelCase")]
 pub struct PullRequestReview {
     pub pull_request_id: i64,
+    /// Azure DevOps status; only read in Rust to drop closed PRs from the grids.
+    #[serde(skip)]
+    pub status: Option<String>,
     pub title: String,
     pub description: Option<String>,
     pub source_ref_name: String,

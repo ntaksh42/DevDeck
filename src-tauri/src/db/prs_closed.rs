@@ -37,6 +37,29 @@ impl AppDatabase {
         tx.commit()?;
         Ok(finished)
     }
+
+    /// [`Self::forget_closed_pull_request`] for a status just read from Azure
+    /// DevOps. `true` when a grid was still listing the now closed PR.
+    pub fn forget_if_closed(
+        &self,
+        org_id: &str,
+        repository_id: &str,
+        pull_request_id: i64,
+        status: &str,
+    ) -> Result<bool> {
+        // Delete even when no grid lists it: its Inbox items still need finishing.
+        if status == "active" {
+            return Ok(false);
+        }
+        let listed: bool = self.open()?.query_row(
+            "SELECT EXISTS(SELECT 1 FROM pull_requests WHERE org_id = ?1 AND repository_id = ?2 AND pull_request_id = ?3)
+                 OR EXISTS(SELECT 1 FROM review_pull_requests WHERE org_id = ?1 AND repository_id = ?2 AND pull_request_id = ?3)",
+            params![org_id, repository_id, pull_request_id],
+            |row| row.get(0),
+        )?;
+        self.forget_closed_pull_request(org_id, repository_id, pull_request_id)?;
+        Ok(listed)
+    }
 }
 
 /// Identity and creation date of one cached active PR.
