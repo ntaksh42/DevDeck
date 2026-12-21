@@ -1074,7 +1074,9 @@ crates/azdo-client/                            — Tauri 非依存の独立 ADO 
   <li><kbd>Ctrl+F</kbd> で開いているファイル内のテキストを検索し、<kbd>Enter</kbd> / <kbd>Shift+Enter</kbd> で同じ行の別の一致も含めて1件ずつ移動できる。</li>
   <li>行の背景色は保持し、一致文字だけを黄色、現在の一致をオレンジと濃い枠で示す。</li>
   <li>検索対象は Both / Before (変更前) / After (変更後) で切り替えられる。</li>
-  <li><kbd>Ctrl+Shift+F</kbd> (またはヘッダーの検索ボタン) で PR 内の変更ファイル全体の差分テキストを横断検索し (大文字小文字区別・変更行のみの切替可)、<kbd>↑</kbd> / <kbd>↓</kbd> と <kbd>Enter</kbd> で該当ファイル・行へ移動できる。</li>
+  <li><kbd>Ctrl+Shift+F</kbd> (またはヘッダーの検索ボタン) で PR 内の変更ファイルの差分テキストを横断検索し (大文字小文字区別・変更行のみの切替可)、<kbd>↑</kbd> / <kbd>↓</kbd> と <kbd>Enter</kbd> で該当ファイル・行へ移動できる。</li>
+  <li>最初の150ファイルを自動で読み込み、残りは検索パネルの「Load more files」で最大150ファイルずつ追加する。読み込めなかったファイルがあれば通知する。</li>
+  <li>検索結果は一致行ごとに数え、40行ずつ表示する。<kbd>↑</kbd> / <kbd>↓</kbd> はページをまたいで移動し、検索欄で <kbd>Enter</kbd> を繰り返すと次の一致行にジャンプする。</li>
 </ul>
 </details>
 <details class="topic"><summary><h6 id="呼び出し元と定義">呼び出し元と定義</h6><span>カーソル行の関数について、候補を右のパネルに並べる。</span></summary>
@@ -1120,7 +1122,7 @@ crates/azdo-client/                            — Tauri 非依存の独立 ADO 
 <details class="topic"><summary><h6 id="内容の取得と-viewed-の保存">内容の取得と Viewed の保存</h6><span>Viewed は端末に保存し、中身が変わったファイルだけ未 Viewed に戻す。</span></summary>
 <ul>
   <li>ファイル内容は <code>get_pull_request_file_diff</code> を選択時に取得し (コミット ID がキーなので staleTime 無期限)、次のファイルを先読みする。</li>
-  <li>残りも 3 件ずつ裏で取得し (最大 150 ファイル)、ファイル一覧の +/- 件数、PR 内検索、Moved code、Repeated changes に使う。</li>
+  <li>バックグラウンドで同時に最大3件ずつ取得し（自動で150ファイルまで、検索パネルから追加可能）、ファイル一覧の +/- 件数、PR 内検索、Moved code、Repeated changes に使う。</li>
   <li>変更ファイル一覧・PR 詳細のクエリはプレビューとキーを共有する。</li>
   <li>Viewed は Azure DevOps の REST API に公開された読み書き手段が無いため、localStorage (<code>prDiffViewed:{org}:{repo}:{pr}</code>、パス → 見た内容の blob ID、最大 200 PR) に保存し、push で中身が変わったファイルだけが未 Viewed に戻る (ID が無い場合は target コミットで判定する)。</li>
 </ul>
