@@ -1,8 +1,5 @@
-import { memo, useEffect, useMemo, useState, type ComponentProps, type RefObject } from "react";
-import type { PrThread } from "@/lib/azdoCommands";
-import { useMentionIdentityNames } from "@/lib/useMentionIdentityNames";
+import { memo, useEffect, useState, type ComponentProps, type RefObject } from "react";
 import { useStableHandlers } from "@/lib/useStableHandlers";
-import { threadsByFile } from "./commentRows";
 import { EMPTY_FILE_FILTER, filterConditions, type FileFilter } from "./fileFilter";
 import { orderedFiles } from "./fileTree";
 import { PaneSplitter } from "./PaneSplitter";
@@ -19,13 +16,12 @@ export function PrDiffFileSidebar(props: SidebarProps) {
   const { onResize, onFilterChange, onFilterSubmit, onFilterLeave, onSearchCode, onSelect, onToggleViewed, onSetViewed } = props;
   const handlers = useStableHandlers({
     onResize, onFilterChange, onFilterSubmit, onFilterLeave, onSearchCode, onSelect, onToggleViewed, onSetViewed,
-    onOpenThread: (thread: PrThread) => props.onOpenThread?.(thread),
     onToggleFolder: (key: string) => props.onToggleFolder?.(key),
   });
   return <SidebarPane {...props} {...handlers} />;
 }
 
-type SidebarProps = Omit<ComponentProps<typeof PrDiffFileList>, "rows" | "threads" | "mentionNames" | "query" | "candidatePath"> & {
+type SidebarProps = Omit<ComponentProps<typeof PrDiffFileList>, "rows" | "query" | "candidatePath"> & {
   tree: ComponentProps<typeof PrDiffFileList>["rows"];
   hidden: boolean;
   width: number;
@@ -41,8 +37,6 @@ type SidebarProps = Omit<ComponentProps<typeof PrDiffFileList>, "rows" | "thread
   onFilterLeave: () => void;
   onSearchCode: (query: string) => void;
   hasPreviousReview: boolean;
-  organizationId: string;
-  threads: PrThread[];
 };
 
 const SidebarPane = memo(function SidebarPane({
@@ -59,8 +53,6 @@ const SidebarPane = memo(function SidebarPane({
   onFilterLeave,
   onSearchCode,
   hasPreviousReview,
-  organizationId,
-  threads,
   ...list
 }: SidebarProps) {
   const { tree, ...rest } = list;
@@ -73,8 +65,6 @@ const SidebarPane = memo(function SidebarPane({
     const next = at < 0 ? (step === 1 ? 0 : files.length - 1) : (at + step + files.length) % files.length;
     setPicked(files[next]?.path ?? null);
   };
-  const shownThreads = useMemo(() => threadsByFile(threads, fileFilter.comments), [threads, fileFilter.comments]);
-  const mentionNames = useMentionIdentityNames(organizationId, threads.map((thread) => thread.comments.find((comment) => !comment.isSystem)?.content));
   const conditions = filterConditions(fileFilter);
   const outside = rest.selectedPath && totalCount > 0 && !files.some((file) => file.path === rest.selectedPath)
     ? rest.selectedPath.slice(rest.selectedPath.lastIndexOf("/") + 1) : null;
@@ -111,7 +101,7 @@ const SidebarPane = memo(function SidebarPane({
               </div>
             </div>
           ) : (
-            <PrDiffFileList {...rest} rows={tree} threads={shownThreads} mentionNames={mentionNames} query={fileFilter.query.trim()} candidatePath={candidate} />
+            <PrDiffFileList {...rest} rows={tree} query={fileFilter.query.trim()} candidatePath={candidate} />
           )}
         </div>
         {outside ? (

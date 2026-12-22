@@ -324,18 +324,24 @@ it("shows the PR search key in the shortcut bar", async () => {
   expect(view.review.getByText("Ctrl+Shift+F")).toBeTruthy();
 });
 
-it("goes to the line of a comment picked in the file list", async () => {
+it("finds a comment with Ctrl+M and goes to its line", async () => {
   const view = await openReview();
-  const comment = await waitFor(() => {
-    const rows = [...view.dialog.querySelectorAll<HTMLElement>("[data-diff-thread]")];
-    expect(rows.map((row) => row.textContent)).toHaveLength(2);
-    return rows[1];
-  });
   expect(current(view)).toContain("config.ts");
-  fireEvent.click(comment);
+  view.press("p", { ctrlKey: true });
+  const box = view.review.getByRole("combobox", { name: "File name" }) as HTMLInputElement;
+  expect(box.value).toBe("");
+  key(box, "m", { ctrlKey: true });
+  expect(box.value).toBe(">");
+  key(box, "Escape");
+  view.press("m", { ctrlKey: true });
+  const comments = view.review.getByRole("combobox", { name: "File name" }) as HTMLInputElement;
+  expect(comments.value).toBe(">");
+  await waitFor(() => expect(within(view.review.getByRole("listbox", { name: "Matching files" })).getAllByRole("option")).toHaveLength(2));
+  type(comments, ">empty case");
+  await waitFor(() => expect(within(view.review.getByRole("listbox", { name: "Matching files" })).getAllByRole("option")).toHaveLength(1));
+  key(comments, "Enter");
   await waitFor(() => expect(current(view)).toContain("dashboard.ts"));
   await waitFor(() => expect(view.dialog.querySelector('[data-diff-cursor="true"]')?.textContent).toContain("??"));
-  // The keys act on the review again, also when resolving takes the row away.
   await waitFor(() => expect(document.activeElement).toBe(view.dialog));
 });
 
@@ -344,9 +350,15 @@ it.each([false, true])("shows a comment on the whole file at the top (all files:
   const view = await openReview();
   view.press("C", { shiftKey: true });
   const box = await view.review.findByPlaceholderText("Comment on this file…");
-  type(box, "About the file");
+  // The demo data keeps the comment of the case before.
+  const text = `About the file (${allFiles})`;
+  type(box, text);
   key(box, "Enter", { ctrlKey: true });
-  const comment = await view.review.findByRole("button", { name: "Demo User: About the file" });
+  await within(view.review.getByRole("region", { name: "Diff" })).findByText(text);
+  view.press("m", { ctrlKey: true });
+  const comments = view.review.getByRole("combobox", { name: "File name" });
+  type(comments, `>${text}`);
+  await within(view.review.getByRole("listbox", { name: "Matching files" })).findByText(text);
   const scrolled: string[] = [];
   HTMLElement.prototype.scrollTo = function (this: HTMLElement, options?: ScrollToOptions | number) {
     if (this.hasAttribute("data-diff-scroll") && typeof options === "object" && options.top === 0) scrolled.push("top");
@@ -354,6 +366,6 @@ it.each([false, true])("shows a comment on the whole file at the top (all files:
   HTMLElement.prototype.scrollIntoView = function (this: HTMLElement) {
     if (this.dataset.diffSection) scrolled.push(this.dataset.diffSection);
   };
-  fireEvent.click(comment);
+  key(comments, "Enter");
   await waitFor(() => expect(scrolled).toEqual([allFiles ? "/src/app/config.ts" : "top"]));
 });

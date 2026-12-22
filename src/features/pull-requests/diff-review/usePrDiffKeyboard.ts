@@ -49,7 +49,8 @@ export type PrDiffKeyboardOptions = {
   /** N / P: the next or previous change block, stepping into adjacent files. */
   moveChange?: (direction: 1 | -1) => void;
   focusFilter: () => void;
-  openQuickOpen: () => void;
+  /** Opens Go to file with this text; `>` lists the comments. */
+  openQuickOpen: (query: string) => void;
   /** Shift+S: send the comments kept for this review. */
   submitReview?: () => void;
   /** Keys of the review tools; true when it was one of them. */
@@ -82,11 +83,11 @@ export function usePrDiffKeyboard(options: PrDiffKeyboardOptions) {
       options.close();
       return;
     }
-    if ((event.ctrlKey || event.metaKey) && !event.altKey && !event.shiftKey && event.key.toLowerCase() === "p") {
-      // Go to file. Stops the browser's print dialog as well.
+    if ((event.ctrlKey || event.metaKey) && !event.altKey && !event.shiftKey && ["p", "m"].includes(event.key.toLowerCase())) {
+      // Go to file, or with Ctrl+M to a comment. Stops the browser's print dialog as well.
       event.preventDefault();
       event.stopPropagation();
-      options.openQuickOpen();
+      options.openQuickOpen(event.key.toLowerCase() === "m" ? ">" : "");
       return;
     }
     if ((event.ctrlKey || event.metaKey) && !event.altKey && event.shiftKey && event.key.toLowerCase() === "f") {

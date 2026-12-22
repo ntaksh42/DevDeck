@@ -7,7 +7,8 @@ import type { QuickOpenFacts } from "./quickOpenItems";
 import { threadJump, type PendingDiffJump } from "./useDiffPosition";
 
 /** Go to file, wired to the review: where each kind of result leads. */
-export function ReviewQuickOpen({ files, threads, lines, recent, facts, selectFile, jumpTo, showThread, showLine, searchCode, onClose, onDismiss }: {
+export function ReviewQuickOpen({ initialQuery, files, threads, lines, recent, facts, selectFile, jumpTo, showThread, showLine, searchCode, onClose, onDismiss }: {
+  initialQuery: string;
   files: PrChangedFile[];
   threads: PrThread[];
   lines: DiffLine[];
@@ -25,6 +26,7 @@ export function ReviewQuickOpen({ files, threads, lines, recent, facts, selectFi
   const ordered = useMemo(() => orderedFiles(buildFileTree(files)), [files]);
   return (
     <PrDiffQuickOpen
+      initialQuery={initialQuery}
       files={ordered} threads={threads} lines={lines} recent={recent} facts={facts}
       onPick={(file, line, keepOpen) => {
         selectFile(file);

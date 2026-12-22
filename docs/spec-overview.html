@@ -804,9 +804,9 @@ crates/azdo-client/                            — Tauri 非依存の独立 ADO 
 </details>
 <h5 id="レビュー-画面とファイル一覧">画面とファイル一覧</h5>
 <div class="chips" role="group" aria-label="ファイル一覧の 1 行の見方">
-  <span><b>+</b> 追加</span><span><b>−</b> 削除</span><span><b>→</b> 名前変更</span><span><b>2</b> 未解決コメント (コメントを畳んだとき)</span><span><b>New</b> 前回レビュー以降の変更</span><span><b>✓</b> Viewed</span>
+  <span><b>+</b> 追加</span><span><b>−</b> 削除</span><span><b>→</b> 名前変更</span><span><b>2</b> 未解決コメント</span><span><b>New</b> 前回レビュー以降の変更</span><span><b>✓</b> Viewed</span>
 </div>
-<details class="topic"><summary><h6 id="ファイル一覧">ファイル一覧</h6><span>Azure DevOps と同じ入れ子のツリーで並べ、ファイルの下にコメントを出す。種別・コメントの有無・パスで絞る。</span></summary>
+<details class="topic"><summary><h6 id="ファイル一覧">ファイル一覧</h6><span>Azure DevOps と同じ入れ子のツリーで並べる。種別・コメントの有無・パスで絞る。</span></summary>
 <ul>
   <li>左にファイルのツリー、右に選択ファイルの unified / split diff (初期値は Split と Full file) を置く。</li>
   <li>フォルダは入れ子にし、行には自分の名前だけを出す。フルパスはツールチップに出す。</li>
@@ -814,8 +814,7 @@ crates/azdo-client/                            — Tauri 非依存の独立 ADO 
   <li>どの階層でもフォルダを先、ファイルを後に、それぞれ名前順で並べる。<kbd>J</kbd> / <kbd>K</kbd> もこの順で移る。</li>
   <li>編集以外の変更は、ファイル名の後ろに印を付ける (追加 <code>+</code>、削除 <code>−</code>、名前変更 <code>→</code>)。</li>
   <li>前回レビュー以降に変わったファイルには <code>New</code> を付ける。</li>
-  <li>コメントのあるファイルの下に、投稿者のアイコンと最初のコメントの 1 行を並べる。コメントフィルタで表示中のスレッドだけを出し、選ぶとその行へ移る。</li>
-  <li>コメントはファイルごとに畳める。畳むとファイルの行に未解決コメント数を出す。</li>
+  <li>コメントの本文は並べず、ファイルの行に未解決コメント数だけを出す。畳んだフォルダには配下の合計を出す。</li>
   <li>ファイルを選ぶと該当行へスクロールし、畳まれた親フォルダをすべて開く。</li>
   <li>フォルダ行のチェックボックス (または行にフォーカスして <kbd>V</kbd>) で、配下 (サブフォルダ含む。絞り込み中は一覧に出ているファイル) をまとめて Viewed にする / 外す。</li>
   <li>一部だけ Viewed のときは中間表示。</li>
@@ -943,7 +942,7 @@ crates/azdo-client/                            — Tauri 非依存の独立 ADO 
   <li><b>行を選ぶ</b><kbd>↑</kbd> <kbd>↓</kbd><br>範囲は <kbd>Shift+↑</kbd> <kbd>↓</kbd></li>
   <li><b>書く</b><kbd>C</kbd><br>ファイル全体は <kbd>Shift+C</kbd></li>
   <li><b>ためる</b><kbd>Ctrl+Shift+Enter</kbd></li>
-  <li><b>投票と一緒に送る</b><kbd>Shift+S</kbd></li>
+  <li><b>投票と一緒に送る</b><kbd>Shift+S</kbd> → <kbd>A</kbd> など</li>
 </ol>
 <div class="chips" role="group" aria-label="スレッドの 6 状態"><span>Active</span><span>Pending</span><span>Resolved</span><span>Won't fix</span><span>By design</span><span>Closed</span></div>
 <details class="topic"><summary><h6 id="スレッドとコメントの投稿">スレッドとコメントの投稿</h6><span>行、範囲、文字列、ファイル単位で書ける。書きかけは残る。</span></summary>
@@ -963,6 +962,7 @@ crates/azdo-client/                            — Tauri 非依存の独立 ADO 
 <details class="topic"><summary><h6 id="ためてまとめて送る">ためてまとめて送る</h6><span>送らずにため、投票と一緒に送る。失敗した分だけ残る。</span></summary>
 <p>コメントは <kbd>Ctrl+Shift+Enter</kbd> /「Add to review」で送らずにためられ、<kbd>Shift+S</kbd> /「Submit review」で投票と一緒に順に送る。</p>
 <ul>
+  <li>Submit review の画面で <kbd>A</kbd> (Approve) / <kbd>S</kbd> (Approve with suggestions) / <kbd>W</kbd> (Wait for author) / <kbd>X</kbd> (Reject) / <kbd>0</kbd> (No vote) を押すと、ためたコメントとその投票をすぐに送る。キーは PR 一覧の投票と同じ。</li>
   <li>途中で失敗したら、送れていない分だけが残る。</li>
   <li>自動レビューの投稿候補は diff には重ねず、Result タブから投稿する。</li>
   <li>ためたコメント・印は localStorage (<code>prDiffNotes:{org}:{repo}:{pr}</code>) に保存する。</li>
@@ -2739,6 +2739,7 @@ crates/azdo-client/                            — Tauri 非依存の独立 ADO 
   <li><kbd>/</kbd> でファイル絞り込み欄へ移り、<kbd>↑</kbd> / <kbd>↓</kbd> で一致を選んで <kbd>Enter</kbd> で開く。<kbd>Esc</kbd> は文字を消し、空なら画面へ戻る。</li>
   <li><kbd>Ctrl+P</kbd> の「Go to file」は一致の強調、フォルダ、コメント数、+/−、Viewed を出す。<kbd>PageUp</kbd> / <kbd>PageDown</kbd> / <kbd>Home</kbd> / <kbd>End</kbd> で移動し、<kbd>Ctrl+Enter</kbd> は閉じずに開く。空欄では最近開いた順、次に未 Viewed を並べる。</li>
   <li>「Go to file」は <code>name:42</code> で行へ、<code>&gt;</code> でコメント、<code>@</code> で開いているファイルの宣言、<code>#</code> でコード内検索。ファイル名が 0 件なら <kbd>Enter</kbd> でコード内検索へ引き継ぐ。</li>
+  <li><kbd>Ctrl+M</kbd> は「Go to file」を <code>&gt;</code> が入った状態で開き、行やファイルへのコメントを本文とファイル名で探す。選ぶとその行へ移る。</li>
   <li><kbd>Esc</kbd> で閉じて開いた元 (グリッドの行) へフォーカスを戻す (コメント入力中の <kbd>Esc</kbd> はコメント欄だけを閉じる)。</li>
   <li>画面内のキーは下の一覧へ伝えず、ショートカット一覧を下端に常時表示する。</li>
 </ul>
