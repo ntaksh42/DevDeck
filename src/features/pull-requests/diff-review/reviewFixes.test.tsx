@@ -36,7 +36,8 @@ it("leaves columns out when an end of the selection is on the other side", () =>
   const lines = buildDiffLines("const removed = 1;\nz\n", "x\nz\n");
   const mixed = buildLineCommentAnchor(lines, 0, 2, 12, 2);
   expect(mixed).toMatchObject({ rightLine: 1, rightLineEnd: 2, label: "lines 1–2" });
-  expect(mixed.rightOffset).toBeUndefined();
+  // Whole lines: up to the end of the last one.
+  expect([mixed.rightOffset, mixed.rightOffsetEnd]).toEqual([1, 2]);
   expect(buildLineCommentAnchor(lines, 1, 2, 1, 2)).toMatchObject({ rightOffset: 1, rightOffsetEnd: 2 });
   expect(buildLineCommentAnchor(lines, 0, 0, 7, 9)).toMatchObject({ leftOffset: 7, leftOffsetEnd: 9 });
 });

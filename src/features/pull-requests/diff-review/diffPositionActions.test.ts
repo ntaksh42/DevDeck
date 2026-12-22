@@ -129,6 +129,9 @@ it("steps locally, crosses files and wraps only through active review threads", 
   expect(find(lines, new Map([[0, [{ ...active, id: -1 }]]]))).toBeNull();
   buildDiffSteppers({ ...input, cursor: 2, threads: [active] }).nextActiveComment();
   expect(input.onJumpOtherFile).toHaveBeenLastCalledWith(expect.objectContaining({ path: "a", kind: "find" }));
+  const hidden = { ...input, threadsByLine: new Map(), shownThread: () => false, onJumpOtherFile: vi.fn() };
+  buildDiffSteppers(hidden).nextActiveComment();
+  expect(hidden.onJumpOtherFile).toHaveBeenCalledWith(expect.objectContaining({ path: "a", kind: "find" }));
   const empty = buildDiffSteppers({ ...input, selectedFile: null, files: [], allFiles: [], threadsByLine: new Map(), starts: [] });
   empty.moveChange(-1);
   empty.moveThread(1);

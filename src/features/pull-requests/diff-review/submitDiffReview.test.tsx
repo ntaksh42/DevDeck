@@ -166,7 +166,7 @@ it("appends a suggestion to the existing comment and submits its target range", 
   fireEvent.click(screen.getByText("Insert suggestion"));
   fireEvent.keyDown(box, { key: "Enter", ctrlKey: true });
   await waitFor(() => expect(props.onPost).toHaveBeenCalledWith(expect.objectContaining({
-    content: expect.stringContaining("suggestion\nnew\ncommon"), anchor: { rightLine: 1, rightLineEnd: 2 },
+    content: expect.stringContaining("suggestion\nnew\ncommon"), anchor: { rightLine: 1, rightLineEnd: 2, rightOffset: 1, rightOffsetEnd: 7 },
   })));
 });
 

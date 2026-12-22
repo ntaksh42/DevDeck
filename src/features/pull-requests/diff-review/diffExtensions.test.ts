@@ -47,6 +47,7 @@ describe("buildLineCommentAnchor", () => {
     expect(anchor.rightLine).toBe(2);
     expect(anchor.rightLineEnd).toBe(4);
     expect(anchor.label).toBe("lines 2–4");
+    expect([anchor.rightOffset, anchor.rightOffsetEnd]).toEqual([1, SAMPLE_LINES[5].text.length + 1]);
     expect(anchor.suggestionCode.split("\n")).toHaveLength(3);
   });
 
@@ -61,6 +62,7 @@ describe("buildLineCommentAnchor", () => {
     expect(anchor.leftLineEnd).toBe(3);
     expect(anchor.rightLine).toBeUndefined();
     expect(anchor.label).toBe("lines 2–3 (removed)");
+    expect([anchor.leftOffset, anchor.leftOffsetEnd]).toEqual([1, SAMPLE_LINES[2].text.length + 1]);
   });
 
   it("carries 1-based column offsets when an inline text range is selected", () => {

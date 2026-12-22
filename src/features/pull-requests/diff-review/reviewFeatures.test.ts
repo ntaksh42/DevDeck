@@ -46,6 +46,10 @@ describe("whitespace and the final newline", () => {
     expect(buildDiffLines("x\n", "x").map((line) => [line.kind, line.noNewline])).toEqual([["del", undefined], ["add", true]]);
     expect(buildDiffLines("a", "b").some((line) => line.noNewline)).toBe(false);
   });
+  it("keeps the last line unchanged when neither side ends with a newline", () => {
+    expect(buildDiffLines("a\nb", "a\nb\nc").map((line) => [line.kind, line.text])).toEqual([["context", "a"], ["context", "b"], ["add", "c"]]);
+    expect(buildDiffLines("a\nb", "a").map((line) => [line.kind, line.text])).toEqual([["context", "a"], ["del", "b"]]);
+  });
 });
 
 describe("lines across versions", () => {

@@ -270,11 +270,7 @@ export function PrDiffReview({ pr, initialPath, onClose }: { pr: ReviewPullReque
     toggleResolveThread: () => { if (cursorThread) toggleThreadStatus(cursorThread); },
     expandGapNearCursor: () => stepGap(nearestGapToExpand(lines, segments, expandedGaps, cursor)),
     collapseGaps: () => stepGap(nearestExpandedGapToFold(lines, segments, expandedGaps, cursor)),
-    openSearch: () => {
-      const text = window.getSelection()?.toString().trim();
-      if (text) search.setQueryAndJump(text);
-      search.openBar();
-    },
+    openSearch: () => search.openBar(window.getSelection()?.toString().trim()),
     openGlobalSearch: () => codeSearch.open(), stepCodeHit: codeSearch.step,
     toggleUnviewed: () => setFileFilter({ ...fileFilter, status: fileFilter.status === "Unviewed" ? "All" : "Unviewed" }),
     toggleNew: () => setFileFilter({ ...fileFilter, newOnly: !fileFilter.newOnly }),
@@ -433,7 +429,10 @@ export function PrDiffReview({ pr, initialPath, onClose }: { pr: ReviewPullReque
               onStep={search.step} onClose={search.closeBar}
               wholeWord={search.wholeWord} regex={search.regex}
               onToggleWholeWord={search.toggleWholeWord} onToggleRegex={search.toggleRegex}
-              onSearchAll={(query) => { search.closeBar(true); codeSearch.open(query); }}
+              onSearchAll={(query) => {
+                search.closeBar(true);
+                codeSearch.open(query, { caseSensitive: search.caseSensitive, wholeWord: search.wholeWord, regex: search.regex });
+              }}
             />
           ) : null}
           <div className="flex min-h-0 flex-1">
