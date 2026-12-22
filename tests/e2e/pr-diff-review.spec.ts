@@ -213,7 +213,9 @@ test('supports iteration compare, in-file search, folder collapse, file comments
   await expect(fileBox).toBeFocused();
   await fileBox.fill('File-level feedback');
   await page.keyboard.press('Control+Enter');
-  await expect(review.getByText('File-level feedback')).toBeVisible();
+  // The changed files list the comment as well.
+  await expect(review.getByRole('region', { name: 'Changed files' }).getByText('File-level feedback')).toBeVisible();
+  await expect(review.getByRole('region', { name: 'Diff', exact: true }).getByText('File-level feedback')).toBeVisible();
 
   // Like button toggles on a comment.
   const likeBtn = review.getByRole('button', { name: 'Like comment' }).first();

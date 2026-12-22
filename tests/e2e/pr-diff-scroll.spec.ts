@@ -74,3 +74,54 @@ test("scrolling between files does not jump to a remembered cursor", async ({ pa
   });
   expect(Math.abs(offset - 180)).toBeLessThanOrEqual(1);
 });
+
+test("draws only the files near the view on the page of all files, without moving the others", async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem("prDiffReviewPrefs", JSON.stringify({ version: 2, allFiles: true })));
+  await page.route("**/demo/prReview.ts*", async (route) => {
+    const response = await route.fetch();
+    const body = (await response.text())
+      .replace(/const files = \[/, `const files = [...Array.from({length: 30}, (_, i) => ({path: "/bulk/f" + String(i).padStart(2, "0") + ".ts", changeType: "edit", originalPath: null})),`)
+      .replace(/function demoPrFileDiff\(input\)\s*\{/, `$&
+        if (input?.filePath.startsWith("/bulk/")) {
+          const base = Array.from({length: 600}, (_, i) => "const value" + i + " = " + "word ".repeat(i % 7 ? 3 : 60) + ";");
+          const target = base.map((line, i) => i % 12 ? line : line + " // changed");
+          return {filePath: input.filePath, baseContent: base.join("\\n"), targetContent: target.join("\\n"), baseUnavailableReason: null, targetUnavailableReason: null};
+        }`);
+    await route.fulfill({ response, body });
+  });
+  await page.goto("/");
+  await page.getByRole("grid", { name: "My review pull requests" }).getByRole("row", { selected: true }).focus();
+  await page.keyboard.press("v");
+  const pane = page.locator("[data-diff-scroll]");
+  const section = (name: string) => pane.locator(`[data-diff-section="/bulk/${name}.ts"]`);
+  const offsetOf = (name: string) => section(name).evaluate((el) =>
+    el.getBoundingClientRect().top - el.closest("[data-diff-scroll]")!.getBoundingClientRect().top);
+  await expect(section("f00").locator("[data-diff-line]").first()).toBeAttached();
+
+  // A jump far down lands on the file and stays there while the files around it are drawn.
+  await page.locator('[data-diff-file="/bulk/f20.ts"]').click();
+  await expect(section("f20").locator("[data-diff-line]").first()).toBeInViewport();
+  await expect(section("f00").locator("[data-diff-line]")).toHaveCount(0);
+  await expect(section("f19").locator("[data-diff-line]").first()).toBeAttached();
+  await page.waitForTimeout(500);
+  expect(Math.abs(await offsetOf("f20"))).toBeLessThanOrEqual(2);
+  expect(await pane.locator("[data-diff-line]").count()).toBeLessThan(3000);
+
+  // Scrolling back up through files that are drawn on the way never moves what is on screen.
+  const drift = await pane.evaluate(async (el) => {
+    const paint = () => new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
+    const top = el.getBoundingClientRect().top;
+    let worst = 0;
+    for (let i = 0; i < 60; i++) {
+      const row = [...el.querySelectorAll("[data-diff-line]")].find((r) => r.getBoundingClientRect().top > top + 300);
+      if (!row) throw Error("blank viewport");
+      const before = row.getBoundingClientRect().top;
+      el.scrollTop -= 250;
+      await paint();
+      if (!row.isConnected) throw Error("visible row unmounted");
+      worst = Math.max(worst, Math.abs(row.getBoundingClientRect().top - before - 250));
+    }
+    return worst;
+  });
+  expect(drift).toBeLessThanOrEqual(1);
+});

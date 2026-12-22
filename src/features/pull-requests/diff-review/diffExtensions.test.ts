@@ -116,7 +116,7 @@ describe("computeRowWindow", () => {
   });
 
   it("windows large diffs and centers the window around a pinned jump target", () => {
-    const total = VIRTUALIZE_THRESHOLD + 600;
+    const total = VIRTUALIZE_THRESHOLD + 800;
     const win = computeRowWindow(total, 0, 500, 800);
     expect(win.start).toBeLessThanOrEqual(800);
     expect(win.end - win.start).toBeLessThan(120);

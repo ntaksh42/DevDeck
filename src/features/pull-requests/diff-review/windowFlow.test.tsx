@@ -47,9 +47,9 @@ it("contains plain keys while preserving modified shortcuts in the dock", () => 
 });
 
 const a = {}, b = {};
-function Rows({ lines = a, count = 1000, jump = "a", layout = "split" }) {
+function Rows({ lines = a, count = 1000, jump = "a", layout = "split", comments = false }) {
   const pane = useRef<HTMLDivElement>(null);
-  const { rootRef, slice, virtual } = useDiffWindow(pane, lines, count, layout, jump, () => 800);
+  const { rootRef, slice, virtual } = useDiffWindow(pane, lines, count, layout, jump, () => 800, comments);
   return <div ref={pane} data-testid="pane">
     <div ref={rootRef} data-testid="rows" data-start={slice.start} data-end={slice.end} data-virtual={virtual}>
       <div data-window-row />
@@ -92,6 +92,19 @@ it.each([true, false])("tracks scrolling, cached measurements and the last row w
   view.rerender(<Rows count={50} />);
   expect(rows.dataset.virtual).toBe("false");
   if (enabled) expect(disconnect).toHaveBeenCalled();
+});
+
+it("draws every row of a mid-sized file while it has comments or selected code", () => {
+  const view = render(<Rows lines={{}} count={300} />);
+  const rows = screen.getByTestId("rows");
+  expect(Number(rows.dataset.end) - Number(rows.dataset.start)).toBeLessThan(300);
+  view.rerender(<Rows lines={a} count={300} comments />);
+  expect([rows.dataset.start, rows.dataset.end]).toEqual(["0", "300"]);
+  view.rerender(<Rows lines={a} count={300} />);
+  expect(Number(rows.dataset.end) - Number(rows.dataset.start)).toBeLessThan(300);
+  vi.spyOn(window, "getSelection").mockReturnValue({ isCollapsed: false, containsNode: () => true } as unknown as Selection);
+  view.rerender(<Rows lines={b} count={300} />);
+  expect([rows.dataset.start, rows.dataset.end]).toEqual(["0", "300"]);
 });
 
 it("keeps a visible cursor in place and pins one above the viewport", () => {
