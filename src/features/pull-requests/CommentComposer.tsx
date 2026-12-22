@@ -236,7 +236,8 @@ export function CommentComposer({
         setActiveIndex((index) => (index - 1 + candidates.length) % candidates.length);
         return;
       }
-      if (event.key === "Enter" || event.key === "Tab") {
+      // Ctrl+Enter posts, also while the picker is open.
+      if ((event.key === "Enter" && !event.ctrlKey && !event.metaKey) || event.key === "Tab") {
         event.preventDefault();
         insertMention(candidates[activeIndex]);
         return;
