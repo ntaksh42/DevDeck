@@ -1065,6 +1065,7 @@ crates/azdo-client/                            — Tauri 非依存の独立 ADO 
   <li>差分を先に表示し、色付けは Web Worker で行う。</li>
   <li>直近 4 ファイルの差分と色付け結果を再利用する。</li>
   <li>400 行を超える差分は表示範囲の前後だけを描画し、折り返しやコメントを含めて実測した高さを画面外の余白に反映する。</li>
+  <li>カーソルの移動では、カーソルが離れた行と入った行だけを描き直す。変更ファイル一覧と All files の他のファイルは、表示内容が変わったときだけ描き直す。</li>
 </ul>
 </details>
 <details class="topic"><summary><h6 id="内容の取得と-viewed-の保存">内容の取得と Viewed の保存</h6><span>Viewed は端末に保存し、中身が変わったファイルだけ未 Viewed に戻す。</span></summary>

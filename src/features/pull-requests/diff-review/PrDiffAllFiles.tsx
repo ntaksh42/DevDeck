@@ -1,7 +1,8 @@
-import { useEffect, useImperativeHandle, useMemo, useRef, useState, type ReactNode, type RefObject } from "react";
+import { memo, useCallback, useEffect, useImperativeHandle, useMemo, useRef, useState, type ReactNode, type RefObject } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { ChevronDown, ChevronRight } from "lucide-react";
 import { commandErrorMessage, type PrChangedFile, type PrThread, type PullRequestChanges, type ReviewPullRequestSummary } from "@/lib/azdoCommands";
+import { useStableHandlers } from "@/lib/useStableHandlers";
 import { buildSegments, type DiffLine, type DiffStats, type WhitespaceMode } from "./diffModel";
 import { fileDiffQuery } from "./fileDiffQuery";
 import { changeLetter, isGenerated } from "./fileTree";
@@ -37,8 +38,6 @@ type Shared = {
   /** Moves the cursor to a line of another file; `comment` opens the comment box on it. */
   onActivate: (path: string, line: number, side: DiffSide, comment: boolean) => void;
   onCallers: (path: string, name: string) => void;
-  /** The unchanged lines opened in a file; the review keeps them, so they stay open when the cursor moves in or out. */
-  gapsOf: (path: string) => RevealedLines;
   onGaps: (path: string, change: (gaps: RevealedLines) => RevealedLines) => void;
   extras: (path: string, lines: DiffLine[]) => Pick<FileViewProps, "dimmed">;
 };
@@ -61,7 +60,13 @@ function useNear(ref: RefObject<HTMLElement | null>, scrollRef: RefObject<HTMLEl
 /** How long after a wheel turn or Page Down the view still glides. */
 const HAND_SCROLL_MS = 400;
 
-function FileBody({ file, live, height, ...shared }: Shared & { file: PrChangedFile; live: LiveFile | null; height: number }) {
+/** Memoized: the cursor moving in the live file must not redraw the lines of the others. */
+const FileBody = memo(function FileBody({ file, live, height, gaps, ...shared }: Shared & {
+  file: PrChangedFile;
+  live: LiveFile | null;
+  height: number;
+  gaps: RevealedLines;
+}) {
   const { pr, changes, latest, ignoreWhitespace, scrollRef, renderThread, onActivate, onCallers } = shared;
   const ref = useRef<HTMLDivElement>(null);
   const near = useNear(ref, scrollRef) || live != null;
@@ -73,7 +78,7 @@ function FileBody({ file, live, height, ...shared }: Shared & { file: PrChangedF
   });
   const segments = useMemo(() => buildSegments(lines, { keep: new Set(placed.byLine.keys()) }), [lines, placed]);
   const unavailable = query.data?.targetUnavailableReason ?? query.data?.baseUnavailableReason;
-  const draw = (thread: PrThread) => renderThread(thread, lines, noteById);
+  const draw = useCallback((thread: PrThread) => renderThread(thread, lines, noteById), [renderThread, lines, noteById]);
 
   let notices: ReactNode = null;
   if (live) notices = live.notices;
@@ -89,7 +94,7 @@ function FileBody({ file, live, height, ...shared }: Shared & { file: PrChangedF
       : {
           lines,
           segments,
-          expandedGaps: shared.gapsOf(file.path),
+          expandedGaps: gaps,
           onGapAction: (id, total, action) => shared.onGaps(file.path, (current) => stepGapExpansion(current, id, total, action)),
           cursor: null,
           threadHighlights: highlights,
@@ -117,7 +122,7 @@ function FileBody({ file, live, height, ...shared }: Shared & { file: PrChangedF
       <div className={shared.wrap || shared.split ? "" : "overflow-x-auto"}>{view ? <PrDiffFileView {...view} /> : null}</div>
     </div>
   );
-}
+});
 
 /**
  * Every changed file one under another. One file is live: it has the cursor
@@ -133,7 +138,8 @@ export function PrDiffAllFiles({
   onToggleViewed,
   onSelect,
   onVisibleFile,
-  ...shared
+  gapsOf,
+  ...rest
 }: Shared & {
   revealRef: RefObject<((path: string) => void) | null>;
   files: PrChangedFile[];
@@ -144,7 +150,14 @@ export function PrDiffAllFiles({
   onSelect: (file: PrChangedFile) => void;
   /** The reader scrolled to another file. */
   onVisibleFile: (path: string) => void;
+  /** The unchanged lines opened in a file; the review keeps them, so they stay open when the cursor moves in or out. */
+  gapsOf: (path: string) => RevealedLines;
 }) {
+  const { onActivate, onCallers, onGaps } = rest;
+  const handlers = useStableHandlers({ onActivate, onCallers, onGaps });
+  const [opened, setOpened] = rest.openedClosed;
+  const openedClosed = useMemo<OpenedClosed>(() => [opened, setOpened], [opened, setOpened]);
+  const shared = { ...rest, ...handlers, openedClosed };
   // Viewed and generated files start folded; opening one by hand wins over that.
   const [folded, setFolded] = useState<ReadonlyMap<string, boolean>>(new Map());
   // Explicit navigation reveals the destination. Scrolling past a folded file leaves it alone.
@@ -240,6 +253,7 @@ export function PrDiffAllFiles({
                 {...shared}
                 file={file}
                 live={isLive ? live : null}
+                gaps={gapsOf(file.path)}
                 height={Math.min(1200, 60 + 18 * ((counts?.added ?? 10) + (counts?.removed ?? 0)))}
               />
             )}
