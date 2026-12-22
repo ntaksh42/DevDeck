@@ -87,9 +87,10 @@ it("ignores repeat submission and cancellation while sending", async () => {
   api.postPullRequestComment.mockReturnValue(new Promise<void>(resolve => { finish = resolve; }));
   const { key, onClose } = setup();
   fireEvent.click(screen.getAllByText("Remove")[0]);
+  expect(document.activeElement).toBe(screen.getByRole("dialog"));
   key("Escape", { isComposing: true });
   key("Enter");
-  key("x");
+  key("q");
   expect(api.postPullRequestComment).not.toHaveBeenCalled();
   fireEvent.click(screen.getByText("Submit"));
   expect(screen.getByText("Sending…")).toBeTruthy();
@@ -100,6 +101,34 @@ it("ignores repeat submission and cancellation while sending", async () => {
   await waitFor(() => expect(onClose).toHaveBeenCalledOnce());
   expect(api.postPullRequestComment).toHaveBeenCalledOnce();
   expect(api.submitPullRequestVote).not.toHaveBeenCalled();
+});
+
+it.each([["a", 10], ["S", 5], ["w", -5], ["x", -10], ["0", 0]])("sends the comments and the vote on %s", async (letter, value) => {
+  api.postPullRequestComment.mockResolvedValue({});
+  api.submitPullRequestVote.mockResolvedValue({});
+  const { key, onClose } = setup();
+  key(letter);
+  await waitFor(() => expect(onClose).toHaveBeenCalledOnce());
+  expect(api.postPullRequestComment).toHaveBeenCalledTimes(2);
+  expect(api.submitPullRequestVote).toHaveBeenCalledOnce();
+  expect(api.submitPullRequestVote.mock.calls[0][0].vote).toBe(value);
+});
+
+it("does not vote on a held key, a modifier or while sending, and keeps the vote for a retry", async () => {
+  api.submitPullRequestVote.mockRejectedValueOnce(new Error("offline")).mockResolvedValueOnce({});
+  const { key, onClose } = setup([]);
+  key("S", { shiftKey: true, repeat: true });
+  key("s", { repeat: true });
+  key("a", { ctrlKey: true });
+  expect(api.submitPullRequestVote).not.toHaveBeenCalled();
+  screen.getByRole("combobox").focus();
+  key("a");
+  key("x");
+  await screen.findByRole("alert");
+  expect(document.activeElement).toBe(screen.getByRole("dialog"));
+  fireEvent.click(screen.getByText("Submit"));
+  await waitFor(() => expect(onClose).toHaveBeenCalledOnce());
+  expect(api.submitPullRequestVote.mock.calls.map(([input]) => input.vote)).toEqual([10, 10]);
 });
 
 it("closes without sending on Escape", () => {

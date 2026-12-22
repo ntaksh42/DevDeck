@@ -12,7 +12,7 @@ import { useLayeredEscape, useRevealComposer } from "./useLayeredEscape";
 import { PrDiffOverview } from "./PrDiffOverview";
 import { useDiffModel } from "./useDiffModel";
 import { useDiffCorpus } from "./useDiffCorpus";
-import { buildDiffSteppers, fileSection, showFileTop, threadJump, useDiffPosition, usePendingDiffJump, type DiffScrollAlign, type PendingDiffJump } from "./useDiffPosition";
+import { buildDiffSteppers, fileSection, showFileTop, useDiffPosition, usePendingDiffJump, type DiffScrollAlign, type PendingDiffJump } from "./useDiffPosition";
 import { changeLetter, useCollapsedFolders } from "./fileTree";
 import { useViewedMarks } from "./viewedStore";
 import { useOpenFileDiff, usePrDiffData, useSelectedFiles } from "./usePrDiffData";
@@ -68,7 +68,7 @@ export function PrDiffReview({ pr, initialPath, onClose }: { pr: ReviewPullReque
   const [fileFilter, setFileFilter] = useFileListFilter(pr, prefs.comments, (value) => setPref("comments", value));
   const [panel, setPanel] = useState<ReviewPanel | null>(null);
   const [submitting, setSubmitting] = useState(false);
-  const [quickOpen, setQuickOpen] = useState(false);
+  const [quickOpen, setQuickOpen] = useState<string | null>(null); // The text it opens with.
   const [pendingJump, setPendingJump] = useState<PendingDiffJump | null>(null);
   const openedClosed = useState<ReadonlySet<number>>(() => new Set());
   const actions = usePrReviewActions(pr);
@@ -291,7 +291,7 @@ export function PrDiffReview({ pr, initialPath, onClose }: { pr: ReviewPullReque
       setPref("fileListHidden", false);
       window.setTimeout(() => { filterInputRef.current?.focus(); filterInputRef.current?.select(); }, 0);
     },
-    openQuickOpen: () => setQuickOpen(true),
+    openQuickOpen: setQuickOpen,
     submitReview: () => setSubmitting(true),
     toolKey: (key, shift) => toolForKey(tools, key, shift),
     close: escape.press, toggleClosedAtCursor: () => { if (cursor != null) closed.toggle(cursor); },
@@ -354,7 +354,7 @@ export function PrDiffReview({ pr, initialPath, onClose }: { pr: ReviewPullReque
       tabIndex={-1}
       onKeyDown={(event) => {
         if (escape.ignore(event)) return;
-        if (event.key === "F12" && !composerTarget && !quickOpen && !(event.target as HTMLElement).closest("input,textarea,[contenteditable=true]")) {
+        if (event.key === "F12" && !composerTarget && quickOpen == null && !(event.target as HTMLElement).closest("input,textarea,[contenteditable=true]")) {
           event.preventDefault();
           event.stopPropagation();
           openSymbols(event.shiftKey ? "callers" : "definition");
@@ -394,7 +394,6 @@ export function PrDiffReview({ pr, initialPath, onClose }: { pr: ReviewPullReque
           isViewed={checkViewed}
           isNew={data.isNew}
           commentCount={activeComments}
-          organizationId={pr.organizationId} threads={threads} onOpenThread={(thread) => { jumpTo(threadJump(thread)); backToReview(); }}
           collapsedFolders={collapsedFolders}
           onToggleFolder={toggleFolder}
           onSelect={selectFile}
@@ -478,13 +477,14 @@ export function PrDiffReview({ pr, initialPath, onClose }: { pr: ReviewPullReque
       <PrDiffShortcutBar unresolved={unresolvedCount}
         onNextUnresolved={() => { if (!["all", "active"].includes(prefs.comments)) setPref("comments", "all"); nextActiveComment(); backToReview(); }}
       />
-      {quickOpen ? (
+      {quickOpen != null ? (
         <ReviewQuickOpen
+          initialQuery={quickOpen}
           files={allFiles} threads={threads} lines={lines} recent={recent}
           facts={(file) => ({ viewed: checkViewed(file), comments: activeComments(file), stats: corpus.stats.get(file.path) })}
           selectFile={selectFile} jumpTo={jumpTo} showLine={(index) => moveCursor(index, { align: "center" })} searchCode={codeSearch.open}
           showThread={(thread) => { if (!isThreadShown(thread, fileFilter.comments)) setPref("comments", "all"); }}
-          onClose={() => { setQuickOpen(false); backToReview(); }} onDismiss={() => setQuickOpen(false)}
+          onClose={() => { setQuickOpen(null); backToReview(); }} onDismiss={() => setQuickOpen(null)}
         />
       ) : null}
       {submitting ? (

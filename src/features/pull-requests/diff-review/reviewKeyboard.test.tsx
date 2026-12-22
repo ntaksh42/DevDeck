@@ -66,7 +66,8 @@ it("respects IME, editable targets, modifier chords and auto-repeat", () => {
   for (const repeat of [false, true]) expect(a.key("b", { ctrlKey: true, repeat })).toBe(false);
   expect(a.toggleFileList).toHaveBeenCalledOnce();
   expect(a.key("p", { metaKey: true })).toBe(false);
-  expect(a.openQuickOpen).toHaveBeenCalledOnce();
+  expect(a.key("m", { ctrlKey: true }, input)).toBe(false);
+  expect(a.openQuickOpen.mock.calls).toEqual([[""], [">"]]);
 });
 
 it("maps shifted shortcuts to review actions and forwards the chosen side and direction", () => {
