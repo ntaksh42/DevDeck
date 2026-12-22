@@ -35,6 +35,7 @@ export function jumpBack(pane: HTMLElement | null, path: string | undefined, lin
     path,
     keepSelection: read === cursor,
     find: (now) => {
+      if (now.length === 0) return null;
       if (now === lines) return read;
       const same = locateNote(now, anchor);
       if (same != null) return same;

@@ -49,7 +49,7 @@ test('supports folder auto-expand, Shift+V, R/Shift+R thread keys, E/Shift+E gap
   await expect(review.locator('[data-diff-line]').first()).toBeVisible();
 
   // 1) Collapsing the active folder hides its rows, and moving files (J) auto-expands it back.
-  const folderBtn = review.getByRole('button', { name: /src\/app/ });
+  const folderBtn = review.getByRole('button', { name: /^src\/app/ });
   await folderBtn.click();
   await expect(folderBtn).toHaveAttribute('aria-expanded', 'false');
   await review.focus();
@@ -72,7 +72,7 @@ test('supports folder auto-expand, Shift+V, R/Shift+R thread keys, E/Shift+E gap
   await expect(replyInput).toBeFocused();
   await replyInput.fill('Keyboard reply via R');
   await page.keyboard.press('Control+Enter');
-  await expect(review.getByText('Keyboard reply via R')).toBeVisible();
+  await expect(review.getByRole('region', { name: 'Diff', exact: true }).getByText('Keyboard reply via R')).toBeVisible();
   await expect(review).toBeFocused();
 
   const unresolvedFooter = review.locator('footer');

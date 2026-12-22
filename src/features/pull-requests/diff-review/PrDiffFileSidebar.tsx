@@ -1,27 +1,31 @@
-import { useEffect, useState, type ComponentProps, type RefObject } from "react";
+import { memo, useEffect, useMemo, useState, type ComponentProps, type RefObject } from "react";
+import type { PrThread } from "@/lib/azdoCommands";
+import { useMentionIdentityNames } from "@/lib/useMentionIdentityNames";
+import { useStableHandlers } from "@/lib/useStableHandlers";
+import { threadsByFile } from "./commentRows";
 import { EMPTY_FILE_FILTER, filterConditions, type FileFilter } from "./fileFilter";
 import { orderedFiles } from "./fileTree";
 import { PaneSplitter } from "./PaneSplitter";
 import { PrDiffFileList } from "./PrDiffFileList";
 import { PrDiffFilterBar } from "./PrDiffFilterBar";
 
-/** Left changed-files pane and its keyboard/drag resize splitter. */
-export function PrDiffFileSidebar({
-  hidden,
-  width,
-  maxWidth,
-  onResize,
-  fileFilter,
-  onFilterChange,
-  filterInputRef,
-  listedCount,
-  totalCount,
-  onFilterSubmit,
-  onFilterLeave,
-  onSearchCode,
-  hasPreviousReview,
-  ...list
-}: Omit<ComponentProps<typeof PrDiffFileList>, "rows" | "emptyText" | "query" | "candidatePath"> & {
+/**
+ * Left changed-files pane and its keyboard/drag resize splitter. The review
+ * renders on every cursor move; the pane is drawn again only when the data it
+ * shows changes. What it calls while drawing (isViewed, isNew, commentCount)
+ * must therefore change identity with that data.
+ */
+export function PrDiffFileSidebar(props: SidebarProps) {
+  const { onResize, onFilterChange, onFilterSubmit, onFilterLeave, onSearchCode, onSelect, onToggleViewed, onSetViewed } = props;
+  const handlers = useStableHandlers({
+    onResize, onFilterChange, onFilterSubmit, onFilterLeave, onSearchCode, onSelect, onToggleViewed, onSetViewed,
+    onOpenThread: (thread: PrThread) => props.onOpenThread?.(thread),
+    onToggleFolder: (key: string) => props.onToggleFolder?.(key),
+  });
+  return <SidebarPane {...props} {...handlers} />;
+}
+
+type SidebarProps = Omit<ComponentProps<typeof PrDiffFileList>, "rows" | "threads" | "mentionNames" | "query" | "candidatePath"> & {
   tree: ComponentProps<typeof PrDiffFileList>["rows"];
   hidden: boolean;
   width: number;
@@ -37,7 +41,28 @@ export function PrDiffFileSidebar({
   onFilterLeave: () => void;
   onSearchCode: (query: string) => void;
   hasPreviousReview: boolean;
-}) {
+  organizationId: string;
+  threads: PrThread[];
+};
+
+const SidebarPane = memo(function SidebarPane({
+  hidden,
+  width,
+  maxWidth,
+  onResize,
+  fileFilter,
+  onFilterChange,
+  filterInputRef,
+  listedCount,
+  totalCount,
+  onFilterSubmit,
+  onFilterLeave,
+  onSearchCode,
+  hasPreviousReview,
+  organizationId,
+  threads,
+  ...list
+}: SidebarProps) {
   const { tree, ...rest } = list;
   const files = orderedFiles(tree);
   const [picked, setPicked] = useState<string | null>(null);
@@ -48,6 +73,8 @@ export function PrDiffFileSidebar({
     const next = at < 0 ? (step === 1 ? 0 : files.length - 1) : (at + step + files.length) % files.length;
     setPicked(files[next]?.path ?? null);
   };
+  const shownThreads = useMemo(() => threadsByFile(threads, fileFilter.comments), [threads, fileFilter.comments]);
+  const mentionNames = useMentionIdentityNames(organizationId, threads.map((thread) => thread.comments.find((comment) => !comment.isSystem)?.content));
   const conditions = filterConditions(fileFilter);
   const outside = rest.selectedPath && totalCount > 0 && !files.some((file) => file.path === rest.selectedPath)
     ? rest.selectedPath.slice(rest.selectedPath.lastIndexOf("/") + 1) : null;
@@ -84,7 +111,7 @@ export function PrDiffFileSidebar({
               </div>
             </div>
           ) : (
-            <PrDiffFileList {...rest} rows={tree} query={fileFilter.query.trim()} candidatePath={candidate} />
+            <PrDiffFileList {...rest} rows={tree} threads={shownThreads} mentionNames={mentionNames} query={fileFilter.query.trim()} candidatePath={candidate} />
           )}
         </div>
         {outside ? (
@@ -97,4 +124,4 @@ export function PrDiffFileSidebar({
       {hidden ? null : <PaneSplitter width={width} max={maxWidth} onResize={onResize} />}
     </>
   );
-}
+});

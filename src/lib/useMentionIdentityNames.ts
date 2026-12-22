@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useReducer } from "react";
+import { useEffect, useMemo, useSyncExternalStore } from "react";
 import { resolveMentionIdentities } from "@/lib/azdoCommands";
 
 const MENTION_GUID =
@@ -8,6 +8,15 @@ const MENTION_GUID =
 // changes, and the cache is shared by every comment view.
 const resolvedNames = new Map<string, string>();
 const requestedKeys = new Set<string>();
+
+// An id is requested once, so every view that shows it has to hear of the answer.
+let resolvedVersion = 0;
+const listeners = new Set<() => void>();
+const getVersion = () => resolvedVersion;
+function subscribe(listener: () => void) {
+  listeners.add(listener);
+  return () => void listeners.delete(listener);
+}
 
 function cacheKey(organizationId: string, id: string) {
   return `${organizationId}:${id}`;
@@ -33,7 +42,7 @@ export function useMentionIdentityNames(
   texts: ReadonlyArray<string | null | undefined>,
   known?: ReadonlyMap<string, string>,
 ): ReadonlyMap<string, string> {
-  const [version, bump] = useReducer((value: number) => value + 1, 0);
+  const version = useSyncExternalStore(subscribe, getVersion);
   const idsKey = extractMentionIds(texts).join(",");
 
   useEffect(() => {
@@ -48,7 +57,8 @@ export function useMentionIdentityNames(
         for (const candidate of candidates) {
           resolvedNames.set(cacheKey(organizationId, candidate.id.toLowerCase()), candidate.displayName);
         }
-        bump();
+        resolvedVersion += 1;
+        for (const listener of [...listeners]) listener();
       })
       .catch(() => {
         // Allow a retry the next time the comments are shown.

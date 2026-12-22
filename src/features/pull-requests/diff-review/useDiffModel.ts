@@ -1,4 +1,4 @@
-import { useEffect, useReducer, useState } from "react";
+import { useEffect, useMemo, useReducer, useState } from "react";
 import type { PrFileDiff } from "@/lib/azdoCommands";
 import type { WhitespaceMode } from "./diffModel";
 import { preparedNow, prepareInWorker, type PreparedDiff } from "./prepareDiff";
@@ -150,11 +150,16 @@ export function useDiffModel(diff: PrFileDiff | undefined, ignoreWhitespace: Whi
 
   const { lines, stats, intraline, guides } = prepared ?? EMPTY;
   const colors = diff ? colored.get(diff) : undefined;
+  // Kept while nothing in it changes: every row of the file is redrawn with it.
+  const coloring = useMemo(
+    () => ({ intraline, guides, base: colors?.base ?? null, target: colors?.target ?? null }),
+    [intraline, guides, colors],
+  );
   return {
     lines,
     stats,
     language,
     computing: waiting && failed !== diff,
-    coloring: { intraline, guides, base: colors?.base ?? null, target: colors?.target ?? null },
+    coloring,
   };
 }

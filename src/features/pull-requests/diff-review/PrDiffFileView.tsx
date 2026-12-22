@@ -1,21 +1,17 @@
-import { ClosedCommentMark } from "./ClosedCommentMark";
 import type { ClosedComments } from "./useFileThreads";
-import { DiffCodeText, hangingIndent, indentScale, leadOf } from "./DiffCodeText";
+import { DiffRow, type DiffRowShared } from "./DiffRow";
 import type { SearchHit, SearchScope } from "./PrDiffSearchBar";
-import { Fragment, useCallback, useMemo, type ReactNode, type RefObject } from "react";
+import { useMemo, type ReactNode, type RefObject } from "react";
 import type { PrThread } from "@/lib/azdoCommands";
-import { oldText, type DiffLine, type DiffSegment } from "./diffModel";
-import { buildDisplayItems } from "./splitItems";
+import { useStableHandlers } from "@/lib/useStableHandlers";
+import type { DiffLine, DiffSegment } from "./diffModel";
+import { buildDisplayItems, type DisplayItem } from "./splitItems";
 import { useDiffWindow } from "./useDiffWindow";
-import { PrDiffGapBar, type GapAction, type RevealedLines } from "./PrDiffGapBar";
-import { LineEndMarks } from "./LineEndMarks";
+import type { GapAction, RevealedLines } from "./PrDiffGapBar";
 import type { Token } from "./syntax";
 import { SplitDivider } from "./SplitDivider";
-import { threadSide, type DiffSide, type LineThreads, type SideHighlights } from "./threadPlacement";
-import { useLatestRef } from "@/lib/useLatestRef";
+import type { DiffSide, LineThreads, SideHighlights } from "./threadPlacement";
 import "./syntax.css";
-
-const NO_RANGES: [number, number][] = [];
 
 /** Syntax tokens per line of each side (null: plain text), and in-line change ranges. */
 export type DiffColoring = {
@@ -26,25 +22,19 @@ export type DiffColoring = {
   guides: { unit: number; levels: number[] };
 };
 
-const ROW_BG: Record<DiffLine["kind"], string> = {
-  context: "",
-  add: "bg-success/10",
-  del: "bg-destructive/10",
-};
-// The side with no line: hatched, so it never reads as an empty line of code.
-const EMPTY_CELL = "bg-muted/60 bg-[repeating-linear-gradient(135deg,transparent_0_6px,hsl(var(--muted-foreground)/0.17)_6px_7.5px)]";
 // Painted via ::after so the opaque line-number gutter never covers the left cursor bar.
 const CURSOR_FRAME =
   "relative after:pointer-events-none after:absolute after:inset-0 after:z-[1] after:shadow-[inset_4px_0_0_hsl(var(--primary)),inset_0_1px_0_hsl(var(--primary)/0.75),inset_0_-1px_0_hsl(var(--primary)/0.75)]";
 const CURSOR_CONTEXT = `${CURSOR_FRAME} bg-primary/[0.09] dark:bg-primary/[0.16]`;
 const SELECTED_RANGE =
   "relative bg-primary/15 after:pointer-events-none after:absolute after:inset-0 after:z-[1] after:shadow-[inset_4px_0_0_hsl(var(--primary))]";
-const GUTTER_BG: Record<DiffLine["kind"], string> = {
-  context: "bg-muted/60",
-  add: "bg-success/15",
-  del: "bg-destructive/15",
-};
-const SIGN: Record<DiffLine["kind"], string> = { context: "", add: "+", del: "−" };
+
+/** The line on the left (or only) half of a row and the one on the right; an unchanged line is on both. */
+function linesOf(item: DisplayItem, indexOf: ReadonlyMap<DiffLine, number>): [number | null, number | null] {
+  if (item.kind === "bar") return [null, null];
+  const at = (line: DiffLine | null) => (line ? (indexOf.get(line) ?? null) : null);
+  return item.kind === "unified" ? [at(item.line), null] : [at(item.left), at(item.right)];
+}
 
 /**
  * The diff body, unified (one column) or split (old left, new right): rows
@@ -116,40 +106,28 @@ export function PrDiffFileView({
   dimmed?: ReadonlySet<number>;
   closed?: ClosedComments;
 }) {
-  const composerSide = composing?.side ?? "right";
-  /** The columns of line `index` that the open comment box was started on. */
-  function composingRange(index: number, mirror: boolean): [number, number][] {
-    if (composing?.startOffset == null || composing.endOffset == null) return [];
-    const { startIndex, endIndex, startOffset, endOffset } = composing;
-    const kind = lines[index].kind;
-    // Same rule as the anchor: a selection of removed lines only is on the old file, whichever view.
-    const left = composerSide === "left" || lines.slice(startIndex, endIndex + 1).every((line) => line.kind === "del");
-    if (index < startIndex || index > endIndex || kind === (left ? "add" : "del")) return [];
-    if (split && kind === "context" && mirror === left) return [];
-    const all = (split && !mirror ? oldText(lines[index]) : lines[index].text).length;
-    // Same again: an end on the other side has no column here, so whole lines are meant.
-    if ([startIndex, endIndex].some((end) => lines[end].kind === (left ? "add" : "del"))) return [[0, all]];
-    return [[index === startIndex ? startOffset - 1 : 0, index === endIndex ? endOffset - 1 : all]];
-  }
+  const handlers = useStableHandlers({ onPickLine, onGapAction, onCallers });
   const { indexOf, maxLine } = useMemo(() => {
     const indexOf = new Map<DiffLine, number>();
     lines.forEach((line, index) => indexOf.set(line, index));
     const maxLine = lines.reduce((max, line) => Math.max(max, line.baseLine ?? 0, line.targetLine ?? 0), 0);
     return { indexOf, maxLine };
   }, [lines]);
-  const callers = useLatestRef(onCallers);
-  const showCallers = useCallback((name: string) => callers.current(name), [callers]);
   // Gutters tightly fit the longest line number (Azure DevOps / Monaco density).
   const digits = `${Math.max(2, String(maxLine).length) + 1}ch`;
-  const gutter = { width: digits };
-  const buttonGutter = { width: `calc(${digits} + 1rem)` };
   // Split view always wraps: two sideways-scrolling halves would drift apart.
   const wraps = wrap || split;
-  const codeClass = `diff-code min-w-0 flex-1 pl-1 pr-3 [tab-size:4] ${wraps ? "whitespace-pre-wrap [overflow-wrap:anywhere]" : "whitespace-pre"}`;
+  const shared = useMemo<DiffRowShared>(
+    () => ({
+      lines, indexOf, digits, split, wraps, splitRatio, coloring, language, dimmed, searchMatches, searchScope,
+      threadHighlights, threadsByLine, closed, renderThread, composerLine, composing, ...handlers,
+    }),
+    [lines, indexOf, digits, split, wraps, splitRatio, coloring, language, dimmed, searchMatches, searchScope,
+      threadHighlights, threadsByLine, closed, renderThread, composerLine, composing, handlers],
+  );
 
-  const rowBg = (line: DiffLine) =>
-    `${ROW_BG[line.kind]} ${dimmed?.has(indexOf.get(line) ?? -1) ? "opacity-40" : ""}`;
-  const lineHighlight = (index: number, half?: DiffSide) => {
+  const lineHighlight = (index: number | null, half?: DiffSide) => {
+    if (index == null) return "";
     // An unchanged line is on both halves of the split view: mark the one in use.
     if (half && lines[index]?.kind === "context" && half !== side) return "";
     if (selectionRange && index >= selectionRange.start && index <= selectionRange.end) return SELECTED_RANGE;
@@ -158,221 +136,6 @@ export function PrDiffFileView({
     }
     return "";
   };
-
-  function number(line: DiffLine, value: number | null, index: number, withButton: boolean, half?: DiffSide) {
-    return (
-      <span
-        style={withButton || split ? buttonGutter : gutter}
-        className={`relative shrink-0 select-none border-r border-border/60 pr-1.5 text-right tabular-nums text-muted-foreground ${GUTTER_BG[line.kind]}`}
-      >
-        {withButton ? (
-          <button
-            type="button"
-            tabIndex={-1}
-            aria-label={`Comment on line ${line.targetLine ?? line.baseLine}`}
-            title="Comment on this line (C)"
-            className="absolute left-0.5 top-1/2 z-10 hidden h-3.5 w-3.5 -translate-y-1/2 items-center justify-center rounded-sm bg-primary/90 text-[10px] leading-none text-primary-foreground shadow-sm group-hover/cell:flex group-focus-within/cell:flex"
-            onMouseDown={(event) => {
-              event.stopPropagation();
-              // Keep the click from taking focus away from the comment box it opens.
-              event.preventDefault();
-              onPickLine(index, true, event.shiftKey, half);
-            }}
-          >
-            +
-          </button>
-        ) : null}
-        {value ?? ""}
-      </span>
-    );
-  }
-
-  /** The line's text as colored pieces; see DiffCodeText. */
-  function pieces(line: DiffLine, index: number, mirror: boolean, text: string) {
-    const old = line.kind === "del" || text !== line.text;
-    const tokens = old ? coloring.base : coloring.target;
-    const number = old ? line.baseLine : line.targetLine;
-    const sides: DiffSide[] = split && line.kind === "context" ? [mirror ? "right" : "left"] : ["left", "right"];
-    // An unchanged line shows on both halves of the split view; mark only the searched one.
-    const unsearched = split && line.kind === "context" && searchScope === (mirror ? "before" : "after");
-    const comments = sides.flatMap((half) => threadHighlights?.[half].get(index) ?? []);
-    const selected = composingRange(index, mirror);
-    const found = unsearched ? undefined : searchMatches?.get(index);
-    // Hits were found in the new text; the old one may only be indented differently.
-    const shift = text.trim() === line.text.trim() ? leadOf(text).length - leadOf(line.text).length : null;
-    const moved = (hit: SearchHit) => ({ ...hit, start: hit.start + (shift ?? 0), end: hit.end + (shift ?? 0) });
-    const hits = text === line.text ? found : shift == null ? undefined
-      : found?.map(moved).filter((hit) => hit.start >= 0 && hit.end <= text.length);
-    const active = hits === found ? activeSearchHit : hits?.find((hit) => activeSearchHit?.line === index && hit.start === moved(activeSearchHit).start);
-    return (
-      <DiffCodeText
-        line={text === line.text ? line : { ...line, text }}
-        tokens={number != null ? tokens?.[number - 1] : undefined}
-        intraline={coloring.intraline.get(index)}
-        commentRanges={comments.length ? comments : NO_RANGES}
-        selected={selected.length ? selected : NO_RANGES}
-        hits={hits}
-        activeHit={active}
-        glueLead={wraps}
-        onCallers={showCallers}
-      />
-    );
-  }
-
-  /** VS Code-style vertical lines at each indent step, under the text. */
-  function guideLines(index: number, limit: string | undefined, text: string) {
-    const level = text === lines[index]?.text ? (coloring.guides.levels[index] ?? 0) : Math.floor(leadOf(text).columns / coloring.guides.unit);
-    if (level <= 0) return null;
-    // Clipped at the wrap indent, so guides never cross a wrapped row's text.
-    return (
-      <span aria-hidden="true" className="pointer-events-none absolute inset-y-0 left-0 overflow-hidden" style={{ width: limit ?? "100%" }}>
-        {Array.from({ length: level }, (_, step) => (
-          <span
-            key={step}
-            className="absolute inset-y-0 border-l border-foreground/20"
-            style={{ left: `calc(0.25rem + ${step * coloring.guides.unit * (wraps ? indentScale(coloring.guides.unit) : 1)}ch)` }}
-          />
-        ))}
-      </span>
-    );
-  }
-
-  function code(line: DiffLine, mirror = false) {
-    // The left half shows the old file, also where only ignored whitespace differs.
-    const text = split && !mirror ? oldText(line) : line.text;
-    const indent = wraps ? hangingIndent(text, indentScale(coloring.guides.unit)) : null;
-    return (
-      <>
-        <span
-          aria-hidden="true"
-          className={`w-4 shrink-0 select-none text-center font-semibold ${line.kind === "add" ? "text-success" : "text-destructive"}`}
-        >
-          {SIGN[line.kind]}
-        </span>
-        <span
-          data-diff-code-line={indexOf.get(line) ?? 0}
-          className={`relative ${codeClass}`}
-          style={indent ? { paddingLeft: indent.paddingLeft, textIndent: indent.textIndent } : undefined}
-        >
-          {guideLines(indexOf.get(line) ?? 0, indent?.guideLimit, text)}
-          {text ? pieces(line, indexOf.get(line) ?? 0, mirror, text) : " "}
-          <LineEndMarks line={line} />
-          <ClosedCommentMark closed={closed} index={indexOf.get(line) ?? 0} half={split && line.kind === "context" ? (mirror ? "right" : "left") : null} />
-        </span>
-      </>
-    );
-  }
-
-  function extras(index: number | null, half?: DiffSide) {
-    if (index == null) return null;
-    const all = threadsByLine.get(index);
-    const threads = half ? all?.filter((thread) => threadSide(thread) === half) : all;
-    return (
-      <>
-        {threads?.map((thread) => (
-          <div key={thread.id} className="my-0.5 max-w-3xl pr-3">
-            {renderThread(thread)}
-          </div>
-        ))}
-        {composerLine === index && (!half || half === composerSide) ? <div className="my-0.5 max-w-3xl pr-3">{composer}</div> : null}
-      </>
-    );
-  }
-
-  function unifiedRow(line: DiffLine) {
-    const index = indexOf.get(line) ?? 0;
-    const below = extras(index);
-    return (
-      <Fragment key={index}>
-        <div
-          data-diff-line={index}
-          data-diff-cursor={cursor === index ? "true" : undefined}
-          className={`group/cell flex ${rowBg(line)} ${lineHighlight(index)}`}
-          onMouseDown={(event) => onPickLine(index, false, event.shiftKey)}
-        >
-          {number(line, line.baseLine, index, false)}
-          {number(line, line.targetLine, index, true)}
-          {code(line)}
-        </div>
-        {threadsByLine.has(index) || composerLine === index ? (
-          <div className="font-sans" style={{ paddingLeft: `calc(${digits} * 2 + 2.5rem)` }}>
-            {below}
-          </div>
-        ) : null}
-      </Fragment>
-    );
-  }
-
-  const sideStyle = (side: "left" | "right") => ({ flex: `${side === "left" ? splitRatio : 1 - splitRatio} 1 0%` });
-
-  function half(line: DiffLine | null, at: DiffSide) {
-    if (!line) return <div className={`min-w-0 ${EMPTY_CELL}`} style={sideStyle(at)} aria-hidden="true" />;
-    const index = indexOf.get(line) ?? 0;
-    const value = at === "left" ? line.baseLine : line.targetLine;
-    return (
-      <div
-        data-diff-line={index}
-        data-diff-side={at}
-        data-diff-cursor={cursor === index ? "true" : undefined}
-        className={`group/cell flex min-w-0 ${rowBg(line)} ${lineHighlight(index, at)}`}
-        style={sideStyle(at)}
-        onMouseDown={(event) => onPickLine(index, false, event.shiftKey, at)}
-      >
-        {number(line, value, index, true, at)}
-        {code(line)}
-      </div>
-    );
-  }
-
-  function splitRow(left: DiffLine | null, right: DiffLine | null, key: number) {
-    const leftIndex = left ? (indexOf.get(left) ?? null) : null;
-    const rightIndex = right && right !== left ? (indexOf.get(right) ?? null) : null;
-    const hasExtras = [leftIndex, rightIndex].some((i) => i != null && (threadsByLine.has(i) || composerLine === i));
-    // An unchanged line is one line on both sides: its threads go on the new side.
-    const unchanged = left != null && left === right;
-    const leftExtras = extras(leftIndex, unchanged ? "left" : undefined);
-    const rightExtras = unchanged ? extras(leftIndex, "right") : extras(rightIndex);
-    // Like Azure DevOps, hatch the half that only makes room for the other one's thread.
-    const occupied = (index: number | null, half?: DiffSide) =>
-      index != null &&
-      ((threadsByLine.get(index)?.some((thread) => !half || threadSide(thread) === half) ?? false) ||
-        (composerLine === index && (!half || half === composerSide)));
-    const leftFill = occupied(leftIndex, unchanged ? "left" : undefined) ? "" : EMPTY_CELL;
-    const rightFill = (unchanged ? occupied(leftIndex, "right") : occupied(rightIndex)) ? "" : EMPTY_CELL;
-    return (
-      <Fragment key={key}>
-        <div className="flex divide-x divide-border">
-          {half(left, "left")}
-          {left && left === right ? (
-            <div
-              data-diff-line-mirror={leftIndex ?? undefined}
-              data-diff-side="right"
-              data-diff-cursor={leftIndex != null && cursor === leftIndex ? "true" : undefined}
-              className={`group/cell flex min-w-0 ${leftIndex != null ? lineHighlight(leftIndex, "right") : ""}`}
-              style={sideStyle("right")}
-              onMouseDown={(event) => leftIndex != null && onPickLine(leftIndex, false, event.shiftKey, "right")}
-            >
-              {number(left, left.targetLine, leftIndex ?? 0, true, "right")}
-              {code(left, true)}
-            </div>
-          ) : (
-            half(right, "right")
-          )}
-        </div>
-        {hasExtras ? (
-          <div className="flex divide-x divide-border font-sans">
-            {/* Padding sits on an inner box: on the flex item it would shift the split line away from the rows'. */}
-            <div className={`min-w-0 ${leftFill}`} style={sideStyle("left")}>
-              <div className="pl-2">{leftExtras}</div>
-            </div>
-            <div className={`min-w-0 ${rightFill}`} style={sideStyle("right")}>
-              <div className="pl-2">{rightExtras}</div>
-            </div>
-          </div>
-        ) : null}
-      </Fragment>
-    );
-  }
 
   // Flatten visible items so very long diffs (> VIRTUALIZE_THRESHOLD) only render the visible window.
   const displayItems = useMemo(
@@ -384,10 +147,7 @@ export function PrDiffFileView({
     scrollContainerRef, lines, displayItems.length, split ? "split" : wraps ? "wrap" : "plain",
     jumpSeq == null && cursor == null ? "passive" : `${cursor ?? ""}:${jumpSeq ?? 0}`,
     () => cursor == null ? -1 : displayItems.findIndex((item) =>
-      (item.kind === "unified" && indexOf.get(item.line) === cursor) ||
-      (item.kind === "split" && !!((item.left && indexOf.get(item.left) === cursor) ||
-        (item.right && indexOf.get(item.right) === cursor))),
-    ),
+      linesOf(item, indexOf).includes(cursor)),
   );
   const visibleItems = displayItems.slice(windowSlice.start, windowSlice.end);
 
@@ -397,19 +157,22 @@ export function PrDiffFileView({
       {windowSlice.topPadding > 0 ? <div style={{ height: windowSlice.topPadding }} aria-hidden="true" /> : null}
       {visibleItems.map((item, position) => {
         const index = windowSlice.start + position;
-        const row = item.kind === "unified" ? unifiedRow(item.line)
-          : item.kind === "split" ? splitRow(item.left, item.right, item.key)
-          : (
-              <PrDiffGapBar
-                key={`g${item.chunk.kind}-${item.chunk.id}-${index}`}
-                chunk={item.chunk}
-                lines={lines}
-                indexOf={indexOf}
-                language={language}
-                onGapAction={onGapAction}
-              />
-            );
-        return virtual ? <div key={row.key} data-window-row={index}>{row}</div> : row;
+        const [left, right] = linesOf(item, indexOf);
+        const holds = (line: number | null | undefined) => line != null && (line === left || line === right);
+        const key = item.kind === "bar" ? `g${item.chunk.kind}-${item.chunk.id}-${index}` : item.kind === "split" ? item.key : (left ?? index);
+        const row = (
+          <DiffRow
+            key={key}
+            item={item}
+            shared={shared}
+            cursor={holds(cursor) ? cursor : null}
+            leftMark={lineHighlight(left, item.kind === "split" ? "left" : undefined)}
+            rightMark={lineHighlight(right, "right")}
+            activeHit={activeSearchHit && holds(activeSearchHit.line) ? activeSearchHit : null}
+            composer={holds(composerLine) ? composer : null}
+          />
+        );
+        return virtual ? <div key={key} data-window-row={index}>{row}</div> : row;
       })}
       {windowSlice.bottomPadding > 0 ? <div style={{ height: windowSlice.bottomPadding }} aria-hidden="true" /> : null}
     </div>

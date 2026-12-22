@@ -8,7 +8,7 @@ import { PrDiffGlobalSearch } from "./PrDiffGlobalSearch";
 import { LaterPanel } from "./ReviewNoteCards";
 import { locateNote, type ReviewNotes } from "./reviewNotes";
 import type { DiffCorpusState } from "./useDiffCorpus";
-import type { PendingDiffJump } from "./useDiffPosition";
+import { threadJump, type PendingDiffJump } from "./useDiffPosition";
 import type { useCodeSearch } from "./useCodeSearch";
 
 /** The one panel open at the right of the diff. */
@@ -88,11 +88,7 @@ export function ReviewPanels({
           onClose={onClose}
           onOpen={(thread) => {
             onReveal(thread);
-            onJump({
-              kind: "find",
-              path: thread.filePath ?? "",
-              find: (_lines, byLine) => [...byLine].find(([, list]) => list.some((candidate) => candidate.id === thread.id))?.[0] ?? null,
-            });
+            onJump(threadJump(thread));
           }}
         />
       );

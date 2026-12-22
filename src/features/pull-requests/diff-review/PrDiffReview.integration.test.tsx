@@ -421,7 +421,7 @@ it("posts a demo line comment and quotes a keyboard selection for the agent", as
   fireEvent.change(input, { target: { value: "Demo line comment" } });
   fireEvent.keyDown(input, { key: "Enter", ctrlKey: true });
   await waitFor(() => expect(input.isConnected).toBe(false));
-  expect(await review.findByText("Demo line comment")).toBeTruthy();
+  expect(await within(review.getByRole("region", { name: "Diff" })).findByText("Demo line comment")).toBeTruthy();
 });
 
 it("leaves an empty review navigable while the file list has no entries", async () => {

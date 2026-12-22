@@ -43,6 +43,7 @@ it("follows the line into a newer version, and takes its place when it is gone",
   expect(find(jump, without)).toBe(without.length - 1);
   const replaced = buildDiffLines("a\nb\nc\nd\n", "a\nb\nc\nd\n");
   expect(replaced[find(jump, replaced)!].targetLine).toBe(3);
+  expect(find(jump, [])).toBeNull();
 });
 
 it("has nowhere to go back to without a file or a line", () => {
