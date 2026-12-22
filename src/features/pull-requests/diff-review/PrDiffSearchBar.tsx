@@ -1,4 +1,4 @@
-import { useLayoutEffect, useMemo, useRef, useState, type RefObject } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type RefObject } from "react";
 import { ChevronDown, ChevronUp, Search, X } from "lucide-react";
 import { isImeComposing } from "@/lib/utils";
 import type { DiffLine } from "./diffModel";
@@ -129,6 +129,14 @@ export function usePrDiffSearch(
       setQueryAndJump(query);
     },
   };
+}
+
+/** Brings the hit the search is on into view, also inside a long line. */
+export function useRevealHit(scrollRef: RefObject<HTMLElement | null>, hit: SearchHit | null, cursor: number | null) {
+  useEffect(() => {
+    if (!hit) return;
+    scrollRef.current?.querySelector<HTMLElement>(".diff-code mark[aria-current]")?.scrollIntoView?.({ block: "nearest", inline: "nearest" });
+  }, [scrollRef, hit, cursor]);
 }
 
 /**

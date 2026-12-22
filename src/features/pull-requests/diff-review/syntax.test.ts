@@ -58,3 +58,16 @@ describe("joinNearby", () => {
     expect(joinNearby([[0, 1], [3, 4], [10, 12]])).toEqual([[0, 4], [10, 12]]);
   });
 });
+
+describe("a very long line", () => {
+  it("stays plain without holding up the colors of the other lines", async () => {
+    const long = `var a = 1;${"function f(x){return x+1}".repeat(7000)}`;
+    const started = performance.now();
+    const colored = (await highlightLines(`const b = 2;\n${long}\nconst c = 3;\n`, "javascript"))!;
+    expect(performance.now() - started).toBeLessThan(5000);
+    expect(colored[1].map((token) => token.text).join("")).toBe(long);
+    expect(colored[1]).toHaveLength(1);
+    expect(colored[0].length).toBeGreaterThan(1);
+    expect(colored[2].length).toBeGreaterThan(1);
+  });
+});

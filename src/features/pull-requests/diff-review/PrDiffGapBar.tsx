@@ -34,6 +34,12 @@ export function stepGapExpansion(
   return next;
 }
 
+/** Where the cursor goes when the lines it may be on are folded: the line next to them. */
+export function cursorAfterGapAction(cursor: number | null, id: number, totalRows: number, action: GapAction): number | null {
+  if (action !== "fold" || cursor == null || cursor < id || cursor >= id + totalRows) return cursor;
+  return id > 0 ? id - 1 : totalRows;
+}
+
 export type ExpandedChunk =
   | { kind: "rows"; rows: DiffLine[] }
   | { kind: "foldBar"; id: number; totalRows: number }

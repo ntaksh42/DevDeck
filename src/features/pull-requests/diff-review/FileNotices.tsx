@@ -99,6 +99,8 @@ export function FileNotices({
       ) : null}
       {diff && isLineEndingOnlyChange(diff.baseContent, diff.targetContent) ? (
         <p className="border-b border-border bg-warning/10 px-3 py-1 text-xs text-warning">Only line endings changed in this file.</p>
+      ) : diff && !diff.baseContent && !diff.targetContent && diff.baseContent !== diff.targetContent ? (
+        <p className="border-b border-border bg-info/10 px-3 py-1 text-xs text-info">This file is empty.</p>
       ) : diff && unchanged && diff.baseContent !== diff.targetContent ? (
         <p className="border-b border-border bg-warning/10 px-3 py-1 text-xs text-warning">Only whitespace changed in this file. The Whitespace setting (W) hides it.</p>
       ) : null}
