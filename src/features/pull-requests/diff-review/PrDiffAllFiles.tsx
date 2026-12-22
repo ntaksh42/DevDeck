@@ -2,8 +2,10 @@ import { memo, useCallback, useEffect, useImperativeHandle, useMemo, useRef, use
 import { useQuery } from "@tanstack/react-query";
 import { ChevronDown, ChevronRight } from "lucide-react";
 import { commandErrorMessage, type PrChangedFile, type PrThread, type PullRequestChanges, type ReviewPullRequestSummary } from "@/lib/azdoCommands";
+import { useLatestRef } from "@/lib/useLatestRef";
 import { useStableHandlers } from "@/lib/useStableHandlers";
 import { buildSegments, type DiffLine, type DiffStats, type WhitespaceMode } from "./diffModel";
+import { hasSelection } from "./diffWindow";
 import { fileDiffQuery } from "./fileDiffQuery";
 import { changeLetter, isGenerated } from "./fileTree";
 import type { CommentFilter } from "./fileFilter";
@@ -42,19 +44,40 @@ type Shared = {
   extras: (path: string, lines: DiffLine[]) => Pick<FileViewProps, "dimmed">;
 };
 
-/** True once the element has come near the visible part of the scroll area. */
-function useNear(ref: RefObject<HTMLElement | null>, scrollRef: RefObject<HTMLElement | null>): boolean {
-  const [near, setNear] = useState(typeof IntersectionObserver === "undefined");
+/** Files are drawn this close to the visible part, and taken out again beyond the second distance. */
+const DRAW_MARGIN = 1500;
+const DROP_MARGIN = 4000;
+
+/**
+ * Whether the element is near the visible part of the scroll area. Once it has
+ * been left far behind, `height` is the space to keep for it. It stays near
+ * while `keep` is set, or the focus or selected code is in it.
+ */
+function useNear(ref: RefObject<HTMLElement | null>, scrollRef: RefObject<HTMLElement | null>, keep: boolean) {
+  const kept = useLatestRef(keep);
+  const [state, setState] = useState<{ near: boolean; height: number | null }>({ near: typeof IntersectionObserver === "undefined", height: null });
   useEffect(() => {
-    if (near || !ref.current) return;
-    const observer = new IntersectionObserver((entries) => entries.some((entry) => entry.isIntersecting) && setNear(true), {
-      root: scrollRef.current,
-      rootMargin: "1500px 0px",
-    });
-    observer.observe(ref.current);
-    return () => observer.disconnect();
-  }, [near, ref, scrollRef]);
-  return near;
+    const el = ref.current;
+    if (typeof IntersectionObserver === "undefined" || !el) return;
+    const watch = (margin: number, onChange: (inside: boolean) => void) => {
+      const observer = new IntersectionObserver((entries) => onChange(entries[entries.length - 1].isIntersecting), {
+        root: scrollRef.current,
+        rootMargin: `${margin}px 0px`,
+      });
+      observer.observe(el);
+      return observer;
+    };
+    const observers = [
+      watch(DRAW_MARGIN, (inside) => { if (inside) setState((now) => (now.near ? now : { ...now, near: true })); }),
+      watch(DROP_MARGIN, (inside) => {
+        if (inside || kept.current || el.contains(document.activeElement) || hasSelection(el)) return;
+        const height = el.offsetHeight;
+        setState((now) => (now.near ? { near: false, height } : now));
+      }),
+    ];
+    return () => observers.forEach((observer) => observer.disconnect());
+  }, [ref, scrollRef, kept]);
+  return state;
 }
 
 /** How long after a wheel turn or Page Down the view still glides. */
@@ -69,10 +92,15 @@ const FileBody = memo(function FileBody({ file, live, height, gaps, ...shared }:
 }) {
   const { pr, changes, latest, ignoreWhitespace, scrollRef, renderThread, onActivate, onCallers } = shared;
   const ref = useRef<HTMLDivElement>(null);
-  const near = useNear(ref, scrollRef) || live != null;
+  // Cards keep replies being written and what was folded or opened by hand.
+  const hasComments = [...shared.threads, ...shared.notes].some((comment) => comment.filePath === file.path);
+  const seen = useNear(ref, scrollRef, hasComments);
+  const near = seen.near || live != null;
+  const left = useRef(0);
+  const restoreLeft = useCallback((el: HTMLDivElement | null) => { if (el) el.scrollLeft = left.current; }, []);
   const query = useQuery({ ...fileDiffQuery(pr, changes, file), enabled: near });
   // The live file is compared and colored by the review itself.
-  const { lines, coloring, language, computing } = useDiffModel(live ? undefined : query.data, ignoreWhitespace, true);
+  const { lines, coloring, language, computing } = useDiffModel(live || !near ? undefined : query.data, ignoreWhitespace, true);
   const { placed, highlights, noteById, closed } = useFileThreads({
     pr, file, diff: query.data, lines, shown: changes, latest, threads: shared.threads, notes: shared.notes, filter: shared.commentFilter, openedClosed: shared.openedClosed,
   });
@@ -114,12 +142,13 @@ const FileBody = memo(function FileBody({ file, live, height, gaps, ...shared }:
           ...shared.extras(file.path, lines),
         };
   const view = live ? live.view : passive;
+  if (!near) return <div ref={ref} style={{ height: seen.height ?? height }} aria-hidden="true" />;
   return (
     <div ref={ref}>
       {notices}
       {loading ? <p className="p-3 text-sm text-muted-foreground" style={{ minHeight: height }}>Loading…</p> : null}
       {/* The same element with and without the cursor, so a click does not rebuild the lines under it. */}
-      <div className={shared.wrap || shared.split ? "" : "overflow-x-auto"}>{view ? <PrDiffFileView {...view} /> : null}</div>
+      <div ref={restoreLeft} onScroll={(event) => { left.current = event.currentTarget.scrollLeft; }} className={shared.wrap || shared.split ? "" : "overflow-x-auto"}>{view ? <PrDiffFileView {...view} /> : null}</div>
     </div>
   );
 });

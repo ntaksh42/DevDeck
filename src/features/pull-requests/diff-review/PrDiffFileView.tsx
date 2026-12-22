@@ -148,6 +148,7 @@ export function PrDiffFileView({
     jumpSeq == null && cursor == null ? "passive" : `${cursor ?? ""}:${jumpSeq ?? 0}`,
     () => cursor == null ? -1 : displayItems.findIndex((item) =>
       linesOf(item, indexOf).includes(cursor)),
+    threadsByLine.size > 0 || composerLine != null,
   );
   const visibleItems = displayItems.slice(windowSlice.start, windowSlice.end);
 

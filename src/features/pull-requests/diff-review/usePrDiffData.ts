@@ -140,8 +140,11 @@ export function useOpenFileDiff(
   return diffQuery;
 }
 
-/** The files to list after the filters, and which one is open. */
-export function selectFiles(
+/** A sorted list has no folder order to step from, so the open file stays in it after V. */
+const isSorted = (filter: FileFilter) => filter.flat || (filter.sort ?? "folder") !== "folder";
+
+/** The files to list after the filters. */
+function listFiles(
   changes: PullRequestChanges | undefined,
   threads: PrThread[],
   selectedPath: string | null,
@@ -151,26 +154,36 @@ export function selectFiles(
 ) {
   const allFiles = changes?.files ?? [];
   const matches = filterFiles(allFiles, filter, threads, facts.since);
-  // A sorted list has no folder order to step from, so the open file stays in it after V.
-  const sorted = filter.flat || (filter.sort ?? "folder") !== "folder";
   const listed = filter.status === "All" ? matches : matches.filter((file) =>
-    isViewed(file) === (filter.status === "Viewed") || (sorted && file.path === selectedPath));
+    isViewed(file) === (filter.status === "Viewed") || (isSorted(filter) && file.path === selectedPath));
   const tree = listRows(listed, filter, threads, facts.stats);
-  const files = orderedFiles(tree);
+  return { allFiles, tree, files: orderedFiles(tree) };
+}
+
+/** Which of them is open, and the one after it. */
+function pickFile(list: ReturnType<typeof listFiles>, selectedPath: string | null) {
+  const { allFiles, files } = list;
   // An older range may omit the selected path. Show its first file without
   // overwriting the selection to restore when the reader switches back.
   const selected = allFiles.find(file => file.path === selectedPath) ?? files[0] ?? null;
   const index = selected ? files.indexOf(selected) : -1;
   return {
-    allFiles,
-    tree,
-    files,
+    ...list,
     selected,
     next: index >= 0 ? (files[index + 1] ?? null) : null,
   };
 }
 
-/** `selectFiles`, worked out again only when an input changes: it sorts every file. */
+/** The files to list after the filters, and which one is open. */
+export function selectFiles(...[changes, threads, selectedPath, filter, isViewed, facts]: Parameters<typeof listFiles>) {
+  return pickFile(listFiles(changes, threads, selectedPath, filter, isViewed, facts), selectedPath);
+}
+
+/**
+ * `selectFiles`, worked out again only when an input changes. The list is
+ * sorted without the open file unless the filter keeps that file in it, so
+ * stepping through a long list does not sort it each time.
+ */
 export function useSelectedFiles(
   changes: PullRequestChanges | undefined,
   threads: PrThread[],
@@ -180,8 +193,10 @@ export function useSelectedFiles(
   since: ReadonlySet<string>,
   stats: ReadonlyMap<string, DiffStats>,
 ) {
-  return useMemo(
-    () => selectFiles(changes, threads, selectedPath, filter, isViewed, { since, stats }),
-    [changes, threads, selectedPath, filter, isViewed, since, stats],
+  const keptPath = filter.status !== "All" && isSorted(filter) ? selectedPath : null;
+  const listed = useMemo(
+    () => listFiles(changes, threads, keptPath, filter, isViewed, { since, stats }),
+    [changes, threads, keptPath, filter, isViewed, since, stats],
   );
+  return useMemo(() => pickFile(listed, selectedPath), [listed, selectedPath]);
 }

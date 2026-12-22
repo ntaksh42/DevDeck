@@ -1,6 +1,7 @@
-import { useEffect, useRef, type ReactNode } from "react";
+import { memo, useEffect, useMemo, useRef, type ReactNode } from "react";
 import { Check, ChevronDown, ChevronRight, Folder, MessageSquare, Minus } from "lucide-react";
 import type { PrChangedFile } from "@/lib/azdoCommands";
+import { useStableHandlers } from "@/lib/useStableHandlers";
 import { changeLetter, folderOf, isUnder, openRows, orderedFiles, type FileTreeRow } from "./fileTree";
 import { Highlighted } from "./Highlighted";
 import { matchFile, parseSearch, type ParsedSearch } from "./searchQuery";
@@ -60,7 +61,8 @@ export function PrDiffFileList({
   useEffect(() => {
     if (candidatePath) listRef.current?.querySelector<HTMLElement>('[data-candidate="true"]')?.scrollIntoView?.({ block: "nearest" });
   }, [candidatePath]);
-  const parsed = parseSearch(query);
+  const parsed = useMemo(() => parseSearch(query), [query]);
+  const handlers = useStableHandlers({ onSelect, onToggleViewed });
   const files = orderedFiles(rows);
 
   return (
@@ -83,63 +85,90 @@ export function PrDiffFileList({
           );
         }
         const { file } = row;
-        const match = parsed.terms.length ? matchFile(file, parsed) : null;
-        const candidate = file.path === candidatePath;
-        const hits = searchHits?.get(file.path)?.count;
-        const selected = file.path === selectedPath;
-        const viewed = isViewed(file);
-        const change = changeLetter(file.changeType);
-        const comments = commentCount(file);
         return (
-          <li
+          <FileRow
             key={file.path}
-            aria-level={row.depth + 1}
-            data-candidate={candidate || undefined}
-            className={`flex min-h-[26px] items-center gap-1.5 px-2 ${
-              selected ? "bg-primary/15 shadow-[inset_3px_0_0_hsl(var(--primary))]" : "hover:bg-accent"
-            } ${candidate ? "outline outline-2 -outline-offset-2 outline-ring" : ""}`}
-          >
-            <ViewedBox checked={viewed} label={`Viewed: ${file.path}`} tabIndex={-1} onClick={() => onToggleViewed(file)} />
-            {/* The width of a folder's chevron. */}
-            <span className="w-3 shrink-0" style={{ marginLeft: row.depth * INDENT }} />
-            <button
-              type="button"
-              aria-current={selected ? "true" : undefined}
-              data-diff-file={file.path}
-              className={`flex min-w-0 flex-1 items-center gap-1.5 text-left ${FOCUS}`}
-              title={file.originalPath ? `${file.originalPath} → ${file.path}` : file.path}
-              onClick={() => onSelect(file)}
-            >
-              <span className={`min-w-0 truncate text-[0.85rem] ${viewed ? "text-muted-foreground" : "text-foreground"}`}>
-                <Highlighted text={row.name} ranges={match?.ranges ?? []} offset={file.path.length - row.name.length} />
-                {match?.viaOriginal ? <span className="block truncate text-2xs text-muted-foreground">old: {file.originalPath}</span> : null}
-                {row.depth === 0 && folderOf(file.path) ? (
-                  <span className="ml-1.5 text-2xs text-muted-foreground">{folderOf(file.path)}</span>
-                ) : null}
-              </span>
-              {CHANGE_MARK[change.letter] ? (
-                <span role="img" aria-label={change.label} title={change.label}
-                  className="shrink-0 rounded-full border border-input px-1.5 text-2xs leading-4 text-muted-foreground">
-                  {CHANGE_MARK[change.letter]}
-                </span>
-              ) : null}
-              <span className="ml-auto" />
-              {hits ? (
-                <span className="shrink-0 rounded bg-warning/35 px-1 text-2xs tabular-nums" title={`${hits} search matches`}>{hits}</span>
-              ) : null}
-              {isNew(file) ? (
-                <span className="shrink-0 rounded bg-info/10 px-1 text-2xs font-medium text-info" title="Changed since your last review">
-                  New
-                </span>
-              ) : null}
-              {comments > 0 ? <CommentCount count={comments} /> : null}
-            </button>
-          </li>
+            file={file}
+            name={row.name}
+            depth={row.depth}
+            selected={file.path === selectedPath}
+            candidate={file.path === candidatePath}
+            viewed={isViewed(file)}
+            isNew={isNew(file)}
+            query={parsed}
+            hits={searchHits?.get(file.path)?.count}
+            comments={commentCount(file)}
+            {...handlers}
+          />
         );
       })}
     </ul>
   );
 }
+
+/** Memoized: stepping to another file redraws only the row left and the row entered. */
+const FileRow = memo(function FileRow({ file, name, depth, selected, candidate, viewed, isNew, query, hits, comments, onSelect, onToggleViewed }: {
+  file: PrChangedFile;
+  name: string;
+  depth: number;
+  selected: boolean;
+  candidate: boolean;
+  viewed: boolean;
+  isNew: boolean;
+  query: ParsedSearch;
+  hits: number | undefined;
+  comments: number;
+  onSelect: (file: PrChangedFile) => void;
+  onToggleViewed: (file: PrChangedFile) => void;
+}) {
+  const match = query.terms.length ? matchFile(file, query) : null;
+  const change = changeLetter(file.changeType);
+  return (
+    <li
+      aria-level={depth + 1}
+      data-candidate={candidate || undefined}
+      className={`flex min-h-[26px] items-center gap-1.5 px-2 ${
+        selected ? "bg-primary/15 shadow-[inset_3px_0_0_hsl(var(--primary))]" : "hover:bg-accent"
+      } ${candidate ? "outline outline-2 -outline-offset-2 outline-ring" : ""}`}
+    >
+      <ViewedBox checked={viewed} label={`Viewed: ${file.path}`} tabIndex={-1} onClick={() => onToggleViewed(file)} />
+      {/* The width of a folder's chevron. */}
+      <span className="w-3 shrink-0" style={{ marginLeft: depth * INDENT }} />
+      <button
+        type="button"
+        aria-current={selected ? "true" : undefined}
+        data-diff-file={file.path}
+        className={`flex min-w-0 flex-1 items-center gap-1.5 text-left ${FOCUS}`}
+        title={file.originalPath ? `${file.originalPath} → ${file.path}` : file.path}
+        onClick={() => onSelect(file)}
+      >
+        <span className={`min-w-0 truncate text-[0.85rem] ${viewed ? "text-muted-foreground" : "text-foreground"}`}>
+          <Highlighted text={name} ranges={match?.ranges ?? []} offset={file.path.length - name.length} />
+          {match?.viaOriginal ? <span className="block truncate text-2xs text-muted-foreground">old: {file.originalPath}</span> : null}
+          {depth === 0 && folderOf(file.path) ? (
+            <span className="ml-1.5 text-2xs text-muted-foreground">{folderOf(file.path)}</span>
+          ) : null}
+        </span>
+        {CHANGE_MARK[change.letter] ? (
+          <span role="img" aria-label={change.label} title={change.label}
+            className="shrink-0 rounded-full border border-input px-1.5 text-2xs leading-4 text-muted-foreground">
+            {CHANGE_MARK[change.letter]}
+          </span>
+        ) : null}
+        <span className="ml-auto" />
+        {hits ? (
+          <span className="shrink-0 rounded bg-warning/35 px-1 text-2xs tabular-nums" title={`${hits} search matches`}>{hits}</span>
+        ) : null}
+        {isNew ? (
+          <span className="shrink-0 rounded bg-info/10 px-1 text-2xs font-medium text-info" title="Changed since your last review">
+            New
+          </span>
+        ) : null}
+        {comments > 0 ? <CommentCount count={comments} /> : null}
+      </button>
+    </li>
+  );
+});
 
 function FolderRow({ row, files, filtered, ranges, closed, isViewed, commentCount, onToggle, onSetViewed }: {
   row: Extract<FileTreeRow, { kind: "folder" }>;

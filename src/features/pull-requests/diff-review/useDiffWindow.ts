@@ -1,5 +1,9 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type RefObject } from "react";
-import { computeRowWindow, OVERSCAN_ROWS, RowHeights, VIRTUALIZE_THRESHOLD } from "./diffWindow";
+import { computeRowWindow, hasSelection, KEEP_ALL_MAX, OVERSCAN_ROWS, RowHeights, VIRTUALIZE_THRESHOLD } from "./diffWindow";
+
+// Measured heights by file, so one drawn again (J / K, or scrolled back to on
+// the page of all files) takes exactly the space it had.
+const cache = new WeakMap<object, { layout: string; heights: RowHeights }>();
 
 export function useDiffWindow(
   container: RefObject<HTMLDivElement | null> | undefined,
@@ -8,25 +12,26 @@ export function useDiffWindow(
   layout: string,
   jumpKey: string,
   locateCursor: () => number,
+  /** The rows hold comments or a comment box, whose state would be lost with them. */
+  hasComments = false,
 ) {
   const rootRef = useRef<HTMLDivElement>(null);
-  // Keep the same pixel offsets when returning to a cached file with J/K.
-  const cache = useMemo(() => new WeakMap<object, { layout: string; heights: RowHeights }>(), []);
   const heights = useMemo(() => {
     if (count <= VIRTUALIZE_THRESHOLD) return;
     const saved = cache.get(lines);
     if (saved?.layout === layout && saved.heights.count === count) return saved.heights;
     return new RowHeights(count);
-  }, [cache, lines, count, layout]);
+  }, [lines, count, layout]);
   useLayoutEffect(() => {
     if (heights) cache.set(lines, { layout, heights });
-  }, [cache, lines, heights, layout]);
+  }, [lines, heights, layout]);
   const [viewport, setViewport] = useState({ top: 0, height: 800, jumpKey: "" });
   // Merely becoming the active file during manual scrolling must keep the current rows.
   const pinned = heights && viewport.jumpKey !== "passive" && viewport.jumpKey !== jumpKey ? locateCursor() : null;
+  const keepAll = !!heights && count <= KEEP_ALL_MAX && (hasComments || (!!rootRef.current && hasSelection(rootRef.current)));
   const slice = useMemo(
-    () => computeRowWindow(count, viewport.top, viewport.height, pinned, heights),
-    [count, viewport, pinned, heights],
+    () => (keepAll ? { start: 0, end: count, topPadding: 0, bottomPadding: 0 } : computeRowWindow(count, viewport.top, viewport.height, pinned, heights)),
+    [keepAll, count, viewport, pinned, heights],
   );
   const current = useRef(slice);
   const atEnd = useRef(false);

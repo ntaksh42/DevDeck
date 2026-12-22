@@ -1,11 +1,19 @@
 /**
  * Lightweight local windowing for large diffs (> VIRTUALIZE_THRESHOLD rows)
- * so multi-thousand-line files stay responsive without external virtualizer
+ * so files of a few hundred lines and more open and scroll quickly without external virtualizer
  * dependencies. Smaller files render all rows directly.
  */
-export const VIRTUALIZE_THRESHOLD = 400;
+export const VIRTUALIZE_THRESHOLD = 200;
+/** Up to this many rows all stay drawn while a comment, a comment box or selected code would be lost with them. */
+export const KEEP_ALL_MAX = 400;
 export const ESTIMATED_ROW_HEIGHT = 20;
 export const OVERSCAN_ROWS = 40;
+
+/** Whether some of the text in `el` is selected. */
+export function hasSelection(el: Node): boolean {
+  const selection = window.getSelection();
+  return !!selection && !selection.isCollapsed && selection.containsNode(el, true);
+}
 
 export type RowWindow = {
   start: number;
