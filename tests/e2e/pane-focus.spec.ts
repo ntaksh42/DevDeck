@@ -247,7 +247,7 @@ test("My Pull Requests opens the diff and restores row focus after commenting", 
   await expect(box).toBeFocused();
   await box.fill('Needs a test');
   await page.keyboard.press('Control+Enter');
-  await expect(review.getByText('Needs a test')).toBeVisible();
+  await expect(review.getByRole('region', { name: 'Diff', exact: true }).getByText('Needs a test')).toBeVisible();
   await expect(review).toBeFocused();
 
   // Leaving takes Esc twice, so one stray Esc keeps the review open.

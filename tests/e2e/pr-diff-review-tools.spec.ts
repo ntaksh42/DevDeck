@@ -48,7 +48,7 @@ test('keeps unsent text, adds a suggestion after it, and sends pending comments 
   await page.keyboard.press('Control+Enter');
   await expect(dialog).toBeHidden();
   await expect(review.getByText(/Pending · only you see it/)).toBeHidden();
-  await expect(review.getByText('Use debug here')).toBeVisible();
+  await expect(review.getByRole('region', { name: 'Diff', exact: true }).getByText('Use debug here')).toBeVisible();
   await expect(review.getByRole('button', { name: 'Submit review · Wait for author' })).toBeVisible();
 });
 
@@ -177,14 +177,28 @@ test('reads all files on one page with the same keys', async ({ page }) => {
   await expect(current).not.toHaveAttribute('data-diff-file', /receipt\.ts$/);
 });
 
-test('lists generated files last and folded, with line counts for every file', async ({ page }) => {
+test('shows the files as nested folders with their comments, all by keyboard', async ({ page }) => {
   const review = await openReview(page);
   const files = review.getByRole('list', { name: 'Changed files' });
-  const heading = files.getByRole('button', { name: /Generated files/ });
-  await expect(heading).toHaveAttribute('aria-expanded', 'false');
-  await expect(files.getByRole('button', { name: /receipt\.ts/ })).toContainText('+6');
-  await goTo(page, 'package-lock.json');
-  await expect(heading).toHaveAttribute('aria-expanded', 'true');
+  const names = files.locator('[data-diff-file], button[aria-expanded]:not([aria-label])');
+  // Folders come first at every level, and each shows only its own name.
+  expect((await names.allTextContents()).slice(0, 4)).toEqual(['mobile', 'checkout', 'tests', 'cart.test.ts']);
+  await expect(files.getByRole('button', { name: 'package-lock.json' })).toBeVisible();
+
+  // Tab goes from the file to its comment, and Enter opens it on its line.
+  await files.getByRole('button', { name: 'money.ts Added' }).focus();
+  await page.keyboard.press('Tab');
+  const comment = files.getByRole('button', { name: 'Riley Reviewer: Two decimals are enough here. [suggestion]' });
+  await expect(comment).toBeFocused();
+  await page.keyboard.press('Enter');
+  await expect(review.locator('[data-diff-file][aria-current="true"]')).toHaveAttribute('data-diff-file', /money\.ts$/);
+  await expect(review.locator('[data-diff-cursor="true"]').first()).toContainText('rounded');
+
+  const toggle = files.getByRole('button', { name: 'Comments on /mobile/checkout/money.ts' });
+  await toggle.focus();
+  await page.keyboard.press('Enter');
+  await expect(comment).toBeHidden();
+  await expect(files.getByTitle('1 active comment', { exact: true }).first()).toBeVisible();
 });
 
 test('folds every comment to one line with Z, and R still opens the reply box', async ({ page }) => {
@@ -204,7 +218,7 @@ test('folds every comment to one line with Z, and R still opens the reply box', 
   await expect(review).toBeFocused();
   await page.keyboard.press('z');
   await expect(review.getByRole('button', { name: 'Reply', exact: true })).toBeHidden();
-  await expect(review.getByText('This runs four times, not three. Is that intended?')).toBeVisible();
+  await expect(review.getByRole('region', { name: 'Diff', exact: true }).getByText('This runs four times, not three. Is that intended?')).toBeVisible();
   await expect(review.getByText(/Pending · only you see it/)).toBeHidden();
   await expect(review.getByText('Kept for later')).toBeVisible();
   // Files opened later are folded too.
@@ -288,6 +302,7 @@ test('keeps a text selection when the syntax colors arrive after it', async ({ p
   const held = new Promise<void>((resolve) => { release = resolve; });
   await page.route(/syntax\.worker/, async (route) => { await held; await route.continue(); });
   const review = await openReview(page);
+  await goTo(page, 'cart.ts');
   const code = review.locator('[data-diff-side="right"] .diff-code').filter({ hasText: 'export function retry' });
   await code.dblclick({ position: { x: 20, y: 8 } });
   const selected = () => page.evaluate(() => getSelection()?.toString().trim());
@@ -348,6 +363,7 @@ test('keeps the comment count and whole key hints in view, and ? lists all keys'
 });
 test('filters by review status and advances through unviewed files with the keyboard', async ({ page }) => {
   const review = await openReview(page);
+  await goTo(page, 'cart.ts');
   const filters = review.getByRole('button', { name: 'Filters', exact: true });
   const popup = review.getByRole('dialog', { name: 'File filters' });
   await filters.focus();

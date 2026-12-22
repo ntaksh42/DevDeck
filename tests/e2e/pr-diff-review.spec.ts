@@ -29,7 +29,7 @@ test('reviews PR files by keyboard: diff, viewed, line comment, back to the grid
   await expect(files).toBeVisible();
   await box.fill('Needs a test');
   await page.keyboard.press('Control+Enter');
-  await expect(review.getByText('Needs a test')).toBeVisible();
+  await expect(review.getByRole('region', { name: 'Diff', exact: true }).getByText('Needs a test')).toBeVisible();
   await expect(review).toBeFocused();
 
   // Leaving takes Esc twice, so one stray Esc keeps the review open.
@@ -56,7 +56,7 @@ test('jumps and filters in the file review by keyboard', async ({ page }) => {
   // Shift+N goes to the next comment thread, here in the next file.
   await page.keyboard.press('Shift+N');
   await expect(current).toContainText('dashboard.ts');
-  await expect(review.getByText('This constant should be configurable.')).toBeVisible();
+  await expect(review.getByRole('region', { name: 'Diff', exact: true }).getByText('This constant should be configurable.')).toBeVisible();
 
   // / filters the list by path; Enter opens the first match and hands focus back.
   await page.keyboard.press('/');
@@ -122,8 +122,8 @@ test('jumps and filters in the file review by keyboard', async ({ page }) => {
 
   // Comment filter (in View menu) hides resolved threads.
   await review.getByRole('button', { name: /^View\b/ }).click(); await review.getByRole('menuitemradio', { name: 'Active comments' }).click(); await page.keyboard.press('Escape');
-  await expect(review.getByText('This constant should be configurable.')).toBeHidden();
-  await expect(review.getByText('Could you add a test for the empty case?')).toBeVisible();
+  await expect(review.getByRole('region', { name: 'Diff', exact: true }).getByText('This constant should be configurable.')).toBeHidden();
+  await expect(review.getByRole('region', { name: 'Diff', exact: true }).getByText('Could you add a test for the empty case?')).toBeVisible();
 });
 
 function selectWord(element: Element, word: string) {
@@ -172,7 +172,7 @@ test('supports iteration compare, in-file search, folder collapse, file comments
   await expect(review).toBeFocused();
 
   // Folder collapse hides and restores its files.
-  const folderBtn = review.getByRole('button', { name: /src\/app/ });
+  const folderBtn = review.getByRole('button', { name: /^src\/app/ });
   await folderBtn.click();
   await expect(folderBtn).toHaveAttribute('aria-expanded', 'false');
   await folderBtn.click();
@@ -372,7 +372,7 @@ test('comments on either side of an unchanged line in the split view', async ({ 
   await expect(review.getByText(/New comment on line 4 \(before\)/)).toBeVisible();
   await box.fill('On the old file');
   await page.keyboard.press('Control+Enter');
-  await expect(review.getByText('On the old file')).toBeVisible();
+  await expect(review.getByRole('region', { name: 'Diff', exact: true }).getByText('On the old file')).toBeVisible();
   await expect(review).toBeFocused();
   await page.keyboard.press('ArrowRight');
   await page.keyboard.press('c');
@@ -381,12 +381,12 @@ test('comments on either side of an unchanged line in the split view', async ({ 
   await page.keyboard.press('Control+Enter');
 
   // Each thread sits under its own half.
-  await expect(review.getByText('On the new file')).toBeVisible();
+  await expect(review.getByRole('region', { name: 'Diff', exact: true }).getByText('On the new file')).toBeVisible();
   await expect(review).toBeFocused();
-  await expect(review.getByText('On the old file')).toBeVisible();
+  await expect(review.getByRole('region', { name: 'Diff', exact: true }).getByText('On the old file')).toBeVisible();
   const middle = (await review.getByRole('separator', { name: 'Resize old and new sides' }).boundingBox())!.x;
-  await expect.poll(async () => (await review.getByText('On the old file').boundingBox())?.x).toBeLessThan(middle);
-  await expect.poll(async () => (await review.getByText('On the new file').boundingBox())?.x).toBeGreaterThan(middle);
+  await expect.poll(async () => (await review.getByRole('region', { name: 'Diff', exact: true }).getByText('On the old file').boundingBox())?.x).toBeLessThan(middle);
+  await expect.poll(async () => (await review.getByRole('region', { name: 'Diff', exact: true }).getByText('On the new file').boundingBox())?.x).toBeGreaterThan(middle);
 });
 
 test('Esc cancels an open comment box before it leaves, and the box opens fully in view', async ({ page }) => {

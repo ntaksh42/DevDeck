@@ -91,16 +91,28 @@ describe("placeThreads", () => {
 });
 
 describe("file tree", () => {
-  it("groups files under their folder in a stable order", () => {
-    const file = (path: string) => ({ path, changeType: "edit", originalPath: null });
-    const tree = buildFileTree([file("/src/b.ts"), file("/README.md"), file("/src/a.ts")]);
-    expect(tree.map((row) => (row.kind === "folder" ? `dir:${row.path}` : row.name))).toEqual([
-      "README.md",
-      "dir:src",
-      "a.ts",
-      "b.ts",
+  const file = (path: string) => ({ path, changeType: "edit", originalPath: null });
+  const shown = (paths: string[]) => buildFileTree(paths.map(file)).map((row) => `${"  ".repeat(row.depth)}${row.name}${row.kind === "folder" ? "/" : ""}`);
+
+  it("nests folders, puts them before files and joins those without a branch", () => {
+    expect(shown([
+      "/swagger.json", "/FiberTests/Initialization.cs", "/FiberTests/NetworkSwitches/NetworkSwitch.cs",
+      "/FiberTest1/Transceivers/FiberOpticTransceiverTest.cs",
+    ])).toEqual([
+      "FiberTest1/Transceivers/",
+      "  FiberOpticTransceiverTest.cs",
+      "FiberTests/",
+      "  NetworkSwitches/",
+      "    NetworkSwitch.cs",
+      "  Initialization.cs",
+      "swagger.json",
     ]);
-    expect(orderedFiles(tree).map((f) => f.path)).toEqual(["/README.md", "/src/a.ts", "/src/b.ts"]);
+  });
+
+  it("joins folders below a branch too, and keeps the walk order equal to the rows", () => {
+    const paths = ["/src/web/b.ts", "/src/api/v1/x.ts", "/src/api/v1/a/y.ts", "/src/web/a.ts"];
+    expect(shown(paths)).toEqual(["src/", "  api/v1/", "    a/", "      y.ts", "    x.ts", "  web/", "    a.ts", "    b.ts"]);
+    expect(orderedFiles(buildFileTree(paths.map(file))).map((f) => f.path)).toEqual(["/src/api/v1/a/y.ts", "/src/api/v1/x.ts", "/src/web/a.ts", "/src/web/b.ts"]);
   });
 });
 

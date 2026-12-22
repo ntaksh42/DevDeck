@@ -4,7 +4,7 @@ import type { DiffLine } from "./diffModel";
 import { buildFileTree, orderedFiles } from "./fileTree";
 import { PrDiffQuickOpen } from "./PrDiffQuickOpen";
 import type { QuickOpenFacts } from "./quickOpenItems";
-import type { PendingDiffJump } from "./useDiffPosition";
+import { threadJump, type PendingDiffJump } from "./useDiffPosition";
 
 /** Go to file, wired to the review: where each kind of result leads. */
 export function ReviewQuickOpen({ files, threads, lines, recent, facts, selectFile, jumpTo, showThread, showLine, searchCode, onClose, onDismiss }: {
@@ -38,8 +38,7 @@ export function ReviewQuickOpen({ files, threads, lines, recent, facts, selectFi
       }}
       onThread={(thread) => {
         showThread(thread);
-        jumpTo({ kind: "find", path: thread.filePath!,
-          find: (_, byLine) => [...byLine].find(([, all]) => all.some((other) => other.id === thread.id))?.[0] ?? null });
+        jumpTo(threadJump(thread));
         onClose();
       }}
       onSymbol={(index) => { showLine(index); onClose(); }}

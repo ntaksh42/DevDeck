@@ -49,6 +49,13 @@ export function fileSection(container: HTMLElement | null, path: string | undefi
   return [...sections].find((section) => section.dataset.diffSection === path) ?? null;
 }
 
+/** Scrolls to the start of a file, where its heading and what is on no line (a comment on the whole file) stand. */
+export function showFileTop(container: HTMLElement | null, path: string): void {
+  const section = fileSection(container, path);
+  if (section) section.scrollIntoView?.({ block: "start" });
+  else container?.scrollTo?.({ top: 0 });
+}
+
 export function useDiffPosition(
   key: string | null,
   first: number | null,
@@ -122,6 +129,15 @@ export type PendingDiffJump =
   | { kind: "line"; path: string; line: number; align?: DiffScrollAlign; side?: DiffSide; comment?: boolean }
   /** A place known by what is on it, looked up once the file's lines are there. */
   | { kind: "find"; path: string; find: (lines: DiffLine[], threads: LineThreads) => number | null };
+
+/** The jump to a comment thread, on whatever line it sits by then. */
+export function threadJump(thread: PrThread): PendingDiffJump {
+  return {
+    kind: "find",
+    path: thread.filePath ?? "",
+    find: (_lines, byLine) => [...byLine].find(([, list]) => list.some((candidate) => candidate.id === thread.id))?.[0] ?? null,
+  };
+}
 
 /** Resolves a cross-file jump once the destination file's diff has loaded. */
 export function usePendingDiffJump({

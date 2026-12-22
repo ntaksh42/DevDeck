@@ -15,7 +15,7 @@ async function openReview(page: Page) {
 test('hides closed comments behind a line mark and keeps them reachable', async ({ page }) => {
   const review = await openReview(page);
   await page.keyboard.press('j');
-  const closed = review.getByText('This constant should be configurable.');
+  const closed = review.getByRole('region', { name: 'Diff', exact: true }).getByText('This constant should be configurable.');
   await expect(closed).toBeVisible();
 
   await page.keyboard.press('q');
@@ -46,7 +46,7 @@ test('keeps the keyboard in the review after Resolve hides a comment', async ({ 
   const review = await openReview(page);
   await page.keyboard.press('j');
   await page.keyboard.press('q');
-  const open = review.getByText('Could you add a test for the empty case?');
+  const open = review.getByRole('region', { name: 'Diff', exact: true }).getByText('Could you add a test for the empty case?');
   await expect(open).toBeVisible();
   await review.getByRole('button', { name: 'Resolve', exact: true }).click();
   await expect(open).toBeHidden();

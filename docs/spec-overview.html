@@ -804,14 +804,22 @@ crates/azdo-client/                            — Tauri 非依存の独立 ADO 
 </details>
 <h5 id="レビュー-画面とファイル一覧">画面とファイル一覧</h5>
 <div class="chips" role="group" aria-label="ファイル一覧の 1 行の見方">
-  <span><b>M</b> 変更種別</span><span><b>+12 −3</b> 増減行数</span><span><b>2</b> 未解決コメント</span><span><b>New</b> 前回レビュー以降の変更</span><span><b>✓</b> Viewed</span>
+  <span><b>+</b> 追加</span><span><b>−</b> 削除</span><span><b>→</b> 名前変更</span><span><b>2</b> 未解決コメント (コメントを畳んだとき)</span><span><b>New</b> 前回レビュー以降の変更</span><span><b>✓</b> Viewed</span>
 </div>
-<details class="topic"><summary><h6 id="ファイル一覧">ファイル一覧</h6><span>フォルダ階層で並べ、種別・コメントの有無・パスで絞る。フォルダごと Viewed にできる。</span></summary>
+<details class="topic"><summary><h6 id="ファイル一覧">ファイル一覧</h6><span>Azure DevOps と同じ入れ子のツリーで並べ、ファイルの下にコメントを出す。種別・コメントの有無・パスで絞る。</span></summary>
 <ul>
-  <li>左にフォルダごとのファイル一覧 (折りたたみ可能なフォルダ階層、変更種別・Viewed・+/- 行数・未解決コメント数・前回レビュー以降の変更なら <code>New</code>。ファイル選択時に該当行へ自動スクロールし、折りたたまれた親フォルダがあれば展開する)、右に選択ファイルの unified / split diff (初期値は Split と Full file)。</li>
+  <li>左にファイルのツリー、右に選択ファイルの unified / split diff (初期値は Split と Full file) を置く。</li>
+  <li>フォルダは入れ子にし、行には自分の名前だけを出す。フルパスはツールチップに出す。</li>
+  <li>直下にファイルがなく、子フォルダが 1 つだけのフォルダは、子と合わせて <code>src/app</code> のように 1 行にする (<code>fileTree.ts</code> の <code>buildFileTree</code>)。</li>
+  <li>どの階層でもフォルダを先、ファイルを後に、それぞれ名前順で並べる。<kbd>J</kbd> / <kbd>K</kbd> もこの順で移る。</li>
+  <li>編集以外の変更は、ファイル名の後ろに印を付ける (追加 <code>+</code>、削除 <code>−</code>、名前変更 <code>→</code>)。</li>
+  <li>前回レビュー以降に変わったファイルには <code>New</code> を付ける。</li>
+  <li>コメントのあるファイルの下に、投稿者のアイコンと最初のコメントの 1 行を並べる。コメントフィルタで表示中のスレッドだけを出し、選ぶとその行へ移る。</li>
+  <li>コメントはファイルごとに畳める。畳むとファイルの行に未解決コメント数を出す。</li>
+  <li>ファイルを選ぶと該当行へスクロールし、畳まれた親フォルダをすべて開く。</li>
   <li>フォルダ行のチェックボックス (または行にフォーカスして <kbd>V</kbd>) で、配下 (サブフォルダ含む。絞り込み中は一覧に出ているファイル) をまとめて Viewed にする / 外す。</li>
   <li>一部だけ Viewed のときは中間表示。</li>
-  <li>lock ファイルや <code>*.Designer.cs</code> などの生成物は、一覧の末尾の「Generated files」に畳んでまとめる (<code>fileTree.ts</code> の <code>isGenerated</code>)。</li>
+  <li>lock ファイルや <code>*.Designer.cs</code> などの生成物 (<code>fileTree.ts</code> の <code>isGenerated</code>) も元のフォルダに並べる。隠すときは <code>Filters</code> の「Hide generated files」を使う。</li>
   <li>ファイル一覧の上にパス文字列の絞り込み欄を置く。<code>Filters</code> に変更種別 (Added / Modified / Deleted / Renamed) の切替、「With comments」(コメントフィルタで表示されるスレッドがあるファイルだけ) を置く。</li>
   <li>絞り込み欄は空白区切りの全語一致、<code>!語</code> / <code>-語</code> の除外、<code>*.ts</code> のような glob、<code>\</code> 区切り、改名前のパスを受け付ける。一致した文字を強調し、文字の飛び飛び一致はそのままの一致が無いときだけ使う。</li>
   <li><code>Filters</code> には未解決コメント、前回レビュー後の変更、テストを隠す、生成物を隠す、並べ替え (フォルダ順 / 変更行数 / コメント数)、フラット表示もある。条件は PR ごとにこの PC に保存する。</li>
@@ -1062,7 +1070,7 @@ crates/azdo-client/                            — Tauri 非依存の独立 ADO 
 <details class="topic"><summary><h6 id="内容の取得と-viewed-の保存">内容の取得と Viewed の保存</h6><span>Viewed は端末に保存し、中身が変わったファイルだけ未 Viewed に戻す。</span></summary>
 <ul>
   <li>ファイル内容は <code>get_pull_request_file_diff</code> を選択時に取得し (コミット ID がキーなので staleTime 無期限)、次のファイルを先読みする。</li>
-  <li>バックグラウンドで同時に最大3件ずつ取得し（自動で150ファイルまで、検索パネルから追加可能）、ファイル一覧の +/- 件数、PR 内検索、Repeated changes に使う。</li>
+  <li>バックグラウンドで同時に最大3件ずつ取得し（自動で150ファイルまで、検索パネルから追加可能）、ファイル一覧の変更行数順の並べ替え、「Go to file」の +/- 件数、PR 内検索、Repeated changes に使う。</li>
   <li>変更ファイル一覧・PR 詳細のクエリはプレビューとキーを共有する。</li>
   <li>Viewed は Azure DevOps の REST API に公開された読み書き手段が無いため、localStorage (<code>prDiffViewed:{org}:{repo}:{pr}</code>、パス → 見た内容の blob ID、最大 200 PR) に保存し、push で中身が変わったファイルだけが未 Viewed に戻る (ID が無い場合は target コミットで判定する)。</li>
 </ul>

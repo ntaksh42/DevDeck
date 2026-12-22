@@ -17,5 +17,5 @@ export function listRows(files: PrChangedFile[], filter: FileFilter, threads: Pr
   return orderedFiles(buildFileTree(files))
     .map((file) => ({ file, weight: weight(file) }))
     .sort((a, b) => b.weight - a.weight)
-    .map(({ file }) => ({ kind: "file", file, name: file.path.slice(file.path.lastIndexOf("/") + 1) }));
+    .map(({ file }) => ({ kind: "file", file, name: file.path.slice(file.path.lastIndexOf("/") + 1), depth: 0 }));
 }
