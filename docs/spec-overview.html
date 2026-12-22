@@ -868,6 +868,7 @@ crates/azdo-client/                            — Tauri 非依存の独立 ADO 
   <li>上端は、PR 名・表示設定・Viewed の進み・Submit review を 1 段にまとめ、入りきらない幅では折り返す。</li>
   <li>下端のキー案内は 1 行で、よく使う順に収まる分だけ出す。右端に「All keys」(<kbd>?</kbd>、ヘルプの「PR file review」を開く) と未解決コメント数を常に出す。</li>
   <li>未解決コメント数はボタンで、押すと次の未解決コメントへ移る。最後まで進むと最初へ戻る。</li>
+  <li>開いているファイルの未解決コメントがフィルターで隠れているときは、次のファイルより先にそのコメントへ移る。</li>
   <li>ファイル一覧の <code>Filters</code> で確認状態 (All / Unviewed / Viewed)、変更種別、コメント有無を組み合わせる。<kbd>Esc</kbd> で閉じる。</li>
   <li>ファイルヘッダーの「Viewed &amp; next」(<kbd>Shift+V</kbd>) で確認済みにして絞り込み内の次の未確認ファイルへ進む。最後は「Mark viewed」となる。All files 表示ではボタンを出さない。</li>
   <li>自分の投票は「Submit review · Approve」のようにボタンに出し、変更は Submit review の画面から送る。</li>
@@ -953,8 +954,10 @@ crates/azdo-client/                            — Tauri 非依存の独立 ADO 
   <li>変更のない行は、Split では選んだ側 (左の行番号側をクリック / <kbd>←</kbd> で変更前、右側 / <kbd>→</kbd> で変更後) に投稿し、スレッドとコンポーザーもその側に表示する。</li>
   <li>Unified では <code>rightLine</code>。</li>
   <li><kbd>Shift+クリック</kbd> または <kbd>Shift+↑</kbd>/<kbd>↓</kbd> で複数行を選んで範囲コメント (<code>rightLineEnd</code> / <code>leftLineEnd</code>) も投稿でき、入力中は選んだ列の範囲を黄色で示し続ける。</li>
+  <li>列を選ばずに複数行へコメントするときは、最終行の末尾までを列オフセットで送る。</li>
   <li>コード内のテキストをドラッグ選択してから <kbd>C</kbd> または「Comment selection」を押すと列オフセット (<code>rightOffset</code> / <code>rightOffsetEnd</code>、<code>leftOffset</code> / <code>leftOffsetEnd</code>) 付きで投稿できる (既存スレッドの列範囲は差分上にハイライト表示)。</li>
   <li>コンポーザーの「Insert suggestion」で選択行の <code>```suggestion</code> ブロックを、書いた文の後に追記できる。</li>
+  <li>選択行に <code>```</code> で始まる行があれば、それより長いバッククォートで suggestion を囲む。</li>
   <li>書きかけの文は行ごとに localStorage (<code>azdodeck:commentDrafts:v1</code>、最大 100 件) に残り、Esc やファイル移動の後に同じ行で開くと戻る (スレッドへの返信も同じ)。</li>
   <li>ヘッダーの「Comment file」または <kbd>Shift+C</kbd> でファイル単位コメントを作成できる。</li>
   <li>コメント欄を開くと投稿ボタンまで見える位置へスクロールする。</li>
@@ -1013,7 +1016,8 @@ crates/azdo-client/                            — Tauri 非依存の独立 ADO 
 <details class="topic"><summary><h6 id="検索">検索</h6><span>ファイル内か PR 全体の差分を探す。変更前・変更後に絞れる。</span></summary>
 <ul>
   <li><kbd>Ctrl+F</kbd> で開いているファイル内のテキストを検索し、<kbd>Enter</kbd> / <kbd>Shift+Enter</kbd> で同じ行の別の一致も含めて1件ずつ移動できる。</li>
-  <li>検索バーは単語単位と正規表現を切り替えられ、<code>Search all files</code> で検索語を PR 内検索へ引き継ぐ。</li>
+  <li>検索バーは単語単位と正規表現を切り替えられ、<code>Search all files</code> で検索語と検索条件 (大文字小文字・単語単位・正規表現) を PR 内検索へ引き継ぐ。</li>
+  <li>1 行の中の文字を選んで <kbd>Ctrl+F</kbd> を押すと、その文字を正規表現ではなく文字どおりに検索する。複数行の選択では検索語を変えない。</li>
   <li>行の背景色は保持し、一致文字だけを黄色、現在の一致をオレンジと濃い枠で示す。</li>
   <li>検索対象は Both / Before (変更前) / After (変更後) で切り替えられる。</li>
   <li><kbd>Ctrl+Shift+F</kbd> (またはヘッダーの検索ボタン) で PR 内の変更ファイルの差分テキストを横断検索し (大文字小文字区別・変更行のみの切替可)、<kbd>↑</kbd> / <kbd>↓</kbd> と <kbd>Enter</kbd> で該当ファイル・行へ移動できる。</li>

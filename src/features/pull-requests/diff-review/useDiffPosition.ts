@@ -255,6 +255,9 @@ export function buildDiffSteppers({
         [...placed].filter(([, on]) => on.some(isActiveComment)).map(([line]) => line).sort((a, b) => a - b)[0] ?? null;
       const here = [...threadsByLine].filter(([, on]) => on.some(isActiveComment)).map(([line]) => line);
       const at = allFiles.findIndex((file) => file.path === selectedFile?.path);
+      // The filter hides the comments of this file until the caller changes it: they come before the next file's.
+      const hiddenHere = threads.some((thread) => thread.filePath === selectedFile?.path && isActiveComment(thread) && !shownThread(thread));
+      if (selectedFile && hiddenHere) return onJumpOtherFile({ kind: "find", path: selectedFile.path, find });
       const has = (file: PrChangedFile) => threads.some((thread) => thread.filePath === file.path && isActiveComment(thread));
       const target = nextThreadTarget(here, cursor, 1, allFiles, at, has);
       if (target && "line" in target) onJumpInFile(target.line);

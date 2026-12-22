@@ -58,10 +58,9 @@ export function isLineEndingOnlyChange(base: string | null, target: string | nul
 const endsWithoutNewline = (text: string) => text !== "" && !text.endsWith("\n");
 
 /** What each line is compared by. */
-function lineKeys(lines: string[], text: string, ignoreWhitespace: WhitespaceMode): string[] {
+function lineKeys(lines: string[], ignoreWhitespace: WhitespaceMode, markLast: boolean): string[] {
   if (ignoreWhitespace) return lines.map((line) => (ignoreWhitespace === "all" ? line.replace(/\s+/g, "") : line.trim()));
-  // A last line without a newline is not the same as one with it.
-  return endsWithoutNewline(text) ? [...lines.slice(0, -1), `${lines[lines.length - 1]}\n`] : lines;
+  return markLast ? [...lines.slice(0, -1), `${lines[lines.length - 1]}\n`] : lines;
 }
 
 /** Line-by-line diff of two file versions; a missing side counts as empty. */
@@ -75,6 +74,9 @@ export function buildDiffLines(
   const oldLines = splitLines(old);
   const newLines = splitLines(current);
   const mode = options.ignoreWhitespace ?? false;
+  // A last line without a newline is not the same as one with it. When neither side has
+  // one, a line added at the end leaves the line above it unchanged.
+  const endsDiffer = old !== "" && current !== "" && endsWithoutNewline(old) !== endsWithoutNewline(current);
   const out: DiffLine[] = [];
   let left = 0;
   let right = 0;
@@ -82,7 +84,10 @@ export function buildDiffLines(
     while (left < oldEnd) out.push({ kind: "del", baseLine: left + 1, targetLine: null, text: oldLines[left++] });
     while (right < newEnd) out.push({ kind: "add", baseLine: null, targetLine: right + 1, text: newLines[right++] });
   };
-  for (const [oldAt, newAt] of matchLines(lineKeys(oldLines, old, mode), lineKeys(newLines, current, mode))) {
+  for (const [oldAt, newAt] of matchLines(
+    lineKeys(oldLines, mode, endsDiffer && endsWithoutNewline(old)),
+    lineKeys(newLines, mode, endsDiffer && endsWithoutNewline(current)),
+  )) {
     changesUpTo(oldAt, newAt);
     const before = oldLines[left++];
     const text = newLines[right++];
@@ -90,7 +95,7 @@ export function buildDiffLines(
   }
   changesUpTo(oldLines.length, newLines.length);
   // Otherwise the last line shows as removed and added with the same text.
-  if (old && current && endsWithoutNewline(old) !== endsWithoutNewline(current)) {
+  if (endsDiffer) {
     const kind = endsWithoutNewline(old) ? "del" : "add";
     const last = out.filter((line) => line.kind === kind).pop();
     if (last && (kind === "del" ? last.baseLine === oldLines.length : last.targetLine === newLines.length)) last.noNewline = true;

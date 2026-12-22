@@ -68,7 +68,12 @@ export function usePrDiffSearch(
 
   const activeHit = matches.length > 0 ? matches[matchIndex % matches.length] : null;
 
-  function openBar() {
+  /** `text`: the code selected in the diff, searched as it reads. A selection over several lines matches no line. */
+  function openBar(text?: unknown) {
+    if (typeof text === "string" && text && !text.includes("\n") && (!open || text !== query)) {
+      setRegex(false);
+      setQueryAndJump(text);
+    }
     setOpen(true);
     window.setTimeout(() => {
       inputRef.current?.focus();
