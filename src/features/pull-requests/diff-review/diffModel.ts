@@ -1,4 +1,5 @@
-import { diffArrays, diffLines, diffWordsWithSpace } from "diff";
+import { diffWordsWithSpace } from "diff";
+import { matchLines } from "./matchLines";
 import { pairSplitRows } from "./splitPairs";
 
 export { pairSplitRows, type SplitRow } from "./splitPairs";
@@ -56,23 +57,11 @@ export function isLineEndingOnlyChange(base: string | null, target: string | nul
 
 const endsWithoutNewline = (text: string) => text !== "" && !text.endsWith("\n");
 
-/** Runs of removed, added and unchanged lines. */
-function lineRuns(base: string, target: string, ignoreWhitespace: WhitespaceMode) {
-  if (ignoreWhitespace !== "all") {
-    return diffLines(base, target, { ignoreWhitespace }).map((part) => ({ ...part, lines: splitLines(part.value) }));
-  }
-  const old = splitLines(base);
-  const current = splitLines(target);
-  const bare = (line: string) => line.replace(/\s+/g, "");
-  let oldAt = 0;
-  let newAt = 0;
-  return diffArrays(old.map(bare), current.map(bare)).map((part) => {
-    const count = part.value.length;
-    const lines = part.removed ? old.slice(oldAt, oldAt + count) : current.slice(newAt, newAt + count);
-    if (!part.added) oldAt += count;
-    if (!part.removed) newAt += count;
-    return { ...part, lines };
-  });
+/** What each line is compared by. */
+function lineKeys(lines: string[], text: string, ignoreWhitespace: WhitespaceMode): string[] {
+  if (ignoreWhitespace) return lines.map((line) => (ignoreWhitespace === "all" ? line.replace(/\s+/g, "") : line.trim()));
+  // A last line without a newline is not the same as one with it.
+  return endsWithoutNewline(text) ? [...lines.slice(0, -1), `${lines[lines.length - 1]}\n`] : lines;
 }
 
 /** Line-by-line diff of two file versions; a missing side counts as empty. */
@@ -81,29 +70,30 @@ export function buildDiffLines(
   target: string | null,
   options: { ignoreWhitespace?: WhitespaceMode } = {},
 ): DiffLine[] {
-  const out: DiffLine[] = [];
-  let baseLine = 1;
-  let targetLine = 1;
   const old = normalizeNewlines(base ?? "");
   const current = normalizeNewlines(target ?? "");
-  const oldLines = options.ignoreWhitespace ? splitLines(old) : [];
-  for (const part of lineRuns(old, current, options.ignoreWhitespace ?? false)) {
-    for (const text of part.lines) {
-      if (part.added) {
-        out.push({ kind: "add", baseLine: null, targetLine: targetLine++, text });
-      } else if (part.removed) {
-        out.push({ kind: "del", baseLine: baseLine++, targetLine: null, text });
-      } else {
-        const before = oldLines[baseLine - 1] ?? text;
-        out.push({ kind: "context", baseLine: baseLine++, targetLine: targetLine++, text, ...(before !== text ? { baseText: before } : {}) });
-      }
-    }
+  const oldLines = splitLines(old);
+  const newLines = splitLines(current);
+  const mode = options.ignoreWhitespace ?? false;
+  const out: DiffLine[] = [];
+  let left = 0;
+  let right = 0;
+  const changesUpTo = (oldEnd: number, newEnd: number) => {
+    while (left < oldEnd) out.push({ kind: "del", baseLine: left + 1, targetLine: null, text: oldLines[left++] });
+    while (right < newEnd) out.push({ kind: "add", baseLine: null, targetLine: right + 1, text: newLines[right++] });
+  };
+  for (const [oldAt, newAt] of matchLines(lineKeys(oldLines, old, mode), lineKeys(newLines, current, mode))) {
+    changesUpTo(oldAt, newAt);
+    const before = oldLines[left++];
+    const text = newLines[right++];
+    out.push({ kind: "context", baseLine: left, targetLine: right, text, ...(before !== text ? { baseText: before } : {}) });
   }
+  changesUpTo(oldLines.length, newLines.length);
   // Otherwise the last line shows as removed and added with the same text.
   if (old && current && endsWithoutNewline(old) !== endsWithoutNewline(current)) {
     const kind = endsWithoutNewline(old) ? "del" : "add";
     const last = out.filter((line) => line.kind === kind).pop();
-    if (last && (kind === "del" ? last.baseLine === baseLine - 1 : last.targetLine === targetLine - 1)) last.noNewline = true;
+    if (last && (kind === "del" ? last.baseLine === oldLines.length : last.targetLine === newLines.length)) last.noNewline = true;
   }
   return out;
 }

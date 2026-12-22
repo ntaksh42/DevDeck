@@ -33,11 +33,13 @@ const withoutComments = ({ comments, ...item }) => item;
 
 /**
  * Starts the server for `scenario` (a module exporting createState / advance /
- * wiqlIds / ME / TEAM / PROJECT / REPO). Resolves with the http.Server.
+ * wiqlIds / ME / TEAM / PROJECT / REPO, and `git` when its PRs have files).
+ * Resolves with the http.Server.
  */
 export function startFakeAdo({ scenario, org, port, options, log = console.log }) {
   const state = scenario.createState(options);
-  const { ME, TEAM, PROJECT, REPO } = scenario;
+  const { ME, TEAM, PROJECT, REPO, git } = scenario;
+  const list = (value = []) => ({ count: value.length, value });
   let commentSeq = 900_000;
 
   const routes = [
@@ -124,6 +126,16 @@ export function startFakeAdo({ scenario, org, port, options, log = console.log }
       if (!thread) return null;
       if (body.status) thread.status = body.status;
       return thread;
+    }],
+    // Only scenarios with files (`git`) answer the file review.
+    ["GET", /^\/[^/]+\/_apis\/git\/repositories\/[^/]+\/pullrequests\/\d+\/iterations$/, () => list(git?.iterations(state))],
+    ["GET", /^\/[^/]+\/_apis\/git\/repositories\/[^/]+\/pullrequests\/\d+\/iterations\/(\d+)\/changes$/, (m, url) => ({
+      changeEntries: git?.changes(state, Number(m[1]), Number(url.searchParams.get("$compareTo") ?? 0)) ?? [],
+    })],
+    ["GET", /^\/[^/]+\/_apis\/git\/repositories\/[^/]+\/pullrequests\/\d+\/commits$/, () => list(git?.commits(state))],
+    ["GET", /^\/[^/]+\/_apis\/git\/repositories\/[^/]+\/items$/, (_m, url) => {
+      const content = git?.content(url.searchParams.get("path"), url.searchParams.get("versionDescriptor.version"));
+      return content == null ? null : { path: url.searchParams.get("path"), content, contentMetadata: { isBinary: false } };
     }],
     ["POST", /^(?:\/[^/]+)?\/_apis\/wit\/wiql$/, (_m, _url, body) => {
       const result = scenario.wiqlIds(state, body.query ?? "");

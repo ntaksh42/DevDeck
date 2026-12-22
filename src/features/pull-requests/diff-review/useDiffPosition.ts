@@ -121,7 +121,7 @@ export type PendingDiffJump =
   | { kind: "thread" | "change"; path: string; edge: "first" | "last" }
   | { kind: "line"; path: string; line: number; align?: DiffScrollAlign; side?: DiffSide; comment?: boolean }
   /** A place known by what is on it, looked up once the file's lines are there. */
-  | { kind: "find"; path: string; find: (lines: DiffLine[], threads: LineThreads) => number | null };
+  | { kind: "find"; path: string; find: (lines: DiffLine[], threads: LineThreads) => number | null; keepSelection?: boolean };
 
 /** Resolves a cross-file jump once the destination file's diff has loaded. */
 export function usePendingDiffJump({
