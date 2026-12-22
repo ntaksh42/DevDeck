@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   getPullRequestReview,
@@ -103,6 +103,9 @@ export function usePrDiffData(pr: ReviewPullRequestSummary, range: DiffRange) {
     queryFn: () => getPullRequestReview(prLocator(pr)),
   });
 
+  const sincePaths = useMemo(() => new Set((since?.files ?? []).map((file) => file.path)), [since]);
+  const isNew = useCallback((file: PrChangedFile) => sincePaths.has(file.path), [sincePaths]);
+
   const source = range.kind === "all" ? latestQuery : range.kind === "since" ? sinceQuery : rangeQuery;
   return {
     changes: range.kind === "all" ? held.shown : range.kind === "since" ? since : rangeQuery.data,
@@ -115,7 +118,9 @@ export function usePrDiffData(pr: ReviewPullRequestSummary, range: DiffRange) {
     iterations: iterationsQuery.data ?? [],
     commits: commitsQuery.data ?? [],
     reviewQuery,
-    sincePaths: useMemo(() => new Set((since?.files ?? []).map((file) => file.path)), [since]),
+    sincePaths,
+    /** Changed since the last review. */
+    isNew,
     previousCommit,
   };
 }
@@ -163,4 +168,20 @@ export function selectFiles(
     selected,
     next: index >= 0 ? (files[index + 1] ?? null) : null,
   };
+}
+
+/** `selectFiles`, worked out again only when an input changes: it sorts every file. */
+export function useSelectedFiles(
+  changes: PullRequestChanges | undefined,
+  threads: PrThread[],
+  selectedPath: string | null,
+  filter: FileFilter,
+  isViewed: (file: PrChangedFile) => boolean,
+  since: ReadonlySet<string>,
+  stats: ReadonlyMap<string, DiffStats>,
+) {
+  return useMemo(
+    () => selectFiles(changes, threads, selectedPath, filter, isViewed, { since, stats }),
+    [changes, threads, selectedPath, filter, isViewed, since, stats],
+  );
 }

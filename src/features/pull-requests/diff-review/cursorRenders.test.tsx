@@ -1,0 +1,53 @@
+import { fireEvent, waitFor } from "@testing-library/react";
+import { expect, it, vi } from "vitest";
+import { openReview } from "./reviewTestHarness";
+
+const drawn = vi.hoisted(() => ({ lines: [] as unknown[], lists: 0 }));
+// Every drawn half of a row holds one of these, and it is not memoized itself.
+vi.mock("./LineEndMarks", () => ({ LineEndMarks: ({ line }: { line: unknown }) => { drawn.lines.push(line); return null; } }));
+vi.mock("./PrDiffFileList", () => ({ PrDiffFileList: () => { drawn.lists += 1; return null; } }));
+
+/** Resolves once the background reads and the syntax colors no longer draw anything. */
+async function settle() {
+  let before = -1;
+  await waitFor(() => {
+    const now = drawn.lines.length + drawn.lists;
+    const quiet = now === before;
+    before = now;
+    expect(quiet).toBe(true);
+  }, { interval: 400, timeout: 10_000 });
+  drawn.lines = [];
+  drawn.lists = 0;
+}
+
+it.each([false, true])("redraws only the rows the cursor leaves and enters (all files: %s)", async (allFiles) => {
+  localStorage.setItem("prDiffReviewPrefs", JSON.stringify({ version: 2, allFiles }));
+  const { dialog, press } = await openReview();
+  await settle();
+  const cursorLine = () => dialog.querySelector("[data-diff-cursor]")?.getAttribute("data-diff-line");
+  const from = cursorLine();
+  press("ArrowDown");
+  expect(cursorLine()).not.toBe(from);
+  expect(new Set(drawn.lines).size).toBeGreaterThan(0);
+  // Two rows, each with at most an old and a new line.
+  expect(new Set(drawn.lines).size).toBeLessThanOrEqual(4);
+  expect(drawn.lists).toBe(0);
+});
+
+it("still draws the file list again when a file is marked viewed", async () => {
+  const { press } = await openReview();
+  await settle();
+  press("v");
+  expect(drawn.lists).toBeGreaterThan(0);
+});
+
+it("extends the selection from the line the cursor is on after moving", async () => {
+  const { dialog, press } = await openReview();
+  press("ArrowDown");
+  press("ArrowDown");
+  const at = Number(dialog.querySelector("[data-diff-cursor]")!.getAttribute("data-diff-line"));
+  // The handlers of rows drawn before the moves must use the current cursor.
+  fireEvent.mouseDown(dialog.querySelector(`[data-diff-line="${at - 2}"]`)!, { shiftKey: true });
+  const marked = [...dialog.querySelectorAll("[data-diff-line]")].filter((row) => row.className.includes("bg-primary/15"));
+  expect(marked.map((row) => Number(row.getAttribute("data-diff-line")))).toEqual(expect.arrayContaining([at - 2, at - 1, at]));
+});

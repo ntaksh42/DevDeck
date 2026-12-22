@@ -1,4 +1,4 @@
-import { useMemo, useState, type ReactNode } from "react";
+import { useCallback, useMemo, useState, type ReactNode } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import {
   commandErrorMessage,
@@ -9,6 +9,7 @@ import {
   type PullRequestChanges,
   type ReviewPullRequestSummary,
 } from "@/lib/azdoCommands";
+import { useLatestRef } from "@/lib/useLatestRef";
 import type { MentionSearch } from "../prMentionSearch";
 import { reviewTriageKey } from "../myReviewsHelpers";
 import type { usePrReviewActions } from "../usePrReviewActions";
@@ -63,31 +64,52 @@ export function useReviewComments(input: {
     }
   }
 
-  function renderNote(note: ReviewNote): ReactNode {
-    if (note.kind === "pending") {
+  const handlers = useLatestRef({ notes, actions });
+  const supported = latest?.iterationId != null;
+  // Changes only with what a card shows: a new one redraws every line of the files on screen.
+  const renderThread = useCallback((thread: PrThread, lines: DiffLine[], byId: ReadonlyMap<number, ReviewNote>): ReactNode => {
+    const note = byId.get(thread.id);
+    if (note) return renderNote(note);
+    return drawThread(thread, (code) => (
+      <SuggestionBlock
+        pr={pr}
+        thread={thread}
+        code={code}
+        lines={lines}
+        onLatest={onLatest}
+        supported={supported}
+        onApplied={() => {
+          if (!thread.isResolved) handlers.current.actions.statusMutation.mutate({ ...prLocator(pr), threadId: thread.id, status: "fixed" });
+        }}
+      />
+    ));
+
+    function renderNote(note: ReviewNote): ReactNode {
+      if (note.kind === "pending") {
+        return (
+          <PendingCard
+            note={note}
+            folded={folded}
+            mentionSearch={mentionSearch}
+            onEdit={(content) => handlers.current.notes.editPending(note.id, content)}
+            onDelete={() => handlers.current.notes.removePending(note.id)}
+            onReturnFocus={backToReview}
+          />
+        );
+      }
       return (
-        <PendingCard
-          note={note}
+        <LaterCard
+          mark={note}
           folded={folded}
-          mentionSearch={mentionSearch}
-          onEdit={(content) => notes.editPending(note.id, content)}
-          onDelete={() => notes.removePending(note.id)}
+          autoFocus={newMark === note.id}
+          onChange={(text) => handlers.current.notes.editLater(note.id, text)}
+          onDone={() => handlers.current.notes.removeLater(note.id)}
+          onLeave={() => setNewMark(null)}
           onReturnFocus={backToReview}
         />
       );
     }
-    return (
-      <LaterCard
-        mark={note}
-        folded={folded}
-        autoFocus={newMark === note.id}
-        onChange={(text) => notes.editLater(note.id, text)}
-        onDone={() => notes.removeLater(note.id)}
-        onLeave={() => setNewMark(null)}
-        onReturnFocus={backToReview}
-      />
-    );
-  }
+  }, [pr, drawThread, onLatest, supported, folded, mentionSearch, newMark, backToReview, handlers]);
 
   return {
     notes,
@@ -104,22 +126,6 @@ export function useReviewComments(input: {
       if (!anchor) return;
       setNewMark(notes.toggleLater(path, anchor));
     },
-    renderThread(thread: PrThread, lines: DiffLine[], byId: ReadonlyMap<number, ReviewNote>): ReactNode {
-      const note = byId.get(thread.id);
-      if (note) return renderNote(note);
-      return drawThread(thread, (code) => (
-        <SuggestionBlock
-          pr={pr}
-          thread={thread}
-          code={code}
-          lines={lines}
-          onLatest={onLatest}
-          supported={latest?.iterationId != null}
-          onApplied={() => {
-            if (!thread.isResolved) actions.statusMutation.mutate({ ...prLocator(pr), threadId: thread.id, status: "fixed" });
-          }}
-        />
-      ));
-    },
+    renderThread,
   };
 }

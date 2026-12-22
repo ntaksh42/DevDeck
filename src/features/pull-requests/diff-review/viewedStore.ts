@@ -10,7 +10,7 @@
  * Marks from before that, and files without an id, go by the target commit.
  */
 
-import { useState } from "react";
+import { useCallback, useState } from "react";
 import type { PrChangedFile } from "@/lib/azdoCommands";
 
 const PREFIX = "prDiffViewed:";
@@ -105,7 +105,7 @@ export function useViewedMarks(
   targetCommitId: string | null,
 ) {
   const [marks, setMarks] = useState(() => loadViewedMarks(pr));
-  const checkViewed = (file: PrChangedFile) => isViewed(marks, file, targetCommitId);
+  const checkViewed = useCallback((file: PrChangedFile) => isViewed(marks, file, targetCommitId), [marks, targetCommitId]);
   const viewedCount = allFiles.filter(checkViewed).length;
   function setViewed(targets: PrChangedFile[], viewed: boolean) {
     const next = targets.reduce((all, file) => withViewed(all, file, targetCommitId, viewed), marks);

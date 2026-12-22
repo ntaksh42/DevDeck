@@ -15,7 +15,7 @@ import { useDiffCorpus } from "./useDiffCorpus";
 import { buildDiffSteppers, fileSection, showFileTop, threadJump, useDiffPosition, usePendingDiffJump, type DiffScrollAlign, type PendingDiffJump } from "./useDiffPosition";
 import { changeLetter, useCollapsedFolders } from "./fileTree";
 import { useViewedMarks } from "./viewedStore";
-import { selectFiles, useOpenFileDiff, usePrDiffData } from "./usePrDiffData";
+import { useOpenFileDiff, usePrDiffData, useSelectedFiles } from "./usePrDiffData";
 import { useFileThreads } from "./useFileThreads";
 import { useReviewComments } from "./useReviewComments";
 import { testCounterpart } from "./testCounterpart";
@@ -78,7 +78,7 @@ export function PrDiffReview({ pr, initialPath, onClose }: { pr: ReviewPullReque
   const targetCommit = changes?.targetCommitId ?? null;
   const { checkViewed, viewedCount, setViewed, toggleViewed } = useViewedMarks(pr, changes?.files ?? [], targetCommit);
   const corpus = useDiffCorpus(pr, changes, ignoreWhitespace);
-  const { allFiles, tree, files, selected: selectedFile, next } = selectFiles(changes, threads, selectedPath, fileFilter, checkViewed, { since: sincePaths, stats: corpus.stats });
+  const { allFiles, tree, files, selected: selectedFile, next } = useSelectedFiles(changes, threads, selectedPath, fileFilter, checkViewed, sincePaths, corpus.stats);
   const { collapsedFolders, toggleFolder } = useCollapsedFolders(selectedFile?.path,
     isFileFilterActive(fileFilter) ? filterConditions(fileFilter).join() : "");
   const recent = useRecentFiles(selectedFile?.path);
@@ -94,7 +94,7 @@ export function PrDiffReview({ pr, initialPath, onClose }: { pr: ReviewPullReque
   const { placed, highlights, noteById, closed, settled } = useFileThreads({
     pr, file: selectedFile, diff, lines, shown: changes, latest, threads, notes: comments.visible, filter: fileFilter.comments, openedClosed,
   });
-  const renderThread = (thread: PrThread) => comments.renderThread(thread, lines, noteById);
+  const renderThread = useCallback((thread: PrThread) => comments.renderThread(thread, lines, noteById), [comments.renderThread, lines, noteById]);
 
   const composerLine = composerTarget?.kind === "lines" ? Math.max(composerTarget.startIndex, composerTarget.endIndex) : null;
   const fullFile = prefs.fullFile && !onePage;
@@ -297,7 +297,7 @@ export function PrDiffReview({ pr, initialPath, onClose }: { pr: ReviewPullReque
     close: escape.press, toggleClosedAtCursor: () => { if (cursor != null) closed.toggle(cursor); },
   });
 
-  const activeComments = (file: PrChangedFile) => threads.filter((thread) => thread.filePath === file.path && isThreadShown(thread, "active")).length;
+  const activeComments = useCallback((file: PrChangedFile) => threads.filter((thread) => thread.filePath === file.path && isThreadShown(thread, "active")).length, [threads]);
   const unavailable = diff?.targetUnavailableReason ?? diff?.baseUnavailableReason ?? null;
   const composerElement =
     composerTarget && selectedFile && diff ? (
@@ -392,7 +392,7 @@ export function PrDiffReview({ pr, initialPath, onClose }: { pr: ReviewPullReque
           tree={tree}
           selectedPath={selectedFile?.path ?? null}
           isViewed={checkViewed}
-          isNew={(file) => sincePaths.has(file.path)}
+          isNew={data.isNew}
           commentCount={activeComments}
           organizationId={pr.organizationId} threads={threads} onOpenThread={(thread) => { jumpTo(threadJump(thread)); backToReview(); }}
           collapsedFolders={collapsedFolders}
