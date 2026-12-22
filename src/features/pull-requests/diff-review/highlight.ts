@@ -2,6 +2,12 @@ import { createHighlighterCore } from "shiki/core";
 import { createOnigurumaEngine } from "shiki/engine/oniguruma";
 import { MAX_HIGHLIGHT_CHARS, type Token } from "./syntax";
 
+/**
+ * Longer lines (minified code) stay plain, as in VS Code. The highlighter spends many seconds on such a line,
+ * and stopping its worker meanwhile, by opening another file, holds up the screen until it is through.
+ */
+const MAX_COLORED_LINE = 20_000;
+
 const grammars = {
   c: () => import("shiki/langs/c.mjs"),
   cpp: () => import("shiki/langs/cpp.mjs"),
@@ -78,6 +84,7 @@ export async function highlightLines(content: string | null, language: string | 
     const { tokens } = highlighter.codeToTokens(content.replace(/\r\n?/g, "\n"), {
       lang: language,
       themes: { light: "light-plus", dark: "dark-plus" },
+      tokenizeMaxLineLength: MAX_COLORED_LINE,
     });
     return tokens.map(line => line.map(({ content: text, htmlStyle }) => ({
       text,

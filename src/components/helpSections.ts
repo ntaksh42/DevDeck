@@ -63,9 +63,11 @@ export function buildHelpGroups(keys: KeybindingMap): HelpShortcutGroup[] {
       items: [
         ["Definition · callers · move · close", "F12 · Shift+F12 · ↑/↓ · Esc"],
         ["My comments · add to review · submit review", "M · Ctrl+Shift+Enter · Shift+S"],
+        ["Submit with Approve / Suggestions / Wait / Reject / None", "Shift+S, then A / S / W / X / 0"],
         ["Check line later · list · ask agent · history", "B · Shift+B · I · H"],
         ["Next / prev file · next unviewed · viewed", "J / K · ] · V / Shift+V"],
         ["Next / prev change · comment · go to file", "N / P · Shift+N/P · Ctrl+P"],
+        ["Find a comment", "Ctrl+M"],
         ["Line cursor · select range · copy link", "↑/↓ · Shift+↑↓ · L / Shift+L"],
         ["Comment on line / file · reply · resolve", "C / Shift+C · R / Shift+R"],
         ["Fold comments · split · full file · whitespace", "Z · S · F · W"],

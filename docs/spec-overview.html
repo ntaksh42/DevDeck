@@ -804,9 +804,9 @@ crates/azdo-client/                            — Tauri 非依存の独立 ADO 
 </details>
 <h5 id="レビュー-画面とファイル一覧">画面とファイル一覧</h5>
 <div class="chips" role="group" aria-label="ファイル一覧の 1 行の見方">
-  <span><b>+</b> 追加</span><span><b>−</b> 削除</span><span><b>→</b> 名前変更</span><span><b>2</b> 未解決コメント (コメントを畳んだとき)</span><span><b>New</b> 前回レビュー以降の変更</span><span><b>✓</b> Viewed</span>
+  <span><b>+</b> 追加</span><span><b>−</b> 削除</span><span><b>→</b> 名前変更</span><span><b>2</b> 未解決コメント</span><span><b>New</b> 前回レビュー以降の変更</span><span><b>✓</b> Viewed</span>
 </div>
-<details class="topic"><summary><h6 id="ファイル一覧">ファイル一覧</h6><span>Azure DevOps と同じ入れ子のツリーで並べ、ファイルの下にコメントを出す。種別・コメントの有無・パスで絞る。</span></summary>
+<details class="topic"><summary><h6 id="ファイル一覧">ファイル一覧</h6><span>Azure DevOps と同じ入れ子のツリーで並べる。種別・コメントの有無・パスで絞る。</span></summary>
 <ul>
   <li>左にファイルのツリー、右に選択ファイルの unified / split diff (初期値は Split と Full file) を置く。</li>
   <li>フォルダは入れ子にし、行には自分の名前だけを出す。フルパスはツールチップに出す。</li>
@@ -814,8 +814,7 @@ crates/azdo-client/                            — Tauri 非依存の独立 ADO 
   <li>どの階層でもフォルダを先、ファイルを後に、それぞれ名前順で並べる。<kbd>J</kbd> / <kbd>K</kbd> もこの順で移る。</li>
   <li>編集以外の変更は、ファイル名の後ろに印を付ける (追加 <code>+</code>、削除 <code>−</code>、名前変更 <code>→</code>)。</li>
   <li>前回レビュー以降に変わったファイルには <code>New</code> を付ける。</li>
-  <li>コメントのあるファイルの下に、投稿者のアイコンと最初のコメントの 1 行を並べる。コメントフィルタで表示中のスレッドだけを出し、選ぶとその行へ移る。</li>
-  <li>コメントはファイルごとに畳める。畳むとファイルの行に未解決コメント数を出す。</li>
+  <li>コメントの本文は並べず、ファイルの行に未解決コメント数だけを出す。畳んだフォルダには配下の合計を出す。</li>
   <li>ファイルを選ぶと該当行へスクロールし、畳まれた親フォルダをすべて開く。</li>
   <li>フォルダ行のチェックボックス (または行にフォーカスして <kbd>V</kbd>) で、配下 (サブフォルダ含む。絞り込み中は一覧に出ているファイル) をまとめて Viewed にする / 外す。</li>
   <li>一部だけ Viewed のときは中間表示。</li>
@@ -836,6 +835,7 @@ crates/azdo-client/                            — Tauri 非依存の独立 ADO 
 </details>
 <details class="topic"><summary><h6 id="表示中の新しい-push">表示中の新しい push</h6><span>勝手に切り替えず、帯で知らせる。<kbd>U</kbd> で切り替える。</span></summary>
 <p>表示中に新しい push が同期されても差分は切り替えず、帯で知らせて「Show new changes」(<kbd>U</kbd>) で切り替える。</p>
+<p>切り替え後も読んでいた行にカーソルを残す。その行が無くなっていれば、同じ行番号の位置へ移す。</p>
 </details>
 <details class="topic"><summary><h6 id="全ファイル表示">全ファイル表示</h6><span><kbd>A</kbd> で全ファイルを 1 画面に続けて並べる。</span></summary>
 <p><kbd>A</kbd>「All files」で全ファイルを 1 画面に続けて表示する。</p>
@@ -943,7 +943,7 @@ crates/azdo-client/                            — Tauri 非依存の独立 ADO 
   <li><b>行を選ぶ</b><kbd>↑</kbd> <kbd>↓</kbd><br>範囲は <kbd>Shift+↑</kbd> <kbd>↓</kbd></li>
   <li><b>書く</b><kbd>C</kbd><br>ファイル全体は <kbd>Shift+C</kbd></li>
   <li><b>ためる</b><kbd>Ctrl+Shift+Enter</kbd></li>
-  <li><b>投票と一緒に送る</b><kbd>Shift+S</kbd></li>
+  <li><b>投票と一緒に送る</b><kbd>Shift+S</kbd> → <kbd>A</kbd> など</li>
 </ol>
 <div class="chips" role="group" aria-label="スレッドの 6 状態"><span>Active</span><span>Pending</span><span>Resolved</span><span>Won't fix</span><span>By design</span><span>Closed</span></div>
 <details class="topic"><summary><h6 id="スレッドとコメントの投稿">スレッドとコメントの投稿</h6><span>行、範囲、文字列、ファイル単位で書ける。書きかけは残る。</span></summary>
@@ -963,6 +963,7 @@ crates/azdo-client/                            — Tauri 非依存の独立 ADO 
 <details class="topic"><summary><h6 id="ためてまとめて送る">ためてまとめて送る</h6><span>送らずにため、投票と一緒に送る。失敗した分だけ残る。</span></summary>
 <p>コメントは <kbd>Ctrl+Shift+Enter</kbd> /「Add to review」で送らずにためられ、<kbd>Shift+S</kbd> /「Submit review」で投票と一緒に順に送る。</p>
 <ul>
+  <li>Submit review の画面で <kbd>A</kbd> (Approve) / <kbd>S</kbd> (Approve with suggestions) / <kbd>W</kbd> (Wait for author) / <kbd>X</kbd> (Reject) / <kbd>0</kbd> (No vote) を押すと、ためたコメントとその投票をすぐに送る。キーは PR 一覧の投票と同じ。</li>
   <li>途中で失敗したら、送れていない分だけが残る。</li>
   <li>自動レビューの投稿候補は diff には重ねず、Result タブから投稿する。</li>
   <li>ためたコメント・印は localStorage (<code>prDiffNotes:{org}:{repo}:{pr}</code>) に保存する。</li>
@@ -1051,6 +1052,9 @@ crates/azdo-client/                            — Tauri 非依存の独立 ADO 
   <li>Azure DevOps で取得できたテキストはサイズで除外しない。GitHub では <a href="https://docs.github.com/en/rest/repos/contents#get-repository-content">Contents API の raw 形式</a>で本文を取得する。</li>
   <li>長い行で単語の編集距離が 1,024 を超えるときは、行内の強調を省き、変更前後の行を全文表示する。</li>
   <li>差分はクライアント側で <code>diff</code> パッケージにより計算し (CRLF は LF に正規化、改行コードだけの変更はその旨を表示。片側だけ末尾に改行が無い行には「No newline at end」と添える)、追加・削除を含め、両側の合計が 6 万文字を超えるファイルは Web Worker で計算する (<code>prepareDiff.ts</code>)。</li>
+  <li>行の対応は、相手側に無い行を先に除いてから比べる (<code>matchLines.ts</code>)。ほぼ全行を書き換えたファイルでも計算時間が延びにくい。</li>
+  <li>2 万文字を超える行には構文の色を付けない。</li>
+  <li>内容が空のファイルには「This file is empty.」と表示する。</li>
   <li>空白の扱いは「Show all / Ignore at line ends / Ignore everywhere」の 3 つで、<kbd>W</kbd> で順に切り替える。</li>
   <li>空白を無視しているとき、空白だけが違う行は Split の左側に変更前の文字を表示する。</li>
   <li>空白だけの変更を隠したファイルには「Only whitespace changed in this file.」と表示する。「Renamed without content changes.」は、変更前後の内容が完全に同じときだけ表示する。</li>
@@ -1059,6 +1063,10 @@ crates/azdo-client/                            — Tauri 非依存の独立 ADO 
 <details class="topic"><summary><h6 id="位置の復元と描画">位置の復元と描画</h6><span>行の高さを実測し、カーソルやスクロール位置を覚える。</span></summary>
 <ul>
   <li>同じレビュー内では比較範囲・コミット・空白設定・ファイルごとにカーソル、スクロール位置、展開区間を復元する。</li>
+  <li>全文表示 (<kbd>F</kbd>)・Split (<kbd>S</kbd>)・折り返し・空白の扱い (<kbd>W</kbd>) を切り替えても、カーソル行を画面に残す (<code>keepPlace.ts</code>)。</li>
+  <li>カーソル行が画面外のときに切り替えると、画面中央の行へカーソルを移して残す。</li>
+  <li><kbd>E</kbd> / <kbd>Shift+E</kbd> で未変更行を展開・折りたたみしたあとも、カーソル行を画面に残す。</li>
+  <li>カーソルのある区間を畳んだときは、隣の表示行へカーソルを移す。</li>
   <li>展開した未変更行は行ごとに覚え、コメントが付いて区間が分かれても畳まない。</li>
   <li>表示中の比較範囲に無いファイルのコメントや印へ移るときは、全体の変更 (All changes) に切り替える。全体の変更にも無ければ、その旨を通知する。</li>
   <li>変更・コメント・検索一致・全体マップへの明示的なジャンプでは対象行を画面中央へスクロールする。</li>
@@ -1749,6 +1757,7 @@ crates/azdo-client/                            — Tauri 非依存の独立 ADO 
 <ul>
   <li>Work Item / PR のコメント入力欄は縦方向にリサイズでき、種別ごとの高さを localStorage に保存してビュー再訪時に復元する。</li>
   <li>入力中の欄 (新規・返信・編集) は最低 96px (4 行) の高さを取る。</li>
+  <li><kbd>Ctrl+Enter</kbd> は @メンション候補が開いていても投稿する。候補の確定は <kbd>Enter</kbd> / <kbd>Tab</kbd>。</li>
   <li>@メンション候補はプレビュー枠の外に重ねて表示し、入力欄の上下のうち空きのある側に出すため、一覧の端にあるコメントを編集しても候補が切れない (<code>FloatingOverlay</code>)。</li>
 </ul>
 </details>
@@ -2740,6 +2749,7 @@ crates/azdo-client/                            — Tauri 非依存の独立 ADO 
   <li><kbd>/</kbd> でファイル絞り込み欄へ移り、<kbd>↑</kbd> / <kbd>↓</kbd> で一致を選んで <kbd>Enter</kbd> で開く。<kbd>Esc</kbd> は文字を消し、空なら画面へ戻る。</li>
   <li><kbd>Ctrl+P</kbd> の「Go to file」は一致の強調、フォルダ、コメント数、+/−、Viewed を出す。<kbd>PageUp</kbd> / <kbd>PageDown</kbd> / <kbd>Home</kbd> / <kbd>End</kbd> で移動し、<kbd>Ctrl+Enter</kbd> は閉じずに開く。空欄では最近開いた順、次に未 Viewed を並べる。</li>
   <li>「Go to file」は <code>name:42</code> で行へ、<code>&gt;</code> でコメント、<code>@</code> で開いているファイルの宣言、<code>#</code> でコード内検索。ファイル名が 0 件なら <kbd>Enter</kbd> でコード内検索へ引き継ぐ。</li>
+  <li><kbd>Ctrl+M</kbd> は「Go to file」を <code>&gt;</code> が入った状態で開き、行やファイルへのコメントを本文とファイル名で探す。選ぶとその行へ移る。</li>
   <li><kbd>Esc</kbd> で閉じて開いた元 (グリッドの行) へフォーカスを戻す (コメント入力中の <kbd>Esc</kbd> はコメント欄だけを閉じる)。</li>
   <li>画面内のキーは下の一覧へ伝えず、ショートカット一覧を下端に常時表示する。</li>
 </ul>
@@ -3360,7 +3370,8 @@ crates/azdo-client/                            — Tauri 非依存の独立 ADO 
 <ul>
   <li>偽サーバーを起動し、環境変数 <code>DEVDECK_ADO_BASE_URL</code> (REST の送り先) と <code>DEVDECK_DATA_DIR</code> (SQLite と共有キャッシュの置き場。既定 <code>%LOCALAPPDATA%\DevDeck-fake\&lt;scenario&gt;</code>) を付けて <code>tauri dev</code> を Vite ポート 1430 で起動する (通常の <code>pnpm tauri dev</code> と並べて動かせる)。</li>
   <li>初回は Settings で組織 <code>fake</code> を PAT 認証 (任意の文字列) で追加する。</li>
-  <li>シナリオは <code>scenarios/&lt;name&gt;.mjs</code> で、<code>pnpm fake-ado:next</code> で次の段階 (新しいコメント) に進める。</li>
+  <li>シナリオは <code>scenarios/&lt;name&gt;.mjs</code> で、<code>pnpm fake-ado:next</code> で次の段階 (新しいコメントや push) に進める。</li>
+  <li><code>--scenario diff</code> は、行の多いファイル、長い行、リネーム、空のファイルなどを含む PR を 1 件返す。差分画面の確認に使う。</li>
   <li>オプション: <code>--fresh</code> (データフォルダを消す。<code>DevDeck-fake</code> 配下のみ)、<code>--many-prs</code> (走査上限を超える数のレビュー PR)、<code>--reject-recent-mentions</code> (<code>@RecentMentions</code> を拒否)、<code>--server-only</code>。</li>
   <li>どちらの環境変数も未設定なら通常どおり <code>dev.azure.com</code> と本来のデータフォルダを使う。</li>
 </ul>

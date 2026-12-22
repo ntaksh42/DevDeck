@@ -1,9 +1,7 @@
 import { memo, useEffect, useMemo, useRef, type ReactNode } from "react";
 import { Check, ChevronDown, ChevronRight, Folder, MessageSquare, Minus } from "lucide-react";
-import type { PrChangedFile, PrThread } from "@/lib/azdoCommands";
+import type { PrChangedFile } from "@/lib/azdoCommands";
 import { useStableHandlers } from "@/lib/useStableHandlers";
-import { CommentAvatar } from "../PrThreadCard";
-import { commentLine } from "./commentRows";
 import { changeLetter, folderOf, isUnder, openRows, orderedFiles, type FileTreeRow } from "./fileTree";
 import { Highlighted } from "./Highlighted";
 import { matchFile, parseSearch, type ParsedSearch } from "./searchQuery";
@@ -12,15 +10,13 @@ const FOCUS = "focus-visible:outline focus-visible:outline-2 focus-visible:outli
 const INDENT = 14;
 /** Marks after the name; an edited file has none, as in the web UI. */
 const CHANGE_MARK: Record<string, string> = { A: "+", D: "−", R: "→" };
-/** Where the open state of a file's comments is kept, beside the folders. */
-const commentsKey = (path: string) => `comments:${path}`;
 
 /**
- * The changed files as Azure DevOps shows them: nested folders, then the files,
- * with the comments of a file under it. J / K move through files, and Tab
- * reaches folder checkboxes, folder toggles, files and comments. A folder's
- * checkbox (or V on its row) marks every listed file under it, subfolders
- * included.
+ * The changed files as Azure DevOps nests them: folders, then the files. A file
+ * shows how many active comments it has; Ctrl+M finds the comments themselves.
+ * J / K move through files, and Tab reaches folder checkboxes, folder toggles
+ * and files. A folder's checkbox (or V on its row) marks every listed file
+ * under it, subfolders included.
  */
 export function PrDiffFileList({
   rows,
@@ -28,12 +24,9 @@ export function PrDiffFileList({
   isViewed,
   isNew,
   commentCount,
-  threads,
-  mentionNames,
   collapsedFolders,
   onToggleFolder,
   onSelect,
-  onOpenThread,
   onToggleViewed,
   onSetViewed,
   query = "",
@@ -45,13 +38,9 @@ export function PrDiffFileList({
   isViewed: (file: PrChangedFile) => boolean;
   isNew: (file: PrChangedFile) => boolean;
   commentCount: (file: PrChangedFile) => number;
-  /** The threads to list under each file. */
-  threads?: ReadonlyMap<string, PrThread[]>;
-  mentionNames?: ReadonlyMap<string, string>;
   collapsedFolders?: ReadonlySet<string>;
   onToggleFolder?: (key: string) => void;
   onSelect: (file: PrChangedFile) => void;
-  onOpenThread?: (thread: PrThread) => void;
   onToggleViewed: (file: PrChangedFile) => void;
   onSetViewed: (files: PrChangedFile[], viewed: boolean) => void;
   /** The text of the file filter, marked in the names. */
@@ -73,7 +62,7 @@ export function PrDiffFileList({
     if (candidatePath) listRef.current?.querySelector<HTMLElement>('[data-candidate="true"]')?.scrollIntoView?.({ block: "nearest" });
   }, [candidatePath]);
   const parsed = useMemo(() => parseSearch(query), [query]);
-  const handlers = useStableHandlers({ onSelect, onToggleViewed, onToggleFolder: (key: string) => onToggleFolder?.(key) });
+  const handlers = useStableHandlers({ onSelect, onToggleViewed });
   const files = orderedFiles(rows);
 
   return (
@@ -96,10 +85,7 @@ export function PrDiffFileList({
           );
         }
         const { file } = row;
-        const listed = threads?.get(file.path) ?? [];
-        const commentsOpen = listed.length > 0 && !collapsedFolders?.has(commentsKey(file.path));
-        const comments = commentCount(file);
-        return [
+        return (
           <FileRow
             key={file.path}
             file={file}
@@ -111,24 +97,17 @@ export function PrDiffFileList({
             isNew={isNew(file)}
             query={parsed}
             hits={searchHits?.get(file.path)?.count}
-            hasComments={listed.length > 0}
-            commentsOpen={commentsOpen}
-            // Also while the rows below show only resolved ones.
-            comments={commentsOpen && listed.some((thread) => !thread.isResolved) ? 0 : comments}
+            comments={commentCount(file)}
             {...handlers}
-          />,
-          ...(commentsOpen ? listed : []).map((thread) => (
-            <CommentRow key={`c:${thread.id}`} thread={thread} depth={row.depth + 1} names={mentionNames} onOpen={() => onOpenThread?.(thread)} />
-          )),
-        ];
+          />
+        );
       })}
     </ul>
   );
 }
 
 /** Memoized: stepping to another file redraws only the row left and the row entered. */
-const FileRow = memo(function FileRow({ file, name, depth, selected, candidate, viewed, isNew, query, hits, hasComments, commentsOpen, comments,
-  onSelect, onToggleViewed, onToggleFolder }: {
+const FileRow = memo(function FileRow({ file, name, depth, selected, candidate, viewed, isNew, query, hits, comments, onSelect, onToggleViewed }: {
   file: PrChangedFile;
   name: string;
   depth: number;
@@ -138,13 +117,9 @@ const FileRow = memo(function FileRow({ file, name, depth, selected, candidate, 
   isNew: boolean;
   query: ParsedSearch;
   hits: number | undefined;
-  hasComments: boolean;
-  commentsOpen: boolean;
-  /** Active comments to count on the row. */
   comments: number;
   onSelect: (file: PrChangedFile) => void;
   onToggleViewed: (file: PrChangedFile) => void;
-  onToggleFolder: (key: string) => void;
 }) {
   const match = query.terms.length ? matchFile(file, query) : null;
   const change = changeLetter(file.changeType);
@@ -157,20 +132,8 @@ const FileRow = memo(function FileRow({ file, name, depth, selected, candidate, 
       } ${candidate ? "outline outline-2 -outline-offset-2 outline-ring" : ""}`}
     >
       <ViewedBox checked={viewed} label={`Viewed: ${file.path}`} tabIndex={-1} onClick={() => onToggleViewed(file)} />
-      <span className="flex w-3 shrink-0" style={{ marginLeft: depth * INDENT }}>
-        {hasComments ? (
-          <button
-            type="button"
-            aria-expanded={commentsOpen}
-            aria-label={`Comments on ${file.path}`}
-            title={commentsOpen ? "Hide comments" : "Show comments"}
-            className={`text-muted-foreground hover:text-foreground ${FOCUS}`}
-            onClick={() => onToggleFolder(commentsKey(file.path))}
-          >
-            <Chevron open={commentsOpen} />
-          </button>
-        ) : null}
-      </span>
+      {/* The width of a folder's chevron. */}
+      <span className="w-3 shrink-0" style={{ marginLeft: depth * INDENT }} />
       <button
         type="button"
         aria-current={selected ? "true" : undefined}
@@ -255,35 +218,6 @@ function FolderRow({ row, files, filtered, ranges, closed, isViewed, commentCoun
         </span>
         {closed ? <span className="shrink-0 text-2xs tabular-nums">{files.length}</span> : null}
         {comments > 0 ? <CommentCount count={comments} /> : null}
-      </button>
-    </li>
-  );
-}
-
-function CommentRow({ thread, depth, names, onOpen }: {
-  thread: PrThread;
-  depth: number;
-  names?: ReadonlyMap<string, string>;
-  onOpen: () => void;
-}) {
-  const first = thread.comments.find((comment) => !comment.isSystem);
-  const text = useMemo(() => commentLine(first?.content, names), [first?.content, names]);
-  const label = `${first?.author ?? "Unknown"}: ${text}${thread.isResolved ? " (resolved)" : ""}`;
-  return (
-    // The 22px stand for the checkbox the other rows start with.
-    <li aria-level={depth + 1} className="flex min-h-[26px] items-center px-2 hover:bg-accent">
-      <button
-        type="button"
-        data-diff-thread={thread.id}
-        aria-label={label}
-        title={label}
-        onClick={onOpen}
-        style={{ marginLeft: 22 + depth * INDENT }}
-        className={`flex min-w-0 flex-1 items-center gap-1.5 text-left text-xs text-muted-foreground hover:text-foreground ${FOCUS}`}
-      >
-        <CommentAvatar name={first?.author} />
-        <span className="min-w-0 truncate">{text}</span>
-        {thread.isResolved ? <Check className="h-3 w-3 shrink-0 text-success" aria-hidden="true" /> : null}
       </button>
     </li>
   );

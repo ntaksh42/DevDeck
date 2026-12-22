@@ -62,6 +62,23 @@ describe("CommentComposer mentions", () => {
     expect(textarea.value).toContain("@田中太郎");
   });
 
+  it("posts on Ctrl+Enter while the mention picker is open, without picking a person", async () => {
+    const onSubmit = vi.fn().mockResolvedValue(undefined);
+    render(
+      <CommentComposer
+        placeholder="Reply…"
+        onSubmit={onSubmit}
+        mentionSearch={vi.fn().mockResolvedValue([candidate])}
+      />,
+    );
+    const textarea = screen.getByRole("textbox");
+    fireEvent.change(textarea, { target: { value: "see @田中" } });
+    expect(await screen.findByRole("button", { name: /田中太郎/ })).toBeTruthy();
+
+    fireEvent.keyDown(textarea, { key: "Enter", ctrlKey: true });
+    await waitFor(() => expect(onSubmit).toHaveBeenCalledWith("see @田中"));
+  });
+
   it("converts a selected mention to Azure DevOps @<guid> markdown on submit", async () => {
     const mentionSearch = vi.fn().mockResolvedValue([candidate]);
     const onSubmit = vi.fn().mockResolvedValue(undefined);

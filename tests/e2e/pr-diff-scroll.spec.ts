@@ -125,3 +125,52 @@ test("draws only the files near the view on the page of all files, without movin
   });
   expect(drift).toBeLessThanOrEqual(1);
 });
+
+for (const cursorShown of [true, false]) {
+  test(`changing the layout keeps ${cursorShown ? "the cursor's line" : "the line scrolled to"} on screen`, async ({ page }) => {
+    await page.route("**/demo/prReview.ts*", async (route) => {
+      const response = await route.fetch();
+      const body = (await response.text()).replace(
+        /function demoPrFileDiff\(input\)\s*\{/,
+        `$&
+        if (input) {
+          const text = (edit) => Array.from({length: 1200}, (_, i) => (edit && i % 300 === 200 ? "edited " : "line ") + (i + 1) + (i % 7 ? "" : " word".repeat(80))).join("\\n");
+          return {filePath: input.filePath, baseContent: text(false), targetContent: text(true), baseUnavailableReason: null, targetUnavailableReason: null};
+        }`,
+      );
+      await route.fulfill({ response, body });
+    });
+    await page.goto("/");
+    await page.getByRole("grid", { name: "My review pull requests" }).getByRole("row", { selected: true }).focus();
+    await page.keyboard.press("v");
+    const pane = page.locator("[data-diff-scroll]");
+    await page.locator('[data-diff-file]').filter({ hasText: /\.tsx?/ }).first().click();
+    await page.getByRole("dialog", { name: /Review files/ }).focus();
+    await expect(pane.locator("[data-diff-line]").first()).toBeVisible();
+    await page.keyboard.press("n");
+    await page.keyboard.press("n");
+    let line = pane.locator('[data-diff-cursor="true"]').last();
+    await expect(line).toBeInViewport();
+    if (!cursorShown) {
+      await pane.evaluate((el) => { el.scrollTop += 2500; });
+      await expect(line).not.toBeInViewport();
+      await page.keyboard.press("s");
+      line = pane.locator('[data-diff-cursor="true"]').last();
+    }
+    await expect(line).toBeInViewport();
+    const text = (await line.innerText()).match(/(line|edited) \d+/)![0];
+    if (!cursorShown) expect(Number(text.split(" ")[1])).toBeGreaterThan(520);
+    for (const key of ["f", ...(cursorShown ? ["e", "Shift+E"] : []), "f", "s", "s", "w", "w", "w"]) {
+      await page.keyboard.press(key);
+      await expect(line, key).toContainText(text);
+      await expect(line, key).toBeInViewport();
+    }
+    if (cursorShown) return;
+    // Folding the lines around the cursor leaves it on the line next to them.
+    await page.keyboard.press("f");
+    await expect(line).toContainText(text);
+    await page.keyboard.press("Shift+E");
+    await expect(line).not.toContainText(text);
+    await expect(line).toBeInViewport();
+  });
+}

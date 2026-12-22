@@ -38,13 +38,17 @@ export function threadsOnVersion(threads: PrThread[], latest: Side, shown: Side)
     const move = onRight ? right : left;
     const start = move(onRight ? thread.rightLine : thread.leftLine);
     const lastLine = onRight ? thread.rightLineEnd : thread.leftLineEnd;
-    const end = lastLine == null ? null : (move(lastLine) ?? start);
+    const movedEnd = move(lastLine ?? null);
+    const end = lastLine == null ? null : (movedEnd ?? start);
+    // The end column belongs to the last line; without that line the whole first line is meant.
+    const lostEnd = lastLine != null && movedEnd == null;
     return {
       ...thread,
       rightLine: onRight ? start : null,
       rightLineEnd: onRight ? end : null,
       leftLine: onRight ? null : start,
       leftLineEnd: onRight ? null : end,
+      ...(lostEnd ? { rightOffsetEnd: null, leftOffsetEnd: null } : {}),
     };
   });
 }

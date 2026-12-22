@@ -12,10 +12,11 @@ const PAGE = 10;
 /**
  * Ctrl+P: type part of a file's name, ↑ / ↓ to pick, Enter to open it
  * (Ctrl+Enter keeps the box open), Escape to cancel. `name:42` opens a line,
- * `>` searches comments, `#` the code and `@` the symbols of the open file.
+ * `>` searches comments (Ctrl+M starts there), `#` the code and `@` the symbols of the open file.
  * Keys stay inside this box; the review gets focus back.
  */
 export function PrDiffQuickOpen({
+  initialQuery = "",
   files,
   threads,
   lines,
@@ -27,6 +28,8 @@ export function PrDiffQuickOpen({
   onSearchCode,
   onClose,
 }: {
+  /** `>` to start in the comments (Ctrl+M). */
+  initialQuery?: string;
   files: PrChangedFile[];
   threads: PrThread[];
   lines: DiffLine[];
@@ -38,7 +41,7 @@ export function PrDiffQuickOpen({
   onSearchCode: (text: string) => void;
   onClose: () => void;
 }) {
-  const [query, setQuery] = useState("");
+  const [query, setQuery] = useState(initialQuery);
   const [active, setActive] = useState(0);
   const listRef = useRef<HTMLUListElement>(null);
   // The order stays as it was when the box opened or the text changed, so
@@ -85,6 +88,9 @@ export function PrDiffQuickOpen({
       event.preventDefault();
       if (items[active]) pick(items[active], event.ctrlKey || event.metaKey);
       else if (codeQuery) onSearchCode(codeQuery);
+    } else if ((event.ctrlKey || event.metaKey) && !event.altKey && !event.shiftKey && event.key.toLowerCase() === "m") {
+      event.preventDefault();
+      if (!query.startsWith(">")) setQuery(`>${query.replace(/^[@#]/, "")}`);
     } else if (event.key === "Tab" || ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "p")) {
       event.preventDefault();
     }

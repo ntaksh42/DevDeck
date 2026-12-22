@@ -78,6 +78,7 @@ const SHORTCUTS: { keys: string[]; label: string }[] = [
   { keys: ["C"], label: "Comment" },
   { keys: ["R"], label: "Reply" },
   { keys: ["Ctrl+P"], label: "Go to file" },
+  { keys: ["Ctrl+M"], label: "Find comment" },
   { keys: ["/"], label: "Filter" },
   { keys: ["Ctrl+Shift+F"], label: "Search PR" },
 ];

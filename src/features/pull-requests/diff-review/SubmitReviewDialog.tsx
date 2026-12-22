@@ -7,6 +7,9 @@ import { PlaceLabel } from "./ReviewSidePanel";
 import type { PendingComment } from "./reviewNotes";
 
 const KEEP = "keep";
+/** The same letters as in the pull request grids. */
+const VOTE_KEYS: Record<string, number> = { a: 10, s: 5, w: -5, x: -10, "0": 0 };
+const keyOfVote = (vote: number) => Object.keys(VOTE_KEYS).find((key) => VOTE_KEYS[key] === vote)?.toUpperCase();
 
 /**
  * Sends the pending comments one by one, then the vote. Each comment leaves
@@ -37,8 +40,10 @@ export function SubmitReviewDialog({
   useFocusTrap(dialogRef);
   const nothing = pending.length === 0 && vote === KEEP;
 
-  async function submit() {
-    if (sending || nothing) return;
+  async function submit(vote: string) {
+    if (sending || (pending.length === 0 && vote === KEEP)) return;
+    // The focused control is about to be disabled; the keys have to keep reaching the dialog.
+    dialogRef.current?.focus();
     setSending(true);
     setError(null);
     let posted = 0;
@@ -68,6 +73,7 @@ export function SubmitReviewDialog({
         role="dialog"
         aria-modal="true"
         aria-label="Submit review"
+        tabIndex={-1}
         onKeyDown={(event) => {
           event.stopPropagation();
           if (event.nativeEvent.isComposing) return;
@@ -76,10 +82,19 @@ export function SubmitReviewDialog({
             onClose();
           } else if (event.key === "Enter" && (event.ctrlKey || event.metaKey)) {
             event.preventDefault();
-            void submit();
+            void submit(vote);
+          } else if (!event.ctrlKey && !event.metaKey && !event.altKey && !event.shiftKey) {
+            const picked = VOTE_KEYS[event.key.toLowerCase()];
+            if (picked === undefined) return;
+            // Also keeps the letter from the select, which would jump to an option.
+            event.preventDefault();
+            // A key still held down from opening the dialog must not vote.
+            if (event.repeat || sending) return;
+            setVote(String(picked));
+            void submit(String(picked));
           }
         }}
-        className="flex max-h-[70vh] w-[min(36rem,90vw)] flex-col rounded-lg border border-border bg-card text-sm shadow-lg"
+        className="flex max-h-[70vh] w-[min(36rem,90vw)] flex-col rounded-lg border border-border bg-card text-sm shadow-lg outline-none"
       >
         <h2 className="border-b border-border px-4 py-2.5 font-semibold">
           Submit review · {pending.length} {pending.length === 1 ? "comment" : "comments"}
@@ -92,14 +107,22 @@ export function SubmitReviewDialog({
                 <span className="text-xs text-muted-foreground"><PlaceLabel path={note.filePath} line={note.anchor?.line} /></span>
                 <p className="line-clamp-3 whitespace-pre-wrap [overflow-wrap:anywhere]">{note.comment.content}</p>
               </div>
-              <button type="button" disabled={sending} onClick={() => onRemove(note)} className="shrink-0 rounded px-1.5 py-0.5 text-xs text-muted-foreground hover:bg-accent hover:text-destructive disabled:opacity-50">
+              <button type="button" disabled={sending} onClick={() => { onRemove(note); dialogRef.current?.focus(); }} className="shrink-0 rounded px-1.5 py-0.5 text-xs text-muted-foreground hover:bg-accent hover:text-destructive disabled:opacity-50">
                 Remove
               </button>
             </li>
           ))}
         </ul>
         {error ? <p role="alert" className="border-t border-border px-4 py-2 text-destructive">{error}</p> : null}
-        <div className="flex items-center gap-2 border-t border-border px-4 py-2.5">
+        <p className="flex flex-wrap items-center gap-x-3 gap-y-1 border-t border-border px-4 pt-2.5 text-xs text-muted-foreground">
+          <span>{pending.length > 0 ? "Vote and send all now:" : "Vote now:"}</span>
+          {VOTES.map((option) => (
+            <span key={option.vote} className="whitespace-nowrap">
+              <kbd className="rounded-sm border border-border bg-muted px-1 font-mono text-2xs text-foreground">{keyOfVote(option.vote)}</kbd> {option.label}
+            </span>
+          ))}
+        </p>
+        <div className="flex items-center gap-2 px-4 py-2.5">
           <label className="flex items-center gap-1.5">
             Vote
             <select autoFocus value={vote} disabled={sending} onChange={(event) => setVote(event.target.value)} className="h-7 rounded-md border border-input bg-field px-1.5">
@@ -109,7 +132,7 @@ export function SubmitReviewDialog({
           </label>
           <span className="flex-1" />
           <button type="button" disabled={sending} onClick={onClose} className="h-7 rounded-md border border-input bg-field px-2.5 hover:bg-accent disabled:opacity-50">Cancel</button>
-          <button type="button" disabled={sending || nothing} title="Ctrl+Enter" onClick={() => void submit()} className="h-7 rounded-md bg-primary px-2.5 font-medium text-primary-foreground disabled:opacity-50">
+          <button type="button" disabled={sending || nothing} title="Ctrl+Enter" onClick={() => void submit(vote)} className="h-7 rounded-md bg-primary px-2.5 font-medium text-primary-foreground disabled:opacity-50">
             {sending ? "Sending…" : "Submit"}
           </button>
         </div>
