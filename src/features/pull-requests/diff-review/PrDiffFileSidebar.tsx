@@ -1,4 +1,7 @@
-import { useEffect, useState, type ComponentProps, type RefObject } from "react";
+import { useEffect, useMemo, useState, type ComponentProps, type RefObject } from "react";
+import type { PrThread } from "@/lib/azdoCommands";
+import { useMentionIdentityNames } from "@/lib/useMentionIdentityNames";
+import { threadsByFile } from "./commentRows";
 import { EMPTY_FILE_FILTER, filterConditions, type FileFilter } from "./fileFilter";
 import { orderedFiles } from "./fileTree";
 import { PaneSplitter } from "./PaneSplitter";
@@ -20,8 +23,10 @@ export function PrDiffFileSidebar({
   onFilterLeave,
   onSearchCode,
   hasPreviousReview,
+  organizationId,
+  threads,
   ...list
-}: Omit<ComponentProps<typeof PrDiffFileList>, "rows" | "emptyText" | "query" | "candidatePath"> & {
+}: Omit<ComponentProps<typeof PrDiffFileList>, "rows" | "threads" | "mentionNames" | "query" | "candidatePath"> & {
   tree: ComponentProps<typeof PrDiffFileList>["rows"];
   hidden: boolean;
   width: number;
@@ -37,6 +42,8 @@ export function PrDiffFileSidebar({
   onFilterLeave: () => void;
   onSearchCode: (query: string) => void;
   hasPreviousReview: boolean;
+  organizationId: string;
+  threads: PrThread[];
 }) {
   const { tree, ...rest } = list;
   const files = orderedFiles(tree);
@@ -48,6 +55,8 @@ export function PrDiffFileSidebar({
     const next = at < 0 ? (step === 1 ? 0 : files.length - 1) : (at + step + files.length) % files.length;
     setPicked(files[next]?.path ?? null);
   };
+  const shownThreads = useMemo(() => threadsByFile(threads, fileFilter.comments), [threads, fileFilter.comments]);
+  const mentionNames = useMentionIdentityNames(organizationId, threads.map((thread) => thread.comments.find((comment) => !comment.isSystem)?.content));
   const conditions = filterConditions(fileFilter);
   const outside = rest.selectedPath && totalCount > 0 && !files.some((file) => file.path === rest.selectedPath)
     ? rest.selectedPath.slice(rest.selectedPath.lastIndexOf("/") + 1) : null;
@@ -84,7 +93,7 @@ export function PrDiffFileSidebar({
               </div>
             </div>
           ) : (
-            <PrDiffFileList {...rest} rows={tree} query={fileFilter.query.trim()} candidatePath={candidate} />
+            <PrDiffFileList {...rest} rows={tree} threads={shownThreads} mentionNames={mentionNames} query={fileFilter.query.trim()} candidatePath={candidate} />
           )}
         </div>
         {outside ? (

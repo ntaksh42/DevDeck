@@ -323,3 +323,37 @@ it("shows the PR search key in the shortcut bar", async () => {
   const view = await openReview();
   expect(view.review.getByText("Ctrl+Shift+F")).toBeTruthy();
 });
+
+it("goes to the line of a comment picked in the file list", async () => {
+  const view = await openReview();
+  const comment = await waitFor(() => {
+    const rows = [...view.dialog.querySelectorAll<HTMLElement>("[data-diff-thread]")];
+    expect(rows.map((row) => row.textContent)).toHaveLength(2);
+    return rows[1];
+  });
+  expect(current(view)).toContain("config.ts");
+  fireEvent.click(comment);
+  await waitFor(() => expect(current(view)).toContain("dashboard.ts"));
+  await waitFor(() => expect(view.dialog.querySelector('[data-diff-cursor="true"]')?.textContent).toContain("??"));
+  // The keys act on the review again, also when resolving takes the row away.
+  await waitFor(() => expect(document.activeElement).toBe(view.dialog));
+});
+
+it.each([false, true])("shows a comment on the whole file at the top (all files: %s)", async (allFiles) => {
+  localStorage.setItem("prDiffReviewPrefs", JSON.stringify({ version: 2, comments: "all", allFiles }));
+  const view = await openReview();
+  view.press("C", { shiftKey: true });
+  const box = await view.review.findByPlaceholderText("Comment on this file…");
+  type(box, "About the file");
+  key(box, "Enter", { ctrlKey: true });
+  const comment = await view.review.findByRole("button", { name: "Demo User: About the file" });
+  const scrolled: string[] = [];
+  HTMLElement.prototype.scrollTo = function (this: HTMLElement, options?: ScrollToOptions | number) {
+    if (this.hasAttribute("data-diff-scroll") && typeof options === "object" && options.top === 0) scrolled.push("top");
+  } as typeof HTMLElement.prototype.scrollTo;
+  HTMLElement.prototype.scrollIntoView = function (this: HTMLElement) {
+    if (this.dataset.diffSection) scrolled.push(this.dataset.diffSection);
+  };
+  fireEvent.click(comment);
+  await waitFor(() => expect(scrolled).toEqual([allFiles ? "/src/app/config.ts" : "top"]));
+});

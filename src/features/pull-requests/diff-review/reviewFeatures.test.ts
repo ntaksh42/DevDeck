@@ -7,7 +7,7 @@ import { definitionLines, identifiers } from "./callers";
 import { anchorComment, lineMapper, threadsOnVersion } from "./commentVersions";
 import { findRepeatedChanges, plainRepeats } from "./crossFile";
 import { buildDiffLines, pairSplitRows } from "./diffModel";
-import { buildFileTree, GENERATED_FOLDER, orderedFiles } from "./fileTree";
+import { buildFileTree, orderedFiles } from "./fileTree";
 import { pixelDifference } from "./ImageDifference";
 import { markdownRows } from "./MarkdownDiffView";
 import { changesAround } from "./MyCommentsPanel";
@@ -120,10 +120,10 @@ describe("patterns across files", () => {
 });
 
 describe("navigation", () => {
-  it("lists generated files last under one heading", () => {
+  it("lists generated files in their own folder", () => {
     const rows = buildFileTree([file("/a/package-lock.json"), file("/z/b.ts"), file("/a/Form.Designer.cs"), file("/a/a.ts")]);
-    expect(orderedFiles(rows).map((entry) => entry.path)).toEqual(["/a/a.ts", "/z/b.ts", "/a/Form.Designer.cs", "/a/package-lock.json"]);
-    expect(rows.filter((row) => row.kind === "folder").map((row) => row.path)).toEqual(["a", "z", GENERATED_FOLDER]);
+    expect(orderedFiles(rows).map((entry) => entry.path)).toEqual(["/a/a.ts", "/a/Form.Designer.cs", "/a/package-lock.json", "/z/b.ts"]);
+    expect(rows.filter((row) => row.kind === "folder").map((row) => row.path)).toEqual(["a", "z"]);
   });
   it("pairs code with its test, and not with a name that only looks like one", () => {
     const files = [file("/src/cart.ts"), file("/src/tests/cart.test.ts"), file("/src/OrderService.cs"), file("/test/OrderServiceTests.cs"), file("/src/latest.ts"), file("/src/la.ts")];

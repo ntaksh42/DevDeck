@@ -12,7 +12,7 @@ import { useLayeredEscape, useRevealComposer } from "./useLayeredEscape";
 import { PrDiffOverview } from "./PrDiffOverview";
 import { useDiffModel } from "./useDiffModel";
 import { useDiffCorpus } from "./useDiffCorpus";
-import { buildDiffSteppers, fileSection, useDiffPosition, usePendingDiffJump, type DiffScrollAlign, type PendingDiffJump } from "./useDiffPosition";
+import { buildDiffSteppers, fileSection, showFileTop, threadJump, useDiffPosition, usePendingDiffJump, type DiffScrollAlign, type PendingDiffJump } from "./useDiffPosition";
 import { changeLetter, useCollapsedFolders } from "./fileTree";
 import { useViewedMarks } from "./viewedStore";
 import { selectFiles, useOpenFileDiff, usePrDiffData } from "./usePrDiffData";
@@ -139,6 +139,7 @@ export function PrDiffReview({ pr, initialPath, onClose }: { pr: ReviewPullReque
     setExpandedGaps,
     onArrive: (jump, line) => {
       setSelectionAnchor(null); setTextSelection(null);
+      if (jump.kind === "find" && line == null) window.setTimeout(() => showFileTop(diffScrollRef.current, jump.path), 0);
       if (jump.kind !== "line" || line == null) return;
       if (jump.side) setSide(jump.side);
       if (jump.comment) setComposerTarget({ kind: "lines", startIndex: line, endIndex: line, side: jump.side });
@@ -159,8 +160,7 @@ export function PrDiffReview({ pr, initialPath, onClose }: { pr: ReviewPullReque
     if (!file) return;
     setPendingJump(null);
     openPath(file.path);
-    // Then show the new file's heading at the top.
-    if (onePage) window.setTimeout(() => fileSection(diffScrollRef.current, file.path)?.scrollIntoView?.({ block: "start" }), 0);
+    if (onePage) window.setTimeout(() => showFileTop(diffScrollRef.current, file.path), 0);
   };
   const jumpTo = (jump: PendingDiffJump) => {
     // A file outside the current filters is still in the pull request; one outside the range is in all changes.
@@ -394,7 +394,7 @@ export function PrDiffReview({ pr, initialPath, onClose }: { pr: ReviewPullReque
           isViewed={checkViewed}
           isNew={(file) => sincePaths.has(file.path)}
           commentCount={activeComments}
-          fileStats={selectedFile && diff && !unavailable && !computing ? new Map(corpus.stats).set(selectedFile.path, stats) : corpus.stats}
+          organizationId={pr.organizationId} threads={threads} onOpenThread={(thread) => { jumpTo(threadJump(thread)); backToReview(); }}
           collapsedFolders={collapsedFolders}
           onToggleFolder={toggleFolder}
           onSelect={selectFile}

@@ -1,12 +1,10 @@
 import { useEffect, useState } from "react";
 import type { PrChangedFile } from "@/lib/azdoCommands";
 
-/** Heading over the files nobody writes by hand; they are listed last. */
-export const GENERATED_FOLDER = "Generated files";
-
+/** One row of the tree. `depth` counts the folder rows above it that hold it. */
 export type FileTreeRow =
-  | { kind: "folder"; path: string }
-  | { kind: "file"; file: PrChangedFile; name: string };
+  | { kind: "folder"; path: string; name: string; depth: number }
+  | { kind: "file"; file: PrChangedFile; name: string; depth: number };
 
 const GENERATED_NAMES = new Set([
   "package-lock.json", "npm-shrinkwrap.json", "pnpm-lock.yaml", "yarn.lock", "bun.lock", "bun.lockb", "packages.lock.json",
@@ -20,11 +18,6 @@ export function isGenerated(path: string): boolean {
   return GENERATED_NAMES.has(nameOf(path).toLowerCase()) || GENERATED_PATTERN.test(path);
 }
 
-/** The heading a file is listed under. */
-export function listedFolderOf(path: string): string {
-  return isGenerated(path) ? GENERATED_FOLDER : folderOf(path);
-}
-
 export function folderOf(path: string): string {
   const trimmed = path.replace(/^\/+/, "");
   const slash = trimmed.lastIndexOf("/");
@@ -35,13 +28,20 @@ function nameOf(path: string): string {
   return path.slice(path.lastIndexOf("/") + 1);
 }
 
+const compareNames = (a: string, b: string) => a.localeCompare(b) || (a < b ? -1 : 1);
+
+/** Folders before files at every level, each by name, as the web UI lists them. */
 function compareFiles(a: PrChangedFile, b: PrChangedFile): number {
-  const generated = Number(isGenerated(a.path)) - Number(isGenerated(b.path));
-  if (generated !== 0) return generated;
-  const folderA = folderOf(a.path);
-  const folderB = folderOf(b.path);
-  if (folderA !== folderB) return folderA.localeCompare(folderB);
-  return nameOf(a.path).localeCompare(nameOf(b.path));
+  const partsA = a.path.replace(/^\/+/, "").split("/");
+  const partsB = b.path.replace(/^\/+/, "").split("/");
+  const shared = Math.min(partsA.length, partsB.length);
+  for (let index = 0; index < shared; index += 1) {
+    const fileA = index === partsA.length - 1;
+    const fileB = index === partsB.length - 1;
+    if (fileA !== fileB) return fileA ? 1 : -1;
+    if (partsA[index] !== partsB[index]) return compareNames(partsA[index], partsB[index]);
+  }
+  return 0;
 }
 
 /**
@@ -59,23 +59,54 @@ export function fileIndex(files: PrChangedFile[], file: PrChangedFile | null): n
 /** The place `steps` files on from an index `fileIndex` gave. */
 export const stepIndex = (index: number, steps: number) => (steps > 0 ? Math.floor(index) : Math.ceil(index)) + steps;
 
+type FolderNode = { path: string; folders: Map<string, FolderNode>; files: PrChangedFile[] };
+
 /**
- * Orders the changed files by folder, then name, and puts a folder heading
- * above each folder's files. Generated files come last, under their own heading. The file order here is also the order J / K walk.
+ * The changed files as the web UI's tree: nested folders with only their own
+ * name, folders before files. A folder that holds nothing but one folder shares
+ * its row ("src/app"). The file order here is also the order J / K walk.
  */
 export function buildFileTree(files: PrChangedFile[]): FileTreeRow[] {
-  const sorted = [...files].sort(compareFiles);
-  const rows: FileTreeRow[] = [];
-  let currentFolder: string | null = null;
-  for (const file of sorted) {
-    const folder = listedFolderOf(file.path);
-    if (folder !== currentFolder) {
-      if (folder) rows.push({ kind: "folder", path: folder });
-      currentFolder = folder;
+  const root: FolderNode = { path: "", folders: new Map(), files: [] };
+  for (const file of [...files].sort(compareFiles)) {
+    let node = root;
+    for (const name of folderOf(file.path).split("/").filter(Boolean)) {
+      let child = node.folders.get(name);
+      if (!child) {
+        child = { path: node.path ? `${node.path}/${name}` : name, folders: new Map(), files: [] };
+        node.folders.set(name, child);
+      }
+      node = child;
     }
-    rows.push({ kind: "file", file, name: nameOf(file.path) });
+    node.files.push(file);
   }
+  const rows: FileTreeRow[] = [];
+  const add = (node: FolderNode, depth: number) => {
+    for (const child of node.folders.values()) {
+      let shown = child;
+      while (shown.files.length === 0 && shown.folders.size === 1) [shown] = shown.folders.values();
+      rows.push({ kind: "folder", path: shown.path, name: node.path ? shown.path.slice(node.path.length + 1) : shown.path, depth });
+      add(shown, depth + 1);
+    }
+    for (const file of node.files) rows.push({ kind: "file", file, name: nameOf(file.path), depth });
+  };
+  add(root, 0);
   return rows;
+}
+
+/** Whether a file is inside the folder, at any depth. */
+export function isUnder(filePath: string, folder: string): boolean {
+  return filePath.replace(/^\/+/, "").startsWith(`${folder}/`);
+}
+
+/** The rows left when the rows inside closed folders are taken out. */
+export function openRows(rows: FileTreeRow[], collapsed?: ReadonlySet<string>): FileTreeRow[] {
+  let closedAt = Infinity;
+  return rows.filter((row) => {
+    if (row.depth > closedAt) return false;
+    closedAt = row.kind === "folder" && collapsed?.has(row.path) ? row.depth : Infinity;
+    return true;
+  });
 }
 
 /** The files in tree order. */
@@ -93,40 +124,29 @@ export function changeLetter(changeType: string): { letter: string; label: strin
   return { letter: "M", label: "Modified" };
 }
 
-/** Shared text color classes for change letters across Preview and Diff. */
-export const CHANGE_LETTER_CLASS: Record<string, string> = {
-  A: "text-success",
-  D: "text-destructive",
-  R: "text-info",
-  M: "text-warning",
-};
-
 const NONE: ReadonlySet<string> = new Set();
 
+/** `folders` without those the file is in; the same set when none of them is there. */
+function without(folders: ReadonlySet<string>, filePath: string): ReadonlySet<string> {
+  const kept = [...folders].filter((folder) => !isUnder(filePath, folder));
+  return kept.length === folders.size ? folders : new Set(kept);
+}
+
 /**
- * Tracks collapsed folders in the file list and auto-expands the active file's
- * folder on selection. While a filter is on (`filterKey`), every folder is open
- * until the reader closes it, and the folders return when the filter goes.
+ * Tracks what is closed in the file list and opens the folders around the
+ * active file on selection. While a filter is on (`filterKey`), everything is open
+ * until the reader closes it, and the closed rows return when the filter goes.
  */
 export function useCollapsedFolders(selectedPath: string | null | undefined, filterKey = "") {
-  const [collapsed, setCollapsed] = useState<ReadonlySet<string>>(new Set([GENERATED_FOLDER]));
+  const [collapsed, setCollapsed] = useState<ReadonlySet<string>>(NONE);
   const [filtered, setFiltered] = useState({ key: "", folders: NONE });
   useEffect(() => {
     if (!selectedPath) return;
-    const folder = listedFolderOf(selectedPath);
-    if (!folder) return;
     setFiltered((prev) => {
-      if (!prev.folders.has(folder)) return prev;
-      const folders = new Set(prev.folders);
-      folders.delete(folder);
-      return { ...prev, folders };
+      const folders = without(prev.folders, selectedPath);
+      return folders === prev.folders ? prev : { ...prev, folders };
     });
-    setCollapsed((prev) => {
-      if (!prev.has(folder)) return prev;
-      const next = new Set(prev);
-      next.delete(folder);
-      return next;
-    });
+    setCollapsed((prev) => without(prev, selectedPath));
   }, [selectedPath]);
 
   const flip = (folders: ReadonlySet<string>, folderPath: string) => {
