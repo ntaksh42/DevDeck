@@ -26,7 +26,8 @@ export function usePrSearchSelection(rows: PullRequestSummary[], resetKey: numbe
     if (oldIndex >= 0) scroller.scrollTop = Math.max(0, scroller.scrollTop + (selectedIndex - oldIndex) * PR_SEARCH_ROW_HEIGHT);
     if (!focused) return;
     const frame = requestAnimationFrame(() => {
-      scroller.querySelector<HTMLElement>('[role="row"][aria-selected="true"]')?.focus({ preventScroll: true });
+      if (document.activeElement !== document.body && !scroller.contains(document.activeElement)) return;
+      scroller.querySelector<HTMLElement>('[role="row"][tabindex="0"]')?.focus({ preventScroll: true });
     });
     return () => cancelAnimationFrame(frame);
   }, [rows, indexes, resetKey, foundIndex, key, selectedIndex, scroller, focused]);

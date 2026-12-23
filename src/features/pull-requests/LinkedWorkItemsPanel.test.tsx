@@ -29,6 +29,29 @@ const pr: ReviewPullRequestSummary = {
 };
 
 describe("LinkedWorkItemsPanel", () => {
+  it("returns from a single item with ArrowUp and leaves text editing alone", async () => {
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: Infinity } } });
+    const key = [pr.organizationId, pr.repositoryId, pr.pullRequestId];
+    client.setQueryData(["prWorkItems", ...key], [118]);
+    client.setQueryData(["prReview", ...key], { description: "" });
+    client.setQueryData(["prCommits", ...key], []);
+    const { container } = render(
+      <QueryClientProvider client={client}>
+        <div data-primary-grid="true"><div role="row" tabIndex={0} /></div>
+        <LinkedWorkItemsPanel pr={pr} />
+      </QueryClientProvider>,
+    );
+    await waitFor(() => expect(container.querySelector("[data-linked-work-items] [data-primary-preview]")).toBeTruthy());
+    const preview = container.querySelector<HTMLElement>("[data-linked-work-items] [data-primary-preview]")!;
+    const input = preview.appendChild(document.createElement("textarea"));
+    input.focus();
+    fireEvent.keyDown(input, { key: "ArrowUp" });
+    expect(document.activeElement).toBe(input);
+    preview.focus();
+    fireEvent.keyDown(preview, { key: "ArrowUp" });
+    expect(document.activeElement).toBe(screen.getByRole("row"));
+  });
+
   it("lets the user pick between multiple linked work items with the arrow keys", async () => {
     const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
     render(

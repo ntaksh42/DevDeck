@@ -1,6 +1,6 @@
 import { prGridKeyboard } from './prGridKeyboard';
 import { reviewTriageKey } from './myReviewsHelpers';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { commandErrorMessage } from '@/lib/azdoCommands';
 import { readStoredJson, writeStoredJson } from '@/lib/storage';
 import { SnoozeMenu } from '@/components/SnoozeMenu';
@@ -61,11 +61,43 @@ export function MyReviewsGrid({
     setLinkedCollapsedState(collapsed);
     writeStoredJson(linkedKey, collapsed);
   }
+  const pendingLinkedFocus = useRef<string | null>(null);
+  const currentPrKey = g.selectedPr ? reviewTriageKey(g.selectedPr) : null;
+  useEffect(() => {
+    if (linkedCollapsed || activateRequest?.id !== LINKED_WORK_ITEMS_PANEL_ID ||
+        pendingLinkedFocus.current !== currentPrKey || !currentPrKey) {
+      pendingLinkedFocus.current = null;
+      return;
+    }
+    // The dock and the linked records can finish loading in either order.
+    // A newer navigation must never hand focus back to this request.
+    let frame: number;
+    function cancel() {
+      pendingLinkedFocus.current = null;
+      cleanup();
+    }
+    function cleanup() {
+      cancelAnimationFrame(frame);
+      window.removeEventListener('keydown', cancel, true);
+      window.removeEventListener('pointerdown', cancel, true);
+      window.clearTimeout(timeout);
+    }
+    function tryFocus() {
+      if (focusLinkedWorkItems()) cancel();
+      else frame = requestAnimationFrame(tryFocus);
+    }
+    const timeout = window.setTimeout(cancel, 3000);
+    window.addEventListener('keydown', cancel, true);
+    window.addEventListener('pointerdown', cancel, true);
+    frame = requestAnimationFrame(tryFocus);
+    return cleanup;
+  }, [activateRequest, currentPrKey, linkedCollapsed]);
+
   function openLinkedWorkItems() {
     if (!g.selectedPr) return;
+    pendingLinkedFocus.current = currentPrKey;
     setLinkedCollapsed(false);
     setActivateRequest((prev) => ({ id: LINKED_WORK_ITEMS_PANEL_ID, key: (prev?.key ?? 0) + 1 }));
-    window.setTimeout(focusLinkedWorkItems, 50);
   }
   // Bumped by R: brings the Result tab forward and enters comment mode.
   const [resultCommentRequest, setResultCommentRequest] = useState(0);
@@ -208,8 +240,8 @@ export function MyReviewsGrid({
                           prIndex={row.prIndex}
                           columnTemplate={g.COLS}
                           pr={row.pr}
-                          selected={row.prIndex === g.selectedIndex}
-                          inMultiSelection={g.selectedKeys.has(reviewTriageKey(row.pr))}
+                          focused={row.prIndex === g.selectedIndex}
+                          selected={g.selectedKeys.size ? g.selectedKeys.has(reviewTriageKey(row.pr)) : row.prIndex === g.selectedIndex}
                           returned={g.returnedKeys.has(reviewTriageKey(row.pr))}
                           updated={g.updatedKeys.has(reviewTriageKey(row.pr))}
                           visibleColumns={g.shownColumns}

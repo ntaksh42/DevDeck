@@ -199,15 +199,17 @@ crates/azdo-client/                            — Tauri 非依存の独立 ADO 
   <li>フィルタはグリッド上端のタイトル帯に「Ctrl+F」ボタンとして畳んでおき、My Reviews と同じ操作 (<code>DockFilterBar</code>: <kbd>Ctrl+F</kbd>/<kbd>/</kbd>/ボタンで開く、<kbd>Escape</kbd> で畳んで行へフォーカスを戻す、値はチップで残す) で使う。</li>
 </ul>
 </details>
-<details class="topic"><summary><h4 id="一覧の操作">一覧の操作</h4><span>My Reviews と同じ一覧を使い、投票、完了、スヌーズ、AI レビューの依頼ができる。</span></summary>
+<details class="topic"><summary><h4 id="一覧の操作">一覧の操作</h4><span>My Reviews と同じ一覧を使い、関連 Work Items の先頭から <kbd>↑</kbd> で元の PR に戻れる。</span></summary>
 <div class="key-cards">
   <dl><dt>並べる・絞る</dt><dd><kbd>B</kbd> グループ</dd><dd><kbd>D</kbd> Draft</dd></dl>
   <dl><dt>片付ける</dt><dd><kbd>E</kbd> 完了・復元</dd><dd><kbd>Z</kbd> スヌーズ</dd></dl>
-  <dl><dt>調べる</dt><dd><kbd>T</kbd> Work Items</dd><dd><kbd>R</kbd> Result にコメント</dd><dd><kbd>I</kbd> AI レビューを依頼</dd></dl>
+  <dl><dt>調べる</dt><dd><kbd>T</kbd> Work Items → 先頭で <kbd>↑</kbd> 一覧へ</dd><dd><kbd>R</kbd> Result にコメント</dd><dd><kbd>I</kbd> AI レビューを依頼</dd></dl>
 </div>
 <ul>
   <li>My Reviews と一覧を共用する。<kbd>B</kbd> で作成者向けの状態別とリポジトリ別を切り替える。グループの折りたたみ・並べ替え、列表示、絞り込み、Done は画面ごとに保存する。テキスト検索は画面を離れると解除する。</li>
   <li>Repository、Target、Approvals の列で値を選んで絞り込める。<kbd>D</kbd> で Draft の表示を切り替える。<kbd>PageUp</kbd> / <kbd>PageDown</kbd> で 10 行ずつ移動する。</li>
+  <li>関連 Work Items の先頭または詳細で <kbd>↑</kbd> を押すと、PR 一覧の元の行に戻る。2 件目以降の候補では前の候補に移る。</li>
+  <li>複数選択では折りたたみや絞り込みで隠れた PR を対象から外す。<kbd>Ctrl</kbd>＋クリックで解除した行にはフォーカスだけが残る。</li>
   <li><kbd>T</kbd> で関連 Work Items を開き、<kbd>R</kbd> で Result のコメント入力に移る。複数選択すると変更ファイルの重複を調べる。<kbd>I</kbd> で選択した PR の AI レビューを手動で依頼できる。自動レビューの対象は変わらない。</li>
   <li><kbd>E</kbd> で完了と復元、<kbd>Z</kbd> でスヌーズ。スヌーズは組織内の同じ PR に対して両画面に適用する。<kbd>A</kbd> / <kbd>S</kbd> / <kbd>W</kbd> / <kbd>X</kbd> / <kbd>0</kbd> は My Reviews と同じく現在の 1 件に投票する。</li>
 </ul>

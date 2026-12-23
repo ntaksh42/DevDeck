@@ -8,7 +8,7 @@ import {
   type WorkItemPreview,
   type WorkItemSummary,
 } from "@/lib/azdoCommands";
-import { focusPrimaryGrid } from "@/lib/utils";
+import { focusPrimaryGrid, isEditableTarget } from "@/lib/utils";
 import { ErrorState, LoadingState, PreviewEmptyState } from "@/components/StateDisplay";
 import { WorkItemPreviewPanel } from "@/features/work-items/WorkItemPreviewPanel";
 import { useLinkedWorkItemIds } from "./useLinkedWorkItemIds";
@@ -70,25 +70,30 @@ export function LinkedWorkItemsPanel({ pr }: { pr: ReviewPullRequestSummary }) {
   const activeQuery = previewQueries[activeIndex];
   const activePreview = previews.get(activeId);
 
+  function returnToGrid(event: React.KeyboardEvent) {
+    event.preventDefault();
+    event.stopPropagation();
+    // Several rows can be selected. Only the keyboard cursor has tabindex 0.
+    const row = document.querySelector<HTMLElement>('[data-primary-grid="true"] [role="row"][tabindex="0"]');
+    if (row) row.focus();
+    else focusPrimaryGrid();
+  }
+
   function handleChooserKeyDown(event: React.KeyboardEvent) {
     if (event.ctrlKey || event.metaKey || event.altKey) return;
+    if (event.key === "Escape" || (event.key === "ArrowUp" && !event.shiftKey && activeIndex === 0)) {
+      returnToGrid(event);
+      return;
+    }
     let next = activeIndex;
     if (event.key === "ArrowDown" || event.key === "ArrowRight") next = Math.min(ids.length - 1, activeIndex + 1);
     else if (event.key === "ArrowUp" || event.key === "ArrowLeft") next = Math.max(0, activeIndex - 1);
-    else if (event.key === "Escape") {
-      event.preventDefault();
-      event.stopPropagation();
-      focusPrimaryGrid();
-      return;
-    } else return;
+    else return;
     // Keep the arrows inside the chooser so the underlying grid stays put.
     event.preventDefault();
     event.stopPropagation();
     setSelectedId(ids[next]);
-    window.setTimeout(
-      () => document.querySelector<HTMLElement>(`[${CHOOSER_ATTR}] [aria-checked='true']`)?.focus(),
-      0,
-    );
+    event.currentTarget.querySelectorAll<HTMLElement>('[role="radio"]')[next]?.focus();
   }
 
   return (
@@ -129,10 +134,17 @@ export function LinkedWorkItemsPanel({ pr }: { pr: ReviewPullRequestSummary }) {
       ) : null}
       <div
         className="min-h-0 flex-1"
+        onKeyDownCapture={(event) => {
+          // The preview stops arrow keys before they bubble. Leave its editors
+          // and menus in charge of their own navigation.
+          if (event.key !== "ArrowUp" || event.ctrlKey || event.metaKey || event.altKey || event.shiftKey) return;
+          if (event.target instanceof HTMLElement && event.target.matches('[data-primary-preview="true"]')) {
+            returnToGrid(event);
+          }
+        }}
         onKeyDown={(event) => {
-          if (event.key === "Escape" && event.target instanceof HTMLElement && !event.target.closest("input, textarea, [contenteditable='true']")) {
-            event.preventDefault();
-            focusPrimaryGrid();
+          if (event.key === "Escape" && !event.defaultPrevented && !isEditableTarget(event.target)) {
+            returnToGrid(event);
           }
         }}
       >
@@ -170,7 +182,7 @@ export function LinkedWorkItemsToggle({
       onClick={onToggle}
       aria-expanded={!collapsed}
       aria-label={collapsed ? "Show linked work items" : "Hide linked work items"}
-      title={collapsed ? "Show linked work items (t)" : "Hide linked work items"}
+      title={collapsed ? "Show linked work items (t)" : "Hide linked work items (↑ from first item returns to PRs)"}
       className="flex h-4 items-center gap-1 rounded px-1 text-2xs text-muted-foreground hover:bg-secondary hover:text-foreground focus:outline-none focus:ring-1 focus:ring-ring"
     >
       {pr ? <LinkedCount pr={pr} /> : null}
@@ -181,9 +193,11 @@ export function LinkedWorkItemsToggle({
 }
 
 /** Focuses the chooser (or the panel itself when there is a single item). */
-export function focusLinkedWorkItems(): void {
+export function focusLinkedWorkItems(): boolean {
   const target =
     document.querySelector<HTMLElement>(`[${CHOOSER_ATTR}] [aria-checked='true']`) ??
     document.querySelector<HTMLElement>("[data-linked-work-items] [tabindex], [data-linked-work-items] button");
-  target?.focus();
+  if (!target || !target.getClientRects().length) return false;
+  target.focus({ preventScroll: true });
+  return document.activeElement === target;
 }
