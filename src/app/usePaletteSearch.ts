@@ -150,11 +150,13 @@ export function usePaletteSearch(
         invalidateSyncedDataQueries(queryClient, ["all"]);
       }
       if (!target) {
-        const result = await searchAll({ organizationId, query, kind });
+        const result = await searchAll({
+          organizationId, query, kind: kind === "pullRequests" ? "linkedPullRequest" : kind,
+        });
         const workItem = result.workItems.find((wi) => String(wi.id) === query);
         const pullRequest = result.pullRequests.find((pr) => String(pr.pullRequestId) === query);
         if (kind === "workItems" ? !workItem : !pullRequest) {
-          throw new Error(result.warnings?.join("; ") || "Item not found or no longer accessible (PRs must be active).");
+          throw new Error(result.warnings?.join("; ") || "Item not found or no longer accessible.");
         }
         target = kind === "workItems" ? { workItem } : { pullRequest };
       }

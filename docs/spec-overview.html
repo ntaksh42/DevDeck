@@ -155,6 +155,8 @@ crates/azdo-client/                            — Tauri 非依存の独立 ADO 
   <li>先頭には、未達の必須ブランチポリシーがあるときだけ <code>Merge requirements (N not met)</code> を出し、ポリシー名と状態 (<code>1 of 2 approvals</code>・<code>Running</code> など) を並べる (<code>list_pull_request_policies</code>。PR を開いたときに取得し、失敗はその場に 1 行で示す。Azure DevOps のみ)。</li>
   <li><code>Work Items (N)</code> は 1 件 1 行で種別・番号・タイトル・状態を出す (<code>get_work_item_summaries</code>)。</li>
   <li>Result タブでは結果を広く見せるため、<code>#ID タイトル</code> だけの 1 行に縮める。</li>
+  <li>Inbox、ノート、通知、コマンドパレット、PR 検索の閲覧履歴、作業項目の関連 PR からのジャンプでは Diff を自動表示する。番号だけの場合は <code>search_all</code> の <code>linkedPullRequest</code> で組織内の番号を指定し、完了・破棄済みも取得する。</li>
+  <li>Diff ヘッダーの PR 番号と作業項目の関連 PR 右端のボタンで、PR 全体をブラウザで開ける。</li>
   <li>変更ファイル一覧は Preview に置かず、状況の 1 行に件数と「Review files」ボタンを出す。</li>
   <li>同じ行の <code>N unresolved / M comments</code> ボタンで、コメント一覧と入力欄を開閉する。<kbd>M</kbd>・<kbd>Shift+M</kbd>・<kbd>F</kbd> は閉じていれば開く (閉じるのはボタン)。</li>
   <li>PR 全体コメント (<code>filePath == null</code>) の閲覧・返信・投稿・絞り込みは、Diff 画面の <code>PR comments</code> サイドパネル (<code>PrGeneralCommentsPanel</code>) に集約する。</li>
@@ -499,7 +501,7 @@ crates/azdo-client/                            — Tauri 非依存の独立 ADO 
 </details>
 <details class="topic"><summary><h4 id="キー操作と既読">キー操作と既読</h4><span><kbd>Enter</kbd> で対象へ移って既読にする。<kbd>R</kbd> は既読にするだけ。</span></summary>
 <ul>
-  <li>キーボード: <kbd>↑↓</kbd>/<code>J K</code>/<kbd>Home</kbd>/<kbd>End</kbd>/<kbd>PageUp</kbd>/<kbd>PageDown</kbd> で行移動、<kbd>Enter</kbd> でジャンプ (種別ごとに PR Search / Work Item Search / Pipelines / Settings のいずれかへ遷移、または <code>webUrl</code> を外部ブラウザで開く。対象を特定できない場合は何もしない) と同時に既読化、<kbd>Ctrl+Enter</kbd> は <code>webUrl</code> を外部ブラウザで開いて既読化、<kbd>R</kbd> で選択行を既読化 (バックエンドに未読へ戻す手段が無いため、未読の行を既読にするだけの片方向操作)。</li>
+  <li>キーボード: <kbd>↑↓</kbd>/<code>J K</code>/<kbd>Home</kbd>/<kbd>End</kbd>/<kbd>PageUp</kbd>/<kbd>PageDown</kbd> で行移動、<kbd>Enter</kbd> でジャンプ (種別ごとに PR Search (Diff を自動表示) / Work Item Search / Pipelines / Settings のいずれかへ遷移、または <code>webUrl</code> を外部ブラウザで開く。対象を特定できない場合は何もしない) と同時に既読化、<kbd>Ctrl+Enter</kbd> は <code>webUrl</code> を外部ブラウザで開いて既読化、<kbd>R</kbd> で選択行を既読化 (バックエンドに未読へ戻す手段が無いため、未読の行を既読にするだけの片方向操作)。</li>
   <li>ステータスバー左の「Mark all read」で全既読。</li>
   <li>既読操作は <code>mark_notifications_read</code> / <code>mark_all_notifications_read</code> を呼び関連クエリを invalidate。</li>
   <li><kbd>G</kbd> チェーンは <kbd>N</kbd>。</li>
@@ -801,7 +803,7 @@ crates/azdo-client/                            — Tauri 非依存の独立 ADO 
   <a class="tools" href="#道具のパネル"><i>6</i>道具<small>必要なときだけ</small></a>
   <a class="keys" href="#ファイルレビュー画面のキー"><i>7</i>キー案内・未解決コメント数</a>
 </figure>
-<details class="topic"><summary><h5 id="開き方と実装場所">開き方</h5><span><kbd>V</kbd>、または「Review files」ボタンかファイル名から開く。</span></summary>
+<details class="topic"><summary><h5 id="開き方と実装場所">開き方</h5><span>PR へのジャンプで Diff を自動表示し、<kbd>V</kbd>、Review files、ファイル名からも開ける。</span></summary>
 <p>My Reviews の <kbd>V</kbd>、またはプレビューの   状況の 1 行の「Review files」ボタンで、選択中の PR の変更ファイルをウィンドウ全体で開く   (アプリのルートに 1 つだけ置いた <code>PrDiffReviewHost</code> が <code>openPrDiffReview()</code> のイベントを受けて表示)。</p>
 </details>
 <h5 id="レビュー-画面とファイル一覧">画面とファイル一覧</h5>

@@ -38,6 +38,7 @@ fn compare_timestamps_desc(left: Option<&str>, right: Option<&str>) -> Ordering 
 pub enum SearchKind {
     WorkItems,
     PullRequests,
+    LinkedPullRequest,
 }
 
 #[derive(Debug, Deserialize)]
@@ -100,7 +101,10 @@ pub async fn search_all(
     }
     let org = db.resolve_organization(input.organization_id.as_deref())?;
     let wi = async {
-        if input.kind == Some(SearchKind::PullRequests) {
+        if matches!(
+            input.kind,
+            Some(SearchKind::PullRequests | SearchKind::LinkedPullRequest)
+        ) {
             return Ok(Vec::new());
         }
         tokio::time::timeout(
@@ -118,7 +122,11 @@ pub async fn search_all(
         }
         tokio::time::timeout(
             std::time::Duration::from_secs(20),
-            pull_requests.search_palette(&org.id, query),
+            pull_requests.search_palette(
+                &org.id,
+                query,
+                input.kind == Some(SearchKind::LinkedPullRequest),
+            ),
         )
         .await
         .map_err(|_| {
@@ -140,7 +148,10 @@ fn finish_search(
     let mut success = 0;
     let mut work_items = match wi {
         Ok(rows) => {
-            if kind != Some(SearchKind::PullRequests) {
+            if !matches!(
+                kind,
+                Some(SearchKind::PullRequests | SearchKind::LinkedPullRequest)
+            ) {
                 success += 1;
             }
             rows

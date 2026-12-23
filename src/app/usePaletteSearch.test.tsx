@@ -137,6 +137,7 @@ describe("usePaletteSearch pasted links", () => {
     await waitFor(() => expect(callbacks.setPullRequestSearchRequest).toHaveBeenCalledWith(
       expect.objectContaining({ query: "123", organizationId: "org-1", pullRequest: expect.objectContaining({ title: "Live PR" }) }),
     ));
+    expect(searchAll).toHaveBeenCalledWith({ organizationId: "org-1", query: "123", kind: "linkedPullRequest" });
     expect(callbacks.setView).toHaveBeenCalledWith("pullRequestSearch");
   });
 });

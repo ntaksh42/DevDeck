@@ -25,10 +25,12 @@ impl PullRequestService {
         &self,
         org_id: &str,
         query: &str,
+        linked: bool,
     ) -> Result<(Vec<PullRequestSummary>, Vec<String>)> {
         let org = self.resolve_organization(Some(org_id))?;
         let client = client_for_organization(&org, &self.secrets)?;
-        self.search_palette_with_client(&client, &org, query).await
+        self.search_palette_with_client(&client, &org, query, linked)
+            .await
     }
 
     pub(crate) async fn search_palette_with_client(
@@ -36,6 +38,7 @@ impl PullRequestService {
         client: &AdoClient,
         org: &Organization,
         query: &str,
+        linked: bool,
     ) -> Result<(Vec<PullRequestSummary>, Vec<String>)> {
         // Only bare digits are an id: "-5" or "+5" is text to search for.
         let id = Some(query)
@@ -44,12 +47,15 @@ impl PullRequestService {
         if let Some(id) = id {
             let pr = client.get_pull_request_by_id(i64::from(id)).await?;
             return Ok((
-                pr.filter(|p| p.status == "active")
+                pr.filter(|p| linked || p.status == "active")
                     .and_then(|p| live_pr_to_summary(org, "", "", p))
                     .into_iter()
                     .collect(),
                 Vec::new(),
             ));
+        }
+        if linked {
+            return Err(AppError::InvalidInput("Expected a PR number".into()));
         }
         // Coalesce overlapping requests, including those from superseded input.
         let mut cache = self.palette_cache.lock().await;
