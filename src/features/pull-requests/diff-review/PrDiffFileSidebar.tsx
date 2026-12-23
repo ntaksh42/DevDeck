@@ -1,3 +1,4 @@
+import { PanelsTopLeft } from "lucide-react";
 import { memo, useEffect, useState, type ComponentProps, type RefObject } from "react";
 import { useStableHandlers } from "@/lib/useStableHandlers";
 import { EMPTY_FILE_FILTER, filterConditions, type FileFilter } from "./fileFilter";
@@ -22,6 +23,9 @@ export function PrDiffFileSidebar(props: SidebarProps) {
 }
 
 type SidebarProps = Omit<ComponentProps<typeof PrDiffFileList>, "rows" | "query" | "candidatePath"> & {
+  onGeneral?: () => void;
+  generalOpen?: boolean;
+  generalCount?: number;
   tree: ComponentProps<typeof PrDiffFileList>["rows"];
   hidden: boolean;
   width: number;
@@ -53,6 +57,7 @@ const SidebarPane = memo(function SidebarPane({
   onFilterLeave,
   onSearchCode,
   hasPreviousReview,
+  onGeneral, generalOpen, generalCount,
   ...list
 }: SidebarProps) {
   const { tree, ...rest } = list;
@@ -77,6 +82,13 @@ const SidebarPane = memo(function SidebarPane({
         style={{ width }}
         className={`${hidden ? "hidden" : "flex"} shrink-0 flex-col overflow-hidden rounded-lg border border-border bg-card shadow-pane`}
       >
+        {onGeneral && (
+          <button type="button" aria-keyshortcuts="Alt+O" aria-current={generalOpen || undefined} onClick={onGeneral}
+            onKeyDown={event => { if (event.key === "Enter" || event.key === " ") event.stopPropagation(); }}
+            className={`flex shrink-0 items-center justify-between border-b border-border px-3 py-1 text-sm hover:bg-accent ${generalOpen ? "bg-accent font-semibold" : ""}`}>
+            <span className="flex items-center gap-2 font-semibold"><PanelsTopLeft size={15}/>Overview<kbd className="rounded border border-border px-1 text-2xs font-normal text-muted-foreground">Alt+O</kbd></span><span className="text-xs text-muted-foreground">{generalCount}</span>
+          </button>
+        )}
         <PrDiffFilterBar
           filter={fileFilter}
           onChange={onFilterChange}
