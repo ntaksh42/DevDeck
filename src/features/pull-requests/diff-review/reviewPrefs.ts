@@ -29,13 +29,13 @@ export const MAX_FILE_LIST_WIDTH = 720;
 
 const KEY = "prDiffReviewPrefs";
 /** Bumped when a default changes, so values saved under the old default do not mask it. */
-const VERSION = 2;
+const VERSION = 3;
 const DEFAULTS: ReviewPrefs = {
   fileListWidth: DEFAULT_FILE_LIST_WIDTH,
   fileListHidden: false,
   fullFile: true,
   ignoreWhitespace: false,
-  wrapLines: true,
+  wrapLines: false,
   split: true,
   splitRatio: 0.5,
   comments: "all",
@@ -71,8 +71,11 @@ export function loadReviewPrefs(): ReviewPrefs {
   try {
     const stored = JSON.parse(window.localStorage.getItem(KEY) ?? "{}") as Partial<ReviewPrefs> & { version?: number };
     if (stored.version !== VERSION) {
-      delete stored.fullFile;
-      delete stored.split;
+      delete stored.wrapLines;
+      if (stored.version !== 2) {
+        delete stored.fullFile;
+        delete stored.split;
+      }
     }
     const prefs = { ...DEFAULTS, ...stored };
     const comments = ["all", "active", "resolved", "hidden"].includes(prefs.comments) ? prefs.comments : "all";
@@ -81,7 +84,7 @@ export function loadReviewPrefs(): ReviewPrefs {
       fileListHidden: prefs.fileListHidden === true,
       fullFile: prefs.fullFile !== false,
       ignoreWhitespace: prefs.ignoreWhitespace === "all" ? "all" : prefs.ignoreWhitespace === true,
-      wrapLines: prefs.wrapLines !== false,
+      wrapLines: prefs.wrapLines === true,
       split: prefs.split !== false,
       splitRatio: clampSplitRatio(Number(prefs.splitRatio) || 0.5),
       comments,

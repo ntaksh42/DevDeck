@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildDiffLines, buildSegments, changeStarts, diffStats, isLineEndingOnlyChange, pairSplitRows, enclosingDeclaration, indentGuides } from "./diffModel";
+import { buildDiffLines, buildSegments, changeStarts, diffStats, isLineEndingOnlyChange, pairSplitRows, enclosingDeclaration, indentUnit, oneSidedChanges } from "./diffModel";
 import { buildFileTree, orderedFiles } from "./fileTree";
 import { nextChange } from "./usePrDiffKeyboard";
 import { isViewed, loadViewedMarks, saveViewedMarks, withViewed } from "./viewedStore";
@@ -182,21 +182,25 @@ describe("enclosingDeclaration", () => {
   });
 });
 
-describe("indentGuides", () => {
-  it("finds the indent step and carries guides through blank lines", () => {
-    const text = "class A {\n    void B() {\n        x();\n\n        y();\n    }\n}\n";
-    const { unit, levels } = indentGuides(buildDiffLines(text, text));
-    expect(unit).toBe(4);
-    expect(levels).toEqual([0, 1, 2, 2, 2, 1, 0]);
-  });
+describe("indentUnit", () => {
   it("uses two columns for two-space files", () => {
-    expect(indentGuides(buildDiffLines("a\n  b\n    c\n", "a\n  b\n    c\n")).unit).toBe(2);
+    expect(indentUnit(buildDiffLines("a\n  b\n    c\n", "a\n  b\n    c\n"))).toBe(2);
+  });
+  it("stays at four columns when a few lines are aligned off the grid", () => {
+    const text = "class A {\n    void B() {\n        x(1,\n          2);\n        y();\n        z();\n        w();\n    }\n}\n";
+    expect(indentUnit(buildDiffLines(text, text))).toBe(4);
   });
 });
 
-describe("indentGuides majority", () => {
-  it("stays at four columns when a few lines are aligned off the grid", () => {
-    const text = "class A {\n    void B() {\n        x(1,\n          2);\n        y();\n        z();\n        w();\n    }\n}\n";
-    expect(indentGuides(buildDiffLines(text, text)).unit).toBe(4);
+describe("oneSidedChanges", () => {
+  const marked = (before: string, after: string) => {
+    const lines = buildDiffLines(before, after);
+    return [...oneSidedChanges(lines)].map((index) => lines[index].text);
+  };
+  it("takes changes that only add or only remove, not rewritten lines", () => {
+    expect(marked("a\nold\nb\ngone\nc\n", "a\nnew\nb\nc\nadded\n")).toEqual(["gone", "added"]);
+  });
+  it("leaves a new file in the light color", () => {
+    expect(marked("", "a\nb\n")).toEqual([]);
   });
 });

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react"; import { flushSync } from "react-dom";
 import { type PrChangedFile, type PrThread, type ReviewPullRequestSummary } from "@/lib/azdoCommands";
 import { useFocusTrap } from "@/lib/useFocusTrap"; import { openExternalUrl } from "@/lib/openExternal";
 import { NOTICE_TOAST_MS, pushToast } from "@/lib/toast";
@@ -122,7 +122,8 @@ export function PrDiffReview({ pr, initialPath, onClose }: { pr: ReviewPullReque
     ? { start: Math.min(selectionAnchor, cursor), end: Math.max(selectionAnchor, cursor) } : null;
   const split = prefs.split && selectedFile != null && !["A", "D"].includes(changeLetter(selectedFile.changeType).letter);
 
-  useEffect(() => {
+  // Ahead of usePendingDiffJump, whose arrival may open a comment box.
+  useLayoutEffect(() => {
     setPanel((open) => (open?.kind === "callers" || open?.kind === "definition" ? null : open));
     setComposerTarget(null);
     setSelectionAnchor(null);
@@ -157,8 +158,9 @@ export function PrDiffReview({ pr, initialPath, onClose }: { pr: ReviewPullReque
   const selectFile = (file: PrChangedFile | undefined) => {
     if (!file) return;
     setPendingJump(null);
-    openPath(file.path);
-    if (onePage) window.setTimeout(() => showFileTop(diffScrollRef.current, file.path), 0);
+    if (!onePage) return openPath(file.path);
+    flushSync(() => openPath(file.path)); // Scrolled in the same paint: folding the file left moves the page too.
+    showFileTop(diffScrollRef.current, file.path);
   };
   const jumpTo = (jump: PendingDiffJump) => {
     // A file outside the current filters is still in the pull request; one outside the range is in all changes.
@@ -315,7 +317,7 @@ export function PrDiffReview({ pr, initialPath, onClose }: { pr: ReviewPullReque
   const instead = insteadOfLines({
     pr, changes, file: selectedFile, diff, computing, fileUrl, stats,
     error: data.changesError ?? diffQuery.error, rendered: prefs.renderedMarkdown, split: prefs.split,
-    markdown: { lines, placed, renderThread, target: composerTarget, composer: composerElement,
+    markdown: { lines, cursor, placed, renderThread, target: composerTarget, composer: composerElement,
       onOpen: (target, trigger) => { markdownTrigger.current = trigger; setComposerTarget(target); } },
   });
   const fileComposer = composerTarget?.kind === "file" ? composerElement : null;

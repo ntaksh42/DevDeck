@@ -434,6 +434,7 @@ test('steps through the active comments from the count, and starts over after th
 });
 
 test('keeps wrapped rows in place when the syntax colors arrive', async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem('prDiffReviewPrefs', JSON.stringify({ version: 3, wrapLines: true })));
   let release = () => {};
   const held = new Promise<void>((resolve) => { release = resolve; });
   await page.route(/syntax\.worker/, async (route) => { await held; await route.continue(); });

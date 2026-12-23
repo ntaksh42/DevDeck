@@ -22,6 +22,7 @@ export function insteadOfLines(input: {
   stats: DiffStats;
   markdown: {
     lines: DiffLine[];
+    cursor: number | null;
     placed: { byLine: LineThreads; unplaced: PrThread[] };
     renderThread: (thread: PrThread) => ReactNode;
     target: ComposerTarget | null;
@@ -60,10 +61,14 @@ export function insteadOfLines(input: {
       const endIndex = lines.findIndex((line) => lineOnSide(line, side) === last);
       if (startIndex >= 0 && endIndex >= 0) onOpen({ kind: "lines", startIndex, endIndex, side }, trigger);
     }
+    const at = input.markdown.cursor == null ? undefined : lines[input.markdown.cursor];
+    const side = at?.targetLine != null ? "right" : "left";
+    const line = lineOnSide(at, side);
     return (
       <>
         <FileNotices file={file} diff={diff} stats={input.stats} composer={target?.kind === "file" ? composer : null} unplaced={placed.unplaced} renderThread={renderThread} />
-        <MarkdownDiffView key={file.path} before={diff.baseContent} after={diff.targetContent} split={input.split} review={{ annotations, onComment }} />
+        <MarkdownDiffView key={file.path} before={diff.baseContent} after={diff.targetContent} split={input.split} review={{ annotations, onComment }}
+          cursor={line == null ? null : { side, line, index: input.markdown.cursor! }} />
       </>
     );
   }

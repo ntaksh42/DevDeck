@@ -30,6 +30,7 @@ const right = { id: 2, rightLine: 2, rightLineEnd: 1 } as PrThread;
 const loose = { id: 3 } as PrThread;
 const markdown = {
   lines: buildDiffLines("old", "new"),
+  cursor: null,
   placed: { byLine: new Map([[0, [left, right, loose]]]), unplaced: [loose] },
   renderThread: (t: PrThread) => "thread" + t.id,
   target: null, composer: "draft", onOpen: vi.fn(),

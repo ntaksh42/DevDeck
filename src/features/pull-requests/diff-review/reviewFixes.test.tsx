@@ -56,7 +56,7 @@ it("shows and quotes the old text on the left when whitespace is ignored", () =>
     lines={lines} segments={[{ kind: "rows", rows: lines }]} expandedGaps={new Set()} onGapAction={vi.fn()} cursor={null}
     onCallers={vi.fn()} onPickLine={vi.fn()} threadsByLine={new Map()} renderThread={() => null} composerLine={null} composer={null}
     split wrap language={null} searchMatches={new Map([[0, [hit]]])} activeSearchHit={hit}
-    coloring={{ base: null, target: null, intraline: new Map(), guides: { unit: 4, levels: [1, 0] } }}
+    coloring={{ base: null, target: null, intraline: new Map(), indentUnit: 4 }}
   />);
   const [left, right] = container.querySelectorAll('[data-diff-code-line="0"]');
   expect([left.textContent, right.textContent]).toEqual(["  call(a);", "\tcall(a);"]);
@@ -160,4 +160,16 @@ it("goes back to all changes for a comment on a file the shown commit does not h
   await waitFor(() => expect(active(dialog)).toBe("/mobile/checkout/cart.ts"));
   expect(range().value === "all").toBe(missing);
   expect(missing).toBe(true);
+});
+
+it("paints a change on one side only in the stronger color", () => {
+  const lines = buildDiffLines("a\nold\nb\ngone\n", "a\nnew\nb\n");
+  const { container } = render(<PrDiffFileView
+    lines={lines} segments={[{ kind: "rows", rows: lines }]} expandedGaps={new Set()} onGapAction={vi.fn()} cursor={null}
+    onCallers={vi.fn()} onPickLine={vi.fn()} threadsByLine={new Map()} renderThread={() => null} composerLine={null} composer={null}
+    split={false} wrap language={null} coloring={{ base: null, target: null, intraline: new Map(), indentUnit: 4 }}
+  />);
+  const strong = [...container.querySelectorAll(".bg-diff-del-word, .bg-diff-add-word")];
+  expect(strong.map((row) => row.querySelector("[data-diff-code-line]")?.textContent)).toEqual(["gone"]);
+  expect(container.querySelectorAll(".bg-diff-del-line, .bg-diff-add-line")).toHaveLength(2);
 });

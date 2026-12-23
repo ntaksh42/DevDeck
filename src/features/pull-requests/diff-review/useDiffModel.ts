@@ -11,7 +11,7 @@ const EMPTY: PreparedDiff = {
   lines: [],
   stats: { added: 0, removed: 0 },
   intraline: new Map(),
-  guides: { unit: 4, levels: [] },
+  indentUnit: 4,
 };
 
 function createWorker(): Worker | null {
@@ -148,12 +148,12 @@ export function useDiffModel(diff: PrFileDiff | undefined, ignoreWhitespace: Whi
     };
   }, [diff, language, background]);
 
-  const { lines, stats, intraline, guides } = prepared ?? EMPTY;
+  const { lines, stats, intraline, indentUnit } = prepared ?? EMPTY;
   const colors = diff ? colored.get(diff) : undefined;
   // Kept while nothing in it changes: every row of the file is redrawn with it.
   const coloring = useMemo(
-    () => ({ intraline, guides, base: colors?.base ?? null, target: colors?.target ?? null }),
-    [intraline, guides, colors],
+    () => ({ intraline, indentUnit, base: colors?.base ?? null, target: colors?.target ?? null }),
+    [intraline, indentUnit, colors],
   );
   return {
     lines,

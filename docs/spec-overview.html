@@ -920,12 +920,21 @@ crates/azdo-client/                            — Tauri 非依存の独立 ADO 
   <li>変更の前後 3 行を残して長い未変更区間は「Show N unchanged lines」に畳む。</li>
 </ul>
 </details>
-<details class="topic"><summary><h6 id="行の表示">行の表示</h6><span>長い行は折り返し、インデントに縦線を引く。</span></summary>
+<details class="topic"><summary><h6 id="行の表示">行の表示</h6><span>配色、文字の大きさ、変更した語の塗り方を Azure DevOps に合わせる。</span></summary>
 <ul>
   <li>行番号の幅はファイルの最大行番号の桁数に合わせる。</li>
   <li>折り返した続きの行はその行のインデント + 2 文字下げて表示する。</li>
-  <li>インデントの段ごとに VS Code 風の縦線 (インデントガイド) を引く (段の幅はインデント行の 8 割以上が 4 の倍数なら 4 桁、それ以外は 2 桁、タブは 4。空行は前後の浅い方に合わせる)。</li>
-  <li>長い行は単語単位で折り返す (「Wrap lines」を外すと横スクロール。   Split では常に折り返す)。</li>
+  <li>インデントの段の幅は、インデント行の 8 割以上が 4 の倍数なら 4 桁、それ以外は 2 桁、タブは 4 桁とみなす。縦線は引かない。</li>
+  <li>変更した行と、行の中で変更した語は、<code>--diff-*-line</code> と <code>--diff-*-word</code> の 2 段階の濃さで塗る。</li>
+  <li>追加だけ、または削除だけの変更は、行全体を濃い方の色で塗る。ファイル全体が追加または削除のときは薄い方の色にする。</li>
+  <li>変更した行と語にも構文の色を残す。背景に対して読めるように、文字の色を少し濃く (ダークでは明るく) する。</li>
+  <li>行番号と <code>+</code> / <code>−</code> の欄は、変更した行でも地に色を付けず、コードとの間に線を引かない。</li>
+  <li>長い行は折り返さず、横にスクロールする。「Wrap lines」を選ぶと単語単位で折り返す。</li>
+  <li>Split で折り返さないときは、下端の横スクロールバーで左右を同時に動かす。バーには <kbd>Tab</kbd> で移り、<kbd>←</kbd> / <kbd>→</kbd>、<kbd>Home</kbd> / <kbd>End</kbd> で動かす。コードの上では <kbd>Shift</kbd> + ホイールも使える。</li>
+  <li>はみ出す行が無いファイルでは、バーは <kbd>Tab</kbd> の移動先にならない。</li>
+  <li>変更した語は、続けて変わった行のまとまりを 1 つの文章として文字単位で比べて決める (<code>intraline.ts</code>)。変更と変更の間に残った文字が 3 文字未満なら、そこも変更とみなす。</li>
+  <li>構文の色は Azure DevOps の画面から読み取った値を使う (<code>azureTheme.ts</code>)。関数名と変数名には色を付けない。</li>
+  <li>行に付いたコメントのカードは、薄い灰色の地にしてコードと区別する。返信欄は白地にする。</li>
 </ul>
 </details>
 <details class="topic"><summary><h6 id="markdown-とテスト">Markdown とテスト</h6><span><kbd>G</kbd> で整形後の見た目を比べ、<kbd>T</kbd> で実装とテストを行き来する。</span></summary>
@@ -1058,7 +1067,8 @@ crates/azdo-client/                            — Tauri 非依存の独立 ADO 
 <details class="topic"><summary><h6 id="差分の計算">差分の計算</h6><span>クライアント側で計算する。空白の扱いは <kbd>W</kbd> で切り替える。</span></summary>
 <ul>
   <li>Azure DevOps で取得できたテキストはサイズで除外しない。GitHub では <a href="https://docs.github.com/en/rest/repos/contents#get-repository-content">Contents API の raw 形式</a>で本文を取得する。</li>
-  <li>長い行で単語の編集距離が 1,024 を超えるときは、行内の強調を省き、変更前後の行を全文表示する。</li>
+  <li>変更のまとまりが 2 万文字か編集距離 768 を超えるときは、行ごとに単語で比べる。それでも 768 を超える行は、行の文字をすべて変更した語として塗る。</li>
+  <li>文字で比べる計算量にはファイル単位の上限があり、使い切った後のまとまりは行ごとに単語で比べる。</li>
   <li>差分はクライアント側で <code>diff</code> パッケージにより計算し (CRLF は LF に正規化、改行コードだけの変更はその旨を表示。片側だけ末尾に改行が無い行には「No newline at end」と添える)、追加・削除を含め、両側の合計が 6 万文字を超えるファイルは Web Worker で計算する (<code>prepareDiff.ts</code>)。</li>
   <li>行の対応は、相手側に無い行を先に除いてから比べる (<code>matchLines.ts</code>)。ほぼ全行を書き換えたファイルでも計算時間が延びにくい。</li>
   <li>2 万文字を超える行には構文の色を付けない。</li>
@@ -1081,6 +1091,9 @@ crates/azdo-client/                            — Tauri 非依存の独立 ADO 
   <li>差分を先に表示し、色付けは Web Worker で行う。</li>
   <li>直近 4 ファイルの差分と色付け結果を再利用する。</li>
   <li>200 行を超える差分は表示範囲の前後だけを描画し、折り返しやコメントを含めて実測した高さを画面外の余白に反映する。400 行以下でコメント、コメント欄、選択中のコードがある間は、全行を描画する。</li>
+  <li>スクロール中に画面より上の行を初めて描画し、見積もりと実際の高さが違ったときは、差の分だけスクロール位置を補正し、読んでいる行を動かさない。</li>
+  <li>All files では、手前のファイルが後から描画されて伸びても、移動先のファイルや読んでいる行を画面の同じ位置に保つ (<code>useHoldPlace.ts</code>)。</li>
+  <li>ウィンドウやパネルの幅が変わって行の折り返しが変わっても、画面上端の行を同じ位置に保つ。</li>
   <li>カーソルの移動では、カーソルが離れた行と入った行だけを描き直す。変更ファイル一覧と All files の他のファイルは、表示内容が変わったときだけ描き直す。</li>
   <li>All files では、表示範囲から 4,000px 以上離れたファイルの行を外して高さだけを残し、1,500px まで近づいたら描き直す。コメント、フォーカス、選択中のコードがあるファイルは外さない。</li>
 </ul>
@@ -3222,7 +3235,7 @@ crates/azdo-client/                            — Tauri 非依存の独立 ADO 
       <li>枠の中で明るい面を持つ要素 (選択中のナビ項目 <code>[data-nav-active]</code>、入力欄、<code>bg-card</code> / <code>bg-background</code> / <code>bg-field</code> / <code>bg-popover</code> のボタン、メニュー・リスト・ダイアログ、<code>.frame-surface</code>) は <code>--s-*</code> に退避した通常の値へ戻す。</li>
       <li>行の強調色・状態バッジ・境目の濃さは枠の導入で変えない。</li>
       <li>書体は読みやすさを目的に設計された Atkinson Hyperlegible Next (英字)・BIZ UDPGothic (日本語)・ Atkinson Hyperlegible Mono (ID・コード) をアプリに同梱する (<code>@fontsource</code>、Webfont CDN は使わない)。</li>
-      <li>PR の Diff 画面のコード行・ファイル見出し・検索結果は、字幅の狭い Windows 同梱の等幅書体 (<code>font-code</code>: Cascadia Mono → Consolas、日本語は BIZ UDGothic) を行間 1.5 で使う。左のファイル一覧のファイル名は本文の書体にする。</li>
+      <li>PR の Diff 画面のコード行・ファイル見出し・検索結果は、字幅の狭い Windows 同梱の等幅書体 (<code>font-code</code>: Consolas → Cascadia Mono、日本語は BIZ UDGothic) を使う。コード行は 12px、行の高さは 16px (<code>text-code</code>)。左のファイル一覧のファイル名は本文の書体にする。</li>
       <li>本文の書体は Settings の Appearance で Windows 同梱の書体 (Yu Gothic UI など) にも切り替えられる。</li>
     </ul>
   </li>

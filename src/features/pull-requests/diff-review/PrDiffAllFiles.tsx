@@ -17,6 +17,7 @@ import type { ReviewNote } from "./reviewNotes";
 import type { DiffSide } from "./threadPlacement";
 import { useDiffModel } from "./useDiffModel";
 import { useFileThreads, type OpenedClosed } from "./useFileThreads";
+import { useHoldPlace } from "./useHoldPlace";
 
 type FileViewProps = Parameters<typeof PrDiffFileView>[0];
 /** The file with the cursor: everything above its lines, and the lines with their full set of handlers. */
@@ -148,7 +149,7 @@ const FileBody = memo(function FileBody({ file, live, height, gaps, ...shared }:
       {notices}
       {loading ? <p className="p-3 text-sm text-muted-foreground" style={{ minHeight: height }}>Loading…</p> : null}
       {/* The same element with and without the cursor, so a click does not rebuild the lines under it. */}
-      <div ref={restoreLeft} onScroll={(event) => { left.current = event.currentTarget.scrollLeft; }} className={shared.wrap || shared.split ? "" : "overflow-x-auto"}>{view ? <PrDiffFileView {...view} /> : null}</div>
+      <div ref={restoreLeft} onScroll={(event) => { left.current = event.currentTarget.scrollLeft; }} className={view?.split || view?.wrap ? "" : "overflow-x-auto"}>{view ? <PrDiffFileView {...view} /> : null}</div>
     </div>
   );
 });
@@ -194,6 +195,8 @@ export function PrDiffAllFiles({
     setFolded(current => current.get(path) ? new Map(current).set(path, false) : current);
   }, []);
   const { scrollRef } = shared;
+  const pageRef = useRef<HTMLDivElement>(null);
+  useHoldPlace(scrollRef, pageRef);
   const latest = useRef({ live: live?.path, onVisibleFile });
   latest.current = { live: live?.path, onVisibleFile };
 
@@ -242,7 +245,7 @@ export function PrDiffAllFiles({
   }, [scrollRef]);
 
   return (
-    <div>
+    <div ref={pageRef}>
       {files.map((file) => {
         const viewed = isViewed(file);
         const isLive = live?.path === file.path;
