@@ -174,3 +174,92 @@ for (const cursorShown of [true, false]) {
     await expect(line).toBeInViewport();
   });
 }
+
+test("moves lines exactly as far as the wheel through rows never drawn before, and changes the layout in one step", async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem("prDiffReviewPrefs", JSON.stringify({ version: 2, wrapLines: true })));
+  await page.route("**/demo/prReview.ts*", async (route) => {
+    const response = await route.fetch();
+    const body = (await response.text()).replace(
+      /function demoPrFileDiff\(input\)\s*\{/,
+      `$&
+      if (input) {
+        const text = (edit) => Array.from({length: 2400}, (_, i) => (edit && i % 40 === 20 ? "edited " : "line ") + i + " word".repeat(i % 7 ? 3 : 90)).join("\\n");
+        return {filePath: input.filePath, baseContent: text(false), targetContent: text(true), baseUnavailableReason: null, targetUnavailableReason: null};
+      }`,
+    );
+    await route.fulfill({ response, body });
+  });
+  await page.goto("/");
+  await page.getByRole("grid", { name: "My review pull requests" }).getByRole("row", { selected: true }).focus();
+  await page.keyboard.press("v");
+  const pane = page.locator("[data-diff-scroll]");
+  await page.locator("[data-diff-file]").filter({ hasText: /\.tsx?/ }).first().click();
+  await page.getByRole("dialog", { name: /Review files/ }).focus();
+  await expect(pane.locator("[data-diff-line]").first()).toBeVisible();
+  await pane.hover();
+  await pane.evaluate((el) => { el.scrollTop = el.scrollHeight / 2; });
+  await page.waitForTimeout(500);
+
+  let worst = 0;
+  for (let i = 0; i < 16; i++) {
+    const row = await pane.evaluateHandle((el) => {
+      const from = el.getBoundingClientRect().top + 200;
+      return [...el.querySelectorAll<HTMLElement>("[data-diff-line]")].find((r) => r.getBoundingClientRect().top > from)!;
+    });
+    const top = () => row.evaluate((el) => el.getBoundingClientRect().top);
+    const before = await top();
+    await page.mouse.wheel(0, -200);
+    await expect.poll(top).not.toBe(before);
+    await page.waitForTimeout(50);
+    worst = Math.max(worst, Math.abs((await top()) - before - 200));
+  }
+  expect(worst).toBeLessThanOrEqual(1);
+
+  // Where the cursor's line is painted once the whole file is laid out.
+  await page.keyboard.press("n");
+  await page.keyboard.press("n");
+  await expect(pane.locator('[data-diff-cursor="true"]').last()).toBeInViewport();
+  const places = await pane.evaluate(async (el) => {
+    const seen = new Set<number>();
+    const before = el.scrollHeight;
+    const channel = new MessageChannel();
+    channel.port1.onmessage = () => { if (Math.abs(el.scrollHeight - before) > 2000) seen.add(Math.round(el.scrollTop / 10)); };
+    document.activeElement!.dispatchEvent(new KeyboardEvent("keydown", { key: "f", bubbles: true }));
+    for (let i = 0; i < 40; i++) {
+      await new Promise(requestAnimationFrame);
+      channel.port2.postMessage(0);
+    }
+    return [...seen];
+  });
+  expect(places).toHaveLength(1);
+});
+
+test("stays on the file jumped to while the files before it are drawn", async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem("prDiffReviewPrefs", JSON.stringify({ version: 2, allFiles: true, split: false, wrapLines: false })));
+  await page.route("**/demo/prReview.ts*", async (route) => {
+    const response = await route.fetch();
+    const body = (await response.text())
+      .replace(/const files = \[/, `const files = [...Array.from({length: 14}, (_, i) => ({path: "/bulk/f" + String(i).padStart(2, "0") + ".ts", changeType: "edit", originalPath: null})),`)
+      .replace(/function demoPrFileDiff\(input\)\s*\{/, `$&
+        if (input?.filePath.startsWith("/bulk/")) {
+          const base = Array.from({length: 1500}, (_, i) => "const value" + i + " = " + "word ".repeat(i % 7 ? 3 : 60) + ";");
+          const target = base.map((line, i) => i % 40 === 20 ? line + " // changed" : line);
+          return {filePath: input.filePath, baseContent: base.join("\\n"), targetContent: target.join("\\n"), baseUnavailableReason: null, targetUnavailableReason: null};
+        }`);
+    await route.fulfill({ response, body });
+  });
+  await page.goto("/");
+  await page.getByRole("grid", { name: "My review pull requests" }).getByRole("row", { selected: true }).focus();
+  await page.keyboard.press("v");
+  const pane = page.locator("[data-diff-scroll]");
+  await expect(pane.locator("[data-diff-line]").first()).toBeAttached();
+  for (const name of ["f11", "f06", "f13", "f01", "f09"]) {
+    await page.locator(`[data-diff-file="/bulk/${name}.ts"]`).click();
+    const section = pane.locator(`[data-diff-section="/bulk/${name}.ts"]`);
+    await expect(section.locator("[data-diff-line]").first()).toBeInViewport();
+    // The files before it load and grow after the jump.
+    await page.waitForTimeout(700);
+    const offset = await section.evaluate((el) => el.getBoundingClientRect().top - el.closest("[data-diff-scroll]")!.getBoundingClientRect().top);
+    expect(Math.abs(offset), name).toBeLessThanOrEqual(2);
+  }
+});
