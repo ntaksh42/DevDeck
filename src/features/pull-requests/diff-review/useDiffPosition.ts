@@ -52,8 +52,14 @@ export function fileSection(container: HTMLElement | null, path: string | undefi
 /** Scrolls to the start of a file, where its heading and what is on no line (a comment on the whole file) stand. */
 export function showFileTop(container: HTMLElement | null, path: string): void {
   const section = fileSection(container, path);
-  if (section) section.scrollIntoView?.({ block: "start" });
-  else container?.scrollTo?.({ top: 0 });
+  if (!container || !section) {
+    container?.scrollTo?.({ top: 0 });
+    return;
+  }
+  section.scrollIntoView?.({ block: "start" });
+  // One pixel further: with a fraction of the file above still showing, the browser holds that
+  // file in place while it is drawn, and this one moves away by its whole height.
+  container.scrollTop += 1;
 }
 
 export function useDiffPosition(

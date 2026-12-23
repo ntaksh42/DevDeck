@@ -15,16 +15,17 @@ const NO_RANGES: [number, number][] = [];
 
 const ROW_BG: Record<DiffLine["kind"], string> = {
   context: "",
-  add: "bg-success/10",
-  del: "bg-destructive/10",
+  add: "diff-tinted bg-diff-add-line",
+  del: "diff-tinted bg-diff-del-line",
+};
+/** A change on one side only: the whole line is what changed. */
+const ONE_SIDED_BG: Record<DiffLine["kind"], string> = {
+  context: "",
+  add: "diff-one-sided bg-diff-add-word",
+  del: "diff-one-sided bg-diff-del-word",
 };
 // The side with no line: hatched, so it never reads as an empty line of code.
-const EMPTY_CELL = "bg-muted/60 bg-[repeating-linear-gradient(135deg,transparent_0_6px,hsl(var(--muted-foreground)/0.17)_6px_7.5px)]";
-const GUTTER_BG: Record<DiffLine["kind"], string> = {
-  context: "bg-muted/60",
-  add: "bg-success/15",
-  del: "bg-destructive/15",
-};
+const EMPTY_CELL = "bg-[length:8px_8px] bg-[linear-gradient(-45deg,hsl(var(--foreground)/0.2)_12.5%,transparent_12.5%_50%,hsl(var(--foreground)/0.2)_50%_62.5%,transparent_62.5%)]";
 const SIGN: Record<DiffLine["kind"], string> = { context: "", add: "+", del: "−" };
 
 /** What every row of a file is drawn from. It keeps its identity while only the cursor moves. */
@@ -38,6 +39,8 @@ export type DiffRowShared = {
   splitRatio: number;
   coloring: DiffColoring;
   language: string | null;
+  /** Lines of a change that only adds or only removes. */
+  oneSided: ReadonlySet<number>;
   dimmed?: ReadonlySet<number>;
   searchMatches?: ReadonlyMap<number, SearchHit[]>;
   searchScope: SearchScope;
@@ -70,12 +73,12 @@ export const DiffRow = memo(function DiffRow({ item, shared, cursor, leftMark, r
   /** The comment box, on the row it is open under. */
   composer: ReactNode;
 }): ReactNode {
-  const { lines, indexOf, digits, split, wraps, splitRatio, coloring, dimmed, searchMatches, searchScope, threadHighlights,
+  const { lines, indexOf, digits, split, wraps, splitRatio, coloring, oneSided, dimmed, searchMatches, searchScope, threadHighlights,
     threadsByLine, closed, renderThread, composerLine, composing, onPickLine, onCallers } = shared;
   const composerSide = composing?.side ?? "right";
   const gutter = { width: digits };
   const buttonGutter = { width: `calc(${digits} + 1rem)` };
-  const codeClass = `diff-code min-w-0 flex-1 pl-1 pr-3 [tab-size:4] ${wraps ? "whitespace-pre-wrap [overflow-wrap:anywhere]" : "whitespace-pre"}`;
+  const codeClass = `diff-code pr-3 [tab-size:4] ${wraps ? "min-w-0 flex-1 whitespace-pre-wrap [overflow-wrap:anywhere]" : split ? "inline-block min-w-full whitespace-pre [transform:translateX(calc(-1*var(--diff-x,0px)))]" : "min-w-0 flex-1 whitespace-pre"}`;
 
   /** The columns of line `index` that the open comment box was started on. */
   function composingRange(index: number, mirror: boolean): [number, number][] {
@@ -91,14 +94,16 @@ export const DiffRow = memo(function DiffRow({ item, shared, cursor, leftMark, r
     if ([startIndex, endIndex].some((end) => lines[end].kind === (left ? "add" : "del"))) return [[0, all]];
     return [[index === startIndex ? startOffset - 1 : 0, index === endIndex ? endOffset - 1 : all]];
   }
-  const rowBg = (line: DiffLine) =>
-    `${ROW_BG[line.kind]} ${dimmed?.has(indexOf.get(line) ?? -1) ? "opacity-40" : ""}`;
+  const rowBg = (line: DiffLine) => {
+    const index = indexOf.get(line) ?? -1;
+    return `${(oneSided.has(index) ? ONE_SIDED_BG : ROW_BG)[line.kind]} ${dimmed?.has(index) ? "opacity-40" : ""}`;
+  };
 
   function number(line: DiffLine, value: number | null, index: number, withButton: boolean, half?: DiffSide) {
     return (
       <span
         style={withButton || split ? buttonGutter : gutter}
-        className={`relative shrink-0 select-none border-r border-border/60 pr-1.5 text-right tabular-nums text-muted-foreground ${GUTTER_BG[line.kind]}`}
+        className={`relative shrink-0 select-none bg-card pr-1.5 text-right tabular-nums text-diff-number`}
       >
         {withButton ? (
           <button
@@ -154,46 +159,29 @@ export const DiffRow = memo(function DiffRow({ item, shared, cursor, leftMark, r
     );
   }
 
-  /** VS Code-style vertical lines at each indent step, under the text. */
-  function guideLines(index: number, limit: string | undefined, text: string) {
-    const level = text === lines[index]?.text ? (coloring.guides.levels[index] ?? 0) : Math.floor(leadOf(text).columns / coloring.guides.unit);
-    if (level <= 0) return null;
-    // Clipped at the wrap indent, so guides never cross a wrapped row's text.
-    return (
-      <span aria-hidden="true" className="pointer-events-none absolute inset-y-0 left-0 overflow-hidden" style={{ width: limit ?? "100%" }}>
-        {Array.from({ length: level }, (_, step) => (
-          <span
-            key={step}
-            className="absolute inset-y-0 border-l border-foreground/20"
-            style={{ left: `calc(0.25rem + ${step * coloring.guides.unit * (wraps ? indentScale(coloring.guides.unit) : 1)}ch)` }}
-          />
-        ))}
-      </span>
-    );
-  }
-
   function code(line: DiffLine, mirror = false) {
     // The left half shows the old file, also where only ignored whitespace differs.
     const text = split && !mirror ? oldText(line) : line.text;
-    const indent = wraps ? hangingIndent(text, indentScale(coloring.guides.unit)) : null;
+    const indent = wraps ? hangingIndent(text, indentScale(coloring.indentUnit)) : null;
+    const index = indexOf.get(line) ?? 0;
+    const cell = (
+      <span
+        data-diff-code-line={index}
+        className={`relative ${codeClass}`}
+        style={indent ? { paddingLeft: indent.paddingLeft, textIndent: indent.textIndent } : undefined}
+      >
+        {text ? pieces(line, index, mirror, text) : " "}
+        <LineEndMarks line={line} />
+        <ClosedCommentMark closed={closed} index={index} half={split && line.kind === "context" ? (mirror ? "right" : "left") : null} />
+      </span>
+    );
     return (
       <>
-        <span
-          aria-hidden="true"
-          className={`w-4 shrink-0 select-none text-center font-semibold ${line.kind === "add" ? "text-success" : "text-destructive"}`}
-        >
+        <span aria-hidden="true" className="w-4 shrink-0 select-none bg-card text-center text-foreground/70">
           {SIGN[line.kind]}
         </span>
-        <span
-          data-diff-code-line={indexOf.get(line) ?? 0}
-          className={`relative ${codeClass}`}
-          style={indent ? { paddingLeft: indent.paddingLeft, textIndent: indent.textIndent } : undefined}
-        >
-          {guideLines(indexOf.get(line) ?? 0, indent?.guideLimit, text)}
-          {text ? pieces(line, indexOf.get(line) ?? 0, mirror, text) : " "}
-          <LineEndMarks line={line} />
-          <ClosedCommentMark closed={closed} index={indexOf.get(line) ?? 0} half={split && line.kind === "context" ? (mirror ? "right" : "left") : null} />
-        </span>
+        {/* Clipped, not scrollable: only SplitScroller moves the code, both halves at once. */}
+        {split && !wraps ? <span data-diff-clip className="block min-w-0 flex-1 overflow-x-clip">{cell}</span> : cell}
       </>
     );
   }
@@ -241,7 +229,14 @@ export const DiffRow = memo(function DiffRow({ item, shared, cursor, leftMark, r
   const sideStyle = (side: "left" | "right") => ({ flex: `${side === "left" ? splitRatio : 1 - splitRatio} 1 0%` });
 
   function half(line: DiffLine | null, at: DiffSide) {
-    if (!line) return <div className={`min-w-0 ${EMPTY_CELL}`} style={sideStyle(at)} aria-hidden="true" />;
+    if (!line) {
+      return (
+        <div className="flex min-w-0" style={sideStyle(at)} aria-hidden="true">
+          <span className="shrink-0 bg-card" style={{ width: `calc(${digits} + 2rem)` }} />
+          <span className={`flex-1 ${EMPTY_CELL}`} />
+        </div>
+      );
+    }
     const index = indexOf.get(line) ?? 0;
     const value = at === "left" ? line.baseLine : line.targetLine;
     return (

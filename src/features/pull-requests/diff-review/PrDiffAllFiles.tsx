@@ -148,7 +148,7 @@ const FileBody = memo(function FileBody({ file, live, height, gaps, ...shared }:
       {notices}
       {loading ? <p className="p-3 text-sm text-muted-foreground" style={{ minHeight: height }}>Loading…</p> : null}
       {/* The same element with and without the cursor, so a click does not rebuild the lines under it. */}
-      <div ref={restoreLeft} onScroll={(event) => { left.current = event.currentTarget.scrollLeft; }} className={shared.wrap || shared.split ? "" : "overflow-x-auto"}>{view ? <PrDiffFileView {...view} /> : null}</div>
+      <div ref={restoreLeft} onScroll={(event) => { left.current = event.currentTarget.scrollLeft; }} className={view?.split || view?.wrap ? "" : "overflow-x-auto"}>{view ? <PrDiffFileView {...view} /> : null}</div>
     </div>
   );
 });

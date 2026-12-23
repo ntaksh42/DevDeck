@@ -1,0 +1,125 @@
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type RefObject } from "react";
+import type { SearchHit } from "./PrDiffSearchBar";
+import type { DiffLine } from "./diffModel";
+import type { ClosedComments } from "./useFileThreads";
+
+/** On the diff body: a line brought into view stops above the bar instead of under it. */
+export const SIDEWAYS_ROOM = "[&_[data-diff-line]]:scroll-mb-5 [&_mark]:scroll-mb-5";
+/** Columns kept for what stands after the text: "No newline at end", or the button of closed comments. */
+const NO_NEWLINE_COLUMNS = 24;
+const CLOSED_COLUMNS = 8;
+
+/** The most columns a text takes: a tab goes to the next multiple of four; Japanese and symbols from its fonts take two. */
+export function textColumns(text: string): number {
+  let columns = 0;
+  for (const char of text) {
+    if (char === "\t") columns += 4 - (columns % 4);
+    else columns += char > "\u2000" ? 2 : 1;
+  }
+  return columns;
+}
+
+/**
+ * The sideways scroll bar of the split view when long lines are not wrapped.
+ * Both halves move together, by the CSS variable `--diff-x` on `rootRef`. Tab
+ * to it and use ← / →; Shift + wheel and a sideways wheel work over the code.
+ */
+export function SplitScroller({ rootRef, lines, ratio, digits, closed, activeHit }: {
+  rootRef: RefObject<HTMLDivElement | null>;
+  lines: DiffLine[];
+  ratio: number;
+  /** Width of a line number. */
+  digits: string;
+  closed?: ClosedComments;
+  activeHit: SearchHit | null;
+}) {
+  const ref = useRef<HTMLDivElement>(null);
+  const columns = useMemo(
+    () => lines.reduce((most, line, index) => {
+      const after = (line.noNewline ? NO_NEWLINE_COLUMNS : 0) + (closed?.byLine.has(index) ? CLOSED_COLUMNS : 0);
+      return Math.max(most, Math.max(textColumns(line.text), line.baseText ? textColumns(line.baseText) : 0) + after);
+    }, 0),
+    [lines, closed],
+  );
+  /** Whether a line is too long; if not, the bar is no Tab stop. */
+  const [overflows, setOverflows] = useState(false);
+  const follow = () => rootRef.current?.style.setProperty("--diff-x", `${ref.current?.scrollLeft ?? 0}px`);
+
+  useLayoutEffect(() => {
+    if (ref.current) ref.current.scrollLeft = 0;
+    rootRef.current?.style.setProperty("--diff-x", "0px");
+  }, [lines, rootRef]);
+
+  useEffect(() => {
+    const root = rootRef.current;
+    if (!root) return;
+    const onWheel = (event: WheelEvent) => {
+      const bar = ref.current;
+      // Only over the code: a comment can have parts that scroll sideways themselves.
+      if (!bar || !(event.target as Element).closest("[data-diff-line], [data-diff-line-mirror]")) return;
+      const delta = event.shiftKey && !event.deltaX ? event.deltaY : event.deltaX;
+      if (!event.shiftKey && Math.abs(delta) <= Math.abs(event.deltaY)) return;
+      const before = bar.scrollLeft;
+      bar.scrollLeft += delta;
+      if (bar.scrollLeft !== before) event.preventDefault();
+    };
+    root.addEventListener("wheel", onWheel, { passive: false });
+    return () => root.removeEventListener("wheel", onWheel);
+  }, [rootRef]);
+
+  useLayoutEffect(() => {
+    const bar = ref.current;
+    if (!bar) return;
+    const measure = () => setOverflows(bar.scrollWidth > bar.clientWidth);
+    measure();
+    if (typeof ResizeObserver === "undefined") return;
+    const observer = new ResizeObserver(measure);
+    observer.observe(bar);
+    if (bar.firstElementChild) observer.observe(bar.firstElementChild);
+    return () => observer.disconnect();
+  }, []);
+
+  // Another layout or file can take the bar away while it has the focus: the review's keys must go on working.
+  useLayoutEffect(() => {
+    const bar = ref.current;
+    const review = bar?.closest<HTMLElement>('[role="dialog"]');
+    return () => { if (bar && document.activeElement === bar) review?.focus({ preventScroll: true }); };
+  }, []);
+
+  // A search hit can be to the right of what is shown, and on a line that is only drawn a moment later.
+  const revealed = useRef<SearchHit | null>(null);
+  useEffect(() => {
+    if (activeHit === revealed.current) return;
+    if (!activeHit) revealed.current = null;
+    const bar = ref.current;
+    const mark = activeHit && rootRef.current?.querySelector<HTMLElement>(".diff-code mark[aria-current]");
+    const cell = mark?.closest("[data-diff-clip]");
+    if (!bar || !mark || !cell) return;
+    revealed.current = activeHit;
+    const hit = mark.getBoundingClientRect();
+    const view = cell.getBoundingClientRect();
+    if (hit.left < view.left || hit.right > view.right) bar.scrollLeft += hit.left - view.left - view.width / 3;
+  });
+
+  const narrow = `(100% * ${Math.min(ratio, 1 - ratio)} - ${digits} - 2rem)`;
+  return (
+    <div
+      ref={ref}
+      tabIndex={overflows ? 0 : -1}
+      role="group"
+      aria-label="Scroll code sideways"
+      onScroll={follow}
+      onMouseDown={(event) => event.stopPropagation()}
+      onKeyDown={(event) => {
+        if (["ArrowLeft", "ArrowRight", "Home", "End"].includes(event.key)) event.stopPropagation();
+        if (event.key === "Home" || event.key === "End") {
+          event.preventDefault();
+          event.currentTarget.scrollLeft = event.key === "Home" ? 0 : event.currentTarget.scrollWidth;
+        }
+      }}
+      className="sticky -bottom-px z-10 overflow-x-auto overflow-y-hidden bg-card focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring"
+    >
+      <div className="h-px" style={{ width: `calc(100% + max(0px, ${columns}ch + 1.5rem - ${narrow}))` }} />
+    </div>
+  );
+}

@@ -1,5 +1,6 @@
 import { createHighlighterCore } from "shiki/core";
 import { createOnigurumaEngine } from "shiki/engine/oniguruma";
+import { azureDark, azureLight } from "./azureTheme";
 import { MAX_HIGHLIGHT_CHARS, type Token } from "./syntax";
 
 /**
@@ -51,7 +52,7 @@ const grammars = {
 async function loadHighlighter(language: keyof typeof grammars) {
   return createHighlighterCore({
     engine: createOnigurumaEngine(import("shiki/wasm")),
-    themes: [import("shiki/themes/light-plus.mjs"), import("shiki/themes/dark-plus.mjs")],
+    themes: [azureLight, azureDark],
     langs: [grammars[language]()],
   });
 }
@@ -83,7 +84,7 @@ export async function highlightLines(content: string | null, language: string | 
     }
     const { tokens } = highlighter.codeToTokens(content.replace(/\r\n?/g, "\n"), {
       lang: language,
-      themes: { light: "light-plus", dark: "dark-plus" },
+      themes: { light: "azure-light", dark: "azure-dark" },
       tokenizeMaxLineLength: MAX_COLORED_LINE,
     });
     return tokens.map(line => line.map(({ content: text, htmlStyle }) => ({

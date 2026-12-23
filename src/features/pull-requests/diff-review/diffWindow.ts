@@ -6,7 +6,7 @@
 export const VIRTUALIZE_THRESHOLD = 200;
 /** Up to this many rows all stay drawn while a comment, a comment box or selected code would be lost with them. */
 export const KEEP_ALL_MAX = 400;
-export const ESTIMATED_ROW_HEIGHT = 20;
+export const ESTIMATED_ROW_HEIGHT = 16;
 export const OVERSCAN_ROWS = 40;
 
 /** Whether some of the text in `el` is selected. */
@@ -38,8 +38,10 @@ export function computeRowWindow(
   const last = heights?.rowAt(scrollTop + viewportHeight) ?? visibleStart;
   let end = Math.min(totalRows, Math.max(last + 1, visibleStart + visibleCount) + OVERSCAN_ROWS);
   if (pinnedIndex != null && pinnedIndex >= 0 && pinnedIndex < totalRows) {
-    if (pinnedIndex < start || pinnedIndex >= end) {
-      const half = Math.floor(visibleCount / 2);
+    const half = Math.floor(visibleCount / 2);
+    // A row near the edge would be scrolled to with nothing drawn above or below it yet.
+    const buffer = Math.min(half, OVERSCAN_ROWS);
+    if ((start > 0 && pinnedIndex < start + buffer) || (end < totalRows && pinnedIndex >= end - buffer)) {
       start = Math.max(0, pinnedIndex - half - OVERSCAN_ROWS);
       end = Math.min(totalRows, pinnedIndex + (visibleCount - half) + OVERSCAN_ROWS);
     }

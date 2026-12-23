@@ -2,7 +2,7 @@ import type { PrFileDiff } from "@/lib/azdoCommands";
 import {
   buildDiffLines,
   diffStats,
-  indentGuides,
+  indentUnit,
   intralineChanges,
   type DiffLine,
   type WhitespaceMode,
@@ -17,7 +17,7 @@ export function prepareDiff(source: DiffSource, ignoreWhitespace: WhitespaceMode
     lines,
     stats: diffStats(lines),
     intraline: intralineChanges(lines),
-    guides: indentGuides(lines),
+    indentUnit: indentUnit(lines),
   };
 }
 export type PreparedDiff = ReturnType<typeof prepareDiff>;
@@ -39,7 +39,7 @@ export function preparedNow(source: DiffSource, mode: WhitespaceMode): PreparedD
   const known = cache.get(source)?.get(String(mode));
   if (known) return known;
   const size = (source.baseContent?.length ?? 0) + (source.targetContent?.length ?? 0);
-  // Additions and deletions still need line numbers and indent guides.
+  // Additions and deletions still need line numbers and their indent step.
   if (size > MAX_INLINE_CHARS && typeof Worker !== "undefined") return null;
   return remember(source, mode, prepareDiff(source, mode));
 }

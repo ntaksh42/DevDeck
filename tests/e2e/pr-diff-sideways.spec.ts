@@ -1,0 +1,69 @@
+import { expect, test, type Page } from "@playwright/test";
+
+// Headless browsers hide scroll bars; here they have to take room, as in the app.
+test.use({ launchOptions: { ignoreDefaultArgs: ["--hide-scrollbars"] } });
+
+/** Every edited file: 400 lines, the last with a match far to the right. The added file has long lines too. */
+async function openLongFiles(page: Page, prefs: object) {
+  await page.addInitScript((prefs) => localStorage.setItem("prDiffReviewPrefs", JSON.stringify(prefs)), { version: 3, ...prefs });
+  await page.route("**/demo/prReview.ts*", async (route) => {
+    const response = await route.fetch();
+    const body = (await response.text())
+      .replace(/const files = \[/, `const files = [{path: "/bulk/a.ts", changeType: "edit", originalPath: null}, {path: "/bulk/b.ts", changeType: "add", originalPath: null},`)
+      .replace(/function demoPrFileDiff\(input\)\s*\{/, `$&
+        if (input?.filePath.startsWith("/bulk/")) {
+          const text = (word) => Array.from({length: 400}, (_, i) => "line " + i + (i % 9 ? "" : " " + word) + (i === 399 ? " word".repeat(100) + " needle" : "")).join("\\n");
+          return {filePath: input.filePath, baseContent: input.filePath.endsWith("b.ts") ? "" : text("old"), targetContent: text("new"), baseUnavailableReason: null, targetUnavailableReason: null};
+        }`);
+    await route.fulfill({ response, body });
+  });
+  await page.goto("/");
+  await page.getByRole("grid", { name: "My review pull requests" }).getByRole("row", { selected: true }).focus();
+  await page.keyboard.press("v");
+  const pane = page.locator("[data-diff-scroll]");
+  await page.locator('[data-diff-file="/bulk/a.ts"]').click();
+  await expect(pane.locator("[data-diff-line]").first()).toBeVisible();
+  await page.getByRole("dialog", { name: /Review files/ }).focus();
+  return pane;
+}
+
+test("the sideways bar never covers the cursor, and a hit on a line not drawn yet is shown", async ({ page }) => {
+  const pane = await openLongFiles(page, { split: true, fullFile: true });
+  const bar = pane.getByRole("group", { name: "Scroll code sideways" });
+  expect(await bar.evaluate((el) => el.offsetHeight)).toBeGreaterThan(5);
+  for (let i = 0; i < 70; i++) await page.keyboard.press("ArrowDown");
+  const covered = await pane.evaluate((el) => {
+    const row = [...el.querySelectorAll('[data-diff-cursor="true"]')].pop()!.getBoundingClientRect();
+    return row.bottom - el.querySelector('[aria-label="Scroll code sideways"]')!.getBoundingClientRect().top;
+  });
+  expect(covered).toBeLessThanOrEqual(0.5);
+  await page.keyboard.press("Control+f");
+  await page.keyboard.type("needle");
+  await expect.poll(() => bar.evaluate((el) => el.scrollLeft)).toBeGreaterThan(0);
+  await expect(pane.locator("mark[aria-current]").first()).toBeInViewport();
+});
+
+test("keys still work after the sideways bar goes away, and Shift + wheel moves the code", async ({ page }) => {
+  const pane = await openLongFiles(page, { split: true, fullFile: true });
+  const bar = pane.getByRole("group", { name: "Scroll code sideways" });
+  await pane.locator("[data-diff-line]").nth(8).hover();
+  await page.keyboard.down("Shift");
+  await page.mouse.wheel(0, 200);
+  await page.keyboard.up("Shift");
+  await expect.poll(() => bar.evaluate((el) => el.scrollLeft)).toBeGreaterThan(0);
+  await bar.focus();
+  await page.keyboard.press("s");
+  await expect(bar).toHaveCount(0);
+  await expect(page.getByRole("dialog", { name: /Review files/ })).toBeFocused();
+  await page.keyboard.press("s");
+  await expect(bar).toHaveCount(1);
+});
+
+test("a long added file scrolls on its own on the page of all files", async ({ page }) => {
+  const pane = await openLongFiles(page, { split: true, fullFile: true, allFiles: true });
+  await page.locator('[data-diff-file="/bulk/b.ts"]').click();
+  await expect(pane.locator('[data-diff-section="/bulk/b.ts"] [data-diff-line]').first()).toBeInViewport();
+  await pane.evaluate((el) => { el.scrollTop += 6200; });
+  await expect(pane.locator('[data-diff-section="/bulk/b.ts"]').getByText("needle")).toBeAttached();
+  expect(await pane.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1);
+});

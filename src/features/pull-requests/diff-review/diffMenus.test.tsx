@@ -80,6 +80,8 @@ it("navigates display choices and restores trigger focus on Escape and Tab", () 
   press("ArrowDown");
   expect(document.activeElement?.textContent).toContain("Full file");
   press("ArrowDown");
+  expect(document.activeElement?.textContent).toContain("Wrap lines");
+  press("ArrowDown");
   expect(document.activeElement?.textContent).toContain("Fold comments");
   press("End");
   expect(press("Enter")).toBe(true);
@@ -93,11 +95,11 @@ it("navigates display choices and restores trigger focus on Escape and Tab", () 
   expect(setPref.mock.calls).toEqual([
     ["allFiles", true], ["fullFile", false], ["foldComments", true], ["comments", "active"], ["ignoreWhitespace", "all"],
   ]);
-  rerender(<PrDiffViewMenu prefs={{ ...prefs, split: false, wrapLines: false, foldComments: true,
+  rerender(<PrDiffViewMenu prefs={{ ...prefs, split: false, wrapLines: true, foldComments: true,
     fullFile: false, ignoreWhitespace: true }} setPref={setPref} />);
-  expect(trigger.title).toContain("Changes only, No wrap, Comments folded, Trim EOL whitespace");
+  expect(trigger.title).toContain("Changes only, Wrap lines, Comments folded, Trim EOL whitespace");
   fireEvent.click(screen.getByText("Wrap lines"));
-  expect(setPref).toHaveBeenLastCalledWith("wrapLines", true);
+  expect(setPref).toHaveBeenLastCalledWith("wrapLines", false);
   rerender(<PrDiffViewMenu prefs={{ ...prefs, fullFile: false, allFiles: true, ignoreWhitespace: "all" }} setPref={setPref} />);
   expect(trigger.title).toContain("All files, Ignore whitespace");
   fireEvent.keyDown(screen.getByRole("menu"), { key: "Tab" });

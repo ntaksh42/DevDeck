@@ -257,7 +257,7 @@ export function PrThreadCard({
           ? "border-border bg-muted/60"
           : showFilePath
             ? "border-border border-l-[3px] border-l-warning bg-card"
-            : "border-border border-l-[3px] border-l-primary/70 bg-card"
+            : "border-input border-l-[3px] border-l-primary/70 bg-muted"
       }`}
     >
       <div className="group/comment flex min-w-0 items-center gap-1.5 text-xs">
@@ -439,7 +439,7 @@ export function PrThreadCard({
                     data-thread-reply="true"
                     onClick={() => setReplying(true)}
                     aria-label="Reply"
-                    className={`flex h-7 min-w-0 flex-1 items-center rounded border px-2 text-left text-xs text-muted-foreground hover:border-ring focus:outline-none focus:ring-2 focus:ring-ring ${showFilePath ? "border-input bg-field" : "border-border bg-muted/50 hover:bg-field"}`}
+                    className={`flex h-7 min-w-0 flex-1 items-center rounded border px-2 text-left text-xs text-muted-foreground hover:border-ring focus:outline-none focus:ring-2 focus:ring-ring border-input bg-field`}
                   >
                     <span className="truncate">Reply to thread…</span><kbd aria-hidden="true" className="ml-auto pl-2 font-mono text-2xs">{showFilePath ? (resolved ? "" : "Shift+M") : "R"}</kbd>
                   </button>

@@ -3,7 +3,7 @@ import { expect, test } from "@playwright/test";
 for (const split of [true, false]) {
   test(`keeps wrapped rows steady while scrolling a large ${split ? "split" : "unified"} diff`, async ({ page }) => {
     await page.addInitScript((split) => {
-      localStorage.setItem("prDiffReviewPrefs", JSON.stringify({ version: 2, split, wrapLines: true }));
+      localStorage.setItem("prDiffReviewPrefs", JSON.stringify({ version: 3, split, wrapLines: true }));
     }, split);
     await page.route("**/demo/prReview.ts*", async (route) => {
       const response = await route.fetch();
@@ -174,3 +174,40 @@ for (const cursorShown of [true, false]) {
     await expect(line).toBeInViewport();
   });
 }
+
+test("scrolls both sides of the split view sideways together, by keyboard and to a search hit", async ({ page }) => {
+  await page.route("**/demo/prReview.ts*", async (route) => {
+    const response = await route.fetch();
+    const body = (await response.text()).replace(/function demoPrFileDiff\(input\)\s*\{/, `$&
+      if (input) return {filePath: input.filePath, baseContent: "short\\n" + "word ".repeat(100) + "old needle", targetContent: "short\\n" + "word ".repeat(100) + "new needle", baseUnavailableReason: null, targetUnavailableReason: null};`);
+    await route.fulfill({ response, body });
+  });
+  await page.goto("/");
+  await page.getByRole("grid", { name: "My review pull requests" }).getByRole("row", { selected: true }).focus();
+  await page.keyboard.press("v");
+  const pane = page.locator("[data-diff-scroll]");
+  const cells = pane.locator("[data-diff-clip] > [data-diff-code-line]").filter({ hasText: "needle" });
+  await expect(cells).toHaveCount(2);
+  const shifts = () => cells.evaluateAll((all) => all.map((cell) => Math.round(cell.getBoundingClientRect().left - cell.parentElement!.getBoundingClientRect().left)));
+  expect(await shifts()).toEqual([0, 0]);
+  const bar = pane.getByRole("group", { name: "Scroll code sideways" });
+  await bar.focus();
+  await page.keyboard.press("ArrowRight");
+  await expect.poll(async () => (await shifts())[0]).toBeLessThan(0);
+  await page.keyboard.press("End");
+  // The end of the longest line can be reached on both sides.
+  await expect.poll(() => cells.evaluateAll((all) => all.every((cell) => {
+    const range = document.createRange();
+    range.selectNodeContents(cell);
+    return range.getBoundingClientRect().right <= cell.parentElement!.getBoundingClientRect().right + 1;
+  }))).toBe(true);
+  const [left, right] = await shifts();
+  expect(left).toBe(right);
+  await page.keyboard.press("Home");
+  await expect.poll(shifts).toEqual([0, 0]);
+  await page.getByRole("dialog", { name: /Review files/ }).focus();
+  await page.keyboard.press("Control+f");
+  await page.keyboard.type("needle");
+  await expect(pane.locator("mark[aria-current]").first()).toBeInViewport();
+  await expect.poll(async () => (await shifts())[0]).toBeLessThan(0);
+});
