@@ -1,3 +1,5 @@
+import { ExternalLink } from "lucide-react";
+import { openLinkedDiff } from "@/features/pull-requests/diff-review/openPrDiffReview";
 import { Fragment } from "react";
 import type { LinkedPullRequestStatus, WorkItemPreview, WorkItemPullRequestLink } from "@/lib/azdoCommands";
 import { openExternalUrl } from "@/lib/openExternal";
@@ -25,6 +27,7 @@ export function WorkItemPullRequestsSection({ preview }: { preview: WorkItemPrev
         {preview.pullRequests.map((pr, index) => (
           <PullRequestRow
             key={pr.pullRequestId}
+            organizationId={preview.organizationId}
             pr={pr}
             live={results[index]?.data ?? null}
             loading={results[index]?.isPending ?? false}
@@ -37,10 +40,12 @@ export function WorkItemPullRequestsSection({ preview }: { preview: WorkItemPrev
 
 /** The synced link shows at once; the live status fills in the rest. */
 function PullRequestRow({
+  organizationId,
   pr,
   live,
   loading,
 }: {
+  organizationId: string;
   pr: WorkItemPullRequestLink;
   live: LinkedPullRequestStatus | null;
   loading: boolean;
@@ -50,36 +55,42 @@ function PullRequestRow({
   const details = live ? prDetailParts(live) : [];
   const vote = ownVoteBadge(live ? live.myVoteLabel : pr.myVoteLabel, !live || live.status === "active");
   return (
-    <button
-      type="button"
-      onClick={() => {
-        if (pr.webUrl) openExternalUrl(pr.webUrl);
-      }}
-      disabled={!pr.webUrl}
-      className={`block w-full min-w-0 py-1 pr-1.5 text-left text-xs hover:bg-secondary disabled:cursor-default disabled:opacity-60 ${PREVIEW_TEXT_INSET}`}
-      title={pr.webUrl ?? "Pull request link unavailable"}
-    >
-      <span className="flex items-center gap-1.5">
-        <span className="shrink-0 font-mono text-2xs font-extrabold text-primary">!{pr.pullRequestId}</span>
-        <span className="min-w-0 flex-1 truncate">
-          {title ?? (loading ? "Loading…" : "(could not load — opens in browser)")}
-        </span>
-        {status ? <WorkItemStatePill state={status} /> : null}
-      </span>
-      {details.length > 0 || vote ? (
-        <span className="mt-0.5 flex items-center gap-1.5 text-muted-foreground">
-          <span className="min-w-0 flex-1 truncate" title={details.map((part) => part.text).join(" · ")}>
-            {details.map((part, index) => (
-              <Fragment key={part.text}>
-                {index > 0 ? " · " : null}
-                <span className={part.urgent ? "font-semibold text-destructive" : undefined}>{part.text}</span>
-              </Fragment>
-            ))}
+    <div className="flex items-center">
+      <button
+        type="button"
+        onClick={() => openLinkedDiff({ organizationId, repositoryId: pr.repositoryId, pullRequestId: pr.pullRequestId })}
+        className={`block w-full min-w-0 py-1 pr-1.5 text-left text-xs hover:bg-secondary disabled:cursor-default disabled:opacity-60 ${PREVIEW_TEXT_INSET}`}
+        title="Open pull request diff"
+      >
+        <span className="flex items-center gap-1.5">
+          <span className="shrink-0 font-mono text-2xs font-extrabold text-primary">!{pr.pullRequestId}</span>
+          <span className="min-w-0 flex-1 truncate">
+            {title ?? (loading ? "Loading…" : "(could not load)")}
           </span>
-          {vote ? <span className={`shrink-0 font-semibold ${vote.className}`}>{vote.label}</span> : null}
+          {status ? <WorkItemStatePill state={status} /> : null}
         </span>
-      ) : null}
-    </button>
+        {details.length > 0 || vote ? (
+          <span className="mt-0.5 flex items-center gap-1.5 text-muted-foreground">
+            <span className="min-w-0 flex-1 truncate" title={details.map((part) => part.text).join(" · ")}>
+              {details.map((part, index) => (
+                <Fragment key={part.text}>
+                  {index > 0 ? " · " : null}
+                  <span className={part.urgent ? "font-semibold text-destructive" : undefined}>{part.text}</span>
+                </Fragment>
+              ))}
+            </span>
+            {vote ? <span className={`shrink-0 font-semibold ${vote.className}`}>{vote.label}</span> : null}
+          </span>
+        ) : null}
+      </button>
+      {pr.webUrl && (
+        <button type="button" title="Open pull request in browser" aria-label="Open pull request in browser"
+          className="shrink-0 rounded p-1 text-muted-foreground hover:bg-secondary hover:text-link"
+          onClick={() => void openExternalUrl(pr.webUrl!)}>
+          <ExternalLink className="h-3.5 w-3.5" aria-hidden />
+        </button>
+      )}
+    </div>
   );
 }
 

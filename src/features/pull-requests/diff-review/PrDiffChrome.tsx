@@ -1,6 +1,6 @@
 import { Fragment, type ReactNode } from "react";
 import { formatPrNumber } from "@/lib/prNumber";
-import { ArrowLeft } from "lucide-react";
+import { ArrowLeft, ExternalLink } from "lucide-react";
 import type { PullRequestReview, ReviewPullRequestSummary, SubmitPullRequestVoteInput } from "@/lib/azdoCommands";
 import { requestHelp } from "@/lib/helpEvents";
 import { openExternalUrl } from "@/lib/openExternal";
@@ -118,7 +118,13 @@ export function PrDiffHeader({
         <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
         Back
       </button>
-      <span className="font-mono text-link">{formatPrNumber(pr.pullRequestId)}</span>
+      {pr.webUrl ? (
+        <button type="button" className="inline-flex items-center gap-1 font-mono text-link hover:underline"
+          title="Open pull request in browser" aria-label={`Open PR !${pr.pullRequestId} in browser`}
+          onClick={() => void openExternalUrl(pr.webUrl!)}>
+          {formatPrNumber(pr.pullRequestId)} <ExternalLink className="h-3.5 w-3.5" aria-hidden />
+        </button>
+      ) : <span className="font-mono">{formatPrNumber(pr.pullRequestId)}</span>}
       <h1 className="min-w-0 flex-1 basis-24 truncate font-semibold" title={pr.title}>{pr.title}</h1>
       {children}
       {onSubmitReview ? (
