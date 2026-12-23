@@ -1,3 +1,4 @@
+import { GeneralComments, useGeneralComments } from "./GeneralComments";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react"; import { flushSync } from "react-dom";
 import { type PrChangedFile, type PrThread, type ReviewPullRequestSummary } from "@/lib/azdoCommands";
 import { useFocusTrap } from "@/lib/useFocusTrap"; import { openExternalUrl } from "@/lib/openExternal";
@@ -89,7 +90,6 @@ export function PrDiffReview({ pr, initialPath, onClose }: { pr: ReviewPullReque
   const { lines, coloring, language, stats, computing } = useDiffModel(diff, ignoreWhitespace);
   const { repeated, dimRepeats, setDimRepeats, lineMarks } = useCrossFile(corpus, panel?.kind === "repeated");
   const { dimmed } = useMemo(() => lineMarks(selectedFile?.path ?? "", lines), [lineMarks, selectedFile?.path, lines]);
-
   const { renderThread: drawThread, mentionSearch, imageTarget, requestReply, toggleThreadStatus } =
     usePrDiffThreadRenderer(pr, actions, reviewQuery.data?.participants, backToReview, prefs.foldComments);
   const comments = useReviewComments({ pr, range, shown: changes, latest, actions, mentionSearch, drawThread, backToReview, folded: prefs.foldComments });
@@ -97,7 +97,6 @@ export function PrDiffReview({ pr, initialPath, onClose }: { pr: ReviewPullReque
     pr, file: selectedFile, diff, lines, shown: changes, latest, threads, notes: comments.visible, filter: fileFilter.comments, openedClosed,
   });
   const renderThread = useCallback((thread: PrThread) => comments.renderThread(thread, lines, noteById), [comments.renderThread, lines, noteById]);
-
   const composerLine = composerTarget?.kind === "lines" ? Math.max(composerTarget.startIndex, composerTarget.endIndex) : null;
   const fullFile = prefs.fullFile && !onePage;
   const segments = useMemo(() => {
@@ -150,7 +149,9 @@ export function PrDiffReview({ pr, initialPath, onClose }: { pr: ReviewPullReque
     if (files.length && (!selectedPath || (range.kind === "all" && !allFiles.some(file => file.path === selectedPath)))) setSelectedPath(files[0].path);
   }, [files, selectedPath, allFiles, range.kind]);
   const revealFile = useRef<((path: string) => void) | null>(null);
+  const general = useGeneralComments(threads, backToReview);
   const openPath = (path: string) => {
+    general.close();
     rememberScroll();
     revealFile.current?.(path);
     setSelectedPath(path);
@@ -205,18 +206,16 @@ export function PrDiffReview({ pr, initialPath, onClose }: { pr: ReviewPullReque
   }
   const search = usePrDiffSearch(lines, selectedFile?.path ?? null, (index) => moveCursor(index, { align: "center" }), backToReview);
   useRevealHit(diffScrollRef, search.activeHit, cursor);
-
   const { moveChange, moveThread, nextActiveComment } = buildDiffSteppers({
     files, allFiles, selectedFile, starts, cursor, threadsByLine: placed.byLine, threads,
     shownThread: (thread) => isThreadShown(thread, fileFilter.comments),
     onJumpInFile: (index) => moveCursor(index, { align: "center" }),
     onJumpOtherFile: jumpTo,
   });
-
   const codeSearch = useCodeSearch({ panel, setPanel, files, allFiles, corpus, onJump: jumpTo });
   useRevealComposer(diffScrollRef, composerTarget);
   const closePanel = () => { setPanel(null); backToReview(); };
-  const escape = useLayeredEscape(composerTarget ? closeComposer : panel ? closePanel : search.open ? search.closeBar : null, onClose);
+  const escape = useLayeredEscape(composerTarget ? closeComposer : panel ? closePanel : search.open ? search.closeBar : general.open ? general.exit : null, onClose);
   const openSymbols = (kind: "callers" | "definition") => {
     const text = active?.text ?? "";
     const names = kind === "callers" ? [...new Set(symbols(text).map(([name]) => name))] : identifiers(text);
@@ -230,7 +229,6 @@ export function PrDiffReview({ pr, initialPath, onClose }: { pr: ReviewPullReque
   const counterpart = selectedFile ? testCounterpart(allFiles, selectedFile.path) : null;
   const markdown = !!selectedFile && isMarkdown(selectedFile.path);
   const pending = comments.notes.pending;
-
   const tools = reviewTools({
     panel, setPanel,
     counts: { later: comments.notes.later.length },
@@ -350,7 +348,8 @@ export function PrDiffReview({ pr, initialPath, onClose }: { pr: ReviewPullReque
       aria-label={`Review files of pull request ${pr.pullRequestId}`}
       tabIndex={-1}
       onKeyDown={(event) => {
-        if (escape.ignore(event)) return;
+        if (general.shortcut(event, !!composerTarget || !!panel || search.open || quickOpen != null || submitting)) return;
+        if ((general.open && event.key !== "Escape") || escape.ignore(event)) return;
         if (event.key === "F12" && !composerTarget && quickOpen == null && !(event.target as HTMLElement).closest("input,textarea,[contenteditable=true]")) {
           event.preventDefault();
           event.stopPropagation();
@@ -376,7 +375,7 @@ export function PrDiffReview({ pr, initialPath, onClose }: { pr: ReviewPullReque
       {data.newPush ? <NewPushNotice onShow={() => { showNewPush(); backToReview(); }} /> : null}
       <div className="flex min-h-0 flex-1 p-2">
         <PrDiffFileSidebar
-          hidden={prefs.fileListHidden} width={listWidth} maxWidth={listMax}
+          hidden={prefs.fileListHidden && !general.open} width={listWidth} maxWidth={listMax}
           onResize={(width) => setPref("fileListWidth", width)}
           fileFilter={fileFilter} onFilterChange={setFileFilter}
           filterInputRef={filterInputRef}
@@ -386,8 +385,8 @@ export function PrDiffReview({ pr, initialPath, onClose }: { pr: ReviewPullReque
           searchHits={codeSearch.perFile}
           onFilterLeave={backToReview}
           hasPreviousReview={!!previousCommit}
-          tree={tree}
-          selectedPath={selectedFile?.path ?? null}
+          tree={tree} onGeneral={general.show} generalOpen={general.open} generalCount={reviewQuery.data ? general.items.length : undefined}
+          selectedPath={general.open ? null : selectedFile?.path ?? null}
           isViewed={checkViewed}
           isNew={data.isNew}
           commentCount={activeComments}
@@ -397,6 +396,7 @@ export function PrDiffReview({ pr, initialPath, onClose }: { pr: ReviewPullReque
           onToggleViewed={toggleViewed}
           onSetViewed={setViewed}
         />
+        {general.open ? <GeneralComments pr={pr} review={reviewQuery.data} items={general.items} render={drawThread} pending={reviewQuery.isPending} failed={reviewQuery.isError} /> : (
         <section aria-label="Diff" className="flex min-w-0 flex-1 flex-col overflow-hidden rounded-lg border border-border bg-card shadow-pane">
           {selectedFile ? (
             <PrDiffFileHeader
@@ -464,7 +464,7 @@ export function PrDiffReview({ pr, initialPath, onClose }: { pr: ReviewPullReque
               <PrDiffOverview lines={lines} split={split} scrollRef={diffScrollRef} threadLines={[...placed.byLine.keys()]} cursor={cursor} onJump={(index) => moveCursor(index, { align: "center" })} />
             ) : null}
           </div>
-        </section>
+        </section>)}
         <ReviewPanels
           panel={panel} setPanel={setPanel} onClose={closePanel} pr={pr} files={files} allFiles={allFiles} codeSearch={codeSearch} corpus={corpus} threads={threads} iterations={iterations}
           latest={latest} notes={comments.notes} repeated={repeated} dimmed={dimRepeats} onDimmed={setDimRepeats}
@@ -474,9 +474,9 @@ export function PrDiffReview({ pr, initialPath, onClose }: { pr: ReviewPullReque
         <ReviewAgentPanel />
       </div>
       {escape.hint}
-      <PrDiffShortcutBar unresolved={unresolvedCount}
+      {general.open ? <footer className="px-3 py-1 text-xs text-muted-foreground">Alt+O / Esc · Back to diff</footer> : <PrDiffShortcutBar unresolved={unresolvedCount}
         onNextUnresolved={() => { if (!["all", "active"].includes(prefs.comments)) setPref("comments", "all"); nextActiveComment(); backToReview(); }}
-      />
+      />}
       {quickOpen != null ? (
         <ReviewQuickOpen
           initialQuery={quickOpen}

@@ -476,3 +476,25 @@ test('offers the people on the PR first as soon as @ is typed', async ({ page })
   await page.keyboard.press('Enter');
   await expect(box).toHaveValue('@Bob Tanaka ');
 });
+
+test('opens PR-wide comments from the file list and returns to the diff', async ({ page }) => {
+  await page.goto('/');
+  await page.getByRole('grid', { name: 'My review pull requests' }).getByRole('row', { selected: true }).press('v');
+  const review = page.getByRole('dialog', { name: /Review files of pull request/ });
+  const general = review.getByRole('button', { name: /Overview/ });
+  const diff = review.getByRole('region', { name: 'Diff', exact: true });
+  await expect(diff).toBeVisible();
+  await page.keyboard.press('Alt+o');
+  await expect(review.getByRole('region', { name: 'Overview' })).toBeFocused();
+  await page.keyboard.press('Alt+o');
+  await expect(review).toBeFocused();
+  await expect(diff).toBeVisible();
+  await general.press('Enter');
+  await expect(review.getByRole('region', { name: 'Overview' })).toBeFocused();
+  await expect(diff).toBeHidden();
+  await page.keyboard.press('Escape');
+  await expect(diff).toBeVisible();
+  await general.click();
+  await review.locator('[data-diff-file]').first().click();
+  await expect(diff).toBeVisible();
+});
