@@ -17,6 +17,7 @@ import type { ReviewNote } from "./reviewNotes";
 import type { DiffSide } from "./threadPlacement";
 import { useDiffModel } from "./useDiffModel";
 import { useFileThreads, type OpenedClosed } from "./useFileThreads";
+import { useHoldPlace } from "./useHoldPlace";
 
 type FileViewProps = Parameters<typeof PrDiffFileView>[0];
 /** The file with the cursor: everything above its lines, and the lines with their full set of handlers. */
@@ -194,6 +195,8 @@ export function PrDiffAllFiles({
     setFolded(current => current.get(path) ? new Map(current).set(path, false) : current);
   }, []);
   const { scrollRef } = shared;
+  const pageRef = useRef<HTMLDivElement>(null);
+  useHoldPlace(scrollRef, pageRef);
   const latest = useRef({ live: live?.path, onVisibleFile });
   latest.current = { live: live?.path, onVisibleFile };
 
@@ -242,7 +245,7 @@ export function PrDiffAllFiles({
   }, [scrollRef]);
 
   return (
-    <div>
+    <div ref={pageRef}>
       {files.map((file) => {
         const viewed = isViewed(file);
         const isLive = live?.path === file.path;

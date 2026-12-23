@@ -3,11 +3,12 @@ import type { SearchHit } from "./PrDiffSearchBar";
 import type { DiffLine } from "./diffModel";
 import type { ClosedComments } from "./useFileThreads";
 
-/** On the diff body: a line brought into view stops above the bar instead of under it. */
-export const SIDEWAYS_ROOM = "[&_[data-diff-line]]:scroll-mb-5 [&_mark]:scroll-mb-5";
+/** On the diff body: what is brought into view stops above the bar instead of under it. */
+export const SIDEWAYS_ROOM = "[&_:is([data-diff-line],mark,[data-diff-composer],button,textarea)]:scroll-mb-5";
 /** Columns kept for what stands after the text: "No newline at end", or the button of closed comments. */
 const NO_NEWLINE_COLUMNS = 24;
 const CLOSED_COLUMNS = 8;
+const KEY_STEP = 40;
 
 /** The most columns a text takes: a tab goes to the next multiple of four; Japanese and symbols from its fonts take two. */
 export function textColumns(text: string): number {
@@ -111,11 +112,13 @@ export function SplitScroller({ rootRef, lines, ratio, digits, closed, activeHit
       onScroll={follow}
       onMouseDown={(event) => event.stopPropagation()}
       onKeyDown={(event) => {
-        if (["ArrowLeft", "ArrowRight", "Home", "End"].includes(event.key)) event.stopPropagation();
-        if (event.key === "Home" || event.key === "End") {
-          event.preventDefault();
-          event.currentTarget.scrollLeft = event.key === "Home" ? 0 : event.currentTarget.scrollWidth;
-        }
+        const bar = event.currentTarget;
+        const to = { ArrowLeft: bar.scrollLeft - KEY_STEP, ArrowRight: bar.scrollLeft + KEY_STEP, Home: 0, End: bar.scrollWidth }[event.key];
+        if (to == null) return;
+        // Not left to the browser: its arrow keys glide, and go on gliding after Home.
+        event.preventDefault();
+        event.stopPropagation();
+        bar.scrollLeft = to;
       }}
       className="sticky -bottom-px z-10 overflow-x-auto overflow-y-hidden bg-card focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring"
     >

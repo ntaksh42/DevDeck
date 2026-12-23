@@ -1,5 +1,7 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type RefObject } from "react";
+import { flushSync } from "react-dom";
 import { computeRowWindow, hasSelection, KEEP_ALL_MAX, OVERSCAN_ROWS, RowHeights, VIRTUALIZE_THRESHOLD } from "./diffWindow";
+import { DIFF_JUMPED } from "./useDiffPosition";
 
 // Measured heights by file, so one drawn again (J / K, or scrolled back to on
 // the page of all files) takes exactly the space it had.
@@ -35,6 +37,7 @@ export function useDiffWindow(
   );
   const current = useRef(slice);
   const atEnd = useRef(false);
+  const anchor = useRef<{ row: HTMLElement; top: number } | null>(null);
 
   useLayoutEffect(() => {
     current.current = slice;
@@ -56,6 +59,19 @@ export function useDiffWindow(
     return () => observer.disconnect();
   }, [container, heights, slice.start, slice.end, count, pinned]);
 
+  // Rows drawn for the first time above the view are rarely as tall as estimated.
+  // The browser's own scroll anchoring misses that while the reader is scrolling.
+  useLayoutEffect(() => {
+    const pane = container?.current;
+    const held = anchor.current;
+    anchor.current = null;
+    if (!pane || !held?.row.isConnected) return;
+    const moved = held.row.getBoundingClientRect().top - held.top;
+    if (Math.abs(moved) < 1) return;
+    pane.scrollTop += moved;
+    pane.dispatchEvent(new Event(DIFF_JUMPED));
+  }, [container, viewport]);
+
   useEffect(() => {
     const pane = container?.current;
     const root = rootRef.current;
@@ -69,7 +85,15 @@ export function useDiffWindow(
       if (!force && (start === 0 || heights.rowAt(top) >= start + margin)
         && (end === count || heights.rowAt(top + height) < end - margin)) return;
       atEnd.current = !force && pane.scrollTop + height >= pane.scrollHeight - 1;
-      setViewport({ top, height, jumpKey });
+      const next = { top, height, jumpKey };
+      const view = pane.getBoundingClientRect();
+      const row = force ? undefined : [...root.querySelectorAll<HTMLElement>(":scope > [data-window-row]")].find((el) => el.getBoundingClientRect().bottom > view.top);
+      const rowTop = row?.getBoundingClientRect().top ?? Infinity;
+      // A jump, or a file outside the view: the browser keeps the place by itself.
+      if (!row || rowTop >= view.bottom) return setViewport(next);
+      anchor.current = atEnd.current ? null : { row, top: rowTop };
+      // Drawn before the next scroll step, or the place just noted would be out of date.
+      flushSync(() => setViewport(next));
     };
     // Parent layout effects have now scrolled to the requested line.
     update(true);

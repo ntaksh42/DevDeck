@@ -32,11 +32,16 @@ test("the sideways bar never covers the cursor, and a hit on a line not drawn ye
   const bar = pane.getByRole("group", { name: "Scroll code sideways" });
   expect(await bar.evaluate((el) => el.offsetHeight)).toBeGreaterThan(5);
   for (let i = 0; i < 70; i++) await page.keyboard.press("ArrowDown");
-  const covered = await pane.evaluate((el) => {
-    const row = [...el.querySelectorAll('[data-diff-cursor="true"]')].pop()!.getBoundingClientRect();
-    return row.bottom - el.querySelector('[aria-label="Scroll code sideways"]')!.getBoundingClientRect().top;
-  });
-  expect(covered).toBeLessThanOrEqual(0.5);
+  const covered = (what: string) => pane.evaluate((el, what) => {
+    const shown = [...el.querySelectorAll(what)].pop()!.getBoundingClientRect();
+    return shown.bottom - el.querySelector('[aria-label="Scroll code sideways"]')!.getBoundingClientRect().top;
+  }, what);
+  expect(await covered('[data-diff-cursor="true"]')).toBeLessThanOrEqual(0.5);
+  await page.keyboard.press("c");
+  await expect(pane.locator("[data-diff-composer]")).toBeInViewport();
+  await expect.poll(() => covered("[data-diff-composer]")).toBeLessThanOrEqual(0.5);
+  await page.keyboard.press("Escape");
+  await expect(pane.locator("[data-diff-composer]")).toHaveCount(0);
   await page.keyboard.press("Control+f");
   await page.keyboard.type("needle");
   await expect.poll(() => bar.evaluate((el) => el.scrollLeft)).toBeGreaterThan(0);

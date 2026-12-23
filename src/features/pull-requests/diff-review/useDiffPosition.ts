@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState, type RefObject, type SetStateAction } from "react";
+import { useLayoutEffect, useRef, useState, type RefObject, type SetStateAction } from "react";
 import type { PrChangedFile, PrThread } from "@/lib/azdoCommands";
 import type { DiffLine, DiffSegment } from "./diffModel";
 import { stepGapExpansion, type RevealedLines } from "./PrDiffGapBar";
@@ -17,6 +17,9 @@ type Position = {
   align: DiffScrollAlign;
 };
 const START: Position = { gaps: new Set<number>(), jumpSeq: 0, align: "nearest" };
+
+/** Sent to the scroll area after a jump: its scroll event only comes with the next frame. */
+export const DIFF_JUMPED = "diff-jumped";
 
 /**
  * Scrolls `container` vertically so `[data-diff-line="${line}"]` is brought
@@ -38,9 +41,8 @@ export function scrollDiffLineIntoView(
     const rowRect = row.getBoundingClientRect();
     const delta = rowRect.top + rowRect.height / 2 - (paneRect.top + container.clientHeight / 2);
     container.scrollTop += delta;
-    return;
-  }
-  row.scrollIntoView?.({ block: align });
+  } else row.scrollIntoView?.({ block: align });
+  container.dispatchEvent(new Event(DIFF_JUMPED));
 }
 
 /** One file's part of the page that shows all files. */
@@ -52,14 +54,9 @@ export function fileSection(container: HTMLElement | null, path: string | undefi
 /** Scrolls to the start of a file, where its heading and what is on no line (a comment on the whole file) stand. */
 export function showFileTop(container: HTMLElement | null, path: string): void {
   const section = fileSection(container, path);
-  if (!container || !section) {
-    container?.scrollTo?.({ top: 0 });
-    return;
-  }
-  section.scrollIntoView?.({ block: "start" });
-  // One pixel further: with a fraction of the file above still showing, the browser holds that
-  // file in place while it is drawn, and this one moves away by its whole height.
-  container.scrollTop += 1;
+  if (section) section.scrollIntoView?.({ block: "start" });
+  else container?.scrollTo?.({ top: 0 });
+  container?.dispatchEvent(new Event(DIFF_JUMPED));
 }
 
 export function useDiffPosition(
@@ -174,7 +171,8 @@ export function usePendingDiffJump({
   setExpandedGaps: (value: SetStateAction<RevealedLines>) => void;
   onArrive: (jump: PendingDiffJump, line: number | null) => void;
 }) {
-  useEffect(() => {
+  // Before the paint, or the file shows at another place for a frame first.
+  useLayoutEffect(() => {
     if (!pendingJump || pendingJump.path !== selectedPath || !ready) return;
     if (!threadsReady && (pendingJump.kind === "thread" || pendingJump.kind === "find")) return;
     let line: number | null | undefined;
