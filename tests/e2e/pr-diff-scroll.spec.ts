@@ -263,3 +263,42 @@ test("stays on the file jumped to while the files before it are drawn", async ({
     expect(Math.abs(offset), name).toBeLessThanOrEqual(2);
   }
 });
+
+for (const split of [true, false]) {
+  test(`keeps the line at the top in place when the window width changes (${split ? "split" : "unified"})`, async ({ page }) => {
+    await page.addInitScript((split) => localStorage.setItem("prDiffReviewPrefs", JSON.stringify({ version: 2, split, wrapLines: true, fullFile: true })), split);
+    await page.route("**/demo/prReview.ts*", async (route) => {
+      const response = await route.fetch();
+      const body = (await response.text()).replace(
+        /function demoPrFileDiff\(input\)\s*\{/,
+        `$&
+        if (input) {
+          const text = (edit) => Array.from({length: 1200}, (_, i) => (edit && i % 40 === 20 ? "edited " : "line ") + i + " word".repeat(i % 3 ? 3 : 90)).join("\\n");
+          return {filePath: input.filePath, baseContent: text(false), targetContent: text(true), baseUnavailableReason: null, targetUnavailableReason: null};
+        }`,
+      );
+      await route.fulfill({ response, body });
+    });
+    await page.setViewportSize({ width: 1400, height: 800 });
+    await page.goto("/");
+    await page.getByRole("grid", { name: "My review pull requests" }).getByRole("row", { selected: true }).focus();
+    await page.keyboard.press("v");
+    const pane = page.locator("[data-diff-scroll]");
+    await page.locator("[data-diff-file]").filter({ hasText: /\.tsx?/ }).first().click();
+    await expect(pane.locator("[data-diff-line]").first()).toBeVisible();
+    await page.waitForTimeout(500);
+    await pane.evaluate((el) => { el.scrollTop = 6000; });
+    await page.waitForTimeout(500);
+    const row = await pane.evaluateHandle((el) => {
+      const edge = el.getBoundingClientRect().top;
+      return [...el.querySelectorAll<HTMLElement>("[data-diff-line]")].find((r) => r.getBoundingClientRect().bottom > edge + 1)!;
+    });
+    const top = () => row.evaluate((el) => (el.isConnected ? el.getBoundingClientRect().top : NaN));
+    const before = await top();
+    for (const width of [1250, 1100, 1300, 1400]) {
+      await page.setViewportSize({ width, height: 800 });
+      await page.waitForTimeout(250);
+      expect(Math.abs((await top()) - before), String(width)).toBeLessThanOrEqual(1);
+    }
+  });
+}
