@@ -317,7 +317,7 @@ export function PrDiffReview({ pr, initialPath, onClose }: { pr: ReviewPullReque
   const instead = insteadOfLines({
     pr, changes, file: selectedFile, diff, computing, fileUrl, stats,
     error: data.changesError ?? diffQuery.error, rendered: prefs.renderedMarkdown, split: prefs.split,
-    markdown: { lines, placed, renderThread, target: composerTarget, composer: composerElement,
+    markdown: { lines, cursor, placed, renderThread, target: composerTarget, composer: composerElement,
       onOpen: (target, trigger) => { markdownTrigger.current = trigger; setComposerTarget(target); } },
   });
   const fileComposer = composerTarget?.kind === "file" ? composerElement : null;

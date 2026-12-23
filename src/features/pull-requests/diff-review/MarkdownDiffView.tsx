@@ -88,11 +88,15 @@ function readSelection(root: HTMLElement): MarkdownRange | null {
   return { side, first: Number(start.dataset.first), last: Number(end.dataset.last) };
 }
 
-export function MarkdownDiffView({ before, after, split, review }: {
+/** The line under the cursor: its number on that side and its index in the diff. */
+export type MarkdownCursor = { side: DiffSide; line: number; index: number };
+
+export function MarkdownDiffView({ before, after, split, review, cursor }: {
   before: string | null;
   after: string | null;
   split: boolean;
   review: MarkdownReview;
+  cursor?: MarkdownCursor | null;
 }) {
   const rows = useMemo(() => markdownRows(before, after), [before, after]);
   const twoSided = split && before != null && after != null;
@@ -114,6 +118,13 @@ export function MarkdownDiffView({ before, after, split, review }: {
       else annotations.set(key, [annotation]);
     }
   }
+
+  // A line between blocks belongs to the next one, a blank line at the end to the last.
+  const sideRows = cursor ? rows.filter((row) => (cursor.side === "left" ? row.before : row.after)) : [];
+  const cursorRow = sideRows.find((row) => (cursor!.side === "left" ? row.before : row.after)!.last >= cursor!.line) ?? sideRows[sideRows.length - 1];
+  // In one column an unchanged block is drawn once, as the new one.
+  const cursorBlock = !cursorRow ? null
+    : cursor!.side === "right" || (!twoSided && cursorRow.before?.text === cursorRow.after?.text) ? cursorRow.after : cursorRow.before;
 
   function discussion(items: MarkdownAnnotation[]) {
     return items.length > 0 ? (
@@ -139,9 +150,10 @@ export function MarkdownDiffView({ before, after, split, review }: {
       setSelection(null);
       review.onComment(range, event.currentTarget);
     };
+    const current = source === cursorBlock;
     return (
       <div className="min-w-0">
-        <div className={`group relative py-0.5 pl-4 pr-10 ${tone}`}>
+        <div data-diff-line={current ? cursor?.index : undefined} aria-current={current || undefined} className={`group relative py-0.5 pl-4 pr-10 ${tone} ${current ? "outline outline-2 -outline-offset-2 outline-ring" : ""}`}>
           {label ? <span className="sr-only">{label}</span> : null}
           <div data-markdown-side={side} data-first={source.first} data-last={source.last} className="overflow-x-auto">
             <MarkdownView text={source.text} className="text-sm" />
