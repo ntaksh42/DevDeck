@@ -7,6 +7,7 @@ import { useStableHandlers } from "@/lib/useStableHandlers";
 import type { DiffLine, DiffSegment } from "./diffModel";
 import { buildDisplayItems, type DisplayItem } from "./splitItems";
 import { useDiffWindow } from "./useDiffWindow";
+import { useHoldWidth } from "./useHoldPlace";
 import type { GapAction, RevealedLines } from "./PrDiffGapBar";
 import type { Token } from "./syntax";
 import { SplitDivider } from "./SplitDivider";
@@ -150,6 +151,7 @@ export function PrDiffFileView({
       linesOf(item, indexOf).includes(cursor)),
     threadsByLine.size > 0 || composerLine != null,
   );
+  useHoldWidth(scrollContainerRef, rootRef);
   const visibleItems = displayItems.slice(windowSlice.start, windowSlice.end);
 
   return (
