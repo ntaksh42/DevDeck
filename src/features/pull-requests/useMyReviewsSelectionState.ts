@@ -1,5 +1,5 @@
 import { isAuthoredRow } from './toReviewSummary';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useQueries } from '@tanstack/react-query';
 import { listPullRequestChanges, prLocator, type ReviewPullRequestSummary } from '@/lib/azdoCommands';
 import { recordRecentPullRequest } from '@/lib/recentItems';
@@ -221,11 +221,24 @@ export function useMyReviewsSelectionState({
       },
     });
 
+  // A hidden anchor breaks the next Shift move. Remove hidden keys before
+  // paint so reopening a group cannot revive an old batch selection.
+  useLayoutEffect(() => {
+    if (!selectedKeys.size && !selectionAnchor) return;
+    const visible = new Set(visibleSortedIndexes.map(index => reviewTriageKey(sortedPrs[index])));
+    if (selectionAnchor && !visible.has(selectionAnchor)) setSelectionAnchor(null);
+    const kept = new Set([...selectedKeys].filter(key => visible.has(key)));
+    if (kept.size !== selectedKeys.size) setSelectedKeys(kept);
+  }, [sortedPrs, visibleSortedIndexes, selectedKeys, selectionAnchor]);
+
   // ── Multi-selection / overlap ──────────────────────────────────────────────
   const selectedPrs = useMemo(() => {
     if (selectedKeys.size === 0) return selectedPr ? [selectedPr] : [];
-    return sortedPrs.filter((pr) => selectedKeys.has(reviewTriageKey(pr)));
-  }, [selectedKeys, sortedPrs, selectedPr]);
+    const targets = visibleSortedIndexes
+      .map(index => sortedPrs[index])
+      .filter(pr => selectedKeys.has(reviewTriageKey(pr)));
+    return targets.length || !selectedPr ? targets : [selectedPr];
+  }, [selectedKeys, sortedPrs, visibleSortedIndexes, selectedPr]);
 
   const isMultiSelect = selectedPrs.length >= 2;
 

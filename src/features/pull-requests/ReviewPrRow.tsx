@@ -9,7 +9,7 @@ import { gridRowStateClass } from '@/lib/gridRowState';
 type ReviewPrRowProps = {
   pr: ReviewPullRequestSummary;
   selected: boolean;
-  inMultiSelection: boolean;
+  focused: boolean;
   returned: boolean;
   updated?: boolean;
   columnTemplate: string;
@@ -23,7 +23,7 @@ export const ReviewPrRow = forwardRef<HTMLDivElement, ReviewPrRowProps>(
     {
       pr,
       selected,
-      inMultiSelection,
+      focused,
       returned,
       updated = false,
       columnTemplate,
@@ -40,9 +40,9 @@ export const ReviewPrRow = forwardRef<HTMLDivElement, ReviewPrRowProps>(
     return (
       <div
         ref={ref}
-        tabIndex={selected ? 0 : -1}
+        tabIndex={focused ? 0 : -1}
         role="row"
-        aria-selected={selected || inMultiSelection}
+        aria-selected={selected}
         onClick={(e) => onSelect({ shiftKey: e.shiftKey, ctrlKey: e.ctrlKey || e.metaKey })}
         onKeyDown={(e) => {
           if ((e.target as HTMLElement).closest('button')) {
@@ -56,9 +56,9 @@ export const ReviewPrRow = forwardRef<HTMLDivElement, ReviewPrRowProps>(
         }}
         className={`grid cursor-pointer select-none items-center gap-2 overflow-hidden whitespace-nowrap border-b border-border px-2 text-sm outline-none
         focus:ring-2 focus:ring-inset focus:ring-ring
-        ${selected
+        ${selected && focused
           ? 'bg-primary/[0.06] shadow-[inset_6px_0_0_hsl(var(--primary))] dark:bg-primary/15'
-          : gridRowStateClass({ selected, inMultiSelection, isStale })}`}
+          : gridRowStateClass({ selected: false, inMultiSelection: selected, isStale })}`}
         style={{ height: PR_GRID_ROW_HEIGHT, gridTemplateColumns: columnTemplate }}
       >
         {visibleColumns.map((key) => (

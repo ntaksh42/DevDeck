@@ -386,10 +386,10 @@ export function PullRequestResults({
                     key={`${pr.repositoryId}:${pr.pullRequestId}`}
                     index={index}
                     pr={pr}
-                    selected={index === selectedIndex}
-                    inMultiSelection={selection.selectedKeys.has(
-                      `${pr.repositoryId}:${pr.pullRequestId}`,
-                    )}
+                    focused={index === selectedIndex}
+                    selected={selection.selectedKeys.size
+                      ? selection.selectedKeys.has(`${pr.repositoryId}:${pr.pullRequestId}`)
+                      : index === selectedIndex}
                     columnTemplate={columnTemplate}
                     visibleColumns={shownColumns}
                     rowRefs={rowRefs}
