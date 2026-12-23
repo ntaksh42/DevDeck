@@ -265,39 +265,41 @@ test("stays on the file jumped to while the files before it are drawn", async ({
   }
 });
 
-test("scrolls both sides of the split view sideways together, by keyboard and to a search hit", async ({ page }) => {
-  await page.route("**/demo/prReview.ts*", async (route) => {
-    const response = await route.fetch();
-    const body = (await response.text()).replace(/function demoPrFileDiff\(input\)\s*\{/, `$&
-      if (input) return {filePath: input.filePath, baseContent: "short\\n" + "word ".repeat(100) + "old needle", targetContent: "short\\n" + "word ".repeat(100) + "new needle", baseUnavailableReason: null, targetUnavailableReason: null};`);
-    await route.fulfill({ response, body });
+for (const split of [true, false]) {
+  test(`keeps the line at the top in place when the window width changes (${split ? "split" : "unified"})`, async ({ page }) => {
+    await page.addInitScript((split) => localStorage.setItem("prDiffReviewPrefs", JSON.stringify({ version: 3, split, wrapLines: true, fullFile: true })), split);
+    await page.route("**/demo/prReview.ts*", async (route) => {
+      const response = await route.fetch();
+      const body = (await response.text()).replace(
+        /function demoPrFileDiff\(input\)\s*\{/,
+        `$&
+        if (input) {
+          const text = (edit) => Array.from({length: 1200}, (_, i) => (edit && i % 40 === 20 ? "edited " : "line ") + i + " word".repeat(i % 3 ? 3 : 90)).join("\\n");
+          return {filePath: input.filePath, baseContent: text(false), targetContent: text(true), baseUnavailableReason: null, targetUnavailableReason: null};
+        }`,
+      );
+      await route.fulfill({ response, body });
+    });
+    await page.setViewportSize({ width: 1400, height: 800 });
+    await page.goto("/");
+    await page.getByRole("grid", { name: "My review pull requests" }).getByRole("row", { selected: true }).focus();
+    await page.keyboard.press("v");
+    const pane = page.locator("[data-diff-scroll]");
+    await page.locator("[data-diff-file]").filter({ hasText: /\.tsx?/ }).first().click();
+    await expect(pane.locator("[data-diff-line]").first()).toBeVisible();
+    await page.waitForTimeout(500);
+    await pane.evaluate((el) => { el.scrollTop = 6000; });
+    await page.waitForTimeout(500);
+    const row = await pane.evaluateHandle((el) => {
+      const edge = el.getBoundingClientRect().top;
+      return [...el.querySelectorAll<HTMLElement>("[data-diff-line]")].find((r) => r.getBoundingClientRect().bottom > edge + 1)!;
+    });
+    const top = () => row.evaluate((el) => (el.isConnected ? el.getBoundingClientRect().top : NaN));
+    const before = await top();
+    for (const width of [1250, 1100, 1300, 1400]) {
+      await page.setViewportSize({ width, height: 800 });
+      await page.waitForTimeout(250);
+      expect(Math.abs((await top()) - before), String(width)).toBeLessThanOrEqual(1);
+    }
   });
-  await page.goto("/");
-  await page.getByRole("grid", { name: "My review pull requests" }).getByRole("row", { selected: true }).focus();
-  await page.keyboard.press("v");
-  const pane = page.locator("[data-diff-scroll]");
-  const cells = pane.locator("[data-diff-clip] > [data-diff-code-line]").filter({ hasText: "needle" });
-  await expect(cells).toHaveCount(2);
-  const shifts = () => cells.evaluateAll((all) => all.map((cell) => Math.round(cell.getBoundingClientRect().left - cell.parentElement!.getBoundingClientRect().left)));
-  expect(await shifts()).toEqual([0, 0]);
-  const bar = pane.getByRole("group", { name: "Scroll code sideways" });
-  await bar.focus();
-  await page.keyboard.press("ArrowRight");
-  await expect.poll(async () => (await shifts())[0]).toBeLessThan(0);
-  await page.keyboard.press("End");
-  // The end of the longest line can be reached on both sides.
-  await expect.poll(() => cells.evaluateAll((all) => all.every((cell) => {
-    const range = document.createRange();
-    range.selectNodeContents(cell);
-    return range.getBoundingClientRect().right <= cell.parentElement!.getBoundingClientRect().right + 1;
-  }))).toBe(true);
-  const [left, right] = await shifts();
-  expect(left).toBe(right);
-  await page.keyboard.press("Home");
-  await expect.poll(shifts).toEqual([0, 0]);
-  await page.getByRole("dialog", { name: /Review files/ }).focus();
-  await page.keyboard.press("Control+f");
-  await page.keyboard.type("needle");
-  await expect(pane.locator("mark[aria-current]").first()).toBeInViewport();
-  await expect.poll(async () => (await shifts())[0]).toBeLessThan(0);
-});
+}

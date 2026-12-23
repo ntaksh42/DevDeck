@@ -69,7 +69,7 @@ export function useDiffWindow(
     const moved = held.row.getBoundingClientRect().top - held.top;
     if (Math.abs(moved) < 1) return;
     pane.scrollTop += moved;
-    pane.dispatchEvent(new Event(DIFF_JUMPED));
+    held.row.dispatchEvent(new Event(DIFF_JUMPED, { bubbles: true }));
   }, [container, viewport]);
 
   useEffect(() => {

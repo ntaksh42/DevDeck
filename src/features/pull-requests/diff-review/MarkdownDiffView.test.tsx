@@ -84,3 +84,18 @@ it("anchors consecutive paragraph lines together", () => {
     { before: { first: 1, last: 2, text: "one\ntwo" }, after: null },
   ]);
 });
+
+it("marks the block of the cursor line for the diff to scroll to", () => {
+  const review = { annotations: [], onComment: vi.fn() };
+  const view = (before: string, after: string, side: "left" | "right", line: number) => (
+    <MarkdownDiffView before={before} after={after} split={false} review={review} cursor={{ side, line, index: 7 }} />
+  );
+  const { container, rerender } = render(view("", "first\n\nsecond\n", "right", 3));
+  const marked = () => container.querySelector('[data-diff-line="7"]')?.textContent;
+  expect(marked()).toContain("second");
+  rerender(view("", "first\n\nsecond\n\n", "right", 4));
+  expect(marked()).toContain("second");
+  // A removed blank line before a block that is drawn only as the new one.
+  rerender(view("a\n\n\nb", "a\n\nb", "left", 3));
+  expect(marked()).toContain("b");
+});

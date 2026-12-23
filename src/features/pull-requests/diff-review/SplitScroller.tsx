@@ -112,6 +112,7 @@ export function SplitScroller({ rootRef, lines, ratio, digits, closed, activeHit
       onScroll={follow}
       onMouseDown={(event) => event.stopPropagation()}
       onKeyDown={(event) => {
+        if (event.ctrlKey || event.metaKey || event.altKey || event.shiftKey) return;
         const bar = event.currentTarget;
         const to = { ArrowLeft: bar.scrollLeft - KEY_STEP, ArrowRight: bar.scrollLeft + KEY_STEP, Home: 0, End: bar.scrollWidth }[event.key];
         if (to == null) return;
