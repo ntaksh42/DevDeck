@@ -1,7 +1,7 @@
 import { matchLines } from "./matchLines";
 import { describe, expect, it } from "vitest";
 import { lineMapper } from "./commentVersions";
-import { buildDiffLines, buildSegments, changeStarts, diffStats, indentGuides, intralineChanges, oldText, pairSplitRows, type WhitespaceMode } from "./diffModel";
+import { buildDiffLines, buildSegments, changeStarts, diffStats, indentUnit, intralineChanges, oldText, pairSplitRows, type WhitespaceMode } from "./diffModel";
 import { ESTIMATED_ROW_HEIGHT, RowHeights } from "./diffWindow";
 import { expandSegmentsWithGaps, nearestGapToExpand, stepGapExpansion, type GapAction } from "./PrDiffGapBar";
 import { findInText } from "./searchQuery";
@@ -128,9 +128,7 @@ describe("diff rules on generated files", () => {
         expect(end).toBeLessThanOrEqual(lines[index].text.length);
       }
       for (const { left, right } of pairSplitRows(lines)) if (left && right && left !== right) expect([left.kind, right.kind]).toEqual(["del", "add"]);
-      const { levels } = indentGuides(lines);
-      expect(levels).toHaveLength(lines.length);
-      expect(levels.every((level) => level >= 0)).toBe(true);
+      expect([2, 4]).toContain(indentUnit(lines));
       const starts = changeStarts(lines);
       expect(starts.every((start) => lines[start].kind !== "context" && (start === 0 || lines[start - 1].kind === "context"))).toBe(true);
     }

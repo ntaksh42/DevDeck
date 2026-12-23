@@ -6,9 +6,14 @@
   color: var(--diff-dark);
 }
 
-/* The words that changed inside a line: the tinted background carries the
-   meaning, so the text takes the plain foreground to stay readable on it. */
-.diff-code .diff-changed { color: hsl(var(--foreground)) !important; }
+/* Changed lines and words keep their syntax colors, pulled towards the text
+   color so that each stays 4.5:1 or more on the red and green. */
+.diff-tinted .shiki-token { color: color-mix(in srgb, var(--diff-light), black 25%); }
+.diff-one-sided .shiki-token,
+.diff-code .shiki-token.diff-changed { color: color-mix(in srgb, var(--diff-light), black 40%); }
+.dark .diff-tinted .shiki-token { color: color-mix(in srgb, var(--diff-dark), white 15%); }
+.dark .diff-one-sided .shiki-token,
+.dark .diff-code .shiki-token.diff-changed { color: color-mix(in srgb, var(--diff-dark), white 40%); }
 
 .diff-code mark {
   color: #241900;

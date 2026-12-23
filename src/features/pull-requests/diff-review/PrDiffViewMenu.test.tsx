@@ -8,7 +8,7 @@ const DEFAULT_PREFS: ReviewPrefs = {
   fileListHidden: false,
   fullFile: true,
   ignoreWhitespace: false,
-  wrapLines: true,
+  wrapLines: false,
   split: true,
   splitRatio: 0.5,
   comments: "all",
@@ -22,7 +22,7 @@ describe("PrDiffViewMenu", () => {
     expect(activeViewOptionCount(DEFAULT_PREFS)).toBe(0);
     expect(activeViewOptionCount({ ...DEFAULT_PREFS, fullFile: false, ignoreWhitespace: "all" })).toBe(2);
     expect(activeViewOptionCount({ ...DEFAULT_PREFS, allFiles: true, fullFile: false })).toBe(1);
-    expect(activeViewOptionCount({ ...DEFAULT_PREFS, split: false, wrapLines: false })).toBe(1);
+    expect(activeViewOptionCount({ ...DEFAULT_PREFS, wrapLines: true })).toBe(1);
     expect(activeViewOptionCount({ ...DEFAULT_PREFS, foldComments: true })).toBe(1);
   });
 
@@ -70,10 +70,10 @@ describe("PrDiffViewMenu", () => {
     expect(parentKeyDown).not.toHaveBeenCalled();
   });
 
-  it("disables Full file in All files mode and Wrap lines in Split mode", () => {
+  it("disables Full file in All files mode and keeps Wrap lines in Split mode", () => {
     render(<PrDiffViewMenu prefs={{ ...DEFAULT_PREFS, allFiles: true, split: true }} setPref={vi.fn()} />);
     fireEvent.click(screen.getByRole("button", { name: /^View/ }));
     expect(screen.getByRole("menuitemcheckbox", { name: /Full file/ })).toHaveProperty("disabled", true);
-    expect(screen.getByRole("menuitemcheckbox", { name: /Wrap lines/ })).toHaveProperty("disabled", true);
+    expect(screen.getByRole("menuitemcheckbox", { name: /Wrap lines/ })).toHaveProperty("disabled", false);
   });
 });

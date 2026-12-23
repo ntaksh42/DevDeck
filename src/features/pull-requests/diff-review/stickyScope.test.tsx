@@ -1,6 +1,6 @@
 import { fireEvent, render, screen } from "@testing-library/react";
 import { expect, it, vi } from "vitest";
-import { buildDiffLines, enclosingDeclarationEntry, indentGuides } from "./diffModel";
+import { buildDiffLines, enclosingDeclarationEntry } from "./diffModel";
 import { PrDiffStickyScope } from "./PrDiffStickyScope";
 
 it("tracks the first visible row and jumps back to its declaration", () => {
@@ -38,7 +38,6 @@ it("skips removed declarations, blank lines and nested statements", () => {
   expect(enclosingDeclarationEntry(lines, 3, "ts")?.text).toBe("function show()");
   expect(enclosingDeclarationEntry(lines, 4, "ts")).toBeNull();
   expect(enclosingDeclarationEntry(lines, 0, "ts")).toBeNull();
-  expect(indentGuides(buildDiffLines("", "\n\tinside\n\n\tmore\n  ")).levels).toEqual([0, 1, 1, 1, 0]);
   const heading = buildDiffLines("", "# Title").map(line => ({ ...line, baseLine: 2, targetLine: null }));
   expect(enclosingDeclarationEntry(heading, 0, "markdown")?.lineNumber).toBe(2);
 });

@@ -5,7 +5,7 @@ import { demoReviewPullRequests } from "@/lib/demo/prData";
 import { buildDiffLines } from "./diffModel";
 import { ReviewAgentPanel, askAgentAbout } from "./ReviewAgentPanel";
 import { useDiffWindow } from "./useDiffWindow";
-import { computeRowWindow, RowHeights } from "./diffWindow";
+import { computeRowWindow, ESTIMATED_ROW_HEIGHT as ROW, RowHeights } from "./diffWindow";
 
 const agent = vi.hoisted(() => ({ shown: false, open: vi.fn(), release: vi.fn() }));
 vi.mock("@/components/agent/agentSubject", () => ({ openAgentPanel: agent.open }));
@@ -62,26 +62,26 @@ it.each([true, false])("tracks scrolling, cached measurements and the last row w
   vi.stubGlobal("ResizeObserver", enabled ? class { observe() {} disconnect = disconnect } : undefined);
   let top = 0;
   vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(function(this: HTMLElement) {
-    return new DOMRect(0, this.dataset.testid === "rows" ? -top : 0, 100, enabled ? 20 : 0);
+    return new DOMRect(0, this.dataset.testid === "rows" ? -top : 0, 100, enabled ? ROW : 0);
   });
   const view = render(<Rows />);
   const pane = screen.getByTestId("pane");
   const rows = screen.getByTestId("rows");
-  Object.defineProperties(pane, { clientHeight: { value: 400 }, scrollHeight: { value: 20000 } });
+  Object.defineProperties(pane, { clientHeight: { value: 20 * ROW }, scrollHeight: { value: 1000 * ROW } });
   function scroll(y: number) {
     pane.scrollTop = top = y;
     fireEvent.scroll(pane);
   }
   scroll(100);
   expect(rows.dataset.start).toBe("0");
-  scroll(10000);
+  scroll(500 * ROW);
   expect(rows.dataset.start).toBe("460");
-  scroll(10001);
+  scroll(500 * ROW + 1);
   expect(rows.dataset.start).toBe("460");
-  scroll(19600);
+  scroll(980 * ROW);
   expect(rows.dataset.end).toBe("1000");
-  expect(pane.scrollTop).toBe(20000);
-  scroll(19600);
+  expect(pane.scrollTop).toBe(1000 * ROW);
+  scroll(980 * ROW);
   scroll(0);
   expect(rows.dataset.start).toBe("0");
   view.rerender(<Rows lines={b} jump="passive" />);
@@ -108,14 +108,16 @@ it("draws every row of a mid-sized file while it has comments or selected code",
 });
 
 it("keeps a visible cursor in place and pins one above the viewport", () => {
-  expect(computeRowWindow(1000, 10000, 400, 500).start).toBe(460);
-  expect(computeRowWindow(1000, 10000, 400, 10).start).toBe(0);
+  expect(computeRowWindow(1000, 500 * ROW, 20 * ROW, 500).start).toBe(460);
+  expect(computeRowWindow(1000, 500 * ROW, 20 * ROW, 10).start).toBe(0);
+  // Just inside the window counts as outside: the rows above it are not drawn yet.
+  expect(computeRowWindow(1000, 500 * ROW, 20 * ROW, 463).start).toBe(413);
 });
 
 it("replaces estimates when a wrapped row shrinks back to one line", () => {
   const heights = new RowHeights(501);
-  heights.measure(4, [20, 60, 20]);
-  expect(heights.rowAt(159)).toBe(5);
-  heights.measure(5, [20]);
-  expect(heights.top(6)).toBe(120);
+  heights.measure(4, [ROW, 3 * ROW, ROW]);
+  expect(heights.rowAt(8 * ROW - 1)).toBe(5);
+  heights.measure(5, [ROW]);
+  expect(heights.top(6)).toBe(6 * ROW);
 });

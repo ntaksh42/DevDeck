@@ -17,7 +17,7 @@ export function activeViewOptionCount(prefs: ReviewPrefs): number {
   let count = 0;
   if (prefs.allFiles) count += 1;
   if (!prefs.fullFile && !prefs.allFiles) count += 1;
-  if (!prefs.wrapLines && !prefs.split) count += 1;
+  if (prefs.wrapLines) count += 1;
   if (prefs.foldComments) count += 1;
   if (prefs.ignoreWhitespace !== false) count += 1;
   return count;
@@ -83,7 +83,7 @@ export function PrDiffViewMenu({
   const summaryParts: string[] = [];
   if (prefs.allFiles) summaryParts.push("All files");
   if (!prefs.fullFile && !prefs.allFiles) summaryParts.push("Changes only");
-  if (!prefs.wrapLines && !prefs.split) summaryParts.push("No wrap");
+  if (prefs.wrapLines) summaryParts.push("Wrap lines");
   if (prefs.foldComments) summaryParts.push("Comments folded");
   if (prefs.ignoreWhitespace === true) summaryParts.push("Trim EOL whitespace");
   if (prefs.ignoreWhitespace === "all") summaryParts.push("Ignore whitespace");
@@ -157,16 +157,14 @@ export function PrDiffViewMenu({
           <button
             type="button"
             role="menuitemcheckbox"
-            aria-checked={prefs.wrapLines || prefs.split}
-            disabled={prefs.split}
+            aria-checked={prefs.wrapLines}
             tabIndex={-1}
-            title={prefs.split ? "Split view always wraps long lines" : "Wrap long lines instead of scrolling sideways"}
+            title="Wrap long lines instead of scrolling sideways"
             onClick={() => setPref("wrapLines", !prefs.wrapLines)}
             className={rowClass}
           >
-            <CheckMark checked={prefs.wrapLines || prefs.split} />
+            <CheckMark checked={prefs.wrapLines} />
             <span>Wrap lines</span>
-            {prefs.split ? <span className="ml-auto text-2xs text-muted-foreground">On in Split</span> : null}
           </button>
           <button
             type="button"

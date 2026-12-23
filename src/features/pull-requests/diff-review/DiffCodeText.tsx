@@ -8,8 +8,8 @@ import { markRanges, type Token } from "./syntax";
 
 const CHANGED: Record<DiffLine["kind"], string> = {
   context: "",
-  add: "diff-changed rounded-sm bg-success/[0.18] [box-decoration-break:clone]",
-  del: "diff-changed rounded-sm bg-destructive/[0.18] [box-decoration-break:clone]",
+  add: "diff-changed bg-diff-add-word [box-decoration-break:clone]",
+  del: "diff-changed bg-diff-del-word [box-decoration-break:clone]",
 };
 
 /** The leading whitespace of a line and its width in columns (tab = 4). */
@@ -26,16 +26,14 @@ export const indentScale = (unit: number) => (unit === 4 ? 0.75 : 1);
  * copy keeps them) but are drawn at zero width; the indent comes from CSS
  * instead, capped at a share of the cell so a deep line in a narrow column
  * keeps its text in view. Continuation rows hang two columns further in.
- * `guideLimit` is where indent guides must stop so they never cross text.
  */
-export function hangingIndent(text: string, scale = 1): { paddingLeft: string; textIndent: string; guideLimit: string } {
+export function hangingIndent(text: string, scale = 1): { paddingLeft: string; textIndent: string } {
   const columns = leadOf(text).columns * scale;
   const hang = `min(${columns + 2}ch, 35%)`;
   const first = `min(${columns}ch, max(0px, 35% - 2ch))`;
   return {
     paddingLeft: `calc(0.25rem + ${hang})`,
     textIndent: `calc(${first} - ${hang})`,
-    guideLimit: `calc(0.25rem + ${first})`,
   };
 }
 

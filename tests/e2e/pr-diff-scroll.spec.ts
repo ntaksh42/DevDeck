@@ -3,7 +3,7 @@ import { expect, test } from "@playwright/test";
 for (const split of [true, false]) {
   test(`keeps wrapped rows steady while scrolling a large ${split ? "split" : "unified"} diff`, async ({ page }) => {
     await page.addInitScript((split) => {
-      localStorage.setItem("prDiffReviewPrefs", JSON.stringify({ version: 2, split, wrapLines: true }));
+      localStorage.setItem("prDiffReviewPrefs", JSON.stringify({ version: 3, split, wrapLines: true }));
     }, split);
     await page.route("**/demo/prReview.ts*", async (route) => {
       const response = await route.fetch();
@@ -175,8 +175,9 @@ for (const cursorShown of [true, false]) {
   });
 }
 
+
 test("moves lines exactly as far as the wheel through rows never drawn before, and changes the layout in one step", async ({ page }) => {
-  await page.addInitScript(() => localStorage.setItem("prDiffReviewPrefs", JSON.stringify({ version: 2, wrapLines: true })));
+  await page.addInitScript(() => localStorage.setItem("prDiffReviewPrefs", JSON.stringify({ version: 3, wrapLines: true })));
   await page.route("**/demo/prReview.ts*", async (route) => {
     const response = await route.fetch();
     const body = (await response.text()).replace(
@@ -235,7 +236,7 @@ test("moves lines exactly as far as the wheel through rows never drawn before, a
 });
 
 test("stays on the file jumped to while the files before it are drawn", async ({ page }) => {
-  await page.addInitScript(() => localStorage.setItem("prDiffReviewPrefs", JSON.stringify({ version: 2, allFiles: true, split: false, wrapLines: false })));
+  await page.addInitScript(() => localStorage.setItem("prDiffReviewPrefs", JSON.stringify({ version: 3, allFiles: true, split: false, wrapLines: false })));
   await page.route("**/demo/prReview.ts*", async (route) => {
     const response = await route.fetch();
     const body = (await response.text())
@@ -266,7 +267,7 @@ test("stays on the file jumped to while the files before it are drawn", async ({
 
 for (const split of [true, false]) {
   test(`keeps the line at the top in place when the window width changes (${split ? "split" : "unified"})`, async ({ page }) => {
-    await page.addInitScript((split) => localStorage.setItem("prDiffReviewPrefs", JSON.stringify({ version: 2, split, wrapLines: true, fullFile: true })), split);
+    await page.addInitScript((split) => localStorage.setItem("prDiffReviewPrefs", JSON.stringify({ version: 3, split, wrapLines: true, fullFile: true })), split);
     await page.route("**/demo/prReview.ts*", async (route) => {
       const response = await route.fetch();
       const body = (await response.text()).replace(

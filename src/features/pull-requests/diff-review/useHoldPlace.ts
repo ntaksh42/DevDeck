@@ -25,14 +25,22 @@ export function useHoldPlace(scrollRef: RefObject<HTMLElement | null>, pageRef: 
       const el = topOfView(pane);
       held = el ? { el, top: el.getBoundingClientRect().top, scrollTop: pane.scrollTop } : null;
     };
-    // A changed scrollTop means the view was moved on purpose since.
+    // The view can have been scrolled since, with that event still to come: only what goes beyond the scrolling is made up for.
     const hold = () => {
-      if (held?.el.isConnected && pane.scrollTop === held.scrollTop) {
+      if (held?.el.isConnected) {
+        const scrolledBy = pane.scrollTop - held.scrollTop;
+        // At the end of a page that got shorter, the browser itself pulled the view up: that is no scrolling.
+        const pulled = scrolledBy < 0 && pane.scrollTop >= pane.scrollHeight - pane.clientHeight - 1;
+        if (!pulled) held.top -= scrolledBy;
         const moved = held.el.getBoundingClientRect().top - held.top;
         if (Math.abs(moved) >= 1) pane.scrollTop += moved;
+        held.scrollTop = pane.scrollTop;
+        // Without scrolling the place stays as noted: what is left below a pixel would add up over many files.
+        if (scrolledBy === 0) return;
       }
       note();
     };
+    const scrolled = () => { if (pane.scrollTop !== held?.scrollTop) note(); };
     pane.style.overflowAnchor = "none";
     note();
     // Lines drawn between two frames are made up for at once: the next scroll
@@ -41,13 +49,13 @@ export function useHoldPlace(scrollRef: RefObject<HTMLElement | null>, pageRef: 
     drawn.observe(page, { childList: true, subtree: true, attributes: true, attributeFilter: ["style"] });
     const resized = new ResizeObserver(hold);
     resized.observe(page);
-    pane.addEventListener("scroll", note, { passive: true });
+    pane.addEventListener("scroll", scrolled, { passive: true });
     pane.addEventListener(DIFF_JUMPED, note);
     return () => {
       pane.style.overflowAnchor = "";
       drawn.disconnect();
       resized.disconnect();
-      pane.removeEventListener("scroll", note);
+      pane.removeEventListener("scroll", scrolled);
       pane.removeEventListener(DIFF_JUMPED, note);
     };
   }, [scrollRef, pageRef]);

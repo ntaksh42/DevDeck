@@ -4,13 +4,14 @@ import type { SearchHit, SearchScope } from "./PrDiffSearchBar";
 import { useMemo, type ReactNode, type RefObject } from "react";
 import type { PrThread } from "@/lib/azdoCommands";
 import { useStableHandlers } from "@/lib/useStableHandlers";
-import type { DiffLine, DiffSegment } from "./diffModel";
+import { oneSidedChanges, type DiffLine, type DiffSegment } from "./diffModel";
 import { buildDisplayItems, type DisplayItem } from "./splitItems";
 import { useDiffWindow } from "./useDiffWindow";
 import { useHoldWidth } from "./useHoldPlace";
 import type { GapAction, RevealedLines } from "./PrDiffGapBar";
 import type { Token } from "./syntax";
 import { SplitDivider } from "./SplitDivider";
+import { SIDEWAYS_ROOM, SplitScroller } from "./SplitScroller";
 import type { DiffSide, LineThreads, SideHighlights } from "./threadPlacement";
 import "./syntax.css";
 
@@ -19,8 +20,8 @@ export type DiffColoring = {
   base: Token[][] | null;
   target: Token[][] | null;
   intraline: Map<number, [number, number][]>;
-  /** Indent guides: the file's indent step in columns and guide count per line. */
-  guides: { unit: number; levels: number[] };
+  /** The file's indent step in columns. */
+  indentUnit: number;
 };
 
 // Painted via ::after so the opaque line-number gutter never covers the left cursor bar.
@@ -116,14 +117,14 @@ export function PrDiffFileView({
   }, [lines]);
   // Gutters tightly fit the longest line number (Azure DevOps / Monaco density).
   const digits = `${Math.max(2, String(maxLine).length) + 1}ch`;
-  // Split view always wraps: two sideways-scrolling halves would drift apart.
-  const wraps = wrap || split;
+  const wraps = wrap;
+  const oneSided = useMemo(() => oneSidedChanges(lines), [lines]);
   const shared = useMemo<DiffRowShared>(
     () => ({
-      lines, indexOf, digits, split, wraps, splitRatio, coloring, language, dimmed, searchMatches, searchScope,
+      lines, indexOf, digits, split, wraps, splitRatio, coloring, language, oneSided, dimmed, searchMatches, searchScope,
       threadHighlights, threadsByLine, closed, renderThread, composerLine, composing, ...handlers,
     }),
-    [lines, indexOf, digits, split, wraps, splitRatio, coloring, language, dimmed, searchMatches, searchScope,
+    [lines, indexOf, digits, split, wraps, splitRatio, coloring, language, oneSided, dimmed, searchMatches, searchScope,
       threadHighlights, threadsByLine, closed, renderThread, composerLine, composing, handlers],
   );
 
@@ -145,7 +146,7 @@ export function PrDiffFileView({
   );
 
   const { rootRef, slice: windowSlice, virtual } = useDiffWindow(
-    scrollContainerRef, lines, displayItems.length, split ? "split" : wraps ? "wrap" : "plain",
+    scrollContainerRef, lines, displayItems.length, `${split ? "split" : "one"}-${wraps ? "wrap" : "plain"}`,
     jumpSeq == null && cursor == null ? "passive" : `${cursor ?? ""}:${jumpSeq ?? 0}`,
     () => cursor == null ? -1 : displayItems.findIndex((item) =>
       linesOf(item, indexOf).includes(cursor)),
@@ -155,7 +156,7 @@ export function PrDiffFileView({
   const visibleItems = displayItems.slice(windowSlice.start, windowSlice.end);
 
   return (
-    <div ref={rootRef} className={`relative py-0.5 font-code text-xs leading-[1.5] ${wraps ? "" : "w-max min-w-full"}`}>
+    <div ref={rootRef} className={`relative py-0.5 font-code text-code ${wraps || split ? "" : "w-max min-w-full"} ${split && !wraps ? SIDEWAYS_ROOM : ""}`}>
       {split && onSplitRatio ? <SplitDivider ratio={splitRatio} onChange={onSplitRatio} /> : null}
       {windowSlice.topPadding > 0 ? <div style={{ height: windowSlice.topPadding }} aria-hidden="true" /> : null}
       {visibleItems.map((item, position) => {
@@ -178,6 +179,7 @@ export function PrDiffFileView({
         return virtual ? <div key={key} data-window-row={index}>{row}</div> : row;
       })}
       {windowSlice.bottomPadding > 0 ? <div style={{ height: windowSlice.bottomPadding }} aria-hidden="true" /> : null}
+      {split && !wraps ? <SplitScroller rootRef={rootRef} lines={lines} ratio={splitRatio} digits={digits} closed={closed} activeHit={activeSearchHit ?? null} /> : null}
     </div>
   );
 }
