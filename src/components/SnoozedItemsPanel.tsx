@@ -1,3 +1,4 @@
+import { useRef } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Clock } from "lucide-react";
 import {
@@ -8,6 +9,8 @@ import {
   type SnoozedItemSummary,
 } from "@/lib/azdoCommands";
 import { formatSnoozeUntil } from "@/lib/snoozePresets";
+import { pushToast } from "@/lib/toast";
+import { focusPrimaryGrid } from "@/lib/utils";
 import { openExternalUrl } from "@/lib/openExternal";
 import { LoadingState, ErrorState } from "@/components/StateDisplay";
 
@@ -29,6 +32,7 @@ export function SnoozedItemsPanel({
   fallbackItems?: ReadonlyMap<string, Pick<SnoozedItemSummary, "title" | "subtitle" | "webUrl">>;
 }) {
   const queryClient = useQueryClient();
+  const listRef = useRef<HTMLDivElement>(null);
   const query = useQuery({
     queryKey: ["snoozedItems", itemType, organizationId],
     queryFn: () => listSnoozedItems({ organizationId, itemType }),
@@ -37,15 +41,28 @@ export function SnoozedItemsPanel({
   });
 
   const unsnooze = useMutation({
-    mutationFn: (itemKey: string) =>
+    mutationFn: ({ itemKey }: { itemKey: string; index: number }) =>
       unsnoozeItem({ organizationId, itemType, itemKey }),
-    onSuccess: () => {
-      void queryClient.invalidateQueries({
-        queryKey: ["snoozedItems", itemType],
-      });
+    onSuccess: (_data, { index }) => {
       onUnsnoozed();
+      void queryClient
+        .invalidateQueries({ queryKey: ["snoozedItems", itemType] })
+        .then(() => window.setTimeout(() => focusAfterRemoval(index), 0));
     },
+    onError: (error) => pushToast(`Unsnooze failed: ${commandErrorMessage(error)}`),
   });
+
+  // The used button leaves with its row: continue on the item that took its
+  // place, or on the grid when none is left.
+  function focusAfterRemoval(index: number) {
+    const active = document.activeElement;
+    if (active && active !== document.body) return;
+    const buttons = listRef.current?.querySelectorAll<HTMLElement>("[data-unsnooze]");
+    if (buttons?.length) buttons[Math.min(index, buttons.length - 1)].focus();
+    else if (!focusPrimaryGrid()) {
+      document.querySelector<HTMLElement>("[data-grid-focus-fallback='true']")?.focus();
+    }
+  }
 
   if (query.isLoading) return <LoadingState />;
   if (query.isError) return <ErrorState message={commandErrorMessage(query.error)} onRetry={() => void query.refetch()} />;
@@ -64,8 +81,8 @@ export function SnoozedItemsPanel({
   }
 
   return (
-    <div className="flex min-h-0 flex-1 flex-col overflow-y-auto">
-      {items.map((item) => (
+    <div ref={listRef} className="flex min-h-0 flex-1 flex-col overflow-y-auto">
+      {items.map((item, index) => (
         <div
           key={item.itemKey}
           className="flex items-center gap-2 border-b border-border px-2 py-1.5 text-sm hover:bg-muted/50"
@@ -89,7 +106,8 @@ export function SnoozedItemsPanel({
           </div>
           <button
             type="button"
-            onClick={() => unsnooze.mutate(item.itemKey)}
+            data-unsnooze="true"
+            onClick={() => unsnooze.mutate({ itemKey: item.itemKey, index })}
             disabled={unsnooze.isPending}
             className="shrink-0 rounded border border-border bg-card px-2 py-0.5 text-xs hover:bg-secondary disabled:opacity-50"
           >
