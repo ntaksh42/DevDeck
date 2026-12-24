@@ -55,11 +55,14 @@ impl AdoClient {
             return Ok(Vec::new());
         }
 
+        // Four independent lookups per typed query; the client's throttle
+        // still bounds how many run at once.
+        let [first, second, third, fourth] = identity_search_filters(query)
+            .map(|search_filter| self.search_identities_with_filter(search_filter, query));
+        let batches = tokio::try_join!(first, second, third, fourth)?;
+
         let mut identities = Vec::new();
-        for search_filter in identity_search_filters(query) {
-            let batch = self
-                .search_identities_with_filter(search_filter, query)
-                .await?;
+        for batch in [batches.0, batches.1, batches.2, batches.3] {
             for identity in batch {
                 if !identity_is_duplicate(&identities, &identity) {
                     identities.push(identity);

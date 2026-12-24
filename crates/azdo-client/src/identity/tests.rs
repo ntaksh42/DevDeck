@@ -411,3 +411,25 @@ async fn identity_lookup_skips_the_null_entry_of_an_unknown_id() {
     assert_eq!(identities.len(), 1);
     assert_eq!(identities[0].id.as_deref(), Some("user-1"));
 }
+
+#[tokio::test]
+async fn search_identities_queries_its_filters_in_parallel() {
+    let server = MockServer::start().await;
+    Mock::given(method("GET"))
+        .respond_with(
+            ResponseTemplate::new(200)
+                .set_body_json(serde_json::json!({ "count": 0, "value": [] }))
+                .set_delay(std::time::Duration::from_millis(200)),
+        )
+        .expect(4)
+        .mount(&server)
+        .await;
+    let client = test_client(&server).await;
+
+    let started = std::time::Instant::now();
+    client.search_identities("alice", 5).await.unwrap();
+    let elapsed = started.elapsed();
+
+    println!("search_identities took {elapsed:?}");
+    assert!(elapsed.as_millis() < 700, "took {elapsed:?}");
+}
