@@ -193,3 +193,35 @@ describe("CommentComposer collapsible", () => {
     expect(document.activeElement).toBe(document.body);
   });
 });
+
+describe("CommentComposer after posting", () => {
+  afterEach(cleanup);
+
+  it.each(["still open", "gone"])("leaves the focus where the user moved it while the post was pending (box %s)", async (box) => {
+    let finish!: () => void;
+    const onSubmitted = vi.fn(() => screen.getByTestId("preview").focus());
+    const page = (open: boolean) => (
+      <>
+        <button type="button">row</button>
+        <div data-testid="preview" tabIndex={-1} />
+        {open ? (
+          <CommentComposer
+            placeholder="Reply…"
+            onSubmit={() => new Promise<void>((resolve) => (finish = resolve))}
+            onSubmitted={onSubmitted}
+          />
+        ) : null}
+      </>
+    );
+    const { rerender } = render(page(true));
+    const textarea = screen.getByRole("textbox");
+    fireEvent.change(textarea, { target: { value: "done" } });
+    fireEvent.keyDown(textarea, { key: "Enter", ctrlKey: true });
+    const row = screen.getByRole("button", { name: "row" });
+    row.focus();
+    if (box === "gone") rerender(page(false));
+    finish();
+    await waitFor(() => expect(onSubmitted).toHaveBeenCalled());
+    expect(document.activeElement).toBe(row);
+  });
+});
