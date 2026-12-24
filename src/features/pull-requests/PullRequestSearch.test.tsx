@@ -61,3 +61,12 @@ it("counts the text filter on the results and clears it without searching again"
   expect((screen.getByRole("textbox", { name: "Search" }) as HTMLInputElement).value).toBe("query");
   expect(searchPullRequests).toHaveBeenCalledTimes(1);
 });
+
+it("clears a half-typed person when the filters are reset", async () => {
+  await searchThree();
+  fireEvent.click(screen.getByRole("button", { name: "Filters" }));
+  const author = () => screen.getByRole("combobox", { name: "Author" }) as HTMLInputElement;
+  fireEvent.change(author(), { target: { value: "zz" } });
+  fireEvent.click(screen.getByRole("button", { name: "Reset" }));
+  expect(author().value).toBe("");
+});
