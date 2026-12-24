@@ -26,6 +26,7 @@ All notable changes to DevDeck (formerly AzDoDeck) are documented here.
 - Stepping quickly through the files of a pull request asks Azure DevOps only for the file stopped on and the next one.
 - Changing the state, assignee, priority or tags of many work items at once finishes sooner: four are sent at a time.
 - The failed tests of a pipeline run that tests in many jobs are listed sooner.
+- The command palette shows matching work items at once instead of waiting until the pull requests of every project are searched.
 - PR Search and pull request search in the command palette start sooner: the list of projects is kept for five minutes.
 - PR Search looks through up to four projects, states or branches at a time instead of one after another.
 - Scrolling All files in a pull request with hundreds of files pauses less.
