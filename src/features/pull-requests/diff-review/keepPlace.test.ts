@@ -58,3 +58,9 @@ it("moves the cursor out of the lines being folded, and only then", () => {
   expect(cursorAfterGapAction(15, 10, 20, "all")).toBe(15);
   expect(cursorAfterGapAction(null, 10, 20, "fold")).toBeNull();
 });
+
+it("goes to the first change of a file that was still loading, and to the top of one without lines", () => {
+  const loading = jumpBack(paneAt(0), "/a.ts", [], null);
+  expect(find(loading, buildDiffLines("same\nold\n", "same\nnew\n"))).toBe(1);
+  expect(find(loading, [])).toBeNull();
+});

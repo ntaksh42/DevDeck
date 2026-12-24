@@ -51,6 +51,15 @@ export function isThreadShown(thread: PrThread, filter: CommentFilter): boolean 
   return true;
 }
 
+/** Tells how many active comments a file has; the threads are only walked once. */
+export function activeCommentCounter(threads: PrThread[]): (file: PrChangedFile) => number {
+  const counts = new Map<string, number>();
+  for (const thread of threads) {
+    if (thread.filePath && isThreadShown(thread, "active")) counts.set(thread.filePath, (counts.get(thread.filePath) ?? 0) + 1);
+  }
+  return (file) => counts.get(file.path) ?? 0;
+}
+
 const TEST_PATH = /(?:[._](?:test|spec)\.[^/]+$)|(?:^|\/)(?:tests?|__tests__|e2e)\//i;
 
 export function isFileFilterActive(filter: FileFilter): boolean {

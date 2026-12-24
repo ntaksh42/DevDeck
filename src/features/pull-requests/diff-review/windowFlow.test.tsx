@@ -47,12 +47,13 @@ it("contains plain keys while preserving modified shortcuts in the dock", () => 
 });
 
 const a = {}, b = {};
-function Rows({ lines = a, count = 1000, jump = "a", layout = "split", comments = false }) {
+function Rows({ lines = a, count = 1000, jump = "a", layout = "split", comments = false, writingAt = -1 }) {
   const pane = useRef<HTMLDivElement>(null);
-  const { rootRef, slice, virtual } = useDiffWindow(pane, lines, count, layout, jump, () => 800, comments);
+  const { rootRef, slice, kept, virtual } = useDiffWindow(pane, lines, count, layout, jump, () => 800, Number, comments);
   return <div ref={pane} data-testid="pane">
-    <div ref={rootRef} data-testid="rows" data-start={slice.start} data-end={slice.end} data-virtual={virtual}>
+    <div ref={rootRef} data-testid="rows" data-start={slice.start} data-end={slice.end} data-kept={kept.join()} data-virtual={virtual}>
       <div data-window-row />
+      {writingAt >= 0 ? <div data-row-key={writingAt}><textarea /></div> : null}
     </div>
   </div>;
 }
@@ -105,6 +106,22 @@ it("draws every row of a mid-sized file while it has comments or selected code",
   vi.spyOn(window, "getSelection").mockReturnValue({ isCollapsed: false, containsNode: () => true } as unknown as Selection);
   view.rerender(<Rows lines={b} count={300} />);
   expect([rows.dataset.start, rows.dataset.end]).toEqual(["0", "300"]);
+});
+
+it("keeps a row somebody is writing in while it is outside the window", () => {
+  vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(function(this: HTMLElement) {
+    return new DOMRect(0, this.dataset.testid === "rows" ? -500 * ROW : 0, 100, ROW);
+  });
+  const view = render(<Rows lines={{}} />);
+  view.rerender(<Rows lines={a} writingAt={20} />);
+  const rows = screen.getByTestId("rows");
+  fireEvent.scroll(screen.getByTestId("pane"));
+  view.rerender(<Rows lines={a} writingAt={20} />);
+  expect(Number(rows.dataset.start)).toBeGreaterThan(20);
+  expect(rows.dataset.kept).toBe("20");
+  view.rerender(<Rows lines={a} />);
+  view.rerender(<Rows lines={a} jump="b" />);
+  expect(rows.dataset.kept).toBe("");
 });
 
 it("keeps a visible cursor in place and pins one above the viewport", () => {

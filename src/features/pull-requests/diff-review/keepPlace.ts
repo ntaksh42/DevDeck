@@ -1,10 +1,10 @@
-import type { DiffLine } from "./diffModel";
+import { changeStarts, type DiffLine } from "./diffModel";
 import { anchorOf, locateNote } from "./reviewNotes";
 import type { ReviewPrefs } from "./reviewPrefs";
 import { fileSection, type PendingDiffJump } from "./useDiffPosition";
 
 /** The settings that move the lines of a file up or down. */
-export const MOVES_LINES: ReadonlySet<keyof ReviewPrefs> = new Set(["fullFile", "split", "wrapLines", "ignoreWhitespace"]);
+export const MOVES_LINES: ReadonlySet<keyof ReviewPrefs> = new Set(["fullFile", "split", "wrapLines", "ignoreWhitespace", "allFiles"]);
 
 /** The cursor's line while it is on screen, else the line in the middle of the pane. */
 function lineBeingRead(pane: HTMLElement, path: string, cursor: number | null): number | null {
@@ -27,6 +27,8 @@ function lineBeingRead(pane: HTMLElement, path: string, cursor: number | null): 
  * anew or replaced by a newer version of itself.
  */
 export function jumpBack(pane: HTMLElement | null, path: string | undefined, lines: DiffLine[], cursor: number | null): PendingDiffJump | null {
+  // No lines yet, or none at all (an empty file, an image): the file's first change, else its top.
+  if (path && lines.length === 0) return { kind: "find", path, keepSelection: true, find: (now) => changeStarts(now)[0] ?? null };
   const read = pane && path ? lineBeingRead(pane, path, cursor) : cursor;
   const anchor = read == null ? null : anchorOf(lines, read, read, "right");
   if (!path || read == null || !anchor) return null;

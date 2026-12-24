@@ -7,6 +7,12 @@ import { DIFF_JUMPED } from "./useDiffPosition";
 // the page of all files) takes exactly the space it had.
 const cache = new WeakMap<object, { layout: string; heights: RowHeights }>();
 
+/** The keys of the rows somebody is writing in. */
+function editedRows(root: HTMLElement | null): string[] {
+  const rows = [...(root?.querySelectorAll("textarea") ?? [])].map((box) => box.closest<HTMLElement>("[data-row-key]")?.dataset.rowKey);
+  return [...new Set(rows.filter((key) => key != null))];
+}
+
 export function useDiffWindow(
   container: RefObject<HTMLDivElement | null> | undefined,
   lines: object,
@@ -14,6 +20,8 @@ export function useDiffWindow(
   layout: string,
   jumpKey: string,
   locateCursor: () => number,
+  /** The index a row's `data-row-key` has now; -1 when it is gone. */
+  locateRow: (key: string) => number,
   /** The rows hold comments or a comment box, whose state would be lost with them. */
   hasComments = false,
 ) {
@@ -35,6 +43,15 @@ export function useDiffWindow(
     () => (keepAll ? { start: 0, end: count, topPadding: 0, bottomPadding: 0 } : computeRowWindow(count, viewport.top, viewport.height, pinned, heights)),
     [keepAll, count, viewport, pinned, heights],
   );
+  // These stay drawn wherever the reader scrolls to: a draft keeps its caret, and typing still reaches it.
+  const kept = !heights || keepAll ? [] : editedRows(rootRef.current).map(locateRow)
+    .filter((row) => row >= 0 && (row < slice.start || row >= slice.end)).sort((a, b) => a - b);
+  /** The space the rows from one index up to another take while they are not drawn. */
+  const space = (from: number, to: number) => {
+    if (from === 0 && to === slice.start) return slice.topPadding;
+    if (from === slice.end && to === count) return slice.bottomPadding;
+    return heights ? heights.top(to) - heights.top(from) : 0;
+  };
   const current = useRef(slice);
   const atEnd = useRef(false);
   const anchor = useRef<{ row: HTMLElement; top: number } | null>(null);
@@ -107,5 +124,5 @@ export function useDiffWindow(
     };
   }, [container, heights, count, jumpKey]);
 
-  return { rootRef, slice, virtual: !!heights };
+  return { rootRef, slice, kept, space, virtual: !!heights };
 }

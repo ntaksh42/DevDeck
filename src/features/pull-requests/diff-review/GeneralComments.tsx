@@ -2,6 +2,7 @@ import { useCallback, useMemo, useState, type KeyboardEvent, type ReactNode } fr
 import { isEditableTarget, isImeComposing } from "@/lib/utils";
 import { History, Users } from "lucide-react";
 import type { PrThread, PullRequestReview, ReviewPullRequestSummary } from "@/lib/azdoCommands";
+import { StepList } from "@/components/StepList";
 import { MarkdownView } from "@/lib/markdown";
 import { useMentionIdentityNames } from "@/lib/useMentionIdentityNames";
 import { fetchWorkItemImageCached } from "@/lib/workItemImageCache";
@@ -63,6 +64,7 @@ function ReviewPeople({ review }: { review: PullRequestReview }) {
   );
 }
 
+/** Covers the diff, which stays laid out but hidden behind it: closing this leads back to the same place, comment drafts included. */
 export function GeneralComments({ pr, review, items, render, pending, failed }: {
   pr: ReviewPullRequestSummary;
   review?: PullRequestReview;
@@ -76,7 +78,7 @@ export function GeneralComments({ pr, review, items, render, pending, failed }: 
   const focus = useCallback((node: HTMLElement | null) => node?.focus(), []);
   return (
     <section aria-label="Overview" tabIndex={0} ref={focus}
-      className="[container-type:inline-size] min-w-0 flex-1 overflow-auto rounded-lg border border-border bg-card shadow-pane outline-none focus-visible:ring-1 focus-visible:ring-ring">
+      className="absolute inset-0 [container-type:inline-size] overflow-auto rounded-lg border border-border bg-card shadow-pane outline-none focus-visible:ring-1 focus-visible:ring-ring">
       <h2 className="border-b border-border px-4 py-2 text-sm font-semibold">Overview</h2>
       {review ? <div className="grid items-start gap-4 p-4 [@container(min-width:44rem)]:grid-cols-[minmax(0,1fr)_17rem]">
         <div className="min-w-0">
@@ -90,12 +92,12 @@ export function GeneralComments({ pr, review, items, render, pending, failed }: 
             return <section key={String(file)} className="mb-4 space-y-2">
               <h3 className="text-sm font-semibold">{file ? "File comments" : "PR comments"} · {group.length}</h3>
               {!group.length && <p className="text-xs text-muted-foreground">No comments.</p>}
-              {group.map(thread => <div key={thread.id} className="rounded-lg border border-border">
+              <StepList items={group} noun="comments" render={thread => <div key={thread.id} className="rounded-lg border border-border">
                 {thread.filePath && <div className="break-all border-b border-border bg-muted px-3 py-1 font-mono text-xs">
                   {thread.filePath}{(thread.rightLine ?? thread.leftLine) != null && ":" + (thread.rightLine ?? thread.leftLine)}
                 </div>}
                 {render(thread)}
-              </div>)}
+              </div>}/>
             </section>;
           })}
         </div>

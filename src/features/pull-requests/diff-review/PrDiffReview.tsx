@@ -27,7 +27,7 @@ import { PrDiffAllFiles } from "./PrDiffAllFiles";
 import type { DiffSide } from "./threadPlacement";
 import { pickLineThread, usePrDiffThreadRenderer } from "./PrDiffThread";
 import { nextUnviewedFile, usePrDiffKeyboard } from "./usePrDiffKeyboard";
-import { filterConditions, isFileFilterActive, isThreadShown } from "./fileFilter";
+import { activeCommentCounter, filterConditions, isFileFilterActive, isThreadShown } from "./fileFilter";
 import { useCodeSearch } from "./useCodeSearch";
 import { useFileListFilter, useRecentFiles } from "./useFileSearch";
 import { ReviewQuickOpen } from "./ReviewQuickOpen";
@@ -111,7 +111,7 @@ export function PrDiffReview({ pr, initialPath, onClose }: { pr: ReviewPullReque
   const { cursor, jumpSeq, setCursor, expandedGaps, setExpandedGaps, gapsAt, setGapsAt, rememberScroll } = useDiffPosition(
     positionKey, starts[0] ?? (lines.length ? 0 : null), diffScrollRef, onePage ? (selectedFile?.path ?? "") : null,
   );
-  const keepPlace = () => { if (lines.length) setPendingJump(jumpBack(diffScrollRef.current, selectedFile?.path, lines, cursor)); };
+  const keepPlace = () => { const back = jumpBack(diffScrollRef.current, selectedFile?.path, lines, cursor); setPendingJump((waiting) => (lines.length ? back : waiting ?? back)); };
   const showNewPush = () => { keepPlace(); data.showNewPush(); };
   const current = Math.max(1, starts.filter((start) => start <= (cursor ?? -1)).length);
   const active = cursor == null ? null : lines[cursor];
@@ -292,7 +292,7 @@ export function PrDiffReview({ pr, initialPath, onClose }: { pr: ReviewPullReque
     close: escape.press, toggleClosedAtCursor: () => { if (cursor != null) closed.toggle(cursor); },
   });
 
-  const activeComments = useCallback((file: PrChangedFile) => threads.filter((thread) => thread.filePath === file.path && isThreadShown(thread, "active")).length, [threads]);
+  const activeComments = useMemo(() => activeCommentCounter(threads), [threads]);
   const unavailable = diff?.targetUnavailableReason ?? diff?.baseUnavailableReason ?? null;
   const composerElement =
     composerTarget && selectedFile && diff ? (
@@ -396,8 +396,8 @@ export function PrDiffReview({ pr, initialPath, onClose }: { pr: ReviewPullReque
           onToggleViewed={toggleViewed}
           onSetViewed={setViewed}
         />
-        {general.open ? <GeneralComments pr={pr} review={reviewQuery.data} items={general.items} render={drawThread} pending={reviewQuery.isPending} failed={reviewQuery.isError} /> : (
-        <section aria-label="Diff" className="flex min-w-0 flex-1 flex-col overflow-hidden rounded-lg border border-border bg-card shadow-pane">
+        <div className="relative flex min-w-0 flex-1">{general.open ? <GeneralComments pr={pr} review={reviewQuery.data} items={general.items} render={drawThread} pending={reviewQuery.isPending} failed={reviewQuery.isError} /> : null}
+        <section aria-label="Diff" className={`${general.open ? "invisible" : ""} flex min-w-0 flex-1 flex-col overflow-hidden rounded-lg border border-border bg-card shadow-pane`}>
           {selectedFile ? (
             <PrDiffFileHeader
               file={selectedFile}
@@ -464,7 +464,7 @@ export function PrDiffReview({ pr, initialPath, onClose }: { pr: ReviewPullReque
               <PrDiffOverview lines={lines} split={split} scrollRef={diffScrollRef} threadLines={[...placed.byLine.keys()]} cursor={cursor} onJump={(index) => moveCursor(index, { align: "center" })} />
             ) : null}
           </div>
-        </section>)}
+        </section></div>
         <ReviewPanels
           panel={panel} setPanel={setPanel} onClose={closePanel} pr={pr} files={files} allFiles={allFiles} codeSearch={codeSearch} corpus={corpus} threads={threads} iterations={iterations}
           latest={latest} notes={comments.notes} repeated={repeated} dimmed={dimRepeats} onDimmed={setDimRepeats}
