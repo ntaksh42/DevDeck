@@ -19,7 +19,7 @@ impl AdoCredentialProvider for RotatingProvider {
         }
     }
 
-    fn invalidate(&self) -> bool {
+    fn invalidate(&self, _rejected: &str) -> bool {
         self.invalidations.fetch_add(1, Ordering::SeqCst);
         true
     }

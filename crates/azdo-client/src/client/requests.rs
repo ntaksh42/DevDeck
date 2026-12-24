@@ -195,7 +195,7 @@ impl AdoClient {
                     if status == StatusCode::UNAUTHORIZED || is_sign_in_page(&resp) {
                         // The cached token may have been revoked or outlived its
                         // real expiry (e.g. after sleep); drop it and re-send once.
-                        if !refreshed_after_401 && self.auth.invalidate() {
+                        if !refreshed_after_401 && self.auth.invalidate(&auth) {
                             refreshed_after_401 = true;
                             attempt -= 1;
                             continue;
