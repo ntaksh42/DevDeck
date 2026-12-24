@@ -19,9 +19,7 @@ impl PrReviewService {
             .db
             .resolve_organization(pr.organization_id.as_deref())?;
         let client = client_for_organization(&organization, &self.secrets)?;
-        let iterations = client
-            .list_pull_request_iterations(&pr.project_id, &pr.repository_id, pr.pull_request_id)
-            .await?;
+        let iterations = self.iterations.list(&client, &pr).await?;
         let target = iterations
             .into_iter()
             .max_by_key(|iteration| iteration.id)

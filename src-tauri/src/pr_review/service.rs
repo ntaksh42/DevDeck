@@ -8,6 +8,7 @@ use crate::work_items::{
 };
 
 use super::helpers::{changed_file, fetch_side, map_threads, ChangeFlags};
+use super::iterations::IterationRequests;
 use super::participants::participants;
 use super::types::*;
 
@@ -15,11 +16,12 @@ use super::types::*;
 /// when tracking is refused) they keep the lines they were written on.
 async fn tracked_threads(
     client: &azdo_client::AdoClient,
+    iterations: &IterationRequests,
     pr: &PrLocator,
 ) -> azdo_client::Result<Vec<azdo_client::GitThread>> {
     let (project, repository, id) = (&pr.project_id, &pr.repository_id, pr.pull_request_id);
-    let latest = client
-        .list_pull_request_iterations(project, repository, id)
+    let latest = iterations
+        .list(client, pr)
         .await
         .ok()
         .and_then(|list| list.into_iter().map(|iteration| iteration.id).max());
@@ -45,7 +47,7 @@ impl PrReviewService {
         let client = client_for_organization(&organization, &self.secrets)?;
         let (detail, threads) = tokio::try_join!(
             client.get_pull_request_detail(&pr.project_id, &pr.repository_id, pr.pull_request_id,),
-            tracked_threads(&client, &pr),
+            tracked_threads(&client, &self.iterations, &pr),
         )?;
 
         let me = organization.authenticated_user_id.as_deref();
@@ -98,9 +100,7 @@ impl PrReviewService {
             .db
             .resolve_organization(pr.organization_id.as_deref())?;
         let client = client_for_organization(&organization, &self.secrets)?;
-        let iterations = client
-            .list_pull_request_iterations(&pr.project_id, &pr.repository_id, pr.pull_request_id)
-            .await?;
+        let iterations = self.iterations.list(&client, &pr).await?;
         let Some(latest) = iterations.into_iter().max_by_key(|iteration| iteration.id) else {
             return Ok(PullRequestChanges {
                 base_commit_id: None,
