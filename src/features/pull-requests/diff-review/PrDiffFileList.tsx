@@ -2,7 +2,7 @@ import { memo, useEffect, useMemo, useRef, type ReactNode } from "react";
 import { Check, ChevronDown, ChevronRight, Folder, MessageSquare, Minus } from "lucide-react";
 import type { PrChangedFile } from "@/lib/azdoCommands";
 import { useStableHandlers } from "@/lib/useStableHandlers";
-import { changeLetter, folderOf, isUnder, openRows, orderedFiles, type FileTreeRow } from "./fileTree";
+import { changeLetter, filesByFolder, folderOf, openRows, type FileTreeRow } from "./fileTree";
 import { Highlighted } from "./Highlighted";
 import { matchFile, parseSearch, type ParsedSearch } from "./searchQuery";
 
@@ -63,7 +63,7 @@ export function PrDiffFileList({
   }, [candidatePath]);
   const parsed = useMemo(() => parseSearch(query), [query]);
   const handlers = useStableHandlers({ onSelect, onToggleViewed });
-  const files = orderedFiles(rows);
+  const inFolder = useMemo(() => filesByFolder(rows), [rows]);
 
   return (
     <ul ref={listRef} aria-label="Changed files" className="py-1 text-sm">
@@ -73,7 +73,7 @@ export function PrDiffFileList({
             <FolderRow
               key={`d:${row.path}`}
               row={row}
-              files={files.filter((file) => isUnder(file.path, row.path))}
+              files={inFolder.get(row.path) ?? []}
               filtered={query !== ""}
               ranges={folderRanges(row.path, parsed)}
               closed={collapsedFolders?.has(row.path) ?? false}
