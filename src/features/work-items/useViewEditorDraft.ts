@@ -88,6 +88,11 @@ export function useViewEditorDraft({
   // Only the newest test run may write its result, so a slow earlier run cannot
   // overwrite the answer for the query the user is looking at now.
   const testRunIdRef = useRef(0);
+  /** Drops the shown count and any run still on its way: it was for another query. */
+  function discardTestResult() {
+    testRunIdRef.current += 1;
+    setTestResult(null);
+  }
 
   const wiqlValidation = useMemo(() => validateWiql(draftWiql), [draftWiql]);
 
@@ -175,6 +180,7 @@ export function useViewEditorDraft({
       setDraftWiql(data.wiql);
       draftWiqlRef.current = data.wiql;
       setWiqlCursor(data.wiql.length);
+      discardTestResult();
     }
     setDraftName((prev) => {
       if (prev) return prev;
@@ -206,7 +212,7 @@ export function useViewEditorDraft({
     draftExtraColumnsRef.current = extraColumns;
     setDraftUrl("");
     setFormError(null);
-    setTestResult(null);
+    discardTestResult();
     setActiveCompletionIndex(0);
   }
 
@@ -231,7 +237,7 @@ export function useViewEditorDraft({
     draftExtraColumnsRef.current = [];
     setDraftUrl("");
     setFormError(null);
-    setTestResult(null);
+    discardTestResult();
     setActiveCompletionIndex(0);
   }
 
@@ -240,10 +246,9 @@ export function useViewEditorDraft({
     setDialogOpen(true);
   }
 
-  function openEditDialog(view?: WorkItemQueryView) {
-    const target = view ?? views.find((v) => v.id === editingViewId) ?? null;
-    if (!target) return;
-    loadDraft(target);
+  function openEditDialog(view: WorkItemQueryView | null) {
+    if (!view) return;
+    loadDraft(view);
     setDialogOpen(true);
   }
 
@@ -327,8 +332,7 @@ export function useViewEditorDraft({
     setDraftWiql(value);
     draftWiqlRef.current = value;
     if (typeof cursor === "number") setWiqlCursor(cursor);
-    // The previous count no longer describes the query on screen.
-    setTestResult(null);
+    discardTestResult();
   }
 
   /**
@@ -386,7 +390,7 @@ export function useViewEditorDraft({
       draftNameRef.current = query.name;
       return query.name;
     });
-    setTestResult(null);
+    discardTestResult();
   }
 
   function insertWiqlText(value: string) {
@@ -426,8 +430,8 @@ export function useViewEditorDraft({
   }
 
   const handleNameChange = (v: string) => { setDraftName(v); draftNameRef.current = v; };
-  const handleProjectChange = (v: string) => { setDraftProjectId(v); draftProjectIdRef.current = v; };
-  const handleLimitChange = (v: string) => { setDraftLimit(v); draftLimitRef.current = v; };
+  const handleProjectChange = (v: string) => { setDraftProjectId(v); draftProjectIdRef.current = v; discardTestResult(); };
+  const handleLimitChange = (v: string) => { setDraftLimit(v); draftLimitRef.current = v; discardTestResult(); };
   const handleRefreshIntervalChange = (v: string) => { setDraftRefreshInterval(v); draftRefreshIntervalRef.current = v; };
   const handleAlertThresholdChange = (v: string) => { setDraftAlertThreshold(v); draftAlertThresholdRef.current = v; };
   const handleExtraColumnsChange = (cols: string[]) => { setDraftExtraColumns(cols); draftExtraColumnsRef.current = cols; };
