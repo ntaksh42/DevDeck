@@ -137,6 +137,8 @@ export function useInboxDetail(item: InboxEntry | null): InboxDetail {
     void queryClient.invalidateQueries({
       queryKey: ["inboxWorkItem", input.organizationId, input.projectId, input.workItemId],
     });
+    // The Work Items views show the same comments from their own preview cache.
+    void queryClient.invalidateQueries({ queryKey: workItemQueryKeys.previewRoot() });
   }
 
   const replyMutation = useMutation({ mutationFn: postReply });
