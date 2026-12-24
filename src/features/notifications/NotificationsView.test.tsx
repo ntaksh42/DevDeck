@@ -183,6 +183,34 @@ describe("NotificationsView", () => {
 });
 
 describe("NotificationsView toolbar and sections", () => {
+  it("keeps focus in the list when a row marked read leaves the unread-only list", async () => {
+    let items = (await commands.listNotifications({ limit: 100 })).items.slice(0, 3)
+      .map((item) => ({ ...item, isRead: false }));
+    const list = vi.spyOn(commands, "listNotifications").mockImplementation(async () => ({ items, hasMore: false }));
+    const mark = vi.spyOn(commands, "markNotificationsRead").mockImplementation(async ({ ids }) => {
+      items = items.filter((item) => !ids.includes(item.id));
+    });
+    try {
+      renderView();
+      fireEvent.click(await screen.findByLabelText("Unread only"));
+      const grid = screen.getByRole("grid", { name: "Notifications" });
+      await waitFor(() => expect(within(grid).getAllByRole("row")).toHaveLength(3));
+      const row = within(grid).getAllByRole("row")[0];
+      row.focus();
+      fireEvent.keyDown(row, { key: "r" });
+      await waitFor(() => expect(within(grid).getAllByRole("row")).toHaveLength(2));
+      expect(document.activeElement).toBe(within(grid).getAllByRole("row")[0]);
+
+      items = [];
+      fireEvent.keyDown(within(grid).getAllByRole("row")[0], { key: "r" });
+      await waitFor(() => expect(within(grid).queryAllByRole("row")).toHaveLength(0));
+      expect(document.activeElement).toBe(grid);
+    } finally {
+      list.mockRestore();
+      mark.mockRestore();
+    }
+  });
+
   it("shows category toggle buttons with counts and filters the list", async () => {
     renderView();
     const grid = await screen.findByRole("grid", { name: "Notifications" });

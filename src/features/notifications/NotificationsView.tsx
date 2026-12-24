@@ -19,11 +19,13 @@ import { openExternalUrl } from "@/lib/openExternal";
 import { pushToast } from "@/lib/toast";
 import { clamp } from "@/lib/utils";
 import { useFollowedSelection } from "@/lib/useFollowedSelection";
+import { useGridFocusRestoration } from "@/lib/useGridFocusRestoration";
 import { useGridVirtualizer } from "@/lib/useGridVirtualizer";
 import { parkGridFocus } from "@/lib/parkGridFocus";
 import { SEGMENT_GROUP, segmentClass } from "@/components/segmentedFilter";
 import { useMinuteTick } from "@/lib/useMinuteTick";
 import { ErrorState, LoadingState } from "@/components/StateDisplay";
+import { buildEntries } from "./notificationEntries";
 import { NotificationRow, NOTIFICATION_ROW_HEIGHT } from "./NotificationRow";
 import {
   NOTIFICATION_CATEGORIES,
@@ -37,32 +39,6 @@ import { ListStatusBar, itemCount } from "@/components/ListStatusBar";
 
 const PAGE_SIZE = 100;
 const OVERSCAN = 8;
-
-type ListEntry =
-  | { type: "header"; label: string; count: number }
-  | { type: "row"; record: NotificationRecord; index: number };
-
-// Splits the (newest-first) records into TODAY / EARLIER sections. Headers are
-// flat entries so the grid's fixed-height windowing still applies; selection
-// and keyboard navigation work on record indices, which skips the headers.
-function buildEntries(records: NotificationRecord[]): { entries: ListEntry[]; entryIndexOf: number[] } {
-  const startOfToday = new Date();
-  startOfToday.setHours(0, 0, 0, 0);
-  const todayCount = records.filter(
-    (record) => new Date(record.createdAt).getTime() >= startOfToday.getTime(),
-  ).length;
-  const entries: ListEntry[] = [];
-  const entryIndexOf: number[] = [];
-  records.forEach((record, index) => {
-    if (index === 0 && todayCount > 0) entries.push({ type: "header", label: "Today", count: todayCount });
-    if (index === todayCount) {
-      entries.push({ type: "header", label: "Earlier", count: records.length - todayCount });
-    }
-    entryIndexOf[index] = entries.length;
-    entries.push({ type: "row", record, index });
-  });
-  return { entries, entryIndexOf };
-}
 
 export function NotificationsView({
   onOpenPullRequest,
@@ -198,6 +174,20 @@ export function NotificationsView({
     restoreFocusRef.current = false;
     row.focus({ preventScroll: true });
   }, [selectedIndex, firstVirtualRow, lastVirtualRow, items]);
+
+  // A row marked read leaves the unread-only list along with its focus; hand
+  // the focus to the row that took its place, or to the grid once it is empty.
+  const { onFocusCapture, onBlurCapture } = useGridFocusRestoration({
+    containerRef: gridRef,
+    restoreSignature: items.map((item) => item.id).join(","),
+    restoreFocus: () => {
+      scrollRowIntoView(entryIndexOf[selectedIndex] ?? selectedIndex);
+      const target = items.length > 0 ? rowRefs.current[selectedIndex] : gridRef.current;
+      if (!target?.isConnected) return false;
+      target.focus({ preventScroll: true });
+      return true;
+    },
+  });
 
   function moveSelectionTo(index: number) {
     const next = clamp(index, 0, items.length - 1);
@@ -384,6 +374,8 @@ export function NotificationsView({
           tabIndex={-1}
           className="flex min-h-0 flex-1 flex-col outline-none"
           onKeyDown={handleKeyDown}
+          onFocusCapture={onFocusCapture}
+          onBlurCapture={onBlurCapture}
         >
           {listQuery.isLoading ? (
             <LoadingState />
