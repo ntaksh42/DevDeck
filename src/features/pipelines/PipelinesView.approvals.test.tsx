@@ -76,7 +76,9 @@ describe("pending approvals", () => {
     await openApprovals();
     act(() => client.setQueryData(KEY, []));
     await waitFor(() => expect(screen.queryByRole("button", { name: /^Pending approvals/ })).toBeNull());
-    const search = screen.getByRole("combobox", { name: "Pipeline" });
+    const search = screen.getByRole<HTMLInputElement>("combobox", { name: "Pipeline" });
+    // Disabled, and so not focusable, until the pipelines have loaded.
+    await waitFor(() => expect(search.disabled).toBe(false));
     act(() => search.focus());
 
     act(() => client.setQueryData(KEY, [approval("c")]));

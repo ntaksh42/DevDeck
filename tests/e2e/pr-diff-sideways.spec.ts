@@ -139,6 +139,8 @@ for (const side of ["left", "right"] as const) {
     await page.getByRole("grid", { name: "My review pull requests" }).getByRole("row", { selected: true }).focus();
     await page.keyboard.press("v");
     const code = page.locator(`[data-diff-scroll] [data-diff-side="${side}"] .diff-code`);
+    // Coloring replaces the text of each line, which would drop a selection being dragged.
+    await expect(code.filter({ hasText: "return fetchData(" }).first().locator(".shiki-token").first()).toBeVisible();
     const signature = (await code.filter({ hasText: "export function loadDashboard(" }).boundingBox())!;
     const body = (await code.filter({ hasText: "return fetchData(" }).first().boundingBox())!;
     await page.mouse.move(signature.x + 6, signature.y + 5);
