@@ -5,7 +5,7 @@ use chrono::Utc;
 use tokio::task::JoinSet;
 
 use super::*;
-use crate::db::{AppDatabase, CachedPr, CachedReviewPr, Organization};
+use crate::db::{AppDatabase, CachedPr, CachedReviewPr, Organization, PULL_REQUEST_TABLES};
 use crate::error::{AppError, Result};
 use crate::shared_cache::SharedReviewer;
 use crate::sync::{PrSyncMode, SyncBudget};
@@ -154,6 +154,8 @@ pub(crate) async fn do_sync_prs(
         &active.refreshed_creator_projects,
         &active.cached_prs,
     )?;
+    let project_ids: Vec<&str> = projects.iter().map(|p| p.id.as_str()).collect();
+    db.drop_rows_of_other_projects(&org.id, PULL_REQUEST_TABLES, &project_ids)?;
     let finished_inbox_items = if rebuild {
         0
     } else {

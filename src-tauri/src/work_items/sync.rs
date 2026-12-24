@@ -10,6 +10,7 @@ use super::*;
 use azdo_client::TeamProject;
 use tokio::task::JoinSet;
 
+use crate::db::WORK_ITEM_TABLES;
 use crate::shared_cache;
 use crate::sync::SyncBudget;
 
@@ -354,6 +355,9 @@ pub(super) async fn do_sync_work_items(
     } else {
         db.apply_work_items_delta(&org.id, &synced_ids, &all_cached, &my_cached)?;
     }
+
+    let project_ids: Vec<&str> = projects.iter().map(|p| p.id.as_str()).collect();
+    db.drop_rows_of_other_projects(&org.id, WORK_ITEM_TABLES, &project_ids)?;
 
     my_pull_requests::refresh(db, client, &org.id, &my_revisions).await;
 

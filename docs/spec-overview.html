@@ -2099,9 +2099,10 @@ crates/azdo-client/                            — Tauri 非依存の独立 ADO 
   </li>
 </ul>
 </details>
-<details class="topic"><summary><b>同期中の編集</b><span>取得中にアプリで行った編集を古い結果で戻さない。</span></summary>
+<details class="topic"><summary><b>同期中の編集と消えたプロジェクト</b><span>取得中にアプリで行った編集を古い結果で戻さない。</span></summary>
 <ul>
   <li>同期の取得中にアプリで投票・完了・破棄した PR と、編集・作成した作業項目は、取得した古い内容で上書きしない (<code>db/local_edits.rs</code>、メモリ上にだけ持つ)。</li>
+  <li>プロジェクト一覧にないプロジェクトの PR と作業項目は、同期のたびにキャッシュから消す (一覧が空のときは消さない)。</li>
 </ul>
 </details>
 <details class="topic"><summary><b>上限に達した PR の確認</b><span>一覧にない PR を 1 プロジェクト 30 件まで調べ、終わったものを消す。</span></summary>

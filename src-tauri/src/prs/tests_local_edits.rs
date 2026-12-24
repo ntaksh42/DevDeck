@@ -170,3 +170,36 @@ async fn a_sync_in_flight_does_not_undo_a_vote_or_bring_back_a_closed_pr() {
     let ids: Vec<_> = active.iter().map(|pr| pr.pull_request_id).collect();
     assert_eq!(ids, [1]);
 }
+
+#[tokio::test]
+async fn prs_of_a_project_that_is_gone_leave_the_cache() {
+    let server = MockServer::start().await;
+    mount_active_prs(&server, Duration::ZERO).await;
+    let (db, org, _file) = setup();
+    db.replace_pull_requests_for_projects(
+        &org.id,
+        &[],
+        &[cached_pr(9, "project-gone", "me", "2026-01-01".into())],
+    )
+    .unwrap();
+    let client = client(&server);
+    let projects = client.list_projects().await.unwrap();
+    do_sync_prs(
+        &db,
+        &client,
+        &org,
+        &projects,
+        &budget(),
+        PrSyncMode::Refresh,
+    )
+    .await
+    .unwrap();
+    let mut ids: Vec<_> = db
+        .search_pull_requests(&org.id, None, None, None)
+        .unwrap()
+        .iter()
+        .map(|pr| pr.pull_request_id)
+        .collect();
+    ids.sort_unstable();
+    assert_eq!(ids, [1, 2]);
+}

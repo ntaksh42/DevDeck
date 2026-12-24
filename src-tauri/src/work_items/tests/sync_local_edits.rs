@@ -159,3 +159,20 @@ async fn a_sync_in_flight_does_not_undo_work_item_edits() {
         expected(&[(1, "Resolved"), (2, "Active"), (3, "Active"), (4, "New")])
     );
 }
+
+#[tokio::test]
+async fn work_items_of_a_project_that_is_gone_leave_the_cache() {
+    let server = MockServer::start().await;
+    mount_items(&server, &[1], Duration::ZERO).await;
+    let (db, org, _file) = setup();
+    let gone = [item(9, "project-gone", "Active", CHANGED, "me@example.com")];
+    db.replace_work_items(&org.id, &["project-gone"], &gone, &gone)
+        .unwrap();
+    sync(&db, &org, &server).await;
+    let ids = |rows: Vec<CachedWorkItem>| rows.iter().map(|row| row.id).collect::<Vec<_>>();
+    assert_eq!(ids(db.list_my_work_items(&org.id).unwrap()), [1]);
+    let all = db
+        .search_work_items(&org.id, None, None, None, None)
+        .unwrap();
+    assert_eq!(ids(all), [1]);
+}

@@ -22,6 +22,7 @@ mod migrate_early;
 mod notifications;
 mod organizations;
 mod pr_comment_seen;
+mod project_prune;
 mod prs;
 mod prs_closed;
 mod reply_reminders;
@@ -77,6 +78,7 @@ pub use work_items::*;
 
 pub(crate) use local_edits::LocalEdit;
 pub(crate) use pr_comment_seen::{PrCommentCursor, ThreadCommentCursors};
+pub(crate) use project_prune::{PULL_REQUEST_TABLES, WORK_ITEM_TABLES};
 pub(crate) use work_items_query::*;
 
 pub(crate) const SCHEMA_VERSION: i64 = 39;
