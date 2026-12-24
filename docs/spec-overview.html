@@ -2260,6 +2260,13 @@ crates/azdo-client/                            — Tauri 非依存の独立 ADO 
   <li>差分画面でファイルを送るときも同じ間隔で判断し、止まったファイルとその次のファイルの差分だけを取得する。</li>
 </ul>
 </details>
+<details class="topic"><summary><b>読み込んだ差分の再利用</b><span>同じファイルの差分は、コメントの引用と差分画面で共用し、30 分残す。</span></summary>
+<ul>
+  <li>差分はコミットの組で内容が決まるため、取得した後は取り直さない (<code>fileDiffQuery</code>)。</li>
+  <li>行コメントに添えるコード (<code>PrCodeSnippet</code>) と差分画面は同じキャッシュを読む。</li>
+  <li>どこにも表示しなくなってから 30 分で捨てる。その間に差分画面を開き直しても、ファイルは再取得しない。</li>
+</ul>
+</details>
 <details class="topic"><summary><b>Azure CLI の起動</b><span>Windows では <code>cmd</code> 経由で <code>az</code> を起動する。</span></summary>
 <ul>
   <li>Azure CLI 認証は Windows では <code>cmd /C az</code> (<code>CREATE_NO_WINDOW</code>) 経由で起動する (<code>az</code> は <code>az.cmd</code> のため <code>Command::new("az")</code> では解決できない)。 <code>az</code> 未インストール時は <code>cmd</code> が終了コード 9009 を返すため、インストール案内メッセージに読み替える。</li>
