@@ -28,6 +28,7 @@ import {
 } from './fieldPresetsStorage';
 import {
   buildInverseChanges,
+  mergeUpdatedPreview,
   presetFieldsFromStaged,
   remainingStagedChanges,
   stagedChangesFromPresetFields,
@@ -210,10 +211,7 @@ export function useWorkItemStagedChanges({
           updatedPreview.id,
           customFieldsSignature,
         ),
-        (current: WorkItemPreview | undefined) =>
-          current
-            ? { ...updatedPreview, relations: current.relations }
-            : updatedPreview,
+        (current: WorkItemPreview | undefined) => mergeUpdatedPreview(current, updatedPreview),
       );
       void queryClient.invalidateQueries({
         queryKey: workItemQueryKeys.previewRoot(),

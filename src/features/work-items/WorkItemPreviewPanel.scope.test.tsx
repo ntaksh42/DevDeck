@@ -2,11 +2,13 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-li
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { getWorkItemPreview, listClassificationNodes, type WorkItemPreview } from "@/lib/azdoCommands";
+import { workItemQueryKeys } from "./queryKeys";
 import { WorkItemPreviewPanel } from "./WorkItemPreviewPanel";
 
 const backend = vi.hoisted(() => ({
   updateWorkItemComment: null as null | (() => Promise<never>),
   listWorkItemTypeStates: null as null | (() => Promise<never>),
+  updateWorkItemFields: null as null | (() => Promise<unknown>),
   deleteWorkItemComment: vi.fn(),
 }));
 vi.mock("@/lib/azdoCommands", async (importOriginal) => {
@@ -17,6 +19,8 @@ vi.mock("@/lib/azdoCommands", async (importOriginal) => {
       backend.updateWorkItemComment?.() ?? actual.updateWorkItemComment(input),
     listWorkItemTypeStates: (input: Parameters<typeof actual.listWorkItemTypeStates>[0]) =>
       backend.listWorkItemTypeStates?.() ?? actual.listWorkItemTypeStates(input),
+    updateWorkItemFields: (input: Parameters<typeof actual.updateWorkItemFields>[0]) =>
+      backend.updateWorkItemFields?.() ?? actual.updateWorkItemFields(input),
     deleteWorkItemComment: backend.deleteWorkItemComment,
   };
 });
@@ -25,6 +29,7 @@ beforeEach(() => {
   window.localStorage.clear();
   backend.updateWorkItemComment = null;
   backend.listWorkItemTypeStates = null;
+  backend.updateWorkItemFields = null;
   backend.deleteWorkItemComment.mockReset().mockResolvedValue(undefined);
 });
 afterEach(cleanup);
@@ -139,4 +144,22 @@ it("says why the states could not be loaded", async () => {
   await renderPreview();
   fireEvent.click(screen.getByRole("button", { name: "Change state" }));
   expect(await screen.findByText("token expired")).toBeTruthy();
+});
+
+it("keeps pull requests, attachments and links after an edit, whose response has none", async () => {
+  const { client, preview } = await renderPreview();
+  expect(preview.pullRequests.length).toBeGreaterThan(0);
+  const key = workItemQueryKeys.preview(preview.organizationId, preview.projectId, preview.id, "");
+  client.setQueryData(key, { ...preview, relationsUnavailable: true });
+  backend.updateWorkItemFields = async () => ({
+    ...preview, title: "Renamed", relations: [], pullRequests: [], attachments: [], comments: [],
+    relationsUnavailable: false, commentsUnavailable: true,
+  });
+  fireEvent.click(screen.getByRole("button", { name: "Edit title" }));
+  const input = screen.getByRole("textbox", { name: "Edit title" });
+  fireEvent.change(input, { target: { value: "Renamed" } });
+  fireEvent.keyDown(input, { key: "Enter" });
+
+  await waitFor(() => expect(client.getQueryData<WorkItemPreview>(key)?.title).toBe("Renamed"));
+  expect(client.getQueryData(key)).toEqual({ ...preview, title: "Renamed", relationsUnavailable: true });
 });

@@ -62,6 +62,27 @@ export function customPreviewFieldValue(
   );
 }
 
+/**
+ * The preview after a field update. The response carries no links (relations,
+ * pull requests, attachments), and no comments when reading them failed.
+ */
+export function mergeUpdatedPreview(
+  current: WorkItemPreview | undefined,
+  updated: WorkItemPreview,
+): WorkItemPreview {
+  if (!current) return updated;
+  return {
+    ...updated,
+    relations: current.relations,
+    pullRequests: current.pullRequests,
+    attachments: current.attachments,
+    relationsUnavailable: current.relationsUnavailable,
+    ...(updated.commentsUnavailable
+      ? { comments: current.comments, commentsUnavailable: current.commentsUnavailable }
+      : {}),
+  };
+}
+
 /** A namesake is someone else, so the unique names decide when both are known. */
 export function isCurrentAssignee(
   preview: Pick<WorkItemPreview, "assignedTo" | "assignedToUniqueName">,
