@@ -14,6 +14,7 @@ import {
   useWorkItemMentionPicker,
   type WorkItemMentionScope,
 } from "./useWorkItemMentionPicker";
+import { useCloseOnOutsidePointer } from "./PreviewEditors";
 import { MentionPickerDropdown } from "./MentionPickerDropdown";
 import { CommentField } from "@/components/CommentField";
 
@@ -112,6 +113,7 @@ export function CollapsibleComment({
   );
   const reactionTriggerRef = useRef<HTMLButtonElement>(null);
   const reactionMenuRef = useRef<HTMLDivElement>(null);
+  const reactionPickerRef = useCloseOnOutsidePointer<HTMLDivElement>(pickerOpen, () => setPickerOpen(false));
 
   // The same @mention autocomplete the composer uses, wired to the edit draft.
   // scope is null unless editing so a closed comment never runs an identity
@@ -251,7 +253,7 @@ export function CollapsibleComment({
         ) : null}
         <div className="ml-auto flex shrink-0 items-center gap-0.5">
           {onToggleReaction && !editMode ? (
-            <div className="relative">
+            <div ref={reactionPickerRef} className="relative">
               <button
                 ref={reactionTriggerRef}
                 type="button"

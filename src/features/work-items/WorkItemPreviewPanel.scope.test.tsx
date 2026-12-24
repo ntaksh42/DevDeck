@@ -163,3 +163,11 @@ it("keeps pull requests, attachments and links after an edit, whose response has
   await waitFor(() => expect(client.getQueryData<WorkItemPreview>(key)?.title).toBe("Renamed"));
   expect(client.getQueryData(key)).toEqual({ ...preview, title: "Renamed", relationsUnavailable: true });
 });
+
+it("closes the reaction picker on a click elsewhere", async () => {
+  await renderPreview();
+  fireEvent.click(screen.getAllByRole("button", { name: "Add reaction" })[0]);
+  expect(screen.getByRole("menu", { name: "Reactions" })).toBeTruthy();
+  fireEvent.pointerDown(screen.getByLabelText("Work item preview"));
+  expect(screen.queryByRole("menu", { name: "Reactions" })).toBeNull();
+});
