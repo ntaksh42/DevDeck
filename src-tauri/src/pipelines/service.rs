@@ -1,4 +1,4 @@
-use azdo_client::{BuildListCriteria, Timeline};
+use azdo_client::BuildListCriteria;
 
 use crate::auth::client_for_organization;
 use crate::db::{AppDatabase, Organization};
@@ -14,6 +14,7 @@ use super::definition_update::apply_definition_update;
 use super::types::*;
 
 mod flaky_fetch;
+mod run_fetch;
 
 const RUN_LIST_TOP: u32 = 50;
 /// Page size of the definition list; every page is fetched.
@@ -123,20 +124,8 @@ impl PipelineService {
             .projects
             .project(&client, &organization.id, &input.project_id)
             .await?;
-        let build = client.get_build(&project.id, input.build_id).await?;
-        let (timeline, timeline_unavailable) =
-            match client.get_build_timeline(&project.id, input.build_id).await {
-                Ok(timeline) => (timeline, false),
-                Err(error) => {
-                    tracing::warn!(
-                        project = %project.id,
-                        build_id = input.build_id,
-                        %error,
-                        "failed to fetch pipeline timeline"
-                    );
-                    (Timeline { records: vec![] }, true)
-                }
-            };
+        let (build, timeline, timeline_unavailable) =
+            run_fetch::fetch_run(&client, &project.id, input.build_id).await?;
         Ok(PipelineRunDetail {
             run: build_to_summary(&organization, &project.id, &project.name, build),
             timeline: timeline_to_nodes(timeline),
