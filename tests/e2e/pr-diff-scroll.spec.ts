@@ -303,3 +303,30 @@ for (const split of [true, false]) {
     }
   });
 }
+
+for (const allFiles of [false, true]) {
+  test(`scrolls ${allFiles ? "all files" : "one file"} on a layer of its own at 100% display scaling`, async ({ page }) => {
+    await page.addInitScript((allFiles) => localStorage.setItem("prDiffReviewPrefs", JSON.stringify({ version: 3, allFiles })), allFiles);
+    await page.setViewportSize({ width: 1600, height: 300 });
+    await page.goto("/");
+    await page.getByRole("grid", { name: "My review pull requests" }).getByRole("row", { selected: true }).focus();
+    await page.keyboard.press("v");
+    const pane = page.locator("[data-diff-scroll]");
+    await expect(pane.locator("[data-diff-line]").first()).toBeVisible();
+    expect(await page.evaluate(() => devicePixelRatio)).toBe(1);
+
+    const cdp = await page.context().newCDPSession(page);
+    let heights: number[] = [];
+    cdp.on("LayerTree.layerTreeDidChange", ({ layers }) => { if (layers) heights = layers.map((layer) => layer.height); });
+    await cdp.send("DOM.enable");
+    await cdp.send("LayerTree.enable");
+    // Without its own layer the whole pane is painted again for every scrolled frame, which stutters on a 4K screen.
+    await expect.poll(async () => {
+      const { content, view } = await pane.evaluate((el) => {
+        el.scrollTop = el.scrollTop ? 0 : 40;
+        return { content: el.scrollHeight, view: el.clientHeight };
+      });
+      return content > view + 40 && heights.some((height) => Math.abs(height - content) <= 2);
+    }).toBe(true);
+  });
+}

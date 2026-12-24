@@ -276,7 +276,7 @@ export function BoardColumnView({
     // An empty state stays visible as a drop target but gives its room to the others.
     <div
       data-board-column={column.state}
-      className={`flex min-h-0 shrink-0 flex-col rounded-md border border-border bg-muted/30 ${column.items.length === 0 ? 'w-20' : 'w-60'}`}
+      className={`flex min-h-0 shrink-0 flex-col rounded-md border border-border [--surface:color-mix(in_srgb,hsl(var(--muted))_30%,hsl(var(--card)))] bg-[color:var(--surface)] ${column.items.length === 0 ? 'w-20' : 'w-60'}`}
     >
       <div className="flex items-center justify-between gap-1 border-b border-border px-1.5 py-2">
         <span className="truncate text-xs font-semibold" title={column.state}>
@@ -293,7 +293,7 @@ export function BoardColumnView({
         onDragOver={(event) => onDragOverColumn(columnIndex, event)}
         onDragLeave={onDragLeaveColumn}
         onDrop={(event) => onDropColumn(columnIndex, event)}
-        className={`min-h-0 flex-1 overflow-auto p-2 ${dropActive ? 'bg-primary/10 ring-2 ring-inset ring-primary' : ''}`}
+        className={`min-h-0 flex-1 overflow-auto rounded-b-md p-2 ${dropActive ? 'bg-primary/10 ring-2 ring-inset ring-primary' : ''}`}
       >
         {column.items.length === 0 ? (
           <p className="px-1 py-2 text-2xs text-muted-foreground">No items</p>
