@@ -15,7 +15,7 @@ import {
   type PipelineRunDetail,
 } from "@/lib/azdoCommands";
 import { openExternalUrl } from "@/lib/openExternal";
-import { focusPrimaryGrid, formatDate, formatRelativeDate, isEditableTarget } from "@/lib/utils";
+import { formatDate, formatRelativeDate, isEditableTarget } from "@/lib/utils";
 import { formatDuration, isInProgressStatus, pipelineRunVisual, shortBranch } from "./pipelineStatus";
 import {
   allBranchIds,
@@ -25,6 +25,7 @@ import {
   findFirstFailure,
   findNodeByLogId,
 } from "./pipelineTimelineTree";
+import { focusPipelineBoard } from "./pipelineBoard";
 import { PipelineConfirmBar } from "./PipelineConfirmBar";
 import { PipelineLogViewer } from "./PipelineLogViewer";
 import { RunBadge } from "./PipelineRunBadge";
@@ -241,7 +242,7 @@ function PipelineRunDetail({
     if (isEditableTarget(event.target) || event.ctrlKey || event.metaKey || event.altKey) return;
     if (event.key === "Escape" || event.key === "ArrowLeft") {
       event.preventDefault();
-      focusPrimaryGrid();
+      focusPipelineBoard();
       return;
     }
     const key = event.key.toLowerCase();
