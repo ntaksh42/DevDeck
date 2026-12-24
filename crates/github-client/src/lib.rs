@@ -18,4 +18,6 @@ pub use models::{
 pub use pull_requests::FileContent;
 
 #[cfg(test)]
+mod tests_connection;
+#[cfg(test)]
 mod tests_paging;
