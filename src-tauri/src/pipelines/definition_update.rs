@@ -11,6 +11,22 @@ use crate::error::{AppError, Result};
 
 use super::types::{PipelineCiTriggerUpdate, PipelineVariableUpdate};
 
+/// Refuses an edit that started from an older revision. The edit carries the
+/// complete variable set, so applying it to a newer document would silently
+/// undo what someone else saved in the meantime; the service's own revision
+/// check cannot catch that because the document is fetched again just before
+/// the PUT.
+pub(super) fn ensure_base_revision(raw: &Value, base_revision: Option<i64>) -> Result<()> {
+    let current = raw.get("revision").and_then(Value::as_i64);
+    match (base_revision, current) {
+        (Some(base), Some(current)) if base != current => Err(AppError::InvalidInput(
+            "the pipeline definition was changed after you opened it; cancel and edit again to load the latest version"
+                .to_string(),
+        )),
+        _ => Ok(()),
+    }
+}
+
 /// Mutates a raw build definition JSON document (as fetched via
 /// `get_build_definition_raw`) in place to apply the desired non-secret
 /// variable set and, when provided, the desired CI trigger state.
@@ -135,6 +151,15 @@ mod tests {
             value: Some(value.to_string()),
             allow_override,
         }
+    }
+
+    #[test]
+    fn an_edit_of_an_older_revision_is_refused() {
+        let raw = json!({ "revision": 8 });
+        assert!(ensure_base_revision(&raw, Some(8)).is_ok());
+        assert!(ensure_base_revision(&raw, None).is_ok());
+        let error = ensure_base_revision(&raw, Some(7)).unwrap_err();
+        assert!(matches!(error, AppError::InvalidInput(_)));
     }
 
     #[test]

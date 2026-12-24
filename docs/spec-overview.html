@@ -385,7 +385,7 @@ crates/azdo-client/                            — Tauri 非依存の独立 ADO 
   <dl><dt>Fixed later</dt><dd>その後の実行では通っている</dd></dl>
 </div>
 <ul>
-  <li>失敗テストがあるときは、同じパイプライン定義・同じブランチの直近 10 回の完了済み実行の失敗テストと突き合わせ (<code>list_flaky_tests</code>: 各実行の Test Runs と失敗結果 (テスト実行あたり最大 300 件) を並列度 4 で取得し、完了済みビルドの結果はビルド ID と完了時刻をキーにプロセス内でキャッシュ。取得できなかった実行は飛ばして件数を返し、全部失敗したときだけエラー)、各失敗テストにバッジを付ける: <code>Flaky n/m</code> (同じコミットで失敗と成功の両方がある、または同じビルド内の同名テスト実行 (ジョブの再試行) で通った)、<code>Unstable n/m</code> (成功と失敗が 2 回以上入れ替わった)、<code>New since {ビルド番号}</code> (それまで通っていて、その実行以降失敗し続けている)、<code>Failing n/m</code> (見えた実行すべてで失敗)、<code>Fixed later</code> (その後の実行では通っている)。</li>
+  <li>失敗テストがあるときは、同じパイプライン定義・同じブランチの直近 10 回の完了済み実行の失敗テストと突き合わせ (<code>list_flaky_tests</code>: 各実行の Test Runs と失敗結果 (テスト実行あたり最大 300 件) を全体で同時 4 リクエストまでで取得し、完了済みビルドの結果はビルド ID と完了時刻をキーにプロセス内でキャッシュ。取得できなかった実行は飛ばして件数を返し、全部失敗したときだけエラー)、各失敗テストにバッジを付ける: <code>Flaky n/m</code> (同じコミットで失敗と成功の両方がある、または同じビルド内の同名テスト実行 (ジョブの再試行) で通った)、<code>Unstable n/m</code> (成功と失敗が 2 回以上入れ替わった)、<code>New since {ビルド番号}</code> (それまで通っていて、その実行以降失敗し続けている)、<code>Failing n/m</code> (見えた実行すべてで失敗)、<code>Fixed later</code> (その後の実行では通っている)。</li>
   <li>テストの成功は失敗結果だけから推定する (テストを公開し、失敗一覧をすべて取得できた実行で名前が無ければ成功、テスト未公開・失敗一覧が上限で切れた実行は数えない)。</li>
   <li>テスト名は Tests 欄と同じ表示名 (タイトル、無ければ自動テスト名) で突き合わせる。</li>
   <li>バッジの説明は展開時に 1 行で表示する (ツールチップにも同じ文)。</li>
@@ -452,6 +452,7 @@ crates/azdo-client/                            — Tauri 非依存の独立 ADO 
   <li>シークレット変数は "(secret)" 表示の読み取り専用行として並び、編集・削除操作を提供しない。</li>
   <li>CI トリガーは有効/無効チェックボックスと branch/path filters (1 行 1 件のテキストエリア) を編集でき、セクションを触っていなければ保存時に <code>ciTrigger: null</code> を送りトリガーを変更しない。</li>
   <li>Save は <code>update_pipeline_definition</code> を呼び、成功時は返却された定義でクエリキャッシュを更新して閲覧モードに戻り、失敗時はパネル内にエラーを表示したまま編集状態を維持する。</li>
+  <li>編集フォームを開いた時点の定義の <code>revision</code> を <code>baseRevision</code> として送り、その後に他の人が定義を変更していた場合は上書きせず保存を拒否する。</li>
   <li>編集モードは Edit ボタンから開始 (最初の入力にフォーカス)、Escape または Cancel/Save で終了しフォーカスを Edit ボタンへ戻す、キー操作はフォーム内に閉じ込めて背後のビューに伝播しない。</li>
 </ul>
 </details>
@@ -2205,7 +2206,7 @@ crates/azdo-client/                            — Tauri 非依存の独立 ADO 
 </details>
 <details class="topic"><summary><b>パイプラインの通知</b><span>Watch 中の最新実行を 30 秒ごとに確かめる。</span></summary>
 <ul>
-  <li>Watch 中パイプラインの開始/終了通知はバックエンド同期を介さず、フロント常駐フック (<code>usePipelineWatchNotifications</code>、App 直下にマウント) が購読 (localStorage) を 30 秒間隔でポーリングして最新実行の状態遷移を検出する。
+  <li>Watch 中パイプラインの開始/終了通知はバックエンド同期を介さず、フロント常駐フック (<code>usePipelineWatchNotifications</code>、App 直下にマウント) が購読 (localStorage) を 30 秒間隔 (ウィンドウが隠れている間も止めず、60 秒間隔) でポーリングして最新実行の状態遷移を検出する。
     <ul>
       <li>アクティブビューに依存せず動作し、初回観測では通知しない。</li>
       <li><code>desktop_notifications_enabled</code> が無効の間はポーリング自体を停止。</li>
