@@ -25,6 +25,7 @@ mod pr_comment_seen;
 mod project_prune;
 mod prs;
 mod prs_closed;
+mod prs_linked;
 mod reply_reminders;
 mod settings;
 mod settings_kv;

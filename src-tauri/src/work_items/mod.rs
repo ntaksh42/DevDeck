@@ -149,9 +149,13 @@ impl WorkItemService {
         // Active PRs are already synced org-wide for the My Reviews/PR
         // screens, so a linked work item's PR status is a local cache lookup
         // rather than an extra request per row.
+        let linked_pr_ids: Vec<i64> = work_items
+            .iter()
+            .flat_map(|item| pull_request_ids_from_relations(&item.relations))
+            .collect();
         let active_prs = self
             .db
-            .search_pull_requests(&organization.id, None, None, Some("active"))
+            .active_pull_requests_by_id(&organization.id, &linked_pr_ids)
             .unwrap_or_default();
         let active_pr_ids: HashSet<i64> = active_prs
             .iter()
@@ -334,16 +338,17 @@ impl WorkItemService {
         organization: &Organization,
         raw_relations: &[WorkItemRelation],
     ) -> Vec<WorkItemPullRequestLink> {
-        if pull_request_ids_from_relations(raw_relations).is_empty() {
+        let ids = pull_request_ids_from_relations(raw_relations);
+        if ids.is_empty() {
             return Vec::new();
         }
         let reviews = self
             .db
-            .list_review_pull_requests(&organization.id)
+            .review_pull_requests_by_id(&organization.id, &ids)
             .unwrap_or_default();
         let active_prs = self
             .db
-            .search_pull_requests(&organization.id, None, None, Some("active"))
+            .active_pull_requests_by_id(&organization.id, &ids)
             .unwrap_or_default();
         pull_request_links_from_relations(
             &organization.base_url,

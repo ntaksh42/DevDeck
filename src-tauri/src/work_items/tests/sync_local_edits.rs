@@ -176,3 +176,53 @@ async fn work_items_of_a_project_that_is_gone_leave_the_cache() {
         .unwrap();
     assert_eq!(ids(all), [1]);
 }
+
+#[test]
+fn an_active_pr_behind_500_newer_ones_still_marks_its_work_item() {
+    let (db, org, _file) = setup();
+    let prs: Vec<CachedPr> = (1..=502)
+        .map(|id| CachedPr {
+            org_id: org.id.clone(),
+            project_id: "project-1".into(),
+            project_name: "project-1".into(),
+            repository_id: "repo-1".into(),
+            repository_name: "Repo".into(),
+            pull_request_id: id,
+            title: format!("PR {id}"),
+            status: "active".into(),
+            created_by: None,
+            created_by_id: None,
+            creation_date: format!("2026-01-01T{id:05}"),
+            source_ref_name: "feature".into(),
+            target_ref_name: "main".into(),
+            web_url: None,
+            is_draft: id == 2,
+            source_commit_id: None,
+        })
+        .collect();
+    db.replace_pull_requests_for_projects(&org.id, &["project-1"], &prs)
+        .unwrap();
+    let mine = [item(7, "project-1", "Active", CHANGED, "me@example.com")];
+    db.replace_work_items(&org.id, &["project-1"], &mine, &mine)
+        .unwrap();
+    db.save_work_item_pull_requests(&org.id, &[(7, Some(CHANGED.into()), vec![1, 2])])
+        .unwrap();
+    let service = WorkItemService::new(db, SecretStore);
+    let rows = service
+        .list_my(ListMyWorkItemsInput {
+            organization_id: Some(org.id.clone()),
+        })
+        .unwrap();
+    assert!(rows[0].has_active_pull_request);
+    assert!(rows[0].has_draft_pull_request);
+
+    let relation = WorkItemRelation {
+        rel: "ArtifactLink".into(),
+        url: "vstfs:///Git/PullRequestId/project-1%2Frepo-1%2F1".into(),
+        attributes: Some(azdo_client::WorkItemRelationAttributes {
+            name: Some("Pull Request".into()),
+        }),
+    };
+    let links = service.resolve_pull_request_links(&org, &[relation]);
+    assert_eq!(links[0].title.as_deref(), Some("PR 1"));
+}

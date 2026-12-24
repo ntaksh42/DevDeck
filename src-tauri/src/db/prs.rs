@@ -460,7 +460,7 @@ fn list_review_pull_requests(conn: &Connection, org_id: &str) -> Result<Vec<Cach
     Ok(result)
 }
 
-fn map_cached_pr(row: &rusqlite::Row<'_>) -> rusqlite::Result<CachedPr> {
+pub(super) fn map_cached_pr(row: &rusqlite::Row<'_>) -> rusqlite::Result<CachedPr> {
     Ok(CachedPr {
         org_id: row.get(0)?,
         project_id: row.get(1)?,
@@ -481,7 +481,7 @@ fn map_cached_pr(row: &rusqlite::Row<'_>) -> rusqlite::Result<CachedPr> {
     })
 }
 
-fn map_cached_review_pr(row: &rusqlite::Row<'_>) -> rusqlite::Result<CachedReviewPr> {
+pub(super) fn map_cached_review_pr(row: &rusqlite::Row<'_>) -> rusqlite::Result<CachedReviewPr> {
     Ok(CachedReviewPr {
         org_id: row.get(0)?,
         project_id: row.get(1)?,
