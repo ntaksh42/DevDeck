@@ -389,3 +389,73 @@ async fn repository_people_and_date_filters_reach_the_api() {
         .unwrap()
         .starts_with("2026-01-01"));
 }
+
+/// Projects `p0`, `p1`, … with one PR each, numbered like the project; the
+/// first ones answer last.
+async fn many_projects(server: &MockServer, count: usize) {
+    let projects: Vec<Value> = (0..count)
+        .map(|n| json!({"id": format!("p{n}"), "name": format!("Project {n}")}))
+        .collect();
+    Mock::given(method("GET"))
+        .and(path("/_apis/projects"))
+        .respond_with(ResponseTemplate::new(200).set_body_json(json!({ "value": projects })))
+        .with_priority(1)
+        .mount(server)
+        .await;
+    for n in 0..count {
+        Mock::given(method("GET"))
+            .and(path(format!("/p{n}/_apis/git/pullrequests")))
+            .respond_with(move |r: &Request| {
+                response(if skip(r) == 0 {
+                    vec![pr(n as i64, "fix")]
+                } else {
+                    vec![]
+                })
+                .set_delay(Duration::from_millis(100 + (3 - n as u64 % 4) * 40))
+            })
+            .mount(server)
+            .await;
+    }
+}
+
+fn numbers(result: &PullRequestSearchResult) -> Vec<i64> {
+    result
+        .pull_requests
+        .iter()
+        .map(|pr| pr.pull_request_id)
+        .collect()
+}
+
+#[tokio::test]
+async fn asks_several_projects_at_once_and_keeps_their_order() {
+    let (_file, service, org, server, client) = fixture().await;
+    many_projects(&server, 4).await;
+    let started = Instant::now();
+    let result = service
+        .search_progressive_with_client(&client, &org, input())
+        .await
+        .unwrap();
+    // Two rounds of at most 220 ms, not eight pages of 100 ms or more in turn.
+    assert!(started.elapsed() < Duration::from_millis(800));
+    assert_eq!(numbers(&result), [0, 1, 2, 3]);
+    assert_eq!(result.search_complete, Some(true));
+}
+
+#[tokio::test]
+async fn asks_for_at_most_ten_pages_before_handing_over() {
+    let (_file, service, org, server, client) = fixture().await;
+    many_projects(&server, 12).await;
+    let first = service
+        .search_progressive_with_client(&client, &org, input())
+        .await
+        .unwrap();
+    assert_eq!(numbers(&first), (0..10).collect::<Vec<_>>());
+    assert_eq!(first.has_more, Some(true));
+    // The project list and the ten pages.
+    assert_eq!(server.received_requests().await.unwrap().len(), 11);
+    let last = service
+        .search_progressive_with_client(&client, &org, next(input(), &first))
+        .await
+        .unwrap();
+    assert_eq!(numbers(&last), [10, 11]);
+}

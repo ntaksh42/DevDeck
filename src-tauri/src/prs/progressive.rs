@@ -10,7 +10,8 @@ use crate::{
     db::Organization,
     error::{AppError, Result},
 };
-use azdo_client::{AdoClient, PullRequestPageCriteria, PullRequestStatus};
+use azdo_client::{AdoClient, GitPullRequest, PullRequestPageCriteria, PullRequestStatus};
+use futures_util::future::join_all;
 use std::{
     collections::{HashMap, HashSet, VecDeque},
     sync::{
@@ -19,11 +20,15 @@ use std::{
     },
     time::{Duration, Instant},
 };
-use tokio::sync::Mutex as AsyncMutex;
+use tokio::{sync::Mutex as AsyncMutex, time::timeout};
 
 const TTL: Duration = Duration::from_secs(600);
 const BUDGET: Duration = Duration::from_secs(20);
 const RESULT_PAGE: usize = 100;
+const MAX_PAGES: usize = 10;
+/// Pages asked for at once, each of another scope. Half of what the client
+/// sends at a time, so a search leaves room for the rest of the app.
+const PARALLEL_PAGES: usize = 4;
 static NEXT_TOKEN: AtomicU64 = AtomicU64::new(1);
 pub(super) type SearchSessions = Arc<Mutex<HashMap<String, Entry>>>;
 
@@ -159,7 +164,7 @@ impl PullRequestService {
         let mut scan = entry.data.lock().await;
         let started = Instant::now();
         if !scan.initialized {
-            scan.scopes = tokio::time::timeout(BUDGET, scan.criteria.scopes(client))
+            scan.scopes = timeout(BUDGET, scan.criteria.scopes(client))
                 .await
                 .map_err(|_| {
                     AppError::AzureDevOps(
@@ -178,79 +183,75 @@ impl PullRequestService {
         }
         let mut pages = 0;
         while scan.pending.len() < RESULT_PAGE
-            && pages < 10
+            && pages < MAX_PAGES
             && !entry.cancelled.load(Ordering::Acquire)
         {
-            let Some(mut scope) = scan.scopes.pop_front() else {
-                break;
-            };
             let Some(remaining) = BUDGET.checked_sub(started.elapsed()) else {
-                scan.scopes.push_front(scope);
                 break;
             };
-            let basis = if scope.status == PullRequestStatus::Active || !scan.criteria.closed_basis
-            {
-                "created"
-            } else {
-                "closed"
-            };
-            let page_criteria = PullRequestPageCriteria {
-                project: scope.project_id.as_deref(),
-                repository: scope.repository_id.as_deref(),
-                status: scope.status,
-                author: scan.criteria.author.as_deref(),
-                reviewer: scan.criteria.reviewer.as_deref(),
-                target: scope.target.as_deref(),
-                min_time: scan.criteria.from.as_deref(),
-                max_time: scan.criteria.to.as_deref(),
-                date_basis: basis,
-                skip: scope.skip,
-                top: 200,
-            };
-            let page = client.search_pull_request_page(&page_criteria);
-            match tokio::time::timeout(remaining, page).await {
-                Err(_) => {
-                    scan.scopes.push_front(scope);
-                    break;
-                }
-                Ok(Err(error)) => {
-                    scan.failed.push((scope, error.to_string()));
-                }
-                Ok(Ok(prs)) => {
-                    scan.successful += 1;
-                    scan.scanned += prs.len();
-                    if !prs.is_empty() {
-                        scope.skip = scope.skip.checked_add(prs.len() as u32).ok_or_else(|| {
-                            AppError::InvalidInput(
-                                "Too many PRs. Narrow the search conditions.".into(),
-                            )
-                        })?;
-                        for pr in prs {
-                            if let Some(summary) = live_pr_to_summary(
-                                org,
-                                scope.project_id.as_deref().unwrap_or_default(),
-                                &scope.project_name,
-                                pr,
-                            ) {
-                                let matches_project = scan.criteria.project_ids.is_empty()
-                                    || scan.criteria.project_ids.contains(&summary.project_id);
-                                if matches_project
-                                    && scan.seen.insert((
-                                        summary.repository_id.clone(),
-                                        summary.pull_request_id,
-                                    ))
-                                    && (!scan.criteria.exclude_drafts || !summary.is_draft)
-                                    && scan.criteria.query.matches(&summary)
-                                {
-                                    scan.pending.push_back(summary);
+            let batch = PARALLEL_PAGES.min(MAX_PAGES - pages).min(scan.scopes.len());
+            if batch == 0 {
+                break;
+            }
+            let batch: Vec<Scope> = scan.scopes.drain(..batch).collect();
+            pages += batch.len();
+            let fetched = join_all(
+                batch
+                    .iter()
+                    .map(|scope| timeout(remaining, fetch_page(client, &scan.criteria, scope))),
+            )
+            .await;
+            // Handled in the order of the scopes, whichever answered first, so
+            // the results come in the same order every time.
+            let mut unanswered = Vec::new();
+            for (mut scope, page) in batch.into_iter().zip(fetched) {
+                match page {
+                    Err(_) => unanswered.push(scope),
+                    Ok(Err(error)) => {
+                        scan.failed.push((scope, error.to_string()));
+                    }
+                    Ok(Ok(prs)) => {
+                        scan.successful += 1;
+                        scan.scanned += prs.len();
+                        if !prs.is_empty() {
+                            scope.skip =
+                                scope.skip.checked_add(prs.len() as u32).ok_or_else(|| {
+                                    AppError::InvalidInput(
+                                        "Too many PRs. Narrow the search conditions.".into(),
+                                    )
+                                })?;
+                            for pr in prs {
+                                if let Some(summary) = live_pr_to_summary(
+                                    org,
+                                    scope.project_id.as_deref().unwrap_or_default(),
+                                    &scope.project_name,
+                                    pr,
+                                ) {
+                                    let matches_project = scan.criteria.project_ids.is_empty()
+                                        || scan.criteria.project_ids.contains(&summary.project_id);
+                                    if matches_project
+                                        && scan.seen.insert((
+                                            summary.repository_id.clone(),
+                                            summary.pull_request_id,
+                                        ))
+                                        && (!scan.criteria.exclude_drafts || !summary.is_draft)
+                                        && scan.criteria.query.matches(&summary)
+                                    {
+                                        scan.pending.push_back(summary);
+                                    }
                                 }
                             }
+                            scan.scopes.push_back(scope);
                         }
-                        scan.scopes.push_back(scope);
                     }
                 }
             }
-            pages += 1;
+            if !unanswered.is_empty() {
+                for scope in unanswered.into_iter().rev() {
+                    scan.scopes.push_front(scope);
+                }
+                break;
+            }
         }
         if scan.successful == 0 && !scan.failed.is_empty() && scan.scopes.is_empty() {
             return Err(AppError::AzureDevOps(
@@ -293,6 +294,32 @@ impl PullRequestService {
                 .collect(),
         })
     }
+}
+async fn fetch_page(
+    client: &AdoClient,
+    criteria: &Criteria,
+    scope: &Scope,
+) -> azdo_client::Result<Vec<GitPullRequest>> {
+    let date_basis = if scope.status == PullRequestStatus::Active || !criteria.closed_basis {
+        "created"
+    } else {
+        "closed"
+    };
+    client
+        .search_pull_request_page(&PullRequestPageCriteria {
+            project: scope.project_id.as_deref(),
+            repository: scope.repository_id.as_deref(),
+            status: scope.status,
+            author: criteria.author.as_deref(),
+            reviewer: criteria.reviewer.as_deref(),
+            target: scope.target.as_deref(),
+            min_time: criteria.from.as_deref(),
+            max_time: criteria.to.as_deref(),
+            date_basis,
+            skip: scope.skip,
+            top: 200,
+        })
+        .await
 }
 fn new_token() -> String {
     format!("pr-search-{}", NEXT_TOKEN.fetch_add(1, Ordering::Relaxed))
