@@ -1,13 +1,36 @@
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { afterEach, expect, it } from "vitest";
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { getWorkItemPreview, listClassificationNodes, type WorkItemPreview } from "@/lib/azdoCommands";
 import { WorkItemPreviewPanel } from "./WorkItemPreviewPanel";
 
+const backend = vi.hoisted(() => ({
+  updateWorkItemComment: null as null | (() => Promise<never>),
+  listWorkItemTypeStates: null as null | (() => Promise<never>),
+  deleteWorkItemComment: vi.fn(),
+}));
+vi.mock("@/lib/azdoCommands", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@/lib/azdoCommands")>();
+  return {
+    ...actual,
+    updateWorkItemComment: (input: Parameters<typeof actual.updateWorkItemComment>[0]) =>
+      backend.updateWorkItemComment?.() ?? actual.updateWorkItemComment(input),
+    listWorkItemTypeStates: (input: Parameters<typeof actual.listWorkItemTypeStates>[0]) =>
+      backend.listWorkItemTypeStates?.() ?? actual.listWorkItemTypeStates(input),
+    deleteWorkItemComment: backend.deleteWorkItemComment,
+  };
+});
+
+beforeEach(() => {
+  window.localStorage.clear();
+  backend.updateWorkItemComment = null;
+  backend.listWorkItemTypeStates = null;
+  backend.deleteWorkItemComment.mockReset().mockResolvedValue(undefined);
+});
 afterEach(cleanup);
 
 async function renderPreview() {
-  const client = new QueryClient();
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   const preview = await getWorkItemPreview({ organizationId: "contoso", projectId: "demo-project", workItemId: 123 });
   const panel = (item: WorkItemPreview) => (
     <QueryClientProvider client={client}>
@@ -62,4 +85,58 @@ it.each([
 
   expect(options()).toHaveLength(0);
   expect(document.activeElement).toBe(previewPane);
+});
+
+it("keeps the edited comment open when saving it fails", async () => {
+  backend.updateWorkItemComment = () =>
+    new Promise((_, reject) => window.setTimeout(() => reject({ message: "comment is locked" }), 20));
+  await renderPreview();
+  fireEvent.click(screen.getAllByRole("button", { name: /^Edit comment/ })[0]);
+  const editor = screen.getByRole("textbox", { name: /^Edit comment/ });
+  fireEvent.change(editor, { target: { value: "A long rewrite" } });
+  fireEvent.keyDown(editor, { key: "Enter", ctrlKey: true });
+
+  await screen.findByText("comment is locked");
+  expect((screen.getByRole("textbox", { name: /^Edit comment/ }) as HTMLTextAreaElement).value).toBe("A long rewrite");
+});
+
+it("closes the comment editor once the save succeeds", async () => {
+  await renderPreview();
+  fireEvent.click(screen.getAllByRole("button", { name: /^Edit comment/ })[0]);
+  const editor = screen.getByRole("textbox", { name: /^Edit comment/ });
+  fireEvent.change(editor, { target: { value: "Shorter" } });
+  fireEvent.keyDown(editor, { key: "Enter", ctrlKey: true });
+  await waitFor(() => expect(screen.queryByRole("textbox", { name: /^Edit comment/ })).toBeNull());
+});
+
+it("asks before deleting a comment", async () => {
+  await renderPreview();
+  fireEvent.click(screen.getAllByRole("button", { name: /^Delete comment/ })[0]);
+  expect(backend.deleteWorkItemComment).not.toHaveBeenCalled();
+  fireEvent.click(within(await screen.findByRole("alertdialog")).getByRole("button", { name: "Delete" }));
+  await waitFor(() => expect(backend.deleteWorkItemComment).toHaveBeenCalledTimes(1));
+  await waitFor(() => expect(document.activeElement).toBe(screen.getByLabelText("Work item preview")));
+});
+
+it("shows and focuses the Reason editor on R while its field is folded, and returns focus", async () => {
+  await renderPreview();
+  const pane = screen.getByLabelText("Work item preview");
+  pane.focus();
+  expect(screen.getByRole("button", { name: /^\+\d+ ▾$/ })).toBeTruthy();
+  fireEvent.keyDown(pane, { key: "r" });
+
+  const input = screen.getByPlaceholderText("Reason");
+  expect(input.closest(".hidden")).toBeNull();
+  expect(document.activeElement).toBe(input);
+  fireEvent.keyDown(input, { key: "Escape" });
+  const trigger = screen.getByRole("button", { name: "Change reason" });
+  expect(document.activeElement).toBe(trigger);
+  expect(trigger.closest(".hidden")).toBeNull();
+});
+
+it("says why the states could not be loaded", async () => {
+  backend.listWorkItemTypeStates = () => Promise.reject({ message: "token expired" });
+  await renderPreview();
+  fireEvent.click(screen.getByRole("button", { name: "Change state" }));
+  expect(await screen.findByText("token expired")).toBeTruthy();
 });

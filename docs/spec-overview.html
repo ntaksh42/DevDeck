@@ -264,7 +264,7 @@ crates/azdo-client/                            — Tauri 非依存の独立 ADO 
   <li>一括調査は一覧の「Investigate」分割ボタンのメニュー内「Investigate all assigned…」から起動する。</li>
   <li>スマートフィルタは Work items ペインのタブ帯に「Ctrl+F」ボタンとして畳んでおく (<code>WorkItemFilterBar</code>、操作は My Reviews と同じ。Work Item Views の list レイアウトと Work Items Search の結果フィルタも同じ)。</li>
   <li>状態・種別・割当先・タグ (<code>System.Tags</code>、先頭 2 件をチップ表示し超過分は <code>+N</code> で省略)・更新日時。</li>
-  <li>最後に開いてから変更された項目に未読マーカー (ChangedDate の差分でローカル検出、開くと消える)。</li>
+  <li>最後に開いてから変更された項目に未読マーカー (ChangedDate の差分でローカル検出、開くと消える。プレビューでの自分の変更は未読にしない)。</li>
 </ul>
 </details>
 
@@ -1769,7 +1769,7 @@ crates/azdo-client/                            — Tauri 非依存の独立 ADO 
 </details>
 <details class="topic"><summary><h5 id="コメントの編集">コメントの編集</h5><span>投稿済みのコメントもプレビューから編集・削除できる。</span></summary>
 <ul>
-  <li>投稿済みコメントはプレビューからインライン編集・削除が可能 (<code>update_work_item_comment</code> / <code>delete_work_item_comment</code>)。</li>
+  <li>投稿済みコメントはプレビューからインライン編集・削除が可能 (<code>update_work_item_comment</code> / <code>delete_work_item_comment</code>)。削除は確認ダイアログを挟み、保存に失敗した編集欄は開いたまま残す。</li>
   <li>インライン編集欄でも新規投稿と同じ @メンション候補 (オートコンプリート) を表示する。</li>
   <li>編集欄を開くと、本文の <code>@&lt;GUID&gt;</code> は表示名の <code>@名前</code> で表示し、保存時に <code>@&lt;GUID&gt;</code> へ戻す (PR も同じ)。</li>
   <li>Web UI のリッチエディタで書いた HTML 形式のコメント (<code>format: html</code>) は markdown に変換して編集欄に出す。</li>
@@ -1894,7 +1894,7 @@ crates/azdo-client/                            — Tauri 非依存の独立 ADO 
 </details>
 <details class="topic"><summary><h5 id="フィールドのピル">フィールドのピル</h5><span>状態・担当・優先度を常に出し、残りは「+N」で開く。</span></summary>
 <ul>
-  <li>フィールドのピルは State / Assigned / Priority と値がある Tags を常時表示し、残りは「+N」で開く (開閉は <code>azdodeck:wiPreview:fieldsExpanded</code> に保存。畳んだピルは CSS で隠すだけでアンマウントしない)。</li>
+  <li>フィールドのピルは State / Assigned / Priority と値がある Tags を常時表示し、残りは「+N」で開く (開閉は <code>azdodeck:wiPreview:fieldsExpanded</code> に保存。畳んだピルは CSS で隠すだけでアンマウントしない)。<kbd>R</kbd> (Reason) や <kbd>F</kbd> (追加フィールド) で畳んだ項目を編集すると自動で開く。</li>
   <li>編集可能な State ピルを表示している間は、見出し横の重複した State ラベルを省く。</li>
   <li>ピルのショートカット表示 (S/A/P/R など) はホバーまたはフォーカス時だけ出す。</li>
 </ul>
@@ -3310,7 +3310,7 @@ crates/azdo-client/                            — Tauri 非依存の独立 ADO 
 </details>
 <details class="topic"><summary><b>取り消せない操作</b><span>確認ダイアログを出し、初期フォーカスは Cancel。</span></summary>
 <ul>
-  <li>破壊的・不可逆な操作の確認 (組織削除、PR コメント削除、レビュアー削除、PR の Complete / Abandon など) はネイティブの <code>window.confirm</code> ではなく <code>ConfirmDialog</code> (<code>role="alertdialog"</code>、初期フォーカスは Cancel、Esc でキャンセル、閉じたら起点要素へフォーカス復帰) を使う。パイプラインの Re-run / Cancel はインライン確認バー。</li>
+  <li>破壊的・不可逆な操作の確認 (組織削除、PR・作業項目のコメント削除、レビュアー削除、PR の Complete / Abandon など) はネイティブの <code>window.confirm</code> ではなく <code>ConfirmDialog</code> (<code>role="alertdialog"</code>、初期フォーカスは Cancel、Esc でキャンセル、閉じたら起点要素へフォーカス復帰) を使う。パイプラインの Re-run / Cancel はインライン確認バー。</li>
 </ul>
 </details>
 <details class="topic"><summary><b>Project info</b><span>チーム、サービス接続、サービスフックを読み取り専用で見せる。</span></summary>

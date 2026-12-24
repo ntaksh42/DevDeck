@@ -268,6 +268,7 @@ export function WorkItemPreviewPanel({
                 }
                 customPreviewFields={customPreviewFields}
                 zoom={zoom}
+                fieldEditorOpen={reasonEditorOpen || customFieldEditor !== null}
                 pendingComparison={<PendingComparison entries={stagedEntries} />}
                 statusChip={
                   <StagedStatusChip
