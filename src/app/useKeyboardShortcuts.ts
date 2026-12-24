@@ -74,6 +74,10 @@ export function useKeyboardShortcuts({
   // (it's a new lambda every render). The ref is always current.
   const syncAllRef = useRef(syncAll);
   syncAllRef.current = syncAll;
+  // These two switch behavior when the window crosses the narrow breakpoint,
+  // which is not a dependency of the listener below either.
+  const sidebarActionsRef = useRef({ setSidebarCollapsed, focusNavigation });
+  sidebarActionsRef.current = { setSidebarCollapsed, focusNavigation };
   // The G chain runs in the capture phase so the second key wins over
   // grid-level single-letter shortcuts (S, P, C, …).
   useEffect(() => {
@@ -207,7 +211,7 @@ export function useKeyboardShortcuts({
 
       if (!inEditableTarget && matchesCombo(keybindings.focusNavigation, event)) {
         event.preventDefault();
-        focusNavigation();
+        sidebarActionsRef.current.focusNavigation();
         return;
       }
 
@@ -285,7 +289,7 @@ export function useKeyboardShortcuts({
 
       if (matchesCombo(keybindings.toggleSidebar, event)) {
         event.preventDefault();
-        setSidebarCollapsed((collapsed) => !collapsed);
+        sidebarActionsRef.current.setSidebarCollapsed((collapsed) => !collapsed);
         return;
       }
 
