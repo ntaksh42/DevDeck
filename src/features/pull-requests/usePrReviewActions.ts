@@ -26,19 +26,26 @@ export function usePrReviewActions(pr: ReviewPullRequestSummary) {
   const experimental = useExperimentalFlags();
   const [actionError, setActionError] = useState<string | null>(null);
 
+  // Set in the ⋯ menu and not named in the Complete confirmation.
+  const [deleteSourceBranch, setDeleteSourceBranch] = useState(false);
+  const [transitionWorkItems, setTransitionWorkItems] = useState(false);
+
   const [editingDetails, setEditingDetails] = useState(false);
   const [draftTitle, setDraftTitleValue] = useState("");
   const [draftDescription, setDraftDescriptionValue] = useState("");
   const draftRevision = useRef(0);
 
   // Another PR selected: drop the error and any title/description edit, which
-  // would otherwise be saved onto the newly selected PR.
+  // would otherwise be saved onto the newly selected PR. The completion options
+  // were chosen for the previous PR too.
   const prKey = reviewTriageKey(pr);
   const currentKey = useRef(prKey);
   currentKey.current = prKey;
   useEffect(() => {
     setActionError(null);
     setEditingDetails(false);
+    setDeleteSourceBranch(false);
+    setTransitionWorkItems(false);
   }, [prKey]);
 
   /** Refreshes the PR a mutation ran on, which may no longer be the selected one. */
@@ -115,8 +122,6 @@ export function usePrReviewActions(pr: ReviewPullRequestSummary) {
   });
 
   const [mergeStrategy, setMergeStrategy] = useState("squash");
-  const [deleteSourceBranch, setDeleteSourceBranch] = useState(false);
-  const [transitionWorkItems, setTransitionWorkItems] = useState(false);
 
   const updateMutation = useMutation({
     mutationFn: updatePullRequest,
