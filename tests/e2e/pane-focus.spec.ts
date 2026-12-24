@@ -39,6 +39,8 @@ for (const view of [
     if (view.key === "r" || view.key === "q") {
       await page.locator("[data-focus-pane='review'] [data-pane-editable='true']").waitFor();
     }
+    // ArrowRight has no pane to move to until the preview has loaded.
+    await preview.waitFor();
     await row.focus();
     await page.keyboard.press("ArrowRight");
     await expect(preview).toBeFocused();
