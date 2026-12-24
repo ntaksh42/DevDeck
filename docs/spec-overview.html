@@ -2257,6 +2257,7 @@ crates/azdo-client/                            — Tauri 非依存の独立 ADO 
   <li>Inbox・PR の一覧・作業項目の一覧とボードでは、選択行の詳細を <code>whenSettled</code> (<code>src/lib/settledFetch.ts</code>) を待ってから取得する。</li>
   <li>1 行だけ移動したときはすぐに取得する。</li>
   <li>250 ms より短い間隔で移動している間は 150 ms 待ち、その時点でも選択されている行だけを取得する。</li>
+  <li>差分画面でファイルを送るときも同じ間隔で判断し、止まったファイルとその次のファイルの差分だけを取得する。</li>
 </ul>
 </details>
 <details class="topic"><summary><b>Azure CLI の起動</b><span>Windows では <code>cmd</code> 経由で <code>az</code> を起動する。</span></summary>
