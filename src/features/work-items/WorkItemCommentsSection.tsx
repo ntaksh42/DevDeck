@@ -103,6 +103,7 @@ export function WorkItemCommentsSection({
               key={comment.id}
               mentionScope={{
                 organizationId: preview.organizationId,
+              editFailed={editCommentError !== null}
                 projectId: preview.projectId,
                 id: preview.id,
               }}

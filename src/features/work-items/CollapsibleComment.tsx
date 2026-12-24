@@ -55,6 +55,7 @@ export function CollapsibleComment({
   deletePending,
   editing,
   editPending,
+  editFailed = false,
   id,
   mentionScope,
   recentMentionOptions,
@@ -81,6 +82,8 @@ export function CollapsibleComment({
   deletePending: boolean;
   editing: boolean;
   editPending: boolean;
+  /** The last save failed; the editor stays open so the text is not lost. */
+  editFailed?: boolean;
   id: number;
   mentionScope: WorkItemMentionScope;
   recentMentionOptions: MentionCandidate[];
@@ -223,9 +226,9 @@ export function CollapsibleComment({
     );
   }
 
-  // Leave edit mode once the in-flight save for this comment resolves.
+  // Leave edit mode once the in-flight save for this comment succeeds.
   useEffect(() => {
-    if (!editing && !editPending) setEditMode(false);
+    if (!editing && !editPending && !editFailed) setEditMode(false);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [editing]);
 
