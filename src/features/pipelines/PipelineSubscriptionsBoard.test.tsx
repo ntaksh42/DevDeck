@@ -1,10 +1,11 @@
+import type { ComponentProps } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { useAgentSubject } from "@/components/agent/agentSubject";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import type { PipelineRunSummary } from "@/lib/azdoCommands";
 import { PipelineSubscriptionsBoard } from "./PipelineSubscriptionsBoard";
-import type { PipelineSubscription } from "./pipelineSubscriptionsStorage";
+import { pipelineSubscriptionHistoryQueryKey, type PipelineSubscription } from "./pipelineSubscriptionsStorage";
 
 const listPipelineRuns = vi.fn();
 const openExternalUrl = vi.fn();
@@ -410,5 +411,41 @@ describe("PipelineSubscriptionsBoard Agent subject", () => {
     const nightly = await screen.findByRole("button", { name: /Nightly/, expanded: false });
     act(() => nightly.focus());
     expect(published()).toBe("");
+  });
+});
+
+describe("PipelineSubscriptionsBoard refresh", () => {
+  const ciKey = pipelineSubscriptionHistoryQueryKey("contoso", "demo-project", 1);
+
+  function renderWithClient(props: Partial<ComponentProps<typeof PipelineSubscriptionsBoard>> = {}) {
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const board = (extra: typeof props) => (
+      <QueryClientProvider client={client}>
+        <PipelineSubscriptionsBoard
+          organizationId="contoso"
+          subscriptions={subscriptions}
+          selectedBuildId={null}
+          onSelectRun={() => {}}
+          onRemove={() => {}}
+          {...props}
+          {...extra}
+        />
+      </QueryClientProvider>
+    );
+    return { client, ...render(board({})), board };
+  }
+
+  it("keeps the run rows when a poll fails", async () => {
+    const { client } = renderWithClient();
+    fireEvent.click(await screen.findByRole("button", { name: /^CI/, expanded: false }));
+    await waitFor(() => gridByLabel("CI runs"));
+    const row = gridByLabel("CI runs").querySelector<HTMLElement>("[role='row']")!;
+    act(() => row.focus());
+
+    listPipelineRuns.mockRejectedValue(new Error("Service unavailable"));
+    await act(() => client.refetchQueries({ queryKey: ciKey }));
+
+    await screen.findByTitle("Service unavailable");
+    expect(document.activeElement).toBe(row);
   });
 });

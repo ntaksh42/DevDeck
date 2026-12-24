@@ -3,7 +3,7 @@ import { type KeyboardEvent as ReactKeyboardEvent, useEffect, useMemo, useRef, u
 import { usePublishAgentSubject } from "@/components/agent/agentSubject";
 import { pipelineRunSubject } from "./pipelineAgent";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { AlertTriangle, ExternalLink, Loader2 } from "lucide-react";
+import { AlertTriangle, Loader2 } from "lucide-react";
 import {
   cancelPipelineRun,
   commandErrorMessage,
@@ -25,6 +25,7 @@ import {
   findFirstFailure,
   findNodeByLogId,
 } from "./pipelineTimelineTree";
+import { PipelineArtifactsList } from "./PipelineArtifactsList";
 import { focusPipelineBoard } from "./pipelineBoard";
 import { PipelineConfirmBar } from "./PipelineConfirmBar";
 import { PipelineLogViewer } from "./PipelineLogViewer";
@@ -39,7 +40,6 @@ import { PreviewToolbar } from "@/components/PreviewToolbar";
 import { handlePreviewZoomKey, usePreviewZoom } from "@/lib/usePreviewZoom";
 
 const LOG_REFRESH_INTERVAL_MS = 15_000;
-const NO_LINES: string[] = [];
 
 const BAND_BUTTON =
   "inline-flex h-5 items-center gap-1 rounded border border-border bg-card px-1.5 text-2xs font-medium normal-case tracking-normal text-muted-foreground hover:bg-secondary hover:text-foreground focus:outline-none focus:ring-2 focus:ring-ring disabled:cursor-not-allowed disabled:opacity-50";
@@ -162,7 +162,6 @@ function PipelineRunDetail({
     enabled: buildId != null && !!projectId,
     staleTime: 60_000,
   });
-  const artifacts = artifactsQuery.data ?? [];
 
   const rerun = useMutation({
     mutationFn: () =>
@@ -259,7 +258,9 @@ function PipelineRunDetail({
   }
 
   const visual = run ? pipelineRunVisual(run.status, run.result) : null;
-  const mutationError = rerun.error ?? cancel.error;
+  // A failed poll keeps what is on screen and is reported next to it.
+  const refreshError = runQuery.error ?? (logQuery.data ? logQuery.error : null);
+  const headerError = rerun.error ?? cancel.error ?? refreshError;
   const liveFinish = run?.finishTime ?? (inProgress && run?.startTime ? new Date(now).toISOString() : null);
   const selectedNode = selectedLogId != null ? findNodeByLogId(tree, selectedLogId) : null;
   const allExpanded = tree.length > 0 && [...allBranchIds(tree)].every((id) => expanded.has(id));
@@ -277,11 +278,11 @@ function PipelineRunDetail({
       >
         {buildId == null ? (
           <PreviewEmptyState message="Select a run." hint={SELECT_EMPTY_HINT} />
-        ) : runQuery.isLoading ? (
+        ) : runQuery.isPending ? (
           <div className="flex h-full items-center justify-center gap-2 px-3 text-sm text-muted-foreground">
             <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" /> Loading run…
           </div>
-        ) : runQuery.isError || !run || !visual ? (
+        ) : !run || !visual ? (
           <div className="px-3 py-4 text-sm text-destructive">
             {commandErrorMessage(runQuery.error) || "Run unavailable."}
           </div>
@@ -340,10 +341,10 @@ function PipelineRunDetail({
                 {" · Duration "}
                 <span className="text-foreground">{formatDuration(run.startTime, liveFinish)}</span>
               </p>
-              {mutationError ? (
+              {headerError ? (
                 <p role="alert" className="mt-2 flex items-center gap-1 text-xs text-destructive">
                   <AlertTriangle className="h-3.5 w-3.5" aria-hidden="true" />
-                  {commandErrorMessage(mutationError)}
+                  {commandErrorMessage(headerError)}
                 </p>
               ) : null}
             </div>
@@ -430,12 +431,12 @@ function PipelineRunDetail({
                   <p className="px-3 py-2 text-xs text-muted-foreground">
                     Select a stage or job to view its log tail.
                   </p>
-                ) : logQuery.isLoading ? (
+                ) : logQuery.isPending ? (
                   <div className="pb-2">
                     <PreviewBand>Log</PreviewBand>
                     <p className="px-3 text-xs text-muted-foreground">Loading log…</p>
                   </div>
-                ) : logQuery.isError ? (
+                ) : !logQuery.data ? (
                   <div className="pb-2">
                     <PreviewBand>Log</PreviewBand>
                     <p className="px-3 text-xs text-destructive">
@@ -447,8 +448,8 @@ function PipelineRunDetail({
                     key={selectedLogId}
                     defaultWrap={columns.split}
                     title={selectedNode?.name ?? "Log"}
-                    lines={logQuery.data?.lines ?? NO_LINES}
-                    truncated={logQuery.data?.truncated ?? false}
+                    lines={logQuery.data.lines}
+                    truncated={logQuery.data.truncated}
                     webUrl={run.webUrl}
                   />
                 )}
@@ -461,33 +462,7 @@ function PipelineRunDetail({
                   sourceBranch={run.sourceBranch}
                 />
 
-                {artifacts.length > 0 ? (
-                  <div className="border-b border-border pb-2">
-                    <PreviewBand>Artifacts ({artifacts.length})</PreviewBand>
-                    <ul className="flex flex-col gap-1 px-3">
-                      {artifacts.map((artifact) => (
-                        <li key={artifact.name} className="flex items-center gap-2">
-                          <span className="truncate text-xs text-foreground" title={artifact.name}>
-                            {artifact.name}
-                          </span>
-                          {artifact.downloadUrl ? (
-                            <button
-                              type="button"
-                              onClick={() => {
-                                if (artifact.downloadUrl) openExternalUrl(artifact.downloadUrl);
-                              }}
-                              title={`Download ${artifact.name}`}
-                              aria-label={`Download artifact ${artifact.name}`}
-                              className="ml-auto inline-flex shrink-0 items-center gap-1 rounded border border-border bg-card px-1.5 py-px text-2xs text-primary hover:bg-secondary"
-                            >
-                              <ExternalLink className="h-3 w-3" aria-hidden="true" /> Download
-                            </button>
-                          ) : null}
-                        </li>
-                      ))}
-                    </ul>
-                  </div>
-                ) : null}
+                <PipelineArtifactsList artifacts={artifactsQuery.data ?? []} />
               </div>
             </div>
           </div>
