@@ -199,11 +199,12 @@ async fn scan_candidates(
         "System.TeamProject".to_string(),
         "System.ChangedDate".to_string(),
     ];
+    // A followed item may have been deleted since; it must not fail the batch.
     let items = {
         let Ok(_permit) = budget.clone().acquire_owned().await else {
             return update;
         };
-        match client.get_work_items_batch_org(ids, fields).await {
+        match client.get_visible_work_items_batch_org(ids, fields).await {
             Ok(items) => items,
             Err(e) => {
                 tracing::warn!(org = %org.name, error = ?e, "inbox: failed to read mentioned work items");
@@ -378,7 +379,7 @@ pub(super) async fn finish_closed_work_item_mentions(
             return update;
         };
         match client
-            .get_work_items_batch_org(
+            .get_visible_work_items_batch_org(
                 ids,
                 vec![
                     "System.State".into(),

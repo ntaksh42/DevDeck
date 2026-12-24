@@ -20,6 +20,8 @@ mod merge_readiness_tests;
 #[cfg(test)]
 mod tests;
 #[cfg(test)]
+mod wi_mentions_scan_tests;
+#[cfg(test)]
 mod wi_mentions_tests;
 
 pub use notifications::{PrNotificationItem, PrNotificationKind};
