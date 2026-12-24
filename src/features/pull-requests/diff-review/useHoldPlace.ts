@@ -1,11 +1,28 @@
 import { useEffect, type RefObject } from "react";
 import { DIFF_JUMPED } from "./useDiffPosition";
 
+/**
+ * The first file section that reaches below `edge`. The sections follow each
+ * other down the page, so a few of them tell where it is: reading the place of
+ * every file on every scroll event held up pages of a thousand files.
+ */
+export function sectionBelow(pane: HTMLElement, edge: number): HTMLElement | undefined {
+  const sections = pane.querySelectorAll<HTMLElement>("[data-diff-section]");
+  let from = 0;
+  let to = sections.length;
+  while (from < to) {
+    const middle = (from + to) >> 1;
+    if (sections[middle].getBoundingClientRect().bottom > edge) to = middle;
+    else from = middle + 1;
+  }
+  return sections[from];
+}
+
 /** What the reader sees at the top of the pane: a file that starts there, else a line of the file scrolled into. */
 function topOfView(pane: HTMLElement): HTMLElement | undefined {
   const edge = pane.getBoundingClientRect().top;
   const below = (el: HTMLElement) => el.getBoundingClientRect().bottom > edge + 1;
-  const section = [...pane.querySelectorAll<HTMLElement>("[data-diff-section]")].find(below);
+  const section = sectionBelow(pane, edge + 1);
   if (section && section.getBoundingClientRect().top >= edge - 1) return section;
   return [...(section ?? pane).querySelectorAll<HTMLElement>("[data-diff-line]")].find(below) ?? section;
 }

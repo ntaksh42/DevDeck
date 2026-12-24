@@ -8,7 +8,7 @@ import { expandSegmentsWithGaps, stepGapExpansion } from "./PrDiffGapBar";
 import { buildLineCommentAnchor } from "./PrDiffLineComposer";
 import { PrDiffFileView } from "./PrDiffFileView";
 import { anchorOf, locateNote } from "./reviewNotes";
-import { openReview } from "./reviewTestHarness";
+import { layOutSections, openReview } from "./reviewTestHarness";
 import { usePendingDiffJump, type PendingDiffJump } from "./useDiffPosition";
 import { nextChangeTarget, nextThreadTarget, nextUnviewedFile } from "./usePrDiffKeyboard";
 
@@ -134,7 +134,7 @@ it("keeps the comment box and opened lines on the all-files page while scrolling
   expect(folds()).toBe(1);
   press("c");
   const scroll = dialog.querySelector<HTMLElement>("[data-diff-scroll]")!;
-  vi.spyOn(other(), "getBoundingClientRect").mockReturnValue(new DOMRect(0, 0, 200, 300));
+  layOutSections(dialog);
   fireEvent.wheel(scroll);
   fireEvent.scroll(scroll);
   const box = review.getByPlaceholderText("Write a comment…");
