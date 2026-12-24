@@ -481,14 +481,15 @@ export function WorkItemsGrid({
           onSnooze={(snoozeUntil) => {
             const targets = state.snoozeTargetRef.current;
             if (targets.length > 0) {
-              state.snoozeMutation.mutate(targets.map((target) => ({
-                organizationId: snoozeOrganizationId,
-                itemType: "work_item",
-                itemKey: String(target.id),
-                snoozeUntil,
-              })));
-              state.setCopyToast(`Snoozed ${targets.length} item${targets.length === 1 ? "" : "s"}`);
-              window.setTimeout(() => state.setCopyToast(null), 1500);
+              const organizationId = snoozeOrganizationId;
+              state.snoozeMutation.mutate(targets.map((target) => (
+                { organizationId, itemType: "work_item", itemKey: String(target.id), snoozeUntil }
+              )), {
+                onSuccess: () => {
+                  state.setCopyToast(`Snoozed ${targets.length} item${targets.length === 1 ? "" : "s"}`);
+                  window.setTimeout(() => state.setCopyToast(null), 1500);
+                },
+              });
             }
             state.setSnoozeAnchorRect(null);
           }}
