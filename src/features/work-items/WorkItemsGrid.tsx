@@ -43,9 +43,7 @@ import { useDropOverridesOnRefetch } from './useDropOverridesOnRefetch';
 // Re-export so existing importers (e.g. bulkSelectionSummary.test.ts) keep working.
 export { summarizeBy } from './BulkActionBar';
 // Stable empty array for the `extraColumns` default: a fresh `[]` on every
-// render would flow down into the memoized MemoWiRow and defeat its memo,
-// since callers that omit this prop would otherwise pass a new reference
-// every render.
+// render would flow down into the memoized MemoWiRow and defeat its memo.
 const EMPTY_EXTRA_COLUMNS: string[] = [];
 export function WorkItemsGrid({
   results,
@@ -107,9 +105,9 @@ export function WorkItemsGrid({
   const columnDrag = useColumnDrag(state.reorderColumn);
   useEffect(() => {
     if (filterResetKey === undefined) return;
-    state.setItemOverrides(new Map());
     state.setColumnFilters({});
     state.setStaleOnly(false);
+    state.setItemOverrides(new Map());
   }, [filterResetKey]);
   const extraColumnLabel = useExtraColumnLabel(fieldColumnsSource?.organizationId);
   const g = useWiGridLogic(

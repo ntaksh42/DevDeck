@@ -2,6 +2,7 @@ import { memo, useCallback, useMemo, useRef, type ReactNode } from 'react';
 import { LoadingState, PreviewEmptyState, SEARCH_EMPTY_HINT } from '@/components/StateDisplay';
 import type { WorkItemSummary } from '@/lib/azdoCommands';
 import { matchRowColorClass, type RowColorRule } from '@/lib/rowColorRules';
+import { focusPrimaryGrid } from '@/lib/utils';
 import { workItemUnreadKey } from './workItemUnreadTracking';
 import { WorkItemGridRow } from './WorkItemGridRow';
 import { useVirtualRowWindow } from '@/lib/useGridVirtualizer';
@@ -120,7 +121,11 @@ export function WiGridBody({
         <span>No items match the active filters.</span>
         <button
           type="button"
-          onClick={clearAllFilters}
+          onClick={() => {
+            clearAllFilters();
+            // The button unmounts with the empty state.
+            window.setTimeout(focusPrimaryGrid, 0);
+          }}
           className="rounded border border-border px-2 py-0.5 text-xs hover:bg-secondary"
         >
           Clear filters

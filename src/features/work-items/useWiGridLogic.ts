@@ -298,9 +298,9 @@ export function useWiGridLogic(
 
   // Stable: the memoized preview panel receives it as a prop.
   const handlePreviewUpdated = useCallback((preview: WorkItemPreview) => {
+    const key = workItemSummaryKey(preview);
     // The user's own edit is not news to them once a sync brings it back.
     markWorkItemRead(workItemUnreadKey(preview.organizationId, preview.id), preview.changedDate);
-    const key = workItemSummaryKey(preview);
     setItemOverrides((current) => {
       const next = new Map(current);
       next.set(key, {
@@ -352,7 +352,8 @@ export function useWiGridLogic(
         next.delete(value);
       } else {
         next.add(value);
-        if (next.size === allValues.length) {
+        // Not a size comparison: a saved filter can hold values no row has now.
+        if (allValues.every((candidate) => next.has(candidate))) {
           const { [col]: _, ...rest } = prev;
           return rest;
         }
@@ -374,6 +375,7 @@ export function useWiGridLogic(
 
   function clearAllFilters() {
     setColumnFilters({});
+    state.setStaleOnly(false);
     setOpenFilterCol(null);
     setFilterAnchorRect(null);
     onClearExternalFilters?.();
