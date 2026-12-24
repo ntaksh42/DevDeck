@@ -2192,7 +2192,7 @@ crates/azdo-client/                            — Tauri 非依存の独立 ADO 
 </details>
 <details class="topic"><summary><b>パイプラインの通知</b><span>Watch 中の最新実行を 30 秒ごとに確かめる。</span></summary>
 <ul>
-  <li>Watch 中パイプラインの開始/終了通知はバックエンド同期を介さず、フロント常駐フック (<code>usePipelineWatchNotifications</code>、App 直下にマウント) が購読 (localStorage) を 30 秒間隔でポーリングして最新実行の状態遷移を検出する。
+  <li>Watch 中パイプラインの開始/終了通知はバックエンド同期を介さず、フロント常駐フック (<code>usePipelineWatchNotifications</code>、App 直下にマウント) が購読 (localStorage) を 30 秒間隔 (ウィンドウが隠れている間も止めず、60 秒間隔) でポーリングして最新実行の状態遷移を検出する。
     <ul>
       <li>アクティブビューに依存せず動作し、初回観測では通知しない。</li>
       <li><code>desktop_notifications_enabled</code> が無効の間はポーリング自体を停止。</li>
