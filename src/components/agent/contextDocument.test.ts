@@ -16,6 +16,11 @@ function thread(id: number, content: string) {
 
 vi.mock("@/lib/azdoCommands", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/lib/azdoCommands")>()),
+  getWorkItemPreview: vi.fn(async () => ({
+    id: 7, title: "Crash", customFields: [], pullRequests: [],
+    descriptionHtml: "<div>Open the page</div><div>Press<br>Save</div><ul><li>first</li><li>second</li></ul>",
+    comments: [],
+  })),
   getPullRequestReview: vi.fn(async () => ({
     pullRequestId: 42,
     title: "Add search",
@@ -48,6 +53,14 @@ describe("buildContextDocument", () => {
     expect(order.every((index) => index >= 0)).toBe(true);
     expect(order).toEqual([...order].sort((a, b) => a - b));
     expect(text).toContain("Thread 2 [active] <- the thread this request is about");
+  });
+
+  it("keeps the line breaks of rich text", async () => {
+    const text = await buildContextDocument({
+      kind: "work-item", organizationId: "org", projectId: "p", id: 7, title: "Crash",
+    } as unknown as Parameters<typeof buildContextDocument>[0]);
+    const description = text.split("## Description")[1].split("##")[0];
+    expect(description.split("\n").filter(Boolean)).toEqual(["Open the page", "Press", "Save", "- first", "- second"]);
   });
 
   it("keeps the thread order without a target thread", async () => {

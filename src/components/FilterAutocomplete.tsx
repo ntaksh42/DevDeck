@@ -175,7 +175,8 @@ export function FilterAutocomplete({
                 event.preventDefault();
                 accept(suggestion);
               }}
-              onMouseEnter={() => setHighlight(index)}
+              // Real movement only: mouseenter also fires when the list opens under a resting pointer.
+              onMouseMove={() => setHighlight(index)}
               className={`cursor-pointer truncate px-3 py-1 text-sm ${
                 index === highlight ? "bg-accent text-accent-foreground" : "text-foreground"
               }`}

@@ -21,6 +21,11 @@ const MAX_CHARS = 400_000;
 function htmlToText(html: string | null | undefined): string {
   if (!html) return "";
   const doc = new DOMParser().parseFromString(html, "text/html");
+  // `textContent` alone would run the words of adjacent lines together.
+  for (const item of doc.body.querySelectorAll("li")) item.prepend("- ");
+  for (const line of doc.body.querySelectorAll("br, p, div, li, tr, pre, blockquote, h1, h2, h3, h4, h5, h6")) {
+    line.after("\n");
+  }
   return (doc.body.textContent ?? "").replace(/\n{3,}/g, "\n\n").trim();
 }
 

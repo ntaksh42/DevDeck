@@ -204,6 +204,8 @@ function shiftIsSignificant(key: string): boolean {
 
 export function parseCombo(combo: string): ParsedCombo | null {
   const parts = combo.split("+").map((part) => part.trim()).filter(Boolean);
+  // The plus key itself ("+", "Ctrl++") is lost by splitting on the separator.
+  if (/\+\s*$/.test(combo)) parts.push("+");
   if (parts.length === 0) return null;
   const parsed: ParsedCombo = { ctrl: false, alt: false, shift: false, meta: false, key: "" };
   for (const part of parts) {

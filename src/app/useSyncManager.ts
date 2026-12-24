@@ -37,8 +37,13 @@ export function useSyncManager(organizationsLength: number, activeView: View) {
   const syncMutation = useMutation({
     mutationFn: (input: { scope?: SyncScope; force?: boolean }) => triggerSync(input),
     onSuccess: (_data, input) => {
-      invalidateSyncedDataQueries(queryClient, invalidationScopesForSyncScope(input.scope ?? "all"));
-      void queryClient.invalidateQueries({ queryKey: ["syncStates"] });
+      // The backend announced each cache write with `sync:updated` just before
+      // this resolved, so most of these refetches are already on their way.
+      invalidateSyncedDataQueries(
+        queryClient,
+        invalidationScopesForSyncScope(input.scope ?? "all"),
+        { cancelRefetch: false },
+      );
     },
   });
   isPendingRef.current = syncMutation.isPending;
@@ -78,7 +83,9 @@ export function useSyncManager(organizationsLength: number, activeView: View) {
       // Background syncs while hidden mark queries stale with refetchType: "none".
       // Global refetchOnWindowFocus is disabled, so explicitly refetch stale active
       // queries whenever the window returns to the foreground.
-      void queryClient.refetchQueries({ type: "active", stale: true });
+      // Restoring the window fires both visibilitychange and focus; the second
+      // one must not start the same requests over.
+      void queryClient.refetchQueries({ type: "active", stale: true }, { cancelRefetch: false });
     }
     function onVisibilityChange() {
       if (document.visibilityState === "visible") {

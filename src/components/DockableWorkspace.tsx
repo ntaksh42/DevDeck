@@ -9,6 +9,7 @@ import {
   themeLight,
   type DockviewApi,
   type DockviewReadyEvent,
+  type IDockviewPanelHeaderProps,
   type SerializedDockview,
 } from "dockview-react";
 import "dockview-react/dist/styles/dockview.css";
@@ -48,6 +49,9 @@ export interface DockablePanelSpec {
 }
 
 const PANEL_COMPONENTS = { content: PanelContent };
+// Module scope: dockview re-applies its options and lays the whole workspace
+// out again whenever this prop's identity changes, i.e. on every render.
+const DefaultTab = (props: IDockviewPanelHeaderProps) => <DockviewDefaultTab {...props} hideClose />;
 const LAYOUT_SCHEMA_SUFFIX = ":schema:v3";
 
 
@@ -366,7 +370,7 @@ export function DockableWorkspace({
         ref={dockviewElementRef}
         className={dark ? "dockview-theme-dark" : "dockview-theme-light"}
         components={PANEL_COMPONENTS}
-        defaultTabComponent={(props) => <DockviewDefaultTab {...props} hideClose />}
+        defaultTabComponent={DefaultTab}
         // A background tab (stacked behind the active one in the same group)
         // unmounts, so a panel's own queries/effects only run while it's
         // actually visible -- important once panels tab together instead of

@@ -12,4 +12,11 @@ describe("NoteMarkdown", () => {
     expect(container.querySelector("code")?.textContent).toBe("#9");
     expect(container.querySelectorAll("a")).toHaveLength(2);
   });
+
+  it("keeps its DOM (and any text selection) when re-rendered with the same text", () => {
+    const { container, rerender } = render(<NoteMarkdown text="hello" />);
+    const paragraph = container.querySelector("p");
+    rerender(<NoteMarkdown text="hello" />);
+    expect(container.querySelector("p")).toBe(paragraph);
+  });
 });

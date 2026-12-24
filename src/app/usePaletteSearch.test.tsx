@@ -169,6 +169,42 @@ describe("usePaletteSearch cross-organization targets", () => {
     expect(await getActiveOrganization()).toEqual(organizations[1]);
   });
 
+  it("refreshes the provider capabilities so the sidebar follows the new connection", async () => {
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    client.setQueryData(["providerCapabilities"], {});
+    const { result } = renderHook(() => usePaletteSearch(true, organizations, callbacks), {
+      wrapper: ({ children }) => <QueryClientProvider client={client}>{children}</QueryClientProvider>,
+    });
+    act(() => result.current.setPaletteSearchText("target"));
+    await waitFor(() => expect(result.current.paletteSearchItems).toHaveLength(2));
+    act(() => result.current.paletteSearchItems[0].run());
+    await waitFor(() => expect(callbacks.setView).toHaveBeenCalled());
+    expect(client.getQueryState(["providerCapabilities"])?.isInvalidated).toBe(true);
+  });
+
+  it("does not let a slow lookup replace an item opened after it", async () => {
+    getActiveOrganization.mockResolvedValue({ ...organizations[0], baseUrl: "https://dev.azure.com/first" });
+    const linked = [{ ...organizations[0], baseUrl: "https://dev.azure.com/first" }] as Organization[];
+    const { result } = renderHook(() => usePaletteSearch(true, linked, callbacks), { wrapper });
+    await waitFor(() => expect(getActiveOrganization).toHaveBeenCalled());
+    const answers: Record<string, () => void> = {};
+    searchAll.mockImplementation(({ query }: { query: string }) => new Promise((resolve) => {
+      answers[query] = () => resolve({
+        workItems: [{ id: Number(query), organizationId: "org-1", title: query }], pullRequests: [],
+        totals: { workItems: 1, pullRequests: 0 }, warnings: [],
+      });
+    }));
+    for (const id of ["41", "42"]) {
+      act(() => result.current.setPaletteSearchText(`https://dev.azure.com/first/P/_workitems/edit/${id}`));
+      await waitFor(() => expect(result.current.paletteSearchItems[0]?.label).toContain(id));
+      act(() => result.current.paletteSearchItems[0].run());
+    }
+    await act(async () => answers["42"]());
+    await act(async () => answers["41"]());
+    expect(callbacks.setWorkItemSearchRequest).toHaveBeenCalledTimes(1);
+    expect(callbacks.setWorkItemSearchRequest).toHaveBeenCalledWith(expect.objectContaining({ query: "42" }));
+  });
+
   it("only lists recent items from the current organization", async () => {
     window.localStorage.setItem("azdodeck:workItems:recent", JSON.stringify(["org-1", "org-2"].map((organizationId) => ({
       key: `${organizationId}:p:42`, id: 42, organizationId, projectId: "p", projectName: "Project",

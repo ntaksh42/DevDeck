@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { moveColumnTo } from "./columnDrag";
+import { writeStoredString } from "./storage";
 
 // Normalizes a stored/raw column list, keeping the stored (user-chosen) order,
 // dropping unknown keys and forcing the required (never-hidden) columns to stay
@@ -83,7 +84,7 @@ export function useColumnVisibility<Key extends string>({
 
   useEffect(() => {
     if (!storageKey) return;
-    window.localStorage.setItem(storageKey, JSON.stringify(visibleColumns));
+    writeStoredString(storageKey, JSON.stringify(visibleColumns));
   }, [storageKey, visibleColumns]);
 
   const toggleColumn = useCallback(
