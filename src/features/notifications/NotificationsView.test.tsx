@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { AgentPanelHost } from "@/components/agent/AgentPanelHost";
 import { resetAgentPanelState } from "@/components/agent/agentPanelStore";
@@ -208,6 +208,59 @@ describe("NotificationsView toolbar and sections", () => {
     } finally {
       list.mockRestore();
       mark.mockRestore();
+    }
+  });
+
+  it("keeps keyboard focus while loading more and hands it to the list after the last page", async () => {
+    const { items } = await commands.listNotifications({ limit: 100 });
+    let finish!: () => void;
+    const list = vi.spyOn(commands, "listNotifications").mockImplementation(async ({ beforeId }) => {
+      if (beforeId === undefined) return { items: items.slice(0, 5), hasMore: true };
+      if (beforeId === items[4].id) return { items: items.slice(5, 8), hasMore: true };
+      await new Promise<void>((resolve) => { finish = resolve; });
+      return { items: items.slice(8), hasMore: false };
+    });
+    try {
+      renderView();
+      const button = await screen.findByRole("button", { name: "Load more" });
+      const grid = screen.getByRole("grid", { name: "Notifications" });
+      within(grid).getAllByRole("row")[0].focus();
+      button.focus();
+      fireEvent.click(button);
+      await waitFor(() => expect(within(grid).getAllByRole("row")).toHaveLength(8));
+      await new Promise((resolve) => window.setTimeout(resolve, 20));
+      expect(document.activeElement).toBe(button);
+
+      fireEvent.click(button);
+      await waitFor(() => expect(button.getAttribute("aria-disabled")).toBe("true"));
+      // A disabled control would drop focus to <body> in the browser.
+      expect((button as HTMLButtonElement).disabled).toBe(false);
+      fireEvent.click(button);
+      expect(list).toHaveBeenCalledTimes(3);
+      finish();
+      await waitFor(() => expect(within(grid).getAllByRole("row")).toHaveLength(items.length));
+      expect(screen.queryByRole("button", { name: "Load more" })).toBeNull();
+      await waitFor(() => expect(document.activeElement).toBe(within(grid).getAllByRole("row")[0]));
+    } finally {
+      list.mockRestore();
+    }
+  });
+
+  it("moves yesterday's rows out of Today when the view stays open past midnight", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true, now: new Date(2026, 11, 24, 23, 50) });
+    const { items } = await commands.listNotifications({ limit: 100 });
+    const createdAt = new Date(2026, 11, 24, 20, 0).toISOString();
+    const list = vi.spyOn(commands, "listNotifications")
+      .mockResolvedValue({ items: items.map((item) => ({ ...item, createdAt })), hasMore: false });
+    try {
+      renderView();
+      expect((await screen.findByTestId("notification-section-header")).textContent).toContain("Today");
+      vi.setSystemTime(new Date(2026, 11, 25, 0, 5));
+      await act(() => vi.advanceTimersByTimeAsync(60_000));
+      expect(screen.getByTestId("notification-section-header").textContent).toContain("Earlier");
+    } finally {
+      list.mockRestore();
+      vi.useRealTimers();
     }
   });
 

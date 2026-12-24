@@ -113,7 +113,9 @@ export function NotificationsView({
   // New notifications arrive at the top; the same record stays selected.
   const { selectedIndex, setSelectedIndex, selectedIdRef } = useFollowedSelection(items);
   const unreadCount = useMemo(() => items.reduce((n, item) => n + Number(!item.isRead), 0), [items]);
-  const { entries, entryIndexOf } = useMemo(() => buildEntries(items), [items]);
+  const minuteTick = useMinuteTick(); // Its re-render also moves the sections on at midnight.
+  const startOfToday = new Date().setHours(0, 0, 0, 0);
+  const { entries, entryIndexOf } = useMemo(() => buildEntries(items, startOfToday), [items, startOfToday]);
 
   const markReadMutation = useMutation({
     mutationFn: (ids: number[]) => markNotificationsRead({ ids }),
@@ -177,7 +179,7 @@ export function NotificationsView({
 
   // A row marked read leaves the unread-only list along with its focus; hand
   // the focus to the row that took its place, or to the grid once it is empty.
-  const { onFocusCapture, onBlurCapture } = useGridFocusRestoration({
+  const { onFocusCapture, onBlurCapture, hadFocusRef } = useGridFocusRestoration({
     containerRef: gridRef,
     restoreSignature: items.map((item) => item.id).join(","),
     restoreFocus: () => {
@@ -281,6 +283,18 @@ export function NotificationsView({
     (row ?? gridRef.current)?.focus({ preventScroll: true });
   }
 
+  // Only aria-disabled while it runs, since disabling the focused button drops
+  // focus to <body>. After the last page the button is gone: focus the list.
+  function loadMore() {
+    if (listQuery.isFetchingNextPage) return;
+    void listQuery.fetchNextPage().then(({ hasNextPage }) => {
+      if (hasNextPage) return;
+      window.setTimeout(() => {
+        if (document.activeElement === document.body) focusList();
+      }, 0);
+    });
+  }
+
   function handleCategoryKeyDown(event: React.KeyboardEvent, position: number) {
     const last = categoryButtons.length - 1;
     let target: number | null = null;
@@ -300,12 +314,10 @@ export function NotificationsView({
     categoryButtonRefs.current[target]?.focus();
   }
 
-  const minuteTick = useMinuteTick();
   const showOrgFilter = organizations.length > 1;
 
   return (
     <div className="flex min-h-0 flex-1 flex-col gap-3">
-
       {listQuery.isError ? (
         <ErrorState
           message={commandErrorMessage(listQuery.error)}
@@ -376,7 +388,11 @@ export function NotificationsView({
           tabIndex={-1}
           className="flex min-h-0 flex-1 flex-col outline-none"
           onKeyDown={handleKeyDown}
-          onFocusCapture={onFocusCapture}
+          onFocusCapture={(event) => {
+            onFocusCapture(event);
+            // Load more sits in the grid but keeps its own focus, so new rows do not scroll back to the selection.
+            if (!event.target.closest('[role="row"]') && event.target !== gridRef.current) hadFocusRef.current = false;
+          }}
           onBlurCapture={onBlurCapture}
         >
           {listQuery.isLoading ? (
@@ -430,9 +446,9 @@ export function NotificationsView({
               <div className="flex shrink-0 justify-center border-t border-border py-2">
                 <button
                   type="button"
-                  onClick={() => void listQuery.fetchNextPage()}
-                  disabled={listQuery.isFetchingNextPage}
-                  className="inline-flex items-center gap-1.5 rounded-md border border-border bg-card px-2.5 py-1 text-xs font-medium hover:bg-secondary disabled:cursor-not-allowed disabled:opacity-60"
+                  onClick={loadMore}
+                  aria-disabled={listQuery.isFetchingNextPage}
+                  className="inline-flex items-center gap-1.5 rounded-md border border-border bg-card px-2.5 py-1 text-xs font-medium hover:bg-secondary aria-disabled:cursor-not-allowed aria-disabled:opacity-60"
                 >
                   {listQuery.isFetchingNextPage ? (
                     <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
@@ -469,9 +485,11 @@ export function NotificationsView({
         >
           <button
             type="button"
-            onClick={() => markAllReadMutation.mutate()}
-            disabled={markAllReadMutation.isPending}
-            className="rounded border border-border bg-card px-2 py-0.5 text-xs hover:bg-secondary disabled:cursor-not-allowed disabled:opacity-60"
+            onClick={() => {
+              if (!markAllReadMutation.isPending) markAllReadMutation.mutate();
+            }}
+            aria-disabled={markAllReadMutation.isPending}
+            className="rounded border border-border bg-card px-2 py-0.5 text-xs hover:bg-secondary aria-disabled:cursor-not-allowed aria-disabled:opacity-60"
           >
             Mark all read
           </button>

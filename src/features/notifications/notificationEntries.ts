@@ -7,11 +7,13 @@ type ListEntry =
 // Splits the (newest-first) records into TODAY / EARLIER sections. Headers are
 // flat entries so the grid's fixed-height windowing still applies; selection
 // and keyboard navigation work on record indices, which skips the headers.
-export function buildEntries(records: NotificationRecord[]): { entries: ListEntry[]; entryIndexOf: number[] } {
-  const startOfToday = new Date();
-  startOfToday.setHours(0, 0, 0, 0);
+// `startOfToday` is the local midnight that separates the two.
+export function buildEntries(
+  records: NotificationRecord[],
+  startOfToday: number,
+): { entries: ListEntry[]; entryIndexOf: number[] } {
   const todayCount = records.filter(
-    (record) => new Date(record.createdAt).getTime() >= startOfToday.getTime(),
+    (record) => new Date(record.createdAt).getTime() >= startOfToday,
   ).length;
   const entries: ListEntry[] = [];
   const entryIndexOf: number[] = [];
