@@ -8,6 +8,7 @@ use super::*;
 use crate::auth::client_for_organization;
 use crate::db::{AppDatabase, Organization};
 use crate::error::{AppError, Result};
+use crate::projects::ProjectDirectory;
 use crate::repos::cached_owning_project_ids;
 use crate::secrets::SecretStore;
 
@@ -16,6 +17,7 @@ pub struct PullRequestService {
     db: AppDatabase,
     #[allow(dead_code)]
     pub(super) secrets: SecretStore,
+    pub(super) projects: ProjectDirectory,
     pub(super) palette_cache: super::palette::PalettePrCache,
     pub(super) search_sessions: super::progressive::SearchSessions,
 }
@@ -25,6 +27,7 @@ impl PullRequestService {
         Self {
             db,
             secrets,
+            projects: ProjectDirectory::new(),
             palette_cache: Default::default(),
             search_sessions: Default::default(),
         }
