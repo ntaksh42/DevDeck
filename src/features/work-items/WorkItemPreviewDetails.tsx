@@ -382,7 +382,7 @@ export function WorkItemPreviewDetails({
       ref={rootRef}
       aria-keyshortcuts="Control+P"
       aria-label="Work item preview"
-      className={`min-h-0 flex-1 overflow-auto px-2.5 pb-2 bg-card text-[13px] outline-none focus:bg-primary/[0.02] ${
+      className={`min-h-0 flex-1 overflow-auto px-2.5 pb-2 bg-card text-[13px] outline-none focus:bg-[color-mix(in_srgb,hsl(var(--primary))_2%,hsl(var(--card)))] ${
         sections.dragging ? "[&_iframe]:pointer-events-none" : ""
       }`}
       data-primary-preview="true"

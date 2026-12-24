@@ -162,6 +162,27 @@
   }
 }
 
+/* Scroll areas paint the surface they sit on. At 100% display scaling Chromium
+   scrolls an area on the compositor only if its own background is opaque;
+   otherwise it repaints the whole area for every scrolled frame, which stutters
+   on a 4K screen. `will-change` would also do, but it costs the text its
+   subpixel smoothing. `--surface` is inherited from the nearest opaque
+   background. A background not listed here (a tint, a hover color) clears it,
+   so the area stays transparent rather than hiding that color; a tinted panel
+   that scrolls sets `--surface` itself, as BoardColumn does. Checked in every
+   view by tests/e2e/scroll-layers.spec.ts. */
+@layer base {
+  :where([class*="bg-"]) { --surface: initial; }
+  :where(body, .bg-background) { --surface: hsl(var(--background)); }
+  :where(.bg-card, .dv-groupview) { --surface: hsl(var(--card)); }
+  :where(.bg-popover) { --surface: hsl(var(--popover)); }
+  :where(.bg-muted) { --surface: hsl(var(--muted)); }
+
+  :where(.overflow-auto, .overflow-x-auto, .overflow-y-auto) {
+    background-color: var(--surface, transparent);
+  }
+}
+
 /* Body typeface presets (Settings > Appearance, src/lib/uiFont.ts). The default
    stack is the bundled Atkinson Hyperlegible + BIZ UDPGothic; the others use
    fonts installed with Windows and fall back to system-ui elsewhere. */
@@ -237,6 +258,7 @@
    card-styled buttons, popups) switches back to the surface tokens. */
 :root:not(.dark)[data-frame="white"] aside.app-frame {
   background-color: #f5f7fb;
+  --surface: #f5f7fb;
 }
 
 .app-frame {
@@ -252,6 +274,7 @@
   --destructive: var(--frame-destructive);
   --info: var(--frame-info);
   background-color: hsl(var(--frame));
+  --surface: hsl(var(--frame));
   color: hsl(var(--frame-foreground));
 }
 .app-frame :is(input, select, textarea, [role="menu"], [role="listbox"], [role="dialog"], [data-nav-active], .frame-surface, .bg-card, .bg-popover, .bg-background, .bg-field) {
