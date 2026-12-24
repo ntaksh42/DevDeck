@@ -7,6 +7,7 @@ pub(crate) use attachments::CommentImageInput;
 mod incremental;
 mod mutations;
 mod participants;
+mod reply;
 mod service;
 mod suggestions;
 mod types;
