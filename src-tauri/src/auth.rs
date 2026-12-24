@@ -20,8 +20,7 @@ fn shared_azure_cli_provider() -> Arc<AzureCliProvider> {
 /// Drops the shared Azure CLI token so the next request asks `az` again, e.g.
 /// after a connection was (re-)added under a possibly different `az` account.
 pub fn invalidate_azure_cli_token() {
-    use azdo_client::AdoCredentialProvider;
-    shared_azure_cli_provider().invalidate();
+    shared_azure_cli_provider().clear_cached_token();
 }
 
 pub fn client_for_organization(

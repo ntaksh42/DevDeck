@@ -68,10 +68,10 @@ fn resolve_cli_resource(override_value: Option<&str>) -> String {
 pub trait AdoCredentialProvider: Send + Sync {
     async fn auth_header_value(&self) -> Result<String>;
 
-    /// Drops any cached credential after the server rejected it with 401.
+    /// Drops the cached credential after the server rejected `rejected_header`.
     /// Returns `true` when a fresh credential may now be obtained, so the
     /// request is worth re-sending.
-    fn invalidate(&self) -> bool {
+    fn invalidate(&self, _rejected_header: &str) -> bool {
         false
     }
 }
@@ -195,15 +195,28 @@ impl AdoCredentialProvider for AzureCliProvider {
         Ok(header)
     }
 
-    fn invalidate(&self) -> bool {
+    fn invalidate(&self, rejected_header: &str) -> bool {
+        // Parallel requests are rejected together, but only the first refetch
+        // may drop the token: a late 401 for the old one keeps the new one.
         if let Ok(mut cache) = self.cache.lock() {
-            *cache = None;
+            if cache.as_ref().is_some_and(|cached| {
+                rejected_header.strip_prefix("Bearer ") == Some(cached.token.expose_secret())
+            }) {
+                *cache = None;
+            }
         }
         true
     }
 }
 
 impl AzureCliProvider {
+    /// Forgets the token whatever it is, so the next request asks `az` again.
+    pub fn clear_cached_token(&self) {
+        if let Ok(mut cache) = self.cache.lock() {
+            *cache = None;
+        }
+    }
+
     fn cached_token(&self) -> Result<Option<String>> {
         let cache = self
             .cache
