@@ -330,3 +330,30 @@ for (const allFiles of [false, true]) {
     }).toBe(true);
   });
 }
+
+for (const allFiles of [false, true]) {
+  test(`page keys scroll the diff and take the cursor along (all files: ${allFiles})`, async ({ page }) => {
+    await page.setViewportSize({ width: 1200, height: 420 });
+    await page.addInitScript((allFiles) => {
+      localStorage.setItem("prDiffReviewPrefs", JSON.stringify({ version: 3, fullFile: true, allFiles }));
+    }, allFiles);
+    await page.goto("/");
+    await page.getByRole("grid", { name: "My review pull requests" }).getByRole("row", { selected: true }).focus();
+    await page.keyboard.press("v");
+    const pane = page.locator("[data-diff-scroll]");
+    const cursor = pane.locator('[data-diff-cursor="true"]').first();
+    await expect(cursor).toBeInViewport();
+    const top = () => pane.evaluate((el) => el.scrollTop);
+    await page.keyboard.press("PageDown");
+    const paged = await top();
+    expect(paged).toBeGreaterThan(0);
+    await expect(cursor).toBeInViewport({ ratio: 1 });
+    await page.keyboard.press("Shift+Space");
+    expect(await top()).toBeLessThan(paged);
+    await page.keyboard.press("End");
+    await expect.poll(() => pane.evaluate((el) => el.scrollHeight - el.clientHeight - el.scrollTop)).toBeLessThan(2);
+    await page.keyboard.press("Home");
+    expect(await top()).toBe(0);
+    await expect(cursor).toBeInViewport({ ratio: 1 });
+  });
+}

@@ -8,7 +8,7 @@ import { buildSegments, changeStarts } from "./diffModel";
 import { useCrossFile } from "./useCrossFile";
 import { identifiers, symbols } from "./callers";
 import { fileWebUrl } from "./openPrDiffReview";
-import { jumpBack, MOVES_LINES } from "./keepPlace";
+import { jumpBack, MOVES_LINES } from "./keepPlace"; import { pageDiff } from "./pageDiff";
 import { useCopyDiffLink } from "./useCopyDiffLink";
 import { useLayeredEscape, useRevealComposer } from "./useLayeredEscape";
 import { PrDiffOverview } from "./PrDiffOverview";
@@ -264,7 +264,7 @@ export function PrDiffReview({ pr, initialPath, onClose }: { pr: ReviewPullReque
   const onKeyDown = usePrDiffKeyboard({
     files, selectedFile, isViewed: checkViewed, selectFile, toggleViewed, markViewedAndNext,
     cursor, lineCount: lines.length, starts, moveCursor: (index) => moveCursor(index), extendSelection,
-    openComposer, copyLink: link.copy,
+    openComposer, copyLink: link.copy, pageDiff: (move) => pageDiff(diffScrollRef.current, move, selectedFile?.path, moveCursor, (jump) => { if (!composerTarget) jumpTo(jump); }),
     openFileComposer: () => { if (selectedFile) setComposerTarget({ kind: "file" }); },
     replyToThread: () => { if (cursorThread) requestReply(cursorThread); },
     toggleResolveThread: () => { if (cursorThread) toggleThreadStatus(cursorThread); },
