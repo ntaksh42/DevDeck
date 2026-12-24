@@ -128,6 +128,7 @@ export function CreateWorkItemDialog({
     enabled: !!effectiveProjectId,
     staleTime: 5 * 60_000,
   });
+  const loadError = projectsQuery.error ?? typesQuery.error ?? nodesQuery.error;
   const areas = nodesQuery.data?.areas ?? [];
   const iterations = nodesQuery.data?.iterations ?? [];
 
@@ -375,9 +376,9 @@ export function CreateWorkItemDialog({
               {formError}
             </p>
           ) : null}
-          {mutation.isError ? (
+          {mutation.isError || loadError ? (
             <p role="alert" className="text-xs text-destructive">
-              {commandErrorMessage(mutation.error)}
+              {commandErrorMessage(mutation.error ?? loadError)}
             </p>
           ) : null}
 

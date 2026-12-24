@@ -3,6 +3,7 @@ import { act, cleanup, renderHook, waitFor } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { afterEach, expect, it, vi } from "vitest";
 import type { WorkItemPreview } from "@/lib/azdoCommands";
+import { getSnapshot } from "@/lib/toast";
 import { useWorkItemFollow } from "./useWorkItemFollow";
 import { workItemQueryKeys } from "./queryKeys";
 
@@ -72,4 +73,13 @@ it("refreshes the originating watchlist when a follow finishes after switching c
   await act(async () => finishFollow());
 
   expect(client.getQueryState(workItemQueryKeys.follows("contoso"))?.isInvalidated).toBe(true);
+});
+
+it("reports a follow that failed", async () => {
+  listFollowedWorkItems.mockResolvedValue([]);
+  followWorkItem.mockRejectedValue({ message: "database is locked" });
+  const { result } = renderFollow(preview("contoso"));
+  await waitFor(() => expect(listFollowedWorkItems).toHaveBeenCalled());
+  act(() => result.current.toggleFollow());
+  await waitFor(() => expect(getSnapshot().some((toast) => toast.message.includes("database is locked"))).toBe(true));
 });

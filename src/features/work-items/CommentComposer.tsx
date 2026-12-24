@@ -112,7 +112,7 @@ export function CommentComposer({
   useEffect(() => {
     updateCommentText("");
     mentionPicker.resetMentions();
-    commentMutation.reset();
+    if (!commentMutation.isIdle) commentMutation.reset();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [scopeKey]);
 
