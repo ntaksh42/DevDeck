@@ -66,8 +66,7 @@ export function useWorkItemStagedChanges({
   const undoTimerRef = useRef<number | null>(null);
   const stagedRef = useRef<StagedChanges>(staged);
   const previewRef = useRef<WorkItemPreview | null>(preview ?? null);
-  // Bumped on every selection change so an in-flight apply can tell it is stale
-  // even after an A -> B -> A round trip.
+  // Bumped per selection change: tells a stale in-flight apply even after A -> B -> A.
   const selectionEpochRef = useRef(0);
   stagedRef.current = staged;
   previewRef.current = preview ?? null;
@@ -75,6 +74,8 @@ export function useWorkItemStagedChanges({
   function setStagedChanges(action: SetStateAction<StagedChanges>) {
     setStaged((current) => {
       const next = typeof action === "function" ? action(current) : action;
+      // Clearing an empty set (every row move does) must not render the preview again.
+      if (Object.keys(next).length === 0 && Object.keys(current).length === 0) return current;
       stagedRef.current = next;
       return next;
     });
@@ -195,9 +196,7 @@ export function useWorkItemStagedChanges({
       setApplyError(`Failed to update comment reaction: ${commandErrorMessage(error)}`);
     },
   });
-  const reactionPendingCommentId = reactionMutation.isPending
-    ? (reactionMutation.variables?.commentId ?? null)
-    : null;
+  const reactionPendingCommentId = reactionMutation.isPending ? (reactionMutation.variables?.commentId ?? null) : null;
 
   const updateFieldsMutation = useMutation({
     mutationFn: updateWorkItemFields,
@@ -375,8 +374,7 @@ export function useWorkItemStagedChanges({
           // History is best-effort; the assignment itself already succeeded.
         });
       }
-      // The user moved to another item while the request ran: the staged edits,
-      // undo banner and errors now belong to that item, so leave them alone.
+      // The user moved to another item meanwhile: the staged edits, undo and errors are its own.
       if (selectionEpochRef.current !== epoch) return;
       setStagedChanges((latest) => remainingStagedChanges(latest, currentStaged));
       setUndoState({ changes: inverse, workItemId, workItemKey: selectedItemKey, count: appliedCount });
@@ -435,9 +433,10 @@ export function useWorkItemStagedChanges({
     setStagedChanges({});
     setApplyError(null);
     setUndoState(null);
-    updateFieldsMutation.reset();
-    deleteCommentMutation.reset();
-    editCommentMutation.reset();
+    // Resetting an idle mutation still notifies, rendering the preview once more.
+    if (!updateFieldsMutation.isIdle) updateFieldsMutation.reset();
+    if (!deleteCommentMutation.isIdle) deleteCommentMutation.reset();
+    if (!editCommentMutation.isIdle) editCommentMutation.reset();
     if (undoTimerRef.current !== null) {
       window.clearTimeout(undoTimerRef.current);
       undoTimerRef.current = null;
