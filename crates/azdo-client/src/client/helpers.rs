@@ -104,12 +104,6 @@ pub(crate) fn almsearch_base_url(base_url: &Url) -> Result<Url> {
         .map_err(|e| AdoError::Auth(e.to_string()))
 }
 
-/// Reads a successful response body and deserializes it as JSON.
-///
-/// A failure to decode a 2xx body is a payload-shape problem, not a transport
-/// problem, so it surfaces as `AdoError::Parse` rather than `AdoError::Network`.
-/// Reading the body itself can still fail at the transport layer (e.g. a
-/// dropped connection mid-stream), which remains `AdoError::Network`.
 /// Azure DevOps answers an expired or invalid credential with its HTML sign-in
 /// page (a 203, or a redirect to `/_signin`) more often than with a 401.
 pub(crate) fn is_sign_in_page(resp: &reqwest::Response) -> bool {
@@ -123,6 +117,12 @@ pub(crate) fn is_sign_in_page(resp: &reqwest::Response) -> bool {
         || (resp.status() == StatusCode::NON_AUTHORITATIVE_INFORMATION && is_html())
 }
 
+/// Reads a successful response body and deserializes it as JSON.
+///
+/// A failure to decode a 2xx body is a payload-shape problem, not a transport
+/// problem, so it surfaces as `AdoError::Parse` rather than `AdoError::Network`.
+/// Reading the body itself can still fail at the transport layer (e.g. a
+/// dropped connection mid-stream), which remains `AdoError::Network`.
 pub(crate) async fn decode_json<T: DeserializeOwned>(resp: reqwest::Response) -> Result<T> {
     let bytes = read_bounded_bytes(resp, 32 * 1024 * 1024).await?;
     Ok(serde_json::from_slice(&bytes)?)
