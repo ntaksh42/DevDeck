@@ -4,6 +4,7 @@ use super::{
 use crate::{
     db::Organization,
     error::{AppError, Result},
+    projects::ProjectDirectory,
 };
 use azdo_client::{AdoClient, PullRequestStatus};
 use std::collections::{HashSet, VecDeque};
@@ -104,12 +105,17 @@ impl Criteria {
         })
     }
 
-    pub async fn scopes(&self, client: &AdoClient) -> Result<VecDeque<Scope>> {
+    pub async fn scopes(
+        &self,
+        client: &AdoClient,
+        directory: &ProjectDirectory,
+        org_id: &str,
+    ) -> Result<VecDeque<Scope>> {
         // Repository endpoints accept an organization-level id, avoiding queries
         // against projects that do not own a selected repository.
         let projects = if self.repositories.is_empty() {
-            client
-                .list_projects()
+            directory
+                .list_including(client, org_id, &self.project_ids)
                 .await?
                 .into_iter()
                 .filter(|p| self.project_ids.is_empty() || self.project_ids.contains(&p.id))

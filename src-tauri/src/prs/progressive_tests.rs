@@ -465,3 +465,27 @@ async fn asks_for_at_most_ten_pages_before_handing_over() {
         .unwrap();
     assert_eq!(numbers(&last), [10, 11]);
 }
+
+#[tokio::test]
+async fn a_second_search_reuses_the_project_list() {
+    let (_file, service, org, server, client) = fixture().await;
+    mount(&server, response(vec![])).await;
+    for id in ["first", "second"] {
+        let mut input = input();
+        input.search_id = Some(id.into());
+        let result = service
+            .search_progressive_with_client(&client, &org, input)
+            .await
+            .unwrap();
+        assert_eq!(result.search_complete, Some(true));
+    }
+    let requests = server.received_requests().await.unwrap();
+    let asked = |end: &str| {
+        requests
+            .iter()
+            .filter(|r| r.url.path().ends_with(end))
+            .count()
+    };
+    assert_eq!(asked("/_apis/projects"), 1);
+    assert_eq!(asked("/p/_apis/git/pullrequests"), 2);
+}

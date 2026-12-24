@@ -164,13 +164,16 @@ impl PullRequestService {
         let mut scan = entry.data.lock().await;
         let started = Instant::now();
         if !scan.initialized {
-            scan.scopes = timeout(BUDGET, scan.criteria.scopes(client))
-                .await
-                .map_err(|_| {
-                    AppError::AzureDevOps(
-                        "PR search timed out while loading projects. Run Search again.".into(),
-                    )
-                })??;
+            scan.scopes = timeout(
+                BUDGET,
+                scan.criteria.scopes(client, &self.projects, &org.id),
+            )
+            .await
+            .map_err(|_| {
+                AppError::AzureDevOps(
+                    "PR search timed out while loading projects. Run Search again.".into(),
+                )
+            })??;
             scan.initialized = true;
         }
         if input.retry_failed.unwrap_or(false) {
