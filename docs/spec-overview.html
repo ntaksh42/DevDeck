@@ -1716,6 +1716,7 @@ crates/azdo-client/                            — Tauri 非依存の独立 ADO 
 <p><kbd>Ctrl+Space</kbd> で開閉し、<kbd>↑</kbd> <kbd>↓</kbd> で候補選択、<kbd>Enter</kbd> / <kbd>Tab</kbd> で確定、 <kbd>Escape</kbd> で閉じる (ダイアログは閉じない)。</p>
 <ul>
   <li>候補は <code>role="listbox"</code> の縦リストで、選択中候補を <code>aria-activedescendant</code> で示す。</li>
+  <li>候補は入力中の語があるとき、または <kbd>Ctrl+Space</kbd> で開く。フォーカスしただけでは開かないため、<kbd>Tab</kbd> で通り過ぎても WIQL は変わらない。</li>
   <li><kbd>Ctrl+Enter</kbd> は候補一覧が開いていてもフォーム送信として通す。</li>
 </ul>
 </details>
@@ -1730,7 +1731,7 @@ crates/azdo-client/                            — Tauri 非依存の独立 ADO 
 <p>「Test」ボタン (WIQL 欄の上のマクロチップ行の右端) で <code>count_work_item_query</code> のみを実行し一致件数を表示する (保存もダイアログを閉じることもしない)。</p>
 <ul>
   <li>WIQL 未入力・<code>validateWiql</code> エラー・プロジェクト未選択はバックエンドを呼ばずにその場でエラーを返す。</li>
-  <li>結果は WIQL 編集で破棄し、実行が競合した場合は最新の実行結果のみを反映する。</li>
+  <li>結果は WIQL・Project・Limit の変更で実行中のものも含めて破棄し、実行が競合した場合は最新の実行結果のみを反映する。</li>
 </ul>
 </details>
 <details class="topic"><summary><h5 id="レイアウト">レイアウト</h5><span>入力方法、名前とプロジェクト、WIQL、詳細設定の順に並べる。</span></summary>
@@ -3121,6 +3122,7 @@ crates/azdo-client/                            — Tauri 非依存の独立 ADO 
   <li>取得に成功するたびに、結果を <code>work_item_view_results</code> へクエリのシグネチャ (プロジェクト・WIQL・取得上限・追加列) ごとに保存する (新しい順に 100 件まで)。</li>
   <li>ビューを開くと <code>get_cached_work_item_query</code> で前回の結果を読み、クエリの応答が届くまでグリッドに表示する。</li>
   <li>このときグリッドの更新時刻は前回の取得時刻を示し、再取得中の表示を出す。</li>
+  <li>クエリが失敗したときも前回の結果を残し、エラーを上に出す。</li>
   <li>保存した結果が無いクエリは、従来どおり応答を待つ。</li>
   <li>ブラウザのデモでは保存しない。</li>
 </ul>
@@ -3149,6 +3151,7 @@ crates/azdo-client/                            — Tauri 非依存の独立 ADO 
 <details class="topic"><summary><h4 id="ビュー一覧のキー">ビュー一覧のキー</h4><span><kbd>Ctrl+1</kbd>〜<kbd>Ctrl+9</kbd> で直接、<kbd>[</kbd> / <kbd>]</kbd> で前後のビューへ移る。</span></summary>
 <p>ビュー一覧では <code>↑ ↓ ← →</code> (グリッド状に移動) / <kbd>Home</kbd> / <kbd>End</kbd> で選択、<kbd>Shift+←→↑↓</kbd> で並べ替え、 <kbd>Delete</kbd> で削除、<kbd>N</kbd> 追加 / <kbd>E</kbd> 編集 / <kbd>R</kbd> 全ビュー再実行。</p>
 <ul>
+  <li><kbd>Delete</kbd> は確認ダイアログを出し、削除後は隣のビューを選んでフォーカスを移す。</li>
   <li><kbd>Ctrl+B</kbd> は一覧の折りたたみトグルで、ビュー一覧と結果グリッドのどちらにフォーカスがあっても効く。</li>
   <li>折りたたむとリストが DOM から外れるためフォーカスはトグルボタンへ移し、展開時は選択中ビューへ戻して矢印移動を継続できるようにする。</li>
   <li>また、Work Item Views 画面では結果グリッド・プレビュー・ボード・Insights・ビュー一覧のどこにフォーカスがあっても、<kbd>[</kbd> / <kbd>]</kbd> または <kbd>Ctrl+PageUp</kbd> / <kbd>Ctrl+PageDown</kbd> で前後のビューへ循環移動し、 <kbd>Ctrl+1</kbd>〜<kbd>Ctrl+9</kbd> で先頭から 1〜9 番目のビューへ直接切り替えられる (テキスト入力中、IME 変換中、ダイアログやメニューの表示中、および Result コメントモードで処理されたキーは対象外)。</li>
@@ -3329,7 +3332,7 @@ crates/azdo-client/                            — Tauri 非依存の独立 ADO 
 </details>
 <details class="topic"><summary><b>取り消せない操作</b><span>確認ダイアログを出し、初期フォーカスは Cancel。</span></summary>
 <ul>
-  <li>破壊的・不可逆な操作の確認 (組織削除、PR コメント削除、レビュアー削除、PR の Complete / Abandon など) はネイティブの <code>window.confirm</code> ではなく <code>ConfirmDialog</code> (<code>role="alertdialog"</code>、初期フォーカスは Cancel、Esc でキャンセル、閉じたら起点要素へフォーカス復帰) を使う。パイプラインの Re-run / Cancel はインライン確認バー。</li>
+  <li>破壊的・不可逆な操作の確認 (組織削除、作業項目ビューの削除、PR コメント削除、レビュアー削除、PR の Complete / Abandon など) はネイティブの <code>window.confirm</code> ではなく <code>ConfirmDialog</code> (<code>role="alertdialog"</code>、初期フォーカスは Cancel、Esc でキャンセル、閉じたら起点要素へフォーカス復帰) を使う。パイプラインの Re-run / Cancel はインライン確認バー。</li>
 </ul>
 </details>
 <details class="topic"><summary><b>Project info</b><span>チーム、サービス接続、サービスフックを読み取り専用で見せる。</span></summary>
