@@ -63,3 +63,17 @@ it("fetches the first row of another list at once, however soon it opens", async
   await wait(0);
   expect(screen.getByText("9a loaded")).toBeTruthy();
 });
+
+it("tells quick steps through one list apart from the rows another list selects meanwhile", async () => {
+  const pair = (step: number) => (
+    <QueryClientProvider client={client}><Preview row={`v${step}`} list="views" /><Preview row={`r${step}`} list="results" /></QueryClientProvider>
+  );
+  const view = render(pair(1));
+  await wait(0);
+  for (const step of [2, 3, 4]) {
+    view.rerender(pair(step));
+    await wait(30);
+  }
+  await wait(200);
+  expect(fetched.mock.calls.flat()).toEqual(["v1a", "r1a", "v4a", "r4a"]);
+});
