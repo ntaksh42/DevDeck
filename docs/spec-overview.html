@@ -2250,6 +2250,7 @@ crates/azdo-client/                            — Tauri 非依存の独立 ADO 
   <li>作業項目は 200 件ずつに分け、3 件のリクエストを同時に送って取得する (<code>fetch_work_items_batch</code>)。フィールドと関連リンクは別のリクエストなので、1 つの一覧で最大 6 件になり、残りの枠を他の画面に残す。</li>
   <li>パイプラインの実行とタイムライン、エリアとイテレーション、GitHub の PR 詳細・変更ファイル・差分の両側も同時に取得する。</li>
   <li>HTTP の接続は、Azure DevOps でも GitHub でもコマンドをまたいで使い回す。</li>
+  <li>PR を開いたときのスレッド・変更ファイル・更新一覧の取得は、どれもイテレーション一覧を使う。同時に要求した分は 1 回の応答を共用し、応答後は保持しない (<code>IterationRequests</code>)。</li>
 </ul>
 </details>
 <details class="topic"><summary><b>一覧を素早く移動するとき</b><span>通り過ぎた行の詳細は取得せず、止まった行だけ取得する。</span></summary>

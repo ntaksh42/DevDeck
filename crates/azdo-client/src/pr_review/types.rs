@@ -142,7 +142,7 @@ pub struct NewThreadIteration {
     pub change_tracking_id: i64,
 }
 
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Clone, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct GitIteration {
     pub id: i64,
@@ -153,7 +153,7 @@ pub struct GitIteration {
     pub common_ref_commit: Option<GitCommitRefId>,
 }
 
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Clone, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct GitCommitRefId {
     pub commit_id: String,

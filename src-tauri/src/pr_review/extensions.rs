@@ -65,9 +65,7 @@ impl PrReviewService {
             .db
             .resolve_organization(pr.organization_id.as_deref())?;
         let client = client_for_organization(&organization, &self.secrets)?;
-        let mut iterations = client
-            .list_pull_request_iterations(&pr.project_id, &pr.repository_id, pr.pull_request_id)
-            .await?;
+        let mut iterations = self.iterations.list(&client, &pr).await?;
         iterations.sort_by_key(|it| it.id);
         Ok(iterations
             .into_iter()
@@ -110,9 +108,7 @@ impl PrReviewService {
             });
         }
 
-        let iterations = client
-            .list_pull_request_iterations(&pr.project_id, &pr.repository_id, pr.pull_request_id)
-            .await?;
+        let iterations = self.iterations.list(&client, pr).await?;
         let target_iter = match input.iteration_id {
             Some(id) => iterations.iter().find(|it| it.id == id),
             None => iterations.iter().max_by_key(|it| it.id),
