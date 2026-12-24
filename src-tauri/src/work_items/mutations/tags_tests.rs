@@ -2,36 +2,13 @@ use serde_json::json;
 use wiremock::matchers::{body_json, method, path};
 use wiremock::{Mock, MockServer, ResponseTemplate};
 
-use crate::db::{AppDatabase, OrganizationDraft};
-use crate::secrets::SecretStore;
 use crate::work_items::tests::test_client;
 
-use super::*;
+use super::bulk_tests::fixture;
 
 #[tokio::test]
 async fn bulk_tags_rejects_a_stale_snapshot_without_skipping_other_items() {
-    let file = tempfile::NamedTempFile::new().unwrap();
-    let db = AppDatabase::new(file.path().to_path_buf());
-    db.initialize().unwrap();
-    let organization = db
-        .upsert_organization(OrganizationDraft {
-            id: "contoso".into(),
-            name: "contoso".into(),
-            display_name: None,
-            base_url: "https://example.test/contoso".into(),
-            auth_provider: "pat".into(),
-            credential_key: "test:contoso".into(),
-            authenticated_user_id: None,
-            authenticated_user_display_name: None,
-            authenticated_user_unique_name: None,
-            provider_kind: "azdo".into(),
-        })
-        .unwrap();
-    let service = WorkItemService::new(db, SecretStore);
-    let project = TeamProject {
-        id: "project".into(),
-        name: "Project".into(),
-    };
+    let (_file, service, organization, project) = fixture();
     let server = MockServer::start().await;
     Mock::given(method("POST"))
         .and(path("/project/_apis/wit/workitemsbatch"))

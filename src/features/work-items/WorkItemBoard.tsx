@@ -10,7 +10,6 @@ import {
 import { useQueries, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Loader2 } from 'lucide-react';
 import {
-  getWorkItemPreview,
   listWorkItemTypeStates,
   commandErrorMessage,
   type WorkItemPreview,
@@ -28,6 +27,7 @@ import {
   type CustomPreviewField,
 } from './previewFieldsStorage';
 import { invalidateWorkItemMutationCaches, workItemQueryKeys } from './queryKeys';
+import { loadWorkItemPreview } from './loadWorkItemPreview';
 import {
   type BoardColumn,
   buildColumns,
@@ -173,7 +173,7 @@ export function WorkItemBoard({
     ),
     queryFn: async (context) => {
       await whenSettled({ list: "work-item", id: selectedItem?.id }, context);
-      return getWorkItemPreview({
+      return loadWorkItemPreview(queryClient, context.queryKey, {
         organizationId: selectedItem?.organizationId,
         projectId: selectedItem?.projectId ?? "",
         workItemId: selectedItem?.id ?? 0,

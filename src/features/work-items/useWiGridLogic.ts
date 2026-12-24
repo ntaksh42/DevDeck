@@ -29,6 +29,7 @@ import {
 import { useRowColorRules } from './WorkItemGridRow';
 import { useBulkActions } from './useBulkActions';
 import { workItemQueryKeys } from './queryKeys';
+import { loadWorkItemPreview } from './loadWorkItemPreview';
 import { createWiKeyHandler } from './wiGridKeyHandler';
 import { useWiRowSelection } from './wiRowSelection';
 import type { WiGridState } from './useWiGridState';
@@ -167,7 +168,7 @@ export function useWiGridLogic(
     ),
     queryFn: async (context) => {
       await whenSettled({ list: "work-item", id: selectedItem?.id }, context);
-      return getWorkItemPreview({
+      return loadWorkItemPreview(queryClient, context.queryKey, {
         organizationId: selectedItem?.organizationId,
         projectId: selectedItem?.projectId ?? "",
         workItemId: selectedItem?.id ?? 0,

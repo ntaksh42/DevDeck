@@ -21,7 +21,8 @@ test("PR search reaches later matches and files without rendering every result",
   const panel = page.getByRole("complementary", { name: "Search in PR files" });
   const input = panel.getByRole("textbox");
   await input.fill("needle");
-  await expect(panel).toContainText("1200 in 1 file");
+  // All 150 files have to be read first, three at a time with the demo's response delay.
+  await expect(panel).toContainText("1200 in 1 file", { timeout: 20_000 });
   await expect(panel.getByRole("option")).toHaveCount(40);
   await panel.getByRole("button", { name: "Next", exact: true }).press("Enter");
   await expect(input).toBeFocused();

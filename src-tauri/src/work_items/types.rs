@@ -45,6 +45,8 @@ pub struct GetWorkItemPreviewInput {
     pub project_id: String,
     pub work_item_id: i64,
     pub custom_fields: Option<Vec<String>>,
+    /// Leave out the titles of related items, which take a second round trip.
+    pub defer_relation_titles: Option<bool>,
 }
 
 #[derive(Debug, Deserialize)]

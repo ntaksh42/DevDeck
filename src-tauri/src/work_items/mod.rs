@@ -274,7 +274,7 @@ impl WorkItemService {
             pull_requests: self.resolve_pull_request_links(&organization, &raw),
             attachments: extract_attachments(&raw),
             relations: self
-                .resolve_preview_relations(&client, &organization, &project.name, raw)
+                .resolve_preview_relations(&client, &organization, &project.name, raw, false)
                 .await,
         })
     }
@@ -319,7 +319,13 @@ impl WorkItemService {
         preview.pull_requests = self.resolve_pull_request_links(&organization, &raw_relations);
         preview.attachments = extract_attachments(&raw_relations);
         preview.relations = self
-            .resolve_preview_relations(&client, &organization, &project.name, raw_relations)
+            .resolve_preview_relations(
+                &client,
+                &organization,
+                &project.name,
+                raw_relations,
+                input.defer_relation_titles.unwrap_or(false),
+            )
             .await;
         Ok(preview)
     }
@@ -358,6 +364,7 @@ impl WorkItemService {
         organization: &Organization,
         fallback_project_name: &str,
         raw_relations: Vec<WorkItemRelation>,
+        defer_titles: bool,
     ) -> Vec<WorkItemRelationSummary> {
         let links = prioritized_relation_links(&raw_relations, MAX_PREVIEW_RELATIONS);
         if links.is_empty() {
@@ -371,11 +378,15 @@ impl WorkItemService {
             "System.WorkItemType".to_string(),
             "System.TeamProject".to_string(),
         ];
-        // One linked item the user cannot see must not hide the titles of all.
-        let related_items = client
-            .get_visible_work_items_batch_org(ids, fields)
-            .await
-            .unwrap_or_default();
+        let related_items = if defer_titles {
+            Vec::new()
+        } else {
+            // One linked item the user cannot see must not hide the titles of all.
+            client
+                .get_visible_work_items_batch_org(ids, fields)
+                .await
+                .unwrap_or_default()
+        };
 
         links
             .into_iter()

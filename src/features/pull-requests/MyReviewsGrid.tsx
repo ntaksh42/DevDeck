@@ -63,6 +63,11 @@ export function MyReviewsGrid({
   }
   const pendingLinkedFocus = useRef<string | null>(null);
   const currentPrKey = g.selectedPr ? reviewTriageKey(g.selectedPr) : null;
+  // Folded, the dock neither draws nor reads the work items of the PRs passed;
+  // the one it was folded on stays, with whatever was being written there.
+  const [linkedShownFor, setLinkedShownFor] = useState<string | null>(null);
+  if (!linkedCollapsed && linkedShownFor !== currentPrKey) setLinkedShownFor(currentPrKey);
+  const linkedHidden = linkedCollapsed && linkedShownFor !== currentPrKey;
   useEffect(() => {
     if (linkedCollapsed || activateRequest?.id !== LINKED_WORK_ITEMS_PANEL_ID ||
         pendingLinkedFocus.current !== currentPrKey || !currentPrKey) {
@@ -310,7 +315,8 @@ export function MyReviewsGrid({
                   ...panel,
                   // The folded dock shows its tab strip only: loading and drawing the
                   // work items behind it would be paid on every row passed.
-                  content: linkedCollapsed ? <div className="h-full bg-card" /> : panel.content,
+                  // Not null: a panel without content cannot be moved.
+                  content: linkedHidden ? <div className="h-full bg-card" /> : panel.content,
                   headerActions: (
                     <LinkedWorkItemsToggle
                       pr={g.selectedPr}

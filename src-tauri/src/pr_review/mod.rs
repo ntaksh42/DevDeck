@@ -6,6 +6,7 @@ mod history;
 pub(crate) use attachments::CommentImageInput;
 pub(crate) use helpers::thread_resolved;
 mod incremental;
+mod iterations;
 mod mutations;
 mod participants;
 mod reply;

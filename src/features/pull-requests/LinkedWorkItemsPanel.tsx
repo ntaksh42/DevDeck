@@ -1,9 +1,8 @@
 import { useEffect, useState } from "react";
-import { useQueries } from "@tanstack/react-query";
+import { useQueries, useQueryClient, type QueryKey } from "@tanstack/react-query";
 import { ChevronDown, ChevronUp } from "lucide-react";
 import {
   commandErrorMessage,
-  getWorkItemPreview,
   type ReviewPullRequestSummary,
   type WorkItemPreview,
   type WorkItemSummary,
@@ -12,6 +11,8 @@ import { focusPrimaryGrid, isEditableTarget } from "@/lib/utils";
 import { ErrorState, LoadingState, PreviewEmptyState } from "@/components/StateDisplay";
 import { WorkItemPreviewPanel } from "@/features/work-items/WorkItemPreviewPanel";
 import { useLinkedWorkItemIds } from "./useLinkedWorkItemIds";
+import { useLinkedWorkItemSummaries } from "./useLinkedWorkItemSummaries";
+import { loadWorkItemPreview } from "@/features/work-items/loadWorkItemPreview";
 import { workItemQueryKeys } from "@/features/work-items/queryKeys";
 import { WorkItemStatePill, WorkItemTypeBadge } from "@/features/work-items/WorkItemBadges";
 
@@ -43,16 +44,24 @@ function summaryFor(
 }
 
 export function LinkedWorkItemsPanel({ pr }: { pr: ReviewPullRequestSummary }) {
+  const queryClient = useQueryClient();
   const { ids, loading, error } = useLinkedWorkItemIds(pr);
   const [selectedId, setSelectedId] = useState<number | null>(null);
   const activeId = selectedId !== null && ids.includes(selectedId) ? selectedId : (ids[0] ?? null);
 
+  // Only the item shown is read in full; the chooser needs the title, type and state.
+  const summaries = useLinkedWorkItemSummaries(pr.organizationId, ids);
   const previewQueries = useQueries({
     queries: ids.map((id) => ({
       queryKey: workItemQueryKeys.preview(pr.organizationId, pr.projectId, id, ""),
-      queryFn: () =>
-        getWorkItemPreview({ organizationId: pr.organizationId, projectId: pr.projectId, workItemId: id }),
+      queryFn: ({ queryKey }: { queryKey: QueryKey }) =>
+        loadWorkItemPreview(queryClient, queryKey, {
+          organizationId: pr.organizationId,
+          projectId: pr.projectId,
+          workItemId: id,
+        }),
       staleTime: 30_000,
+      enabled: id === activeId,
     })),
   });
   const previews = new Map<number, WorkItemPreview | undefined>(
@@ -107,7 +116,7 @@ export function LinkedWorkItemsPanel({ pr }: { pr: ReviewPullRequestSummary }) {
           className="grid max-h-32 shrink-0 grid-cols-[auto_fit-content(30%)_minmax(0,1fr)_auto] overflow-y-auto border-b border-border"
         >
           {ids.map((id) => {
-            const preview = previews.get(id);
+            const item = previews.get(id) ?? summaries.byId.get(id);
             const checked = id === activeId;
             return (
               <button
@@ -123,10 +132,10 @@ export function LinkedWorkItemsPanel({ pr }: { pr: ReviewPullRequestSummary }) {
               >
                 <span className="font-mono text-2xs text-link">#{id}</span>
                 <span className="flex min-w-0">
-                  {preview?.workItemType ? <WorkItemTypeBadge type={preview.workItemType} /> : null}
+                  {item?.workItemType ? <WorkItemTypeBadge type={item.workItemType} /> : null}
                 </span>
-                <span className="truncate">{preview?.title ?? "Loading…"}</span>
-                {preview?.state ? <WorkItemStatePill state={preview.state} /> : <span />}
+                <span className="truncate">{item?.title ?? (summaries.loading ? "Loading…" : "")}</span>
+                {item?.state ? <WorkItemStatePill state={item.state} /> : <span />}
               </button>
             );
           })}

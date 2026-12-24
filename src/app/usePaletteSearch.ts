@@ -21,6 +21,7 @@ import { formatPrNumber } from "@/lib/prNumber";
 import { SNOOZE_PRESETS, presetToIso } from "@/lib/snoozePresets";
 import type { CommandPaletteSearchItem } from "@/components/CommandPalette";
 import { invalidateSyncedDataQueries, parsePaletteSearch } from "./appHelpers";
+import { usePaletteItemSearch } from "./usePaletteItemSearch";
 import { paletteUrlItems, parsePaletteUrl } from "./paletteUrl";
 import type { ExternalSearchRequest, View } from "./types";
 
@@ -86,14 +87,11 @@ export function usePaletteSearch(
     paletteSearch.kind === "wiki" &&
     paletteSearch.query.length >= 2;
 
-  const searchAllQuery = useQuery({
-    queryKey: ["searchAll", activeOrganizationId, paletteSearch.kind, paletteSearch.query],
-    queryFn: () => searchAll({ organizationId: activeOrganizationId, query: paletteSearch.query,
-      ...(paletteSearch.kind === "workItems" || paletteSearch.kind === "pullRequests" ? { kind: paletteSearch.kind } : {}),
-    }),
+  const itemSearch = usePaletteItemSearch({
+    organizationId: activeOrganizationId,
+    kind: paletteSearch.kind === "workItems" || paletteSearch.kind === "pullRequests" ? paletteSearch.kind : null,
+    query: paletteSearch.query,
     enabled: paletteSearchEnabled,
-    staleTime: 15_000,
-    retry: false,
   });
 
   // Wiki search targets the active connection (the palette has no org
@@ -278,7 +276,7 @@ export function usePaletteSearch(
       return inboxItems;
     }
 
-    const data = paletteSearchEnabled ? searchAllQuery.data : undefined;
+    const data = itemSearch.data;
     if (!data) return [];
     const items: CommandPaletteSearchItem[] = [];
     const rawQuery = paletteSearch.query;
@@ -358,8 +356,7 @@ export function usePaletteSearch(
   }, [
     paletteSearch.kind,
     paletteSearch.query,
-    paletteSearchEnabled,
-    searchAllQuery.data,
+    itemSearch.data,
     votePullRequest,
     changeInboxItem,
     paletteInboxEnabled,
@@ -419,15 +416,15 @@ export function usePaletteSearch(
     paletteSearchItems: paletteSearchText === debouncedPaletteSearchText ? paletteSearchItems : [],
     paletteRecentItems: paletteSearchText === debouncedPaletteSearchText ? paletteRecentItems : [],
     paletteSearchEnabled,
-    searchAllQueryIsFetching: searchAllQuery.isFetching || paletteWikiQuery.isFetching || (paletteSearchText.trim() !== "" && paletteSearchText !== debouncedPaletteSearchText),
-    paletteSearchError: paletteSearchEnabled && searchAllQuery.isError ? commandErrorMessage(searchAllQuery.error) : undefined,
+    searchAllQueryIsFetching: itemSearch.isFetching || paletteWikiQuery.isFetching || (paletteSearchText.trim() !== "" && paletteSearchText !== debouncedPaletteSearchText),
+    paletteSearchError: itemSearch.error,
     paletteSearchStatus: [
       isTauriRuntime() ? `Search: ${organizations.find((org) => org.id === activeOrganizationId)?.displayName || organizations.find((org) => org.id === activeOrganizationId)?.name || "current organization"} · all accessible projects · active PRs only`
         : "Demo data only — real Azure DevOps items are available in the desktop app.",
-      ...(paletteSearchEnabled ? searchAllQuery.data?.warnings ?? [] : []),
-      paletteSearchEnabled && searchAllQuery.data &&
-        ((paletteSearch.kind !== "pullRequests" && searchAllQuery.data.totals.workItems > searchAllQuery.data.workItems.length) ||
-         (paletteSearch.kind !== "workItems" && searchAllQuery.data.totals.pullRequests > searchAllQuery.data.pullRequests.length))
+      ...(itemSearch.data?.warnings ?? []),
+      itemSearch.data &&
+        (itemSearch.data.totals.workItems > itemSearch.data.workItems.length ||
+         itemSearch.data.totals.pullRequests > itemSearch.data.pullRequests.length)
           ? "More matches available. Refine your search to narrow the results." : "",
     ].filter(Boolean).join(" · "),
   };

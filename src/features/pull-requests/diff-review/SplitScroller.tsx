@@ -46,7 +46,12 @@ export function SplitScroller({ rootRef, lines, ratio, digits, closed, activeHit
   const [overflows, setOverflows] = useState(false);
   const follow = () => rootRef.current?.style.setProperty("--diff-x", `${ref.current?.scrollLeft ?? 0}px`);
 
+  // Not for the first lines: a new bar is at the start, and setting that lays
+  // out the page once for every file drawn on the page of all files.
+  const shown = useRef(lines);
   useLayoutEffect(() => {
+    if (shown.current === lines) return;
+    shown.current = lines;
     if (ref.current) ref.current.scrollLeft = 0;
     rootRef.current?.style.setProperty("--diff-x", "0px");
   }, [lines, rootRef]);
@@ -72,8 +77,8 @@ export function SplitScroller({ rootRef, lines, ratio, digits, closed, activeHit
     const bar = ref.current;
     if (!bar) return;
     const measure = () => setOverflows(bar.scrollWidth > bar.clientWidth);
-    measure();
-    if (typeof ResizeObserver === "undefined") return;
+    if (typeof ResizeObserver === "undefined") return measure();
+    // Measures once by itself, after the page is laid out.
     const observer = new ResizeObserver(measure);
     observer.observe(bar);
     if (bar.firstElementChild) observer.observe(bar.firstElementChild);

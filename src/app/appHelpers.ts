@@ -53,8 +53,9 @@ export function invalidateSyncedDataQueries(
   }
 }
 
+/** The caches a sync scope covers. */
 export function invalidationScopesForSyncScope(scope: SyncScope = "all"): SyncScope[] {
-  return scope === "hot" ? ["myReviews", "myWorkItems"] : [scope];
+  return scope === "hot" || scope === "all" ? ["myReviews", "myWorkItems"] : [scope];
 }
 
 export function parsePaletteSearch(text: string): { kind: PaletteSearchKind | null; query: string } {

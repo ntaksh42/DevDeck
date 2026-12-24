@@ -78,8 +78,12 @@ pub fn path() -> Option<PathBuf> {
             static COUNTER: AtomicU64 = AtomicU64::new(0);
             let id = COUNTER.fetch_add(1, Ordering::Relaxed);
             std::env::temp_dir().join(format!(
-                "devdeck-shared-cache-test-{}-{}.db",
+                "devdeck-shared-cache-test-{}-{}-{}.db",
                 std::process::id(),
+                // Files stay behind, and Windows hands out process ids again.
+                std::time::SystemTime::now()
+                    .duration_since(std::time::UNIX_EPOCH)
+                    .map_or(0, |since| since.as_nanos()),
                 id
             ))
         };

@@ -3,17 +3,20 @@ import type { QueryClient, QueryKey } from "@tanstack/react-query";
 /** Selections closer together than this are passed through, not looked at. */
 const PASSING_MS = 250;
 /** How long a selection reached that way has to stay before it is fetched. */
-const SETTLE_MS = 150;
+export const SETTLE_MS = 150;
 
 type Selection = { list: string; id: string | number | undefined };
 
-let last: Selection & { at: number; passing: boolean } = { list: "", id: undefined, at: -Infinity, passing: false };
+/** Kept per list: choosing a saved view also selects a row in the list it shows. */
+const lastIn = new Map<string, { id: Selection["id"]; at: number; passing: boolean }>();
 
-function isPassing({ list, id }: Selection): boolean {
-  if (list !== last.list || id !== last.id) {
+/** Whether the selection got here by going quickly from one row to the next. */
+export function isPassing({ list, id }: Selection): boolean {
+  let last = lastIn.get(list);
+  if (!last || id !== last.id) {
     const now = performance.now();
-    // The first row of another list was not stepped to.
-    last = { list, id, at: now, passing: list === last.list && now - last.at < PASSING_MS };
+    last = { id, at: now, passing: !!last && now - last.at < PASSING_MS };
+    lastIn.set(list, last);
   }
   return last.passing;
 }

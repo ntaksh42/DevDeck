@@ -100,6 +100,9 @@ const FAILURE_NOTIFY_THRESHOLD: u32 = 3;
 pub struct SyncPassOutcome {
     succeeded: bool,
     failed: bool,
+    /// Which caches the pass already announced with `sync:updated`.
+    announced_prs: bool,
+    announced_work_items: bool,
 }
 
 impl SyncPassOutcome {
@@ -116,6 +119,21 @@ impl SyncPassOutcome {
     fn merge(&mut self, other: SyncPassOutcome) {
         self.succeeded |= other.succeeded;
         self.failed |= other.failed;
+        self.announced_prs |= other.announced_prs;
+        self.announced_work_items |= other.announced_work_items;
+    }
+
+    /// The scopes to announce when a full pass ends. Screens reread everything
+    /// a scope covers, previews and live queries included, so a scope announced
+    /// during the pass is not repeated. The event itself still goes out: it also
+    /// refreshes the sync state.
+    fn unannounced_scopes(&self) -> Vec<SyncScope> {
+        match (self.announced_prs, self.announced_work_items) {
+            (true, true) => vec![],
+            (true, false) => vec![SyncScope::MyWorkItems],
+            (false, true) => vec![SyncScope::MyReviews],
+            (false, false) => vec![SyncScope::All],
+        }
     }
 
     /// A pass is a failure only when it errored without any success. A pass

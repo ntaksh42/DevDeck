@@ -168,6 +168,8 @@ crates/azdo-client/                            — Tauri 非依存の独立 ADO 
 <ul>
   <li>グリッドの下に「Work Items」ドックペイン (<code>LinkedWorkItemsPanel</code>) がある。</li>
   <li>既定ではタブ帯だけに畳まれており (状態は <code>azdodeck:myReviews:linkedWorkItemsCollapsed</code> に保存)、タブ帯のトグル (リンク件数 + Show/Hide) で開閉する。</li>
+  <li>畳んでいる間は中身を描かず、Work Item の本文も取得しない。開いてから畳んだときは、PR を移るまで書きかけのコメントを含めて残す。</li>
+  <li>本文・コメント・リンクを取得するのは表示中の Work Item だけで、リンク一覧の題名・種類・状態は Conversation と同じ 1 回の要求でまとめて取得する。</li>
   <li>開くときは畳む前の高さに戻し、畳んだまま再起動した場合など高さが分からないときは同じ列の半分の高さで開く。</li>
   <li>畳んだまま Move panel で移動しても畳んだ状態を保つ。</li>
   <li><code>t</code> キーまたはプレビューヘッダの clipboard ボタンで展開してフォーカスする。</li>
@@ -650,7 +652,8 @@ crates/azdo-client/                            — Tauri 非依存の独立 ADO 
 </details>
 <details class="topic"><summary><b>区切りながらの取得</b><span>最大 10 ページか 20 秒で区切り、上限の先も探せる。</span></summary>
 <ul>
-  <li>APIは200件の要求サイズで最大10ページ・20秒を一区切りとする。プロジェクト/ステータス/ブランチを順番に探索し、短いページでも終了とみなさず空ページで完了する。<code>$skip</code> は実際の返却件数で進める。取得済みIDと余剰の一致結果を保持し、100件の表示上限や既存のプロジェクト500件枠の先も探索できる。</li>
+  <li>APIは200件の要求サイズで最大10ページ・20秒を一区切りとする。プロジェクト/ステータス/ブランチの組を並び順に最大4件ずつ同時に探索し (結果は応答順によらず並び順に入れる)、短いページでも終了とみなさず空ページで完了する。<code>$skip</code> は実際の返却件数で進める。取得済みIDと余剰の一致結果を保持し、100件の表示上限や既存のプロジェクト500件枠の先も探索できる。</li>
+  <li>プロジェクト一覧は組織ごとに5分間使い回す。指定したプロジェクトが一覧に無いときは取り直す。</li>
 </ul>
 </details>
 <details class="topic"><summary><b>0 件と失敗の表示</b><span>探し終えたか、途中か、失敗かを区別して出す。</span></summary>
@@ -710,11 +713,14 @@ crates/azdo-client/                            — Tauri 非依存の独立 ADO 
   <li>タイトル検索は全プロジェクトの Active PR を <code>$skip</code> / <code>$top</code> で空ページまで取得し、タイトルを大文字小文字を区別せず照合する (7.1 安定版 API にタイトル条件がないため)。</li>
   <li>プロジェクト取得は最大 4 並列、完全に取得できた一覧だけ組織単位で 30 秒間メモリに保持し、入力ごとの全件取得を避ける。</li>
   <li>一部失敗した一覧は再利用しない。</li>
+  <li>プロジェクト一覧は、PR 検索画面と共通で組織ごとに 5 分間使い回す。</li>
 </ul>
 </details>
 <details class="topic"><summary><h5 id="結果の表示">結果の表示</h5><span>種別ごとに最大 5 件。ID が一致した種別を先に出す。</span></summary>
 <ul>
   <li>結果は種別ごとに最大 5 件、ID 一致を含む種別を先に表示し、残りは作業項目の更新日時 / PR の作成日時の新しい順。</li>
+  <li>作業項目と PR は別々に <code>search_all</code> へ問い合わせ、作業項目は PR の取得を待たずに表示する。</li>
+  <li>表示済みの行の上に後から行を足さないため、PR は作業項目の応答後に出す。数字の検索は両方の応答を待つ。</li>
   <li>検索結果はコマンド候補より先に表示する。</li>
   <li>取得件数は下限の場合があるため「全 N 件」のような総数は表示せず、表示上限を超えると入力の絞り込みを案内する。</li>
 </ul>
@@ -1622,6 +1628,7 @@ crates/azdo-client/                            — Tauri 非依存の独立 ADO 
 <p>My Reviews / My Work Items の行のタイトル横に open メモ数のバッジ (Needs you があれば赤、未読のエージェント返信があれば太字)。</p>
 <ul>
   <li>App 直下の <code>useAgentNoteWatcher</code> が <code>summarize_agent_notes</code> を 5 秒ごとに取得し、変化した項目のメモ一覧を即時再取得、エージェントの返信・完了をデスクトップ通知する (<code>desktop_notifications_enabled</code> に従い、初回取得は基準のみ)。</li>
+  <li><code>summarize_agent_notes</code> は項目フォルダのファイル名・サイズ・更新日時が前回と同じなら、メモを読まずに前回の集計を返す。</li>
   <li>メモ一覧自体の定期再取得は 60 秒 (保険)。</li>
 </ul>
 </details>
@@ -2152,6 +2159,7 @@ crates/azdo-client/                            — Tauri 非依存の独立 ADO 
 <details class="topic"><summary><b>イベント</b><span>同期の完了と Inbox の変化を画面へ知らせる。</span></summary>
 <ul>
   <li>イベント: 同期完了で <code>sync:updated</code> (org_id + 完了スコープ)。通知イベントは PR / 作業項目向けに別途 emit。 Inbox に項目が増えた / 自動で Done になった場合は <code>action-inbox:updated</code> (空ペイロード) を emit する。</li>
+  <li>画面は <code>sync:updated</code> のスコープごとに、開いているプレビューや Work Item View も取得し直す。1 回の同期で同じスコープを 2 回知らせない (同期の最後のイベントは、まだ知らせていないスコープだけを持つ。空なら同期状態の表示だけを更新する)。</li>
 </ul>
 </details>
 <details class="topic"><summary><b>通知履歴</b><span>デスクトップ通知がオフでも記録する。</span></summary>
@@ -2252,11 +2260,28 @@ crates/azdo-client/                            — Tauri 非依存の独立 ADO 
   </li>
 </ul>
 </details>
+<details class="topic"><summary><b>まとめて送るリクエスト</b><span>互いに依存しない読み取りは同時に送る。</span></summary>
+<ul>
+  <li>作業項目は 200 件ずつに分け、3 件のリクエストを同時に送って取得する (<code>fetch_work_items_batch</code>)。フィールドと関連リンクは別のリクエストなので、1 つの一覧で最大 6 件になり、残りの枠を他の画面に残す。</li>
+  <li>パイプラインの実行とタイムライン、エリアとイテレーション、GitHub の PR 詳細・変更ファイル・差分の両側も同時に取得する。</li>
+  <li>HTTP の接続は、Azure DevOps でも GitHub でもコマンドをまたいで使い回す。</li>
+  <li>PR を開いたときのスレッド・変更ファイル・更新一覧の取得は、どれもイテレーション一覧を使う。同時に要求した分は 1 回の応答を共用し、応答後は保持しない (<code>IterationRequests</code>)。</li>
+</ul>
+</details>
 <details class="topic"><summary><b>一覧を素早く移動するとき</b><span>通り過ぎた行の詳細は取得せず、止まった行だけ取得する。</span></summary>
 <ul>
   <li>Inbox・PR の一覧・作業項目の一覧とボードでは、選択行の詳細を <code>whenSettled</code> (<code>src/lib/settledFetch.ts</code>) を待ってから取得する。</li>
   <li>1 行だけ移動したときはすぐに取得する。</li>
   <li>250 ms より短い間隔で移動している間は 150 ms 待ち、その時点でも選択されている行だけを取得する。</li>
+  <li>Work Item Views でビューを送るときも同じ間隔で判断し、止まったビューの WIQL だけを実行する。通り過ぎるビューには前回の結果を出す。</li>
+  <li>差分画面でファイルを送るときも同じ間隔で判断し、止まったファイルとその次のファイルの差分だけを取得する。</li>
+</ul>
+</details>
+<details class="topic"><summary><b>読み込んだ差分の再利用</b><span>同じファイルの差分は、コメントの引用と差分画面で共用し、30 分残す。</span></summary>
+<ul>
+  <li>差分はコミットの組で内容が決まるため、取得した後は取り直さない (<code>fileDiffQuery</code>)。</li>
+  <li>行コメントに添えるコード (<code>PrCodeSnippet</code>) と差分画面は同じキャッシュを読む。</li>
+  <li>どこにも表示しなくなってから 30 分で捨てる。その間に差分画面を開き直しても、ファイルは再取得しない。</li>
 </ul>
 </details>
 <details class="topic"><summary><b>Azure CLI の起動</b><span>Windows では <code>cmd</code> 経由で <code>az</code> を起動する。</span></summary>
@@ -3280,6 +3305,7 @@ crates/azdo-client/                            — Tauri 非依存の独立 ADO 
       <li>全画面を <code>tests/e2e/scroll-layers.spec.ts</code> で検査する。画面を追加したら、このテストにも加える。</li>
     </ul>
   </li>
+  <li>ダイアログの後ろは暗くするだけにし、<code>backdrop-blur</code> でぼかさない。ぼかすと画面全体が 1 フレームごとに描き直され、4K 画面やリモートデスクトップで文字入力が遅れる。</li>
   <li>表示の視認性 (<code>src/index.css</code> のトークン): 補助テキスト <code>--muted-foreground</code> は白背景で 10.2:1 (ダークで 10.8:1) を確保し、文字色に <code>text-muted-foreground/NN</code> のような透明度を重ねない (件数 0 の Done / Snoozed などを薄く見せる <code>ListStatusBar</code> の <code>/80</code> だけ例外で、4.5:1 以上を保つ)。
     <ul>
       <li>文字サイズは直書きの <code>text-[9px]</code> / <code>text-[10px]</code> / <code>text-[11px]</code> を使わず、トークンの <code>text-xs</code> (12.5px) / <code>text-2xs</code> (11.25px) / <code>text-3xs</code> (10.3px) で階層を揃え、一覧行とプレビュー本文は <code>text-xs</code> (12.5px) 以上にする。</li>
@@ -3468,6 +3494,9 @@ crates/azdo-client/                            — Tauri 非依存の独立 ADO 
 <ul>
   <li>組織一覧の取得失敗時は再試行を表示する。組織横断の件数は種類別に取得できた接続だけを合計し、不完全なら対象接続数を添える。</li>
   <li>作業項目の関連取得が失敗すると <code>relationsUnavailable</code> を返す。本文はそのままに、関連項目・添付・PRだけを <code>get_work_item_preview_links</code> で再取得する。</li>
+  <li>選んだ作業項目を初めて開くときは、関連項目の題名・状態・種別を待たずに本文を出す (<code>loadWorkItemPreview</code> が <code>deferRelationTitles</code> を付けて読む)。</li>
+  <li>関連項目の題名は続けて <code>get_work_item_summaries</code> で読み、届くまで番号の横に「…」を出す。</li>
+  <li>状態・担当・優先度・タグの一括更新は、プロジェクトごとに最大4件ずつ同時に送る。途中で読み取り専用モードにすると、まだ送っていない項目を失敗として返す。</li>
   <li>状態・担当・優先度・タグの一括更新で通信例外が起きた場合は後続を止め、成功済みを選択から外す。結果不明と未実行は分けて表示する。</li>
   <li>受信箱ではプロジェクトと作業項目種別ごとに Completed または Removed カテゴリに属する状態の言及を完了にする。カテゴリ不明時は維持する。</li>
   <li>差分の Viewed は最後に印を変更した順に200件まで保持する。順序の記録がない旧データを先に整理する。</li>

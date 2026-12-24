@@ -88,11 +88,11 @@ pub async fn get_preview(
 ) -> Result<WorkItemPreview> {
     let (owner, repo) = split_owner_repo(&input.project_id)?;
     let client = github_client_for_organization(organization, secrets)?;
-    let issue = client.get_issue(&owner, &repo, input.work_item_id).await?;
-
-    let comments_result = client
-        .list_issue_comments(&owner, &repo, input.work_item_id)
-        .await;
+    let (issue, comments_result) = tokio::join!(
+        client.get_issue(&owner, &repo, input.work_item_id),
+        client.list_issue_comments(&owner, &repo, input.work_item_id),
+    );
+    let issue = issue?;
     let (comments, comments_unavailable) = match comments_result {
         Ok(list) => (list.into_iter().map(comment_to_dto).collect(), false),
         Err(_) => (Vec::new(), true),

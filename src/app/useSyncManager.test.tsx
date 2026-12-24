@@ -90,4 +90,37 @@ describe("useSyncManager", () => {
     expect(queryFn).toHaveBeenCalledTimes(1);
     unsubscribe();
   });
+
+  it.each([
+    { announced: [["myReviews"], ["myWorkItems"], []] },
+    { announced: [["myReviews"]] },
+    { announced: [] },
+  ])("reads each open preview once per sync ($announced)", async ({ announced }) => {
+    const client = new QueryClient();
+    client.setQueryData(["prReview", 1], {});
+    client.setQueryData(["workItemPreview", 1], {});
+    const invalidated: unknown[] = [];
+    const invalidate = client.invalidateQueries.bind(client);
+    client.invalidateQueries = (filters, options) => {
+      invalidated.push(filters?.queryKey?.[0]);
+      return invalidate(filters, options);
+    };
+    triggerSync.mockImplementation(async () => {
+      for (const scopes of announced) listeners.get("sync:updated")?.({ orgId: "org", scopes });
+    });
+    const wrapper = ({ children }: { children: ReactNode }) => (
+      <QueryClientProvider client={client}>{children}</QueryClientProvider>
+    );
+    const { result } = renderHook(() => useSyncManager(1, "inbox"), { wrapper });
+    await waitFor(() => expect(result.current.syncMutation.isSuccess).toBe(true));
+    // The sync requested at startup, then one the user asks for.
+    invalidated.length = 0;
+
+    act(() => result.current.refreshCurrentView());
+    await waitFor(() => expect(invalidated).toContain("syncStates"));
+    await waitFor(() => expect(result.current.syncMutation.isSuccess).toBe(true));
+
+    expect(invalidated.filter((key) => key === "prReview")).toHaveLength(1);
+    expect(invalidated.filter((key) => key === "workItemPreview")).toHaveLength(1);
+  });
 });

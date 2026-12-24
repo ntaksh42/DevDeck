@@ -1,5 +1,6 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { getCachedWorkItemQuery, runWorkItemQuery } from '@/lib/azdoCommands';
+import { whenSettled } from '@/lib/settledFetch';
 import { workItemQueryKeys } from './queryKeys';
 import type { WorkItemQueryView } from './workItemViewsStorage';
 
@@ -43,7 +44,8 @@ export function useWorkItemViewQuery({ organizationId, view, projectId, extraCol
 
   const query = useQuery({
     queryKey,
-    queryFn: async () => {
+    queryFn: async (context) => {
+      await whenSettled({ list: "work-item-view", id: view?.id }, context);
       const items = await runWorkItemQuery(commandInput!);
       // Keep the persisted copy in step so a later placeholder is never older
       // than what this session already showed.

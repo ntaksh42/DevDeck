@@ -184,6 +184,7 @@ async fn a_hidden_linked_item_does_not_take_the_titles_of_the_others() {
             &organization,
             "Platform",
             vec![related(7), related(8)],
+            false,
         )
         .await;
 
