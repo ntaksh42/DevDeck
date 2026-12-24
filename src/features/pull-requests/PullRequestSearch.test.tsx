@@ -70,3 +70,15 @@ it("clears a half-typed person when the filters are reset", async () => {
   fireEvent.click(screen.getByRole("button", { name: "Reset" }));
   expect(author().value).toBe("");
 });
+
+it("keeps the focus in the filter bar when a chip is removed", async () => {
+  await searchThree();
+  fireEvent.click(screen.getByRole("button", { name: "Filters" }));
+  fireEvent.click(screen.getByRole("button", { name: "Use me as author" }));
+  fireEvent.click(screen.getByRole("button", { name: /Apply/ }));
+  const chip = await screen.findByRole("button", { name: "Remove author filter" });
+  chip.focus();
+  fireEvent.click(chip);
+  await waitFor(() => expect(document.activeElement).toBe(screen.getByRole("button", { name: "Change status filter" })));
+  expect(screen.queryByRole("button", { name: "Remove author filter" })).toBeNull();
+});
