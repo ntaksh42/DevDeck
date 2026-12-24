@@ -25,6 +25,7 @@ All notable changes to DevDeck (formerly AzDoDeck) are documented here.
 - Stepping quickly through saved work item views runs only the query of the view stopped on; the others show their last results.
 - Stepping quickly through the files of a pull request asks Azure DevOps only for the file stopped on and the next one.
 - PR Search looks through up to four projects, states or branches at a time instead of one after another.
+- Scrolling All files in a pull request with hundreds of files pauses less.
 
 ### Fixed
 - The pull request diff, lists, previews and other scroll areas no longer stutter while scrolling on large screens at 100% display scaling, such as a 4K monitor.
