@@ -150,10 +150,15 @@ export function InboxView() {
     }, 0);
   }
 
-  /** The item leaves the list at once, so the next row is selected and the list keeps focus. */
+  /**
+   * The item leaves the list at once, so the next row is selected and the list
+   * keeps focus. A reply can finish posting after the user moved on; focus then
+   * stays where they are working.
+   */
   function changeState(entry: InboxEntry, state: InboxTab, snoozedUntil?: string, resolved = false) {
+    const stillSelected = selectedIdRef.current === entry.id;
     stateChanges.changeState(entry, state, snoozedUntil, { resolved });
-    focusList();
+    if (stillSelected) focusList();
   }
 
   /** E / Z on marked items applies to all of them; with none marked it is the selected row. */
