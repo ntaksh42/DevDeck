@@ -246,6 +246,13 @@ impl AppDatabase {
         vote: i32,
         vote_label: &str,
     ) -> Result<usize> {
+        let edit = super::LocalEdit::PrVote {
+            repository_id: repository_id.to_string(),
+            pull_request_id,
+            vote,
+            vote_label: vote_label.to_string(),
+        };
+        self.record_local_edit(org_id, edit);
         let conn = self.open()?;
         let updated = conn.execute(
             "UPDATE review_pull_requests SET my_vote = ?4, my_vote_label = ?5 \

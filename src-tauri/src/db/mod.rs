@@ -15,6 +15,7 @@ mod inbox_insight;
 mod inbox_item_identity;
 mod inbox_refs;
 mod inbox_threads;
+mod local_edits;
 mod merge_readiness;
 mod migrate;
 mod migrate_early;
@@ -74,6 +75,7 @@ pub use sync_state::*;
 pub use work_item_follows::*;
 pub use work_items::*;
 
+pub(crate) use local_edits::LocalEdit;
 pub(crate) use pr_comment_seen::{PrCommentCursor, ThreadCommentCursors};
 pub(crate) use work_items_query::*;
 
@@ -87,6 +89,7 @@ pub struct AppDatabase {
     /// Set once WAL has been confirmed for this file. The journal mode is
     /// stored in the database file, so later opens skip the pragma.
     wal_ready: Arc<AtomicBool>,
+    local_edits: Arc<local_edits::LocalEdits>,
 }
 
 impl AppDatabase {
@@ -94,6 +97,7 @@ impl AppDatabase {
         Self {
             path,
             wal_ready: Arc::new(AtomicBool::new(false)),
+            local_edits: Arc::default(),
         }
     }
 

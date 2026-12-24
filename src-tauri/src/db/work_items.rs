@@ -5,7 +5,7 @@ use crate::error::{AppError, Result};
 use super::AppDatabase;
 use super::{
     list_my_work_items, search_work_items, search_work_items_text, update_my_work_item_if_present,
-    upsert_my_work_items, upsert_work_items, WorkItemFilters,
+    upsert_my_work_items, upsert_work_items, LocalEdit, WorkItemFilters,
 };
 
 #[derive(Debug, Clone)]
@@ -100,6 +100,7 @@ impl AppDatabase {
         item: &CachedWorkItem,
         my_unique_name: Option<&str>,
     ) -> Result<()> {
+        self.record_local_edit(&item.org_id, LocalEdit::WorkItem(Box::new(item.clone())));
         let conn = self.open()?;
         update_my_work_item_if_present(&conn, item, my_unique_name)
     }
@@ -114,6 +115,9 @@ impl AppDatabase {
     ) -> Result<()> {
         if items.is_empty() {
             return Ok(());
+        }
+        for item in items {
+            self.record_local_edit(&item.org_id, LocalEdit::WorkItem(Box::new(item.clone())));
         }
         let conn = self.open()?;
         let tx = conn.unchecked_transaction()?;
@@ -130,6 +134,7 @@ impl AppDatabase {
         item: &CachedWorkItem,
         my_unique_name: Option<&str>,
     ) -> Result<()> {
+        self.record_local_edit(&item.org_id, LocalEdit::WorkItem(Box::new(item.clone())));
         let conn = self.open()?;
         let tx = conn.unchecked_transaction()?;
         let items = std::slice::from_ref(item);

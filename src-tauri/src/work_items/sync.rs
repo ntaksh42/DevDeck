@@ -158,7 +158,9 @@ async fn fetch_project_work_items(
             let path = shared_cache::path();
             // SQLite I/O with a busy timeout; keep it off the async worker.
             let _ = tokio::task::spawn_blocking(move || {
-                write_all_work_items_to_shared_cache(path, &org, &project, &items, replace)
+                super::sync_shared::write_all_work_items_to_shared_cache(
+                    path, &org, &project, &items, replace,
+                )
             })
             .await;
             Ok(Some((all, my)))
@@ -168,57 +170,6 @@ async fn fetch_project_work_items(
         project_id: project.id,
         project_name: project.name,
         result,
-    }
-}
-
-/// Best-effort mirror of the "all work items" result into the shared cache
-/// for waypoint's benefit. DevDeck never reads this back for itself (unlike
-/// PRs, this sync is not gated on the shared cache's freshness — the
-/// full/delta interaction below is intricate enough that adding a read-side
-/// skip here was judged not worth the risk); this is a pure write-through.
-fn write_all_work_items_to_shared_cache(
-    path: Option<std::path::PathBuf>,
-    org: &Organization,
-    project: &TeamProject,
-    items: &[CachedWorkItem],
-    replace: bool,
-) {
-    let rows: Vec<shared_cache::SharedWorkItem> = items
-        .iter()
-        .map(|item| shared_cache::SharedWorkItem {
-            id: item.id,
-            title: item.title.clone(),
-            work_item_type: item.work_item_type.clone(),
-            state: item.state.clone(),
-            assigned_to: item.assigned_to.clone(),
-            assigned_to_unique_name: item.assigned_to_unique_name.clone(),
-            changed_date: item.changed_date.clone(),
-            web_url: item.web_url.clone(),
-            tags: item.tags.clone(),
-        })
-        .collect();
-    let outcome = (|| -> Result<()> {
-        let mut conn = shared_cache::open_at(path)?;
-        if replace {
-            shared_cache::write_work_items(&mut conn, &org.name, &project.name, &rows)?;
-        } else {
-            shared_cache::upsert_work_items(&mut conn, &org.name, &project.name, &rows)?;
-        }
-        shared_cache::mark_synced(
-            &conn,
-            &org.name,
-            &project.name,
-            shared_cache::KIND_WORK_ITEMS,
-            shared_cache::SYNCED_BY,
-        )
-    })();
-    if let Err(e) = outcome {
-        tracing::warn!(
-            org = %org.name,
-            project = %project.name,
-            error = %e,
-            "failed to write work items to the shared cache"
-        );
     }
 }
 
@@ -289,6 +240,7 @@ pub(super) async fn do_sync_work_items(
     projects: &[TeamProject],
     budget: &SyncBudget,
 ) -> Result<SyncWorkItemsResult> {
+    let started = Instant::now();
     let fields: Vec<String> = WORK_ITEM_FIELDS.iter().map(ToString::to_string).collect();
     let delta_since = delta_sync_since(db, org);
     let was_full_sync = delta_since.is_none();
@@ -364,6 +316,14 @@ pub(super) async fn do_sync_work_items(
             return Err(e);
         }
     }
+
+    super::sync_local_edits::keep_local_edits(
+        db,
+        &org.id,
+        started,
+        &mut all_cached,
+        &mut my_cached,
+    )?;
 
     let my_revisions: Vec<(i64, Option<String>)> = my_cached
         .iter()

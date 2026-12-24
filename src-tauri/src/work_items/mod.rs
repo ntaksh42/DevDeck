@@ -31,6 +31,8 @@ mod my_pull_requests;
 mod query;
 mod search;
 mod sync;
+mod sync_local_edits;
+mod sync_shared;
 mod types;
 mod types_views;
 mod view_cache;

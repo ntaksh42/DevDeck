@@ -264,6 +264,15 @@ pub async fn update_pull_request(
     let result = state.provider().await?.update_pull_request(input).await?;
     if let Some(status) = result.status.as_deref().filter(|s| *s != "active") {
         forget_closed_pull_request(&state, &locator, status).await;
+    } else if result.status.is_some() {
+        // Reactivated: the next sync must list it again right away.
+        let db = state.db.clone();
+        let _ = tokio::task::spawn_blocking(move || {
+            if let Ok(org) = db.resolve_organization(locator.organization_id.as_deref()) {
+                db.forget_local_close(&org.id, &locator.repository_id, locator.pull_request_id);
+            }
+        })
+        .await;
     }
     Ok(result)
 }
