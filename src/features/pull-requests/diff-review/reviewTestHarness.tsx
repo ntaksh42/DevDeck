@@ -30,3 +30,10 @@ export async function openReview(path?: string, pr = demoReviewPullRequests()[0]
   const press = (key: string, options = {}) => fireEvent.keyDown(dialog, { key, ...options });
   return { dialog, press, trigger, review: within(dialog) };
 }
+
+/** jsdom lays nothing out: puts the file sections one under another, 300px each, the first at the top. */
+export function layOutSections(root: HTMLElement) {
+  root.querySelectorAll<HTMLElement>("[data-diff-section]").forEach((section, index) => {
+    section.getBoundingClientRect = () => new DOMRect(0, index * 300, 200, 300);
+  });
+}

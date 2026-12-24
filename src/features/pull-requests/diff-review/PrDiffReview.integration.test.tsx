@@ -5,7 +5,7 @@ import { demoReviewPullRequests } from "@/lib/demo/prData";
 import { openPrDiffReview } from "./openPrDiffReview";
 import { PrDiffReviewHost } from "./PrDiffReviewHost";
 
-import { openReview } from "./reviewTestHarness";
+import { layOutSections, openReview } from "./reviewTestHarness";
 it("navigates files, marks a file viewed and returns focus after double Escape", async () => {
   const { dialog, press, trigger, review } = await openReview();
   const files = review.getByRole("list", { name: "Changed files" });
@@ -110,7 +110,7 @@ it("reveals a manually folded file when jumping there with the keyboard", async 
   await waitFor(() => expect(section.getByLabelText("Fold " + path)).toBeTruthy());
   const scroll = dialog.querySelector<HTMLElement>("[data-diff-scroll]")!;
   const first = scroll.querySelector<HTMLElement>("[data-diff-section]")!;
-  vi.spyOn(first, "getBoundingClientRect").mockReturnValue(new DOMRect(0, 0, 200, 300));
+  layOutSections(dialog);
   fireEvent.scroll(scroll);
   expect(section.getByLabelText("Fold " + path)).toBeTruthy();
   fireEvent.click(section.getByRole("checkbox"));
