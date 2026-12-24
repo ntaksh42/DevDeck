@@ -164,7 +164,10 @@ export const workItemPreviewSchema = z.object({
   attachments: z.array(workItemAttachmentSchema).default([]),
 });
 
-export type WorkItemPreview = z.infer<typeof workItemPreviewSchema>;
+export type WorkItemPreview = z.infer<typeof workItemPreviewSchema> & {
+  /** Set while the titles of the related items are still being read (`loadWorkItemPreview`). */
+  relationTitlesPending?: boolean;
+};
 
 const workItemFieldChangeSchema = z.object({
   referenceName: z.string(),
@@ -225,10 +228,6 @@ export const bulkWorkItemResultSchema = z.object({
 });
 export const bulkWorkItemResultsSchema = z.array(bulkWorkItemResultSchema);
 
-const workItemImageSchema = z.object({
-  dataUrl: z.string(),
-});
-
 export type SearchWorkItemsInput = {
   organizationId?: string;
   query?: string;
@@ -261,6 +260,8 @@ export type GetWorkItemPreviewInput = {
   projectId: string;
   workItemId: number;
   customFields?: string[];
+  /** Leave out the titles of related items, which take a second round trip. */
+  deferRelationTitles?: boolean;
 };
 
 export type SearchWorkItemMentionsInput = {
@@ -284,11 +285,6 @@ export type SearchWorkItemAssigneesInput = {
   projectId: string;
   workItemId: number;
   query: string;
-};
-
-export type FetchWorkItemImageInput = {
-  organizationId?: string;
-  url: string;
 };
 
 export type ListWorkItemUpdatesInput = {
@@ -432,13 +428,6 @@ export async function searchWorkItemAssignees(
 ): Promise<WorkItemAssigneeCandidate[]> {
   const result = await invokeCommand("search_work_item_assignees", { input });
   return workItemAssigneeCandidatesSchema.parse(result);
-}
-
-export async function fetchWorkItemImage(
-  input: FetchWorkItemImageInput,
-): Promise<string> {
-  const result = await invokeCommand("fetch_work_item_image", { input });
-  return workItemImageSchema.parse(result).dataUrl;
 }
 
 export async function listWorkItemUpdates(

@@ -5,6 +5,7 @@ export * from "./commands/prReview";
 export * from "./commands/workItems";
 export * from "./commands/workItemsMutations";
 export * from "./commands/workItemFollows";
+export * from "./commands/commentImages";
 export * from "./commands/linkedPullRequests";
 export * from "./commands/repos";
 export * from "./commands/wiki";

@@ -32,7 +32,7 @@ export function WorkItemPreviewTitleRow({
         >
           <span className="shrink-0">{parent.workItemType ?? "Parent"}</span>
           <span className="shrink-0 font-mono text-link">#{parent.id}</span>
-          <span className="min-w-0 truncate">{parent.title ?? "(unresolved)"}</span>
+          <span className="min-w-0 truncate">{parent.title ?? (preview.relationTitlesPending ? "…" : "(unresolved)")}</span>
           <span aria-hidden="true" className="shrink-0">›</span>
         </button>
       ) : null}
