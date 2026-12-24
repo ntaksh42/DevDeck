@@ -14,13 +14,12 @@ use super::definition_update::apply_definition_update;
 use super::types::*;
 
 mod flaky_fetch;
+mod test_fetch;
 
 const RUN_LIST_TOP: u32 = 50;
 /// Page size of the definition list; every page is fetched.
 const DEFINITION_LIST_TOP: u32 = 200;
 const DEFAULT_LOG_TAIL_LINES: usize = 200;
-/// Failed tests listed per build; more are reported as `truncated`.
-const MAX_FAILED_TESTS: u32 = 100;
 
 #[derive(Debug, Clone)]
 pub struct PipelineService {
@@ -170,7 +169,7 @@ impl PipelineService {
     }
 
     /// Test totals and the failed tests of a build (at most `MAX_FAILED_TESTS`
-    /// listed, fetched run by run). A build with no published test runs yields
+    /// listed, the first runs first). A build with no published test runs yields
     /// zero totals.
     pub async fn list_test_results(
         &self,
@@ -185,19 +184,7 @@ impl PipelineService {
         let runs = client
             .list_build_test_runs(&project.id, input.build_id)
             .await?;
-        let mut remaining = MAX_FAILED_TESTS;
-        let mut failed_by_run = Vec::with_capacity(runs.len());
-        for run in &runs {
-            if remaining == 0 || run.failed_tests() == 0 {
-                failed_by_run.push(Vec::new());
-                continue;
-            }
-            let results = client
-                .list_failed_test_results(&project.id, run.id, remaining)
-                .await?;
-            remaining = remaining.saturating_sub(results.len() as u32);
-            failed_by_run.push(results);
-        }
+        let failed_by_run = test_fetch::failed_by_run(&client, &project.id, &runs).await?;
         Ok(summarize_test_results(&runs, failed_by_run))
     }
 

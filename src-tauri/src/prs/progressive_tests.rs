@@ -451,8 +451,14 @@ async fn asks_for_at_most_ten_pages_before_handing_over() {
         .unwrap();
     assert_eq!(numbers(&first), (0..10).collect::<Vec<_>>());
     assert_eq!(first.has_more, Some(true));
-    // The project list and the ten pages.
-    assert_eq!(server.received_requests().await.unwrap().len(), 11);
+    assert_eq!(first.failed_scopes, Some(vec![]));
+    let requests = server.received_requests().await.unwrap();
+    let pages: Vec<_> = requests
+        .iter()
+        .map(|r| r.url.path())
+        .filter(|path| path.ends_with("/_apis/git/pullrequests"))
+        .collect();
+    assert_eq!(pages.len(), 10, "{pages:?}");
     let last = service
         .search_progressive_with_client(&client, &org, next(input(), &first))
         .await
