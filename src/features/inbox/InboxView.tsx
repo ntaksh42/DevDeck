@@ -8,6 +8,7 @@ import { createPrMentionSearch } from "@/features/pull-requests/prMentionSearch"
 import { fetchWorkItemImageCached } from "@/lib/workItemImageCache";
 import { pushToast } from "@/lib/toast";
 import { clamp, isEditableTarget } from "@/lib/utils";
+import { useFollowedSelection } from "@/lib/useFollowedSelection";
 import { useGridVirtualizer } from "@/lib/useGridVirtualizer";
 import { parkGridFocus } from "@/lib/parkGridFocus";
 import { handlePreviewZoomKey, usePreviewZoom } from "@/lib/usePreviewZoom";
@@ -57,8 +58,8 @@ export function InboxView() {
   const [openFilterCol, setOpenFilterCol] = useState<InboxFilterColumn | null>(null);
   const [filterAnchorRect, setFilterAnchorRect] = useState<DOMRect | null>(null);
   const filterButtonRef = useRef<HTMLElement | null>(null);
-  const [selectedIndex, setSelectedIndex] = useState(0);
-  const [timeMenu, setTimeMenu] = useState<{ kind: "snooze" | "reminder"; entryId: number; rect: DOMRect } | null>(null);
+  // `itemOnly`: opened by the preview's button, which acts on its own item even while others are marked.
+  const [timeMenu, setTimeMenu] = useState<{ kind: "snooze" | "reminder"; entryId: number; rect: DOMRect; itemOnly?: boolean } | null>(null);
   const [activateRequest, setActivateRequest] = useState<{ id: string; key: number }>();
   // D: the description / work item body in the preview's Context, collapsed per item.
   const [contextExpanded, setContextExpanded] = useState(false);
@@ -89,23 +90,11 @@ export function InboxView() {
   const entries = stateChanges.visibleEntries;
   const checked = useInboxChecked(entries);
 
-  const index = clamp(selectedIndex, 0, Math.max(entries.length - 1, 0));
+  // A sync can add rows above the selected one; the same conversation stays
+  // selected. moveSelectionTo records its target in selectedIdRef too, so an
+  // explicit pick in the same update (undo's reselect) is the one followed.
+  const { selectedIndex: index, setSelectedIndex, selectedIdRef } = useFollowedSelection(entries);
   const selected: InboxEntry | null = entries[index] ?? null;
-  // A sync can add rows above the selected one; keep the same conversation
-  // selected rather than whatever row now sits at its old position. When it
-  // left the list (Done / Snooze), the row that took its place is selected.
-  // moveSelectionTo records its target here too, so an explicit pick in the
-  // same update (undo's reselect) is the one followed.
-  const selectedIdRef = useRef<number | null>(null);
-  useEffect(() => {
-    const kept = selectedIdRef.current === null
-      ? -1
-      : entries.findIndex((entry) => entry.id === selectedIdRef.current);
-    setSelectedIndex((value) => (kept >= 0 ? kept : clamp(value, 0, Math.max(entries.length - 1, 0))));
-  }, [entries]);
-  useEffect(() => {
-    selectedIdRef.current = selected?.id ?? null;
-  }, [selected?.id]);
 
   const detail = useInboxDetail(selected);
   const reminder = useInboxReminder(selected);
@@ -162,10 +151,15 @@ export function InboxView() {
     }, 0);
   }
 
-  /** The item leaves the list at once, so the next row is selected and the list keeps focus. */
+  /**
+   * The item leaves the list at once, so the next row is selected and the list
+   * keeps focus. A reply can finish posting after the user moved on; focus then
+   * stays where they are working.
+   */
   function changeState(entry: InboxEntry, state: InboxTab, snoozedUntil?: string, resolved = false) {
+    const stillSelected = selectedIdRef.current === entry.id;
     stateChanges.changeState(entry, state, snoozedUntil, { resolved });
-    focusList();
+    if (stillSelected) focusList();
   }
 
   /** E / Z on marked items applies to all of them; with none marked it is the selected row. */
@@ -416,7 +410,7 @@ export function InboxView() {
               onResolveAndDone={() => void toggleThreadStatus()}
               onDone={() => selected && changeState(selected, "done")}
               onReopen={() => selected && changeState(selected, "open")}
-              onSnooze={(rect) => selected && setTimeMenu({ kind: "snooze", entryId: selected.id, rect })}
+              onSnooze={(rect) => selected && setTimeMenu({ kind: "snooze", entryId: selected.id, rect, itemOnly: true })}
               onWake={() => selected && changeState(selected, "open")}
               onOpenLink={openLink}
               contextExpanded={contextExpanded}
@@ -490,6 +484,7 @@ export function InboxView() {
           onSnooze={(until) => {
             setTimeMenu(null);
             if (openingReminder) reminder.set(selected, until);
+            else if (timeMenu.itemOnly) changeState(selected, "snoozed", until);
             else changeMarkedOrSelected(selected, "snoozed", until);
           }}
           onClose={() => setTimeMenu(null)}

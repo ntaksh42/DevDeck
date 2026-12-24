@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   useInfiniteQuery,
   useMutation,
@@ -18,11 +18,14 @@ import { navigateToWorkItem } from "@/lib/crossLinks";
 import { openExternalUrl } from "@/lib/openExternal";
 import { pushToast } from "@/lib/toast";
 import { clamp } from "@/lib/utils";
+import { useFollowedSelection } from "@/lib/useFollowedSelection";
+import { useGridFocusRestoration } from "@/lib/useGridFocusRestoration";
 import { useGridVirtualizer } from "@/lib/useGridVirtualizer";
 import { parkGridFocus } from "@/lib/parkGridFocus";
 import { SEGMENT_GROUP, segmentClass } from "@/components/segmentedFilter";
 import { useMinuteTick } from "@/lib/useMinuteTick";
 import { ErrorState, LoadingState } from "@/components/StateDisplay";
+import { buildEntries } from "./notificationEntries";
 import { NotificationRow, NOTIFICATION_ROW_HEIGHT } from "./NotificationRow";
 import {
   NOTIFICATION_CATEGORIES,
@@ -37,32 +40,6 @@ import { ListStatusBar, itemCount } from "@/components/ListStatusBar";
 const PAGE_SIZE = 100;
 const OVERSCAN = 8;
 
-type ListEntry =
-  | { type: "header"; label: string; count: number }
-  | { type: "row"; record: NotificationRecord; index: number };
-
-// Splits the (newest-first) records into TODAY / EARLIER sections. Headers are
-// flat entries so the grid's fixed-height windowing still applies; selection
-// and keyboard navigation work on record indices, which skips the headers.
-function buildEntries(records: NotificationRecord[]): { entries: ListEntry[]; entryIndexOf: number[] } {
-  const startOfToday = new Date();
-  startOfToday.setHours(0, 0, 0, 0);
-  const todayCount = records.filter(
-    (record) => new Date(record.createdAt).getTime() >= startOfToday.getTime(),
-  ).length;
-  const entries: ListEntry[] = [];
-  const entryIndexOf: number[] = [];
-  records.forEach((record, index) => {
-    if (index === 0 && todayCount > 0) entries.push({ type: "header", label: "Today", count: todayCount });
-    if (index === todayCount) {
-      entries.push({ type: "header", label: "Earlier", count: records.length - todayCount });
-    }
-    entryIndexOf[index] = entries.length;
-    entries.push({ type: "row", record, index });
-  });
-  return { entries, entryIndexOf };
-}
-
 export function NotificationsView({
   onOpenPullRequest,
   onOpenView,
@@ -74,7 +51,6 @@ export function NotificationsView({
   const [unreadOnly, setUnreadOnly] = useState(false);
   const [category, setCategory] = useState<NotificationCategory | "all">("all");
   const [organizationId, setOrganizationId] = useState("");
-  const [selectedIndex, setSelectedIndex] = useState(0);
   const rowRefs = useRef<(HTMLDivElement | null)[]>([]);
   const gridRef = useRef<HTMLDivElement | null>(null);
   const restoreFocusRef = useRef(false);
@@ -134,8 +110,12 @@ export function NotificationsView({
     () => category === "all" ? allItems : categoryQuery.data?.pages.flatMap((page) => page.items) ?? [],
     [category, allItems, categoryQuery.data],
   );
+  // New notifications arrive at the top; the same record stays selected.
+  const { selectedIndex, setSelectedIndex, selectedIdRef } = useFollowedSelection(items);
   const unreadCount = useMemo(() => items.reduce((n, item) => n + Number(!item.isRead), 0), [items]);
-  const { entries, entryIndexOf } = useMemo(() => buildEntries(items), [items]);
+  const minuteTick = useMinuteTick(); // Its re-render also moves the sections on at midnight.
+  const startOfToday = new Date().setHours(0, 0, 0, 0);
+  const { entries, entryIndexOf } = useMemo(() => buildEntries(items, startOfToday), [items, startOfToday]);
 
   const markReadMutation = useMutation({
     mutationFn: (ids: number[]) => markNotificationsRead({ ids }),
@@ -175,20 +155,6 @@ export function NotificationsView({
   const selectedRecord = items[selectedIndex];
   usePublishAgentSubject(selectedRecord ? resolveNotificationAgentSubject(selectedRecord) : null);
 
-  // New notifications arrive at the top; keep the same record selected rather
-  // than whatever row now sits at its old position.
-  // (The follow effect must run before the one recording the selected id.)
-  const selectedIdRef = useRef<number | null>(null);
-  useEffect(() => {
-    const kept = selectedIdRef.current === null
-      ? -1
-      : items.findIndex((record) => record.id === selectedIdRef.current);
-    setSelectedIndex((index) => (kept >= 0 ? kept : Math.min(index, Math.max(items.length - 1, 0))));
-  }, [items]);
-  useEffect(() => {
-    selectedIdRef.current = selectedRecord?.id ?? null;
-  }, [selectedRecord?.id]);
-
   // Rows outside the virtual window unmount, so roving focus is restored once
   // the row for the new selection is mounted again. This effect runs on every
   // render (the row may mount on any of them), so it must not steal focus that
@@ -211,6 +177,20 @@ export function NotificationsView({
     row.focus({ preventScroll: true });
   }, [selectedIndex, firstVirtualRow, lastVirtualRow, items]);
 
+  // A row marked read leaves the unread-only list along with its focus; hand
+  // the focus to the row that took its place, or to the grid once it is empty.
+  const { onFocusCapture, onBlurCapture, hadFocusRef } = useGridFocusRestoration({
+    containerRef: gridRef,
+    restoreSignature: items.map((item) => item.id).join(","),
+    restoreFocus: () => {
+      scrollRowIntoView(entryIndexOf[selectedIndex] ?? selectedIndex);
+      const target = items.length > 0 ? rowRefs.current[selectedIndex] : gridRef.current;
+      if (!target?.isConnected) return false;
+      target.focus({ preventScroll: true });
+      return true;
+    },
+  });
+
   function moveSelectionTo(index: number) {
     const next = clamp(index, 0, items.length - 1);
     parkGridFocus(rowRefs.current[next]);
@@ -224,9 +204,11 @@ export function NotificationsView({
     moveSelectionTo(selectedIndex + delta);
   }
 
-  function markReadIfUnread(record: NotificationRecord) {
-    if (!record.isRead) markReadMutation.mutate([record.id]);
-  }
+  // Stable (as `mutate` is), so the memoized rows keep their props.
+  const markRead = markReadMutation.mutate;
+  const markReadIfUnread = useCallback((record: NotificationRecord) => {
+    if (!record.isRead) markRead([record.id]);
+  }, [markRead]);
 
   function jumpTo(record: NotificationRecord) {
     const target = resolveNotificationJump(record);
@@ -301,6 +283,18 @@ export function NotificationsView({
     (row ?? gridRef.current)?.focus({ preventScroll: true });
   }
 
+  // Only aria-disabled while it runs, since disabling the focused button drops
+  // focus to <body>. After the last page the button is gone: focus the list.
+  function loadMore() {
+    if (listQuery.isFetchingNextPage) return;
+    void listQuery.fetchNextPage().then(({ hasNextPage }) => {
+      if (hasNextPage) return;
+      window.setTimeout(() => {
+        if (document.activeElement === document.body) focusList();
+      }, 0);
+    });
+  }
+
   function handleCategoryKeyDown(event: React.KeyboardEvent, position: number) {
     const last = categoryButtons.length - 1;
     let target: number | null = null;
@@ -320,12 +314,10 @@ export function NotificationsView({
     categoryButtonRefs.current[target]?.focus();
   }
 
-  useMinuteTick();
   const showOrgFilter = organizations.length > 1;
 
   return (
     <div className="flex min-h-0 flex-1 flex-col gap-3">
-
       {listQuery.isError ? (
         <ErrorState
           message={commandErrorMessage(listQuery.error)}
@@ -396,6 +388,12 @@ export function NotificationsView({
           tabIndex={-1}
           className="flex min-h-0 flex-1 flex-col outline-none"
           onKeyDown={handleKeyDown}
+          onFocusCapture={(event) => {
+            onFocusCapture(event);
+            // Load more sits in the grid but keeps its own focus, so new rows do not scroll back to the selection.
+            if (!event.target.closest('[role="row"]') && event.target !== gridRef.current) hadFocusRef.current = false;
+          }}
+          onBlurCapture={onBlurCapture}
         >
           {listQuery.isLoading ? (
             <LoadingState />
@@ -426,9 +424,8 @@ export function NotificationsView({
                 return (
                   <NotificationRow
                     key={record.id}
-                    ref={(el) => {
-                      rowRefs.current[index] = el;
-                    }}
+                    rowIndex={index}
+                    rowRefs={rowRefs}
                     record={record}
                     selected={index === selectedIndex}
                     organizationLabel={
@@ -436,8 +433,9 @@ export function NotificationsView({
                         ? organizationNameById.get(record.organizationId)
                         : null
                     }
-                    onSelect={() => setSelectedIndex(index)}
-                    onMarkRead={() => markReadMutation.mutate([record.id])}
+                    onSelect={setSelectedIndex}
+                    onMarkRead={markReadIfUnread}
+                    minuteTick={minuteTick}
                   />
                 );
               })}
@@ -448,9 +446,9 @@ export function NotificationsView({
               <div className="flex shrink-0 justify-center border-t border-border py-2">
                 <button
                   type="button"
-                  onClick={() => void listQuery.fetchNextPage()}
-                  disabled={listQuery.isFetchingNextPage}
-                  className="inline-flex items-center gap-1.5 rounded-md border border-border bg-card px-2.5 py-1 text-xs font-medium hover:bg-secondary disabled:cursor-not-allowed disabled:opacity-60"
+                  onClick={loadMore}
+                  aria-disabled={listQuery.isFetchingNextPage}
+                  className="inline-flex items-center gap-1.5 rounded-md border border-border bg-card px-2.5 py-1 text-xs font-medium hover:bg-secondary aria-disabled:cursor-not-allowed aria-disabled:opacity-60"
                 >
                   {listQuery.isFetchingNextPage ? (
                     <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
@@ -487,9 +485,11 @@ export function NotificationsView({
         >
           <button
             type="button"
-            onClick={() => markAllReadMutation.mutate()}
-            disabled={markAllReadMutation.isPending}
-            className="rounded border border-border bg-card px-2 py-0.5 text-xs hover:bg-secondary disabled:cursor-not-allowed disabled:opacity-60"
+            onClick={() => {
+              if (!markAllReadMutation.isPending) markAllReadMutation.mutate();
+            }}
+            aria-disabled={markAllReadMutation.isPending}
+            className="rounded border border-border bg-card px-2 py-0.5 text-xs hover:bg-secondary aria-disabled:cursor-not-allowed aria-disabled:opacity-60"
           >
             Mark all read
           </button>

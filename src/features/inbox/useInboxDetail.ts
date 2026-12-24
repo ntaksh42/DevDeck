@@ -1,4 +1,4 @@
-import { useEffect, useMemo } from "react";
+import { useEffect, useMemo, useRef } from "react";
 import { useMutation, useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   addWorkItemComment,
@@ -14,6 +14,7 @@ import {
   type PullRequestReview,
   type WorkItemPreview,
 } from "@/lib/azdoCommands";
+import { pushToast } from "@/lib/toast";
 import { workItemQueryKeys } from "@/features/work-items/queryKeys";
 import { isPullRequestItem, isWorkItemItem, type InboxEntry, type InboxLink } from "./inboxPresentation";
 import {
@@ -116,26 +117,33 @@ export function useInboxDetail(item: InboxEntry | null): InboxDetail {
     return isPr ? pullRequestInboxLinks(item, review, thread, linked) : workItemInboxLinks(item, workItem);
   }, [item, isPr, review, thread, workItem, linked]);
 
-  function invalidateReview(_data: unknown, target: PrLocatorInput) {
+  /** Refreshes the pull request a write went to, which may no longer be the open one. */
+  function invalidateReview(target: PrLocatorInput) {
     void queryClient.invalidateQueries({
       queryKey: ["prReview", target.organizationId, target.repositoryId, target.pullRequestId],
     });
     void queryClient.invalidateQueries({ queryKey: ["myReviews", target.organizationId] });
   }
+  async function postReply(input: Parameters<typeof postPullRequestComment>[0]) {
+    await postPullRequestComment(input);
+    invalidateReview(input);
+  }
+  async function putStatus(input: Parameters<typeof setPullRequestThreadStatus>[0]) {
+    await setPullRequestThreadStatus(input);
+    invalidateReview(input);
+  }
+  async function postWorkItemComment(input: Parameters<typeof addWorkItemComment>[0]) {
+    await addWorkItemComment(input);
+    void queryClient.invalidateQueries({
+      queryKey: ["inboxWorkItem", input.organizationId, input.projectId, input.workItemId],
+    });
+    // The Work Items views show the same comments from their own preview cache.
+    void queryClient.invalidateQueries({ queryKey: workItemQueryKeys.previewRoot() });
+  }
 
-  const replyMutation = useMutation({ mutationFn: postPullRequestComment, onSuccess: invalidateReview });
-  const statusMutation = useMutation({
-    mutationFn: setPullRequestThreadStatus,
-    onSuccess: invalidateReview,
-  });
-  const commentMutation = useMutation({
-    mutationFn: addWorkItemComment,
-    onSuccess: (_data, target) => {
-      void queryClient.invalidateQueries({
-        queryKey: ["inboxWorkItem", target.organizationId, target.projectId, target.workItemId],
-      });
-    },
-  });
+  const replyMutation = useMutation({ mutationFn: postReply });
+  const statusMutation = useMutation({ mutationFn: putStatus });
+  const commentMutation = useMutation({ mutationFn: postWorkItemComment });
   // A failed reply / resolve / comment belongs to the item it was made on.
   const itemId = item?.id;
   useEffect(() => {
@@ -143,6 +151,41 @@ export function useInboxDetail(item: InboxEntry | null): InboxDetail {
     statusMutation.reset();
     commentMutation.reset();
   }, [itemId]); // eslint-disable-line react-hooks/exhaustive-deps
+  const openItemId = useRef<number | null>(null);
+  useEffect(() => {
+    openItemId.current = itemId ?? null;
+    return () => {
+      openItemId.current = null;
+    };
+  }, [itemId]);
+
+  /**
+   * A failure shows in the preview while its item is open. Once the user has
+   * moved on (another item, another view) only a toast can report it; Retry
+   * sends the same request again, because the reply box and its text are gone.
+   * A request made after moving on skips the mutation, whose error and busy
+   * state belong to the item now open.
+   */
+  async function send<Input>(
+    what: string,
+    mutate: (input: Input) => Promise<void>,
+    request: (input: Input) => Promise<void>,
+    input: Input,
+  ): Promise<void> {
+    const isOpen = () => !item || openItemId.current === item.id;
+    try {
+      await (isOpen() ? mutate(input) : request(input));
+    } catch (error) {
+      if (item && !isOpen()) {
+        const subject = `${isPr ? "!" : "#"}${item.subjectId}`;
+        pushToast(`Could not ${what} on ${subject}: ${commandErrorMessage(error)}`, () => {
+          void send(what, mutate, request, input).catch(() => undefined);
+        });
+      }
+      throw error;
+    }
+  }
+
   const mutationError =
     replyMutation.error ??
     statusMutation.error ??
@@ -172,11 +215,11 @@ export function useInboxDetail(item: InboxEntry | null): InboxDetail {
       commentMutation.isPending,
     async reply(content) {
       if (!item || !locator) return;
-      await replyMutation.mutateAsync({ ...locator, threadId: item.threadId, content });
+      await send("reply", replyMutation.mutateAsync, postReply, { ...locator, threadId: item.threadId, content });
     },
     async setResolved(resolved) {
       if (!item || !locator) return;
-      await statusMutation.mutateAsync({
+      await send(resolved ? "resolve the thread" : "reactivate the thread", statusMutation.mutateAsync, putStatus, {
         ...locator,
         threadId: item.threadId,
         status: resolved ? "closed" : "active",
@@ -184,7 +227,7 @@ export function useInboxDetail(item: InboxEntry | null): InboxDetail {
     },
     async commentOnWorkItem(markdown) {
       if (!item) return;
-      await commentMutation.mutateAsync({
+      await send("comment", commentMutation.mutateAsync, postWorkItemComment, {
         organizationId: item.organizationId,
         projectId: item.projectId,
         workItemId: item.subjectId,

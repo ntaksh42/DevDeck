@@ -2,12 +2,14 @@ import type { ReactNode } from "react";
 import { act, renderHook, waitFor } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { postPullRequestComment, type PrThread } from "@/lib/azdoCommands";
+import { addWorkItemComment, postPullRequestComment, type PrThread } from "@/lib/azdoCommands";
 import { demoListInboxItems } from "@/lib/demo/actionInbox";
+import { workItemQueryKeys } from "@/features/work-items/queryKeys";
 import { useInboxDetail } from "./useInboxDetail";
 
 vi.mock("@/lib/azdoCommands", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/lib/azdoCommands")>()),
+  addWorkItemComment: vi.fn(),
   postPullRequestComment: vi.fn(),
 }));
 
@@ -59,5 +61,18 @@ describe("useInboxDetail", () => {
     rerender({ item: second });
     await waitFor(() => expect(result.current.isLoading).toBe(false));
     expect(result.current.error).toBeNull();
+  });
+
+  it("marks the work item's preview elsewhere stale after commenting on it", async () => {
+    vi.mocked(addWorkItemComment).mockResolvedValueOnce(undefined as never);
+    const item = demoListInboxItems().find((entry) => entry.kind === "wi_mention")!;
+    const client = new QueryClient();
+    const previewKey = workItemQueryKeys.preview(item.organizationId, item.projectId, item.subjectId, "");
+    client.setQueryData(previewKey, { id: item.subjectId, comments: [] });
+    const { result } = renderHook(() => useInboxDetail(item), {
+      wrapper: ({ children }) => <QueryClientProvider client={client}>{children}</QueryClientProvider>,
+    });
+    await act(() => result.current.commentOnWorkItem("hello"));
+    expect(client.getQueryState(previewKey)?.isInvalidated).toBe(true);
   });
 });
