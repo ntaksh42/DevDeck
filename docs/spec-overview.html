@@ -815,6 +815,7 @@ crates/azdo-client/                            — Tauri 非依存の独立 ADO 
   <li><kbd>Alt+O</kbd> で Overview と差分を切り替える。</li>
   <li>先頭の「Overview」には全会話の件数を表示する。選ぶと説明、レビュアー、取得したシステム通知から識別できる投票履歴、PR 全体とファイル別の会話（解決済みを含む）を表示する。ファイルを選ぶか <kbd>Esc</kbd> で差分に戻る。</li>
   <li>左にファイルのツリー、右に選択ファイルの unified / split diff (初期値は Split と Full file) を置く。</li>
+  <li>Split で行をドラッグすると、始めた側だけを選択する。コピーに反対側の行やコメントは入らない。</li>
   <li>フォルダは入れ子にし、行には自分の名前だけを出す。フルパスはツールチップに出す。</li>
   <li>直下にファイルがなく、子フォルダが 1 つだけのフォルダは、子と合わせて <code>src/app</code> のように 1 行にする (<code>fileTree.ts</code> の <code>buildFileTree</code>)。</li>
   <li>どの階層でもフォルダを先、ファイルを後に、それぞれ名前順で並べる。<kbd>J</kbd> / <kbd>K</kbd> もこの順で移る。</li>

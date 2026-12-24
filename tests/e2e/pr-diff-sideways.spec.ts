@@ -129,3 +129,25 @@ test("stays at the end of the page of all files when something above gets shorte
   });
   expect(fromEnd).toBeLessThanOrEqual(1);
 });
+
+for (const side of ["left", "right"] as const) {
+  test(`a selection in the split view keeps to its ${side} half`, async ({ page }) => {
+    await page.addInitScript(() => {
+      localStorage.setItem("prDiffReviewPrefs", JSON.stringify({ version: 3, split: true }));
+    });
+    await page.goto("/");
+    await page.getByRole("grid", { name: "My review pull requests" }).getByRole("row", { selected: true }).focus();
+    await page.keyboard.press("v");
+    const code = page.locator(`[data-diff-scroll] [data-diff-side="${side}"] .diff-code`);
+    const signature = (await code.filter({ hasText: "export function loadDashboard(" }).boundingBox())!;
+    const body = (await code.filter({ hasText: "return fetchData(" }).first().boundingBox())!;
+    await page.mouse.move(signature.x + 6, signature.y + 5);
+    await page.mouse.down();
+    await page.mouse.move(body.x + 60, body.y + 5, { steps: 5 });
+    await page.mouse.up();
+    const text = await page.evaluate(() => window.getSelection()!.toString());
+    expect(text.match(/function loadDashboard/g)).toHaveLength(1);
+    expect(text.match(/refreshIntervalMs = /g)).toHaveLength(1);
+    expect(text.includes("DashboardOptions")).toBe(side === "right");
+  });
+}

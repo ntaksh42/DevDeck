@@ -48,7 +48,7 @@ import { ReviewToolsMenu } from "./ReviewToolsMenu";
 import { askAgentAbout, ReviewAgentPanel } from "./ReviewAgentPanel";
 import { SubmitReviewDialog } from "./SubmitReviewDialog";
 import { reviewTools, toolForKey } from "./reviewTools";
-import { readCodeSelection, type CodeTextSelection } from "./diffTextSelection";
+import { keepSelectionOnSide, readCodeSelection, type CodeTextSelection } from "./diffTextSelection";
 
 export function PrDiffReview({ pr, initialPath, onClose }: { pr: ReviewPullRequestSummary; initialPath?: string; onClose: () => void }) {
   const rootRef = useRef<HTMLDivElement>(null);
@@ -442,7 +442,7 @@ export function PrDiffReview({ pr, initialPath, onClose }: { pr: ReviewPullReque
               {showsCode ? (
                 <PrDiffStickyScope lines={lines} language={language} scrollContainerRef={diffScrollRef} onJump={(index) => moveCursor(index, { align: "center" })} />
               ) : null}
-              <div ref={diffScrollRef} data-diff-scroll onMouseUp={() => setTextSelection(readCodeSelection(onePage ? fileSection(diffScrollRef.current, selectedFile?.path) : diffScrollRef.current))} className="min-h-0 min-w-0 flex-1 overflow-auto">
+              <div ref={diffScrollRef} data-diff-scroll onMouseDownCapture={keepSelectionOnSide} onMouseUp={() => setTextSelection(readCodeSelection(onePage ? fileSection(diffScrollRef.current, selectedFile?.path) : diffScrollRef.current))} className="min-h-0 min-w-0 flex-1 overflow-auto">
                 {onePage && changes && files.length > 0 ? (
                   <PrDiffAllFiles revealRef={revealFile}
                     pr={pr} changes={changes} latest={latest} threads={threads} notes={comments.visible} commentFilter={fileFilter.comments} openedClosed={openedClosed}
