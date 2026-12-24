@@ -448,4 +448,42 @@ describe("PipelineSubscriptionsBoard refresh", () => {
     await screen.findByTitle("Service unavailable");
     expect(document.activeElement).toBe(row);
   });
+
+  it("holds the target while a form acts on it, even if another pipeline starts running", async () => {
+    const onTargetChange = vi.fn();
+    const { client, rerender, board } = renderWithClient({ onTargetChange });
+    const target = () => onTargetChange.mock.lastCall?.[0]?.sub.definitionName;
+    await waitFor(() => expect(onTargetChange.mock.lastCall?.[0]?.latest).toBeTruthy());
+    expect(target()).toBe("CI");
+
+    rerender(board({ holdTarget: true }));
+    act(() => client.setQueryData(
+      pipelineSubscriptionHistoryQueryKey("contoso", "demo-project", 2),
+      [run({ buildId: 203, definitionId: 2, status: "inProgress", result: null })],
+    ));
+    await screen.findByRole("button", { name: /1 running/ });
+    expect(target()).toBe("CI");
+
+    // Not even when a status filter hides the row.
+    fireEvent.click(screen.getByRole("button", { name: /1 running/ }));
+    await waitFor(() => expect(screen.queryByRole("button", { name: /^CI/, expanded: false })).toBeNull());
+    expect(target()).toBe("CI");
+  });
+
+  it("holds the pipeline shown when the form opened, not a hidden one focused earlier", async () => {
+    listPipelineRuns.mockImplementation(async (input: { definitionId: number }) => [
+      run({ buildId: 100 + input.definitionId, result: input.definitionId === 1 ? "succeeded" : "failed" }),
+    ]);
+    const onTargetChange = vi.fn();
+    const { rerender, board } = renderWithClient({ onTargetChange });
+    const target = () => onTargetChange.mock.lastCall?.[0]?.sub.definitionName;
+    const failed = await screen.findByRole("button", { name: /1 failed/ });
+    act(() => screen.getByRole("button", { name: /^CI/, expanded: false }).focus());
+    expect(target()).toBe("CI");
+    fireEvent.click(failed);
+    expect(target()).toBe("Nightly");
+
+    rerender(board({ holdTarget: true }));
+    expect(target()).toBe("Nightly");
+  });
 });

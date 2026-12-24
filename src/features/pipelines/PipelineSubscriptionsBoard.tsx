@@ -67,6 +67,7 @@ export function PipelineSubscriptionsBoard({
   onShowDefinition,
   onToggleApprovals,
   toolbarSlot,
+  holdTarget = false,
 }: {
   organizationId: string;
   subscriptions: PipelineSubscription[];
@@ -93,6 +94,8 @@ export function PipelineSubscriptionsBoard({
   onToggleApprovals?: () => void;
   /** Dock tab-band element that receives the Sort select and refresh button. */
   toolbarSlot?: HTMLElement | null;
+  /** A form is open for the target: polls and filters must not move it to another pipeline. */
+  holdTarget?: boolean;
 }) {
   const [expanded, setExpanded] = useState<Set<string>>(() => new Set());
   const [activeKey, setActiveKey] = useState<string | null>(null);
@@ -226,8 +229,14 @@ export function PipelineSubscriptionsBoard({
 
   // Before the user focuses a row, the target is a running pipeline, else the first one with runs.
   const defaultRow = watchedRows.find(isRunningRow) ?? watchedRows.find((row) => row.latest) ?? boardRows[0];
-  const targetRow = boardRows.find(({ key }) => key === activeKey) ?? defaultRow;
-  const rovingKey = targetRow?.key;
+  const targetKeyRef = useRef<string | null>(null);
+  const heldRow = holdTarget ? allRowsWithTemp.find(({ key }) => key === targetKeyRef.current) : undefined;
+  const targetRow = boardRows.find(({ key }) => key === activeKey) ?? heldRow ?? defaultRow;
+  // The tab stop must be a row on screen, which a held target may not be.
+  const rovingKey = (targetRow && boardRows.includes(targetRow) ? targetRow : defaultRow)?.key;
+  useEffect(() => {
+    targetKeyRef.current = targetRow?.key ?? null;
+  }, [targetRow]);
 
   const targetSub = targetRow?.sub;
   const targetIsTemp = !!targetRow?.isTemp;

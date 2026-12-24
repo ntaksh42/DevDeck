@@ -414,6 +414,7 @@ export function PipelinesView() {
                 approvalCount={approvalCount}
                 approvalsOpen={approvalsOpen}
                 toolbarSlot={boardToolbar.element}
+                holdTarget={queueOpen || previewTab === "definition"}
                 onToggleApprovals={() => setApprovalsOpen((open) => !open)}
                 emptyContent={
                   <PipelineWatchSuggestions
