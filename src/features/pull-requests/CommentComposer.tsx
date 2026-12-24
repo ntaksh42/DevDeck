@@ -83,7 +83,9 @@ export function CommentComposer({
   const [draft] = useState(() => (draftKey ? loadCommentDraft(draftKey) : null));
   const [text, setText] = useState(draft?.text ?? initialValue);
   // A prefilled draft (e.g. "Use as reply") opens straight away instead of hiding behind the fold.
-  const [expanded, setExpanded] = useState(!collapsible || initialValue.trim().length > 0);
+  const [expanded, setExpanded] = useState(!collapsible || (draft?.text ?? initialValue).trim().length > 0);
+  // A stored draft shows by itself (e.g. on moving to its PR), so it must not take the focus.
+  const [focusOnExpand, setFocusOnExpand] = useState(!draft);
   const [submitting, setSubmitting] = useState(false);
   // PR comment boxes stay one line, draft included, until focused (like the work item composer).
   const [focused, setFocused] = useState(false);
@@ -293,7 +295,10 @@ export function CommentComposer({
     return (
       <button
         type="button"
-        onClick={() => setExpanded(true)}
+        onClick={() => {
+          setFocusOnExpand(true);
+          setExpanded(true);
+        }}
         title={placeholder}
         aria-label={placeholder}
         aria-describedby={destination ? destinationId : undefined}
@@ -327,7 +332,7 @@ export function CommentComposer({
       <div className="min-w-0 flex-1">
       <CommentField
         textareaRef={textareaRef}
-        autoFocus={autoFocus || (collapsible && expanded)}
+        autoFocus={autoFocus || (collapsible && focusOnExpand)}
         value={text}
         imageTarget={busy || submitting ? undefined : imageTarget}
         onImagePaste={(value) => {

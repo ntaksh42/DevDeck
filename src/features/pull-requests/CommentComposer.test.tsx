@@ -1,6 +1,7 @@
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { CommentComposer } from "./CommentComposer";
+import { saveCommentDraft } from "./commentDrafts";
 import type { MentionCandidate } from "@/lib/azdoCommands";
 import { PULL_REQUEST_COMMENT_HEIGHT_STORAGE_KEY } from "@/lib/usePersistedTextareaHeight";
 
@@ -180,5 +181,15 @@ describe("CommentComposer collapsible", () => {
     expect(onCollapse).toHaveBeenCalledTimes(1);
     expect(outer).not.toHaveBeenCalled();
     expect((screen.getByRole("textbox", { name: "Add a comment…" }) as HTMLTextAreaElement).value).toBe("draft");
+  });
+
+  it("shows a stored draft without taking the focus", () => {
+    window.localStorage.clear();
+    saveCommentDraft("comment:pr", { text: "half written", mentions: [] });
+    render(<CommentComposer collapsible draftKey="comment:pr" placeholder="Add a comment…" onSubmit={async () => {}} />);
+
+    const textarea = screen.getByRole("textbox", { name: "Add a comment…" }) as HTMLTextAreaElement;
+    expect(textarea.value).toBe("half written");
+    expect(document.activeElement).toBe(document.body);
   });
 });
