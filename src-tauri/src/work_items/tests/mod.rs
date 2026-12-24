@@ -15,6 +15,7 @@ mod pull_request_links;
 mod query_folders;
 mod sync;
 mod sync_capped;
+mod sync_local_edits;
 
 pub(super) async fn test_client(server: &MockServer) -> AdoClient {
     let base_url = Url::parse(&format!("{}/", server.uri())).unwrap();

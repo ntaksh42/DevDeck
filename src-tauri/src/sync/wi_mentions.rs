@@ -8,6 +8,7 @@
 use std::collections::{HashMap, HashSet};
 
 use azdo_client::{AdoClient, TeamProject, WorkItemComment};
+use chrono::{DateTime, Duration, Utc};
 
 use crate::db::{AppDatabase, NewInboxItem, Organization, StateInboxRef, WORK_ITEM_CURSOR_KEY};
 use crate::prs::{clean_mentions, InboxUpdate};
@@ -88,20 +89,35 @@ fn author_id(comment: &WorkItemComment) -> Option<&str> {
 /// New comments by someone else addressed to `me`, and the newest comment id
 /// seen: a mention, or else a reply when the item is `followed` or comes after
 /// a comment of `me`. `last_seen == None` is the first observation of the
-/// item: nothing is reported (no backfill), only the cursor position.
+/// item: only unanswered mentions written after `new_since` are reported (the
+/// mention is often what made the item a candidate), or nothing without it.
 pub(super) fn work_item_comment_hits(
     comments: &[WorkItemComment],
     me: &str,
     last_seen: Option<i64>,
     followed: bool,
+    new_since: Option<DateTime<Utc>>,
 ) -> (Vec<WorkItemCommentHit>, Option<i64>) {
     let max_id = comments.iter().map(|c| c.id).max();
-    let Some(threshold) = last_seen else {
-        return (Vec::new(), max_id);
+    let is_new = |c: &WorkItemComment| match last_seen {
+        Some(threshold) => c.id > threshold,
+        None => {
+            let created = c
+                .created_date
+                .as_deref()
+                .and_then(|date| DateTime::parse_from_rfc3339(date).ok());
+            new_since
+                .zip(created)
+                .is_some_and(|(since, created)| created > since)
+                && mentions(c.text.as_deref().unwrap_or_default(), me)
+                && !comments
+                    .iter()
+                    .any(|mine| mine.id > c.id && author_id(mine) == Some(me))
+        }
     };
     let mut hits: Vec<WorkItemCommentHit> = comments
         .iter()
-        .filter(|c| c.id > threshold)
+        .filter(|c| is_new(c))
         .filter(|c| author_id(c) != Some(me))
         .filter_map(|c| {
             let text = c.text.as_deref()?;
@@ -148,6 +164,19 @@ fn field_str(item: &azdo_client::WorkItem, name: &str) -> Option<String> {
         .get(name)
         .and_then(|value| value.as_str())
         .map(ToString::to_string)
+}
+
+/// Mentions written after this count as new on an item seen for the first time:
+/// a day before the previous scan, which leaves room for clock differences and
+/// for a scan that failed. `None` before the first scan of the organization, so
+/// connecting one does not fill the Inbox with history.
+fn first_mention_cutoff(db: &AppDatabase, org: &Organization) -> Option<DateTime<Utc>> {
+    let scanned_at = db
+        .get_sync_state(&format!("inbox_wi:{}", org.id))
+        .ok()??
+        .last_synced_at?;
+    let scanned_at = DateTime::parse_from_rfc3339(&scanned_at).ok()?;
+    Some(scanned_at.with_timezone(&Utc) - Duration::days(1))
 }
 
 /// Scans candidate work items and keeps the Inbox's work item comment items
@@ -199,11 +228,12 @@ async fn scan_candidates(
         "System.TeamProject".to_string(),
         "System.ChangedDate".to_string(),
     ];
+    // A followed item may have been deleted since; it must not fail the batch.
     let items = {
         let Ok(_permit) = budget.clone().acquire_owned().await else {
             return update;
         };
-        match client.get_work_items_batch_org(ids, fields).await {
+        match client.get_visible_work_items_batch_org(ids, fields).await {
             Ok(items) => items,
             Err(e) => {
                 tracing::warn!(org = %org.name, error = ?e, "inbox: failed to read mentioned work items");
@@ -219,6 +249,8 @@ async fn scan_candidates(
     let open = db
         .unfinished_inbox_refs(&org.id, &WI_COMMENT_KINDS)
         .unwrap_or_default();
+
+    let new_since = first_mention_cutoff(db, org);
 
     let mut fetches = 0;
     for work_item in items {
@@ -260,6 +292,7 @@ async fn scan_candidates(
             me,
             cursor.as_ref().map(|c| c.last_seen_comment_id),
             followed.contains(&work_item.id),
+            new_since,
         );
         let title = field_str(&work_item, "System.Title").unwrap_or_default();
         let web_url = work_item_web_url(&org.base_url, &project.name, work_item.id);
@@ -378,7 +411,7 @@ pub(super) async fn finish_closed_work_item_mentions(
             return update;
         };
         match client
-            .get_work_items_batch_org(
+            .get_visible_work_items_batch_org(
                 ids,
                 vec![
                     "System.State".into(),

@@ -14,6 +14,11 @@ impl AppDatabase {
         repository_id: &str,
         pull_request_id: i64,
     ) -> Result<usize> {
+        let edit = super::LocalEdit::PrClosed {
+            repository_id: repository_id.to_string(),
+            pull_request_id,
+        };
+        self.record_local_edit(org_id, edit);
         let conn = self.open()?;
         let tx = conn.unchecked_transaction()?;
         for table in [

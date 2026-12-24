@@ -28,7 +28,7 @@ pub(crate) struct PrProjectFetch {
 /// falls back to fetching from Azure DevOps itself. Chosen well under
 /// DevDeck's own ~5 minute sync interval so this app's own cadence is
 /// essentially unaffected. The reader also requires a compatible scope.
-const SHARED_CACHE_FRESHNESS: Duration = Duration::from_secs(120);
+pub(super) const SHARED_CACHE_FRESHNESS: Duration = Duration::from_secs(120);
 
 // One project-level query replaces a request per repository; repositories
 // with zero active PRs simply contribute nothing.
