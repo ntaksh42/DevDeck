@@ -4,7 +4,7 @@ import { AlertTriangle } from 'lucide-react';
 import { listPullRequestChanges, prLocator, type ReviewPullRequestSummary } from '@/lib/azdoCommands';
 import { ActiveFilters } from '@/components/ActiveFilters';
 import { itemCount, ListStatusBar } from '@/components/ListStatusBar';
-import { usePrSettled } from './usePrReviewQuery';
+import { whenSettled } from '@/lib/settledFetch';
 
 type OverlapResult = { overlaps: { path: string; prKeys: string[] }[]; fileCount: number };
 
@@ -37,11 +37,12 @@ type ReviewStatusBarProps = {
 
 /** Loads by itself, so its answer does not redraw the grid. */
 function SelectedFileCount({ pr }: { pr: ReviewPullRequestSummary }) {
-  const settled = usePrSettled(pr);
   const { data } = useQuery({
     queryKey: ['pullRequestChanges', pr.organizationId, pr.repositoryId, pr.pullRequestId],
-    queryFn: () => listPullRequestChanges(prLocator(pr)),
-    enabled: settled,
+    queryFn: async (context) => {
+      await whenSettled({ list: 'pr', id: pr.pullRequestId }, context);
+      return listPullRequestChanges(prLocator(pr));
+    },
     staleTime: 5 * 60_000,
   });
   return data ? ` · ${data.files.length} changed file${data.files.length === 1 ? '' : 's'}` : null;

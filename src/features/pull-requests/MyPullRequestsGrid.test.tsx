@@ -113,10 +113,10 @@ describe("MyPullRequestsGrid copy shortcuts", () => {
     for (let i = 0; i < 5; i += 1) fireEvent.keyDown(grid, { key: "ArrowDown" });
     now.mockRestore();
     await waitFor(() => expect(review).toHaveBeenCalledWith(expect.objectContaining({ pullRequestId: 94 })));
-    // The first row, the first step (which may be the only one) and the row it stopped on.
+    // The first row and the row it stopped on; steps this soon after another selection wait.
     const asked = (spy: { mock: { calls: { pullRequestId: number }[][] } }) =>
       [...new Set(spy.mock.calls.map(([input]) => input.pullRequestId))];
-    expect(asked(review)).toEqual([99, 98, 94]);
+    expect(asked(review)).toEqual([99, 94]);
     expect(asked(changes)).not.toContain(96);
     vi.restoreAllMocks();
   });

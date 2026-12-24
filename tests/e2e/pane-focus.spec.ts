@@ -36,11 +36,12 @@ for (const view of [
     const preview = view.key === "r" || view.key === "q"
       ? page.locator("[data-focus-pane='review'] [data-primary-preview='true']")
       : page.locator("[data-primary-preview='true']:visible").first();
+    // ArrowRight has no pane to move to until the preview has loaded.
     if (view.key === "r" || view.key === "q") {
       await page.locator("[data-focus-pane='review'] [data-pane-editable='true']").waitFor();
+    } else {
+      await page.locator("[data-pane-editable='true'][data-primary-preview='true']:visible").first().waitFor();
     }
-    // ArrowRight has no pane to move to until the preview has loaded.
-    await preview.waitFor();
     await row.focus();
     await page.keyboard.press("ArrowRight");
     await expect(preview).toBeFocused();

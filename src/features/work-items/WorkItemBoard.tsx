@@ -18,6 +18,7 @@ import {
 } from '@/lib/azdoCommands';
 import { focusPrimaryPreview, isEditableTarget } from '@/lib/utils';
 import { openExternalUrl } from '@/lib/openExternal';
+import { whenSettled } from '@/lib/settledFetch';
 import { itemCount, ListStatusBar } from '@/components/ListStatusBar';
 import { useActiveWorkItemSnoozes } from './useActiveWorkItemSnoozes';
 import { WorkItemPreviewPanel } from './WorkItemPreviewPanel';
@@ -170,13 +171,15 @@ export function WorkItemBoard({
       selectedItem?.id,
       customPreviewFieldSignature,
     ),
-    queryFn: () =>
-      getWorkItemPreview({
+    queryFn: async (context) => {
+      await whenSettled({ list: "work-item", id: selectedItem?.id }, context);
+      return getWorkItemPreview({
         organizationId: selectedItem?.organizationId,
         projectId: selectedItem?.projectId ?? "",
         workItemId: selectedItem?.id ?? 0,
         customFields: customPreviewFieldRefs,
-      }),
+      });
+    },
     enabled: !!selectedItem,
     staleTime: 30_000,
   });

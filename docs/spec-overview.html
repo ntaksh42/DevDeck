@@ -136,7 +136,6 @@ crates/azdo-client/                            — Tauri 非依存の独立 ADO 
 </details>
 <details class="topic"><summary><h4 id="プレビューのヘッダー">プレビューのヘッダー</h4><span>題名、問題点、レビュアーの 3 段と、投票・Complete の操作を並べる。</span></summary>
 <ul>
-  <li>矢印キーを押し続けて行を通り過ぎる間は、PR の詳細・変更ファイル・リンク件数を取得しない。止まってから 200ms 後に、止まった PR の分だけ取得する (1 行ずつの移動は待たない)。</li>
   <li>プレビューヘッダー (<code>PrReviewHeader</code>) は上から「PR タイトル → 状態 (Active/Draft/Completed/Abandoned) と問題点・Auto-complete のバッジを並べた行 (CI〔失敗時はチェック名併記〕・Conflicts・未解決コメント、該当時のみ) + <code>#ID · 作成者 · 経過</code> + <code>source → target</code> → Reviewers (2人以上時は承認数 + レビュアー) と Labels をまとめた 1 行のチップ列」の 3 段にコンパクトに並べる。</li>
   <li>完了・破棄済み PR では投票・マージ・Complete を無効化する。</li>
   <li>その直下のアクションバーは左に投票セレクト、右に <code>Complete</code> と <code>⋯</code> メニュー (マージ戦略ラジオ・Publish/Draft・Auto-complete・ブランチ削除・作業項目遷移・Abandon/Reactivate) を置く。</li>
@@ -2251,6 +2250,13 @@ crates/azdo-client/                            — Tauri 非依存の独立 ADO 
       <li>副作用のある POST は 5xx/タイムアウトを再試行せず (429 と接続失敗のみ)、WIQL・バッチ取得・検索など読み取り専用の POST (<code>post_json_read</code> / Almsearch) は GET と同様に再試行する。</li>
     </ul>
   </li>
+</ul>
+</details>
+<details class="topic"><summary><b>一覧を素早く移動するとき</b><span>通り過ぎた行の詳細は取得せず、止まった行だけ取得する。</span></summary>
+<ul>
+  <li>Inbox・PR の一覧・作業項目の一覧とボードでは、選択行の詳細を <code>whenSettled</code> (<code>src/lib/settledFetch.ts</code>) を待ってから取得する。</li>
+  <li>1 行だけ移動したときはすぐに取得する。</li>
+  <li>250 ms より短い間隔で移動している間は 150 ms 待ち、その時点でも選択されている行だけを取得する。</li>
 </ul>
 </details>
 <details class="topic"><summary><b>Azure CLI の起動</b><span>Windows では <code>cmd</code> 経由で <code>az</code> を起動する。</span></summary>

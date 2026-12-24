@@ -4,7 +4,7 @@ import {
   getReviewResultPreview,
   type ReviewPullRequestSummary,
 } from "@/lib/azdoCommands";
-import { useSettled } from "@/lib/useSettled";
+import { whenSettled } from "@/lib/settledFetch";
 import { AgentResultPanel } from "@/components/agent-notes/AgentResultPanel";
 
 // ── Result tab (local HTML review-result preview, moved from MyReviewsGrid) ──
@@ -26,7 +26,6 @@ export function ResultTab({
   });
 
   // The tab stays mounted behind Conversation, so this runs for every row passed.
-  const settled = useSettled(`${selectedPr.organizationId}:${selectedPr.repositoryId}:${selectedPr.pullRequestId}`);
   const previewQuery = useQuery({
     queryKey: [
       "reviewResultPreview",
@@ -34,12 +33,13 @@ export function ResultTab({
       selectedPr.repositoryId,
       selectedPr.pullRequestId,
     ],
-    queryFn: () =>
-      getReviewResultPreview({
+    queryFn: async (context) => {
+      await whenSettled({ list: "pr", id: selectedPr.pullRequestId }, context);
+      return getReviewResultPreview({
         pullRequestId: selectedPr.pullRequestId,
         repositoryName: selectedPr.repositoryName,
-      }),
-    enabled: settled,
+      });
+    },
   });
 
   const hasFolder = !!settingsQuery.data?.reviewResultFolderPath;
