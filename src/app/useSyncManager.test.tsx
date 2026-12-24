@@ -1,8 +1,17 @@
 import type { ReactNode } from "react";
-import { act, renderHook } from "@testing-library/react";
-import { describe, expect, it } from "vitest";
+import { act, renderHook, waitFor } from "@testing-library/react";
+import { describe, expect, it, vi } from "vitest";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { triggerSync } from "@/lib/azdoCommands";
+import type * as AzdoCommands from "@/lib/azdoCommands";
+import { subscribeTauriEvent } from "@/lib/tauriEvents";
 import { useSyncManager, currentViewSyncScope } from "./useSyncManager";
+
+vi.mock("@/lib/azdoCommands", async (original) => ({
+  ...(await original<typeof AzdoCommands>()),
+  triggerSync: vi.fn(() => Promise.resolve()),
+}));
+vi.mock("@/lib/tauriEvents", () => ({ subscribeTauriEvent: vi.fn(() => () => {}) }));
 
 describe("currentViewSyncScope", () => {
   it("refreshes the data the view shows", () => {
@@ -29,5 +38,39 @@ describe("useSyncManager", () => {
     expect(client.getQueryState(["pipelineSubscriptionHistory", "org"])?.isInvalidated).toBe(true);
     expect(client.getQueryState(["pipelineRun", "org", 1])?.isInvalidated).toBe(true);
     expect(client.getQueryState(["myReviews", "org"])?.isInvalidated).toBe(false);
+  });
+
+  it.each([
+    { announced: [["myReviews"], ["myWorkItems"], []] },
+    { announced: [["myReviews"]] },
+    { announced: [] },
+  ])("reads each open preview once per sync ($announced)", async ({ announced }) => {
+    const client = new QueryClient();
+    client.setQueryData(["prReview", 1], {});
+    client.setQueryData(["workItemPreview", 1], {});
+    const invalidated: unknown[] = [];
+    const invalidate = client.invalidateQueries.bind(client);
+    client.invalidateQueries = (filters, options) => {
+      invalidated.push(filters?.queryKey?.[0]);
+      return invalidate(filters, options);
+    };
+    vi.mocked(triggerSync).mockImplementation(async () => {
+      const [, onSyncUpdated] = vi.mocked(subscribeTauriEvent).mock.lastCall!;
+      for (const scopes of announced) onSyncUpdated({ orgId: "org", scopes });
+    });
+    const wrapper = ({ children }: { children: ReactNode }) => (
+      <QueryClientProvider client={client}>{children}</QueryClientProvider>
+    );
+    const { result } = renderHook(() => useSyncManager(1, "inbox"), { wrapper });
+    await waitFor(() => expect(result.current.syncMutation.isSuccess).toBe(true));
+    // The sync requested at startup, then one the user asks for.
+    invalidated.length = 0;
+
+    act(() => result.current.refreshCurrentView());
+    await waitFor(() => expect(invalidated).toContain("syncStates"));
+    await waitFor(() => expect(result.current.syncMutation.isSuccess).toBe(true));
+
+    expect(invalidated.filter((key) => key === "prReview")).toHaveLength(1);
+    expect(invalidated.filter((key) => key === "workItemPreview")).toHaveLength(1);
   });
 });

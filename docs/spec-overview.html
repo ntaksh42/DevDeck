@@ -2141,6 +2141,7 @@ crates/azdo-client/                            — Tauri 非依存の独立 ADO 
 <details class="topic"><summary><b>イベント</b><span>同期の完了と Inbox の変化を画面へ知らせる。</span></summary>
 <ul>
   <li>イベント: 同期完了で <code>sync:updated</code> (org_id + 完了スコープ)。通知イベントは PR / 作業項目向けに別途 emit。 Inbox に項目が増えた / 自動で Done になった場合は <code>action-inbox:updated</code> (空ペイロード) を emit する。</li>
+  <li>画面は <code>sync:updated</code> のスコープごとに、開いているプレビューや Work Item View も取得し直す。1 回の同期で同じスコープを 2 回知らせない (同期の最後のイベントは、まだ知らせていないスコープだけを持つ。空なら同期状態の表示だけを更新する)。</li>
 </ul>
 </details>
 <details class="topic"><summary><b>通知履歴</b><span>デスクトップ通知がオフでも記録する。</span></summary>

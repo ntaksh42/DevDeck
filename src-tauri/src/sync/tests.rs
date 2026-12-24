@@ -420,6 +420,24 @@ fn work_item_notification_items_keeps_every_change() {
     assert_eq!(notifications[24].id, 25);
 }
 
+#[test]
+fn a_full_pass_ends_by_announcing_only_what_it_has_not_announced() {
+    let outcome = |announced_prs, announced_work_items| SyncPassOutcome {
+        announced_prs,
+        announced_work_items,
+        ..SyncPassOutcome::default()
+    };
+    // Nothing was synced, e.g. a GitHub connection: live screens still refresh.
+    assert_eq!(outcome(false, false).unannounced_scopes(), [SyncScope::All]);
+    assert_eq!(
+        outcome(true, false).unannounced_scopes(),
+        [SyncScope::MyWorkItems]
+    );
+    let mut merged = outcome(true, false);
+    merged.merge(outcome(false, true));
+    assert_eq!(merged.unannounced_scopes(), []);
+}
+
 fn work_item(id: i64, title: &str, state: Option<&str>) -> CachedWorkItem {
     CachedWorkItem {
         org_id: "org".to_string(),
