@@ -154,6 +154,31 @@ describe("PipelineDefinitionPanel", () => {
       expect(screen.queryByRole("button", { name: "Edit" })).toBeNull();
     });
 
+    it("ignores Escape while a save is in flight so its failure stays visible", async () => {
+      let failSave!: (error: Error) => void;
+      updatePipelineDefinition.mockReturnValueOnce(new Promise((_, reject) => { failSave = reject; }));
+      await openEditForm();
+      const value = screen.getByLabelText("Variable 1 value");
+      fireEvent.change(value, { target: { value: "Release" } });
+      fireEvent.click(screen.getByRole("button", { name: "Save" }));
+      await waitFor(() => expect(updatePipelineDefinition).toHaveBeenCalled());
+
+      fireEvent.keyDown(value, { key: "Escape" });
+      await act(async () => failSave(new Error("Update rejected")));
+
+      expect((await screen.findByRole("alert")).textContent).toBe("Update rejected");
+      expect((screen.getByLabelText("Variable 1 value") as HTMLInputElement).value).toBe("Release");
+    });
+
+    it("moves focus to the next variable, then to Add variable, when rows are removed", async () => {
+      await openEditForm();
+      fireEvent.click(screen.getByRole("button", { name: "Add variable" }));
+      fireEvent.click(screen.getByRole("button", { name: "Remove variable BuildConfiguration" }));
+      expect(document.activeElement).toBe(screen.getByLabelText("Variable 1 name"));
+      fireEvent.click(screen.getByRole("button", { name: "Remove variable 1" }));
+      expect(document.activeElement).toBe(screen.getByRole("button", { name: "Add variable" }));
+    });
+
     it("closes the editor on selection change and applies an in-flight save to its original pipeline", async () => {
       const client = new QueryClient();
       let finishSave!: (detail: PipelineDefinitionDetail) => void;
