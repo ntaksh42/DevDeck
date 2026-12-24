@@ -198,3 +198,25 @@ describe("createWiKeyHandler — result comment mode", () => {
     expect(setResultCommentRequest).toHaveBeenCalledTimes(1);
   });
 });
+
+describe("createWiKeyHandler — edit shortcuts while another dock tab hides the preview", () => {
+  it.each([
+    ["s", "setOpenStateRequest"],
+    ["a", "setOpenAssigneeRequest"],
+    ["p", "setOpenPriorityRequest"],
+    ["f", "setOpenFieldRequest"],
+  ] as const)("brings the preview up before %s opens its picker", async (key, setter) => {
+    const calls: string[] = [];
+    const reveal = (event: Event) => {
+      calls.push(`reveal ${(event as CustomEvent<string>).detail}`);
+      event.preventDefault();
+    };
+    window.addEventListener("azdodeck:reveal-panel", reveal);
+    try {
+      fireKey(key, makeDeps({ [setter]: vi.fn(() => calls.push("open")) }));
+      await vi.waitFor(() => expect(calls).toEqual(["reveal preview", "open"]));
+    } finally {
+      window.removeEventListener("azdodeck:reveal-panel", reveal);
+    }
+  });
+});
