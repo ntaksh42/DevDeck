@@ -148,9 +148,9 @@ export function WorkItemPreviewPanel({
     setIterationPickerOpen,
     customFieldEditor,
     setCustomFieldEditor,
-    statesQuery,
+    statesQuery, statesError,
     classificationQuery,
-    customFieldValuesQuery,
+    customFieldValuesQuery, customFieldValuesError,
     selfOrg,
     assigneeOptions,
     assigneeDefaultLoading,
@@ -378,7 +378,7 @@ export function WorkItemPreviewPanel({
                       staged.fields?.[field.referenceName]?.value ??
                       customPreviewFieldValue(preview, field.referenceName)
                     }
-                    error={null}
+                    error={customFieldEditor === field.referenceName ? customFieldValuesError : null}
                     loading={customFieldValuesQuery.isLoading}
                     onOpenChange={(open) => {
                       setCustomFieldEditor(open ? field.referenceName : null);
@@ -399,7 +399,7 @@ export function WorkItemPreviewPanel({
                 stateControl={
                   <StatePicker
                     current={staged.state ?? preview.state}
-                    error={null}
+                    error={statePickerOpen ? statesError : null}
                     loading={statesQuery.isFetching}
                     onOpenChange={(open) => {
                       setStatePickerOpen(open);

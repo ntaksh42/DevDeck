@@ -387,6 +387,10 @@ export function useWorkItemPickerState({
     classificationQuery,
     customFieldValuesQuery,
     selfOrg,
+    statesError: statesQuery.isError ? commandErrorMessage(statesQuery.error) : null,
+    customFieldValuesError: customFieldValuesQuery.isError
+      ? commandErrorMessage(customFieldValuesQuery.error)
+      : null,
     assigneeOptions,
     assigneeDefaultLoading: assigneeDefaultQuery.isLoading,
     assigneeOptionsLoading: assigneeOptionsQuery.isLoading,
