@@ -18,6 +18,7 @@ import { navigateToWorkItem } from "@/lib/crossLinks";
 import { openExternalUrl } from "@/lib/openExternal";
 import { pushToast } from "@/lib/toast";
 import { clamp } from "@/lib/utils";
+import { useFollowedSelection } from "@/lib/useFollowedSelection";
 import { useGridVirtualizer } from "@/lib/useGridVirtualizer";
 import { parkGridFocus } from "@/lib/parkGridFocus";
 import { SEGMENT_GROUP, segmentClass } from "@/components/segmentedFilter";
@@ -74,7 +75,6 @@ export function NotificationsView({
   const [unreadOnly, setUnreadOnly] = useState(false);
   const [category, setCategory] = useState<NotificationCategory | "all">("all");
   const [organizationId, setOrganizationId] = useState("");
-  const [selectedIndex, setSelectedIndex] = useState(0);
   const rowRefs = useRef<(HTMLDivElement | null)[]>([]);
   const gridRef = useRef<HTMLDivElement | null>(null);
   const restoreFocusRef = useRef(false);
@@ -134,6 +134,8 @@ export function NotificationsView({
     () => category === "all" ? allItems : categoryQuery.data?.pages.flatMap((page) => page.items) ?? [],
     [category, allItems, categoryQuery.data],
   );
+  // New notifications arrive at the top; the same record stays selected.
+  const { selectedIndex, setSelectedIndex, selectedIdRef } = useFollowedSelection(items);
   const unreadCount = useMemo(() => items.reduce((n, item) => n + Number(!item.isRead), 0), [items]);
   const { entries, entryIndexOf } = useMemo(() => buildEntries(items), [items]);
 
@@ -174,20 +176,6 @@ export function NotificationsView({
   // The Agent panel (the drawer; this view has no dock) follows the selected notification's PR / work item.
   const selectedRecord = items[selectedIndex];
   usePublishAgentSubject(selectedRecord ? resolveNotificationAgentSubject(selectedRecord) : null);
-
-  // New notifications arrive at the top; keep the same record selected rather
-  // than whatever row now sits at its old position.
-  // (The follow effect must run before the one recording the selected id.)
-  const selectedIdRef = useRef<number | null>(null);
-  useEffect(() => {
-    const kept = selectedIdRef.current === null
-      ? -1
-      : items.findIndex((record) => record.id === selectedIdRef.current);
-    setSelectedIndex((index) => (kept >= 0 ? kept : Math.min(index, Math.max(items.length - 1, 0))));
-  }, [items]);
-  useEffect(() => {
-    selectedIdRef.current = selectedRecord?.id ?? null;
-  }, [selectedRecord?.id]);
 
   // Rows outside the virtual window unmount, so roving focus is restored once
   // the row for the new selection is mounted again. This effect runs on every

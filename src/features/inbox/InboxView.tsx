@@ -8,6 +8,7 @@ import { createPrMentionSearch } from "@/features/pull-requests/prMentionSearch"
 import { fetchWorkItemImageCached } from "@/lib/workItemImageCache";
 import { pushToast } from "@/lib/toast";
 import { clamp, isEditableTarget } from "@/lib/utils";
+import { useFollowedSelection } from "@/lib/useFollowedSelection";
 import { useGridVirtualizer } from "@/lib/useGridVirtualizer";
 import { parkGridFocus } from "@/lib/parkGridFocus";
 import { handlePreviewZoomKey, usePreviewZoom } from "@/lib/usePreviewZoom";
@@ -57,7 +58,6 @@ export function InboxView() {
   const [openFilterCol, setOpenFilterCol] = useState<InboxFilterColumn | null>(null);
   const [filterAnchorRect, setFilterAnchorRect] = useState<DOMRect | null>(null);
   const filterButtonRef = useRef<HTMLElement | null>(null);
-  const [selectedIndex, setSelectedIndex] = useState(0);
   const [timeMenu, setTimeMenu] = useState<{ kind: "snooze" | "reminder"; entryId: number; rect: DOMRect } | null>(null);
   const [activateRequest, setActivateRequest] = useState<{ id: string; key: number }>();
   // D: the description / work item body in the preview's Context, collapsed per item.
@@ -89,23 +89,11 @@ export function InboxView() {
   const entries = stateChanges.visibleEntries;
   const checked = useInboxChecked(entries);
 
-  const index = clamp(selectedIndex, 0, Math.max(entries.length - 1, 0));
+  // A sync can add rows above the selected one; the same conversation stays
+  // selected. moveSelectionTo records its target in selectedIdRef too, so an
+  // explicit pick in the same update (undo's reselect) is the one followed.
+  const { selectedIndex: index, setSelectedIndex, selectedIdRef } = useFollowedSelection(entries);
   const selected: InboxEntry | null = entries[index] ?? null;
-  // A sync can add rows above the selected one; keep the same conversation
-  // selected rather than whatever row now sits at its old position. When it
-  // left the list (Done / Snooze), the row that took its place is selected.
-  // moveSelectionTo records its target here too, so an explicit pick in the
-  // same update (undo's reselect) is the one followed.
-  const selectedIdRef = useRef<number | null>(null);
-  useEffect(() => {
-    const kept = selectedIdRef.current === null
-      ? -1
-      : entries.findIndex((entry) => entry.id === selectedIdRef.current);
-    setSelectedIndex((value) => (kept >= 0 ? kept : clamp(value, 0, Math.max(entries.length - 1, 0))));
-  }, [entries]);
-  useEffect(() => {
-    selectedIdRef.current = selected?.id ?? null;
-  }, [selected?.id]);
 
   const detail = useInboxDetail(selected);
   const reminder = useInboxReminder(selected);
