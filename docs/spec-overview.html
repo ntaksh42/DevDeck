@@ -3266,6 +3266,7 @@ crates/azdo-client/                            — Tauri 非依存の独立 ADO 
       <li>全画面を <code>tests/e2e/scroll-layers.spec.ts</code> で検査する。画面を追加したら、このテストにも加える。</li>
     </ul>
   </li>
+  <li>ダイアログの後ろは暗くするだけにし、<code>backdrop-blur</code> でぼかさない。ぼかすと画面全体が 1 フレームごとに描き直され、4K 画面やリモートデスクトップで文字入力が遅れる。</li>
   <li>表示の視認性 (<code>src/index.css</code> のトークン): 補助テキスト <code>--muted-foreground</code> は白背景で 10.2:1 (ダークで 10.8:1) を確保し、文字色に <code>text-muted-foreground/NN</code> のような透明度を重ねない (件数 0 の Done / Snoozed などを薄く見せる <code>ListStatusBar</code> の <code>/80</code> だけ例外で、4.5:1 以上を保つ)。
     <ul>
       <li>文字サイズは直書きの <code>text-[9px]</code> / <code>text-[10px]</code> / <code>text-[11px]</code> を使わず、トークンの <code>text-xs</code> (12.5px) / <code>text-2xs</code> (11.25px) / <code>text-3xs</code> (10.3px) で階層を揃え、一覧行とプレビュー本文は <code>text-xs</code> (12.5px) 以上にする。</li>

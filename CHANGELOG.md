@@ -19,6 +19,7 @@ All notable changes to DevDeck (formerly AzDoDeck) are documented here.
 ### Fixed
 - The pull request diff, lists, previews and other scroll areas no longer stutter while scrolling on large screens at 100% display scaling, such as a 4K monitor.
 - Reviewing very large pull requests: stepping through thousands of files, opening the Overview or a preview with hundreds of comments, and opening or searching a minified file no longer freeze the window.
+- Typing in the command palette and in dialogs keeps up on 4K screens and over remote desktop; the app behind them is dimmed but no longer blurred.
 - `Alt+O` returns from the Overview to the place left in the diff, and switching to All files stays on the line being read.
 - In long files, a comment being written keeps its caret and the keyboard focus while you scroll elsewhere.
 
