@@ -11,8 +11,8 @@ use crate::error::{AdoError, Result};
 
 use super::helpers::{
     almsearch_base_url, decode_json, is_allowed_attachment_path, is_legacy_visualstudio_org_url,
-    join_api_path, parse_retry_after, same_azure_devops_organization_url, url_path_is_within_base,
-    vssps_base_url,
+    is_sign_in_page, join_api_path, parse_retry_after, same_azure_devops_organization_url,
+    url_path_is_within_base, vssps_base_url,
 };
 use super::throttle::{parse_rate_limit_delay, Gate};
 use super::{AdoClient, BinaryResponse};
@@ -192,10 +192,7 @@ impl AdoClient {
                     if let Some(delay) = parse_rate_limit_delay(resp.headers()) {
                         gate.pause_for(delay);
                     }
-                    if status.is_success() {
-                        return on_success(resp).await;
-                    }
-                    if status == StatusCode::UNAUTHORIZED {
+                    if status == StatusCode::UNAUTHORIZED || is_sign_in_page(&resp) {
                         // The cached token may have been revoked or outlived its
                         // real expiry (e.g. after sleep); drop it and re-send once.
                         if !refreshed_after_401 && self.auth.invalidate() {
@@ -204,6 +201,9 @@ impl AdoClient {
                             continue;
                         }
                         return Err(AdoError::Unauthorized);
+                    }
+                    if status.is_success() {
+                        return on_success(resp).await;
                     }
 
                     let retry_after = parse_retry_after(resp.headers());

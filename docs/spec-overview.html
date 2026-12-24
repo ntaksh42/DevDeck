@@ -1941,7 +1941,7 @@ crates/azdo-client/                            — Tauri 非依存の独立 ADO 
     <ul>
       <li>メモリにキャッシュし、CLI 報告の <code>expires_on</code>/<code>expiresOn</code> から算出した有効期限の 60 秒前まで再利用する (取得できない古い CLI では 5 分の固定 TTL にフォールバック。期限間近のトークンでもリクエストごとに <code>az</code> を起動しないよう、残り寿命を超えない範囲で最低 30 秒はキャッシュする)。</li>
       <li>トークンはプロセス共通で、Azure CLI 接続を追加したときは別アカウントの古いトークンを使わないよう破棄する。</li>
-      <li><code>az</code> の 1 回の実行は 30 秒でタイムアウトし (固まった <code>az</code> が全リクエストを止めないよう取得ロックを解放)、REST が 401 を返したらキャッシュを破棄して 1 回だけ再送する。</li>
+      <li><code>az</code> の 1 回の実行は 30 秒でタイムアウトし (固まった <code>az</code> が全リクエストを止めないよう取得ロックを解放)、REST が 401 かサインインページを返したらそのトークンのキャッシュを破棄して 1 回だけ再送する (同時に失敗した他のリクエストが取り直した新しいトークンは破棄しない)。</li>
     </ul>
   </li>
 </ul>
@@ -2223,7 +2223,7 @@ crates/azdo-client/                            — Tauri 非依存の独立 ADO 
 </details>
 <details class="topic"><summary><b>応答ごとの扱い</b><span>401 は即エラー、429 は待機、5xx は再試行。同時実行は 8 件まで。</span></summary>
 <ul>
-  <li>401: 即時 <code>Unauthorized</code>。
+  <li>401 とサインインページの HTML (203、または <code>/_signin</code> へのリダイレクト。期限切れの資格情報に返る): 即時 <code>Unauthorized</code>。
     <ul>
       <li>429: <code>Retry-After</code> を尊重 (上限付き)。</li>
       <li>全 <code>AdoClient</code> 呼び出しはエンドポイント (host:port) ごとのプロセス共通スロットル (<code>client/throttle.rs</code>) を通る: 同時実行は最大 8 件、429 の <code>Retry-After</code> や成功応答の <code>X-RateLimit-Delay</code> を受けたら以降の全リクエストを一時停止する (最大 30 秒。<code>Duration</code> に収まらない異常値のヘッダーは無視する)。</li>
