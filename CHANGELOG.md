@@ -18,6 +18,7 @@ All notable changes to DevDeck (formerly AzDoDeck) are documented here.
 - With many agent notes, the check for new replies every few seconds reads only the notes that changed.
 - Large work item views, pipeline runs and, on GitHub connections, pull requests and their files open faster: requests that do not depend on each other are sent together.
 - Holding an arrow key in the Inbox, pull request lists or work item lists no longer asks Azure DevOps for every row passed; only the row the selection stops on is loaded.
+- Moving through My Reviews and My Pull Requests no longer reads the linked work items while their pane is folded, and an open pane reads only the one shown.
 - Stepping quickly through the files of a pull request asks Azure DevOps only for the file stopped on and the next one.
 
 ### Fixed

@@ -1,23 +1,16 @@
-import { useQuery } from "@tanstack/react-query";
-import { getWorkItemSummaries, type ReviewPullRequestSummary } from "@/lib/azdoCommands";
+import type { ReviewPullRequestSummary } from "@/lib/azdoCommands";
 import { navigateToWorkItem } from "@/lib/crossLinks";
 import { WorkItemStatePill, WorkItemTypeBadge } from "@/features/work-items/WorkItemBadges";
 import { PREVIEW_TEXT_INSET } from "@/components/PreviewBand";
 import { PrPreviewSection } from "./PrPreviewSection";
 import { useLinkedWorkItemIds } from "./useLinkedWorkItemIds";
+import { useLinkedWorkItemSummaries } from "./useLinkedWorkItemSummaries";
 
 /** Linked work items with their type, title and state; the number alone until those load. */
 export function PrLinkedWorkItems({ pr }: { pr: ReviewPullRequestSummary }) {
   const { ids } = useLinkedWorkItemIds(pr);
-  const summariesQuery = useQuery({
-    queryKey: ["prWorkItemSummaries", pr.organizationId, ids.join(",")],
-    queryFn: () => getWorkItemSummaries({ organizationId: pr.organizationId, ids }),
-    enabled: ids.length > 0,
-    staleTime: 60_000,
-    retry: false,
-  });
+  const { byId } = useLinkedWorkItemSummaries(pr, ids);
   if (ids.length === 0) return null;
-  const byId = new Map(summariesQuery.data?.map((item) => [item.id, item]));
 
   return (
     <PrPreviewSection title={`Linked work items (${ids.length})`} collapseId="workItems" className="px-2">
