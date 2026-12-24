@@ -290,7 +290,7 @@ export const DiffRow = memo(function DiffRow({ item, shared, cursor, leftMark, r
           )}
         </div>
         {hasExtras ? (
-          <div className="flex divide-x divide-border font-sans">
+          <div data-diff-extras className="flex divide-x divide-border font-sans">
             {/* Padding sits on an inner box: on the flex item it would shift the split line away from the rows'. */}
             <div className={`min-w-0 ${leftFill}`} style={sideStyle("left")}>
               <div className="pl-2">{leftExtras}</div>

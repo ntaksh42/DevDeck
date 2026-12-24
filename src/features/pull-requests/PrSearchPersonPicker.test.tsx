@@ -37,3 +37,18 @@ it("keeps edited text when clearing a previously selected person", async () => {
   await act(async () => fireEvent.change(input, { target: { value: "Yuki" } }));
   expect(input.value).toBe("Yuki");
 });
+
+it("closes the suggestions after Me, so Enter goes on to the dialog", async () => {
+  const outer = vi.fn();
+  function Picker() {
+    const [person, setPerson] = useState<PrSearchPerson | null>(null);
+    return <div onKeyDown={outer}><PrSearchPersonPicker label="Author" organizationId="org-a" value={person} onChange={setPerson} onUnresolvedChange={() => {}} /></div>;
+  }
+  render(<QueryClientProvider client={new QueryClient()}><Picker /></QueryClientProvider>);
+  fireEvent.click(screen.getByRole("button", { name: "Use me as author" }));
+  const input = screen.getByRole("combobox", { name: "Author" });
+  expect((input as HTMLInputElement).value).toBe("Me");
+  expect(input.getAttribute("aria-expanded")).toBe("false");
+  fireEvent.keyDown(input, { key: "Enter" });
+  expect(outer).toHaveBeenCalledTimes(1);
+});

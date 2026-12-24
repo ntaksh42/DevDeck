@@ -11,6 +11,16 @@ export type CodeTextSelection = {
   side?: "left";
 };
 
+/** On a press in the diff: a drag from a half of the split view selects that half only (see syntax.css). */
+export function keepSelectionOnSide(event: Pick<MouseEvent, "target" | "shiftKey"> & { currentTarget: HTMLElement }) {
+  const pane = event.currentTarget;
+  // Shift + click extends the selection there is.
+  if (event.shiftKey && pane.dataset.selectSide) return;
+  const side = (event.target as Element).closest<HTMLElement>("[data-diff-side]")?.dataset.diffSide;
+  if (side) pane.dataset.selectSide = side;
+  else delete pane.dataset.selectSide;
+}
+
 function findCodeCell(node: Node | null, container: HTMLElement): HTMLElement | null {
   let current: Node | null = node;
   while (current && current !== container) {
