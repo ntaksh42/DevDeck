@@ -1618,6 +1618,7 @@ crates/azdo-client/                            — Tauri 非依存の独立 ADO 
 <p>My Reviews / My Work Items の行のタイトル横に open メモ数のバッジ (Needs you があれば赤、未読のエージェント返信があれば太字)。</p>
 <ul>
   <li>App 直下の <code>useAgentNoteWatcher</code> が <code>summarize_agent_notes</code> を 5 秒ごとに取得し、変化した項目のメモ一覧を即時再取得、エージェントの返信・完了をデスクトップ通知する (<code>desktop_notifications_enabled</code> に従い、初回取得は基準のみ)。</li>
+  <li><code>summarize_agent_notes</code> は項目フォルダのファイル名・サイズ・更新日時が前回と同じなら、メモを読まずに前回の集計を返す。</li>
   <li>メモ一覧自体の定期再取得は 60 秒 (保険)。</li>
 </ul>
 </details>
