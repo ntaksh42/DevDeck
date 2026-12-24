@@ -9,7 +9,7 @@ use crate::agent_notes::{
 };
 use crate::app_state::{ensure_write_enabled, run_blocking, AppState};
 use crate::error::{AppError, Result};
-use crate::pr_review::{PostPullRequestCommentInput, PrLocator};
+use crate::pr_review::{PostPullRequestCommentInput, PrChangedFile, PrLocator};
 use crate::work_items::AddWorkItemCommentInput;
 
 #[tauri::command]
@@ -131,6 +131,15 @@ pub struct PostAgentCommentInput {
     pub thread_id: Option<i64>,
 }
 
+/// The provider's own path of the changed file a proposal names. Proposals
+/// start with a slash; GitHub's file paths do not.
+fn changed_file_path<'a>(files: &'a [PrChangedFile], path: &str) -> Option<&'a str> {
+    files
+        .iter()
+        .map(|file| file.path.as_str())
+        .find(|changed| changed.trim_start_matches('/') == path.trim_start_matches('/'))
+}
+
 /// Posts a comment the agent proposed in a note, signed with the agent's name,
 /// and records it in the note so it is posted once.
 #[tauri::command]
@@ -161,12 +170,12 @@ pub async fn post_agent_comment(
             let (thread_id, file_path, right_line) = match &prepared.location {
                 Some((path, line)) => {
                     let changes = provider.list_pull_request_changes(pr()).await?;
-                    if !changes.files.iter().any(|file| &file.path == path) {
-                        return Err(AppError::InvalidInput(format!(
+                    let changed = changed_file_path(&changes.files, path).ok_or_else(|| {
+                        AppError::InvalidInput(format!(
                             "{path} is not changed by this pull request"
-                        )));
-                    }
-                    (None, Some(path.clone()), Some(*line))
+                        ))
+                    })?;
+                    (None, Some(changed.to_string()), Some(*line))
                 }
                 None => (input.thread_id, None, None),
             };
@@ -206,4 +215,29 @@ pub async fn post_agent_comment(
     };
     let service = state.agent_notes.clone();
     run_blocking(move || service.record_posted(prepared, &reference)).await
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn changed(path: &str) -> PrChangedFile {
+        PrChangedFile {
+            path: path.to_string(),
+            change_type: "edit".to_string(),
+            original_path: None,
+            content_id: None,
+            change_tracking_id: None,
+        }
+    }
+
+    #[test]
+    fn a_proposal_path_matches_azure_devops_and_github_files() {
+        // Proposals always start with a slash; GitHub's file paths never do.
+        let azure = [changed("/src/a.ts")];
+        let github = [changed("src/a.ts")];
+        assert_eq!(changed_file_path(&azure, "/src/a.ts"), Some("/src/a.ts"));
+        assert_eq!(changed_file_path(&github, "/src/a.ts"), Some("src/a.ts"));
+        assert_eq!(changed_file_path(&github, "/src/b.ts"), None);
+    }
 }
