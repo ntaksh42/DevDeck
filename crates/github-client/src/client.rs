@@ -1,3 +1,4 @@
+use std::sync::OnceLock;
 use std::time::Duration;
 
 use reqwest::header::{HeaderMap, HeaderValue, ACCEPT, AUTHORIZATION, USER_AGENT};
@@ -55,19 +56,49 @@ impl Default for RetryPolicy {
     }
 }
 
+/// The connection pool every `GitHubClient` shares. Clients are built per command,
+/// so a pool of their own would mean a new TLS handshake for each one.
+fn shared_http() -> Result<reqwest::Client> {
+    static SHARED_HTTP: OnceLock<reqwest::Client> = OnceLock::new();
+    if let Some(http) = SHARED_HTTP.get() {
+        return Ok(http.clone());
+    }
+    let mut headers = HeaderMap::new();
+    headers.insert(
+        ACCEPT,
+        HeaderValue::from_static("application/vnd.github+json"),
+    );
+    headers.insert(
+        "X-GitHub-Api-Version",
+        HeaderValue::from_static(API_VERSION),
+    );
+    // GitHub rejects requests without a User-Agent.
+    headers.insert(
+        USER_AGENT,
+        HeaderValue::from_static(concat!("DevDeck/", env!("CARGO_PKG_VERSION"))),
+    );
+    let http = reqwest::Client::builder()
+        .connect_timeout(Duration::from_secs(10))
+        .timeout(Duration::from_secs(30))
+        .default_headers(headers)
+        .build()?;
+    Ok(SHARED_HTTP.get_or_init(|| http).clone())
+}
+
 /// A GitHub REST client. Free of any Tauri-specific dependencies so it can be
 /// reused. Authenticates with a personal access token (classic or
 /// fine-grained) sent as a bearer token.
 #[derive(Clone)]
 pub struct GitHubClient {
     http: reqwest::Client,
+    auth: HeaderValue,
     base_url: Url,
     retry_policy: RetryPolicy,
 }
 
 impl GitHubClient {
-    /// Builds a client for github.com. The token is baked into the default
-    /// headers so it never has to be threaded through call sites.
+    /// Builds a client for github.com. The token is sent with every request, so
+    /// it never has to be threaded through call sites.
     pub fn new(token: &str) -> Result<Self> {
         Self::with_base_url(token, DEFAULT_BASE_URL)
     }
@@ -80,34 +111,14 @@ impl GitHubClient {
         if token.is_empty() {
             return Err(GitHubError::Auth("token is required".to_string()));
         }
-        let mut headers = HeaderMap::new();
-        headers.insert(
-            ACCEPT,
-            HeaderValue::from_static("application/vnd.github+json"),
-        );
-        headers.insert(
-            "X-GitHub-Api-Version",
-            HeaderValue::from_static(API_VERSION),
-        );
         let mut auth = HeaderValue::from_str(&format!("Bearer {token}"))
             .map_err(|e| GitHubError::Auth(format!("invalid token: {e}")))?;
         auth.set_sensitive(true);
-        headers.insert(AUTHORIZATION, auth);
-        // GitHub rejects requests without a User-Agent.
-        headers.insert(
-            USER_AGENT,
-            HeaderValue::from_static(concat!("DevDeck/", env!("CARGO_PKG_VERSION"))),
-        );
-
-        let http = reqwest::Client::builder()
-            .connect_timeout(Duration::from_secs(10))
-            .timeout(Duration::from_secs(30))
-            .default_headers(headers)
-            .build()?;
         let base_url = Url::parse(base_url)
             .map_err(|e| GitHubError::Auth(format!("invalid base url: {e}")))?;
         Ok(Self {
-            http,
+            http: shared_http()?,
+            auth,
             base_url,
             retry_policy: RetryPolicy::default(),
         })
@@ -145,6 +156,7 @@ impl GitHubClient {
                 .http
                 .get(url.clone())
                 .header(ACCEPT, accept)
+                .header(AUTHORIZATION, self.auth.clone())
                 .query(query)
                 .send()
                 .await;
@@ -217,7 +229,10 @@ impl GitHubClient {
             .base_url
             .join(&escape_path(path))
             .map_err(|e| GitHubError::Auth(e.to_string()))?;
-        let mut request = self.http.request(method, url);
+        let mut request = self
+            .http
+            .request(method, url)
+            .header(AUTHORIZATION, self.auth.clone());
         if let Some(body) = body {
             request = request.json(body);
         }
