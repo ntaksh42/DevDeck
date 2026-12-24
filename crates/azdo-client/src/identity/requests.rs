@@ -30,8 +30,17 @@ struct IdentityPickerOptions {
 #[derive(Debug, Deserialize)]
 #[serde(untagged)]
 enum IdentitySearchResponse {
-    Wrapped { value: Vec<Identity> },
-    List(Vec<Identity>),
+    Wrapped { value: Vec<Option<Identity>> },
+    List(Vec<Option<Identity>>),
+}
+
+impl IdentitySearchResponse {
+    /// The service answers each unknown id with a `null` entry.
+    fn into_identities(self) -> Vec<Identity> {
+        match self {
+            Self::Wrapped { value } | Self::List(value) => value.into_iter().flatten().collect(),
+        }
+    }
 }
 
 impl AdoClient {
@@ -79,10 +88,7 @@ impl AdoClient {
                 ],
             )
             .await?;
-        Ok(match response {
-            IdentitySearchResponse::Wrapped { value } => value,
-            IdentitySearchResponse::List(value) => value,
-        })
+        Ok(response.into_identities())
     }
 
     pub async fn search_identity_picker(
@@ -155,9 +161,6 @@ impl AdoClient {
                 ],
             )
             .await?;
-        Ok(match response {
-            IdentitySearchResponse::Wrapped { value } => value,
-            IdentitySearchResponse::List(value) => value,
-        })
+        Ok(response.into_identities())
     }
 }
