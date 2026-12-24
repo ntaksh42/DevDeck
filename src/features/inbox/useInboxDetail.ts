@@ -4,7 +4,6 @@ import {
   addWorkItemComment,
   commandErrorMessage,
   getPullRequestReview,
-  getWorkItemPreview,
   listPullRequestWorkItems,
   postPullRequestComment,
   prLocator,
@@ -15,6 +14,7 @@ import {
   type WorkItemPreview,
 } from "@/lib/azdoCommands";
 import { whenSettled } from "@/lib/settledFetch";
+import { loadWorkItemPreview } from "@/features/work-items/loadWorkItemPreview";
 import { useLinkedWorkItemSummaries } from "@/features/pull-requests/useLinkedWorkItemSummaries";
 import { isPullRequestItem, isWorkItemItem, type InboxEntry, type InboxLink } from "./inboxPresentation";
 import {
@@ -74,7 +74,7 @@ export function useInboxDetail(item: InboxEntry | null): InboxDetail {
     queryKey: ["inboxWorkItem", item?.organizationId, item?.projectId, item?.subjectId],
     queryFn: async (context) => {
       await whenSettled({ list: "inbox", id: item?.id }, context);
-      return getWorkItemPreview({
+      return loadWorkItemPreview(queryClient, context.queryKey, {
         organizationId: item?.organizationId,
         projectId: item?.projectId ?? "",
         workItemId: item?.subjectId ?? 0,

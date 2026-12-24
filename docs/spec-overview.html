@@ -3478,6 +3478,8 @@ crates/azdo-client/                            — Tauri 非依存の独立 ADO 
 <ul>
   <li>組織一覧の取得失敗時は再試行を表示する。組織横断の件数は種類別に取得できた接続だけを合計し、不完全なら対象接続数を添える。</li>
   <li>作業項目の関連取得が失敗すると <code>relationsUnavailable</code> を返す。本文はそのままに、関連項目・添付・PRだけを <code>get_work_item_preview_links</code> で再取得する。</li>
+  <li>選んだ作業項目を初めて開くときは、関連項目の題名・状態・種別を待たずに本文を出す (<code>loadWorkItemPreview</code> が <code>deferRelationTitles</code> を付けて読む)。</li>
+  <li>関連項目の題名は続けて <code>get_work_item_summaries</code> で読み、届くまで番号の横に「…」を出す。</li>
   <li>状態・担当・優先度・タグの一括更新は、プロジェクトごとに最大4件ずつ同時に送る。途中で読み取り専用モードにすると、まだ送っていない項目を失敗として返す。</li>
   <li>状態・担当・優先度・タグの一括更新で通信例外が起きた場合は後続を止め、成功済みを選択から外す。結果不明と未実行は分けて表示する。</li>
   <li>受信箱ではプロジェクトと作業項目種別ごとに Completed または Removed カテゴリに属する状態の言及を完了にする。カテゴリ不明時は維持する。</li>

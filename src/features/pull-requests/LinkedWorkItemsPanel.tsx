@@ -1,9 +1,8 @@
 import { useEffect, useState } from "react";
-import { useQueries } from "@tanstack/react-query";
+import { useQueries, useQueryClient, type QueryKey } from "@tanstack/react-query";
 import { ChevronDown, ChevronUp } from "lucide-react";
 import {
   commandErrorMessage,
-  getWorkItemPreview,
   type ReviewPullRequestSummary,
   type WorkItemPreview,
   type WorkItemSummary,
@@ -13,6 +12,7 @@ import { ErrorState, LoadingState, PreviewEmptyState } from "@/components/StateD
 import { WorkItemPreviewPanel } from "@/features/work-items/WorkItemPreviewPanel";
 import { useLinkedWorkItemIds } from "./useLinkedWorkItemIds";
 import { useLinkedWorkItemSummaries } from "./useLinkedWorkItemSummaries";
+import { loadWorkItemPreview } from "@/features/work-items/loadWorkItemPreview";
 import { workItemQueryKeys } from "@/features/work-items/queryKeys";
 import { WorkItemStatePill, WorkItemTypeBadge } from "@/features/work-items/WorkItemBadges";
 
@@ -44,6 +44,7 @@ function summaryFor(
 }
 
 export function LinkedWorkItemsPanel({ pr }: { pr: ReviewPullRequestSummary }) {
+  const queryClient = useQueryClient();
   const { ids, loading, error } = useLinkedWorkItemIds(pr);
   const [selectedId, setSelectedId] = useState<number | null>(null);
   const activeId = selectedId !== null && ids.includes(selectedId) ? selectedId : (ids[0] ?? null);
@@ -53,8 +54,12 @@ export function LinkedWorkItemsPanel({ pr }: { pr: ReviewPullRequestSummary }) {
   const previewQueries = useQueries({
     queries: ids.map((id) => ({
       queryKey: workItemQueryKeys.preview(pr.organizationId, pr.projectId, id, ""),
-      queryFn: () =>
-        getWorkItemPreview({ organizationId: pr.organizationId, projectId: pr.projectId, workItemId: id }),
+      queryFn: ({ queryKey }: { queryKey: QueryKey }) =>
+        loadWorkItemPreview(queryClient, queryKey, {
+          organizationId: pr.organizationId,
+          projectId: pr.projectId,
+          workItemId: id,
+        }),
       staleTime: 30_000,
       enabled: id === activeId,
     })),

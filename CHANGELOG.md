@@ -29,6 +29,7 @@ All notable changes to DevDeck (formerly AzDoDeck) are documented here.
 - PR Search and pull request search in the command palette start sooner: the list of projects is kept for five minutes.
 - PR Search looks through up to four projects, states or branches at a time instead of one after another.
 - Scrolling All files in a pull request with hundreds of files pauses less.
+- A work item preview opens without waiting for the titles of its related items; they appear a moment later.
 
 ### Fixed
 - The pull request diff, lists, previews and other scroll areas no longer stutter while scrolling on large screens at 100% display scaling, such as a 4K monitor.

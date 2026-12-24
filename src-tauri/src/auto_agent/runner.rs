@@ -264,6 +264,7 @@ async fn prepare(
                     project_id: wi.project_id.clone(),
                     work_item_id: wi.id,
                     custom_fields: None,
+                    defer_relation_titles: None,
                 })
                 .await?;
             Ok(Some(Material {
