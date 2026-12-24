@@ -168,6 +168,8 @@ crates/azdo-client/                            — Tauri 非依存の独立 ADO 
 <ul>
   <li>グリッドの下に「Work Items」ドックペイン (<code>LinkedWorkItemsPanel</code>) がある。</li>
   <li>既定ではタブ帯だけに畳まれており (状態は <code>azdodeck:myReviews:linkedWorkItemsCollapsed</code> に保存)、タブ帯のトグル (リンク件数 + Show/Hide) で開閉する。</li>
+  <li>畳んでいる間は中身を描かず、Work Item の本文も取得しない。開いてから畳んだときは、PR を移るまで書きかけのコメントを含めて残す。</li>
+  <li>本文・コメント・リンクを取得するのは表示中の Work Item だけで、リンク一覧の題名・種類・状態は Conversation と同じ 1 回の要求でまとめて取得する。</li>
   <li>開くときは畳む前の高さに戻し、畳んだまま再起動した場合など高さが分からないときは同じ列の半分の高さで開く。</li>
   <li>畳んだまま Move panel で移動しても畳んだ状態を保つ。</li>
   <li><code>t</code> キーまたはプレビューヘッダの clipboard ボタンで展開してフォーカスする。</li>
