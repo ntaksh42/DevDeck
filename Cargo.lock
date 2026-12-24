@@ -268,7 +268,7 @@ dependencies = [
 
 [[package]]
 name = "azdo-dashboard"
-version = "0.1.16"
+version = "0.2.94"
 dependencies = [
  "async-trait",
  "azdo-client",
