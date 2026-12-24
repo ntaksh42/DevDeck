@@ -4,6 +4,7 @@ import {
   getReviewResultPreview,
   type ReviewPullRequestSummary,
 } from "@/lib/azdoCommands";
+import { useSettled } from "@/lib/useSettled";
 import { AgentResultPanel } from "@/components/agent-notes/AgentResultPanel";
 
 // ── Result tab (local HTML review-result preview, moved from MyReviewsGrid) ──
@@ -24,6 +25,8 @@ export function ResultTab({
     staleTime: 5 * 60_000,
   });
 
+  // The tab stays mounted behind Conversation, so this runs for every row passed.
+  const settled = useSettled(`${selectedPr.organizationId}:${selectedPr.repositoryId}:${selectedPr.pullRequestId}`);
   const previewQuery = useQuery({
     queryKey: [
       "reviewResultPreview",
@@ -36,6 +39,7 @@ export function ResultTab({
         pullRequestId: selectedPr.pullRequestId,
         repositoryName: selectedPr.repositoryName,
       }),
+    enabled: settled,
   });
 
   const hasFolder = !!settingsQuery.data?.reviewResultFolderPath;
@@ -47,7 +51,7 @@ export function ResultTab({
     <AgentResultPanel
       item={{ target: "pull-request", itemId: selectedPr.pullRequestId }}
       hasFolder={hasFolder}
-      loading={settingsQuery.isLoading || previewQuery.isLoading}
+      loading={settingsQuery.isLoading || previewQuery.isPending}
       error={previewQuery.isError ? previewQuery.error : null}
       preview={previewQuery.data ?? null}
       frameTitle={`Review result preview for PR${selectedPr.pullRequestId}`}

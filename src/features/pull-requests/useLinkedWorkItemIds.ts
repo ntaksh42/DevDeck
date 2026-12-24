@@ -2,13 +2,13 @@ import { useMemo } from "react";
 import { useQuery } from "@tanstack/react-query";
 import {
   commandErrorMessage,
-  getPullRequestReview,
   listPullRequestCommits,
   listPullRequestWorkItems,
   prLocator,
   type ReviewPullRequestSummary,
 } from "@/lib/azdoCommands";
 import { extractWorkItemMentions } from "@/lib/crossLinks";
+import { usePrReviewQuery, usePrSettled } from "./usePrReviewQuery";
 
 /** Work items linked to the PR: Azure DevOps links plus `AB#NNN` mentions. */
 export function useLinkedWorkItemIds(pr: ReviewPullRequestSummary): {
@@ -16,21 +16,20 @@ export function useLinkedWorkItemIds(pr: ReviewPullRequestSummary): {
   loading: boolean;
   error: string | null;
 } {
+  const enabled = usePrSettled(pr);
   const linksQuery = useQuery({
     queryKey: ["prWorkItems", pr.organizationId, pr.repositoryId, pr.pullRequestId],
     queryFn: () => listPullRequestWorkItems(prLocator(pr)),
+    enabled,
     staleTime: 60_000,
   });
   // Same keys as the Conversation tab, so these are cache hits once it loaded;
   // they only add AB# mentions the API link list does not carry.
-  const reviewQuery = useQuery({
-    queryKey: ["prReview", pr.organizationId, pr.repositoryId, pr.pullRequestId],
-    queryFn: () => getPullRequestReview(prLocator(pr)),
-    staleTime: 60_000,
-  });
+  const reviewQuery = usePrReviewQuery(pr);
   const commitsQuery = useQuery({
     queryKey: ["prCommits", pr.organizationId, pr.repositoryId, pr.pullRequestId],
     queryFn: () => listPullRequestCommits(prLocator(pr)),
+    enabled,
     staleTime: 60_000,
   });
   const ids = useMemo(() => {
@@ -45,7 +44,7 @@ export function useLinkedWorkItemIds(pr: ReviewPullRequestSummary): {
   }, [linksQuery.data, reviewQuery.data, commitsQuery.data]);
   return {
     ids,
-    loading: linksQuery.isLoading,
+    loading: linksQuery.isPending,
     error: linksQuery.isError && ids.length === 0 ? commandErrorMessage(linksQuery.error) : null,
   };
 }

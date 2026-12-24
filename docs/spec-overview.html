@@ -136,6 +136,7 @@ crates/azdo-client/                            — Tauri 非依存の独立 ADO 
 </details>
 <details class="topic"><summary><h4 id="プレビューのヘッダー">プレビューのヘッダー</h4><span>題名、問題点、レビュアーの 3 段と、投票・Complete の操作を並べる。</span></summary>
 <ul>
+  <li>矢印キーを押し続けて行を通り過ぎる間は、PR の詳細・変更ファイル・リンク件数を取得しない。止まってから 200ms 後に、止まった PR の分だけ取得する (1 行ずつの移動は待たない)。</li>
   <li>プレビューヘッダー (<code>PrReviewHeader</code>) は上から「PR タイトル → 状態 (Active/Draft/Completed/Abandoned) と問題点・Auto-complete のバッジを並べた行 (CI〔失敗時はチェック名併記〕・Conflicts・未解決コメント、該当時のみ) + <code>#ID · 作成者 · 経過</code> + <code>source → target</code> → Reviewers (2人以上時は承認数 + レビュアー) と Labels をまとめた 1 行のチップ列」の 3 段にコンパクトに並べる。</li>
   <li>完了・破棄済み PR では投票・マージ・Complete を無効化する。</li>
   <li>その直下のアクションバーは左に投票セレクト、右に <code>Complete</code> と <code>⋯</code> メニュー (マージ戦略ラジオ・Publish/Draft・Auto-complete・ブランチ削除・作業項目遷移・Abandon/Reactivate) を置く。</li>
@@ -174,6 +175,7 @@ crates/azdo-client/                            — Tauri 非依存の独立 ADO 
   <li>このペインはPR にリンクされた作業項目を <code>list_pull_request_work_items</code> (Azure DevOps の PR work items API、GitHub は空) の結果と説明文/コミットの <code>AB#NNN</code> 言及を統合して取得し、既存の <code>WorkItemPreviewPanel</code> でプレビューする。</li>
   <li>複数ある場合はタブ上部のラジオリストから <kbd>↑↓</kbd>/<kbd>←→</kbd> で選択 (<kbd>Esc</kbd> でグリッドへフォーカス復帰)。</li>
   <li>取得結果は TanStack Query キャッシュ (60 秒) を利用。</li>
+  <li>畳んでいる間は件数だけを取得し、作業項目の本文は展開したときに読み込む。</li>
 </ul>
 </details>
 <details class="topic"><summary><h4 id="コメントスレッドカード">コメントスレッドカード</h4><span>未解決は琥珀色の線で示し、解決済みは 1 行に畳む。</span></summary>
@@ -602,6 +604,7 @@ crates/azdo-client/                            — Tauri 非依存の独立 ADO 
       <li>どちらも入力中に投稿先が見え、新規コメント欄は折りたたんでも投稿先が残る。</li>
       <li>どちらの欄も、フォーカスがない間は下書きがあっても 1 行で表示する。</li>
       <li>フォーカスすると広がり、投稿ボタンが出る。</li>
+      <li>送信前の文章は PR・スレッドごとに端末内へ保存し、別の PR やタブへ移って戻っても残す。返信の下書きは差分画面と共通。</li>
     </ul>
   </li>
 </ul>

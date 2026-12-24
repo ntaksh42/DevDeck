@@ -48,6 +48,14 @@ async function openAndSearch() {
 }
 
 describe("PrReviewerAdder", () => {
+  it("does not add a match for the earlier text when Enter comes before the new search", async () => {
+    const onAdd = renderAdder();
+    const input = await openAndSearch();
+    fireEvent.change(input, { target: { value: "grace" } });
+    fireEvent.keyDown(input, { key: "Enter" });
+    expect(onAdd).not.toHaveBeenCalled();
+  });
+
   it("adds the signed-in user in one click", () => {
     const onAdd = renderAdder();
     fireEvent.click(screen.getByText("Add me"));

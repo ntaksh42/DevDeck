@@ -48,6 +48,27 @@ describe("usePrReviewActions", () => {
     expect(result.current.editingDetails).toBe(false);
   });
 
+  it("does not carry the completion options over to another PR", async () => {
+    const update = vi.spyOn(commands, "updatePullRequest").mockReturnValue(new Promise(() => undefined));
+    const { result, rerender } = renderHook(({ pr }) => usePrReviewActions(pr), {
+      wrapper,
+      initialProps: { pr: prA },
+    });
+    act(() => {
+      result.current.setDeleteSourceBranch(true);
+      result.current.setTransitionWorkItems(true);
+    });
+    rerender({ pr: { ...prA, pullRequestId: 102, title: "PR B" } });
+    act(() => result.current.runPrAction("complete", "Complete?"));
+    act(() => result.current.confirmDialogProps?.onConfirm());
+    await waitFor(() => expect(update).toHaveBeenCalledTimes(1));
+    expect(update.mock.calls[0][0]).toMatchObject({
+      pullRequestId: 102,
+      deleteSourceBranch: false,
+      transitionWorkItems: false,
+    });
+  });
+
   it("records a pending vote on its original PR after selection changes", async () => {
     let completeVote!: (reviewer: PrReviewer) => void;
     const submit = vi.spyOn(commands, "submitPullRequestVote").mockReturnValueOnce(
