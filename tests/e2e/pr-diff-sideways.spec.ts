@@ -151,3 +151,21 @@ for (const side of ["left", "right"] as const) {
     expect(text.includes("DashboardOptions")).toBe(side === "right");
   });
 }
+
+test("the buttons of a comment stay inside its card in a narrow split view", async ({ page }) => {
+  await page.setViewportSize({ width: 960, height: 900 });
+  await page.addInitScript(() => {
+    localStorage.setItem("prDiffReviewPrefs", JSON.stringify({ version: 3, split: true }));
+  });
+  await page.goto("/");
+  await page.getByRole("grid", { name: "My review pull requests" }).getByRole("row", { selected: true }).focus();
+  await page.keyboard.press("v");
+  await page.locator('[data-diff-file="/src/app/dashboard.ts"]').click();
+  const reply = page.locator('[data-diff-scroll] [data-thread-reply="true"]').first();
+  await expect(reply).toBeVisible();
+  const overflow = await reply.evaluate((el) => {
+    const card = el.closest(".rounded-md.border")!;
+    return Math.max(...[...card.querySelectorAll("button")].map((button) => button.getBoundingClientRect().right)) - card.getBoundingClientRect().right;
+  });
+  expect(overflow).toBeLessThanOrEqual(0);
+});
