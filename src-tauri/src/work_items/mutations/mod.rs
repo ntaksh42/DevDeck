@@ -9,8 +9,11 @@ mod comments;
 mod create;
 
 use std::collections::HashMap;
+use std::future::Future;
+use std::sync::Mutex;
 
-use azdo_client::{AdoClient, TeamProject};
+use azdo_client::{AdoClient, TeamProject, WorkItem};
+use futures_util::{stream, StreamExt};
 
 use crate::auth::client_for_organization;
 use crate::db::{CachedWorkItem, Organization};
@@ -21,6 +24,10 @@ use super::{
     work_item_to_cached, AssignWorkItemsInput, BulkWorkItemResult, SetWorkItemsPriorityInput,
     SetWorkItemsStateInput, SetWorkItemsTagsInput, WorkItemService,
 };
+
+/// Updates of a bulk change sent at a time: half of what the client allows, so
+/// that a long run leaves room for the rest of the app.
+const BULK_PARALLEL: usize = 4;
 
 impl WorkItemService {
     pub async fn set_items_state(
@@ -41,42 +48,75 @@ impl WorkItemService {
             .project(&client, &organization.id, &input.project_id)
             .await?;
 
-        let mut results = Vec::new();
+        let update = |id| {
+            let request = client.update_work_item_state(&project.id, id, &state);
+            async move { request.await.map_err(|e| e.to_string()) }
+        };
+        Ok(self
+            .update_each(
+                &organization,
+                &project,
+                input.work_item_ids,
+                "set_items_state",
+                update,
+            )
+            .await)
+    }
+
+    /// Sends one update per work item, a few at a time, and reports them in the
+    /// order given. Read-only mode is checked before each one is sent; once it
+    /// is on, everything not sent yet is reported as failed.
+    async fn update_each<F, U>(
+        &self,
+        organization: &Organization,
+        project: &TeamProject,
+        ids: Vec<i64>,
+        context: &str,
+        update: F,
+    ) -> Vec<BulkWorkItemResult>
+    where
+        F: Fn(i64) -> U,
+        U: Future<Output = std::result::Result<WorkItem, String>>,
+    {
+        let stopped = Mutex::new(None::<String>);
+        let (stopped, update) = (&stopped, &update);
+        let answers: Vec<_> = stream::iter(ids)
+            .map(|id| async move {
+                {
+                    let mut stopped = stopped.lock().unwrap_or_else(|e| e.into_inner());
+                    if stopped.is_none() {
+                        *stopped = self.ensure_write_enabled().err().map(|e| e.to_string());
+                    }
+                    if let Some(message) = stopped.as_ref() {
+                        return (id, Err(message.clone()));
+                    }
+                }
+                (id, update(id).await)
+            })
+            .buffered(BULK_PARALLEL)
+            .collect()
+            .await;
         let mut updated = Vec::new();
-        let mut ids = input.work_item_ids.into_iter();
-        for id in ids.by_ref() {
-            if let Err(e) = self.ensure_write_enabled() {
-                let message = e.to_string();
-                results.push(BulkWorkItemResult {
-                    id,
-                    error: Some(message.clone()),
-                });
-                for skipped in ids.by_ref() {
-                    results.push(BulkWorkItemResult {
-                        id: skipped,
-                        error: Some(message.clone()),
-                    });
-                }
-                break;
-            }
-            match client.update_work_item_state(&project.id, id, &state).await {
-                Ok(wi) => {
-                    updated.push(work_item_to_cached(
-                        &organization,
-                        &project.id,
-                        &project.name,
-                        &wi,
-                    ));
-                    results.push(BulkWorkItemResult { id, error: None });
-                }
-                Err(e) => results.push(BulkWorkItemResult {
-                    id,
-                    error: Some(e.to_string()),
-                }),
-            }
-        }
-        self.apply_bulk_cache_updates(&updated, &organization, "set_items_state");
-        Ok(results)
+        let results = answers
+            .into_iter()
+            .map(|(id, answer)| BulkWorkItemResult {
+                id,
+                error: match answer {
+                    Ok(wi) => {
+                        updated.push(work_item_to_cached(
+                            organization,
+                            &project.id,
+                            &project.name,
+                            &wi,
+                        ));
+                        None
+                    }
+                    Err(message) => Some(message),
+                },
+            })
+            .collect();
+        self.apply_bulk_cache_updates(&updated, organization, context);
+        results
     }
 
     /// Reflects the successful subset of a bulk operation into the local cache
@@ -129,45 +169,19 @@ impl WorkItemService {
             .project(&client, &organization.id, &input.project_id)
             .await?;
 
-        let mut results = Vec::new();
-        let mut updated = Vec::new();
-        let mut ids = input.work_item_ids.into_iter();
-        for id in ids.by_ref() {
-            if let Err(e) = self.ensure_write_enabled() {
-                let message = e.to_string();
-                results.push(BulkWorkItemResult {
-                    id,
-                    error: Some(message.clone()),
-                });
-                for skipped in ids.by_ref() {
-                    results.push(BulkWorkItemResult {
-                        id: skipped,
-                        error: Some(message.clone()),
-                    });
-                }
-                break;
-            }
-            match client
-                .update_work_item_assigned_to(&project.id, id, &assigned_to)
-                .await
-            {
-                Ok(wi) => {
-                    updated.push(work_item_to_cached(
-                        &organization,
-                        &project.id,
-                        &project.name,
-                        &wi,
-                    ));
-                    results.push(BulkWorkItemResult { id, error: None });
-                }
-                Err(e) => results.push(BulkWorkItemResult {
-                    id,
-                    error: Some(e.to_string()),
-                }),
-            }
-        }
-        self.apply_bulk_cache_updates(&updated, &organization, "assign_items");
-        Ok(results)
+        let update = |id| {
+            let request = client.update_work_item_assigned_to(&project.id, id, &assigned_to);
+            async move { request.await.map_err(|e| e.to_string()) }
+        };
+        Ok(self
+            .update_each(
+                &organization,
+                &project,
+                input.work_item_ids,
+                "assign_items",
+                update,
+            )
+            .await)
     }
 
     pub async fn set_items_priority(
@@ -189,45 +203,19 @@ impl WorkItemService {
             .project(&client, &organization.id, &input.project_id)
             .await?;
 
-        let mut results = Vec::new();
-        let mut updated = Vec::new();
-        let mut ids = input.work_item_ids.into_iter();
-        for id in ids.by_ref() {
-            if let Err(e) = self.ensure_write_enabled() {
-                let message = e.to_string();
-                results.push(BulkWorkItemResult {
-                    id,
-                    error: Some(message.clone()),
-                });
-                for skipped in ids.by_ref() {
-                    results.push(BulkWorkItemResult {
-                        id: skipped,
-                        error: Some(message.clone()),
-                    });
-                }
-                break;
-            }
-            match client
-                .update_work_item_priority(&project.id, id, input.priority)
-                .await
-            {
-                Ok(wi) => {
-                    updated.push(work_item_to_cached(
-                        &organization,
-                        &project.id,
-                        &project.name,
-                        &wi,
-                    ));
-                    results.push(BulkWorkItemResult { id, error: None });
-                }
-                Err(e) => results.push(BulkWorkItemResult {
-                    id,
-                    error: Some(e.to_string()),
-                }),
-            }
-        }
-        self.apply_bulk_cache_updates(&updated, &organization, "set_items_priority");
-        Ok(results)
+        let update = |id| {
+            let request = client.update_work_item_priority(&project.id, id, input.priority);
+            async move { request.await.map_err(|e| e.to_string()) }
+        };
+        Ok(self
+            .update_each(
+                &organization,
+                &project,
+                input.work_item_ids,
+                "set_items_priority",
+                update,
+            )
+            .await)
     }
 
     /// Adds and/or removes `System.Tags` across many work items. Tags are a
@@ -295,31 +283,8 @@ impl WorkItemService {
         let remove_lower: std::collections::HashSet<String> =
             remove.iter().map(|tag| tag.to_lowercase()).collect();
 
-        let mut results = Vec::new();
-        let mut updated = Vec::new();
-        let mut ids = work_item_ids.into_iter();
-        for id in ids.by_ref() {
-            if let Err(e) = self.ensure_write_enabled() {
-                let message = e.to_string();
-                results.push(BulkWorkItemResult {
-                    id,
-                    error: Some(message.clone()),
-                });
-                for skipped in ids.by_ref() {
-                    results.push(BulkWorkItemResult {
-                        id: skipped,
-                        error: Some(message.clone()),
-                    });
-                }
-                break;
-            }
-            let Some((revision, mut tags)) = current_tags.remove(&id) else {
-                results.push(BulkWorkItemResult {
-                    id,
-                    error: Some("Could not read the work item's current tags and revision.".into()),
-                });
-                continue;
-            };
+        let mut updates = HashMap::new();
+        for (id, (revision, mut tags)) in current_tags {
             tags.retain(|tag| !remove_lower.contains(&tag.to_lowercase()));
             for tag in add {
                 if !tags
@@ -329,30 +294,32 @@ impl WorkItemService {
                     tags.push(tag.clone());
                 }
             }
-            match client
-                .update_work_item_tags_at_revision(&project.id, id, &tags.join("; "), revision)
-                .await
-            {
-                Ok(wi) => {
-                    updated.push(work_item_to_cached(
-                        organization,
-                        &project.id,
-                        &project.name,
-                        &wi,
-                    ));
-                    results.push(BulkWorkItemResult { id, error: None });
-                }
-                Err(e) => results.push(BulkWorkItemResult {
-                    id,
-                    error: Some(e.to_string()),
-                }),
-            }
+            updates.insert(id, (revision, tags.join("; ")));
         }
-        self.apply_bulk_cache_updates(&updated, organization, "set_items_tags");
-        Ok(results)
+        let updates = &updates;
+        let update = |id| async move {
+            let Some((revision, tags)) = updates.get(&id) else {
+                return Err("Could not read the work item's current tags and revision.".into());
+            };
+            client
+                .update_work_item_tags_at_revision(&project.id, id, tags, *revision)
+                .await
+                .map_err(|e| e.to_string())
+        };
+        Ok(self
+            .update_each(
+                organization,
+                project,
+                work_item_ids,
+                "set_items_tags",
+                update,
+            )
+            .await)
     }
 }
 
+#[cfg(test)]
+mod bulk_tests;
 #[cfg(test)]
 mod tags_tests;
 
