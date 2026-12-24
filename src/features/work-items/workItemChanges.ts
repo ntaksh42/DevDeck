@@ -62,6 +62,16 @@ export function customPreviewFieldValue(
   );
 }
 
+/** A namesake is someone else, so the unique names decide when both are known. */
+export function isCurrentAssignee(
+  preview: Pick<WorkItemPreview, "assignedTo" | "assignedToUniqueName">,
+  candidate: { displayName: string; uniqueName: string | null },
+): boolean {
+  if (candidate.displayName !== preview.assignedTo) return false;
+  if (!candidate.uniqueName || !preview.assignedToUniqueName) return true;
+  return candidate.uniqueName.toLowerCase() === preview.assignedToUniqueName.toLowerCase();
+}
+
 // Builds the change set that restores the work item's pre-apply values.
 // Entries whose previous value cannot be restored (e.g. priority that was
 // never set) are skipped.

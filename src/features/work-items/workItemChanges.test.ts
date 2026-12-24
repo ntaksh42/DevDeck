@@ -7,6 +7,7 @@ import {
   buildInverseChanges,
   buildWorkItemEmailLink,
   customPreviewFieldValue,
+  isCurrentAssignee,
   stagedEntriesForPreview,
   type StagedChanges,
 } from "./workItemChanges";
@@ -223,5 +224,14 @@ describe("stagedChangesFromPresetFields", () => {
       preview,
     );
     expect(staged.assignee).toBeUndefined();
+  });
+});
+
+describe("isCurrentAssignee", () => {
+  const preview = { assignedTo: "Kenji Sato", assignedToUniqueName: "kenji@contoso.com" };
+  it("tells a namesake from the current assignee", () => {
+    expect(isCurrentAssignee(preview, { displayName: "Kenji Sato", uniqueName: "k.sato@contoso.com" })).toBe(false);
+    expect(isCurrentAssignee(preview, { displayName: "Kenji Sato", uniqueName: "Kenji@contoso.com" })).toBe(true);
+    expect(isCurrentAssignee(preview, { displayName: "Kenji Sato", uniqueName: null })).toBe(true);
   });
 });

@@ -22,6 +22,7 @@ import { workItemQueryKeys } from './queryKeys';
 import { type CustomPreviewField } from './previewFieldsStorage';
 import {
   customPreviewFieldValue,
+  isCurrentAssignee,
   type StagedChanges,
 } from './workItemChanges';
 import {
@@ -201,7 +202,7 @@ export function useWorkItemPickerState({
     setStagedChanges((current) => ({
       ...current,
       assignee:
-        candidate.displayName === preview?.assignedTo
+        preview && isCurrentAssignee(preview, candidate)
           ? undefined
           : {
               assignValue: candidate.assignValue,
