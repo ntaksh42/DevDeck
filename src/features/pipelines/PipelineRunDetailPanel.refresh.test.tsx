@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import type { PipelineRunDetail } from "@/lib/azdoCommands";
 import { PipelineRunDetailPanel } from "./PipelineRunDetailPanel";
@@ -88,5 +88,15 @@ describe("PipelineRunDetailPanel refresh", () => {
     expect((await screen.findAllByText("Service unavailable")).length).toBeGreaterThan(0);
     expect(screen.getByRole("treeitem", { name: /Compile/ })).toBeTruthy();
     expect((screen.getByLabelText("Search log") as HTMLInputElement).value).toBe("comp");
+  });
+
+  it("only loads the runs the user stops on while moving fast", async () => {
+    const { rerender } = render(panel(1));
+    for (let buildId = 2; buildId <= 20; buildId += 1) rerender(panel(buildId));
+
+    await screen.findByText("build-20");
+    const loaded = mocks.getPipelineRun.mock.calls.map(([input]) => input.buildId);
+    expect(loaded).toEqual([1, 20]);
+    await waitFor(() => expect(mocks.listPipelineArtifacts).toHaveBeenCalledTimes(2));
   });
 });

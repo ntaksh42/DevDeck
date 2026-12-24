@@ -33,6 +33,7 @@ import { RunBadge } from "./PipelineRunBadge";
 import { PipelineTimeline } from "./PipelineTimeline";
 import { PipelineTestResultsPanel } from "./PipelineTestResultsPanel";
 import { isRetryableStage, PipelineStageRetryConfirm, useStageRetry } from "./PipelineStageRetry";
+import { useSettledSelection } from "./useSettledSelection";
 import { PreviewEmptyState, SELECT_EMPTY_HINT } from "@/components/StateDisplay";
 import { PreviewBand } from "@/components/PreviewBand";
 import { PreviewToolbarPortal } from "@/components/PreviewToolbarSlot";
@@ -63,6 +64,7 @@ function PipelineRunDetail({
 }: PipelineRunDetailPanelProps) {
   const queryClient = useQueryClient();
   const columns = usePreviewColumns("pipelines");
+  const settled = useSettledSelection(buildId != null);
   const [selectedLogId, setSelectedLogId] = useState<number | null>(null);
   const [expanded, setExpanded] = useState<Set<string>>(() => new Set());
   const [confirm, setConfirm] = useState<PendingConfirm>(null);
@@ -82,7 +84,7 @@ function PipelineRunDetail({
   const runQuery = useQuery({
     queryKey: ["pipelineRun", organizationId, projectId, buildId],
     queryFn: () => getPipelineRun({ organizationId, projectId, buildId: buildId as number }),
-    enabled: buildId != null && !!projectId,
+    enabled: settled && buildId != null && !!projectId,
     refetchInterval: (query) => {
       const data = query.state.data as PipelineRunDetail | undefined;
       return data && isInProgressStatus(data.run.status) ? LOG_REFRESH_INTERVAL_MS : false;
@@ -132,7 +134,7 @@ function PipelineRunDetail({
         buildId: buildId as number,
         logId: selectedLogId as number,
       }),
-    enabled: buildId != null && selectedLogId != null,
+    enabled: settled && buildId != null && selectedLogId != null,
     // While the run is in progress, keep pulling the log tail so an open job's
     // output follows live instead of freezing on the first fetch (issue #435).
     refetchInterval: () => (inProgress ? LOG_REFRESH_INTERVAL_MS : false),
@@ -159,7 +161,7 @@ function PipelineRunDetail({
   const artifactsQuery = useQuery({
     queryKey: ["pipelineArtifacts", organizationId, projectId, buildId],
     queryFn: () => listPipelineArtifacts({ organizationId, projectId, buildId: buildId as number }),
-    enabled: buildId != null && !!projectId,
+    enabled: settled && buildId != null && !!projectId,
     staleTime: 60_000,
   });
 
