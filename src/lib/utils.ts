@@ -198,8 +198,17 @@ export function focusNextPullRequestThreadReply(): boolean {
   if (openPrComments(focusNextPullRequestThreadReply)) return true;
   const threads = [...document.querySelectorAll<HTMLElement>("[data-unresolved-thread]")]
     .filter((thread) => thread.getClientRects().length > 0);
-  if (!threads.length) return false;
   const current = threads.findIndex((thread) => thread.contains(document.activeElement));
+  // A long list draws its comments a step at a time: go on to those not drawn yet before starting over.
+  const more = current === threads.length - 1
+    ? [...document.querySelectorAll<HTMLElement>("[data-step-list-more]")].find((button) => button.getClientRects().length > 0)
+    : undefined;
+  if (more) {
+    more.click();
+    requestAnimationFrame(focusNextPullRequestThreadReply);
+    return true;
+  }
+  if (!threads.length) return false;
   const next = threads[(current + 1) % threads.length];
   const expand = next.querySelector<HTMLButtonElement>('[data-thread-toggle][aria-expanded="false"]');
   if (expand) {

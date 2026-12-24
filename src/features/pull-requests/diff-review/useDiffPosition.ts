@@ -18,7 +18,10 @@ type Position = {
 };
 const START: Position = { gaps: new Set<number>(), jumpSeq: 0, align: "nearest" };
 
-/** Sent to the scroll area after a jump: its scroll event only comes with the next frame. */
+/**
+ * Sent to the scroll area after a jump: its scroll event only comes with the next frame.
+ * `detail` is the element jumped to, which has to stay in place while the files around it are drawn.
+ */
 export const DIFF_JUMPED = "diff-jumped";
 
 /**
@@ -42,7 +45,7 @@ export function scrollDiffLineIntoView(
     const delta = rowRect.top + rowRect.height / 2 - (paneRect.top + container.clientHeight / 2);
     container.scrollTop += delta;
   } else row.scrollIntoView?.({ block: align });
-  container.dispatchEvent(new Event(DIFF_JUMPED));
+  container.dispatchEvent(new CustomEvent(DIFF_JUMPED, { detail: row }));
 }
 
 /** One file's part of the page that shows all files. */
@@ -56,7 +59,7 @@ export function showFileTop(container: HTMLElement | null, path: string): void {
   const section = fileSection(container, path);
   if (section) section.scrollIntoView?.({ block: "start" });
   else container?.scrollTo?.({ top: 0 });
-  container?.dispatchEvent(new Event(DIFF_JUMPED));
+  container?.dispatchEvent(new CustomEvent(DIFF_JUMPED, { detail: section }));
 }
 
 export function useDiffPosition(

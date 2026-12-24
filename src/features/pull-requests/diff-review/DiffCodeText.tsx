@@ -12,6 +12,20 @@ const CHANGED: Record<DiffLine["kind"], string> = {
   del: "diff-changed bg-diff-del-word [box-decoration-break:clone]",
 };
 
+/**
+ * A longer line (minified code, data in one line) is drawn without syntax colors,
+ * function links and break hints, and marks only the hits around the active one:
+ * one element for each of its tens of thousands of names stops the window for seconds.
+ */
+export const PLAIN_LINE_CHARS = 10_000;
+const PLAIN_LINE_HITS = 200;
+
+/** The hits to mark in a very long line. */
+function hitsNear(hits: SearchHit[], active: SearchHit | null | undefined): SearchHit[] {
+  const from = Math.max(0, (active ? hits.indexOf(active) : 0) - PLAIN_LINE_HITS / 2);
+  return hits.slice(from, from + PLAIN_LINE_HITS);
+}
+
 /** The leading whitespace of a line and its width in columns (tab = 4). */
 export function leadOf(text: string): { length: number; columns: number } {
   const lead = /^[ \t]*/.exec(text)![0];
@@ -62,7 +76,7 @@ export const DiffCodeText = memo(function DiffCodeText({
   intraline = [],
   commentRanges,
   selected,
-  hits,
+  hits: allHits,
   activeHit,
   glueLead,
   onCallers,
@@ -78,7 +92,9 @@ export const DiffCodeText = memo(function DiffCodeText({
   glueLead: boolean;
   onCallers: (name: string) => void;
 }): ReactNode {
-  const source = tokens && tokens.map((token) => token.text).join("") === line.text ? tokens : [{ text: line.text, cls: "" }];
+  const plain = line.text.length > PLAIN_LINE_CHARS;
+  const hits = plain && allHits ? hitsNear(allHits, activeHit) : allHits;
+  const source = !plain && tokens && tokens.map((token) => token.text).join("") === line.text ? tokens : [{ text: line.text, cls: "" }];
   let shown: Token[] = markRanges(source, intraline).map((piece) => ({
     ...piece,
     cls: `${piece.cls} ${piece.changed ? CHANGED[line.kind] : ""}`.trim(),
@@ -90,8 +106,9 @@ export const DiffCodeText = memo(function DiffCodeText({
   decorate(commentRanges, "rounded-xs bg-primary/10 underline decoration-primary/70 decoration-2 underline-offset-2");
   decorate(selected, "diff-selected");
 
-  const names = symbols(line.text);
-  const breaks = glueLead ? codeBreaks(line.text) : [];
+  const names = plain ? [] : symbols(line.text);
+  let nextName = 0;
+  const breaks = glueLead && !plain ? codeBreaks(line.text) : [];
   let offset = 0;
   /** Function names answer Ctrl+Click. Called once per piece, in text order. */
   function link(text: string) {
@@ -99,7 +116,9 @@ export const DiffCodeText = memo(function DiffCodeText({
     offset += text.length;
     const parts: ReactNode[] = [];
     let pos = start;
-    for (const match of names) {
+    while (nextName < names.length && names[nextName].index + names[nextName][0].length <= start) nextName += 1;
+    for (let at = nextName; at < names.length && names[at].index < offset; at += 1) {
+      const match = names[at];
       const from = Math.max(start, match.index);
       const to = Math.min(offset, match.index + match[0].length);
       if (from >= to) continue;

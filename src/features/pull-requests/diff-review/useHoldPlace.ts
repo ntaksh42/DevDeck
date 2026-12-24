@@ -21,10 +21,11 @@ export function useHoldPlace(scrollRef: RefObject<HTMLElement | null>, pageRef: 
     const page = pageRef.current;
     if (!pane || !page || typeof ResizeObserver === "undefined") return;
     let held: { el: HTMLElement; top: number; scrollTop: number } | null = null;
-    const note = () => {
-      const el = topOfView(pane);
+    const note = (el = topOfView(pane)) => {
       held = el ? { el, top: el.getBoundingClientRect().top, scrollTop: pane.scrollTop } : null;
     };
+    // Not the top of the view: a file there that is still to be drawn would push the place jumped to out of it.
+    const jumped = (event: Event) => note((event as CustomEvent<HTMLElement | null>).detail ?? undefined);
     // The view can have been scrolled since, with that event still to come: only what goes beyond the scrolling is made up for.
     const hold = () => {
       if (held?.el.isConnected) {
@@ -50,13 +51,13 @@ export function useHoldPlace(scrollRef: RefObject<HTMLElement | null>, pageRef: 
     const resized = new ResizeObserver(hold);
     resized.observe(page);
     pane.addEventListener("scroll", scrolled, { passive: true });
-    pane.addEventListener(DIFF_JUMPED, note);
+    pane.addEventListener(DIFF_JUMPED, jumped);
     return () => {
       pane.style.overflowAnchor = "";
       drawn.disconnect();
       resized.disconnect();
       pane.removeEventListener("scroll", scrolled);
-      pane.removeEventListener(DIFF_JUMPED, note);
+      pane.removeEventListener(DIFF_JUMPED, jumped);
     };
   }, [scrollRef, pageRef]);
 }

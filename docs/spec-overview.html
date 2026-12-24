@@ -814,6 +814,8 @@ crates/azdo-client/                            — Tauri 非依存の独立 ADO 
 <ul>
   <li><kbd>Alt+O</kbd> で Overview と差分を切り替える。</li>
   <li>先頭の「Overview」には全会話の件数を表示する。選ぶと説明、レビュアー、取得したシステム通知から識別できる投票履歴、PR 全体とファイル別の会話（解決済みを含む）を表示する。ファイルを選ぶか <kbd>Esc</kbd> で差分に戻る。</li>
+  <li>Overview を閉じると、開く前のスクロール位置と書きかけのコメント欄に戻る。</li>
+  <li>Overview と PR プレビューのコメントは 40 件ずつ描画する。末尾に近づくか「Show more comments」を押すと、次の 40 件を足す (<code>StepList.tsx</code>)。</li>
   <li>左にファイルのツリー、右に選択ファイルの unified / split diff (初期値は Split と Full file) を置く。</li>
   <li>フォルダは入れ子にし、行には自分の名前だけを出す。フルパスはツールチップに出す。</li>
   <li>直下にファイルがなく、子フォルダが 1 つだけのフォルダは、子と合わせて <code>src/app</code> のように 1 行にする (<code>fileTree.ts</code> の <code>buildFileTree</code>)。</li>
@@ -1083,7 +1085,7 @@ crates/azdo-client/                            — Tauri 非依存の独立 ADO 
 <details class="topic"><summary><h6 id="位置の復元と描画">位置の復元と描画</h6><span>行の高さを実測し、カーソルやスクロール位置を覚える。</span></summary>
 <ul>
   <li>同じレビュー内では比較範囲・コミット・空白設定・ファイルごとにカーソル、スクロール位置、展開区間を復元する。</li>
-  <li>全文表示 (<kbd>F</kbd>)・Split (<kbd>S</kbd>)・折り返し・空白の扱い (<kbd>W</kbd>) を切り替えても、カーソル行を画面に残す (<code>keepPlace.ts</code>)。</li>
+  <li>全文表示 (<kbd>F</kbd>)・Split (<kbd>S</kbd>)・折り返し・空白の扱い (<kbd>W</kbd>)・All files (<kbd>A</kbd>) を切り替えても、カーソル行を画面に残す (<code>keepPlace.ts</code>)。</li>
   <li>カーソル行が画面外のときに切り替えると、画面中央の行へカーソルを移して残す。</li>
   <li><kbd>E</kbd> / <kbd>Shift+E</kbd> で未変更行を展開・折りたたみしたあとも、カーソル行を画面に残す。</li>
   <li>カーソルのある区間を畳んだときは、隣の表示行へカーソルを移す。</li>
@@ -1093,6 +1095,8 @@ crates/azdo-client/                            — Tauri 非依存の独立 ADO 
   <li>差分を先に表示し、色付けは Web Worker で行う。</li>
   <li>直近 4 ファイルの差分と色付け結果を再利用する。</li>
   <li>200 行を超える差分は表示範囲の前後だけを描画し、折り返しやコメントを含めて実測した高さを画面外の余白に反映する。400 行以下でコメント、コメント欄、選択中のコードがある間は、全行を描画する。</li>
+  <li>400 行を超える差分でも、入力欄を開いている行は表示範囲の外で描画し続け、入力のフォーカスとカーソル位置を保つ (<code>useDiffWindow.ts</code>)。</li>
+  <li>1 万文字を超える行 (minify 済みのコードなど) は、色付け、関数名のリンク、折り返し位置の指定を省いて文字だけを描画する。検索の一致は、現在の一致の前後 200 件までに印を付ける (<code>DiffCodeText.tsx</code>)。</li>
   <li>スクロール中に画面より上の行を初めて描画し、見積もりと実際の高さが違ったときは、差の分だけスクロール位置を補正し、読んでいる行を動かさない。</li>
   <li>All files では、手前のファイルが後から描画されて伸びても、移動先のファイルや読んでいる行を画面の同じ位置に保つ (<code>useHoldPlace.ts</code>)。</li>
   <li>ウィンドウやパネルの幅が変わって行の折り返しが変わっても、画面上端の行を同じ位置に保つ。</li>
