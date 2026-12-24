@@ -85,6 +85,9 @@ export function WiGridBody({
   // each arrow-key press, which is exactly what the memo is there to avoid.
   const focusedIndexRef = useRef(selectedIndex);
   focusedIndexRef.current = selectedIndex;
+  // Same reason: checking the first row must not re-render every other one.
+  const hasCheckedRowsRef = useRef(false);
+  hasCheckedRowsRef.current = checkedIds.size > 0;
 
   const inPane = (node: ReactNode) => (
     <div className="sticky left-0 flex flex-col" style={{ width: paneWidth || undefined }}>
@@ -151,7 +154,7 @@ export function WiGridBody({
           staleThresholdDays={staleThresholdDays}
           rowColorRules={rowColorRules}
           rowRefs={rowRefs}
-          hasCheckedRows={checkedIds.size > 0}
+          hasCheckedRowsRef={hasCheckedRowsRef}
           focusedIndexRef={focusedIndexRef}
           setSelectedIndex={setSelectedIndex}
           handleCheckboxChange={handleCheckboxChange}
@@ -185,7 +188,7 @@ const MemoWiRow = memo(function MemoWiRow({
   staleThresholdDays,
   rowColorRules,
   rowRefs,
-  hasCheckedRows,
+  hasCheckedRowsRef,
   focusedIndexRef,
   setSelectedIndex,
   handleCheckboxChange,
@@ -205,7 +208,7 @@ const MemoWiRow = memo(function MemoWiRow({
   staleThresholdDays: number;
   rowColorRules: RowColorRule[];
   rowRefs: React.RefObject<(HTMLDivElement | null)[]>;
-  hasCheckedRows: boolean;
+  hasCheckedRowsRef: React.RefObject<boolean>;
   focusedIndexRef: React.RefObject<number>;
   setSelectedIndex: (i: number) => void;
   handleCheckboxChange: (index: number, checked: boolean, shiftKey: boolean) => void;
@@ -234,7 +237,7 @@ const MemoWiRow = memo(function MemoWiRow({
         // Seed from the focused row so the first Ctrl+click grows the selection
         // to two rows rather than leaving just the clicked one.
         onCtrlToggleSelect(index, focusedIndex);
-      } else if (hasCheckedRows) {
+      } else if (hasCheckedRowsRef.current) {
         // A plain click on the row body starts a fresh selection, the same as
         // the other grids. The checkbox column is untouched, so deliberate
         // checkbox picking still survives a click elsewhere.
@@ -244,7 +247,7 @@ const MemoWiRow = memo(function MemoWiRow({
     },
     [
       index,
-      hasCheckedRows,
+      hasCheckedRowsRef,
       focusedIndexRef,
       onShiftRangeSelect,
       onCtrlToggleSelect,
