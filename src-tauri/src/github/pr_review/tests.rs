@@ -67,3 +67,16 @@ fn latest_review_states_prefer_a_vote_over_a_later_comment() {
     assert_eq!(latest["bob"].0, "COMMENTED");
     assert_eq!(latest["carol"].0, "APPROVED");
 }
+
+#[test]
+fn every_resolved_status_resolves_the_thread() {
+    // The Resolve buttons send "fixed", as on Azure DevOps.
+    for status in ["fixed", "wontFix", "closed", "byDesign"] {
+        let mutation = mutations::status_mutation(status);
+        assert!(mutation.contains(" resolveReviewThread"), "{status}");
+    }
+    for status in ["active", "pending"] {
+        let mutation = mutations::status_mutation(status);
+        assert!(mutation.contains(" unresolveReviewThread"), "{status}");
+    }
+}

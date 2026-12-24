@@ -4,6 +4,7 @@ mod extensions;
 mod helpers;
 mod history;
 pub(crate) use attachments::CommentImageInput;
+pub(crate) use helpers::thread_resolved;
 mod incremental;
 mod mutations;
 mod participants;
