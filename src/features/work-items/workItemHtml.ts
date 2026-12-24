@@ -113,6 +113,12 @@ function setImageReferrerPolicy(node: Element) {
 }
 
 const workItemPurify = DOMPurify(window);
+// Set once: a configuration passed to each sanitize() call is parsed again every
+// time, which costs more than sanitizing a short comment.
+workItemPurify.setConfig({
+  USE_PROFILES: { html: true },
+  ADD_ATTR: ["target", "referrerpolicy", "data-azdo-src"],
+});
 
 function sanitizeRichHtml(html: string, deferAttachmentBaseUrl?: string | null): string {
   const defer = deferAttachmentBaseUrl !== undefined;
@@ -133,10 +139,7 @@ function sanitizeRichHtml(html: string, deferAttachmentBaseUrl?: string | null):
   };
   workItemPurify.addHook("afterSanitizeAttributes", hook);
   try {
-    return workItemPurify.sanitize(html, {
-      USE_PROFILES: { html: true },
-      ADD_ATTR: ["target", "referrerpolicy", "data-azdo-src"],
-    });
+    return workItemPurify.sanitize(html);
   } finally {
     workItemPurify.removeHook("afterSanitizeAttributes", hook);
   }
