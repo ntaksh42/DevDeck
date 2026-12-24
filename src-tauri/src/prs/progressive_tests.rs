@@ -63,7 +63,9 @@ async fn fixture() -> (
             provider_kind: "azdo".into(),
         })
         .unwrap();
-    let server = MockServer::start().await;
+    // Not `MockServer::start()`: it reuses addresses, and the HTTP client shared
+    // by all tests would then reuse a connection whose runtime has ended.
+    let server = MockServer::builder().start().await;
     Mock::given(method("GET"))
         .and(path("/_apis/projects"))
         .respond_with(
@@ -281,7 +283,10 @@ async fn continuation_cannot_change_query_organization_or_reuse_old_token() {
 #[tokio::test]
 async fn stop_keeps_in_flight_page_and_can_resume() {
     let (_file, service, org, server, client) = fixture().await;
-    mount(&server, |r: &Request| {
+    let asked = Arc::new(tokio::sync::Notify::new());
+    let on_request = asked.clone();
+    mount(&server, move |r: &Request| {
+        on_request.notify_one();
         if skip(r) == 0 {
             response(vec![pr(1, "fix")]).set_delay(Duration::from_millis(120))
         } else {
@@ -292,7 +297,7 @@ async fn stop_keeps_in_flight_page_and_can_resume() {
     let input = input();
     let search = service.search_progressive_with_client(&client, &org, input.clone());
     let stop = async {
-        tokio::time::sleep(Duration::from_millis(40)).await;
+        asked.notified().await;
         service
             .stop_search(StopPullRequestSearchInput {
                 organization_id: Some(org.id.clone()),
