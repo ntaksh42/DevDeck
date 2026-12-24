@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import type { MyCreatedPullRequestSummary } from "@/lib/azdoCommands";
+import * as commands from "@/lib/azdoCommands";
 import { useAgentListScope } from "@/components/agent/agentListScope";
 import { useAgentSubject } from "@/components/agent/agentSubject";
 import { MyPullRequestsGrid } from "./MyPullRequestsGrid";
@@ -74,6 +75,50 @@ describe("MyPullRequestsGrid copy shortcuts", () => {
     client.setQueryData(["myCreatedPullRequests", "contoso"], { pullRequests: [newer, pr, older], warnings: [] });
     await waitFor(() => expect(within(grid).getByText("Newest change")).toBeTruthy());
     expect(selectedTitle()).toContain("Older change");
+  });
+
+  it("loads the linked work items only once their dock is unfolded", async () => {
+    vi.spyOn(commands, "listPullRequestWorkItems").mockResolvedValue([1201]);
+    const preview = vi.spyOn(commands, "getWorkItemPreview");
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: Infinity } } });
+    client.setQueryData(["activeOrganization"], { id: "contoso" });
+    client.setQueryData(["myCreatedPullRequests", "contoso"], { pullRequests: [pr], warnings: [] });
+    render(
+      <QueryClientProvider client={client}>
+        <MyPullRequestsGrid />
+      </QueryClientProvider>,
+    );
+    const show = await screen.findByRole("button", { name: "Show linked work items" });
+    await waitFor(() => expect(show.textContent).toMatch(/\([1-9]/));
+    expect(preview).not.toHaveBeenCalled();
+    fireEvent.click(show);
+    await waitFor(() => expect(preview).toHaveBeenCalled());
+    vi.restoreAllMocks();
+  });
+
+  it("asks nothing about the PRs passed while the arrow key is held", async () => {
+    const review = vi.spyOn(commands, "getPullRequestReview");
+    const changes = vi.spyOn(commands, "listPullRequestChanges");
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: Infinity } } });
+    client.setQueryData(["activeOrganization"], { id: "contoso" });
+    const pullRequests = [1, 2, 3, 4, 5, 6].map((id) => ({ ...pr, pullRequestId: 100 - id }));
+    client.setQueryData(["myCreatedPullRequests", "contoso"], { pullRequests, warnings: [] });
+    render(
+      <QueryClientProvider client={client}>
+        <MyPullRequestsGrid />
+      </QueryClientProvider>,
+    );
+    const grid = await screen.findByRole("grid", { name: "My pull requests" });
+    const now = vi.spyOn(performance, "now").mockReturnValue(1000);
+    for (let i = 0; i < 5; i += 1) fireEvent.keyDown(grid, { key: "ArrowDown" });
+    now.mockRestore();
+    await waitFor(() => expect(review).toHaveBeenCalledWith(expect.objectContaining({ pullRequestId: 94 })));
+    // The first row, the first step (which may be the only one) and the row it stopped on.
+    const asked = (spy: { mock: { calls: { pullRequestId: number }[][] } }) =>
+      [...new Set(spy.mock.calls.map(([input]) => input.pullRequestId))];
+    expect(asked(review)).toEqual([99, 98, 94]);
+    expect(asked(changes)).not.toContain(96);
+    vi.restoreAllMocks();
   });
 
   it("jumps between conflicting, CI-failed and ready PRs with N / Shift+N", async () => {

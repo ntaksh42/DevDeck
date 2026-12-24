@@ -272,7 +272,6 @@ export function MyReviewsGrid({
             overlap={g.overlap}
             overlapPopupOpen={g.overlapPopupOpen}
             overlapButtonRef={g.overlapButtonRef}
-            singleFileCount={g.singleFileCount}
             showDone={g.showDone}
             archivedKeys={g.archivedKeys}
             showSnoozed={g.showSnoozed}
@@ -304,6 +303,9 @@ export function MyReviewsGrid({
             panel.id === LINKED_WORK_ITEMS_PANEL_ID
               ? {
                   ...panel,
+                  // The folded dock shows its tab strip only: loading and drawing the
+                  // work items behind it would be paid on every row passed.
+                  content: linkedCollapsed ? <div className="h-full bg-card" /> : panel.content,
                   headerActions: (
                     <LinkedWorkItemsToggle
                       pr={g.selectedPr}
