@@ -132,10 +132,10 @@ export function PrDiffHeader({
           type="button"
           onClick={onSubmitReview}
           title="Your vote · send it with the pending comments (Shift+S)"
-          className={`h-7 shrink-0 rounded-md border px-2.5 text-sm ${pendingCount > 0 ? "border-primary bg-primary/15 font-medium text-link hover:bg-primary/25" : "border-input bg-field hover:bg-accent"}`}
+          className="h-7 shrink-0 rounded-md bg-primary px-3 text-sm font-medium text-primary-foreground hover:bg-primary/90"
         >
           Submit review{pendingCount > 0 ? ` (${pendingCount})` : ""}
-          <span className="font-normal text-muted-foreground"> · {myVoteLabel(pr, review)}</span>
+          <span className="font-normal"> · {myVoteLabel(pr, review)}</span>
         </button>
       ) : null}
     </header>

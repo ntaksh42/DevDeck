@@ -103,10 +103,10 @@ export function PrDiffViewMenu({
         aria-expanded={open}
         title={triggerTitle}
         onClick={() => setOpen((value) => !value)}
-        className={`inline-flex h-7 items-center gap-1.5 rounded-md border px-2.5 text-sm ${
+        className={`inline-flex h-7 items-center gap-1.5 rounded-md px-2 text-sm ${
           activeCount > 0
-            ? "border-primary/40 bg-primary/10 font-medium text-link hover:bg-primary/15"
-            : "border-input bg-field hover:bg-accent"
+            ? "bg-primary/10 font-medium text-link hover:bg-primary/15"
+            : "hover:bg-accent"
         }`}
       >
         <SlidersHorizontal className="h-3.5 w-3.5" aria-hidden="true" />

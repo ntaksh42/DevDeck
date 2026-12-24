@@ -1,9 +1,16 @@
 import type { ReactNode } from "react";
+import { Eye, EyeOff } from "lucide-react";
 import { ToggleButton } from "./PrDiffChrome";
 import { PrDiffViewMenu } from "./PrDiffViewMenu";
 import type { ReviewPrefs } from "./reviewPrefs";
 
 const kbd = "rounded-sm border border-border bg-muted px-1 font-mono text-2xs text-muted-foreground";
+
+/** View settings stay neutral: the filled Submit review is the header's one main action. */
+const segment = (on: boolean) =>
+  `inline-flex h-6 items-center rounded px-2.5 text-sm ${
+    on ? "bg-card font-semibold text-foreground shadow-sm ring-1 ring-muted-foreground/70" : "text-muted-foreground hover:text-foreground"
+  }`;
 
 /** The header's view settings and Viewed progress. */
 export function PrDiffToolbar({
@@ -38,19 +45,25 @@ export function PrDiffToolbar({
           Since your last review · {since.count} {since.count === 1 ? "file" : "files"}
         </ToggleButton>
       ) : null}
-      <div className="inline-flex shrink-0 items-center rounded-md border border-border bg-muted/40 p-0.5" role="group" aria-label="Diff layout">
-        <ToggleButton pressed={!prefs.split} onClick={() => setPref("split", false)}>
+      <div className="inline-flex shrink-0 items-center rounded-md border border-border bg-muted p-0.5" role="group" aria-label="Diff layout">
+        <button type="button" aria-pressed={!prefs.split} className={segment(!prefs.split)} onClick={() => setPref("split", false)}>
           Unified
-        </ToggleButton>
-        <ToggleButton pressed={prefs.split} onClick={() => setPref("split", true)}>
+        </button>
+        <button type="button" aria-pressed={prefs.split} className={segment(prefs.split)} onClick={() => setPref("split", true)}>
           Split
-        </ToggleButton>
+        </button>
       </div>
       {closedCount > 0 ? (
-        <ToggleButton pressed={closedShown} onClick={() => setPref("comments", closedShown ? "active" : "all")}>
-          <span className="mr-1.5">Show closed · {closedCount}</span>
+        <button
+          type="button"
+          aria-pressed={closedShown}
+          onClick={() => setPref("comments", closedShown ? "active" : "all")}
+          className={`inline-flex h-7 shrink-0 items-center gap-1.5 rounded-md px-2 text-sm hover:bg-accent ${closedShown ? "text-foreground" : "text-muted-foreground"}`}
+        >
+          {closedShown ? <Eye className="h-3.5 w-3.5" aria-hidden="true" /> : <EyeOff className="h-3.5 w-3.5" aria-hidden="true" />}
+          <span>Show closed · {closedCount}</span>
           <kbd className={kbd}>Q</kbd>
-        </ToggleButton>
+        </button>
       ) : null}
       <PrDiffViewMenu prefs={prefs} setPref={setPref} />
       {toolsSlot}
