@@ -111,7 +111,7 @@
 
 <h3 id="pr-項目と-wi-項目のリンク">PR 項目と WI 項目のリンク</h3>
 <ul>
-  <li>PR 項目は <code>Linked</code> に PR の Development 欄の WI (<code>list_pull_request_work_items</code>、My Reviews の Linked Work Items と同じ <code>prWorkItems</code> キャッシュ) と説明文の <code>AB#n</code> を、タイトルと状態付きで出す (タイトルの取得は先頭 8 件まで。それ以降は番号だけ)。</li>
+  <li>PR 項目は <code>Linked</code> に PR の Development 欄の WI (<code>list_pull_request_work_items</code>、My Reviews の Linked Work Items と同じ <code>prWorkItems</code> キャッシュ) と説明文の <code>AB#n</code> を、タイトルと状態付きで出す (全件を 1 回の要求 <code>get_work_item_summaries</code> で取得し、読めない WI は番号だけ)。</li>
   <li><code>Description</code> は PR の説明、<code>Comments</code> は対象スレッドの人が書いたコメントから拾う。</li>
   <li>WI 項目は <code>Linked</code> に関連 WI (親 / 子 / 関連などの種別と状態付き) と関連 PR (状態と自分の投票付き)、<code>Description</code> に本文、<code>Comments</code> にメンション元を先頭にした全コメント (レンダリング済み HTML のリンク先を含む)、<code>Attachments</code> に添付ファイルを出す。</li>
   <li>項目自身の PR / WI / URL は含めない。</li>

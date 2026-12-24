@@ -9,7 +9,7 @@ import { useLinkedWorkItemSummaries } from "./useLinkedWorkItemSummaries";
 /** Linked work items with their type, title and state; the number alone until those load. */
 export function PrLinkedWorkItems({ pr }: { pr: ReviewPullRequestSummary }) {
   const { ids } = useLinkedWorkItemIds(pr);
-  const { byId } = useLinkedWorkItemSummaries(pr, ids);
+  const { byId } = useLinkedWorkItemSummaries(pr.organizationId, ids);
   if (ids.length === 0) return null;
 
   return (

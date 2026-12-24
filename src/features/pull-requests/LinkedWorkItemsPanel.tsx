@@ -49,7 +49,7 @@ export function LinkedWorkItemsPanel({ pr }: { pr: ReviewPullRequestSummary }) {
   const activeId = selectedId !== null && ids.includes(selectedId) ? selectedId : (ids[0] ?? null);
 
   // Only the item shown is read in full; the chooser needs the title, type and state.
-  const summaries = useLinkedWorkItemSummaries(pr, ids);
+  const summaries = useLinkedWorkItemSummaries(pr.organizationId, ids);
   const previewQueries = useQueries({
     queries: ids.map((id) => ({
       queryKey: workItemQueryKeys.preview(pr.organizationId, pr.projectId, id, ""),
