@@ -274,7 +274,7 @@ impl WorkItemService {
             pull_requests: self.resolve_pull_request_links(&organization, &raw),
             attachments: extract_attachments(&raw),
             relations: self
-                .resolve_preview_relations(&client, &organization, &project.id, &project.name, raw)
+                .resolve_preview_relations(&client, &organization, &project.name, raw)
                 .await,
         })
     }
@@ -319,13 +319,7 @@ impl WorkItemService {
         preview.pull_requests = self.resolve_pull_request_links(&organization, &raw_relations);
         preview.attachments = extract_attachments(&raw_relations);
         preview.relations = self
-            .resolve_preview_relations(
-                &client,
-                &organization,
-                &project.id,
-                &project.name,
-                raw_relations,
-            )
+            .resolve_preview_relations(&client, &organization, &project.name, raw_relations)
             .await;
         Ok(preview)
     }
@@ -362,7 +356,6 @@ impl WorkItemService {
         &self,
         client: &AdoClient,
         organization: &Organization,
-        project_id: &str,
         fallback_project_name: &str,
         raw_relations: Vec<WorkItemRelation>,
     ) -> Vec<WorkItemRelationSummary> {
@@ -378,8 +371,9 @@ impl WorkItemService {
             "System.WorkItemType".to_string(),
             "System.TeamProject".to_string(),
         ];
+        // One linked item the user cannot see must not hide the titles of all.
         let related_items = client
-            .get_work_items_batch(project_id, ids, fields)
+            .get_visible_work_items_batch_org(ids, fields)
             .await
             .unwrap_or_default();
 
