@@ -107,6 +107,7 @@ export function WorkItemsGrid({
   const columnDrag = useColumnDrag(state.reorderColumn);
   useEffect(() => {
     if (filterResetKey === undefined) return;
+    state.setItemOverrides(new Map());
     state.setColumnFilters({});
     state.setStaleOnly(false);
   }, [filterResetKey]);

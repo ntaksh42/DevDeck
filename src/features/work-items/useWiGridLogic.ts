@@ -270,11 +270,10 @@ export function useWiGridLogic(
     const previous = previousResultKeysRef.current;
     previousResultKeysRef.current = resultKeysSignature;
     if (previous === null || previous === resultKeysSignature) return;
-    setItemOverrides(new Map());
     setCheckedIds(new Set());
     setLastCheckedIndex(null);
     setOpenFilterCol(null);
-  }, [previousResultKeysRef, resultKeysSignature, setCheckedIds, setItemOverrides, setLastCheckedIndex, setOpenFilterCol]);
+  }, [previousResultKeysRef, resultKeysSignature, setCheckedIds, setLastCheckedIndex, setOpenFilterCol]);
 
   const {
     onFocusCapture: handleGridFocusCapture,
