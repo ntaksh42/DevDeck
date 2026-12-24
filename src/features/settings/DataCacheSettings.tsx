@@ -26,7 +26,10 @@ export function DataCacheSettings() {
   }
 
   function clearDataCache() {
-    queryClient.clear();
+    // `clear()` would also drop the queries of mounted views, which would then
+    // stop following the cache; those refetch instead.
+    queryClient.removeQueries({ type: "inactive" });
+    void queryClient.invalidateQueries();
     refreshStats();
   }
 

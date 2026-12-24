@@ -109,6 +109,8 @@ export type PipelineDefinitionRepository = z.infer<
 const pipelineDefinitionDetailSchema = z.object({
   definitionId: z.number(),
   name: z.string(),
+  /** Increases with every saved change of the definition. */
+  revision: z.number().nullable().optional(),
   triggers: z.array(pipelineTriggerSchema),
   variables: z.array(pipelineVariableSchema),
   repository: pipelineDefinitionRepositorySchema.nullable(),
@@ -335,6 +337,8 @@ export async function updatePipelineDefinition(input: {
   organizationId?: string;
   projectId: string;
   definitionId: number;
+  /** The revision the edit started from; saving over a newer one is refused. */
+  baseRevision?: number;
   /** The complete desired set of non-secret variables; secret variables are
    * never included here and cannot be changed through this command. */
   variables: UpdatePipelineDefinitionVariableInput[];

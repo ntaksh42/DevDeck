@@ -131,7 +131,7 @@ export function useCommandActions({
       keywords: ["option", "preferences"],
       label: "Go to Settings",
       run: () => setView("settings"),
-      shortcut: "Ctrl+,",
+      shortcut: keys.openSettings,
     },
     {
       group: "Focus",
@@ -141,7 +141,7 @@ export function useCommandActions({
       run: () => {
         focusFilterInput();
       },
-      shortcut: "Ctrl+F",
+      shortcut: keys.focusFilter,
     },
     {
       group: "Focus",
@@ -149,7 +149,7 @@ export function useCommandActions({
       keywords: ["list", "table", "rows"],
       label: "Focus grid",
       run: focusPrimaryGrid,
-      shortcut: "Ctrl+G",
+      shortcut: keys.focusGrid,
     },
     {
       group: "Focus",
@@ -157,7 +157,7 @@ export function useCommandActions({
       keywords: ["details", "pane"],
       label: "Focus preview",
       run: focusPrimaryPreview,
-      shortcut: "Ctrl+P",
+      shortcut: keys.focusPreview,
     },
     {
       group: "Focus",
@@ -221,7 +221,7 @@ export function useCommandActions({
       keywords: ["save", "pending", "apply"],
       label: "Apply pending work item changes",
       run: () => dispatchWorkItemCommand("apply-staged"),
-      shortcut: "Ctrl+S",
+      shortcut: keys.applyStaged,
     },
     {
       disabled: organizationsLength === 0 || syncPending,
@@ -230,7 +230,7 @@ export function useCommandActions({
       keywords: ["refresh"],
       label: "Sync now",
       run: syncAll,
-      shortcut: "Ctrl+E",
+      shortcut: keys.syncNow,
     },
     {
       disabled: organizationsLength === 0 || syncPending,
@@ -239,7 +239,7 @@ export function useCommandActions({
       keywords: ["refresh", "current", "sync"],
       label: "Refresh current view",
       run: refreshCurrentView,
-      shortcut: "Ctrl+R",
+      shortcut: keys.refreshCurrentView,
     },
     {
       group: "General",
@@ -247,7 +247,7 @@ export function useCommandActions({
       keywords: ["keyboard", "help"],
       label: "Show keyboard shortcuts",
       run: () => openHelp(),
-      shortcut: "?",
+      shortcut: keys.help,
     },
     {
       group: "General",

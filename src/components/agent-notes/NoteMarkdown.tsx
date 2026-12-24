@@ -45,7 +45,8 @@ const CLASSES =
   "[&_blockquote]:border-l-2 [&_blockquote]:border-border [&_blockquote]:pl-2 [&_blockquote]:text-muted-foreground";
 
 export function NoteMarkdown({ text, className }: { text: string; className?: string }) {
-  const html = useMemo(() => linkItemRefs(renderMarkdownHtml(text)), [text]);
+  // Memoized as the prop object: a new identity makes React 19 rewrite the DOM.
+  const content = useMemo(() => ({ __html: linkItemRefs(renderMarkdownHtml(text)) }), [text]);
   return (
     <div
       className={`${CLASSES} ${className ?? ""}`}
@@ -63,7 +64,7 @@ export function NoteMarkdown({ text, className }: { text: string; className?: st
         }
       }}
       // Sanitized by DOMPurify in renderMarkdownHtml; linkItemRefs only adds text links.
-      dangerouslySetInnerHTML={{ __html: html }}
+      dangerouslySetInnerHTML={content}
     />
   );
 }

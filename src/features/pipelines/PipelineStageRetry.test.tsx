@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import type { TimelineNode } from "@/lib/azdoCommands";
 import { buildTimelineTree, type TreeNode } from "./pipelineTimelineTree";
@@ -105,6 +105,20 @@ describe("stage retry in the Timeline", () => {
     );
     expect(screen.queryByRole("alertdialog")).toBeNull();
     await vi.waitFor(() => expect(document.activeElement).toBe(row));
+  });
+
+  it("refreshes the watched pipelines' run history, which showed the run as failed", async () => {
+    const client = new QueryClient();
+    const history = ["pipelineSubscriptionHistory", "contoso", "p1", 1];
+    client.setQueryData(history, []);
+    render(
+      <QueryClientProvider client={client}>
+        <Harness tree={buildTimelineTree([node({ id: "s", name: "Deploy", identifier: "Deploy", result: "failed" })])} />
+      </QueryClientProvider>,
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Retry stage Deploy" }));
+    fireEvent.click(screen.getByRole("button", { name: "Retry failed jobs" }));
+    await waitFor(() => expect(client.getQueryState(history)?.isInvalidated).toBe(true));
   });
 
   it("opens the confirmation with T on the focused stage row and can retry every job", async () => {

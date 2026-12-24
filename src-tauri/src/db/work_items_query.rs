@@ -8,7 +8,8 @@ use super::CachedWorkItem;
 pub(crate) fn upsert_work_items(conn: &Connection, items: &[CachedWorkItem]) -> Result<()> {
     // Azure DevOps bumps System.ChangedDate on every revision, so it works as
     // a version stamp: rows with an unchanged date are skipped entirely and
-    // the FTS update trigger never fires for them.
+    // the FTS update trigger never fires for them. Renaming a project is not a
+    // revision of its items, so the name (also part of the link) is compared.
     let mut stmt = conn.prepare_cached(
         r#"
         INSERT INTO work_items(
@@ -28,6 +29,7 @@ pub(crate) fn upsert_work_items(conn: &Connection, items: &[CachedWorkItem]) -> 
             assigned_to_unique_name = excluded.assigned_to_unique_name,
             tags = excluded.tags
         WHERE excluded.changed_date IS NOT work_items.changed_date
+           OR excluded.project_name <> work_items.project_name
         "#,
     )?;
     for item in items {

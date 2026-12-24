@@ -55,9 +55,11 @@ export type ReviewVoteSnapshot = { key: string; myVote: number };
 
 // Reconciles the current vote snapshots against stored state and returns the
 // set of PR keys currently "returned to me". Side-effect: persists updated
-// tracking and prunes entries for PRs no longer present.
+// tracking and prunes entries for PRs no longer present. The list holds one
+// connection's PRs, so only keys under `scope` (its key prefix) are pruned.
 export function reconcileReturns(
   snapshots: ReviewVoteSnapshot[],
+  scope: string,
   now: Date = new Date(),
 ): Set<string> {
   const tracking = load();
@@ -83,7 +85,7 @@ export function reconcileReturns(
   }
 
   for (const key of Object.keys(tracking)) {
-    if (!present.has(key)) delete tracking[key];
+    if (key.startsWith(scope) && !present.has(key)) delete tracking[key];
   }
   save(tracking);
   return awaiting;

@@ -260,7 +260,8 @@ export function PrThreadCard({
             : "border-input border-l-[3px] border-l-primary/70 bg-muted"
       }`}
     >
-      <div className="group/comment flex min-w-0 items-center gap-1.5 text-xs">
+      {/* In a narrow half of the split view the buttons go to a line of their own instead of out of the card. */}
+      <div className={`group/comment flex min-w-0 items-center gap-1.5 text-xs ${headerActions ? "flex-wrap" : ""}`}>
         {filePath ? (
           <span
             className="flex min-w-0 shrink items-center gap-1 font-mono text-2xs"

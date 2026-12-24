@@ -56,8 +56,8 @@ impl Default for RetryPolicy {
     }
 }
 
-/// The connection pool every `GitHubClient` shares. Clients are built per command,
-/// so a pool of their own would mean a new TLS handshake for each one.
+/// One HTTP client for the process. The app builds a `GitHubClient` per command,
+/// and a separate pool each would repeat the TLS setup for every one.
 fn shared_http() -> Result<reqwest::Client> {
     static SHARED_HTTP: OnceLock<reqwest::Client> = OnceLock::new();
     if let Some(http) = SHARED_HTTP.get() {
@@ -91,14 +91,14 @@ fn shared_http() -> Result<reqwest::Client> {
 #[derive(Clone)]
 pub struct GitHubClient {
     http: reqwest::Client,
-    auth: HeaderValue,
+    /// The token, sent per request because `http` is shared by all clients.
+    authorization: HeaderValue,
     base_url: Url,
     retry_policy: RetryPolicy,
 }
 
 impl GitHubClient {
-    /// Builds a client for github.com. The token is sent with every request, so
-    /// it never has to be threaded through call sites.
+    /// Builds a client for github.com.
     pub fn new(token: &str) -> Result<Self> {
         Self::with_base_url(token, DEFAULT_BASE_URL)
     }
@@ -111,14 +111,14 @@ impl GitHubClient {
         if token.is_empty() {
             return Err(GitHubError::Auth("token is required".to_string()));
         }
-        let mut auth = HeaderValue::from_str(&format!("Bearer {token}"))
+        let mut authorization = HeaderValue::from_str(&format!("Bearer {token}"))
             .map_err(|e| GitHubError::Auth(format!("invalid token: {e}")))?;
-        auth.set_sensitive(true);
+        authorization.set_sensitive(true);
         let base_url = Url::parse(base_url)
             .map_err(|e| GitHubError::Auth(format!("invalid base url: {e}")))?;
         Ok(Self {
             http: shared_http()?,
-            auth,
+            authorization,
             base_url,
             retry_policy: RetryPolicy::default(),
         })
@@ -155,8 +155,8 @@ impl GitHubClient {
             let response = self
                 .http
                 .get(url.clone())
+                .header(AUTHORIZATION, &self.authorization)
                 .header(ACCEPT, accept)
-                .header(AUTHORIZATION, self.auth.clone())
                 .query(query)
                 .send()
                 .await;
@@ -232,7 +232,7 @@ impl GitHubClient {
         let mut request = self
             .http
             .request(method, url)
-            .header(AUTHORIZATION, self.auth.clone());
+            .header(AUTHORIZATION, &self.authorization);
         if let Some(body) = body {
             request = request.json(body);
         }

@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { snoozeItems, type WorkItemSummary } from '@/lib/azdoCommands';
+import { commandErrorMessage, snoozeItems, type WorkItemSummary } from '@/lib/azdoCommands';
+import { pushToast } from '@/lib/toast';
 import { useActiveWorkItemSnoozes } from './useActiveWorkItemSnoozes';
 import { useGridColumns } from '@/lib/useGridColumns';
 import { moveColumnBy, showColumn } from '@/lib/useColumnVisibility';
@@ -143,6 +144,7 @@ export function useWiGridState({
         queryKey: ["snoozedItems", "work_item"],
       });
     },
+    onError: (error) => pushToast(`Could not snooze: ${commandErrorMessage(error)}`),
   });
 
   // ─── Storage sync effects (1-6) ───────────────────────────────────────────

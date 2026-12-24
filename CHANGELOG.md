@@ -33,6 +33,13 @@ All notable changes to DevDeck (formerly AzDoDeck) are documented here.
 - A work item preview opens without waiting for the titles of its related items; they appear a moment later.
 
 ### Fixed
+- Moving through My Reviews and My Pull Requests with the arrow keys is about 60% lighter, and rows passed while a key is held no longer request their pull request.
+- Unsent pull request comments and Inbox replies are kept when the selection changes or a sync moves the rows; a reply that fails after moving on is reported with Retry.
+- Votes on several pull requests in a row are all sent, and a sync no longer brings back an old vote, a closed pull request or an old work item value.
+- Actions on an item of another connection go to that connection.
+- An expired PAT or Azure CLI token is reported as a sign-in problem, and Resolve works on GitHub review threads.
+- Page Down, Space, Home and End scroll the pull request diff, and a selection in Split copies one side only (#895, #896).
+- Deleting a work item comment or a saved work item view asks for confirmation, and saving a pipeline definition is refused when someone else changed it meanwhile.
 - The pull request diff, lists, previews and other scroll areas no longer stutter while scrolling on large screens at 100% display scaling, such as a 4K monitor.
 - Reviewing very large pull requests: stepping through thousands of files, opening the Overview or a preview with hundreds of comments, and opening or searching a minified file no longer freeze the window.
 - Typing in the command palette and in dialogs keeps up on 4K screens and over remote desktop; the app behind them is dimmed but no longer blurred.

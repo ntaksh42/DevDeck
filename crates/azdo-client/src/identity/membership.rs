@@ -8,8 +8,9 @@ const DESCRIPTOR_CHUNK: usize = 40;
 
 #[derive(Debug, Deserialize)]
 struct IdentityList {
+    /// An unknown id or descriptor comes back as a `null` entry.
     #[serde(default)]
-    value: Vec<IdentityMembership>,
+    value: Vec<Option<IdentityMembership>>,
 }
 
 #[derive(Debug, Deserialize)]
@@ -38,6 +39,7 @@ impl AdoClient {
         let descriptors: Vec<String> = user
             .value
             .into_iter()
+            .flatten()
             .flat_map(|identity| identity.member_of)
             .collect();
 
@@ -54,7 +56,13 @@ impl AdoClient {
                     ],
                 )
                 .await?;
-            ids.extend(groups.value.into_iter().filter_map(|group| group.id));
+            ids.extend(
+                groups
+                    .value
+                    .into_iter()
+                    .flatten()
+                    .filter_map(|group| group.id),
+            );
         }
         Ok(ids)
     }
@@ -93,7 +101,7 @@ mod tests {
             .and(query_param("descriptors", "vssgp.A,vssgp.B"))
             .and(query_param("queryMembership", "None"))
             .respond_with(ResponseTemplate::new(200).set_body_json(serde_json::json!({
-                "value": [{ "id": "group-a" }, { "id": "group-b" }]
+                "value": [{ "id": "group-a" }, null, { "id": "group-b" }]
             })))
             .mount(&server)
             .await;

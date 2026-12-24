@@ -42,6 +42,13 @@ export function PipelineApprovalsPanel({
     (firstButton ?? popover)?.focus();
   }, [expanded]);
 
+  // Deciding a request disables and then removes the pressed button; move on
+  // to the next request instead of leaving the focus on <body>.
+  useEffect(() => {
+    if (!expanded || pendingApprovalId !== null || document.activeElement !== document.body) return;
+    popoverRef.current?.querySelector<HTMLElement>("button:not(:disabled)")?.focus();
+  }, [approvals, expanded, pendingApprovalId]);
+
   useEffect(() => {
     if (!popoverVisible) return;
     function dismiss(restoreFocus: boolean) {
@@ -159,7 +166,7 @@ export function PipelineApprovalsPanel({
                     <div className="flex shrink-0 items-center gap-1.5">
                       <button
                         type="button"
-                        disabled={busy}
+                        disabled={pendingApprovalId !== null}
                         onClick={() => onAct(approval.id, "approved")}
                         className="inline-flex h-7 items-center gap-1 rounded-md border border-success/40 bg-success/15 px-2 text-xs font-medium text-success hover:bg-success/25 disabled:cursor-not-allowed disabled:opacity-60"
                       >
@@ -172,7 +179,7 @@ export function PipelineApprovalsPanel({
                       </button>
                       <button
                         type="button"
-                        disabled={busy}
+                        disabled={pendingApprovalId !== null}
                         onClick={() => onAct(approval.id, "rejected")}
                         className="inline-flex h-7 items-center gap-1 rounded-md border border-border bg-card px-2 text-xs font-medium text-foreground hover:bg-secondary disabled:cursor-not-allowed disabled:opacity-60"
                       >

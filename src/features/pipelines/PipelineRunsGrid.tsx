@@ -1,8 +1,9 @@
-import { useEffect, useState, type KeyboardEvent as ReactKeyboardEvent } from "react";
+import { memo, useCallback, useEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from "react";
 import { ExternalLink } from "lucide-react";
 import type { PipelineRunSummary } from "@/lib/azdoCommands";
 import { openExternalUrl } from "@/lib/openExternal";
 import { focusPrimaryPreview, formatDate, formatRelativeDate } from "@/lib/utils";
+import { useMinuteTick } from "@/lib/useMinuteTick";
 import { reasonLabel } from "./pipelineBoard";
 import { RunBadge } from "./PipelineRunBadge";
 import { formatDuration, isInProgressStatus, pipelineRunVisual, shortBranch } from "./pipelineStatus";
@@ -36,27 +37,24 @@ export function PipelineRunsGrid({
   wide: boolean;
   onSelectRun: (selection: RunSelection) => void;
 }) {
-  const hasInProgress = runs.some((run) => isInProgressStatus(run.status));
-  const [, setTick] = useState(0);
-  useEffect(() => {
-    if (!hasInProgress) return;
-    const timer = window.setInterval(() => setTick((n) => n + 1), 1000);
-    return () => window.clearInterval(timer);
-  }, [hasInProgress]);
+  // Keeps the "Queued" ages current: the rows themselves are memoized.
+  const minute = useMinuteTick();
 
   // Roving tabindex: the selected run is the Tab entry point, falling back to
   // the first row when the selection is in another pipeline.
   const selectedRunIndex = runs.findIndex((run) => run.buildId === selectedBuildId);
   const tabbableRunIndex = selectedRunIndex >= 0 ? selectedRunIndex : 0;
 
-  function select(run: PipelineRunSummary) {
-    onSelectRun({
+  const onSelectRunRef = useRef(onSelectRun);
+  onSelectRunRef.current = onSelectRun;
+  const select = useCallback((run: PipelineRunSummary) => {
+    onSelectRunRef.current({
       organizationId: run.organizationId,
       projectId: run.projectId,
       definitionId,
       buildId: run.buildId,
     });
-  }
+  }, [definitionId]);
 
   // Arrow / j-k navigation across the run rows of one expanded pipeline.
   function handleRunKeyDown(event: ReactKeyboardEvent) {
@@ -134,68 +132,101 @@ export function PipelineRunsGrid({
           <span>Duration</span>
           <span />
         </div>
-        {runs.map((run, runIndex) => {
-          const runVisual = pipelineRunVisual(run.status, run.result);
-          const selected = run.buildId === selectedBuildId;
-          return (
-            <div
-              key={run.buildId}
-              role="row"
-              tabIndex={runIndex === tabbableRunIndex ? 0 : -1}
-              aria-selected={selected}
-              onClick={() => select(run)}
-              className={`grid h-[28px] w-full cursor-pointer select-none ${
-                wide ? WIDE_COLUMNS : NARROW_COLUMNS
-              } items-center gap-2 border-b border-border/60 px-2 text-left text-sm outline-none last:border-b-0 focus:ring-2 focus:ring-inset focus:ring-ring ${
-                selected ? "bg-secondary" : "hover:bg-muted/50"
-              }`}
-            >
-              <RunBadge visual={runVisual} />
-              <span className="truncate font-mono text-xs text-muted-foreground">
-                {run.buildNumber ?? run.buildId}
-              </span>
-              <span className="truncate text-xs text-muted-foreground" title={run.sourceBranch ?? undefined}>
-                {shortBranch(run.sourceBranch)}
-              </span>
-              {wide ? (
-                <span className="truncate text-xs text-muted-foreground" title={run.requestedFor ?? undefined}>
-                  {run.requestedFor ?? "—"}
-                </span>
-              ) : null}
-              {wide ? (
-                <span className="truncate text-xs text-muted-foreground" title={run.reason ?? undefined}>
-                  {reasonLabel(run.reason)}
-                </span>
-              ) : null}
-              <span
-                className="truncate text-xs text-muted-foreground"
-                title={run.queueTime ? formatDate(run.queueTime) : undefined}
-              >
-                {run.queueTime ? formatRelativeDate(run.queueTime) : "—"}
-              </span>
-              <span className="truncate text-xs tabular-nums text-muted-foreground">
-                {formatDuration(
-                  run.startTime,
-                  run.finishTime ?? (isInProgressStatus(run.status) ? new Date().toISOString() : null),
-                )}
-              </span>
-              <button
-                type="button"
-                disabled={!run.webUrl}
-                onClick={(event) => {
-                  event.stopPropagation();
-                  void openExternalUrl(run.webUrl).catch(() => {});
-                }}
-                title="Open run in browser"
-                aria-label={`Open run ${run.buildNumber ?? run.buildId} in browser`}
-                className="flex h-6 w-6 items-center justify-center rounded text-muted-foreground hover:bg-accent hover:text-foreground disabled:opacity-40"
-              >
-                <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
-              </button>
-            </div>
-          );
-        })}
+        {runs.map((run, runIndex) => (
+          <RunRow
+            key={run.buildId}
+            run={run}
+            selected={run.buildId === selectedBuildId}
+            tabbable={runIndex === tabbableRunIndex}
+            wide={wide}
+            minute={minute}
+            onSelect={select}
+          />
+        ))}
       </div>
     </div>
   );
 }
+
+// Memoized: moving through the runs changes two rows, not the whole history.
+const RunRow = memo(function RunRow({
+  run,
+  selected,
+  tabbable,
+  wide,
+  onSelect,
+}: {
+  run: PipelineRunSummary;
+  selected: boolean;
+  tabbable: boolean;
+  wide: boolean;
+  /** Changes once a minute so the relative time is rendered again. */
+  minute: number;
+  onSelect: (run: PipelineRunSummary) => void;
+}) {
+  const inProgress = isInProgressStatus(run.status);
+  const [, setTick] = useState(0);
+  // Only a running run's duration ticks.
+  useEffect(() => {
+    if (!inProgress) return;
+    const timer = window.setInterval(() => setTick((n) => n + 1), 1000);
+    return () => window.clearInterval(timer);
+  }, [inProgress]);
+  const runVisual = pipelineRunVisual(run.status, run.result);
+  return (
+    <div
+      role="row"
+      tabIndex={tabbable ? 0 : -1}
+      aria-selected={selected}
+      onClick={() => onSelect(run)}
+      className={`grid h-[28px] w-full cursor-pointer select-none ${
+        wide ? WIDE_COLUMNS : NARROW_COLUMNS
+      } items-center gap-2 border-b border-border/60 px-2 text-left text-sm outline-none last:border-b-0 focus:ring-2 focus:ring-inset focus:ring-ring ${
+        selected ? "bg-secondary" : "hover:bg-muted/50"
+      }`}
+    >
+      <RunBadge visual={runVisual} />
+      <span className="truncate font-mono text-xs text-muted-foreground">
+        {run.buildNumber ?? run.buildId}
+      </span>
+      <span className="truncate text-xs text-muted-foreground" title={run.sourceBranch ?? undefined}>
+        {shortBranch(run.sourceBranch)}
+      </span>
+      {wide ? (
+        <span className="truncate text-xs text-muted-foreground" title={run.requestedFor ?? undefined}>
+          {run.requestedFor ?? "—"}
+        </span>
+      ) : null}
+      {wide ? (
+        <span className="truncate text-xs text-muted-foreground" title={run.reason ?? undefined}>
+          {reasonLabel(run.reason)}
+        </span>
+      ) : null}
+      <span
+        className="truncate text-xs text-muted-foreground"
+        title={run.queueTime ? formatDate(run.queueTime) : undefined}
+      >
+        {run.queueTime ? formatRelativeDate(run.queueTime) : "—"}
+      </span>
+      <span className="truncate text-xs tabular-nums text-muted-foreground">
+        {formatDuration(
+          run.startTime,
+          run.finishTime ?? (inProgress ? new Date().toISOString() : null),
+        )}
+      </span>
+      <button
+        type="button"
+        disabled={!run.webUrl}
+        onClick={(event) => {
+          event.stopPropagation();
+          void openExternalUrl(run.webUrl).catch(() => {});
+        }}
+        title="Open run in browser"
+        aria-label={`Open run ${run.buildNumber ?? run.buildId} in browser`}
+        className="flex h-6 w-6 items-center justify-center rounded text-muted-foreground hover:bg-accent hover:text-foreground disabled:opacity-40"
+      >
+        <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
+      </button>
+    </div>
+  );
+});

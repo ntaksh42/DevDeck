@@ -192,7 +192,7 @@ pub async fn list_pull_request_commits(
     state: State<'_, AppState>,
 ) -> Result<Vec<PrCommit>> {
     state
-        .provider()
+        .provider_for_organization(input.organization_id.as_deref())
         .await?
         .list_pull_request_commits(input)
         .await
@@ -247,7 +247,7 @@ pub async fn submit_pull_request_vote(
 ) -> Result<PrReviewer> {
     ensure_write_enabled(&state).await?;
     state
-        .provider()
+        .provider_for_organization(input.pr.organization_id.as_deref())
         .await?
         .submit_pull_request_vote(input)
         .await
@@ -261,9 +261,22 @@ pub async fn update_pull_request(
 ) -> Result<PrStatusResult> {
     ensure_write_enabled(&state).await?;
     let locator = input.pr.clone();
-    let result = state.provider().await?.update_pull_request(input).await?;
+    let result = state
+        .provider_for_organization(input.pr.organization_id.as_deref())
+        .await?
+        .update_pull_request(input)
+        .await?;
     if let Some(status) = result.status.as_deref().filter(|s| *s != "active") {
         forget_closed_pull_request(&state, &locator, status).await;
+    } else if result.status.is_some() {
+        // Reactivated: the next sync must list it again right away.
+        let db = state.db.clone();
+        let _ = tokio::task::spawn_blocking(move || {
+            if let Ok(org) = db.resolve_organization(locator.organization_id.as_deref()) {
+                db.forget_local_close(&org.id, &locator.repository_id, locator.pull_request_id);
+            }
+        })
+        .await;
     }
     Ok(result)
 }
@@ -319,7 +332,7 @@ pub async fn set_pull_request_reviewer_required(
 ) -> Result<()> {
     ensure_write_enabled(&state).await?;
     state
-        .provider()
+        .provider_for_organization(input.pr.organization_id.as_deref())
         .await?
         .set_pull_request_reviewer_required(input)
         .await
@@ -332,7 +345,11 @@ pub async fn add_pull_request_label(
     state: State<'_, AppState>,
 ) -> Result<PrLabel> {
     ensure_write_enabled(&state).await?;
-    state.provider().await?.add_pull_request_label(input).await
+    state
+        .provider_for_organization(input.pr.organization_id.as_deref())
+        .await?
+        .add_pull_request_label(input)
+        .await
 }
 
 #[tauri::command]
@@ -343,7 +360,7 @@ pub async fn remove_pull_request_label(
 ) -> Result<()> {
     ensure_write_enabled(&state).await?;
     state
-        .provider()
+        .provider_for_organization(input.pr.organization_id.as_deref())
         .await?
         .remove_pull_request_label(input)
         .await
@@ -357,7 +374,7 @@ pub async fn add_pull_request_reviewer(
 ) -> Result<()> {
     ensure_write_enabled(&state).await?;
     state
-        .provider()
+        .provider_for_organization(input.pr.organization_id.as_deref())
         .await?
         .add_pull_request_reviewer(input)
         .await
@@ -371,7 +388,7 @@ pub async fn remove_pull_request_reviewer(
 ) -> Result<()> {
     ensure_write_enabled(&state).await?;
     state
-        .provider()
+        .provider_for_organization(input.pr.organization_id.as_deref())
         .await?
         .remove_pull_request_reviewer(input)
         .await
@@ -385,7 +402,7 @@ pub async fn update_pull_request_details(
 ) -> Result<PrDetailsResult> {
     ensure_write_enabled(&state).await?;
     state
-        .provider()
+        .provider_for_organization(input.pr.organization_id.as_deref())
         .await?
         .update_pull_request_details(input)
         .await
@@ -412,7 +429,7 @@ pub async fn edit_pull_request_comment(
 ) -> Result<PrThread> {
     ensure_write_enabled(&state).await?;
     state
-        .provider()
+        .provider_for_organization(input.pr.organization_id.as_deref())
         .await?
         .edit_pull_request_comment(input)
         .await
@@ -426,8 +443,19 @@ pub async fn delete_pull_request_comment(
 ) -> Result<()> {
     ensure_write_enabled(&state).await?;
     state
-        .provider()
+        .provider_for_organization(input.pr.organization_id.as_deref())
         .await?
         .delete_pull_request_comment(input)
         .await
+}
+
+#[cfg(test)]
+mod tests {
+    /// Items of another connection can be open (from the Inbox), so commands
+    /// must not go to the active connection's provider.
+    #[test]
+    fn every_command_uses_the_provider_of_its_organization() {
+        let active = concat!(".provider", "()");
+        assert!(!include_str!("pr_review.rs").contains(active));
+    }
 }

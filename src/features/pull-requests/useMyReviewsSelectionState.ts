@@ -1,6 +1,6 @@
 import { isAuthoredRow } from './toReviewSummary';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { useQueries, type QueryFunctionContext } from '@tanstack/react-query';
+import { useQueries } from '@tanstack/react-query';
 import { listPullRequestChanges, prLocator, type ReviewPullRequestSummary } from '@/lib/azdoCommands';
 import { recordRecentPullRequest } from '@/lib/recentItems';
 import { useGridFocusRestoration } from '@/lib/useGridFocusRestoration';
@@ -8,12 +8,13 @@ import { useKeyedGridSelection } from '@/lib/useKeyedGridSelection';
 import { useLatestRef } from '@/lib/useLatestRef';
 import { detectFileOverlaps } from '@/lib/prOverlap';
 import { markSeen } from '@/lib/lastSeen';
-import { whenSettled } from '@/lib/settledFetch';
 import { parkGridFocus } from '@/lib/parkGridFocus';
 import { acknowledgeReturn } from './reviewReturnTracking';
 import { reviewSeenState } from './reviewFingerprint';
 import { reviewTriageKey } from './myReviewsHelpers';
 import type { MyReviewsSelectRequest } from './myReviewsTypes';
+
+const NO_PRS: ReviewPullRequestSummary[] = [];
 
 type SelectionStateInput = {
   sortedPrs: ReviewPullRequestSummary[];
@@ -243,18 +244,16 @@ export function useMyReviewsSelectionState({
 
   const isMultiSelect = selectedPrs.length >= 2;
 
+  // One PR's file count is read by the status bar itself (SelectedFileCount).
   const changeQueries = useQueries({
-    queries: selectedPrs.map((pr) => ({
+    queries: (isMultiSelect ? selectedPrs : NO_PRS).map((pr) => ({
       queryKey: [
         'pullRequestChanges',
         pr.organizationId,
         pr.repositoryId,
         pr.pullRequestId,
       ],
-      queryFn: async (context: QueryFunctionContext) => {
-        if (selectedPrs.length === 1) await whenSettled({ list: "pr", id: pr.pullRequestId }, context);
-        return listPullRequestChanges(prLocator(pr));
-      },
+      queryFn: () => listPullRequestChanges(prLocator(pr)),
       staleTime: 5 * 60_000,
     })),
   });
@@ -270,9 +269,6 @@ export function useMyReviewsSelectionState({
     return detectFileOverlaps(prFileSets);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isMultiSelect, selectedPrs, changeQueries.map((q) => q.dataUpdatedAt).join('|')]);
-
-  const singleFileCount =
-    !isMultiSelect && changeQueries[0]?.data ? changeQueries[0].data.files.length : null;
 
   const prKeyToLabel = useMemo(() => {
     const map = new Map<string, string>();
@@ -295,7 +291,6 @@ export function useMyReviewsSelectionState({
     isMultiSelect,
     changesLoading,
     overlap,
-    singleFileCount,
     prKeyToLabel,
     handleGridFocusCapture,
     handleGridBlurCapture,

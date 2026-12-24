@@ -41,7 +41,10 @@ export function PrReviewerAdder({
     enabled: open && term.length >= 2,
     staleTime: 30_000,
   });
-  const candidates = (search.data ?? [])
+  // Until the search catches up, the matches are for the text before the last
+  // keystrokes, and Enter would add one of those people.
+  const caughtUp = term === query.trim();
+  const candidates = (caughtUp ? search.data ?? [] : [])
     .filter((candidate) => !existingReviewerIds.has(candidate.id))
     .slice(0, MAX_RESULTS);
 
@@ -134,7 +137,7 @@ export function PrReviewerAdder({
               Required
             </label>
           </div>
-          {term.length >= 2 && !search.isFetching && candidates.length === 0 ? (
+          {caughtUp && term.length >= 2 && !search.isFetching && candidates.length === 0 ? (
             <p className="px-1 text-2xs text-muted-foreground">No matching people.</p>
           ) : null}
           {candidates.length > 0 ? (

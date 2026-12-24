@@ -45,7 +45,6 @@ async fn resolve(defer_titles: bool) -> (Vec<WorkItemRelationSummary>, usize) {
         .resolve_preview_relations(
             &test_client(&server).await,
             &organization(),
-            "p",
             "Demo",
             raw,
             defer_titles,

@@ -21,9 +21,10 @@ impl WorkItemService {
         if links.values().all(|(_, ids)| ids.is_empty()) {
             return Ok(());
         }
+        let linked: Vec<i64> = links.values().flat_map(|(_, ids)| ids).copied().collect();
         let active = self
             .db
-            .search_pull_requests(org_id, None, None, Some("active"))
+            .active_pull_requests_by_id(org_id, &linked)
             .unwrap_or_default();
         let ids_of = |draft: bool| -> HashSet<i64> {
             active

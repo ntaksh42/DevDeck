@@ -1,6 +1,6 @@
 import type { QueryClient } from "@tanstack/react-query";
 import { type SyncScope } from "@/lib/azdoCommands";
-import { invalidateWorkItemQueryViews, workItemQueryKeys } from "@/features/work-items/queryKeys";
+import { workItemQueryKeys } from "@/features/work-items/queryKeys";
 import { normalizeKey, type KeybindingMap } from "@/lib/keybindings";
 import { GOTO_BINDING_VIEWS } from "./types";
 import type { View, PaletteSearchKind } from "./types";
@@ -8,42 +8,48 @@ import type { View, PaletteSearchKind } from "./types";
 export function invalidateSyncedDataQueries(
   queryClient: QueryClient,
   scopes: SyncScope[] = ["all"],
+  // `false` joins a refetch that is already running instead of starting it over
+  // (an IPC call cannot be cancelled, so a restart sends its API requests twice).
+  { cancelRefetch = true }: { cancelRefetch?: boolean } = {},
 ): void {
   // While the window is hidden, mark queries stale without refetching; they
   // refetch automatically when the window regains focus.
   const refetchType =
     document.visibilityState === "hidden" ? ("none" as const) : ("active" as const);
-  void queryClient.invalidateQueries({ queryKey: ["syncStates"], refetchType });
+  const invalidate = (queryKey: readonly unknown[]) =>
+    void queryClient.invalidateQueries({ queryKey, refetchType }, { cancelRefetch });
+  invalidate(["syncStates"]);
   const scopeSet = new Set(scopes);
   const all = scopeSet.has("all");
   const hot = scopeSet.has("hot");
   // The sync revives snoozes that ran out; the grids also hide rows by this
   // list, so a stale copy would keep a revived item hidden.
   if (all || hot || scopeSet.has("myReviews") || scopeSet.has("myWorkItems")) {
-    void queryClient.invalidateQueries({ queryKey: ["snoozedItems"], refetchType });
+    invalidate(["snoozedItems"]);
     // An Inbox item whose snooze ran out counts as open again at read time;
     // nothing else announces it, so re-read the Inbox with each sync.
-    void queryClient.invalidateQueries({ queryKey: ["actionInbox"], refetchType });
+    invalidate(["actionInbox"]);
   }
   if (all || hot || scopeSet.has("myReviews")) {
-    void queryClient.invalidateQueries({ queryKey: ["myReviews"], refetchType });
+    invalidate(["myReviews"]);
     // The same PR sync fills the cache My Pull Requests reads.
-    void queryClient.invalidateQueries({ queryKey: ["myCreatedPullRequests"], refetchType });
+    invalidate(["myCreatedPullRequests"]);
     // Keep any currently open PR preview, commits, linked work items, and changed-file count fresh.
-    void queryClient.invalidateQueries({ queryKey: ["prReview"], refetchType });
-    void queryClient.invalidateQueries({ queryKey: ["prCommits"], refetchType });
-    void queryClient.invalidateQueries({ queryKey: ["prWorkItems"], refetchType });
-    void queryClient.invalidateQueries({ queryKey: ["pullRequestChanges"], refetchType });
-    void queryClient.invalidateQueries({ queryKey: ["reviewResultPreview"], refetchType });
+    invalidate(["prReview"]);
+    invalidate(["prCommits"]);
+    invalidate(["prWorkItems"]);
+    invalidate(["pullRequestChanges"]);
+    invalidate(["reviewResultPreview"]);
   }
   if (all || hot || scopeSet.has("myWorkItems")) {
-    void queryClient.invalidateQueries({ queryKey: workItemQueryKeys.myItemsRoot(), refetchType });
-    void queryClient.invalidateQueries({ queryKey: workItemQueryKeys.followsRoot(), refetchType });
-    invalidateWorkItemQueryViews(queryClient, undefined, refetchType);
-    void queryClient.invalidateQueries({ queryKey: workItemQueryKeys.previewRoot(), refetchType });
-    void queryClient.invalidateQueries({ queryKey: workItemQueryKeys.updatesRoot(), refetchType });
-    void queryClient.invalidateQueries({ queryKey: ["inboxWorkItem"], refetchType });
-    void queryClient.invalidateQueries({ queryKey: ["workItemResultPreview"], refetchType });
+    invalidate(workItemQueryKeys.myItemsRoot());
+    invalidate(workItemQueryKeys.followsRoot());
+    invalidate(workItemQueryKeys.queryViewRoot());
+    invalidate(workItemQueryKeys.queryCountRoot());
+    invalidate(workItemQueryKeys.previewRoot());
+    invalidate(workItemQueryKeys.updatesRoot());
+    invalidate(["inboxWorkItem"]);
+    invalidate(["workItemResultPreview"]);
   }
 }
 

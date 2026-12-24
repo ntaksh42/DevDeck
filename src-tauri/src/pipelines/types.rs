@@ -114,6 +114,8 @@ pub struct UpdatePipelineDefinitionInput {
     pub organization_id: Option<String>,
     pub project_id: String,
     pub definition_id: i64,
+    /// The revision the edit started from; saving over a newer one is refused.
+    pub base_revision: Option<i64>,
     /// The complete desired set of non-secret variables (adds, changes, and
     /// removes are expressed by what is present/absent here). Secret
     /// variables are never included and cannot be changed through this
@@ -300,6 +302,7 @@ pub struct PipelineVariable {
 pub struct PipelineDefinitionDetail {
     pub definition_id: i64,
     pub name: String,
+    pub revision: Option<i64>,
     pub triggers: Vec<PipelineTrigger>,
     pub variables: Vec<PipelineVariable>,
     pub repository: Option<PipelineDefinitionRepository>,

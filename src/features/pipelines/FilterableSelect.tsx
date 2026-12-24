@@ -50,6 +50,7 @@ export function FilterableSelect({
   const [query, setQuery] = useState("");
   const [activeIndex, setActiveIndex] = useState(0);
   const containerRef = useRef<HTMLDivElement | null>(null);
+  const hoveredRef = useRef(false);
   const listboxId = useId();
   const optionId = (index: number) => `${listboxId}-option-${index}`;
 
@@ -79,6 +80,17 @@ export function FilterableSelect({
     setActiveIndex(Math.max(exact, 0));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [filtered]);
+
+  // Keep the active option in view as the arrow keys move past the visible
+  // ones, and show the selected one on opening. Hovering must not scroll.
+  useEffect(() => {
+    if (hoveredRef.current) {
+      hoveredRef.current = false;
+      return;
+    }
+    if (!open) return;
+    document.getElementById(`${listboxId}-option-${activeIndex}`)?.scrollIntoView?.({ block: "nearest" });
+  }, [open, activeIndex, listboxId]);
 
   // Close when a click lands outside the widget. Routed through a ref so the
   // listener (subscribed only when `open` changes) always calls the latest
@@ -220,7 +232,11 @@ export function FilterableSelect({
                 id={optionId(index)}
                 role="option"
                 aria-selected={option.value === value}
-                onMouseEnter={() => setActiveIndex(index)}
+                onMouseMove={() => {
+                  if (index === activeIndex) return;
+                  hoveredRef.current = true;
+                  setActiveIndex(index);
+                }}
                 onPointerDown={(event) => {
                   // Prevent the input from losing focus before we commit.
                   event.preventDefault();

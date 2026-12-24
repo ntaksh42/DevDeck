@@ -2,6 +2,7 @@ import { memo, useCallback, useMemo, useRef, type ReactNode } from 'react';
 import { LoadingState, PreviewEmptyState, SEARCH_EMPTY_HINT } from '@/components/StateDisplay';
 import type { WorkItemSummary } from '@/lib/azdoCommands';
 import { matchRowColorClass, type RowColorRule } from '@/lib/rowColorRules';
+import { focusPrimaryGrid } from '@/lib/utils';
 import { workItemUnreadKey } from './workItemUnreadTracking';
 import { WorkItemGridRow } from './WorkItemGridRow';
 import { useVirtualRowWindow } from '@/lib/useGridVirtualizer';
@@ -85,6 +86,9 @@ export function WiGridBody({
   // each arrow-key press, which is exactly what the memo is there to avoid.
   const focusedIndexRef = useRef(selectedIndex);
   focusedIndexRef.current = selectedIndex;
+  // Same reason: checking the first row must not re-render every other one.
+  const hasCheckedRowsRef = useRef(false);
+  hasCheckedRowsRef.current = checkedIds.size > 0;
 
   const inPane = (node: ReactNode) => (
     <div className="sticky left-0 flex flex-col" style={{ width: paneWidth || undefined }}>
@@ -117,7 +121,11 @@ export function WiGridBody({
         <span>No items match the active filters.</span>
         <button
           type="button"
-          onClick={clearAllFilters}
+          onClick={() => {
+            clearAllFilters();
+            // The button unmounts with the empty state.
+            window.setTimeout(focusPrimaryGrid, 0);
+          }}
           className="rounded border border-border px-2 py-0.5 text-xs hover:bg-secondary"
         >
           Clear filters
@@ -151,7 +159,7 @@ export function WiGridBody({
           staleThresholdDays={staleThresholdDays}
           rowColorRules={rowColorRules}
           rowRefs={rowRefs}
-          hasCheckedRows={checkedIds.size > 0}
+          hasCheckedRowsRef={hasCheckedRowsRef}
           focusedIndexRef={focusedIndexRef}
           setSelectedIndex={setSelectedIndex}
           handleCheckboxChange={handleCheckboxChange}
@@ -185,7 +193,7 @@ const MemoWiRow = memo(function MemoWiRow({
   staleThresholdDays,
   rowColorRules,
   rowRefs,
-  hasCheckedRows,
+  hasCheckedRowsRef,
   focusedIndexRef,
   setSelectedIndex,
   handleCheckboxChange,
@@ -205,7 +213,7 @@ const MemoWiRow = memo(function MemoWiRow({
   staleThresholdDays: number;
   rowColorRules: RowColorRule[];
   rowRefs: React.RefObject<(HTMLDivElement | null)[]>;
-  hasCheckedRows: boolean;
+  hasCheckedRowsRef: React.RefObject<boolean>;
   focusedIndexRef: React.RefObject<number>;
   setSelectedIndex: (i: number) => void;
   handleCheckboxChange: (index: number, checked: boolean, shiftKey: boolean) => void;
@@ -234,7 +242,7 @@ const MemoWiRow = memo(function MemoWiRow({
         // Seed from the focused row so the first Ctrl+click grows the selection
         // to two rows rather than leaving just the clicked one.
         onCtrlToggleSelect(index, focusedIndex);
-      } else if (hasCheckedRows) {
+      } else if (hasCheckedRowsRef.current) {
         // A plain click on the row body starts a fresh selection, the same as
         // the other grids. The checkbox column is untouched, so deliberate
         // checkbox picking still survives a click elsewhere.
@@ -244,7 +252,7 @@ const MemoWiRow = memo(function MemoWiRow({
     },
     [
       index,
-      hasCheckedRows,
+      hasCheckedRowsRef,
       focusedIndexRef,
       onShiftRangeSelect,
       onCtrlToggleSelect,

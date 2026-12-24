@@ -25,3 +25,24 @@ it("clears the previous result filter when opening an external work item", async
   fireEvent.click(screen.getByRole("button", { name: /Filter results/ }));
   expect((screen.getByLabelText("Filter results") as HTMLInputElement).value).toBe("");
 });
+
+it("keeps an edit made in the preview when the results are filtered afterwards", async () => {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  render(
+    <QueryClientProvider client={client}>
+      <WorkItemSearch externalSearch={{ requestId: 1, query: "a" }} />
+    </QueryClientProvider>,
+  );
+  const grid = await screen.findByRole("grid", { name: "Work items" });
+  fireEvent.click(await screen.findByRole("button", { name: "Edit title" }));
+  const input = screen.getByRole("textbox", { name: "Edit title" });
+  fireEvent.change(input, { target: { value: "PAT renamed" } });
+  fireEvent.keyDown(input, { key: "Enter" });
+  await within(grid).findByText("PAT renamed");
+  const id = within(grid).getByText("PAT renamed").closest("[role=row]")!.querySelector("button")!.textContent;
+
+  fireEvent.click(screen.getByRole("button", { name: /Filter results/ }));
+  fireEvent.change(screen.getByLabelText("Filter results"), { target: { value: id } });
+  await waitFor(() => expect(within(grid).getAllByRole("row")).toHaveLength(1));
+  expect(within(grid).getByRole("row").textContent).toContain("PAT renamed");
+});

@@ -1,7 +1,6 @@
 import { useRef } from "react";
 import { DockFilterBar, DockFilterInput, useDockFilter } from "@/components/DockFilterBar";
-import { focusPrimaryGrid } from "@/lib/utils";
-import type { PipelineRunFilters } from "./pipelineBoard";
+import { focusPipelineBoard, type PipelineRunFilters } from "./pipelineBoard";
 
 const RESULT_OPTIONS = [
   { value: "", label: "All results" },
@@ -20,7 +19,7 @@ export function PipelineFilterBar({
   onChange: (filters: PipelineRunFilters) => void;
 }) {
   const inputRef = useRef<HTMLInputElement | null>(null);
-  const filter = useDockFilter(inputRef, focusPrimaryGrid);
+  const filter = useDockFilter(inputRef, focusPipelineBoard);
   const branch = filters.branch.trim();
   const resultLabel = RESULT_OPTIONS.find((option) => option.value === filters.result)?.label;
 

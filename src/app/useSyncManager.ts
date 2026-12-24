@@ -45,8 +45,9 @@ export function useSyncManager(organizationsLength: number, activeView: View) {
       return triggerSync(input);
     },
     onSuccess: (_data, input) => {
-      const scopes = invalidationScopesForSyncScope(input.scope);
-      invalidateSyncedDataQueries(queryClient, scopes.filter((scope) => !refreshedRef.current.has(scope)));
+      const scopes = invalidationScopesForSyncScope(input.scope).filter((scope) => !refreshedRef.current.has(scope));
+      // Requests already on their way are not started over.
+      invalidateSyncedDataQueries(queryClient, scopes, { cancelRefetch: false });
       void queryClient.invalidateQueries({ queryKey: ["syncStates"] });
     },
   });
@@ -87,7 +88,9 @@ export function useSyncManager(organizationsLength: number, activeView: View) {
       // Background syncs while hidden mark queries stale with refetchType: "none".
       // Global refetchOnWindowFocus is disabled, so explicitly refetch stale active
       // queries whenever the window returns to the foreground.
-      void queryClient.refetchQueries({ type: "active", stale: true });
+      // Restoring the window fires both visibilitychange and focus; the second
+      // one must not start the same requests over.
+      void queryClient.refetchQueries({ type: "active", stale: true }, { cancelRefetch: false });
     }
     function onVisibilityChange() {
       if (document.visibilityState === "visible") {

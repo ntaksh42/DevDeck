@@ -57,8 +57,11 @@ export function PipelineDefinitionEditForm({
   const queryClient = useQueryClient();
   const containerRef = useRef<HTMLDivElement | null>(null);
   const nextIdRef = useRef(0);
+  const addButtonRef = useRef<HTMLButtonElement | null>(null);
   const nameInputRefs = useRef<Map<number, HTMLInputElement>>(new Map());
 
+  // Fixed when the form opens: `detail` may be fetched again while it is open.
+  const [baseRevision] = useState(detail.revision ?? undefined);
   const secretVariables = detail.variables.filter((variable) => variable.isSecret);
 
   const [variables, setVariables] = useState<EditableVariable[]>(() =>
@@ -112,6 +115,7 @@ export function PipelineDefinitionEditForm({
         organizationId,
         projectId,
         definitionId,
+        baseRevision,
         variables: variables
           .filter((variable) => variable.name.trim().length > 0)
           .map((variable) => ({
@@ -134,6 +138,13 @@ export function PipelineDefinitionEditForm({
       );
       onSaved();
     },
+    // The save may have been refused because the definition has changed; the
+    // next edit must start from the current one, not from the cache.
+    onError: () => {
+      void queryClient.invalidateQueries({
+        queryKey: ["pipelineDefinition", organizationId, projectId, definitionId],
+      });
+    },
   });
 
   function addVariable() {
@@ -145,6 +156,11 @@ export function PipelineDefinitionEditForm({
 
   function removeVariable(id: number) {
     nameInputRefs.current.delete(id);
+    // The pressed button goes away with its row; keep focus in the list.
+    const index = variables.findIndex((variable) => variable.id === id);
+    const neighbour = variables[index + 1] ?? variables[index - 1];
+    if (neighbour) setFocusRowId(neighbour.id);
+    else addButtonRef.current?.focus();
     setVariables((prev) => prev.filter((variable) => variable.id !== id));
   }
 
@@ -171,7 +187,8 @@ export function PipelineDefinitionEditForm({
     if (isImeComposing(event)) return;
     if (event.key === "Escape") {
       event.preventDefault();
-      onCancel();
+      // Like the Cancel button: closing now would hide a failed save.
+      if (!mutation.isPending) onCancel();
     }
   }
 
@@ -186,6 +203,7 @@ export function PipelineDefinitionEditForm({
               Variables
             </h3>
             <button
+              ref={addButtonRef}
               type="button"
               onClick={addVariable}
               className="inline-flex items-center gap-1 rounded-md border border-border bg-card px-1.5 py-0.5 text-2xs font-medium text-muted-foreground hover:bg-accent hover:text-foreground"

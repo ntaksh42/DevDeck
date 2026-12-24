@@ -307,6 +307,7 @@ function buildDemoPipelineDefinitionDetail(definitionId: number): PipelineDefini
     return {
       definitionId: 2,
       name: "Nightly",
+      revision: 1,
       triggers: [
         {
           triggerType: "schedule",
@@ -330,6 +331,7 @@ function buildDemoPipelineDefinitionDetail(definitionId: number): PipelineDefini
   return {
     definitionId: 1,
     name: "CI",
+    revision: 1,
     triggers: [
       {
         triggerType: "continuousIntegration",
@@ -372,11 +374,16 @@ export function demoPipelineDefinitionDetail(definitionId: number): PipelineDefi
 
 export function demoUpdatePipelineDefinition(input: {
   definitionId?: number;
+  baseRevision?: number;
   variables?: { name: string; value?: string | null; allowOverride: boolean }[];
   ciTrigger?: { enabled: boolean; branchFilters: string[]; pathFilters: string[] } | null;
 }): PipelineDefinitionDetail {
   const definitionId = input.definitionId ?? 1;
   const current = demoPipelineDefinitionDetail(definitionId);
+  const revision = current.revision ?? 1;
+  if (input.baseRevision != null && input.baseRevision !== revision) {
+    throw new Error("the pipeline definition was changed after you opened it");
+  }
 
   const secretVariables = current.variables.filter((variable) => variable.isSecret);
   const nextVariables: PipelineVariable[] = [
@@ -402,6 +409,7 @@ export function demoUpdatePipelineDefinition(input: {
 
   const updated: PipelineDefinitionDetail = {
     ...current,
+    revision: revision + 1,
     variables: nextVariables,
     triggers: nextTriggers,
   };

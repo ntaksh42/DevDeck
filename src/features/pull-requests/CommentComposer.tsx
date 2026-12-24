@@ -83,7 +83,10 @@ export function CommentComposer({
   const [draft] = useState(() => (draftKey ? loadCommentDraft(draftKey) : null));
   const [text, setText] = useState(draft?.text ?? initialValue);
   // A prefilled draft (e.g. "Use as reply") opens straight away instead of hiding behind the fold.
-  const [expanded, setExpanded] = useState(!collapsible || initialValue.trim().length > 0);
+  const [expanded, setExpanded] = useState(!collapsible || (draft?.text ?? initialValue).trim().length > 0);
+  // A stored draft shows by itself (e.g. on moving to its PR), so it must not take the focus.
+  const [focusOnExpand, setFocusOnExpand] = useState(!draft);
+  const rootRef = useRef<HTMLDivElement | null>(null);
   const [submitting, setSubmitting] = useState(false);
   // PR comment boxes stay one line, draft included, until focused (like the work item composer).
   const [focused, setFocused] = useState(false);
@@ -131,7 +134,11 @@ export function CommentComposer({
       // The box may unmount before the effect above sees the empty text.
       if (draftKey) saveCommentDraft(draftKey, null);
       if (collapsible) setExpanded(false);
+      // Posting can take a while: whoever moved on (another row, another field) keeps their place.
+      const active = document.activeElement;
+      const movedOn = active instanceof HTMLElement && active !== document.body && !rootRef.current?.contains(active);
       onSubmitted?.();
+      if (movedOn && active.isConnected) active.focus({ preventScroll: true });
     } catch {
       // Keep the draft; the caller surfaces the error.
     } finally {
@@ -293,7 +300,10 @@ export function CommentComposer({
     return (
       <button
         type="button"
-        onClick={() => setExpanded(true)}
+        onClick={() => {
+          setFocusOnExpand(true);
+          setExpanded(true);
+        }}
         title={placeholder}
         aria-label={placeholder}
         aria-describedby={destination ? destinationId : undefined}
@@ -308,6 +318,7 @@ export function CommentComposer({
 
   return (
     <div
+      ref={rootRef}
       // A click on a disabled button (or padding) lands focus here instead of on
       // <body>, so the box does not fold; hand it straight back to the textarea.
       tabIndex={-1}
@@ -327,7 +338,8 @@ export function CommentComposer({
       <div className="min-w-0 flex-1">
       <CommentField
         textareaRef={textareaRef}
-        autoFocus={autoFocus || (collapsible && expanded)}
+        readOnly={submitting}
+        autoFocus={autoFocus || (collapsible && focusOnExpand)}
         value={text}
         imageTarget={busy || submitting ? undefined : imageTarget}
         onImagePaste={(value) => {

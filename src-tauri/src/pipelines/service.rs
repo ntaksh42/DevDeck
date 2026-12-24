@@ -1,4 +1,4 @@
-use azdo_client::{BuildListCriteria, Timeline};
+use azdo_client::BuildListCriteria;
 
 use crate::auth::client_for_organization;
 use crate::db::{AppDatabase, Organization};
@@ -10,10 +10,11 @@ use super::convert::{
     approval_to_summary, build_to_summary, definition_to_detail, is_valid_stage_identifier,
     normalize_optional, resolve_requested_for, summarize_test_results, timeline_to_nodes,
 };
-use super::definition_update::apply_definition_update;
+use super::definition_update::{apply_definition_update, ensure_base_revision};
 use super::types::*;
 
 mod flaky_fetch;
+mod run_fetch;
 mod test_fetch;
 
 const RUN_LIST_TOP: u32 = 50;
@@ -122,23 +123,8 @@ impl PipelineService {
             .projects
             .project(&client, &organization.id, &input.project_id)
             .await?;
-        let (build, timeline) = tokio::join!(
-            client.get_build(&project.id, input.build_id),
-            client.get_build_timeline(&project.id, input.build_id),
-        );
-        let build = build?;
-        let (timeline, timeline_unavailable) = match timeline {
-            Ok(timeline) => (timeline, false),
-            Err(error) => {
-                tracing::warn!(
-                    project = %project.id,
-                    build_id = input.build_id,
-                    %error,
-                    "failed to fetch pipeline timeline"
-                );
-                (Timeline { records: vec![] }, true)
-            }
-        };
+        let (build, timeline, timeline_unavailable) =
+            run_fetch::fetch_run(&client, &project.id, input.build_id).await?;
         Ok(PipelineRunDetail {
             run: build_to_summary(&organization, &project.id, &project.name, build),
             timeline: timeline_to_nodes(timeline),
@@ -221,6 +207,7 @@ impl PipelineService {
         let mut raw = client
             .get_build_definition_raw(&project.id, input.definition_id)
             .await?;
+        ensure_base_revision(&raw, input.base_revision)?;
         apply_definition_update(&mut raw, &input.variables, input.ci_trigger.as_ref())?;
         let updated = client
             .update_build_definition(&project.id, input.definition_id, &raw)

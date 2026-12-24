@@ -74,33 +74,35 @@ pub async fn get_review(
     let client = client(organization, secrets)?;
     let me = login_for(organization);
 
+    load_review(&client, &owner, &repo, pr.pull_request_id, &me).await
+}
+
+async fn load_review(
+    client: &GitHubClient,
+    owner: &str,
+    repo: &str,
+    number: i64,
+    me: &str,
+) -> Result<PullRequestReview> {
+    // Inline review threads carry resolution state, fetched via GraphQL.
     let (detail, reviews, issue_comments, review_threads) = tokio::try_join!(
+        async { Ok(client.get_pull_request(owner, repo, number).await?) },
         async {
             Ok(client
-                .get_pull_request(&owner, &repo, pr.pull_request_id)
+                .list_pull_request_reviews(owner, repo, number)
                 .await?)
         },
-        async {
-            Ok(client
-                .list_pull_request_reviews(&owner, &repo, pr.pull_request_id)
-                .await?)
-        },
-        async {
-            Ok(client
-                .list_issue_comments(&owner, &repo, pr.pull_request_id)
-                .await?)
-        },
-        // Inline review threads carry resolution state, fetched via GraphQL.
-        fetch_review_threads(&client, &owner, &repo, pr.pull_request_id, &me),
+        async { Ok(client.list_issue_comments(owner, repo, number).await?) },
+        fetch_review_threads(client, owner, repo, number, me),
     )?;
 
-    let reviewers = build_reviewers(&detail, &reviews, &me);
-    let mut threads: Vec<PrThread> = Vec::new();
+    let reviewers = build_reviewers(&detail, &reviews, me);
     // Conversation (issue) comments are flat: one thread per comment.
-    for comment in issue_comments {
-        threads.push(issue_comment_thread(comment, &me));
-    }
-    threads.extend(review_threads);
+    let threads = issue_comments
+        .into_iter()
+        .map(|comment| issue_comment_thread(comment, me))
+        .chain(review_threads)
+        .collect();
 
     Ok(PullRequestReview {
         status: None,
@@ -409,56 +411,6 @@ fn file_to_changed(file: PrFileItem) -> PrChangedFile {
     }
 }
 
-/// One side of a diff and why it has no text, as the Azure DevOps path reports it.
-fn file_side(content: FileContent) -> (Option<String>, Option<String>) {
-    match content {
-        FileContent::Text(text) => (Some(text), None),
-        FileContent::Missing => (None, None),
-        FileContent::Binary => (None, Some("binary".to_string())),
-    }
-}
-
-pub async fn get_file_diff(
-    organization: &Organization,
-    secrets: &SecretStore,
-    input: GetPullRequestFileDiffInput,
-) -> Result<PrFileDiff> {
-    let (owner, repo) = split_owner_repo(&input.pr.repository_id)?;
-    let client = client(organization, secrets)?;
-    let base_path = input.original_path.as_deref().unwrap_or(&input.file_path);
-
-    let ((base_content, base_unavailable_reason), (target_content, target_unavailable_reason)) = tokio::try_join!(
-        async {
-            match input.base_commit_id.as_deref() {
-                _ if input.change_type == "add" => Ok((None, None)),
-                Some(sha) => client
-                    .get_file_content(&owner, &repo, base_path, sha)
-                    .await
-                    .map(file_side),
-                None => Ok((None, Some("base commit unavailable".to_string()))),
-            }
-        },
-        async {
-            match input.target_commit_id.as_deref() {
-                _ if input.change_type == "delete" => Ok((None, None)),
-                Some(sha) => client
-                    .get_file_content(&owner, &repo, &input.file_path, sha)
-                    .await
-                    .map(file_side),
-                None => Ok((None, Some("target commit unavailable".to_string()))),
-            }
-        },
-    )?;
-
-    Ok(PrFileDiff {
-        file_path: input.file_path,
-        base_content,
-        target_content,
-        base_unavailable_reason,
-        target_unavailable_reason,
-    })
-}
-
 pub async fn list_commits(
     organization: &Organization,
     secrets: &SecretStore,
@@ -484,9 +436,11 @@ fn commit_to_pr_commit(item: PrCommitItem) -> PrCommit {
     }
 }
 
+mod file_diff;
 mod mutations;
 #[cfg(test)]
 mod tests;
+pub use file_diff::get_file_diff;
 pub use mutations::{
     add_reviewer, delete_comment, edit_comment, post_comment, remove_reviewer,
     set_reviewer_required, set_thread_status, submit_vote, update_pull_request,

@@ -306,7 +306,10 @@ export function CommandPalette({
                       rowRefs.current[index] = element;
                     }}
                     aria-current={index === activeIndex ? "true" : undefined}
-                    onMouseEnter={() => setActiveIndex(index)}
+                    // Not mouseenter: the browser also fires that when rows appear
+                    // or scroll under a resting pointer, which stole the active
+                    // row from the arrow keys and from the top match.
+                    onMouseMove={() => setActiveIndex(index)}
                     onFocus={() => setActiveIndex(index)}
                     onClick={() => runActiveRow(index)}
                     className={`relative flex w-full items-center justify-between gap-3 rounded-md py-1.5 pl-3 pr-2 text-left text-sm outline-none transition-colors ${

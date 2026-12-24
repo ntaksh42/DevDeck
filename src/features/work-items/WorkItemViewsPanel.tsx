@@ -15,6 +15,7 @@ import {
 import { useActiveOrganizationId } from '@/lib/useActiveConnection';
 import { clamp, isEditableTarget } from '@/lib/utils';
 import { matchesWorkItemQuery, parseSearchQuery } from '@/lib/searchQuery';
+import { ConfirmDialog, useConfirm } from '@/components/ConfirmDialog';
 import { ErrorState } from '@/components/StateDisplay';
 import { itemCount, ListStatusBar } from '@/components/ListStatusBar';
 import { WorkItemsGrid } from './WorkItemsGrid';
@@ -77,6 +78,7 @@ export function WorkItemViewsPanel({
   const [focusResultOnMount, setFocusResultOnMount] = useState(true);
   const viewButtonRefs = useRef<(HTMLButtonElement | null)[]>([]);
   const restoreViewFocusIndexRef = useRef<number | null>(null);
+  const { confirm, dialogProps: confirmDialogProps } = useConfirm();
   const importInputRef = useRef<HTMLInputElement | null>(null);
   const collapseToggleRef = useRef<HTMLButtonElement | null>(null);
   const restoreFocusAfterCollapseRef = useRef<"toggle" | "list" | null>(null);
@@ -122,21 +124,21 @@ export function WorkItemViewsPanel({
   const selectedView = views[selectedViewIndex] ?? null;
   const selectedViewProjectId = selectedView?.projectId || projectOptions[0]?.projectId || "";
   const selectedViewExtraColumns = selectedView?.extraColumns ?? [];
-  const { query: selectedQuery, dataUpdatedAt: selectedDataUpdatedAt } = useWorkItemViewQuery({
+  const { query: selectedQuery, data: selectedData, dataUpdatedAt: selectedDataUpdatedAt } = useWorkItemViewQuery({
     organizationId: selectedOrganizationId,
     view: selectedView,
     projectId: selectedViewProjectId,
     extraColumns: selectedViewExtraColumns,
   });
   const failedQuery = projectsQuery.isError ? projectsQuery : selectedQuery;
-  const selectedResults = selectedQuery?.data ?? [];
+  const selectedResults = selectedData ?? [];
   const filteredResults = useMemo(() => {
     const parsed = parseSearchQuery(filter);
     if (parsed.filters.length === 0 && parsed.text.length === 0) return selectedResults;
     return selectedResults.filter((item) => matchesWorkItemQuery(toMatchTarget(item), parsed));
   }, [selectedResults, filter]);
   const selectedQueryInitialLoading =
-    !!selectedQuery && selectedQuery.isFetching && selectedQuery.data === undefined;
+    !!selectedQuery && selectedQuery.isFetching && selectedData === undefined;
 
   useEffect(() => {
     onSelectedViewChange?.(selectedView?.id ?? null);
@@ -203,8 +205,22 @@ export function WorkItemViewsPanel({
 
   function deleteSelectedView() {
     if (!selectedView) return;
-    setViews((current) => current.filter((view) => view.id !== selectedView.id));
-    draft.resetDraft();
+    const { id, name } = selectedView;
+    const fromList = !!document.activeElement?.closest("[data-views-panel='true']");
+    confirm({
+      title: "Delete view",
+      message: `Delete "${name}"? This can't be undone.`,
+      confirmLabel: "Delete",
+      destructive: true,
+      onConfirm: () => {
+        const remaining = views.filter((view) => view.id !== id);
+        const nextIndex = Math.min(selectedViewIndex, remaining.length - 1);
+        setViews((current) => current.filter((view) => view.id !== id));
+        // The deleted card held the focus; its neighbour takes over.
+        if (remaining.length > 0) selectView(remaining[nextIndex], nextIndex, fromList);
+        else draft.resetDraft();
+      },
+    });
   }
 
   function updateSelectedView(patch: Partial<WorkItemQueryView>) {
@@ -247,19 +263,16 @@ export function WorkItemViewsPanel({
 
   function selectViewAt(index: number, focusList = true) {
     const nextIndex = clamp(index, 0, views.length - 1);
-    const view = views[nextIndex];
-    if (!view) return;
+    if (!views[nextIndex]) return;
+    selectView(views[nextIndex], nextIndex, focusList);
+    if (focusList) viewButtonRefs.current[nextIndex]?.focus();
+  }
+
+  function selectView(view: WorkItemQueryView, index: number, focusList: boolean) {
     setFocusResultOnMount(!focusList);
-    if (focusList) {
-      restoreViewFocusIndexRef.current = nextIndex;
-    } else {
-      restoreViewFocusIndexRef.current = null;
-    }
+    restoreViewFocusIndexRef.current = focusList ? index : null;
     setSelectedViewId(view.id);
     draft.loadDraft(view);
-    if (focusList) {
-      viewButtonRefs.current[nextIndex]?.focus();
-    }
   }
 
   useViewSwitchShortcuts({
@@ -308,7 +321,7 @@ export function WorkItemViewsPanel({
       draft.openAddDialog();
     } else if (event.key === "e" || event.key === "E") {
       event.preventDefault();
-      draft.openEditDialog();
+      draft.openEditDialog(selectedView);
     } else if (event.key === "r" || event.key === "R") {
       event.preventDefault();
       runViews();
@@ -383,16 +396,11 @@ export function WorkItemViewsPanel({
         onShare={() => void copySelectedViewShareJson()}
         onExport={() => void exportAllViews()}
         onImport={(e) => void importViewsFromFile(e)}
-        onEditOpen={() => draft.openEditDialog()}
+        onEditOpen={() => draft.openEditDialog(selectedView)}
         onDelete={deleteSelectedView}
         onRun={runViews}
         onAddOpen={draft.openAddDialog}
-        onSelectView={(view) => {
-          setFocusResultOnMount(true);
-          restoreViewFocusIndexRef.current = null;
-          setSelectedViewId(view.id);
-          draft.loadDraft(view);
-        }}
+        onSelectView={(view) => selectView(view, 0, false)}
         onEditView={(view) => draft.openEditDialog(view)}
         onKeyDown={handleViewListKeyDown}
       />
@@ -434,7 +442,7 @@ export function WorkItemViewsPanel({
               activeExternalFilterCount={filter.trim() ? 1 : 0}
               onClearExternalFilters={() => setFilter("")}
               dataUpdatedAt={selectedDataUpdatedAt}
-              isFetching={!!selectedQuery?.isFetching && selectedQuery.data !== undefined}
+              isFetching={!!selectedQuery?.isFetching && selectedData !== undefined}
               loading={selectedQueryInitialLoading}
               results={filteredResults}
               searched={!!selectedQuery}
@@ -477,6 +485,7 @@ export function WorkItemViewsPanel({
           onClose={() => draft.setDialogOpen(false)}
         />
       ) : null}
+      {confirmDialogProps ? <ConfirmDialog {...confirmDialogProps} /> : null}
     </div>
   );
 }

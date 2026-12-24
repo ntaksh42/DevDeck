@@ -199,13 +199,13 @@ fn scan_targets(
         .collect();
 
     if let Some(me) = org.authenticated_user_id.as_deref() {
-        let mut own: Vec<CachedPr> = db
-            .search_pull_requests(&org.id, None, None, Some("active"))
+        // Newest first.
+        let own: Vec<CachedPr> = db
+            .list_created_pull_requests(&org.id, me)
             .unwrap_or_default()
             .into_iter()
-            .filter(|pr| pr.created_by_id.as_deref() == Some(me))
+            .map(|row| row.pr)
             .collect();
-        own.sort_by(|a, b| b.creation_date.cmp(&a.creation_date));
         skipped_own = own.len().saturating_sub(AUTHORED_PR_SCAN_LIMIT);
         for pr in own.into_iter().take(AUTHORED_PR_SCAN_LIMIT) {
             let already_scanned = targets.iter().any(|(target, _)| {

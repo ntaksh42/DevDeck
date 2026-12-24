@@ -1,5 +1,8 @@
 use azdo_client::{AdoError, IdentityRefWithVote};
 
+use crate::db::{CachedPr, PrReviewerCount};
+use crate::shared_cache::SharedReviewer;
+
 // Active PRs across one project; well above what a project realistically has.
 pub(crate) const PROJECT_PR_SYNC_TOP: u32 = 500;
 
@@ -65,4 +68,34 @@ pub(super) fn pull_request_web_url(
         crate::repos::encode_path_segment(project),
         crate::repos::encode_path_segment(repo)
     )
+}
+
+/// Approvals and reviewer total of each PR, for My Pull Requests.
+pub(crate) fn reviewer_counts(
+    prs: &[CachedPr],
+    reviewers: &[SharedReviewer],
+) -> Vec<PrReviewerCount> {
+    let mut by_pr: std::collections::HashMap<(&str, i64), (i64, i64)> =
+        std::collections::HashMap::new();
+    for reviewer in reviewers {
+        let tally = by_pr
+            .entry((reviewer.repository_id.as_str(), reviewer.pull_request_id))
+            .or_default();
+        tally.0 += i64::from(reviewer.vote == 10);
+        tally.1 += 1;
+    }
+    prs.iter()
+        .map(|pr| {
+            let (approvals, reviewer_count) = by_pr
+                .get(&(pr.repository_id.as_str(), pr.pull_request_id))
+                .copied()
+                .unwrap_or_default();
+            PrReviewerCount {
+                repository_id: pr.repository_id.clone(),
+                pull_request_id: pr.pull_request_id,
+                approvals,
+                reviewer_count,
+            }
+        })
+        .collect()
 }

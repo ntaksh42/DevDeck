@@ -388,3 +388,48 @@ async fn get_identities_by_ids_skips_request_for_empty_ids() {
     let client = test_client(&server).await;
     assert!(client.get_identities_by_ids(&[]).await.unwrap().is_empty());
 }
+
+#[tokio::test]
+async fn identity_lookup_skips_the_null_entry_of_an_unknown_id() {
+    let server = MockServer::start().await;
+    Mock::given(method("GET"))
+        .and(path("/testorg/_apis/identities"))
+        .and(query_param("identityIds", "user-1,deleted-user"))
+        .respond_with(ResponseTemplate::new(200).set_body_json(serde_json::json!({
+            "count": 2,
+            "value": [{ "id": "user-1", "providerDisplayName": "Alice" }, null]
+        })))
+        .mount(&server)
+        .await;
+
+    let identities = test_client(&server)
+        .await
+        .get_identities_by_ids(&["user-1".to_string(), "deleted-user".to_string()])
+        .await
+        .unwrap();
+
+    assert_eq!(identities.len(), 1);
+    assert_eq!(identities[0].id.as_deref(), Some("user-1"));
+}
+
+#[tokio::test]
+async fn search_identities_queries_its_filters_in_parallel() {
+    let server = MockServer::start().await;
+    Mock::given(method("GET"))
+        .respond_with(
+            ResponseTemplate::new(200)
+                .set_body_json(serde_json::json!({ "count": 0, "value": [] }))
+                .set_delay(std::time::Duration::from_millis(200)),
+        )
+        .expect(4)
+        .mount(&server)
+        .await;
+    let client = test_client(&server).await;
+
+    let started = std::time::Instant::now();
+    client.search_identities("alice", 5).await.unwrap();
+    let elapsed = started.elapsed();
+
+    println!("search_identities took {elapsed:?}");
+    assert!(elapsed.as_millis() < 700, "took {elapsed:?}");
+}

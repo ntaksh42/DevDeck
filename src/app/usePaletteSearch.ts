@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { keepPreviousData, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   listActionInboxItems,
@@ -134,17 +134,24 @@ export function usePaletteSearch(
     }
   }
 
+  // Only the item picked last may open: a slow lookup of an earlier one must not
+  // take the view away from it.
+  const openRequestRef = useRef(0);
+
   // The search views read the active connection, so targets in another
   // organization switch to it before opening the search view.
   function openLinkedItem(
     kind: "workItems" | "pullRequests", query: string, organizationId: string,
     target?: Pick<ExternalSearchRequest, "workItem" | "pullRequest">,
   ): void {
+    const request = ++openRequestRef.current;
     void (async () => {
       if (organizationId !== activeOrganizationId) {
         await setActiveOrganization(organizationId);
         void queryClient.invalidateQueries({ queryKey: ["organizations"] });
         void queryClient.invalidateQueries({ queryKey: ["activeOrganization"] });
+        // The sidebar hides views the connection's provider does not support.
+        void queryClient.invalidateQueries({ queryKey: ["providerCapabilities"] });
         invalidateSyncedDataQueries(queryClient, ["all"]);
       }
       if (!target) {
@@ -158,6 +165,7 @@ export function usePaletteSearch(
         }
         target = kind === "workItems" ? { workItem } : { pullRequest };
       }
+      if (request !== openRequestRef.current) return;
       openSearchTarget(kind, query, organizationId, target);
     })().catch((error) => pushToast(commandErrorMessage(error)));
   }

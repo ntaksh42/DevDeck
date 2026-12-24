@@ -43,9 +43,7 @@ import { useDropOverridesOnRefetch } from './useDropOverridesOnRefetch';
 // Re-export so existing importers (e.g. bulkSelectionSummary.test.ts) keep working.
 export { summarizeBy } from './BulkActionBar';
 // Stable empty array for the `extraColumns` default: a fresh `[]` on every
-// render would flow down into the memoized MemoWiRow and defeat its memo,
-// since callers that omit this prop would otherwise pass a new reference
-// every render.
+// render would flow down into the memoized MemoWiRow and defeat its memo.
 const EMPTY_EXTRA_COLUMNS: string[] = [];
 export function WorkItemsGrid({
   results,
@@ -109,6 +107,7 @@ export function WorkItemsGrid({
     if (filterResetKey === undefined) return;
     state.setColumnFilters({});
     state.setStaleOnly(false);
+    state.setItemOverrides(new Map());
   }, [filterResetKey]);
   const extraColumnLabel = useExtraColumnLabel(fieldColumnsSource?.organizationId);
   const g = useWiGridLogic(
@@ -480,14 +479,15 @@ export function WorkItemsGrid({
           onSnooze={(snoozeUntil) => {
             const targets = state.snoozeTargetRef.current;
             if (targets.length > 0) {
-              state.snoozeMutation.mutate(targets.map((target) => ({
-                organizationId: snoozeOrganizationId,
-                itemType: "work_item",
-                itemKey: String(target.id),
-                snoozeUntil,
-              })));
-              state.setCopyToast(`Snoozed ${targets.length} item${targets.length === 1 ? "" : "s"}`);
-              window.setTimeout(() => state.setCopyToast(null), 1500);
+              const organizationId = snoozeOrganizationId;
+              state.snoozeMutation.mutate(targets.map((target) => (
+                { organizationId, itemType: "work_item", itemKey: String(target.id), snoozeUntil }
+              )), {
+                onSuccess: () => {
+                  state.setCopyToast(`Snoozed ${targets.length} item${targets.length === 1 ? "" : "s"}`);
+                  window.setTimeout(() => state.setCopyToast(null), 1500);
+                },
+              });
             }
             state.setSnoozeAnchorRect(null);
           }}

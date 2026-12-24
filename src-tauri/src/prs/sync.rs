@@ -5,7 +5,7 @@ use chrono::Utc;
 use tokio::task::JoinSet;
 
 use super::*;
-use crate::db::{AppDatabase, CachedPr, CachedReviewPr, Organization, PrReviewerCount};
+use crate::db::{AppDatabase, CachedPr, CachedReviewPr, Organization, PULL_REQUEST_TABLES};
 use crate::error::{AppError, Result};
 use crate::shared_cache::SharedReviewer;
 use crate::sync::{PrSyncMode, SyncBudget};
@@ -64,36 +64,6 @@ pub(crate) async fn sync_prs_for_org(
     }
 }
 
-/// Approvals and reviewer total of each PR, for My Pull Requests.
-pub(super) fn reviewer_counts(
-    prs: &[CachedPr],
-    reviewers: &[SharedReviewer],
-) -> Vec<PrReviewerCount> {
-    let mut by_pr: std::collections::HashMap<(&str, i64), (i64, i64)> =
-        std::collections::HashMap::new();
-    for reviewer in reviewers {
-        let tally = by_pr
-            .entry((reviewer.repository_id.as_str(), reviewer.pull_request_id))
-            .or_default();
-        tally.0 += i64::from(reviewer.vote == 10);
-        tally.1 += 1;
-    }
-    prs.iter()
-        .map(|pr| {
-            let (approvals, reviewer_count) = by_pr
-                .get(&(pr.repository_id.as_str(), pr.pull_request_id))
-                .copied()
-                .unwrap_or_default();
-            PrReviewerCount {
-                repository_id: pr.repository_id.clone(),
-                pull_request_id: pr.pull_request_id,
-                approvals,
-                reviewer_count,
-            }
-        })
-        .collect()
-}
-
 #[derive(Default)]
 struct ActivePrsFetch {
     cached_prs: Vec<CachedPr>,
@@ -121,6 +91,7 @@ pub(crate) async fn do_sync_prs(
     budget: &SyncBudget,
     mode: PrSyncMode,
 ) -> Result<SyncPrsResult> {
+    let started = std::time::Instant::now();
     // Run the active-PR and review-PR passes concurrently; both fan out over the
     // same projects but issue independent queries, all bounded by the shared
     // budget. The review pass is only meaningful when the signed-in user is known.
@@ -150,7 +121,8 @@ pub(crate) async fn do_sync_prs(
             }
         }
     );
-    let active = active?;
+    let mut active = active?;
+    super::sync_local_edits::drop_closed(db, &org.id, started, &mut active.cached_prs);
     // A rebuild (Settings > Sync health) replaces capped projects as well.
     // Keep their ids separate: the rebuild does not make the fetched window complete.
     let rebuild = mode == PrSyncMode::Rebuild;
@@ -182,6 +154,8 @@ pub(crate) async fn do_sync_prs(
         &active.refreshed_creator_projects,
         &active.cached_prs,
     )?;
+    let project_ids: Vec<&str> = projects.iter().map(|p| p.id.as_str()).collect();
+    db.drop_rows_of_other_projects(&org.id, PULL_REQUEST_TABLES, &project_ids)?;
     let finished_inbox_items = if rebuild {
         0
     } else {
@@ -353,6 +327,12 @@ pub(crate) async fn do_sync_prs(
                 ));
             }
             enrich_review_ci_status(client, &mut review.cached_reviews, budget).await;
+            super::sync_local_edits::apply_to_reviews(
+                db,
+                &org.id,
+                started,
+                &mut review.cached_reviews,
+            );
             let synced_ids: Vec<&str> = synced.iter().map(String::as_str).collect();
             db.replace_review_pull_requests_for_projects(
                 &org.id,

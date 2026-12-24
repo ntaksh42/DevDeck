@@ -111,11 +111,7 @@ impl PullRequestService {
             })
             .map(|row| {
                 let pr = row.pr;
-                let ready_to_merge = !pr.is_draft
-                    && self
-                        .db
-                        .pr_ready_to_merge(&organization.id, &pr.repository_id, pr.pull_request_id)
-                        .unwrap_or(false);
+                let ready_to_merge = !pr.is_draft && row.ready_to_merge;
                 MyCreatedPullRequestSummary {
                     organization_id: pr.org_id,
                     project_id: pr.project_id,

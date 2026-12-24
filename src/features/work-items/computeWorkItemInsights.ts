@@ -205,6 +205,8 @@ export function insightsToMarkdown(table: InsightsTable, rowLabel: string, colum
 export const CREATED_FIELD = "System.CreatedDate";
 export const RESOLVED_FIELDS = ["Microsoft.VSTS.Common.ResolvedDate", "Microsoft.VSTS.Common.ClosedDate"];
 export const TREND_FIELDS = [CREATED_FIELD, ...RESOLVED_FIELDS];
+export const isTrendField = (name: string) =>
+  TREND_FIELDS.some((field) => field.toLowerCase() === name.toLowerCase());
 
 export type TrendSeries = {
   key: string;
