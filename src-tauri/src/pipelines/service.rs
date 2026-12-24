@@ -10,7 +10,7 @@ use super::convert::{
     approval_to_summary, build_to_summary, definition_to_detail, is_valid_stage_identifier,
     normalize_optional, resolve_requested_for, summarize_test_results, timeline_to_nodes,
 };
-use super::definition_update::apply_definition_update;
+use super::definition_update::{apply_definition_update, ensure_base_revision};
 use super::types::*;
 
 mod flaky_fetch;
@@ -220,6 +220,7 @@ impl PipelineService {
         let mut raw = client
             .get_build_definition_raw(&project.id, input.definition_id)
             .await?;
+        ensure_base_revision(&raw, input.base_revision)?;
         apply_definition_update(&mut raw, &input.variables, input.ci_trigger.as_ref())?;
         let updated = client
             .update_build_definition(&project.id, input.definition_id, &raw)

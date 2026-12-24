@@ -163,6 +163,7 @@ export function dispatchExt(command: string, args: unknown): unknown {
         args as {
           input?: {
             definitionId?: number;
+            baseRevision?: number;
             variables?: { name: string; value?: string | null; allowOverride: boolean }[];
             ciTrigger?: { enabled: boolean; branchFilters: string[]; pathFilters: string[] } | null;
           };

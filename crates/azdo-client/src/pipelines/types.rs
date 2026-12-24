@@ -17,6 +17,8 @@ pub struct BuildDefinitionRef {
 pub struct BuildDefinitionDetail {
     pub id: i64,
     pub name: String,
+    /// Increases with every saved change of the definition.
+    pub revision: Option<i64>,
     pub triggers: Vec<DefinitionTrigger>,
     pub variables: Vec<DefinitionVariable>,
     /// The Git repository the definition builds from, when the API reports
@@ -53,6 +55,7 @@ pub struct DefinitionVariable {
 pub(super) struct RawBuildDefinition {
     id: i64,
     name: String,
+    revision: Option<i64>,
     #[serde(default)]
     triggers: Vec<RawTrigger>,
     #[serde(default)]
@@ -253,6 +256,7 @@ pub(super) fn build_definition_detail(raw: RawBuildDefinition) -> BuildDefinitio
     BuildDefinitionDetail {
         id: raw.id,
         name: raw.name,
+        revision: raw.revision,
         triggers,
         variables,
         repository,

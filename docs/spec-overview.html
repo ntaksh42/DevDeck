@@ -452,6 +452,7 @@ crates/azdo-client/                            — Tauri 非依存の独立 ADO 
   <li>シークレット変数は "(secret)" 表示の読み取り専用行として並び、編集・削除操作を提供しない。</li>
   <li>CI トリガーは有効/無効チェックボックスと branch/path filters (1 行 1 件のテキストエリア) を編集でき、セクションを触っていなければ保存時に <code>ciTrigger: null</code> を送りトリガーを変更しない。</li>
   <li>Save は <code>update_pipeline_definition</code> を呼び、成功時は返却された定義でクエリキャッシュを更新して閲覧モードに戻り、失敗時はパネル内にエラーを表示したまま編集状態を維持する。</li>
+  <li>編集フォームを開いた時点の定義の <code>revision</code> を <code>baseRevision</code> として送り、その後に他の人が定義を変更していた場合は上書きせず保存を拒否する。</li>
   <li>編集モードは Edit ボタンから開始 (最初の入力にフォーカス)、Escape または Cancel/Save で終了しフォーカスを Edit ボタンへ戻す、キー操作はフォーム内に閉じ込めて背後のビューに伝播しない。</li>
 </ul>
 </details>

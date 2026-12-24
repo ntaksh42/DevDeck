@@ -60,6 +60,8 @@ export function PipelineDefinitionEditForm({
   const addButtonRef = useRef<HTMLButtonElement | null>(null);
   const nameInputRefs = useRef<Map<number, HTMLInputElement>>(new Map());
 
+  // Fixed when the form opens: `detail` may be fetched again while it is open.
+  const [baseRevision] = useState(detail.revision ?? undefined);
   const secretVariables = detail.variables.filter((variable) => variable.isSecret);
 
   const [variables, setVariables] = useState<EditableVariable[]>(() =>
@@ -113,6 +115,7 @@ export function PipelineDefinitionEditForm({
         organizationId,
         projectId,
         definitionId,
+        baseRevision,
         variables: variables
           .filter((variable) => variable.name.trim().length > 0)
           .map((variable) => ({
@@ -134,6 +137,13 @@ export function PipelineDefinitionEditForm({
         updated,
       );
       onSaved();
+    },
+    // The save may have been refused because the definition has changed; the
+    // next edit must start from the current one, not from the cache.
+    onError: () => {
+      void queryClient.invalidateQueries({
+        queryKey: ["pipelineDefinition", organizationId, projectId, definitionId],
+      });
     },
   });
 
