@@ -9,6 +9,8 @@ import { readStoredJson, storageKey, writeStoredJson } from "@/lib/storage";
 
 const TRACKING_KEY = storageKey("azdodeck:workItems:unreadTracking", 1);
 
+export const MAX_TRACKED_WORK_ITEMS = 5000;
+
 type Tracking = Record<string, { seen: string }>;
 
 function load(): Tracking {
@@ -39,7 +41,9 @@ export type WorkItemActivity = { key: string; changedDate: string | null };
 
 // Reconciles current items against stored "seen" stamps and returns the set of
 // keys that are unread (changed since last opened). Side effects: records a
-// baseline for newly-seen items and prunes entries for items no longer present.
+// baseline for newly-seen items. Entries for items missing from this list stay:
+// every work item grid shares the store, and a list is also empty while loading
+// and shorter while filtered. Only a full store sheds its oldest absent entries.
 export function reconcileUnread(items: WorkItemActivity[]): Set<string> {
   const tracking = load();
   const present = new Set<string>();
@@ -57,8 +61,12 @@ export function reconcileUnread(items: WorkItemActivity[]): Set<string> {
     }
   }
 
-  for (const key of Object.keys(tracking)) {
-    if (!present.has(key)) delete tracking[key];
+  let excess = Object.keys(tracking).length - MAX_TRACKED_WORK_ITEMS;
+  for (const key of excess > 0 ? Object.keys(tracking) : []) {
+    if (excess <= 0) break;
+    if (present.has(key)) continue;
+    delete tracking[key];
+    excess -= 1;
   }
   save(tracking);
   return unread;

@@ -299,6 +299,8 @@ export function useWiGridLogic(
 
   // Stable: the memoized preview panel receives it as a prop.
   const handlePreviewUpdated = useCallback((preview: WorkItemPreview) => {
+    // The user's own edit is not news to them once a sync brings it back.
+    markWorkItemRead(workItemUnreadKey(preview.organizationId, preview.id), preview.changedDate);
     const key = workItemSummaryKey(preview);
     setItemOverrides((current) => {
       const next = new Map(current);
