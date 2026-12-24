@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ComponentProps, type ReactNode } from "react";
 import { X } from "lucide-react";
 import { useAgentDock, AGENT_DOCK_PANEL_ID } from "@/components/agent/useAgentDock";
 import { closeAgentPanel } from "@/components/agent/agentPanelStore";
@@ -48,6 +48,9 @@ export interface DockablePanelSpec {
 }
 
 const PANEL_COMPONENTS = { content: PanelContent };
+// Module-level: with a new function on every render, dockview re-applies its
+// options and re-lays out the whole workspace each time.
+const DefaultTab = (props: ComponentProps<typeof DockviewDefaultTab>) => <DockviewDefaultTab {...props} hideClose />;
 const LAYOUT_SCHEMA_SUFFIX = ":schema:v3";
 
 
@@ -366,7 +369,7 @@ export function DockableWorkspace({
         ref={dockviewElementRef}
         className={dark ? "dockview-theme-dark" : "dockview-theme-light"}
         components={PANEL_COMPONENTS}
-        defaultTabComponent={(props) => <DockviewDefaultTab {...props} hideClose />}
+        defaultTabComponent={DefaultTab}
         // A background tab (stacked behind the active one in the same group)
         // unmounts, so a panel's own queries/effects only run while it's
         // actually visible -- important once panels tab together instead of
