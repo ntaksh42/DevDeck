@@ -21,6 +21,7 @@ All notable changes to DevDeck (formerly AzDoDeck) are documented here.
 - Opening a pull request in the Inbox reads the titles of its linked work items in one request instead of several per item, and shows a title for every one (was the first 8).
 - Moving through My Reviews and My Pull Requests no longer reads the linked work items while their pane is folded, and an open pane reads only the one shown.
 - Coming back to a pull request's files within 30 minutes (was 5) does not download them again, and files already read for the code shown with comments are reused.
+- Stepping quickly through saved work item views runs only the query of the view stopped on; the others show their last results.
 - Stepping quickly through the files of a pull request asks Azure DevOps only for the file stopped on and the next one.
 
 ### Fixed
