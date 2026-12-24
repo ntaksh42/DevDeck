@@ -108,3 +108,28 @@ async fn a_secondary_rate_limit_403_is_a_rate_limit() {
         .unwrap_err();
     assert!(matches!(error, GitHubError::RateLimited(d) if d.as_secs() == 30));
 }
+
+#[tokio::test]
+async fn clients_share_connections_but_not_tokens() {
+    let server = MockServer::start().await;
+    for token in ["one", "two"] {
+        Mock::given(method("GET"))
+            .and(path("/repos/o/r/pulls/1/files"))
+            .and(wiremock::matchers::header(
+                "authorization",
+                format!("Bearer {token}").as_str(),
+            ))
+            .respond_with(ResponseTemplate::new(200).set_body_json(files(0..1)))
+            .expect(1)
+            .mount(&server)
+            .await;
+    }
+    for token in ["one", "two"] {
+        GitHubClient::with_base_url(token, &format!("{}/", server.uri()))
+            .unwrap()
+            .with_retry_policy(RetryPolicy::no_retries())
+            .list_pull_request_files("o", "r", 1)
+            .await
+            .unwrap();
+    }
+}
