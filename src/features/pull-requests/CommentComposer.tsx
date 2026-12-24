@@ -338,6 +338,7 @@ export function CommentComposer({
       <div className="min-w-0 flex-1">
       <CommentField
         textareaRef={textareaRef}
+        readOnly={submitting}
         autoFocus={autoFocus || (collapsible && focusOnExpand)}
         value={text}
         imageTarget={busy || submitting ? undefined : imageTarget}

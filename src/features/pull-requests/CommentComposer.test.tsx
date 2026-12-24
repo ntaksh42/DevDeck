@@ -197,6 +197,18 @@ describe("CommentComposer collapsible", () => {
 describe("CommentComposer after posting", () => {
   afterEach(cleanup);
 
+  it("takes no more text while posting, which clearing the box would lose", async () => {
+    let fail!: (error: Error) => void;
+    render(<CommentComposer placeholder="Reply…" onSubmit={() => new Promise((_resolve, reject) => (fail = reject))} />);
+    const textarea = screen.getByRole("textbox") as HTMLTextAreaElement;
+    fireEvent.change(textarea, { target: { value: "done" } });
+    fireEvent.keyDown(textarea, { key: "Enter", ctrlKey: true });
+    await waitFor(() => expect(textarea.readOnly).toBe(true));
+    fail(new Error("offline"));
+    await waitFor(() => expect(textarea.readOnly).toBe(false));
+    expect(textarea.value).toBe("done");
+  });
+
   it.each(["still open", "gone"])("leaves the focus where the user moved it while the post was pending (box %s)", async (box) => {
     let finish!: () => void;
     const onSubmitted = vi.fn(() => screen.getByTestId("preview").focus());
