@@ -115,6 +115,32 @@ fn record_earlier_scan(db: &AppDatabase, org: &Organization) {
 }
 
 #[tokio::test]
+async fn the_first_mention_on_a_work_item_reaches_the_inbox() {
+    let server = MockServer::start().await;
+    let client = mount(&server, &[42], hours_ago(0)).await;
+    let (db, org, _file) = setup();
+    record_earlier_scan(&db, &org);
+    assert_eq!(
+        scan(&db, &org, &client).await,
+        [(42, "wi_mention".to_string())]
+    );
+}
+
+#[tokio::test]
+async fn old_mentions_and_the_first_scan_stay_silent() {
+    let server = MockServer::start().await;
+    let client = mount(&server, &[42], hours_ago(0)).await;
+    let (db, org, _file) = setup();
+    assert!(scan(&db, &org, &client).await.is_empty());
+
+    let server = MockServer::start().await;
+    let client = mount(&server, &[42], hours_ago(24 * 10)).await;
+    let (db, org, _file) = setup();
+    record_earlier_scan(&db, &org);
+    assert!(scan(&db, &org, &client).await.is_empty());
+}
+
+#[tokio::test]
 async fn a_deleted_followed_item_does_not_stop_the_mention_scan() {
     let server = MockServer::start().await;
     let client = mount(&server, &[42, 7], hours_ago(0)).await;

@@ -154,6 +154,7 @@
 <ul>
   <li>WI のコメント項目 (<code>wi_mention</code> / <code>wi_reply</code>) は、組織全体の WIQL マクロ <code>@RecentMentions</code> の結果、<code>[System.ChangedBy] EVER @Me</code> かつ 30 日以内に変更された WI (コメントすると変更者になるため、自分がコメントした WI を含む)、フォロー中の WI を合わせて候補にする (<code>sync/wi_candidates.rs</code>)。</li>
   <li><code>@RecentMentions</code> が拒否された場合は最近変更した割当 WI 30 件だけを走査し、その旨を Sync health の <code>Inbox / Work item comments</code> に「Limited」として出す (このマクロが REST で受理されるかは実サービスで未検証)。</li>
+  <li>初めて走査する WI では、前回の走査の 1 日前より後に書かれ、自分がまだ返信していないメンションだけを項目にする。その組織の初回の走査では何も積まない。</li>
   <li>PR 側も、走査の上限 (レビュー対象 PR 100 件・自作 PR 60 件) を超えて読めなかった PR があれば <code>Inbox / PR comments</code> に件数付きで出す (scope は <code>inbox_prs:{org}</code> / <code>inbox_wi:{org}</code>)。</li>
 </ul>
 
