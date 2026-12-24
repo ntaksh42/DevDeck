@@ -188,7 +188,9 @@ describe("usePaletteSearch cross-organization targets", () => {
   it("scopes normal searches to the active organization", async () => {
     const { result } = renderHook(() => usePaletteSearch(true, organizations, callbacks), { wrapper });
     act(() => result.current.setPaletteSearchText("target"));
-    await waitFor(() => expect(searchAll).toHaveBeenCalledWith({ organizationId: "org-1", query: "target" }));
+    await waitFor(() => expect(searchAll).toHaveBeenCalledWith({ organizationId: "org-1", query: "target", kind: "workItems" }));
+    expect(searchAll).toHaveBeenCalledWith({ organizationId: "org-1", query: "target", kind: "pullRequests" });
+    expect(searchAll).toHaveBeenCalledTimes(2);
   });
 
   it("clears previous results when the active organization changes", async () => {
@@ -201,8 +203,63 @@ describe("usePaletteSearch cross-organization targets", () => {
     await waitFor(() => expect(result.current.paletteSearchItems).toHaveLength(2));
     searchAll.mockReturnValue(new Promise(() => {}));
     act(() => client.setQueryData(["activeOrganization"], organizations[1]));
-    await waitFor(() => expect(searchAll).toHaveBeenLastCalledWith({ organizationId: "org-2", query: "target" }));
+    await waitFor(() => expect(searchAll).toHaveBeenLastCalledWith({ organizationId: "org-2", query: "target", kind: "pullRequests" }));
     expect(result.current.paletteSearchItems).toEqual([]);
+  });
+
+  describe("results that arrive one after the other", () => {
+    const empty = { workItems: [], pullRequests: [], totals: { workItems: 0, pullRequests: 0 }, warnings: [] };
+    const workItems = { ...empty, workItems: [{ id: 7, organizationId: "org-1", title: "Item" }], totals: { workItems: 1, pullRequests: 0 } };
+    const pullRequests = { ...empty, pullRequests: [{ pullRequestId: 42, organizationId: "org-1", title: "PR" }], totals: { workItems: 0, pullRequests: 1 } };
+    type Kind = "workItems" | "pullRequests";
+    const type = (text: string) => {
+      const answer = {} as Record<Kind, { resolve: (value: unknown) => void; reject: (error: Error) => void }>;
+      searchAll.mockImplementation(({ kind }: { kind: Kind }) => new Promise((resolve, reject) => { answer[kind] = { resolve, reject }; }));
+      const { result } = renderHook(() => usePaletteSearch(true, organizations, callbacks), { wrapper });
+      act(() => result.current.setPaletteSearchText(text));
+      return { answer, result, labels: () => result.current.paletteSearchItems.map((item) => item.label) };
+    };
+    const asked = () => waitFor(() => expect(searchAll).toHaveBeenCalledTimes(2));
+
+    it("shows work items while the pull requests are still being looked through", async () => {
+      const { answer, result, labels } = type("target");
+      await asked();
+      await act(async () => answer.workItems.resolve(workItems));
+      await waitFor(() => expect(labels()).toEqual(["#7 Item"]));
+      expect(result.current.searchAllQueryIsFetching).toBe(true);
+      await act(async () => answer.pullRequests.resolve(pullRequests));
+      await waitFor(() => expect(labels()).toEqual(["#7 Item", "!42 PR"]));
+      expect(result.current.searchAllQueryIsFetching).toBe(false);
+    });
+
+    it.each(["target", "42"])("puts no row above one already shown for %s", async (text) => {
+      const { answer, labels } = type(text);
+      await asked();
+      const [first, second] = text === "42" ? (["workItems", "pullRequests"] as const) : (["pullRequests", "workItems"] as const);
+      await act(async () => answer[first].resolve(first === "workItems" ? workItems : pullRequests));
+      await act(async () => { await new Promise((resolve) => setTimeout(resolve, 20)); });
+      expect(labels()).toEqual([]);
+      await act(async () => answer[second].resolve(second === "workItems" ? workItems : pullRequests));
+      await waitFor(() => expect(labels()).toEqual(text === "42" ? ["!42 PR", "#7 Item"] : ["#7 Item", "!42 PR"]));
+    });
+
+    it("reports one failure beside the other results, and an error once both failed", async () => {
+      const one = type("target");
+      await asked();
+      await act(async () => one.answer.workItems.reject(new Error("Work item search failed: 500")));
+      expect(one.result.current.paletteSearchError).toBeUndefined();
+      await act(async () => one.answer.pullRequests.resolve(pullRequests));
+      await waitFor(() => expect(one.labels()).toEqual(["!42 PR"]));
+      expect(one.result.current.paletteSearchStatus).toContain("Work item search failed: 500");
+      expect(one.result.current.paletteSearchError).toBeUndefined();
+
+      searchAll.mockReset();
+      const both = type("target");
+      await asked();
+      await act(async () => both.answer.workItems.reject(new Error("offline")));
+      await act(async () => both.answer.pullRequests.reject(new Error("offline")));
+      await waitFor(() => expect(both.result.current.paletteSearchError).toBe("offline"));
+    });
   });
 
   it("puts an exact PR ID ahead of work item title matches while keeping groups together", async () => {
