@@ -153,7 +153,9 @@ pub async fn post_agent_comment(
     let service = state.agent_notes.clone();
     let prepared = run_blocking(move || service.prepare_post(proposal)).await?;
 
-    let provider = state.provider().await?;
+    let provider = state
+        .provider_for_organization(input.organization_id.as_deref())
+        .await?;
     let reference = match input.proposal.target {
         NoteTarget::PullRequest => {
             let repository_id = input.repository_id.ok_or_else(|| {
