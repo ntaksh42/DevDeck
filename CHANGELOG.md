@@ -14,6 +14,7 @@ All notable changes to DevDeck (formerly AzDoDeck) are documented here.
 ### Changed
 - Work item previews place pull requests, comments and links beside the details, and do so from a 720px wide panel (was 880px). A saved section layout is kept.
 - **Legibility.** Small text in lists and previews is 12px or larger (was 11px), secondary grey text is darker, pane tab strips are 28px tall (was 20px), and every text color measures 4.5:1 or more against its background in both themes.
+- Holding an arrow key in the Inbox, pull request lists or work item lists no longer asks Azure DevOps for every row passed; only the row the selection stops on is loaded.
 
 ### Fixed
 - The pull request diff, lists, previews and other scroll areas no longer stutter while scrolling on large screens at 100% display scaling, such as a 4K monitor.

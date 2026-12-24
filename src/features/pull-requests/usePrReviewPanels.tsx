@@ -15,6 +15,7 @@ import {
   type ReviewPullRequestSummary,
 } from "@/lib/azdoCommands";
 import { focusPrimaryGrid, isEditableTarget } from "@/lib/utils";
+import { whenSettled } from "@/lib/settledFetch";
 import { usePreviewZoom } from "@/lib/usePreviewZoom";
 import { useLatestRef } from "@/lib/useLatestRef";
 import { PreviewEmptyState, SELECT_EMPTY_HINT } from "@/components/StateDisplay";
@@ -92,7 +93,11 @@ export function usePrReviewPanels({
       selectedPr?.repositoryId,
       selectedPr?.pullRequestId,
     ],
-    queryFn: () => getPullRequestReview(prLocator(selectedPr as ReviewPullRequestSummary)),
+    queryFn: async (context) => {
+      const locator = prLocator(selectedPr as ReviewPullRequestSummary);
+      await whenSettled({ list: "pr", id: locator.pullRequestId }, context);
+      return getPullRequestReview(locator);
+    },
     enabled: !!selectedPr,
     staleTime: 60_000,
   });
