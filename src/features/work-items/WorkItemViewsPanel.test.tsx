@@ -4,6 +4,7 @@ import { useState } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { countWorkItemQuery } from "@/lib/azdoCommands";
 import { WorkItemViewsPanel } from "./WorkItemViewsPanel";
+import { viewCountHistory } from "./workItemViewsDisplayStorage";
 import type { WorkItemQueryView } from "./workItemViewsStorage";
 
 vi.mock("@/lib/azdoCommands", async (importOriginal) => ({
@@ -15,9 +16,10 @@ vi.mock("@/lib/azdoCommands", async (importOriginal) => ({
   listWorkItemFields: vi.fn(async () => []),
   listProjectQueries: vi.fn(async () => []),
 }));
+const activeOrganization = vi.hoisted(() => ({ id: "org" }));
 vi.mock("@/lib/useActiveConnection", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/lib/useActiveConnection")>()),
-  useActiveOrganizationId: () => "org",
+  useActiveOrganizationId: () => activeOrganization.id,
 }));
 vi.mock("./WorkItemsGrid", () => ({ WorkItemsGrid: () => null }));
 
@@ -44,6 +46,7 @@ const viewOptions = () =>
 
 beforeEach(() => {
   window.localStorage.clear();
+  activeOrganization.id = "org";
   vi.mocked(countWorkItemQuery).mockReset().mockResolvedValue(3);
 });
 afterEach(cleanup);
@@ -99,5 +102,15 @@ describe("WorkItemViewsPanel", () => {
     fireEvent.change(screen.getByLabelText("WIQL"), { target: { value: `${WIQL} DESC` } });
     await act(async () => finish(42));
     expect(screen.queryByText(/42 matching/)).toBeNull();
+  });
+
+  it("keeps the count history of the organization that is not active", async () => {
+    await renderPanel([view("a", "Alpha")]);
+    await waitFor(() => expect(viewCountHistory("org:a")).toEqual([3]));
+    cleanup();
+    activeOrganization.id = "other";
+    await renderPanel([view("a", "Alpha")]);
+    await waitFor(() => expect(viewCountHistory("other:a")).toEqual([3]));
+    expect(viewCountHistory("org:a")).toEqual([3]);
   });
 });
