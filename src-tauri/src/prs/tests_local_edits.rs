@@ -203,3 +203,23 @@ async fn prs_of_a_project_that_is_gone_leave_the_cache() {
     ids.sort_unstable();
     assert_eq!(ids, [1, 2]);
 }
+
+#[tokio::test]
+async fn own_pr_comments_are_read_even_behind_500_newer_prs() {
+    let server = MockServer::start().await;
+    Mock::given(method("GET"))
+        .and(path_regex("/threads$"))
+        .respond_with(ResponseTemplate::new(200).set_body_json(json!({ "value": [] })))
+        .mount(&server)
+        .await;
+    let (db, org, _file) = setup();
+    let mut prs = vec![cached_pr(1, "project-1", "ME", "2025-01-01".into())];
+    prs.extend(
+        (2..=501).map(|id| cached_pr(id, "project-1", "someone", format!("2026-01-01T{id:05}"))),
+    );
+    db.replace_pull_requests_for_projects(&org.id, &["project-1"], &prs)
+        .unwrap();
+    let scan = fetch_pr_threads(&db, &client(&server), &org, &budget()).await;
+    let ids: Vec<_> = scan.prs.iter().map(|pr| pr.pr.pull_request_id).collect();
+    assert_eq!(ids, [1]);
+}
