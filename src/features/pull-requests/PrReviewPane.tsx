@@ -102,6 +102,9 @@ export function PrReviewPane({
     addReviewerMutation.isPending ||
     addLabelMutation.isPending ||
     removeLabelMutation.isPending;
+  // A failed refresh keeps what is on screen, with whatever is being written in it.
+  const paneError = reviewerError
+    ?? (reviewQuery.isRefetchError ? `Could not refresh: ${commandErrorMessage(reviewQuery.error)}` : null);
   const { confirm: confirmRemoval, dialogProps: removalDialogProps } = useConfirm();
 
   // Esc / ← step back to the grid from anywhere in the preview that is not a
@@ -177,9 +180,9 @@ export function PrReviewPane({
         }}
         compact={compactHeader}
       />
-      {reviewerError ? (
+      {paneError ? (
         <div className="shrink-0 border-b border-border bg-destructive/10 px-3 py-1 text-xs text-destructive">
-          {reviewerError}
+          {paneError}
         </div>
       ) : null}
       <div className="flex min-h-0 flex-1 flex-col overflow-auto" style={{ zoom }}>
@@ -188,7 +191,7 @@ export function PrReviewPane({
               pr={selectedPr}
               review={review}
               loading={reviewQuery.isPending}
-              error={reviewQuery.isError ? commandErrorMessage(reviewQuery.error) : null}
+              error={reviewQuery.isLoadingError ? commandErrorMessage(reviewQuery.error) : null}
             />
           )}
       </div>

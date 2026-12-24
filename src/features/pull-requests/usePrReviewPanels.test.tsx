@@ -106,6 +106,15 @@ describe("PrReviewPanel status actions", () => {
     }
   });
 
+  it("keeps the conversation when a refresh fails, and says so", async () => {
+    renderPanel();
+    await screen.findByRole("button", { name: "Complete" }, { timeout: 8000 });
+    vi.spyOn(commands, "getPullRequestReview").mockRejectedValue(new Error("Service unavailable"));
+    fireEvent.click(screen.getByRole("button", { name: "Refresh pull request preview" }));
+    expect(await screen.findByText(/Service unavailable/)).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Complete" })).toBeTruthy();
+  });
+
   it("keeps an unsent comment for its own PR while another one is selected", async () => {
     const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
     const show = (id: number) => (

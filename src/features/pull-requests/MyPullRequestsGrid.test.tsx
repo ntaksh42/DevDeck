@@ -121,6 +121,23 @@ describe("MyPullRequestsGrid copy shortcuts", () => {
     vi.restoreAllMocks();
   });
 
+  it("keeps the list when a refresh fails, and says so", async () => {
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: Infinity } } });
+    client.setQueryData(["activeOrganization"], { id: "contoso" });
+    client.setQueryData(["myCreatedPullRequests", "contoso"], { pullRequests: [pr], warnings: [] });
+    vi.spyOn(commands, "listMyCreatedPullRequests").mockRejectedValue(new Error("Database is locked"));
+    render(
+      <QueryClientProvider client={client}>
+        <MyPullRequestsGrid />
+      </QueryClientProvider>,
+    );
+    await screen.findByRole("grid", { name: "My pull requests" });
+    await client.invalidateQueries({ queryKey: ["myCreatedPullRequests"] });
+    expect(await screen.findByText(/Database is locked/)).toBeTruthy();
+    expect(within(screen.getByRole("grid", { name: "My pull requests" })).getByText(pr.title)).toBeTruthy();
+    vi.restoreAllMocks();
+  });
+
   it("jumps between conflicting, CI-failed and ready PRs with N / Shift+N", async () => {
     const client = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: Infinity } } });
     client.setQueryData(["activeOrganization"], { id: "contoso" });
