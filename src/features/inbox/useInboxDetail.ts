@@ -1,5 +1,5 @@
 import { useEffect, useMemo } from "react";
-import { useMutation, useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   addWorkItemComment,
   commandErrorMessage,
@@ -15,7 +15,7 @@ import {
   type WorkItemPreview,
 } from "@/lib/azdoCommands";
 import { whenSettled } from "@/lib/settledFetch";
-import { workItemQueryKeys } from "@/features/work-items/queryKeys";
+import { useLinkedWorkItemSummaries } from "@/features/pull-requests/useLinkedWorkItemSummaries";
 import { isPullRequestItem, isWorkItemItem, type InboxEntry, type InboxLink } from "./inboxPresentation";
 import {
   pullRequestInboxLinks,
@@ -23,9 +23,6 @@ import {
   workItemInboxLinks,
   type LinkedWorkItem,
 } from "./inboxLinks";
-
-/** Titles are looked up for this many linked work items; the rest are listed by number. */
-const LINKED_TITLE_LIMIT = 8;
 
 export type InboxDetail = {
   review: PullRequestReview | null;
@@ -102,19 +99,9 @@ export function useInboxDetail(item: InboxEntry | null): InboxDetail {
     () => (isPr ? pullRequestWorkItemIds(prWorkItemsQuery.data ?? [], review?.description) : []),
     [isPr, prWorkItemsQuery.data, review?.description],
   );
-  const linkedPreviews = useQueries({
-    queries: linkedIds.slice(0, LINKED_TITLE_LIMIT).map((id) => ({
-      queryKey: workItemQueryKeys.preview(item?.organizationId, item?.projectId, id, ""),
-      queryFn: () =>
-        getWorkItemPreview({ organizationId: item?.organizationId, projectId: item?.projectId ?? "", workItemId: id }),
-      staleTime: 30_000,
-    })),
-  });
-
-  // Fixed-length deps: the lookups' results as one string (the query array is new every render).
-  const linkedSignature = JSON.stringify(
-    linkedPreviews.map((query) => [query.data?.title ?? null, query.data?.state ?? null]),
-  );
+  const { byId } = useLinkedWorkItemSummaries(item?.organizationId, linkedIds);
+  // Fixed-length deps: the titles and states as one string (the map is new every render).
+  const linkedSignature = JSON.stringify(linkedIds.map((id) => [byId.get(id)?.title ?? null, byId.get(id)?.state ?? null]));
   const linked: LinkedWorkItem[] = useMemo(() => {
     const looked: [string | null, string | null][] = JSON.parse(linkedSignature);
     return linkedIds.map((id, index) => ({ id, title: looked[index]?.[0] ?? null, state: looked[index]?.[1] ?? null }));
