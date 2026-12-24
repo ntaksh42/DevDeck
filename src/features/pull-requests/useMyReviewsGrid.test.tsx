@@ -63,3 +63,26 @@ describe("Returned marks", () => {
     expect([...reconcileReturns([{ key: other, myVote: 0 }], "other:")]).toEqual([other]);
   });
 });
+
+describe("voting from the grid", () => {
+  it("sends a vote on the next PR while the previous one is still being saved", async () => {
+    const done: (() => void)[] = [];
+    const vote = vi.spyOn(commands, "submitPullRequestVote").mockImplementation(
+      () => new Promise((resolve) => done.push(() => resolve({} as never))),
+    );
+    vi.spyOn(commands, "listMyReviewPullRequests").mockResolvedValue([row(1), row(2)]);
+    const { result } = mount([row(1), row(2)]);
+    await act(async () => result.current.voteSelected(10, "Approve"));
+    // A repeated key on the same PR is still ignored.
+    await act(async () => result.current.voteSelected(10, "Approve"));
+    act(() => result.current.setSelectedIndex(1));
+    await act(async () => result.current.voteSelected(5, "Suggestions"));
+    expect(vote.mock.calls.map(([input]) => [input.pullRequestId, input.vote])).toEqual([[1, 10], [2, 5]]);
+    // Both votes count as my own, so clearing one is not read as a reset by the author.
+    reconcileReturns([row(1), row(2)].map((pr) => ({ key: reviewTriageKey(pr), myVote: 10 })), "org:");
+    await act(async () => done.forEach((finish) => finish()));
+    expect(result.current.copyToast).toBe("Voted: Suggestions");
+    await act(async () => result.current.voteSelected(0, "No vote"));
+    expect(vote).toHaveBeenCalledTimes(3);
+  });
+});
