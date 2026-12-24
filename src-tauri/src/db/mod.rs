@@ -59,6 +59,8 @@ mod tests_reply_reminders;
 #[cfg(test)]
 mod tests_work_item_follows;
 #[cfg(test)]
+mod tests_work_item_projects;
+#[cfg(test)]
 mod tests_work_item_search;
 #[cfg(test)]
 mod tests_work_items;
