@@ -2241,6 +2241,13 @@ crates/azdo-client/                            — Tauri 非依存の独立 ADO 
   </li>
 </ul>
 </details>
+<details class="topic"><summary><b>一覧を素早く移動するとき</b><span>通り過ぎた行の詳細は取得せず、止まった行だけ取得する。</span></summary>
+<ul>
+  <li>Inbox・PR の一覧・作業項目の一覧とボードでは、選択行の詳細を <code>whenSettled</code> (<code>src/lib/settledFetch.ts</code>) を待ってから取得する。</li>
+  <li>1 行だけ移動したときはすぐに取得する。</li>
+  <li>250 ms より短い間隔で移動している間は 150 ms 待ち、その時点でも選択されている行だけを取得する。</li>
+</ul>
+</details>
 <details class="topic"><summary><b>Azure CLI の起動</b><span>Windows では <code>cmd</code> 経由で <code>az</code> を起動する。</span></summary>
 <ul>
   <li>Azure CLI 認証は Windows では <code>cmd /C az</code> (<code>CREATE_NO_WINDOW</code>) 経由で起動する (<code>az</code> は <code>az.cmd</code> のため <code>Command::new("az")</code> では解決できない)。 <code>az</code> 未インストール時は <code>cmd</code> が終了コード 9009 を返すため、インストール案内メッセージに読み替える。</li>

@@ -1,6 +1,6 @@
 import { isAuthoredRow } from './toReviewSummary';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { useQueries } from '@tanstack/react-query';
+import { useQueries, type QueryFunctionContext } from '@tanstack/react-query';
 import { listPullRequestChanges, prLocator, type ReviewPullRequestSummary } from '@/lib/azdoCommands';
 import { recordRecentPullRequest } from '@/lib/recentItems';
 import { useGridFocusRestoration } from '@/lib/useGridFocusRestoration';
@@ -8,6 +8,7 @@ import { useKeyedGridSelection } from '@/lib/useKeyedGridSelection';
 import { useLatestRef } from '@/lib/useLatestRef';
 import { detectFileOverlaps } from '@/lib/prOverlap';
 import { markSeen } from '@/lib/lastSeen';
+import { whenSettled } from '@/lib/settledFetch';
 import { parkGridFocus } from '@/lib/parkGridFocus';
 import { acknowledgeReturn } from './reviewReturnTracking';
 import { reviewSeenState } from './reviewFingerprint';
@@ -250,7 +251,10 @@ export function useMyReviewsSelectionState({
         pr.repositoryId,
         pr.pullRequestId,
       ],
-      queryFn: () => listPullRequestChanges(prLocator(pr)),
+      queryFn: async (context: QueryFunctionContext) => {
+        if (selectedPrs.length === 1) await whenSettled({ list: "pr", id: pr.pullRequestId }, context);
+        return listPullRequestChanges(prLocator(pr));
+      },
       staleTime: 5 * 60_000,
     })),
   });

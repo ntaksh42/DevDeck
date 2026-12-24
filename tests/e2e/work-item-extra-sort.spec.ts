@@ -17,6 +17,8 @@ test("sorts an optional field column with Enter and Space and keeps it after rel
   const sort = page.getByRole("button", { name: "Sort by Priority", exact: true });
   const header = sort.locator("xpath=ancestor::*[@role='columnheader']");
   await expect(sort).toBeVisible();
+  // The view focuses a row once its items are in, which would take the focus back.
+  await expect(page.locator("[role='row']:focus")).toBeVisible();
   await sort.focus();
   await page.keyboard.press("Enter");
   await expect(header).toHaveAttribute("aria-sort", "ascending");

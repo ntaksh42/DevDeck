@@ -14,6 +14,7 @@ import {
   type PullRequestReview,
   type WorkItemPreview,
 } from "@/lib/azdoCommands";
+import { whenSettled } from "@/lib/settledFetch";
 import { workItemQueryKeys } from "@/features/work-items/queryKeys";
 import { isPullRequestItem, isWorkItemItem, type InboxEntry, type InboxLink } from "./inboxPresentation";
 import {
@@ -59,7 +60,10 @@ export function useInboxDetail(item: InboxEntry | null): InboxDetail {
 
   const reviewQuery = useQuery({
     queryKey: ["prReview", item?.organizationId, item?.repositoryId, item?.subjectId],
-    queryFn: () => getPullRequestReview(locator as NonNullable<typeof locator>),
+    queryFn: async (context) => {
+      await whenSettled({ list: "inbox", id: item?.id }, context);
+      return getPullRequestReview(locator as NonNullable<typeof locator>);
+    },
     enabled: isPr,
     staleTime: 60_000,
   });
@@ -71,12 +75,14 @@ export function useInboxDetail(item: InboxEntry | null): InboxDetail {
 
   const workItemQuery = useQuery({
     queryKey: ["inboxWorkItem", item?.organizationId, item?.projectId, item?.subjectId],
-    queryFn: () =>
-      getWorkItemPreview({
+    queryFn: async (context) => {
+      await whenSettled({ list: "inbox", id: item?.id }, context);
+      return getWorkItemPreview({
         organizationId: item?.organizationId,
         projectId: item?.projectId ?? "",
         workItemId: item?.subjectId ?? 0,
-      }),
+      });
+    },
     enabled: isWorkItem,
     staleTime: 30_000,
   });
@@ -85,7 +91,10 @@ export function useInboxDetail(item: InboxEntry | null): InboxDetail {
   // Work items on the PR's Development section (same cache as the PR's linked-items tab).
   const prWorkItemsQuery = useQuery({
     queryKey: ["prWorkItems", item?.organizationId, item?.repositoryId, item?.subjectId],
-    queryFn: () => listPullRequestWorkItems(locator as NonNullable<typeof locator>),
+    queryFn: async (context) => {
+      await whenSettled({ list: "inbox", id: item?.id }, context);
+      return listPullRequestWorkItems(locator as NonNullable<typeof locator>);
+    },
     enabled: isPr,
     staleTime: 60_000,
   });

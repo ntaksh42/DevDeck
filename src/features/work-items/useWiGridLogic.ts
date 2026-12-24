@@ -11,6 +11,7 @@ import {
 } from '@/lib/azdoCommands';
 import { recordRecentWorkItem } from '@/lib/recentItems';
 import { isTauriRuntime } from '@/lib/runtime';
+import { whenSettled } from '@/lib/settledFetch';
 import { useKeyedGridSelection } from '@/lib/useKeyedGridSelection';
 import { useGridFocusRestoration } from '@/lib/useGridFocusRestoration';
 import { markWorkItemRead, reconcileUnread, seedDemoUnread, workItemUnreadKey } from './workItemUnreadTracking';
@@ -164,13 +165,15 @@ export function useWiGridLogic(
       selectedItem?.id,
       customPreviewFieldSignature,
     ),
-    queryFn: () =>
-      getWorkItemPreview({
+    queryFn: async (context) => {
+      await whenSettled({ list: "work-item", id: selectedItem?.id }, context);
+      return getWorkItemPreview({
         organizationId: selectedItem?.organizationId,
         projectId: selectedItem?.projectId ?? "",
         workItemId: selectedItem?.id ?? 0,
         customFields: customPreviewFieldRefs,
-      }),
+      });
+    },
     enabled: !!selectedItem,
     staleTime: 30_000,
   });
