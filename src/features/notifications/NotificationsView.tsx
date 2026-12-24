@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   useInfiniteQuery,
   useMutation,
@@ -202,9 +202,11 @@ export function NotificationsView({
     moveSelectionTo(selectedIndex + delta);
   }
 
-  function markReadIfUnread(record: NotificationRecord) {
-    if (!record.isRead) markReadMutation.mutate([record.id]);
-  }
+  // Stable (as `mutate` is), so the memoized rows keep their props.
+  const markRead = markReadMutation.mutate;
+  const markReadIfUnread = useCallback((record: NotificationRecord) => {
+    if (!record.isRead) markRead([record.id]);
+  }, [markRead]);
 
   function jumpTo(record: NotificationRecord) {
     const target = resolveNotificationJump(record);
@@ -298,7 +300,7 @@ export function NotificationsView({
     categoryButtonRefs.current[target]?.focus();
   }
 
-  useMinuteTick();
+  const minuteTick = useMinuteTick();
   const showOrgFilter = organizations.length > 1;
 
   return (
@@ -406,9 +408,8 @@ export function NotificationsView({
                 return (
                   <NotificationRow
                     key={record.id}
-                    ref={(el) => {
-                      rowRefs.current[index] = el;
-                    }}
+                    rowIndex={index}
+                    rowRefs={rowRefs}
                     record={record}
                     selected={index === selectedIndex}
                     organizationLabel={
@@ -416,8 +417,9 @@ export function NotificationsView({
                         ? organizationNameById.get(record.organizationId)
                         : null
                     }
-                    onSelect={() => setSelectedIndex(index)}
-                    onMarkRead={() => markReadMutation.mutate([record.id])}
+                    onSelect={setSelectedIndex}
+                    onMarkRead={markReadIfUnread}
+                    minuteTick={minuteTick}
                   />
                 );
               })}

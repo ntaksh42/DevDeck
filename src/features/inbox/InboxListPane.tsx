@@ -1,7 +1,8 @@
-import type { KeyboardEvent, RefObject } from "react";
+import { useCallback, type KeyboardEvent, type RefObject } from "react";
 import { ErrorState, LoadingState } from "@/components/StateDisplay";
 import { itemCount, ListStatusBar } from "@/components/ListStatusBar";
 import { activeColumnFilterCount } from "@/lib/columnFilters";
+import { useLatestRef } from "@/lib/useLatestRef";
 import { useMinuteTick } from "@/lib/useMinuteTick";
 import { isEditableTarget } from "@/lib/utils";
 import { InboxColumnFilterBar } from "./InboxColumnFilterBar";
@@ -75,9 +76,11 @@ export function InboxListPane({
   undo: InboxUndo | null;
   onUndo: () => void;
 }) {
-  useMinuteTick();
+  const minuteTick = useMinuteTick();
   const scanLimit = useInboxScanLimit();
   const selected = entries[selectedIndex];
+  const latestOnSelect = useLatestRef(onSelect);
+  const selectRow = useCallback((index: number) => latestOnSelect.current(index), [latestOnSelect]);
   const virtualRows = entries.slice(virtual.firstRow, virtual.lastRow);
 
   // Escape from the Done / Snoozed list (rows or status bar) returns to the open list.
@@ -133,16 +136,16 @@ export function InboxListPane({
                 return (
                   <InboxRow
                     key={entry.id}
-                    ref={(el) => {
-                      rowRefs.current[rowIndex] = el;
-                    }}
+                    rowIndex={rowIndex}
+                    rowRefs={rowRefs}
                     item={entry}
                     tab={tab}
                     domId={`inbox-row-${entry.id}`}
                     selected={rowIndex === selectedIndex}
                     checked={checkedIds.has(entry.id)}
-                    onSelect={() => onSelect(rowIndex)}
-                    onOpen={() => onOpen(entry)}
+                    onSelect={selectRow}
+                    onOpen={onOpen}
+                    minuteTick={minuteTick}
                   />
                 );
               })}
