@@ -58,7 +58,8 @@ export function InboxView() {
   const [openFilterCol, setOpenFilterCol] = useState<InboxFilterColumn | null>(null);
   const [filterAnchorRect, setFilterAnchorRect] = useState<DOMRect | null>(null);
   const filterButtonRef = useRef<HTMLElement | null>(null);
-  const [timeMenu, setTimeMenu] = useState<{ kind: "snooze" | "reminder"; entryId: number; rect: DOMRect } | null>(null);
+  // `itemOnly`: opened by the preview's button, which acts on its own item even while others are marked.
+  const [timeMenu, setTimeMenu] = useState<{ kind: "snooze" | "reminder"; entryId: number; rect: DOMRect; itemOnly?: boolean } | null>(null);
   const [activateRequest, setActivateRequest] = useState<{ id: string; key: number }>();
   // D: the description / work item body in the preview's Context, collapsed per item.
   const [contextExpanded, setContextExpanded] = useState(false);
@@ -409,7 +410,7 @@ export function InboxView() {
               onResolveAndDone={() => void toggleThreadStatus()}
               onDone={() => selected && changeState(selected, "done")}
               onReopen={() => selected && changeState(selected, "open")}
-              onSnooze={(rect) => selected && setTimeMenu({ kind: "snooze", entryId: selected.id, rect })}
+              onSnooze={(rect) => selected && setTimeMenu({ kind: "snooze", entryId: selected.id, rect, itemOnly: true })}
               onWake={() => selected && changeState(selected, "open")}
               onOpenLink={openLink}
               contextExpanded={contextExpanded}
@@ -483,6 +484,7 @@ export function InboxView() {
           onSnooze={(until) => {
             setTimeMenu(null);
             if (openingReminder) reminder.set(selected, until);
+            else if (timeMenu.itemOnly) changeState(selected, "snoozed", until);
             else changeMarkedOrSelected(selected, "snoozed", until);
           }}
           onClose={() => setTimeMenu(null)}
