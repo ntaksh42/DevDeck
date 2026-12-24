@@ -212,7 +212,7 @@ export function useMyReviewsGrid({
     return [...values];
   }, [allPrs, authored]);
 
-  const { returnedKeys, setReturnedKeys, updatedKeys, setUpdatedKeys } = useReviewBadges(allPrs, authored);
+  const { returnedKeys, setReturnedKeys, updatedKeys, setUpdatedKeys } = useReviewBadges(authored ? undefined : inbox.data, organizationId);
   const triageScope = `${authored ? 'myPullRequests' : 'myReviews'}:${organizationId}`;
   const archivedKeys = useMemo(() => {
     const snapshots = new Map(
