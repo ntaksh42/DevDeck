@@ -124,21 +124,21 @@ export function WorkItemViewsPanel({
   const selectedView = views[selectedViewIndex] ?? null;
   const selectedViewProjectId = selectedView?.projectId || projectOptions[0]?.projectId || "";
   const selectedViewExtraColumns = selectedView?.extraColumns ?? [];
-  const { query: selectedQuery, dataUpdatedAt: selectedDataUpdatedAt } = useWorkItemViewQuery({
+  const { query: selectedQuery, data: selectedData, dataUpdatedAt: selectedDataUpdatedAt } = useWorkItemViewQuery({
     organizationId: selectedOrganizationId,
     view: selectedView,
     projectId: selectedViewProjectId,
     extraColumns: selectedViewExtraColumns,
   });
   const failedQuery = projectsQuery.isError ? projectsQuery : selectedQuery;
-  const selectedResults = selectedQuery?.data ?? [];
+  const selectedResults = selectedData ?? [];
   const filteredResults = useMemo(() => {
     const parsed = parseSearchQuery(filter);
     if (parsed.filters.length === 0 && parsed.text.length === 0) return selectedResults;
     return selectedResults.filter((item) => matchesWorkItemQuery(toMatchTarget(item), parsed));
   }, [selectedResults, filter]);
   const selectedQueryInitialLoading =
-    !!selectedQuery && selectedQuery.isFetching && selectedQuery.data === undefined;
+    !!selectedQuery && selectedQuery.isFetching && selectedData === undefined;
 
   useEffect(() => {
     onSelectedViewChange?.(selectedView?.id ?? null);
@@ -442,7 +442,7 @@ export function WorkItemViewsPanel({
               activeExternalFilterCount={filter.trim() ? 1 : 0}
               onClearExternalFilters={() => setFilter("")}
               dataUpdatedAt={selectedDataUpdatedAt}
-              isFetching={!!selectedQuery?.isFetching && selectedQuery.data !== undefined}
+              isFetching={!!selectedQuery?.isFetching && selectedData !== undefined}
               loading={selectedQueryInitialLoading}
               results={filteredResults}
               searched={!!selectedQuery}
