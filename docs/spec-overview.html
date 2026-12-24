@@ -2242,6 +2242,13 @@ crates/azdo-client/                            — Tauri 非依存の独立 ADO 
   </li>
 </ul>
 </details>
+<details class="topic"><summary><b>まとめて送るリクエスト</b><span>互いに依存しない読み取りは同時に送る。</span></summary>
+<ul>
+  <li>作業項目は 200 件ずつに分け、3 件のリクエストを同時に送って取得する (<code>fetch_work_items_batch</code>)。フィールドと関連リンクは別のリクエストなので、1 つの一覧で最大 6 件になり、残りの枠を他の画面に残す。</li>
+  <li>パイプラインの実行とタイムライン、エリアとイテレーション、GitHub の PR 詳細・変更ファイル・差分の両側も同時に取得する。</li>
+  <li>HTTP の接続は、Azure DevOps でも GitHub でもコマンドをまたいで使い回す。</li>
+</ul>
+</details>
 <details class="topic"><summary><b>一覧を素早く移動するとき</b><span>通り過ぎた行の詳細は取得せず、止まった行だけ取得する。</span></summary>
 <ul>
   <li>Inbox・PR の一覧・作業項目の一覧とボードでは、選択行の詳細を <code>whenSettled</code> (<code>src/lib/settledFetch.ts</code>) を待ってから取得する。</li>

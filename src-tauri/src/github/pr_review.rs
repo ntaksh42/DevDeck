@@ -74,15 +74,25 @@ pub async fn get_review(
     let client = client(organization, secrets)?;
     let me = login_for(organization);
 
-    let detail = client
-        .get_pull_request(&owner, &repo, pr.pull_request_id)
-        .await?;
-    let reviews = client
-        .list_pull_request_reviews(&owner, &repo, pr.pull_request_id)
-        .await?;
-    let issue_comments = client
-        .list_issue_comments(&owner, &repo, pr.pull_request_id)
-        .await?;
+    let (detail, reviews, issue_comments, review_threads) = tokio::try_join!(
+        async {
+            Ok(client
+                .get_pull_request(&owner, &repo, pr.pull_request_id)
+                .await?)
+        },
+        async {
+            Ok(client
+                .list_pull_request_reviews(&owner, &repo, pr.pull_request_id)
+                .await?)
+        },
+        async {
+            Ok(client
+                .list_issue_comments(&owner, &repo, pr.pull_request_id)
+                .await?)
+        },
+        // Inline review threads carry resolution state, fetched via GraphQL.
+        fetch_review_threads(&client, &owner, &repo, pr.pull_request_id, &me),
+    )?;
 
     let reviewers = build_reviewers(&detail, &reviews, &me);
     let mut threads: Vec<PrThread> = Vec::new();
@@ -90,8 +100,7 @@ pub async fn get_review(
     for comment in issue_comments {
         threads.push(issue_comment_thread(comment, &me));
     }
-    // Inline review threads carry resolution state, fetched via GraphQL.
-    threads.extend(fetch_review_threads(&client, &owner, &repo, pr.pull_request_id, &me).await?);
+    threads.extend(review_threads);
 
     Ok(PullRequestReview {
         status: None,
@@ -361,12 +370,10 @@ pub async fn list_changes(
 ) -> Result<PullRequestChanges> {
     let (owner, repo) = split_owner_repo(&pr.repository_id)?;
     let client = client(organization, secrets)?;
-    let detail = client
-        .get_pull_request(&owner, &repo, pr.pull_request_id)
-        .await?;
-    let files = client
-        .list_pull_request_files(&owner, &repo, pr.pull_request_id)
-        .await?;
+    let (detail, files) = tokio::try_join!(
+        client.get_pull_request(&owner, &repo, pr.pull_request_id),
+        client.list_pull_request_files(&owner, &repo, pr.pull_request_id),
+    )?;
     Ok(PullRequestChanges {
         // The files are relative to the merge base; the base branch tip may
         // have moved on, and diffing against it would show those newer base
@@ -420,35 +427,28 @@ pub async fn get_file_diff(
     let client = client(organization, secrets)?;
     let base_path = input.original_path.as_deref().unwrap_or(&input.file_path);
 
-    let mut base_content = None;
-    let mut target_content = None;
-    let mut base_unavailable_reason = None;
-    let mut target_unavailable_reason = None;
-
-    if input.change_type != "add" {
-        match &input.base_commit_id {
-            Some(sha) => {
-                (base_content, base_unavailable_reason) = file_side(
-                    client
-                        .get_file_content(&owner, &repo, base_path, sha)
-                        .await?,
-                )
+    let ((base_content, base_unavailable_reason), (target_content, target_unavailable_reason)) = tokio::try_join!(
+        async {
+            match input.base_commit_id.as_deref() {
+                _ if input.change_type == "add" => Ok((None, None)),
+                Some(sha) => client
+                    .get_file_content(&owner, &repo, base_path, sha)
+                    .await
+                    .map(file_side),
+                None => Ok((None, Some("base commit unavailable".to_string()))),
             }
-            None => base_unavailable_reason = Some("base commit unavailable".to_string()),
-        }
-    }
-    if input.change_type != "delete" {
-        match &input.target_commit_id {
-            Some(sha) => {
-                (target_content, target_unavailable_reason) = file_side(
-                    client
-                        .get_file_content(&owner, &repo, &input.file_path, sha)
-                        .await?,
-                )
+        },
+        async {
+            match input.target_commit_id.as_deref() {
+                _ if input.change_type == "delete" => Ok((None, None)),
+                Some(sha) => client
+                    .get_file_content(&owner, &repo, &input.file_path, sha)
+                    .await
+                    .map(file_side),
+                None => Ok((None, Some("target commit unavailable".to_string()))),
             }
-            None => target_unavailable_reason = Some("target commit unavailable".to_string()),
-        }
-    }
+        },
+    )?;
 
     Ok(PrFileDiff {
         file_path: input.file_path,

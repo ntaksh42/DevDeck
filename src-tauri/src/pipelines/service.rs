@@ -123,20 +123,23 @@ impl PipelineService {
             .projects
             .project(&client, &organization.id, &input.project_id)
             .await?;
-        let build = client.get_build(&project.id, input.build_id).await?;
-        let (timeline, timeline_unavailable) =
-            match client.get_build_timeline(&project.id, input.build_id).await {
-                Ok(timeline) => (timeline, false),
-                Err(error) => {
-                    tracing::warn!(
-                        project = %project.id,
-                        build_id = input.build_id,
-                        %error,
-                        "failed to fetch pipeline timeline"
-                    );
-                    (Timeline { records: vec![] }, true)
-                }
-            };
+        let (build, timeline) = tokio::join!(
+            client.get_build(&project.id, input.build_id),
+            client.get_build_timeline(&project.id, input.build_id),
+        );
+        let build = build?;
+        let (timeline, timeline_unavailable) = match timeline {
+            Ok(timeline) => (timeline, false),
+            Err(error) => {
+                tracing::warn!(
+                    project = %project.id,
+                    build_id = input.build_id,
+                    %error,
+                    "failed to fetch pipeline timeline"
+                );
+                (Timeline { records: vec![] }, true)
+            }
+        };
         Ok(PipelineRunDetail {
             run: build_to_summary(&organization, &project.id, &project.name, build),
             timeline: timeline_to_nodes(timeline),
