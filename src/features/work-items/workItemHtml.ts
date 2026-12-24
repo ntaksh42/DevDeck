@@ -247,6 +247,8 @@ export function richFieldHtml(value: string | null | undefined): string | null {
 function decodeEscapedRichHtml(value: string | null | undefined): string | null {
   const html = value?.trim();
   if (!html) return null;
+  // Real markup means escaped tags are text the author wrote, such as a code sample.
+  if (/<\/?[a-z][^>]*>/i.test(html)) return html;
   if (!/&lt;\/?(?:a|blockquote|br|div|img|li|ol|p|pre|span|strong|table|td|th|tr|ul)\b/i.test(html)) {
     return html;
   }
