@@ -62,6 +62,8 @@ export function SplitScroller({ rootRef, lines, ratio, digits, closed, activeHit
     if (!root) return;
     const onWheel = (event: WheelEvent) => {
       const bar = ref.current;
+      // Ctrl/Cmd + wheel zooms the diff; never also scroll it sideways.
+      if (event.ctrlKey || event.metaKey) return;
       // Only over the code: a comment can have parts that scroll sideways themselves.
       if (!bar || !(event.target as Element).closest("[data-diff-line], [data-diff-line-mirror]")) return;
       const delta = event.shiftKey && !event.deltaX ? event.deltaY : event.deltaX;

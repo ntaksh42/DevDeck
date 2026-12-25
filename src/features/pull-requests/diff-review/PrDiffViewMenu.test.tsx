@@ -15,6 +15,7 @@ const DEFAULT_PREFS: ReviewPrefs = {
   allFiles: false,
   foldComments: false,
   renderedMarkdown: false,
+  zoom: 1,
 };
 
 describe("PrDiffViewMenu", () => {
@@ -24,6 +25,7 @@ describe("PrDiffViewMenu", () => {
     expect(activeViewOptionCount({ ...DEFAULT_PREFS, allFiles: true, fullFile: false })).toBe(1);
     expect(activeViewOptionCount({ ...DEFAULT_PREFS, wrapLines: true })).toBe(1);
     expect(activeViewOptionCount({ ...DEFAULT_PREFS, foldComments: true })).toBe(1);
+    expect(activeViewOptionCount({ ...DEFAULT_PREFS, zoom: 1.2 })).toBe(1);
   });
 
   it("opens focused on the first item, contains arrow keys, and restores focus on Escape", () => {
@@ -42,6 +44,7 @@ describe("PrDiffViewMenu", () => {
     const allFiles = screen.getByRole("menuitemcheckbox", { name: /All files/ });
     const fullFile = screen.getByRole("menuitemcheckbox", { name: /Full file/ });
     const ignoreAll = screen.getByRole("menuitemradio", { name: "Ignore everywhere" });
+    const zoomIn = screen.getByRole("menuitem", { name: "Zoom in diff" });
 
     expect(document.activeElement).toBe(allFiles);
 
@@ -50,7 +53,7 @@ describe("PrDiffViewMenu", () => {
     expect(parentKeyDown).not.toHaveBeenCalled();
 
     fireEvent.keyDown(menu, { key: "End" });
-    expect(document.activeElement).toBe(ignoreAll);
+    expect(document.activeElement).toBe(zoomIn);
 
     fireEvent.keyDown(menu, { key: "Home" });
     expect(document.activeElement).toBe(allFiles);
@@ -63,6 +66,15 @@ describe("PrDiffViewMenu", () => {
 
     fireEvent.click(ignoreAll);
     expect(setPref).toHaveBeenCalledWith("ignoreWhitespace", "all");
+
+    fireEvent.click(zoomIn);
+    expect(setPref).toHaveBeenCalledWith("zoom", 1.1);
+
+    fireEvent.click(screen.getByRole("menuitem", { name: "Zoom out diff" }));
+    expect(setPref).toHaveBeenCalledWith("zoom", 0.9);
+
+    fireEvent.click(screen.getByRole("menuitem", { name: "Reset diff zoom" }));
+    expect(setPref).toHaveBeenCalledWith("zoom", 1);
 
     fireEvent.keyDown(menu, { key: "Escape" });
     expect(screen.queryByRole("menu", { name: "View options" })).toBeNull();
