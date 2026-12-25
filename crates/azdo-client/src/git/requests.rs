@@ -133,6 +133,34 @@ impl AdoClient {
         Ok(response.value)
     }
 
+    /// File paths at the exact PR revision, independent of later branch updates.
+    pub async fn list_commit_files(
+        &self,
+        project_id: &str,
+        repository_id: &str,
+        commit: &str,
+    ) -> Result<Vec<String>> {
+        let path = format!("{project_id}/_apis/git/repositories/{repository_id}/items");
+        let response: ListResponse<GitItem> = self
+            .get_json(
+                &path,
+                &[
+                    ("api-version", "7.1"),
+                    ("scopePath", "/"),
+                    ("recursionLevel", "Full"),
+                    ("versionDescriptor.versionType", "commit"),
+                    ("versionDescriptor.version", commit),
+                ],
+            )
+            .await?;
+        Ok(response
+            .value
+            .into_iter()
+            .filter(|item| !item.is_folder)
+            .map(|item| item.path)
+            .collect())
+    }
+
     pub async fn list_pull_requests(
         &self,
         project_id: &str,

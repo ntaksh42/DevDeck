@@ -16,6 +16,15 @@ use crate::sync::{SyncScope, SyncUpdatedEvent};
 use crate::work_items::MentionCandidate;
 
 #[tauri::command]
+pub(crate) async fn list_pr_dependency_paths(
+    input: PrLocator,
+    commit: String,
+    state: State<'_, AppState>,
+) -> Result<Vec<String>> {
+    state.pr_review.dependency_paths(input, commit).await
+}
+
+#[tauri::command]
 pub(crate) async fn search_pr_caller_files(
     input: PrLocator,
     symbol: String,

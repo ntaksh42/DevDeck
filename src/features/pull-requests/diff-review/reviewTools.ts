@@ -38,6 +38,7 @@ export function reviewTools(input: {
     { group: "This line", label: "Ask the agent about the lines", keys: "I", key: "i", disabled: !canMark, run: input.askAgent },
     { group: "This line", label: "Check this line later", keys: "B", key: "b", disabled: !canMark, run: input.toggleLater },
     { group: "Across files", label: "Repeated changes", keys: "X", key: "x", run: () => input.setPanel({ kind: "repeated" }) },
+    { group: "Across files", label: "C# dependencies", keys: "Shift+U", key: "u", shift: true, run: () => input.setPanel({ kind: "graph" }) },
     { group: "My notes", label: "My comments: then and now", keys: "M", key: "m", run: () => input.setPanel({ kind: "mine" }) },
     { group: "My notes", label: "Lines to check later", keys: "Shift+B", key: "b", shift: true, count: counts.later, run: () => input.setPanel({ kind: "later" }) },
     { label: "Switch between code and test", keys: "T", key: "t", disabled: !counterpart, run: input.openCounterpart },
