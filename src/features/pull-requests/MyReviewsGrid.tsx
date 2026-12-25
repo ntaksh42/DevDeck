@@ -63,6 +63,11 @@ export function MyReviewsGrid({
   }
   const pendingLinkedFocus = useRef<string | null>(null);
   const currentPrKey = g.selectedPr ? reviewTriageKey(g.selectedPr) : null;
+  // Folded, the dock neither draws nor reads the work items of the PRs passed;
+  // the one it was folded on stays, with whatever was being written there.
+  const [linkedShownFor, setLinkedShownFor] = useState<string | null>(null);
+  if (!linkedCollapsed && linkedShownFor !== currentPrKey) setLinkedShownFor(currentPrKey);
+  const linkedHidden = linkedCollapsed && linkedShownFor !== currentPrKey;
   useEffect(() => {
     if (linkedCollapsed || activateRequest?.id !== LINKED_WORK_ITEMS_PANEL_ID ||
         pendingLinkedFocus.current !== currentPrKey || !currentPrKey) {
@@ -168,6 +173,11 @@ export function MyReviewsGrid({
               Could not fetch {g.warnings.length} project(s): {g.warnings.join(", ")}.
             </p>
           )}
+          {g.query.isRefetchError && (
+            <p role="status" className="shrink-0 px-2 py-1 text-xs text-destructive">
+              Could not refresh the list: {commandErrorMessage(g.query.error)}
+            </p>
+          )}
           {g.showSnoozed ? (
             <SnoozedItemsPanel
               organizationId={g.organizationId}
@@ -204,7 +214,7 @@ export function MyReviewsGrid({
                 </div>
                 {g.query.isLoading ? (
                   <LoadingState />
-                ) : g.query.isError ? (
+                ) : g.query.isLoadingError ? (
                   <ErrorState message={commandErrorMessage(g.query.error)} onRetry={() => void g.query.refetch()} />
                 ) : g.sortedPrs.length === 0 ? (
                   <div className="flex min-h-24 flex-col items-center justify-center gap-2 text-sm text-muted-foreground">
@@ -272,7 +282,6 @@ export function MyReviewsGrid({
             overlap={g.overlap}
             overlapPopupOpen={g.overlapPopupOpen}
             overlapButtonRef={g.overlapButtonRef}
-            singleFileCount={g.singleFileCount}
             showDone={g.showDone}
             archivedKeys={g.archivedKeys}
             showSnoozed={g.showSnoozed}
@@ -304,6 +313,10 @@ export function MyReviewsGrid({
             panel.id === LINKED_WORK_ITEMS_PANEL_ID
               ? {
                   ...panel,
+                  // The folded dock shows its tab strip only: loading and drawing the
+                  // work items behind it would be paid on every row passed.
+                  // Not null: a panel without content cannot be moved.
+                  content: linkedHidden ? <div className="h-full bg-card" /> : panel.content,
                   headerActions: (
                     <LinkedWorkItemsToggle
                       pr={g.selectedPr}

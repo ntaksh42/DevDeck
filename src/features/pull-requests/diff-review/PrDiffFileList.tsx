@@ -1,15 +1,19 @@
 import { memo, useEffect, useMemo, useRef, type ReactNode } from "react";
-import { Check, ChevronDown, ChevronRight, Folder, MessageSquare, Minus } from "lucide-react";
+import { Check, ChevronDown, ChevronRight, File, Folder, FolderOpen, MessageSquare, Minus } from "lucide-react";
 import type { PrChangedFile } from "@/lib/azdoCommands";
 import { useStableHandlers } from "@/lib/useStableHandlers";
-import { changeLetter, folderOf, isUnder, openRows, orderedFiles, type FileTreeRow } from "./fileTree";
+import { changeLetter, filesByFolder, folderOf, openRows, type FileTreeRow } from "./fileTree";
 import { Highlighted } from "./Highlighted";
 import { matchFile, parseSearch, type ParsedSearch } from "./searchQuery";
 
 const FOCUS = "focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring";
 const INDENT = 14;
 /** Marks after the name; an edited file has none, as in the web UI. */
-const CHANGE_MARK: Record<string, string> = { A: "+", D: "−", R: "→" };
+const CHANGE_MARK: Record<string, { mark: string; tone: string }> = {
+  A: { mark: "+", tone: "border-success/40 text-success" },
+  D: { mark: "−", tone: "border-destructive/40 text-destructive" },
+  R: { mark: "→", tone: "border-info/40 text-info" },
+};
 
 /**
  * The changed files as Azure DevOps nests them: folders, then the files. A file
@@ -63,7 +67,7 @@ export function PrDiffFileList({
   }, [candidatePath]);
   const parsed = useMemo(() => parseSearch(query), [query]);
   const handlers = useStableHandlers({ onSelect, onToggleViewed });
-  const files = orderedFiles(rows);
+  const byFolder = useMemo(() => filesByFolder(rows), [rows]);
 
   return (
     <ul ref={listRef} aria-label="Changed files" className="py-1 text-sm">
@@ -73,7 +77,7 @@ export function PrDiffFileList({
             <FolderRow
               key={`d:${row.path}`}
               row={row}
-              files={files.filter((file) => isUnder(file.path, row.path))}
+              files={byFolder.get(row.path) ?? []}
               filtered={query !== ""}
               ranges={folderRanges(row.path, parsed)}
               closed={collapsedFolders?.has(row.path) ?? false}
@@ -123,6 +127,7 @@ const FileRow = memo(function FileRow({ file, name, depth, selected, candidate, 
 }) {
   const match = query.terms.length ? matchFile(file, query) : null;
   const change = changeLetter(file.changeType);
+  const changeMark = CHANGE_MARK[change.letter];
   return (
     <li
       aria-level={depth + 1}
@@ -142,6 +147,8 @@ const FileRow = memo(function FileRow({ file, name, depth, selected, candidate, 
         title={file.originalPath ? `${file.originalPath} → ${file.path}` : file.path}
         onClick={() => onSelect(file)}
       >
+        {/* As wide as the folder icon, so names line up one step inside their folder. */}
+        <File className="h-3.5 w-3.5 shrink-0 text-muted-foreground/70" aria-hidden="true" />
         <span className={`min-w-0 truncate text-[0.85rem] ${viewed ? "text-muted-foreground" : "text-foreground"}`}>
           <Highlighted text={name} ranges={match?.ranges ?? []} offset={file.path.length - name.length} />
           {match?.viaOriginal ? <span className="block truncate text-2xs text-muted-foreground">old: {file.originalPath}</span> : null}
@@ -149,10 +156,10 @@ const FileRow = memo(function FileRow({ file, name, depth, selected, candidate, 
             <span className="ml-1.5 text-2xs text-muted-foreground">{folderOf(file.path)}</span>
           ) : null}
         </span>
-        {CHANGE_MARK[change.letter] ? (
+        {changeMark ? (
           <span role="img" aria-label={change.label} title={change.label}
-            className="shrink-0 rounded-full border border-input px-1.5 text-2xs leading-4 text-muted-foreground">
-            {CHANGE_MARK[change.letter]}
+            className={`shrink-0 rounded-full border px-1.5 text-2xs leading-4 ${changeMark.tone}`}>
+            {changeMark.mark}
           </span>
         ) : null}
         <span className="ml-auto" />
@@ -184,13 +191,14 @@ function FolderRow({ row, files, filtered, ranges, closed, isViewed, commentCoun
 }) {
   const viewed = files.filter(isViewed).length;
   const allViewed = viewed === files.length;
+  const FolderIcon = closed ? Folder : FolderOpen;
   const toggleViewed = () => onSetViewed(files, !allViewed);
   const comments = closed ? files.reduce((sum, file) => sum + commentCount(file), 0) : 0;
   const scope = filtered ? `the ${files.length} listed file${files.length === 1 ? "" : "s"}` : "all files";
   return (
     <li
       aria-level={row.depth + 1}
-      className="flex items-center gap-1.5 px-2 hover:bg-accent/60"
+      className="flex min-h-[26px] items-center gap-1.5 px-2 hover:bg-accent"
       onKeyDown={(event) => {
         if (event.key.toLowerCase() !== "v" || event.ctrlKey || event.metaKey || event.altKey) return;
         event.preventDefault();
@@ -209,14 +217,14 @@ function FolderRow({ row, files, filtered, ranges, closed, isViewed, commentCoun
         aria-expanded={!closed}
         onClick={onToggle}
         style={{ marginLeft: row.depth * INDENT }}
-        className={`flex h-6 min-w-0 flex-1 items-center gap-1.5 text-left text-[0.85rem] text-muted-foreground hover:text-foreground ${FOCUS}`}
+        className={`flex h-6 min-w-0 flex-1 items-center gap-1.5 text-left text-[0.85rem] text-foreground ${FOCUS}`}
       >
         <Chevron open={!closed} />
-        <Folder className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-        <span className="min-w-0 flex-1 truncate" title={row.path}>
+        <FolderIcon className="h-3.5 w-3.5 shrink-0 fill-folder/40 text-folder" aria-hidden="true" />
+        <span className="min-w-0 flex-1 truncate font-semibold" title={row.path}>
           <Highlighted text={row.name} ranges={ranges} offset={row.path.length - row.name.length} />
         </span>
-        {closed ? <span className="shrink-0 text-2xs tabular-nums">{files.length}</span> : null}
+        {closed ? <span className="shrink-0 text-2xs tabular-nums text-muted-foreground">{files.length}</span> : null}
         {comments > 0 ? <CommentCount count={comments} /> : null}
       </button>
     </li>
@@ -231,6 +239,10 @@ function ViewedBox({ checked, label, title, tabIndex, onClick }: {
   onClick: () => void;
 }) {
   let mark: ReactNode = null;
+  let tone = "border-input bg-field";
+  // Partly viewed is only outlined, so the fill always means "done".
+  if (checked === "mixed") tone = "border-success bg-field text-success";
+  else if (checked) tone = "border-success bg-success text-primary-foreground";
   if (checked === "mixed") mark = <Minus className="h-3 w-3" aria-hidden="true" />;
   else if (checked) mark = <Check className="h-3 w-3" aria-hidden="true" />;
   return (
@@ -241,9 +253,7 @@ function ViewedBox({ checked, label, title, tabIndex, onClick }: {
       aria-label={label}
       title={title}
       tabIndex={tabIndex}
-      className={`flex h-4 w-4 shrink-0 items-center justify-center rounded border ${FOCUS} ${
-        checked ? "border-success bg-success text-primary-foreground" : "border-input bg-field"
-      }`}
+      className={`flex h-4 w-4 shrink-0 items-center justify-center rounded border ${FOCUS} ${tone}`}
       onClick={onClick}
     >
       {mark}

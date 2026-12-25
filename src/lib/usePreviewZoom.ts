@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
+import { writeStoredString } from "@/lib/storage";
 import { clamp, storedNumber } from "@/lib/utils";
 
 const STORAGE_KEY = "azdodeck:view:previewZoom:v1";
@@ -13,7 +14,7 @@ export function usePreviewZoom() {
   const [zoom, setZoom] = useState(() => storedNumber(STORAGE_KEY, DEFAULT_ZOOM, MIN_ZOOM, MAX_ZOOM));
 
   useEffect(() => {
-    window.localStorage.setItem(STORAGE_KEY, String(zoom));
+    writeStoredString(STORAGE_KEY, String(zoom));
   }, [zoom]);
 
   const zoomIn = useCallback(() => {

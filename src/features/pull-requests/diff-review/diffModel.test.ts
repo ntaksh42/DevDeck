@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { buildDiffLines, buildSegments, changeStarts, diffStats, isLineEndingOnlyChange, pairSplitRows, enclosingDeclaration, indentUnit, oneSidedChanges } from "./diffModel";
-import { buildFileTree, orderedFiles } from "./fileTree";
+import { buildFileTree, filesByFolder, orderedFiles } from "./fileTree";
 import { nextChange } from "./usePrDiffKeyboard";
 import { isViewed, loadViewedMarks, saveViewedMarks, withViewed } from "./viewedStore";
 import { placeThreads } from "./threadPlacement";
@@ -113,6 +113,18 @@ describe("file tree", () => {
     const paths = ["/src/web/b.ts", "/src/api/v1/x.ts", "/src/api/v1/a/y.ts", "/src/web/a.ts"];
     expect(shown(paths)).toEqual(["src/", "  api/v1/", "    a/", "      y.ts", "    x.ts", "  web/", "    a.ts", "    b.ts"]);
     expect(orderedFiles(buildFileTree(paths.map(file))).map((f) => f.path)).toEqual(["/src/api/v1/a/y.ts", "/src/api/v1/x.ts", "/src/web/a.ts", "/src/web/b.ts"]);
+  });
+
+  it("finds the files under each folder at any depth", () => {
+    const rows = buildFileTree(["/src/api/v1/a/y.ts", "/src/api/v1/x.ts", "/src/web/a.ts", "/top.ts", "/z/b.ts"].map(file));
+    const byFolder = [...filesByFolder(rows)].map(([path, files]) => [path, files.map((f) => f.path)]);
+    expect(Object.fromEntries(byFolder)).toEqual({
+      src: ["/src/api/v1/a/y.ts", "/src/api/v1/x.ts", "/src/web/a.ts"],
+      "src/api/v1": ["/src/api/v1/a/y.ts", "/src/api/v1/x.ts"],
+      "src/api/v1/a": ["/src/api/v1/a/y.ts"],
+      "src/web": ["/src/web/a.ts"],
+      z: ["/z/b.ts"],
+    });
   });
 });
 

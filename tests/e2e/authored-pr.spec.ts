@@ -32,6 +32,18 @@ test("authored PRs open linked work, detect overlaps and request a batch review"
   await expect(page.getByText(/Review requested for 2 PRs/)).toBeVisible();
 });
 
+test("the folded Work Items dock holds nothing until it is opened, then keeps an unsent comment", async ({ page }) => {
+  const dock = page.locator("[data-linked-work-items]");
+  await expect(page.getByRole("button", { name: "Show linked work items" })).toContainText("(3)");
+  await expect(dock).toHaveCount(0);
+  await page.keyboard.press("t");
+  const comment = dock.getByRole("textbox", { name: "Comment", exact: true });
+  await comment.fill("not sent yet");
+  await page.getByRole("button", { name: "Hide linked work items" }).press("Enter");
+  await page.getByRole("button", { name: "Show linked work items" }).press("Enter");
+  await expect(comment).toHaveValue("not sent yet");
+});
+
 test("authored list supports grouping, draft toggle, filters, done and snooze", async ({ page }) => {
   const rows = page.getByRole("grid", { name: "My pull requests" }).getByRole("row");
   await page.keyboard.press("b");

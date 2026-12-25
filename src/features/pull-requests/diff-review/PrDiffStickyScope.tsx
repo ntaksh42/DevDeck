@@ -1,5 +1,8 @@
 import { useEffect, useState, type RefObject } from "react";
+import { indexBelow } from "./diffWindow";
 import { enclosingDeclarationEntry, type DeclarationEntry, type DiffLine } from "./diffModel";
+
+const HIDE_AFTER_MS = 200;
 
 /**
  * Floating VS Code-style sticky scope bar at the top of the diff scroll pane.
@@ -28,29 +31,32 @@ export function PrDiffStickyScope({
 
     const compute = () => {
       if (el.scrollTop <= 2) {
+        window.clearTimeout(hiding);
         setScope(null);
         return;
       }
       const paneTop = el.getBoundingClientRect().top;
       const rows = el.querySelectorAll<HTMLElement>("[data-diff-line]");
-      let topLineIndex: number | null = null;
-      for (const row of rows) {
-        if (row.getBoundingClientRect().bottom > paneTop + 4) {
-          const parsed = Number(row.dataset.diffLine);
-          if (!Number.isNaN(parsed)) topLineIndex = parsed;
-          break;
-        }
-      }
-      if (topLineIndex == null) {
-        setScope(null);
-        return;
-      }
-      setScope(enclosingDeclarationEntry(lines, topLineIndex - 1, language));
+      const row = rows[indexBelow(rows, paneTop + 4)];
+      show(row ? enclosingDeclarationEntry(lines, Number(row.dataset.diffLine) - 1, language) : null);
+    };
+    // Between two functions the bar stays until the scrolling stops: coming and
+    // going over the top line with every function passed, it makes the code flicker.
+    let hiding = 0;
+    const show = (next: DeclarationEntry | null) => {
+      window.clearTimeout(hiding);
+      if (next) setScope((now) => (now?.lineIndex === next.lineIndex && now.text === next.text ? now : next));
+      else hiding = window.setTimeout(() => setScope(null), HIDE_AFTER_MS);
     };
 
+    // Another file: the bar of the last one must not linger over it.
+    setScope(null);
     compute();
     el.addEventListener("scroll", compute, { passive: true });
-    return () => el.removeEventListener("scroll", compute);
+    return () => {
+      window.clearTimeout(hiding);
+      el.removeEventListener("scroll", compute);
+    };
   }, [lines, language, scrollContainerRef]);
 
   if (!scope) return null;
@@ -60,7 +66,7 @@ export function PrDiffStickyScope({
       role="region"
       aria-label="Current scope"
       data-sticky-scope={scope.text}
-      className="pointer-events-auto absolute left-0 right-3 top-0 z-20 flex h-6 items-center justify-between gap-2 border-b border-border/80 bg-card/95 px-3 font-code text-xs text-muted-foreground shadow-xs backdrop-blur-xs"
+      className="pointer-events-auto absolute left-0 right-3 top-0 z-20 flex h-6 items-center justify-between gap-2 border-b border-border/80 bg-card px-3 font-code text-xs text-muted-foreground shadow-xs"
     >
       <button
         type="button"

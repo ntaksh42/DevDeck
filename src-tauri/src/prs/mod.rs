@@ -13,6 +13,7 @@ mod service;
 mod sync;
 mod sync_ci;
 mod sync_fetch;
+mod sync_local_edits;
 mod sync_verify;
 mod types;
 mod util;
@@ -38,6 +39,8 @@ mod tests_closed;
 mod tests_dates;
 #[cfg(test)]
 mod tests_force_refresh;
+#[cfg(test)]
+mod tests_local_edits;
 
 pub(crate) use group_reviews::member_group_ids;
 pub(crate) use inbox::*;

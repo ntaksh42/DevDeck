@@ -305,6 +305,7 @@ pub fn run() {
             commands::pr_review::list_pull_request_policies,
             commands::pr_review::get_pull_request_file_diff,
             commands::pr_review::search_pr_caller_files,
+            commands::pr_review::list_pr_dependency_paths,
             commands::pr_review::list_pull_request_commits,
             commands::pr_review::list_file_commits,
             commands::pr_review::apply_pull_request_suggestion,

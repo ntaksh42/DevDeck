@@ -139,3 +139,17 @@ it("dispatches menu shortcuts and consumes unavailable commands without running 
   expect(stepCommit.mock.calls.flat()).toEqual([-1, 1]);
   expect(disabled).not.toHaveBeenCalled();
 });
+
+it("scrolls the diff by page keys, except where a control or a text box needs them", () => {
+  const pageDiff = vi.fn();
+  const a = setup({ pageDiff });
+  for (const [key, shiftKey] of [["PageDown", false], ["PageUp", false], [" ", false], [" ", true], ["Home", false], ["End", false]] as const) {
+    expect(a.key(key, { shiftKey })).toBe(false);
+  }
+  expect(pageDiff.mock.calls.flat()).toEqual(["pageDown", "pageUp", "pageDown", "pageUp", "start", "end"]);
+  for (const target of [screen.getByRole("textbox"), screen.getByRole("button")]) {
+    for (const key of [" ", "Home", "End"]) expect(a.key(key, {}, target)).toBe(true);
+  }
+  expect(a.key("End", { ctrlKey: true })).toBe(true);
+  expect(pageDiff).toHaveBeenCalledTimes(6);
+});

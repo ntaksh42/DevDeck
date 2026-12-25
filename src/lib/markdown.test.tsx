@@ -198,6 +198,22 @@ describe("MarkdownView", () => {
     expect(resolveImageSource).toHaveBeenCalledWith(attachmentUrl.replace(/ /g, "%20"));
   });
 
+  it("keeps a loaded image and its DOM when the parent re-renders with the same text", async () => {
+    const attachmentUrl = "https://dev.azure.com/contoso/_apis/wit/attachments/1234?fileName=shot.png";
+    const resolveImageSource = vi.fn().mockResolvedValue("data:image/png;base64,AAAA");
+    const view = () => (
+      <MarkdownView text={`Before ![alt](${attachmentUrl})`} resolveImageSource={resolveImageSource} />
+    );
+    const { container, rerender } = render(view());
+    await waitFor(() =>
+      expect(container.querySelector("img")?.getAttribute("src")).toBe("data:image/png;base64,AAAA"),
+    );
+    const paragraph = container.querySelector("p");
+    rerender(view());
+    expect(container.querySelector("p")).toBe(paragraph);
+    expect(container.querySelector("img")?.getAttribute("src")).toBe("data:image/png;base64,AAAA");
+  });
+
   it("hydrates PR attachment file names containing raw spaces and balanced parentheses", async () => {
     const attachmentUrl =
       "https://dev.azure.com/contoso/proj/_apis/git/repositories/repo-1/pullRequests/42/attachments/Screenshot (1).png";

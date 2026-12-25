@@ -7,6 +7,7 @@ test.describe("browser preview", () => {
     const sidebar = page.getByRole("complementary").first();
 
     await expect(main.getByRole("heading", { name: "My Reviews" })).toBeVisible();
+    await expect(main.getByRole("grid", { name: "My review pull requests" }).getByRole("row", { selected: true })).toBeVisible();
     await sidebar.getByRole("button", { name: "Search" }).first().click();
     await expect(main.getByRole("heading", { name: "Pull Requests" })).toBeVisible();
     // The PR My Reviews opened on is offered before the first search.

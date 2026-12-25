@@ -23,8 +23,9 @@ it("opens a composer from a passive section on the requested line", async () => 
 it("expands a folded match and jumps to the widget declaration from its sticky heading", async () => {
   const { press, dialog, review } = await openReview("/src/app/dashboard.ts");
   const scroll = dialog.querySelector<HTMLElement>("[data-diff-scroll]")!;
-  const row = [...scroll.querySelectorAll("[data-diff-line]")].find(el => el.textContent?.includes("Memory"))!;
-  vi.spyOn(row, "getBoundingClientRect").mockReturnValue(new DOMRect(0, 0, 200, 20));
+  const rows = [...scroll.querySelectorAll("[data-diff-line]")];
+  const first = rows.findIndex(el => el.textContent?.includes("Memory"));
+  rows.forEach((row, index) => { row.getBoundingClientRect = () => new DOMRect(0, (index - first) * 20, 200, 20); });
   scroll.scrollTop = 50;
   fireEvent.scroll(scroll);
   fireEvent.click(review.getByTitle("Jump to enclosing declaration"));

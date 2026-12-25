@@ -1,6 +1,7 @@
 import type { KeyboardEvent } from "react";
 import type { PrChangedFile } from "@/lib/azdoCommands";
 import { fileIndex, stepIndex } from "./fileTree";
+import { diffPageMove, type DiffPageMove } from "./pageDiff";
 import { requestHelp } from "@/lib/helpEvents";
 import { isEditableTarget, isImeComposing } from "@/lib/utils";
 
@@ -18,6 +19,8 @@ export type PrDiffKeyboardOptions = {
   starts: number[];
   moveCursor: (index: number) => void;
   extendSelection?: (index: number) => void;
+  /** Page Down / Page Up / Space / Home / End: scroll the diff and take the cursor along. */
+  pageDiff?: (move: DiffPageMove) => void;
   openComposer: () => void;
   /** L: copy the link to the selected lines; Shift+L: to the file. */
   copyLink?: (wholeFile: boolean) => void;
@@ -124,6 +127,19 @@ export function usePrDiffKeyboard(options: PrDiffKeyboardOptions) {
       return;
     }
     if (event.ctrlKey || event.metaKey || event.altKey) return;
+
+    const page = options.pageDiff ? diffPageMove(event.key, event.shiftKey) : null;
+    if (page) {
+      event.stopPropagation();
+      const target = event.target as HTMLElement;
+      // Other panels scroll themselves, but a file just opened from the list is what these keys
+      // are for. A focused button or link keeps its own Space.
+      const inDiff = target === event.currentTarget || !!target.closest("[data-diff-scroll],[data-diff-file]");
+      if (!inDiff || (event.key === " " && target.closest("button,a,summary,[role=button]"))) return;
+      event.preventDefault();
+      options.pageDiff!(page);
+      return;
+    }
 
     const { files, selectedFile, cursor } = options;
     const index = fileIndex(files, selectedFile);

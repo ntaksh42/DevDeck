@@ -50,7 +50,7 @@ pub(super) fn root_comment_id(thread: &GitThread) -> i64 {
 /// Maps an Azure DevOps thread status to a resolved/unresolved boolean. Only the
 /// explicit closed-like statuses count as resolved; "active", "pending",
 /// "unknown", and absent status are treated as open.
-pub(super) fn thread_resolved(status: Option<&str>) -> bool {
+pub(crate) fn thread_resolved(status: Option<&str>) -> bool {
     matches!(
         status,
         Some("closed") | Some("fixed") | Some("wontFix") | Some("byDesign")

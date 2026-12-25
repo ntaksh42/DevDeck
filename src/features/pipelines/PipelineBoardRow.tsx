@@ -175,7 +175,7 @@ export function PipelineBoardRow({
       {isOpen ? (
         row.isLoading ? (
           <div className="px-3 py-2 text-center text-xs text-muted-foreground">Loading runs…</div>
-        ) : row.errorMessage ? (
+        ) : row.errorMessage && runs.length === 0 ? (
           <div role="alert" className="px-3 py-2 text-center text-xs text-destructive">
             {row.errorMessage}
           </div>

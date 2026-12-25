@@ -8,7 +8,7 @@ import { buildSegments, changeStarts } from "./diffModel";
 import { useCrossFile } from "./useCrossFile";
 import { identifiers, symbols } from "./callers";
 import { fileWebUrl } from "./openPrDiffReview";
-import { jumpBack, MOVES_LINES } from "./keepPlace";
+import { jumpBack, MOVES_LINES } from "./keepPlace"; import { pageDiff } from "./pageDiff";
 import { useCopyDiffLink } from "./useCopyDiffLink";
 import { useLayeredEscape, useRevealComposer } from "./useLayeredEscape";
 import { PrDiffOverview } from "./PrDiffOverview";
@@ -27,14 +27,14 @@ import { PrDiffAllFiles } from "./PrDiffAllFiles";
 import type { DiffSide } from "./threadPlacement";
 import { pickLineThread, usePrDiffThreadRenderer } from "./PrDiffThread";
 import { nextUnviewedFile, usePrDiffKeyboard } from "./usePrDiffKeyboard";
-import { filterConditions, isFileFilterActive, isThreadShown } from "./fileFilter";
+import { activeCommentCounter, filterConditions, isFileFilterActive, isThreadShown } from "./fileFilter";
 import { useCodeSearch } from "./useCodeSearch";
 import { useFileListFilter, useRecentFiles } from "./useFileSearch";
 import { ReviewQuickOpen } from "./ReviewQuickOpen";
 import { myVoteLabel, PrDiffHeader, PrDiffShortcutBar } from "./PrDiffChrome";
 import { PrDiffToolbar } from "./PrDiffToolbar";
 import { PrDiffFileHeader } from "./PrDiffFileHeader";
-import { clampFileListWidth, maxFileListWidth, useReviewPrefs, useWindowWidth } from "./reviewPrefs";
+import { clampFileListWidth, maxFileListWidth, useReviewPrefs, useWindowWidth } from "./reviewPrefs"; import { useDiffZoom } from "./useDiffZoom";
 import { PrDiffRangeSelect, diffRangeKey, sinceToggle, stepCommit, type DiffRange } from "./PrDiffRangeSelect";
 import { PrDiffSearchBar, usePrDiffSearch, useRevealHit } from "./PrDiffSearchBar";
 import { cursorAfterGapAction, nearestExpandedGapToFold, nearestGapToExpand, stepGapExpansion, type GapAction } from "./PrDiffGapBar";
@@ -48,7 +48,7 @@ import { ReviewToolsMenu } from "./ReviewToolsMenu";
 import { askAgentAbout, ReviewAgentPanel } from "./ReviewAgentPanel";
 import { SubmitReviewDialog } from "./SubmitReviewDialog";
 import { reviewTools, toolForKey } from "./reviewTools";
-import { readCodeSelection, type CodeTextSelection } from "./diffTextSelection";
+import { keepSelectionOnSide, readCodeSelection, type CodeTextSelection } from "./diffTextSelection";
 
 export function PrDiffReview({ pr, initialPath, onClose }: { pr: ReviewPullRequestSummary; initialPath?: string; onClose: () => void }) {
   const rootRef = useRef<HTMLDivElement>(null);
@@ -58,7 +58,7 @@ export function PrDiffReview({ pr, initialPath, onClose }: { pr: ReviewPullReque
   const backToReview = useCallback(() => void window.setTimeout(() => rootRef.current?.focus(), 0), []);
   const [selectedPath, setSelectedPath] = useState<string | null>(initialPath ?? null);
   const [range, setRange] = useState<DiffRange>({ kind: "all" });
-  const [prefs, savePref] = useReviewPrefs();
+  const [prefs, savePref] = useReviewPrefs(); const diffZoom = useDiffZoom(diffScrollRef, prefs.zoom, savePref);
   const setPref: typeof savePref = (key, value) => { if (MOVES_LINES.has(key)) keepPlace(); savePref(key, value); };
   const { ignoreWhitespace, allFiles: onePage } = prefs;
   const listMax = maxFileListWidth(useWindowWidth());
@@ -111,7 +111,7 @@ export function PrDiffReview({ pr, initialPath, onClose }: { pr: ReviewPullReque
   const { cursor, jumpSeq, setCursor, expandedGaps, setExpandedGaps, gapsAt, setGapsAt, rememberScroll } = useDiffPosition(
     positionKey, starts[0] ?? (lines.length ? 0 : null), diffScrollRef, onePage ? (selectedFile?.path ?? "") : null,
   );
-  const keepPlace = () => { if (lines.length) setPendingJump(jumpBack(diffScrollRef.current, selectedFile?.path, lines, cursor)); };
+  const keepPlace = () => { const back = jumpBack(diffScrollRef.current, selectedFile?.path, lines, cursor); setPendingJump((waiting) => (lines.length ? back : waiting ?? back)); };
   const showNewPush = () => { keepPlace(); data.showNewPush(); };
   const current = Math.max(1, starts.filter((start) => start <= (cursor ?? -1)).length);
   const active = cursor == null ? null : lines[cursor];
@@ -264,7 +264,7 @@ export function PrDiffReview({ pr, initialPath, onClose }: { pr: ReviewPullReque
   const onKeyDown = usePrDiffKeyboard({
     files, selectedFile, isViewed: checkViewed, selectFile, toggleViewed, markViewedAndNext,
     cursor, lineCount: lines.length, starts, moveCursor: (index) => moveCursor(index), extendSelection,
-    openComposer, copyLink: link.copy,
+    openComposer, copyLink: link.copy, pageDiff: (move) => pageDiff(diffScrollRef.current, move, selectedFile?.path, moveCursor, (jump) => { if (!composerTarget) jumpTo(jump); }),
     openFileComposer: () => { if (selectedFile) setComposerTarget({ kind: "file" }); },
     replyToThread: () => { if (cursorThread) requestReply(cursorThread); },
     toggleResolveThread: () => { if (cursorThread) toggleThreadStatus(cursorThread); },
@@ -292,7 +292,7 @@ export function PrDiffReview({ pr, initialPath, onClose }: { pr: ReviewPullReque
     close: escape.press, toggleClosedAtCursor: () => { if (cursor != null) closed.toggle(cursor); },
   });
 
-  const activeComments = useCallback((file: PrChangedFile) => threads.filter((thread) => thread.filePath === file.path && isThreadShown(thread, "active")).length, [threads]);
+  const activeComments = useMemo(() => activeCommentCounter(threads), [threads]);
   const unavailable = diff?.targetUnavailableReason ?? diff?.baseUnavailableReason ?? null;
   const composerElement =
     composerTarget && selectedFile && diff ? (
@@ -348,7 +348,7 @@ export function PrDiffReview({ pr, initialPath, onClose }: { pr: ReviewPullReque
       aria-label={`Review files of pull request ${pr.pullRequestId}`}
       tabIndex={-1}
       onKeyDown={(event) => {
-        if (general.shortcut(event, !!composerTarget || !!panel || search.open || quickOpen != null || submitting)) return;
+        if (diffZoom.handleKeyDown(event) || general.shortcut(event, !!composerTarget || !!panel || search.open || quickOpen != null || submitting)) return;
         if ((general.open && event.key !== "Escape") || escape.ignore(event)) return;
         if (event.key === "F12" && !composerTarget && quickOpen == null && !(event.target as HTMLElement).closest("input,textarea,[contenteditable=true]")) {
           event.preventDefault();
@@ -396,8 +396,8 @@ export function PrDiffReview({ pr, initialPath, onClose }: { pr: ReviewPullReque
           onToggleViewed={toggleViewed}
           onSetViewed={setViewed}
         />
-        {general.open ? <GeneralComments pr={pr} review={reviewQuery.data} items={general.items} render={drawThread} pending={reviewQuery.isPending} failed={reviewQuery.isError} /> : (
-        <section aria-label="Diff" className="flex min-w-0 flex-1 flex-col overflow-hidden rounded-lg border border-border bg-card shadow-pane">
+        <div className="relative flex min-w-0 flex-1">{general.open ? <GeneralComments pr={pr} review={reviewQuery.data} items={general.items} render={drawThread} pending={reviewQuery.isPending} failed={reviewQuery.isError} /> : null}
+        <section aria-label="Diff" className={`${general.open ? "invisible" : ""} flex min-w-0 flex-1 flex-col overflow-hidden rounded-lg border border-border bg-card shadow-pane`}>
           {selectedFile ? (
             <PrDiffFileHeader
               file={selectedFile}
@@ -442,7 +442,7 @@ export function PrDiffReview({ pr, initialPath, onClose }: { pr: ReviewPullReque
               {showsCode ? (
                 <PrDiffStickyScope lines={lines} language={language} scrollContainerRef={diffScrollRef} onJump={(index) => moveCursor(index, { align: "center" })} />
               ) : null}
-              <div ref={diffScrollRef} data-diff-scroll onMouseUp={() => setTextSelection(readCodeSelection(onePage ? fileSection(diffScrollRef.current, selectedFile?.path) : diffScrollRef.current))} className="min-h-0 min-w-0 flex-1 overflow-auto">
+              <div ref={diffScrollRef} data-diff-scroll style={prefs.zoom === 1 ? undefined : { zoom: prefs.zoom }} onMouseDownCapture={keepSelectionOnSide} onMouseUp={() => setTextSelection(readCodeSelection(onePage ? fileSection(diffScrollRef.current, selectedFile?.path) : diffScrollRef.current))} className="min-h-0 min-w-0 flex-1 overflow-auto">
                 {onePage && changes && files.length > 0 ? (
                   <PrDiffAllFiles revealRef={revealFile}
                     pr={pr} changes={changes} latest={latest} threads={threads} notes={comments.visible} commentFilter={fileFilter.comments} openedClosed={openedClosed}
@@ -464,10 +464,10 @@ export function PrDiffReview({ pr, initialPath, onClose }: { pr: ReviewPullReque
               <PrDiffOverview lines={lines} split={split} scrollRef={diffScrollRef} threadLines={[...placed.byLine.keys()]} cursor={cursor} onJump={(index) => moveCursor(index, { align: "center" })} />
             ) : null}
           </div>
-        </section>)}
-        <ReviewPanels
+        </section></div>
+        <ReviewPanels origin={selectedFile ? { path: selectedFile.path, index: cursor ?? 0 } : undefined} focusReview={backToReview}
           panel={panel} setPanel={setPanel} onClose={closePanel} pr={pr} files={files} allFiles={allFiles} codeSearch={codeSearch} corpus={corpus} threads={threads} iterations={iterations}
-          latest={latest} notes={comments.notes} repeated={repeated} dimmed={dimRepeats} onDimmed={setDimRepeats}
+          changes={changes} latest={latest} notes={comments.notes} repeated={repeated} dimmed={dimRepeats} onDimmed={setDimRepeats}
           onJump={jumpTo} onToggleResolved={toggleThreadStatus}
           onReveal={(thread) => { if (!isThreadShown(thread, fileFilter.comments)) setPref("comments", "all"); }}
         />

@@ -34,10 +34,20 @@ export function useSyncManager(organizationsLength: number, activeView: View) {
 
   const isPendingRef = useRef(false);
 
+  // What `sync:updated` already refreshed since the running sync was requested.
+  // Refreshing it again when the sync ends would send every open preview's and
+  // view's requests to Azure DevOps twice.
+  const refreshedRef = useRef(new Set<SyncScope>());
+
   const syncMutation = useMutation({
-    mutationFn: (input: { scope?: SyncScope; force?: boolean }) => triggerSync(input),
+    mutationFn: (input: { scope?: SyncScope; force?: boolean }) => {
+      refreshedRef.current.clear();
+      return triggerSync(input);
+    },
     onSuccess: (_data, input) => {
-      invalidateSyncedDataQueries(queryClient, invalidationScopesForSyncScope(input.scope ?? "all"));
+      const scopes = invalidationScopesForSyncScope(input.scope).filter((scope) => !refreshedRef.current.has(scope));
+      // Requests already on their way are not started over.
+      invalidateSyncedDataQueries(queryClient, scopes, { cancelRefetch: false });
       void queryClient.invalidateQueries({ queryKey: ["syncStates"] });
     },
   });
@@ -78,7 +88,9 @@ export function useSyncManager(organizationsLength: number, activeView: View) {
       // Background syncs while hidden mark queries stale with refetchType: "none".
       // Global refetchOnWindowFocus is disabled, so explicitly refetch stale active
       // queries whenever the window returns to the foreground.
-      void queryClient.refetchQueries({ type: "active", stale: true });
+      // Restoring the window fires both visibilitychange and focus; the second
+      // one must not start the same requests over.
+      void queryClient.refetchQueries({ type: "active", stale: true }, { cancelRefetch: false });
     }
     function onVisibilityChange() {
       if (document.visibilityState === "visible") {
@@ -102,7 +114,9 @@ export function useSyncManager(organizationsLength: number, activeView: View) {
   useEffect(() => {
     return subscribeTauriEvent("sync:updated", (payload) => {
       const parsed = syncUpdatedEventSchema.safeParse(payload);
-      invalidateSyncedDataQueries(queryClient, parsed.success ? parsed.data.scopes : ["all"]);
+      const scopes = parsed.success ? parsed.data.scopes : ["all" as const];
+      for (const scope of scopes.flatMap(invalidationScopesForSyncScope)) refreshedRef.current.add(scope);
+      invalidateSyncedDataQueries(queryClient, scopes);
     });
   }, [queryClient]);
 

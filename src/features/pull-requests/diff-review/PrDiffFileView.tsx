@@ -31,6 +31,12 @@ const CURSOR_CONTEXT = `${CURSOR_FRAME} bg-primary/[0.09] dark:bg-primary/[0.16]
 const SELECTED_RANGE =
   "relative bg-primary/15 after:pointer-events-none after:absolute after:inset-0 after:z-[1] after:shadow-[inset_4px_0_0_hsl(var(--primary))]";
 
+/** What React and the window know a row by: its line, also after lines above it were opened. */
+function rowKey(item: DisplayItem, index: number, indexOf: ReadonlyMap<DiffLine, number>): string | number {
+  if (item.kind === "bar") return `g${item.chunk.kind}-${item.chunk.id}-${index}`;
+  return item.kind === "split" ? item.key : (indexOf.get(item.line) ?? index);
+}
+
 /** The line on the left (or only) half of a row and the one on the right; an unchanged line is on both. */
 function linesOf(item: DisplayItem, indexOf: ReadonlyMap<DiffLine, number>): [number | null, number | null] {
   if (item.kind === "bar") return [null, null];
@@ -145,40 +151,70 @@ export function PrDiffFileView({
     [segments, expandedGaps, split, indexOf],
   );
 
-  const { rootRef, slice: windowSlice, virtual } = useDiffWindow(
+  const { rootRef, slice, kept, space, virtual } = useDiffWindow(
     scrollContainerRef, lines, displayItems.length, `${split ? "split" : "one"}-${wraps ? "wrap" : "plain"}`,
     jumpSeq == null && cursor == null ? "passive" : `${cursor ?? ""}:${jumpSeq ?? 0}`,
     () => cursor == null ? -1 : displayItems.findIndex((item) =>
       linesOf(item, indexOf).includes(cursor)),
+    (key) => displayItems.findIndex((item, index) => String(rowKey(item, index, indexOf)) === key),
     threadsByLine.size > 0 || composerLine != null,
   );
   useHoldWidth(scrollContainerRef, rootRef);
-  const visibleItems = displayItems.slice(windowSlice.start, windowSlice.end);
+  // Rows without the cursor, a selection or the like are the same elements again,
+  // so a held arrow key does not go through every drawn row.
+  const plainRows = useMemo(() => ({ displayItems, shared, virtual, rows: new Map<number, ReactNode>() }), [displayItems, shared, virtual]).rows;
+  const drawRow = (index: number) => {
+    const item = displayItems[index];
+    const [left, right] = linesOf(item, indexOf);
+    const inWindow = index >= slice.start && index < slice.end;
+    const isPlain = inWindow && ![left, right].some((line) => line != null && (line === cursor || line === composerLine || line === activeSearchHit?.line
+      || (selectionRange && line >= selectionRange.start && line <= selectionRange.end)));
+    const known = isPlain ? plainRows.get(index) : undefined;
+    if (known) return known;
+    const drawn = newRow(index, item, left, right, inWindow);
+    if (isPlain) plainRows.set(index, drawn);
+    return drawn;
+  };
+  const newRow = (index: number, item: DisplayItem, left: number | null, right: number | null, inWindow: boolean) => {
+    const holds = (line: number | null | undefined) => line != null && (line === left || line === right);
+    const key = rowKey(item, index, indexOf);
+    const row = (
+      <DiffRow
+        key={key}
+        item={item}
+        shared={shared}
+        cursor={holds(cursor) ? cursor : null}
+        leftMark={lineHighlight(left, item.kind === "split" ? "left" : undefined)}
+        rightMark={lineHighlight(right, "right")}
+        activeHit={activeSearchHit && holds(activeSearchHit.line) ? activeSearchHit : null}
+        composer={holds(composerLine) ? composer : null}
+      />
+    );
+    if (!virtual) return row;
+    return <div key={key} data-row-key={key} data-window-row={inWindow ? index : undefined}>{row}</div>;
+  };
+  const rows: ReactNode[] = [];
+  let next = 0;
+  // Every space has a key that keeps the order: React moving a row in the page would take the focus out of it.
+  const skipTo = (index: number) => {
+    const height = index > next ? space(next, index) : 0;
+    const key = next === 0 ? "space-top" : index === displayItems.length ? "space-bottom" : `space-${next}`;
+    if (height > 0) rows.push(<div key={key} style={{ height }} aria-hidden="true" />);
+  };
+  const draw = (index: number) => {
+    skipTo(index);
+    rows.push(drawRow(index));
+    next = index + 1;
+  };
+  kept.filter((index) => index < slice.start).forEach(draw);
+  for (let index = slice.start; index < slice.end; index += 1) draw(index);
+  kept.filter((index) => index >= slice.end).forEach(draw);
+  skipTo(displayItems.length);
 
   return (
     <div ref={rootRef} className={`relative py-0.5 font-code text-code ${wraps || split ? "" : "w-max min-w-full"} ${split && !wraps ? SIDEWAYS_ROOM : ""}`}>
       {split && onSplitRatio ? <SplitDivider ratio={splitRatio} onChange={onSplitRatio} /> : null}
-      {windowSlice.topPadding > 0 ? <div style={{ height: windowSlice.topPadding }} aria-hidden="true" /> : null}
-      {visibleItems.map((item, position) => {
-        const index = windowSlice.start + position;
-        const [left, right] = linesOf(item, indexOf);
-        const holds = (line: number | null | undefined) => line != null && (line === left || line === right);
-        const key = item.kind === "bar" ? `g${item.chunk.kind}-${item.chunk.id}-${index}` : item.kind === "split" ? item.key : (left ?? index);
-        const row = (
-          <DiffRow
-            key={key}
-            item={item}
-            shared={shared}
-            cursor={holds(cursor) ? cursor : null}
-            leftMark={lineHighlight(left, item.kind === "split" ? "left" : undefined)}
-            rightMark={lineHighlight(right, "right")}
-            activeHit={activeSearchHit && holds(activeSearchHit.line) ? activeSearchHit : null}
-            composer={holds(composerLine) ? composer : null}
-          />
-        );
-        return virtual ? <div key={key} data-window-row={index}>{row}</div> : row;
-      })}
-      {windowSlice.bottomPadding > 0 ? <div style={{ height: windowSlice.bottomPadding }} aria-hidden="true" /> : null}
+      {rows}
       {split && !wraps ? <SplitScroller rootRef={rootRef} lines={lines} ratio={splitRatio} digits={digits} closed={closed} activeHit={activeSearchHit ?? null} /> : null}
     </div>
   );

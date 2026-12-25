@@ -16,6 +16,11 @@ import {
 // 60s so a start/finish is noticed reasonably promptly, but slow enough that
 // watching many pipelines does not flood the API.
 const WATCH_POLL_INTERVAL_MS = 30_000;
+// While DevDeck is hidden behind other windows the poll goes on, since that is
+// when a desktop notification is needed, but at half the rate.
+const HIDDEN_WATCH_POLL_INTERVAL_MS = 60_000;
+/** Baseline of a pipeline without runs: any run is newer than it. */
+const NO_RUN: WatchedRunState = { buildId: 0, inProgress: false };
 
 export type WatchedRunState = { buildId: number; inProgress: boolean };
 
@@ -33,6 +38,8 @@ export function detectPipelineTransition(
     if (!prev.inProgress && next.inProgress) return "started";
     return null;
   }
+  // The latest run was deleted and an older one took its place.
+  if (next.buildId < prev.buildId) return null;
   // A newer run is now the latest one. If it is still running the pipeline just
   // kicked off; if it is already done the run completed between two polls and we
   // missed the start, which is still worth a "finished" notification.
@@ -90,7 +97,9 @@ export function usePipelineWatchNotifications(settings: AppSettings | null): voi
           definitionId: sub.definitionId,
         }),
       enabled,
-      refetchInterval: WATCH_POLL_INTERVAL_MS,
+      refetchInterval: () =>
+        document.visibilityState === "hidden" ? HIDDEN_WATCH_POLL_INTERVAL_MS : WATCH_POLL_INTERVAL_MS,
+      refetchIntervalInBackground: true,
     })),
   });
 
@@ -102,8 +111,9 @@ export function usePipelineWatchNotifications(settings: AppSettings | null): voi
   const fingerprint = subscriptions
     .map((sub, index) => {
       const key = subscriptionKey(sub.organizationId, sub.projectId, sub.definitionId);
-      const latest = queries[index]?.data?.[0];
-      if (!latest) return `${key}:none`;
+      const runs = queries[index]?.data;
+      const latest = runs?.[0];
+      if (!latest) return `${key}:${runs ? "empty" : "none"}`;
       return `${key}:${latest.buildId}:${isInProgressStatus(latest.status) ? 1 : 0}`;
     })
     .join("|");
@@ -118,9 +128,14 @@ export function usePipelineWatchNotifications(settings: AppSettings | null): voi
     const settingsValue = settingsRef.current;
     if (!settingsValue) return;
     subscriptions.forEach((sub, index) => {
-      const latest = queries[index]?.data?.[0];
-      if (!latest) return;
+      const runs = queries[index]?.data;
+      if (!runs) return;
       const key = subscriptionKey(sub.organizationId, sub.projectId, sub.definitionId);
+      const latest = runs[0];
+      if (!latest) {
+        if (!lastSeenRef.current.has(key)) lastSeenRef.current.set(key, NO_RUN);
+        return;
+      }
       const next: WatchedRunState = {
         buildId: latest.buildId,
         inProgress: isInProgressStatus(latest.status),

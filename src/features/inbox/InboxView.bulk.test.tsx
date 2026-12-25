@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, screen, waitFor } from "@testing-library/react";
 import { resetAgentPanelState } from "@/components/agent/agentPanelStore";
 import { resetDemoInbox } from "@/lib/demo/actionInbox";
-import { openList, renderView, storedRows } from "./inboxViewTestUtils";
+import { openList, renderView, rowFor, storedRows } from "./inboxViewTestUtils";
 
 vi.mock("@/lib/openExternal", () => ({ openExternalUrl: vi.fn() }));
 
@@ -45,5 +45,19 @@ describe("InboxView bulk actions", () => {
     fireEvent.keyDown(list, { key: "Escape" });
     expect(screen.queryByText(/marked/)).toBeNull();
     expect(storedRows(list)).toHaveLength(4);
+  });
+
+  it("snoozes the item in the preview, not the marked ones, from the preview's button", async () => {
+    renderView();
+    const list = await openList();
+    fireEvent.click(rowFor(list, "!103"));
+    fireEvent.keyDown(list, { key: "x" });
+    fireEvent.click(rowFor(list, "!42"));
+    fireEvent.click(await screen.findByRole("button", { name: /^Snooze Z/ }));
+    fireEvent.click(await screen.findByRole("menuitem", { name: /In 3 days/ }));
+    await waitFor(() => expect(storedRows(list)).toHaveLength(3));
+    expect(rowFor(list, "!103")).toBeTruthy();
+    expect(await screen.findByRole("button", { name: "Snoozed 1" })).toBeTruthy();
+    expect(screen.getByText(/1 marked/)).toBeTruthy();
   });
 });

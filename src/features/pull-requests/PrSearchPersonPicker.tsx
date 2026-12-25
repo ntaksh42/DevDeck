@@ -31,8 +31,9 @@ export function PrSearchPersonPicker({ label, organizationId, value, onChange, o
     onChange(person);
     setText(person?.displayName ?? "");
     onUnresolvedChange(false);
-    setOpen(false);
     inputRef.current?.focus();
+    // After the focus, which opens the suggestions while nobody is picked yet.
+    setOpen(false);
   }
   return <div className="relative grid gap-1">
     <div className="flex items-center justify-between">

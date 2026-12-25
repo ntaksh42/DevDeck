@@ -1,4 +1,5 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type RefObject } from "react";
+import { zoomOf } from "./diffWindow";
 import type { SearchHit } from "./PrDiffSearchBar";
 import type { DiffLine } from "./diffModel";
 import type { ClosedComments } from "./useFileThreads";
@@ -46,7 +47,12 @@ export function SplitScroller({ rootRef, lines, ratio, digits, closed, activeHit
   const [overflows, setOverflows] = useState(false);
   const follow = () => rootRef.current?.style.setProperty("--diff-x", `${ref.current?.scrollLeft ?? 0}px`);
 
+  // Not for the first lines: a new bar is at the start, and setting that lays
+  // out the page once for every file drawn on the page of all files.
+  const shown = useRef(lines);
   useLayoutEffect(() => {
+    if (shown.current === lines) return;
+    shown.current = lines;
     if (ref.current) ref.current.scrollLeft = 0;
     rootRef.current?.style.setProperty("--diff-x", "0px");
   }, [lines, rootRef]);
@@ -56,15 +62,16 @@ export function SplitScroller({ rootRef, lines, ratio, digits, closed, activeHit
     if (!root) return;
     const onWheel = (event: WheelEvent) => {
       const bar = ref.current;
+      // Ctrl/Cmd + wheel zooms the diff; never also scroll it sideways.
+      if (event.ctrlKey || event.metaKey) return;
       // Only over the code: a comment can have parts that scroll sideways themselves.
       if (!bar || !(event.target as Element).closest("[data-diff-line], [data-diff-line-mirror]")) return;
       const delta = event.shiftKey && !event.deltaX ? event.deltaY : event.deltaX;
       if (!event.shiftKey && Math.abs(delta) <= Math.abs(event.deltaY)) return;
-      const before = bar.scrollLeft;
       bar.scrollLeft += delta;
-      if (bar.scrollLeft !== before) event.preventDefault();
     };
-    root.addEventListener("wheel", onWheel, { passive: false });
+    // Passive, or every turn of the wheel would wait for the page before the lines move.
+    root.addEventListener("wheel", onWheel, { passive: true });
     return () => root.removeEventListener("wheel", onWheel);
   }, [rootRef]);
 
@@ -72,8 +79,8 @@ export function SplitScroller({ rootRef, lines, ratio, digits, closed, activeHit
     const bar = ref.current;
     if (!bar) return;
     const measure = () => setOverflows(bar.scrollWidth > bar.clientWidth);
-    measure();
-    if (typeof ResizeObserver === "undefined") return;
+    if (typeof ResizeObserver === "undefined") return measure();
+    // Measures once by itself, after the page is laid out.
     const observer = new ResizeObserver(measure);
     observer.observe(bar);
     if (bar.firstElementChild) observer.observe(bar.firstElementChild);
@@ -99,7 +106,7 @@ export function SplitScroller({ rootRef, lines, ratio, digits, closed, activeHit
     revealed.current = activeHit;
     const hit = mark.getBoundingClientRect();
     const view = cell.getBoundingClientRect();
-    if (hit.left < view.left || hit.right > view.right) bar.scrollLeft += hit.left - view.left - view.width / 3;
+    if (hit.left < view.left || hit.right > view.right) bar.scrollLeft += (hit.left - view.left - view.width / 3) / zoomOf(bar);
   });
 
   const narrow = `(100% * ${Math.min(ratio, 1 - ratio)} - ${digits} - 2rem)`;

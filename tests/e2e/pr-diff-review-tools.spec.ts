@@ -281,7 +281,7 @@ test('groups the tools with their keys in the Tools menu, and steps through comm
   await page.keyboard.press('Enter');
   const menu = page.getByRole('menu', { name: 'Review tools' });
   await expect(menu.getByRole('menuitem').first()).toBeFocused();
-  await expect(menu.getByRole('menuitem')).toHaveCount(9);
+  await expect(menu.getByRole('menuitem')).toHaveCount(10);
   await page.keyboard.press('ArrowDown');
   await expect(menu.getByRole('menuitem').nth(1)).toBeFocused();
   await page.keyboard.press('Escape');
@@ -382,7 +382,7 @@ test('filters by review status and advances through unviewed files with the keyb
   await page.keyboard.press('Enter');
   await expect(review).toBeFocused();
   await expect(review.locator('[data-diff-file][aria-current="true"]')).toHaveAttribute('data-diff-file', /money\.ts$/);
-  await expect(review.getByText('7 / 8 files', { exact: true })).toBeVisible();
+  await expect(review.getByText('9 / 10 files', { exact: true })).toBeVisible();
   await filters.click();
   await popup.getByRole('button', { name: 'Viewed', exact: true }).click();
   await popup.getByRole('button', { name: 'Done' }).click();
@@ -390,7 +390,7 @@ test('filters by review status and advances through unviewed files with the keyb
   await filters.click();
   await popup.getByRole('button', { name: 'Reset' }).click();
   await popup.getByRole('button', { name: 'Done' }).click();
-  await expect(review.getByText('8 files', { exact: true }).first()).toBeVisible();
+  await expect(review.getByText('10 files', { exact: true }).first()).toBeVisible();
 });
 
 test('keeps the file name readable beside a panel, with the buttons in a menu', async ({ page }) => {

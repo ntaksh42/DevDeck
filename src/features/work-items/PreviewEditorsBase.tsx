@@ -138,6 +138,12 @@ export function ReasonEditor({
   const editorRef = useCloseOnOutsidePointer<HTMLDivElement>(open, () =>
     onOpenChange(false),
   );
+  const triggerRef = useRef<HTMLButtonElement>(null);
+  const wasOpenRef = useRef(false);
+  useEffect(() => {
+    if (wasOpenRef.current && !open) triggerRef.current?.focus();
+    wasOpenRef.current = open;
+  }, [open]);
 
   useEffect(() => {
     if (open) setDraft(current ?? "");
@@ -152,6 +158,7 @@ export function ReasonEditor({
   return (
     <div ref={editorRef} className="relative min-w-0">
       <button
+        ref={triggerRef}
         type="button"
         aria-label="Change reason"
         aria-keyshortcuts={shortcut}

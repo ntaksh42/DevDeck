@@ -11,7 +11,7 @@ import {
   stepGapExpansion,
 } from "./PrDiffGapBar";
 import { pickLineThread } from "./PrDiffThread";
-import { computeRowWindow, VIRTUALIZE_THRESHOLD } from "./diffWindow";
+import { computeRowWindow, OVERSCAN_ROWS, VIRTUALIZE_THRESHOLD } from "./diffWindow";
 import { diffRangeKey } from "./PrDiffRangeSelect";
 import { isImageFilePath } from "./PrDiffImageView";
 import { scrollDiffLineIntoView } from "./useDiffPosition";
@@ -121,7 +121,7 @@ describe("computeRowWindow", () => {
     const total = VIRTUALIZE_THRESHOLD + 800;
     const win = computeRowWindow(total, 0, 500, 800);
     expect(win.start).toBeLessThanOrEqual(800);
-    expect(win.end - win.start).toBeLessThan(120);
+    expect(win.end - win.start).toBeLessThan(2 * OVERSCAN_ROWS + 40);
     expect(win.end).toBeGreaterThanOrEqual(801);
     expect(Math.abs(800 - (win.start + win.end) / 2)).toBeLessThanOrEqual(2);
     expect(win.bottomPadding).toBeGreaterThan(0);

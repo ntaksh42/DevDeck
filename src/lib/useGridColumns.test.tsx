@@ -1,5 +1,5 @@
 import { renderHook } from "@testing-library/react";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { useGridColumns } from "@/lib/useGridColumns";
 
 afterEach(() => localStorage.clear());
@@ -23,5 +23,22 @@ describe("useGridColumns", () => {
     rerender();
     expect(result.current.shownColumns).toBe(first);
     expect(first).toEqual(["id", "title", "state"]);
+  });
+
+  it("still renders when the browser storage is full", () => {
+    const setItem = vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => {
+      throw new DOMException("full", "QuotaExceededError");
+    });
+    try {
+      const { result } = renderHook(() =>
+        useGridColumns({
+          keys: ["id"], visibleColumns: ["id"], flexibleKey: "id",
+          defaults: [60], min: [40], max: [120], storageKey: "test:full",
+        }),
+      );
+      expect(result.current.widths).toEqual([60]);
+    } finally {
+      setItem.mockRestore();
+    }
   });
 });

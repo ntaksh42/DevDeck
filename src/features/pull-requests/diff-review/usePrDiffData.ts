@@ -14,6 +14,7 @@ import {
   type ReviewPullRequestSummary,
 } from "@/lib/azdoCommands";
 import { commitSeenBefore } from "@/lib/lastSeen";
+import { isPassing, SETTLE_MS } from "@/lib/settledFetch";
 import { reviewTriageKey } from "../myReviewsHelpers";
 import { sameVersion } from "./commentVersions";
 import { fileDiffQuery } from "./fileDiffQuery";
@@ -125,7 +126,10 @@ export function usePrDiffData(pr: ReviewPullRequestSummary, range: DiffRange) {
   };
 }
 
-/** The open file's diff; the next file is fetched meanwhile so J shows it at once. */
+/**
+ * The open file's diff; the next file is fetched meanwhile so J shows it at
+ * once. While files go by quickly, only the one stopped on is fetched.
+ */
 export function useOpenFileDiff(
   pr: ReviewPullRequestSummary,
   changes: PullRequestChanges | undefined,
@@ -133,11 +137,20 @@ export function useOpenFileDiff(
   next: PrChangedFile | null,
 ) {
   const queryClient = useQueryClient();
-  const diffQuery = useQuery({ ...fileDiffQuery(pr, changes, selected), enabled: !!changes && !!selected });
   useEffect(() => {
-    if (changes && next) void queryClient.prefetchQuery(fileDiffQuery(pr, changes, next));
-  }, [changes, next, pr, queryClient]);
-  return diffQuery;
+    if (!changes || !selected) return;
+    const fetch = () => {
+      for (const file of [selected, next]) if (file) void queryClient.prefetchQuery(fileDiffQuery(pr, changes, file));
+    };
+    if (!isPassing({ list: `diff:${pr.repositoryId}:${pr.pullRequestId}`, id: selected.path })) return fetch();
+    const timer = window.setTimeout(fetch, SETTLE_MS);
+    return () => window.clearTimeout(timer);
+  }, [changes, selected, next, pr, queryClient]);
+  return useQuery({
+    ...fileDiffQuery(pr, changes, selected),
+    // The effect above sends the first request; a failed one is retried here.
+    enabled: ({ state }) => !!changes && !!selected && (state.fetchStatus !== "idle" || state.status !== "pending"),
+  });
 }
 
 /** A sorted list has no folder order to step from, so the open file stays in it after V. */

@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it } from "vitest";
 import {
+  MAX_TRACKED_WORK_ITEMS,
   markWorkItemRead,
   reconcileUnread,
   seedDemoUnread,
@@ -32,12 +33,23 @@ describe("reconcileUnread", () => {
     expect(reconcileUnread([{ key: A, changedDate: null }]).size).toBe(0);
   });
 
-  it("prunes tracking for items no longer present", () => {
+  it("keeps tracking through a list that lacks the item (loading, a filter, another view)", () => {
     reconcileUnread([{ key: A, changedDate: "2026-06-01T00:00:00Z" }]);
-    reconcileUnread([{ key: A, changedDate: "2026-06-05T00:00:00Z" }]);
-    const B = workItemUnreadKey("contoso", 2);
-    // A gone; B is new -> baseline, not unread.
-    expect(reconcileUnread([{ key: B, changedDate: "2026-06-05T00:00:00Z" }]).size).toBe(0);
+    reconcileUnread([]);
+    reconcileUnread([{ key: workItemUnreadKey("contoso", 2), changedDate: "2026-06-05T00:00:00Z" }]);
+    expect(reconcileUnread([{ key: A, changedDate: "2026-06-05T00:00:00Z" }]).has(A)).toBe(true);
+  });
+
+  it("drops the longest-untouched absent items once the store is full", () => {
+    reconcileUnread([{ key: A, changedDate: "2026-06-01T00:00:00Z" }]);
+    const many = Array.from({ length: MAX_TRACKED_WORK_ITEMS }, (_, index) => ({
+      key: workItemUnreadKey("contoso", index + 10),
+      changedDate: "2026-06-01T00:00:00Z",
+    }));
+    reconcileUnread(many);
+    // A was evicted, so it starts over as read; the others are still tracked.
+    expect(reconcileUnread([{ key: A, changedDate: "2026-06-05T00:00:00Z" }]).size).toBe(0);
+    expect(reconcileUnread([{ ...many[many.length - 1], changedDate: "2026-06-05T00:00:00Z" }]).size).toBe(1);
   });
 });
 
