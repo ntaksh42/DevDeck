@@ -5,6 +5,7 @@ All notable changes to DevDeck (formerly AzDoDeck) are documented here.
 ## [Unreleased]
 
 ### Added
+- **C# dependencies (experimental).** Tools > C# dependencies (Shift+U) in a pull request's files draws the types around the open file layer by layer, with UML lines for members, uses, inheritance and implementations, and marks what the pull request adds and removes. Everything shows all changed links, DLLs the project and package references.
 - Work item previews show each linked pull request's state, CI, approvals, open comments and your own vote, including merged pull requests. Rows in Work Item Views mark the state in front of the title: `CI ✕`, `Conflict` and `Waiting` are spelled out, other states are an icon, and the number of open comments follows. Each mark can be turned off under Columns.
 - Bug previews show Repro steps and System info in their own sections, even when the Description is filled in.
 - **UI scale.** The whole app can be zoomed from Settings and with keyboard shortcuts (#724).

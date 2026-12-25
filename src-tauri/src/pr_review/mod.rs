@@ -1,5 +1,6 @@
 mod attachments;
 pub(crate) mod callers;
+mod dependencies;
 mod extensions;
 mod helpers;
 mod history;

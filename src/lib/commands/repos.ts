@@ -1,5 +1,10 @@
 import { z } from "zod";
 import { invokeCommand } from "./runtime";
+import type { PrLocatorInput } from "./prReview";
+
+export async function listPrDependencyPaths(input: PrLocatorInput, commit: string) {
+  return z.array(z.string()).parse(await invokeCommand("list_pr_dependency_paths", { input, commit }));
+}
 
 const repositoryOptionSchema = z.object({
   projectId: z.string(),

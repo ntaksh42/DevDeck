@@ -246,6 +246,10 @@ export async function demoInvoke(command: string, args?: unknown): Promise<unkno
       };
       return changes;
     }
+    case "list_pr_dependency_paths": {
+      const { input } = args as { input: { pullRequestId: number } };
+      return input.pullRequestId === 98 ? Object.keys((await import("./demo/prDiffShowcase")).dependencySources) : [];
+    }
     case "search_pr_caller_files":
       return { branch: "main", commit: "demo-main", paths: ["/src/app/dashboard.ts", "/src/start.ts"], partial: false };
     case "get_pull_request_file_diff": {
