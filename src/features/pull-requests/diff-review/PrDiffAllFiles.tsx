@@ -252,10 +252,10 @@ export function PrDiffAllFiles({
     let lastInput = -Infinity;
     let dragging = false;
     const hand = () => { lastInput = performance.now(); };
-    const onKey = (event: KeyboardEvent) => {
+    // Page keys choose their own cursor file, which may be below the top file.
+    const onKey = () => {
       dragging = false;
-      if (["PageDown", "PageUp", "Home", "End", " "].includes(event.key)) hand();
-      else lastInput = -Infinity;
+      lastInput = -Infinity;
     };
     // A press on the area itself, not on a line in it, is on its scroll bar.
     const onPointerDown = (event: PointerEvent) => {
