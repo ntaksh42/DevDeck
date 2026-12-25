@@ -33,6 +33,7 @@ All notable changes to DevDeck (formerly AzDoDeck) are documented here.
 - A work item preview opens without waiting for the titles of its related items; they appear a moment later.
 
 ### Fixed
+- Holding an arrow key in a pull request's diff scrolls evenly: the drawn rows are kept and only the cursor's rows are drawn again. Rows further down and syntax colors are drawn in smaller parts while scrolling.
 - Scrolling a pull request's diff no longer jerks: with a UI scale other than 100% the lines jumped or went blank, in the split view every turn of the wheel waited for the lines to be drawn, and the bar with the enclosing function flickered.
 - Moving through My Reviews and My Pull Requests with the arrow keys is about 60% lighter, and rows passed while a key is held no longer request their pull request.
 - Unsent pull request comments and Inbox replies are kept when the selection changes or a sync moves the rows; a reply that fails after moving on is reported with Retry.

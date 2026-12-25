@@ -160,9 +160,22 @@ export function PrDiffFileView({
     threadsByLine.size > 0 || composerLine != null,
   );
   useHoldWidth(scrollContainerRef, rootRef);
+  // Rows without the cursor, a selection or the like are the same elements again,
+  // so a held arrow key does not go through every drawn row.
+  const plainRows = useMemo(() => ({ displayItems, shared, virtual, rows: new Map<number, ReactNode>() }), [displayItems, shared, virtual]).rows;
   const drawRow = (index: number) => {
     const item = displayItems[index];
     const [left, right] = linesOf(item, indexOf);
+    const inWindow = index >= slice.start && index < slice.end;
+    const isPlain = inWindow && ![left, right].some((line) => line != null && (line === cursor || line === composerLine || line === activeSearchHit?.line
+      || (selectionRange && line >= selectionRange.start && line <= selectionRange.end)));
+    const known = isPlain ? plainRows.get(index) : undefined;
+    if (known) return known;
+    const drawn = newRow(index, item, left, right, inWindow);
+    if (isPlain) plainRows.set(index, drawn);
+    return drawn;
+  };
+  const newRow = (index: number, item: DisplayItem, left: number | null, right: number | null, inWindow: boolean) => {
     const holds = (line: number | null | undefined) => line != null && (line === left || line === right);
     const key = rowKey(item, index, indexOf);
     const row = (
@@ -178,7 +191,6 @@ export function PrDiffFileView({
       />
     );
     if (!virtual) return row;
-    const inWindow = index >= slice.start && index < slice.end;
     return <div key={key} data-row-key={key} data-window-row={inWindow ? index : undefined}>{row}</div>;
   };
   const rows: ReactNode[] = [];
