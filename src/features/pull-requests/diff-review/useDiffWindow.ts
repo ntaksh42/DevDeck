@@ -67,6 +67,10 @@ export function useDiffWindow(
   const atEnd = useRef(false);
   /** The line being read and its place in the file, which neither scrolling nor other files growing changes. */
   const anchor = useRef<{ row: HTMLElement; top: number } | null>(null);
+  /** Turns the browser's own scroll anchoring on again: both making up for the same rows moves the text twice. */
+  const release = useRef<(() => void) | null>(null);
+  /** The width the lines were last wrapped for. */
+  const width = useRef<number | null>(null);
   /** Set while rows are being drawn between two frames. */
   const drawing = useRef(false);
   /** The file and layout the view was last read for. */
@@ -114,18 +118,27 @@ export function useDiffWindow(
     const held = anchor.current;
     anchor.current = null;
     const root = rootRef.current;
-    if (!pane || !root || !held?.row.isConnected) return;
-    const moved = (held.row.getBoundingClientRect().top - root.getBoundingClientRect().top - held.top) / zoomOf(pane);
-    if (Math.abs(moved) < 1) return;
-    pane.scrollTop += moved;
-    held.row.dispatchEvent(new Event(DIFF_JUMPED, { bubbles: true }));
+    if (pane && root && held?.row.isConnected) {
+      const moved = (held.row.getBoundingClientRect().top - root.getBoundingClientRect().top - held.top) / zoomOf(pane);
+      if (Math.abs(moved) >= 1) {
+        pane.scrollTop += moved;
+        held.row.dispatchEvent(new Event(DIFF_JUMPED, { bubbles: true }));
+      }
+    }
+    release.current?.();
   }, [container, viewport]);
+
+  useEffect(() => () => release.current?.(), []);
 
   useEffect(() => {
     const pane = container?.current;
     const root = rootRef.current;
     if (!heights || !pane || !root) return;
     drawing.current = false;
+    const forget = () => {
+      anchor.current = null;
+      release.current?.();
+    };
     const update = (force: boolean, scrolling: boolean) => {
       const zoom = zoomOf(pane);
       const view = pane.getBoundingClientRect();
@@ -140,7 +153,7 @@ export function useDiffWindow(
       const urgent = !buffered(URGENT_ROWS);
       if (!force && !urgent && drawing.current) return;
       // What was noted for rows still being drawn is out of date after a jump.
-      anchor.current = null;
+      forget();
       atEnd.current = !force && pane.scrollTop + height >= pane.scrollHeight - 1;
       const next = { top, height, jumpKey };
       const rows = force ? [] : root.querySelectorAll<HTMLElement>(":scope > [data-window-row]");
@@ -148,7 +161,17 @@ export function useDiffWindow(
       const rowTop = row?.getBoundingClientRect().top ?? Infinity;
       // A jump, or a file outside the view: the browser keeps the place by itself.
       if (!row || rowTop >= view.bottom) return setViewport(next);
-      if (!atEnd.current) anchor.current = { row, top: rowTop - root.getBoundingClientRect().top };
+      if (!atEnd.current) {
+        anchor.current = { row, top: rowTop - root.getBoundingClientRect().top };
+        // Before the rows change: the browser notes its own place as soon as they do.
+        if (pane.style.overflowAnchor !== "none") {
+          pane.style.overflowAnchor = "none";
+          release.current = () => {
+            pane.style.overflowAnchor = "";
+            release.current = null;
+          };
+        }
+      }
       // Rows about to be needed are drawn before the next scroll step. Others are
       // drawn in small parts, so the frames in between are not held up.
       if (urgent) return scrolling ? flushSync(() => setViewport(next)) : setViewport(next);
@@ -161,8 +184,16 @@ export function useDiffWindow(
     shownFor.current = heights;
     update(first || follow.current, false);
     const scroll = () => update(false, true);
+    // Lines wrapped anew: the browser and `useHoldWidth` keep the place, and what was noted is out of date.
+    width.current ??= pane.clientWidth;
+    const resize = () => {
+      const wrapped = pane.clientWidth !== width.current;
+      width.current = pane.clientWidth;
+      update(false, !wrapped);
+      if (wrapped) forget();
+    };
     pane.addEventListener("scroll", scroll, { passive: true });
-    const observer = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(scroll);
+    const observer = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(resize);
     observer?.observe(pane);
     return () => {
       pane.removeEventListener("scroll", scroll);

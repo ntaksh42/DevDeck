@@ -265,8 +265,9 @@ test("stays on the file jumped to while the files before it are drawn", async ({
   }
 });
 
-for (const split of [true, false]) {
-  test(`keeps the line at the top in place when the window width changes (${split ? "split" : "unified"})`, async ({ page }) => {
+// How the lines wrap depends on the width of the letters, which differs between machines.
+for (const [split, spacing] of [[true, 0], [false, 0], [false, 0.6], [false, 0.9]] as const) {
+  test(`keeps the line at the top in place when the window width changes (${split ? "split" : "unified"}, letter spacing ${spacing})`, async ({ page }) => {
     await page.addInitScript((split) => localStorage.setItem("prDiffReviewPrefs", JSON.stringify({ version: 3, split, wrapLines: true, fullFile: true })), split);
     await page.route("**/demo/prReview.ts*", async (route) => {
       const response = await route.fetch();
@@ -288,6 +289,7 @@ for (const split of [true, false]) {
     await page.locator("[data-diff-file]").filter({ hasText: /\.tsx?/ }).first().click();
     await expect(pane.locator("[data-diff-line]").first()).toBeVisible();
     await page.waitForTimeout(500);
+    await page.addStyleTag({ content: `.font-code { letter-spacing: ${spacing}px !important; }` });
     await pane.evaluate((el) => { el.scrollTop = 6000; });
     await page.waitForTimeout(500);
     const row = await pane.evaluateHandle((el) => {
@@ -303,6 +305,45 @@ for (const split of [true, false]) {
     }
   });
 }
+
+test("keeps the text in place after scrolling up to wrapped lines not drawn before", async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem("prDiffReviewPrefs", JSON.stringify({ version: 3, split: false, wrapLines: true, fullFile: true })));
+  await page.route("**/demo/prReview.ts*", async (route) => {
+    const response = await route.fetch();
+    const body = (await response.text()).replace(
+      /function demoPrFileDiff\(input\)\s*\{/,
+      `$&
+      if (input) {
+        const text = (edit) => Array.from({length: 1200}, (_, i) => (edit && i % 40 === 20 ? "edited " : "line ") + i + " word".repeat(i % 3 ? 3 : 90)).join("\\n");
+        return {filePath: input.filePath, baseContent: text(false), targetContent: text(true), baseUnavailableReason: null, targetUnavailableReason: null};
+      }`,
+    );
+    await route.fulfill({ response, body });
+  });
+  await page.setViewportSize({ width: 1400, height: 800 });
+  await page.goto("/");
+  await page.getByRole("grid", { name: "My review pull requests" }).getByRole("row", { selected: true }).focus();
+  await page.keyboard.press("v");
+  const pane = page.locator("[data-diff-scroll]");
+  await page.locator("[data-diff-file]").filter({ hasText: /\.tsx?/ }).first().click();
+  await expect(pane.locator("[data-diff-line]").first()).toBeVisible();
+  await pane.evaluate((el) => { el.scrollTop = 30000; });
+  await page.waitForTimeout(500);
+  const moved = await pane.evaluate(async (el) => {
+    const moves: number[] = [];
+    for (let y = 29000; y >= 20000; y -= 1000) {
+      el.scrollTop = y;
+      const edge = el.getBoundingClientRect().top;
+      const row = [...el.querySelectorAll("[data-diff-line]")].find((r) => r.getBoundingClientRect().bottom > edge + 1);
+      const before = row?.getBoundingClientRect().top;
+      await new Promise((resolve) => setTimeout(resolve, 350));
+      if (row?.isConnected && before != null) moves.push(Math.round(row.getBoundingClientRect().top - before));
+    }
+    return moves;
+  });
+  expect(moved.length).toBeGreaterThan(5);
+  expect(moved.filter((by) => Math.abs(by) > 1)).toEqual([]);
+});
 
 for (const allFiles of [false, true]) {
   test(`scrolls ${allFiles ? "all files" : "one file"} on a layer of its own at 100% display scaling`, async ({ page }) => {
