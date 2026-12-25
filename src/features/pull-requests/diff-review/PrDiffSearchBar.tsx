@@ -64,7 +64,12 @@ export function usePrDiffSearch(
     jumpToFirst.current = false;
     if (matches.length) onJump(matches[0].line);
   }, [matches, onJump]);
-  useLayoutEffect(() => setMatchIndex(0), [fileKey]);
+  /** Another file: the match shown as the first has not been gone to yet. */
+  const fresh = useRef(false);
+  useLayoutEffect(() => {
+    fresh.current = true;
+    setMatchIndex(0);
+  }, [fileKey]);
 
   const activeHit = matches.length > 0 ? matches[matchIndex % matches.length] : null;
 
@@ -89,13 +94,15 @@ export function usePrDiffSearch(
 
   function step(delta: 1 | -1) {
     if (matches.length === 0) return;
-    const next = (matchIndex + delta + matches.length) % matches.length;
+    const next = fresh.current && delta === 1 ? 0 : (matchIndex + delta + matches.length) % matches.length;
+    fresh.current = false;
     setMatchIndex(next);
     onJump(matches[next].line);
   }
 
   function setQueryAndJump(nextQuery: string) {
     jumpToFirst.current = true;
+    fresh.current = false;
     setMatchIndex(0);
     setQuery(nextQuery);
   }
