@@ -96,6 +96,7 @@ export function PrThreadCard({
   codeContext,
   reviewNavigation = false,
   replyRequest,
+  onReplyRequestHandled,
   folded = false,
   compact = false,
   onReturnFocus = focusPrimaryPreview,
@@ -130,6 +131,8 @@ export function PrThreadCard({
   };
   /** Incrementing signal that expands this thread and focuses its reply box. */
   replyRequest?: number;
+  /** Called once a request has opened the reply box, so a card drawn again does not reopen it. */
+  onReplyRequestHandled?: (request: number) => void;
   /** Tighter card for the diff: a lone open comment carries Reply and Resolve in its header. */
   compact?: boolean;
   /** Show the thread on one line; each card can still be opened. */
@@ -158,8 +161,9 @@ export function PrThreadCard({
     if (replyRequest) {
       setCollapsed(false);
       setReplying(true);
+      onReplyRequestHandled?.(replyRequest);
     }
-  }, [replyRequest]);
+  }, [replyRequest, onReplyRequestHandled]);
   const { confirm, dialogProps } = useConfirm();
   const resolved = thread.isResolved;
   const visibleComments = thread.comments.filter((comment) => !comment.isSystem);
