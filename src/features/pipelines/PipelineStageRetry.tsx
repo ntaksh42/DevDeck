@@ -49,6 +49,9 @@ export function useStageRetry({
       void queryClient.invalidateQueries({
         queryKey: ["pipelineRun", organizationId, projectId, buildId],
       });
+      void queryClient.invalidateQueries({
+        queryKey: ["pipelineSubscriptionHistory", organizationId, projectId],
+      });
     },
   });
 

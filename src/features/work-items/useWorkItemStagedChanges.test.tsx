@@ -73,6 +73,30 @@ describe("useWorkItemStagedChanges", () => {
     expect(result.current.staged).toEqual({ priority: 3 });
   });
 
+  it("renders once when the selection moves and nothing was staged", () => {
+    const client = new QueryClient();
+    let renders = 0;
+    const { rerender } = renderHook(
+      ({ id }: { id: number }) => {
+        renders += 1;
+        return useWorkItemStagedChanges({
+          selectedItem: item(id),
+          preview: previewFor(id),
+          customFieldsSignature: "",
+          onPreviewUpdated: undefined,
+          panelRef: { current: null },
+        });
+      },
+      {
+        wrapper: ({ children }) => <QueryClientProvider client={client}>{children}</QueryClientProvider>,
+        initialProps: { id: 1 },
+      },
+    );
+    renders = 0;
+    rerender({ id: 2 });
+    expect(renders).toBe(1);
+  });
+
   it.each([false, true])("ignores stale undo completion (failure: %s)", async (fails) => {
     updateWorkItemFields.mockResolvedValueOnce(previewFor(1));
     const client = new QueryClient({ defaultOptions: { mutations: { retry: false } } });

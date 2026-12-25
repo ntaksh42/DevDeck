@@ -17,7 +17,7 @@ import type { ReviewNote } from "./reviewNotes";
 import type { DiffSide } from "./threadPlacement";
 import { useDiffModel } from "./useDiffModel";
 import { useFileThreads, type OpenedClosed } from "./useFileThreads";
-import { useHoldPlace } from "./useHoldPlace";
+import { sectionBelow, useHoldPlace } from "./useHoldPlace";
 
 type FileViewProps = Parameters<typeof PrDiffFileView>[0];
 /** The file with the cursor: everything above its lines, and the lines with their full set of handlers. */
@@ -154,6 +154,48 @@ const FileBody = memo(function FileBody({ file, live, height, gaps, ...shared }:
   );
 });
 
+/** Memoized: moving into another file redraws only the headers of the file left and the one entered. */
+const SectionHeader = memo(function SectionHeader({ file, closed, live, viewed, counts, onFold, onSelect, onToggleViewed }: {
+  file: PrChangedFile;
+  closed: boolean;
+  live: boolean;
+  viewed: boolean;
+  counts: DiffStats | undefined;
+  onFold: (path: string, closed: boolean) => void;
+  onSelect: (file: PrChangedFile) => void;
+  onToggleViewed: (file: PrChangedFile) => void;
+}) {
+  const change = changeLetter(file.changeType);
+  const Chevron = closed ? ChevronRight : ChevronDown;
+  return (
+    <div className={`sticky left-0 top-0 z-20 flex h-8 items-center gap-2 border-b border-border px-2 text-sm ${live ? "bg-accent shadow-[inset_3px_0_0_hsl(var(--primary))]" : "bg-muted"}`}>
+      <button
+        type="button"
+        aria-expanded={!closed}
+        aria-label={`${closed ? "Show" : "Fold"} ${file.path}`}
+        onClick={() => onFold(file.path, !closed)}
+        className="rounded p-0.5 text-muted-foreground hover:bg-card hover:text-foreground"
+      >
+        <Chevron className="h-4 w-4" aria-hidden="true" />
+      </button>
+      <button type="button" tabIndex={-1} onClick={() => onSelect(file)} className="flex min-w-0 text-left">
+        <TailTruncate text={file.path} className="font-code font-medium" />
+      </button>
+      <span className="shrink-0 text-2xs text-muted-foreground">{change.label}</span>
+      {counts ? (
+        <span className="shrink-0 text-xs tabular-nums">
+          <span className="text-success">+{counts.added}</span> <span className="text-destructive">−{counts.removed}</span>
+        </span>
+      ) : null}
+      <span className="flex-1" />
+      <label className="flex shrink-0 items-center gap-1.5 text-xs">
+        <input type="checkbox" tabIndex={-1} checked={viewed} onChange={() => onToggleViewed(file)} />
+        Viewed
+      </label>
+    </div>
+  );
+});
+
 /**
  * Every changed file one under another. One file is live: it has the cursor
  * and answers the keys exactly as in the single-file view. Clicking a line
@@ -185,11 +227,13 @@ export function PrDiffAllFiles({
 }) {
   const { onActivate, onCallers, onGaps } = rest;
   const handlers = useStableHandlers({ onActivate, onCallers, onGaps });
+  const onHeader = useStableHandlers({ onSelect, onToggleViewed });
   const [opened, setOpened] = rest.openedClosed;
   const openedClosed = useMemo<OpenedClosed>(() => [opened, setOpened], [opened, setOpened]);
   const shared = { ...rest, ...handlers, openedClosed };
   // Viewed and generated files start folded; opening one by hand wins over that.
   const [folded, setFolded] = useState<ReadonlyMap<string, boolean>>(new Map());
+  const fold = useCallback((path: string, closed: boolean) => setFolded((current) => new Map(current).set(path, closed)), []);
   // Explicit navigation reveals the destination. Scrolling past a folded file leaves it alone.
   useImperativeHandle(revealRef, () => (path: string) => {
     setFolded(current => current.get(path) ? new Map(current).set(path, false) : current);
@@ -224,8 +268,7 @@ export function PrDiffAllFiles({
     const onScroll = () => {
       if (!dragging && performance.now() - lastInput > HAND_SCROLL_MS) return;
       const top = el.getBoundingClientRect().top + 40;
-      const section = [...el.querySelectorAll<HTMLElement>("[data-diff-section]")].find((s) => s.getBoundingClientRect().bottom > top);
-      const path = section?.dataset.diffSection;
+      const path = sectionBelow(el, top)?.dataset.diffSection;
       if (path && path !== latest.current.live) latest.current.onVisibleFile(path);
     };
     el.addEventListener("wheel", hand, { passive: true });
@@ -251,35 +294,18 @@ export function PrDiffAllFiles({
         const isLive = live?.path === file.path;
         const closed = folded.get(file.path) ?? (!isLive && (viewed || isGenerated(file.path)));
         const counts = stats.get(file.path);
-        const change = changeLetter(file.changeType);
-        const Chevron = closed ? ChevronRight : ChevronDown;
         return (
           <section key={file.path} data-diff-section={file.path} aria-label={file.path} className="border-b border-border">
-            <div className={`sticky left-0 top-0 z-20 flex h-8 items-center gap-2 border-b border-border px-2 text-sm ${isLive ? "bg-accent shadow-[inset_3px_0_0_hsl(var(--primary))]" : "bg-muted"}`}>
-              <button
-                type="button"
-                aria-expanded={!closed}
-                aria-label={`${closed ? "Show" : "Fold"} ${file.path}`}
-                onClick={() => setFolded((current) => new Map(current).set(file.path, !closed))}
-                className="rounded p-0.5 text-muted-foreground hover:bg-card hover:text-foreground"
-              >
-                <Chevron className="h-4 w-4" aria-hidden="true" />
-              </button>
-              <button type="button" tabIndex={-1} onClick={() => onSelect(file)} className="flex min-w-0 text-left">
-                <TailTruncate text={file.path} className="font-code font-medium" />
-              </button>
-              <span className="shrink-0 text-2xs text-muted-foreground">{change.label}</span>
-              {counts ? (
-                <span className="shrink-0 text-xs tabular-nums">
-                  <span className="text-success">+{counts.added}</span> <span className="text-destructive">−{counts.removed}</span>
-                </span>
-              ) : null}
-              <span className="flex-1" />
-              <label className="flex shrink-0 items-center gap-1.5 text-xs">
-                <input type="checkbox" tabIndex={-1} checked={viewed} onChange={() => onToggleViewed(file)} />
-                Viewed
-              </label>
-            </div>
+            <SectionHeader
+              file={file}
+              closed={closed}
+              live={isLive}
+              viewed={viewed}
+              counts={counts}
+              onFold={fold}
+              onSelect={onHeader.onSelect}
+              onToggleViewed={onHeader.onToggleViewed}
+            />
             {closed ? null : (
               <FileBody
                 {...shared}

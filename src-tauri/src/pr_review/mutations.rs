@@ -6,9 +6,9 @@ use crate::error::{AppError, Result};
 use crate::prs::vote_label;
 
 use super::helpers::{
-    map_threads, root_comment_id, thread_version, validate_merge_strategy, validate_thread_status,
-    validate_vote,
+    map_threads, thread_version, validate_merge_strategy, validate_thread_status, validate_vote,
 };
+use super::reply::reply_to_thread;
 use super::types::*;
 
 /// The signed-in user's current vote when `reviewer_id` is the user. The
@@ -57,36 +57,7 @@ impl PrReviewService {
         let client = client_for_organization(&organization, &self.secrets)?;
 
         let thread = if let Some(thread_id) = input.thread_id {
-            // Fetch just this thread to find its root comment (the reply parent)
-            // instead of trusting a client-supplied id; the same single-thread
-            // call doubles as the up-to-date response after posting.
-            let existing = client
-                .get_pull_request_thread(
-                    &input.pr.project_id,
-                    &input.pr.repository_id,
-                    input.pr.pull_request_id,
-                    thread_id,
-                )
-                .await?;
-            let parent_comment_id = root_comment_id(&existing);
-            client
-                .add_pull_request_comment(
-                    &input.pr.project_id,
-                    &input.pr.repository_id,
-                    input.pr.pull_request_id,
-                    thread_id,
-                    parent_comment_id,
-                    content,
-                )
-                .await?;
-            client
-                .get_pull_request_thread(
-                    &input.pr.project_id,
-                    &input.pr.repository_id,
-                    input.pr.pull_request_id,
-                    thread_id,
-                )
-                .await?
+            reply_to_thread(&client, &input.pr, thread_id, content).await?
         } else {
             let context = input.file_path.as_ref().map(|file_path| NewThreadContext {
                 file_path: file_path.clone(),

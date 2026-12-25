@@ -103,7 +103,7 @@ impl SyncRunner {
                     "sync:updated",
                     SyncUpdatedEvent {
                         org_id: "*".to_string(),
-                        scopes: vec![SyncScope::All],
+                        scopes: outcome.unannounced_scopes(),
                     },
                 ) {
                     tracing::warn!(error = ?e, "failed to emit sync:updated");

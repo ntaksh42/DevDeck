@@ -1,3 +1,4 @@
+use futures_util::{stream, StreamExt, TryStreamExt};
 use serde_json::{json, Value};
 
 use crate::client::AdoClient;
@@ -7,6 +8,9 @@ use super::types::*;
 
 /// Azure DevOps rejects a workitemsbatch request carrying more than 200 ids.
 const WORK_ITEMS_BATCH_LIMIT: usize = 200;
+/// Batches of one list in flight together. A query reads its fields and relations
+/// at once, so this leaves two of the eight request slots to other screens.
+const WORK_ITEMS_BATCH_CONCURRENCY: usize = 3;
 
 impl AdoClient {
     pub async fn query_work_item_ids(
@@ -146,23 +150,26 @@ impl AdoClient {
         // The workitemsbatch API rejects requests with more than 200 ids, so
         // split larger id lists into chunks and concatenate the responses.
         let path = format!("{project_id}/_apis/wit/workitemsbatch");
-        let mut items = Vec::with_capacity(ids.len());
-        for chunk in ids.chunks(WORK_ITEMS_BATCH_LIMIT) {
-            let response: crate::git::ListResponse<WorkItem> = self
-                .post_json_read(
-                    &path,
-                    &[("api-version", "7.1-preview")],
-                    &WorkItemsBatchRequest {
-                        ids: chunk.to_vec(),
-                        fields: fields.clone(),
-                        expand,
-                        error_policy: None,
-                    },
-                )
-                .await?;
-            items.extend(response.value);
-        }
-        Ok(items)
+        let requests: Vec<_> = ids
+            .chunks(WORK_ITEMS_BATCH_LIMIT)
+            .map(|chunk| WorkItemsBatchRequest {
+                ids: chunk.to_vec(),
+                fields: fields.clone(),
+                expand,
+                error_policy: None,
+            })
+            .collect();
+        // `buffered` keeps the responses in the order of the ids.
+        let path = path.as_str();
+        let pages: Vec<crate::git::ListResponse<WorkItem>> = stream::iter(requests)
+            .map(|request| async move {
+                self.post_json_read(path, &[("api-version", "7.1-preview")], &request)
+                    .await
+            })
+            .buffered(WORK_ITEMS_BATCH_CONCURRENCY)
+            .try_collect()
+            .await?;
+        Ok(pages.into_iter().flat_map(|page| page.value).collect())
     }
 
     pub async fn add_work_item_comment(

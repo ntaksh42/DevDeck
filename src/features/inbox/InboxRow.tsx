@@ -1,4 +1,4 @@
-import { forwardRef } from "react";
+import { memo, useCallback, type RefObject } from "react";
 import { Check, ExternalLink, MessageSquare } from "lucide-react";
 import { formatDate, formatRelativeDate } from "@/lib/utils";
 import { openExternalUrl } from "@/lib/openExternal";
@@ -16,20 +16,33 @@ import {
 
 export const INBOX_ROW_HEIGHT = 48;
 
-/** Compact two-line row: title + badges on line 1, location + comment preview on line 2. */
-export const InboxRow = forwardRef<
-  HTMLDivElement,
-  {
-    item: InboxEntry;
-    tab: InboxTab;
-    selected: boolean;
-    /** Marked with X / Shift+↑↓ for a bulk Done / Snooze. */
-    checked?: boolean;
-    domId: string;
-    onSelect: () => void;
-    onOpen: () => void;
-  }
->(({ item, tab, selected, checked = false, domId, onSelect, onOpen }, ref) => {
+/**
+ * Compact two-line row: title + badges on line 1, location + comment preview on line 2.
+ * Memoized so that moving the selection only renders the two rows it touches;
+ * `onSelect` / `onOpen` must be stable.
+ */
+export const InboxRow = memo(function InboxRow({
+  item, tab, rowIndex, rowRefs, selected, checked, domId, onSelect, onOpen,
+}: {
+  item: InboxEntry;
+  tab: InboxTab;
+  rowIndex: number;
+  rowRefs: RefObject<(HTMLDivElement | null)[]>;
+  selected: boolean;
+  /** Marked with X / Shift+↑↓ for a bulk Done / Snooze. */
+  checked: boolean;
+  domId: string;
+  onSelect: (index: number) => void;
+  onOpen: (item: InboxEntry) => void;
+  /** Changes every minute, so the relative time stays current. */
+  minuteTick: number;
+}) {
+  const ref = useCallback(
+    (element: HTMLDivElement | null) => {
+      rowRefs.current[rowIndex] = element;
+    },
+    [rowRefs, rowIndex],
+  );
   const timeLabel =
     tab === "snoozed"
       ? formatSnoozeUntil(item.snoozedUntil)
@@ -55,8 +68,8 @@ export const InboxRow = forwardRef<
       role="option"
       tabIndex={selected ? 0 : -1}
       aria-selected={selected}
-      onClick={onSelect}
-      onDoubleClick={onOpen}
+      onClick={() => onSelect(rowIndex)}
+      onDoubleClick={() => onOpen(item)}
       style={{ height: INBOX_ROW_HEIGHT }}
       className={`group flex cursor-pointer select-none flex-col justify-center gap-0.5 border-b border-border px-2.5 py-1 text-sm outline-none focus:ring-2 focus:ring-inset focus:ring-ring ${gridRowStateClass({ selected, inMultiSelection: checked })}`}
     >
@@ -137,4 +150,3 @@ export const InboxRow = forwardRef<
     </div>
   );
 });
-InboxRow.displayName = "InboxRow";

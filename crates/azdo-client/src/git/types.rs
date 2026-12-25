@@ -147,7 +147,7 @@ pub struct GitUserDate {
     pub date: Option<DateTime<Utc>>,
 }
 
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Clone, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct IdentityRef {
     pub id: Option<String>,

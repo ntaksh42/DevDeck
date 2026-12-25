@@ -308,9 +308,11 @@ describe("App — Layout", () => {
     fireEvent.change(paletteInput, { target: { value: "123" } });
 
     await waitFor(() => {
-      expect(invokeMock).toHaveBeenCalledWith("search_all", {
-        input: { organizationId: "contoso", query: "123" },
-      });
+      for (const kind of ["workItems", "pullRequests"]) {
+        expect(invokeMock).toHaveBeenCalledWith("search_all", {
+          input: { organizationId: "contoso", query: "123", kind },
+        });
+      }
     });
     expect(await screen.findByText("#123 Fix save workflow")).toBeTruthy();
     expect(screen.getByText("!1230 Add retry backoff")).toBeTruthy();

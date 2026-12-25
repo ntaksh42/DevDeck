@@ -1,7 +1,10 @@
+import { Fragment } from 'react';
+import { useQuery } from '@tanstack/react-query';
 import { AlertTriangle } from 'lucide-react';
-import type { ReviewPullRequestSummary } from '@/lib/azdoCommands';
+import { listPullRequestChanges, prLocator, type ReviewPullRequestSummary } from '@/lib/azdoCommands';
 import { ActiveFilters } from '@/components/ActiveFilters';
 import { itemCount, ListStatusBar } from '@/components/ListStatusBar';
+import { whenSettled } from '@/lib/settledFetch';
 
 type OverlapResult = { overlaps: { path: string; prKeys: string[] }[]; fileCount: number };
 
@@ -17,7 +20,6 @@ type ReviewStatusBarProps = {
   overlap: OverlapResult;
   overlapPopupOpen: boolean;
   overlapButtonRef: React.RefObject<HTMLButtonElement | null>;
-  singleFileCount: number | null;
   showDone: boolean;
   archivedKeys: Set<string>;
   showSnoozed: boolean;
@@ -33,6 +35,19 @@ type ReviewStatusBarProps = {
   onSnoozeSelected: (rect: DOMRect) => void;
 };
 
+/** Loads by itself, so its answer does not redraw the grid. */
+function SelectedFileCount({ pr }: { pr: ReviewPullRequestSummary }) {
+  const { data } = useQuery({
+    queryKey: ['pullRequestChanges', pr.organizationId, pr.repositoryId, pr.pullRequestId],
+    queryFn: async (context) => {
+      await whenSettled({ list: 'pr', id: pr.pullRequestId }, context);
+      return listPullRequestChanges(prLocator(pr));
+    },
+    staleTime: 5 * 60_000,
+  });
+  return data ? ` · ${data.files.length} changed file${data.files.length === 1 ? '' : 's'}` : null;
+}
+
 export function ReviewStatusBar({
   authored, totalCount,
   visiblePrs,
@@ -44,7 +59,6 @@ export function ReviewStatusBar({
   overlap,
   overlapPopupOpen,
   overlapButtonRef,
-  singleFileCount,
   showDone,
   archivedKeys,
   showSnoozed,
@@ -75,13 +89,14 @@ export function ReviewStatusBar({
             <span className="font-medium text-purple-700 dark:text-purple-300">{returnedKeys.size}</span> returned
           </span>
         ) : null,
-        !isMultiSelect && singleFileCount != null
-          ? `${singleFileCount} changed file${singleFileCount === 1 ? '' : 's'}`
-          : null,
       ];
+  const parts = summary.filter(Boolean);
+  if (!showSnoozed && selectedPrs.length === 1) {
+    parts.push(<Fragment key="files">{parts.pop()}<SelectedFileCount pr={selectedPrs[0]} /></Fragment>);
+  }
   return (
     <ListStatusBar
-      summary={summary}
+      summary={parts}
       filters={
         <ActiveFilters count={activeFilterCount} shownCount={sortedPrsCount} onClear={onClearAllFilters} />
       }

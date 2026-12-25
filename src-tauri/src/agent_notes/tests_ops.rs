@@ -234,6 +234,39 @@ fn summary_counts_states_per_item() {
 }
 
 #[test]
+fn summary_follows_every_change_to_the_note_files() {
+    let temp = tempfile::tempdir().unwrap();
+    let first = note(temp.path(), "a", false, 0);
+    note(temp.path(), "b", false, 1);
+    let counts = || {
+        let summaries = summary::summarize(temp.path(), NoteTarget::WorkItem).unwrap();
+        summaries.first().map(|s| (s.open, s.needs_you, s.done))
+    };
+    assert_eq!(counts(), Some((2, 0, 0)));
+    // Unchanged files give the same answer.
+    assert_eq!(counts(), Some((2, 0, 0)));
+
+    let dir = notes_dir(temp.path(), NoteTarget::WorkItem, 7);
+    let path = dir.join(&first.id);
+    let text = fs::read_to_string(&path).unwrap();
+    fs::write(&path, format!("{text}\n<!-- reply codex -->\nどれ？\n")).unwrap();
+    assert_eq!(counts(), Some((2, 1, 0)));
+
+    // An edit that keeps the length, once the clock has moved on.
+    std::thread::sleep(std::time::Duration::from_millis(20));
+    let text = fs::read_to_string(&path).unwrap();
+    fs::write(&path, text.replace("reply codex", "reply user ")).unwrap();
+    assert_eq!(counts(), Some((2, 0, 0)));
+
+    fs::create_dir_all(dir.join("_done")).unwrap();
+    fs::rename(&path, dir.join("_done").join(&first.id)).unwrap();
+    assert_eq!(counts(), Some((1, 0, 1)));
+
+    fs::remove_dir_all(&dir).unwrap();
+    assert_eq!(counts(), None);
+}
+
+#[test]
 fn old_note_stays_restorable_after_delete() {
     let temp = tempfile::tempdir().unwrap();
     let created = note(temp.path(), "a", false, 0);

@@ -1,4 +1,4 @@
-use azdo_client::{BuildListCriteria, Timeline};
+use azdo_client::BuildListCriteria;
 
 use crate::auth::client_for_organization;
 use crate::db::{AppDatabase, Organization};
@@ -10,17 +10,17 @@ use super::convert::{
     approval_to_summary, build_to_summary, definition_to_detail, is_valid_stage_identifier,
     normalize_optional, resolve_requested_for, summarize_test_results, timeline_to_nodes,
 };
-use super::definition_update::apply_definition_update;
+use super::definition_update::{apply_definition_update, ensure_base_revision};
 use super::types::*;
 
 mod flaky_fetch;
+mod run_fetch;
+mod test_fetch;
 
 const RUN_LIST_TOP: u32 = 50;
 /// Page size of the definition list; every page is fetched.
 const DEFINITION_LIST_TOP: u32 = 200;
 const DEFAULT_LOG_TAIL_LINES: usize = 200;
-/// Failed tests listed per build; more are reported as `truncated`.
-const MAX_FAILED_TESTS: u32 = 100;
 
 #[derive(Debug, Clone)]
 pub struct PipelineService {
@@ -123,20 +123,8 @@ impl PipelineService {
             .projects
             .project(&client, &organization.id, &input.project_id)
             .await?;
-        let build = client.get_build(&project.id, input.build_id).await?;
-        let (timeline, timeline_unavailable) =
-            match client.get_build_timeline(&project.id, input.build_id).await {
-                Ok(timeline) => (timeline, false),
-                Err(error) => {
-                    tracing::warn!(
-                        project = %project.id,
-                        build_id = input.build_id,
-                        %error,
-                        "failed to fetch pipeline timeline"
-                    );
-                    (Timeline { records: vec![] }, true)
-                }
-            };
+        let (build, timeline, timeline_unavailable) =
+            run_fetch::fetch_run(&client, &project.id, input.build_id).await?;
         Ok(PipelineRunDetail {
             run: build_to_summary(&organization, &project.id, &project.name, build),
             timeline: timeline_to_nodes(timeline),
@@ -167,7 +155,7 @@ impl PipelineService {
     }
 
     /// Test totals and the failed tests of a build (at most `MAX_FAILED_TESTS`
-    /// listed, fetched run by run). A build with no published test runs yields
+    /// listed, the first runs first). A build with no published test runs yields
     /// zero totals.
     pub async fn list_test_results(
         &self,
@@ -182,19 +170,7 @@ impl PipelineService {
         let runs = client
             .list_build_test_runs(&project.id, input.build_id)
             .await?;
-        let mut remaining = MAX_FAILED_TESTS;
-        let mut failed_by_run = Vec::with_capacity(runs.len());
-        for run in &runs {
-            if remaining == 0 || run.failed_tests() == 0 {
-                failed_by_run.push(Vec::new());
-                continue;
-            }
-            let results = client
-                .list_failed_test_results(&project.id, run.id, remaining)
-                .await?;
-            remaining = remaining.saturating_sub(results.len() as u32);
-            failed_by_run.push(results);
-        }
+        let failed_by_run = test_fetch::failed_by_run(&client, &project.id, &runs).await?;
         Ok(summarize_test_results(&runs, failed_by_run))
     }
 
@@ -231,6 +207,7 @@ impl PipelineService {
         let mut raw = client
             .get_build_definition_raw(&project.id, input.definition_id)
             .await?;
+        ensure_base_revision(&raw, input.base_revision)?;
         apply_definition_update(&mut raw, &input.variables, input.ci_trigger.as_ref())?;
         let updated = client
             .update_build_definition(&project.id, input.definition_id, &raw)

@@ -38,7 +38,10 @@ export function createPrMentionSearch(
 ): MentionSearch {
   let history: Promise<MentionCandidate[]> | null = null;
   const instant = async (query: string) => {
-    history ??= searchPullRequestMentions({ organizationId, query: "" }).catch(() => []);
+    history ??= searchPullRequestMentions({ organizationId, query: "" }).catch(() => {
+      history = null;
+      return [];
+    });
     const term = query.trim().toLowerCase();
     const matches = [...participants, ...(await history)].filter(
       (person) =>

@@ -104,10 +104,10 @@ impl WorkItemService {
             // vote; My Reviews knows about them.
             status.my_vote_label = self
                 .db
-                .list_review_pull_requests(&organization.id)
+                .review_pull_requests_by_id(&organization.id, &[input.pull_request_id])
                 .unwrap_or_default()
                 .into_iter()
-                .find(|pr| pr.pull_request_id == input.pull_request_id)
+                .next()
                 .map(|pr| pr.my_vote_label);
         }
         Ok(Some(status))

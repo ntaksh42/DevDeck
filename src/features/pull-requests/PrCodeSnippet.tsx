@@ -2,10 +2,10 @@ import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import {
   commandErrorMessage,
-  getPullRequestFileDiff,
   listPullRequestChanges,
   type PrLocatorInput,
 } from "@/lib/azdoCommands";
+import { fileDiffQuery } from "./diff-review/fileDiffQuery";
 
 /** Lines shown above and below the commented line. */
 export const SNIPPET_CONTEXT_LINES = 5;
@@ -85,30 +85,16 @@ export function PrCodeSnippet({
     staleTime: 5 * 60_000,
   });
   const changes = changesQuery.data;
-  const file = changes?.files.find((candidate) => candidate.path === filePath);
   const diffQuery = useQuery({
-    queryKey: [
-      "prCodeSnippetDiff",
-      organizationId,
-      repositoryId,
-      pullRequestId,
-      filePath,
-      changes?.baseCommitId,
-      changes?.targetCommitId,
-    ],
-    queryFn: () =>
-      getPullRequestFileDiff({
-        ...locator,
-        filePath: filePath ?? "",
-        originalPath: file?.originalPath ?? null,
-        // A thread can sit on a file the latest iteration did not touch.
-        changeType: file?.changeType ?? "edit",
-        baseCommitId: changes?.baseCommitId,
-        targetCommitId: changes?.targetCommitId,
-      }),
+    // Shared with the file review, whose files are then already read.
+    ...fileDiffQuery(
+      locator,
+      changes,
+      // A thread can sit on a file the latest iteration did not touch.
+      changes?.files.find((candidate) => candidate.path === filePath) ??
+        { path: filePath ?? "", originalPath: null, changeType: "edit", contentId: null, changeTrackingId: null },
+    ),
     enabled: !!changes && !!filePath && line != null,
-    staleTime: 5 * 60_000,
-    retry: false,
   });
 
   if (!filePath || line == null) return null;

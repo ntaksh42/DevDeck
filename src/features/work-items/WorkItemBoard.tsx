@@ -1,6 +1,7 @@
 import {
   type DragEvent,
   type KeyboardEvent as ReactKeyboardEvent,
+  useCallback,
   useEffect,
   useMemo,
   useRef,
@@ -9,15 +10,14 @@ import {
 import { useQueries, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Loader2 } from 'lucide-react';
 import {
-  getWorkItemPreview,
   listWorkItemTypeStates,
-  setWorkItemsState,
   commandErrorMessage,
   type WorkItemPreview,
   type WorkItemSummary,
 } from '@/lib/azdoCommands';
 import { focusPrimaryPreview, isEditableTarget } from '@/lib/utils';
 import { openExternalUrl } from '@/lib/openExternal';
+import { whenSettled } from '@/lib/settledFetch';
 import { itemCount, ListStatusBar } from '@/components/ListStatusBar';
 import { useActiveWorkItemSnoozes } from './useActiveWorkItemSnoozes';
 import { WorkItemPreviewPanel } from './WorkItemPreviewPanel';
@@ -27,14 +27,19 @@ import {
   type CustomPreviewField,
 } from './previewFieldsStorage';
 import { invalidateWorkItemMutationCaches, workItemQueryKeys } from './queryKeys';
+import { loadWorkItemPreview } from './loadWorkItemPreview';
 import {
   type BoardColumn,
   buildColumns,
   workItemKey,
-  columnStateKey,
   BoardColumnView,
   BoardJumpBar,
+  revealBoardCard,
 } from './BoardColumn';
+import { useBoardMoves } from './useBoardMoves';
+import { useBoardSelection } from './useBoardSelection';
+
+const NO_COLUMNS: BoardColumn[] = [];
 
 export type { BoardColumn };
 export { buildColumns };
@@ -54,31 +59,17 @@ export function WorkItemBoard({
 }) {
   const queryClient = useQueryClient();
   const containerRef = useRef<HTMLDivElement | null>(null);
-  const cardRefs = useRef<Map<string, HTMLDivElement | null>>(new Map());
-  // Optimistic state overrides keyed by work item key.
-  const [overrides, setOverrides] = useState<Map<string, string>>(new Map());
-  const [selected, setSelected] = useState<{ column: number; card: number }>({ column: 0, card: 0 });
+  const cardRefs = useRef<Map<string, HTMLDivElement>>(new Map());
   const [draggingKey, setDraggingKey] = useState<string | null>(null);
   const [dropColumn, setDropColumn] = useState<number | null>(null);
   const [hideEmpty, setHideEmpty] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
+  // A card to focus once it is rendered (it may be outside the rendered window).
   const focusKeyRef = useRef<string | null>(null);
-  // A card just moved to another column; its new row index is only known once
-  // `columns` has been rebuilt from the optimistic override.
-  const movedCardKeyRef = useRef<string | null>(null);
-
-  // Keys whose move is still being saved; their override must survive a refetch
-  // that lands before the save does.
-  const pendingMovesRef = useRef<Set<string>>(new Set());
-  // Fresh results are the truth (including changes made in the preview or by
-  // someone else), so overrides for settled moves are dropped.
-  useEffect(() => {
-    setOverrides((current) => {
-      if (current.size === 0) return current;
-      const next = new Map([...current].filter(([key]) => pendingMovesRef.current.has(key)));
-      return next.size === current.size ? current : next;
-    });
-  }, [results]);
+  const { overrides, moveItemToState } = useBoardMoves(results, (message) => {
+    setToast(message);
+    window.setTimeout(() => setToast(null), 3000);
+  });
 
   const snoozed = useActiveWorkItemSnoozes(organizationId);
   const effectiveResults = useMemo(
@@ -126,6 +117,9 @@ export function WorkItemBoard({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [stateQueries.map((query) => (query.data ?? []).join(',')).join('|')]);
 
+  const isBoardLoading =
+    loading || (workItemTypes.length > 0 && statesLoading && orderedStates.length === 0);
+
   const allColumns = useMemo(
     () => buildColumns(effectiveResults, orderedStates),
     [effectiveResults, orderedStates],
@@ -144,37 +138,10 @@ export function WorkItemBoard({
     [columns],
   );
 
-  // Keep the selection in range as columns/cards change, and follow a card that
-  // was just moved to another column to wherever that column ordered it.
-  useEffect(() => {
-    const movedKey = movedCardKeyRef.current;
-    if (movedKey) {
-      for (const [columnIndex, column] of columns.entries()) {
-        const cardIndex = column.items.findIndex((item) => workItemKey(item) === movedKey);
-        if (cardIndex >= 0) {
-          movedCardKeyRef.current = null;
-          setSelected({ column: columnIndex, card: cardIndex });
-          return;
-        }
-      }
-      // The card is not in the rebuilt columns (e.g. the move was rolled back);
-      // fall through to the range clamp rather than holding a stale key.
-      movedCardKeyRef.current = null;
-    }
-    setSelected((current) => {
-      if (columns.length === 0) return { column: 0, card: 0 };
-      const clamped = Math.min(current.column, columns.length - 1);
-      // If the currently selected column is empty, land on the first populated
-      // column so the preview opens with a real item instead of a dead empty pane.
-      const column =
-        (columns[clamped]?.items.length ?? 0) > 0
-          ? clamped
-          : Math.max(0, columns.findIndex((c) => c.items.length > 0));
-      const cardCount = columns[column]?.items.length ?? 0;
-      const card = cardCount === 0 ? 0 : Math.min(current.card, cardCount - 1);
-      return { column, card };
-    });
-  }, [columns]);
+  const { selected, selectedItem, select } = useBoardSelection(
+    isBoardLoading ? NO_COLUMNS : columns,
+  );
+  const showsBoard = columns.length > 0 && !isBoardLoading;
 
   const didAutoFocusRef = useRef(false);
   useEffect(() => {
@@ -185,10 +152,7 @@ export function WorkItemBoard({
     if (didAutoFocusRef.current || !containerRef.current) return;
     didAutoFocusRef.current = true;
     containerRef.current.focus();
-  }, [autoFocus, loading, results.length]);
-
-  const selectedItem = columns[selected.column]?.items[selected.card] ?? null;
-  const selectedKey = selectedItem ? workItemKey(selectedItem) : null;
+  }, [autoFocus, showsBoard]);
 
   // Side preview so the board reaches feature parity with the list view
   // (edit fields / comment), reusing the same WorkItemPreviewPanel (#450).
@@ -207,13 +171,15 @@ export function WorkItemBoard({
       selectedItem?.id,
       customPreviewFieldSignature,
     ),
-    queryFn: () =>
-      getWorkItemPreview({
+    queryFn: async (context) => {
+      await whenSettled({ list: "work-item", id: selectedItem?.id }, context);
+      return loadWorkItemPreview(queryClient, context.queryKey, {
         organizationId: selectedItem?.organizationId,
         projectId: selectedItem?.projectId ?? "",
         workItemId: selectedItem?.id ?? 0,
         customFields: customPreviewFieldRefs,
-      }),
+      });
+    },
     enabled: !!selectedItem,
     staleTime: 30_000,
   });
@@ -231,63 +197,53 @@ export function WorkItemBoard({
     invalidateWorkItemMutationCaches(queryClient);
   }
 
-  // After a keyboard move, focus the newly selected card so navigation keeps
-  // working from the new state column.
-  useEffect(() => {
+  // Focuses the card a key press selected. A card that is not rendered yet is
+  // scrolled into its column's window and focused when it mounts.
+  function focusSelectedCard() {
     const key = focusKeyRef.current;
     if (!key) return;
-    focusKeyRef.current = null;
-    window.setTimeout(() => cardRefs.current.get(key)?.focus(), 0);
-  }, [selectedKey]);
-
-  function registerCard(key: string, element: HTMLDivElement | null) {
-    if (element) cardRefs.current.set(key, element);
-    else cardRefs.current.delete(key);
-  }
-
-  function selectCard(column: number, card: number, focusCard = false) {
-    if (focusCard) {
-      const item = columns[column]?.items[card];
-      if (item) focusKeyRef.current = workItemKey(item);
+    const element = cardRefs.current.get(key);
+    if (element || key !== selected.key) {
+      focusKeyRef.current = null;
+      element?.focus();
+      return;
     }
-    setSelected({ column, card });
+    const lists = containerRef.current?.querySelectorAll<HTMLElement>('[data-board-column] [role="listbox"]');
+    const list = lists?.[selected.column];
+    if (list) revealBoardCard(list, selected.card);
+  }
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  useEffect(focusSelectedCard, [selected]);
+
+  const registerCard = useCallback((key: string, element: HTMLDivElement | null) => {
+    if (!element) {
+      // Scrolling can unmount the focused card; keep the keyboard on the board.
+      if (cardRefs.current.get(key)?.contains(document.activeElement)) {
+        queueMicrotask(() => {
+          if (document.activeElement === document.body) containerRef.current?.focus({ preventScroll: true });
+        });
+      }
+      cardRefs.current.delete(key);
+      return;
+    }
+    cardRefs.current.set(key, element);
+    if (focusKeyRef.current === key) {
+      focusKeyRef.current = null;
+      element.focus();
+    }
+  }, []);
+
+  function selectCard(column: number, card: number) {
+    const item = columns[column]?.items[card];
+    focusKeyRef.current = item ? workItemKey(item) : null;
+    if (focusKeyRef.current && focusKeyRef.current === selected.key) focusSelectedCard();
+    else select(column, card, focusKeyRef.current);
   }
 
-  async function moveItemToState(item: WorkItemSummary, targetState: string) {
-    const key = workItemKey(item);
-    const previousState = item.state;
-    if (columnStateKey(previousState) === columnStateKey(targetState)) return;
-    // Optimistically move the card; keep selection on it so the user can chain moves.
-    setOverrides((current) => {
-      const next = new Map(current);
-      next.set(key, targetState);
-      return next;
-    });
-    focusKeyRef.current = key;
-    pendingMovesRef.current.add(key);
-    try {
-      const [result] = await setWorkItemsState({
-        organizationId: item.organizationId,
-        projectId: item.projectId,
-        workItemIds: [item.id],
-        state: targetState,
-      });
-      if (result?.error) throw new Error(result.error);
-      invalidateWorkItemMutationCaches(queryClient);
-    } catch (error) {
-      // Roll back the optimistic move.
-      setOverrides((current) => {
-        const next = new Map(current);
-        if (previousState === null) next.delete(key);
-        else next.set(key, previousState);
-        return next;
-      });
-      setToast(`Move failed: ${commandErrorMessage(error)}`);
-      window.setTimeout(() => setToast(null), 3000);
-    } finally {
-      pendingMovesRef.current.delete(key);
-    }
-  }
+  const endDrag = useCallback(() => {
+    setDraggingKey(null);
+    setDropColumn(null);
+  }, []);
 
   function handleDragOverColumn(columnIndex: number, event: DragEvent<HTMLDivElement>) {
     if (!draggingKey) return;
@@ -305,7 +261,7 @@ export function WorkItemBoard({
     const item = effectiveResults.find((entry) => workItemKey(entry) === key);
     const target = columns[columnIndex];
     if (!item || !target) return;
-    void moveItemToState(item, target.state);
+    moveItemToState(item, target.state);
   }
 
   function moveSelectedCardToColumn(delta: number) {
@@ -313,16 +269,9 @@ export function WorkItemBoard({
     const targetIndex = selected.column + delta;
     const target = columns[targetIndex];
     if (!target) return;
-    const movedKey = workItemKey(selectedItem);
-    void moveItemToState(selectedItem, target.state);
-    // The moved card lands wherever the target column's ordering puts it, which
-    // is not the row index it occupied in the old column. Carrying the old index
-    // over would highlight (and then move) a different work item, and would also
-    // disagree with `focusKeyRef`, which follows the card by key. Track the card
-    // itself instead; `movedCardKeyRef` resolves to an index once the optimistic
-    // override has rebuilt the columns.
-    movedCardKeyRef.current = movedKey;
-    setSelected((current) => ({ column: targetIndex, card: current.card }));
+    // The selection and the focus both follow the card by key.
+    focusKeyRef.current = workItemKey(selectedItem);
+    moveItemToState(selectedItem, target.state);
   }
 
   function handleKeyDown(event: ReactKeyboardEvent<HTMLDivElement>) {
@@ -346,26 +295,26 @@ export function WorkItemBoard({
 
     if (event.key === 'ArrowDown' || event.key === 'j' || event.key === 'J') {
       event.preventDefault();
-      selectCard(selected.column, Math.min(selected.card + 1, Math.max(0, column.items.length - 1)), true);
+      selectCard(selected.column, Math.min(selected.card + 1, Math.max(0, column.items.length - 1)));
     } else if (event.key === 'ArrowUp' || event.key === 'k' || event.key === 'K') {
       event.preventDefault();
-      selectCard(selected.column, Math.max(selected.card - 1, 0), true);
+      selectCard(selected.column, Math.max(selected.card - 1, 0));
     } else if (event.key === 'ArrowRight' || event.key === 'l' || event.key === 'L') {
       event.preventDefault();
       const next = Math.min(selected.column + 1, columns.length - 1);
       const cardCount = columns[next]?.items.length ?? 0;
-      selectCard(next, Math.min(selected.card, Math.max(0, cardCount - 1)), true);
+      selectCard(next, Math.min(selected.card, Math.max(0, cardCount - 1)));
     } else if (event.key === 'ArrowLeft' || event.key === 'h' || event.key === 'H') {
       event.preventDefault();
       const prev = Math.max(selected.column - 1, 0);
       const cardCount = columns[prev]?.items.length ?? 0;
-      selectCard(prev, Math.min(selected.card, Math.max(0, cardCount - 1)), true);
+      selectCard(prev, Math.min(selected.card, Math.max(0, cardCount - 1)));
     } else if (event.key === 'Home') {
       event.preventDefault();
-      selectCard(selected.column, 0, true);
+      selectCard(selected.column, 0);
     } else if (event.key === 'End') {
       event.preventDefault();
-      selectCard(selected.column, Math.max(0, column.items.length - 1), true);
+      selectCard(selected.column, Math.max(0, column.items.length - 1));
     } else if (event.key === 'o' || event.key === 'O') {
       event.preventDefault();
       if (selectedItem?.webUrl) openExternalUrl(selectedItem.webUrl);
@@ -377,7 +326,7 @@ export function WorkItemBoard({
     }
   }
 
-  if (loading || (workItemTypes.length > 0 && statesLoading && orderedStates.length === 0)) {
+  if (isBoardLoading) {
     return (
       <div className="flex flex-1 items-center justify-center text-sm text-muted-foreground">
         <Loader2 className="mr-2 h-4 w-4 animate-spin" aria-hidden="true" />
@@ -395,7 +344,7 @@ export function WorkItemBoard({
   }
 
   function jumpToColumn(columnIndex: number) {
-    selectCard(columnIndex, 0, true);
+    selectCard(columnIndex, 0);
     const state = columns[columnIndex]?.state;
     if (state) {
       containerRef.current
@@ -437,16 +386,13 @@ export function WorkItemBoard({
               key={column.state}
               column={column}
               columnIndex={columnIndex}
-              selectedKey={columnIndex === selected.column ? selectedKey : null}
+              selectedKey={columnIndex === selected.column ? selected.key : null}
               draggingKey={draggingKey}
               dropActive={dropColumn === columnIndex}
               registerCard={registerCard}
-              onSelectCard={(c, card) => selectCard(c, card)}
-              onDragStartCard={(key) => setDraggingKey(key)}
-              onDragEndCard={() => {
-                setDraggingKey(null);
-                setDropColumn(null);
-              }}
+              onSelectCard={select}
+              onDragStartCard={setDraggingKey}
+              onDragEndCard={endDrag}
               onDragOverColumn={handleDragOverColumn}
               onDragLeaveColumn={() => setDropColumn(null)}
               onDropColumn={handleDropColumn}

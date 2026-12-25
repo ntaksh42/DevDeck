@@ -1,5 +1,6 @@
 import { pipelineRunVisual, type RunTone } from "./pipelineStatus";
 import { readStoredJson, writeStoredJson } from "@/lib/storage";
+import { focusPrimaryGrid } from "@/lib/utils";
 
 export const HISTORY_CELL_COUNT = 8;
 
@@ -144,4 +145,20 @@ export function reasonLabel(reason: string | null | undefined): string {
 export function findBoardHeader(root: HTMLElement | null, key: string): HTMLElement | null {
   const headers = root?.querySelectorAll<HTMLElement>("[data-board-header]") ?? [];
   return Array.from(headers).find((header) => header.dataset.boardHeader === key) ?? null;
+}
+
+/**
+ * Back to the board from a pane that acts on it: the selected run's row, else
+ * the focused pipeline's header (there is no grid while every pipeline is
+ * folded).
+ */
+export function focusPipelineBoard() {
+  const grid = document.querySelector<HTMLElement>("[data-primary-grid='true']");
+  if (grid?.querySelector("[role='row'][aria-selected='true']")) {
+    focusPrimaryGrid(grid);
+    return;
+  }
+  const header = document.querySelector<HTMLElement>("[data-board-header][tabindex='0']");
+  if (header) header.focus();
+  else focusPrimaryGrid();
 }

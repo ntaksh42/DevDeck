@@ -1,8 +1,15 @@
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import type { ReviewPullRequestSummary } from "@/lib/azdoCommands";
 import { LinkedWorkItemsPanel } from "./LinkedWorkItemsPanel";
+
+const api = vi.hoisted(() => ({ read: vi.fn() }));
+vi.mock("@/lib/azdoCommands", async (original) => {
+  const actual = await original<typeof import("@/lib/azdoCommands")>();
+  api.read.mockImplementation(actual.getWorkItemPreview);
+  return { ...actual, getWorkItemPreview: api.read };
+});
 
 afterEach(cleanup);
 
@@ -69,5 +76,18 @@ describe("LinkedWorkItemsPanel", () => {
     await waitFor(() =>
       expect(screen.getAllByRole("radio")[1].getAttribute("aria-checked")).toBe("true"),
     );
+  });
+
+  it("reads only the work item shown in full and lists the others by summary", async () => {
+    api.read.mockClear();
+    const read = () => api.read.mock.calls.map(([input]) => input.workItemId);
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(<QueryClientProvider client={client}><LinkedWorkItemsPanel pr={pr} /></QueryClientProvider>);
+    const radios = await screen.findAllByRole("radio");
+    await waitFor(() => expect(screen.queryByText("Loading…")).toBeNull());
+    expect(radios[1].textContent).not.toBe("#123");
+    expect(read()).toEqual([118]);
+    fireEvent.click(radios[1]);
+    await waitFor(() => expect(read()).toEqual([118, 123]));
   });
 });

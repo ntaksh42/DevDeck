@@ -31,6 +31,8 @@ mod my_pull_requests;
 mod query;
 mod search;
 mod sync;
+mod sync_local_edits;
+mod sync_shared;
 mod types;
 mod types_views;
 mod view_cache;
@@ -147,9 +149,13 @@ impl WorkItemService {
         // Active PRs are already synced org-wide for the My Reviews/PR
         // screens, so a linked work item's PR status is a local cache lookup
         // rather than an extra request per row.
+        let linked_pr_ids: Vec<i64> = work_items
+            .iter()
+            .flat_map(|item| pull_request_ids_from_relations(&item.relations))
+            .collect();
         let active_prs = self
             .db
-            .search_pull_requests(&organization.id, None, None, Some("active"))
+            .active_pull_requests_by_id(&organization.id, &linked_pr_ids)
             .unwrap_or_default();
         let active_pr_ids: HashSet<i64> = active_prs
             .iter()
@@ -268,7 +274,7 @@ impl WorkItemService {
             pull_requests: self.resolve_pull_request_links(&organization, &raw),
             attachments: extract_attachments(&raw),
             relations: self
-                .resolve_preview_relations(&client, &organization, &project.id, &project.name, raw)
+                .resolve_preview_relations(&client, &organization, &project.name, raw, false)
                 .await,
         })
     }
@@ -316,9 +322,9 @@ impl WorkItemService {
             .resolve_preview_relations(
                 &client,
                 &organization,
-                &project.id,
                 &project.name,
                 raw_relations,
+                input.defer_relation_titles.unwrap_or(false),
             )
             .await;
         Ok(preview)
@@ -332,16 +338,17 @@ impl WorkItemService {
         organization: &Organization,
         raw_relations: &[WorkItemRelation],
     ) -> Vec<WorkItemPullRequestLink> {
-        if pull_request_ids_from_relations(raw_relations).is_empty() {
+        let ids = pull_request_ids_from_relations(raw_relations);
+        if ids.is_empty() {
             return Vec::new();
         }
         let reviews = self
             .db
-            .list_review_pull_requests(&organization.id)
+            .review_pull_requests_by_id(&organization.id, &ids)
             .unwrap_or_default();
         let active_prs = self
             .db
-            .search_pull_requests(&organization.id, None, None, Some("active"))
+            .active_pull_requests_by_id(&organization.id, &ids)
             .unwrap_or_default();
         pull_request_links_from_relations(
             &organization.base_url,
@@ -355,9 +362,9 @@ impl WorkItemService {
         &self,
         client: &AdoClient,
         organization: &Organization,
-        project_id: &str,
         fallback_project_name: &str,
         raw_relations: Vec<WorkItemRelation>,
+        defer_titles: bool,
     ) -> Vec<WorkItemRelationSummary> {
         let links = prioritized_relation_links(&raw_relations, MAX_PREVIEW_RELATIONS);
         if links.is_empty() {
@@ -371,10 +378,15 @@ impl WorkItemService {
             "System.WorkItemType".to_string(),
             "System.TeamProject".to_string(),
         ];
-        let related_items = client
-            .get_work_items_batch(project_id, ids, fields)
-            .await
-            .unwrap_or_default();
+        let related_items = if defer_titles {
+            Vec::new()
+        } else {
+            // One linked item the user cannot see must not hide the titles of all.
+            client
+                .get_visible_work_items_batch_org(ids, fields)
+                .await
+                .unwrap_or_default()
+        };
 
         links
             .into_iter()

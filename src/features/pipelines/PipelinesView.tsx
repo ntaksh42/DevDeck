@@ -15,7 +15,7 @@ import { usePublishAgentListScope } from "@/components/agent/agentListScope";
 import { approvalsAgentList } from "./pipelineAgent";
 import { PreviewToolbarSlotProvider, usePreviewToolbarSlot } from "@/components/PreviewToolbarSlot";
 import { FilterableSelect } from "./FilterableSelect";
-import { NO_RUN_FILTERS, type PipelineRunFilters } from "./pipelineBoard";
+import { focusPipelineBoard, NO_RUN_FILTERS, type PipelineRunFilters } from "./pipelineBoard";
 import { PipelineApprovalsPanel } from "./PipelineApprovalsPanel";
 import { PipelineDefinitionPanel } from "./PipelineDefinitionPanel";
 import { PipelineFilterBar } from "./PipelineFilterBar";
@@ -109,12 +109,20 @@ export function PipelinesView() {
   );
   const approvalMutation = useMutation({
     mutationFn: updatePipelineApproval,
-    onSuccess: (_data, approvalTarget) => {
-      void queryClient.invalidateQueries({
+    // Pending until the list is fetched again, so a decided request cannot be decided twice.
+    onSuccess: (_data, approvalTarget) =>
+      queryClient.invalidateQueries({
         queryKey: ["pipelineApprovals", approvalTarget.organizationId, approvalTarget.projectId],
-      });
-    },
+      }),
   });
+  const approvalCount = approvalsQuery.data?.length ?? 0;
+  // Close with the last request; left open, the list would pop up and take the
+  // focus by itself when a poll brings the next one.
+  useEffect(() => {
+    if (approvalCount > 0 || !approvalsOpen) return;
+    setApprovalsOpen(false);
+    if (document.activeElement === document.body) focusPipelineBoard();
+  }, [approvalCount, approvalsOpen]);
   // A failed approval belongs to the project it was made in.
   useEffect(() => {
     approvalMutation.reset();
@@ -357,7 +365,7 @@ export function PipelinesView() {
         ) : null}
       </div>
       </HeaderToolbarPortal>
-      {projectId && (approvalsQuery.data?.length || approvalMutation.isError) ? (
+      {projectId && (approvalCount > 0 || approvalMutation.isError) ? (
         <div className="shrink-0 px-2 pt-1">
           <PipelineApprovalsPanel
             approvals={approvalsQuery.data ?? []}
@@ -403,9 +411,10 @@ export function PipelinesView() {
                 focusRequest={focusRequest}
                 selectedBuildId={detailTarget?.buildId ?? null}
                 filters={filters}
-                approvalCount={approvalsQuery.data?.length ?? 0}
+                approvalCount={approvalCount}
                 approvalsOpen={approvalsOpen}
                 toolbarSlot={boardToolbar.element}
+                holdTarget={queueOpen || previewTab === "definition"}
                 onToggleApprovals={() => setApprovalsOpen((open) => !open)}
                 emptyContent={
                   <PipelineWatchSuggestions

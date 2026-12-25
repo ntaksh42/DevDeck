@@ -6,7 +6,20 @@ import {
   type CreateWorkItemDraft,
 } from "./CreateWorkItemDialog";
 
-afterEach(cleanup);
+const failure = vi.hoisted(() => ({ types: false }));
+vi.mock("@/lib/azdoCommands", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@/lib/azdoCommands")>();
+  return {
+    ...actual,
+    listWorkItemTypes: (input: Parameters<typeof actual.listWorkItemTypes>[0]) =>
+      failure.types ? Promise.reject({ message: "token expired" }) : actual.listWorkItemTypes(input),
+  };
+});
+
+afterEach(() => {
+  cleanup();
+  failure.types = false;
+});
 
 function renderDialog(initialDraft?: CreateWorkItemDraft) {
   const queryClient = new QueryClient({
@@ -27,6 +40,12 @@ function renderDialog(initialDraft?: CreateWorkItemDraft) {
 }
 
 describe("CreateWorkItemDialog", () => {
+  it("says why the project's types could not be loaded", async () => {
+    failure.types = true;
+    renderDialog();
+    expect((await screen.findByRole("alert")).textContent).toBe("token expired");
+  });
+
   it("requires a title before creating", async () => {
     const { onCreated } = renderDialog();
     // Wait for the demo project list so validation reaches the title check.

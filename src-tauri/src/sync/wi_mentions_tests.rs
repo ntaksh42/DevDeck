@@ -37,7 +37,7 @@ fn markup_is_reduced_to_readable_text() {
 #[test]
 fn first_observation_only_records_the_cursor() {
     let comments = [comment(5, "other", &format!("@<{ME}> look"))];
-    let (hits, max) = work_item_comment_hits(&comments, ME, None, false);
+    let (hits, max) = work_item_comment_hits(&comments, ME, None, false, None);
     assert!(hits.is_empty());
     assert_eq!(max, Some(5));
 }
@@ -57,7 +57,7 @@ fn new_mentions_by_others_are_reported_oldest_first() {
         comment(6, "tanaka", "no mention here"),
         comment(3, "tanaka", &format!("@<{ME}> already seen")),
     ];
-    let (hits, max) = work_item_comment_hits(&comments, ME, Some(5), false);
+    let (hits, max) = work_item_comment_hits(&comments, ME, Some(5), false, None);
     assert_eq!(max, Some(9));
     let ids: Vec<i64> = hits.iter().map(|h| h.comment_id).collect();
     assert_eq!(ids, vec![8, 9]);
@@ -138,7 +138,7 @@ fn replies_count_on_followed_items_and_after_my_comment() {
         comment(7, "suzuki", &format!("@<{ME}> one more")),
     ];
     let kinds = |seen: i64, followed: bool| -> Vec<(i64, &'static str)> {
-        work_item_comment_hits(&comments, ME, Some(seen), followed)
+        work_item_comment_hits(&comments, ME, Some(seen), followed, None)
             .0
             .into_iter()
             .map(|hit| (hit.comment_id, hit.kind))

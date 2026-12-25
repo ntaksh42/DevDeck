@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { formatWiql, tokenizeWiql, viewCardVerticalIndex } from "./workItemViewsHelpers";
+import { formatWiql, tokenizeWiql, viewCardVerticalIndex, wiqlTokenRange } from "./workItemViewsHelpers";
 
 describe("viewCardVerticalIndex", () => {
   // Two wrapped rows of uneven width (x ranges): [0: 0-60] [1: 64-120] [2: 124-300] / [3: 0-250] [4: 254-300]
@@ -131,5 +131,15 @@ describe("formatWiql", () => {
 
   it("returns an empty string for a blank query", () => {
     expect(formatWiql("   \n  ")).toBe("");
+  });
+});
+
+describe("wiqlTokenRange", () => {
+  it("covers the brackets of a field reference, so a completion does not nest them", () => {
+    const value = "WHERE [System.Ti] = 'x'";
+    const range = { start: 6, end: 17, token: "[System.Ti]" };
+    expect(wiqlTokenRange(value, 16)).toEqual(range);
+    expect(wiqlTokenRange("WHERE [System.Ti", 16)).toEqual({ start: 6, end: 16, token: "[System.Ti" });
+    expect(wiqlTokenRange("WHERE [System.Ti]", 17).token).toBe("");
   });
 });

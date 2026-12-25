@@ -121,6 +121,16 @@ describe("comboFromEvent", () => {
     expect(comboFromEvent(evt("?", { shiftKey: true }))).toBe("?");
   });
 
+  it("captures the plus key as a combo that matches it again", () => {
+    for (const event of [
+      evt("+", { ctrlKey: true }),
+      evt("+", { ctrlKey: true, shiftKey: true }),
+      evt("+", { shiftKey: true }),
+    ]) {
+      expect(matchesCombo(comboFromEvent(event) ?? "", event)).toBe(true);
+    }
+  });
+
   it("keeps Shift for letters", () => {
     expect(comboFromEvent(evt("K", { shiftKey: true }))).toBe("Shift+K");
     expect(comboFromEvent(evt("P", { ctrlKey: true, shiftKey: true }))).toBe("Ctrl+Shift+P");

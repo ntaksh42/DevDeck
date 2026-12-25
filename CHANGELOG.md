@@ -14,9 +14,39 @@ All notable changes to DevDeck (formerly AzDoDeck) are documented here.
 ### Changed
 - Work item previews place pull requests, comments and links beside the details, and do so from a 720px wide panel (was 880px). A saved section layout is kept.
 - **Legibility.** Small text in lists and previews is 12px or larger (was 11px), secondary grey text is darker, pane tab strips are 28px tall (was 20px), and every text color measures 4.5:1 or more against its background in both themes.
+- Each background sync loads the open preview and work item views once; they were loaded again when the sync ended.
+- With many agent notes, the check for new replies every few seconds reads only the notes that changed.
+- Large work item views, pipeline runs and, on GitHub connections, pull requests and their files open faster: requests that do not depend on each other are sent together.
+- Holding an arrow key in the Inbox, pull request lists or work item lists no longer asks Azure DevOps for every row passed; only the row the selection stops on is loaded.
+- Opening a pull request in the Inbox reads the titles of its linked work items in one request instead of several per item, and shows a title for every one (was the first 8).
+- Moving through My Reviews and My Pull Requests no longer reads the linked work items while their pane is folded, and an open pane reads only the one shown.
+- Selecting a pull request asks Azure DevOps for its list of updates once instead of two or three times.
+- Coming back to a pull request's files within 30 minutes (was 5) does not download them again, and files already read for the code shown with comments are reused.
+- Stepping quickly through saved work item views runs only the query of the view stopped on; the others show their last results.
+- Stepping quickly through the files of a pull request asks Azure DevOps only for the file stopped on and the next one.
+- Changing the state, assignee, priority or tags of many work items at once finishes sooner: four are sent at a time.
+- The failed tests of a pipeline run that tests in many jobs are listed sooner.
+- The command palette shows matching work items at once instead of waiting until the pull requests of every project are searched.
+- PR Search and pull request search in the command palette start sooner: the list of projects is kept for five minutes.
+- PR Search looks through up to four projects, states or branches at a time instead of one after another.
+- Scrolling All files in a pull request with hundreds of files pauses less.
+- A work item preview opens without waiting for the titles of its related items; they appear a moment later.
 
 ### Fixed
+- Holding an arrow key in a pull request's diff scrolls evenly: the drawn rows are kept and only the cursor's rows are drawn again. Rows further down and syntax colors are drawn in smaller parts while scrolling. With long lines wrapped, the text no longer jumps after scrolling up to lines not drawn before.
+- Scrolling a pull request's diff no longer jerks: with a UI scale other than 100% the lines jumped or went blank, in the split view every turn of the wheel waited for the lines to be drawn, and the bar with the enclosing function flickered.
+- Moving through My Reviews and My Pull Requests with the arrow keys is about 60% lighter, and rows passed while a key is held no longer request their pull request.
+- Unsent pull request comments and Inbox replies are kept when the selection changes or a sync moves the rows; a reply that fails after moving on is reported with Retry.
+- Votes on several pull requests in a row are all sent, and a sync no longer brings back an old vote, a closed pull request or an old work item value.
+- Actions on an item of another connection go to that connection.
+- An expired PAT or Azure CLI token is reported as a sign-in problem, and Resolve works on GitHub review threads.
+- Page Down, Space, Home and End scroll the pull request diff, and a selection in Split copies one side only (#895, #896).
+- Deleting a work item comment or a saved work item view asks for confirmation, and saving a pipeline definition is refused when someone else changed it meanwhile.
 - The pull request diff, lists, previews and other scroll areas no longer stutter while scrolling on large screens at 100% display scaling, such as a 4K monitor.
+- Reviewing very large pull requests: stepping through thousands of files, opening the Overview or a preview with hundreds of comments, and opening or searching a minified file no longer freeze the window.
+- Typing in the command palette and in dialogs keeps up on 4K screens and over remote desktop; the app behind them is dimmed but no longer blurred.
+- `Alt+O` returns from the Overview to the place left in the diff, and switching to All files stays on the line being read.
+- In long files, a comment being written keeps its caret and the keyboard focus while you scroll elsewhere.
 
 ## [0.2.30] — 2026-10-17
 

@@ -24,6 +24,8 @@ export function PrSearchFiltersDialog({ organizationId, azure, filters, anchor, 
 }) {
   const [draft, setDraft] = useState(filters);
   const [more, setMore] = useState(false);
+  // Bumped by Reset: a name typed without picking a person is only in the picker.
+  const [resets, setResets] = useState(0);
   const [unresolvedAuthor, setUnresolvedAuthor] = useState(false);
   const [unresolvedReviewer, setUnresolvedReviewer] = useState(false);
   const dialogRef = useRef<HTMLDivElement>(null);
@@ -59,8 +61,8 @@ export function PrSearchFiltersDialog({ organizationId, azure, filters, anchor, 
           {PR_SEARCH_STATUS_OPTIONS.map((option) => <label key={option.value} className="flex items-center gap-1 text-xs"><input type="checkbox" checked={draft.statuses.includes(option.value)} onChange={(event) => update({ statuses: event.target.checked ? [...draft.statuses, option.value] : draft.statuses.filter((status) => status !== option.value) })} />{option.label}</label>)}
         </div></fieldset>
         {azure ? <>
-          <PrSearchPersonPicker label="Author" organizationId={organizationId} value={draft.author ?? null} onChange={(author) => update({ author })} onUnresolvedChange={setUnresolvedAuthor} />
-          <PrSearchPersonPicker label="Reviewer" organizationId={organizationId} value={draft.reviewer ?? null} onChange={(reviewer) => update({ reviewer })} onUnresolvedChange={setUnresolvedReviewer} />
+          <PrSearchPersonPicker key={`author-${resets}`} label="Author" organizationId={organizationId} value={draft.author ?? null} onChange={(author) => update({ author })} onUnresolvedChange={setUnresolvedAuthor} />
+          <PrSearchPersonPicker key={`reviewer-${resets}`} label="Reviewer" organizationId={organizationId} value={draft.reviewer ?? null} onChange={(reviewer) => update({ reviewer })} onUnresolvedChange={setUnresolvedReviewer} />
         </> : null}
         <button type="button" aria-expanded={more} aria-controls="pr-more-filters" onClick={() => setMore((value) => !value)} className="flex items-center gap-1 border-t border-border pt-2 text-left text-xs text-muted-foreground">{more ? <ChevronDown className="h-3 w-3" /> : <ChevronRight className="h-3 w-3" />}More filters <span className="ml-1 text-2xs">Project, repository, dates…</span></button>
         {more ? <div id="pr-more-filters" className="grid gap-3">
@@ -82,7 +84,7 @@ export function PrSearchFiltersDialog({ organizationId, azure, filters, anchor, 
         {badDate ? <p role="alert" className="text-xs text-destructive">From must be before or equal to To.</p> : null}
         {unresolvedAuthor || unresolvedReviewer ? <p className="text-2xs text-muted-foreground">Choose a person from the suggestions, or clear the field.</p> : null}
       </div>
-      <div className="flex shrink-0 justify-between border-t border-border bg-muted/30 px-3 py-2"><button type="button" className={BUTTON} onClick={() => { setDraft({ ...initialPrSearchFilters(), statuses: ["active", "completed"], sortBy: filters.sortBy }); setUnresolvedAuthor(false); setUnresolvedReviewer(false); }}>Reset</button><button type="button" disabled={!canApply} className="rounded bg-primary px-3 py-1 text-xs font-medium text-primary-foreground disabled:opacity-50" onClick={() => onApply(draft)}>Apply &amp; search</button></div>
+      <div className="flex shrink-0 justify-between border-t border-border bg-muted/30 px-3 py-2"><button type="button" className={BUTTON} onClick={() => { setDraft({ ...initialPrSearchFilters(), statuses: ["active", "completed"], sortBy: filters.sortBy }); setUnresolvedAuthor(false); setUnresolvedReviewer(false); setResets((count) => count + 1); }}>Reset</button><button type="button" disabled={!canApply} className="rounded bg-primary px-3 py-1 text-xs font-medium text-primary-foreground disabled:opacity-50" onClick={() => onApply(draft)}>Apply &amp; search</button></div>
     </div>
   </div>, document.body);
 }

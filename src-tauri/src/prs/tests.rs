@@ -478,7 +478,7 @@ fn reviewer_counts_tally_approvals_per_pr() {
         is_draft: false,
         source_commit_id: None,
     };
-    let counts = sync::reviewer_counts(
+    let counts = reviewer_counts(
         &[pr(1), pr(2)],
         &[
             reviewer(1, "a", 10),

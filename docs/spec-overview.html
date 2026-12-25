@@ -168,12 +168,15 @@ crates/azdo-client/                            — Tauri 非依存の独立 ADO 
 <ul>
   <li>グリッドの下に「Work Items」ドックペイン (<code>LinkedWorkItemsPanel</code>) がある。</li>
   <li>既定ではタブ帯だけに畳まれており (状態は <code>azdodeck:myReviews:linkedWorkItemsCollapsed</code> に保存)、タブ帯のトグル (リンク件数 + Show/Hide) で開閉する。</li>
+  <li>畳んでいる間は中身を描かず、Work Item の本文も取得しない。開いてから畳んだときは、PR を移るまで書きかけのコメントを含めて残す。</li>
+  <li>本文・コメント・リンクを取得するのは表示中の Work Item だけで、リンク一覧の題名・種類・状態は Conversation と同じ 1 回の要求でまとめて取得する。</li>
   <li>開くときは畳む前の高さに戻し、畳んだまま再起動した場合など高さが分からないときは同じ列の半分の高さで開く。</li>
   <li>畳んだまま Move panel で移動しても畳んだ状態を保つ。</li>
   <li><code>t</code> キーまたはプレビューヘッダの clipboard ボタンで展開してフォーカスする。</li>
   <li>このペインはPR にリンクされた作業項目を <code>list_pull_request_work_items</code> (Azure DevOps の PR work items API、GitHub は空) の結果と説明文/コミットの <code>AB#NNN</code> 言及を統合して取得し、既存の <code>WorkItemPreviewPanel</code> でプレビューする。</li>
   <li>複数ある場合はタブ上部のラジオリストから <kbd>↑↓</kbd>/<kbd>←→</kbd> で選択 (<kbd>Esc</kbd> でグリッドへフォーカス復帰)。</li>
   <li>取得結果は TanStack Query キャッシュ (60 秒) を利用。</li>
+  <li>畳んでいる間は件数だけを取得し、作業項目の本文は展開したときに読み込む。</li>
 </ul>
 </details>
 <details class="topic"><summary><h4 id="コメントスレッドカード">コメントスレッドカード</h4><span>未解決は琥珀色の線で示し、解決済みは 1 行に畳む。</span></summary>
@@ -264,7 +267,7 @@ crates/azdo-client/                            — Tauri 非依存の独立 ADO 
   <li>一括調査は一覧の「Investigate」分割ボタンのメニュー内「Investigate all assigned…」から起動する。</li>
   <li>スマートフィルタは Work items ペインのタブ帯に「Ctrl+F」ボタンとして畳んでおく (<code>WorkItemFilterBar</code>、操作は My Reviews と同じ。Work Item Views の list レイアウトと Work Items Search の結果フィルタも同じ)。</li>
   <li>状態・種別・割当先・タグ (<code>System.Tags</code>、先頭 2 件をチップ表示し超過分は <code>+N</code> で省略)・更新日時。</li>
-  <li>最後に開いてから変更された項目に未読マーカー (ChangedDate の差分でローカル検出、開くと消える)。</li>
+  <li>最後に開いてから変更された項目に未読マーカー (ChangedDate の差分でローカル検出、開くと消える。プレビューでの自分の変更は未読にしない)。</li>
 </ul>
 </details>
 
@@ -385,7 +388,7 @@ crates/azdo-client/                            — Tauri 非依存の独立 ADO 
   <dl><dt>Fixed later</dt><dd>その後の実行では通っている</dd></dl>
 </div>
 <ul>
-  <li>失敗テストがあるときは、同じパイプライン定義・同じブランチの直近 10 回の完了済み実行の失敗テストと突き合わせ (<code>list_flaky_tests</code>: 各実行の Test Runs と失敗結果 (テスト実行あたり最大 300 件) を並列度 4 で取得し、完了済みビルドの結果はビルド ID と完了時刻をキーにプロセス内でキャッシュ。取得できなかった実行は飛ばして件数を返し、全部失敗したときだけエラー)、各失敗テストにバッジを付ける: <code>Flaky n/m</code> (同じコミットで失敗と成功の両方がある、または同じビルド内の同名テスト実行 (ジョブの再試行) で通った)、<code>Unstable n/m</code> (成功と失敗が 2 回以上入れ替わった)、<code>New since {ビルド番号}</code> (それまで通っていて、その実行以降失敗し続けている)、<code>Failing n/m</code> (見えた実行すべてで失敗)、<code>Fixed later</code> (その後の実行では通っている)。</li>
+  <li>失敗テストがあるときは、同じパイプライン定義・同じブランチの直近 10 回の完了済み実行の失敗テストと突き合わせ (<code>list_flaky_tests</code>: 各実行の Test Runs と失敗結果 (テスト実行あたり最大 300 件) を全体で同時 4 リクエストまでで取得し、完了済みビルドの結果はビルド ID と完了時刻をキーにプロセス内でキャッシュ。取得できなかった実行は飛ばして件数を返し、全部失敗したときだけエラー)、各失敗テストにバッジを付ける: <code>Flaky n/m</code> (同じコミットで失敗と成功の両方がある、または同じビルド内の同名テスト実行 (ジョブの再試行) で通った)、<code>Unstable n/m</code> (成功と失敗が 2 回以上入れ替わった)、<code>New since {ビルド番号}</code> (それまで通っていて、その実行以降失敗し続けている)、<code>Failing n/m</code> (見えた実行すべてで失敗)、<code>Fixed later</code> (その後の実行では通っている)。</li>
   <li>テストの成功は失敗結果だけから推定する (テストを公開し、失敗一覧をすべて取得できた実行で名前が無ければ成功、テスト未公開・失敗一覧が上限で切れた実行は数えない)。</li>
   <li>テスト名は Tests 欄と同じ表示名 (タイトル、無ければ自動テスト名) で突き合わせる。</li>
   <li>バッジの説明は展開時に 1 行で表示する (ツールチップにも同じ文)。</li>
@@ -452,6 +455,7 @@ crates/azdo-client/                            — Tauri 非依存の独立 ADO 
   <li>シークレット変数は "(secret)" 表示の読み取り専用行として並び、編集・削除操作を提供しない。</li>
   <li>CI トリガーは有効/無効チェックボックスと branch/path filters (1 行 1 件のテキストエリア) を編集でき、セクションを触っていなければ保存時に <code>ciTrigger: null</code> を送りトリガーを変更しない。</li>
   <li>Save は <code>update_pipeline_definition</code> を呼び、成功時は返却された定義でクエリキャッシュを更新して閲覧モードに戻り、失敗時はパネル内にエラーを表示したまま編集状態を維持する。</li>
+  <li>編集フォームを開いた時点の定義の <code>revision</code> を <code>baseRevision</code> として送り、その後に他の人が定義を変更していた場合は上書きせず保存を拒否する。</li>
   <li>編集モードは Edit ボタンから開始 (最初の入力にフォーカス)、Escape または Cancel/Save で終了しフォーカスを Edit ボタンへ戻す、キー操作はフォーム内に閉じ込めて背後のビューに伝播しない。</li>
 </ul>
 </details>
@@ -601,6 +605,7 @@ crates/azdo-client/                            — Tauri 非依存の独立 ADO 
       <li>どちらも入力中に投稿先が見え、新規コメント欄は折りたたんでも投稿先が残る。</li>
       <li>どちらの欄も、フォーカスがない間は下書きがあっても 1 行で表示する。</li>
       <li>フォーカスすると広がり、投稿ボタンが出る。</li>
+      <li>送信前の文章は PR・スレッドごとに端末内へ保存し、別の PR やタブへ移って戻っても残す。返信の下書きは差分画面と共通。</li>
     </ul>
   </li>
 </ul>
@@ -647,7 +652,8 @@ crates/azdo-client/                            — Tauri 非依存の独立 ADO 
 </details>
 <details class="topic"><summary><b>区切りながらの取得</b><span>最大 10 ページか 20 秒で区切り、上限の先も探せる。</span></summary>
 <ul>
-  <li>APIは200件の要求サイズで最大10ページ・20秒を一区切りとする。プロジェクト/ステータス/ブランチを順番に探索し、短いページでも終了とみなさず空ページで完了する。<code>$skip</code> は実際の返却件数で進める。取得済みIDと余剰の一致結果を保持し、100件の表示上限や既存のプロジェクト500件枠の先も探索できる。</li>
+  <li>APIは200件の要求サイズで最大10ページ・20秒を一区切りとする。プロジェクト/ステータス/ブランチの組を並び順に最大4件ずつ同時に探索し (結果は応答順によらず並び順に入れる)、短いページでも終了とみなさず空ページで完了する。<code>$skip</code> は実際の返却件数で進める。取得済みIDと余剰の一致結果を保持し、100件の表示上限や既存のプロジェクト500件枠の先も探索できる。</li>
+  <li>プロジェクト一覧は組織ごとに5分間使い回す。指定したプロジェクトが一覧に無いときは取り直す。</li>
 </ul>
 </details>
 <details class="topic"><summary><b>0 件と失敗の表示</b><span>探し終えたか、途中か、失敗かを区別して出す。</span></summary>
@@ -707,11 +713,14 @@ crates/azdo-client/                            — Tauri 非依存の独立 ADO 
   <li>タイトル検索は全プロジェクトの Active PR を <code>$skip</code> / <code>$top</code> で空ページまで取得し、タイトルを大文字小文字を区別せず照合する (7.1 安定版 API にタイトル条件がないため)。</li>
   <li>プロジェクト取得は最大 4 並列、完全に取得できた一覧だけ組織単位で 30 秒間メモリに保持し、入力ごとの全件取得を避ける。</li>
   <li>一部失敗した一覧は再利用しない。</li>
+  <li>プロジェクト一覧は、PR 検索画面と共通で組織ごとに 5 分間使い回す。</li>
 </ul>
 </details>
 <details class="topic"><summary><h5 id="結果の表示">結果の表示</h5><span>種別ごとに最大 5 件。ID が一致した種別を先に出す。</span></summary>
 <ul>
   <li>結果は種別ごとに最大 5 件、ID 一致を含む種別を先に表示し、残りは作業項目の更新日時 / PR の作成日時の新しい順。</li>
+  <li>作業項目と PR は別々に <code>search_all</code> へ問い合わせ、作業項目は PR の取得を待たずに表示する。</li>
+  <li>表示済みの行の上に後から行を足さないため、PR は作業項目の応答後に出す。数字の検索は両方の応答を待つ。</li>
   <li>検索結果はコマンド候補より先に表示する。</li>
   <li>取得件数は下限の場合があるため「全 N 件」のような総数は表示せず、表示上限を超えると入力の絞り込みを案内する。</li>
 </ul>
@@ -814,17 +823,22 @@ crates/azdo-client/                            — Tauri 非依存の独立 ADO 
 <ul>
   <li><kbd>Alt+O</kbd> で Overview と差分を切り替える。</li>
   <li>先頭の「Overview」には全会話の件数を表示する。選ぶと説明、レビュアー、取得したシステム通知から識別できる投票履歴、PR 全体とファイル別の会話（解決済みを含む）を表示する。ファイルを選ぶか <kbd>Esc</kbd> で差分に戻る。</li>
+  <li>Overview を閉じると、開く前のスクロール位置と書きかけのコメント欄に戻る。</li>
+  <li>Overview と PR プレビューのコメントは 40 件ずつ描画する。末尾に近づくか「Show more comments」を押すと、次の 40 件を足す (<code>StepList.tsx</code>)。</li>
   <li>左にファイルのツリー、右に選択ファイルの unified / split diff (初期値は Split と Full file) を置く。</li>
+  <li>Split で行をドラッグすると、始めた側だけを選択する。コピーに反対側の行やコメントは入らない。</li>
   <li>フォルダは入れ子にし、行には自分の名前だけを出す。フルパスはツールチップに出す。</li>
   <li>直下にファイルがなく、子フォルダが 1 つだけのフォルダは、子と合わせて <code>src/app</code> のように 1 行にする (<code>fileTree.ts</code> の <code>buildFileTree</code>)。</li>
   <li>どの階層でもフォルダを先、ファイルを後に、それぞれ名前順で並べる。<kbd>J</kbd> / <kbd>K</kbd> もこの順で移る。</li>
-  <li>編集以外の変更は、ファイル名の後ろに印を付ける (追加 <code>+</code>、削除 <code>−</code>、名前変更 <code>→</code>)。</li>
+  <li>フォルダは黄色のアイコン (<code>--folder</code>) と太字の名前、ファイルは灰色のアイコンで区別する。フォルダのアイコンは開閉で形が変わる。</li>
+  <li>編集以外の変更は、ファイル名の後ろに色付きの印を付ける (追加は緑の <code>+</code>、削除は赤の <code>−</code>、名前変更は青の <code>→</code>)。</li>
   <li>前回レビュー以降に変わったファイルには <code>New</code> を付ける。</li>
   <li>コメントの本文は並べず、ファイルの行に未解決コメント数だけを出す。畳んだフォルダには配下の合計を出す。</li>
   <li>ファイルを選ぶと該当行へスクロールし、畳まれた親フォルダをすべて開く。</li>
   <li>フォルダ行のチェックボックス (または行にフォーカスして <kbd>V</kbd>) で、配下 (サブフォルダ含む。絞り込み中は一覧に出ているファイル) をまとめて Viewed にする / 外す。</li>
-  <li>一部だけ Viewed のときは中間表示。</li>
+  <li>一部だけ Viewed のときは緑の枠線の中間表示にし、全部 Viewed になったら緑で塗る。</li>
   <li>lock ファイルや <code>*.Designer.cs</code> などの生成物 (<code>fileTree.ts</code> の <code>isGenerated</code>) も元のフォルダに並べる。隠すときは <code>Filters</code> の「Hide generated files」を使う。</li>
+  <li>絞り込み欄、件数、<code>Filters</code> のアイコンボタンは 1 行に並べる。確認状態と、コメント・New・テスト・生成物の条件は、有効なときだけ下の行にチップで出す。変更種別はボタンの件数に含める。</li>
   <li>ファイル一覧の上にパス文字列の絞り込み欄を置く。<code>Filters</code> に変更種別 (Added / Modified / Deleted / Renamed) の切替、「With comments」(コメントフィルタで表示されるスレッドがあるファイルだけ) を置く。</li>
   <li>絞り込み欄は空白区切りの全語一致、<code>!語</code> / <code>-語</code> の除外、<code>*.ts</code> のような glob、<code>\</code> 区切り、改名前のパスを受け付ける。一致した文字を強調し、文字の飛び飛び一致はそのままの一致が無いときだけ使う。</li>
   <li><code>Filters</code> には未解決コメント、前回レビュー後の変更、テストを隠す、生成物を隠す、並べ替え (フォルダ順 / 変更行数 / コメント数)、フラット表示もある。条件は PR ごとにこの PC に保存する。</li>
@@ -869,9 +883,11 @@ crates/azdo-client/                            — Tauri 非依存の独立 ADO 
   <li>ファイル一覧と差分の間のバーはドラッグ、またはフォーカスして <kbd>←</kbd> / <kbd>→</kbd> (<kbd>Shift</kbd> で大きく)、   <kbd>Home</kbd> / <kbd>End</kbd>、<kbd>Enter</kbd> / ダブルクリックで既定幅 (288px) に戻す (幅は 240px 以上、差分側に 640px を残す範囲)。</li>
   <li>一覧は差分ヘッダー左のボタンか <kbd>\</kbd> で隠せる。</li>
   <li>長いパスは先頭側を省略してファイル名を残す。</li>
-  <li><code>All files</code> / <code>Full file</code> / <code>Wrap lines</code> / <code>Fold comments</code> / <code>Whitespace</code> はツールバーの <code>View</code> メニューにまとめ、既定と異なる項目があれば件数バッジを出す。</li>
-  <li>表示設定 (一覧の幅・表示、Split、Full file、Wrap、空白無視、コメントフィルタ) は   localStorage <code>prDiffReviewPrefs</code> に保存して次回も引き継ぐ。</li>
+  <li><code>All files</code> / <code>Full file</code> / <code>Wrap lines</code> / <code>Fold comments</code> / <code>Whitespace</code> / <code>Zoom</code> はツールバーの <code>View</code> メニューにまとめ、既定と異なる項目があれば件数バッジを出す。</li>
+  <li>差分領域は <kbd>Ctrl</kbd>+ホイール (タッチパッドのピンチを含む) および <kbd>Ctrl</kbd>+<kbd>=</kbd> / <kbd>-</kbd> / <kbd>0</kbd> (コメント入力欄のフォーカス中も有効。アプリ全体の UI scale には伝播させない) または <code>View</code> メニューから 50%〜200% (10% 刻み) に拡大縮小・リセットできる。</li>
+  <li>表示設定 (一覧の幅・表示、Split、Full file、Wrap、空白無視、コメントフィルタ、ズーム倍率) は   localStorage <code>prDiffReviewPrefs</code> に保存して次回も引き継ぐ。</li>
   <li>上端は、PR 名・表示設定・Viewed の進み・Submit review を 1 段にまとめ、入りきらない幅では折り返す。</li>
+  <li>上端で塗りつぶすボタンは Submit review だけにし、表示設定 (Unified / Split、Show closed、View、Tools) は控えめな見た目にする。</li>
   <li>下端のキー案内は 1 行で、よく使う順に収まる分だけ出す。右端に「All keys」(<kbd>?</kbd>、ヘルプの「PR file review」を開く) と未解決コメント数を常に出す。</li>
   <li>未解決コメント数はボタンで、押すと次の未解決コメントへ移る。最後まで進むと最初へ戻る。</li>
   <li>開いているファイルの未解決コメントがフィルターで隠れているときは、次のファイルより先にそのコメントへ移る。</li>
@@ -913,7 +929,7 @@ crates/azdo-client/                            — Tauri 非依存の独立 ADO 
   <li>差分の右端に Azure DevOps と同じ形の全体マップ (左列に削除、右列に追加、表示中の範囲を示す枠。コメント・カーソルも表示。Split では対になる削除と追加が同じ高さ) を置き、クリックでその位置へ移動する。差分全体が画面に収まるときは引き伸ばさず、印を実際の行と同じ高さに置く。</li>
   <li>前後の変更へは P / N で移動する。</li>
   <li>ファイル見出しには宣言名や変更番号を出さず、ファイル名を優先する。</li>
-  <li>また差分を下へスクロールしている間は、画面上端の行を囲む関数・クラス・見出しの宣言行をペイン上端に固定表示し、クリックでその宣言行へ移動できる。</li>
+  <li>また差分を下へスクロールしている間は、画面上端の行を囲む関数・クラス・見出しの宣言行をペイン上端に固定表示し、クリックでその宣言行へ移動できる。関数と関数の間を通るときは、スクロールが 0.2 秒止まるまでバーを残し、点滅させない。</li>
 </ul>
 </details>
 <details class="topic"><summary><h6 id="未変更区間">未変更区間</h6><span>変わらない長い区間は畳む。<kbd>E</kbd> で 20 行ずつ開く。</span></summary>
@@ -1083,7 +1099,7 @@ crates/azdo-client/                            — Tauri 非依存の独立 ADO 
 <details class="topic"><summary><h6 id="位置の復元と描画">位置の復元と描画</h6><span>行の高さを実測し、カーソルやスクロール位置を覚える。</span></summary>
 <ul>
   <li>同じレビュー内では比較範囲・コミット・空白設定・ファイルごとにカーソル、スクロール位置、展開区間を復元する。</li>
-  <li>全文表示 (<kbd>F</kbd>)・Split (<kbd>S</kbd>)・折り返し・空白の扱い (<kbd>W</kbd>) を切り替えても、カーソル行を画面に残す (<code>keepPlace.ts</code>)。</li>
+  <li>全文表示 (<kbd>F</kbd>)・Split (<kbd>S</kbd>)・折り返し・空白の扱い (<kbd>W</kbd>)・All files (<kbd>A</kbd>) を切り替えても、カーソル行を画面に残す (<code>keepPlace.ts</code>)。</li>
   <li>カーソル行が画面外のときに切り替えると、画面中央の行へカーソルを移して残す。</li>
   <li><kbd>E</kbd> / <kbd>Shift+E</kbd> で未変更行を展開・折りたたみしたあとも、カーソル行を画面に残す。</li>
   <li>カーソルのある区間を畳んだときは、隣の表示行へカーソルを移す。</li>
@@ -1093,7 +1109,12 @@ crates/azdo-client/                            — Tauri 非依存の独立 ADO 
   <li>差分を先に表示し、色付けは Web Worker で行う。</li>
   <li>直近 4 ファイルの差分と色付け結果を再利用する。</li>
   <li>200 行を超える差分は表示範囲の前後だけを描画し、折り返しやコメントを含めて実測した高さを画面外の余白に反映する。400 行以下でコメント、コメント欄、選択中のコードがある間は、全行を描画する。</li>
+  <li>400 行を超える差分でも、入力欄を開いている行は表示範囲の外で描画し続け、入力のフォーカスとカーソル位置を保つ (<code>useDiffWindow.ts</code>)。</li>
+  <li>1 万文字を超える行 (minify 済みのコードなど) は、色付け、関数名のリンク、折り返し位置の指定を省いて文字だけを描画する。検索の一致は、現在の一致の前後 200 件までに印を付ける (<code>DiffCodeText.tsx</code>)。</li>
   <li>スクロール中に画面より上の行を初めて描画し、見積もりと実際の高さが違ったときは、差の分だけスクロール位置を補正し、読んでいる行を動かさない。</li>
+  <li>表示範囲の前後 100 行を先に描画する。残りが 80 行を切ると空き時間に次の行を少しずつ描画し、24 行を切ったときだけその場で描画する (<code>useDiffWindow.ts</code>)。</li>
+  <li>行の高さと位置は UI scale や Diff のズーム倍率で割ってから使う。画面上の座標は拡大後の値で、<code>scrollTop</code> と余白の高さは拡大前の値のため (<code>zoomOf</code>)。</li>
+  <li>ホイールのイベントは passive で受け取り、行の描画中もスクロールを待たせない。</li>
   <li>All files では、手前のファイルが後から描画されて伸びても、移動先のファイルや読んでいる行を画面の同じ位置に保つ (<code>useHoldPlace.ts</code>)。</li>
   <li>ウィンドウやパネルの幅が変わって行の折り返しが変わっても、画面上端の行を同じ位置に保つ。</li>
   <li>カーソルの移動では、カーソルが離れた行と入った行だけを描き直す。変更ファイル一覧と All files の他のファイルは、表示内容が変わったときだけ描き直す。</li>
@@ -1611,6 +1632,7 @@ crates/azdo-client/                            — Tauri 非依存の独立 ADO 
 <p>My Reviews / My Work Items の行のタイトル横に open メモ数のバッジ (Needs you があれば赤、未読のエージェント返信があれば太字)。</p>
 <ul>
   <li>App 直下の <code>useAgentNoteWatcher</code> が <code>summarize_agent_notes</code> を 5 秒ごとに取得し、変化した項目のメモ一覧を即時再取得、エージェントの返信・完了をデスクトップ通知する (<code>desktop_notifications_enabled</code> に従い、初回取得は基準のみ)。</li>
+  <li><code>summarize_agent_notes</code> は項目フォルダのファイル名・サイズ・更新日時が前回と同じなら、メモを読まずに前回の集計を返す。</li>
   <li>メモ一覧自体の定期再取得は 60 秒 (保険)。</li>
 </ul>
 </details>
@@ -1704,6 +1726,7 @@ crates/azdo-client/                            — Tauri 非依存の独立 ADO 
 <p><kbd>Ctrl+Space</kbd> で開閉し、<kbd>↑</kbd> <kbd>↓</kbd> で候補選択、<kbd>Enter</kbd> / <kbd>Tab</kbd> で確定、 <kbd>Escape</kbd> で閉じる (ダイアログは閉じない)。</p>
 <ul>
   <li>候補は <code>role="listbox"</code> の縦リストで、選択中候補を <code>aria-activedescendant</code> で示す。</li>
+  <li>候補は入力中の語があるとき、または <kbd>Ctrl+Space</kbd> で開く。フォーカスしただけでは開かないため、<kbd>Tab</kbd> で通り過ぎても WIQL は変わらない。</li>
   <li><kbd>Ctrl+Enter</kbd> は候補一覧が開いていてもフォーム送信として通す。</li>
 </ul>
 </details>
@@ -1718,7 +1741,7 @@ crates/azdo-client/                            — Tauri 非依存の独立 ADO 
 <p>「Test」ボタン (WIQL 欄の上のマクロチップ行の右端) で <code>count_work_item_query</code> のみを実行し一致件数を表示する (保存もダイアログを閉じることもしない)。</p>
 <ul>
   <li>WIQL 未入力・<code>validateWiql</code> エラー・プロジェクト未選択はバックエンドを呼ばずにその場でエラーを返す。</li>
-  <li>結果は WIQL 編集で破棄し、実行が競合した場合は最新の実行結果のみを反映する。</li>
+  <li>結果は WIQL・Project・Limit の変更で実行中のものも含めて破棄し、実行が競合した場合は最新の実行結果のみを反映する。</li>
 </ul>
 </details>
 <details class="topic"><summary><h5 id="レイアウト">レイアウト</h5><span>入力方法、名前とプロジェクト、WIQL、詳細設定の順に並べる。</span></summary>
@@ -1769,7 +1792,7 @@ crates/azdo-client/                            — Tauri 非依存の独立 ADO 
 </details>
 <details class="topic"><summary><h5 id="コメントの編集">コメントの編集</h5><span>投稿済みのコメントもプレビューから編集・削除できる。</span></summary>
 <ul>
-  <li>投稿済みコメントはプレビューからインライン編集・削除が可能 (<code>update_work_item_comment</code> / <code>delete_work_item_comment</code>)。</li>
+  <li>投稿済みコメントはプレビューからインライン編集・削除が可能 (<code>update_work_item_comment</code> / <code>delete_work_item_comment</code>)。削除は確認ダイアログを挟み、保存に失敗した編集欄は開いたまま残す。</li>
   <li>インライン編集欄でも新規投稿と同じ @メンション候補 (オートコンプリート) を表示する。</li>
   <li>編集欄を開くと、本文の <code>@&lt;GUID&gt;</code> は表示名の <code>@名前</code> で表示し、保存時に <code>@&lt;GUID&gt;</code> へ戻す (PR も同じ)。</li>
   <li>Web UI のリッチエディタで書いた HTML 形式のコメント (<code>format: html</code>) は markdown に変換して編集欄に出す。</li>
@@ -1894,7 +1917,7 @@ crates/azdo-client/                            — Tauri 非依存の独立 ADO 
 </details>
 <details class="topic"><summary><h5 id="フィールドのピル">フィールドのピル</h5><span>状態・担当・優先度を常に出し、残りは「+N」で開く。</span></summary>
 <ul>
-  <li>フィールドのピルは State / Assigned / Priority と値がある Tags を常時表示し、残りは「+N」で開く (開閉は <code>azdodeck:wiPreview:fieldsExpanded</code> に保存。畳んだピルは CSS で隠すだけでアンマウントしない)。</li>
+  <li>フィールドのピルは State / Assigned / Priority と値がある Tags を常時表示し、残りは「+N」で開く (開閉は <code>azdodeck:wiPreview:fieldsExpanded</code> に保存。畳んだピルは CSS で隠すだけでアンマウントしない)。<kbd>R</kbd> (Reason) や <kbd>F</kbd> (追加フィールド) で畳んだ項目を編集すると自動で開く。</li>
   <li>編集可能な State ピルを表示している間は、見出し横の重複した State ラベルを省く。</li>
   <li>ピルのショートカット表示 (S/A/P/R など) はホバーまたはフォーカス時だけ出す。</li>
 </ul>
@@ -1941,7 +1964,7 @@ crates/azdo-client/                            — Tauri 非依存の独立 ADO 
     <ul>
       <li>メモリにキャッシュし、CLI 報告の <code>expires_on</code>/<code>expiresOn</code> から算出した有効期限の 60 秒前まで再利用する (取得できない古い CLI では 5 分の固定 TTL にフォールバック。期限間近のトークンでもリクエストごとに <code>az</code> を起動しないよう、残り寿命を超えない範囲で最低 30 秒はキャッシュする)。</li>
       <li>トークンはプロセス共通で、Azure CLI 接続を追加したときは別アカウントの古いトークンを使わないよう破棄する。</li>
-      <li><code>az</code> の 1 回の実行は 30 秒でタイムアウトし (固まった <code>az</code> が全リクエストを止めないよう取得ロックを解放)、REST が 401 を返したらキャッシュを破棄して 1 回だけ再送する。</li>
+      <li><code>az</code> の 1 回の実行は 30 秒でタイムアウトし (固まった <code>az</code> が全リクエストを止めないよう取得ロックを解放)、REST が 401 かサインインページを返したらそのトークンのキャッシュを破棄して 1 回だけ再送する (同時に失敗した他のリクエストが取り直した新しいトークンは破棄しない)。</li>
     </ul>
   </li>
 </ul>
@@ -2099,6 +2122,12 @@ crates/azdo-client/                            — Tauri 非依存の独立 ADO 
   </li>
 </ul>
 </details>
+<details class="topic"><summary><b>同期中の編集と消えたプロジェクト</b><span>取得中にアプリで行った編集を古い結果で戻さない。</span></summary>
+<ul>
+  <li>同期の取得中にアプリで投票・完了・破棄した PR と、編集・作成した作業項目は、取得した古い内容で上書きしない (<code>db/local_edits.rs</code>、メモリ上にだけ持つ)。</li>
+  <li>プロジェクト一覧にないプロジェクトの PR と作業項目は、同期のたびにキャッシュから消す (一覧が空のときは消さない)。</li>
+</ul>
+</details>
 <details class="topic"><summary><b>上限に達した PR の確認</b><span>一覧にない PR を 1 プロジェクト 30 件まで調べ、終わったものを消す。</span></summary>
 <ul>
   <li>active PR 一覧が上限 (<code>PROJECT_PR_SYNC_TOP</code>) に達した場合、取得結果にないキャッシュ行を確認する (<code>prs/sync_verify.rs</code>)。
@@ -2134,6 +2163,7 @@ crates/azdo-client/                            — Tauri 非依存の独立 ADO 
 <details class="topic"><summary><b>イベント</b><span>同期の完了と Inbox の変化を画面へ知らせる。</span></summary>
 <ul>
   <li>イベント: 同期完了で <code>sync:updated</code> (org_id + 完了スコープ)。通知イベントは PR / 作業項目向けに別途 emit。 Inbox に項目が増えた / 自動で Done になった場合は <code>action-inbox:updated</code> (空ペイロード) を emit する。</li>
+  <li>画面は <code>sync:updated</code> のスコープごとに、開いているプレビューや Work Item View も取得し直す。1 回の同期で同じスコープを 2 回知らせない (同期の最後のイベントは、まだ知らせていないスコープだけを持つ。空なら同期状態の表示だけを更新する)。</li>
 </ul>
 </details>
 <details class="topic"><summary><b>通知履歴</b><span>デスクトップ通知がオフでも記録する。</span></summary>
@@ -2192,7 +2222,7 @@ crates/azdo-client/                            — Tauri 非依存の独立 ADO 
 </details>
 <details class="topic"><summary><b>パイプラインの通知</b><span>Watch 中の最新実行を 30 秒ごとに確かめる。</span></summary>
 <ul>
-  <li>Watch 中パイプラインの開始/終了通知はバックエンド同期を介さず、フロント常駐フック (<code>usePipelineWatchNotifications</code>、App 直下にマウント) が購読 (localStorage) を 30 秒間隔でポーリングして最新実行の状態遷移を検出する。
+  <li>Watch 中パイプラインの開始/終了通知はバックエンド同期を介さず、フロント常駐フック (<code>usePipelineWatchNotifications</code>、App 直下にマウント) が購読 (localStorage) を 30 秒間隔 (ウィンドウが隠れている間も止めず、60 秒間隔) でポーリングして最新実行の状態遷移を検出する。
     <ul>
       <li>アクティブビューに依存せず動作し、初回観測では通知しない。</li>
       <li><code>desktop_notifications_enabled</code> が無効の間はポーリング自体を停止。</li>
@@ -2223,7 +2253,7 @@ crates/azdo-client/                            — Tauri 非依存の独立 ADO 
 </details>
 <details class="topic"><summary><b>応答ごとの扱い</b><span>401 は即エラー、429 は待機、5xx は再試行。同時実行は 8 件まで。</span></summary>
 <ul>
-  <li>401: 即時 <code>Unauthorized</code>。
+  <li>401 とサインインページの HTML (203、または <code>/_signin</code> へのリダイレクト。期限切れの資格情報に返る): 即時 <code>Unauthorized</code>。
     <ul>
       <li>429: <code>Retry-After</code> を尊重 (上限付き)。</li>
       <li>全 <code>AdoClient</code> 呼び出しはエンドポイント (host:port) ごとのプロセス共通スロットル (<code>client/throttle.rs</code>) を通る: 同時実行は最大 8 件、429 の <code>Retry-After</code> や成功応答の <code>X-RateLimit-Delay</code> を受けたら以降の全リクエストを一時停止する (最大 30 秒。<code>Duration</code> に収まらない異常値のヘッダーは無視する)。</li>
@@ -2232,6 +2262,30 @@ crates/azdo-client/                            — Tauri 非依存の独立 ADO 
       <li>副作用のある POST は 5xx/タイムアウトを再試行せず (429 と接続失敗のみ)、WIQL・バッチ取得・検索など読み取り専用の POST (<code>post_json_read</code> / Almsearch) は GET と同様に再試行する。</li>
     </ul>
   </li>
+</ul>
+</details>
+<details class="topic"><summary><b>まとめて送るリクエスト</b><span>互いに依存しない読み取りは同時に送る。</span></summary>
+<ul>
+  <li>作業項目は 200 件ずつに分け、3 件のリクエストを同時に送って取得する (<code>fetch_work_items_batch</code>)。フィールドと関連リンクは別のリクエストなので、1 つの一覧で最大 6 件になり、残りの枠を他の画面に残す。</li>
+  <li>パイプラインの実行とタイムライン、エリアとイテレーション、GitHub の PR 詳細・変更ファイル・差分の両側も同時に取得する。</li>
+  <li>HTTP の接続は、Azure DevOps でも GitHub でもコマンドをまたいで使い回す。</li>
+  <li>PR を開いたときのスレッド・変更ファイル・更新一覧の取得は、どれもイテレーション一覧を使う。同時に要求した分は 1 回の応答を共用し、応答後は保持しない (<code>IterationRequests</code>)。</li>
+</ul>
+</details>
+<details class="topic"><summary><b>一覧を素早く移動するとき</b><span>通り過ぎた行の詳細は取得せず、止まった行だけ取得する。</span></summary>
+<ul>
+  <li>Inbox・PR の一覧・作業項目の一覧とボードでは、選択行の詳細を <code>whenSettled</code> (<code>src/lib/settledFetch.ts</code>) を待ってから取得する。</li>
+  <li>1 行だけ移動したときはすぐに取得する。</li>
+  <li>250 ms より短い間隔で移動している間は 150 ms 待ち、その時点でも選択されている行だけを取得する。</li>
+  <li>Work Item Views でビューを送るときも同じ間隔で判断し、止まったビューの WIQL だけを実行する。通り過ぎるビューには前回の結果を出す。</li>
+  <li>差分画面でファイルを送るときも同じ間隔で判断し、止まったファイルとその次のファイルの差分だけを取得する。</li>
+</ul>
+</details>
+<details class="topic"><summary><b>読み込んだ差分の再利用</b><span>同じファイルの差分は、コメントの引用と差分画面で共用し、30 分残す。</span></summary>
+<ul>
+  <li>差分はコミットの組で内容が決まるため、取得した後は取り直さない (<code>fileDiffQuery</code>)。</li>
+  <li>行コメントに添えるコード (<code>PrCodeSnippet</code>) と差分画面は同じキャッシュを読む。</li>
+  <li>どこにも表示しなくなってから 30 分で捨てる。その間に差分画面を開き直しても、ファイルは再取得しない。</li>
 </ul>
 </details>
 <details class="topic"><summary><b>Azure CLI の起動</b><span>Windows では <code>cmd</code> 経由で <code>az</code> を起動する。</span></summary>
@@ -2768,6 +2822,7 @@ crates/azdo-client/                            — Tauri 非依存の独立 ADO 
 <ul>
   <li>My Reviews の <kbd>V</kbd> で選択中 PR のファイルレビュー画面を開く。</li>
   <li>画面内では <kbd>J</kbd> / <kbd>K</kbd> でファイル移動、<kbd>]</kbd> で次の未 Viewed ファイル、<kbd>V</kbd> で Viewed 切替、<kbd>Shift+V</kbd> で Viewed にして次の未 Viewed ファイルへ移動、<kbd>N</kbd> / <kbd>P</kbd> で次・前の変更箇所 (ファイルの端を超えると次・前のファイルへ移動)、<kbd>↑</kbd> / <kbd>↓</kbd> で行カーソル (<kbd>Shift+↑</kbd> / <kbd>↓</kbd> で複数行選択)、<kbd>C</kbd> でカーソル行(範囲)にコメント、<kbd>Shift+C</kbd> でファイル単位コメント、<kbd>R</kbd> でカーソル行の既存スレッドへ返信 (畳まれていれば展開して入力欄を開く)、<kbd>Shift+R</kbd> でカーソル行スレッドの解決・再開切替、<kbd>E</kbd> でカーソル付近の未変更区間を 20 行展開、<kbd>Shift+E</kbd> で展開済み区間を再収納、 <kbd>Ctrl+F</kbd> で開いているファイル内のテキスト検索、<kbd>Ctrl+Shift+F</kbd> で PR 内の全変更ファイル横断検索、<kbd>S</kbd> で Unified / Split 切替、<kbd>\</kbd> / <kbd>Ctrl+B</kbd> でファイル一覧の表示切替、<kbd>F</kbd> でファイル全体表示 (未変更行を畳まずに全行を出す。<code>View</code> メニューの「Full file」と同じ)、<kbd>W</kbd> で空白の扱いを切替、<kbd>M</kbd> / <kbd>X</kbd> / <kbd>H</kbd> / <kbd>B</kbd> / <kbd>Shift+B</kbd> / <kbd>I</kbd> / <kbd>T</kbd> / <kbd>G</kbd> / <kbd>A</kbd> / <kbd>U</kbd> / <kbd>,</kbd> / <kbd>.</kbd> / <kbd>F12</kbd> / <kbd>Shift+S</kbd> は §3 のファイルレビュー画面の道具、<kbd>O</kbd> で Azure DevOps のそのファイルを開く。</li>
+  <li><kbd>PageDown</kbd> / <kbd>PageUp</kbd> または <kbd>Space</kbd> / <kbd>Shift+Space</kbd> で差分を 1 画面ぶん送り、<kbd>Home</kbd> / <kbd>End</kbd> で先頭・末尾へ移る。行カーソルも表示範囲に合わせて移る。All files 表示ではファイルをまたぐ。</li>
   <li><kbd>Shift+N</kbd> / <kbd>Shift+P</kbd> で次・前のコメントスレッドへ (ファイル内に無ければ一覧順で次・前のスレッドがあるファイルへ。開いているファイルが絞り込みで一覧から外れても、元の位置から数える)。</li>
   <li><kbd>/</kbd> でファイル絞り込み欄へ移り、<kbd>↑</kbd> / <kbd>↓</kbd> で一致を選んで <kbd>Enter</kbd> で開く。<kbd>Esc</kbd> は文字を消し、空なら画面へ戻る。</li>
   <li><kbd>Ctrl+P</kbd> の「Go to file」は一致の強調、フォルダ、コメント数、+/−、Viewed を出す。<kbd>PageUp</kbd> / <kbd>PageDown</kbd> / <kbd>Home</kbd> / <kbd>End</kbd> で移動し、<kbd>Ctrl+Enter</kbd> は閉じずに開く。空欄では最近開いた順、次に未 Viewed を並べる。</li>
@@ -3102,6 +3157,7 @@ crates/azdo-client/                            — Tauri 非依存の独立 ADO 
   <li>取得に成功するたびに、結果を <code>work_item_view_results</code> へクエリのシグネチャ (プロジェクト・WIQL・取得上限・追加列) ごとに保存する (新しい順に 100 件まで)。</li>
   <li>ビューを開くと <code>get_cached_work_item_query</code> で前回の結果を読み、クエリの応答が届くまでグリッドに表示する。</li>
   <li>このときグリッドの更新時刻は前回の取得時刻を示し、再取得中の表示を出す。</li>
+  <li>クエリが失敗したときも前回の結果を残し、エラーを上に出す。</li>
   <li>保存した結果が無いクエリは、従来どおり応答を待つ。</li>
   <li>ブラウザのデモでは保存しない。</li>
 </ul>
@@ -3130,6 +3186,7 @@ crates/azdo-client/                            — Tauri 非依存の独立 ADO 
 <details class="topic"><summary><h4 id="ビュー一覧のキー">ビュー一覧のキー</h4><span><kbd>Ctrl+1</kbd>〜<kbd>Ctrl+9</kbd> で直接、<kbd>[</kbd> / <kbd>]</kbd> で前後のビューへ移る。</span></summary>
 <p>ビュー一覧では <code>↑ ↓ ← →</code> (グリッド状に移動) / <kbd>Home</kbd> / <kbd>End</kbd> で選択、<kbd>Shift+←→↑↓</kbd> で並べ替え、 <kbd>Delete</kbd> で削除、<kbd>N</kbd> 追加 / <kbd>E</kbd> 編集 / <kbd>R</kbd> 全ビュー再実行。</p>
 <ul>
+  <li><kbd>Delete</kbd> は確認ダイアログを出し、削除後は隣のビューを選んでフォーカスを移す。</li>
   <li><kbd>Ctrl+B</kbd> は一覧の折りたたみトグルで、ビュー一覧と結果グリッドのどちらにフォーカスがあっても効く。</li>
   <li>折りたたむとリストが DOM から外れるためフォーカスはトグルボタンへ移し、展開時は選択中ビューへ戻して矢印移動を継続できるようにする。</li>
   <li>また、Work Item Views 画面では結果グリッド・プレビュー・ボード・Insights・ビュー一覧のどこにフォーカスがあっても、<kbd>[</kbd> / <kbd>]</kbd> または <kbd>Ctrl+PageUp</kbd> / <kbd>Ctrl+PageDown</kbd> で前後のビューへ循環移動し、 <kbd>Ctrl+1</kbd>〜<kbd>Ctrl+9</kbd> で先頭から 1〜9 番目のビューへ直接切り替えられる (テキスト入力中、IME 変換中、ダイアログやメニューの表示中、および Result コメントモードで処理されたキーは対象外)。</li>
@@ -3252,6 +3309,7 @@ crates/azdo-client/                            — Tauri 非依存の独立 ADO 
       <li>全画面を <code>tests/e2e/scroll-layers.spec.ts</code> で検査する。画面を追加したら、このテストにも加える。</li>
     </ul>
   </li>
+  <li>ダイアログの後ろは暗くするだけにし、<code>backdrop-blur</code> でぼかさない。ぼかすと画面全体が 1 フレームごとに描き直され、4K 画面やリモートデスクトップで文字入力が遅れる。</li>
   <li>表示の視認性 (<code>src/index.css</code> のトークン): 補助テキスト <code>--muted-foreground</code> は白背景で 10.2:1 (ダークで 10.8:1) を確保し、文字色に <code>text-muted-foreground/NN</code> のような透明度を重ねない (件数 0 の Done / Snoozed などを薄く見せる <code>ListStatusBar</code> の <code>/80</code> だけ例外で、4.5:1 以上を保つ)。
     <ul>
       <li>文字サイズは直書きの <code>text-[9px]</code> / <code>text-[10px]</code> / <code>text-[11px]</code> を使わず、トークンの <code>text-xs</code> (12.5px) / <code>text-2xs</code> (11.25px) / <code>text-3xs</code> (10.3px) で階層を揃え、一覧行とプレビュー本文は <code>text-xs</code> (12.5px) 以上にする。</li>
@@ -3310,7 +3368,7 @@ crates/azdo-client/                            — Tauri 非依存の独立 ADO 
 </details>
 <details class="topic"><summary><b>取り消せない操作</b><span>確認ダイアログを出し、初期フォーカスは Cancel。</span></summary>
 <ul>
-  <li>破壊的・不可逆な操作の確認 (組織削除、PR コメント削除、レビュアー削除、PR の Complete / Abandon など) はネイティブの <code>window.confirm</code> ではなく <code>ConfirmDialog</code> (<code>role="alertdialog"</code>、初期フォーカスは Cancel、Esc でキャンセル、閉じたら起点要素へフォーカス復帰) を使う。パイプラインの Re-run / Cancel はインライン確認バー。</li>
+  <li>破壊的・不可逆な操作の確認 (組織削除、作業項目ビューの削除、PR・作業項目のコメント削除、レビュアー削除、PR の Complete / Abandon など) はネイティブの <code>window.confirm</code> ではなく <code>ConfirmDialog</code> (<code>role="alertdialog"</code>、初期フォーカスは Cancel、Esc でキャンセル、閉じたら起点要素へフォーカス復帰) を使う。パイプラインの Re-run / Cancel はインライン確認バー。</li>
 </ul>
 </details>
 <details class="topic"><summary><b>Project info</b><span>チーム、サービス接続、サービスフックを読み取り専用で見せる。</span></summary>
@@ -3440,6 +3498,9 @@ crates/azdo-client/                            — Tauri 非依存の独立 ADO 
 <ul>
   <li>組織一覧の取得失敗時は再試行を表示する。組織横断の件数は種類別に取得できた接続だけを合計し、不完全なら対象接続数を添える。</li>
   <li>作業項目の関連取得が失敗すると <code>relationsUnavailable</code> を返す。本文はそのままに、関連項目・添付・PRだけを <code>get_work_item_preview_links</code> で再取得する。</li>
+  <li>選んだ作業項目を初めて開くときは、関連項目の題名・状態・種別を待たずに本文を出す (<code>loadWorkItemPreview</code> が <code>deferRelationTitles</code> を付けて読む)。</li>
+  <li>関連項目の題名は続けて <code>get_work_item_summaries</code> で読み、届くまで番号の横に「…」を出す。</li>
+  <li>状態・担当・優先度・タグの一括更新は、プロジェクトごとに最大4件ずつ同時に送る。途中で読み取り専用モードにすると、まだ送っていない項目を失敗として返す。</li>
   <li>状態・担当・優先度・タグの一括更新で通信例外が起きた場合は後続を止め、成功済みを選択から外す。結果不明と未実行は分けて表示する。</li>
   <li>受信箱ではプロジェクトと作業項目種別ごとに Completed または Removed カテゴリに属する状態の言及を完了にする。カテゴリ不明時は維持する。</li>
   <li>差分の Viewed は最後に印を変更した順に200件まで保持する。順序の記録がない旧データを先に整理する。</li>

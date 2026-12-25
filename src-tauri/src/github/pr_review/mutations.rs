@@ -1,4 +1,5 @@
 use super::*;
+use crate::pr_review::thread_resolved;
 
 pub async fn post_comment(
     organization: &Organization,
@@ -104,6 +105,16 @@ fn review_comment_thread(comments: Vec<ReviewComment>, me: &str) -> PrThread {
     }
 }
 
+/// GitHub threads are only open or resolved; `status` is one of the Azure DevOps
+/// statuses the UI sends ("fixed" for Resolve).
+pub(super) fn status_mutation(status: &str) -> &'static str {
+    if thread_resolved(Some(status)) {
+        "mutation($id:ID!){ resolveReviewThread(input:{threadId:$id}){ thread{ id isResolved } } }"
+    } else {
+        "mutation($id:ID!){ unresolveReviewThread(input:{threadId:$id}){ thread{ id isResolved } } }"
+    }
+}
+
 pub async fn set_thread_status(
     organization: &Organization,
     secrets: &SecretStore,
@@ -111,7 +122,6 @@ pub async fn set_thread_status(
 ) -> Result<PrThread> {
     let (owner, repo) = split_owner_repo(&input.pr.repository_id)?;
     let client = client(organization, secrets)?;
-    let resolve = input.status.eq_ignore_ascii_case("closed");
 
     // Find the GraphQL node id of the thread whose root comment matches.
     let nodes = review_thread_nodes(
@@ -137,12 +147,9 @@ pub async fn set_thread_status(
             )
         })?;
 
-    let mutation = if resolve {
-        "mutation($id:ID!){ resolveReviewThread(input:{threadId:$id}){ thread{ id isResolved } } }"
-    } else {
-        "mutation($id:ID!){ unresolveReviewThread(input:{threadId:$id}){ thread{ id isResolved } } }"
-    };
-    client.graphql(mutation, json!({ "id": node_id })).await?;
+    client
+        .graphql(status_mutation(&input.status), json!({ "id": node_id }))
+        .await?;
 
     // Return the refreshed thread.
     let me = login_for(organization);

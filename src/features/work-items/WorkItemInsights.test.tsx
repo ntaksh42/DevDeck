@@ -102,6 +102,38 @@ describe("WorkItemInsights", () => {
     expect(stops).toHaveLength(1);
   });
 
+  it("keeps a Tab stop when the heatmap shrinks below the last focused cell", () => {
+    const items = [item(1, "Aki", "A"), item(2, "Aki", "B"), item(3, "Aki", "C")];
+    const insights = (results: WorkItemSummary[]) => (
+      <WorkItemInsights
+        results={results}
+        viewId="v1"
+        organizationId="o"
+        extraColumns={["Custom.BugRank"]}
+        onExtraColumnsChange={() => undefined}
+      />
+    );
+    const { rerender } = render(insights(items));
+    screen.getByRole("button", { name: "C, Active, 1 items" }).focus();
+    rerender(insights(items.slice(0, 1)));
+    expect(document.querySelectorAll('button[data-hm][tabindex="0"]')).toHaveLength(1);
+  });
+
+  it("does not use the trend's date columns as default heatmap axes", () => {
+    const dates = ["System.CreatedDate", "Microsoft.VSTS.Common.ResolvedDate", "Microsoft.VSTS.Common.ClosedDate"];
+    render(
+      <WorkItemInsights
+        results={results}
+        viewId="v-dates"
+        organizationId="o"
+        extraColumns={dates}
+        onExtraColumnsChange={() => undefined}
+      />,
+    );
+    expect((screen.getByLabelText("Rows") as HTMLSelectElement).value).toBe("b:workItemType");
+    expect((screen.getByLabelText("Columns") as HTMLSelectElement).value).toBe("b:state");
+  });
+
   it("lets global shortcuts bubble out of the layout", () => {
     const onKeyDown = vi.fn();
     render(

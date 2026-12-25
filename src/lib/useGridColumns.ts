@@ -8,6 +8,7 @@ import {
   type Dispatch,
   type SetStateAction,
 } from "react";
+import { writeStoredString } from "@/lib/storage";
 import { clamp, gridColumnTemplate, gridColumnsMinWidth, storedNumbers } from "@/lib/utils";
 import {
   gridRows,
@@ -157,11 +158,11 @@ export function useGridColumns<K extends string>(options: {
   }, [storageKey]);
 
   useEffect(() => {
-    localStorage.setItem(storageKey, JSON.stringify(widths));
+    writeStoredString(storageKey, JSON.stringify(widths));
   }, [widths, storageKey]);
 
   useEffect(() => {
-    localStorage.setItem(`${storageKey}:mode`, autoMode ? "auto" : "manual");
+    writeStoredString(`${storageKey}:mode`, autoMode ? "auto" : "manual");
   }, [autoMode, storageKey]);
 
   // Track the pane width (the scroll viewport around the grid, minus the row

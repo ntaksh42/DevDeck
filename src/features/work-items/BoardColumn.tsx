@@ -1,6 +1,8 @@
 import {
   type DragEvent,
+  memo,
   useEffect,
+  useLayoutEffect,
   useRef,
   useState,
 } from 'react';
@@ -69,23 +71,47 @@ export function buildColumns(
   return columns;
 }
 
-function BoardCard({
+/** Scrolls a column just far enough that the card at `index` is inside it. */
+export function revealBoardCard(scroller: HTMLElement, index: number) {
+  const top = index * BOARD_ROW_STRIDE;
+  const bottom = top + BOARD_ROW_STRIDE + BOARD_CARD_GAP;
+  if (top < scroller.scrollTop) scroller.scrollTop = top;
+  else if (bottom > scroller.scrollTop + scroller.clientHeight) {
+    scroller.scrollTop = bottom - scroller.clientHeight;
+  }
+  // Render the new window now instead of waiting for the browser's own event.
+  scroller.dispatchEvent(new Event('scroll'));
+}
+
+// Memoized so a key press renders the cards that change, not the whole board.
+const BoardCard = memo(function BoardCard({
   item,
+  columnIndex,
+  cardIndex,
   selected,
   dragging,
-  cardRef,
-  onSelect,
-  onDragStart,
-  onDragEnd,
+  registerCard,
+  onSelectCard,
+  onDragStartCard,
+  onDragEndCard,
 }: {
   item: WorkItemSummary;
+  columnIndex: number;
+  cardIndex: number;
   selected: boolean;
   dragging: boolean;
-  cardRef: (element: HTMLDivElement | null) => void;
-  onSelect: () => void;
-  onDragStart: () => void;
-  onDragEnd: () => void;
+  registerCard: (key: string, element: HTMLDivElement | null) => void;
+  onSelectCard: (columnIndex: number, cardIndex: number, key: string) => void;
+  onDragStartCard: (key: string) => void;
+  onDragEndCard: () => void;
 }) {
+  const key = workItemKey(item);
+  const cardRef = useRef<HTMLDivElement | null>(null);
+  useLayoutEffect(() => {
+    registerCard(key, cardRef.current);
+    return () => registerCard(key, null);
+  }, [key, registerCard]);
+  const onSelect = () => onSelectCard(columnIndex, cardIndex, key);
   const priority = cardPriority(item);
   const tags = splitWorkItemTags(item.tags);
   const typeColor = workItemTypeColor(item.workItemType ?? "");
@@ -100,10 +126,10 @@ function BoardCard({
       onFocus={onSelect}
       onDragStart={(event) => {
         event.dataTransfer.effectAllowed = 'move';
-        event.dataTransfer.setData('text/plain', workItemKey(item));
-        onDragStart();
+        event.dataTransfer.setData('text/plain', key);
+        onDragStartCard(key);
       }}
-      onDragEnd={onDragEnd}
+      onDragEnd={onDragEndCard}
       className={`flex flex-col gap-1 rounded-md border bg-card p-2 text-left outline-none transition-colors focus:ring-2 focus:ring-inset focus:ring-ring ${
         dragging ? 'opacity-40' : ''
       } ${selected ? 'border-primary bg-secondary' : 'border-border hover:bg-muted/60'}`}
@@ -155,7 +181,7 @@ function BoardCard({
       </div>
     </div>
   );
-}
+});
 
 export function BoardJumpBar({
   totalCount,
@@ -231,7 +257,7 @@ export function BoardColumnView({
   draggingKey: string | null;
   dropActive: boolean;
   registerCard: (key: string, element: HTMLDivElement | null) => void;
-  onSelectCard: (columnIndex: number, cardIndex: number) => void;
+  onSelectCard: (columnIndex: number, cardIndex: number, key: string) => void;
   onDragStartCard: (key: string) => void;
   onDragEndCard: () => void;
   onDragOverColumn: (columnIndex: number, event: DragEvent<HTMLDivElement>) => void;
@@ -301,18 +327,19 @@ export function BoardColumnView({
           <div style={{ paddingTop: topPad, paddingBottom: bottomPad }}>
             <div className="flex flex-col" style={{ gap: BOARD_CARD_GAP }}>
               {rows.map((item, index) => {
-                const cardIndex = firstRow + index;
                 const key = workItemKey(item);
                 return (
                   <BoardCard
                     key={key}
                     item={item}
+                    columnIndex={columnIndex}
+                    cardIndex={firstRow + index}
                     selected={selectedKey === key}
                     dragging={draggingKey === key}
-                    cardRef={(element) => registerCard(key, element)}
-                    onSelect={() => onSelectCard(columnIndex, cardIndex)}
-                    onDragStart={() => onDragStartCard(key)}
-                    onDragEnd={onDragEndCard}
+                    registerCard={registerCard}
+                    onSelectCard={onSelectCard}
+                    onDragStartCard={onDragStartCard}
+                    onDragEndCard={onDragEndCard}
                   />
                 );
               })}

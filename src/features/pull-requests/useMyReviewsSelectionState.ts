@@ -14,6 +14,8 @@ import { reviewSeenState } from './reviewFingerprint';
 import { reviewTriageKey } from './myReviewsHelpers';
 import type { MyReviewsSelectRequest } from './myReviewsTypes';
 
+const NO_PRS: ReviewPullRequestSummary[] = [];
+
 type SelectionStateInput = {
   sortedPrs: ReviewPullRequestSummary[];
   visibleSortedIndexes: number[];
@@ -242,8 +244,9 @@ export function useMyReviewsSelectionState({
 
   const isMultiSelect = selectedPrs.length >= 2;
 
+  // One PR's file count is read by the status bar itself (SelectedFileCount).
   const changeQueries = useQueries({
-    queries: selectedPrs.map((pr) => ({
+    queries: (isMultiSelect ? selectedPrs : NO_PRS).map((pr) => ({
       queryKey: [
         'pullRequestChanges',
         pr.organizationId,
@@ -267,9 +270,6 @@ export function useMyReviewsSelectionState({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isMultiSelect, selectedPrs, changeQueries.map((q) => q.dataUpdatedAt).join('|')]);
 
-  const singleFileCount =
-    !isMultiSelect && changeQueries[0]?.data ? changeQueries[0].data.files.length : null;
-
   const prKeyToLabel = useMemo(() => {
     const map = new Map<string, string>();
     for (const pr of selectedPrs) {
@@ -291,7 +291,6 @@ export function useMyReviewsSelectionState({
     isMultiSelect,
     changesLoading,
     overlap,
-    singleFileCount,
     prKeyToLabel,
     handleGridFocusCapture,
     handleGridBlurCapture,

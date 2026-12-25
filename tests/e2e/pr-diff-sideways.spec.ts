@@ -129,3 +129,45 @@ test("stays at the end of the page of all files when something above gets shorte
   });
   expect(fromEnd).toBeLessThanOrEqual(1);
 });
+
+for (const side of ["left", "right"] as const) {
+  test(`a selection in the split view keeps to its ${side} half`, async ({ page }) => {
+    await page.addInitScript(() => {
+      localStorage.setItem("prDiffReviewPrefs", JSON.stringify({ version: 3, split: true }));
+    });
+    await page.goto("/");
+    await page.getByRole("grid", { name: "My review pull requests" }).getByRole("row", { selected: true }).focus();
+    await page.keyboard.press("v");
+    const code = page.locator(`[data-diff-scroll] [data-diff-side="${side}"] .diff-code`);
+    // Coloring replaces the text of each line, which would drop a selection being dragged.
+    await expect(code.filter({ hasText: "return fetchData(" }).first().locator(".shiki-token").first()).toBeVisible();
+    const signature = (await code.filter({ hasText: "export function loadDashboard(" }).boundingBox())!;
+    const body = (await code.filter({ hasText: "return fetchData(" }).first().boundingBox())!;
+    await page.mouse.move(signature.x + 6, signature.y + 5);
+    await page.mouse.down();
+    await page.mouse.move(body.x + 60, body.y + 5, { steps: 5 });
+    await page.mouse.up();
+    const text = await page.evaluate(() => window.getSelection()!.toString());
+    expect(text.match(/function loadDashboard/g)).toHaveLength(1);
+    expect(text.match(/refreshIntervalMs = /g)).toHaveLength(1);
+    expect(text.includes("DashboardOptions")).toBe(side === "right");
+  });
+}
+
+test("the buttons of a comment stay inside its card in a narrow split view", async ({ page }) => {
+  await page.setViewportSize({ width: 960, height: 900 });
+  await page.addInitScript(() => {
+    localStorage.setItem("prDiffReviewPrefs", JSON.stringify({ version: 3, split: true }));
+  });
+  await page.goto("/");
+  await page.getByRole("grid", { name: "My review pull requests" }).getByRole("row", { selected: true }).focus();
+  await page.keyboard.press("v");
+  await page.locator('[data-diff-file="/src/app/dashboard.ts"]').click();
+  const reply = page.locator('[data-diff-scroll] [data-thread-reply="true"]').first();
+  await expect(reply).toBeVisible();
+  const overflow = await reply.evaluate((el) => {
+    const card = el.closest(".rounded-md.border")!;
+    return Math.max(...[...card.querySelectorAll("button")].map((button) => button.getBoundingClientRect().right)) - card.getBoundingClientRect().right;
+  });
+  expect(overflow).toBeLessThanOrEqual(0);
+});

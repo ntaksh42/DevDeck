@@ -16,7 +16,7 @@ function setup() {
       inputRef={useRef(null)} total={active ? 2 : 1} shown={1} />;
   }
   render(<Bar />);
-  const trigger = screen.getByText("Filters");
+  const trigger = screen.getByRole("button", { name: /^Filters/ });
   const dialog = screen.getByLabelText("File filters") as HTMLDialogElement;
   dialog.showModal = () => { dialog.open = true; };
   dialog.close = () => { dialog.open = false; dialog.dispatchEvent(new Event("close")); };

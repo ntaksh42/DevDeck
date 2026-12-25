@@ -63,7 +63,7 @@ export function useViewCountQueries({
     });
     // viewCountQueries is a fresh array each render; the signature captures the inputs.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [viewCountsSignature, recordHistory]);
+  }, [viewCountsSignature, recordHistory, selectedOrganizationId]);
 
   return viewCountQueries;
 }
