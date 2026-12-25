@@ -44,8 +44,10 @@ export type PrDiffKeyboardOptions = {
   toggleWhitespace: () => void;
   toggleFullFile: () => void;
   toggleSplit: () => void;
-  /** ← / → in the split view: which half comments go to. */
+  /** ← / → in the split view: the half of the row the cursor and comments are on. */
   setSide?: (side: "left" | "right") => void;
+  /** ↑ / ↓ where rows are not the lines in order (split view). */
+  lineStep?: (direction: 1 | -1) => number | undefined;
   toggleFileList: () => void;
   /** Shift+N / Shift+P: the next or previous comment thread, across files. */
   moveThread: (direction: 1 | -1) => void;
@@ -210,13 +212,13 @@ export function usePrDiffKeyboard(options: PrDiffKeyboardOptions) {
         options.focusFilter();
         break;
       case "ArrowDown": {
-        const next = Math.min(options.lineCount - 1, (cursor ?? -1) + 1);
+        const next = options.lineStep?.(1) ?? Math.min(options.lineCount - 1, (cursor ?? -1) + 1);
         if (event.shiftKey && options.extendSelection) options.extendSelection(next);
         else options.moveCursor(next);
         break;
       }
       case "ArrowUp": {
-        const prev = Math.max(0, (cursor ?? 1) - 1);
+        const prev = options.lineStep?.(-1) ?? Math.max(0, (cursor ?? 1) - 1);
         if (event.shiftKey && options.extendSelection) options.extendSelection(prev);
         else options.moveCursor(prev);
         break;

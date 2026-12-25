@@ -26,7 +26,7 @@ import { PrDiffFileView } from "./PrDiffFileView";
 import { PrDiffAllFiles } from "./PrDiffAllFiles";
 import type { DiffSide } from "./threadPlacement";
 import { pickLineThread, usePrDiffThreadRenderer } from "./PrDiffThread";
-import { nextUnviewedFile, usePrDiffKeyboard } from "./usePrDiffKeyboard";
+import { nextUnviewedFile, usePrDiffKeyboard } from "./usePrDiffKeyboard"; import { splitCursorKeys } from "./splitCursor";
 import { activeCommentCounter, filterConditions, isFileFilterActive, isThreadShown } from "./fileFilter";
 import { useCodeSearch } from "./useCodeSearch";
 import { useFileListFilter, useRecentFiles } from "./useFileSearch";
@@ -278,7 +278,7 @@ export function PrDiffReview({ pr, initialPath, onClose }: { pr: ReviewPullReque
     toggleWhitespace: () => setPref("ignoreWhitespace", (value) => (value === false ? true : value === true ? "all" : false)),
     toggleFullFile: () => setPref("fullFile", (value) => !value),
     toggleSplit: () => setPref("split", (value) => !value),
-    setSide: split ? setSide : undefined,
+    ...splitCursorKeys({ split, lines, cursor, side, setSide, moveCursor }),
     toggleFileList: () => setPref("fileListHidden", (value) => !value),
     moveChange, moveThread,
     focusFilter: () => {
