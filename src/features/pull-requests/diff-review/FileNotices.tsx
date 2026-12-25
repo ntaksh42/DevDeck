@@ -126,7 +126,7 @@ export function NewPushNotice({ onShow }: { onShow: () => void }) {
     <p role="status" className="flex items-center gap-2 border-b border-info/30 bg-info/10 px-3 py-1 text-sm">
       New changes were pushed. You are still reading the earlier version.
       <button type="button" onClick={onShow} className="h-6 rounded border border-input bg-field px-2 text-xs font-medium hover:bg-accent">
-        Show new changes (U)
+        Show new changes
       </button>
     </p>
   );

@@ -2,7 +2,7 @@ import type { PrChangedFile } from "@/lib/azdoCommands";
 import type { ReviewPanel } from "./ReviewPanels";
 import type { ReviewTool } from "./ReviewToolsMenu";
 
-/** A tool with the plain key that runs it; `key` is null when the key is handled elsewhere. */
+/** A tool with the plain key that runs it; `key` is null when the key is handled elsewhere or there is none. */
 export type KeyedTool = ReviewTool & { key: string | null; shift?: boolean };
 
 /** Every tool of the review: the keyboard runs them all, the Tools menu lists the grouped ones. */
@@ -38,8 +38,9 @@ export function reviewTools(input: {
     { group: "This line", label: "Ask the agent about the lines", keys: "I", key: "i", disabled: !canMark, run: input.askAgent },
     { group: "This line", label: "Check this line later", keys: "B", key: "b", disabled: !canMark, run: input.toggleLater },
     { group: "Across files", label: "Repeated changes", keys: "X", key: "x", run: () => input.setPanel({ kind: "repeated" }) },
+    { group: "Across files", label: "Show new changes", keys: "", key: null, disabled: !input.newPush, run: input.showNewPush },
     { group: "Across files", label: "C# dependencies", keys: "Shift+U", key: "u", shift: true, run: () => input.setPanel({ kind: "graph" }) },
-    { group: "My notes", label: "My comments: then and now", keys: "M", key: "m", run: () => input.setPanel({ kind: "mine" }) },
+    { group: "My notes", label: "My comments: then and now", keys: "", key: null, run: () => input.setPanel({ kind: "mine" }) },
     { group: "My notes", label: "Lines to check later", keys: "Shift+B", key: "b", shift: true, count: counts.later, run: () => input.setPanel({ kind: "later" }) },
     { label: "Switch between code and test", keys: "T", key: "t", disabled: !counterpart, run: input.openCounterpart },
     { label: "Rendered Markdown", keys: "G", key: "g", disabled: !input.markdown, run: input.toggleRendered },
@@ -48,7 +49,6 @@ export function reviewTools(input: {
     { label: "Show or hide closed comments", keys: "Q", key: "q", run: input.toggleClosed },
     { label: "Previous commit", keys: ",", key: ",", disabled: !input.canStep, run: () => input.stepCommit(-1) },
     { label: "Next commit", keys: ".", key: ".", disabled: !input.canStep, run: () => input.stepCommit(1) },
-    { label: "Show new changes", keys: "U", key: "u", disabled: !input.newPush, run: input.showNewPush },
   ];
 }
 

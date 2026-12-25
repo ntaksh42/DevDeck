@@ -57,10 +57,10 @@ test("keys still work after the sideways bar goes away, and Shift + wheel moves 
   await page.keyboard.up("Shift");
   await expect.poll(() => bar.evaluate((el) => el.scrollLeft)).toBeGreaterThan(0);
   await bar.focus();
-  await page.keyboard.press("s");
+  await page.keyboard.press("d");
   await expect(bar).toHaveCount(0);
   await expect(page.getByRole("dialog", { name: /Review files/ })).toBeFocused();
-  await page.keyboard.press("s");
+  await page.keyboard.press("d");
   await expect(bar).toHaveCount(1);
 });
 

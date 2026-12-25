@@ -40,7 +40,7 @@ it("steps to a comment in another file and restores the hidden filter", async ()
   const { press, dialog } = await openReview();
   press("n", { shiftKey: true });
   await waitFor(() => expect(dialog.querySelector("[data-diff-file][aria-current=true]")?.textContent).toContain("dashboard.ts"));
-  press("\\");
+  press("b", { ctrlKey: true });
   press("/");
   await waitFor(() => expect(document.activeElement?.getAttribute("aria-label")).toBe("Filter files by path"));
 });
@@ -102,15 +102,16 @@ it("starts a comment with context folded, and quotes selected text for search an
   const input = review.getByRole("textbox", { name: "Find in file" }) as HTMLInputElement;
   expect(input.value).toBe("info");
   fireEvent.keyDown(input, { key: "Escape" });
-  press("s");
+  press("d");
   press("c");
   expect(review.getByPlaceholderText("Write a comment…")).toBeTruthy();
 });
 
 it("reveals a hidden personal discussion from the side panel", async () => {
   localStorage.setItem("prDiffReviewPrefs", JSON.stringify({ comments: "hidden", version: 2 }));
-  const { review, press } = await openReview(cart, showcase());
-  press("m");
+  const { review } = await openReview(cart, showcase());
+  fireEvent.click(review.getByRole("button", { name: "Tools" }));
+  fireEvent.click(review.getByRole("menuitem", { name: "My comments: then and now" }));
   const mine = review.getByRole("complementary", { name: "My comments" });
   await waitFor(() => expect(mine.querySelector("[role=option]")).toBeTruthy());
   fireEvent.keyDown(mine, { key: "Enter" });
