@@ -161,16 +161,15 @@ export const DiffCodeText = memo(function DiffCodeText({
   return (
     <>
       <span className="whitespace-pre">
-        {paintIndent ? (
-          <span className="absolute left-1 top-0 flex h-[1lh] indent-0" style={{ width: indentWidth }}>
-            {spaces.map((piece, at) => (
-              <span key={at} className={`min-w-0 ${piece.cls}`} style={{ flex: leadOf(piece.text).columns }}>
-                <span className="text-[0px]">{link(piece.text)}</span>
-              </span>
-            ))}
+        {paintIndent && (
+          // Holds no text and takes no room: it ends where the first character starts, and copying skips it.
+          <span aria-hidden="true" data-indent-paint className="inline-flex h-[1lh] select-none align-top indent-0"
+            style={{ width: indentWidth, marginLeft: `calc(-1 * ${indentWidth})` }}>
+            {spaces.map((piece, at) => <span key={at} className={`min-w-0 ${piece.cls}`} style={{ flex: leadOf(piece.text).columns }} />)}
           </span>
-        ) : lead > 0 ? (
-          <span className="text-[0px]">{spaces.map((piece, at) => <span key={at} className={piece.cls}>{link(piece.text)}</span>)}</span>
+        )}
+        {lead > 0 ? (
+          <span className="text-[0px] [tab-size:0]">{spaces.map((piece, at) => <span key={at} className={piece.cls}>{link(piece.text)}</span>)}</span>
         ) : null}
         {first.map((piece, at) => <span key={at} className={piece.cls} style={piece.style}>{link(piece.text)}</span>)}
       </span>

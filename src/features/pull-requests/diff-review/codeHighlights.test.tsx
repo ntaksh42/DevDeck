@@ -12,7 +12,7 @@ it.each(["del", "add"] as const)("paints only the changed indent columns (%s)", 
   const width = hangingIndent(text, indentScale(4)).first;
   const { container } = render(<DiffCodeText {...props} line={{ ...line, kind, text }}
     indentWidth={width} intraline={[[4, 7]]} />);
-  const changed = container.querySelector<HTMLElement>(`.bg-diff-${kind}-word`)!;
+  const changed = container.querySelector<HTMLElement>(`[data-indent-paint] .bg-diff-${kind}-word`)!;
   expect(changed.style.flexGrow).toBe("6");
   expect((changed.previousElementSibling as HTMLElement).style.flexGrow).toBe("4");
   expect(container.textContent).toBe(text);
