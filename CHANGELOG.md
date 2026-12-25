@@ -34,6 +34,7 @@ All notable changes to DevDeck (formerly AzDoDeck) are documented here.
 - A work item preview opens without waiting for the titles of its related items; they appear a moment later.
 
 ### Fixed
+- In a pull request's files, a reply box that was cancelled no longer opens again when its comment scrolls out of view and back.
 - With Wrap lines on, the files of a pull request mark the leading spaces that changed, and lines indented with tabs are no longer indented twice.
 - Holding an arrow key in a pull request's diff scrolls evenly: the drawn rows are kept and only the cursor's rows are drawn again. Rows further down and syntax colors are drawn in smaller parts while scrolling. With long lines wrapped, the text no longer jumps after scrolling up to lines not drawn before.
 - Scrolling a pull request's diff no longer jerks: with a UI scale other than 100% the lines jumped or went blank, in the split view every turn of the wheel waited for the lines to be drawn, and the bar with the enclosing function flickered.

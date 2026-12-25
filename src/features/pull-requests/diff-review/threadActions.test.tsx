@@ -1,4 +1,4 @@
-import { act, render, renderHook, screen } from "@testing-library/react";
+import { act, fireEvent, render, renderHook, screen } from "@testing-library/react";
 import { expect, it, vi } from "vitest";
 import type { PrThread } from "@/lib/azdoCommands";
 import { demoReviewPullRequests } from "@/lib/demo/prData";
@@ -57,4 +57,21 @@ it("routes every action by PR, thread and comment and restores review focus", as
   expect(document.activeElement).toBe(screen.getByText("Diff"));
   rerender(null);
   expect(result.current.imageTarget).toBeUndefined();
+});
+
+it("does not reopen a cancelled reply when the card is drawn again", () => {
+  const pr = demoReviewPullRequests()[0];
+  const mutation = () => ({ isPending: false, mutate: vi.fn(), mutateAsync: vi.fn() });
+  const actions = { statusMutation: mutation(), commentMutation: mutation(), likeMutation: mutation(), editMutation: mutation(), deleteMutation: mutation() };
+  const { result } = renderHook(() => usePrDiffThreadRenderer(pr, actions as unknown as Parameters<typeof usePrDiffThreadRenderer>[1]));
+  act(() => result.current.requestReply(active));
+  const view = render(<>{result.current.renderThread(active)}</>);
+  expect(screen.getByRole("textbox")).toBeTruthy();
+  fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+  view.rerender(<></>);
+  view.rerender(<>{result.current.renderThread(active)}</>);
+  expect(screen.queryByRole("textbox")).toBeNull();
+  act(() => result.current.requestReply(active));
+  view.rerender(<>{result.current.renderThread(active)}</>);
+  expect(screen.getByRole("textbox")).toBeTruthy();
 });

@@ -27,7 +27,7 @@ export function usePrDiffThreadRenderer(
   const { commentMutation, statusMutation, likeMutation } = actions;
   const busy = commentMutation.isPending || statusMutation.isPending || likeMutation.isPending;
   const latest = useLatestRef({ ...actions, onReturnFocus });
-  const [replySignal, setReplySignal] = useState<{ threadId: number; seq: number } | null>(null);
+  const [replySignal, setReplySignal] = useState<{ threadId: number; seq: number; handled: boolean } | null>(null);
   const mentionSearch = useMemo(
     () => createPrMentionSearch(pr.organizationId, participants),
     [pr.organizationId, participants],
@@ -52,7 +52,7 @@ export function usePrDiffThreadRenderer(
     });
 
   const requestReply = (thread: PrThread) =>
-    setReplySignal((prev) => ({ threadId: thread.id, seq: (prev?.seq ?? 0) + 1 }));
+    setReplySignal((prev) => ({ threadId: thread.id, seq: (prev?.seq ?? 0) + 1, handled: false }));
 
   // Changes only with what a card shows: a new one redraws every line of the files on screen.
   const renderThread = useCallback((thread: PrThread, renderSuggestion?: (code: string | null) => ReactNode) => {
@@ -77,7 +77,8 @@ export function usePrDiffThreadRenderer(
         resolveImageSource={resolveImageSource}
         baseUrl={pr.webUrl}
         organizationId={pr.organizationId}
-        replyRequest={replySignal?.threadId === thread.id ? replySignal.seq : 0}
+        replyRequest={replySignal?.threadId === thread.id && !replySignal.handled ? replySignal.seq : 0}
+        onReplyRequestHandled={(seq) => setReplySignal((prev) => prev?.threadId === thread.id && prev.seq === seq && !prev.handled ? { ...prev, handled: true } : prev)}
         onReply={(content) =>
           commentMutation.mutateAsync({ ...prLocator(pr), threadId: thread.id, content }).then(() => undefined)
         }
