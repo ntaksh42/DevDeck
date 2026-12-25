@@ -75,7 +75,7 @@ export function ReviewToolsMenu({ tools, more = false, onClosed }: { tools: Revi
             >
               <span className="min-w-0 flex-1 truncate">{tool.label}</span>
               {tool.count ? <span className="tabular-nums text-muted-foreground">{tool.count}</span> : null}
-              <kbd className="rounded-sm border border-border bg-muted px-1 font-mono text-2xs text-muted-foreground">{tool.keys}</kbd>
+              {tool.keys ? <kbd className="rounded-sm border border-border bg-muted px-1 font-mono text-2xs text-muted-foreground">{tool.keys}</kbd> : null}
             </button>
             </Fragment>
           ))}

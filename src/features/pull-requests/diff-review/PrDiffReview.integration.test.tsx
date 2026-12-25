@@ -51,9 +51,9 @@ it("filters paths and jumps to a different file from quick open", async () => {
 
 it("switches layouts, resizes the split view and steps between changes", async () => {
   const { press, review, dialog } = await openReview("/src/app/dashboard.ts");
-  press("s");
+  press("d");
   expect(review.getByRole("button", { name: "Unified", pressed: true })).toBeTruthy();
-  press("s");
+  press("d");
   const divider = review.getByRole("separator", { name: "Resize old and new sides" });
   fireEvent.keyDown(divider, { key: "ArrowLeft" });
   expect(divider.getAttribute("aria-valuenow")).toBe("48");
@@ -248,7 +248,8 @@ it("keeps a pending review comment and opens personal comment history", async ()
   fireEvent.keyDown(editor, { key: "Enter", ctrlKey: true, shiftKey: true });
   await review.findByText(/Pending · only you see it/);
   expect(review.getByText(/Submit review \(1\)/)).toBeTruthy();
-  press("m");
+  fireEvent.click(review.getByRole("button", { name: "Tools" }));
+  fireEvent.click(review.getByRole("menuitem", { name: "My comments: then and now" }));
   const mine = review.getByRole("complementary", { name: "My comments" });
   await waitFor(() => expect(mine.querySelector("[role=option]")).toBeTruthy());
   fireEvent.keyDown(mine, { key: "Enter" });

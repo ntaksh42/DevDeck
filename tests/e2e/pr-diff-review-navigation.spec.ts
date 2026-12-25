@@ -117,7 +117,7 @@ test('supports folder auto-expand, Shift+V, R/Shift+R thread keys, E/Shift+E gap
   await expect(review).toBeFocused();
 });
 
-test('toggles the file list with Ctrl+B and backslash', async ({ page }) => {
+test('toggles the file list with Ctrl+B', async ({ page }) => {
   await page.goto('/');
   const grid = page.getByRole('grid', { name: 'My review pull requests' });
   const row = grid.getByRole('row', { selected: true });
@@ -134,10 +134,6 @@ test('toggles the file list with Ctrl+B and backslash', async ({ page }) => {
   await expect(review.locator('[data-diff-line]').first()).toBeVisible();
 
   await page.keyboard.press('Control+b');
-  await expect(files).toBeHidden();
-  await page.keyboard.press('Control+b');
-  await expect(files).toBeVisible();
-  await page.keyboard.press('Backslash');
   await expect(files).toBeHidden();
   await page.keyboard.press('Control+b');
   await expect(files).toBeVisible();

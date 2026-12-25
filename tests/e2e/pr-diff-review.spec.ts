@@ -91,10 +91,10 @@ test('jumps and filters in the file review by keyboard', async ({ page }) => {
   await viewMenu('true'); await page.keyboard.press('f'); await viewMenu('false'); await page.keyboard.press('f'); await viewMenu('true');
   await expect(review.getByRole('button', { name: /unchanged lines/ })).toHaveCount(0);
 
-  // S switches between unified and split; the old and new copies of a line sit side by side.
-  await page.keyboard.press('s');
+  // D switches between unified and split; the old and new copies of a line sit side by side.
+  await page.keyboard.press('d');
   await expect(review.getByRole('button', { name: 'Unified', pressed: true })).toBeVisible();
-  await page.keyboard.press('s');
+  await page.keyboard.press('d');
   await expect(review.getByRole('button', { name: 'Split', pressed: true })).toBeVisible();
   await expect(review.locator('[data-diff-line-mirror]').first()).toBeVisible();
   // The line between the sides moves from the keyboard too.
@@ -103,10 +103,10 @@ test('jumps and filters in the file review by keyboard', async ({ page }) => {
   await page.keyboard.press('ArrowLeft');
   await expect(sides).toHaveAttribute('aria-valuenow', '48');
   await review.focus();
-  await page.keyboard.press('s');
+  await page.keyboard.press('d');
   await expect(review.getByRole('button', { name: 'Unified', pressed: true })).toBeVisible();
 
-  // The bar between the panes resizes the file list from the keyboard; \ hides the list.
+  // The bar between the panes resizes the file list from the keyboard; Ctrl+B hides the list.
   const list = review.getByRole('region', { name: 'Changed files' });
   const before = (await list.boundingBox())!.width;
   const splitter = review.getByRole('separator', { name: 'Resize file list' });
@@ -115,9 +115,9 @@ test('jumps and filters in the file review by keyboard', async ({ page }) => {
   await expect.poll(async () => (await list.boundingBox())!.width).toBeGreaterThan(before + 50);
   await expect(review).toBeVisible();
   await review.focus();
-  await page.keyboard.press('\\');
+  await page.keyboard.press('Control+b');
   await expect(list).toBeHidden();
-  await page.keyboard.press('\\');
+  await page.keyboard.press('Control+b');
   await expect(list).toBeVisible();
 
   // Comment filter (in View menu) hides resolved threads.
@@ -273,7 +273,7 @@ test('restores a file position and expanded context, but honors explicit change 
   const pane = review.getByRole('region', { name: 'Diff' }).locator('div.overflow-auto').first();
   const gap = review.getByRole('button', { name: /Show .* unchanged/ }).first();
   await expect(review.locator('.diff-code .shiki-token').first()).toBeVisible();
-  await page.keyboard.press('s');
+  await page.keyboard.press('d');
   await page.keyboard.press('f');
   await gap.click();
   await review.focus();
