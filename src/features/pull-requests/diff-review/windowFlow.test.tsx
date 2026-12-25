@@ -52,12 +52,12 @@ it("contains plain keys while preserving modified shortcuts in the dock", () => 
 });
 
 const a = {}, b = {};
-function Rows({ lines = a, count = 1000, jump = "a", layout = "split", comments = false, writingAt = -1 }) {
+function Rows({ lines = a, count = 1000, jump = "a", layout = "split", comments = false, writingAt = -1, cursor = 800, measured = false }) {
   const pane = useRef<HTMLDivElement>(null);
-  const { rootRef, slice, kept, virtual } = useDiffWindow(pane, lines, count, layout, jump, () => 800, Number, comments);
+  const { rootRef, slice, kept, virtual } = useDiffWindow(pane, lines, count, layout, jump, () => cursor, Number, comments);
   return <div ref={pane} data-testid="pane">
     <div ref={rootRef} data-testid="rows" data-start={slice.start} data-end={slice.end} data-kept={kept.join()} data-virtual={virtual}>
-      <div data-window-row />
+      <div key={measured ? slice.start : 0} data-window-row={measured ? slice.start : ""} />
       {writingAt >= 0 ? <div data-row-key={writingAt}><textarea /></div> : null}
     </div>
   </div>;
@@ -98,6 +98,73 @@ it.each([true, false])("tracks scrolling, cached measurements and the last row w
   view.rerender(<Rows count={50} />);
   expect(rows.dataset.virtual).toBe("false");
   if (enabled) expect(disconnect).toHaveBeenCalled();
+});
+
+it("keeps the drawn rows while a held arrow key moves the cursor within them", () => {
+  let top = 0;
+  vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(function(this: HTMLElement) {
+    return new DOMRect(0, this.dataset.testid === "rows" ? -top : 0, 100, ROW);
+  });
+  const lines = {};
+  const view = render(<Rows lines={lines} jump="800:0" />);
+  const pane = screen.getByTestId("pane");
+  const rows = screen.getByTestId("rows");
+  Object.defineProperties(pane, { clientHeight: { value: 20 * ROW }, scrollHeight: { value: 1000 * ROW } });
+  pane.scrollTop = top = 790 * ROW;
+  fireEvent.scroll(pane);
+  const drawn = [rows.dataset.start, rows.dataset.end];
+  for (let step = 1; step <= 10; step += 1) {
+    pane.scrollTop = top = (790 + step) * ROW;
+    view.rerender(<Rows lines={lines} jump={`800:${step}`} />);
+    expect([rows.dataset.start, rows.dataset.end]).toEqual(drawn);
+  }
+});
+
+it("draws the line jumped to in a file that was not the live one before", () => {
+  // The review scrolls to the line once it is drawn.
+  vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(function(this: HTMLElement) {
+    return new DOMRect(0, Number(this.dataset.end) > 800 ? -790 * ROW : 0, 100, ROW);
+  });
+  const lines = {};
+  const view = render(<Rows lines={lines} jump="passive" cursor={-1} />);
+  view.rerender(<Rows lines={lines} jump="5:0" cursor={5} />);
+  view.rerender(<Rows lines={lines} jump="800:1" />);
+  expect(Number(screen.getByTestId("rows").dataset.end)).toBeGreaterThan(800);
+});
+
+it("keeps the drawn rows while the cursor moves within rows taller than estimated", () => {
+  let top = 0;
+  let tall = ROW;
+  vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(function(this: HTMLElement) {
+    return new DOMRect(0, this.dataset.testid === "rows" ? -top : 0, 100, tall);
+  });
+  const lines = {};
+  const view = render(<Rows lines={lines} jump="800:0" measured />);
+  const pane = screen.getByTestId("pane");
+  const rows = screen.getByTestId("rows");
+  Object.defineProperties(pane, { clientHeight: { value: 20 * ROW }, scrollHeight: { value: 1000 * ROW } });
+  tall = 6 * ROW;
+  pane.scrollTop = top = 790 * ROW;
+  fireEvent.scroll(pane);
+  const drawn = [rows.dataset.start, rows.dataset.end];
+  view.rerender(<Rows lines={lines} jump="800:1" measured />);
+  view.rerender(<Rows lines={lines} jump="800:2" measured />);
+  expect([rows.dataset.start, rows.dataset.end]).toEqual(drawn);
+});
+
+it("follows the view while every row is drawn, for when that ends", () => {
+  let top = 0;
+  vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(function(this: HTMLElement) {
+    return new DOMRect(0, this.dataset.testid === "rows" ? -top : 0, 100, ROW);
+  });
+  const lines = {};
+  const view = render(<Rows lines={lines} count={300} jump="1:0" cursor={1} comments />);
+  const pane = screen.getByTestId("pane");
+  Object.defineProperties(pane, { clientHeight: { value: 50 * ROW }, scrollHeight: { value: 300 * ROW } });
+  pane.scrollTop = top = 115 * ROW;
+  view.rerender(<Rows lines={lines} count={300} jump="120:1" cursor={120} comments />);
+  view.rerender(<Rows lines={lines} count={300} jump="120:1" cursor={120} />);
+  expect(Number(screen.getByTestId("rows").dataset.end)).toBeGreaterThanOrEqual(165);
 });
 
 it("draws every row of a mid-sized file while it has comments or selected code", () => {

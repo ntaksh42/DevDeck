@@ -34,7 +34,7 @@ import { ReviewQuickOpen } from "./ReviewQuickOpen";
 import { myVoteLabel, PrDiffHeader, PrDiffShortcutBar } from "./PrDiffChrome";
 import { PrDiffToolbar } from "./PrDiffToolbar";
 import { PrDiffFileHeader } from "./PrDiffFileHeader";
-import { clampFileListWidth, maxFileListWidth, useReviewPrefs, useWindowWidth } from "./reviewPrefs";
+import { clampFileListWidth, maxFileListWidth, useReviewPrefs, useWindowWidth } from "./reviewPrefs"; import { useDiffZoom } from "./useDiffZoom";
 import { PrDiffRangeSelect, diffRangeKey, sinceToggle, stepCommit, type DiffRange } from "./PrDiffRangeSelect";
 import { PrDiffSearchBar, usePrDiffSearch, useRevealHit } from "./PrDiffSearchBar";
 import { cursorAfterGapAction, nearestExpandedGapToFold, nearestGapToExpand, stepGapExpansion, type GapAction } from "./PrDiffGapBar";
@@ -58,7 +58,7 @@ export function PrDiffReview({ pr, initialPath, onClose }: { pr: ReviewPullReque
   const backToReview = useCallback(() => void window.setTimeout(() => rootRef.current?.focus(), 0), []);
   const [selectedPath, setSelectedPath] = useState<string | null>(initialPath ?? null);
   const [range, setRange] = useState<DiffRange>({ kind: "all" });
-  const [prefs, savePref] = useReviewPrefs();
+  const [prefs, savePref] = useReviewPrefs(); const diffZoom = useDiffZoom(diffScrollRef, prefs.zoom, savePref);
   const setPref: typeof savePref = (key, value) => { if (MOVES_LINES.has(key)) keepPlace(); savePref(key, value); };
   const { ignoreWhitespace, allFiles: onePage } = prefs;
   const listMax = maxFileListWidth(useWindowWidth());
@@ -348,7 +348,7 @@ export function PrDiffReview({ pr, initialPath, onClose }: { pr: ReviewPullReque
       aria-label={`Review files of pull request ${pr.pullRequestId}`}
       tabIndex={-1}
       onKeyDown={(event) => {
-        if (general.shortcut(event, !!composerTarget || !!panel || search.open || quickOpen != null || submitting)) return;
+        if (diffZoom.handleKeyDown(event) || general.shortcut(event, !!composerTarget || !!panel || search.open || quickOpen != null || submitting)) return;
         if ((general.open && event.key !== "Escape") || escape.ignore(event)) return;
         if (event.key === "F12" && !composerTarget && quickOpen == null && !(event.target as HTMLElement).closest("input,textarea,[contenteditable=true]")) {
           event.preventDefault();
@@ -442,7 +442,7 @@ export function PrDiffReview({ pr, initialPath, onClose }: { pr: ReviewPullReque
               {showsCode ? (
                 <PrDiffStickyScope lines={lines} language={language} scrollContainerRef={diffScrollRef} onJump={(index) => moveCursor(index, { align: "center" })} />
               ) : null}
-              <div ref={diffScrollRef} data-diff-scroll onMouseDownCapture={keepSelectionOnSide} onMouseUp={() => setTextSelection(readCodeSelection(onePage ? fileSection(diffScrollRef.current, selectedFile?.path) : diffScrollRef.current))} className="min-h-0 min-w-0 flex-1 overflow-auto">
+              <div ref={diffScrollRef} data-diff-scroll style={prefs.zoom === 1 ? undefined : { zoom: prefs.zoom }} onMouseDownCapture={keepSelectionOnSide} onMouseUp={() => setTextSelection(readCodeSelection(onePage ? fileSection(diffScrollRef.current, selectedFile?.path) : diffScrollRef.current))} className="min-h-0 min-w-0 flex-1 overflow-auto">
                 {onePage && changes && files.length > 0 ? (
                   <PrDiffAllFiles revealRef={revealFile}
                     pr={pr} changes={changes} latest={latest} threads={threads} notes={comments.visible} commentFilter={fileFilter.comments} openedClosed={openedClosed}

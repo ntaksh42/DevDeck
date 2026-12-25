@@ -74,6 +74,7 @@ export function buildHelpGroups(keys: KeybindingMap): HelpShortcutGroup[] {
         ["Scroll by page · to top / bottom", "PgDn / PgUp · Space / Shift+Space · Home / End"],
         ["Comment on line / file · reply · resolve", "C / Shift+C · R / Shift+R"],
         ["Fold comments · split · full file · whitespace", "Z · S · F · W"],
+        ["Zoom diff in / out / reset", "Ctrl+Scroll · Ctrl+= / - / 0"],
         ["Show / hide closed comments · open on line", "Q · Enter"],
         ["Filter files · find in file · search PR", "/ · Ctrl+F · Ctrl+Shift+F"],
         ["Pick a filtered file · unviewed only · new only", "/ then ↑/↓ Enter · Alt+U · Alt+N"],

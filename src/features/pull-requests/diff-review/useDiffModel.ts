@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useReducer, useState } from "react";
+import { startTransition, useEffect, useMemo, useReducer, useState } from "react";
 import type { PrFileDiff } from "@/lib/azdoCommands";
 import type { WhitespaceMode } from "./diffModel";
 import { preparedNow, prepareInWorker, type PreparedDiff } from "./prepareDiff";
@@ -139,7 +139,8 @@ export function useDiffModel(diff: PrFileDiff | undefined, ignoreWhitespace: Whi
       stopWaiting = whenNothingSelected(() => {
         colored.set(diff, colors);
         if (colored.size > MAX_COLORED) colored.delete(colored.keys().next().value!);
-        refresh();
+        // Every drawn row takes its colors: in small parts, so scrolling goes on meanwhile.
+        startTransition(refresh);
       });
     });
     return () => {

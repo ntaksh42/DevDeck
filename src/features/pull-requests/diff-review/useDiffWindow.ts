@@ -1,6 +1,6 @@
 import { startTransition, useEffect, useLayoutEffect, useMemo, useRef, useState, type RefObject } from "react";
 import { flushSync } from "react-dom";
-import { computeRowWindow, hasSelection, indexBelow, KEEP_ALL_MAX, OVERSCAN_ROWS, RowHeights, URGENT_ROWS, VIRTUALIZE_THRESHOLD, zoomOf } from "./diffWindow";
+import { computeRowWindow, hasSelection, holdsRow, indexBelow, KEEP_ALL_MAX, REFILL_ROWS, RowHeights, URGENT_ROWS, VIRTUALIZE_THRESHOLD, zoomOf } from "./diffWindow";
 import { DIFF_JUMPED } from "./useDiffPosition";
 
 // Measured heights by file, so one drawn again (J / K, or scrolled back to on
@@ -44,10 +44,16 @@ export function useDiffWindow(
   // Merely becoming the active file during manual scrolling must keep the current rows.
   const pinned = heights && viewport.jumpKey !== "passive" && viewport.jumpKey !== jumpKey ? locateCursor() : null;
   const keepAll = !!heights && count <= KEEP_ALL_MAX && (hasComments || (!!rootRef.current && hasSelection(rootRef.current)));
-  const slice = useMemo(
-    () => (keepAll ? { start: 0, end: count, topPadding: 0, bottomPadding: 0 } : computeRowWindow(count, viewport.top, viewport.height, pinned, heights)),
-    [keepAll, count, viewport, pinned, heights],
-  );
+  const scrolled = useMemo(() => computeRowWindow(count, viewport.top, viewport.height, null, heights), [count, viewport, heights]);
+  const slice = useMemo(() => {
+    if (keepAll) return { start: 0, end: count, topPadding: 0, bottomPadding: 0 };
+    // Checked against the rows drawn now: heights measured since would move the window.
+    if (pinned == null || pinned < 0 || holdsRow(scrolled, pinned, count, viewport.height)) return scrolled;
+    return computeRowWindow(count, viewport.top, viewport.height, pinned, heights);
+  }, [keepAll, count, viewport, pinned, heights, scrolled]);
+  /** The view is read anew after a move to rows that were not drawn, when the file becomes the live one or stops being it, and while all rows are drawn. */
+  const follow = useRef(false);
+  follow.current = slice !== scrolled || (viewport.jumpKey === "passive") !== (jumpKey === "passive");
   // These stay drawn wherever the reader scrolls to: a draft keeps its caret, and typing still reaches it.
   const kept = !heights || keepAll ? [] : editedRows(rootRef.current).map(locateRow)
     .filter((row) => row >= 0 && (row < slice.start || row >= slice.end)).sort((a, b) => a - b);
@@ -61,8 +67,14 @@ export function useDiffWindow(
   const atEnd = useRef(false);
   /** The line being read and its place in the file, which neither scrolling nor other files growing changes. */
   const anchor = useRef<{ row: HTMLElement; top: number } | null>(null);
+  /** Turns the browser's own scroll anchoring on again: both making up for the same rows moves the text twice. */
+  const release = useRef<(() => void) | null>(null);
+  /** The width the lines were last wrapped for. */
+  const width = useRef<number | null>(null);
   /** Set while rows are being drawn between two frames. */
   const drawing = useRef(false);
+  /** The file and layout the view was last read for. */
+  const shownFor = useRef<RowHeights | undefined>(undefined);
   const watched = useRef<{ observer: ResizeObserver | null; rows: Set<HTMLElement> } | null>(null);
 
   useLayoutEffect(() => {
@@ -106,19 +118,28 @@ export function useDiffWindow(
     const held = anchor.current;
     anchor.current = null;
     const root = rootRef.current;
-    if (!pane || !root || !held?.row.isConnected) return;
-    const moved = (held.row.getBoundingClientRect().top - root.getBoundingClientRect().top - held.top) / zoomOf(pane);
-    if (Math.abs(moved) < 1) return;
-    pane.scrollTop += moved;
-    held.row.dispatchEvent(new Event(DIFF_JUMPED, { bubbles: true }));
+    if (pane && root && held?.row.isConnected) {
+      const moved = (held.row.getBoundingClientRect().top - root.getBoundingClientRect().top - held.top) / zoomOf(pane);
+      if (Math.abs(moved) >= 1) {
+        pane.scrollTop += moved;
+        held.row.dispatchEvent(new Event(DIFF_JUMPED, { bubbles: true }));
+      }
+    }
+    release.current?.();
   }, [container, viewport]);
+
+  useEffect(() => () => release.current?.(), []);
 
   useEffect(() => {
     const pane = container?.current;
     const root = rootRef.current;
     if (!heights || !pane || !root) return;
     drawing.current = false;
-    const update = (force: boolean) => {
+    const forget = () => {
+      anchor.current = null;
+      release.current?.();
+    };
+    const update = (force: boolean, scrolling: boolean) => {
       const zoom = zoomOf(pane);
       const view = pane.getBoundingClientRect();
       const top = Math.max(0, view.top - root.getBoundingClientRect().top) / zoom;
@@ -128,11 +149,11 @@ export function useDiffWindow(
       const last = heights.rowAt(top + height);
       const buffered = (rows: number) => (start === 0 || first >= start + rows) && (end === count || last < end - rows);
       // Keep the existing DOM while both edges still have a buffer.
-      if (!force && buffered(OVERSCAN_ROWS / 2)) return;
+      if (!force && buffered(REFILL_ROWS)) return;
       const urgent = !buffered(URGENT_ROWS);
       if (!force && !urgent && drawing.current) return;
       // What was noted for rows still being drawn is out of date after a jump.
-      anchor.current = null;
+      forget();
       atEnd.current = !force && pane.scrollTop + height >= pane.scrollHeight - 1;
       const next = { top, height, jumpKey };
       const rows = force ? [] : root.querySelectorAll<HTMLElement>(":scope > [data-window-row]");
@@ -140,18 +161,39 @@ export function useDiffWindow(
       const rowTop = row?.getBoundingClientRect().top ?? Infinity;
       // A jump, or a file outside the view: the browser keeps the place by itself.
       if (!row || rowTop >= view.bottom) return setViewport(next);
-      if (!atEnd.current) anchor.current = { row, top: rowTop - root.getBoundingClientRect().top };
+      if (!atEnd.current) {
+        anchor.current = { row, top: rowTop - root.getBoundingClientRect().top };
+        // Before the rows change: the browser notes its own place as soon as they do.
+        if (pane.style.overflowAnchor !== "none") {
+          pane.style.overflowAnchor = "none";
+          release.current = () => {
+            pane.style.overflowAnchor = "";
+            release.current = null;
+          };
+        }
+      }
       // Rows about to be needed are drawn before the next scroll step. Others are
       // drawn in small parts, so the frames in between are not held up.
-      if (urgent) return flushSync(() => setViewport(next));
+      if (urgent) return scrolling ? flushSync(() => setViewport(next)) : setViewport(next);
       drawing.current = true;
       startTransition(() => setViewport(next));
     };
-    // Parent layout effects have now scrolled to the requested line.
-    update(true);
-    const scroll = () => update(false);
+    // Parent layout effects have now scrolled to the requested line. A held arrow
+    // key moves within the rows already drawn: those only follow the scrolling.
+    const first = shownFor.current !== heights;
+    shownFor.current = heights;
+    update(first || follow.current, false);
+    const scroll = () => update(false, true);
+    // Lines wrapped anew: the browser and `useHoldWidth` keep the place, and what was noted is out of date.
+    width.current ??= pane.clientWidth;
+    const resize = () => {
+      const wrapped = pane.clientWidth !== width.current;
+      width.current = pane.clientWidth;
+      update(false, !wrapped);
+      if (wrapped) forget();
+    };
     pane.addEventListener("scroll", scroll, { passive: true });
-    const observer = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(scroll);
+    const observer = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(resize);
     observer?.observe(pane);
     return () => {
       pane.removeEventListener("scroll", scroll);

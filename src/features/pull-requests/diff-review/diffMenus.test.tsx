@@ -75,6 +75,12 @@ it("navigates display choices and restores trigger focus on Escape and Tab", () 
   const all = screen.getByText("All files").closest("button");
   expect(document.activeElement).toBe(all);
   press("ArrowUp");
+  expect(document.activeElement?.getAttribute("aria-label")).toBe("Zoom in diff");
+  press("ArrowUp");
+  expect(document.activeElement?.getAttribute("aria-label")).toBe("Reset diff zoom");
+  press("ArrowUp");
+  expect(document.activeElement?.getAttribute("aria-label")).toBe("Zoom out diff");
+  press("ArrowUp");
   expect(document.activeElement?.textContent).toBe("Ignore everywhere");
   press("Home");
   press("ArrowDown");
