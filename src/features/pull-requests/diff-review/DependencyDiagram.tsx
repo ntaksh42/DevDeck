@@ -20,7 +20,6 @@ const otherEnd = (edge: Edge, name: string) => edge.from === name ? edge.to : ed
 /** Every loaded type, boxed by project, and the links that the pull request changed. */
 export function DependencyDiagram({ graph, changed, groupOf, current, explore, open, location }: {
   graph: Graph; changed: DiffCorpus; groupOf: (type: Declaration) => string; current?: string;
- 
   explore: (name: string) => void; open: (place: Place) => void; location: (place: Place) => string;
 }) {
   const viewport = useRef<HTMLDivElement>(null);
