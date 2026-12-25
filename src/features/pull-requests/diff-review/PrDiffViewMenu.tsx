@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState, type KeyboardEvent } from "react";
-import { Check, ChevronDown, SlidersHorizontal } from "lucide-react";
+import { Check, ChevronDown, SlidersHorizontal, ZoomIn, ZoomOut } from "lucide-react";
 import type { WhitespaceMode } from "./diffModel";
 import { COMMENT_FILTERS } from "./fileFilter";
-import type { ReviewPrefs } from "./reviewPrefs";
+import { DEFAULT_DIFF_ZOOM, MAX_DIFF_ZOOM, MIN_DIFF_ZOOM, type ReviewPrefs } from "./reviewPrefs";
+import { stepDiffZoom } from "./useDiffZoom";
 
 const kbd = "ml-auto rounded-sm border border-border bg-muted px-1 font-mono text-2xs text-muted-foreground";
 
@@ -20,6 +21,7 @@ export function activeViewOptionCount(prefs: ReviewPrefs): number {
   if (prefs.wrapLines) count += 1;
   if (prefs.foldComments) count += 1;
   if (prefs.ignoreWhitespace !== false) count += 1;
+  if (prefs.zoom !== DEFAULT_DIFF_ZOOM) count += 1;
   return count;
 }
 
@@ -41,7 +43,7 @@ export function PrDiffViewMenu({
   const activeCount = activeViewOptionCount(prefs);
 
   const items = (root: HTMLDivElement) =>
-    [...root.querySelectorAll<HTMLButtonElement>('[role="menuitemcheckbox"]:not(:disabled), [role="menuitemradio"]:not(:disabled)')];
+    [...root.querySelectorAll<HTMLButtonElement>('[role="menuitemcheckbox"]:not(:disabled), [role="menuitemradio"]:not(:disabled), [role="menuitem"]:not(:disabled)')];
 
   useEffect(() => {
     if (!open) return;
@@ -87,9 +89,10 @@ export function PrDiffViewMenu({
   if (prefs.foldComments) summaryParts.push("Comments folded");
   if (prefs.ignoreWhitespace === true) summaryParts.push("Trim EOL whitespace");
   if (prefs.ignoreWhitespace === "all") summaryParts.push("Ignore whitespace");
+  if (prefs.zoom !== DEFAULT_DIFF_ZOOM) summaryParts.push(`Zoom ${Math.round(prefs.zoom * 100)}%`);
   const triggerTitle = summaryParts.length
     ? `View options · ${summaryParts.join(", ")}`
-    : "View options (All files, Full file, Wrap lines, Fold comments, Whitespace)";
+    : "View options (All files, Full file, Wrap lines, Fold comments, Whitespace, Zoom)";
 
   const rowClass =
     "flex h-7 w-full items-center gap-2 rounded-sm px-2 text-left text-xs hover:bg-accent focus:bg-accent focus:outline-none disabled:cursor-not-allowed disabled:opacity-50";
@@ -236,6 +239,50 @@ export function PrDiffViewMenu({
               </button>
             );
           })}
+          <div className="my-1 border-t border-border" />
+          <div className="flex items-center px-2 pb-1 text-2xs font-semibold uppercase tracking-wide text-muted-foreground">
+            <span>Zoom</span>
+            <kbd className={kbd}>Ctrl+Scroll</kbd>
+          </div>
+          <div className="flex items-center gap-1 px-1 pb-0.5">
+            <button
+              type="button"
+              role="menuitem"
+              aria-disabled={prefs.zoom <= MIN_DIFF_ZOOM || undefined}
+              tabIndex={-1}
+              aria-label="Zoom out diff"
+              title="Zoom out diff (Ctrl+-)"
+              onClick={() => { if (prefs.zoom > MIN_DIFF_ZOOM) setPref("zoom", stepDiffZoom(prefs.zoom, -1)); }}
+              className={`inline-flex h-7 w-7 items-center justify-center rounded-sm hover:bg-accent focus:bg-accent focus:outline-none ${prefs.zoom <= MIN_DIFF_ZOOM ? "cursor-not-allowed opacity-40" : ""}`}
+            >
+              <ZoomOut className="h-3.5 w-3.5" aria-hidden="true" />
+            </button>
+            <button
+              type="button"
+              role="menuitem"
+              tabIndex={-1}
+              aria-label="Reset diff zoom"
+              title="Reset diff zoom (Ctrl+0)"
+              onClick={() => setPref("zoom", DEFAULT_DIFF_ZOOM)}
+              className={`inline-flex h-7 flex-1 items-center justify-center rounded-sm text-xs tabular-nums hover:bg-accent focus:bg-accent focus:outline-none ${
+                prefs.zoom !== DEFAULT_DIFF_ZOOM ? "font-semibold text-link" : "text-muted-foreground"
+              }`}
+            >
+              {Math.round(prefs.zoom * 100)}%
+            </button>
+            <button
+              type="button"
+              role="menuitem"
+              aria-disabled={prefs.zoom >= MAX_DIFF_ZOOM || undefined}
+              tabIndex={-1}
+              aria-label="Zoom in diff"
+              title="Zoom in diff (Ctrl+=)"
+              onClick={() => { if (prefs.zoom < MAX_DIFF_ZOOM) setPref("zoom", stepDiffZoom(prefs.zoom, 1)); }}
+              className={`inline-flex h-7 w-7 items-center justify-center rounded-sm hover:bg-accent focus:bg-accent focus:outline-none ${prefs.zoom >= MAX_DIFF_ZOOM ? "cursor-not-allowed opacity-40" : ""}`}
+            >
+              <ZoomIn className="h-3.5 w-3.5" aria-hidden="true" />
+            </button>
+          </div>
         </div>
       ) : null}
     </div>
