@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type MouseEvent, type RefObject } from "react";
+import { indexBelow, zoomOf } from "./diffWindow";
 import { pairSplitRows, type DiffLine } from "./diffModel";
 
 type Block = { start: number; length: number; tone: string };
@@ -38,13 +39,16 @@ function useVisibleLines(scrollRef: RefObject<HTMLDivElement | null>, lines: Dif
       let first = Infinity;
       let last = -1;
       const spots = el.clientHeight > 0 && el.scrollHeight <= el.clientHeight + 1 ? new Map<number, Spot>() : null;
-      for (const row of el.querySelectorAll<HTMLElement>("[data-diff-line]")) {
+      const zoom = zoomOf(el);
+      const rows = el.querySelectorAll<HTMLElement>("[data-diff-line]");
+      for (let at = indexBelow(rows, view.top); at < rows.length; at += 1) {
+        const row = rows[at];
         const rect = row.getBoundingClientRect();
-        if (rect.bottom <= view.top || rect.top >= view.bottom) continue;
+        if (rect.top >= view.bottom) break;
         const index = Number(row.dataset.diffLine);
         first = Math.min(first, index);
         last = Math.max(last, index);
-        spots?.set(index, { top: rect.top - view.top, height: rect.height });
+        spots?.set(index, { top: (rect.top - view.top) / zoom, height: rect.height / zoom });
       }
       const places = JSON.stringify([first, last, spots && [...spots].map(([index, spot]) => [index, Math.round(spot.top), Math.round(spot.height)])]);
       if (shown.current?.lines === lines && shown.current.places === places) return;
@@ -112,6 +116,21 @@ export function PrDiffOverview({
     });
     return { rowOf, total, lanes };
   }, [lines, split, spots]);
+  // Drawn once per file: only the box over the part on screen changes with every scrolled line.
+  const marks = useMemo(() => {
+    const at = (row: number) => (spots ? `${row}px` : `${(row / total) * 100}%`);
+    return (["del", "add"] as const).map((lane) => (
+      <div key={lane} data-lane={lane} className={`absolute inset-y-0 w-2 ${lane === "del" ? "left-0.5" : "right-0.5"}`}>
+        {lanes[lane].map((block) => (
+          <span
+            key={block.start}
+            className={`absolute inset-x-0 min-h-[3px] opacity-80 ${TONE[block.tone]}`}
+            style={{ top: at(block.start), height: at(block.length) }}
+          />
+        ))}
+      </div>
+    ));
+  }, [lanes, spots, total]);
   if (lines.length === 0) return null;
   const at = (row: number) => (spots ? `${row}px` : `${(row / total) * 100}%`);
   // Nothing to point at while the line is folded away.
@@ -124,7 +143,7 @@ export function PrDiffOverview({
   function onClick(event: MouseEvent<HTMLDivElement>) {
     const rect = event.currentTarget.getBoundingClientRect();
     if (spots) {
-      const y = event.clientY - rect.top;
+      const y = (event.clientY - rect.top) / zoomOf(event.currentTarget);
       const away = ({ top, height }: Spot) => Math.max(top - y, y - top - height, 0);
       const [nearest] = [...spots].sort((a, b) => away(a[1]) - away(b[1]));
       // A measured range exists only when at least one row is visible.
@@ -151,17 +170,7 @@ export function PrDiffOverview({
       onClick={onClick}
       className="relative w-5 shrink-0 cursor-pointer border-l border-border bg-muted/40"
     >
-      {(["del", "add"] as const).map((lane) => (
-        <div key={lane} data-lane={lane} className={`absolute inset-y-0 w-2 ${lane === "del" ? "left-0.5" : "right-0.5"}`}>
-          {lanes[lane].map((block) => (
-            <span
-              key={block.start}
-              className={`absolute inset-x-0 min-h-[3px] opacity-80 ${TONE[block.tone]}`}
-              style={{ top: at(block.start), height: at(block.length) }}
-            />
-          ))}
-        </div>
-      ))}
+      {marks}
       {inView ? (
         <span
           data-viewport

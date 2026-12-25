@@ -1,4 +1,5 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type RefObject } from "react";
+import { zoomOf } from "./diffWindow";
 import type { SearchHit } from "./PrDiffSearchBar";
 import type { DiffLine } from "./diffModel";
 import type { ClosedComments } from "./useFileThreads";
@@ -65,11 +66,10 @@ export function SplitScroller({ rootRef, lines, ratio, digits, closed, activeHit
       if (!bar || !(event.target as Element).closest("[data-diff-line], [data-diff-line-mirror]")) return;
       const delta = event.shiftKey && !event.deltaX ? event.deltaY : event.deltaX;
       if (!event.shiftKey && Math.abs(delta) <= Math.abs(event.deltaY)) return;
-      const before = bar.scrollLeft;
       bar.scrollLeft += delta;
-      if (bar.scrollLeft !== before) event.preventDefault();
     };
-    root.addEventListener("wheel", onWheel, { passive: false });
+    // Passive, or every turn of the wheel would wait for the page before the lines move.
+    root.addEventListener("wheel", onWheel, { passive: true });
     return () => root.removeEventListener("wheel", onWheel);
   }, [rootRef]);
 
@@ -104,7 +104,7 @@ export function SplitScroller({ rootRef, lines, ratio, digits, closed, activeHit
     revealed.current = activeHit;
     const hit = mark.getBoundingClientRect();
     const view = cell.getBoundingClientRect();
-    if (hit.left < view.left || hit.right > view.right) bar.scrollLeft += hit.left - view.left - view.width / 3;
+    if (hit.left < view.left || hit.right > view.right) bar.scrollLeft += (hit.left - view.left - view.width / 3) / zoomOf(bar);
   });
 
   const narrow = `(100% * ${Math.min(ratio, 1 - ratio)} - ${digits} - 2rem)`;

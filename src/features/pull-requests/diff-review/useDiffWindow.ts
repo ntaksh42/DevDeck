@@ -1,6 +1,6 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, type RefObject } from "react";
+import { startTransition, useEffect, useLayoutEffect, useMemo, useRef, useState, type RefObject } from "react";
 import { flushSync } from "react-dom";
-import { computeRowWindow, hasSelection, KEEP_ALL_MAX, OVERSCAN_ROWS, RowHeights, VIRTUALIZE_THRESHOLD } from "./diffWindow";
+import { computeRowWindow, hasSelection, indexBelow, KEEP_ALL_MAX, OVERSCAN_ROWS, RowHeights, URGENT_ROWS, VIRTUALIZE_THRESHOLD, zoomOf } from "./diffWindow";
 import { DIFF_JUMPED } from "./useDiffPosition";
 
 // Measured heights by file, so one drawn again (J / K, or scrolled back to on
@@ -11,6 +11,11 @@ const cache = new WeakMap<object, { layout: string; heights: RowHeights }>();
 function editedRows(root: HTMLElement | null): string[] {
   const rows = [...(root?.querySelectorAll("textarea") ?? [])].map((box) => box.closest<HTMLElement>("[data-row-key]")?.dataset.rowKey);
   return [...new Set(rows.filter((key) => key != null))];
+}
+
+function measureRow(heights: RowHeights, row: HTMLElement): void {
+  const height = row.getBoundingClientRect().height / zoomOf(row);
+  if (height > 0) heights.measure(Number(row.dataset.windowRow), [height]);
 }
 
 export function useDiffWindow(
@@ -54,36 +59,55 @@ export function useDiffWindow(
   };
   const current = useRef(slice);
   const atEnd = useRef(false);
+  /** The line being read and its place in the file, which neither scrolling nor other files growing changes. */
   const anchor = useRef<{ row: HTMLElement; top: number } | null>(null);
+  /** Set while rows are being drawn between two frames. */
+  const drawing = useRef(false);
+  const watched = useRef<{ observer: ResizeObserver | null; rows: Set<HTMLElement> } | null>(null);
+
+  useLayoutEffect(() => {
+    if (!heights) return;
+    const measure = (entries: ResizeObserverEntry[]) => {
+      for (const { target } of entries) measureRow(heights, target as HTMLElement);
+    };
+    const own = { observer: typeof ResizeObserver === "undefined" ? null : new ResizeObserver(measure), rows: new Set<HTMLElement>() };
+    watched.current = own;
+    return () => {
+      own.observer?.disconnect();
+      watched.current = null;
+    };
+  }, [heights]);
 
   useLayoutEffect(() => {
     current.current = slice;
     const root = rootRef.current;
     const pane = container?.current;
-    if (!heights || !root || !pane) return;
-    const rows = [...root.querySelectorAll<HTMLElement>(":scope > [data-window-row]")];
-    const measure = () => {
-      const sizes = rows.map(row => row.getBoundingClientRect().height);
-      if (sizes.every(size => size > 0)) heights.measure(slice.start, sizes);
-    };
-    measure();
+    const own = watched.current;
+    if (!heights || !root || !pane || !own) return;
+    // Only the rows that came or went: the others are watched already.
+    const rows = new Set(root.querySelectorAll<HTMLElement>(":scope > [data-window-row]"));
+    for (const row of own.rows) if (!rows.has(row)) own.observer?.unobserve(row);
+    for (const row of rows) {
+      if (own.rows.has(row)) continue;
+      measureRow(heights, row);
+      own.observer?.observe(row);
+    }
+    own.rows = rows;
     // A scrollbar jump to the end can replace estimates with much taller rows.
     if (atEnd.current && slice.end === count && pinned == null) pane.scrollTop = pane.scrollHeight;
     atEnd.current = false;
-    if (typeof ResizeObserver === "undefined") return;
-    const observer = new ResizeObserver(measure);
-    for (const row of rows) observer.observe(row);
-    return () => observer.disconnect();
   }, [container, heights, slice.start, slice.end, count, pinned]);
 
   // Rows drawn for the first time above the view are rarely as tall as estimated.
   // The browser's own scroll anchoring misses that while the reader is scrolling.
   useLayoutEffect(() => {
+    drawing.current = false;
     const pane = container?.current;
     const held = anchor.current;
     anchor.current = null;
-    if (!pane || !held?.row.isConnected) return;
-    const moved = held.row.getBoundingClientRect().top - held.top;
+    const root = rootRef.current;
+    if (!pane || !root || !held?.row.isConnected) return;
+    const moved = (held.row.getBoundingClientRect().top - root.getBoundingClientRect().top - held.top) / zoomOf(pane);
     if (Math.abs(moved) < 1) return;
     pane.scrollTop += moved;
     held.row.dispatchEvent(new Event(DIFF_JUMPED, { bubbles: true }));
@@ -93,24 +117,35 @@ export function useDiffWindow(
     const pane = container?.current;
     const root = rootRef.current;
     if (!heights || !pane || !root) return;
+    drawing.current = false;
     const update = (force: boolean) => {
-      const top = Math.max(0, pane.getBoundingClientRect().top - root.getBoundingClientRect().top);
+      const zoom = zoomOf(pane);
+      const view = pane.getBoundingClientRect();
+      const top = Math.max(0, view.top - root.getBoundingClientRect().top) / zoom;
       const height = pane.clientHeight || 800;
       const { start, end } = current.current;
+      const first = heights.rowAt(top);
+      const last = heights.rowAt(top + height);
+      const buffered = (rows: number) => (start === 0 || first >= start + rows) && (end === count || last < end - rows);
       // Keep the existing DOM while both edges still have a buffer.
-      const margin = OVERSCAN_ROWS / 2;
-      if (!force && (start === 0 || heights.rowAt(top) >= start + margin)
-        && (end === count || heights.rowAt(top + height) < end - margin)) return;
+      if (!force && buffered(OVERSCAN_ROWS / 2)) return;
+      const urgent = !buffered(URGENT_ROWS);
+      if (!force && !urgent && drawing.current) return;
+      // What was noted for rows still being drawn is out of date after a jump.
+      anchor.current = null;
       atEnd.current = !force && pane.scrollTop + height >= pane.scrollHeight - 1;
       const next = { top, height, jumpKey };
-      const view = pane.getBoundingClientRect();
-      const row = force ? undefined : [...root.querySelectorAll<HTMLElement>(":scope > [data-window-row]")].find((el) => el.getBoundingClientRect().bottom > view.top);
+      const rows = force ? [] : root.querySelectorAll<HTMLElement>(":scope > [data-window-row]");
+      const row = rows[indexBelow(rows, view.top)];
       const rowTop = row?.getBoundingClientRect().top ?? Infinity;
       // A jump, or a file outside the view: the browser keeps the place by itself.
       if (!row || rowTop >= view.bottom) return setViewport(next);
-      anchor.current = atEnd.current ? null : { row, top: rowTop };
-      // Drawn before the next scroll step, or the place just noted would be out of date.
-      flushSync(() => setViewport(next));
+      if (!atEnd.current) anchor.current = { row, top: rowTop - root.getBoundingClientRect().top };
+      // Rows about to be needed are drawn before the next scroll step. Others are
+      // drawn in small parts, so the frames in between are not held up.
+      if (urgent) return flushSync(() => setViewport(next));
+      drawing.current = true;
+      startTransition(() => setViewport(next));
     };
     // Parent layout effects have now scrolled to the requested line.
     update(true);

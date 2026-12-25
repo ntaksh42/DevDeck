@@ -1,30 +1,20 @@
 import { useEffect, type RefObject } from "react";
+import { indexBelow, zoomOf } from "./diffWindow";
 import { DIFF_JUMPED } from "./useDiffPosition";
 
-/**
- * The first file section that reaches below `edge`. The sections follow each
- * other down the page, so a few of them tell where it is: reading the place of
- * every file on every scroll event held up pages of a thousand files.
- */
+/** The first file section that reaches below `edge`. */
 export function sectionBelow(pane: HTMLElement, edge: number): HTMLElement | undefined {
   const sections = pane.querySelectorAll<HTMLElement>("[data-diff-section]");
-  let from = 0;
-  let to = sections.length;
-  while (from < to) {
-    const middle = (from + to) >> 1;
-    if (sections[middle].getBoundingClientRect().bottom > edge) to = middle;
-    else from = middle + 1;
-  }
-  return sections[from];
+  return sections[indexBelow(sections, edge)];
 }
 
 /** What the reader sees at the top of the pane: a file that starts there, else a line of the file scrolled into. */
 function topOfView(pane: HTMLElement): HTMLElement | undefined {
   const edge = pane.getBoundingClientRect().top;
-  const below = (el: HTMLElement) => el.getBoundingClientRect().bottom > edge + 1;
   const section = sectionBelow(pane, edge + 1);
   if (section && section.getBoundingClientRect().top >= edge - 1) return section;
-  return [...(section ?? pane).querySelectorAll<HTMLElement>("[data-diff-line]")].find(below) ?? section;
+  const lines = (section ?? pane).querySelectorAll<HTMLElement>("[data-diff-line]");
+  return lines[indexBelow(lines, edge + 1)] ?? section;
 }
 
 /**
@@ -49,8 +39,9 @@ export function useHoldPlace(scrollRef: RefObject<HTMLElement | null>, pageRef: 
         const scrolledBy = pane.scrollTop - held.scrollTop;
         // At the end of a page that got shorter, the browser itself pulled the view up: that is no scrolling.
         const pulled = scrolledBy < 0 && pane.scrollTop >= pane.scrollHeight - pane.clientHeight - 1;
-        if (!pulled) held.top -= scrolledBy;
-        const moved = held.el.getBoundingClientRect().top - held.top;
+        const zoom = zoomOf(pane);
+        if (!pulled) held.top -= scrolledBy * zoom;
+        const moved = (held.el.getBoundingClientRect().top - held.top) / zoom;
         if (Math.abs(moved) >= 1) pane.scrollTop += moved;
         held.scrollTop = pane.scrollTop;
         // Without scrolling the place stays as noted: what is left below a pixel would add up over many files.
@@ -92,7 +83,7 @@ export function useHoldWidth(scrollRef: RefObject<HTMLElement | null> | undefine
     let width = pane.clientWidth;
     let held: { el: HTMLElement; top: number } | null = null;
     // From the pane's own edge: a bar opening above it moves both.
-    const topOf = (el: HTMLElement) => el.getBoundingClientRect().top - pane.getBoundingClientRect().top;
+    const topOf = (el: HTMLElement) => (el.getBoundingClientRect().top - pane.getBoundingClientRect().top) / zoomOf(pane);
     const note = () => {
       // Kept while it is in place, or the fractions of a pixel would add up while the width is dragged.
       if (held?.el.isConnected && Math.abs(topOf(held.el) - held.top) < 1) return;

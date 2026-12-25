@@ -1,9 +1,9 @@
-import { fireEvent, render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { expect, it, vi } from "vitest";
 import { buildDiffLines, enclosingDeclarationEntry } from "./diffModel";
 import { PrDiffStickyScope } from "./PrDiffStickyScope";
 
-it("tracks the first visible row and jumps back to its declaration", () => {
+it("tracks the first visible row and jumps back to its declaration", async () => {
   const pane = document.createElement("div");
   const row = document.createElement("div");
   row.dataset.diffLine = "1";
@@ -22,7 +22,9 @@ it("tracks the first visible row and jumps back to its declaration", () => {
   expect(onJump).toHaveBeenCalledWith(0);
   row.dataset.diffLine = "missing";
   fireEvent.scroll(pane);
-  expect(screen.queryByRole("button")).toBeNull();
+  // It stays while the reader is still scrolling, or it would flicker between two functions.
+  expect(screen.getByRole("button")).toBeTruthy();
+  await waitFor(() => expect(screen.queryByRole("button")).toBeNull());
   row.dataset.diffLine = "1";
   view.rerender(scope(lines.map(line => ({ ...line, targetLine: null, baseLine: null }))));
   expect(screen.getByRole("button")).toBeTruthy();

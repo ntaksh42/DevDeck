@@ -2,6 +2,7 @@ import { useLayoutEffect, useRef, useState, type RefObject, type SetStateAction 
 import type { PrChangedFile, PrThread } from "@/lib/azdoCommands";
 import type { DiffLine, DiffSegment } from "./diffModel";
 import { stepGapExpansion, type RevealedLines } from "./PrDiffGapBar";
+import { zoomOf } from "./diffWindow";
 import { isThreadShown } from "./fileFilter";
 import { fileIndex } from "./fileTree";
 import type { DiffSide, LineThreads } from "./threadPlacement";
@@ -42,7 +43,7 @@ export function scrollDiffLineIntoView(
   if (align === "center" && container.clientHeight > 0) {
     const paneRect = container.getBoundingClientRect();
     const rowRect = row.getBoundingClientRect();
-    const delta = rowRect.top + rowRect.height / 2 - (paneRect.top + container.clientHeight / 2);
+    const delta = (rowRect.top + rowRect.height / 2 - paneRect.top) / zoomOf(container) - container.clientHeight / 2;
     container.scrollTop += delta;
   } else row.scrollIntoView?.({ block: align });
   container.dispatchEvent(new CustomEvent(DIFF_JUMPED, { detail: row }));
