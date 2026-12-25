@@ -2737,6 +2737,7 @@ crates/azdo-client/                            — Tauri 非依存の独立 ADO 
           <ul>
             <li>段階は 90 / 100 / 110 / 125 / 150% で両端で止まる。</li>
             <li><kbd>Ctrl+Shift+=</kbd> (<code>+</code>) も拡大。</li>
+            <li>日本語配列の <kbd>+</kbd> キー (Shift なしでは <code>;</code>) も拡大。US 配列の <kbd>;</kbd> とはキーコードで区別する (<code>isZoomInKey</code>)。</li>
             <li>キーバインド設定で変更可能 (<code>uiScaleUp</code> / <code>uiScaleDown</code> / <code>uiScaleReset</code>)。</li>
             <li>Settings の Appearance でも選べる。</li>
             <li>ルート要素の CSS <code>zoom</code> で適用し、localStorage <code>azdodeck:uiScale</code> に保存して起動時 (<code>main.tsx</code>) に反映する</li>
@@ -2942,6 +2943,7 @@ crates/azdo-client/                            — Tauri 非依存の独立 ADO 
       <li>倍率は <code>usePreviewZoom</code> フックが localStorage (<code>azdodeck:view:previewZoom:v1</code>) に保存し、プレビュー間で共有する。</li>
       <li>倍率表示ボタンをクリックすると 100% にリセットする。</li>
       <li>ボタンのほか各プレビューパネル上で <kbd>Ctrl+=</kbd>/<kbd>Ctrl+-</kbd>/<kbd>Ctrl+0</kbd> (Cmd 系も可) でも拡大・縮小・リセットでき、テキスト入力欄にフォーカスがあっても効く。</li>
+      <li>プレビューと Diff の拡大は、日本語配列の <kbd>+</kbd> キーを Shift なしで押しても効く。</li>
       <li>PR・作業項目・Inbox・Pipelines のプレビューでは、セクション見出しの左に青い線を引き、下に細い区切り線を引く。</li>
       <li>Inbox・Pipelines は本文の表示幅が 720px 以上なら 2 列にし、狭い場合は 1 列で表示する (PR の Conversation はコメントを Diff 側へ集約したため 1 列サマリー表示)。</li>
       <li>作業項目・Inbox・Pipelines のプレビューでは、2 列の境界線をドラッグして幅を調整できる。</li>

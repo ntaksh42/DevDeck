@@ -70,6 +70,13 @@ test("zooms the diff pane with Ctrl+wheel and Ctrl+= / - / 0 without changing UI
 
   await page.keyboard.press("Control+0");
   await expect(pane).toHaveCSS("zoom", "1");
+
+  // The "+" key of a Japanese layout without Shift: it types ";" but keeps the plus key code.
+  const cdp = await page.context().newCDPSession(page);
+  const plusKey = { key: ";", code: "Semicolon", windowsVirtualKeyCode: 187, modifiers: 2 };
+  await cdp.send("Input.dispatchKeyEvent", { type: "rawKeyDown", ...plusKey });
+  await cdp.send("Input.dispatchKeyEvent", { type: "keyUp", ...plusKey });
+  await expect(pane).toHaveCSS("zoom", "1.1");
   expect(await page.evaluate(() => localStorage.getItem("azdodeck:uiScale"))).toBeNull();
 });
 

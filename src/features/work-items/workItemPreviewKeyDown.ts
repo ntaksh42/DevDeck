@@ -4,6 +4,7 @@ import {
   focusWorkItemCommentInput,
   isEditableTarget,
 } from '@/lib/utils';
+import { handlePreviewZoomKey } from '@/lib/usePreviewZoom';
 import type { WorkItemPreview } from '@/lib/azdoCommands';
 import type { StagedEntry, StagedChanges } from './workItemChanges';
 import type { WorkItemFieldPreset } from './fieldPresetsStorage';
@@ -81,23 +82,7 @@ export function makeWorkItemPreviewKeyDown({
     // Ctrl/Cmd +, -, 0 zoom the preview, matching the buttons' tooltips.
     // Checked before the editable-target bailout below so it also works while
     // a comment or field editor has focus, same as a browser's own zoom keys.
-    if ((event.ctrlKey || event.metaKey) && !event.altKey) {
-      if (event.key === "=" || event.key === "+") {
-        event.preventDefault();
-        zoomIn();
-        return;
-      }
-      if (event.key === "-" || event.key === "_") {
-        event.preventDefault();
-        zoomOut();
-        return;
-      }
-      if (event.key === "0") {
-        event.preventDefault();
-        resetZoom();
-        return;
-      }
-    }
+    if (handlePreviewZoomKey(event, { zoomIn, zoomOut, resetZoom })) return;
 
     if (
       isEditableTarget(event.target) ||
