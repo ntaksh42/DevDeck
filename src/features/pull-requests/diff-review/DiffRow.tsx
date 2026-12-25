@@ -128,7 +128,7 @@ export const DiffRow = memo(function DiffRow({ item, shared, cursor, leftMark, r
   }
 
   /** The line's text as colored pieces; see DiffCodeText. */
-  function pieces(line: DiffLine, index: number, mirror: boolean, text: string) {
+  function pieces(line: DiffLine, index: number, mirror: boolean, text: string, indentWidth?: string) {
     const old = line.kind === "del" || text !== line.text;
     const tokens = old ? coloring.base : coloring.target;
     const number = old ? line.baseLine : line.targetLine;
@@ -154,6 +154,7 @@ export const DiffRow = memo(function DiffRow({ item, shared, cursor, leftMark, r
         hits={hits}
         activeHit={active}
         glueLead={wraps}
+        indentWidth={indentWidth}
         onCallers={onCallers}
       />
     );
@@ -170,7 +171,7 @@ export const DiffRow = memo(function DiffRow({ item, shared, cursor, leftMark, r
         className={`relative ${codeClass}`}
         style={indent ? { paddingLeft: indent.paddingLeft, textIndent: indent.textIndent } : undefined}
       >
-        {text ? pieces(line, index, mirror, text) : " "}
+        {text ? pieces(line, index, mirror, text, indent?.first) : " "}
         <LineEndMarks line={line} />
         <ClosedCommentMark closed={closed} index={index} half={split && line.kind === "context" ? (mirror ? "right" : "left") : null} />
       </span>

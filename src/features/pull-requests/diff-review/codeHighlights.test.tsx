@@ -7,6 +7,17 @@ import { renderSearchHits } from "./renderSearchHits";
 const line = buildDiffLines("", "  calculate(value)").find(row => row.kind === "add")!;
 const props = { line, tokens: undefined, glueLead: true, commentRanges: [], selected: [], onCallers: vi.fn() };
 
+it.each(["del", "add"] as const)("paints only the changed indent columns (%s)", (kind) => {
+  const text = "    \t  static";
+  const width = hangingIndent(text, indentScale(4)).first;
+  const { container } = render(<DiffCodeText {...props} line={{ ...line, kind, text }}
+    indentWidth={width} intraline={[[4, 7]]} />);
+  const changed = container.querySelector<HTMLElement>(`.bg-diff-${kind}-word`)!;
+  expect(changed.style.flexGrow).toBe("6");
+  expect((changed.previousElementSibling as HTMLElement).style.flexGrow).toBe("4");
+  expect(container.textContent).toBe(text);
+});
+
 it.each([[4, 7], [4, 13], [2, 11], [0, 3]])("marks the full range %i-%i in wrapped code", (start, end) => {
   const hit = { start, end, line: 0 };
   const { container } = render(<DiffCodeText {...props} hits={[hit]} activeHit={hit} />);

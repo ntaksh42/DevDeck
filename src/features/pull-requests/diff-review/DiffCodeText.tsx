@@ -27,11 +27,12 @@ export const indentScale = (unit: number) => (unit === 4 ? 0.75 : 1);
  * instead, capped at a share of the cell so a deep line in a narrow column
  * keeps its text in view. Continuation rows hang two columns further in.
  */
-export function hangingIndent(text: string, scale = 1): { paddingLeft: string; textIndent: string } {
+export function hangingIndent(text: string, scale = 1) {
   const columns = leadOf(text).columns * scale;
   const hang = `min(${columns + 2}ch, 35%)`;
   const first = `min(${columns}ch, max(0px, 35% - 2ch))`;
   return {
+    first,
     paddingLeft: `calc(0.25rem + ${hang})`,
     textIndent: `calc(${first} - ${hang})`,
   };
@@ -65,6 +66,7 @@ export const DiffCodeText = memo(function DiffCodeText({
   hits,
   activeHit,
   glueLead,
+  indentWidth,
   onCallers,
 }: {
   line: DiffLine;
@@ -76,6 +78,7 @@ export const DiffCodeText = memo(function DiffCodeText({
   activeHit?: SearchHit | null;
   /** Wrapped text: draw the indent with CSS (see hangingIndent). */
   glueLead: boolean;
+  indentWidth?: string;
   onCallers: (name: string) => void;
 }): ReactNode {
   const source = tokens && tokens.map((token) => token.text).join("") === line.text ? tokens : [{ text: line.text, cls: "" }];
@@ -131,6 +134,7 @@ export const DiffCodeText = memo(function DiffCodeText({
   // The leading spaces (zero width) and the first character cannot be split:
   // otherwise a long first word wraps past the spaces and leaves the first row empty.
   const [spaces, rest] = splitTokens(shown, lead);
+  const paintIndent = indentWidth && intraline.some(([start]) => start < lead);
   // A hit starting inside the first word must stay in one mark, so it is not cut off.
   // Counted in the text, not in the pieces, so the rows stay put when the syntax colors arrive.
   const word = firstWordLength(line.text.slice(lead));
@@ -138,7 +142,15 @@ export const DiffCodeText = memo(function DiffCodeText({
   return (
     <>
       <span className="whitespace-pre">
-        {lead > 0 ? (
+        {paintIndent ? (
+          <span className="absolute left-1 top-0 flex h-[1lh] indent-0" style={{ width: indentWidth }}>
+            {spaces.map((piece, at) => (
+              <span key={at} className={`min-w-0 ${piece.cls}`} style={{ flex: leadOf(piece.text).columns }}>
+                <span className="text-[0px]">{link(piece.text)}</span>
+              </span>
+            ))}
+          </span>
+        ) : lead > 0 ? (
           <span className="text-[0px]">{spaces.map((piece, at) => <span key={at} className={piece.cls}>{link(piece.text)}</span>)}</span>
         ) : null}
         {first.map((piece, at) => <span key={at} className={piece.cls} style={piece.style}>{link(piece.text)}</span>)}
