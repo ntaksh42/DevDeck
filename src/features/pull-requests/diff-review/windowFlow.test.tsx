@@ -1,12 +1,17 @@
 import { useRef } from "react";
-import { fireEvent, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
 import { demoReviewPullRequests } from "@/lib/demo/prData";
 import { buildDiffLines } from "./diffModel";
 import { ReviewAgentPanel, askAgentAbout } from "./ReviewAgentPanel";
 import { useDiffWindow } from "./useDiffWindow";
-import { computeRowWindow, ESTIMATED_ROW_HEIGHT as ROW, RowHeights } from "./diffWindow";
+import { computeRowWindow, ESTIMATED_ROW_HEIGHT as ROW, OVERSCAN_ROWS, RowHeights } from "./diffWindow";
 
+const later = vi.hoisted(() => ({ hold: false, run: [] as (() => void)[] }));
+vi.mock("react", async (original) => {
+  const react = await original<typeof import("react")>();
+  return { ...react, startTransition: (draw: () => void) => (later.hold ? void later.run.push(draw) : react.startTransition(draw)) };
+});
 const agent = vi.hoisted(() => ({ shown: false, open: vi.fn(), release: vi.fn() }));
 vi.mock("@/components/agent/agentSubject", () => ({ openAgentPanel: agent.open }));
 vi.mock("@/components/agent/AgentPanelHost", () => ({ AgentPanelContent: () => <input /> }));
@@ -76,9 +81,9 @@ it.each([true, false])("tracks scrolling, cached measurements and the last row w
   scroll(100);
   expect(rows.dataset.start).toBe("0");
   scroll(500 * ROW);
-  expect(rows.dataset.start).toBe("460");
+  expect(rows.dataset.start).toBe(String(500 - OVERSCAN_ROWS));
   scroll(500 * ROW + 1);
-  expect(rows.dataset.start).toBe("460");
+  expect(rows.dataset.start).toBe(String(500 - OVERSCAN_ROWS));
   scroll(980 * ROW);
   expect(rows.dataset.end).toBe("1000");
   expect(pane.scrollTop).toBe(1000 * ROW);
@@ -125,10 +130,10 @@ it("keeps a row somebody is writing in while it is outside the window", () => {
 });
 
 it("keeps a visible cursor in place and pins one above the viewport", () => {
-  expect(computeRowWindow(1000, 500 * ROW, 20 * ROW, 500).start).toBe(460);
+  expect(computeRowWindow(1000, 500 * ROW, 20 * ROW, 500).start).toBe(500 - OVERSCAN_ROWS);
   expect(computeRowWindow(1000, 500 * ROW, 20 * ROW, 10).start).toBe(0);
   // Just inside the window counts as outside: the rows above it are not drawn yet.
-  expect(computeRowWindow(1000, 500 * ROW, 20 * ROW, 463).start).toBe(413);
+  expect(computeRowWindow(1000, 500 * ROW, 20 * ROW, 503 - OVERSCAN_ROWS).start).toBe(493 - 2 * OVERSCAN_ROWS);
 });
 
 it("replaces estimates when a wrapped row shrinks back to one line", () => {
@@ -137,4 +142,56 @@ it("replaces estimates when a wrapped row shrinks back to one line", () => {
   expect(heights.rowAt(8 * ROW - 1)).toBe(5);
   heights.measure(5, [ROW]);
   expect(heights.top(6)).toBe(6 * ROW);
+});
+
+it("counts heights and places in the pixels of a style while the app is zoomed", () => {
+  const zoom = 1.25;
+  Object.defineProperty(Element.prototype, "currentCSSZoom", { value: zoom, configurable: true });
+  let top = 0;
+  vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(function(this: HTMLElement) {
+    return new DOMRect(0, this.dataset.testid === "rows" ? -top * zoom : 0, 100, ROW * zoom);
+  });
+  try {
+    render(<Rows lines={{}} />);
+    const pane = screen.getByTestId("pane");
+    Object.defineProperties(pane, { clientHeight: { value: 20 * ROW }, scrollHeight: { value: 1000 * ROW } });
+    pane.scrollTop = top = 500 * ROW;
+    fireEvent.scroll(pane);
+    expect(screen.getByTestId("rows").dataset.start).toBe(String(500 - OVERSCAN_ROWS));
+  } finally {
+    Reflect.deleteProperty(Element.prototype, "currentCSSZoom");
+  }
+});
+
+it("makes up only for this file's rows when the page moved while rows were being drawn", () => {
+  let top = 0;
+  let shift = 0;
+  vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(function(this: HTMLElement) {
+    return new DOMRect(0, this.dataset.testid === "rows" ? -top : this.dataset.windowRow != null ? shift : 0, 100, ROW);
+  });
+  render(<Rows lines={{}} />);
+  const pane = screen.getByTestId("pane");
+  Object.defineProperties(pane, { clientHeight: { value: 20 * ROW }, scrollHeight: { value: 1000 * ROW } });
+  const scroll = (row: number) => { pane.scrollTop = top = row * ROW; fireEvent.scroll(pane); };
+  scroll(500);
+  later.hold = true;
+  try {
+    // Near the edge of the drawn rows, but not so near that they are drawn at once.
+    scroll(560);
+    expect(later.run).toHaveLength(1);
+    // A file above grew by 100 and the page was scrolled along with it.
+    pane.scrollTop += 100;
+    act(() => later.run.splice(0).forEach((draw) => draw()));
+    expect(pane.scrollTop).toBe(560 * ROW + 100);
+
+    // The rows drawn above the line are 30 taller than estimated.
+    scroll(620);
+    expect(later.run).toHaveLength(1);
+    shift = 30;
+    act(() => later.run.splice(0).forEach((draw) => draw()));
+    expect(pane.scrollTop).toBe(620 * ROW + 30);
+  } finally {
+    later.hold = false;
+    later.run.length = 0;
+  }
 });
