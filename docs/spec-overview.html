@@ -1047,6 +1047,7 @@ crates/azdo-client/                            — Tauri 非依存の独立 ADO 
 <details class="topic"><summary><h6 id="検索">検索</h6><span>ファイル内か PR 全体の差分を探す。変更前・変更後に絞れる。</span></summary>
 <ul>
   <li><kbd>Ctrl+F</kbd> で開いているファイル内のテキストを検索し、<kbd>Enter</kbd> / <kbd>Shift+Enter</kbd> で同じ行の別の一致も含めて1件ずつ移動できる。</li>
+  <li>別のファイルに移った後の最初の <kbd>Enter</kbd> はそのファイルの最初の一致へ、<kbd>Shift+Enter</kbd> は最後の一致へ移動する。</li>
   <li>検索バーは単語単位と正規表現を切り替えられ、<code>Search all files</code> で検索語と検索条件 (大文字小文字・単語単位・正規表現) を PR 内検索へ引き継ぐ。</li>
   <li>1 行の中の文字を選んで <kbd>Ctrl+F</kbd> を押すと、その文字を正規表現ではなく文字どおりに検索する。複数行の選択では検索語を変えない。</li>
   <li>行の背景色は保持し、一致文字だけを黄色、現在の一致をオレンジと濃い枠で示す。</li>

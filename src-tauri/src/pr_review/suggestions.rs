@@ -32,6 +32,13 @@ fn replace_lines(
         Some(rest) => (BOM, rest),
         None => ("", content),
     };
+    // The first line may have been read, and suggested, with the BOM still on it.
+    let without_bom = |text| match start {
+        1 => str::strip_prefix(text, BOM).unwrap_or(text),
+        _ => text,
+    };
+    let expected = without_bom(expected);
+    let replacement = replacement.map(without_bom);
     let lines: Vec<&str> = text.split_inclusive('\n').collect();
     if start == 0 || end < start || end > lines.len() {
         return Err(moved());
@@ -155,6 +162,12 @@ mod tests {
             replace_lines("a\nb\nc\n", 2, 2, "b", Some("")).unwrap(),
             "a\n\nc\n"
         );
+    }
+
+    #[test]
+    fn takes_a_first_line_shown_with_its_bom() {
+        let edited = replace_lines("\u{feff}a\nb\n", 1, 1, "\u{feff}a", Some("\u{feff}x")).unwrap();
+        assert_eq!(edited, "\u{feff}x\nb\n");
     }
 
     #[test]

@@ -113,7 +113,7 @@ const SidebarPane = memo(function SidebarPane({
               </div>
             </div>
           ) : (
-            <PrDiffFileList {...rest} rows={tree} query={fileFilter.query.trim()} candidatePath={candidate} />
+            <PrDiffFileList {...rest} rows={tree} query={fileFilter.query.trim()} narrowed={conditions.length > 0} candidatePath={candidate} />
           )}
         </div>
         {outside ? (
