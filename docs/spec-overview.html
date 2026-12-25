@@ -853,8 +853,8 @@ crates/azdo-client/                            — Tauri 非依存の独立 ADO 
   <li>前回レビューのコミットがある PR では「Since your last review」で、前回見たコミットから最新までの差分に切り替えられる。</li>
 </ul>
 </details>
-<details class="topic"><summary><h6 id="表示中の新しい-push">表示中の新しい push</h6><span>勝手に切り替えず、帯で知らせる。<kbd>U</kbd> で切り替える。</span></summary>
-<p>表示中に新しい push が同期されても差分は切り替えず、帯で知らせて「Show new changes」(<kbd>U</kbd>) で切り替える。</p>
+<details class="topic"><summary><h6 id="表示中の新しい-push">表示中の新しい push</h6><span>勝手に切り替えず、帯で知らせる。<code>Tools</code> メニューからも切り替えられる。</span></summary>
+<p>表示中に新しい push が同期されても差分は切り替えず、帯で知らせて「Show new changes」(<code>Tools</code> メニューからも可) で切り替える。</p>
 <p>切り替え後も読んでいた行にカーソルを残す。その行が無くなっていれば、同じ行番号の位置へ移す。</p>
 </details>
 <details class="topic"><summary><h6 id="全ファイル表示">全ファイル表示</h6><span><kbd>A</kbd> で全ファイルを 1 画面に続けて並べる。</span></summary>
@@ -869,9 +869,9 @@ crates/azdo-client/                            — Tauri 非依存の独立 ADO 
 </ul>
 </details>
 <details class="topic"><summary><h6 id="道具のパネル">道具のパネル</h6><span>右側に My comments、Repeated changes、Line history などを 1 つ開く。</span></summary>
-<p>ファイルレビュー画面の右には道具のパネルを 1 つ開ける。「Tools」メニューには、見出しのボタンや View メニューと重ならない 8 項目を This line / Across files / My notes に分けて出し、<kbd>↑</kbd> / <kbd>↓</kbd> で選択、<kbd>Enter</kbd> で該当行へ移動、<kbd>Esc</kbd> で閉じる。</p>
+<p>ファイルレビュー画面の右には道具のパネルを 1 つ開ける。「Tools」メニューには、見出しのボタンや View メニューと重ならない 10 項目を This line / Across files / My notes に分けて出し、<kbd>↑</kbd> / <kbd>↓</kbd> で選択、<kbd>Enter</kbd> で該当行へ移動、<kbd>Esc</kbd> で閉じる。</p>
 <ul>
-  <li><kbd>M</kbd> My comments: 自分が始めたスレッドを順に開き、書いた版と最新版の該当箇所を差分で見せる。<kbd>R</kbd> で解決・再開。書いた版が分からなければ「Position unknown」と出す。</li>
+  <li><code>Tools</code> メニューの My comments: 自分が始めたスレッドを順に開き、書いた版と最新版の該当箇所を差分で見せる。<kbd>R</kbd> で解決・再開。書いた版が分からなければ「Position unknown」と出す。</li>
   <li><kbd>X</kbd> Repeated changes: 3 行以上で同じ置き換えをまとめ、ほかの変更も混じる行を先に示す。「Dim in diff」で置き換えだけの行を薄くする。</li>
   <li><kbd>H</kbd> Line history: 行を書いたコミットと PR を、ファイルの過去の版 (最大 40 コミット、<code>list_file_commits</code>) と内容を比べてたどる。Azure DevOps のみ。</li>
   <li><kbd>B</kbd> でカーソル行に「Check later」の印と自分用メモを付け、<kbd>Shift+B</kbd> で一覧を開く。</li>
@@ -881,7 +881,7 @@ crates/azdo-client/                            — Tauri 非依存の独立 ADO 
 <details class="topic"><summary><h6 id="一覧の幅と表示設定">一覧の幅と表示設定</h6><span>一覧の幅は変更でき、表示設定は次回も引き継ぐ。</span></summary>
 <ul>
   <li>ファイル一覧と差分の間のバーはドラッグ、またはフォーカスして <kbd>←</kbd> / <kbd>→</kbd> (<kbd>Shift</kbd> で大きく)、   <kbd>Home</kbd> / <kbd>End</kbd>、<kbd>Enter</kbd> / ダブルクリックで既定幅 (288px) に戻す (幅は 240px 以上、差分側に 640px を残す範囲)。</li>
-  <li>一覧は差分ヘッダー左のボタンか <kbd>\</kbd> で隠せる。</li>
+  <li>一覧は差分ヘッダー左のボタンか <kbd>Ctrl+B</kbd> で隠せる。</li>
   <li>長いパスは先頭側を省略してファイル名を残す。</li>
   <li><code>All files</code> / <code>Full file</code> / <code>Wrap lines</code> / <code>Fold comments</code> / <code>Whitespace</code> / <code>Zoom</code> はツールバーの <code>View</code> メニューにまとめ、既定と異なる項目があれば件数バッジを出す。</li>
   <li>差分領域は <kbd>Ctrl</kbd>+ホイール (タッチパッドのピンチを含む) および <kbd>Ctrl</kbd>+<kbd>=</kbd> / <kbd>-</kbd> / <kbd>0</kbd> (コメント入力欄のフォーカス中も有効。アプリ全体の UI scale には伝播させない) または <code>View</code> メニューから 50%〜200% (10% 刻み) に拡大縮小・リセットできる。</li>
@@ -1038,7 +1038,7 @@ crates/azdo-client/                            — Tauri 非依存の独立 ADO 
 </details>
 <h5 id="レビュー-探す-移動する">探す・移動する</h5>
 <div class="key-cards">
-  <dl><dt>ファイル</dt><dd><kbd>J</kbd> <kbd>K</kbd> 次・前</dd><dd><kbd>]</kbd> 次の未 Viewed</dd><dd><kbd>Ctrl+P</kbd> 名前で開く</dd></dl>
+  <dl><dt>ファイル</dt><dd><kbd>J</kbd> <kbd>K</kbd> 次・前</dd><dd><kbd>Shift+V</kbd> Viewed にして次へ</dd><dd><kbd>Ctrl+P</kbd> 名前で開く</dd></dl>
   <dl><dt>変更とコメント</dt><dd><kbd>N</kbd> <kbd>P</kbd> 次・前の変更</dd><dd><kbd>Shift+N</kbd> <kbd>Shift+P</kbd> 次・前のスレッド</dd></dl>
   <dl><dt>文字とコード</dt><dd><kbd>Ctrl+F</kbd> ファイル内</dd><dd><kbd>Ctrl+Shift+F</kbd> PR 全体</dd><dd><kbd>F12</kbd> 定義</dd><dd><kbd>Shift+F12</kbd> 呼び出し元</dd></dl>
   <dl><dt>確認済みにする</dt><dd><kbd>V</kbd> Viewed 切替</dd><dd><kbd>Shift+V</kbd> Viewed にして次へ</dd></dl>
@@ -1131,7 +1131,7 @@ crates/azdo-client/                            — Tauri 非依存の独立 ADO 
 <details class="topic"><summary><h6 id="位置の復元と描画">位置の復元と描画</h6><span>行の高さを実測し、カーソルやスクロール位置を覚える。</span></summary>
 <ul>
   <li>同じレビュー内では比較範囲・コミット・空白設定・ファイルごとにカーソル、スクロール位置、展開区間を復元する。</li>
-  <li>全文表示 (<kbd>F</kbd>)・Split (<kbd>S</kbd>)・折り返し・空白の扱い (<kbd>W</kbd>)・All files (<kbd>A</kbd>) を切り替えても、カーソル行を画面に残す (<code>keepPlace.ts</code>)。</li>
+  <li>全文表示 (<kbd>F</kbd>)・Split (<kbd>D</kbd>)・折り返し・空白の扱い (<kbd>W</kbd>)・All files (<kbd>A</kbd>) を切り替えても、カーソル行を画面に残す (<code>keepPlace.ts</code>)。</li>
   <li>カーソル行が画面外のときに切り替えると、画面中央の行へカーソルを移して残す。</li>
   <li><kbd>E</kbd> / <kbd>Shift+E</kbd> で未変更行を展開・折りたたみしたあとも、カーソル行を画面に残す。</li>
   <li>カーソルのある区間を畳んだときは、隣の表示行へカーソルを移す。</li>
@@ -2853,7 +2853,7 @@ crates/azdo-client/                            — Tauri 非依存の独立 ADO 
 <details class="topic"><summary><h4 id="ファイルレビュー画面のキー">ファイルレビュー画面のキー</h4><span>ファイル、変更箇所、コメントをキーだけで行き来する。</span></summary>
 <ul>
   <li>My Reviews の <kbd>V</kbd> で選択中 PR のファイルレビュー画面を開く。</li>
-  <li>画面内では <kbd>J</kbd> / <kbd>K</kbd> でファイル移動、<kbd>]</kbd> で次の未 Viewed ファイル、<kbd>V</kbd> で Viewed 切替、<kbd>Shift+V</kbd> で Viewed にして次の未 Viewed ファイルへ移動、<kbd>N</kbd> / <kbd>P</kbd> で次・前の変更箇所 (ファイルの端を超えると次・前のファイルへ移動)、<kbd>↑</kbd> / <kbd>↓</kbd> で行カーソル (<kbd>Shift+↑</kbd> / <kbd>↓</kbd> で複数行選択)、<kbd>C</kbd> でカーソル行(範囲)にコメント、<kbd>Shift+C</kbd> でファイル単位コメント、<kbd>R</kbd> でカーソル行の既存スレッドへ返信 (畳まれていれば展開して入力欄を開く)、<kbd>Shift+R</kbd> でカーソル行スレッドの解決・再開切替、<kbd>E</kbd> でカーソル付近の未変更区間を 20 行展開、<kbd>Shift+E</kbd> で展開済み区間を再収納、 <kbd>Ctrl+F</kbd> で開いているファイル内のテキスト検索、<kbd>Ctrl+Shift+F</kbd> で PR 内の全変更ファイル横断検索、<kbd>S</kbd> で Unified / Split 切替、<kbd>\</kbd> / <kbd>Ctrl+B</kbd> でファイル一覧の表示切替、<kbd>F</kbd> でファイル全体表示 (未変更行を畳まずに全行を出す。<code>View</code> メニューの「Full file」と同じ)、<kbd>W</kbd> で空白の扱いを切替、<kbd>M</kbd> / <kbd>X</kbd> / <kbd>H</kbd> / <kbd>B</kbd> / <kbd>Shift+B</kbd> / <kbd>I</kbd> / <kbd>T</kbd> / <kbd>G</kbd> / <kbd>A</kbd> / <kbd>U</kbd> / <kbd>,</kbd> / <kbd>.</kbd> / <kbd>F12</kbd> / <kbd>Shift+S</kbd> は §3 のファイルレビュー画面の道具、<kbd>O</kbd> で Azure DevOps のそのファイルを開く。</li>
+  <li>画面内では <kbd>J</kbd> / <kbd>K</kbd> でファイル移動、<kbd>V</kbd> で Viewed 切替、<kbd>Shift+V</kbd> で Viewed にして次の未 Viewed ファイルへ移動、<kbd>N</kbd> / <kbd>P</kbd> で次・前の変更箇所 (ファイルの端を超えると次・前のファイルへ移動)、<kbd>↑</kbd> / <kbd>↓</kbd> で行カーソル (<kbd>Shift+↑</kbd> / <kbd>↓</kbd> で複数行選択)、<kbd>C</kbd> でカーソル行(範囲)にコメント、<kbd>Shift+C</kbd> でファイル単位コメント、<kbd>R</kbd> でカーソル行の既存スレッドへ返信 (畳まれていれば展開して入力欄を開く)、<kbd>Shift+R</kbd> でカーソル行スレッドの解決・再開切替、<kbd>E</kbd> でカーソル付近の未変更区間を 20 行展開、<kbd>Shift+E</kbd> で展開済み区間を再収納、 <kbd>Ctrl+F</kbd> で開いているファイル内のテキスト検索、<kbd>Ctrl+Shift+F</kbd> で PR 内の全変更ファイル横断検索、<kbd>D</kbd> で Unified / Split 切替、<kbd>Ctrl+B</kbd> でファイル一覧の表示切替、<kbd>F</kbd> でファイル全体表示 (未変更行を畳まずに全行を出す。<code>View</code> メニューの「Full file」と同じ)、<kbd>W</kbd> で空白の扱いを切替、<kbd>X</kbd> / <kbd>H</kbd> / <kbd>B</kbd> / <kbd>Shift+B</kbd> / <kbd>I</kbd> / <kbd>T</kbd> / <kbd>G</kbd> / <kbd>A</kbd> / <kbd>,</kbd> / <kbd>.</kbd> / <kbd>F12</kbd> / <kbd>Shift+S</kbd> は §3 のファイルレビュー画面の道具、<kbd>O</kbd> で Azure DevOps のそのファイルを開く。</li>
   <li><kbd>PageDown</kbd> / <kbd>PageUp</kbd> または <kbd>Space</kbd> / <kbd>Shift+Space</kbd> で差分を 1 画面ぶん送り、<kbd>Home</kbd> / <kbd>End</kbd> で先頭・末尾へ移る。行カーソルも表示範囲に合わせて移る。All files 表示ではファイルをまたぐ。</li>
   <li><kbd>Shift+N</kbd> / <kbd>Shift+P</kbd> で次・前のコメントスレッドへ (ファイル内に無ければ一覧順で次・前のスレッドがあるファイルへ。開いているファイルが絞り込みで一覧から外れても、元の位置から数える)。</li>
   <li><kbd>/</kbd> でファイル絞り込み欄へ移り、<kbd>↑</kbd> / <kbd>↓</kbd> で一致を選んで <kbd>Enter</kbd> で開く。<kbd>Esc</kbd> は文字を消し、空なら画面へ戻る。</li>

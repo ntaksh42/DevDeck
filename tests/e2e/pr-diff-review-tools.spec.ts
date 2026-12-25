@@ -57,7 +57,8 @@ test('keeps unsent text, adds a suggestion after it, and sends pending comments 
 
 test('shows my comment with the code then and now, and goes to its line', async ({ page }) => {
   const review = await openReview(page);
-  await page.keyboard.press('m');
+  await review.getByRole('button', { name: 'Tools' }).click();
+  await review.getByRole('menuitem', { name: 'My comments: then and now' }).click();
   const panel = review.getByRole('complementary', { name: 'My comments' });
   await expect(panel).toBeFocused();
   await expect(panel.getByText('Changed since your comment')).toBeVisible();
@@ -280,7 +281,7 @@ test('groups the tools with their keys in the Tools menu, and steps through comm
   await page.keyboard.press('Enter');
   const menu = page.getByRole('menu', { name: 'Review tools' });
   await expect(menu.getByRole('menuitem').first()).toBeFocused();
-  await expect(menu.getByRole('menuitem')).toHaveCount(9);
+  await expect(menu.getByRole('menuitem')).toHaveCount(10);
   await page.keyboard.press('ArrowDown');
   await expect(menu.getByRole('menuitem').nth(1)).toBeFocused();
   await page.keyboard.press('Escape');
@@ -395,7 +396,8 @@ test('filters by review status and advances through unviewed files with the keyb
 test('keeps the file name readable beside a panel, with the buttons in a menu', async ({ page }) => {
   const review = await openReview(page);
   await goTo(page, 'receipt.ts');
-  await page.keyboard.press('m');
+  await review.getByRole('button', { name: 'Tools' }).click();
+  await review.getByRole('menuitem', { name: 'My comments: then and now' }).click();
   for (const width of [1100, 1280, 1440]) {
     await page.setViewportSize({ width, height: 800 });
     const name = review.locator('section[aria-label="Diff"] [title="/mobile/checkout/receipt.ts"]').first();

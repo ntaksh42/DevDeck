@@ -154,13 +154,13 @@ for (const cursorShown of [true, false]) {
     if (!cursorShown) {
       await pane.evaluate((el) => { el.scrollTop += 2500; });
       await expect(line).not.toBeInViewport();
-      await page.keyboard.press("s");
+      await page.keyboard.press("d");
       line = pane.locator('[data-diff-cursor="true"]').last();
     }
     await expect(line).toBeInViewport();
     const text = (await line.innerText()).match(/(line|edited) \d+/)![0];
     if (!cursorShown) expect(Number(text.split(" ")[1])).toBeGreaterThan(520);
-    for (const key of ["f", ...(cursorShown ? ["e", "Shift+E"] : []), "f", "s", "s", "w", "w", "w"]) {
+    for (const key of ["f", ...(cursorShown ? ["e", "Shift+E"] : []), "f", "d", "d", "w", "w", "w"]) {
       await page.keyboard.press(key);
       await expect(line, key).toContainText(text);
       await expect(line, key).toBeInViewport();

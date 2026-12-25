@@ -153,10 +153,6 @@ export function usePrDiffKeyboard(options: PrDiffKeyboardOptions) {
       case "K":
         options.selectFile(files[Math.max(0, stepIndex(index, -1))]);
         break;
-      case "]": {
-        options.selectFile(nextUnviewedFile(files, selectedFile, options.isViewed));
-        break;
-      }
       case "v":
       case "V":
         if (selectedFile) {
@@ -243,13 +239,13 @@ export function usePrDiffKeyboard(options: PrDiffKeyboardOptions) {
       case "O":
         options.openInBrowser();
         break;
+      case "d":
+      case "D":
+        options.toggleSplit();
+        break;
       case "s":
       case "S":
-        if (event.shiftKey && options.submitReview) options.submitReview();
-        else options.toggleSplit();
-        break;
-      case "\\":
-        options.toggleFileList();
+        if (event.shiftKey) options.submitReview?.();
         break;
       case "f":
       case "F":

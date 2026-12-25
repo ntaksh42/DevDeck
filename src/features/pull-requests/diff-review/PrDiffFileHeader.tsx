@@ -131,7 +131,7 @@ export function PrDiffFileHeader({
         type="button"
         onClick={onToggleList}
         aria-label={listHidden ? "Show file list" : "Hide file list"}
-        title={`${listHidden ? "Show" : "Hide"} file list (Ctrl+B / \\)`}
+        title={`${listHidden ? "Show" : "Hide"} file list (Ctrl+B)`}
         className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-md text-muted-foreground hover:bg-accent hover:text-foreground"
       >
         <ListIcon className="h-4 w-4" aria-hidden="true" />
