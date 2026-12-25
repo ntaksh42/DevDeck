@@ -2,7 +2,7 @@ import { useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type Po
 import { ArrowUpRight, Focus, Minus, Plus } from "lucide-react";
 import { strongest, type csharpGraph, type Declaration, type Edge, type Place } from "./csharpGraph";
 import { lineStyle } from "./layerLayout";
-import { LinkLegend, LinkMarkers } from "./LinkMarkers";
+import { LinkMarkers } from "./LinkMarkers";
 import type { DiffCorpus } from "./prepareDiff";
 import { typeLook, typeStatus, type TypeStatus } from "./typeStatus";
 import { NODE_H, NODE_W, overviewLayout, type Point } from "./overviewLayout";
@@ -156,7 +156,6 @@ export function DependencyDiagram({ graph, changed, groupOf, current, explore, o
         <span className="text-destructive">−{count("removed")} removed</span>
       </span>
     </div>
-    <LinkLegend />
     <div ref={viewport} role="group" aria-label="Dependency diagram" className="relative min-h-0 flex-1 cursor-grab touch-none select-none overflow-hidden bg-card active:cursor-grabbing"
       onPointerDown={down} onPointerMove={move} onPointerUp={release} onPointerCancel={() => { drag.current = null; }} onWheel={wheel}>
       <div className="absolute left-0 top-0 origin-top-left"

@@ -47,8 +47,6 @@ test("shows what the open file links to, layer by layer", async ({ page }) => {
 
 test("tells members from types that are only used", async ({ page }) => {
   const { panel, node } = await openPanel(page, PAYMENT);
-  const legend = panel.getByRole("list", { name: "Line styles" });
-  for (const label of ["has member", "uses", "inherits", "implements"]) await expect(legend.getByText(label, { exact: true })).toBeVisible();
   await node("CartController").click();
   await expect(panel.getByRole("button", { name: /CartController has PaymentService as \w+/ })).toBeVisible();
   await expect(panel.locator('path[marker-start*="holds"]')).not.toHaveCount(0);
