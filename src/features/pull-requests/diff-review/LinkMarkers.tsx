@@ -18,22 +18,3 @@ export function LinkMarkers() {
     ])}
   </defs>;
 }
-
-const KINDS = [
-  { label: "has member", dashed: false, start: true, end: OPEN },
-  { label: "uses", dashed: true, start: false, end: OPEN },
-  { label: "inherits", dashed: false, start: false, end: TRIANGLE },
-  { label: "implements", dashed: true, start: false, end: TRIANGLE },
-];
-
-/** What the lines mean, as in a UML class diagram. */
-export function LinkLegend() {
-  return <ul aria-label="Line styles" className="flex flex-wrap gap-x-4 gap-y-1 border-b border-border px-3 py-1.5 text-muted-foreground">
-    {KINDS.map(kind => <li key={kind.label} className="flex items-center gap-1.5 whitespace-nowrap">
-      <svg aria-hidden="true" width="40" height="10" fill="none" stroke="currentColor" strokeWidth="1.5">
-        <path d={`M${kind.start ? 13 : 1} 5 H${kind.end === TRIANGLE ? 30 : 38}`} strokeDasharray={kind.dashed ? "5 4" : undefined} />
-        {kind.start && <path d={DIAMOND} />}
-        <path d={kind.end} transform="translate(29 0)" />
-      </svg>{kind.label}</li>)}
-  </ul>;
-}

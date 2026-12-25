@@ -2,7 +2,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEve
 import { ArrowUpRight } from "lucide-react";
 import { strongest, type csharpGraph, type Declaration, type Edge, type Place } from "./csharpGraph";
 import { LAYER_NODE_H, layerEdges, layerLayout, layerOrder } from "./layerLayout";
-import { LinkLegend, LinkMarkers } from "./LinkMarkers";
+import { LinkMarkers } from "./LinkMarkers";
 import { typeLook, typeStatus } from "./typeStatus";
 import type { DiffCorpus } from "./prepareDiff";
 
@@ -95,7 +95,6 @@ export function NearbyDiagram({ graph, changed, groupOf, projectOrder, name, gra
   const lit = (edges: Edge[]) => active === name || edges.some(e => e.from === active || e.to === active);
   const pairs = strongest(near);
   return <>
-    <LinkLegend />
     <div ref={root} role="group" aria-label="Dependency diagram" className="min-h-0 flex-1 overflow-y-auto overflow-x-hidden p-2">
       <div className="relative" style={{ width, height: layout.height }}>
         {layout.bands.map(band => {
