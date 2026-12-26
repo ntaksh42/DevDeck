@@ -3,7 +3,7 @@ import { cleanup, fireEvent, screen, waitFor } from "@testing-library/react";
 import { resetAgentPanelState } from "@/components/agent/agentPanelStore";
 import { resetDemoInbox } from "@/lib/demo/actionInbox";
 import { listReplyReminders } from "@/lib/azdoCommands";
-import { openList, openRow, renderView, rowFor } from "./inboxViewTestUtils";
+import { openList, renderView, rowFor } from "./inboxViewTestUtils";
 
 vi.mock("@/lib/openExternal", () => ({ openExternalUrl: vi.fn() }));
 
@@ -17,7 +17,7 @@ describe("Inbox reply reminder (W)", () => {
   it("sets a reminder from the keyboard, then offers to cancel it", async () => {
     renderView();
     const list = await openList();
-    openRow(list, "!42");
+    fireEvent.click(rowFor(list, "!42"));
 
     fireEvent.keyDown(list, { key: "w" });
     expect(await screen.findByRole("menu", { name: "Remind if no reply by" })).toBeTruthy();
@@ -43,7 +43,7 @@ describe("Inbox reply reminder (W)", () => {
   it("closes with Escape and returns focus to the list without setting anything", async () => {
     renderView();
     const list = await openList();
-    openRow(list, "!42");
+    fireEvent.click(rowFor(list, "!42"));
     fireEvent.keyDown(list, { key: "w" });
     await screen.findByRole("menu", { name: "Remind if no reply by" });
 

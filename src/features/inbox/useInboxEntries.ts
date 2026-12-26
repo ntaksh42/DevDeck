@@ -3,6 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 import { getActionInboxCounts, listActionInboxItems } from "@/lib/azdoCommands";
 import { applyColumnFilters, columnFilterUniqueValues } from "@/lib/columnFilters";
 import { INBOX_FILTERABLE_COLUMNS, type InboxFilterColumn } from "./inboxColumnFilters";
+import { sortInboxEntries, type InboxSort } from "./inboxSort";
 import { matchesInboxFilter, matchesInboxGroup, type InboxEntry, type InboxGroup, type InboxTab } from "./inboxPresentation";
 
 /** Sidebar badge: the number of open Inbox items, the same count the Inbox lists. */
@@ -22,12 +23,14 @@ export function useInboxEntries({
   filterText,
   columnFilters,
   group,
+  sort,
 }: {
   tab: InboxTab;
   organizationId: string;
   filterText: string;
   columnFilters: Partial<Record<InboxFilterColumn, Set<string>>>;
   group: InboxGroup;
+  sort: InboxSort;
 }) {
   const listQuery = useQuery({
     queryKey: ["actionInbox", "list", tab, organizationId],
@@ -53,8 +56,8 @@ export function useInboxEntries({
     [searchMatches, columnFilters],
   );
   const entries = useMemo(
-    () => group === "all" ? textMatches : textMatches.filter((entry) => matchesInboxGroup(entry, group)),
-    [textMatches, group],
+    () => sortInboxEntries(group === "all" ? textMatches : textMatches.filter((entry) => matchesInboxGroup(entry, group)), sort),
+    [textMatches, group, sort],
   );
   /** Rows per group for the current text and column filters. */
   const groupCounts = useMemo<Record<InboxGroup, number>>(() => {

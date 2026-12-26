@@ -44,7 +44,7 @@ export function InboxInsightPanel({
     return generateButton ? (
       <section
         aria-label="Notes by Claude"
-        className="flex flex-wrap items-center gap-2 rounded border border-border bg-muted/40 px-3 py-2 text-xs"
+        className="flex flex-wrap items-center gap-2 bg-muted/40 px-3 py-1.5 text-xs"
       >
         <span className="font-semibold text-muted-foreground">Claude</span>
         <span className="text-muted-foreground">No notes yet.</span>
@@ -58,7 +58,7 @@ export function InboxInsightPanel({
   return (
     <section
       aria-label="Notes by Claude"
-      className="rounded border border-border bg-muted/40 px-3 py-2 text-xs"
+      className="bg-muted/40 px-3 py-2 text-xs"
     >
       <div className="flex items-start gap-2.5">
         {verdict && insight.status === "ready" ? (

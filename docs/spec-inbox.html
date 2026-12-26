@@ -13,10 +13,10 @@
 <h1 id="inbox-仕様">Inbox 仕様</h1>
 <p><a href="spec-overview.html"><code>docs/spec-overview.html</code></a> の Views 表から分けた Inbox の現状仕様。Inbox を変更するときは、このファイルを同じ変更で更新する。</p>
 
-<h2 id="開いた行の中身">開いた行の中身</h2>
-<p>一覧で選んだ行がその場で開き、行のすぐ下に幅いっぱいで中身を出す。左にコードと判断メモ、右に会話と返信欄を並べる。別のプレビュー ペインは置かない。</p>
+<h2 id="画面の全体">画面の全体</h2>
+<p>左に 1 行ずつの一覧、右に選んだ項目の会話を置く。会話は、コード、コメント、Claude の判断メモ、返信欄を上から順に読める 1 つの枠にまとめる。</p>
 
-<h2 id="本体-検出状態一覧プレビューキー操作">本体 (検出・状態・一覧・開いた中身・キー操作)</h2>
+<h2 id="本体-検出状態一覧プレビューキー操作">本体 (検出・状態・一覧・会話・キー操作)</h2>
 <p>自分が対応すべきものを 1 か所で見て、その場で処理するビュー (サイドバー最上位に固定表示、ドラッグ並べ替え対象外、Open 件数のバッジ付き。<kbd>G</kbd> → <kbd>I</kbd>)。</p>
 
 <h3 id="対象のコメント">対象のコメント</h3>
@@ -51,11 +51,17 @@
   <li>Tab / Shift+Tab で切替に入り、矢印キー (Home / End も可) で切替、Enter / Escape で一覧に戻る (空の一覧でも可)。</li>
 </ul>
 
-<h3 id="一覧の絞り込みと表示">一覧の絞り込みと表示</h3>
+<h3 id="一覧の並べ替えと絞り込み">一覧の並べ替えと絞り込み</h3>
 <ul>
-  <li>一覧の上の帯の右側に置く Author / Kind / Repo・Project のフィルタ ボタンは My Reviews と同じ <code>ColumnFilterDropdown</code> で値を絞り込み (テキスト条件の後・種類の前に適用。候補はテキスト条件を通った行の値。閉じるとボタンへフォーカスが戻る)、<code>Clear</code> で全解除する。</li>
-  <li>組織・テキスト・種類と同様に表示だけを絞る。</li>
-  <li>一覧の行は <code>hitCount</code> が 2 以上のとき、コメントの後ろに吹き出しアイコン付きで件数を出す。</li>
+  <li>列見出しの Type / Author / When を押すと、その列で並べ替える。同じ列をもう一度押すと逆順にする。</li>
+  <li>初期は When の新しい順。Type と Author で並べたとき、同じ値の中は新しい順のまま。</li>
+  <li>並び順は <code>azdodeck:inbox:sort:v1</code> に保存する。</li>
+  <li>Type / Author / Item の見出しの漏斗ボタンで値を絞り込む (My Reviews と同じ <code>ColumnFilterDropdown</code>)。Item はリポジトリ (WI はプロジェクト) で絞る。</li>
+  <li>列の絞り込みはテキスト条件の後、コメントの種類の前に適用する。候補はテキスト条件を通った行の値。</li>
+  <li>絞り込みを閉じるとボタンへフォーカスが戻る。</li>
+  <li>列で絞っている間は、上の帯に <code>Column filters ✕</code> のチップを出し、押すと全解除する。</li>
+  <li>見出しは Tab で 1 回だけ止まり、<kbd>←</kbd> <kbd>→</kbd> / <kbd>Home</kbd> / <kbd>End</kbd> でボタンを移る。</li>
+  <li>組織・テキスト・種類と同様に表示だけを変える。</li>
 </ul>
 
 <h3 id="自動で-doneopen-にする条件">自動で Done・Open にする条件</h3>
@@ -68,17 +74,12 @@
 
 <h3 id="画面の構成">画面の構成</h3>
 <ul>
-  <li>画面は <code>DockableWorkspace</code> の Items パネル 1 枚 (レイアウトは <code>azdodeck:layout:inbox:dockview:v2</code> に保存)。Agent パネルは他の View と同じく横に加わる。</li>
-  <li>選択した行が開いた状態になる。行を移ると前の行は閉じ、次の行が開く。</li>
-  <li>開いた行は、もう一度クリックするか、行の上の <kbd>Esc</kbd> / <kbd>←</kbd>、中身の右下の Close で閉じる。</li>
-  <li><kbd>Esc</kbd> は 1 段ずつ外へ出る: 返信欄や中身から行へ、行からは閉じる (Done / Snoozed の一覧では、行の上の <kbd>Esc</kbd> は Open の一覧へ戻る)。</li>
-  <li>閉じている間は行を移っても開かず、一覧だけを続けて読める。<kbd>Enter</kbd> / <kbd>→</kbd> / クリックでまた開く。</li>
-  <li>閉じた行の書きかけの返信は、別の行へ移るまで残す。</li>
-  <li>開いた行は中身ごと画面に収まるようにスクロールする。収まらない高さのときは、1 つ前の行のすぐ下から見せる。</li>
-  <li>読み込みで中身の高さが変わっても見えている位置を追う。ユーザーが自分でスクロールした後は動かさない。</li>
-  <li>同期で上に行が増減しても、読んでいる中身の位置は変えない。</li>
-  <li>一覧の上の帯は、左端に種類の切替、右側に解除チップ、組織が 2 件以上のときの組織セレクト、列フィルタ、畳んだ <kbd>Ctrl+F</kbd> フィルタを置く。</li>
-  <li>パネルが 1 枚なのでタブ (Items) は出さない。Agent を同じ枠にタブで重ねたときだけ出す (<code>data-dock-band</code>、<code>src/index.css</code>)。</li>
+  <li>画面は <code>DockableWorkspace</code> の Items (一覧) と Conversation (会話) の 2 パネル。レイアウトは <code>azdodeck:layout:inbox:dockview:v3</code> に保存する。</li>
+  <li>初期の幅は一覧 42%、会話 58% (<code>listShare</code>)。境界のダブルクリックでこの割合に戻る。</li>
+  <li>一覧の列見出しと会話の題名の行は同じ高さ (<code>h-8</code>) にし、下の線を左右で揃える。</li>
+  <li>行を選ぶと会話のパネルを前面に出す (Agent をタブで重ねているときも見える)。</li>
+  <li>一覧のタブ帯には、種類の切替、解除チップ、組織が 2 件以上のときの組織セレクト、畳んだ <kbd>Ctrl+F</kbd> フィルタを置く。</li>
+  <li>会話のタブ帯は他のプレビューと同じ並びで、開くアイコン 2 つ、ズーム、<code>⋯</code> を置く。</li>
 </ul>
 
 <h3 id="doneとsnoozedの一覧">Done と Snoozed の一覧</h3>
@@ -89,36 +90,33 @@
   <li>ステータスバーの左は <code>N items</code>、右端の <kbd>?</kbd> が Help の Inbox の節を開く。</li>
 </ul>
 
-<h3 id="プレビュー">開いた行の左側</h3>
+<h3 id="会話の上の行">会話の上の行</h3>
 <ul>
-  <li>行コメントなら、対象の前後 3 行のコードを出し、コメント行を強調する (<code>list_pull_request_changes</code> と <code>get_pull_request_file_diff</code> を使う)。</li>
-  <li>コードの見出しに <code>src/app/dashboard.ts:7</code> の形で位置を出し、右端の Open diff (<kbd>Shift+Enter</kbd>) で Diff を開く。</li>
-  <li>コードを取得できない理由や失敗は枠内に 1 行で出し、返信・Done は妨げない。</li>
-  <li>Claude の判断メモは判定・理由・返信案ボタンだけを出し、根拠と返信案の本文は Evidence で展開する (設定でオンのときだけ)。</li>
-  <li>その下の 1 行に、リポジトリ (WI はプロジェクト)、状態、関連リンク、説明を並べる。題名は行に出ているので繰り返さず、1 列表示のときだけ出す。</li>
-  <li>PR 項目の状態は、ブランチ、Draft、自分の投票、Auto-complete、ほかに未解決のスレッドがあればその件数。作成者と未投票の必須レビュアー数は投票のツールチップに出す。</li>
-  <li>WI 項目の状態は、種類 / 状態 / 担当者 / 優先度と、親 WI (クリックで DevDeck 内で開く)。Reason と最終更新はツールチップに出す。</li>
-  <li>現在の件名が通知時と異なる場合は <code>Now titled:</code> で示す。</li>
-  <li>関連リンク (後述) と説明は畳んでおく。説明は <kbd>D</kbd> か <code>Description</code> で展開する (PR は Markdown を整形、WI はサニタイズ済み)。</li>
+  <li>左に <code>!42</code> / <code>#123</code> と現在の題名、右に Done / Snooze / Resolve + Done を置く (Done の一覧では Reopen、Snoozed の一覧では Unsnooze)。会話をスクロールしても動かない。</li>
+  <li>スレッドが解決済みなら Resolve + Done の代わりに Reactivate thread を出す。</li>
 </ul>
 
-<h3 id="会話">開いた行の右側: 会話</h3>
+<h3 id="会話">会話の枠</h3>
 <ul>
-  <li>コメントを古い順に並べ、最後のコメントのすぐ下に返信欄を置く (WI も同じ)。</li>
+  <li>行コメントなら、枠の先頭に対象の前後 3 行のコードを出し、コメント行を強調する (<code>list_pull_request_changes</code> と <code>get_pull_request_file_diff</code> を使う)。長い行は折り返す。</li>
+  <li>コードの見出しに <code>src/app/dashboard.ts:7</code> の形で位置を出し、右端の Open diff (<kbd>Shift+Enter</kbd>) で Diff を開く。</li>
+  <li>コードを取得できない理由や失敗は枠内に 1 行で出し、返信・Done は妨げない。</li>
+  <li>コメントを古い順に並べる (WI も同じ)。</li>
   <li>この項目を Inbox に入れたコメント (<code>commentId</code> までの <code>hitCount</code> 件) に New を付ける。Open の一覧だけで付け、自分のコメントには付けない。</li>
   <li>長い会話は、最初のコメント (WI では省略) と、New の 1 つ前からの新しいコメントを残して畳み、<code>Show N earlier comments</code> で展開する。</li>
   <li>会話を読み込む前から、同期で保存したコメントの抜粋を出す。読み込んだ会話にそのコメントが無いときも抜粋を末尾に出す。</li>
-  <li>スレッドが解決済みのときは会話の上に示し、Reactivate thread で戻せる。</li>
+  <li>スレッドが解決済みのときは会話の上に示す。</li>
   <li>スレッドの読み込みは My Reviews と同じ <code>prReview</code> クエリキャッシュを共有する。</li>
-  <li>返信欄の下に Done / Snooze / Resolve + Done を置く (Done の一覧では Reopen、Snoozed の一覧では Unsnooze)。</li>
-  <li>その右端に Close と <code>⋯</code> を置く。</li>
-  <li><code>⋯</code> には、Open in DevDeck、Open in Azure DevOps、Open thread in Azure DevOps、Copy URL、Ask the agent、Remind if no reply…、ズームを入れる。</li>
+  <li>コメントの下に Claude の判断メモ (設定でオンのときだけ)、その下に返信欄を置く。</li>
 </ul>
 
-<h3 id="列の並び">列の並び</h3>
+<h3 id="項目の情報">項目の情報</h3>
 <ul>
-  <li>一覧の幅が 720px 以上なら左右 2 列にし、境界はドラッグやキーで動かせる (初期は半分ずつ)。</li>
-  <li>狭い場合は 1 列にし、コード、会話と返信欄、判断メモと残りの順に並べる。</li>
+  <li>会話のパネルの幅が 620px 以上なら枠の右の列に、狭ければ枠の上に 1 行で出す。</li>
+  <li>PR 項目は、リポジトリ、ブランチ、作成者 (右の列だけ)、Draft / Auto-complete、自分の投票、未投票の必須レビュアー数、ほかに未解決のスレッドがあればその件数。</li>
+  <li>WI 項目は、プロジェクト、種類、状態、担当者、優先度と、親 WI (クリックで DevDeck 内で開く)。Reason と最終更新は状態のツールチップに出す。</li>
+  <li>その後に関連リンク (後述) と説明の開閉ボタンを置く。</li>
+  <li>説明は畳んでおき、<kbd>D</kbd> か <code>Description</code> で会話の枠の上に展開する (PR は Markdown を整形、WI はサニタイズ済み)。</li>
 </ul>
 
 <h3 id="処理した後の動き">処理した後の動き</h3>
@@ -129,7 +127,7 @@
 
 <h3 id="返信欄">返信欄</h3>
 <ul>
-  <li>返信欄 (PR スレッドの返信欄と WI のコメント欄) は会話の直後に開いた状態で置く。会話が画面に収まらない間は一覧の下端に固定し、スクロールせずに書ける。</li>
+  <li>返信欄 (PR スレッドの返信欄と WI のコメント欄) は会話の直後に開いた状態で置く。会話が画面に収まらない間はパネルの下端に固定し、スクロールせずに書ける。</li>
   <li>初期は 2 行分の高さで、下端のドラッグで変えられる (PR 画面の返信欄とは別に保存する)。</li>
   <li>ボタンは左に並べ、使うキーをボタンに書く。</li>
   <li>別の項目を開くと下書きをクリアする。</li>
@@ -148,7 +146,7 @@
 
 <h3 id="表示">表示</h3>
 <ul>
-  <li>既定では左側の下に <code>Linked 3 · Attachments 2</code> のような 1 行の件数に畳み、押すと展開する (開閉は項目ごと)。</li>
+  <li>右の列では 4 件まではそのまま並べる。5 件以上と、枠の上に 1 行で出すときは <code>Linked 3 · Attachments 2</code> のような件数に畳み、押すと展開する (開閉は項目ごと)。</li>
   <li><kbd>1</kbd>-<kbd>9</kbd> で開くキーは畳んだままでも使え、10 件目以降は展開して Tab と Enter で開く。</li>
   <li>重複は除き、出どころごとに <code>Linked</code> / <code>Description</code> / <code>Comments</code> / <code>Attachments</code> の見出しで分けて、この順に番号を振る。</li>
 </ul>
@@ -170,21 +168,23 @@
 <h2 id="一覧の表示とフォーカス">一覧の表示とフォーカス</h2>
 <ul>
   <li>一覧は他のグリッドと同じ選択行の色とフォーカス枠を使い、選択行だけを Tab 順に入れる。</li>
-  <li>クリック / 行移動で行自体にフォーカスし、<kbd>Ctrl+G</kbd> は開いた中身や Agent の会話一覧から選択行へ戻る。</li>
+  <li>クリック / 行移動で行自体にフォーカスし、<kbd>Ctrl+G</kbd> は会話や Agent の会話一覧から選択行へ戻る。</li>
   <li>同期・返信 / Resolve・フィルタ等で行が入れ替わっても一覧が持っていたフォーカスを復帰し、入力中のフォーカスは奪わない。</li>
   <li>サイドバーのバッジと Inbox の Open 件数 (一覧が Open のときのステータスバー <code>N items</code>) はどちらも保存済みの Open 件数で、組織セレクトが未指定のときは一致する。</li>
-  <li>行は 1 行 38px の列で、開閉の印、書いた人、コメント本文、PR / WI の番号と題名、Claude の判定、時刻 (<code>12m</code> のように短く) を並べる。</li>
-  <li>幅が 900px 未満なら判定、600px 未満なら PR / WI の列も省く。省いた内容は行を開くと見られる。</li>
+  <li>行は 1 行 28px で、種別 (Type)、書いた人、コメント本文、PR / WI の番号 (Item)、Claude の判定、時刻 (<code>12m</code> のように短く) の列を並べる。</li>
+  <li>Type は <code>PR</code> か <code>WIT</code> で、アイコンの色も分ける。印を付けた行はアイコンの代わりに ✓ を出す。</li>
+  <li>Inbox は自分宛てのコメントだけを扱うので、Pipeline の実行は並ばない (Pipelines と Notifications で扱う)。</li>
+  <li>一覧の幅が 430px 未満なら判定の列を省き、760px 以上なら番号の後ろに題名も出す。</li>
   <li>本文の先頭の <code>@you</code> はリンク色の太字にする。</li>
-  <li>種別はメンションと返信では読み上げだけにし、Team・Waiting・旧種別は本文の前に文字で出す。</li>
-  <li>リポジトリ / プロジェクトの名前は行に出さず、題名のツールチップに <code>repo · タイトル</code> で出す (開くと題名の下にも出る)。</li>
-  <li>選択行は画面外へスクロールしても DOM に残し、長い中身を読んでいる間もキー操作を受ける。</li>
-  <li>ダブルクリックは対象を DevDeck 内で開く。1 回目のクリックで行が動いても、2 回目は動いた先のボタンを押さない。</li>
+  <li>待っているコメントが 2 件以上なら本文の後ろに <code>2 new</code> と出す (Done / Snoozed では件数だけ)。</li>
+  <li>メンションと返信の別は読み上げだけにし、Team・Waiting・旧種別は本文の前に文字で出す。</li>
+  <li>題名とリポジトリ / プロジェクトの名前は Item のツールチップに <code>repo · タイトル</code> で出す。</li>
+  <li>ダブルクリックは対象を DevDeck 内で開く。</li>
   <li>Read-only 検証モードでは返信と Resolve を無効にする。</li>
 </ul>
 
 <h2 id="キー操作">キー操作</h2>
-<p>キーボード (My Reviews の割当に揃える): <kbd>↑↓</kbd>/<code>J K</code>/<kbd>Home</kbd>/<kbd>End</kbd>/<kbd>PageUp</kbd>/<kbd>PageDown</kbd> で行移動、<kbd>Esc</kbd>/<kbd>←</kbd> で開いた行を閉じる、<kbd>Enter</kbd>/<kbd>→</kbd> で閉じた行を開き、開いた行ではその中身へ (<kbd>Esc</kbd>/<kbd>←</kbd> で行へ戻る。中身にフォーカスがある間も <kbd>E</kbd> や <kbd>Z</kbd> などの項目のキーは使え、入力中は使えない)、<kbd>Shift+Enter</kbd> で DevDeck 内の対象 PR の Diff を My Reviews 上で開く、<kbd>O</kbd> / <kbd>Ctrl+Enter</kbd> でブラウザ (<kbd>Ctrl+Enter</kbd> は開いた中身からも有効、返信入力中は送信)、<kbd>E</kbd> で Done (Done の一覧では Reopen)、<kbd>Shift+E</kbd> で Resolve + Done (未解決スレッドの項目のみ。中身のボタンと同じ)、<kbd>Z</kbd> で Snooze (Snoozed の一覧では解除。開いたメニューでは <kbd>1</kbd>-<kbd>5</kbd> でプリセットを選べる。カスタム日時の入力中は数字を奪わない。この数字キーは共通の <code>SnoozeMenu</code> なので My Reviews / Work Items でも同じ)、<kbd>X</kbd> で選択行に印を付け外し、<kbd>Shift+↓</kbd> / <kbd>Shift+↑</kbd> で印の範囲を広げる (印は行に ✓ とステータスバーの <code>N marked (Esc clears)</code> で示し、印のある間の <kbd>E</kbd> / <kbd>Z</kbd> は印の付いた全項目に 1 リクエストで適用し (中身の Done / Snooze ボタンは開いている項目だけ)、<kbd>Esc</kbd> で印を消す。印は一覧から消えた項目の分が自動で外れる。Shift+E の Resolve + Done は選択行だけ)、<kbd>U</kbd> で直前の Done / Snooze / Reopen / Resolve + Done を元に戻す (10 秒間・直近 1 回の操作。一括操作は全項目をまとめて戻す。状態変更の保存完了前に取り消した場合は、その保存完了を待ってから元の状態を書き戻す。ローカルの Inbox 状態だけを戻し、Azure DevOps で Resolve したスレッドはそのまま。一覧を切り替えると取り消せなくなる。ステータスバー左に「Marked done」等と Undo ボタンを出す)、<kbd>Space</kbd> / <kbd>Shift+Space</kbd> で一覧にフォーカスしたまま開いた中身を約 1 画面ずつ読み進める (中身の端で止まる)、<kbd>D</kbd> で畳んだ説明 (PR の説明 / WI の Description) を展開・折りたたみ (項目を切り替えると畳む)、<kbd>Esc</kbd> で Done / Snoozed の一覧から Open へ戻る、<kbd>M</kbd> / <kbd>Ctrl+M</kbd> (設定の Focus comment、My Reviews / Work Items と同じ) で返信欄へ (読み込み中なら終わりしだい。WI メンションはメンション元コメントへの Reply、無ければコメント欄)、<kbd>Shift+R</kbd> で Claude の返信案を返信欄に入れる、<kbd>Q</kbd> で Agent パネルをその項目の PR / WI を対象に開く (PR のメンション / 返信は対象スレッドも渡す)、<kbd>C</kbd> で URL コピー、<kbd>/</kbd> でフィルタ。</p>
+<p>キーボード (My Reviews の割当に揃える): <kbd>↑↓</kbd>/<code>J K</code>/<kbd>Home</kbd>/<kbd>End</kbd>/<kbd>PageUp</kbd>/<kbd>PageDown</kbd> で行移動、<kbd>Enter</kbd>/<kbd>→</kbd> で会話へ (<kbd>Esc</kbd>/<kbd>←</kbd> で行へ戻る。会話にフォーカスがある間も <kbd>E</kbd> や <kbd>Z</kbd> などの項目のキーは使え、入力中は使えない)、<kbd>Shift+Enter</kbd> で DevDeck 内の対象 PR の Diff を My Reviews 上で開く、<kbd>O</kbd> / <kbd>Ctrl+Enter</kbd> でブラウザ (<kbd>Ctrl+Enter</kbd> は会話からも有効、返信入力中は送信)、<kbd>E</kbd> で Done (Done の一覧では Reopen)、<kbd>Shift+E</kbd> で Resolve + Done (未解決スレッドの項目のみ。会話の上のボタンと同じ)、<kbd>Z</kbd> で Snooze (Snoozed の一覧では解除。開いたメニューでは <kbd>1</kbd>-<kbd>5</kbd> でプリセットを選べる。カスタム日時の入力中は数字を奪わない。この数字キーは共通の <code>SnoozeMenu</code> なので My Reviews / Work Items でも同じ)、<kbd>X</kbd> で選択行に印を付け外し、<kbd>Shift+↓</kbd> / <kbd>Shift+↑</kbd> で印の範囲を広げる (印は行に ✓ とステータスバーの <code>N marked (Esc clears)</code> で示し、印のある間の <kbd>E</kbd> / <kbd>Z</kbd> は印の付いた全項目に 1 リクエストで適用し (会話の上の Done / Snooze ボタンは選んだ項目だけ)、<kbd>Esc</kbd> で印を消す。印は一覧から消えた項目の分が自動で外れる。Shift+E の Resolve + Done は選択行だけ)、<kbd>U</kbd> で直前の Done / Snooze / Reopen / Resolve + Done を元に戻す (10 秒間・直近 1 回の操作。一括操作は全項目をまとめて戻す。状態変更の保存完了前に取り消した場合は、その保存完了を待ってから元の状態を書き戻す。ローカルの Inbox 状態だけを戻し、Azure DevOps で Resolve したスレッドはそのまま。一覧を切り替えると取り消せなくなる。ステータスバー左に「Marked done」等と Undo ボタンを出す)、<kbd>Space</kbd> / <kbd>Shift+Space</kbd> で一覧にフォーカスしたまま会話を約 1 画面ずつスクロールする、<kbd>D</kbd> で畳んだ説明 (PR の説明 / WI の Description) を展開・折りたたみ (項目を切り替えると畳む)、<kbd>Esc</kbd> で Done / Snoozed の一覧から Open へ戻る、<kbd>M</kbd> / <kbd>Ctrl+M</kbd> (設定の Focus comment、My Reviews / Work Items と同じ) で返信欄へ (読み込み中なら終わりしだい。WI メンションはメンション元コメントへの Reply、無ければコメント欄)、<kbd>Shift+R</kbd> で Claude の返信案を返信欄に入れる、<kbd>Q</kbd> で Agent パネルをその項目の PR / WI を対象に開く (PR のメンション / 返信は対象スレッドも渡す)、<kbd>C</kbd> で URL コピー、<kbd>/</kbd> でフィルタ。</p>
 
 <h2 id="agent-パネルとの連携">Agent パネルとの連携</h2>
 <ul>
@@ -231,9 +231,9 @@
   <li><code>action_inbox_insights</code> (<code>status</code> = <code>pending</code> / <code>ready</code> / <code>failed</code>) に保存して <code>list_action_inbox_items</code> の各項目の <code>insight</code> として返し、書くたびに <code>action-inbox:updated</code> を emit する。</li>
 </ul>
 
-<h3 id="プレビューでの表示">開いた行での表示</h3>
+<h3 id="プレビューでの表示">会話での表示</h3>
 <ul>
-  <li>開いた行の左側、コードの下にClaude の枠を常に同じ位置・同じ見た目で出す (作成中は「Looking into this item…」、失敗は「Could not write notes: 理由」を同じ枠の中に出す)。</li>
+  <li>コメントと返信欄の間に Claude の枠を常に同じ位置・同じ見た目で出す (作成中は「Looking into this item…」、失敗は「Could not write notes: 理由」を同じ枠の中に出す)。</li>
   <li>準備ができた枠は、既定では判定のバッジ (Reply / Fix first / No action) と理由、<code>Evidence N</code> の開閉ボタン、「Use draft (Shift+R)」ボタンだけを出す。</li>
   <li><code>Evidence N</code> を開くと、根拠の一覧 (<code>file:line</code>、コード、推測には <code>unverified</code>) と、「Suggested reply」の見出しと左の色線で区切った返信案の本文が出る (根拠が無く返信案だけのときは <code>Suggested reply</code>)。</li>
   <li>開閉は項目ごとで、別の項目を選ぶと畳まれる。</li>
@@ -261,7 +261,7 @@
 <p>自分がコメントした会話に対して「期限までに返信が無ければ知らせる」を、ローカルだけで設定する (Azure DevOps へは何も投稿しない)。</p>
 
 <h3 id="設定">設定</h3>
-<p>一覧で項目を選んで <kbd>W</kbd> (開いた行の <code>⋯</code> の「Remind if no reply…」も同じ)。</p>
+<p>一覧で項目を選んで <kbd>W</kbd> (会話の <code>⋯</code> の「Remind if no reply…」も同じ)。</p>
 <ul>
   <li>既存のスヌーズと同じ共通 <code>SnoozeMenu</code> が「Remind if no reply by」の見出しで開き (<kbd>1</kbd>-<kbd>9</kbd> でプリセット、カスタム日時、<kbd>Esc</kbd> で閉じる)、補足に判定範囲 (<code>Cleared when someone comments on this conversation (seen at the next sync). Nothing is posted.</code>) を出す。</li>
   <li>確定するとトーストで期限を知らせる。</li>

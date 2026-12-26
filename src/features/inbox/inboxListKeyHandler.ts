@@ -4,7 +4,6 @@ import { openAgentPanel } from "@/components/agent/agentSubject";
 import { agentRequestOf, isThreadItem, type InboxEntry, type InboxLink, type InboxTab } from "./inboxPresentation";
 import type { useInboxChecked } from "./useInboxChecked";
 import type { useInboxStateChanges } from "./useInboxStateChanges";
-import type { InboxScroll } from "./inboxScroll";
 import type { useInboxDetail } from "./useInboxDetail";
 
 /** The reply box; for a work item, a reply to the comment that mentions you when it is shown. */
@@ -17,9 +16,9 @@ export function focusInboxReply(preview: HTMLElement | null) {
 export function inboxListKeyHandler({
   selected, entries, index, tab, checked, stateChanges, detail, readOnly,
   filterBar, moveSelectionTo, openInBrowser, openInApp, toggleThreadStatus,
-  changeMarkedOrSelected, setContextExpanded, scroll, openSnoozeMenu, openReminderMenu,
+  changeMarkedOrSelected, setContextExpanded, scrollPreview, openSnoozeMenu, openReminderMenu,
   canGenerateInsight, generateInsight, applyReplyDraft, openLink,
-  open, onOpenRow, onCloseRow, onEnterRow, requestReply,
+  focusPreview, requestReply,
 }: {
   selected: InboxEntry | null;
   entries: InboxEntry[];
@@ -36,19 +35,15 @@ export function inboxListKeyHandler({
   toggleThreadStatus: () => Promise<void>;
   changeMarkedOrSelected: (entry: InboxEntry, state: InboxTab) => void;
   setContextExpanded: (update: (value: boolean) => boolean) => void;
-  scroll: InboxScroll;
+  /** Reads on in the conversation without moving focus off the list. */
+  scrollPreview: (direction: 1 | -1) => void;
   openSnoozeMenu: () => void;
   openReminderMenu: () => void;
   canGenerateInsight: (entry: InboxEntry | null) => entry is InboxEntry;
   generateInsight: (entry: InboxEntry) => void;
   applyReplyDraft: (text: string) => void;
   openLink: (link: InboxLink) => void;
-  /** Whether the selected row shows its details. */
-  open: boolean;
-  onOpenRow: () => void;
-  onCloseRow: () => void;
-  /** Moves focus into the open row's details. */
-  onEnterRow: () => void;
+  focusPreview: () => void;
   requestReply: () => void;
 }) {
   return function handleListKeyDown(event: KeyboardEvent) {
@@ -73,12 +68,6 @@ export function inboxListKeyHandler({
     if (key === "Escape" && checked.ids.size > 0) {
       event.preventDefault();
       checked.clear();
-      return;
-    }
-    // In the Done / Snoozed list Escape goes back to the open items instead (`InboxListPane`).
-    if (key === "Escape" && open && tab === "open" && selected) {
-      event.preventDefault();
-      onCloseRow();
       return;
     }
     if (key.toLowerCase() === "u" && !event.shiftKey) {
@@ -119,11 +108,7 @@ export function inboxListKeyHandler({
       moveSelectionTo(index - 10);
     } else if (key === "Enter" || key === "ArrowRight") {
       event.preventDefault();
-      if (open) onEnterRow();
-      else onOpenRow();
-    } else if (key === "ArrowLeft") {
-      event.preventDefault();
-      onCloseRow();
+      focusPreview();
     } else if (!selected) {
       return;
     } else if (lower === "o") {
@@ -143,16 +128,10 @@ export function inboxListKeyHandler({
       changeMarkedOrSelected(selected, tab === "done" ? "open" : "done");
     } else if (lower === "d") {
       event.preventDefault();
-      // On a closed row D shows the description, whatever it was before.
-      if (open) setContextExpanded((value) => !value);
-      else {
-        onOpenRow();
-        setContextExpanded(() => true);
-      }
+      setContextExpanded((value) => !value);
     } else if (key === " ") {
       event.preventDefault();
-      if (open) scroll.page(event.shiftKey ? -1 : 1);
-      else onOpenRow();
+      scrollPreview(event.shiftKey ? -1 : 1);
     } else if (lower === "z") {
       event.preventDefault();
       if (tab === "snoozed") changeMarkedOrSelected(selected, "open");

@@ -63,16 +63,7 @@ export function useGridVirtualizer({
  */
 export function useVirtualRowWindow(
   scroller: HTMLElement | null,
-  { rowCount, rowHeight, overscan, gap }: {
-    rowCount: number;
-    rowHeight: number;
-    overscan: number;
-    /**
-     * Room the caller keeps open below one row, e.g. for its details (Inbox).
-     * The paddings returned here still count rows only; the caller draws the gap.
-     */
-    gap?: { afterRow: number; height: number };
-  },
+  { rowCount, rowHeight, overscan }: { rowCount: number; rowHeight: number; overscan: number },
 ): {
   /** Visible width of the scroller. */
   width: number;
@@ -140,7 +131,7 @@ export function useVirtualRowWindow(
     };
   }, [scroller, rowHeight, overscan]);
 
-  const firstRow = Math.max(0, Math.floor(rowOffsetAt(viewport.scrollTop, rowHeight, gap) / rowHeight) - overscan);
+  const firstRow = Math.max(0, Math.floor(viewport.scrollTop / rowHeight) - overscan);
   const visibleRowCount = Math.ceil(Math.max(viewport.height, rowHeight) / rowHeight);
   const lastRow = Math.min(rowCount, firstRow + visibleRowCount + overscan * 2);
   return {
@@ -149,15 +140,8 @@ export function useVirtualRowWindow(
     lastRow,
     topPadding: firstRow * rowHeight,
     bottomPadding: Math.max(0, rowCount - lastRow) * rowHeight,
-    totalHeight: rowCount * rowHeight + (gap?.height ?? 0),
+    totalHeight: rowCount * rowHeight,
   };
-}
-
-/** How far into the rows alone `scrollTop` reaches, leaving out the part of the gap already passed. */
-function rowOffsetAt(scrollTop: number, rowHeight: number, gap?: { afterRow: number; height: number }): number {
-  if (!gap) return scrollTop;
-  const gapTop = (gap.afterRow + 1) * rowHeight;
-  return scrollTop - Math.min(Math.max(0, scrollTop - gapTop), gap.height);
 }
 
 /**

@@ -15,7 +15,7 @@ import type { InboxEntry, InboxTab } from "./inboxPresentation";
 export type ReplySeed = { text: string; key: number };
 
 export const ACTION_BUTTON =
-  "inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded border border-border bg-card px-2 py-1 text-xs font-medium hover:bg-secondary focus:outline-none focus:ring-2 focus:ring-ring disabled:cursor-not-allowed disabled:opacity-50";
+  "inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded border border-border bg-card px-1.5 py-0.5 text-xs font-medium hover:bg-secondary focus:outline-none focus:ring-2 focus:ring-ring disabled:cursor-not-allowed disabled:opacity-50";
 
 export function Kbd({ children }: { children: string }) {
   return <kbd className="rounded border border-border bg-muted px-1 text-2xs font-mono">{children}</kbd>;
@@ -34,17 +34,16 @@ export type ConversationProps = {
   onLeave: () => void;
   /** What went wrong, right above the reply box. */
   error: ReactNode;
-  /** The Done / Snooze row under the reply box. */
-  actions: ReactNode;
+  /** Claude's notes, between the comments and the reply box. */
+  notes: ReactNode;
 };
 
-/** The reply box and the actions, kept at the bottom of the view while the conversation is on screen. */
-function ReplyArea({ error, actions, children }: { error: ReactNode; actions: ReactNode; children?: ReactNode }) {
+/** The reply box, kept at the bottom of the view while the conversation is on screen. */
+function ReplyArea({ error, children }: { error: ReactNode; children?: ReactNode }) {
   return (
-    <div className="sticky bottom-0 z-10 bg-card pb-2">
-      {children ? <div className="rounded-b border border-t-0 border-border px-3 py-2">{children}</div> : null}
+    <div className="sticky bottom-0 z-10 rounded-b bg-card px-3 py-2 empty:hidden">
       {error}
-      {actions}
+      {children}
     </div>
   );
 }
@@ -55,11 +54,12 @@ function withStored(messages: InboxMessage[], item: InboxEntry, tab: InboxTab): 
 }
 
 /** An item without a conversation to load or answer: kinds of older versions, or one that could not be loaded. */
-export function StoredPanel({ item, tab, note, error, actions }: Pick<ConversationProps, "item" | "tab" | "error" | "actions"> & { note?: ReactNode }) {
+export function StoredPanel({ item, tab, note, notes, error }: Pick<ConversationProps, "item" | "tab" | "error" | "notes"> & { note?: ReactNode }) {
   return (
     <>
       <InboxMessages messages={withStored([], item, tab)} keepFirst note={note} />
-      <ReplyArea error={error} actions={actions} />
+      {notes}
+      <ReplyArea error={error} />
     </>
   );
 }
@@ -68,7 +68,7 @@ const READ_ONLY = <p className="text-2xs text-muted-foreground">Read-only valida
 
 export function ThreadPanel({
   item, tab, thread, loading, busy, readOnly, mentionSearch, resolveImageSource, onReply, onReplyAndResolve,
-  onLeave, draft, error, actions,
+  onLeave, draft, error, notes,
 }: ConversationProps & {
   thread: PrThread | null;
   onReply: (content: string) => Promise<void>;
@@ -81,7 +81,7 @@ export function ThreadPanel({
     const note = loading
       ? "Loading the conversation…"
       : error ? undefined : "This thread is no longer on the pull request (it may have been deleted). Mark the item Done to clear it.";
-    return <StoredPanel item={item} tab={tab} note={note} error={error} actions={actions} />;
+    return <StoredPanel item={item} tab={tab} note={note} error={error} notes={notes} />;
   }
   const fresh = newCommentIds(comments, item, tab);
   const messages = comments.map((comment): InboxMessage => ({
@@ -106,7 +106,8 @@ export function ThreadPanel({
         keepFirst
         note={thread.isResolved ? <span className="inline-flex items-center gap-1"><Check className="h-3 w-3" aria-hidden="true" /> This thread is resolved.</span> : undefined}
       />
-      <ReplyArea error={error} actions={actions}>
+      {notes}
+      <ReplyArea error={error}>
         {readOnly ? READ_ONLY : (
           <div data-inbox-composer="true">
             <CommentComposer
@@ -161,7 +162,7 @@ export function workItemReplyDraft(comment: WorkItemComment): {
 
 /** A work item's discussion, oldest comment first as in a pull request thread. */
 export function WorkItemPanel({
-  item, tab, workItem, loading, busy, readOnly, mentionSearch, resolveImageSource, onComment, onLeave, draft, error, actions,
+  item, tab, workItem, loading, busy, readOnly, mentionSearch, resolveImageSource, onComment, onLeave, draft, error, notes,
 }: ConversationProps & {
   workItem: WorkItemPreview | null;
   onComment: (markdown: string) => Promise<void>;
@@ -186,7 +187,7 @@ export function WorkItemPanel({
   );
 
   if (!workItem) {
-    return <StoredPanel item={item} tab={tab} note={loading ? "Loading the discussion…" : undefined} error={error} actions={actions} />;
+    return <StoredPanel item={item} tab={tab} note={loading ? "Loading the discussion…" : undefined} error={error} notes={notes} />;
   }
   // The service lists the newest first.
   const comments = [...workItem.comments].reverse();
@@ -223,7 +224,8 @@ export function WorkItemPanel({
   return (
     <>
       <InboxMessages messages={withStored(messages, item, tab)} keepFirst={false} />
-      <ReplyArea error={error} actions={actions}>
+      {notes}
+      <ReplyArea error={error}>
         {readOnly ? READ_ONLY : (
           <div ref={composerRef} data-inbox-composer="true">
             {replyTo ? (

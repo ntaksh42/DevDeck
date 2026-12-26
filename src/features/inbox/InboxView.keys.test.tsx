@@ -3,7 +3,7 @@ import { cleanup, fireEvent, screen, waitFor, within } from "@testing-library/re
 import { resetAgentPanelState } from "@/components/agent/agentPanelStore";
 import { NAVIGATE_PULL_REQUEST_EVENT } from "@/lib/crossLinks";
 import { resetDemoInbox } from "@/lib/demo/actionInbox";
-import { openList, openRow, renderView, rowFor, storedRows } from "./inboxViewTestUtils";
+import { openList, renderView, rowFor, storedRows } from "./inboxViewTestUtils";
 
 vi.mock("@/lib/openExternal", () => ({ openExternalUrl: vi.fn() }));
 
@@ -56,60 +56,22 @@ describe("InboxView keyboard flow", () => {
     expect(await screen.findByRole("button", { name: "Done 1" })).toBeTruthy();
   });
 
-  it("closes the open row with ArrowLeft, reads on as plain rows, and opens one with Enter", async () => {
+  // ArrowRight goes there through the panes' layout, which jsdom does not have: see inbox-focus.spec.ts.
+  it("goes into the conversation with Enter and back to the row with Escape", async () => {
     renderView();
     const list = await openList();
-    openRow(list, "!42");
-    const reply = await screen.findByPlaceholderText(/^Reply to /);
-    fireEvent.change(reply, { target: { value: "not sent yet" } });
-    fireEvent.keyDown(list, { key: "ArrowLeft" });
-    // Closing keeps what was written.
-    expect(screen.queryByRole("heading", { name: /!42/ })).toBeNull();
+    fireEvent.click(rowFor(list, "#123"));
     fireEvent.keyDown(list, { key: "Enter" });
-    expect(screen.getByRole("heading", { name: /!42/ })).toBeTruthy();
-    expect(screen.getByDisplayValue("not sent yet")).toBeTruthy();
-
-    fireEvent.keyDown(list, { key: "ArrowLeft" });
-    fireEvent.keyDown(list, { key: "j" });
-    await waitFor(() => expect(rowFor(list, "#123").getAttribute("aria-selected")).toBe("true"));
-    expect(screen.queryByRole("region", { name: "Open item" })).toBeNull();
-    fireEvent.keyDown(list, { key: "ArrowRight" });
-    expect(await screen.findByRole("heading", { name: /#123/ })).toBeTruthy();
-    // On an open row Enter moves into the details, Escape comes back.
-    fireEvent.keyDown(list, { key: "Enter" });
-    const detail = screen.getByRole("region", { name: "Open item" });
-    expect(document.activeElement).toBe(detail);
-    fireEvent.keyDown(detail, { key: "Escape" });
+    const conversation = screen.getByRole("region", { name: "Selected item" });
+    await waitFor(() => expect(document.activeElement).toBe(conversation));
+    fireEvent.keyDown(conversation, { key: "Escape" });
     await waitFor(() => expect(document.activeElement).toBe(rowFor(list, "#123")));
   });
 
-  it("closes the open row with a second click, the Close button, and Escape from the reply box", async () => {
+  it("focuses the reply box with M once the item has loaded", async () => {
     renderView();
     const list = await openList();
-    const details = () => screen.queryByRole("region", { name: "Open item" });
-    fireEvent.click(rowFor(list, "!189"));
-    expect(details()).not.toBeNull();
-    fireEvent.click(rowFor(list, "!189"));
-    expect(details()).toBeNull();
-
-    fireEvent.click(rowFor(list, "!189"));
-    fireEvent.click(await screen.findByRole("button", { name: /^Close/ }));
-    expect(details()).toBeNull();
-    await waitFor(() => expect(document.activeElement).toBe(rowFor(list, "!189")));
-
-    fireEvent.click(rowFor(list, "!189"));
-    fireEvent.keyDown(await screen.findByPlaceholderText(/^Reply to /), { key: "Escape" });
-    await waitFor(() => expect(document.activeElement).toBe(rowFor(list, "!189")));
-    expect(details()).not.toBeNull();
-    fireEvent.keyDown(document.activeElement!, { key: "Escape" });
-    expect(details()).toBeNull();
-  });
-
-  it("opens a closed row and focuses its reply box with M once it has loaded", async () => {
-    renderView();
-    const list = await openList();
-    openRow(list, "!42");
-    fireEvent.keyDown(list, { key: "ArrowLeft" });
+    fireEvent.click(rowFor(list, "!42"));
     fireEvent.keyDown(list, { key: "End" });
     await waitFor(() => expect(rowFor(list, "!189").getAttribute("aria-selected")).toBe("true"));
     fireEvent.keyDown(list, { key: "m" });
@@ -119,29 +81,24 @@ describe("InboxView keyboard flow", () => {
     await waitFor(() => expect(document.activeElement).toBe(rowFor(list, "!189")));
   });
 
-  it("finishes the item with E while focus is in its details, but not while writing", async () => {
+  it("finishes the item with E while focus is in its conversation, but not while writing", async () => {
     renderView();
     const list = await openList();
-    openRow(list, "!42");
+    fireEvent.click(rowFor(list, "!42"));
     fireEvent.keyDown(await screen.findByPlaceholderText(/^Reply to /), { key: "e" });
     expect(storedRows(list)).toHaveLength(4);
-    fireEvent.keyDown(screen.getByRole("region", { name: "Open item" }), { key: "e" });
+    fireEvent.keyDown(screen.getByRole("region", { name: "Selected item" }), { key: "e" });
     await waitFor(() => expect(storedRows(list)).toHaveLength(3));
     expect(await screen.findByRole("button", { name: "Done 1" })).toBeTruthy();
   });
 
-  it("ignores the second click of a double click on whatever moved under the pointer", async () => {
+  it("opens the item in DevDeck on a double click", async () => {
     renderView();
     const list = await openList();
     const opened = vi.fn();
     window.addEventListener(NAVIGATE_PULL_REQUEST_EVENT, opened);
-    fireEvent.click(rowFor(list, "!189"), { detail: 1 });
-    const done = await screen.findByRole("button", { name: /^Done E/ });
-    fireEvent.click(done, { detail: 2 });
-    fireEvent.doubleClick(done);
+    fireEvent.doubleClick(rowFor(list, "!189"));
     window.removeEventListener(NAVIGATE_PULL_REQUEST_EVENT, opened);
-    expect(storedRows(list)).toHaveLength(4);
-    expect(opened).toHaveBeenCalledTimes(1);
     expect((opened.mock.calls[0][0] as CustomEvent).detail).toMatchObject({ pullRequestId: 189 });
   });
 });

@@ -1,5 +1,4 @@
 import { useEffect, useRef, useState, type RefObject } from "react";
-import { createPortal } from "react-dom";
 import { Check, MoreHorizontal } from "lucide-react";
 
 export type ViewOptionsItem = {
@@ -70,10 +69,7 @@ export function ViewOptionsMenu({
   }
 
   const rect = open ? triggerRef.current?.getBoundingClientRect() : null;
-  // Near the bottom of the window the menu opens upwards.
-  const menuHeight = items.length * 28 + 12;
-  const below = rect ? rect.bottom + 2 : 40;
-  const top = rect && below + menuHeight > window.innerHeight ? Math.max(8, rect.top - 2 - menuHeight) : below;
+  const top = rect ? rect.bottom + 2 : 40;
   const left = rect ? Math.max(8, Math.min(rect.right - 224, window.innerWidth - 232)) : 8;
 
   return (
@@ -91,8 +87,7 @@ export function ViewOptionsMenu({
       >
         <MoreHorizontal className="h-3.5 w-3.5" aria-hidden="true" />
       </button>
-      {/* On <body>, so a zoomed or scrolling owner neither scales nor clips it. */}
-      {open ? createPortal(
+      {open ? (
         <div
           ref={menuRef}
           role="menu"
@@ -133,8 +128,7 @@ export function ViewOptionsMenu({
               ) : null}
             </button>
           ))}
-        </div>,
-        document.body,
+        </div>
       ) : null}
     </>
   );

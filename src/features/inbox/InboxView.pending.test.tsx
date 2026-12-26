@@ -5,7 +5,7 @@ import { postPullRequestComment, type PrThread } from "@/lib/azdoCommands";
 import { demoListInboxItems, demoSetInboxItemState, resetDemoInbox } from "@/lib/demo/actionInbox";
 import { pushToast } from "@/lib/toast";
 import { InboxView } from "./InboxView";
-import { openList, openRow, rowFor, storedRows } from "./inboxViewTestUtils";
+import { openList, rowFor, storedRows } from "./inboxViewTestUtils";
 
 vi.mock("@/lib/openExternal", () => ({ openExternalUrl: vi.fn() }));
 vi.mock("@/lib/toast", async (original) => ({
@@ -31,7 +31,7 @@ function renderWithClient() {
 }
 
 async function openReply(list: HTMLElement, row: string, text: string) {
-  openRow(list, row);
+  fireEvent.click(rowFor(list, row));
   await screen.findByRole("heading", { name: new RegExp(row) });
   const input = await screen.findByPlaceholderText(/^Reply to /);
   fireEvent.change(input, { target: { value: text } });

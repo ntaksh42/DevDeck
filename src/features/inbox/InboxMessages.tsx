@@ -64,7 +64,7 @@ export function InboxMessages({ messages, keepFirst, note }: {
   const folded = showAll ? 0 : foldedCount(messages, keepFirst);
   const head = keepFirst && folded > 0 ? 1 : 0;
   return (
-    <div className="divide-y divide-border rounded-t border border-border">
+    <div className="divide-y divide-border">
       {note ? <p className="bg-muted/40 px-3 py-1 text-2xs text-muted-foreground">{note}</p> : null}
       {messages.slice(0, head).map((message) => <Message key={message.id} message={message} />)}
       {folded > 0 ? (

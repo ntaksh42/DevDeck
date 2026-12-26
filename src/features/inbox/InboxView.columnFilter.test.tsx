@@ -10,29 +10,46 @@ beforeEach(() => resetDemoInbox());
 afterEach(() => { cleanup(); resetAgentPanelState(); });
 
 describe("Inbox column filters", () => {
-  it("hides rows of an unchecked Kind value and clears with one button", async () => {
+  it("hides rows of an unchecked Type value and clears with one button", async () => {
     renderView();
     const list = await openList();
-    const kindButton = screen.getByRole("button", { name: "Filter by Kind" });
-    fireEvent.click(kindButton);
-    fireEvent.click(screen.getByRole("checkbox", { name: "Reply" }));
+    const typeButton = screen.getByRole("button", { name: "Filter by Type" });
+    fireEvent.click(typeButton);
+    fireEvent.click(screen.getByRole("checkbox", { name: "WIT" }));
     await waitFor(() => expect(storedRows(list)).toHaveLength(3));
-    expect(() => rowFor(list, "!103 api-gateway")).toThrow();
+    expect(() => rowFor(list, "#123")).toThrow();
     expect(screen.getByRole("radio", { name: "All" }).textContent).toBe("All 3");
 
-    fireEvent.click(screen.getByRole("button", { name: "Clear column filters" }));
+    fireEvent.click(screen.getByRole("button", { name: "Clear Column filters" }));
     await waitFor(() => expect(storedRows(list)).toHaveLength(4));
   });
 
   it("returns focus to the column button when the dropdown is dismissed with Escape", async () => {
     renderView();
     await openList();
-    const kindButton = screen.getByRole("button", { name: "Filter by Kind" });
-    kindButton.focus();
-    fireEvent.click(kindButton);
+    const typeButton = screen.getByRole("button", { name: "Filter by Type" });
+    typeButton.focus();
+    fireEvent.click(typeButton);
     expect(screen.getByPlaceholderText("Search…")).toBeTruthy();
     fireEvent.keyDown(document.activeElement ?? document.body, { key: "Escape" });
     await waitFor(() => expect(screen.queryByPlaceholderText("Search…")).toBeNull());
-    await waitFor(() => expect(document.activeElement).toBe(kindButton));
+    await waitFor(() => expect(document.activeElement).toBe(typeButton));
+  });
+
+  it("sorts by type from the header, newest first within a type, and keeps the order for the next visit", async () => {
+    localStorage.clear();
+    renderView();
+    const list = await openList();
+    const ids = () => storedRows(list).map((row) => row.textContent?.match(/[!#]\d+/)?.[0]);
+    expect(ids()).toEqual(["!42", "#123", "!103", "!189"]);
+    fireEvent.click(screen.getByRole("button", { name: "Sort by Type" }));
+    expect(ids()).toEqual(["!42", "!103", "!189", "#123"]);
+    fireEvent.click(screen.getByRole("button", { name: "Sort by Type" }));
+    expect(ids()).toEqual(["#123", "!42", "!103", "!189"]);
+    cleanup();
+    renderView();
+    const again = await openList();
+    expect(storedRows(again)[0].textContent).toContain("#123");
+    localStorage.clear();
   });
 });

@@ -4,6 +4,7 @@ import { renderHook, waitFor } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { listActionInboxItems } from "@/lib/azdoCommands";
 import { demoListInboxItems } from "@/lib/demo/actionInbox";
+import { DEFAULT_INBOX_SORT } from "./inboxSort";
 import { useInboxEntries } from "./useInboxEntries";
 
 vi.mock("@/lib/azdoCommands", () => ({ listActionInboxItems: vi.fn() }));
@@ -14,7 +15,7 @@ describe("Inbox lists", () => {
     organizationId: "",
     filterText: "",
     columnFilters: {},
-    group: "all",
+    group: "all", sort: DEFAULT_INBOX_SORT,
   };
 
   it.each([

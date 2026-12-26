@@ -104,6 +104,11 @@ export function isWorkItemItem(item: Pick<InboxItem, "kind">): boolean {
   return item.kind.startsWith("wi_");
 }
 
+/** The Type column: what the comment was written on. */
+export function inboxTypeLabel(item: Pick<InboxItem, "kind">): string {
+  return isWorkItemItem(item) ? "WIT" : "PR";
+}
+
 /** `!42 api-gateway` / `#3120 Platform` — what the item is about, in one token. */
 export function inboxSubjectLabel(item: InboxEntry): string {
   if (isPullRequestItem(item)) return `!${item.subjectId} ${item.repositoryName}`;

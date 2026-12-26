@@ -1,16 +1,11 @@
-import type { ComponentProps, RefObject } from "react";
+import type { RefObject } from "react";
 import { DockFilterBar, DockFilterInput, type useDockFilter } from "@/components/DockFilterBar";
 import { ListStateChip } from "@/components/ListStatusBar";
 import type { Organization } from "@/lib/azdoCommands";
-import { InboxColumnFilterBar } from "./InboxColumnFilterBar";
 import { InboxGroupFilter } from "./InboxGroupFilter";
 import type { InboxGroup, InboxTab } from "./inboxPresentation";
 
-/**
- * The Inbox list's band: comment groups at the start, filters at the end.
- * `data-dock-band` makes it take the whole tab strip (see index.css): the only
- * panel needs no tab of its own.
- */
+/** The Inbox list's controls in the dock tab strip: comment groups, then the filters. */
 export function InboxListHeader({
   group,
   groupCounts,
@@ -25,7 +20,7 @@ export function InboxListHeader({
   onFilterTextChange,
   filterBar,
   filterInputRef,
-  columnFilters,
+  onClearColumnFilters,
 }: {
   group: InboxGroup;
   groupCounts: Record<InboxGroup, number>;
@@ -41,10 +36,12 @@ export function InboxListHeader({
   onFilterTextChange: (value: string) => void;
   filterBar: ReturnType<typeof useDockFilter>;
   filterInputRef: RefObject<HTMLInputElement | null>;
-  columnFilters: ComponentProps<typeof InboxColumnFilterBar>;
+  /** Set while a column filter hides rows. */
+  onClearColumnFilters?: () => void;
 }) {
   return (
-    <div data-dock-band="true" className="flex h-full min-w-0 flex-1 items-center gap-2 pl-2">
+    <div className="flex min-w-0 items-center gap-2">
+      <InboxGroupFilter value={group} counts={groupCounts} onChange={onGroupChange} onFocusList={onFocusList} />
       {tab !== "open" ? (
         <ListStateChip label={tab === "done" ? "Done" : "Snoozed"} onClear={onLeaveTab} />
       ) : null}
@@ -63,7 +60,6 @@ export function InboxListHeader({
           ))}
         </select>
       ) : null}
-      <InboxColumnFilterBar {...columnFilters} />
       <DockFilterBar
         label="Filter inbox"
         open={filterBar.open}
@@ -71,11 +67,10 @@ export function InboxListHeader({
         onClose={filterBar.onClose}
         inputRef={filterInputRef}
         hasValue={filterText.trim().length > 0}
-        chips={
-          filterText.trim()
-            ? [{ label: filterText.trim(), onClear: () => onFilterTextChange("") }]
-            : []
-        }
+        chips={[
+          ...(filterText.trim() ? [{ label: filterText.trim(), onClear: () => onFilterTextChange("") }] : []),
+          ...(onClearColumnFilters ? [{ label: "Column filters", onClear: onClearColumnFilters }] : []),
+        ]}
       >
         <DockFilterInput
           inputRef={filterInputRef}
@@ -85,10 +80,6 @@ export function InboxListHeader({
           ariaLabel="Filter inbox items"
         />
       </DockFilterBar>
-      {/* Last in the DOM so Shift+Tab from the list reaches it first. */}
-      <div className="order-first mr-auto shrink-0">
-        <InboxGroupFilter value={group} counts={groupCounts} onChange={onGroupChange} onFocusList={onFocusList} />
-      </div>
     </div>
   );
 }

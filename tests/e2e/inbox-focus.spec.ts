@@ -38,73 +38,72 @@ test("Ctrl+G returns from Agent conversations to the Inbox row", async ({ page }
   await expect(row).toBeFocused();
 });
 
-test("an Inbox row opens in place, and the keyboard goes in, out and closes it", async ({ page }) => {
+test("Inbox shows the selected row's conversation, and the keyboard goes in and out of it", async ({ page }) => {
   await page.goto("/");
   await page.getByRole("complementary").first().getByRole("button", { name: /^Inbox/ }).click();
   const list = page.getByRole("listbox", { name: "Inbox items" });
   const row = list.getByRole("option").filter({ hasText: "!42 " });
   const next = list.getByRole("option").filter({ hasText: "#123 " });
-  await row.focus(); // Open from the start.
-  const details = page.getByRole("region", { name: "Open item" });
-  await expect(details).toContainText("未指定の場合も確認してください");
-  await expect(details.getByRole("region", { name: "Context" })).toContainText("dashboard.ts:7");
-  // The details sit between their row and the next one, whatever their height.
-  const seam = async () => {
-    const [from, body, to] = await Promise.all([row.boundingBox(), details.boundingBox(), next.boundingBox()]);
-    return [Math.round(body!.y - from!.y - from!.height), Math.round(to!.y - body!.y - body!.height)];
-  };
-  await expect.poll(async () => (await seam()).every((gap) => Math.abs(gap) <= 1)).toBe(true);
+  await row.focus();
+  const item = page.getByRole("region", { name: "Selected item" });
+  await expect(item).toContainText("未指定の場合も確認してください");
+  await expect(item.getByRole("region", { name: "Context" })).toContainText("dashboard.ts:7");
+  // One line runs under the list's column names and the item's title.
+  const bottoms = await Promise.all([page.getByRole("toolbar", { name: "Inbox columns" }), page.getByRole("heading", { name: /!42/ }).locator("..")]
+    .map((locator) => locator.evaluate((el) => el.getBoundingClientRect().bottom)));
+  expect(Math.abs(bottoms[0] - bottoms[1])).toBeLessThanOrEqual(1.5);
   await page.keyboard.press("d");
-  await expect(details.getByRole("heading", { name: "Summary" })).toBeVisible();
-  await expect.poll(async () => (await seam()).every((gap) => Math.abs(gap) <= 1)).toBe(true);
+  await expect(item.getByRole("heading", { name: "Summary" })).toBeVisible();
 
   await page.keyboard.press("Enter");
-  await expect(details).toBeFocused();
+  await expect(item).toBeFocused();
   await page.keyboard.press("m");
   await expect(page.getByPlaceholder(/^Reply to /)).toBeFocused();
   await page.keyboard.press("Escape");
   await expect(row).toBeFocused();
+  await page.keyboard.press("ArrowRight");
+  await expect(item).toBeFocused();
   await page.keyboard.press("ArrowLeft");
-  await expect(details).toBeHidden();
+  await expect(row).toBeFocused();
   await page.keyboard.press("j");
   await expect(next).toBeFocused();
-  await expect(details).toBeHidden();
-  await page.keyboard.press("ArrowRight");
-  await expect(details).toContainText("影響範囲");
-
-  // Escape goes out one step at a time: reply box, row, closed. So does a second click on the row.
-  await page.keyboard.press("m");
-  await expect(details.locator("textarea")).toBeFocused();
-  await page.keyboard.press("Escape");
-  await expect(next).toBeFocused();
-  await page.keyboard.press("Escape");
-  await expect(details).toBeHidden();
-  await next.click();
-  await expect(details).toBeVisible();
-  await page.waitForTimeout(600); // Not a double click.
-  await next.click();
-  await expect(details).toBeHidden();
-  await expect(next).toBeFocused();
+  await expect(item).toContainText("影響範囲");
 });
 
-test("Space reads through long Inbox details and the row keeps the keyboard", async ({ page }) => {
+test("Inbox sorts and filters by type from the column header with the keyboard", async ({ page }) => {
+  await page.goto("/");
+  await page.getByRole("complementary").first().getByRole("button", { name: /^Inbox/ }).click();
+  const list = page.getByRole("listbox", { name: "Inbox items" });
+  const rows = list.getByRole("option");
+  await expect(rows).toHaveCount(4);
+  await page.getByRole("button", { name: "Sort by Type" }).press("Enter");
+  await expect(rows.last()).toContainText("#123");
+  await page.keyboard.press("ArrowRight");
+  const filter = page.getByRole("button", { name: "Filter by Type" });
+  await expect(filter).toBeFocused();
+  await page.keyboard.press("Enter");
+  await page.getByRole("checkbox", { name: "WIT" }).press("Space");
+  await expect(rows).toHaveCount(3);
+  await page.keyboard.press("Escape");
+  await expect(filter).toBeFocused();
+  await page.keyboard.press("Control+g");
+  await expect(list.getByRole("option", { selected: true })).toBeFocused();
+});
+
+test("Space scrolls a long Inbox conversation and the row keeps the keyboard", async ({ page }) => {
   await page.setViewportSize({ width: 1400, height: 500 });
   await page.goto("/?scenario=large-data");
   await page.locator("nav").getByRole("button", { name: /^Inbox/ }).click();
   const list = page.getByRole("listbox", { name: "Inbox items" });
   const row = list.locator('[aria-selected="true"]');
   await list.getByRole("option").nth(1).click();
-  const details = page.getByRole("region", { name: "Open item" });
-  await details.getByRole("button", { name: /Show \d+ earlier comments/ }).click();
+  const item = page.getByRole("region", { name: "Selected item" });
+  await item.getByRole("button", { name: /Show \d+ earlier comments/ }).click();
   await page.keyboard.press("Escape");
   await expect(row).toBeFocused();
-  const reply = page.getByPlaceholder("Comment…");
-  for (let i = 0; i < 6; i++) await page.keyboard.press("Space");
+  for (let i = 0; i < 3; i++) await page.keyboard.press("Space");
+  await expect.poll(() => item.evaluate((el) => el.scrollTop)).toBeGreaterThan(200);
   await expect(row).toBeFocused();
-  await expect(row).not.toBeInViewport();
   // The reply box stays at the bottom of the view.
-  await expect(reply).toBeInViewport();
-  await page.keyboard.press("j");
-  await expect(row).toBeInViewport();
-  await expect(row).toBeFocused();
+  await expect(page.getByPlaceholder("Comment…")).toBeInViewport();
 });

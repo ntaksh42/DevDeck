@@ -3,7 +3,7 @@ import { cleanup, fireEvent, screen, waitFor, within } from "@testing-library/re
 import { resetAgentPanelState } from "@/components/agent/agentPanelStore";
 import { resetDemoInbox } from "@/lib/demo/actionInbox";
 import { snippetLines } from "./InboxCodeSnippet";
-import { openList, openRow, renderView, rowFor } from "./inboxViewTestUtils";
+import { openList, renderView, rowFor } from "./inboxViewTestUtils";
 
 vi.mock("@/lib/openExternal", () => ({ openExternalUrl: vi.fn() }));
 
@@ -30,7 +30,7 @@ describe("InboxView context", () => {
   it("shows the commented code, and where the PR stands", async () => {
     renderView();
     const list = await openList();
-    openRow(list, "!42");
+    fireEvent.click(rowFor(list, "!42"));
     const context = await screen.findByRole("region", { name: "Context" });
     const commented = await waitFor(() => {
       const row = context.querySelector('[data-commented-line="true"]');
@@ -41,16 +41,15 @@ describe("InboxView context", () => {
     expect(commented.textContent).toContain("options.refreshIntervalMs ?? 30000");
     expect(within(context).getByTitle("/src/app/dashboard.ts:7").textContent).toBe("src/app/dashboard.ts:7");
     expect(within(context).getByRole("button", { name: /Open diff/ })).toBeTruthy();
-    expect(screen.getByText("Your vote: none").title).toContain("required reviewer");
+    expect(screen.getByTitle("Reviewers").textContent).toContain("required not voted");
   });
 
   it("shows a work item's parent and expands its description with d", async () => {
     renderView();
     const list = await openList();
     fireEvent.click(rowFor(list, "#123"));
-    expect(await screen.findByText(/Parent: #90/)).toBeTruthy();
-    const description = await screen.findByRole("region", { name: "Description" });
-    const toggle = within(description).getByRole("button", { name: /Description/ });
+    expect(await screen.findByRole("button", { name: "#90" })).toBeTruthy();
+    const toggle = await screen.findByRole("button", { name: /^Description/ });
     expect(toggle.getAttribute("aria-expanded")).toBe("false");
     fireEvent.keyDown(list, { key: "d" });
     await waitFor(() => expect(toggle.getAttribute("aria-expanded")).toBe("true"));
@@ -59,7 +58,7 @@ describe("InboxView context", () => {
   it("shows Claude's verdict, evidence and reply draft beside the code", async () => {
     renderView();
     const list = await openList();
-    openRow(list, "!42");
+    fireEvent.click(rowFor(list, "!42"));
     const notes = await screen.findByRole("region", { name: "Notes by Claude" });
     expect(within(notes).getByText("Fix first")).toBeTruthy();
     // Evidence and the draft's text are folded; the reply button is not.
@@ -90,7 +89,7 @@ describe("InboxView context", () => {
   it("puts the reply box right after the conversation and folds the PR description as markdown", async () => {
     renderView();
     const list = await openList();
-    openRow(list, "!42");
+    fireEvent.click(rowFor(list, "!42"));
     const context = await screen.findByRole("region", { name: "Context" });
     const reply = await screen.findByPlaceholderText(/^Reply to /);
     const first = screen.getByRole("article", { name: "Comment by Riley Reviewer" });
@@ -101,9 +100,9 @@ describe("InboxView context", () => {
     }
     expect(within(latest).getByText("New")).toBeTruthy();
     expect(within(first).queryByText("New")).toBeNull();
-    const description = screen.getByRole("region", { name: "Description" });
-    expect(description.textContent).not.toContain("## Summary");
+    expect(screen.queryByRole("region", { name: "Description" })).toBeNull();
     fireEvent.keyDown(list, { key: "d" });
+    const description = await screen.findByRole("region", { name: "Description" });
     expect(await within(description).findByRole("heading", { name: "Summary" })).toBeTruthy();
   });
 

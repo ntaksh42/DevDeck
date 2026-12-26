@@ -1,8 +1,8 @@
-import { useEffect, type KeyboardEvent, type ReactNode, type RefObject } from "react";
-import { usePreviewColumns } from "@/components/usePreviewColumns";
+import { useCallback, useEffect, useState, type KeyboardEvent, type RefObject } from "react";
 import type { MentionSearch } from "@/features/pull-requests/prMentionSearch";
+import { useElementWidth } from "@/lib/useElementWidth";
 import { focusInboxReply } from "./inboxListKeyHandler";
-import { InboxContextCode, InboxContextDescription, InboxContextSummary } from "./InboxContext";
+import { InboxContextCode, InboxContextFacts, InboxDescription, InboxDescriptionToggle } from "./InboxContext";
 import { InboxInsightPanel } from "./InboxInsightPanel";
 import {
   ACTION_BUTTON,
@@ -13,11 +13,9 @@ import {
   type ReplySeed,
 } from "./InboxPreviewPanels";
 import {
-  inboxRowSubject,
   isPullRequestItem,
   isThreadItem,
   isWorkItemItem,
-  shortRefName,
   type InboxEntry,
   type InboxLink,
   type InboxTab,
@@ -25,10 +23,13 @@ import {
 import { InboxRelatedLinks } from "./InboxRelatedLinks";
 import type { InboxDetail } from "./useInboxDetail";
 
+/** Preview width that leaves the conversation a readable line beside the column of facts. */
+const SIDE_COLUMN_FROM = 620;
+
 /**
- * What the open row shows below it: the code and the notes on the left, the
- * conversation with the reply box right after it on the right. In a narrow
- * list they stack as code, conversation, then the rest.
+ * The selected item, read top to bottom in one card: the code it is about, the
+ * comments, Claude's notes, the reply box. What it belongs to sits beside it,
+ * or in one line above it when the pane is narrow.
  */
 export function InboxPreview({
   item,
@@ -37,12 +38,10 @@ export function InboxPreview({
   detail,
   readOnly,
   previewRef,
-  toolbar,
   mentionSearch,
   resolveImageSource,
   onKeyDown,
   onLeave,
-  onClose,
   onReply,
   onReplyAndResolve,
   onToggleStatus,
@@ -60,20 +59,17 @@ export function InboxPreview({
   replyRequested,
   onReplyRequestHandled,
 }: {
-  item: InboxEntry;
+  item: InboxEntry | null;
   tab: InboxTab;
   zoom: number;
   detail: InboxDetail;
   readOnly: boolean;
   previewRef: RefObject<HTMLDivElement | null>;
-  /** The "⋯" menu, at the end of the action row. */
-  toolbar: ReactNode;
   mentionSearch: MentionSearch;
   resolveImageSource: (url: string) => Promise<string | null>;
   onKeyDown: (event: KeyboardEvent<HTMLDivElement>) => void;
-  /** Back to the row, from the reply box. */
+  /** Back to the list, from the reply box. */
   onLeave: () => void;
-  onClose: () => void;
   onReply: (content: string) => Promise<void>;
   onReplyAndResolve: (content: string) => Promise<void>;
   /** Resolves the thread (which finishes the item) or reactivates it. */
@@ -95,89 +91,43 @@ export function InboxPreview({
   replyRequested: boolean;
   onReplyRequestHandled: () => void;
 }) {
-  const columns = usePreviewColumns("inbox");
+  const [scroller, setScroller] = useState<HTMLDivElement | null>(null);
+  const attachScroller = useCallback((element: HTMLDivElement | null) => {
+    previewRef.current = element;
+    setScroller(element);
+  }, [previewRef]);
+  const wide = useElementWidth(scroller) >= SIDE_COLUMN_FROM * zoom;
   const { review, thread, workItem } = detail;
   const editable =
-    !readOnly && !detail.isLoading && ((isThreadItem(item) && !!thread) || (isWorkItemItem(item) && !!workItem));
+    !!item && !readOnly && !detail.isLoading && ((isThreadItem(item) && !!thread) || (isWorkItemItem(item) && !!workItem));
   useEffect(() => {
     if (!replyRequested || !editable) return;
-    focusInboxReply(previewRef.current);
-    onReplyRequestHandled();
+    // The panel may just have been brought to the front, which moves focus too.
+    const timer = window.setTimeout(() => {
+      focusInboxReply(previewRef.current);
+      onReplyRequestHandled();
+    }, 0);
+    return () => window.clearTimeout(timer);
   }, [replyRequested, editable, previewRef, onReplyRequestHandled]);
 
-  const subject = inboxRowSubject(item);
-  const currentTitle = isPullRequestItem(item) ? review?.title : workItem?.title;
-  const branches = review
-    ? `${shortRefName(review.sourceRefName)} → ${shortRefName(review.targetRefName)}`
-    : null;
-  const contextProps = { item, review, thread, workItem };
+  if (!item) {
+    return <div className="flex h-full items-center justify-center bg-card text-sm text-muted-foreground">Select an item to read its conversation.</div>;
+  }
 
-  const code = <InboxContextCode item={item} thread={thread} onOpenDiff={onOpenDiff} />;
+  const currentTitle = isPullRequestItem(item) ? review?.title : workItem?.title;
+  const canChangeThread = isThreadItem(item) && !!thread && !readOnly;
+  const contextProps = { item, review, thread, workItem };
   const about = (
     <>
-      <InboxInsightPanel itemId={item.id} insight={item.insight} onUseDraft={readOnly ? undefined : onUseDraft} onGenerate={onGenerateInsight} />
-      {/* The row right above already shows it, unless the list is too narrow for that column. */}
-      <h2 className={columns.split ? "sr-only" : "break-words text-sm font-semibold leading-snug"}>{subject}</h2>
-      <div className="flex flex-wrap items-baseline gap-x-4 gap-y-1 text-xs text-muted-foreground">
-        {currentTitle && currentTitle !== item.title ? <span>Now titled: {currentTitle}</span> : null}
-        <span title={item.projectName}>{item.repositoryName || item.projectName}</span>
-        {branches ? <span className="break-all">{branches}</span> : null}
-        <InboxContextSummary {...contextProps} />
-        {!detail.isLoading ? (
-          <>
-            <InboxRelatedLinks itemId={item.id} links={detail.links} onOpen={onOpenLink} />
-            <InboxContextDescription
-              {...contextProps}
-              expanded={contextExpanded}
-              onToggleExpanded={onToggleContext}
-              resolveImageSource={resolveImageSource}
-            />
-          </>
-        ) : null}
-      </div>
+      <InboxContextFacts {...contextProps} stacked={wide} />
+      {!detail.isLoading ? (
+        <>
+          <InboxRelatedLinks itemId={item.id} links={detail.links} stacked={wide} onOpen={onOpenLink} />
+          <InboxDescriptionToggle review={review} workItem={workItem} expanded={contextExpanded} onToggle={onToggleContext} />
+        </>
+      ) : null}
     </>
   );
-
-  const canChangeThread = isThreadItem(item) && !!thread && !readOnly;
-  const actions = (
-    <div className="flex flex-wrap items-center gap-1.5 pt-2">
-      {tab === "open" ? (
-        <>
-          <button type="button" className={ACTION_BUTTON} onClick={onDone}>
-            Done <Kbd>E</Kbd>
-          </button>
-          <button
-            type="button"
-            className={ACTION_BUTTON}
-            onClick={(event) => onSnooze(event.currentTarget.getBoundingClientRect())}
-          >
-            Snooze <Kbd>Z</Kbd>
-          </button>
-          {canChangeThread && !thread.isResolved ? (
-            <button type="button" className={ACTION_BUTTON} disabled={detail.busy} onClick={onToggleStatus}>
-              Resolve + Done <Kbd>Shift+E</Kbd>
-            </button>
-          ) : null}
-        </>
-      ) : (
-        <button type="button" className={ACTION_BUTTON} onClick={onReopen}>
-          {tab === "snoozed" ? <>Unsnooze <Kbd>Z</Kbd></> : <>Reopen <Kbd>E</Kbd></>}
-        </button>
-      )}
-      {canChangeThread && thread.isResolved ? (
-        <button type="button" className={ACTION_BUTTON} disabled={detail.busy} onClick={onToggleStatus}>
-          Reactivate thread
-        </button>
-      ) : null}
-      <span className="ml-auto flex items-center gap-1.5">
-        <button type="button" className={ACTION_BUTTON} onClick={onClose} title="Close this row (Esc / ← on the row)">
-          Close <Kbd>Esc</Kbd>
-        </button>
-        {toolbar}
-      </span>
-    </div>
-  );
-
   const conversation = {
     item,
     tab,
@@ -188,39 +138,76 @@ export function InboxPreview({
     resolveImageSource,
     draft,
     onLeave,
-    error: detail.error ? <p role="alert" className="pt-1 text-xs text-destructive">{detail.error}</p> : null,
-    actions,
+    error: detail.error ? <p role="alert" className="pb-1 text-xs text-destructive">{detail.error}</p> : null,
+    notes: (
+      <InboxInsightPanel itemId={item.id} insight={item.insight} onUseDraft={readOnly ? undefined : onUseDraft} onGenerate={onGenerateInsight} />
+    ),
   };
 
   return (
-    <div
-      ref={previewRef}
-      role="region"
-      aria-label="Open item"
-      data-primary-preview="true"
-      data-pane-editable={editable ? "true" : undefined}
-      data-pane-arrow-keys="left"
-      tabIndex={-1}
-      onKeyDown={onKeyDown}
-      className="outline-none focus:ring-2 focus:ring-inset focus:ring-ring"
-    >
-      <div className="py-3 pl-4 pr-3" style={{ zoom }}>
-        <div ref={columns.ref} style={columns.style} className={`${columns.className} ${columns.split ? "" : "gap-3"}`}>
-          <div className={`space-y-2.5 empty:hidden ${columns.split ? "pr-3" : ""}`}>
-            {code}
-            {columns.split ? about : null}
+    <div onKeyDown={onKeyDown} className="flex h-full min-h-0 flex-col bg-card">
+      {/* As tall as the list's column header, so one line runs across both panes. */}
+      <div className="flex min-h-8 shrink-0 items-center gap-3 border-b border-border px-3">
+        <h2 className="min-w-0 flex-1 truncate text-sm font-semibold" title={currentTitle || item.title}>
+          <span className="font-normal tabular-nums text-muted-foreground">{isWorkItemItem(item) ? "#" : "!"}{item.subjectId}</span>{" "}
+          {currentTitle || item.title}
+        </h2>
+        <div className="flex shrink-0 items-center gap-1.5">
+          {tab === "open" ? (
+            <>
+              <button type="button" className={ACTION_BUTTON} onClick={onDone}>
+                Done <Kbd>E</Kbd>
+              </button>
+              <button
+                type="button"
+                className={ACTION_BUTTON}
+                onClick={(event) => onSnooze(event.currentTarget.getBoundingClientRect())}
+              >
+                Snooze <Kbd>Z</Kbd>
+              </button>
+              {canChangeThread && !thread.isResolved ? (
+                <button type="button" className={ACTION_BUTTON} disabled={detail.busy} onClick={onToggleStatus}>
+                  Resolve + Done <Kbd>Shift+E</Kbd>
+                </button>
+              ) : null}
+            </>
+          ) : (
+            <button type="button" className={ACTION_BUTTON} onClick={onReopen}>
+              {tab === "snoozed" ? <>Unsnooze <Kbd>Z</Kbd></> : <>Reopen <Kbd>E</Kbd></>}
+            </button>
+          )}
+          {canChangeThread && thread.isResolved ? (
+            <button type="button" className={ACTION_BUTTON} disabled={detail.busy} onClick={onToggleStatus}>
+              Reactivate thread
+            </button>
+          ) : null}
+        </div>
+      </div>
+      <div
+        ref={attachScroller}
+        role="region"
+        aria-label="Selected item"
+        data-primary-preview="true"
+        data-pane-editable={editable ? "true" : undefined}
+        tabIndex={-1}
+        className="min-h-0 flex-1 overflow-y-auto outline-none focus:ring-2 focus:ring-inset focus:ring-ring"
+      >
+        <div style={{ zoom }} className={wide ? "grid grid-cols-[minmax(0,1fr)_11rem] gap-4 p-3" : "flex flex-col gap-2 p-3"}>
+          {wide ? null : <div className="flex flex-wrap items-baseline gap-x-4 gap-y-1 text-xs text-muted-foreground">{about}</div>}
+          <div className="flex min-w-0 flex-col gap-2">
+            {contextExpanded ? <InboxDescription {...contextProps} resolveImageSource={resolveImageSource} /> : null}
+            <div className="divide-y divide-border rounded border border-border">
+              <InboxContextCode item={item} thread={thread} onOpenDiff={onOpenDiff} />
+              {isThreadItem(item) ? (
+                <ThreadPanel key={item.id} {...conversation} thread={thread} onReply={onReply} onReplyAndResolve={onReplyAndResolve} />
+              ) : isWorkItemItem(item) ? (
+                <WorkItemPanel key={item.id} {...conversation} workItem={workItem} onComment={onComment} />
+              ) : (
+                <StoredPanel key={item.id} item={item} tab={tab} error={conversation.error} notes={conversation.notes} />
+              )}
+            </div>
           </div>
-          {columns.divider}
-          <div className={`flex min-w-0 flex-col ${columns.split ? "pl-3" : ""}`}>
-            {isThreadItem(item) ? (
-              <ThreadPanel key={item.id} {...conversation} thread={thread} onReply={onReply} onReplyAndResolve={onReplyAndResolve} />
-            ) : isWorkItemItem(item) ? (
-              <WorkItemPanel key={item.id} {...conversation} workItem={workItem} onComment={onComment} />
-            ) : (
-              <StoredPanel key={item.id} item={item} tab={tab} error={conversation.error} actions={actions} />
-            )}
-          </div>
-          {columns.split ? null : <div className="space-y-2.5">{about}</div>}
+          {wide ? <aside aria-label="Details" className="space-y-2.5">{about}</aside> : null}
         </div>
       </div>
     </div>

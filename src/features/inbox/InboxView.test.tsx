@@ -9,7 +9,7 @@ import { NAVIGATE_PULL_REQUEST_EVENT } from "@/lib/crossLinks";
 import { demoListInboxItems, demoSetInboxItemState, resetDemoInbox } from "@/lib/demo/actionInbox";
 import { InboxView } from "./InboxView";
 import type { InboxEntry } from "./inboxPresentation";
-import { openList, openRow, renderView, rowFor, storedRows } from "./inboxViewTestUtils";
+import { openList, renderView, rowFor, storedRows } from "./inboxViewTestUtils";
 
 vi.mock("@/lib/openExternal", () => ({ openExternalUrl: vi.fn() }));
 
@@ -89,7 +89,7 @@ describe("InboxView", () => {
   it("shows how many comments wait in a conversation when there are several", async () => {
     renderView();
     const list = await openList();
-    expect(within(rowFor(list, "!42")).getByTitle("2 comments waiting in this conversation").textContent).toBe("2");
+    expect(within(rowFor(list, "!42")).getByTitle("2 comments waiting in this conversation").textContent).toBe("2 new");
     expect(within(rowFor(list, "!103")).queryByTitle(/comments waiting/)).toBeNull();
   });
 
@@ -110,7 +110,7 @@ describe("InboxView", () => {
   it("returns from the Done list with the chip and with Escape", async () => {
     renderView();
     const list = await openList();
-    openRow(list, "!42");
+    fireEvent.click(rowFor(list, "!42"));
     fireEvent.keyDown(list, { key: "e" });
     fireEvent.click(await screen.findByRole("button", { name: "Done 1" }));
 
@@ -170,7 +170,7 @@ describe("InboxView", () => {
   it("finishes the selected item with e and lists it under Done", async () => {
     renderView();
     const list = await openList();
-    openRow(list, "!42");
+    fireEvent.click(rowFor(list, "!42"));
     fireEvent.keyDown(list, { key: "e" });
 
     await waitFor(() => {
@@ -200,7 +200,7 @@ describe("InboxView", () => {
   it("snoozes through the shared menu and moves the item to the Snoozed tab", async () => {
     renderView();
     const list = await openList();
-    openRow(list, "!42");
+    fireEvent.click(rowFor(list, "!42"));
 
     fireEvent.keyDown(list, { key: "z" });
     fireEvent.click(await screen.findByRole("menuitem", { name: /In 3 days/ }));
@@ -228,7 +228,7 @@ describe("InboxView", () => {
     const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
     render(<QueryClientProvider client={client}><InboxView /></QueryClientProvider>);
     const list = await openList();
-    openRow(list, "!42");
+    fireEvent.click(rowFor(list, "!42"));
     fireEvent.keyDown(list, { key });
     expect(await screen.findByRole("menu", { name })).toBeTruthy();
 
@@ -244,7 +244,7 @@ describe("InboxView", () => {
   it("opens the selected pull request in the browser with Ctrl+Enter and o", async () => {
     renderView();
     const list = await openList();
-    openRow(list, "!42");
+    fireEvent.click(rowFor(list, "!42"));
     const url = "https://dev.azure.com/contoso/Platform/_git/azdo-dashboard/pullrequest/42";
 
     fireEvent.keyDown(list, { key: "Enter", ctrlKey: true });
@@ -259,7 +259,7 @@ describe("InboxView", () => {
   it("opens the pull request inside DevDeck with Shift+Enter", async () => {
     renderView();
     const list = await openList();
-    openRow(list, "!42");
+    fireEvent.click(rowFor(list, "!42"));
     const listener = vi.fn();
     window.addEventListener(NAVIGATE_PULL_REQUEST_EVENT, listener);
 
@@ -274,10 +274,10 @@ describe("InboxView", () => {
   it("opens the browser from the preview and toolbar with Ctrl+Enter", async () => {
     renderView();
     const list = await openList();
-    openRow(list, "!42");
-    const heading = await screen.findByRole("heading", { name: /!42/ });
-    fireEvent.keyDown(heading.closest('[data-primary-preview="true"]')!, { key: "Enter", ctrlKey: true });
-    fireEvent.keyDown(await screen.findByRole("button", { name: "Open diff" }), { key: "Enter", ctrlKey: true });
+    fireEvent.click(rowFor(list, "!42"));
+    await screen.findByRole("heading", { name: /!42/ });
+    fireEvent.keyDown(screen.getByRole("region", { name: "Selected item" })!, { key: "Enter", ctrlKey: true });
+    fireEvent.keyDown(await screen.findByRole("button", { name: /^Open diff/ }), { key: "Enter", ctrlKey: true });
     expect(openExternalUrl).toHaveBeenCalledTimes(2);
     expect(openExternalUrl).toHaveBeenCalledWith("https://dev.azure.com/contoso/Platform/_git/azdo-dashboard/pullrequest/42");
   });
@@ -285,7 +285,7 @@ describe("InboxView", () => {
   it("focuses the reply box with Ctrl+M like Focus comment elsewhere", async () => {
     renderView();
     const list = await openList();
-    openRow(list, "!42");
+    fireEvent.click(rowFor(list, "!42"));
     await screen.findByPlaceholderText(/^Reply to /);
     fireEvent.keyDown(list, { key: "m", ctrlKey: true });
     const input = await screen.findByPlaceholderText(/^Reply to /);
@@ -295,7 +295,7 @@ describe("InboxView", () => {
   it("replies in place with M and Ctrl+Enter, then finishes the item", async () => {
     renderView();
     const list = await openList();
-    openRow(list, "!42");
+    fireEvent.click(rowFor(list, "!42"));
     await screen.findByPlaceholderText(/^Reply to /);
     fireEvent.keyDown(list, { key: "m" });
     const input = await screen.findByPlaceholderText(/^Reply to /);
@@ -330,7 +330,7 @@ describe("InboxView", () => {
   it("clears the reply draft when selecting another inbox thread", async () => {
     renderView();
     const list = await openList();
-    openRow(list, "!42");
+    fireEvent.click(rowFor(list, "!42"));
     fireEvent.change(await screen.findByPlaceholderText(/^Reply to /), { target: { value: "For PR 42 only" } });
     fireEvent.click(rowFor(list, "!189"));
     await screen.findByRole("heading", { name: /!189/ });
@@ -342,7 +342,7 @@ describe("InboxView", () => {
   it("resolves the selected thread in place and finishes the item", async () => {
     renderView();
     const list = await openList();
-    openRow(list, "!42");
+    fireEvent.click(rowFor(list, "!42"));
     fireEvent.click(await screen.findByRole("button", { name: /^Resolve \+ Done/ }));
     await waitFor(() => {
       expect(storedRows(list).some((row) => row.textContent?.includes("!42"))).toBe(false);
@@ -391,7 +391,7 @@ describe("InboxView", () => {
     window.addEventListener(OPEN_AGENT_PANEL_EVENT, listener);
     renderView();
     const list = await openList();
-    openRow(list, "!42");
+    fireEvent.click(rowFor(list, "!42"));
 
     fireEvent.keyDown(list, { key: "q" });
     window.removeEventListener(OPEN_AGENT_PANEL_EVENT, listener);
@@ -442,7 +442,7 @@ describe("InboxView Agent context", () => {
   it("publishes the selected entry's pull request with its thread, and the work item for a WI entry", async () => {
     renderWithProbe();
     const list = await openList();
-    openRow(list, "!42");
+    fireEvent.click(rowFor(list, "!42"));
     await waitFor(() => expect(published()).toContain('"kind":"pull-request"'));
     const pr = JSON.parse(published());
     expect(pr).toMatchObject({ id: 42, repositoryName: "azdo-dashboard" });
