@@ -53,6 +53,9 @@ describe("SearchView", () => {
       if (command === "list_work_item_projects") {
         return [{ projectId: "p1", projectName: "Platform" }];
       }
+      if (command === "search_local_index") {
+        return { pullRequests: [], workItems: [], elapsedMs: 0 };
+      }
       if (command === "search_all") {
         if (args?.input?.kind === "pullRequests") {
           return {
@@ -161,6 +164,7 @@ describe("SearchView", () => {
   it("shows partial failure warning without hiding other results", async () => {
     mockInvoke.mockImplementation(async (command: string, args?: { input?: { kind?: string } }) => {
       if (command === "list_work_item_projects") return [];
+      if (command === "search_local_index") return { pullRequests: [], workItems: [], elapsedMs: 0 };
       if (command === "search_code") throw new Error("Code Search is not enabled");
       if (command === "search_wiki") return { count: 0, results: [], notice: null };
       if (command === "search_all" && args?.input?.kind === "pullRequests") {
@@ -215,6 +219,98 @@ describe("SearchView", () => {
         ([cmd, args]) => cmd === "search_all" && args?.input?.kind === "pullRequests",
       );
       expect(prCall?.[1]?.input?.prStatuses).toEqual(["active", "completed"]);
+    });
+  });
+
+  it("shows local FTS results instantly and deduplicates them against live hits", async () => {
+    mockInvoke.mockImplementation(async (command: string, args?: { input?: { kind?: string } }) => {
+      if (command === "list_work_item_projects") return [];
+      if (command === "search_local_index") {
+        return {
+          pullRequests: [
+            {
+              organizationId: "contoso",
+              projectId: "p1",
+              projectName: "Platform",
+              repositoryId: "r1",
+              repositoryName: "api",
+              pullRequestId: 42,
+              title: "Fix auth flow",
+              status: "active",
+              createdBy: "Alice",
+              creationDate: "2026-05-01T00:00:00Z",
+              closedDate: null,
+              sourceRefName: "fix/auth",
+              targetRefName: "main",
+              webUrl: null,
+              isDraft: false,
+            },
+            {
+              organizationId: "contoso",
+              projectId: "p1",
+              projectName: "Platform",
+              repositoryId: "r1",
+              repositoryName: "api",
+              pullRequestId: 99,
+              title: "Cached only PR",
+              status: "active",
+              createdBy: "Bob",
+              creationDate: "2026-05-01T00:00:00Z",
+              closedDate: null,
+              sourceRefName: "feat/cache",
+              targetRefName: "main",
+              webUrl: null,
+              isDraft: false,
+            },
+          ],
+          workItems: [],
+          elapsedMs: 1,
+        };
+      }
+      if (command === "search_all" && args?.input?.kind === "pullRequests") {
+        return {
+          workItems: [],
+          pullRequests: [
+            {
+              organizationId: "contoso",
+              projectId: "p1",
+              projectName: "Platform",
+              repositoryId: "r1",
+              repositoryName: "api",
+              pullRequestId: 42,
+              title: "Fix auth flow",
+              status: "active",
+              createdBy: "Alice",
+              creationDate: "2026-05-01T00:00:00Z",
+              closedDate: null,
+              sourceRefName: "fix/auth",
+              targetRefName: "main",
+              webUrl: null,
+              isDraft: false,
+            },
+          ],
+          totals: { workItems: 0, pullRequests: 1 },
+          warnings: [],
+        };
+      }
+      if (command === "search_all") {
+        return { workItems: [], pullRequests: [], totals: { workItems: 0, pullRequests: 0 }, warnings: [] };
+      }
+      if (command === "search_wiki" || command === "search_code") {
+        return { count: 0, results: [], notice: null };
+      }
+      return null;
+    });
+
+    renderSearch();
+    fireEvent.change(screen.getByRole("searchbox"), { target: { value: "auth" } });
+    const listbox = await screen.findByRole("listbox", { name: "Search result rows" });
+    expect(await within(listbox).findByText(/Cached only PR/)).toBeTruthy();
+
+    fireEvent.click(screen.getByRole("button", { name: "Search" }));
+    await waitFor(() => {
+      expect(within(listbox).getAllByText(/Fix auth flow/)).toHaveLength(1);
+      expect(within(listbox).getByText(/Cached only PR/)).toBeTruthy();
     });
   });
 });

@@ -61,3 +61,18 @@ export async function searchCode(input: {
   const result = await invokeCommand("search_code", { input });
   return codeSearchResultsSchema.parse(result);
 }
+
+const searchLocalResultSchema = z.object({
+  pullRequests: pullRequestSummariesSchema,
+  workItems: workItemSummariesSchema,
+  elapsedMs: z.number().default(0),
+});
+
+export type SearchLocalResult = z.infer<typeof searchLocalResultSchema>;
+
+export async function searchLocalIndex(
+  input: Omit<SearchAllInput, "kind">,
+): Promise<SearchLocalResult> {
+  const result = await invokeCommand("search_local_index", { input });
+  return searchLocalResultSchema.parse(result);
+}
