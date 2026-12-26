@@ -85,8 +85,9 @@ function markBlock(lines: DiffLine[], removed: number[], added: number[], result
   const small = maxEdits > 0 && length <= MAX_BLOCK_CHARS && Math.abs(before.length - after.length) <= maxEdits;
   const parts = small ? diffChars(before, after, { maxEditLength: maxEdits }) : undefined;
   if (parts) {
-    const edits = parts.reduce((sum, part) => sum + (part.added || part.removed ? part.value.length : 0), 0);
-    budget.left -= edits ** 2;
+    // `count` is what maxEditLength limits; `value.length` is twice that for emoji.
+    const edits = parts.reduce((sum, part) => sum + (part.added || part.removed ? part.count! : 0), 0);
+    budget.left = Math.max(0, budget.left - edits ** 2);
     const ranges = changedRanges(parts);
     toLines(lines, removed, ranges.before, result);
     toLines(lines, added, ranges.after, result);

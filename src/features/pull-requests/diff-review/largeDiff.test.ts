@@ -26,3 +26,11 @@ it("compares later blocks in words once a file has used up its share of characte
   const rewritten = [line("del", "a".repeat(900)), line("add", "b".repeat(900)), context];
   expect(intralineChanges([...rewritten, ...small]).get(rewritten.length)).toEqual([[0, 8]]);
 });
+
+it("keeps comparing later blocks in words after a rewrite full of emoji", () => {
+  const line = (kind: "add" | "del", text: string): DiffLine => ({ kind, baseLine: 1, targetLine: 1, text });
+  const emoji = [line("del", "😀".repeat(300)), line("add", "😅".repeat(300)), context];
+  const words = [line("del", "keep foo keep"), line("add", "keep bar keep"), context];
+  const marks = intralineChanges([...emoji, ...words, ...words]);
+  for (const at of [3, 4, 6, 7]) expect(marks.get(at)).toEqual([[5, 8]]);
+});
