@@ -23,7 +23,12 @@ test("rebinds a go-to-view key with the keyboard, refuses conflicts and keeps it
 
   // I belongs to Inbox: the conflict is shown and Save stays off.
   await page.keyboard.press("Enter");
+  await page.keyboard.press("Control+y");
+  const warning = page.getByRole("alert").filter({ hasText: "without Ctrl" });
+  await expect(warning).toBeVisible();
+  await expect(save).toBeDisabled();
   await page.keyboard.press("i");
+  await expect(warning).toHaveCount(0);
   await expect(pipelines).toHaveText("I");
   await expect(page.getByText(/Conflicts with/).first()).toBeVisible();
   await expect(page.getByText("Resolve the highlighted conflicts before saving.")).toBeVisible();

@@ -18,6 +18,7 @@ export function KeyboardShortcutSettings() {
   const [savedMap, setSavedMap] = useState<KeybindingMap>(resolveKeybindings);
   const [draft, setDraft] = useState<KeybindingMap>(savedMap);
   const [capturingId, setCapturingId] = useState<KeybindingId | null>(null);
+  const [invalidGoto, setInvalidGoto] = useState(false);
   const [saved, setSaved] = useState(false);
 
   const conflicts = findConflicts(draft);
@@ -31,6 +32,12 @@ export function KeyboardShortcutSettings() {
     setDraft((current) => ({ ...current, [id]: combo }));
   }
 
+  function beginCapture(id: KeybindingId) {
+    setInvalidGoto(false);
+    setSaved(false);
+    setCapturingId(id);
+  }
+
   function onCaptureKeyDown(
     event: ReactKeyboardEvent<HTMLButtonElement>,
     id: KeybindingId,
@@ -40,7 +47,7 @@ export function KeyboardShortcutSettings() {
     if (capturingId !== id) {
       if (event.key === "Enter" || event.key === " ") {
         event.preventDefault();
-        setCapturingId(id);
+        beginCapture(id);
       }
       return;
     }
@@ -63,6 +70,11 @@ export function KeyboardShortcutSettings() {
     const combo = comboFromEvent(isGoto ? { ...pickKeyFields(event), shiftKey: false } : event);
     if (!combo) return; // modifier-only press: keep waiting
     event.preventDefault();
+    if (isGoto && (event.ctrlKey || event.metaKey || event.altKey)) {
+      event.stopPropagation();
+      setInvalidGoto(true);
+      return;
+    }
     setCombo(id, combo);
     setCapturingId(null);
   }
@@ -129,7 +141,7 @@ export function KeyboardShortcutSettings() {
                         aria-label={`Shortcut for ${binding.label}${
                           capturingId === id ? " (press keys, Esc to cancel)" : " (Enter to rebind)"
                         }`}
-                        onClick={() => !reserved && setCapturingId(id)}
+                        onClick={() => !reserved && beginCapture(id)}
                         onBlur={() => setCapturingId((current) => (current === id ? null : current))}
                         onKeyDown={(event) => !reserved && onCaptureKeyDown(event, id)}
                         className={`h-8 min-w-[7rem] rounded-md border px-2 text-xs font-mono outline-none focus:ring-2 focus:ring-ring ${
@@ -150,6 +162,11 @@ export function KeyboardShortcutSettings() {
                       </button>
                     </div>
                   </div>
+                  {capturingId === id && invalidGoto && (
+                    <p role="alert" className="text-xs text-destructive">
+                      Press a key without Ctrl, Alt or Meta after G.
+                    </p>
+                  )}
                   {conflictIds ? (
                     <p role="alert" className="text-xs text-destructive">
                       Conflicts with {conflictIds.map((other) => keybindingLabel(other)).join(", ")}.
