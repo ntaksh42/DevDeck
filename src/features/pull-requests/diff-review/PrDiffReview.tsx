@@ -216,7 +216,7 @@ export function PrDiffReview({ pr, initialPath, nextPr, onOpenNext, onClose }: {
   const codeSearch = useCodeSearch({ panel, setPanel, files, allFiles, corpus, onJump: jumpTo });
   useRevealComposer(diffScrollRef, composerTarget);
   const closePanel = () => { setPanel(null); backToReview(); };
-  const escape = useLayeredEscape(composerTarget ? closeComposer : panel ? closePanel : search.open ? search.closeBar : general.open ? general.exit : null, onClose);
+  const escape = useLayeredEscape(general.open ? general.exit : composerTarget ? closeComposer : panel ? closePanel : search.open ? search.closeBar : null, onClose);
   const openSymbols = (kind: "callers" | "definition") => {
     const found = symbolsToLookUp(kind, active?.text ?? "", cursor, onePage ? fileSection(diffScrollRef.current, selectedFile?.path) : diffScrollRef.current);
     if (found) setPanel({ kind, ...found, path: selectedFile?.path });
@@ -348,7 +348,7 @@ export function PrDiffReview({ pr, initialPath, nextPr, onOpenNext, onClose }: {
       aria-label={`Review files of pull request ${pr.pullRequestId}`}
       tabIndex={-1}
       onKeyDown={(event) => {
-        if (diffZoom.handleKeyDown(event) || general.shortcut(event, !!composerTarget || !!panel || search.open || quickOpen != null || submitting)) return;
+        if (diffZoom.handleKeyDown(event) || general.shortcut(event, (!general.open && (!!composerTarget || !!panel || search.open)) || quickOpen != null || submitting)) return;
         if ((general.open && event.key !== "Escape") || escape.ignore(event)) return;
         if (event.key === "F12" && !composerTarget && quickOpen == null && !(event.target as HTMLElement).closest("input,textarea,[contenteditable=true]")) {
           event.preventDefault();
