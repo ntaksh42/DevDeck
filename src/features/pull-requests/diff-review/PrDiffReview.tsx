@@ -129,7 +129,7 @@ export function PrDiffReview({ pr, initialPath, nextPr, onOpenNext, onClose }: {
     setSelectionAnchor(null);
     setTextSelection(null);
     setSide("right");
-  }, [selectedFile?.path, ignoreWhitespace, range, targetCommit]);
+  }, [selectedFile?.path, ignoreWhitespace, range, targetCommit, changes?.baseCommitId]);
   usePendingDiffJump({
     pendingJump,
     setPendingJump,
