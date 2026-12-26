@@ -59,8 +59,8 @@ function stubObservers() {
     disconnect() {}
   });
   return {
-    near: (inside: boolean) => notify.get("1500px 0px")!(inside),
-    withinDrop: (inside: boolean) => notify.get("4000px 0px")!(inside),
+    near: (inside: boolean) => notify.get("200% 0px")!(inside),
+    withinDrop: (inside: boolean) => notify.get("500% 0px")!(inside),
   };
 }
 

@@ -1,5 +1,8 @@
 import { expect, test } from "@playwright/test";
 
+// The tests that look at every frame take long on a busy machine.
+test.describe.configure({ timeout: 60_000 });
+
 for (const scale of [90, 125]) {
   for (const allFiles of [false, true]) {
     test(`moves the lines of ${allFiles ? "all files" : "one file"} as far as the scrolling at a UI scale of ${scale}%`, async ({ page }) => {

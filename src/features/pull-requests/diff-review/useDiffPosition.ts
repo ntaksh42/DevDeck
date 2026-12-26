@@ -27,6 +27,12 @@ const START: Position = { gaps: new Set<number>(), jumpSeq: 0, align: "nearest" 
 export const DIFF_JUMPED = "diff-jumped";
 
 /**
+ * Sent after `scrollTop` made up for a file's own rows being drawn; `detail` is by how much.
+ * Not a jump: files above can have been drawn at the same moment, and that is still to be made up for.
+ */
+export const DIFF_ROWS_HELD = "diff-rows-held";
+
+/**
  * Scrolls `container` vertically so `[data-diff-line="${line}"]` is brought
  * into view. `"center"` places the row in the vertical middle of the pane
  * without touching horizontal scroll (`scrollLeft`); `"nearest"` keeps an
