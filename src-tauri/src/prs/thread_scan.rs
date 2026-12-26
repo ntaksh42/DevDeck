@@ -66,10 +66,7 @@ pub(crate) struct ScannedPr {
     pub threads: Vec<GitThread>,
 }
 
-fn comment_positions(
-    threads: &[GitThread],
-    cursor: &PrCommentCursor,
-) -> ThreadCommentCursors {
+fn comment_positions(threads: &[GitThread], cursor: &PrCommentCursor) -> ThreadCommentCursors {
     let mut next = cursor.recorded_threads().cloned().unwrap_or_default();
     for thread in threads {
         if thread.is_deleted {
@@ -241,8 +238,7 @@ pub(crate) fn update_comment_activity(
             }
         };
         let next = comment_positions(threads, &last_seen);
-        if Some(&next) != last_seen.recorded_threads()
-        {
+        if Some(&next) != last_seen.recorded_threads() {
             if let Err(e) =
                 db.set_pr_comment_seen(&org.id, &pr.repository_id, pr.pull_request_id, &next)
             {
