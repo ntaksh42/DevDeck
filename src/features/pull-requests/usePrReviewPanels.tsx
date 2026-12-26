@@ -7,7 +7,7 @@ import { noPrSelected, PrReviewPane } from "./PrReviewPane";
 import { PrReviewToolbar } from "./PrReviewToolbar";
 import { ResultTab } from "./PrSecondaryTabs";
 import { LINKED_WORK_ITEMS_PANEL_ID, LinkedWorkItemsPanel } from "./LinkedWorkItemsPanel";
-import { useHasResult } from "@/components/agent-notes/AgentResultMark";
+import { useHasResult } from "@/components/agent-notes/useResultPresence";
 import { useAgentNoteSummary } from "@/components/agent-notes/useAgentNoteSummaries";
 
 export { columnFilterNotes, prAgentList } from "./prAgentList";
@@ -100,6 +100,7 @@ export function usePrReviewPanels({
     {
       id: "result",
       title: resultTabTitle,
+      fold: { label: "Result", showKey: "r" },
       headerActions: toolbar,
       content: (
         <PrReviewPane selectedPr={selectedPr} zoomState={zoomState}>

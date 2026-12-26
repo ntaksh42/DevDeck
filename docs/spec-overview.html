@@ -197,7 +197,7 @@ crates/azdo-client/                            — Tauri 非依存の独立 ADO 
 <p>自分が作成した active PR を一覧 (行は共有 <code>useGridVirtualizer</code> で仮想化し、<code>MemoReviewPrRow</code> で描く。<code>list_my_created_pull_requests</code>、同期済みの active PR キャッシュ (<code>pull_requests</code>) から作成者の ID (<code>created_by_id</code>、大文字小文字を無視) で絞り込み、<code>mergeStatus</code> / <code>ciStatus</code> / <code>ciContext</code> / <code>ciCheckCount</code> を併せて返す。Approvals は PR 同期が保存する <code>pr_reviewer_counts</code> の集計 (vote==10 の人数/レビュアー総数)。プロジェクトの active PR が同期上限の 500 件に達すると、作成者を指定して自分の active PR を全ページ取得する。追加取得に失敗した場合は既存のキャッシュを保持し、Sync health に警告を出す)。</p>
 </details>
 <details class="topic"><summary><h4 id="グリッド">グリッド</h4><span>My Reviews と同じ作り。並べ替え、列幅、表示列を変えられる。</span></summary>
-<p>グリッドは My Reviews と同じ CSS グリッド構成・行スタイル・ステータスバーで、列 (PR# / Repository / Title〔Draft / CI / Conflicts / Agent 結果・メモ印込み〕/ Created / Target / Approvals〔vote==10 の人数/レビュアー総数〕) はヘッダクリックでソート可能、ドラッグで列幅リサイズ (localStorage 永続化)、Columns メニューで表示列を切替 (PR#/Title は必須)。</p>
+<p>グリッドは My Reviews と同じ CSS グリッド構成・行スタイル・ステータスバーで、列 (PR# / Repository / Title〔Draft / CI / Conflicts / メモ印込み〕/ Created / Target / Approvals〔vote==10 の人数/レビュアー総数〕) はヘッダクリックでソート可能、ドラッグで列幅リサイズ (localStorage 永続化)、Columns メニューで表示列を切替 (PR#/Title は必須)。</p>
 </details>
 <details class="topic"><summary><h4 id="フィルタとドラフト表示-1">フィルタとドラフト表示</h4><span>操作は My Reviews と同じ。ドラフトは既定で表示する。</span></summary>
 <ul>
@@ -1303,14 +1303,13 @@ crates/azdo-client/                            — Tauri 非依存の独立 ADO 
   <li>Inbox の <kbd>Q</kbd>、Result パネルの <code>a</code> (と Bot ボタン) は、このパネルをその項目を対象に開く。</li>
 </ul>
 </details>
-<details class="topic"><summary><h4 id="ai-の結果がある行の印">AI の結果がある行の印</h4><span>結果 HTML がある行の題名に ✦ を付ける。</span></summary>
-<p>My Reviews と作業項目グリッド (My Work Items / Work Item Views) は、結果 HTML がある行の Title の先頭に ✦ アイコン (星 1 つ) (<code>AgentResultMark</code>、ツールチップは <code>AI review result available</code> / <code>AI investigation result available</code>) を出す。</p>
+<details class="topic"><summary><h4 id="ai-の結果の有無">AI の結果の有無</h4><span>選択中の項目に結果 HTML があるかを調べ、Result ペインの表示に使う。一覧の行には印を出さない。</span></summary>
 <ul>
-  <li>判定は <code>list_result_item_ids</code> (<code>target</code> = <code>pull-request</code> / <code>work-item</code>) が返す ID の一覧で行う。</li>
+  <li>判定は <code>list_result_item_ids</code> (<code>target</code> = <code>pull-request</code> / <code>work-item</code>) が返す ID の一覧で行う (<code>useResultPresence</code>)。</li>
+  <li>PR では、結果があると Result のタブ名に <code>•</code> を付ける。結果もメモもなければ、上下に積んだ Result を自動で畳む。</li>
   <li>このコマンドは結果フォルダのファイル名を 1 回走査し、Result タブの照合 (<code>review_result_folder_path</code> / <code>work_item_result_folder_path</code> の規則) と同じ規則で ID を取り出す。</li>
-  <li>フォルダが未設定か存在しなければ空の一覧を返し、印を出さない。</li>
-  <li>結果ファイルはエージェントが DevDeck の外で書くため、一覧は 15 秒ごとに取り直す (対象ごとに 1 クエリを全行で共有し、 Azure DevOps の API は呼ばない)。</li>
-  <li>印は有無だけを示し、未読や実行中・失敗は区別しない。</li>
+  <li>フォルダが未設定か存在しなければ空の一覧を返す。</li>
+  <li>結果ファイルはエージェントが DevDeck の外で書くため、一覧は 15 秒ごとに取り直し、増えた ID のプレビューを読み直す (Azure DevOps の API は呼ばない)。</li>
 </ul>
 </details>
 <h4 id="エージェントへの申し送り-agent-notes">エージェントへの申し送り (Agent notes)</h4>
@@ -2942,6 +2941,18 @@ crates/azdo-client/                            — Tauri 非依存の独立 ADO 
   <li>タブ帯右端の移動メニューのボタン (Move panel) は、そのペインにポインタが乗っている間・キーボードでフォーカスした間・メニューを開いている間だけ表示する。</li>
   <li>境界の調整は両隣のペインの幅・高さを交換し、反対側の境界 (Agent 等) を動かさない。</li>
   <li>隣接ペインの最小・最大サイズで止まる。</li>
+</ul>
+</details>
+<details class="topic"><summary><h4 id="ペインの-hide-と-show">ペインの Hide と Show</h4><span>上下に積んだペインは、どの画面でもタブ帯の Hide で畳み、Show で開く。</span></summary>
+<ul>
+  <li>一覧以外のペインを上下に積むと、タブ帯の右側に Hide ボタン (<code>PaneFoldToggle</code>) が出る。押すとタブ帯だけに畳み、空いた高さを同じ列のペインに回す。</li>
+  <li>ボタンは <code>DockableWorkspace</code> が付けるため、Inbox / My Reviews / My Pull Requests / Work Items / Pipelines で同じ動きになる。</li>
+  <li>一覧、左右に並ぶだけのペイン、タブで重ねたペイン、最大化中のペインには出さない。同じ列で開いている最後のペインにも出さない。</li>
+  <li>畳んだ状態はレイアウトごとに <code>&lt;レイアウトのキー&gt;:hiddenPanes</code> へ保存し、別の行を選んでも再起動しても保つ。</li>
+  <li>Show を押すと、畳む前の高さに戻る。</li>
+  <li>畳んだペインの中身とツールバーは <kbd>Tab</kbd> の移動先から外す。</li>
+  <li>畳んだペインを使うキー (Result の <kbd>r</kbd>、コメント欄への移動、プレビューへの移動) を押すと、ペインを開いてから移動する。Pipelines で実行や定義を開いたとき、Move panel で動かしたときも開く。</li>
+  <li>Work Items ドックペインは件数付きの専用ボタンを使い、開閉の状態も別に保存する。</li>
 </ul>
 </details>
 <details class="topic"><summary><h4 id="ペインの中身と見た目">ペインの中身と見た目</h4><span>灰青の背景に、枠線と影の付いた白いペインを並べる。</span></summary>

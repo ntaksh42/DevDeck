@@ -1,5 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { getWorkItemResultPreview } from "@/lib/azdoCommands";
+import { useResultPresence } from "@/components/agent-notes/useResultPresence";
 import { AgentResultPanel } from "@/components/agent-notes/AgentResultPanel";
 
 // Mirrors the PR "Result" tab (PrSecondaryTabs.tsx), matching a locally
@@ -14,6 +15,8 @@ export function WorkItemResultSection({
   workItemId: number;
   commentModeRequest?: number;
 }) {
+  // Polls for new result files, which refreshes the preview below when one appears.
+  useResultPresence("work-item", workItemId);
   const previewQuery = useQuery({
     queryKey: ["workItemResultPreview", workItemId],
     queryFn: () => getWorkItemResultPreview({ workItemId }),

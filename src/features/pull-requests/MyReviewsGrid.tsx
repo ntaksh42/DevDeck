@@ -319,6 +319,7 @@ export function MyReviewsGrid({
             panel.id === LINKED_WORK_ITEMS_PANEL_ID
               ? {
                   ...panel,
+                  fold: false as const,
                   // The folded dock shows its tab strip only: loading and drawing the
                   // work items behind it would be paid on every row passed.
                   // Not null: a panel without content cannot be moved.
@@ -332,23 +333,17 @@ export function MyReviewsGrid({
                     />
                   ),
                 }
-              : panel.id === 'result'
-                ? {
-                    ...panel,
-                    // Folded, its controls must not stay in the tab order.
-                    content: <div className="h-full" inert={emptyFolded.includes('result')}>{panel.content}</div>,
-                    headerActions: !emptyFolded.includes('result') ? panel.headerActions : (
-                      <button type="button" onClick={() => { fold.open('result'); g.focusRow(g.selectedIndex); if (!g.rowRefs.current[g.selectedIndex]) g.containerRef.current?.focus(); }} title="Show the Result pane (r)" className="h-4 rounded px-1 text-2xs text-muted-foreground hover:bg-secondary hover:text-foreground focus:outline-none focus:ring-1 focus:ring-ring">
-                        Show
-                      </button>
-                    ),
-                  }
-                : panel,
+              : panel,
           ),
         ] satisfies DockablePanelSpec[]}
         collapsedIds={linkedCollapsed ? [LINKED_WORK_ITEMS_PANEL_ID] : undefined}
         emptyIds={[...(fold.foldResult ? ['result'] : []), ...(fold.foldLinked ? [LINKED_WORK_ITEMS_PANEL_ID] : [])]}
         onEmptyFolded={setEmptyFolded}
+        onShowEmpty={() => {
+          fold.open('result');
+          g.focusRow(g.selectedIndex);
+          if (!g.rowRefs.current[g.selectedIndex]) g.containerRef.current?.focus();
+        }}
         maximizedId={g.maximized ? 'review' : undefined}
         activatePanel={activateRequest}
       />
