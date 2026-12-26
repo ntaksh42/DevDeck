@@ -38,3 +38,8 @@ export const InboxView = lazy(() =>
     default: m.InboxView,
   })),
 );
+export const SearchView = lazy(() =>
+  import("@/features/search/SearchView").then((m) => ({
+    default: m.SearchView,
+  })),
+);

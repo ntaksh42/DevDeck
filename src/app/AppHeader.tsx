@@ -11,6 +11,7 @@ const VIEW_TITLES: Record<View, string> = {
   workItemViews: "Work Item Views",
   pipelines: "Pipelines",
   inbox: "Inbox",
+  search: "Search",
   crossOrgSummary: "Cross-organization summary",
   settings: "Settings",
 };
@@ -33,6 +34,7 @@ const VIEW_DESCRIPTIONS: Record<View, string> = {
   workItemViews: "Saved WIQL views with counts, grid results, and preview",
   pipelines: "Azure DevOps build runs by project",
   inbox: "Mentions and replies that need your response",
+  search: "Search Pull Requests, Work Items, Wiki, and Code across the organization",
   crossOrgSummary: "Reviews and work items totalled across every connection",
   settings: "Local Azure DevOps organization setup",
 };

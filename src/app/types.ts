@@ -7,6 +7,7 @@ export type View =
   | "workItemViews"
   | "pipelines"
   | "inbox"
+  | "search"
   | "crossOrgSummary"
   | "settings";
 
@@ -30,6 +31,7 @@ export const GOTO_BINDING_VIEWS = {
   gotoWorkItemViews: "workItemViews",
   gotoPipelines: "pipelines",
   gotoInbox: "inbox",
+  gotoSearch: "search",
   gotoCrossOrgSummary: "crossOrgSummary",
   gotoSettings: "settings",
 } satisfies Partial<Record<keyof KeybindingMap, View>>;

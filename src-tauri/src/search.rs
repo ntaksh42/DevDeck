@@ -1,6 +1,6 @@
 use std::cmp::Ordering;
 
-use chrono::DateTime;
+use chrono::{DateTime, NaiveDate};
 use serde::{Deserialize, Serialize};
 
 use crate::db::AppDatabase;
@@ -41,13 +41,108 @@ pub enum SearchKind {
     LinkedPullRequest,
 }
 
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Clone, Default, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct SearchAllInput {
     pub organization_id: Option<String>,
     pub query: String,
     pub limit_per_kind: Option<usize>,
     pub kind: Option<SearchKind>,
+    #[serde(default)]
+    pub project_name: Option<String>,
+    #[serde(default)]
+    pub pr_statuses: Option<Vec<String>>,
+    #[serde(default)]
+    pub wi_state: Option<String>,
+    #[serde(default)]
+    pub created_by: Option<String>,
+    #[serde(default)]
+    pub from_date: Option<String>,
+    #[serde(default)]
+    pub to_date: Option<String>,
+}
+
+#[derive(Debug, Clone, Default)]
+pub(crate) struct NormalizedSearchFilters {
+    pub project_name: Option<String>,
+    pub pr_statuses: Vec<String>,
+    pub wi_state: Option<String>,
+    pub created_by: Option<String>,
+    pub from_date: Option<String>,
+    pub to_date: Option<String>,
+}
+
+impl NormalizedSearchFilters {
+    pub(crate) fn from_input(input: &SearchAllInput) -> Result<Self> {
+        let trim_opt = |value: &Option<String>| {
+            value
+                .as_deref()
+                .map(str::trim)
+                .filter(|s| !s.is_empty())
+                .map(ToOwned::to_owned)
+        };
+        let from_date = trim_opt(&input.from_date);
+        let to_date = trim_opt(&input.to_date);
+        let parsed_from = match from_date.as_deref() {
+            Some(date) => Some(NaiveDate::parse_from_str(date, "%Y-%m-%d").map_err(|_| {
+                crate::error::AppError::InvalidInput(
+                    "Invalid from date; expected YYYY-MM-DD".into(),
+                )
+            })?),
+            None => None,
+        };
+        let parsed_to = match to_date.as_deref() {
+            Some(date) => Some(NaiveDate::parse_from_str(date, "%Y-%m-%d").map_err(|_| {
+                crate::error::AppError::InvalidInput("Invalid to date; expected YYYY-MM-DD".into())
+            })?),
+            None => None,
+        };
+        if let (Some(from), Some(to)) = (parsed_from, parsed_to) {
+            if from > to {
+                return Err(crate::error::AppError::InvalidInput(
+                    "From date must be on or before to date".into(),
+                ));
+            }
+        }
+        let mut pr_statuses = Vec::new();
+        for status in input.pr_statuses.as_deref().unwrap_or(&[]) {
+            let normalized = status.trim().to_ascii_lowercase();
+            match normalized.as_str() {
+                "active" | "completed" | "abandoned" => {
+                    if !pr_statuses.contains(&normalized) {
+                        pr_statuses.push(normalized);
+                    }
+                }
+                "" => {}
+                other => {
+                    return Err(crate::error::AppError::InvalidInput(format!(
+                        "Unsupported pull request status: {other}"
+                    )));
+                }
+            }
+        }
+        Ok(Self {
+            project_name: trim_opt(&input.project_name),
+            pr_statuses,
+            wi_state: trim_opt(&input.wi_state),
+            created_by: trim_opt(&input.created_by),
+            from_date,
+            to_date,
+        })
+    }
+
+    pub(crate) fn is_pr_active_only(&self) -> bool {
+        self.pr_statuses.is_empty()
+            || (self.pr_statuses.len() == 1 && self.pr_statuses[0] == "active")
+    }
+
+    pub(crate) fn has_item_filters(&self) -> bool {
+        self.project_name.is_some()
+            || self.wi_state.is_some()
+            || self.created_by.is_some()
+            || self.from_date.is_some()
+            || self.to_date.is_some()
+    }
 }
 
 #[derive(Debug, Serialize, PartialEq, Eq)]
@@ -74,11 +169,12 @@ pub async fn search_all(
     input: SearchAllInput,
 ) -> Result<SearchAllResult> {
     let query = input.query.trim();
+    let filters = NormalizedSearchFilters::from_input(&input)?;
     let limit = input
         .limit_per_kind
         .unwrap_or(DEFAULT_LIMIT_PER_KIND)
         .clamp(1, MAX_LIMIT_PER_KIND);
-    if query.is_empty() {
+    if query.is_empty() && !filters.has_item_filters() && filters.is_pr_active_only() {
         return finish_search(
             query,
             limit,
@@ -92,7 +188,8 @@ pub async fn search_all(
             "Search text must be 200 characters or fewer".into(),
         ));
     }
-    if query.bytes().all(|b| b.is_ascii_digit())
+    if !query.is_empty()
+        && query.bytes().all(|b| b.is_ascii_digit())
         && query.parse::<i32>().ok().is_none_or(|id| id < 1)
     {
         return Err(crate::error::AppError::InvalidInput(
@@ -100,6 +197,8 @@ pub async fn search_all(
         ));
     }
     let org = db.resolve_organization(input.organization_id.as_deref())?;
+    let wi_filters = filters.clone();
+    let pr_filters = filters;
     let wi = async {
         if matches!(
             input.kind,
@@ -109,7 +208,7 @@ pub async fn search_all(
         }
         tokio::time::timeout(
             std::time::Duration::from_secs(20),
-            work_items.search_palette(&org.id, query, limit),
+            work_items.search_with_filters(&org.id, query, limit, &wi_filters),
         )
         .await
         .map_err(|_| {
@@ -122,10 +221,11 @@ pub async fn search_all(
         }
         tokio::time::timeout(
             std::time::Duration::from_secs(20),
-            pull_requests.search_palette(
+            pull_requests.search_with_filters(
                 &org.id,
                 query,
                 input.kind == Some(SearchKind::LinkedPullRequest),
+                &pr_filters,
             ),
         )
         .await

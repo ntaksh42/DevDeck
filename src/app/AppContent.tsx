@@ -17,6 +17,7 @@ import {
   MyPullRequestsGrid,
   CrossOrgSummaryView,
   InboxView,
+  SearchView,
 } from "./lazyViews";
 import type { View } from "./types";
 
@@ -101,6 +102,8 @@ export const AppContent = memo(function AppContent({
           <PipelinesView runRequest={pipelineRunRequest} onRunRequestHandled={clearPipelineRunRequest} />
         ) : activeView === "inbox" ? (
           <InboxView />
+        ) : activeView === "search" ? (
+          <SearchView organizations={organizations} />
         ) : activeView === "crossOrgSummary" ? (
           <CrossOrgSummaryView onOpenView={onOpenView} />
         ) : organizations.length === 0 ? (

@@ -23,6 +23,7 @@ mod providers;
 mod prs;
 mod repos;
 mod search;
+mod search_code;
 mod secrets;
 mod settings;
 mod shared_cache;
@@ -322,6 +323,7 @@ pub fn run() {
             commands::pr_review::edit_pull_request_comment,
             commands::pr_review::delete_pull_request_comment,
             commands::search::search_all,
+            commands::search::search_code,
             commands::work_items::list_my_work_items,
             commands::work_items::list_work_item_projects,
             commands::work_items::run_work_item_query,

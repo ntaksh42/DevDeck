@@ -87,7 +87,7 @@ crates/azdo-client/                            — Tauri 非依存の独立 ADO 
 <div class="key-cards">
   <dl><dt>PR</dt><dd><a href="#my-reviews">My Reviews</a> <kbd>G</kbd> <kbd>R</kbd></dd><dd><a href="#my-pull-requests">My Pull Requests</a> <kbd>G</kbd> <kbd>M</kbd></dd></dl>
   <dl><dt>作業項目</dt><dd><a href="#my-work-items">My Work Items</a> <kbd>G</kbd> <kbd>W</kbd></dd><dd><a href="#work-item-views">Work Item Views</a> <kbd>G</kbd> <kbd>V</kbd></dd></dl>
-  <dl><dt>自分宛て</dt><dd><a href="#inbox">Inbox</a> <kbd>G</kbd> <kbd>I</kbd></dd></dl>
+  <dl><dt>自分宛て・横断</dt><dd><a href="#inbox">Inbox</a> <kbd>G</kbd> <kbd>I</kbd></dd><dd><a href="#search-view">Search</a> <kbd>G</kbd> <kbd>F</kbd> / <kbd>Ctrl+Shift+F</kbd></dd></dl>
   <dl><dt>実行と設定</dt><dd><a href="#pipelines">Pipelines</a> <kbd>G</kbd> <kbd>P</kbd></dd><dd><a href="#settings">Settings</a> <kbd>G</kbd> <kbd>S</kbd></dd></dl>
 </div>
 <details class="topic"><summary><b>サイドバーと共通の見た目</b><span>件数バッジ、選択中の表示、ナビの並べ替え。</span></summary>
@@ -478,6 +478,20 @@ crates/azdo-client/                            — Tauri 非依存の独立 ADO 
   <li>貼り付け時に添付 API へ画像を送り、本文に画像の Markdown を挿入する。</li>
   <li>PNG・JPEG・GIF・WebP に対応し、上限は画像 1 枚あたり 10 MiB。</li>
   <li>アップロード中に別の Work Item に移動すると、切り替え先の入力欄には画像を挿入しない。</li>
+</ul>
+</details>
+
+<h3 id="search-view">Search (横断検索)</h3>
+<p>Pull Requests・Work Items・Wiki・Code を 1 画面で横断検索するビュー (サイドバー上部に固定、<kbd>G</kbd> → <kbd>F</kbd> または <kbd>Ctrl+Shift+F</kbd>)。</p>
+<details class="topic"><summary><b>詳細</b><span>種別タブ、基本フィルタ、履歴、各ダイアログ/Diff への起動に対応する。</span></summary>
+<ul>
+  <li>対象は Pull Requests (既定 Active、Completed / Abandoned も任意選択)、Work Items (全状態)、Wiki (<code>search_wiki</code>)、Code (<code>search_code</code>)。</li>
+  <li>絞り込みは組織、プロジェクト、PR 状態、WI 状態、作成者、作成日 (From / To) を持つ。</li>
+  <li>PR は <code>openLinkedDiff</code>、WI は <code>WorkItemDialogHost</code>、Wiki は <code>WikiPageDialog</code>、Code はブラウザで開く。</li>
+  <li>入力欄が Azure DevOps の URL なら直接その対象を開く。</li>
+  <li>検索履歴は最大 20 件を localStorage (<code>azdodeck:search:history:v1</code>) に保存する。</li>
+  <li>失敗と 0 件を区別し、一部の種別だけが失敗した場合は成功分と警告を同時に出す。</li>
+  <li>GitHub 接続では <code>search_all</code> / <code>search_code</code> / <code>search_wiki</code> は未対応エラーを返す。</li>
 </ul>
 </details>
 

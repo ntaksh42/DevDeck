@@ -42,6 +42,7 @@ import {
 } from "@/lib/demo/pipelines";
 import { demoProjectTeams, demoServiceConnections, demoServiceHooks } from "@/lib/demo/projectInfo";
 import { demoGetWikiPage, demoSearchWiki } from "@/lib/demo/wiki";
+import { demoSearchCode } from "@/lib/demo/codeSearch";
 import { demoCreateWorkItemBranch, demoRepoBranches, demoRepositories } from "@/lib/demo/repos";
 import {
   demoClearReplyReminder,
@@ -235,8 +236,12 @@ export function dispatchExt(command: string, args: unknown): unknown {
     case "list_service_hooks":
       return demoServiceHooks();
     case "search_wiki": {
-      const input = (args as { input?: { query?: string } } | undefined)?.input;
-      return demoSearchWiki(input?.query?.trim() ?? "");
+      const input = (args as { input?: { query?: string; project?: string[] } } | undefined)?.input;
+      return demoSearchWiki(input?.query?.trim() ?? "", input?.project);
+    }
+    case "search_code": {
+      const input = (args as { input?: { query?: string; project?: string[] } } | undefined)?.input;
+      return demoSearchCode(input?.query?.trim() ?? "", input?.project);
     }
     case "get_wiki_page": {
       const input = (args as { input?: { pagePath?: string } } | undefined)?.input;
