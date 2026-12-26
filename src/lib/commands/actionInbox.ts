@@ -10,6 +10,11 @@ export const INBOX_KINDS = [
   "pr_reply",
   "wi_mention",
   "wi_reply",
+  // A new assignment.
+  "pr_review_request",
+  "wi_assigned",
+  // The newest finished run of a watched pipeline failed.
+  "pipeline_failed",
   // A "remind me if no one replies" deadline that passed without a reply.
   "pr_waiting",
   "wi_waiting",
@@ -63,7 +68,7 @@ const inboxItemSchema = z.object({
   /** Where a PR comment thread sits in the code; null for PR-wide threads and other kinds. */
   filePath: z.string().nullable().default(null),
   line: z.number().nullable().default(null),
-  /** Comments waiting in this thread (PR) or work item; one row per conversation. */
+  /** Comments waiting in this thread (PR) or work item, or failed runs of a pipeline; one row for each of those. */
   hitCount: z.number().default(1),
   /** Claude Code's summary (Settings → Inbox summaries); null until written or when off. */
   insight: inboxInsightSchema.nullable().default(null),
@@ -111,6 +116,28 @@ export async function generateActionInboxInsight(id: number): Promise<void> {
 
 export async function setActionInboxItemState(input: SetInboxItemStateInput): Promise<number> {
   const result = await invokeCommand("set_action_inbox_item_state", { input });
+  return z.number().parse(result);
+}
+
+/** A watched pipeline and how its newest finished run ended; neither set when nothing is known yet. */
+export type WatchedPipelineReport = {
+  organizationId: string;
+  projectId: string;
+  projectName: string;
+  definitionId: number;
+  definitionName: string;
+  passed: boolean;
+  failedRun: {
+    buildId: number;
+    summary: string;
+    requestedFor: string | null;
+    webUrl: string | null;
+  } | null;
+};
+
+/** Brings the Inbox in line with the whole watch list; returns the number of changed rows. */
+export async function reportWatchedPipelines(pipelines: WatchedPipelineReport[]): Promise<number> {
+  const result = await invokeCommand("report_watched_pipelines", { pipelines });
   return z.number().parse(result);
 }
 

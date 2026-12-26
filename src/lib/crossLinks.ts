@@ -5,6 +5,8 @@
 export const NAVIGATE_WORK_ITEM_EVENT = "azdodeck:navigate:work-item";
 export const NAVIGATE_PULL_REQUEST_EVENT = "azdodeck:navigate:pull-request";
 
+export const NAVIGATE_PIPELINE_RUN_EVENT = "azdodeck:navigate:pipeline-run";
+
 export type NavigateWorkItemDetail = {
   organizationId?: string;
   workItemId: number;
@@ -14,6 +16,13 @@ export type NavigatePullRequestDetail = {
   organizationId?: string;
   repositoryId?: string | null;
   pullRequestId: number;
+};
+
+export type NavigatePipelineRunDetail = {
+  organizationId: string;
+  projectId: string;
+  definitionId: number;
+  buildId: number;
 };
 
 // Matches Azure DevOps work item mentions like "AB#1234".
@@ -38,4 +47,8 @@ export function navigateToWorkItem(detail: NavigateWorkItemDetail): void {
 
 export function navigateToPullRequest(detail: NavigatePullRequestDetail): void {
   window.dispatchEvent(new CustomEvent(NAVIGATE_PULL_REQUEST_EVENT, { detail }));
+}
+
+export function navigateToPipelineRun(detail: NavigatePipelineRunDetail): void {
+  window.dispatchEvent(new CustomEvent(NAVIGATE_PIPELINE_RUN_EVENT, { detail }));
 }

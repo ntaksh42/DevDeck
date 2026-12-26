@@ -59,7 +59,7 @@ describe("InboxView", () => {
     const top = demoListInboxItems().find((item) => item.subjectId === 42)!;
     demoSetInboxItemState({ ids: [top.id], state: "done" });
     await act(() => client.invalidateQueries({ queryKey: ["actionInbox"] }));
-    await waitFor(() => expect(storedRows(list)).toHaveLength(5));
+    await waitFor(() => expect(storedRows(list)).toHaveLength(6));
     expect(rowFor(list, "!103").getAttribute("aria-selected")).toBe("true");
   });
 
@@ -81,7 +81,7 @@ describe("InboxView", () => {
       notifyManager.setScheduler(defaultScheduler);
     }
 
-    expect(storedRows(list)).toHaveLength(7);
+    expect(storedRows(list)).toHaveLength(8);
     expect(next.getAttribute("aria-selected")).toBe("true");
     expect(screen.getByRole("heading", { name: /!189/ })).toBeTruthy();
   });
@@ -97,7 +97,7 @@ describe("InboxView", () => {
     renderView();
     await openList();
     await waitFor(() => {
-      expect(screen.getByText("6 items")).toBeTruthy();
+      expect(screen.getByText("7 items")).toBeTruthy();
     });
     expect(screen.getByRole("button", { name: "Snoozed 0" })).toBeTruthy();
     expect(screen.getByRole("button", { name: "Done 0" })).toBeTruthy();
@@ -120,7 +120,7 @@ describe("InboxView", () => {
     });
     fireEvent.click(screen.getByRole("button", { name: /Back to open list/ }));
     await waitFor(() => {
-      expect(storedRows(screen.getByRole("listbox", { name: "Inbox items" }))).toHaveLength(5);
+      expect(storedRows(screen.getByRole("listbox", { name: "Inbox items" }))).toHaveLength(6);
     });
     expect(screen.queryByRole("button", { name: /Back to open list/ })).toBeNull();
 
@@ -131,7 +131,7 @@ describe("InboxView", () => {
     });
     fireEvent.keyDown(again, { key: "Escape" });
     await waitFor(() => {
-      expect(storedRows(screen.getByRole("listbox", { name: "Inbox items" }))).toHaveLength(5);
+      expect(storedRows(screen.getByRole("listbox", { name: "Inbox items" }))).toHaveLength(6);
     });
   });
 
@@ -145,7 +145,7 @@ describe("InboxView", () => {
     expect(storedRows(list)).toHaveLength(0);
     list.focus();
     fireEvent.keyDown(list, { key: "Escape" });
-    await waitFor(() => expect(storedRows(list)).toHaveLength(6));
+    await waitFor(() => expect(storedRows(list)).toHaveLength(7));
     expect(list.contains(document.activeElement)).toBe(true);
   });
 
@@ -174,7 +174,7 @@ describe("InboxView", () => {
     fireEvent.keyDown(list, { key: "e" });
 
     await waitFor(() => {
-      expect(storedRows(list)).toHaveLength(5);
+      expect(storedRows(list)).toHaveLength(6);
     });
     expect(storedRows(list).some((row) => row.textContent?.includes("!42"))).toBe(false);
 
@@ -193,7 +193,7 @@ describe("InboxView", () => {
     fireEvent.click(screen.getByRole("button", { name: /^Done \d+$/ }));
     const reopened = await screen.findByRole("listbox", { name: "Inbox items" });
     await waitFor(() => {
-      expect(storedRows(reopened)).toHaveLength(6);
+      expect(storedRows(reopened)).toHaveLength(7);
     });
   });
 
@@ -206,7 +206,7 @@ describe("InboxView", () => {
     fireEvent.click(await screen.findByRole("menuitem", { name: /In 3 days/ }));
 
     await waitFor(() => {
-      expect(storedRows(list)).toHaveLength(5);
+      expect(storedRows(list)).toHaveLength(6);
     });
     fireEvent.click(await screen.findByRole("button", { name: "Snoozed 1" }));
     const snoozed = await screen.findByRole("listbox", { name: "Inbox items" });
@@ -235,7 +235,7 @@ describe("InboxView", () => {
     const selected = demoListInboxItems().find((item) => item.subjectId === 42)!;
     demoSetInboxItemState({ ids: [selected.id], state: "done" });
     await act(() => client.invalidateQueries({ queryKey: ["actionInbox"] }));
-    await waitFor(() => expect(storedRows(list)).toHaveLength(5));
+    await waitFor(() => expect(storedRows(list)).toHaveLength(6));
 
     expect(screen.queryByRole("menu", { name })).toBeNull();
     await waitFor(() => expect(list.contains(document.activeElement)).toBe(true));

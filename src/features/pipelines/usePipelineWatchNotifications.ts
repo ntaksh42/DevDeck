@@ -4,6 +4,7 @@ import { type AppSettings, listPipelineRuns, recordNotification } from "@/lib/az
 import { showPipelineWatchNotification } from "@/lib/desktopNotifications";
 import { isInProgressStatus, pipelineRunVisual, shortBranch } from "./pipelineStatus";
 import { isInvestigableFailure, startPipelineInvestigation } from "./pipelineAutoInvestigate";
+import { useWatchedPipelineInbox } from "./watchedPipelineInbox";
 import {
   loadPipelineSubscriptions,
   pipelineSubscriptionHistoryQueryKey,
@@ -19,6 +20,8 @@ const WATCH_POLL_INTERVAL_MS = 30_000;
 // While DevDeck is hidden behind other windows the poll goes on, since that is
 // when a desktop notification is needed, but at half the rate.
 const HIDDEN_WATCH_POLL_INTERVAL_MS = 60_000;
+/** With notifications and investigation off only the Inbox reads the runs, and it can wait. */
+const INBOX_POLL_INTERVAL_MS = 5 * 60_000;
 /** Baseline of a pipeline without runs: any run is newer than it. */
 const NO_RUN: WatchedRunState = { buildId: 0, inProgress: false };
 
@@ -49,8 +52,8 @@ export function detectPipelineTransition(
 // Polls every watched pipeline app-wide (regardless of the active view) and
 // raises a desktop notification when a watched pipeline's latest run starts
 // running or finishes, and (setting `autoAgentPipelinesEnabled`) hands a run
-// that finished as failed to the agent. Polling runs only while one of the two
-// is on, so it issues no requests otherwise. Query keys mirror
+// that finished as failed to the agent. The Inbox lists the failed ones, so the
+// runs are read even with both off, only less often. Query keys mirror
 // PipelineSubscriptionsBoard so the two share one cache entry — and one network
 // request — whenever the Pipelines view is open.
 export function usePipelineWatchNotifications(settings: AppSettings | null): void {
@@ -96,12 +99,15 @@ export function usePipelineWatchNotifications(settings: AppSettings | null): voi
           projectId: sub.projectId,
           definitionId: sub.definitionId,
         }),
-      enabled,
+      enabled: settings !== null,
       refetchInterval: () =>
+        !enabled ? INBOX_POLL_INTERVAL_MS :
         document.visibilityState === "hidden" ? HIDDEN_WATCH_POLL_INTERVAL_MS : WATCH_POLL_INTERVAL_MS,
       refetchIntervalInBackground: true,
     })),
   });
+
+  useWatchedPipelineInbox(subscriptions, queries.map((query) => query.data), settings !== null);
 
   const settingsRef = useRef(settings);
   settingsRef.current = settings;

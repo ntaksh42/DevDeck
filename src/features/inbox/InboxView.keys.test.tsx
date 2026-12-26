@@ -38,7 +38,7 @@ describe("InboxView keyboard flow", () => {
     await waitFor(() => {
       expect(within(list).getByRole("option", { selected: true }).textContent).toBe(firstText);
     });
-    expect(storedRows(list)).toHaveLength(6);
+    expect(storedRows(list)).toHaveLength(7);
     expect(screen.queryByText("Marked done")).toBeNull();
     expect(await screen.findByRole("button", { name: "Done 0" })).toBeTruthy();
   });
@@ -86,9 +86,9 @@ describe("InboxView keyboard flow", () => {
     const list = await openList();
     fireEvent.click(rowFor(list, "!42"));
     fireEvent.keyDown(await screen.findByPlaceholderText(/^Reply to /), { key: "e" });
-    expect(storedRows(list)).toHaveLength(6);
+    expect(storedRows(list)).toHaveLength(7);
     fireEvent.keyDown(screen.getByRole("region", { name: "Selected item" }), { key: "e" });
-    await waitFor(() => expect(storedRows(list)).toHaveLength(5));
+    await waitFor(() => expect(storedRows(list)).toHaveLength(6));
     expect(await screen.findByRole("button", { name: "Done 1" })).toBeTruthy();
   });
 
