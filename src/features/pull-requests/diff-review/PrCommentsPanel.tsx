@@ -93,6 +93,13 @@ export function PrCommentsPanel({
     }
     if (isEditableTarget(event.target)) return;
     const lower = event.key.toLowerCase();
+    if (event.shiftKey) {
+      if (lower === "m") {
+        event.preventDefault();
+        onClose();
+      }
+      return;
+    }
     if (lower === "f") {
       event.preventDefault();
       filterRef.current?.focus();
