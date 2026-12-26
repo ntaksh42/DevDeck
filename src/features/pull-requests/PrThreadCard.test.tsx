@@ -332,3 +332,13 @@ describe("PrThreadCard comment deletion", () => {
     expect(screen.queryByRole("alertdialog")).toBeNull();
   });
 });
+
+it("offers no reply on a GitHub conversation comment, which has no thread", () => {
+  const card = (id: number) => <PrThreadCard thread={makeThread({ id })} busy={false} replyRequest={1} onReply={vi.fn()} onToggleStatus={vi.fn()} />;
+  const { rerender } = render(card(-5));
+  expect(screen.queryByRole("button", { name: "Reply" })).toBeNull();
+  expect(screen.queryByPlaceholderText("Reply…")).toBeNull();
+  expect(screen.getByText("GitHub has no replies to conversation comments")).toBeTruthy();
+  rerender(card(5));
+  expect(screen.queryByText("GitHub has no replies to conversation comments")).toBeNull();
+});

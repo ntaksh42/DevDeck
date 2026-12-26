@@ -226,3 +226,35 @@ fn a_posted_comment_takes_both_ends_of_its_range_from_one_revision() {
     let left = thread("LEFT");
     assert_eq!((left.left_line, left.left_line_end), (Some(10), None));
 }
+
+#[tokio::test]
+async fn a_reply_to_a_conversation_comment_is_refused_and_posts_nothing() {
+    use wiremock::{matchers::any, Mock, MockServer, ResponseTemplate};
+
+    let server = MockServer::start().await;
+    Mock::given(any())
+        .respond_with(ResponseTemplate::new(201).set_body_json(json!({
+            "id": 9, "body": "hi", "created_at": "2026-10-01T00:00:00Z"
+        })))
+        .expect(1)
+        .mount(&server)
+        .await;
+    let client = GitHubClient::with_base_url("test", &format!("{}/", server.uri())).unwrap();
+    let input = |thread_id: Option<i64>| {
+        serde_json::from_value(json!({
+            "projectId": "o/r", "repositoryId": "o/r", "pullRequestId": 1,
+            "threadId": thread_id, "content": "hi"
+        }))
+        .unwrap()
+    };
+
+    let error = mutations::post_comment_with(&client, "me", input(Some(-7)))
+        .await
+        .unwrap_err();
+    assert!(matches!(error, AppError::InvalidInput(_)), "{error}");
+    // Without a thread it is a new conversation comment.
+    let thread = mutations::post_comment_with(&client, "me", input(None))
+        .await
+        .unwrap();
+    assert_eq!(thread.id, -9);
+}
