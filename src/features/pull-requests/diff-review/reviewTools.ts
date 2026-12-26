@@ -27,6 +27,7 @@ export function reviewTools(input: {
   toggleFoldComments: () => void;
   showNewPush: () => void;
   toggleClosed: () => void;
+  togglePrComments?: () => void;
   stepCommit: (direction: 1 | -1) => void;
 }): KeyedTool[] {
   const { counts, canMark, counterpart } = input;
@@ -47,6 +48,7 @@ export function reviewTools(input: {
     { label: "All files on one page", keys: "A", key: "a", run: input.toggleAllFiles },
     { label: "Fold comments to one line", keys: "Z", key: "z", run: input.toggleFoldComments },
     { label: "Show or hide closed comments", keys: "Q", key: "q", run: input.toggleClosed },
+    { group: "My notes", label: "PR comments", keys: "Shift+M", key: "m", shift: true, run: () => input.togglePrComments?.() },
     { label: "Previous commit", keys: ",", key: ",", disabled: !input.canStep, run: () => input.stepCommit(-1) },
     { label: "Next commit", keys: ".", key: ".", disabled: !input.canStep, run: () => input.stepCommit(1) },
   ];

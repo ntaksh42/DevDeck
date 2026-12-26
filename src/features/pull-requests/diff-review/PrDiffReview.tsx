@@ -253,7 +253,7 @@ export function PrDiffReview({ pr, initialPath, nextPr, onOpenNext, onClose }: {
     toggleRendered: () => setPref("renderedMarkdown", (value) => !value),
     toggleAllFiles: () => setPref("allFiles", (value) => !value),
     toggleFoldComments: () => setPref("foldComments", (value) => !value),
-    toggleClosed: () => setPref("comments", (value) => (value === "all" || value === "resolved" ? "active" : "all")),
+    toggleClosed: () => setPref("comments", (value) => (value === "all" || value === "resolved" ? "active" : "all")), togglePrComments: () => setPanel((current) => (current?.kind === "prComments" ? null : { kind: "prComments" })),
     showNewPush,
     stepCommit: (direction) => changeRange(stepCommit(commits, range, direction)),
   });
@@ -468,7 +468,7 @@ export function PrDiffReview({ pr, initialPath, nextPr, onOpenNext, onClose }: {
         <ReviewPanels origin={selectedFile ? { path: selectedFile.path, index: cursor ?? 0 } : undefined} focusReview={backToReview}
           panel={panel} setPanel={setPanel} onClose={closePanel} pr={pr} files={files} allFiles={allFiles} codeSearch={codeSearch} corpus={corpus} threads={threads} iterations={iterations}
           changes={changes} latest={latest} notes={comments.notes} repeated={repeated} dimmed={dimRepeats} onDimmed={setDimRepeats}
-          onJump={jumpTo} onToggleResolved={toggleThreadStatus} onSetStatus={setThreadStatus}
+          onJump={jumpTo} onToggleResolved={toggleThreadStatus} onSetStatus={setThreadStatus} prComments={{ review: reviewQuery.data, actions, mentionSearch, imageTarget, renderThread: drawThread }}
           onReveal={(thread) => { if (!isThreadShown(thread, fileFilter.comments)) setPref("comments", "all"); }}
         />
         <ReviewAgentPanel />

@@ -159,8 +159,8 @@ crates/azdo-client/                            — Tauri 非依存の独立 ADO 
   <li>Diff ヘッダーの PR 番号と作業項目の関連 PR 右端のボタンで、PR 全体をブラウザで開ける。</li>
   <li>変更ファイル一覧は Preview に置かず、状況の 1 行に件数と「Review files」ボタンを出す。</li>
   <li>同じ行の <code>N unresolved / M comments</code> ボタンで、コメント一覧と入力欄を開閉する。<kbd>M</kbd>・<kbd>Shift+M</kbd>・<kbd>F</kbd> は閉じていれば開く (閉じるのはボタン)。</li>
-  <li>PR 全体コメント (<code>filePath == null</code>) の閲覧・返信・投稿・絞り込みは、Diff 画面の <code>PR comments</code> サイドパネル (<code>PrGeneralCommentsPanel</code>) に集約する。</li>
-  <li><code>PR comments</code> サイドパネルは、Diff 内のツールバーボタン / <kbd>Shift+M</kbd>、または PR 一覧からの <kbd>M</kbd> / <kbd>Ctrl+M</kbd> / <kbd>Shift+M</kbd> / View options「PR comments」で開く。</li>
+  <li>PR 全体コメント (<code>filePath == null</code>) の閲覧・返信・投稿・絞り込みは、Diff 画面の <code>PR comments</code> サイドパネル (<code>PrCommentsPanel</code>) に集約する。説明とリンクされた Work Item も同じパネルに並べる。</li>
+  <li><code>PR comments</code> サイドパネルは、Diff 内の <code>Tools</code> メニュー / <kbd>Shift+M</kbd> で開閉する。ほかの道具のサイドパネルとは同時に開かない。</li>
   <li>システムスレッド (投票・push などの自動イベント) は表示しない。</li>
 </ul>
 </details>
@@ -2657,7 +2657,7 @@ crates/azdo-client/                            — Tauri 非依存の独立 ADO 
 <ul>
   <li>Work Items で <kbd>M</kbd> / <kbd>Ctrl+M</kbd> を押すと、Result を表示中でも新規コメント欄が開き、入力欄が見える位置までスクロールする。</li>
   <li>PR 一覧 (My Reviews / My Pull Requests) で <kbd>M</kbd> / <kbd>Ctrl+M</kbd> を押すと、Result を表示中でも Diff 画面の <code>PR comments</code> サイドパネルを開いて新規コメント欄にフォーカスする。</li>
-  <li><kbd>Shift+M</kbd> は Diff 画面の <code>PR comments</code> サイドパネルを開く (Diff 内でも <kbd>Shift+M</kbd> で同じパネルを開閉でき、パネル内は <kbd>M</kbd> で新規コメント、<kbd>F</kbd> で絞り込み、<kbd>Esc</kbd> で閉じる)。</li>
+  <li><kbd>Shift+M</kbd> は Diff 画面の <code>PR comments</code> サイドパネル (<code>PrCommentsPanel</code>) を開閉し、パネル内は <kbd>M</kbd> で新規コメント、<kbd>F</kbd> で絞り込み、<kbd>Esc</kbd> で閉じる。</li>
   <li>入力欄で編集中は発動しない。</li>
   <li>コメント欄の <kbd>Ctrl+Enter</kbd> は投稿 (+保留変更の適用) と同時にコメント入力からフォーカスを外し、プレビューパネルへ返す。</li>
   <li>PR のコメント投稿 (Review タブ・返信・インライン) も投稿完了後にフォーカスをプレビューへ返し、キーボード操作がそのまま続けられる。</li>
