@@ -3959,11 +3959,10 @@ snapshots:
   browserslist@4.30.0:
     dependencies:
       baseline-browser-mapping: 2.11.46
-      caniuse-lite: 1.0.30001835
-      electron-to-chromium: 1.5.515
-      node-releases: 2.0.71
-      update-browserslist-db: 1.4.1(browserslist@4.30.0)
-
+      caniuse-lite: 1.0.30001793
+      electron-to-chromium: 1.5.361
+      node-releases: 2.0.46
+      update-browserslist-db: 1.2.3(browserslist@4.28.2)
   buffer-crc32@0.2.13: {}
 
   buffer-crc32@1.0.0: {}
