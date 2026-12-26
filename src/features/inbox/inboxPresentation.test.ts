@@ -39,6 +39,12 @@ function item(overrides: Partial<InboxItem> = {}): InboxItem {
 }
 
 describe("extractInboxLinks", () => {
+  it("keeps IPv6 hosts, ports and paths without consuming surrounding brackets", () => {
+    const urls = ["https://[2001:db8::1]/guide", "http://[::1]:8080/help", "https://[::1]", "https://example.org"];
+    const links = extractInboxLinks(urls.map((url) => `[${url}]`));
+    expect(links.map((link) => link.kind === "external" && link.url)).toEqual(urls);
+  });
+
   it("finds work items, pull requests and urls in order without duplicates", () => {
     const links = extractInboxLinks([
       "see AB#3120 and https://learn.microsoft.com/azure/null.",

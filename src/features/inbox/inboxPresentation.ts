@@ -231,7 +231,7 @@ function encodeMarkdownTargets(text: string): string {
 }
 
 const LINK_PATTERN = new RegExp(
-  `https?://[^\\s<>"'\\]${FULL_WIDTH_PUNCTUATION}]+|\\bAB#\\d+|(?<![\\w/])!\\d+\\b`,
+  `https?://(?:\\[[a-f0-9:.]+\\]|[^\\s<>"'\\]${FULL_WIDTH_PUNCTUATION}])[^\\s<>"'\\]${FULL_WIDTH_PUNCTUATION}]*|\\bAB#\\d+|(?<![\\w/])!\\d+\\b`,
   "gi",
 );
 
