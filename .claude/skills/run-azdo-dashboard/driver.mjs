@@ -11,7 +11,7 @@
  *   node .claude/skills/run-azdo-dashboard/driver.mjs smoke
  *   node .claude/skills/run-azdo-dashboard/driver.mjs custom <url> [path]
  *
- * Routes: home | prsearch | workitems | commits | settings
+ * Routes: home | workitems | commits | settings
  * Screenshots default to os.tmpdir()/azdo-<route>.png
  */
 
@@ -57,20 +57,10 @@ const ROUTES = {
     await page.goto(BASE_URL);
     await page.waitForLoadState("networkidle");
   },
-  prsearch: async (page) => {
-    await page.goto(BASE_URL);
-    await page.waitForLoadState("networkidle");
-    await page.getByRole("complementary").first().getByRole("button", { name: "Search" }).first().click();
-    await page.getByRole("main").getByRole("button", { name: "Search" }).click();
-    await page.waitForTimeout(500);
-  },
   workitems: async (page) => {
     await page.goto(BASE_URL);
     await page.waitForLoadState("networkidle");
-    await page.getByRole("complementary").first().getByRole("button", { name: "Search" }).nth(1).click();
-    const main = page.getByRole("main");
-    await main.getByPlaceholder("Search work items…").fill("onboarding");
-    await main.getByRole("button", { name: "Search" }).click();
+    await page.getByRole("button", { name: /^My Items/ }).click();
     await page.waitForTimeout(500);
   },
   commits: async (page) => {

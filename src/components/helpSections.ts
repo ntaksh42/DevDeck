@@ -35,8 +35,8 @@ export function buildHelpGroups(keys: KeybindingMap): HelpShortcutGroup[] {
       title: `Go to view (${gotoLeader} then …)`,
       items: [
         ["Inbox · Cross-org summary", `${combo("gotoInbox")} · ${combo("gotoCrossOrgSummary")}`],
-        ["My Reviews · My PRs · PR Search", `${combo("gotoMyReviews")} · ${combo("gotoMyPullRequests")} · ${combo("gotoPullRequestSearch")}`],
-        ["My Items · Work Item Views · WI Search", `${combo("gotoMyWorkItems")} · ${combo("gotoWorkItemViews")} · ${combo("gotoWorkItemSearch")}`],
+        ["My Reviews · My PRs", `${combo("gotoMyReviews")} · ${combo("gotoMyPullRequests")}`],
+        ["My Items · Work Item Views", `${combo("gotoMyWorkItems")} · ${combo("gotoWorkItemViews")}`],
         ["Pipelines · Notifications · Settings", `${combo("gotoPipelines")} · ${combo("gotoNotifications")} · ${combo("gotoSettings")}`],
       ],
     },
@@ -80,15 +80,6 @@ export function buildHelpGroups(keys: KeybindingMap): HelpShortcutGroup[] {
         ["Pick a filtered file · unviewed only · new only", "/ then ↑/↓ Enter · Alt+U · Alt+N"],
         ["Next / prev PR search hit · keep Go to file open", "F4 / Shift+F4 · Ctrl+Enter"],
         ["Toggle file list · leave review", "Ctrl+B · Esc ×2"],
-      ],
-    },
-    {
-      id: "pr-search",
-      title: "PR Search / WI Search",
-      items: [
-        ["Focus search · open preview · open in browser", "/ · Enter / → · O / Ctrl+Enter"],
-        ["Maximize preview · copy URL / Grid / Link / Markdown", "\\ · C · Ctrl+C · Ctrl+Shift+C · L"],
-        ["Move row · select multiple", "J/K ↑ ↓ · Shift+↑↓"],
       ],
     },
     {

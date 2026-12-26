@@ -1,9 +1,5 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
-import {
-  commandErrorMessage,
-  type WorkItemPreview,
-  type WorkItemSummary,
-} from '@/lib/azdoCommands';
+import { useContext, useEffect, useMemo, useRef, useState } from 'react';
+import { commandErrorMessage, type WorkItemPreview, type WorkItemSummary } from '@/lib/azdoCommands';
 import { fetchWorkItemImageCached } from '@/lib/workItemImageCache';
 import { PreviewEmptyState, SELECT_EMPTY_HINT } from '@/components/StateDisplay';
 import {
@@ -18,6 +14,7 @@ import {
   type WorkItemDuplicateDraft,
 } from './workItemChanges';
 import { makeWorkItemPreviewKeyDown } from './workItemPreviewKeyDown';
+import { PreviewInDialogContext } from './previewInDialog';
 import { WorkItemPreviewToolbar } from './WorkItemPreviewToolbar';
 import {
   AssigneePicker,
@@ -86,6 +83,7 @@ export function WorkItemPreviewPanel({
   );
   const { canZoomIn, canZoomOut, resetZoom, zoom, zoomIn, zoomOut } = usePreviewZoom();
   const panelRef = useRef<HTMLElement | null>(null);
+  const inDialog = useContext(PreviewInDialogContext);
 
   const customFieldsSignature = useMemo(
     () => customPreviewFields.map((field) => field.referenceName).join("|"),
@@ -208,6 +206,7 @@ export function WorkItemPreviewPanel({
   }
 
   const handlePreviewPanelKeyDown = makeWorkItemPreviewKeyDown({
+    inDialog,
     applyStaged,
     discardStaged,
     undoLastApply,

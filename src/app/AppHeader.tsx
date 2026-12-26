@@ -5,10 +5,8 @@ import { HeaderToolbarTarget } from "@/components/HeaderToolbarSlot";
 import type { View } from "./types";
 
 const VIEW_TITLES: Record<View, string> = {
-  pullRequestSearch: "Pull Requests",
   myReviews: "My Reviews",
   myPullRequests: "My Pull Requests",
-  workItems: "Work Items",
   myWorkItems: "My Work Items",
   workItemViews: "Work Item Views",
   pipelines: "Pipelines",
@@ -23,19 +21,15 @@ const VIEW_TITLES: Record<View, string> = {
 // of just one or the other. Top-level views (Pipelines, Notifications,
 // Settings, ...) are left out and keep a single-segment title.
 const VIEW_BREADCRUMBS: Partial<Record<View, readonly [string, string]>> = {
-  pullRequestSearch: ["Pull Requests", "Search"],
   myReviews: ["Pull Requests", "My Reviews"],
   myPullRequests: ["Pull Requests", "My Pull Requests"],
-  workItems: ["Work Items", "Search"],
   myWorkItems: ["Work Items", "My Items"],
   workItemViews: ["Work Items", "Views"],
 };
 
 const VIEW_DESCRIPTIONS: Record<View, string> = {
-  pullRequestSearch: "Search Azure DevOps pull requests across projects and repositories",
   myReviews: "Pull requests assigned to you for review",
   myPullRequests: "Active pull requests you authored",
-  workItems: "Search Azure DevOps work items across projects",
   myWorkItems: "Work items assigned to you",
   workItemViews: "Saved WIQL views with counts, grid results, and preview",
   pipelines: "Azure DevOps build runs by project",

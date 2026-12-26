@@ -11,10 +11,8 @@ A Windows desktop dashboard for Azure DevOps (with initial GitHub support). Mana
 | Area | What you get |
 |---|---|
 | **My Reviews** | PRs assigned to you for review with vote status, merge-conflict badges, stale highlighting, local done/archive triage, and a local review-result preview panel |
-| **Pull Request Search** | Filter by project, repository, and status; sortable grid; keyboard navigation; copy URL with `C` |
 | **My Work Items / Views** | Items assigned to you plus saved WIQL views with counts, pinning, per-view sort, and preview |
 | **Work Item editing** | Stage state / assignee / priority / field changes and apply them in one request; comments with @mentions; field presets |
-| **Work Item Search** | Filter by project, state, and type; sortable grid with column resize; `C` to copy |
 | **Inbox & Notifications** | Action inbox for PR mentions/replies/reviews, snooze, reminders, and notification history |
 | **Pipelines** | Browse runs, inspect logs/approvals, and manage watched pipelines |
 | **Command palette** | `Ctrl+K` runs commands and searches work items, active PRs, inbox items, and wiki pages across organizations |
@@ -57,7 +55,7 @@ Your PAT is stored in **Windows Credential Manager** — never written to disk i
 
 ## Using the app
 
-Switch views with a `G` key chain: press `G`, then `I` (Inbox), `R` (My Reviews), `Q` (PR Search), `W` (My Work Items), `F` (Work Item Search), `V` (Work Item Views), `P` (Pipelines), `N` (Notifications), `O` (Cross-org summary), or `S` (Settings). Press `?` or `F1` for the full in-app shortcut list.
+Switch views with a `G` key chain: press `G`, then `I` (Inbox), `R` (My Reviews), `W` (My Work Items), `V` (Work Item Views), `P` (Pipelines), `N` (Notifications), `O` (Cross-org summary), or `S` (Settings). Press `?` or `F1` for the full in-app shortcut list.
 
 ### My Reviews (`G` `R`)
 
@@ -76,25 +74,15 @@ Shows all pull requests where you are a reviewer. Rows highlighted in orange are
 
 The **Review Preview** panel on the right shows a local HTML file if you configure a **Review result folder** in Settings. DevDeck matches files containing the PR number (e.g. `review-PR42.html`).
 
-### Pull Request Search (`G` `Q`)
-
-Search all PRs across projects. Filter by **Project**, **Repository**, and **Status** before clicking **Search**.
-
-All result columns are draggable to resize. Use `↑↓` to navigate rows, `Enter` to open, `C` to copy URL.
-
 ### My Work Items (`G` `W`) and Work Item Views (`G` `V`)
 
 My Work Items lists items currently assigned to you. Work Item Views are saved WIQL queries with result counts; views can be pinned to the sidebar, reordered, and given per-view sort and columns.
 
 In any work item grid you can stage changes (`S` state, `A` assignee, `P` priority, `F` cycles through the custom fields shown in the preview), apply them with `Ctrl+S`, and post comments with @mentions (`M`, then `Ctrl+Enter`).
 
-### Work Item Search (`G` `F`)
-
-Search work items by keyword, project, state (New / Active / Resolved / Closed), and type (Bug, Task, User Story, …).
-
 ### Command palette (`Ctrl+K`)
 
-Type to run commands or search work items, active pull requests, inbox items, and wiki pages across every configured organization. Prefix with `wi:`, `pr:`, `inbox:`, or `wiki:` to limit the result kind; `Enter` opens the result inside the app, `Ctrl+Enter` opens it in Azure DevOps.
+Type to run commands or search work items, active pull requests, inbox items, and wiki pages across every configured organization. Prefix with `wi:`, `pr:`, `inbox:`, or `wiki:` to limit the result kind; `Enter` opens a pull request in the diff review and a work item in a dialog, `Ctrl+Enter` opens it in Azure DevOps.
 
 ---
 

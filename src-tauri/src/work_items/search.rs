@@ -21,38 +21,6 @@ impl WorkItemService {
         Ok(projects)
     }
 
-    pub fn search(&self, input: SearchWorkItemsInput) -> Result<Vec<WorkItemSummary>> {
-        let organization = self.resolve_organization(input.organization_id.as_deref())?;
-        let query = input.query.unwrap_or_default().trim().to_ascii_lowercase();
-        let states = normalize_filter_set(input.states);
-        let work_item_types = normalize_filter_set(input.work_item_types);
-        let project_ids = normalize_filter_set(input.project_ids);
-
-        let cached = if query.is_empty() {
-            self.db.search_work_items(
-                &organization.id,
-                project_ids.as_deref(),
-                states.as_deref(),
-                work_item_types.as_deref(),
-                None,
-            )?
-        } else {
-            // Filters run in SQL before the result cap, so a match is not lost
-            // behind 200 unrelated hits.
-            self.db.search_work_items_text(
-                &organization.id,
-                &query,
-                WorkItemFilters {
-                    project_ids: project_ids.as_deref(),
-                    states: states.as_deref(),
-                    work_item_types: work_item_types.as_deref(),
-                },
-            )?
-        };
-
-        Ok(cached.into_iter().map(cached_wi_to_summary).collect())
-    }
-
     /// Type, title and state of specific work items, in the order asked for.
     /// Items that were deleted or are not visible are left out.
     pub async fn summaries(

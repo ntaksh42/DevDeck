@@ -12,7 +12,7 @@ export function demoPaletteSearch(input?: SearchAllInput): SearchAllResult {
     (/^\d+$/.test(query) ? Number(query) === id : title.toLowerCase().includes(query));
   const linked = input?.kind === "linkedPullRequest";
   const workItems = (linked || input?.kind === "pullRequests" ? [] : demoWorkItems()).filter((wi) => matches(wi.organizationId, wi.id, wi.title));
-  const allPrs = demoPullRequests({ statuses: ["active", "completed", "abandoned"] }).pullRequests;
+  const allPrs = demoPullRequests();
   const pullRequests = allPrs.filter((pr) => linked || pr.status === "active");
   // Include active review-cache PRs, as the desktop's shared PR cache does.
   for (const pr of demoReviewPullRequests()) {

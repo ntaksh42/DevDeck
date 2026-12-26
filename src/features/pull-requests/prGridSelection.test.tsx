@@ -1,8 +1,7 @@
 import { afterEach, expect, it } from "vitest";
-import { act, cleanup, fireEvent, render, renderHook, screen, within } from "@testing-library/react";
+import { act, cleanup, renderHook } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { useMyReviewsGrid } from "./useMyReviewsGrid";
-import { PullRequestResults } from "./PrSearchResults";
 
 afterEach(() => {
   cleanup();
@@ -55,24 +54,3 @@ for (const authored of [true, false]) {
     expect(grid.current.selectedPrs).toHaveLength(2);
   });
 }
-
-it("PR Search restores the cursor on append and clears selection styling on Ctrl removal", async () => {
-  const client = new QueryClient();
-  const results = (count: number) => (
-    <QueryClientProvider client={client}>
-      <PullRequestResults results={rows.slice(0, count)} loading={false} searched />
-    </QueryClientProvider>
-  );
-  const view = render(results(2));
-  const grid = within(await screen.findByRole("grid", { name: "Pull request search results" }));
-  const [first, second] = grid.getAllByRole("row").filter(row => row.hasAttribute("aria-selected"));
-  second.focus();
-  fireEvent.click(second, { shiftKey: true });
-  expect(grid.getAllByRole("row", { selected: true })).toHaveLength(2);
-  view.rerender(results(3));
-  await act(() => new Promise<void>(resolve => requestAnimationFrame(() => resolve())));
-  expect(document.activeElement).toBe(second);
-  fireEvent.click(second, { ctrlKey: true });
-  expect(grid.getAllByRole("row", { selected: true })).toEqual([first]);
-  expect(second.tabIndex).toBe(0);
-});

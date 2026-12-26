@@ -20,6 +20,7 @@ pub(crate) fn push_in_clause(
     }
 }
 
+#[cfg(test)]
 pub(crate) fn escape_like_pattern(value: &str) -> String {
     value
         .replace('\\', "\\\\")
@@ -27,6 +28,7 @@ pub(crate) fn escape_like_pattern(value: &str) -> String {
         .replace('_', "\\_")
 }
 
+#[cfg(test)]
 pub(crate) fn fts5_query(input: &str) -> String {
     let words: Vec<String> = input
         .split_whitespace()

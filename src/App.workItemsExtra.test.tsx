@@ -122,7 +122,7 @@ describe("App — Work Items (extra)", () => {
       if (command === "list_work_item_projects") {
         return Promise.resolve([{ projectId: "project-1", projectName: "Platform" }]);
       }
-      if (command === "search_work_items") {
+      if (command === "list_my_work_items") {
         return Promise.resolve([
           {
             organizationId: "contoso",
@@ -156,19 +156,9 @@ describe("App — Work Items (extra)", () => {
     });
 
     renderApp();
-    const main = within(await screen.findByRole("main"));
 
     await screen.findByText("No pull requests assigned to you.");
-    fireEvent.click(
-      within(screen.getByRole("navigation", { name: "Primary navigation" })).getAllByRole(
-        "button",
-        { name: "Search" },
-      )[1],
-    );
-    fireEvent.change(await main.findByPlaceholderText("Search work items…"), {
-      target: { value: "save" },
-    });
-    fireEvent.click(main.getByRole("button", { name: "Search" }));
+    fireEvent.click(within(screen.getByRole("navigation", { name: "Primary navigation" })).getByRole("button", { name: /^My Items/ }));
     await screen.findByLabelText("Comment");
 
     const workItemsGrid = screen.getByRole("grid", { name: "Work items" });

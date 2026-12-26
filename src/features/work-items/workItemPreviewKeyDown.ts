@@ -40,7 +40,9 @@ export function makeWorkItemPreviewKeyDown({
   zoomIn,
   zoomOut,
   resetZoom,
+  inDialog,
 }: {
+  inDialog: boolean;
   applyStaged: () => Promise<void>;
   discardStaged: () => void;
   undoLastApply: () => Promise<void>;
@@ -102,6 +104,8 @@ export function makeWorkItemPreviewKeyDown({
       !priorityPickerOpen &&
       !customFieldEditor
     ) {
+      // With nothing staged, the dialog takes Escape and closes.
+      if (inDialog && stagedEntries.length === 0) return;
       event.preventDefault();
       event.stopPropagation();
       if (stagedEntries.length > 0) {
@@ -145,7 +149,8 @@ export function makeWorkItemPreviewKeyDown({
       duplicateSelected();
     } else if (event.key === "m" || event.key === "M") {
       event.preventDefault();
-      focusWorkItemCommentInput();
+      // The view behind the dialog has a comment input of its own.
+      focusWorkItemCommentInput(inDialog ? event.currentTarget : undefined);
     } else if (event.key === "u" || event.key === "U") {
       if (undoState) {
         event.preventDefault();

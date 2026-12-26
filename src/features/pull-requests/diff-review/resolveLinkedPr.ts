@@ -1,5 +1,5 @@
 import { searchAll } from "@/lib/azdoCommands";
-import { toReviewSummary } from "../PrSearchTypes";
+import { linkedReviewSummary } from "../toReviewSummary";
 import type { LinkedDiff } from "./openPrDiffReview";
 
 export async function resolveLinkedPr(target: LinkedDiff) {
@@ -12,5 +12,5 @@ export async function resolveLinkedPr(target: LinkedDiff) {
     (!repositoryId || row.repositoryId.toLowerCase() === repositoryId.toLowerCase())
   );
   if (!pr) throw new Error(`Pull request !${pullRequestId} not found in ${organizationId}.`);
-  return toReviewSummary(pr);
+  return linkedReviewSummary(pr);
 }

@@ -38,7 +38,6 @@ export function useCommandActions({
 }: UseCommandActionsParams): CommandPaletteAction[] {
   const isWorkItemView =
     activeView === "myWorkItems" ||
-    activeView === "workItems" ||
     activeView === "workItemViews";
   const keys = resolveKeybindings();
   const gotoHint = (id: keyof typeof keys) =>
@@ -66,15 +65,6 @@ export function useCommandActions({
     {
       disabled: organizationsLength === 0,
       group: "Navigation",
-      id: "nav.pullRequestSearch",
-      keywords: ["pull request", "search"],
-      label: "Go to Pull Request Search",
-      run: () => setView("pullRequestSearch"),
-      shortcut: gotoHint("gotoPullRequestSearch"),
-    },
-    {
-      disabled: organizationsLength === 0,
-      group: "Navigation",
       id: "nav.myPullRequests",
       keywords: ["pull request", "authored", "mine"],
       label: "Go to My Pull Requests",
@@ -98,15 +88,6 @@ export function useCommandActions({
       label: "Go to Work Item Views",
       run: () => setView("workItemViews"),
       shortcut: gotoHint("gotoWorkItemViews"),
-    },
-    {
-      disabled: organizationsLength === 0,
-      group: "Navigation",
-      id: "nav.workItemSearch",
-      keywords: ["work item", "search"],
-      label: "Go to Work Item Search",
-      run: () => setView("workItems"),
-      shortcut: gotoHint("gotoWorkItemSearch"),
     },
     {
       disabled: organizationsLength === 0,

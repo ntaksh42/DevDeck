@@ -2,7 +2,10 @@ use rusqlite::{params, Connection};
 
 use crate::error::Result;
 
-use super::util::{escape_like_pattern, fts5_query, push_in_clause};
+#[cfg(test)]
+use super::util::push_in_clause;
+#[cfg(test)]
+use super::util::{escape_like_pattern, fts5_query};
 use super::CachedWorkItem;
 
 pub(crate) fn upsert_work_items(conn: &Connection, items: &[CachedWorkItem]) -> Result<()> {
@@ -97,6 +100,7 @@ pub(crate) fn update_my_work_item_if_present(
     Ok(())
 }
 
+#[cfg(test)]
 pub(crate) fn search_work_items(
     conn: &Connection,
     org_id: &str,
@@ -135,6 +139,7 @@ pub(crate) fn search_work_items(
     Ok(result)
 }
 
+#[cfg(test)]
 /// Project / state / type filters of a text search. They are applied in SQL,
 /// before each query's row limit: filtering afterwards would leave a project
 /// empty when the most recent matches all belong to other projects.
@@ -145,10 +150,12 @@ pub(crate) struct WorkItemFilters<'a> {
     pub work_item_types: Option<&'a [String]>,
 }
 
+#[cfg(test)]
 const SELECT_WORK_ITEM: &str = "SELECT org_id, project_id, project_name, id, title, \
      work_item_type, state, assigned_to, changed_date, web_url, \
      assigned_to_unique_name, tags FROM work_items";
 
+#[cfg(test)]
 /// Runs `sql` (which already binds the values in `bind`) after appending the
 /// filters, `ORDER BY order` and the row limit.
 fn query_filtered(
@@ -186,6 +193,7 @@ pub(crate) fn search_work_items_fts(
     search_work_items_text(conn, org_id, query, WorkItemFilters::default())
 }
 
+#[cfg(test)]
 pub(crate) fn search_work_items_text(
     conn: &Connection,
     org_id: &str,
@@ -235,6 +243,7 @@ pub(crate) fn search_work_items_text(
     Ok(result)
 }
 
+#[cfg(test)]
 fn search_work_items_by_id_prefix(
     conn: &Connection,
     org_id: &str,
@@ -254,6 +263,7 @@ fn search_work_items_by_id_prefix(
     )
 }
 
+#[cfg(test)]
 fn search_work_items_like(
     conn: &Connection,
     org_id: &str,

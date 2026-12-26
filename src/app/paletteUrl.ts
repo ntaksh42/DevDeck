@@ -96,7 +96,6 @@ export function parsePaletteUrl(
 /** Palette rows for a pasted URL: open it in DevDeck where a view can show it, else in the browser. */
 export function paletteUrlItems(
   target: PaletteUrlTarget,
-  activeOrganizationId: string,
   openInApp: (kind: "workItems" | "pullRequests", query: string, organizationId: string) => void,
 ): CommandPaletteSearchItem[] {
   const openInBrowser = () => {
@@ -132,10 +131,7 @@ export function paletteUrlItems(
       id: `url:${target.kind}:${organizationId}:${target.id}`,
       group: "Link",
       label: isPr ? `Open pull request !${target.id}` : `Open work item #${target.id}`,
-      detail:
-        organizationId === activeOrganizationId
-          ? target.organizationName
-          : `Switches the active connection to ${target.organizationName}`,
+      detail: target.organizationName,
       run: () => openInApp(isPr ? "pullRequests" : "workItems", String(target.id), organizationId),
       runAlt: openInBrowser,
     },

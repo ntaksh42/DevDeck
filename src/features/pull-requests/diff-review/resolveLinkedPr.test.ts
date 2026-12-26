@@ -6,7 +6,7 @@ const search = vi.hoisted(() => vi.fn());
 vi.mock("@/lib/azdoCommands", () => ({ searchAll: search }));
 
 const target = { organizationId: "org", repositoryId: "ABC", pullRequestId: 42 };
-const pr = { ...demoPullRequests().pullRequests[0], ...target, repositoryId: "abc" };
+const pr = { ...demoPullRequests()[0], ...target, repositoryId: "abc" };
 const unrelated = [
   { ...pr, organizationId: "other" },
   { ...pr, pullRequestId: 420 },

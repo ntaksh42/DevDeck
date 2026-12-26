@@ -38,9 +38,7 @@ export function demoResponseDelayMs(): number {
 export function shouldFailDemoCommand(command: string): boolean {
   if (currentDemoScenario() !== "api-errors") return false;
   return new Set([
-    "search_pull_requests",
     "list_my_review_pull_requests",
-    "search_work_items",
     "add_work_item_comment",
     "update_work_item_fields",
   ]).has(command);

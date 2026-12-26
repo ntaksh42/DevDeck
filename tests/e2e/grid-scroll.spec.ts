@@ -64,12 +64,6 @@ test("My Reviews covers fast scrolls before paint", async ({ page }) => {
   await expectRowsCoverViewportBeforePaint(page.getByRole("grid", { name: "My review pull requests" }));
 });
 
-test("PR search covers fast scrolls before paint", async ({ page }) => {
-  await page.locator("nav").getByRole("button", { name: /^Search$/ }).first().click();
-  await page.getByRole("main").getByRole("button", { name: "Search", exact: true }).click();
-  await expectRowsCoverViewportBeforePaint(page.getByRole("grid", { name: "Pull request search results" }));
-});
-
 // Scrolling up fast from the bottom unmounts the focused row in the same commit
 // that swaps the window. The scroll height must not dip during that commit, or
 // Chromium clamps the position and the grid lands rows above where it should
@@ -114,12 +108,6 @@ test.describe("fast wheel from the bottom with a focused row", () => {
 
   test("My Reviews", async ({ page }) => {
     await expectExactWheelFromBottom(page, '[aria-label="My review pull requests"] [role="row"][aria-selected]');
-  });
-
-  test("PR search", async ({ page }) => {
-    await page.locator("nav").getByRole("button", { name: /^Search$/ }).first().click();
-    await page.getByRole("main").getByRole("button", { name: "Search", exact: true }).click();
-    await expectExactWheelFromBottom(page, '[aria-label="Pull request search results"] [role="row"][aria-selected]');
   });
 
   test("Notifications", async ({ page }) => {
