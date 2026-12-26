@@ -37,7 +37,7 @@ pub(super) fn participants(
         };
         if me.is_some_and(|me| me.eq_ignore_ascii_case(id))
             || display_name.starts_with('[')
-            || found.iter().any(|known| &known.id == id)
+            || found.iter().any(|known| known.id.eq_ignore_ascii_case(id))
         {
             continue;
         }
@@ -86,5 +86,19 @@ mod tests {
 
         let ids: Vec<_> = found.iter().map(|p| p.id.as_str()).collect();
         assert_eq!(ids, ["author", "new", "old", "rev"]);
+    }
+
+    #[test]
+    fn lists_a_person_once_whatever_the_case_of_the_id() {
+        let threads: Vec<GitThread> = serde_json::from_value(serde_json::json!([{
+            "id": 1,
+            "comments": [{ "id": 1, "author": { "id": "aaaa-bbbb", "displayName": "Author" } }]
+        }]))
+        .unwrap();
+
+        let found = participants(Some(&person("AAAA-BBBB", "Author")), &threads, &[], None);
+
+        let ids: Vec<_> = found.iter().map(|p| p.id.as_str()).collect();
+        assert_eq!(ids, ["AAAA-BBBB"]);
     }
 }
