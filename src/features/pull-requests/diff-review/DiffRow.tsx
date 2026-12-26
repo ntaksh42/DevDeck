@@ -56,6 +56,12 @@ export type DiffRowShared = {
   onCallers: (name: string) => void;
 };
 
+/** Lines selected upwards start below their end. */
+function downwards(range: NonNullable<DiffRowShared["composing"]>) {
+  if (range.startIndex <= range.endIndex) return range;
+  return { ...range, startIndex: range.endIndex, endIndex: range.startIndex, startOffset: range.endOffset, endOffset: range.startOffset };
+}
+
 /**
  * One row of the diff. Memoized: moving the cursor redraws only the rows it
  * leaves and enters, so everything about the cursor comes in as this row's own
@@ -74,7 +80,8 @@ export const DiffRow = memo(function DiffRow({ item, shared, cursor, leftMark, r
   composer: ReactNode;
 }): ReactNode {
   const { lines, indexOf, digits, split, wraps, splitRatio, coloring, oneSided, dimmed, searchMatches, searchScope, threadHighlights,
-    threadsByLine, closed, renderThread, composerLine, composing, onPickLine, onCallers } = shared;
+    threadsByLine, closed, renderThread, composerLine, onPickLine, onCallers } = shared;
+  const composing = shared.composing ? downwards(shared.composing) : null;
   const composerSide = composing
     ? lineCommentSide(lines.slice(composing.startIndex, composing.endIndex + 1), composing.side ?? "right")
     : "right";
