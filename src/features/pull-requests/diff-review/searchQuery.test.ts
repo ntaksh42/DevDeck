@@ -51,6 +51,9 @@ it("keeps folder boundaries around **", () => {
 });
 
 it("tests include and exclude globs of the PR search", () => {
+  expect(matchesGlobs("/src/app/a😀.ts", "a?.ts")).toBe(true);
+  expect(matchesGlobs("/src/app/a😀.ts", "!a?.ts")).toBe(false);
+  expect(matchesGlobs("/src/app/a😀x.ts", "a?.ts")).toBe(false);
   expect(matchesGlobs("/src/a.ts", "")).toBe(true);
   expect(matchesGlobs("/src/a.ts", "*.ts, !*.test.ts")).toBe(true);
   expect(matchesGlobs("/src/a.test.ts", "*.ts, !*.test.ts")).toBe(false);
