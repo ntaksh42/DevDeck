@@ -11,6 +11,7 @@ import { WiFieldColumnsSection } from "./WiFieldColumnsSection";
 import {
   BUILTIN_AXES,
   EMPTY_KEY,
+  insightLabel,
   axisId,
   buildHighlights,
   buildInsightsTable,
@@ -23,7 +24,6 @@ import {
   type InsightsAxis,
   type InsightsCell,
 } from "./computeWorkItemInsights";
-
 // The last entry is reserved for empty values; the others cycle.
 const PALETTE = [
   "hsl(210 84% 46%)",
@@ -334,7 +334,7 @@ export function WorkItemInsights({
         <div className="flex flex-col gap-1.5">
           {distribution.rows.map((row) => (
             <div key={row.key} className="grid grid-cols-[8rem_1fr_5.5rem] items-center gap-3 text-sm">
-              <span className={`truncate ${row.key === EMPTY_KEY ? "text-destructive" : ""}`} title={row.key}>
+              <span className={`truncate ${row.key === EMPTY_KEY ? "text-destructive" : ""}`} title={insightLabel(row.key)}>
                 {row.key === EMPTY_KEY ? "Unassigned / empty" : row.key}
               </span>
               <div className="h-5 rounded bg-secondary/70">
@@ -346,9 +346,9 @@ export function WorkItemInsights({
                       <button
                         key={colKey}
                         type="button"
-                        onClick={(e) => openDrill(e, `${row.key} · ${colKey}`, cell)}
-                        title={`${row.key} · ${colKey}: ${cell.count}`}
-                        aria-label={`${row.key}, ${colKey}, ${cell.count} items`}
+                        onClick={(e) => openDrill(e, `${insightLabel(row.key)} · ${insightLabel(colKey)}`, cell)}
+                        title={`${insightLabel(row.key)} · ${insightLabel(colKey)}: ${cell.count}`}
+                        aria-label={`${insightLabel(row.key)}, ${insightLabel(colKey)}, ${cell.count} items`}
                         className="h-full border-r border-background/60 last:border-r-0 focus:outline-none focus:ring-2 focus:ring-inset focus:ring-ring"
                         style={{ width: `${(cell.count / row.total) * 100}%`, background: colorOf(colKey) }}
                       />
@@ -367,7 +367,7 @@ export function WorkItemInsights({
           {distribution.columnKeys.map((key) => (
             <span key={key} className="inline-flex items-center gap-1.5">
               <i className="inline-block h-2.5 w-2.5 rounded-sm" style={{ background: colorOf(key) }} />
-              {key === EMPTY_KEY ? "(empty)" : key}
+              {insightLabel(key)}
             </span>
           ))}
         </div>
@@ -394,7 +394,7 @@ export function WorkItemInsights({
                 <th />
                 {heat.columnKeys.map((key) => (
                   <th key={key} className="w-20 px-1 py-1 text-center text-xs font-medium text-muted-foreground">
-                    {key === EMPTY_KEY ? "(empty)" : key}
+                    {insightLabel(key)}
                   </th>
                 ))}
                 <th className="px-2 py-1 pl-3 text-right text-xs font-medium text-muted-foreground">Total</th>
@@ -403,8 +403,8 @@ export function WorkItemInsights({
             <tbody>
               {heat.rows.map((row, r) => (
                 <tr key={row.key}>
-                  <th scope="row" className="max-w-[14rem] truncate pr-3 text-left font-normal" title={row.key}>
-                    {row.key === EMPTY_KEY ? "(empty)" : row.key}
+                  <th scope="row" className="max-w-[14rem] truncate pr-3 text-left font-normal" title={insightLabel(row.key)}>
+                    {insightLabel(row.key)}
                   </th>
                   {heat.columnKeys.map((colKey, c) => {
                     const cell = row.cells.get(colKey);
@@ -417,8 +417,8 @@ export function WorkItemInsights({
                           tabIndex={r === tabRow && c === tabCol ? 0 : -1}
                           onFocus={() => setActiveCell([r, c])}
                           aria-disabled={!cell}
-                          onClick={(e) => openDrill(e, `${row.key} × ${colKey}`, cell)}
-                          aria-label={`${row.key}, ${colKey}, ${cell?.count ?? 0} items`}
+                          onClick={(e) => openDrill(e, `${insightLabel(row.key)} × ${insightLabel(colKey)}`, cell)}
+                          aria-label={`${insightLabel(row.key)}, ${insightLabel(colKey)}, ${cell?.count ?? 0} items`}
                           className={`h-9 w-full rounded px-2 text-sm font-medium tabular-nums focus:outline-none focus:ring-2 focus:ring-ring ${cell ? "" : "cursor-default"}`}
                           style={{
                             background: cell ? `hsl(var(--destructive) / ${0.1 + intensity * 0.75})` : "hsl(var(--secondary) / 0.5)",
