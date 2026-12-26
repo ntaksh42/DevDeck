@@ -55,6 +55,12 @@ export function useHasResult(target: ResultTarget, itemId: number | null | undef
   return itemId != null && !!ids?.has(itemId);
 }
 
+/** Like `useHasResult`, but undefined until it is known. */
+export function useResultPresence(target: ResultTarget, itemId: number | null | undefined): boolean | undefined {
+  const ids = useResultIds(target);
+  return itemId == null || !ids ? undefined : ids.has(itemId);
+}
+
 /** Grid-row mark: the item has an AI review / investigation result file. */
 export function AgentResultMark(props: { target: ResultTarget; itemId: number }) {
   const client = useContext(QueryClientContext);

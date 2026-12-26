@@ -1,5 +1,6 @@
-import { useEffect, useRef, type ReactNode } from "react";
-import type { DockviewApi, DockviewGroupPanel } from "dockview-react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
+import type { DockviewApi } from "dockview-react";
+import { readStoredJson, writeStoredJson } from "@/lib/storage";
 
 /** Height of a collapsed group: just its tab strip (`--dv-tabs-and-actions-container-height`). */
 export const COLLAPSED_GROUP_HEIGHT = 28;
@@ -29,55 +30,87 @@ export function createHeaderSlotStore() {
 
 export type HeaderSlotStore = ReturnType<typeof createHeaderSlotStore>;
 
+/** Of `ids`, those whose folding would give their height to another group. */
+function foldableWhenEmpty(api: DockviewApi, ids: string[], folded: string[]): string[] {
+  const viewOf = (id: string) => api.getPanel(id)?.api.group.element.closest(".dv-view");
+  const shrunk = new Set([...ids, ...folded].map(viewOf));
+  return ids.filter((id) => {
+    const group = api.getPanel(id)?.api.group;
+    const view = viewOf(id);
+    const siblings = view?.parentElement;
+    if (group?.panels.length !== 1 || !siblings?.closest(".dv-split-view-container")?.classList.contains("dv-vertical")) {
+      return false;
+    }
+    // Someone in the same column has to take the space.
+    return [...siblings.children].some((other) => !shrunk.has(other));
+  });
+}
+
 /**
  * Shrinks the group of each panel in `collapsedIds` down to its tab strip, and
  * restores it (to the height it had before collapsing) when it leaves the list.
  * `reapplyConstraints` puts back the group's normal min/max height.
+ *
+ * Panels in `emptyIds` are folded too, but only where that frees space: alone
+ * in their group and in a column with something else to grow. `onEmptyFolded`
+ * reports which of them are. Their height is stored under `storageKey`, because
+ * the persisted layout only remembers the strip.
  */
-export function useCollapsedGroups(
-  apiRef: { current: DockviewApi | null },
-  panels: { current: { id: string; initialHeight?: number; minHeight?: number }[] },
-  collapsedIds: string[] | undefined,
-  reapplyConstraints: (api: DockviewApi) => void,
-) {
-  const expandedHeights = useRef(new Map<string, number>());
-  const collapsedKey = (collapsedIds ?? []).join(",");
+export function useCollapsedGroups({
+  apiRef,
+  panels,
+  ready,
+  storageKey,
+  collapsedIds,
+  emptyIds,
+  onEmptyFolded,
+  reapplyConstraints,
+}: {
+  apiRef: { current: DockviewApi | null };
+  panels: { current: { id: string; initialHeight?: number; minHeight?: number }[] };
+  ready: boolean;
+  storageKey: string;
+  collapsedIds: string[] | undefined;
+  emptyIds: string[] | undefined;
+  onEmptyFolded?: (ids: string[]) => void;
+  reapplyConstraints: (api: DockviewApi, folded: Set<string>) => void;
+}) {
+  const heightsKey = `${storageKey}:emptyFoldHeights`;
+  const [stored] = useState(() =>
+    readStoredJson<Record<string, number>>(
+      heightsKey,
+      (raw) => (raw && typeof raw === "object" ? (raw as Record<string, number>) : undefined),
+      {},
+    ),
+  );
+  const expandedHeights = useRef(new Map(Object.entries(stored)));
+  const autoHeights = useRef(new Map(Object.entries(stored)));
+  const reported = useRef("");
+  const sync = useRef(() => {});
 
-  const fold = (group: DockviewGroupPanel) => {
-    group.api.setConstraints({ minimumHeight: 0, maximumHeight: COLLAPSED_GROUP_HEIGHT });
-    group.api.setSize({ height: COLLAPSED_GROUP_HEIGHT });
-  };
-
-  // Moving a collapsed panel (the Move panel menu) re-adds it at full size
-  // and resets its group's constraints; fold it again whenever that happens.
-  useEffect(() => {
+  sync.current = () => {
     const api = apiRef.current;
-    if (!api || !collapsedKey) return;
-    const collapsed = collapsedKey.split(",");
-    const subscription = api.onDidLayoutChange(() => {
-      for (const id of collapsed) {
-        const group = api.getPanel(id)?.api.group;
-        if (group && group.api.height > COLLAPSED_GROUP_HEIGHT + 1) fold(group);
-      }
-    });
-    return () => subscription.dispose();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [collapsedKey]);
-
-  useEffect(() => {
-    const api = apiRef.current;
-    if (!api) return;
-    const collapsed = new Set(collapsedKey ? collapsedKey.split(",") : []);
+    if (!api || !ready) return;
+    const manual = collapsedIds ?? [];
+    const auto = foldableWhenEmpty(api, emptyIds ?? [], manual);
+    const collapsed = new Set([...manual, ...auto]);
     for (const spec of panels.current) {
       const group = api.getPanel(spec.id)?.api.group;
       if (!group) continue;
       if (collapsed.has(spec.id)) {
         if (!expandedHeights.current.has(spec.id)) expandedHeights.current.set(spec.id, group.api.height);
-        fold(group);
+        if (auto.includes(spec.id)) autoHeights.current.set(spec.id, expandedHeights.current.get(spec.id)!);
+        if (group.api.height > COLLAPSED_GROUP_HEIGHT + 1) {
+          group.api.setConstraints({ minimumHeight: 0, maximumHeight: COLLAPSED_GROUP_HEIGHT });
+          group.api.setSize({ height: COLLAPSED_GROUP_HEIGHT });
+        }
       } else if (expandedHeights.current.has(spec.id)) {
         const previous = expandedHeights.current.get(spec.id) ?? 0;
         expandedHeights.current.delete(spec.id);
-        reapplyConstraints(api);
+        autoHeights.current.delete(spec.id);
+        reapplyConstraints(api, collapsed);
+        // Moved into another tab group: that group keeps its own height.
+        if (group.panels.length > 1) continue;
         // A height at or below the minimum was not chosen by the user: a
         // layout restored while collapsed only remembers the strip, which
         // dockview clamps up to the minimum before it is recorded. Open to
@@ -89,7 +122,22 @@ export function useCollapsedGroups(
         group.api.setSize({ height });
       }
     }
-    // Only the collapsed set drives this; the refs are stable.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [collapsedKey]);
+    writeStoredJson(heightsKey, Object.fromEntries(autoHeights.current));
+    if (reported.current !== auto.join(",")) {
+      reported.current = auto.join(",");
+      onEmptyFolded?.(auto);
+    }
+  };
+
+  const collapsedKey = (collapsedIds ?? []).join(",");
+  const emptyKey = (emptyIds ?? []).join(",");
+  useEffect(() => sync.current(), [ready, collapsedKey, emptyKey]);
+
+  // Moving a panel re-adds it at full size and resets its group's constraints,
+  // and can change whether an empty one may fold at all.
+  useEffect(() => {
+    if (!ready) return;
+    const subscription = apiRef.current?.onDidLayoutChange(() => sync.current());
+    return () => subscription?.dispose();
+  }, [apiRef, ready]);
 }

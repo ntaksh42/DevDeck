@@ -172,6 +172,8 @@ crates/azdo-client/                            — Tauri 非依存の独立 ADO 
   <li>本文・コメント・リンクを取得するのは表示中の Work Item だけで、リンク一覧の題名・種類・状態は Conversation と同じ 1 回の要求でまとめて取得する。</li>
   <li>開くときは畳む前の高さに戻し、畳んだまま再起動した場合など高さが分からないときは同じ列の半分の高さで開く。</li>
   <li>畳んだまま Move panel で移動しても畳んだ状態を保つ。</li>
+  <li>中身がないペイン (関連 Work Item が 0 件、または結果ファイルもエージェントメモもない Result) は自動でタブ帯に畳み、空いた高さを上下のペインに回す。そのペインがグループに 1 枚だけで、上下に別のペインがある配置に限る。</li>
+  <li>自動で畳んだペインは Show (Result は <kbd>r</kbd>、Work Items は <kbd>t</kbd> でも可) で開き、別の PR を選ぶまで開いたままにする。</li>
   <li><code>t</code> キーまたはプレビューヘッダの clipboard ボタンで展開してフォーカスする。</li>
   <li>このペインはPR にリンクされた作業項目を <code>list_pull_request_work_items</code> (Azure DevOps の PR work items API、GitHub は空) の結果と説明文/コミットの <code>AB#NNN</code> 言及を統合して取得し、既存の <code>WorkItemPreviewPanel</code> でプレビューする。</li>
   <li>複数ある場合はタブ上部のラジオリストから <kbd>↑↓</kbd>/<kbd>←→</kbd> で選択 (<kbd>Esc</kbd> でグリッドへフォーカス復帰)。</li>
