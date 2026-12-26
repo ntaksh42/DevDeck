@@ -1740,6 +1740,7 @@ crates/azdo-client/                            — Tauri 非依存の独立 ADO 
   <li>インライン編集欄でも新規投稿と同じ @メンション候補 (オートコンプリート) を表示する。</li>
   <li>編集欄を開くと、本文の <code>@&lt;GUID&gt;</code> は表示名の <code>@名前</code> で表示し、保存時に <code>@&lt;GUID&gt;</code> へ戻す (PR も同じ)。</li>
   <li>Web UI のリッチエディタで書いた HTML 形式のコメント (<code>format: html</code>) は markdown に変換して編集欄に出す。</li>
+  <li>変換では表、見出し、引用、取り消し線、下線を残す。表は 1 行目が見出し行になり、結合セルの結合は解ける。</li>
   <li>保存時は新規投稿と同じく 1 行の改行を改行として残す。</li>
 </ul>
 </details>
