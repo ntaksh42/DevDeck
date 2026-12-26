@@ -5,7 +5,8 @@ import { NOTICE_TOAST_MS, pushToast } from "@/lib/toast";
 import { usePrReviewActions } from "../usePrReviewActions";
 import { buildSegments, changeStarts } from "./diffModel";
 import { useCrossFile } from "./useCrossFile";
-import { identifiers, symbols } from "./callers";
+import { symbols } from "./callers";
+import { symbolsToLookUp } from "./symbolAtCaret";
 import { fileWebUrl } from "./openPrDiffReview";
 import { useCopyDiffLink } from "./useCopyDiffLink";
 import { useLayeredEscape, useRevealComposer } from "./useLayeredEscape";
@@ -217,9 +218,8 @@ export function PrDiffReview({ pr, initialPath, onClose }: { pr: ReviewPullReque
   const closePanel = () => { setPanel(null); backToReview(); };
   const escape = useLayeredEscape(composerTarget ? closeComposer : panel ? closePanel : search.open ? search.closeBar : null, onClose);
   const openSymbols = (kind: "callers" | "definition") => {
-    const text = active?.text ?? "";
-    const names = kind === "callers" ? [...new Set(symbols(text).map(([name]) => name))] : identifiers(text);
-    if (names.length) setPanel({ kind, name: names[0], names });
+    const found = symbolsToLookUp(kind, active?.text ?? "", cursor, onePage ? fileSection(diffScrollRef.current, selectedFile?.path) : diffScrollRef.current);
+    if (found) setPanel({ kind, ...found, path: selectedFile?.path });
   };
   const openComposer = () => {
     if (textSelection) setComposerTarget({ kind: "lines", ...textSelection });

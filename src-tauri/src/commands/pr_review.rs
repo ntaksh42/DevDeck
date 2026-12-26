@@ -19,9 +19,13 @@ use crate::work_items::MentionCandidate;
 pub(crate) async fn search_pr_caller_files(
     input: PrLocator,
     symbol: String,
+    definition: bool,
     state: State<'_, AppState>,
 ) -> Result<crate::pr_review::callers::CallerFiles> {
-    state.pr_review.caller_files(input, symbol).await
+    state
+        .pr_review
+        .caller_files(input, symbol, definition)
+        .await
 }
 
 #[tauri::command]

@@ -15,6 +15,9 @@ All notable changes to DevDeck (formerly AzDoDeck) are documented here.
 - Work item previews place pull requests, comments and links beside the details, and do so from a 720px wide panel (was 880px). A saved section layout is kept.
 - **Legibility.** Small text in lists and previews is 12px or larger (was 11px), secondary grey text is darker, pane tab strips are 28px tall (was 20px), and every text color measures 4.5:1 or more against its background in both themes.
 
+### Fixed
+- Go to definition (`F12`) in the pull request diff looks up the name you clicked or selected instead of the first one on the line, and finds properties, fields, constants, enum members, expression-bodied and interface methods. On the default branch it reads the files Code Search knows to declare the name first.
+
 ## [0.2.30] — 2026-10-17
 
 ### Added

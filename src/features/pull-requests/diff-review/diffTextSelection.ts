@@ -71,6 +71,20 @@ export function readCodeSelection(container: HTMLElement | null): CodeTextSelect
   };
 }
 
+/** Where the last click or selection starts in the code: line index, 0-based offset and the text shown there. */
+export function codeCaret(container: HTMLElement | null): { line: number; offset: number; text: string } | null {
+  const sel = window.getSelection();
+  if (!container || !sel || sel.rangeCount === 0) return null;
+  const range = sel.getRangeAt(0);
+  const cell = container.contains(range.startContainer) ? findCodeCell(range.startContainer, container) : null;
+  if (!cell) return null;
+  return {
+    line: Number(cell.getAttribute("data-diff-code-line")),
+    offset: offsetInCodeCell(cell, range.startContainer, range.startOffset) - 1,
+    text: cell.textContent ?? "",
+  };
+}
+
 /**
  * Maps threads that carry column offsets to 0-based `[start, end]` character
  * ranges per diff line index, so commented spans can be highlighted inline.

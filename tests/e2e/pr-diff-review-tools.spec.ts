@@ -119,6 +119,30 @@ test('traces a line, opens a definition, and switches between code and test', as
   await expect(review.locator('[data-diff-file][aria-current="true"]')).toHaveAttribute('data-diff-file', /cart\.ts$/);
 });
 
+test('looks up the definition of the name that was clicked', async ({ page }) => {
+  const review = await openReview(page);
+  await goTo(page, 'cart.ts');
+  const row = review.locator('[data-diff-side="right"]').filter({ hasText: 'import { formatAmount }' }).first();
+  await row.click();
+  // The end of the name, found by its place on screen.
+  const at = await row.locator('[data-diff-code-line]').evaluate((cell, name) => {
+    const walker = document.createTreeWalker(cell, NodeFilter.SHOW_TEXT);
+    for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+      const start = node.textContent!.indexOf(name);
+      if (start < 0) continue;
+      const range = document.createRange();
+      range.setStart(node, start);
+      range.setEnd(node, start + name.length);
+      const box = range.getBoundingClientRect();
+      return { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+    }
+    return null;
+  }, 'money');
+  await page.mouse.click(at!.x, at!.y);
+  await page.keyboard.press('F12');
+  await expect(review.getByRole('complementary', { name: 'Possible definitions' })).toContainText('Possible definitions · money');
+});
+
 test('marks a line to check later and finds it again after reopening', async ({ page }) => {
   let review = await openReview(page);
   await goTo(page, 'cart.ts');
