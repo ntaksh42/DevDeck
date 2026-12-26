@@ -2,7 +2,12 @@
 import { commandErrorMessage, type WorkItemFieldOption } from '@/lib/azdoCommands';
 import { type WiqlCompletion, WIQL_COMPLETIONS, type parseAzdoQueryUrl } from './workItemViewsHelpers';
 
-export type ViewUrlStatus = { text: string; severity: "success" | "error" | "info" } | null;
+export type ViewUrlStatus = {
+  text: string;
+  severity: "success" | "error" | "info";
+  /** The URL names no usable query, so the WIQL has to be written by hand. */
+  needsWiql?: boolean;
+} | null;
 
 /** Built-in WIQL completions plus the project's fields that are not already listed. */
 export function buildWiqlCompletionPool(fields: WorkItemFieldOption[] | undefined): WiqlCompletion[] {
@@ -47,24 +52,26 @@ export function viewUrlStatus({
   const urlProjectName = urlParsed.projectName ?? null;
   if (urlQueryId) {
     if (urlProjectName && !resolvedProjectId && !projectsLoading) {
-      return { text: `Project "${urlProjectName}" not found.`, severity: "error" };
+      return { text: `Project "${urlProjectName}" not found.`, severity: "error", needsWiql: true };
     }
     if (savedQuery.isFetching) return { text: "Fetching WIQL…", severity: "info" };
     if (savedQuery.isError) {
       return {
         text: `Fetch error: ${commandErrorMessage(savedQuery.error)}`,
         severity: "error",
+        needsWiql: true,
       };
     }
     if (savedQuery.isSuccess && savedQuery.data?.wiql == null) {
       return {
         text: "No WIQL found at this URL (may be a folder or tree query).",
         severity: "error",
+        needsWiql: true,
       };
     }
     if (savedQuery.isSuccess) return { text: "WIQL fetched.", severity: "success" };
   } else if (urlParsed.orgName ?? urlParsed.projectName) {
-    return { text: "Org / Project auto-filled. Enter WIQL manually.", severity: "info" };
+    return { text: "Org / Project auto-filled. Enter WIQL manually.", severity: "info", needsWiql: true };
   } else {
     return { text: "Azure DevOps query URL not recognized.", severity: "info" };
   }

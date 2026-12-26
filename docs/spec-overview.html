@@ -1678,7 +1678,7 @@ crates/azdo-client/                            — Tauri 非依存の独立 ADO 
 <p>Azure DevOps のクエリ URL 貼り付けによる自動補完 (Org / Project / WIQL) に加え、WIQL 入力欄 (<code>WiqlEditor</code>) は次を備える。</p>
 <ol class="flow">
   <li><b>入力方法</b>URL・既存クエリ・条件</li>
-  <li><b>WIQL を直す</b>補完と整形</li>
+  <li><b>WIQL を直す</b>必要なときだけ開く</li>
   <li><b>Test</b>件数を確かめる</li>
   <li><b>Save</b>ビューに保存</li>
 </ol>
@@ -1701,17 +1701,22 @@ crates/azdo-client/                            — Tauri 非依存の独立 ADO 
 </ul>
 </details>
 <details class="topic"><summary><h5 id="test-run">Test run</h5><span>保存せずに、一致する件数だけを確かめる。</span></summary>
-<p>「Test」ボタン (WIQL 欄の上のマクロチップ行の右端) で <code>count_work_item_query</code> のみを実行し一致件数を表示する (保存もダイアログを閉じることもしない)。</p>
+<p>「Test」ボタン (Save の左) で <code>count_work_item_query</code> のみを実行し一致件数を表示する (保存もダイアログを閉じることもしない)。</p>
 <ul>
   <li>WIQL 未入力・<code>validateWiql</code> エラー・プロジェクト未選択はバックエンドを呼ばずにその場でエラーを返す。</li>
   <li>結果は WIQL・Project・Limit の変更で実行中のものも含めて破棄し、実行が競合した場合は最新の実行結果のみを反映する。</li>
 </ul>
 </details>
-<details class="topic"><summary><h5 id="レイアウト">レイアウト</h5><span>入力方法、名前とプロジェクト、WIQL、詳細設定の順に並べる。</span></summary>
-<p>上から「入力方法のタブ (Paste URL / From existing query / Build conditions)」→ Name・Project → WIQL (マクロチップ + Test + Format / Expand) → 折りたたみの「Advanced settings」→ Cancel / Save。</p>
+<details class="topic"><summary><h5 id="レイアウト">レイアウト</h5><span>入力方法、名前とプロジェクト、畳んだ WIQL、詳細設定の順に並べる。</span></summary>
+<p>上から「入力方法のタブ (Paste URL / From existing query / Build conditions)」→ Name・Project → 折りたたみの「Query text」(マクロチップ + WIQL + Format / Expand) → 折りたたみの「Advanced settings」→ Cancel / Test / Save。</p>
 <ul>
+  <li>「Query text」は、新しいビューでは閉じた状態、既存ビューの編集では開いた状態で始まる。</li>
+  <li>「Build conditions」タブを選んだときと、WIQL が空か検証エラーのとき、URL から WIQL を取得できないときは、「Query text」を自動で開く。</li>
   <li>タブは <code>role="tablist"</code> で <kbd>←</kbd> <kbd>→</kbd> <kbd>Home</kbd> <kbd>End</kbd> により切替 (フォーカスはタブに残り、クリック時はパネルの入力欄へ移る)。</li>
   <li>初期は Paste URL でその入力欄にフォーカスする。</li>
+  <li>貼り付けた URL を読み込み終えたとき、フォーカスが URL 入力欄にあれば Save へ移す。続けて <kbd>Enter</kbd> を押すと保存する。</li>
+  <li>URL のクエリを読み込み終えるまでと、読み込みに失敗したままのときは、保存せずに理由を表示する。</li>
+  <li>URL を貼った後に既存クエリを選ぶか WIQL を変えると、後から届いた URL のクエリでは上書きしない。</li>
   <li>「Advanced settings」 (<code>ViewAdvancedSettings</code>) は Limit / Auto refresh / Alert when count / Extra columns を収め、閉じた状態でも現在値を 1 行 (<code>Limit 200 · Refresh off · Alert off · Columns 0</code>) で示す。</li>
   <li><kbd>Enter</kbd> / <kbd>Space</kbd> で開閉し、Limit・Auto refresh・Alert のエラーで保存に失敗したときは自動で開く。</li>
 </ul>
@@ -1719,12 +1724,17 @@ crates/azdo-client/                            — Tauri 非依存の独立 ADO 
 <details class="topic"><summary><h5 id="サイズ">サイズ</h5><span>Expand で WIQL 欄を広げる。</span></summary>
 <p>ダイアログ幅は既定 <code>max-w-2xl</code>、WIQL 欄の「Expand」で <code>max-w-4xl</code> + 18 行に拡大し、「Shrink」または展開中の <kbd>Escape</kbd> で戻る。</p>
 </details>
-<details class="topic"><summary><h5 id="azure-devops-クエリのインポート">Azure DevOps クエリのインポート</h5><span>既存のクエリを選ぶと WIQL を上書きする。</span></summary>
-<p class="meta">「From existing query」タブ</p>
+<details class="topic"><summary><h5 id="azure-devops-クエリのインポート">Azure DevOps クエリのインポート</h5><span>選ぶと一覧を閉じ、Save へフォーカスを移す。</span></summary>
+<p class="meta">「From existing query」タブ, <code>ExistingQueryTab</code> / <code>ProjectQueryPicker</code></p>
 <p>選択中プロジェクトのクエリ階層 (Shared Queries / My Queries) を <code>list_project_queries</code> で動的に取得し、フィルタ入力付きのリスト (フォルダパス + 名前を空白区切りの AND・大文字小文字無視で絞り込み。日本語可) から選択できる。</p>
 <ul>
   <li>↑/↓ で移動し Enter で確定 (IME 変換中の Enter は無視)、Escape はフィルタが空でなければクリアのみ行う。</li>
-  <li>選択すると WIQL を常に上書きし、Name は未入力の場合のみクエリ名で補完する (保存は別途「Save」操作が必要)。</li>
+  <li>クエリの一覧は、このタブを開いたときに初めて取得する。</li>
+  <li>一覧は見えている行とその前後だけを描画する (<code>useGridVirtualizer</code>)。</li>
+  <li>選択すると WIQL を常に上書きする。Name は、未入力か、前回の取り込みで入った名前のままのときだけクエリ名にする。</li>
+  <li>選択後は一覧を閉じて、選んだクエリ名と「Change」を出し、Save へフォーカスを移す (保存は別途「Save」操作が必要)。</li>
+  <li>「Change」を押すか、取り込んだ WIQL を変えるか、別のタブから戻ると、一覧を表示する。</li>
+  <li>WIQL の無いクエリは取り込まず、取り込めないことを表示する。</li>
 </ul>
 </details>
 <details class="topic"><summary><h5 id="条件グリッド">条件グリッド</h5><span>WHERE 句を行で編集する。WIQL 欄とどちらから直しても反映する。</span></summary>
