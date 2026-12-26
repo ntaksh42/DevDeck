@@ -338,7 +338,7 @@ export function PrDiffReview({ pr, initialPath, initialThread, nextPr, onOpenNex
   };
   const showsCode = !instead && !onePage;
   const pageFiles = selectedFile && !files.includes(selectedFile) ? [...files, selectedFile] : files; // A jump can lead outside the filter.
-  const unresolvedCount = useMemo(() => threads.filter((t) => !t.isResolved && t.filePath).length, [threads]);
+  const unresolvedCount = useMemo(() => threads.filter((t) => t.filePath && isThreadShown(t, "active")).length, [threads]);
   return (
     <div
       ref={rootRef}
