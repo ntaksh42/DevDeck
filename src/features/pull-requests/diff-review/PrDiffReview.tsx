@@ -41,7 +41,7 @@ import { PrDiffSearchBar, usePrDiffSearch, useRevealHit } from "./PrDiffSearchBa
 import { cursorAfterGapAction, nearestExpandedGapToFold, nearestGapToExpand, stepGapExpansion, type GapAction } from "./PrDiffGapBar";
 import { PrDiffStickyScope } from "./PrDiffStickyScope";
 import { FileNotices, insteadOfLines, NewPushNotice } from "./FileNotices";
-import { isMarkdown } from "./MarkdownDiffView";
+import { isMarkdown } from "./MarkdownDiffView"; import { isSvgFilePath } from "./svgImageUrl";
 import type { ComposerTarget } from "./PrDiffLineComposer";
 import { ReviewComposer } from "./ReviewComposer";
 import { ReviewPanels, type ReviewPanel } from "./ReviewPanels";
@@ -51,13 +51,13 @@ import { SubmitReviewDialog } from "./SubmitReviewDialog";
 import { reviewTools, toolForKey } from "./reviewTools";
 import { keepSelectionOnSide, readCodeSelection, trimDoubleClickSpace, type CodeTextSelection } from "./diffTextSelection";
 
-export function PrDiffReview({ pr, initialPath, onClose }: { pr: ReviewPullRequestSummary; initialPath?: string; onClose: () => void }) {
+export function PrDiffReview({ pr, initialPath, nextPr, onOpenNext, onClose }: { pr: ReviewPullRequestSummary; initialPath?: string; nextPr?: ReviewPullRequestSummary | null; onOpenNext?: () => void; onClose: () => void }) {
   const rootRef = useRef<HTMLDivElement>(null);
   const diffScrollRef = useRef<HTMLDivElement>(null);
   const markdownTrigger = useRef<HTMLButtonElement>(null);
   const filterInputRef = useRef<HTMLInputElement>(null);
   const backToReview = useCallback(() => void window.setTimeout(() => rootRef.current?.focus(), 0), []);
-  const [selectedPath, setSelectedPath] = useState<string | null>(initialPath ?? null);
+  const [selectedPath, setSelectedPath] = useState<string | null>(initialPath ?? null); const [svgMode, setSvgMode] = useState<"image" | "source">("image");
   const [range, setRange] = useState<DiffRange>({ kind: "all" });
   const [prefs, savePref] = useReviewPrefs(); const diffZoom = useDiffZoom(diffScrollRef, prefs.zoom, savePref);
   const setPref: typeof savePref = (key, value) => { if (MOVES_LINES.has(key)) keepPlace(); savePref(key, value); };
@@ -91,7 +91,7 @@ export function PrDiffReview({ pr, initialPath, onClose }: { pr: ReviewPullReque
   const { lines, coloring, language, stats, computing } = useDiffModel(diff, ignoreWhitespace);
   const { repeated, dimRepeats, setDimRepeats, lineMarks } = useCrossFile(corpus, panel?.kind === "repeated");
   const { dimmed } = useMemo(() => lineMarks(selectedFile?.path ?? "", lines), [lineMarks, selectedFile?.path, lines]);
-  const { renderThread: drawThread, mentionSearch, imageTarget, requestReply, toggleThreadStatus } =
+  const { renderThread: drawThread, mentionSearch, imageTarget, requestReply, toggleThreadStatus, setThreadStatus } =
     usePrDiffThreadRenderer(pr, actions, reviewQuery.data?.participants, backToReview, prefs.foldComments);
   const comments = useReviewComments({ pr, range, shown: changes, latest, actions, mentionSearch, drawThread, backToReview, folded: prefs.foldComments });
   const { placed, highlights, noteById, closed, settled } = useFileThreads({
@@ -313,7 +313,7 @@ export function PrDiffReview({ pr, initialPath, onClose }: { pr: ReviewPullReque
   };
 
   const instead = insteadOfLines({
-    pr, changes, file: selectedFile, diff, computing, fileUrl, stats,
+    pr, changes, file: selectedFile, diff, computing, fileUrl, stats, svgAsImage: svgMode === "image",
     error: data.changesError ?? diffQuery.error, rendered: prefs.renderedMarkdown, split: prefs.split,
     markdown: { lines, cursor, placed, renderThread, target: composerTarget, composer: composerElement,
       onOpen: (target, trigger) => { markdownTrigger.current = trigger; setComposerTarget(target); } },
@@ -332,7 +332,7 @@ export function PrDiffReview({ pr, initialPath, onClose }: { pr: ReviewPullReque
     threadsByLine: placed.byLine, closed,
     composer: composerTarget?.kind === "lines" ? composerElement : null,
     wrap: prefs.wrapLines,
-    splitRatio: prefs.splitRatio,
+    splitRatio: prefs.splitRatio, codeFontSize: prefs.codeFontSize, codeLineHeight: prefs.codeLineHeight,
     onSplitRatio: (ratio) => setPref("splitRatio", ratio),
     scrollContainerRef: diffScrollRef,
   };
@@ -418,8 +418,8 @@ export function PrDiffReview({ pr, initialPath, onClose }: { pr: ReviewPullReque
               onOpenGlobalSearch={() => codeSearch.open()}
               counterpart={counterpart}
               onOpenCounterpart={() => selectFile(counterpart ?? undefined)}
-              rendered={markdown ? prefs.renderedMarkdown : null}
-              onToggleRendered={() => setPref("renderedMarkdown", (value) => !value)}
+              rendered={markdown ? prefs.renderedMarkdown : null} onToggleRendered={() => setPref("renderedMarkdown", (value) => !value)}
+              svgMode={selectedFile && isSvgFilePath(selectedFile.path) && !unavailable ? svgMode : null} onSvgModeChange={setSvgMode}
             />
           ) : null}
           {search.open ? (
@@ -446,7 +446,7 @@ export function PrDiffReview({ pr, initialPath, onClose }: { pr: ReviewPullReque
                 {onePage && changes && files.length > 0 ? (
                   <PrDiffAllFiles revealRef={revealFile}
                     pr={pr} changes={changes} latest={latest} threads={threads} notes={comments.visible} commentFilter={fileFilter.comments} openedClosed={openedClosed}
-                    ignoreWhitespace={ignoreWhitespace} split={prefs.split} wrap={prefs.wrapLines} splitRatio={prefs.splitRatio} scrollRef={diffScrollRef}
+                    ignoreWhitespace={ignoreWhitespace} split={prefs.split} wrap={prefs.wrapLines} splitRatio={prefs.splitRatio} codeFontSize={prefs.codeFontSize} codeLineHeight={prefs.codeLineHeight} scrollRef={diffScrollRef}
                     renderThread={comments.renderThread} extras={lineMarks}
                     files={pageFiles} stats={corpus.stats} isViewed={checkViewed} onToggleViewed={toggleViewed} onSelect={selectFile}
                     onVisibleFile={(path) => { if (!composerTarget) setSelectedPath(path); }}
@@ -468,7 +468,7 @@ export function PrDiffReview({ pr, initialPath, onClose }: { pr: ReviewPullReque
         <ReviewPanels origin={selectedFile ? { path: selectedFile.path, index: cursor ?? 0 } : undefined} focusReview={backToReview}
           panel={panel} setPanel={setPanel} onClose={closePanel} pr={pr} files={files} allFiles={allFiles} codeSearch={codeSearch} corpus={corpus} threads={threads} iterations={iterations}
           changes={changes} latest={latest} notes={comments.notes} repeated={repeated} dimmed={dimRepeats} onDimmed={setDimRepeats}
-          onJump={jumpTo} onToggleResolved={toggleThreadStatus}
+          onJump={jumpTo} onToggleResolved={toggleThreadStatus} onSetStatus={setThreadStatus}
           onReveal={(thread) => { if (!isThreadShown(thread, fileFilter.comments)) setPref("comments", "all"); }}
         />
         <ReviewAgentPanel />
@@ -489,7 +489,7 @@ export function PrDiffReview({ pr, initialPath, onClose }: { pr: ReviewPullReque
       ) : null}
       {submitting ? (
         <SubmitReviewDialog
-          pr={pr} pending={pending} currentVote={myVoteLabel(pr, reviewQuery.data)} actions={actions}
+          pr={pr} pending={pending} currentVote={myVoteLabel(pr, reviewQuery.data)} actions={actions} nextPr={nextPr} onSubmitAndNext={onOpenNext}
           onPosted={(note) => comments.notes.removePending(note.id)}
           onRemove={(note) => comments.notes.removePending(note.id)}
           onClose={() => { setSubmitting(false); backToReview(); }}

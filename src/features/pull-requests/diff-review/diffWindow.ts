@@ -50,11 +50,12 @@ export type RowWindow = {
   bottomPadding: number;
 };
 
-const rowsInView = (viewportHeight: number) => Math.max(20, Math.ceil(viewportHeight / ESTIMATED_ROW_HEIGHT));
+const rowsInView = (viewportHeight: number, rowHeight = ESTIMATED_ROW_HEIGHT) =>
+  Math.max(20, Math.ceil(viewportHeight / rowHeight));
 
 /** Whether a row is drawn with others around it: one near the edge would be scrolled to with nothing drawn above or below it yet. */
-export function holdsRow({ start, end }: { start: number; end: number }, row: number, totalRows: number, viewportHeight: number): boolean {
-  const buffer = Math.min(Math.floor(rowsInView(viewportHeight) / 2), OVERSCAN_ROWS);
+export function holdsRow({ start, end }: { start: number; end: number }, row: number, totalRows: number, viewportHeight: number, rowHeight = ESTIMATED_ROW_HEIGHT): boolean {
+  const buffer = Math.min(Math.floor(rowsInView(viewportHeight, rowHeight) / 2), OVERSCAN_ROWS);
   return (start === 0 || row >= start + buffer) && (end >= totalRows || row < end - buffer);
 }
 
@@ -64,18 +65,19 @@ export function computeRowWindow(
   viewportHeight: number,
   pinnedIndex: number | null,
   heights?: RowHeights,
+  rowHeight = heights?.estimatedRowHeight ?? ESTIMATED_ROW_HEIGHT,
 ): RowWindow {
   if (totalRows <= VIRTUALIZE_THRESHOLD) {
     return { start: 0, end: totalRows, topPadding: 0, bottomPadding: 0 };
   }
-  const visibleStart = heights?.rowAt(scrollTop) ?? Math.min(totalRows - 1, Math.floor(scrollTop / ESTIMATED_ROW_HEIGHT));
-  const visibleCount = rowsInView(viewportHeight);
+  const visibleStart = heights?.rowAt(scrollTop) ?? Math.min(totalRows - 1, Math.floor(scrollTop / rowHeight));
+  const visibleCount = rowsInView(viewportHeight, rowHeight);
   let start = Math.max(0, visibleStart - OVERSCAN_ROWS);
   const last = heights?.rowAt(scrollTop + viewportHeight) ?? visibleStart;
   let end = Math.min(totalRows, Math.max(last + 1, visibleStart + visibleCount) + OVERSCAN_ROWS);
   if (pinnedIndex != null && pinnedIndex >= 0 && pinnedIndex < totalRows) {
     const half = Math.floor(visibleCount / 2);
-    if (!holdsRow({ start, end }, pinnedIndex, totalRows, viewportHeight)) {
+    if (!holdsRow({ start, end }, pinnedIndex, totalRows, viewportHeight, rowHeight)) {
       start = Math.max(0, pinnedIndex - half - OVERSCAN_ROWS);
       end = Math.min(totalRows, pinnedIndex + (visibleCount - half) + OVERSCAN_ROWS);
     }
@@ -83,8 +85,8 @@ export function computeRowWindow(
   return {
     start,
     end,
-    topPadding: heights?.top(start) ?? start * ESTIMATED_ROW_HEIGHT,
-    bottomPadding: heights ? heights.top(totalRows) - heights.top(end) : Math.max(0, (totalRows - end) * ESTIMATED_ROW_HEIGHT),
+    topPadding: heights?.top(start) ?? start * rowHeight,
+    bottomPadding: heights ? heights.top(totalRows) - heights.top(end) : Math.max(0, (totalRows - end) * rowHeight),
   };
 }
 
@@ -95,12 +97,12 @@ export class RowHeights {
   // updates only its ancestors, even near the top of a very large file.
   private readonly deltas: Float64Array;
 
-  constructor(readonly count: number) {
+  constructor(readonly count: number, readonly estimatedRowHeight = ESTIMATED_ROW_HEIGHT) {
     this.deltas = new Float64Array(count + 1);
   }
 
   top(index: number) {
-    let height = index * ESTIMATED_ROW_HEIGHT;
+    let height = index * this.estimatedRowHeight;
     for (let i = index; i > 0; i -= i & -i) height += this.deltas[i];
     return height;
   }
@@ -111,7 +113,7 @@ export class RowHeights {
     for (let step = 2 ** Math.floor(Math.log2(this.count)); step > 0; step >>= 1) {
       const next = row + step;
       if (next >= this.count) continue;
-      const bottom = top + step * ESTIMATED_ROW_HEIGHT + this.deltas[next];
+      const bottom = top + step * this.estimatedRowHeight + this.deltas[next];
       if (bottom <= y) {
         row = next;
         top = bottom;

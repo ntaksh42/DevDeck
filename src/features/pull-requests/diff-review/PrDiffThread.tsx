@@ -47,6 +47,9 @@ export function usePrDiffThreadRenderer(
       }
     : undefined, [pr]);
 
+  const setThreadStatus = (thread: PrThread, status: "active" | "fixed") =>
+    statusMutation.mutateAsync({ ...prLocator(pr), threadId: thread.id, status });
+
   const toggleThreadStatus = (thread: PrThread) =>
     statusMutation.mutate({
       ...prLocator(pr),
@@ -115,5 +118,5 @@ export function usePrDiffThreadRenderer(
       />
     );
   }, [pr, busy, folded, mentionSearch, imageTarget, resolveImageSource, replySignal, latest, readOnly]);
-  return { renderThread, mentionSearch, imageTarget, requestReply, toggleThreadStatus };
+  return { renderThread, mentionSearch, imageTarget, requestReply, toggleThreadStatus, setThreadStatus };
 }
