@@ -123,7 +123,7 @@ export function usePrDiffData(pr: ReviewPullRequestSummary, range: DiffRange) {
     /** Undefined when there is nothing to compare with; empty while the comparison loads. */
     comparedPaths: previousCommit && !sinceQuery.isError ? sincePaths : undefined,
     newUnavailable: !previousCommit
-      ? "there is no earlier reviewed version to compare with"
+      ? "no push since an earlier review is recorded"
       : sinceQuery.isError
         ? "the changes since your last review could not be loaded"
         : null,

@@ -73,7 +73,7 @@ const SidebarPane = memo(function SidebarPane({
     const next = at < 0 ? (step === 1 ? 0 : files.length - 1) : (at + step + files.length) % files.length;
     setPicked(files[next]?.path ?? null);
   };
-  const conditions = filterConditions(fileFilter);
+  const conditions = filterConditions({ ...fileFilter, newOnly: fileFilter.newOnly && !newUnavailable });
   const outside = rest.selectedPath && totalCount > 0 && !files.some((file) => file.path === rest.selectedPath)
     ? rest.selectedPath.slice(rest.selectedPath.lastIndexOf("/") + 1) : null;
   const action = "rounded border border-input bg-field px-2 py-0.5 text-xs hover:bg-accent";

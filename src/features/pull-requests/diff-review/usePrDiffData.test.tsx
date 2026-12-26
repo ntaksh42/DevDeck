@@ -32,5 +32,5 @@ it("does not apply New without an earlier reviewed version", () => {
   seen.commit = null;
   const { result } = render();
   expect(result.current.comparedPaths).toBeUndefined();
-  expect(result.current.newUnavailable).toContain("no earlier reviewed version");
+  expect(result.current.newUnavailable).toContain("no push since");
 });
