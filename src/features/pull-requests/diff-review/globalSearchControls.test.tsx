@@ -92,3 +92,13 @@ it("pages, wraps and jumps by keyboard and pointer across file boundaries", () =
   fireEvent.click(screen.getByLabelText("Close PR search"));
   expect(onClose).toHaveBeenCalledTimes(2);
 });
+
+it("passes over the hits of a folded file on the first Enter", () => {
+  const { query, key, onJump } = setup();
+  query("hello");
+  fireEvent.click(screen.getByTitle("/a"));
+  key("Enter");
+  expect(onJump).toHaveBeenLastCalledWith("/b", 0);
+  key("Enter");
+  expect(onJump).toHaveBeenLastCalledWith("/b", 1);
+});
