@@ -2,7 +2,6 @@ import { type ReactNode, Fragment, forwardRef } from "react";
 import { CheckCircle2, ChevronDown, ChevronUp, CircleDashed, Loader, XCircle } from "lucide-react";
 import { type MyCreatedPullRequestSummary } from "@/lib/azdoCommands";
 import { AgentNotesBadge } from "@/components/agent-notes/AgentNotesBadge";
-import { AgentResultMark } from "@/components/agent-notes/AgentResultMark";
 import type { ColumnDragProps } from "@/lib/columnDrag";
 import { formatDate, formatRelativeDate } from "@/lib/utils";
 import { formatPrNumber } from "@/lib/prNumber";
@@ -36,7 +35,6 @@ export function renderCell(key: SortKey, pr: MyCreatedPullRequestSummary): React
     case "title":
       return (
         <div className="flex min-w-0 items-center gap-1.5">
-          <AgentResultMark target="pull-request" itemId={pr.pullRequestId} />
           {pr.ciStatus === "failed" ? (
             <span title={`CI failed${pr.ciContext ? `: ${pr.ciContext}` : ""}`} className="inline-flex shrink-0 text-destructive">
               <XCircle className="h-3.5 w-3.5" aria-label="CI failed" />

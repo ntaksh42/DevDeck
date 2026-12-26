@@ -43,10 +43,12 @@ function PanelMoveMenu({
   panel,
   containerApi,
   panelsRef,
+  onMoved,
 }: {
   panel: IDockviewPanel;
   containerApi: DockviewApi;
   panelsRef: { current: DockablePanelSpec[] };
+  onMoved: (id: string) => void;
 }) {
   const [open, setOpen] = useState(false);
   const buttonRef = useRef<HTMLButtonElement>(null);
@@ -113,6 +115,7 @@ function PanelMoveMenu({
     // Moving a panel changes which panels share a group, so the per-group
     // bounds no longer match the membership they were computed from.
     applyGroupConstraints(containerApi, panelsRef.current);
+    onMoved(spec.id);
     setOpen(false);
     buttonRef.current?.focus();
   }
@@ -333,6 +336,7 @@ export function createHeaderActions(
   resizeSpecs: Map<string, ResizeSpec>,
   panelsRef: { current: DockablePanelSpec[] },
   headerSlots: HeaderSlotStore,
+  onMoved: (id: string) => void,
 ) {
   return function HeaderActions({ api, group, containerApi, activePanel }: IDockviewHeaderActionsProps) {
     const slot = useSyncExternalStore(headerSlots.subscribe, () => headerSlots.get(activePanel?.id));
@@ -393,6 +397,7 @@ export function createHeaderActions(
             panel={activePanel}
             containerApi={containerApi}
             panelsRef={panelsRef}
+            onMoved={onMoved}
           />
         ) : null}
         {placements.map((placement, index) => (

@@ -5,11 +5,18 @@ import {
   focusFilterInput,
   focusPrimaryGrid,
   focusPrimaryPreview,
+  revealCommentPanel,
 } from "@/lib/utils";
 import { resetLayoutWidths } from "@/lib/layoutReset";
 import { resolveKeybindings } from "@/lib/keybindings";
 import { dispatchWorkItemCommand } from "./appHelpers";
 import type { View } from "./types";
+
+/** Opens one of the preview's editors, first bringing the preview up when it is folded or behind a tab. */
+function openWorkItemEditor(command: Parameters<typeof dispatchWorkItemCommand>[0]) {
+  const open = () => dispatchWorkItemCommand(command);
+  if (!revealCommentPanel("preview", open)) open();
+}
 
 export interface UseCommandActionsParams {
   activeView: View;
@@ -157,7 +164,7 @@ export function useCommandActions({
       id: "wi.state",
       keywords: ["status", "transition"],
       label: "Change selected work item state",
-      run: () => dispatchWorkItemCommand("open-state"),
+      run: () => openWorkItemEditor("open-state"),
       shortcut: "S",
     },
     {
@@ -166,7 +173,7 @@ export function useCommandActions({
       id: "wi.assignee",
       keywords: ["assign", "owner"],
       label: "Change selected work item assignee",
-      run: () => dispatchWorkItemCommand("open-assignee"),
+      run: () => openWorkItemEditor("open-assignee"),
       shortcut: "A",
     },
     {
@@ -175,7 +182,7 @@ export function useCommandActions({
       id: "wi.priority",
       keywords: ["prio"],
       label: "Change selected work item priority",
-      run: () => dispatchWorkItemCommand("open-priority"),
+      run: () => openWorkItemEditor("open-priority"),
       shortcut: "P",
     },
     {
@@ -184,7 +191,7 @@ export function useCommandActions({
       id: "wi.customField",
       keywords: ["custom", "field", "edit"],
       label: "Change selected work item custom field",
-      run: () => dispatchWorkItemCommand("open-field"),
+      run: () => openWorkItemEditor("open-field"),
       shortcut: "F",
     },
     {

@@ -109,12 +109,12 @@ export function InboxView() {
   usePublishAgentSubject(selected ? inboxAgentSubject(selected) : null);
   usePublishAgentListScope(inboxAgentList(entries, tab, filterText));
 
-  /** Brings the conversation to the front of its dock group (a no-op when it is already visible). */
-  function showConversation() {
-    setActivateRequest((current) => ({ id: "conversation", key: (current?.key ?? 0) + 1 }));
+  /** Brings the conversation to the front of its dock group. `passive` leaves it folded if the user hid it. */
+  function showConversation(passive = false) {
+    setActivateRequest((current) => ({ id: "conversation", passive, key: (current?.key ?? 0) + 1 }));
   }
   useEffect(() => {
-    if (selected) showConversation();
+    if (selected) showConversation(true);
     // An assignment is read from its description; a comment from the conversation.
     setContextExpanded(!!selected && isAssignmentItem(selected));
     setDraft(undefined);

@@ -1,5 +1,5 @@
 import type { KeyboardEvent } from "react";
-import { isEditableTarget } from "@/lib/utils";
+import { isEditableTarget, revealPane } from "@/lib/utils";
 import { openAgentPanel } from "@/components/agent/agentSubject";
 import { agentRequestOf, isThreadItem, type InboxEntry, type InboxLink, type InboxTab } from "./inboxPresentation";
 import type { useInboxChecked } from "./useInboxChecked";
@@ -128,10 +128,11 @@ export function inboxListKeyHandler({
       changeMarkedOrSelected(selected, tab === "done" ? "open" : "done");
     } else if (lower === "d") {
       event.preventDefault();
-      setContextExpanded((value) => !value);
+      const opened = revealPane("conversation");
+      setContextExpanded((value) => opened || !value);
     } else if (key === " ") {
       event.preventDefault();
-      scrollPreview(event.shiftKey ? -1 : 1);
+      if (!revealPane("conversation")) scrollPreview(event.shiftKey ? -1 : 1);
     } else if (lower === "z") {
       event.preventDefault();
       if (tab === "snoozed") changeMarkedOrSelected(selected, "open");
