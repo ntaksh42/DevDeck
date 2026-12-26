@@ -232,7 +232,17 @@ fn spawn_runs(
             let (db, settings, focus) = (db.clone(), settings.clone(), focus.clone());
             handles.push(tauri::async_runtime::spawn(async move {
                 let _permit = permit;
-                if let Err(e) = runner::process_item(&db, &settings, &org, &item, agent, focus).await {
+                if let Err(e) = runner::process_item(
+                    &db,
+                    &settings,
+                    &org,
+                    &item,
+                    agent,
+                    focus,
+                    super::context::RunMode::DeepDive,
+                )
+                .await
+                {
                     tracing::warn!(org = %org.name, id = item.id(), error = ?e, "auto queue: failed to start");
                 }
             }));

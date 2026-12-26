@@ -329,17 +329,86 @@ fn picking_an_item_whose_number_another_scope_uses_says_why_it_is_not_started() 
 }
 
 #[test]
-fn the_note_asks_for_review_criteria_or_an_investigation_approach() {
-    let review = super::context::note_body(NoteTarget::PullRequest, r"C:\r", r"C:\s\SKILL.md");
+fn the_note_asks_for_summary_on_auto_runs_and_deep_dive_on_manual_runs() {
+    use super::context::RunMode;
+    let pr_summary = super::context::note_body(
+        NoteTarget::PullRequest,
+        r"C:\r",
+        r"C:\s\SKILL.md",
+        RunMode::Summary,
+    );
+    assert!(pr_summary.starts_with("DevDeck の自動実行です。"));
+    assert!(pr_summary.contains("軽量サマリー"));
+    assert!(pr_summary.contains("インライン SVG"));
+    assert!(pr_summary.contains("AI が気になったこと"));
+    assert!(pr_summary.contains(r"C:\r\AGENTS.md"));
+    assert!(!pr_summary.contains("レビューの観点"));
+
+    let wi_summary = super::context::note_body(
+        NoteTarget::WorkItem,
+        r"C:\w",
+        r"C:\s\SKILL.md",
+        RunMode::Summary,
+    );
+    assert!(wi_summary.starts_with("DevDeck の自動実行です。"));
+    assert!(wi_summary.contains("軽量サマリー"));
+    assert!(wi_summary.contains("インライン SVG"));
+    assert!(wi_summary.contains("AI が気になったこと"));
+    assert!(!wi_summary.contains("調査の進め方"));
+
+    let review = super::context::note_body(
+        NoteTarget::PullRequest,
+        r"C:\r",
+        r"C:\s\SKILL.md",
+        RunMode::DeepDive,
+    );
     assert!(review.contains("レビューの観点"));
     assert!(review.contains("`unverified`"));
     assert!(review.contains(r"C:\r\AGENTS.md"));
     assert!(review.contains(r"C:\s\SKILL.md"));
-    let investigation = super::context::note_body(NoteTarget::WorkItem, r"C:\w", r"C:\s\SKILL.md");
+    let investigation = super::context::note_body(
+        NoteTarget::WorkItem,
+        r"C:\w",
+        r"C:\s\SKILL.md",
+        RunMode::DeepDive,
+    );
     assert!(investigation.contains("調査の進め方"));
     assert!(investigation.contains("状態と判定 → 要約 → 図解 → 次の一手"));
     assert!(investigation.contains("コード未確認"));
     assert!(!investigation.contains("レビューの観点"));
+}
+
+#[test]
+fn summary_defaults_to_sonnet_for_claude_only_when_model_is_unset() {
+    use super::context::{summary_model, RunMode};
+    use crate::agent_notes::launch::AgentKind;
+    use crate::db::AppSettings;
+    let defaults = AppSettings::default();
+    assert_eq!(
+        summary_model(&defaults, None, RunMode::Summary).as_deref(),
+        Some("sonnet")
+    );
+    assert_eq!(
+        summary_model(&defaults, Some(AgentKind::Claude), RunMode::Summary).as_deref(),
+        Some("sonnet")
+    );
+    assert_eq!(
+        summary_model(&defaults, Some(AgentKind::Codex), RunMode::Summary),
+        None
+    );
+    assert_eq!(summary_model(&defaults, None, RunMode::DeepDive), None);
+
+    let custom = AppSettings {
+        claude_model: Some("haiku".into()),
+        ..AppSettings::default()
+    };
+    assert_eq!(summary_model(&custom, None, RunMode::Summary), None);
+
+    let codex_default = AppSettings {
+        default_agent: Some("codex".into()),
+        ..AppSettings::default()
+    };
+    assert_eq!(summary_model(&codex_default, None, RunMode::Summary), None);
 }
 
 fn org() -> Organization {
