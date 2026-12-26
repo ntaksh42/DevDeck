@@ -30,7 +30,7 @@ function ExpandToggle({ expanded, onToggle, label }: { expanded: boolean; onTogg
       type="button"
       onClick={onToggle}
       aria-expanded={expanded}
-      className="rounded px-1 text-2xs text-link hover:underline focus:outline-none focus:ring-1 focus:ring-ring"
+      className="rounded text-xs text-link hover:underline focus:outline-none focus:ring-1 focus:ring-ring"
     >
       {expanded ? "▾" : "▸"} {label} <Kbd>D</Kbd>
     </button>
@@ -47,20 +47,22 @@ function PullRequestSummary({ review }: { review: PullRequestReview }) {
     requiredWaiting > 0 ? `${requiredWaiting} required reviewer${requiredWaiting === 1 ? "" : "s"} not voted` : null,
     review.autoComplete ? "Auto-complete on" : null,
   ].filter(Boolean);
-  return <p className="text-2xs text-muted-foreground">{parts.join(" · ")}</p>;
+  return <p className="text-xs text-muted-foreground">{parts.join(" · ")}</p>;
 }
 
 function WorkItemSummary({ item, workItem }: { item: InboxEntry; workItem: WorkItemPreview }) {
   const parent = workItem.relations.find((relation) => relation.relationType === "Parent");
-  // The panel below already shows type, state and assignee; add why and when it last changed.
   const stateLine = [
+    workItem.workItemType,
+    workItem.state,
+    workItem.assignedTo ?? "Unassigned",
+    workItem.priority ? `P${workItem.priority}` : null,
     workItem.reason ? `Reason: ${workItem.reason}` : null,
     workItem.changedDate ? `changed ${formatRelativeDate(workItem.changedDate)}` : null,
   ].filter(Boolean);
-  if (stateLine.length === 0 && !parent) return null;
   return (
-    <div className="flex min-w-0 flex-wrap items-center gap-x-2 text-2xs text-muted-foreground">
-      {stateLine.length > 0 ? <span>{stateLine.join(" · ")}</span> : null}
+    <div className="flex min-w-0 flex-wrap items-center gap-x-2 text-xs text-muted-foreground">
+      <span>{stateLine.join(" · ")}</span>
       {parent ? (
         <button
           type="button"
@@ -89,24 +91,34 @@ export function InboxContextSummary({ item, review, workItem }: ContextProps) {
   return null;
 }
 
-/**
- * What the comment is about, shown under the conversation: the code under a
- * line comment and how many other conversations are open.
- */
-export function InboxContextCode({ item, review, thread }: ContextProps) {
+/** What the comment is about: the code it points at, and how many other conversations are open. */
+export function InboxContextCode({ item, review, thread, onOpenDiff }: ContextProps & { onOpenDiff: () => void }) {
   if (!review) return null;
   const counts = isThreadItem(item) ? openThreadCounts(review, thread) : null;
-  const code = thread?.filePath ? <InboxCodeSnippet key={thread.id} item={item} thread={thread} /> : null;
-  if (!code && !(counts && counts.total > 0)) return null;
+  const path = thread?.filePath ?? null;
+  if (!path && !(counts && counts.total > 0)) return null;
+  const line = thread?.rightLine ?? thread?.leftLine;
+  const nameAt = path ? path.lastIndexOf("/") + 1 : 0;
   return (
-    <section aria-label="Context" tabIndex={-1} data-inbox-context="true" className="space-y-1.5 py-1">
-      {code ? (
-        <h3 className="flex items-center gap-2 border-b border-l-4 border-border border-l-primary bg-card px-1.5 py-0.5 text-sm font-semibold leading-5">
-          <span>Code</span>
-          <span className="min-w-0 truncate font-mono text-2xs font-normal text-muted-foreground">{thread?.filePath}</span>
-        </h3>
+    <section aria-label="Context" tabIndex={-1} data-inbox-context="true" className="space-y-1">
+      {path && thread ? (
+        <div className="rounded border border-border [&_[data-pr-code]]:border-0 [&_[data-pr-code]]:bg-transparent">
+          <div className="flex items-center gap-2 border-b border-border bg-muted px-2 py-1 text-xs">
+            <span className="flex min-w-0 font-mono" title={`${path}${line != null ? `:${line}` : ""}`}>
+              <span className="truncate text-muted-foreground">{path.slice(0, nameAt)}</span>
+              <span className="shrink-0 font-semibold">{path.slice(nameAt)}{line != null ? `:${line}` : ""}</span>
+            </span>
+            <button
+              type="button"
+              onClick={onOpenDiff}
+              className="ml-auto shrink-0 rounded px-1 font-medium text-link hover:underline focus:outline-none focus:ring-2 focus:ring-ring"
+            >
+              Open diff <Kbd>Shift+Enter</Kbd>
+            </button>
+          </div>
+          <InboxCodeSnippet key={thread.id} item={item} thread={thread} />
+        </div>
       ) : null}
-      {code}
       {counts && counts.total > 0 ? (
         <p className="text-2xs text-muted-foreground">
           {counts.sameFile > 0 ? `${counts.sameFile} more open in this file · ` : ""}
@@ -135,7 +147,7 @@ export function InboxContextDescription({
   const html = !review && workItem ? (richFieldHtml(workItem.descriptionHtml) ?? richFieldHtml(workItem.reproStepsHtml)) : null;
   if (!markdown && !html) return null;
   return (
-    <section aria-label="Description" data-inbox-description="true" className="mt-1 text-xs">
+    <section aria-label="Description" data-inbox-description="true" className={`text-xs ${expanded ? "basis-full" : ""}`}>
       <ExpandToggle expanded={expanded} onToggle={onToggleExpanded} label="Description" />
       {expanded && markdown ? (
         <MarkdownView

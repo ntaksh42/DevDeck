@@ -4,9 +4,11 @@ import { useLatestRef } from "@/lib/useLatestRef";
 import type { InboxEntry } from "./inboxPresentation";
 
 export function useInboxListFocus({
-  listRef, rowRefs, index, entries, scrollRowIntoView,
+  listRef, sectionRef, rowRefs, index, entries, scrollRowIntoView,
 }: {
   listRef: RefObject<HTMLDivElement | null>;
+  /** Wraps the list and its scroller, which also holds the open row's details. */
+  sectionRef: RefObject<HTMLElement | null>;
   rowRefs: RefObject<(HTMLDivElement | null)[]>;
   index: number;
   entries: InboxEntry[];
@@ -22,11 +24,11 @@ export function useInboxListFocus({
   }
   function focusList() {
     window.setTimeout(() => {
-      if (!focusRow(currentIndex.current)) listRef.current?.focus();
+      if (!focusRow(currentIndex.current)) listRef.current?.focus({ preventScroll: true });
     }, 0);
   }
   const restoration = useGridFocusRestoration({
-    containerRef: listRef,
+    containerRef: sectionRef,
     restoreSignature: entries.map((entry) => entry.id).join(","),
     restoreFocus: () => focusRow(currentIndex.current),
   });

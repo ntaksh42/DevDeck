@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { resetAgentPanelState } from "@/components/agent/agentPanelStore";
+import { NAVIGATE_PULL_REQUEST_EVENT } from "@/lib/crossLinks";
 import { resetDemoInbox } from "@/lib/demo/actionInbox";
 import { openList, renderView, rowFor, storedRows } from "./inboxViewTestUtils";
 
@@ -55,18 +56,70 @@ describe("InboxView keyboard flow", () => {
     expect(await screen.findByRole("button", { name: "Done 1" })).toBeTruthy();
   });
 
-  it("scrolls the preview with Space while the list keeps focus", async () => {
+  it("closes the open row with ArrowLeft, reads on as plain rows, and opens one with Enter", async () => {
     renderView();
     const list = await openList();
     fireEvent.click(rowFor(list, "!42"));
-    await screen.findByRole("heading", { name: /!42/ });
-    const preview = document.querySelector<HTMLElement>('[data-primary-preview="true"]')!;
-    const scrollBy = vi.fn();
-    preview.scrollBy = scrollBy as unknown as typeof preview.scrollBy;
-    fireEvent.keyDown(list, { key: " " });
-    fireEvent.keyDown(list, { key: " ", shiftKey: true });
-    expect(scrollBy).toHaveBeenCalledTimes(2);
-    expect((scrollBy.mock.calls[0][0] as ScrollToOptions).top).toBeGreaterThan(0);
-    expect((scrollBy.mock.calls[1][0] as ScrollToOptions).top).toBeLessThan(0);
+    const reply = await screen.findByPlaceholderText("Reply…");
+    fireEvent.change(reply, { target: { value: "not sent yet" } });
+    fireEvent.keyDown(list, { key: "ArrowLeft" });
+    // Closing keeps what was written.
+    expect(screen.queryByRole("heading", { name: /!42/ })).toBeNull();
+    fireEvent.keyDown(list, { key: "Enter" });
+    expect(screen.getByRole("heading", { name: /!42/ })).toBeTruthy();
+    expect(screen.getByDisplayValue("not sent yet")).toBeTruthy();
+
+    fireEvent.keyDown(list, { key: "ArrowLeft" });
+    fireEvent.keyDown(list, { key: "j" });
+    await waitFor(() => expect(rowFor(list, "#123").getAttribute("aria-selected")).toBe("true"));
+    expect(screen.queryByRole("region", { name: "Open item" })).toBeNull();
+    fireEvent.keyDown(list, { key: "ArrowRight" });
+    expect(await screen.findByRole("heading", { name: /#123/ })).toBeTruthy();
+    // On an open row Enter moves into the details, Escape comes back.
+    fireEvent.keyDown(list, { key: "Enter" });
+    const detail = screen.getByRole("region", { name: "Open item" });
+    expect(document.activeElement).toBe(detail);
+    fireEvent.keyDown(detail, { key: "Escape" });
+    await waitFor(() => expect(document.activeElement).toBe(rowFor(list, "#123")));
+  });
+
+  it("opens a closed row and focuses its reply box with M once it has loaded", async () => {
+    renderView();
+    const list = await openList();
+    fireEvent.click(rowFor(list, "!42"));
+    fireEvent.keyDown(list, { key: "ArrowLeft" });
+    fireEvent.keyDown(list, { key: "End" });
+    await waitFor(() => expect(rowFor(list, "!189").getAttribute("aria-selected")).toBe("true"));
+    fireEvent.keyDown(list, { key: "m" });
+    await waitFor(() => expect((document.activeElement as HTMLTextAreaElement).placeholder).toBe("Reply…"));
+    // Esc leaves the box for its row.
+    fireEvent.keyDown(document.activeElement!, { key: "Escape" });
+    await waitFor(() => expect(document.activeElement).toBe(rowFor(list, "!189")));
+  });
+
+  it("finishes the item with E while focus is in its details, but not while writing", async () => {
+    renderView();
+    const list = await openList();
+    fireEvent.click(rowFor(list, "!42"));
+    fireEvent.keyDown(await screen.findByPlaceholderText("Reply…"), { key: "e" });
+    expect(storedRows(list)).toHaveLength(4);
+    fireEvent.keyDown(screen.getByRole("region", { name: "Open item" }), { key: "e" });
+    await waitFor(() => expect(storedRows(list)).toHaveLength(3));
+    expect(await screen.findByRole("button", { name: "Done 1" })).toBeTruthy();
+  });
+
+  it("ignores the second click of a double click on whatever moved under the pointer", async () => {
+    renderView();
+    const list = await openList();
+    const opened = vi.fn();
+    window.addEventListener(NAVIGATE_PULL_REQUEST_EVENT, opened);
+    fireEvent.click(rowFor(list, "!189"), { detail: 1 });
+    const done = await screen.findByRole("button", { name: /^Done E/ });
+    fireEvent.click(done, { detail: 2 });
+    fireEvent.doubleClick(done);
+    window.removeEventListener(NAVIGATE_PULL_REQUEST_EVENT, opened);
+    expect(storedRows(list)).toHaveLength(4);
+    expect(opened).toHaveBeenCalledTimes(1);
+    expect((opened.mock.calls[0][0] as CustomEvent).detail).toMatchObject({ pullRequestId: 189 });
   });
 });

@@ -74,7 +74,7 @@ test("PR search covers fast scrolls before paint", async ({ page }) => {
 // that swaps the window. The scroll height must not dip during that commit, or
 // Chromium clamps the position and the grid lands rows above where it should
 // (and short of the bottom once scrolled back).
-async function expectExactWheelFromBottom(page: Page, firstRow: string) {
+async function expectExactWheelFromBottom(page: Page, firstRow: string, settled = async () => {}) {
   const row = page.locator(firstRow).first();
   await row.click();
   const box = (await row.boundingBox())!;
@@ -90,6 +90,7 @@ async function expectExactWheelFromBottom(page: Page, firstRow: string) {
   await page.mouse.wheel(0, 1e6);
   await expect.poll(async () => { const { top, max } = await position(); return max - top; }).toBe(0);
   await page.locator(firstRow).last().click();
+  await settled();
   const bottom = (await position()).top;
   expect(bottom).toBeGreaterThan(900);
   await page.mouse.wheel(0, -900);
@@ -129,6 +130,11 @@ test.describe("fast wheel from the bottom with a focused row", () => {
 
   test("Inbox", async ({ page }) => {
     await page.locator("nav").getByRole("button", { name: /^Inbox/ }).click();
-    await expectExactWheelFromBottom(page, '[id^="inbox-row-"]');
+    // The clicked row opens below itself, and its details take their final height once loaded.
+    await expectExactWheelFromBottom(page, '[id^="inbox-row-"]', async () => {
+      const details = page.getByRole("region", { name: "Open item" });
+      await expect(details.getByPlaceholder(/^(Reply|Comment)…$/)).toBeVisible();
+      await page.waitForTimeout(500);
+    });
   });
 });

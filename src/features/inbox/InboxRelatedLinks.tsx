@@ -31,8 +31,8 @@ function LinkChip({ link, number, onOpen }: { link: InboxLink; number: number; o
 }
 
 /**
- * Every link around the item in one place, folded to a line of counts under the
- * conversation so the comment comes first. `links` is already ordered by
+ * Every link around the item in one place, folded to a line of counts beside the
+ * description so the comment comes first. `links` is already ordered by
  * origin; the first nine are opened with `1`-`9` from the list, all of them
  * with Tab and Enter once the section is open.
  */
@@ -57,12 +57,12 @@ export function InboxRelatedLinks({
     .filter(Boolean)
     .join(" · ");
   return (
-    <section aria-label="Related links" data-inbox-links="true" className="mt-1.5 space-y-0.5 text-xs">
+    <section aria-label="Related links" data-inbox-links="true" className={`space-y-0.5 text-xs ${expanded ? "basis-full" : ""}`}>
       <button
         type="button"
         aria-expanded={expanded}
         onClick={() => setExpandedFor(expanded ? null : itemId)}
-        className="rounded px-1 text-2xs text-link hover:underline focus:outline-none focus:ring-1 focus:ring-ring"
+        className="rounded text-xs text-link hover:underline focus:outline-none focus:ring-1 focus:ring-ring"
       >
         {expanded ? "▾" : "▸"} {summary}
       </button>

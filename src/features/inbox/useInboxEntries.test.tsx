@@ -14,7 +14,7 @@ describe("Inbox lists", () => {
     organizationId: "",
     filterText: "",
     columnFilters: {},
-    priority: "all",
+    group: "all",
   };
 
   it.each([

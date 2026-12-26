@@ -23,6 +23,26 @@ function setup(overscan = 8) {
 }
 
 describe("useVirtualRowWindow", () => {
+  it("leaves out a gap kept open below a row", () => {
+    const scroller = document.createElement("div");
+    Object.defineProperties(scroller, { clientWidth: { value: 800 }, clientHeight: { value: 290 } });
+    const { result } = renderHook(() =>
+      useVirtualRowWindow(scroller, { rowCount: 1000, rowHeight: 29, overscan: 2, gap: { afterRow: 4, height: 1000 } }),
+    );
+    expect(result.current.totalHeight).toBe(1000 * 29 + 1000);
+    const scroll = (top: number) => act(() => {
+      scroller.scrollTop = top;
+      scroller.dispatchEvent(new Event("scroll"));
+    });
+    // Inside the gap the rows around it stay drawn.
+    scroll(5 * 29 + 500);
+    expect(result.current.firstRow).toBe(3);
+    scroll(5 * 29 + 1000 + 100 * 29);
+    expect(result.current.firstRow).toBeLessThanOrEqual(105);
+    expect(result.current.firstRow).toBeGreaterThanOrEqual(102);
+    expect(result.current.lastRow).toBeGreaterThanOrEqual(115);
+  });
+
   it("covers a large downward jump before the scroll event returns", () => {
     const { scroll, expectCovered } = setup();
     act(() => {

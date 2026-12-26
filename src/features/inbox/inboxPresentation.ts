@@ -2,12 +2,23 @@ import type { InboxItem } from "@/lib/azdoCommands";
 import type { AgentSubject, OpenAgentPanelDetail } from "@/components/agent/agentSubject";
 
 export type InboxTab = "open" | "snoozed" | "done";
-export type InboxPriority = "all" | "priority" | "other";
+/** The list's quick filter. */
+export type InboxGroup = "all" | "mentions" | "replies" | "waiting";
 
-export function matchesInboxPriority(item: Pick<InboxItem, "kind">, priority: InboxPriority): boolean {
-  // A reminder the user set themselves counts as priority.
-  const mention = ["pr_mention", "wi_mention", "pr_waiting", "wi_waiting"].includes(item.kind);
-  return priority === "all" || (priority === "priority" ? mention : !mention);
+const KIND_GROUPS: Record<string, InboxGroup> = {
+  pr_mention: "mentions",
+  pr_group_mention: "mentions",
+  wi_mention: "mentions",
+  pr_reply: "replies",
+  wi_reply: "replies",
+  // A reminder the user set: nobody has answered yet.
+  pr_waiting: "waiting",
+  wi_waiting: "waiting",
+};
+
+/** Kinds that are no longer created (still in the Done list) only show under All. */
+export function matchesInboxGroup(item: Pick<InboxItem, "kind">, group: InboxGroup): boolean {
+  return group === "all" || KIND_GROUPS[item.kind] === group;
 }
 
 /** A row of the Inbox: a comment addressed to the user, stored by the sync. */
@@ -207,11 +218,4 @@ export function formatSnoozeUntil(iso: string | null): string {
   const date = new Date(iso);
   if (!Number.isFinite(date.getTime())) return "—";
   return snoozeFormatter.format(date);
-}
-
-/** `dashboard.ts:7` for a comment on a line of code; null for PR-wide threads and other kinds. */
-export function inboxLocationLabel(item: Pick<InboxEntry, "filePath" | "line">): string | null {
-  if (!item.filePath) return null;
-  const name = item.filePath.split("/").filter(Boolean).pop() ?? item.filePath;
-  return item.line ? `${name}:${item.line}` : name;
 }

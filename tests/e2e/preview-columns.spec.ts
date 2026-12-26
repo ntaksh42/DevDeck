@@ -25,17 +25,16 @@ async function expectColumns(left: Locator, right: Locator) {
 
 test("Inbox preserves the reply draft when preview width changes", async ({ page }) => {
   await openView(page, "i");
-  const insight = page.getByRole("heading", { name: "Insight", exact: true });
-  const thread = page.getByRole("heading", { name: "Thread", exact: true });
-  await expectColumns(insight, thread);
-  await page.getByRole("button", { name: "Reply…", exact: true }).press("Enter");
+  const code = page.getByRole("region", { name: "Context" });
+  const comment = page.getByRole("article").first();
+  await expectColumns(code, comment);
   const draft = page.getByPlaceholder("Reply…", { exact: true });
   await draft.fill("Keep this text");
-  await page.setViewportSize(narrow);
-  await expect(insight).toHaveCount(0);
+  await page.setViewportSize({ width: 700, height: 860 });
+  await expect.poll(async () => Math.abs((await comment.boundingBox())!.x - (await code.boundingBox())!.x)).toBeLessThan(5);
   await expect(draft).toHaveValue("Keep this text");
   await page.setViewportSize(wide);
-  await expectColumns(insight, thread);
+  await expectColumns(code, comment);
   await expect(draft).toHaveValue("Keep this text");
 });
 

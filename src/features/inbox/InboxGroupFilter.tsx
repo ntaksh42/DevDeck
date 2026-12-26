@@ -1,24 +1,25 @@
 import { useRef } from "react";
 import { nextSegmentIndex, SEGMENT_GROUP, segmentClass } from "@/components/segmentedFilter";
-import type { InboxPriority } from "./inboxPresentation";
+import type { InboxGroup } from "./inboxPresentation";
 
 const OPTIONS = [
-  { value: "priority", label: "Priority" },
-  { value: "other", label: "Other" },
   { value: "all", label: "All" },
+  { value: "mentions", label: "Mentions" },
+  { value: "replies", label: "Replies" },
+  { value: "waiting", label: "Waiting" },
 ] as const;
 
-/** Priority / Other / All with their counts, in the list pane's dock tab strip. */
-export function InboxPriorityFilter({ value, counts, onChange, onFocusList }: {
-  value: InboxPriority;
-  counts: Record<InboxPriority, number>;
-  onChange: (value: InboxPriority) => void;
+/** What kind of comment to list, with counts, in the pane's dock tab strip. */
+export function InboxGroupFilter({ value, counts, onChange, onFocusList }: {
+  value: InboxGroup;
+  counts: Record<InboxGroup, number>;
+  onChange: (value: InboxGroup) => void;
   onFocusList: () => void;
 }) {
   const buttons = useRef<(HTMLButtonElement | null)[]>([]);
 
   return (
-    <div role="radiogroup" aria-label="Inbox priority" className={SEGMENT_GROUP}>
+    <div role="radiogroup" aria-label="Inbox comments" className={SEGMENT_GROUP}>
       {OPTIONS.map((option, index) => (
         <button
           key={option.value}

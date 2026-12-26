@@ -3,7 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 import { getActionInboxCounts, listActionInboxItems } from "@/lib/azdoCommands";
 import { applyColumnFilters, columnFilterUniqueValues } from "@/lib/columnFilters";
 import { INBOX_FILTERABLE_COLUMNS, type InboxFilterColumn } from "./inboxColumnFilters";
-import { matchesInboxFilter, matchesInboxPriority, type InboxEntry, type InboxPriority, type InboxTab } from "./inboxPresentation";
+import { matchesInboxFilter, matchesInboxGroup, type InboxEntry, type InboxGroup, type InboxTab } from "./inboxPresentation";
 
 /** Sidebar badge: the number of open Inbox items, the same count the Inbox lists. */
 export function useInboxBadge(): number | null {
@@ -15,19 +15,19 @@ export function useInboxBadge(): number | null {
   return counts.data?.open ?? null;
 }
 
-/** The rows of the Inbox for one tab, filtered by text and priority. */
+/** The rows of the Inbox for one tab, filtered by text, columns and group. */
 export function useInboxEntries({
   tab,
   organizationId,
   filterText,
   columnFilters,
-  priority,
+  group,
 }: {
   tab: InboxTab;
   organizationId: string;
   filterText: string;
   columnFilters: Partial<Record<InboxFilterColumn, Set<string>>>;
-  priority: InboxPriority;
+  group: InboxGroup;
 }) {
   const listQuery = useQuery({
     queryKey: ["actionInbox", "list", tab, organizationId],
@@ -53,18 +53,18 @@ export function useInboxEntries({
     [searchMatches, columnFilters],
   );
   const entries = useMemo(
-    () => priority === "all" ? textMatches : textMatches.filter((entry) => matchesInboxPriority(entry, priority)),
-    [textMatches, priority],
+    () => group === "all" ? textMatches : textMatches.filter((entry) => matchesInboxGroup(entry, group)),
+    [textMatches, group],
   );
-  /** Rows per priority tab for the current text filter. */
-  const priorityCounts = useMemo<Record<InboxPriority, number>>(() => {
-    const mentions = textMatches.filter((entry) => matchesInboxPriority(entry, "priority")).length;
-    return { priority: mentions, other: textMatches.length - mentions, all: textMatches.length };
+  /** Rows per group for the current text and column filters. */
+  const groupCounts = useMemo<Record<InboxGroup, number>>(() => {
+    const count = (value: InboxGroup) => textMatches.filter((entry) => matchesInboxGroup(entry, value)).length;
+    return { all: textMatches.length, mentions: count("mentions"), replies: count("replies"), waiting: count("waiting") };
   }, [textMatches]);
 
   return {
     entries,
-    priorityCounts,
+    groupCounts,
     columnUniqueValues,
     isLoading: listQuery.isLoading,
     error: listQuery.isError ? listQuery.error : null,

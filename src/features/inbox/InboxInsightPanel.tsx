@@ -2,11 +2,10 @@ import { useState } from "react";
 import type { InboxInsight } from "@/lib/azdoCommands";
 import { Kbd } from "./InboxPreviewPanels";
 
-/** `rowClassName` is the small pill on the list row. */
-export const VERDICTS: Record<string, { label: string; className: string; rowClassName: string }> = {
-  reply: { label: "Reply", rowClassName: "border-info/40 bg-info/10 text-info", className: "border-info/40 bg-info/10 text-info" },
-  fix: { label: "Fix first", rowClassName: "border-destructive/40 bg-destructive/10 text-destructive", className: "border-destructive/40 bg-destructive/10 text-destructive" },
-  none: { label: "No action", rowClassName: "border-border bg-muted text-muted-foreground", className: "border-border bg-muted text-muted-foreground" },
+export const VERDICTS: Record<string, { label: string; className: string }> = {
+  reply: { label: "Reply", className: "text-info" },
+  fix: { label: "Fix first", className: "text-destructive" },
+  none: { label: "No action", className: "text-muted-foreground" },
 };
 
 /**
@@ -36,7 +35,7 @@ export function InboxInsightPanel({
     <button
       type="button"
       onClick={onGenerate}
-      className="ml-auto shrink-0 inline-flex items-center gap-1 rounded border border-border bg-card px-1.5 py-0.5 text-2xs hover:bg-muted focus:outline-none focus:ring-2 focus:ring-ring"
+      className="ml-auto shrink-0 inline-flex items-center gap-1 rounded border border-border bg-card px-1.5 py-0.5 text-xs hover:bg-muted focus:outline-none focus:ring-2 focus:ring-ring"
     >
       {insight ? "Regenerate" : "Generate notes"} <Kbd>I</Kbd>
     </button>
@@ -45,7 +44,7 @@ export function InboxInsightPanel({
     return generateButton ? (
       <section
         aria-label="Notes by Claude"
-        className="mt-1.5 flex flex-wrap items-center gap-2 rounded border border-border bg-muted/40 px-2 py-1.5 text-xs"
+        className="flex flex-wrap items-center gap-2 rounded border border-border bg-muted/40 px-3 py-2 text-xs"
       >
         <span className="font-semibold text-muted-foreground">Claude</span>
         <span className="text-muted-foreground">No notes yet.</span>
@@ -59,7 +58,7 @@ export function InboxInsightPanel({
   return (
     <section
       aria-label="Notes by Claude"
-      className="mt-1.5 rounded border border-border bg-muted/40 px-2 py-1.5 text-xs"
+      className="rounded border border-border bg-muted/40 px-3 py-2 text-xs"
     >
       <div className="flex flex-wrap items-start gap-2">
         <span className="shrink-0 font-semibold text-muted-foreground">Claude</span>
@@ -72,11 +71,11 @@ export function InboxInsightPanel({
         ) : (
           <>
             {verdict ? (
-              <span className={`shrink-0 rounded border px-1 text-2xs font-semibold ${verdict.className}`}>
+              <span className={`shrink-0 font-semibold ${verdict.className}`}>
                 {verdict.label}
               </span>
             ) : null}
-            <span className="min-w-0 break-words">{insight.reason}</span>
+            <span className="min-w-0 flex-1 break-words">{insight.reason}</span>
           </>
         )}
         {insight.status === "pending" ? null : generateButton}
@@ -88,7 +87,7 @@ export function InboxInsightPanel({
             type="button"
             aria-expanded={expanded}
             onClick={() => setExpandedFor(expanded ? null : itemId)}
-            className="rounded px-1 text-2xs text-link hover:underline focus:outline-none focus:ring-1 focus:ring-ring"
+            className="rounded text-xs text-link hover:underline focus:outline-none focus:ring-1 focus:ring-ring"
           >
             {expanded ? "▾" : "▸"} {detailsLabel}
           </button>
@@ -96,7 +95,7 @@ export function InboxInsightPanel({
             <button
               type="button"
               onClick={() => onUseDraft(insight.replyDraft ?? "")}
-              className="inline-flex items-center gap-1 rounded border border-border bg-card px-1.5 py-0.5 text-2xs hover:bg-muted focus:outline-none focus:ring-2 focus:ring-ring"
+              className="inline-flex items-center gap-1 rounded border border-border bg-card px-1.5 py-0.5 text-xs hover:bg-muted focus:outline-none focus:ring-2 focus:ring-ring"
             >
               Use as reply <Kbd>Shift+R</Kbd>
             </button>
@@ -114,7 +113,7 @@ export function InboxInsightPanel({
                 ) : null}
                 <span className="break-words">{evidence.text}</span>
                 {evidence.guess ? (
-                  <span className="rounded border border-border px-1 text-3xs text-muted-foreground">
+                  <span className="rounded border border-border px-1 text-2xs text-muted-foreground">
                     unverified
                   </span>
                 ) : null}
@@ -131,7 +130,7 @@ export function InboxInsightPanel({
 
       {expanded && insight.replyDraft ? (
         <div className="mt-1.5 rounded border-l-2 border-l-info bg-background px-2 py-1">
-          <p className="text-3xs font-semibold uppercase tracking-wide text-muted-foreground">Suggested reply</p>
+          <p className="text-2xs font-semibold uppercase tracking-wide text-muted-foreground">Suggested reply</p>
           <p className="mt-0.5 whitespace-pre-line break-words">{insight.replyDraft}</p>
         </div>
       ) : null}

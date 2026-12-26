@@ -2,14 +2,14 @@ import type { RefObject } from "react";
 import { DockFilterBar, DockFilterInput, type useDockFilter } from "@/components/DockFilterBar";
 import { ListStateChip } from "@/components/ListStatusBar";
 import type { Organization } from "@/lib/azdoCommands";
-import { InboxPriorityFilter } from "./InboxPriorityFilter";
-import type { InboxPriority, InboxTab } from "./inboxPresentation";
+import { InboxGroupFilter } from "./InboxGroupFilter";
+import type { InboxGroup, InboxTab } from "./inboxPresentation";
 
-/** Tab-band controls of the Inbox list pane: Done / Snoozed chip, organization, folded filter, priority. */
+/** Tab-band controls of the Inbox list pane: Done / Snoozed chip, organization, folded filter, group. */
 export function InboxListHeader({
-  priority,
-  priorityCounts,
-  onPriorityChange,
+  group,
+  groupCounts,
+  onGroupChange,
   onFocusList,
   tab,
   onLeaveTab,
@@ -21,9 +21,9 @@ export function InboxListHeader({
   filterBar,
   filterInputRef,
 }: {
-  priority: InboxPriority;
-  priorityCounts: Record<InboxPriority, number>;
-  onPriorityChange: (priority: InboxPriority) => void;
+  group: InboxGroup;
+  groupCounts: Record<InboxGroup, number>;
+  onGroupChange: (group: InboxGroup) => void;
   onFocusList: () => void;
   tab: InboxTab;
   /** Returns the list to the open items. */
@@ -78,10 +78,10 @@ export function InboxListHeader({
         />
       </DockFilterBar>
       {/* Last in the band so Shift+Tab from the list reaches it first. */}
-      <InboxPriorityFilter
-        value={priority}
-        counts={priorityCounts}
-        onChange={onPriorityChange}
+      <InboxGroupFilter
+        value={group}
+        counts={groupCounts}
+        onChange={onGroupChange}
         onFocusList={onFocusList}
       />
     </div>

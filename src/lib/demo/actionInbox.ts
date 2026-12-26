@@ -47,7 +47,7 @@ function buildSeed(): InboxItem[] {
       hitCount: 2,
       title: "Add pull request search dashboard",
       author: "Frank Lee",
-      // A mention followed by a general reply stays Priority for this conversation.
+      // A mention followed by a general reply stays under Mentions for this conversation.
       snippet: "null 扱いの補足です。未指定の場合も確認してください",
       webUrl: "https://dev.azure.com/contoso/Platform/_git/azdo-dashboard/pullrequest/42",
       detectedAt: minsAgo(12),

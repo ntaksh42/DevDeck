@@ -4,7 +4,7 @@ import { PreviewToolbar, type PreviewToolbarZoom } from "@/components/PreviewToo
 const ICON_BUTTON_CLASS =
   "shrink-0 rounded p-0.5 text-muted-foreground hover:bg-secondary hover:text-foreground focus:outline-none focus:ring-2 focus:ring-ring disabled:cursor-default disabled:opacity-40 disabled:hover:bg-transparent";
 
-// Tab-strip controls of the Inbox conversation: the two "open" actions as icon
+// Right end of the open row's action line: the two "open" actions as icon
 // buttons ahead of the shared zoom + "⋯" View options group.
 export function InboxPreviewToolbar({
   zoom,
@@ -13,6 +13,7 @@ export function InboxPreviewToolbar({
   canCopyLink,
   canAskAgent,
   canRemind,
+  onOpenThread,
   onOpenInApp,
   onOpenInBrowser,
   onCopyLink,
@@ -25,6 +26,8 @@ export function InboxPreviewToolbar({
   canCopyLink: boolean;
   canAskAgent: boolean;
   canRemind: boolean;
+  /** Set when Azure DevOps can open the pull request at this thread. */
+  onOpenThread?: () => void;
   onOpenInApp: () => void;
   onOpenInBrowser: () => void;
   onCopyLink: () => void;
@@ -59,6 +62,7 @@ export function InboxPreviewToolbar({
         </>
       }
       items={[
+        ...(onOpenThread ? [{ label: "Open thread in Azure DevOps", onSelect: onOpenThread }] : []),
         { label: "Copy URL", hint: "C", onSelect: onCopyLink, disabled: !canCopyLink },
         { label: "Ask the agent", hint: "Q", onSelect: onAskAgent, disabled: !canAskAgent },
         { label: "Remind if no reply…", hint: "W", onSelect: onRemind, disabled: !canRemind },

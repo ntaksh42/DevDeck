@@ -33,7 +33,6 @@ function renderWithClient() {
 async function openReply(list: HTMLElement, row: string, text: string) {
   fireEvent.click(rowFor(list, row));
   await screen.findByRole("heading", { name: new RegExp(row) });
-  fireEvent.click(await screen.findByRole("button", { name: "Reply…" }));
   const input = await screen.findByPlaceholderText("Reply…");
   fireEvent.change(input, { target: { value: text } });
   return input;

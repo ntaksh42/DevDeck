@@ -286,8 +286,7 @@ describe("InboxView", () => {
     renderView();
     const list = await openList();
     fireEvent.click(rowFor(list, "!42"));
-    // The reply box is folded to one line until it is asked for.
-    await screen.findByRole("button", { name: "Reply…" });
+    await screen.findByPlaceholderText("Reply…");
     fireEvent.keyDown(list, { key: "m", ctrlKey: true });
     const input = await screen.findByPlaceholderText("Reply…");
     await waitFor(() => expect(document.activeElement).toBe(input));
@@ -297,7 +296,7 @@ describe("InboxView", () => {
     renderView();
     const list = await openList();
     fireEvent.click(rowFor(list, "!42"));
-    await screen.findByRole("button", { name: "Reply…" });
+    await screen.findByPlaceholderText("Reply…");
     fireEvent.keyDown(list, { key: "m" });
     const input = await screen.findByPlaceholderText("Reply…");
     await waitFor(() => expect(document.activeElement).toBe(input));
@@ -316,9 +315,8 @@ describe("InboxView", () => {
     renderView();
     const list = await openList();
     fireEvent.click(rowFor(list, "!189"));
-    fireEvent.click(await screen.findByRole("button", { name: "Reply…" }));
     const input = await screen.findByPlaceholderText("Reply…");
-    expect(screen.getByText(/Ctrl\+Shift\+Enter to post & resolve/)).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Reply + Resolve" }).title).toContain("Ctrl+Shift+Enter");
     fireEvent.change(input, { target: { value: "Added the test." } });
     fireEvent.keyDown(input, { key: "Enter", ctrlKey: true, shiftKey: true });
     await waitFor(() => {
@@ -333,12 +331,11 @@ describe("InboxView", () => {
     renderView();
     const list = await openList();
     fireEvent.click(rowFor(list, "!42"));
-    fireEvent.click(await screen.findByRole("button", { name: "Reply…" }));
     fireEvent.change(await screen.findByPlaceholderText("Reply…"), { target: { value: "For PR 42 only" } });
     fireEvent.click(rowFor(list, "!189"));
     await screen.findByRole("heading", { name: /!189/ });
-    // The draft is gone: the next thread's box is folded and empty again.
-    await screen.findByRole("button", { name: "Reply…" });
+    // The draft is gone: the next thread's box is empty.
+    expect(((await screen.findByPlaceholderText("Reply…")) as HTMLTextAreaElement).value).toBe("");
     expect(screen.queryByDisplayValue("For PR 42 only")).toBeNull();
   });
 
@@ -362,7 +359,7 @@ describe("InboxView", () => {
     expect(await screen.findByRole("heading", { name: /#123/ })).toBeTruthy();
     const input = await screen.findByPlaceholderText("Comment…");
     fireEvent.change(input, { target: { value: "Only the onboarding flow is affected." } });
-    fireEvent.click(screen.getByRole("button", { name: "Comment" }));
+    fireEvent.click(screen.getByRole("button", { name: "Comment + Done" }));
 
     await waitFor(() => {
       expect(storedRows(list).some((row) => row.textContent?.includes("#123"))).toBe(false);
@@ -376,7 +373,8 @@ describe("InboxView", () => {
     fireEvent.click(rowFor(list, "#123"));
 
     const replyButtons = await screen.findAllByRole("button", { name: "Reply" });
-    fireEvent.click(replyButtons[0]);
+    // Oldest first, as in a pull request thread.
+    fireEvent.click(replyButtons[replyButtons.length - 1]);
 
     const input = (await screen.findByPlaceholderText("Reply…")) as HTMLTextAreaElement;
     expect(input.value).toBe("> LGTM — shipped this in the last sprint, no blockers.\n\n@Alice Johnson ");

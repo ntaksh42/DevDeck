@@ -38,26 +38,59 @@ test("Ctrl+G returns from Agent conversations to the Inbox row", async ({ page }
   await expect(row).toBeFocused();
 });
 
-test("Inbox ties the selected notification to its reply action", async ({ page }) => {
+test("an Inbox row opens in place, and the keyboard goes in, out and closes it", async ({ page }) => {
   await page.goto("/");
   await page.getByRole("complementary").first().getByRole("button", { name: /^Inbox/ }).click();
   const list = page.getByRole("listbox", { name: "Inbox items" });
-  await list.getByRole("option").filter({ hasText: "!42 " }).click();
-  const notification = page.getByRole("region", { name: "Selected notification" });
-  await expect(notification).toContainText("未指定の場合も確認してください");
-  await expect(notification).toContainText("dashboard.ts:7");
-  const jump = notification.getByRole("button", { name: /dashboard.ts:7/ });
-  await jump.focus();
+  const row = list.getByRole("option").filter({ hasText: "!42 " });
+  const next = list.getByRole("option").filter({ hasText: "#123 " });
+  await row.click();
+  const details = page.getByRole("region", { name: "Open item" });
+  await expect(details).toContainText("未指定の場合も確認してください");
+  await expect(details.getByRole("region", { name: "Context" })).toContainText("dashboard.ts:7");
+  // The details sit between their row and the next one, whatever their height.
+  const seam = async () => {
+    const [from, body, to] = await Promise.all([row.boundingBox(), details.boundingBox(), next.boundingBox()]);
+    return [Math.round(body!.y - from!.y - from!.height), Math.round(to!.y - body!.y - body!.height)];
+  };
+  await expect.poll(async () => (await seam()).every((gap) => Math.abs(gap) <= 1)).toBe(true);
+  await page.keyboard.press("d");
+  await expect(details.getByRole("heading", { name: "Summary" })).toBeVisible();
+  await expect.poll(async () => (await seam()).every((gap) => Math.abs(gap) <= 1)).toBe(true);
+
   await page.keyboard.press("Enter");
-  await expect(page.locator("[data-inbox-context]")).toBeFocused();
-  await page.keyboard.press("Control+g");
-  await expect(list.getByRole("option", { selected: true })).toBeFocused();
-  await page.keyboard.press("j");
-  await expect(notification).toContainText("影響範囲");
-  await expect(notification).not.toContainText("dashboard.ts:7");
-  await page.keyboard.press("k");
-  const reply = notification.getByRole("button", { name: /Reply to thread/ });
-  await reply.focus();
-  await page.keyboard.press("Enter");
+  await expect(details).toBeFocused();
+  await page.keyboard.press("m");
   await expect(page.getByPlaceholder("Reply…", { exact: true })).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(row).toBeFocused();
+  await page.keyboard.press("ArrowLeft");
+  await expect(details).toBeHidden();
+  await page.keyboard.press("j");
+  await expect(next).toBeFocused();
+  await expect(details).toBeHidden();
+  await page.keyboard.press("ArrowRight");
+  await expect(details).toContainText("影響範囲");
+});
+
+test("Space reads through long Inbox details and the row keeps the keyboard", async ({ page }) => {
+  await page.setViewportSize({ width: 1400, height: 500 });
+  await page.goto("/?scenario=large-data");
+  await page.locator("nav").getByRole("button", { name: /^Inbox/ }).click();
+  const list = page.getByRole("listbox", { name: "Inbox items" });
+  const row = list.locator('[aria-selected="true"]');
+  await list.getByRole("option").nth(1).click();
+  const details = page.getByRole("region", { name: "Open item" });
+  await details.getByRole("button", { name: /Show \d+ earlier comments/ }).click();
+  await page.keyboard.press("Escape");
+  await expect(row).toBeFocused();
+  const reply = page.getByPlaceholder("Comment…");
+  for (let i = 0; i < 6; i++) await page.keyboard.press("Space");
+  await expect(row).toBeFocused();
+  await expect(row).not.toBeInViewport();
+  // The reply box stays at the bottom of the view.
+  await expect(reply).toBeInViewport();
+  await page.keyboard.press("j");
+  await expect(row).toBeInViewport();
+  await expect(row).toBeFocused();
 });

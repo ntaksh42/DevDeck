@@ -40,6 +40,7 @@ export function CommentComposer({
   onAltSubmit,
   altSubmitHint,
   onCancel,
+  onEscape,
   escapeToGrid,
   onSubmitted,
   mentionSearch,
@@ -66,6 +67,8 @@ export function CommentComposer({
   /** Hint for `onAltSubmit`, appended to the shortcut line. */
   altSubmitHint?: string;
   onCancel?: () => void;
+  /** Esc in a box that always stays open: leaves it, keeping the text. */
+  onEscape?: () => void;
   escapeToGrid?: boolean;
   onSubmitted?: () => void;
   mentionSearch?: MentionSearch;
@@ -266,6 +269,10 @@ export function CommentComposer({
       if (escapeToGrid && text.trim() && focusPrimaryGrid()) return;
       onCancel();
       if (escapeToGrid) focusPrimaryGrid();
+    } else if (event.key === "Escape" && onEscape) {
+      event.preventDefault();
+      event.stopPropagation();
+      onEscape();
     } else if (event.key === "Escape" && collapsible) {
       event.stopPropagation();
       // A draft stays open (and kept); focus still leaves the box for its owner.
@@ -362,7 +369,7 @@ export function CommentComposer({
         placeholder={placeholder}
         aria-describedby={destination ? destinationId : undefined}
         aria-label={placeholder}
-        hint={`Ctrl+Enter to ${submitLabel === "Save" ? "save" : "post"}${altSubmitHint && !altSubmitLabel ? ` · ${altSubmitHint}` : ""} · Esc to ${escapeToGrid ? "return to list" : "cancel"}`}
+        hint={`Ctrl+Enter to ${submitLabel === "Save" ? "save" : "post"}${altSubmitHint && !altSubmitLabel ? ` · ${altSubmitHint}` : ""} · Esc to ${escapeToGrid || onEscape ? "return to list" : "cancel"}`}
         overlay={
           showMentions ? (
             <MentionPickerDropdown

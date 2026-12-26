@@ -89,6 +89,8 @@ export function handlePaneFocusKey(event: PaneKeyEvent, target: EventTarget | nu
   if (!(target instanceof HTMLElement) || target.closest(LOCAL_CONTROL)) return false;
   if (target.closest("button, [role='button']") && !target.matches("[data-pane-focus-row='true']")) return false;
   if (!target.matches(`${TARGET}, ${PANE}, [role='row'], [role='option'], [data-pane-focus-row='true']`)) return false;
+  // Details drawn inside their own list (Inbox): Left goes back to the row, not to another pane.
+  if (event.key === "ArrowLeft" && target.closest("[data-pane-arrow-keys='left']")) return false;
   const source = target.closest<HTMLElement>(PANE);
   if (!source) return false;
 
