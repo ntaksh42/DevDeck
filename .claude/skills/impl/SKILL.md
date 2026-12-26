@@ -65,7 +65,7 @@ Issue 番号があれば `gh issue view <番号> --comments` で読む。リポ�
 | 変えたもの | 実行するもの |
 | --- | --- |
 | すべて | `pnpm check:lines` |
-| TypeScript | `pnpm tsc --noEmit`、`pnpm test --run --changed origin/main` |
+| TypeScript | `pnpm lint`、`pnpm tsc --noEmit`、`pnpm test --run --changed origin/main` |
 | 画面の動き | 触った画面を開く E2E の spec（下のコマンド） |
 | 見た目 | スクリーンショットを撮り、目で確かめる（下のコマンド） |
 | Rust | `cargo fmt --all --check`、`cargo clippy --workspace --all-targets -- -D warnings`、`cargo test --workspace` |

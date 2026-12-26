@@ -112,3 +112,32 @@ test("pastes a clipboard image and posts a PR reply with the keyboard", async ({
   await reply.press("Control+Enter");
   await expect(row).toHaveCount(0);
 });
+
+test("changes the assignee of a work item from the row, inside the pane at both widths", async ({ page }, testInfo) => {
+  for (const width of [1600, 1100]) {
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto("/");
+    await page.getByRole("complementary").first().getByRole("button", { name: /^Inbox/ }).click();
+    const list = page.getByRole("listbox", { name: "Inbox items" });
+    const row = list.getByRole("option").filter({ hasText: "#118 " });
+    await row.click();
+    const preview = page.getByRole("region", { name: "Selected item" });
+    const name = preview.getByRole("button", { name: "Change assignee" });
+    await expect(name).toBeVisible();
+    await page.keyboard.press("a");
+    const search = preview.getByPlaceholder("Search assignee…");
+    await expect(search).toBeFocused();
+    await page.keyboard.type("bob");
+    const option = preview.getByRole("button", { name: /Bob/ });
+    await expect(option).toBeVisible();
+    await page.screenshot({ path: testInfo.outputPath(`assignee-${width}.png`) });
+    const [pane, popup] = await Promise.all([preview.boundingBox(), search.locator("..").boundingBox()]);
+    expect(popup!.x).toBeGreaterThanOrEqual(pane!.x);
+    expect(popup!.x + popup!.width).toBeLessThanOrEqual(pane!.x + pane!.width);
+    await page.keyboard.press("ArrowDown");
+    await expect(option).toBeFocused();
+    await page.keyboard.press("Enter");
+    await expect(name).toHaveText(/^Bob/);
+    await expect(row).toBeFocused();
+  }
+});

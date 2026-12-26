@@ -46,7 +46,7 @@ describe('ProjectQueryPicker', () => {
     fireEvent.change(input, { target: { value: 'タスク' } });
     expect(screen.getAllByRole('option')).toHaveLength(1);
     fireEvent.keyDown(input, { key: 'Enter' });
-    expect(onSelect).toHaveBeenCalledWith('a');
+    expect(onSelect).toHaveBeenCalledWith(queries[0]);
   });
 
   it('moves with arrow keys and ignores Enter during IME composition', () => {
@@ -55,7 +55,15 @@ describe('ProjectQueryPicker', () => {
     fireEvent.keyDown(input, { key: 'Enter', isComposing: true });
     expect(onSelect).not.toHaveBeenCalled();
     fireEvent.keyDown(input, { key: 'Enter' });
-    expect(onSelect).toHaveBeenCalledWith('b');
+    expect(onSelect).toHaveBeenCalledWith(queries[1]);
+  });
+
+  it('draws only the rows around the visible part of a long list', () => {
+    const many = Array.from({ length: 3000 }, (_, i) => ({ ...queries[1], id: `q${i}`, name: `Query ${i}` }));
+    render(<ProjectQueryPicker queries={many} hasProject loading={false} error={null} onSelect={vi.fn()} />);
+    const rows = screen.getAllByRole('option');
+    expect(rows.length).toBeLessThan(50);
+    expect(rows[0].getAttribute('aria-setsize')).toBe('3000');
   });
 
   it('highlights the matched part of names', () => {

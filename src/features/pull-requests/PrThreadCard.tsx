@@ -158,7 +158,7 @@ export function PrThreadCard({
   // A card being written in stays open, or folding would drop the text.
   const writing = replying || editingId != null;
   useEffect(() => {
-    setCollapsed(thread.isResolved || (folded && !writing));
+    setCollapsed(!writing && (thread.isResolved || folded));
   }, [thread.isResolved]);
   useEffect(() => {
     setCollapsed(!writing && (thread.isResolved || folded));
@@ -409,9 +409,9 @@ export function PrThreadCard({
                         setEditingId(null);
                         onReturnFocus();
                       }}
-                      onSubmitted={() => {
+                      onSubmitted={(movedOn) => {
                         setEditingId(null);
-                        onReturnFocus();
+                        if (!movedOn) onReturnFocus();
                       }}
                     />
                   </div>
@@ -451,9 +451,9 @@ export function PrThreadCard({
                   setReplying(false);
                   onReturnFocus();
                 }}
-                onSubmitted={() => {
+                onSubmitted={(movedOn) => {
                   setReplying(false);
-                  onReturnFocus();
+                  if (!movedOn) onReturnFocus();
                 }}
               />
             ) : (

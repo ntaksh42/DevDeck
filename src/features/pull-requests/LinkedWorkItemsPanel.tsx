@@ -1,6 +1,5 @@
 import { useEffect, useState } from "react";
 import { useQueries, useQueryClient, type QueryKey } from "@tanstack/react-query";
-import { ChevronDown, ChevronUp } from "lucide-react";
 import {
   commandErrorMessage,
   type ReviewPullRequestSummary,
@@ -8,6 +7,7 @@ import {
   type WorkItemSummary,
 } from "@/lib/azdoCommands";
 import { focusPrimaryGrid, isEditableTarget } from "@/lib/utils";
+import { PaneFoldToggle } from "@/components/PaneFoldToggle";
 import { ErrorState, LoadingState, PreviewEmptyState } from "@/components/StateDisplay";
 import { WorkItemPreviewPanel } from "@/features/work-items/WorkItemPreviewPanel";
 import { useLinkedWorkItemIds } from "./useLinkedWorkItemIds";
@@ -193,18 +193,14 @@ export function LinkedWorkItemsToggle({
   onEmptyChange?: (empty: boolean) => void;
 }) {
   return (
-    <button
-      type="button"
-      onClick={onToggle}
-      aria-expanded={!collapsed}
-      aria-label={collapsed ? "Show linked work items" : "Hide linked work items"}
+    <PaneFoldToggle
+      folded={collapsed}
+      onToggle={onToggle}
+      label="linked work items"
       title={collapsed ? "Show linked work items (t)" : "Hide linked work items (↑ from first item returns to PRs)"}
-      className="flex h-4 items-center gap-1 rounded px-1 text-2xs text-muted-foreground hover:bg-secondary hover:text-foreground focus:outline-none focus:ring-1 focus:ring-ring"
     >
       {pr ? <LinkedCount pr={pr} onEmptyChange={onEmptyChange} /> : null}
-      {collapsed ? <ChevronUp className="h-3 w-3" aria-hidden="true" /> : <ChevronDown className="h-3 w-3" aria-hidden="true" />}
-      {collapsed ? "Show" : "Hide"}
-    </button>
+    </PaneFoldToggle>
   );
 }
 

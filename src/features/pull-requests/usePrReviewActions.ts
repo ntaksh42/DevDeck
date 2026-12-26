@@ -190,8 +190,10 @@ export function usePrReviewActions(pr: ReviewPullRequestSummary) {
           ...(action === "complete" || action === "enableAutoComplete"
             ? {
                 mergeStrategy,
-                deleteSourceBranch,
-                ...(action === "complete" ? { transitionWorkItems } : {}),
+                ...(!pr.organizationId.startsWith("github:") ? {
+                  deleteSourceBranch,
+                  ...(action === "complete" ? { transitionWorkItems } : {}),
+                } : {}),
               }
             : {}),
         }),

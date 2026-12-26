@@ -107,3 +107,25 @@ test("Space scrolls a long Inbox conversation and the row keeps the keyboard", a
   // The reply box stays at the bottom of the view.
   await expect(page.getByPlaceholder("Comment…")).toBeInViewport();
 });
+
+// Focusing an input that sticks out of the tab strip scrolled the whole list sideways.
+for (const width of [1100, 1280]) {
+  test(`Ctrl+F keeps the Inbox list in place in a ${width}px window`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 800 });
+    await page.goto("/");
+    await page.getByRole("complementary").first().getByRole("button", { name: /^Inbox/ }).click();
+    const list = page.getByRole("listbox", { name: "Inbox items" });
+    await list.getByRole("option").first().click();
+    const before = await list.boundingBox();
+    await page.keyboard.press("Control+f");
+    const input = page.getByRole("textbox", { name: "Filter inbox items" });
+    await expect(input).toBeFocused();
+    await page.keyboard.type("a");
+    expect((await list.boundingBox())?.x).toBe(before?.x);
+
+    const inputBox = (await input.boundingBox())!;
+    const closeBox = (await page.getByRole("button", { name: "Close filter" }).boundingBox())!;
+    expect(inputBox.width).toBeGreaterThan(40);
+    expect(closeBox.x + closeBox.width).toBeLessThanOrEqual(before!.x + before!.width);
+  });
+}

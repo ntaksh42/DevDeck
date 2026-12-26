@@ -22,6 +22,7 @@ import { PipelineRunDetailPanel } from "./PipelineRunDetailPanel";
 import { type BoardTarget, PipelineSubscriptionsBoard } from "./PipelineSubscriptionsBoard";
 import { type PipelinePreviewTab, PipelinePreviewTabs } from "./PipelinePreviewTabs";
 import type { RunSelection } from "./PipelineRunsGrid";
+import { revealPane } from "@/lib/utils";
 import { PipelineWatchSuggestions } from "./PipelineWatchSuggestions";
 import {
   addSubscription,
@@ -382,7 +383,10 @@ export function PipelinesView({ runRequest = null, onRunRequestHandled }: { runR
                 onQueue={queue.open}
                 onToggleWatch={handleToggleWatch}
                 onSetBranch={(sub, branch) => persistSubscriptions(setSubscriptionBranch(subscriptions, sub, branch))}
-                onShowDefinition={() => setPreviewTab((tab) => (tab === "definition" ? "run" : "definition"))}
+                onShowDefinition={() => {
+                  const opened = revealPane("preview");
+                  setPreviewTab((tab) => (tab === "definition" && !opened ? "run" : "definition"));
+                }}
               />
             ),
           },

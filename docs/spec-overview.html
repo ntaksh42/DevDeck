@@ -139,6 +139,7 @@ crates/azdo-client/                            — Tauri 非依存の独立 ADO 
   <li>プレビューヘッダー (<code>PrReviewHeader</code>) は上から「PR タイトル → 状態 (Active/Draft/Completed/Abandoned) と問題点・Auto-complete のバッジを並べた行 (CI〔失敗時はチェック名併記〕・Conflicts・未解決コメント、該当時のみ) + <code>#ID · 作成者 · 経過</code> + <code>source → target</code> → Reviewers (2人以上時は承認数 + レビュアー) と Labels をまとめた 1 行のチップ列」の 3 段にコンパクトに並べる。</li>
   <li>完了・破棄済み PR では投票・マージ・Complete を無効化する。</li>
   <li>その直下のアクションバーは左に投票セレクト、右に <code>Complete</code> と <code>⋯</code> メニュー (マージ戦略ラジオ・Publish/Draft・Auto-complete・ブランチ削除・作業項目遷移・Abandon/Reactivate) を置く。</li>
+  <li>GitHub 接続では <code>⋯</code> に Abandon/Reactivate を表示し、Required/Optional の切り替えは Azure DevOps 接続で提供する。</li>
   <li>ヘッダーのコメントバッジは未解決スレッドが 1 件以上あるときだけクリック可能な「N unresolved」ボタンとして表示し、クリックで Diff 画面を開く (未解決の PR 全体コメントがあれば <code>PR comments</code> サイドパネルも同時に開く)。</li>
 </ul>
 </details>
@@ -197,7 +198,7 @@ crates/azdo-client/                            — Tauri 非依存の独立 ADO 
 <p>自分が作成した active PR を一覧 (行は共有 <code>useGridVirtualizer</code> で仮想化し、<code>MemoReviewPrRow</code> で描く。<code>list_my_created_pull_requests</code>、同期済みの active PR キャッシュ (<code>pull_requests</code>) から作成者の ID (<code>created_by_id</code>、大文字小文字を無視) で絞り込み、<code>mergeStatus</code> / <code>ciStatus</code> / <code>ciContext</code> / <code>ciCheckCount</code> を併せて返す。Approvals は PR 同期が保存する <code>pr_reviewer_counts</code> の集計 (vote==10 の人数/レビュアー総数)。プロジェクトの active PR が同期上限の 500 件に達すると、作成者を指定して自分の active PR を全ページ取得する。追加取得に失敗した場合は既存のキャッシュを保持し、Sync health に警告を出す)。</p>
 </details>
 <details class="topic"><summary><h4 id="グリッド">グリッド</h4><span>My Reviews と同じ作り。並べ替え、列幅、表示列を変えられる。</span></summary>
-<p>グリッドは My Reviews と同じ CSS グリッド構成・行スタイル・ステータスバーで、列 (PR# / Repository / Title〔Draft / CI / Conflicts / Agent 結果・メモ印込み〕/ Created / Target / Approvals〔vote==10 の人数/レビュアー総数〕) はヘッダクリックでソート可能、ドラッグで列幅リサイズ (localStorage 永続化)、Columns メニューで表示列を切替 (PR#/Title は必須)。</p>
+<p>グリッドは My Reviews と同じ CSS グリッド構成・行スタイル・ステータスバーで、列 (PR# / Repository / Title〔Draft / CI / Conflicts / メモ印込み〕/ Created / Target / Approvals〔vote==10 の人数/レビュアー総数〕) はヘッダクリックでソート可能、ドラッグで列幅リサイズ (localStorage 永続化)、Columns メニューで表示列を切替 (PR#/Title は必須)。</p>
 </details>
 <details class="topic"><summary><h4 id="フィルタとドラフト表示-1">フィルタとドラフト表示</h4><span>操作は My Reviews と同じ。ドラフトは既定で表示する。</span></summary>
 <ul>
@@ -513,7 +514,7 @@ crates/azdo-client/                            — Tauri 非依存の独立 ADO 
 </details>
 
 <h3 id="inbox">Inbox</h3>
-<div class="chips" role="group" aria-label="その場でできること"><span>返信</span><span>Resolve</span><span>Done</span><span>Snooze</span></div>
+<div class="chips" role="group" aria-label="その場でできること"><span>返信</span><span>Resolve</span><span>担当の変更</span><span>Done</span><span>Snooze</span></div>
 <p>詳しくは <a href="spec-inbox.html">Inbox の仕様</a>。</p>
 <details class="topic"><summary><b>詳細</b><span>自分宛てのコメントを集め、その場で返信・解決・先送りする。</span></summary>
 <p>自分に向けられたコメント (PR / WI のメンション・返信、自作 PR へのコメント) と、新しくアサインされた WI・レビューを求められた PR、Watch 中のパイプラインの失敗を 1 か所で見て、左の一覧で選んだ項目のコードと会話を右に出し、その場で返信・Resolve・Done・Snooze するビュー (サイドバー最上位に固定、<kbd>G</kbd> → <kbd>I</kbd>)。<strong>詳細な仕様 (検出・状態・種類・会話・キー操作・関連リンク・Claude の判断メモ・コマンド) は <a href="spec-inbox.html"><code>docs/spec-inbox.html</code></a> に分けた。Inbox を変えるときはそちらを更新する。</strong></p>
@@ -822,7 +823,7 @@ crates/azdo-client/                            — Tauri 非依存の独立 ADO 
 </details>
 <details class="topic"><summary><h6 id="色付け">色付け</h6><span>言語ごとに色付けし、変わった単語を濃く示す。</span></summary>
 <ul>
-  <li>コードは拡張子から言語を決めて Shiki (VS Code Light+ / Dark+) で色付けし   (Azure DevOps / VS Code に近い配色、ライト・ダーク両対応。20 万文字を超えるファイルは色なし)、対になる削除行と追加行では実際に変わった単語を濃い背景で強調する (共通部分が短い側の半分未満なら書き換えとみなして強調しない。2 文字以内の隙間はつなげ、強調部分の文字は通常色にして読みやすくする)。</li>
+  <li>コードは拡張子から言語を決めて Shiki (VS Code Light+ / Dark+) で色付けし (ライト・ダーク両対応。20 万文字を超えるファイルは色なし)、対になる削除行と追加行では実際に変わった単語を濃い背景で強調する (共通部分が短い側の半分未満なら書き換えとみなして強調しない。2 文字以内の隙間はつなげ、強調部分の文字は通常色にして読みやすくする)。</li>
   <li>移動した行は検出せず、通常の削除・追加として表示する。</li>
 </ul>
 </details>
@@ -840,7 +841,7 @@ crates/azdo-client/                            — Tauri 非依存の独立 ADO 
   <li>変更の前後 3 行を残して長い未変更区間は「Show N unchanged lines」に畳む。</li>
 </ul>
 </details>
-<details class="topic"><summary><h6 id="行の表示">行の表示</h6><span>配色、文字の大きさ、変更した語の塗り方を Azure DevOps に合わせる。</span></summary>
+<details class="topic"><summary><h6 id="行の表示">行の表示</h6><span>行の地の色、文字の大きさ、変更した語の塗り方を Azure DevOps に合わせる。構文の色は VS Code に合わせる。</span></summary>
 <ul>
   <li>行番号の幅はファイルの最大行番号の桁数に合わせる。</li>
   <li>折り返した続きの行はその行のインデント + 2 文字下げて表示する。</li>
@@ -853,7 +854,8 @@ crates/azdo-client/                            — Tauri 非依存の独立 ADO 
   <li>Split で折り返さないときは、下端の横スクロールバーで左右を同時に動かす。バーには <kbd>Tab</kbd> で移り、<kbd>←</kbd> / <kbd>→</kbd>、<kbd>Home</kbd> / <kbd>End</kbd> で動かす。コードの上では <kbd>Shift</kbd> + ホイールも使える。</li>
   <li>はみ出す行が無いファイルでは、バーは <kbd>Tab</kbd> の移動先にならない。</li>
   <li>変更した語は、続けて変わった行のまとまりを 1 つの文章として文字単位で比べて決める (<code>intraline.ts</code>)。変更と変更の間に残った文字が 3 文字未満なら、そこも変更とみなす。</li>
-  <li>構文の色は Azure DevOps の画面から読み取った値を使う (<code>azureTheme.ts</code>)。関数名と変数名には色を付けない。</li>
+  <li>構文の色は VS Code の Light+ / Dark+ テーマを使い、関数名、変数名、型、制御構文を別の色にする。</li>
+  <li>そのうち diff の地の上で読みにくい色だけ置き換える (<code>codeColors.ts</code>)。</li>
   <li>行に付いたコメントのカードは、薄い灰色の地にしてコードと区別する。返信欄は白地にする。</li>
 </ul>
 </details>
@@ -1303,14 +1305,13 @@ crates/azdo-client/                            — Tauri 非依存の独立 ADO 
   <li>Inbox の <kbd>Q</kbd>、Result パネルの <code>a</code> (と Bot ボタン) は、このパネルをその項目を対象に開く。</li>
 </ul>
 </details>
-<details class="topic"><summary><h4 id="ai-の結果がある行の印">AI の結果がある行の印</h4><span>結果 HTML がある行の題名に ✦ を付ける。</span></summary>
-<p>My Reviews と作業項目グリッド (My Work Items / Work Item Views) は、結果 HTML がある行の Title の先頭に ✦ アイコン (星 1 つ) (<code>AgentResultMark</code>、ツールチップは <code>AI review result available</code> / <code>AI investigation result available</code>) を出す。</p>
+<details class="topic"><summary><h4 id="ai-の結果の有無">AI の結果の有無</h4><span>選択中の項目に結果 HTML があるかを調べ、Result ペインの表示に使う。一覧の行には印を出さない。</span></summary>
 <ul>
-  <li>判定は <code>list_result_item_ids</code> (<code>target</code> = <code>pull-request</code> / <code>work-item</code>) が返す ID の一覧で行う。</li>
+  <li>判定は <code>list_result_item_ids</code> (<code>target</code> = <code>pull-request</code> / <code>work-item</code>) が返す ID の一覧で行う (<code>useResultPresence</code>)。</li>
+  <li>PR では、結果があると Result のタブ名に <code>•</code> を付ける。結果もメモもなければ、上下に積んだ Result を自動で畳む。</li>
   <li>このコマンドは結果フォルダのファイル名を 1 回走査し、Result タブの照合 (<code>review_result_folder_path</code> / <code>work_item_result_folder_path</code> の規則) と同じ規則で ID を取り出す。</li>
-  <li>フォルダが未設定か存在しなければ空の一覧を返し、印を出さない。</li>
-  <li>結果ファイルはエージェントが DevDeck の外で書くため、一覧は 15 秒ごとに取り直す (対象ごとに 1 クエリを全行で共有し、 Azure DevOps の API は呼ばない)。</li>
-  <li>印は有無だけを示し、未読や実行中・失敗は区別しない。</li>
+  <li>フォルダが未設定か存在しなければ空の一覧を返す。</li>
+  <li>結果ファイルはエージェントが DevDeck の外で書くため、一覧は 15 秒ごとに取り直し、増えた ID のプレビューを読み直す (Azure DevOps の API は呼ばない)。</li>
 </ul>
 </details>
 <h4 id="エージェントへの申し送り-agent-notes">エージェントへの申し送り (Agent notes)</h4>
@@ -1678,7 +1679,7 @@ crates/azdo-client/                            — Tauri 非依存の独立 ADO 
 <p>Azure DevOps のクエリ URL 貼り付けによる自動補完 (Org / Project / WIQL) に加え、WIQL 入力欄 (<code>WiqlEditor</code>) は次を備える。</p>
 <ol class="flow">
   <li><b>入力方法</b>URL・既存クエリ・条件</li>
-  <li><b>WIQL を直す</b>補完と整形</li>
+  <li><b>WIQL を直す</b>必要なときだけ開く</li>
   <li><b>Test</b>件数を確かめる</li>
   <li><b>Save</b>ビューに保存</li>
 </ol>
@@ -1701,17 +1702,22 @@ crates/azdo-client/                            — Tauri 非依存の独立 ADO 
 </ul>
 </details>
 <details class="topic"><summary><h5 id="test-run">Test run</h5><span>保存せずに、一致する件数だけを確かめる。</span></summary>
-<p>「Test」ボタン (WIQL 欄の上のマクロチップ行の右端) で <code>count_work_item_query</code> のみを実行し一致件数を表示する (保存もダイアログを閉じることもしない)。</p>
+<p>「Test」ボタン (Save の左) で <code>count_work_item_query</code> のみを実行し一致件数を表示する (保存もダイアログを閉じることもしない)。</p>
 <ul>
   <li>WIQL 未入力・<code>validateWiql</code> エラー・プロジェクト未選択はバックエンドを呼ばずにその場でエラーを返す。</li>
   <li>結果は WIQL・Project・Limit の変更で実行中のものも含めて破棄し、実行が競合した場合は最新の実行結果のみを反映する。</li>
 </ul>
 </details>
-<details class="topic"><summary><h5 id="レイアウト">レイアウト</h5><span>入力方法、名前とプロジェクト、WIQL、詳細設定の順に並べる。</span></summary>
-<p>上から「入力方法のタブ (Paste URL / From existing query / Build conditions)」→ Name・Project → WIQL (マクロチップ + Test + Format / Expand) → 折りたたみの「Advanced settings」→ Cancel / Save。</p>
+<details class="topic"><summary><h5 id="レイアウト">レイアウト</h5><span>入力方法、名前とプロジェクト、畳んだ WIQL、詳細設定の順に並べる。</span></summary>
+<p>上から「入力方法のタブ (Paste URL / From existing query / Build conditions)」→ Name・Project → 折りたたみの「Query text」(マクロチップ + WIQL + Format / Expand) → 折りたたみの「Advanced settings」→ Cancel / Test / Save。</p>
 <ul>
+  <li>「Query text」は、新しいビューでは閉じた状態、既存ビューの編集では開いた状態で始まる。</li>
+  <li>「Build conditions」タブを選んだときと、WIQL が空か検証エラーのとき、URL から WIQL を取得できないときは、「Query text」を自動で開く。</li>
   <li>タブは <code>role="tablist"</code> で <kbd>←</kbd> <kbd>→</kbd> <kbd>Home</kbd> <kbd>End</kbd> により切替 (フォーカスはタブに残り、クリック時はパネルの入力欄へ移る)。</li>
   <li>初期は Paste URL でその入力欄にフォーカスする。</li>
+  <li>貼り付けた URL を読み込み終えたとき、フォーカスが URL 入力欄にあれば Save へ移す。続けて <kbd>Enter</kbd> を押すと保存する。</li>
+  <li>URL のクエリを読み込み終えるまでと、読み込みに失敗したままのときは、保存せずに理由を表示する。</li>
+  <li>URL を貼った後に既存クエリを選ぶか WIQL を変えると、後から届いた URL のクエリでは上書きしない。</li>
   <li>「Advanced settings」 (<code>ViewAdvancedSettings</code>) は Limit / Auto refresh / Alert when count / Extra columns を収め、閉じた状態でも現在値を 1 行 (<code>Limit 200 · Refresh off · Alert off · Columns 0</code>) で示す。</li>
   <li><kbd>Enter</kbd> / <kbd>Space</kbd> で開閉し、Limit・Auto refresh・Alert のエラーで保存に失敗したときは自動で開く。</li>
 </ul>
@@ -1719,12 +1725,17 @@ crates/azdo-client/                            — Tauri 非依存の独立 ADO 
 <details class="topic"><summary><h5 id="サイズ">サイズ</h5><span>Expand で WIQL 欄を広げる。</span></summary>
 <p>ダイアログ幅は既定 <code>max-w-2xl</code>、WIQL 欄の「Expand」で <code>max-w-4xl</code> + 18 行に拡大し、「Shrink」または展開中の <kbd>Escape</kbd> で戻る。</p>
 </details>
-<details class="topic"><summary><h5 id="azure-devops-クエリのインポート">Azure DevOps クエリのインポート</h5><span>既存のクエリを選ぶと WIQL を上書きする。</span></summary>
-<p class="meta">「From existing query」タブ</p>
+<details class="topic"><summary><h5 id="azure-devops-クエリのインポート">Azure DevOps クエリのインポート</h5><span>選ぶと一覧を閉じ、Save へフォーカスを移す。</span></summary>
+<p class="meta">「From existing query」タブ, <code>ExistingQueryTab</code> / <code>ProjectQueryPicker</code></p>
 <p>選択中プロジェクトのクエリ階層 (Shared Queries / My Queries) を <code>list_project_queries</code> で動的に取得し、フィルタ入力付きのリスト (フォルダパス + 名前を空白区切りの AND・大文字小文字無視で絞り込み。日本語可) から選択できる。</p>
 <ul>
   <li>↑/↓ で移動し Enter で確定 (IME 変換中の Enter は無視)、Escape はフィルタが空でなければクリアのみ行う。</li>
-  <li>選択すると WIQL を常に上書きし、Name は未入力の場合のみクエリ名で補完する (保存は別途「Save」操作が必要)。</li>
+  <li>クエリの一覧は、このタブを開いたときに初めて取得する。</li>
+  <li>一覧は見えている行とその前後だけを描画する (<code>useGridVirtualizer</code>)。</li>
+  <li>選択すると WIQL を常に上書きする。Name は、未入力か、前回の取り込みで入った名前のままのときだけクエリ名にする。</li>
+  <li>選択後は一覧を閉じて、選んだクエリ名と「Change」を出し、Save へフォーカスを移す (保存は別途「Save」操作が必要)。</li>
+  <li>「Change」を押すか、取り込んだ WIQL を変えるか、別のタブから戻ると、一覧を表示する。</li>
+  <li>WIQL の無いクエリは取り込まず、取り込めないことを表示する。</li>
 </ul>
 </details>
 <details class="topic"><summary><h5 id="条件グリッド">条件グリッド</h5><span>WHERE 句を行で編集する。WIQL 欄とどちらから直しても反映する。</span></summary>
@@ -2934,6 +2945,18 @@ crates/azdo-client/                            — Tauri 非依存の独立 ADO 
   <li>隣接ペインの最小・最大サイズで止まる。</li>
 </ul>
 </details>
+<details class="topic"><summary><h4 id="ペインの-hide-と-show">ペインの Hide と Show</h4><span>上下に積んだペインは、どの画面でもタブ帯の Hide で畳み、Show で開く。</span></summary>
+<ul>
+  <li>一覧以外のペインを上下に積むと、タブ帯の右側に Hide ボタン (<code>PaneFoldToggle</code>) が出る。押すとタブ帯だけに畳み、空いた高さを同じ列のペインに回す。</li>
+  <li>ボタンは <code>DockableWorkspace</code> が付けるため、Inbox / My Reviews / My Pull Requests / Work Items / Pipelines で同じ動きになる。</li>
+  <li>一覧、左右に並ぶだけのペイン、タブで重ねたペイン、最大化中のペインには出さない。同じ列で開いている最後のペインにも出さない。</li>
+  <li>畳んだ状態はレイアウトごとに <code>&lt;レイアウトのキー&gt;:hiddenPanes</code> へ保存し、別の行を選んでも再起動しても保つ。</li>
+  <li>Show を押すと、畳む前の高さに戻る。</li>
+  <li>畳んだペインの中身とツールバーは <kbd>Tab</kbd> の移動先から外す。</li>
+  <li>畳んだペインを使うキー (Result の <kbd>r</kbd>、コメント欄への移動、プレビューへの移動) を押すと、ペインを開いてから移動する。Pipelines で実行や定義を開いたとき、Move panel で動かしたときも開く。</li>
+  <li>Work Items ドックペインは件数付きの専用ボタンを使い、開閉の状態も別に保存する。</li>
+</ul>
+</details>
 <details class="topic"><summary><h4 id="ペインの中身と見た目">ペインの中身と見た目</h4><span>灰青の背景に、枠線と影の付いた白いペインを並べる。</span></summary>
 <ul>
   <li>ペインの中身はペイン幅を超えて広がらない (<code>PanelContent</code> の grid は <code>minmax(0, 1fr)</code> の 1 列)。</li>
@@ -3250,6 +3273,8 @@ crates/azdo-client/                            — Tauri 非依存の独立 ADO 
   <li>初回は Settings で組織 <code>fake</code> を PAT 認証 (任意の文字列) で追加する。</li>
   <li>シナリオは <code>scenarios/&lt;name&gt;.mjs</code> で、<code>pnpm fake-ado:next</code> で次の段階 (新しいコメントや push) に進める。</li>
   <li><code>--scenario diff</code> は、行の多いファイル、長い行、リネーム、空のファイルなどを含む PR を 1 件返す。差分画面の確認に使う。</li>
+  <li><code>--scenario inbox-bulk</code> は、3 プロジェクト・4 リポジトリの PR と作業項目を多数返す。Inbox の未処理は 4 段階で 12 件から 88 件まで増え、途中で Resolve・完了・担当変更も起きる。段階を進めるたびに、DevDeck から書いたコメントへ相手の返信が付く。</li>
+  <li>作業項目の担当・状態・優先度などの変更とリンクの追加・削除を受け付け、サーバーを止めるまで覚えておく。担当を選ぶ欄の検索には、シナリオの登場人物が出る。</li>
   <li>オプション: <code>--fresh</code> (データフォルダを消す。<code>DevDeck-fake</code> 配下のみ)、<code>--many-prs</code> (走査上限を超える数のレビュー PR)、<code>--reject-recent-mentions</code> (<code>@RecentMentions</code> を拒否)、<code>--server-only</code>。</li>
   <li>どちらの環境変数も未設定なら通常どおり <code>dev.azure.com</code> と本来のデータフォルダを使う。</li>
 </ul>

@@ -304,9 +304,9 @@ export function PrReviewHeader({
                   />
                   {reviewer.displayName}
                   {reviewer.isMe ? " (you)" : ""}
-                  {reviewer.id && onToggleReviewerRequired && onRemoveReviewer ? (
+                  {reviewer.id && (onToggleReviewerRequired || onRemoveReviewer) ? (
                     <>
-                      <button
+                      {onToggleReviewerRequired && !selectedPr.organizationId.startsWith("github:") ? <button
                         type="button"
                         disabled={reviewerActionsBusy}
                         onClick={() => onToggleReviewerRequired(reviewer)}
@@ -319,8 +319,8 @@ export function PrReviewHeader({
                         }`}
                       >
                         {reviewer.isRequired ? "Required" : "Optional"}
-                      </button>
-                      <button
+                      </button> : null}
+                      {onRemoveReviewer ? <button
                         type="button"
                         disabled={reviewerActionsBusy}
                         onClick={() => onRemoveReviewer(reviewer)}
@@ -329,7 +329,7 @@ export function PrReviewHeader({
                         className="rounded p-0.5 text-muted-foreground opacity-0 transition-opacity hover:bg-background hover:text-destructive group-hover/rev:opacity-100 group-focus-within/rev:opacity-100 disabled:opacity-50"
                       >
                         <X className="h-3 w-3" aria-hidden="true" />
-                      </button>
+                      </button> : null}
                     </>
                   ) : null}
                 </span>

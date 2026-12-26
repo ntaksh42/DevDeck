@@ -34,7 +34,13 @@ export function useFileThreads(input: {
     () => input.threads.filter((thread) => thread.filePath === path && isThreadShown(thread, filter === "active" ? "all" : filter)),
     [input.threads, path, filter],
   );
-  const { threads: onScreen, settled } = useThreadsOnScreen(pr, own, file, shown, latest, diff);
+  const { threads: translated, settled } = useThreadsOnScreen(pr, own, file, shown, latest, diff);
+  const onScreen = useMemo(() => {
+    const rightLines = new Set(lines.map((line) => line.targetLine));
+    return translated.map((thread) => thread.rightLine != null && thread.leftLine != null && !rightLines.has(thread.rightLine)
+      ? { ...thread, rightLine: null, rightLineEnd: null, rightOffset: null, rightOffsetEnd: null }
+      : thread);
+  }, [lines, translated]);
   const [opened, setOpened] = input.openedClosed;
   const threads = useMemo(
     () => (filter === "active" ? onScreen.filter((thread) => !thread.isResolved || opened.has(thread.id)) : onScreen),

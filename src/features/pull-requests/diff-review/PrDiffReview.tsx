@@ -40,7 +40,7 @@ import { PrDiffRangeSelect, diffRangeKey, sinceToggle, stepCommit, type DiffRang
 import { PrDiffSearchBar, usePrDiffSearch, useRevealHit } from "./PrDiffSearchBar";
 import { cursorAfterGapAction, nearestExpandedGapToFold, nearestGapToExpand, stepGapExpansion, type GapAction } from "./PrDiffGapBar";
 import { PrDiffStickyScope } from "./PrDiffStickyScope";
-import { FileNotices, insteadOfLines, NewPushNotice } from "./FileNotices";
+import { FileNotices, getSvgDataUrls, insteadOfLines, NewPushNotice } from "./FileNotices";
 import { isMarkdown } from "./MarkdownDiffView"; import { isSvgFilePath } from "./svgImageUrl";
 import type { ComposerTarget } from "./PrDiffLineComposer";
 import { ReviewComposer } from "./ReviewComposer";
@@ -50,7 +50,6 @@ import { askAgentAbout, ReviewAgentPanel } from "./ReviewAgentPanel";
 import { SubmitReviewDialog } from "./SubmitReviewDialog";
 import { reviewTools, toolForKey } from "./reviewTools";
 import { keepSelectionOnSide, readCodeSelection, trimDoubleClickSpace, type CodeTextSelection } from "./diffTextSelection";
-
 export function PrDiffReview({ pr, initialPath, nextPr, onOpenNext, onClose }: { pr: ReviewPullRequestSummary; initialPath?: string; nextPr?: ReviewPullRequestSummary | null; onOpenNext?: () => void; onClose: () => void }) {
   const rootRef = useRef<HTMLDivElement>(null);
   const diffScrollRef = useRef<HTMLDivElement>(null);
@@ -91,6 +90,7 @@ export function PrDiffReview({ pr, initialPath, nextPr, onOpenNext, onClose }: {
   const { lines, coloring, language, stats, computing } = useDiffModel(diff, ignoreWhitespace);
   const { repeated, dimRepeats, setDimRepeats, lineMarks } = useCrossFile(corpus, panel?.kind === "repeated");
   const { dimmed } = useMemo(() => lineMarks(selectedFile?.path ?? "", lines), [lineMarks, selectedFile?.path, lines]);
+  const svgDataUrls = useMemo(() => getSvgDataUrls(selectedFile, diff, svgMode === "image"), [selectedFile, diff, svgMode]);
   const { renderThread: drawThread, mentionSearch, imageTarget, requestReply, toggleThreadStatus, setThreadStatus } =
     usePrDiffThreadRenderer(pr, actions, reviewQuery.data?.participants, backToReview, prefs.foldComments);
   const comments = useReviewComments({ pr, range, shown: changes, latest, actions, mentionSearch, drawThread, backToReview, folded: prefs.foldComments });
@@ -129,7 +129,7 @@ export function PrDiffReview({ pr, initialPath, nextPr, onOpenNext, onClose }: {
     setSelectionAnchor(null);
     setTextSelection(null);
     setSide("right");
-  }, [selectedFile?.path, ignoreWhitespace, range, targetCommit]);
+  }, [selectedFile?.path, ignoreWhitespace, range, targetCommit, changes?.baseCommitId]);
   usePendingDiffJump({
     pendingJump,
     setPendingJump,
@@ -216,12 +216,12 @@ export function PrDiffReview({ pr, initialPath, nextPr, onOpenNext, onClose }: {
   const codeSearch = useCodeSearch({ panel, setPanel, files, allFiles, corpus, onJump: jumpTo });
   useRevealComposer(diffScrollRef, composerTarget);
   const closePanel = () => { setPanel(null); backToReview(); };
-  const escape = useLayeredEscape(composerTarget ? closeComposer : panel ? closePanel : search.open ? search.closeBar : general.open ? general.exit : null, onClose);
+  const escape = useLayeredEscape(general.open ? general.exit : composerTarget ? closeComposer : panel ? closePanel : search.open ? search.closeBar : null, onClose);
   const openSymbols = (kind: "callers" | "definition") => {
     const found = symbolsToLookUp(kind, active?.text ?? "", cursor, onePage ? fileSection(diffScrollRef.current, selectedFile?.path) : diffScrollRef.current);
     if (found) setPanel({ kind, ...found, path: selectedFile?.path });
   };
-  const openComposer = () => {
+  const openComposer = () => { if ((svgDataUrls != null)) return;
     if (textSelection) setComposerTarget({ kind: "lines", ...textSelection });
     else if (cursor != null) setComposerTarget({ kind: "lines", startIndex: selectionAnchor ?? cursor, endIndex: cursor, side: split ? side : "right" });
   };
@@ -266,8 +266,8 @@ export function PrDiffReview({ pr, initialPath, nextPr, onOpenNext, onClose }: {
     cursor, lineCount: lines.length, starts, moveCursor: (index) => moveCursor(index), extendSelection,
     openComposer, copyLink: link.copy, pageDiff: (move) => pageDiff(diffScrollRef.current, move, selectedFile?.path, moveCursor, (jump) => { if (!composerTarget) jumpTo(jump); }),
     openFileComposer: () => { if (selectedFile) setComposerTarget({ kind: "file" }); },
-    replyToThread: () => { if (cursorThread) requestReply(cursorThread); },
-    toggleResolveThread: () => { if (cursorThread) toggleThreadStatus(cursorThread); },
+    replyToThread: () => { if (!(svgDataUrls != null) && cursorThread) requestReply(cursorThread); },
+    toggleResolveThread: () => { if (!(svgDataUrls != null) && cursorThread) toggleThreadStatus(cursorThread); },
     expandGapNearCursor: () => stepGap(nearestGapToExpand(lines, segments, expandedGaps, cursor)),
     collapseGaps: () => stepGap(nearestExpandedGapToFold(lines, segments, expandedGaps, cursor)),
     openSearch: () => search.openBar(window.getSelection()?.toString().trim()),
@@ -299,7 +299,7 @@ export function PrDiffReview({ pr, initialPath, nextPr, onOpenNext, onClose }: {
       <ReviewComposer
         pr={pr} file={selectedFile} diff={diff} lines={lines} target={composerTarget} actions={actions} comments={comments}
         mentionSearch={mentionSearch} imageTarget={imageTarget} onClose={closeComposer}
-        onSubmitted={() => { if (openTarget.current === composerTarget) closeComposer(); }}
+        onSubmitted={(movedOn) => { if (openTarget.current === composerTarget) { if (movedOn) setComposerTarget(null); else closeComposer(); } }}
       />
     ) : null;
 
@@ -313,7 +313,7 @@ export function PrDiffReview({ pr, initialPath, nextPr, onOpenNext, onClose }: {
   };
 
   const instead = insteadOfLines({
-    pr, changes, file: selectedFile, diff, computing, fileUrl, stats, svgAsImage: svgMode === "image",
+    pr, changes, file: selectedFile, diff, computing, fileUrl, stats, svgDataUrls,
     error: data.changesError ?? diffQuery.error, rendered: prefs.renderedMarkdown, split: prefs.split,
     markdown: { lines, cursor, placed, renderThread, target: composerTarget, composer: composerElement,
       onOpen: (target, trigger) => { markdownTrigger.current = trigger; setComposerTarget(target); } },
@@ -348,7 +348,7 @@ export function PrDiffReview({ pr, initialPath, nextPr, onOpenNext, onClose }: {
       aria-label={`Review files of pull request ${pr.pullRequestId}`}
       tabIndex={-1}
       onKeyDown={(event) => {
-        if (diffZoom.handleKeyDown(event) || general.shortcut(event, !!composerTarget || !!panel || search.open || quickOpen != null || submitting)) return;
+        if (diffZoom.handleKeyDown(event) || general.shortcut(event, (!general.open && (!!composerTarget || !!panel || search.open)) || quickOpen != null || submitting)) return;
         if ((general.open && event.key !== "Escape") || escape.ignore(event)) return;
         if (event.key === "F12" && !composerTarget && quickOpen == null && !(event.target as HTMLElement).closest("input,textarea,[contenteditable=true]")) {
           event.preventDefault();
@@ -442,7 +442,7 @@ export function PrDiffReview({ pr, initialPath, nextPr, onOpenNext, onClose }: {
               {showsCode ? (
                 <PrDiffStickyScope lines={lines} language={language} scrollContainerRef={diffScrollRef} onJump={(index) => moveCursor(index, { align: "center" })} />
               ) : null}
-              <div ref={diffScrollRef} data-diff-scroll style={prefs.zoom === 1 ? undefined : { zoom: prefs.zoom }} onMouseDownCapture={keepSelectionOnSide} onMouseUp={(event) => { trimDoubleClickSpace(event.detail); setTextSelection(readCodeSelection(onePage ? fileSection(diffScrollRef.current, selectedFile?.path) : diffScrollRef.current)); }} className="min-h-0 min-w-0 flex-1 overflow-auto">
+              <div ref={diffScrollRef} data-diff-scroll style={prefs.zoom === 1 ? undefined : { zoom: prefs.zoom }} onMouseDownCapture={keepSelectionOnSide} onMouseUp={(event) => { trimDoubleClickSpace(event.detail); setTextSelection(readCodeSelection(onePage ? fileSection(diffScrollRef.current, selectedFile?.path) : diffScrollRef.current)); }} className="min-h-0 min-w-0 flex-1 overflow-auto [container-type:inline-size]">
                 {onePage && changes && files.length > 0 ? (
                   <PrDiffAllFiles revealRef={revealFile}
                     pr={pr} changes={changes} latest={latest} threads={threads} notes={comments.visible} commentFilter={fileFilter.comments} openedClosed={openedClosed}

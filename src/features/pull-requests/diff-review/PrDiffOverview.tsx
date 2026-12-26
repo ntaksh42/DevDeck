@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type MouseEvent, type RefObject } from "react";
-import { indexBelow, zoomOf } from "./diffWindow";
+import { indexBelow } from "./diffWindow";
 import { pairSplitRows, type DiffLine } from "./diffModel";
 
 type Block = { start: number; length: number; tone: string };
@@ -39,7 +39,6 @@ function useVisibleLines(scrollRef: RefObject<HTMLDivElement | null>, lines: Dif
       let first = Infinity;
       let last = -1;
       const spots = el.clientHeight > 0 && el.scrollHeight <= el.clientHeight + 1 ? new Map<number, Spot>() : null;
-      const zoom = zoomOf(el);
       const rows = el.querySelectorAll<HTMLElement>("[data-diff-line]");
       for (let at = indexBelow(rows, view.top); at < rows.length; at += 1) {
         const row = rows[at];
@@ -48,7 +47,7 @@ function useVisibleLines(scrollRef: RefObject<HTMLDivElement | null>, lines: Dif
         const index = Number(row.dataset.diffLine);
         first = Math.min(first, index);
         last = Math.max(last, index);
-        spots?.set(index, { top: (rect.top - view.top) / zoom, height: rect.height / zoom });
+        spots?.set(index, { top: rect.top - view.top, height: rect.height });
       }
       const places = JSON.stringify([first, last, spots && [...spots].map(([index, spot]) => [index, Math.round(spot.top), Math.round(spot.height)])]);
       if (shown.current?.lines === lines && shown.current.places === places) return;
@@ -143,7 +142,7 @@ export function PrDiffOverview({
   function onClick(event: MouseEvent<HTMLDivElement>) {
     const rect = event.currentTarget.getBoundingClientRect();
     if (spots) {
-      const y = (event.clientY - rect.top) / zoomOf(event.currentTarget);
+      const y = event.clientY - rect.top;
       const away = ({ top, height }: Spot) => Math.max(top - y, y - top - height, 0);
       const [nearest] = [...spots].sort((a, b) => away(a[1]) - away(b[1]));
       // A measured range exists only when at least one row is visible.

@@ -1,13 +1,13 @@
 use serde_json::json;
 
-use crate::client::{AdoClient, BinaryResponse};
+use crate::client::AdoClient;
 use crate::error::Result;
-use crate::git::{GitCommitRef, GitPullRequest, GitVersionType, IdentityRefWithVote, ListResponse};
+use crate::git::{GitCommitRef, GitPullRequest, IdentityRefWithVote, ListResponse};
 
 use super::tracking::thread_context_json;
 use super::types::{
-    GitChangeEntry, GitItemContent, GitIteration, GitIterationChanges, GitPullRequestDetail,
-    GitThread, GitThreadComment, NewThreadContext, PullRequestLabel, ResourceRef,
+    GitChangeEntry, GitIteration, GitIterationChanges, GitPullRequestDetail, GitThread,
+    GitThreadComment, NewThreadContext, PullRequestLabel, ResourceRef,
 };
 
 impl AdoClient {
@@ -238,7 +238,12 @@ impl AdoClient {
             .as_deref()
             .unwrap_or_default()
             .iter()
-            .find(|reviewer| reviewer.id.as_deref() == Some(reviewer_id))
+            .find(|reviewer| {
+                reviewer
+                    .id
+                    .as_deref()
+                    .is_some_and(|id| id.eq_ignore_ascii_case(reviewer_id))
+            })
             .is_some_and(|reviewer| reviewer.is_required);
         let path = format!(
             "{project_id}/_apis/git/repositories/{repository_id}/pullRequests/{pull_request_id}/reviewers/{reviewer_id}"
@@ -391,96 +396,5 @@ impl AdoClient {
             .into_iter()
             .filter_map(|item| item.id.parse().ok())
             .collect())
-    }
-
-    /// Fetches the (text) content of a file at a specific commit.
-    pub async fn get_item_content(
-        &self,
-        project_id: &str,
-        repository_id: &str,
-        item_path: &str,
-        commit_id: &str,
-    ) -> Result<GitItemContent> {
-        self.get_item_content_at_version(
-            project_id,
-            repository_id,
-            item_path,
-            GitVersionType::Commit,
-            commit_id,
-        )
-        .await
-    }
-
-    /// Fetches the (text) content of a file at the tip of a branch.
-    pub async fn get_item_content_at_branch(
-        &self,
-        project_id: &str,
-        repository_id: &str,
-        item_path: &str,
-        branch: &str,
-    ) -> Result<GitItemContent> {
-        self.get_item_content_at_version(
-            project_id,
-            repository_id,
-            item_path,
-            GitVersionType::Branch,
-            branch,
-        )
-        .await
-    }
-
-    /// Fetches the (text) content of a file at an arbitrary ref (branch,
-    /// commit, or tag).
-    pub async fn get_item_content_at_version(
-        &self,
-        project_id: &str,
-        repository_id: &str,
-        item_path: &str,
-        version_type: GitVersionType,
-        version: &str,
-    ) -> Result<GitItemContent> {
-        let path = format!("{project_id}/_apis/git/repositories/{repository_id}/items");
-        self.get_json(
-            &path,
-            &[
-                ("api-version", "7.1-preview"),
-                ("path", item_path),
-                (
-                    "versionDescriptor.versionType",
-                    version_type.as_query_value(),
-                ),
-                ("versionDescriptor.version", version),
-                ("includeContent", "true"),
-                ("$format", "json"),
-            ],
-        )
-        .await
-    }
-
-    /// Downloads a file's raw bytes at an arbitrary ref (branch, commit, or
-    /// tag), e.g. for image previews of binary blobs.
-    pub async fn get_item_bytes(
-        &self,
-        project_id: &str,
-        repository_id: &str,
-        item_path: &str,
-        version_type: GitVersionType,
-        version: &str,
-    ) -> Result<BinaryResponse> {
-        let path = format!("{project_id}/_apis/git/repositories/{repository_id}/items");
-        self.get_bytes(
-            &path,
-            &[
-                ("api-version", "7.1-preview"),
-                ("path", item_path),
-                (
-                    "versionDescriptor.versionType",
-                    version_type.as_query_value(),
-                ),
-                ("versionDescriptor.version", version),
-                ("$format", "octetStream"),
-            ],
-        )
-        .await
     }
 }

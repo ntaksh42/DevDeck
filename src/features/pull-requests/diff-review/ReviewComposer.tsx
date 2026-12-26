@@ -21,7 +21,7 @@ export function ReviewComposer({ pr, file, diff, lines, target, actions, comment
   mentionSearch: ComposerProps["mentionSearch"];
   imageTarget: ComposerProps["imageTarget"];
   onClose: () => void;
-  onSubmitted: () => void;
+  onSubmitted: (movedOn?: boolean) => void;
 }) {
   return (
     <PrDiffLineComposer

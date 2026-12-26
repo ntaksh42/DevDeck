@@ -44,6 +44,14 @@ export function SearchView({ organizations }: { organizations: Organization[] })
   const inputRef = useRef<HTMLInputElement>(null);
   const historyMenuRef = useRef<HTMLDivElement>(null);
   const focusListRef = useRef<(() => void) | null>(null);
+  const suppressHistoryOnFocusRef = useRef(false);
+
+  const closeHistoryAndFocusInput = useCallback(() => {
+    suppressHistoryOnFocusRef.current = true;
+    inputRef.current?.focus();
+    suppressHistoryOnFocusRef.current = false;
+    setHistoryOpen(false);
+  }, []);
 
   useEffect(() => {
     inputRef.current?.focus();
@@ -80,7 +88,12 @@ export function SearchView({ organizations }: { organizations: Organization[] })
     visibleItems.find((item) => item.key === selectedKey) ?? visibleItems[0] ?? null;
 
   const submitSearch = useCallback(
-    (rawText: string, nextScope: SearchScope = scope, nextFilters: SearchFilters = filters) => {
+    (
+      rawText: string,
+      nextScope: SearchScope = scope,
+      nextFilters: SearchFilters = filters,
+      nextOrganizationId: string = organizationId,
+    ) => {
       const trimmed = rawText.trim();
       const parsed = parsePaletteUrl(trimmed, organizations);
       if (parsed) {
@@ -95,6 +108,7 @@ export function SearchView({ organizations }: { organizations: Organization[] })
         void openExternalUrl(parsed.url);
         return;
       }
+      setDebouncedDraft(trimmed);
       setSubmittedQuery(trimmed);
       setSubmittedFilters(nextFilters);
       setHistoryOpen(false);
@@ -103,7 +117,7 @@ export function SearchView({ organizations }: { organizations: Organization[] })
           recordSearchHistory(current, {
             query: trimmed,
             scope: nextScope,
-            organizationId,
+            organizationId: nextOrganizationId,
             ...nextFilters,
           }),
         );
@@ -164,7 +178,8 @@ export function SearchView({ organizations }: { organizations: Organization[] })
       toDate: entry.toDate,
     };
     setFilters(nextFilters);
-    submitSearch(entry.query, entry.scope, nextFilters);
+    submitSearch(entry.query, entry.scope, nextFilters, entry.organizationId);
+    closeHistoryAndFocusInput();
   }
 
   return (
@@ -185,7 +200,13 @@ export function SearchView({ organizations }: { organizations: Organization[] })
             aria-label="Search across Pull Requests, Work Items, Wiki, and Code"
             value={draftQuery}
             placeholder="Search Pull Requests, Work Items, Wiki, Code, #ID, or paste URL…"
-            onFocus={() => setHistoryOpen(history.length > 0 && draftQuery.trim() === "")}
+            onFocus={() => {
+              if (suppressHistoryOnFocusRef.current) {
+                suppressHistoryOnFocusRef.current = false;
+                return;
+              }
+              setHistoryOpen(history.length > 0 && draftQuery.trim() === "");
+            }}
             onChange={(event) => {
               setDraftQuery(event.target.value);
               if (event.target.value.trim() !== "") setHistoryOpen(false);
@@ -237,15 +258,19 @@ export function SearchView({ organizations }: { organizations: Organization[] })
               const idx = items.indexOf(document.activeElement as HTMLButtonElement);
               if (event.key === "ArrowDown") {
                 event.preventDefault();
+                event.stopPropagation();
                 items[(idx + 1) % items.length]?.focus();
               } else if (event.key === "ArrowUp") {
                 event.preventDefault();
+                event.stopPropagation();
                 if (idx <= 0) inputRef.current?.focus();
                 else items[idx - 1]?.focus();
               } else if (event.key === "Escape") {
                 event.preventDefault();
-                setHistoryOpen(false);
-                inputRef.current?.focus();
+                event.stopPropagation();
+                closeHistoryAndFocusInput();
+              } else if (event.key === "Enter" || event.key === " ") {
+                event.stopPropagation();
               }
             }}
             className="absolute left-4 right-24 top-full z-20 mt-1 max-h-64 overflow-y-auto rounded-md border border-border bg-card shadow-lg"
@@ -276,7 +301,16 @@ export function SearchView({ organizations }: { organizations: Organization[] })
         counts={counts}
         organizations={organizations}
         organizationId={organizationId}
-        onOrganizationChange={(id) => setSelectedOrgId(id)}
+        onOrganizationChange={(id) => {
+          if (id === organizationId) return;
+          setSelectedOrgId(id);
+          setFilters((current) =>
+            current.projectName ? { ...current, projectName: "" } : current,
+          );
+          setSubmittedFilters((current) =>
+            current.projectName ? { ...current, projectName: "" } : current,
+          );
+        }}
         projects={projects}
         filters={filters}
         onFiltersChange={setFilters}

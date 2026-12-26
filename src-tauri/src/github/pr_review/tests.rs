@@ -101,7 +101,7 @@ async fn review_parts_are_loaded_in_parallel() {
     });
     let threads = json!({ "data": { "repository": { "pullRequest": { "reviewThreads": {
         "pageInfo": { "hasNextPage": false, "endCursor": null },
-        "nodes": [{ "isResolved": true, "comments": { "nodes": [{ "databaseId": 9 }] } }]
+        "nodes": [{ "isResolved": true, "comments": { "nodes": [{ "databaseId": 7 }] } }]
     } } } } });
     for (route, body) in [
         ("/repos/o/r/pulls/1", detail_json()),
@@ -123,7 +123,9 @@ async fn review_parts_are_loaded_in_parallel() {
 
     println!("review took {elapsed:?}");
     let ids: Vec<i64> = review.threads.iter().map(|thread| thread.id).collect();
-    assert_eq!(ids, [7, 9]);
+    assert_eq!(ids, [-7, 7]);
+    assert_eq!(review.threads[0].comments[0].id, -7);
+    assert_eq!(review.threads[1].comments[0].id, 7);
     assert!(elapsed < Duration::from_millis(700), "took {elapsed:?}");
 }
 

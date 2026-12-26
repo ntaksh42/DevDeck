@@ -169,7 +169,7 @@ export function PrDiffGapBar({
 }) {
   if (chunk.kind === "foldBar") {
     return (
-      <div className="sticky left-0 flex h-5 w-full items-center gap-2 border-y border-border/60 bg-muted/40 px-3 font-sans text-2xs text-muted-foreground">
+      <div className="sticky left-0 flex h-5 w-[100cqw] max-w-[100cqw] max-w-full items-center gap-2 border-y border-border/60 bg-muted/40 px-3 font-sans text-2xs text-muted-foreground">
         <button
           type="button"
           onClick={() => onGapAction(chunk.id, chunk.totalRows, "fold")}

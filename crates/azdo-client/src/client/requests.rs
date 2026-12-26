@@ -118,6 +118,7 @@ impl AdoClient {
         &self,
         path: &str,
         query: &[(&str, &str)],
+        max_bytes: u64,
     ) -> Result<BinaryResponse> {
         let url = join_api_path(&self.base_url, path)?;
 
@@ -126,14 +127,14 @@ impl AdoClient {
             path,
             true,
             || self.http.get(url.clone()).query(query),
-            |resp| async move {
+            move |resp| async move {
                 let content_type = resp
                     .headers()
                     .get(CONTENT_TYPE)
                     .and_then(|value| value.to_str().ok())
                     .map(str::to_string);
                 Ok(BinaryResponse {
-                    bytes: super::helpers::read_bounded_bytes(resp, 32 * 1024 * 1024).await?,
+                    bytes: super::helpers::read_bounded_bytes(resp, max_bytes).await?,
                     content_type,
                 })
             },

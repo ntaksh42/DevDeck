@@ -29,7 +29,7 @@ export function demoWorkItemPreview(input?: GetWorkItemPreviewInput): WorkItemPr
         (!input?.projectId || item.projectId === input.projectId),
     ) ?? allItems[0];
 
-  return applyWorkItemPreviewScenario({
+  return withDemoAssignee(applyWorkItemPreviewScenario({
     organizationId: summary.organizationId,
     projectId: summary.projectId,
     projectName: summary.projectName,
@@ -147,7 +147,17 @@ export function demoWorkItemPreview(input?: GetWorkItemPreviewInput): WorkItemPr
         url: "https://dev.azure.com/contoso/_apis/wit/attachments/demo-attachment-2",
       },
     ],
-  });
+  }));
+}
+
+/** Assignees changed in the demo, by work item id, as `Name <account>`. */
+const demoAssignees = new Map<number, string>();
+
+function withDemoAssignee(preview: WorkItemPreview): WorkItemPreview {
+  const value = demoAssignees.get(preview.id);
+  if (value === undefined) return preview;
+  const [, name, account] = /^(.*?)\s*(?:<([^>]*)>)?$/.exec(value) ?? [];
+  return { ...preview, assignedTo: name || null, assignedToUniqueName: account ?? null };
 }
 
 export function demoUpdateWorkItemFields(input?: UpdateWorkItemFieldsInput): WorkItemPreview {
@@ -157,12 +167,13 @@ export function demoUpdateWorkItemFields(input?: UpdateWorkItemFieldsInput): Wor
       : undefined,
   );
   for (const field of input?.fields ?? []) {
+    if (field.referenceName.trim() === "System.AssignedTo") demoAssignees.set(preview.id, field.value.trim());
     const referenceName = field.referenceName.trim();
     const value = field.value.trim();
     if (referenceName === "System.Title" && value) preview = { ...preview, title: value };
     else if (referenceName === "System.State" && value) preview = { ...preview, state: value };
     else if (referenceName === "System.Reason" && value) preview = { ...preview, reason: value };
-    else if (referenceName === "System.AssignedTo") preview = { ...preview, assignedTo: value || null };
+    else if (referenceName === "System.AssignedTo") preview = withDemoAssignee(preview);
     else if (referenceName === "System.Tags") preview = { ...preview, tags: value || null };
     else if (referenceName === "Microsoft.VSTS.Common.Priority" && value) preview = { ...preview, priority: value };
     else if (referenceName) {

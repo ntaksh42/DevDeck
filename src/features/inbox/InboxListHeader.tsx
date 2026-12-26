@@ -40,8 +40,11 @@ export function InboxListHeader({
   onClearColumnFilters?: () => void;
 }) {
   return (
-    <div className="flex min-w-0 items-center gap-2">
-      <InboxGroupFilter value={group} counts={groupCounts} onChange={onGroupChange} onFocusList={onFocusList} />
+    <div data-strip-shrinks={filterBar.open || undefined} className="flex min-w-0 items-center gap-2">
+      {/* In a narrow strip this gives its room to the open filter. */}
+      <div className="flex min-w-0 overflow-hidden">
+        <InboxGroupFilter value={group} counts={groupCounts} onChange={onGroupChange} onFocusList={onFocusList} />
+      </div>
       {tab !== "open" ? (
         <ListStateChip label={tab === "done" ? "Done" : "Snoozed"} onClear={onLeaveTab} />
       ) : null}

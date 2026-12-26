@@ -1,3 +1,4 @@
+import { isImeComposing } from "@/lib/utils";
 import { useEffect, useMemo, useRef } from "react";
 import { ChevronDown, ChevronRight, Search, X } from "lucide-react";
 import type { PrChangedFile } from "@/lib/azdoCommands";
@@ -120,7 +121,7 @@ export function PrDiffGlobalSearch({
       aria-label="Search in PR files"
       onKeyDown={(event) => {
         event.stopPropagation();
-        if (event.nativeEvent.isComposing) return;
+        if (isImeComposing(event)) return;
         if (event.key === "Escape") {
           event.preventDefault();
           onClose();
@@ -200,16 +201,16 @@ export function PrDiffGlobalSearch({
           </div>
         ) : null}
         <div data-search-count className="text-right tabular-nums text-2xs text-muted-foreground">
-          {!corpus.done ? "Loading…" : query ? `${matches.length}${matches.truncated ? "+" : ""} in ${fileCount} ${fileCount === 1 ? "file" : "files"}` : ""}
+          {matches.invalid ? "" : !corpus.done ? "Loading…" : query ? `${matches.length}${matches.truncated ? "+" : ""} in ${fileCount} ${fileCount === 1 ? "file" : "files"}` : ""}
         </div>
       </div>
       <div ref={listRef} role="listbox" aria-label="PR search results" className="min-h-0 flex-1 overflow-auto">
         {!query ? (
           <p className="p-3 text-muted-foreground">Type to search across all changed files in this PR.</p>
-        ) : !corpus.done && matches.length === 0 ? (
-          <p className="p-3 text-muted-foreground">Indexing changed files…</p>
         ) : matches.invalid ? (
           <p className="p-3 text-muted-foreground">Invalid or too slow regular expression.</p>
+        ) : !corpus.done && matches.length === 0 ? (
+          <p className="p-3 text-muted-foreground">Indexing changed files…</p>
         ) : matches.length === 0 ? (
           <p className="p-3 text-muted-foreground">No matches found.</p>
         ) : (

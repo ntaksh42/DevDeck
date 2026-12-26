@@ -1,6 +1,6 @@
 import { useCallback, useState } from "react";
 import type { ReviewPullRequestSummary } from "@/lib/azdoCommands";
-import { useResultPresence } from "@/components/agent-notes/AgentResultMark";
+import { useResultPresence } from "@/components/agent-notes/useResultPresence";
 import { useAgentNoteSummary } from "@/components/agent-notes/useAgentNoteSummaries";
 
 type Pane = "result" | "linked";

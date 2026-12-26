@@ -9,6 +9,14 @@ import { UnavailableNotice } from "./PrDiffChrome";
 import { isImageFilePath, PrDiffImageView } from "./PrDiffImageView";
 import { isSvgFilePath, svgContentToDataUrl } from "./svgImageUrl";
 
+export function getSvgDataUrls(file: PrChangedFile | null, diff: PrFileDiff | undefined, svgAsImage?: boolean) {
+  if (!svgAsImage || !file || !diff || !isSvgFilePath(file.path)) return null;
+  if (diff.targetUnavailableReason ?? diff.baseUnavailableReason) return null;
+  const baseDataUrl = svgContentToDataUrl(diff.baseContent);
+  const targetDataUrl = svgContentToDataUrl(diff.targetContent);
+  return baseDataUrl || targetDataUrl ? { baseDataUrl, targetDataUrl } : null;
+}
+
 /** What the open file shows instead of its lines: loading, an error, an image or rendered Markdown. Null for code. */
 export function insteadOfLines(input: {
   pr: ReviewPullRequestSummary;
@@ -20,6 +28,7 @@ export function insteadOfLines(input: {
   fileUrl: string | null;
   rendered: boolean;
   svgAsImage?: boolean;
+  svgDataUrls?: ReturnType<typeof getSvgDataUrls>;
   split: boolean;
   stats: DiffStats;
   markdown: {
@@ -40,18 +49,15 @@ export function insteadOfLines(input: {
   const unavailable = diff.targetUnavailableReason ?? diff.baseUnavailableReason;
   if (unavailable === "binary" && isImageFilePath(file.path)) return <PrDiffImageView pr={pr} file={file} changes={changes} fileUrl={fileUrl} />;
   if (unavailable) return <UnavailableNotice reason={unavailable} url={fileUrl} />;
-  if (input.svgAsImage && isSvgFilePath(file.path)) {
-    const baseDataUrl = svgContentToDataUrl(diff.baseContent);
-    const targetDataUrl = svgContentToDataUrl(diff.targetContent);
-    if (baseDataUrl || targetDataUrl) {
-      const { placed, renderThread, target, composer } = input.markdown;
-      return (
-        <>
-          <FileNotices file={file} diff={diff} stats={input.stats} composer={target?.kind === "file" ? composer : null} unplaced={placed.unplaced} renderThread={renderThread} />
-          <PrDiffImageView pr={pr} file={file} changes={changes} fileUrl={fileUrl} dataUrls={{ baseDataUrl, targetDataUrl }} />
-        </>
-      );
-    }
+  const dataUrls = input.svgDataUrls === undefined ? getSvgDataUrls(file, diff, input.svgAsImage) : input.svgDataUrls;
+  if (dataUrls) {
+    const { placed, renderThread, target, composer } = input.markdown;
+    return (
+      <>
+        <FileNotices file={file} diff={diff} stats={input.stats} composer={target?.kind === "file" ? composer : null} unplaced={placed.unplaced} renderThread={renderThread} />
+        <PrDiffImageView pr={pr} file={file} changes={changes} fileUrl={fileUrl} dataUrls={dataUrls} />
+      </>
+    );
   }
   if (input.rendered && isMarkdown(file.path)) {
     const { lines, placed, renderThread, target, composer, onOpen } = input.markdown;

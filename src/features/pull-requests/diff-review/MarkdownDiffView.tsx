@@ -30,7 +30,7 @@ function markdownBlocks(text: string | null): BlockSource[] {
       continue;
     }
     if (current.length === 0) first = index + 1;
-    if (mark) fence = mark;
+    if (mark && (mark[0] === "~" || !line.trimStart().slice(mark.length).includes("`"))) fence = mark;
     current.push(line);
   }
   close();

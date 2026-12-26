@@ -73,7 +73,7 @@ export function CommentComposer({
   /** Esc in a box that always stays open: leaves it, keeping the text. */
   onEscape?: () => void;
   escapeToGrid?: boolean;
-  onSubmitted?: () => void;
+  onSubmitted?: (movedOn?: boolean) => void;
   mentionSearch?: MentionSearch;
   /** Folds to a one-line button while empty and unfocused; Esc folds it back. */
   collapsible?: boolean;
@@ -141,7 +141,7 @@ export function CommentComposer({
       // Posting can take a while: whoever moved on (another row, another field) keeps their place.
       const active = document.activeElement;
       const movedOn = active instanceof HTMLElement && active !== document.body && !rootRef.current?.contains(active);
-      onSubmitted?.();
+      onSubmitted?.(movedOn);
       if (movedOn && active.isConnected) active.focus({ preventScroll: true });
     } catch {
       // Keep the draft; the caller surfaces the error.

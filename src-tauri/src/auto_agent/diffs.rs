@@ -70,7 +70,13 @@ impl MaterialBuilder {
 
     fn omit(&mut self, reason: &str) {
         self.omitted_count += 1;
-        if self.omitted.iter().map(String::len).sum::<usize>() + reason.len()
+        if self
+            .omitted
+            .iter()
+            .map(|entry| entry.len() + 3)
+            .sum::<usize>()
+            + reason.len()
+            + 3
             < RESERVED_BYTES - 1000
         {
             self.omitted.push(reason.into());
@@ -107,6 +113,9 @@ impl MaterialBuilder {
             before.ends_with('\n'),
             after.ends_with('\n')
         ));
+        if ranges.is_empty() {
+            title.push_str("No textual changes (empty file or rename).\n");
+        }
         if self.document.len() + title.len() > MAX_BYTES - RESERVED_BYTES {
             self.omit(&format!("{}: byte budget", diff.file_path));
             return;
@@ -114,26 +123,24 @@ impl MaterialBuilder {
         self.document.push_str(&title);
         if ranges.is_empty() {
             self.has_content = true;
-            self.document
-                .push_str("No textual changes (empty file or rename).\n");
         }
         for (old, new) in ranges {
             let block = format!(
-                "\n@@ Before {}..{} / After {}..{} @@\nBefore:\n```\n{}\n```\nAfter:\n```\n{}\n```\n",
-                old.start + 1, old.end, new.start + 1, new.end,
-                numbered(&old_lines, &old), numbered(&new_lines, &new)
+                "\n@@ Before {} / After {} @@\nBefore:\n```\n{}\n```\nAfter:\n```\n{}\n```\n",
+                line_span(&old),
+                line_span(&new),
+                numbered(&old_lines, &old),
+                numbered(&new_lines, &new)
             );
             if self.document.len() + block.len() <= MAX_BYTES - RESERVED_BYTES {
                 self.has_content = true;
                 self.document.push_str(&block);
             } else {
                 self.omit(&format!(
-                    "{}: Before {}..{}, After {}..{} (byte budget)",
+                    "{}: Before {}, After {} (byte budget)",
                     diff.file_path,
-                    old.start + 1,
-                    old.end,
-                    new.start + 1,
-                    new.end
+                    line_span(&old),
+                    line_span(&new)
                 ));
             }
         }
@@ -154,6 +161,14 @@ impl MaterialBuilder {
             complete: self.omitted_count == 0,
             has_content: self.has_content,
         }
+    }
+}
+
+fn line_span(range: &Range<usize>) -> String {
+    if range.is_empty() {
+        "empty".into()
+    } else {
+        format!("{}..{}", range.start + 1, range.end)
     }
 }
 

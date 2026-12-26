@@ -111,3 +111,21 @@ it("fetches only the file stopped on while files go by quickly", async () => {
     vi.useRealTimers();
   }
 });
+
+it("does not report changesError when a refetch fails while changes are already shown", async () => {
+  api.listPullRequestChanges.mockReset();
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  const wrapper = ({ children }: { children: ReactNode }) => <QueryClientProvider client={client}>{children}</QueryClientProvider>;
+  api.listPullRequestChanges.mockResolvedValueOnce(shown).mockRejectedValue(new Error("transient outage"));
+  api.listPullRequestChangesSince.mockResolvedValue({ ...shown, files: [] });
+  api.listPullRequestCommits.mockResolvedValue([]);
+  api.listPullRequestIterations.mockResolvedValue([]);
+  api.getPullRequestReview.mockResolvedValue({});
+  const { result } = renderHook(() => usePrDiffData(pr, { kind: "all" }), { wrapper });
+  await waitFor(() => expect(result.current.changes?.targetCommitId).toBe("first"));
+
+  await act(() => client.refetchQueries({ queryKey }));
+  await waitFor(() => expect(api.listPullRequestChanges).toHaveBeenCalledTimes(2));
+  expect(result.current.changes?.targetCommitId).toBe("first");
+  expect(result.current.changesError).toBeNull();
+});

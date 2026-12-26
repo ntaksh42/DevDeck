@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { X } from "lucide-react";
-import { isEditableTarget } from "@/lib/utils";
+import { isImeComposing, isEditableTarget } from "@/lib/utils";
 
 /**
  * The list panels at the right of the review (my comments, repeated changes, …):
@@ -56,7 +56,7 @@ export function ReviewSidePanel<T>({
     // Shortcuts with Ctrl (go to file, search, …) work from here as well.
     if (event.ctrlKey || event.metaKey || event.altKey) return;
     event.stopPropagation();
-    if (event.nativeEvent.isComposing) return;
+    if (isImeComposing(event)) return;
     if (event.key === "Escape") {
       event.preventDefault();
       onClose();
@@ -69,6 +69,7 @@ export function ReviewSidePanel<T>({
       setSelectedKey(keyOf(items[next]));
       panelRef.current?.focus();
     } else if (event.key === "Enter" && !onControl) onOpen(selected);
+    else if (onControl && event.key === " ") return;
     else if (!onKey?.(event.key.toLowerCase(), selected)) return;
     event.preventDefault();
   }

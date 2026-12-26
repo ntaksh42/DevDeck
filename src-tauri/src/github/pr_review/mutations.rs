@@ -11,46 +11,38 @@ pub async fn post_comment(
     let me = login_for(organization);
     let number = input.pr.pull_request_id;
 
-    // Reply to an existing inline thread when the thread id matches a review
-    // comment; otherwise fall back to a flat conversation comment.
-    if let Some(thread_id) = input.thread_id {
-        let review_comments = client.list_review_comments(&owner, &repo, number).await?;
-        if review_comments.iter().any(|c| c.id as i64 == thread_id) {
-            let reply = client
-                .reply_review_comment(&owner, &repo, number, thread_id, &input.content)
-                .await?;
-            return Ok(review_comment_thread(vec![reply], &me));
-        }
-        let comment = client
-            .create_issue_comment(&owner, &repo, number, &input.content)
+    if let Some(thread_id) = input.thread_id.filter(|id| *id > 0) {
+        let mut thread = review_thread(&client, &owner, &repo, number, thread_id, &me).await?;
+        let reply = client
+            .reply_review_comment(&owner, &repo, number, thread_id, &input.content)
             .await?;
-        return Ok(issue_comment_thread(comment, &me));
+        thread.comments.push(map_review_comment(reply, &me));
+        return Ok(thread);
     }
 
-    // A new inline thread anchored to a file/line.
-    if let (Some(path), Some(line)) = (
-        input.file_path.as_deref(),
-        input.right_line.or(input.left_line),
-    ) {
+    if let Some(path) = input.file_path.as_deref() {
         let detail = client.get_pull_request(&owner, &repo, number).await?;
-        let side = if input.left_line.is_some() && input.right_line.is_none() {
-            "LEFT"
+        let mut payload =
+            json!({ "body": input.content, "commit_id": detail.head.sha, "path": path });
+        if let Some(line) = input.right_line.or(input.left_line) {
+            let (side, end) = if input.right_line.is_some() {
+                ("RIGHT", input.right_line_end)
+            } else {
+                ("LEFT", input.left_line_end)
+            };
+            payload["line"] = json!(end.unwrap_or(line));
+            payload["side"] = json!(side);
+            if end.is_some_and(|end| end > line) {
+                payload["start_line"] = json!(line);
+                payload["start_side"] = json!(side);
+            }
         } else {
-            "RIGHT"
-        };
+            payload["subject_type"] = json!("file");
+        }
         let comment = client
-            .create_review_comment(
-                &owner,
-                &repo,
-                number,
-                &input.content,
-                &detail.head.sha,
-                path,
-                line,
-                side,
-            )
+            .create_review_comment(&owner, &repo, number, &payload)
             .await?;
-        return Ok(review_comment_thread(vec![comment], &me));
+        return Ok(review_comment_thread(comment, &me));
     }
 
     // A new top-level conversation comment.
@@ -60,49 +52,64 @@ pub async fn post_comment(
     Ok(issue_comment_thread(comment, &me))
 }
 
-fn review_comment_thread(comments: Vec<ReviewComment>, me: &str) -> PrThread {
-    let first = comments.first();
-    let id = first.map(|c| c.id as i64).unwrap_or(0);
-    let file_path = first.and_then(|c| c.path.clone());
-    let line = first.and_then(|c| c.line);
-    // A comment on a deleted line sits on the base (left) side.
-    let (left_line, right_line) = match first.and_then(|c| c.side.as_deref()) {
-        Some("LEFT") => (line, None),
-        _ => (None, line),
-    };
+fn review_comment_thread(comment: ReviewComment, me: &str) -> PrThread {
+    let line = comment.line.or(comment.original_line);
+    let start = comment
+        .start_line
+        .or(comment.original_start_line)
+        .filter(|start| Some(*start) != line);
+    let (left_line, left_line_end, right_line, right_line_end) =
+        if comment.side.as_deref() == Some("LEFT") {
+            (start.or(line), line.filter(|_| start.is_some()), None, None)
+        } else {
+            (None, None, start.or(line), line.filter(|_| start.is_some()))
+        };
     PrThread {
-        id,
+        id: comment.id as i64,
         status: Some("active".to_string()),
         is_resolved: false,
-        file_path,
+        file_path: comment.path.clone(),
         right_line,
-        right_line_end: None,
+        right_line_end,
         right_offset: None,
         right_offset_end: None,
         left_line,
-        left_line_end: None,
+        left_line_end,
         left_offset: None,
         left_offset_end: None,
         origin: None,
-        comments: comments
-            .into_iter()
-            .map(|c| {
-                let author = c.user.map(|u| u.login);
-                let is_mine = is_me(author.as_deref(), me);
-                PrComment {
-                    id: c.id as i64,
-                    parent_comment_id: c.in_reply_to_id.map(|v| v as i64),
-                    content: c.body,
-                    author,
-                    published_date: Some(c.created_at),
-                    is_system: false,
-                    is_mine,
-                    likes_count: 0,
-                    is_liked_by_me: false,
-                }
-            })
-            .collect(),
+        comments: vec![map_review_comment(comment, me)],
     }
+}
+
+fn map_review_comment(comment: ReviewComment, me: &str) -> PrComment {
+    let author = comment.user.map(|user| user.login);
+    PrComment {
+        id: comment.id as i64,
+        parent_comment_id: comment.in_reply_to_id.map(|id| id as i64),
+        content: comment.body,
+        is_mine: is_me(author.as_deref(), me),
+        author,
+        published_date: Some(comment.created_at),
+        is_system: false,
+        likes_count: 0,
+        is_liked_by_me: false,
+    }
+}
+
+async fn review_thread(
+    client: &GitHubClient,
+    owner: &str,
+    repo: &str,
+    number: i64,
+    thread_id: i64,
+    me: &str,
+) -> Result<PrThread> {
+    fetch_review_threads(client, owner, repo, number, me)
+        .await?
+        .into_iter()
+        .find(|thread| thread.id == thread_id)
+        .ok_or_else(|| AppError::InvalidInput("GitHub review thread not found".to_string()))
 }
 
 /// GitHub threads are only open or resolved; `status` is one of the Azure DevOps
@@ -228,6 +235,12 @@ pub async fn update_pull_request(
             })
         }
         "complete" => {
+            if input.delete_source_branch == Some(true) || input.transition_work_items == Some(true)
+            {
+                return Err(AppError::InvalidInput(
+                    "GitHub merge does not support these completion options".to_string(),
+                ));
+            }
             let method = match input.merge_strategy.as_deref() {
                 Some("squash") => "squash",
                 Some("rebase") | Some("rebaseMerge") => "rebase",
@@ -239,15 +252,6 @@ pub async fn update_pull_request(
             Ok(PrStatusResult {
                 status: Some("completed".to_string()),
                 is_draft: false,
-            })
-        }
-        "publish" => {
-            // GitHub marks a PR ready for review via GraphQL; approximate by
-            // reporting current state (REST cannot clear draft on classic PATs).
-            let pr = client.get_pull_request(&owner, &repo, number).await?;
-            Ok(PrStatusResult {
-                status: Some(github_status(&pr)),
-                is_draft: pr.draft,
             })
         }
         other => Err(AppError::InvalidInput(format!(
@@ -297,23 +301,43 @@ pub async fn edit_comment(
     let (owner, repo) = split_owner_repo(&input.pr.repository_id)?;
     let client = client(organization, secrets)?;
     let me = login_for(organization);
-    // A thread whose id equals the comment id is a flat conversation comment,
-    // or the first comment of an inline thread (whose id is that comment's):
-    // a 404 from the conversation endpoint means the latter.
-    if input.thread_id == input.comment_id {
-        match client
-            .update_issue_comment(&owner, &repo, input.comment_id, &input.content)
-            .await
-        {
-            Ok(comment) => return Ok(issue_comment_thread(comment, &me)),
-            Err(GitHubError::Api { status: 404, .. }) => {}
-            Err(error) => return Err(error.into()),
-        }
+    if input.thread_id < 0 && input.thread_id == input.comment_id {
+        let comment = client
+            .update_issue_comment(&owner, &repo, -input.comment_id, &input.content)
+            .await?;
+        return Ok(issue_comment_thread(comment, &me));
     }
+    validate_review_comment_ids(input.thread_id, input.comment_id)?;
+    let mut thread = review_thread(
+        &client,
+        &owner,
+        &repo,
+        input.pr.pull_request_id,
+        input.thread_id,
+        &me,
+    )
+    .await?;
+    let entry = thread
+        .comments
+        .iter_mut()
+        .find(|comment| comment.id == input.comment_id)
+        .ok_or_else(|| {
+            AppError::InvalidInput("GitHub review comment not found in thread".to_string())
+        })?;
     let comment = client
         .update_review_comment(&owner, &repo, input.comment_id, &input.content)
         .await?;
-    Ok(review_comment_thread(vec![comment], &me))
+    *entry = map_review_comment(comment, &me);
+    Ok(thread)
+}
+
+fn validate_review_comment_ids(thread_id: i64, comment_id: i64) -> Result<()> {
+    if thread_id <= 0 || comment_id <= 0 {
+        return Err(AppError::InvalidInput(
+            "invalid GitHub review comment ID".to_string(),
+        ));
+    }
+    Ok(())
 }
 
 pub async fn delete_comment(
@@ -323,17 +347,13 @@ pub async fn delete_comment(
 ) -> Result<()> {
     let (owner, repo) = split_owner_repo(&input.pr.repository_id)?;
     let client = client(organization, secrets)?;
-    // See `edit_comment`: the first comment of an inline thread shares its id.
-    if input.thread_id == input.comment_id {
-        match client
-            .delete_issue_comment(&owner, &repo, input.comment_id)
-            .await
-        {
-            Ok(()) => return Ok(()),
-            Err(GitHubError::Api { status: 404, .. }) => {}
-            Err(error) => return Err(error.into()),
-        }
+    if input.thread_id < 0 && input.thread_id == input.comment_id {
+        client
+            .delete_issue_comment(&owner, &repo, -input.comment_id)
+            .await?;
+        return Ok(());
     }
+    validate_review_comment_ids(input.thread_id, input.comment_id)?;
     client
         .delete_review_comment(&owner, &repo, input.comment_id)
         .await?;
@@ -341,25 +361,13 @@ pub async fn delete_comment(
 }
 
 pub async fn set_reviewer_required(
-    organization: &Organization,
-    secrets: &SecretStore,
-    input: SetPullRequestReviewerRequiredInput,
+    _organization: &Organization,
+    _secrets: &SecretStore,
+    _input: SetPullRequestReviewerRequiredInput,
 ) -> Result<()> {
-    let (owner, repo) = split_owner_repo(&input.pr.repository_id)?;
-    let client = client(organization, secrets)?;
-    let reviewers = vec![input.reviewer_id.clone()];
-    // GitHub has no per-PR "required" flag (branch protection governs that), so
-    // map required -> request the reviewer, not-required -> remove the request.
-    if input.is_required {
-        client
-            .request_reviewers(&owner, &repo, input.pr.pull_request_id, &reviewers)
-            .await?;
-    } else {
-        client
-            .remove_requested_reviewers(&owner, &repo, input.pr.pull_request_id, &reviewers)
-            .await?;
-    }
-    Ok(())
+    Err(AppError::InvalidInput(
+        "GitHub does not support per-PR required reviewers".to_string(),
+    ))
 }
 
 /// Requests a review from `reviewer_id` (a GitHub login), or from the signed-in

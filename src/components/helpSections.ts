@@ -120,6 +120,7 @@ export function buildHelpGroups(keys: KeybindingMap): HelpShortcutGroup[] {
         ["Scroll conversation · toggle description · related link", "Space · D · 1–9"],
         ["Reply · reply with Claude draft · ask agent", `${combo("focusComment")} / M · Shift+R · Q`],
         ["Post reply · post & resolve", "Ctrl+Enter · Ctrl+Shift+Enter"],
+        ["Change work item assignee", "A"],
       ],
     },
     {

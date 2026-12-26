@@ -415,7 +415,7 @@ export function WorkItemsGrid({
               // split or floating window, not something that should crowd
               // the main preview open by default.
               id: 'result',
-              title: 'Result',
+              title: 'Result', fold: { label: 'Result', showKey: 'r' },
               content: resultPane,
               position: { relativeTo: 'preview', direction: 'within' },
               minWidth: 320,

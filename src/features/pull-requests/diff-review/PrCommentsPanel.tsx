@@ -4,7 +4,7 @@ import { prLocator, type PrThread, type PullRequestReview, type ReviewPullReques
 import { MarkdownView } from "@/lib/markdown";
 import { useMentionIdentityNames } from "@/lib/useMentionIdentityNames";
 import { fetchWorkItemImageCached } from "@/lib/workItemImageCache";
-import { isEditableTarget } from "@/lib/utils";
+import { isImeComposing, isEditableTarget } from "@/lib/utils";
 import type { CommentImageTarget } from "@/lib/commands/commentImages";
 import { CommentComposer } from "../CommentComposer";
 import { PrLinkedWorkItems } from "../PrLinkedWorkItems";
@@ -83,9 +83,13 @@ export function PrCommentsPanel({
   }
 
   function onKeyDown(event: KeyboardEvent<HTMLElement>) {
+    if (event.altKey && isEditableTarget(event.target) && ["u", "n"].includes(event.key.toLowerCase())) {
+      event.stopPropagation();
+      return;
+    }
     if (event.ctrlKey || event.metaKey || event.altKey) return;
     event.stopPropagation();
-    if (event.nativeEvent.isComposing) return;
+    if (isImeComposing(event)) return;
     if (event.key === "Escape") {
       event.preventDefault();
       onClose();
@@ -93,6 +97,13 @@ export function PrCommentsPanel({
     }
     if (isEditableTarget(event.target)) return;
     const lower = event.key.toLowerCase();
+    if (event.shiftKey) {
+      if (lower === "m") {
+        event.preventDefault();
+        onClose();
+      }
+      return;
+    }
     if (lower === "f") {
       event.preventDefault();
       filterRef.current?.focus();

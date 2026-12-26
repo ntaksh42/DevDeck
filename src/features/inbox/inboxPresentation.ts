@@ -2,6 +2,8 @@ import type { InboxItem } from "@/lib/azdoCommands";
 import type { AgentSubject, OpenAgentPanelDetail } from "@/components/agent/agentSubject";
 
 export type InboxTab = "open" | "snoozed" | "done";
+/** What a key asked to open in the conversation, and what had focus then. */
+export type InboxPaneRequest = { target: "reply" | "assignee"; from: Element | null };
 /** The list's quick filter. */
 export type InboxGroup = "all" | "mentions" | "replies" | "assigned" | "waiting";
 

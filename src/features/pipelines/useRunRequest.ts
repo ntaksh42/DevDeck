@@ -1,4 +1,5 @@
 import { useEffect } from "react";
+import { revealPane } from "@/lib/utils";
 import type { RunSelection } from "./PipelineRunsGrid";
 
 /**
@@ -16,6 +17,7 @@ export function useRunRequest(
     onHandled?.();
     // Once the preview shows the run; focus on the board would put it back on the latest one.
     window.setTimeout(() => {
+      revealPane("preview");
       document.querySelector<HTMLElement>("[data-primary-preview='true']")?.focus({ preventScroll: true });
     }, 0);
   }, [request]); // eslint-disable-line react-hooks/exhaustive-deps

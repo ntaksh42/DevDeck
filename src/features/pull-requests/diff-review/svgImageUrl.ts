@@ -5,16 +5,17 @@ export function isSvgFilePath(path: string): boolean {
 }
 
 const EXTERNAL_REF_ATTRS = ["href", "xlink:href", "src"];
-const URL_FUNC = /url\(\s*(['"]?)([^)'"]+)\1\s*\)/gi;
+const URL_FUNC = /url\(\s*(?:"((?:\\.|[^"\\])*)"|'((?:\\.|[^'\\])*)'|([^)]*))\s*\)/gi;
+const IMPORT_RULE = /@import\b(?:"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|[^;"'])*(?:;|$)/gi;
 
 function stripExternalUrls(value: string): string {
-  return value.replace(URL_FUNC, (full, _quote: string, target: string) =>
-    target.trim().startsWith("#") ? full : "none",
+  return value.replace(URL_FUNC, (full, double: string | undefined, single: string | undefined, bare: string | undefined) =>
+    (double ?? single ?? bare ?? "").trim().startsWith("#") ? full : "none",
   );
 }
 
 function sanitizeSvgStyle(css: string): string {
-  return stripExternalUrls(css.replace(/@import[^;]*;?/gi, ""));
+  return stripExternalUrls(css.replace(IMPORT_RULE, ""));
 }
 
 /**

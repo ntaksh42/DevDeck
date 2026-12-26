@@ -1,6 +1,6 @@
 import { afterEach, expect, it } from "vitest";
 import { buildDiffLines } from "./diffModel";
-import { jumpBack } from "./keepPlace";
+import { jumpBack, MOVES_LINES } from "./keepPlace";
 import { cursorAfterGapAction } from "./PrDiffGapBar";
 
 afterEach(() => document.body.replaceChildren());
@@ -63,4 +63,9 @@ it("goes to the first change of a file that was still loading, and to the top of
   const loading = jumpBack(paneAt(0), "/a.ts", [], null);
   expect(find(loading, buildDiffLines("same\nold\n", "same\nnew\n"))).toBe(1);
   expect(find(loading, [])).toBeNull();
+});
+
+it("includes code font size and line height in MOVES_LINES so reading place is kept", () => {
+  expect(MOVES_LINES.has("codeFontSize")).toBe(true);
+  expect(MOVES_LINES.has("codeLineHeight")).toBe(true);
 });

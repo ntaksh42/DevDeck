@@ -27,3 +27,17 @@ it("shows resolved PR conversations and replies alongside file comments and vote
     threads.pop();
   }
 });
+
+it("closes Overview on Escape before hidden overlays opened underneath it", async () => {
+  const { review, press } = await openReview();
+  press("f", { ctrlKey: true });
+  expect(review.getByRole("textbox", { name: "Find in file" })).toBeTruthy();
+
+  fireEvent.click(await review.findByRole("button", { name: /Overview/ }));
+  const pane = review.getByRole("region", { name: "Overview" });
+  expect(pane).toBeTruthy();
+
+  fireEvent.keyDown(pane, { key: "Escape" });
+  expect(review.queryByRole("region", { name: "Overview" })).toBeNull();
+  expect(review.getByRole("textbox", { name: "Find in file" })).toBeTruthy();
+});

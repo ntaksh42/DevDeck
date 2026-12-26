@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { flushSync } from "react-dom";
 import { X } from "lucide-react";
 import { useAgentDock, AGENT_DOCK_PANEL_ID } from "@/components/agent/useAgentDock";
 import { closeAgentPanel } from "@/components/agent/agentPanelStore";
@@ -15,10 +16,11 @@ import {
 import "dockview-react/dist/styles/dockview.css";
 import { readStoredJson, writeStoredJson } from "@/lib/storage";
 import { useIsDarkMode } from "@/lib/useIsDarkMode";
-import { COLLAPSED_GROUP_HEIGHT, createHeaderSlotStore, useCollapsedGroups } from "./dockableWorkspaceSlots";
+import { COLLAPSED_GROUP_HEIGHT, createHeaderSlotStore, useCollapsedGroups, type PaneFoldState } from "./dockableWorkspaceSlots";
 import { balanceListAndPreview, listShareBeside, minRowWidth } from "./dockableWorkspaceLayout";
 import { PanelContent, type PanelContentParams } from "./DockablePanelContent";
 import { createHeaderActions } from "./DockableHeaderActions";
+import { PaneFoldToggle, useHiddenPanes } from "./PaneFoldToggle";
 import { applyGroupConstraints } from "./dockableGroupConstraints";
 
 export interface DockablePanelSpec {
@@ -48,6 +50,12 @@ export interface DockablePanelSpec {
   maxHeight?: number;
   /** Rendered in the group's tab strip (left of the move menu) while this panel is active. */
   headerActions?: ReactNode;
+  /**
+   * Every pane but the list gets a Hide / Show control while it is stacked above
+   * or below another one. This adjusts its wording, or drops it (`false`) for a
+   * pane that brings its own.
+   */
+  fold?: false | { label: string; showKey?: string };
 }
 
 const PANEL_COMPONENTS = { content: PanelContent };
@@ -78,6 +86,7 @@ export function DockableWorkspace({
   collapsedIds,
   emptyIds,
   onEmptyFolded,
+  onShowEmpty,
 }: {
   storageKey: string;
   panels: DockablePanelSpec[];
@@ -90,12 +99,14 @@ export function DockableWorkspace({
    * activating the same `id` again (a plain `id` string wouldn't re-run the
    * effect on a second identical activation).
    */
-  activatePanel?: { id: string; key: number };
+  activatePanel?: { id: string; key: number; /** Leave a pane the user hid folded. */ passive?: boolean };
   /** Panels whose group is shrunk to just its tab strip. */
   collapsedIds?: string[];
   /** Panels with nothing to show; folded like `collapsedIds` where that frees space. */
   emptyIds?: string[];
   onEmptyFolded?: (ids: string[]) => void;
+  /** Show was pressed on a panel in `emptyIds`; it stays folded until it leaves that list. */
+  onShowEmpty?: (id: string) => void;
 }) {
   const apiRef = useRef<DockviewApi | null>(null);
   const dockviewElementRef = useRef<HTMLDivElement | null>(null);
@@ -104,6 +115,11 @@ export function DockableWorkspace({
   const layoutStorageKey = `${storageKey}${LAYOUT_SCHEMA_SUFFIX}`;
   const panelsRef = useRef(panels);
   panelsRef.current = panels;
+  const { hiddenIds, setHidden } = useHiddenPanes(layoutStorageKey);
+  const hiddenRef = useRef({ hiddenIds, setHidden });
+  hiddenRef.current = { hiddenIds, setHidden };
+  const [mountActivation] = useState(activatePanel);
+  const [paneFold, setPaneFold] = useState<PaneFoldState>({ foldable: [], folded: [] });
   const headerSlots = useRef(createHeaderSlotStore()).current;
   // Set once dockview has built or restored the layout, so effects that need
   // the api (collapsing a group) re-run then instead of missing it at mount.
@@ -141,6 +157,8 @@ export function DockableWorkspace({
       ),
       panelsRef,
       headerSlots,
+      // Moving a pane is asking to see it.
+      (id) => hiddenRef.current.setHidden(id, false),
     ),
   ).current;
 
@@ -302,7 +320,29 @@ export function DockableWorkspace({
   // Layout effect so header content (e.g. a filter that opened on Ctrl+F) is
   // in the DOM -- and can take focus -- before the next keystroke is handled.
   useLayoutEffect(() => {
-    const entries: [string, ReactNode][] = panels.map((panel) => [panel.id, panel.headerActions]);
+    const entries: [string, ReactNode][] = panels.map((panel) => {
+      if (!panel.position || panel.fold === false) return [panel.id, panel.headerActions];
+      const folded = paneFold.folded.includes(panel.id);
+      const label = `${panel.fold?.label ?? panel.title} pane`;
+      const showKey = panel.fold?.showKey ? ` (${panel.fold.showKey})` : "";
+      return [
+        panel.id,
+        <>
+          <div className={folded ? "hidden" : "contents"}>{panel.headerActions}</div>
+          {paneFold.foldable.includes(panel.id) ? (
+            <PaneFoldToggle
+              folded={folded}
+              label={label}
+              title={folded ? `Show the ${label}${showKey}` : `Hide the ${label}`}
+              onToggle={() => {
+                setHidden(panel.id, !folded);
+                if (folded && emptyIds?.includes(panel.id)) onShowEmpty?.(panel.id);
+              }}
+            />
+          ) : null}
+        </>,
+      ];
+    });
     entries.push([
       AGENT_DOCK_PANEL_ID,
       <button
@@ -332,7 +372,9 @@ export function DockableWorkspace({
     storageKey: layoutStorageKey,
     collapsedIds,
     emptyIds,
+    hiddenIds,
     onEmptyFolded,
+    onFoldState: setPaneFold,
     // Folded groups keep their strip: restoring their minimum would move their neighbours.
     reapplyConstraints: (api, folded) => applyGroupConstraints(api, panelsRef.current.filter((p) => !folded.has(p.id))),
   });
@@ -346,6 +388,7 @@ export function DockableWorkspace({
     if (!api) return;
     const panel = maximizedId ? api.getPanel(maximizedId) : undefined;
     if (panel) {
+      hiddenRef.current.setHidden(panel.id, false);
       api.maximizeGroup(panel);
     } else if (api.hasMaximizedGroup()) {
       api.exitMaximizedGroup();
@@ -356,7 +399,11 @@ export function DockableWorkspace({
     function reveal(event: Event) {
       const api = apiRef.current;
       const panel = api?.getPanel((event as CustomEvent<string>).detail);
-      if (!api || !panel || panel.api.isVisible) return;
+      if (!api || !panel) return;
+      const folded = hiddenRef.current.hiddenIds.includes(panel.id);
+      if (panel.api.isVisible && !folded) return;
+      // Open it now: the caller moves focus into it on the next frame.
+      if (folded) flushSync(() => hiddenRef.current.setHidden(panel.id, false));
       if (api.hasMaximizedGroup()) api.exitMaximizedGroup();
       panel.api.setActive();
       event.preventDefault();
@@ -367,6 +414,9 @@ export function DockableWorkspace({
 
   useEffect(() => {
     if (!activatePanel) return;
+    // A request left over from before this mount must not undo a stored Hide.
+    const stale = mountActivation?.id === activatePanel.id && mountActivation.key === activatePanel.key;
+    if (!activatePanel.passive && !stale) hiddenRef.current.setHidden(activatePanel.id, false);
     apiRef.current?.getPanel(activatePanel.id)?.api.setActive();
     // `key` (not just `id`) is the trigger: activating the same id again
     // needs a bumped key to re-run this effect.
