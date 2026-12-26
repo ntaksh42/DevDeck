@@ -1,5 +1,6 @@
 import { useCallback, useMemo, useState, type ReactNode } from "react";
-import { prLocator, type MentionCandidate, type PrThread, type ReviewPullRequestSummary } from "@/lib/azdoCommands";
+import { useQuery } from "@tanstack/react-query";
+import { getAppSettings, prLocator, type MentionCandidate, type PrThread, type ReviewPullRequestSummary } from "@/lib/azdoCommands";
 import { fetchWorkItemImageCached } from "@/lib/workItemImageCache";
 import { createPrMentionSearch } from "../prMentionSearch";
 import { PrThreadCard } from "../PrThreadCard";
@@ -28,6 +29,8 @@ export function usePrDiffThreadRenderer(
   const busy = commentMutation.isPending || statusMutation.isPending || likeMutation.isPending;
   const latest = useLatestRef({ ...actions, onReturnFocus });
   const [replySignal, setReplySignal] = useState<{ threadId: number; seq: number; handled: boolean } | null>(null);
+  const settingsQuery = useQuery({ queryKey: ["appSettings"], queryFn: getAppSettings, staleTime: 5 * 60_000 });
+  const readOnly = settingsQuery.data?.readOnlyValidationModeEnabled ?? false;
   const mentionSearch = useMemo(
     () => createPrMentionSearch(pr.organizationId, participants),
     [pr.organizationId, participants],
@@ -111,8 +114,9 @@ export function usePrDiffThreadRenderer(
         onDeleteComment={(commentId) =>
           deleteMutation.mutateAsync({ ...prLocator(pr), threadId: thread.id, commentId }).then(() => undefined)
         }
+        workItemTarget={{ organizationId: pr.organizationId, projectId: pr.projectId, readOnly }}
       />
     );
-  }, [pr, busy, folded, mentionSearch, imageTarget, resolveImageSource, replySignal, latest]);
+  }, [pr, busy, folded, mentionSearch, imageTarget, resolveImageSource, replySignal, latest, readOnly]);
   return { renderThread, mentionSearch, imageTarget, requestReply, toggleThreadStatus, setThreadStatus };
 }
