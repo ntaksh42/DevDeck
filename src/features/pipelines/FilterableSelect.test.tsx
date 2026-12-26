@@ -219,3 +219,33 @@ describe("FilterableSelect", () => {
     });
   });
 });
+
+describe("FilterableSelect Ctrl+Enter", () => {
+  function submitSetup(value: string, names: string[]) {
+    const onSubmitValue = vi.fn();
+    const onChange = vi.fn();
+    const props = { ariaLabel: "Branch", value, onChange, onSubmitValue, allowCustomValue: true };
+    const toOptions = (list: string[]) => list.map((name) => ({ value: name, label: name }));
+    const view = render(<FilterableSelect {...props} options={toOptions(names)} />);
+    const input = screen.getByRole("combobox", { name: "Branch" });
+    const submit = () => fireEvent.keyDown(input, { key: "Enter", ctrlKey: true });
+    const reload = (list: string[]) => view.rerender(<FilterableSelect {...props} options={toOptions(list)} />);
+    return { input, submit, reload, onSubmitValue };
+  }
+
+  it("prefers the option matching the typed case exactly", () => {
+    const { input, submit, onSubmitValue } = submitSetup("", ["main", "Release", "release"]);
+    fireEvent.mouseDown(input);
+    fireEvent.change(input, { target: { value: "release" } });
+    submit();
+    expect(onSubmitValue).toHaveBeenCalledWith("release");
+  });
+
+  it("keeps a current value that is not among the options", () => {
+    const { input, submit, reload, onSubmitValue } = submitSetup("feature/new", ["main"]);
+    fireEvent.mouseDown(input);
+    reload(["main", "dev"]);
+    submit();
+    expect(onSubmitValue).toHaveBeenCalledWith("feature/new");
+  });
+});
