@@ -7,8 +7,18 @@ import {
   isUpdaterConfigured,
   type AvailableUpdate,
 } from "@/lib/softwareUpdate";
+import { readStoredString, writeStoredString } from "@/lib/storage";
 import { useExperimentalFlag } from "./useExperimentalFlags";
 import { SettingsRow } from './SettingsRow';
+
+const LAST_CHECK_KEY = "azdodeck:softwareUpdate:lastCheckAt";
+/** Automatic checks run at most once per 6 hours; manual checks always run. */
+export const AUTO_CHECK_INTERVAL_MS = 6 * 60 * 60 * 1000;
+
+function shouldAutoCheck(now = Date.now()): boolean {
+  const stored = Number(readStoredString(LAST_CHECK_KEY));
+  return !Number.isFinite(stored) || stored <= 0 || now - stored >= AUTO_CHECK_INTERVAL_MS;
+}
 
 type Status =
   | { kind: "idle" }
@@ -35,6 +45,7 @@ export function SoftwareUpdateSettings() {
     setStatus({ kind: "checking" });
     try {
       const update = await checkForUpdate();
+      writeStoredString(LAST_CHECK_KEY, String(Date.now()));
       setStatus(update ? { kind: "available", update } : { kind: "upToDate" });
     } catch (error) {
       // Safe skip: a failed check leaves the current version running.
@@ -45,13 +56,14 @@ export function SoftwareUpdateSettings() {
     }
   }
 
-  // Experimental: check once per mount instead of waiting for the button. The
-  // ref keeps a settings refetch from re-triggering the check.
+  // Experimental: check automatically at most once per AUTO_CHECK_INTERVAL_MS
+  // instead of on every settings mount. Manual checks always run.
   useEffect(() => {
     if (!supported || !configured || !autoCheck || autoChecked.current) {
       return;
     }
     autoChecked.current = true;
+    if (!shouldAutoCheck()) return;
     void check();
   }, [supported, configured, autoCheck]);
 

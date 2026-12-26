@@ -27,9 +27,119 @@ const ALLOWED_PREFIXES = [
   "azdodeck:frameColor",
   "azdodeck:uiFont",
   "azdodeck:uiScale",
+  "prDiffReviewPrefs",
 ];
 
 const SECRET_PATTERN = /pat|token|secret|password|credential|azure-cli/i;
+
+export type SettingsCategory =
+  | "keybindings"
+  | "colorRules"
+  | "workItems"
+  | "pipelines"
+  | "appearance"
+  | "layouts";
+
+export const SETTINGS_CATEGORY_LABELS: Record<SettingsCategory, string> = {
+  keybindings: "Key bindings",
+  colorRules: "Row color rules",
+  workItems: "Work item views & presets",
+  pipelines: "Pipelines",
+  appearance: "Appearance",
+  layouts: "Layouts & saved views",
+};
+
+export function settingsCategory(key: string): SettingsCategory {
+  if (key.startsWith("azdodeck:keybindings:")) return "keybindings";
+  if (key.startsWith("azdodeck:rowColorRules:")) return "colorRules";
+  if (
+    key.startsWith("azdodeck:workItem") ||
+    key.startsWith("azdodeck:wiPreview:")
+  ) {
+    return "workItems";
+  }
+  if (
+    key.startsWith("azdodeck:quickPipelines") ||
+    key.startsWith("azdodeck:pipelineSubscriptions")
+  ) {
+    return "pipelines";
+  }
+  if (
+    key.startsWith("azdodeck:theme") ||
+    key.startsWith("azdodeck:frameColor") ||
+    key.startsWith("azdodeck:uiFont") ||
+    key.startsWith("azdodeck:uiScale")
+  ) {
+    return "appearance";
+  }
+  return "layouts";
+}
+
+const JSON_KEY_PATTERN =
+  /(?:keybindings|rowColorRules|workItemViews|workItemQueryViews|workItemTemplates|fieldPresets|previewFields|previewCustomFields|quickPipelines|pipelineSubscriptions|dockview|prDiffReviewPrefs)/;
+
+/** Rejects corrupt values per setting kind so valid entries survive alongside bad ones. */
+export function isValidTransferValue(key: string, value: string): boolean {
+  if (key.endsWith(":mode")) return value === "auto" || value === "manual";
+  if (key === "azdodeck:theme") {
+    return value === "light" || value === "dark" || value === "system";
+  }
+  if (key === "azdodeck:uiScale") {
+    const num = Number(value);
+    return Number.isFinite(num) && ((num >= 0.5 && num <= 3) || (num >= 50 && num <= 200));
+  }
+  if (key.endsWith("Width") || key.endsWith("width")) {
+    const num = Number(value);
+    return Number.isFinite(num) && num > 0;
+  }
+  if (JSON_KEY_PATTERN.test(key)) {
+    try {
+      const parsed: unknown = JSON.parse(value);
+      return parsed !== null && typeof parsed === "object";
+    } catch {
+      return false;
+    }
+  }
+  return true;
+}
+
+export type CategoryImportSummary = {
+  category: SettingsCategory;
+  label: string;
+  keys: string[];
+  added: number;
+  changed: number;
+  unchanged: number;
+};
+
+/** Groups parsed import entries by category and compares them to current storage. */
+export function summarizeSettingsImport(
+  entries: Record<string, string>,
+  storage: Pick<Storage, "getItem">,
+): CategoryImportSummary[] {
+  const byCategory = new Map<SettingsCategory, CategoryImportSummary>();
+  for (const [key, value] of Object.entries(entries)) {
+    const category = settingsCategory(key);
+    let summary = byCategory.get(category);
+    if (!summary) {
+      summary = {
+        category,
+        label: SETTINGS_CATEGORY_LABELS[category],
+        keys: [],
+        added: 0,
+        changed: 0,
+        unchanged: 0,
+      };
+      byCategory.set(category, summary);
+    }
+    summary.keys.push(key);
+    const current = storage.getItem(key);
+    if (current === null) summary.added += 1;
+    else if (current === value) summary.unchanged += 1;
+    else summary.changed += 1;
+  }
+  return [...byCategory.values()];
+}
 
 export type SettingsExport = {
   app: "devdeck";
@@ -42,7 +152,8 @@ export type SettingsExport = {
 export function isTransferableKey(key: string): boolean {
   if (!ALLOWED_PREFIXES.some((prefix) => key.startsWith(prefix))) return false;
   // Match the part after the app prefix so "azdodeck" itself never trips it.
-  return !SECRET_PATTERN.test(key.slice("azdodeck:".length));
+  const suffix = key.startsWith("azdodeck:") ? key.slice("azdodeck:".length) : key;
+  return !SECRET_PATTERN.test(suffix);
 }
 
 export function buildSettingsExport(
@@ -87,8 +198,11 @@ export function parseSettingsImport(text: string): ParsedSettingsImport {
   const entries: Record<string, string> = {};
   let skipped = 0;
   for (const [key, value] of Object.entries(doc.entries as Record<string, unknown>)) {
-    if (typeof value === "string" && isTransferableKey(key)) entries[key] = value;
-    else skipped += 1;
+    if (typeof value === "string" && isTransferableKey(key) && isValidTransferValue(key, value)) {
+      entries[key] = value;
+    } else {
+      skipped += 1;
+    }
   }
   return { ok: true, entries, skipped };
 }

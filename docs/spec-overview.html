@@ -464,7 +464,7 @@ crates/azdo-client/                            — Tauri 非依存の独立 ADO 
 <ul>
   <li>Connections 一覧は Add connection の直前 (先頭) に表示。</li>
   <li>内容: 組織設定 (PAT / Azure CLI)、外観 (テーマ + ナビ枠の色 (サイドバーとヘッダー。White 既定 / Teal / Slate / Navy / Graphite。<code>&lt;html data-frame&gt;</code> で適用、localStorage <code>azdodeck:frameColor</code>、設定エクスポート対象) + 本文の書体 (Hyperlegible 既定 / BIZ UDPGothic / Yu Gothic UI / Meiryo UI / System。<code>&lt;html data-font&gt;</code> で <code>--font-ui</code> を切り替え、等幅の書体は変えない。localStorage <code>azdodeck:uiFont</code>、設定エクスポート対象) + UI scale)、フォルダパス、グローバルホットキー、キーバインド上書き、行の条件付き色ルール (Work Item グリッドの行を条件で着色、先勝ち、localStorage 永続化)。</li>
-  <li>Software update パネル (opt-in: 手動で更新確認→適用、失敗時は安全にスキップ。<code>tauri-plugin-updater</code>、ブラウザでは無効)。</li>
+  <li>Software update パネル (opt-in: 手動で更新確認→適用、失敗時は安全にスキップ。<code>tauri-plugin-updater</code>、ブラウザでは無効。自動確認の実験フラグが有効な場合は最終成功から 6 時間間隔で確認する)。</li>
   <li>Experimental パネル (マスタースイッチ + 個別フラグ。マスターが false の間は個別フラグの保存値を保持したまま無効化する)。</li>
   <li>Usage stats パネル (<code>experimental_usage_stats</code> が有効なときのみ表示。localStorage <code>azdodeck:experimental:usageStats</code> に投票数・解決スレッド数・状態変更数を集計、リセット可能、外部送信なし)。</li>
 </ul>
@@ -687,7 +687,7 @@ crates/azdo-client/                            — Tauri 非依存の独立 ADO 
 <details class="topic"><summary><b>設定の書き出しと読み込み</b><span>レイアウトやキーを JSON で移す。部分失敗時は再試行できる。</span></summary>
 <p>資格情報は含めない。保存に失敗した場合は件数とキーを表示し、失敗分だけ再試行する。全件成功後に再読み込みする。</p>
 <ul>
-  <li>Settings &gt; Data &amp; sync の「Export / import settings」で、レイアウト・ビュー・キー割り当て等のローカル設定を JSON で書き出し/読み込みできる (許可リスト方式。組織・資格情報・行動履歴は含めない)。</li>
+  <li>Settings &gt; Data &amp; sync の「Export / import settings」で、レイアウト・ビュー・キー割り当て・PR diff 表示設定等のローカル設定を JSON で書き出し/読み込みできる (許可リスト方式。組織・資格情報・行動履歴は含めない)。取り込み前に値を種類別に検査して不正値を除外し、種類ごとの差分（new / changed / same）を確認して選ぶ。</li>
 </ul>
 </details>
 <h4 id="ファイルレビュー画面">ファイルレビュー画面</h4>
