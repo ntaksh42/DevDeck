@@ -9,6 +9,14 @@ const BADGE_TONE: Record<FlakyBadge["tone"], string> = {
   muted: "border-border bg-muted text-muted-foreground",
 };
 
+function formatTestDuration(ms: number): string {
+  if (ms < 1000) return `${ms} ms`;
+  const tenths = Math.round(ms / 100);
+  if (tenths < 600) return `${(tenths / 10).toFixed(1)} s`;
+  const seconds = Math.round(ms / 1000);
+  return `${Math.floor(seconds / 60)}m ${seconds % 60}s`;
+}
+
 // The run's test summary and failed tests. Hidden while loading, on failure
 // (the run view stays useful without it), and when the build published no tests.
 // Each failed test is a native <details> so Enter/Space expands its error.
@@ -99,11 +107,7 @@ export function PipelineTestResultsPanel({
                     ) : null}
                     {test.durationMs != null ? (
                       <span className="shrink-0 tabular-nums text-muted-foreground">
-                        {test.durationMs < 1000
-                          ? `${test.durationMs} ms`
-                          : test.durationMs < 60_000
-                            ? `${(test.durationMs / 1000).toFixed(1)} s`
-                            : `${Math.floor(test.durationMs / 60_000)}m ${Math.round((test.durationMs % 60_000) / 1000)}s`}
+                        {formatTestDuration(test.durationMs)}
                       </span>
                     ) : null}
                   </summary>
