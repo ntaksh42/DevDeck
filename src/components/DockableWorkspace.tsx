@@ -76,6 +76,8 @@ export function DockableWorkspace({
   maximizedId,
   activatePanel,
   collapsedIds,
+  emptyIds,
+  onEmptyFolded,
 }: {
   storageKey: string;
   panels: DockablePanelSpec[];
@@ -91,6 +93,9 @@ export function DockableWorkspace({
   activatePanel?: { id: string; key: number };
   /** Panels whose group is shrunk to just its tab strip. */
   collapsedIds?: string[];
+  /** Panels with nothing to show; folded like `collapsedIds` where that frees space. */
+  emptyIds?: string[];
+  onEmptyFolded?: (ids: string[]) => void;
 }) {
   const apiRef = useRef<DockviewApi | null>(null);
   const dockviewElementRef = useRef<HTMLDivElement | null>(null);
@@ -320,9 +325,17 @@ export function DockableWorkspace({
     if (freshLayoutRef.current) balanceListAndPreview(api, panelsRef.current);
   });
 
-  useCollapsedGroups(apiRef, panelsRef, dockReady ? collapsedIds : undefined, (api) =>
-    applyGroupConstraints(api, panelsRef.current),
-  );
+  useCollapsedGroups({
+    apiRef,
+    panels: panelsRef,
+    ready: dockReady,
+    storageKey: layoutStorageKey,
+    collapsedIds,
+    emptyIds,
+    onEmptyFolded,
+    // Folded groups keep their strip: restoring their minimum would move their neighbours.
+    reapplyConstraints: (api, folded) => applyGroupConstraints(api, panelsRef.current.filter((p) => !folded.has(p.id))),
+  });
 
   useEffect(() => () => {
     if (persistTimeoutRef.current !== null) clearTimeout(persistTimeoutRef.current);

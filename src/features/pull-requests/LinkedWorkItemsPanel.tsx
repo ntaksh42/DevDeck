@@ -170,8 +170,13 @@ export function LinkedWorkItemsPanel({ pr }: { pr: ReviewPullRequestSummary }) {
   );
 }
 
-function LinkedCount({ pr }: { pr: ReviewPullRequestSummary }) {
-  const { ids, loading } = useLinkedWorkItemIds(pr);
+function LinkedCount({ pr, onEmptyChange }: { pr: ReviewPullRequestSummary; onEmptyChange?: (empty: boolean) => void }) {
+  const { ids, loading, settled, error } = useLinkedWorkItemIds(pr);
+  const empty = ids.length === 0 && !error;
+  useEffect(() => {
+    // Not "empty" before the AB# mentions are in, or the pane folds and reopens.
+    if (!empty || settled) onEmptyChange?.(empty);
+  }, [settled, empty, onEmptyChange]);
   return loading ? null : <span className="tabular-nums">({ids.length})</span>;
 }
 
@@ -180,10 +185,12 @@ export function LinkedWorkItemsToggle({
   pr,
   collapsed,
   onToggle,
+  onEmptyChange,
 }: {
   pr: ReviewPullRequestSummary | null;
   collapsed: boolean;
   onToggle: () => void;
+  onEmptyChange?: (empty: boolean) => void;
 }) {
   return (
     <button
@@ -194,7 +201,7 @@ export function LinkedWorkItemsToggle({
       title={collapsed ? "Show linked work items (t)" : "Hide linked work items (↑ from first item returns to PRs)"}
       className="flex h-4 items-center gap-1 rounded px-1 text-2xs text-muted-foreground hover:bg-secondary hover:text-foreground focus:outline-none focus:ring-1 focus:ring-ring"
     >
-      {pr ? <LinkedCount pr={pr} /> : null}
+      {pr ? <LinkedCount pr={pr} onEmptyChange={onEmptyChange} /> : null}
       {collapsed ? <ChevronUp className="h-3 w-3" aria-hidden="true" /> : <ChevronDown className="h-3 w-3" aria-hidden="true" />}
       {collapsed ? "Show" : "Hide"}
     </button>

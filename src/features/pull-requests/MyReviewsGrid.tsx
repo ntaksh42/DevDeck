@@ -14,6 +14,7 @@ import { SortHeaderButton } from '@/components/SortHeaderButton';
 import { useColumnDrag } from '@/lib/columnDrag';
 import { LoadingState, ErrorState } from '@/components/StateDisplay';
 import { usePrReviewPanels } from './usePrReviewPanels';
+import { useEmptyPaneFold } from './useEmptyPaneFold';
 import { myReviewsAgentList } from './prAgentList';
 import { focusLinkedWorkItems, LINKED_WORK_ITEMS_PANEL_ID, LinkedWorkItemsToggle } from './LinkedWorkItemsPanel';
 import { ReviewSectionHeader } from './ReviewSectionHeader';
@@ -98,8 +99,12 @@ export function MyReviewsGrid({
     return cleanup;
   }, [activateRequest, currentPrKey, linkedCollapsed]);
 
+  const fold = useEmptyPaneFold(g.selectedPr, currentPrKey);
+  const [emptyFolded, setEmptyFolded] = useState<string[]>([]);
+  const linkedShut = linkedCollapsed || emptyFolded.includes(LINKED_WORK_ITEMS_PANEL_ID);
   function openLinkedWorkItems() {
     if (!g.selectedPr) return;
+    fold.open('linked');
     pendingLinkedFocus.current = currentPrKey;
     setLinkedCollapsed(false);
     setActivateRequest((prev) => ({ id: LINKED_WORK_ITEMS_PANEL_ID, key: (prev?.key ?? 0) + 1 }));
@@ -108,6 +113,7 @@ export function MyReviewsGrid({
   const [resultCommentRequest, setResultCommentRequest] = useState(0);
   function openResultCommentMode() {
     if (!g.selectedPr) return;
+    fold.open('result');
     setResultCommentRequest((v) => v + 1);
     setActivateRequest((prev) => ({ id: 'result', key: (prev?.key ?? 0) + 1 }));
   }
@@ -320,15 +326,29 @@ export function MyReviewsGrid({
                   headerActions: (
                     <LinkedWorkItemsToggle
                       pr={g.selectedPr}
-                      collapsed={linkedCollapsed}
-                      onToggle={() => (linkedCollapsed ? openLinkedWorkItems() : setLinkedCollapsed(true))}
+                      collapsed={linkedShut}
+                      onToggle={() => (linkedShut ? openLinkedWorkItems() : setLinkedCollapsed(true))}
+                      onEmptyChange={fold.onLinkedEmptyChange}
                     />
                   ),
                 }
-              : panel,
+              : panel.id === 'result'
+                ? {
+                    ...panel,
+                    // Folded, its controls must not stay in the tab order.
+                    content: <div className="h-full" inert={emptyFolded.includes('result')}>{panel.content}</div>,
+                    headerActions: !emptyFolded.includes('result') ? panel.headerActions : (
+                      <button type="button" onClick={() => { fold.open('result'); g.focusRow(g.selectedIndex); if (!g.rowRefs.current[g.selectedIndex]) g.containerRef.current?.focus(); }} title="Show the Result pane (r)" className="h-4 rounded px-1 text-2xs text-muted-foreground hover:bg-secondary hover:text-foreground focus:outline-none focus:ring-1 focus:ring-ring">
+                        Show
+                      </button>
+                    ),
+                  }
+                : panel,
           ),
         ] satisfies DockablePanelSpec[]}
         collapsedIds={linkedCollapsed ? [LINKED_WORK_ITEMS_PANEL_ID] : undefined}
+        emptyIds={[...(fold.foldResult ? ['result'] : []), ...(fold.foldLinked ? [LINKED_WORK_ITEMS_PANEL_ID] : [])]}
+        onEmptyFolded={setEmptyFolded}
         maximizedId={g.maximized ? 'review' : undefined}
         activatePanel={activateRequest}
       />
