@@ -103,6 +103,7 @@ export function SearchView({ organizations }: { organizations: Organization[] })
         void openExternalUrl(parsed.url);
         return;
       }
+      setDebouncedDraft(trimmed);
       setSubmittedQuery(trimmed);
       setSubmittedFilters(nextFilters);
       setHistoryOpen(false);

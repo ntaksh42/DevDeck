@@ -5,6 +5,7 @@ import { SearchView } from "./SearchView";
 import { SEARCH_HISTORY_STORAGE_KEY } from "./searchHistory";
 
 const mockInvoke = vi.fn();
+const mockOpenLinkedDiff = vi.fn();
 vi.mock("@/lib/commands/runtime", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@/lib/commands/runtime")>();
   return {
@@ -12,6 +13,9 @@ vi.mock("@/lib/commands/runtime", async (importOriginal) => {
     invokeCommand: (...args: unknown[]) => mockInvoke(...args),
   };
 });
+vi.mock("@/features/pull-requests/diff-review/openPrDiffReview", () => ({
+  openLinkedDiff: (...args: unknown[]) => mockOpenLinkedDiff(...args),
+}));
 vi.mock("@/lib/useActiveConnection", () => ({
   useActiveOrganizationId: () => "contoso",
 }));
@@ -49,6 +53,7 @@ describe("SearchView", () => {
   beforeEach(() => {
     window.localStorage.clear();
     mockInvoke.mockReset();
+    mockOpenLinkedDiff.mockReset();
     mockInvoke.mockImplementation(async (command: string, args?: { input?: { kind?: string } }) => {
       if (command === "list_work_item_projects") {
         return [{ projectId: "p1", projectName: "Platform" }];
@@ -311,6 +316,104 @@ describe("SearchView", () => {
     await waitFor(() => {
       expect(within(listbox).getAllByText(/Fix auth flow/)).toHaveLength(1);
       expect(within(listbox).getByText(/Cached only PR/)).toBeTruthy();
+    });
+  });
+
+  it("drops stale remote results when the input changes to a different ID before submit", async () => {
+    mockInvoke.mockImplementation(
+      async (command: string, args?: { input?: { kind?: string; query?: string } }) => {
+        if (command === "list_work_item_projects") {
+          return [{ projectId: "p1", projectName: "Platform" }];
+        }
+        if (command === "search_local_index") {
+          if (args?.input?.query === "98") {
+            return {
+              pullRequests: [
+                {
+                  organizationId: "contoso",
+                  projectId: "p1",
+                  projectName: "Platform",
+                  repositoryId: "r1",
+                  repositoryName: "api",
+                  pullRequestId: 98,
+                  title: "New target PR",
+                  status: "active",
+                  createdBy: "Bob",
+                  creationDate: "2026-05-03T00:00:00Z",
+                  closedDate: null,
+                  sourceRefName: "feat/98",
+                  targetRefName: "main",
+                  webUrl: null,
+                  isDraft: false,
+                },
+              ],
+              workItems: [],
+              elapsedMs: 1,
+            };
+          }
+          return { pullRequests: [], workItems: [], elapsedMs: 1 };
+        }
+        if (command === "search_all" && args?.input?.kind === "pullRequests") {
+          if (args?.input?.query === "42") {
+            return {
+              workItems: [],
+              pullRequests: [
+                {
+                  organizationId: "contoso",
+                  projectId: "p1",
+                  projectName: "Platform",
+                  repositoryId: "r1",
+                  repositoryName: "api",
+                  pullRequestId: 42,
+                  title: "Old PR",
+                  status: "active",
+                  createdBy: "Alice",
+                  creationDate: "2026-05-01T00:00:00Z",
+                  closedDate: null,
+                  sourceRefName: "fix/42",
+                  targetRefName: "main",
+                  webUrl: null,
+                  isDraft: false,
+                },
+              ],
+              totals: { workItems: 0, pullRequests: 1 },
+              warnings: [],
+            };
+          }
+          return { workItems: [], pullRequests: [], totals: { workItems: 0, pullRequests: 0 }, warnings: [] };
+        }
+        if (command === "search_all") {
+          return { workItems: [], pullRequests: [], totals: { workItems: 0, pullRequests: 0 }, warnings: [] };
+        }
+        if (command === "search_wiki" || command === "search_code") {
+          return { count: 0, results: [], notice: null };
+        }
+        return null;
+      },
+    );
+
+    renderSearch();
+    const input = screen.getByRole("searchbox");
+    fireEvent.change(input, { target: { value: "#42" } });
+    fireEvent.keyDown(input, { key: "Enter" });
+    fireEvent.submit(input.closest("form")!);
+
+    const listbox = await screen.findByRole("listbox", { name: "Search result rows" });
+    expect(await within(listbox).findByText(/Old PR/)).toBeTruthy();
+
+    fireEvent.change(input, { target: { value: "#98" } });
+    expect(await within(listbox).findByText(/New target PR/)).toBeTruthy();
+    expect(within(listbox).queryByText(/Old PR/)).toBeNull();
+    expect(screen.getByRole("tab", { name: /Pull Requests/ }).textContent).toContain("1");
+
+    fireEvent.keyDown(input, { key: "ArrowDown" });
+    const options = within(listbox).getAllByRole("option");
+    expect(document.activeElement).toBe(options[0]);
+    fireEvent.keyDown(options[0]!, { key: "Enter" });
+    expect(mockOpenLinkedDiff).toHaveBeenCalledWith({
+      organizationId: "contoso",
+      repositoryId: "r1",
+      pullRequestId: 98,
     });
   });
 
