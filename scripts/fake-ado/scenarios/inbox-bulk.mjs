@@ -59,8 +59,12 @@ const LAST_STAGE = 3;
 const ago = (minutes) => new Date(Date.now() - minutes * 60_000).toISOString();
 const NAMES = new RegExp(`\\{(${Object.keys(WHO).join("|")})\\}`, "g");
 const forPr = (text) => text.replace(NAMES, (_, who) => `@<${WHO[who].id}>`);
-const forWorkItem = (text) => `<div>${text.replace(NAMES, (_, who) =>
-  `<a href="#" data-vss-mention="version:2.0,${WHO[who].id}">@${WHO[who].displayName}</a>`)}</div>`;
+// `#5002` is a link in a work item comment, as the web UI writes it.
+const forWorkItem = (text) => `<div>${text
+  .replace(/#(5\d{3})\b/g, (label, id) =>
+    `<a href="https://dev.azure.com/fake/_workitems/edit/${id}" data-vss-mention="version:1.0">${label}</a>`)
+  .replace(NAMES, (_, who) =>
+    `<a href="#" data-vss-mention="version:2.0,${WHO[who].id}">@${WHO[who].displayName}</a>`)}</div>`;
 
 // Above every id in the conversation, including the ones the server gave to
 // what you posted: a lower id would count as already read.
@@ -202,7 +206,7 @@ function buildItem(spec, minutes) {
       "System.TeamProject": PROJECT_OF[spec.project].name,
       "System.Tags": spec.priority === 1 ? "urgent" : "",
       "Microsoft.VSTS.Common.Priority": spec.priority,
-      "System.Description": `<div><p>${spec.title}</p><ul><li>影響範囲を確認する</li><li>対応後に結果をコメントへ残す</li></ul></div>`,
+      "System.Description": `<div>${(spec.about ?? [spec.title]).map((line) => `<p>${line}</p>`).join("")}<ul><li>影響範囲を確認する</li><li>対応後に結果をコメントへ残す</li></ul></div>`,
     },
     relations: [
       ...(spec.parent ? [relation("System.LinkTypes.Hierarchy-Reverse", "Parent", spec.parent)] : []),

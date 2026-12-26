@@ -15,9 +15,19 @@ import {
 import { demoMyWorkItems, demoWorkItems } from "./workItems";
 
 /** Ids without a demo work item are left out, like deleted ones on the server. */
-export function demoWorkItemSummaries(ids: number[]): WorkItemSummary[] {
+const DEMO_MENTION =
+  '<div>@you 影響範囲を教えてください。<a href="https://dev.azure.com/contoso/Platform/_workitems/edit/118">#118</a> と同じ原因ですか</div>';
+
+export function demoWorkItemSummaries({ ids = [], extraFields = [] }: { ids?: number[]; extraFields?: string[] } = {}): WorkItemSummary[] {
   const all = [...demoWorkItems(), ...demoMyWorkItems()];
-  return ids.flatMap((id) => all.find((item) => item.id === id) ?? []);
+  return ids.flatMap((id) => {
+    const item = all.find((candidate) => candidate.id === id);
+    if (!item) return [];
+    const description = extraFields.includes("System.Description")
+      ? demoWorkItemPreview({ organizationId: item.organizationId, projectId: item.projectId, workItemId: id }).descriptionHtml
+      : null;
+    return [{ ...item, extraFields: description ? [{ referenceName: "System.Description", value: description }] : [] }];
+  });
 }
 
 export function demoWorkItemPreview(input?: GetWorkItemPreviewInput): WorkItemPreview {
@@ -72,6 +82,17 @@ export function demoWorkItemPreview(input?: GetWorkItemPreviewInput): WorkItemPr
     webUrl: summary.webUrl,
     commentsUnavailable: false,
     comments: [
+      // The comment behind the Inbox item of #123: it names another work item.
+      ...(summary.id === 123 ? [{
+        id: 9001,
+        text: DEMO_MENTION,
+        renderedText: DEMO_MENTION,
+        createdBy: "Frank Lee",
+        createdById: "demo-frank",
+        createdByUniqueName: "frank@contoso.example",
+        createdDate: "2026-05-28T09:00:00Z",
+        reactions: [],
+      }] : []),
       {
         id: 2,
         text: "LGTM — shipped this in the last sprint, no blockers.",

@@ -281,6 +281,8 @@ pub struct CreateWorkItemInput {
 pub struct GetWorkItemSummariesInput {
     pub organization_id: Option<String>,
     pub ids: Vec<i64>,
+    /// Reference names of further fields to return in `extra_fields`.
+    pub extra_fields: Option<Vec<String>>,
 }
 
 #[derive(Debug, Deserialize)]

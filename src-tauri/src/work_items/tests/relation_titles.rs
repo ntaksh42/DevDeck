@@ -6,7 +6,7 @@ use wiremock::{Mock, MockServer, ResponseTemplate};
 use super::super::*;
 use super::test_client;
 
-fn organization() -> Organization {
+pub(super) fn organization() -> Organization {
     Organization {
         id: "contoso".to_string(),
         name: "contoso".to_string(),

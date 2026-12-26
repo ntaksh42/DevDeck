@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { resetAgentPanelState } from "@/components/agent/agentPanelStore";
 import { resetDemoInbox } from "@/lib/demo/actionInbox";
+import { NAVIGATE_WORK_ITEM_EVENT } from "@/lib/crossLinks";
 import { snippetLines } from "./InboxCodeSnippet";
 import { openList, renderView, rowFor } from "./inboxViewTestUtils";
 
@@ -40,19 +41,40 @@ describe("InboxView context", () => {
     expect(commented.textContent).toContain("7");
     expect(commented.textContent).toContain("options.refreshIntervalMs ?? 30000");
     expect(within(context).getByTitle("/src/app/dashboard.ts:7").textContent).toBe("src/app/dashboard.ts:7");
-    expect(within(context).getByRole("button", { name: /Open diff/ })).toBeTruthy();
+    // The diff is opened from the row above, which stays in view.
+    expect(within(context).queryByRole("button")).toBeNull();
+    expect(screen.getByRole("button", { name: /^Open diff/ })).toBeTruthy();
     expect(screen.getByTitle("Reviewers").textContent).toContain("required not voted");
   });
 
-  it("shows a work item's parent and expands its description with d", async () => {
+  it("shows a work item's parent and the start of its description, whole with d", async () => {
     renderView();
     const list = await openList();
     fireEvent.click(rowFor(list, "#123"));
     expect(await screen.findByRole("button", { name: "#90" })).toBeTruthy();
-    const toggle = await screen.findByRole("button", { name: /^Description/ });
+    const description = await screen.findByRole("region", { name: "Description" });
+    const toggle = within(description).getByRole("button", { name: /^Show full description/ });
     expect(toggle.getAttribute("aria-expanded")).toBe("false");
+    expect(within(description).getByText(/Fetch detail fields/).className).toContain("line-clamp-4");
+    expect(within(description).queryByTitle("Description")).toBeNull();
     fireEvent.keyDown(list, { key: "d" });
-    await waitFor(() => expect(toggle.getAttribute("aria-expanded")).toBe("true"));
+    expect(await within(description).findByTitle("Description")).toBeTruthy();
+    expect(within(description).getByRole("button", { name: /^Show less/ }).getAttribute("aria-expanded")).toBe("true");
+  });
+
+  it("shows the work item a new comment names under it, and opens it with its number", async () => {
+    const opened = vi.fn();
+    window.addEventListener(NAVIGATE_WORK_ITEM_EVENT, opened);
+    renderView();
+    const list = await openList();
+    fireEvent.click(rowFor(list, "#123"));
+    const cards = await screen.findByRole("list", { name: "Work items in this comment" });
+    expect(screen.getByRole("article", { name: "Comment by Frank Lee" }).contains(cards)).toBe(true);
+    const card = within(cards).getByRole("button", { name: /#118/ });
+    await waitFor(() => expect(card.textContent).toMatch(/ · /));
+    fireEvent.keyDown(list, { key: card.querySelector("kbd")!.textContent! });
+    expect((opened.mock.calls[0][0] as CustomEvent).detail).toMatchObject({ workItemId: 118 });
+    window.removeEventListener(NAVIGATE_WORK_ITEM_EVENT, opened);
   });
 
   it("shows Claude's verdict, evidence and reply draft beside the code", async () => {

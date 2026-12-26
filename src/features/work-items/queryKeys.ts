@@ -10,6 +10,9 @@ type WorkItemQueryViewKeyInput = {
 };
 
 export const workItemQueryKeys = {
+  inboxReferencesRoot: () => ["inboxReferences"] as const,
+  /** Work items named in an Inbox conversation. */
+  inboxReferences: (organizationId: string | undefined, ids: number[]) => ["inboxReferences", organizationId, ids.join(",")] as const,
   myItems: (organizationId?: string) => ['myWorkItems', organizationId] as const,
   myItemsRoot: () => ['myWorkItems'] as const,
   projects: (organizationId?: string) => ['wiViewProjects', organizationId] as const,
@@ -155,4 +158,5 @@ export function invalidateWorkItemMutationCaches(queryClient: QueryClient): void
   // Field edits and comments both add revisions, so the History section would
   // otherwise keep serving its cached (pre-mutation) list until it goes stale.
   void queryClient.invalidateQueries({ queryKey: workItemQueryKeys.updatesRoot() });
+  void queryClient.invalidateQueries({ queryKey: workItemQueryKeys.inboxReferencesRoot() });
 }

@@ -11,7 +11,8 @@ test("keyboard assignee pick draws the focus ring on the field chip, not the tri
   await page.keyboard.press("Enter");
   await page.keyboard.press("a");
   await expect(page.getByPlaceholder("Search assignee…")).toBeFocused();
-  const candidate = page.getByRole("button", { name: /Alice Johnson/ });
+  // The last one to comment is offered first.
+  const candidate = page.getByRole("button", { name: /Frank Lee/ });
   await expect(candidate).toBeVisible();
   await page.keyboard.press("ArrowDown");
   await expect(candidate).toBeFocused();

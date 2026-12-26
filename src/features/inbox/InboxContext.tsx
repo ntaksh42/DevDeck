@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import { useMemo, type ReactNode } from "react";
 import type { PipelineRunDetail, PrThread, PullRequestReview, WorkItemPreview } from "@/lib/azdoCommands";
 import { navigateToWorkItem } from "@/lib/crossLinks";
 import { formatDuration, pipelineRunVisual } from "@/features/pipelines/pipelineStatus";
@@ -7,6 +7,7 @@ import { MarkdownView } from "@/lib/markdown";
 import { useMentionIdentityNames } from "@/lib/useMentionIdentityNames";
 import { RichHtmlFrame } from "@/features/work-items/RichHtmlFrame";
 import { richFieldHtml } from "@/features/work-items/workItemHtml";
+import { richText } from "./inboxLinks";
 import { InboxCodeSnippet } from "./InboxCodeSnippet";
 import { Kbd } from "./InboxPreviewPanels";
 import { shortRefName, type InboxEntry } from "./inboxPresentation";
@@ -134,7 +135,7 @@ export function InboxContextFacts({ item, review, thread, workItem, run, assigne
 }
 
 /** The code the comment points at. */
-export function InboxContextCode({ item, thread, onOpenDiff }: Pick<ContextProps, "item" | "thread"> & { onOpenDiff: () => void }) {
+export function InboxContextCode({ item, thread }: Pick<ContextProps, "item" | "thread">) {
   const path = thread?.filePath;
   if (!path) return null;
   const line = thread.rightLine ?? thread.leftLine;
@@ -147,13 +148,6 @@ export function InboxContextCode({ item, thread, onOpenDiff }: Pick<ContextProps
             <span className="truncate text-muted-foreground">{path.slice(0, nameAt).replace(/^\//, "")}</span>
             <span className="shrink-0 font-semibold">{path.slice(nameAt)}{line != null ? `:${line}` : ""}</span>
           </span>
-          <button
-            type="button"
-            onClick={onOpenDiff}
-            className="ml-auto shrink-0 rounded px-1 font-medium text-link hover:underline focus:outline-none focus:ring-2 focus:ring-ring"
-          >
-            Open diff <Kbd>Shift+Enter</Kbd>
-          </button>
         </div>
         <InboxCodeSnippet key={thread.id} item={item} thread={thread} />
       </div>
@@ -161,20 +155,18 @@ export function InboxContextCode({ item, thread, onOpenDiff }: Pick<ContextProps
   );
 }
 
-function descriptionOf(review: PullRequestReview | null, workItem: WorkItemPreview | null) {
-  return {
-    markdown: review?.description || null,
-    html: !review && workItem ? (richFieldHtml(workItem.descriptionHtml) ?? richFieldHtml(workItem.reproStepsHtml)) : null,
-  };
+/** The field's HTML, unless it is only empty markup. */
+function writtenHtml(value: string | null | undefined): string | null {
+  const html = richFieldHtml(value);
+  return html && (richText(html) || /<img\b/i.test(html)) ? html : null;
 }
 
-/** Folds the PR description or work item Description; absent when there is none. */
-export function InboxDescriptionToggle({ review, workItem, expanded, onToggle }: Pick<ContextProps, "review" | "workItem"> & {
+/** Folds the PR description; absent when there is none. A work item's has its button with its first lines. */
+export function InboxDescriptionToggle({ review, expanded, onToggle }: Pick<ContextProps, "review"> & {
   expanded: boolean;
   onToggle: () => void;
 }) {
-  const { markdown, html } = descriptionOf(review, workItem);
-  if (!markdown && !html) return null;
+  if (!review?.description) return null;
   return (
     <button
       type="button"
@@ -187,13 +179,24 @@ export function InboxDescriptionToggle({ review, workItem, expanded, onToggle }:
   );
 }
 
-/** The description itself, above the conversation, where it has the width to be read. */
-export function InboxDescription({ item, review, workItem, resolveImageSource }: Omit<ContextProps, "thread"> & {
+/**
+ * The description, above the conversation, where it has the width to be read.
+ * Folded, a work item keeps its first lines: a mention rarely says what it is
+ * about. A pull request has its code for that.
+ */
+export function InboxDescription({ item, review, workItem, expanded, onToggle, resolveImageSource }: Omit<ContextProps, "thread"> & {
+  expanded: boolean;
+  onToggle: () => void;
   resolveImageSource: (url: string) => Promise<string | null>;
 }) {
-  const { markdown, html } = descriptionOf(review, workItem);
+  const markdown = review?.description || null;
+  const html = useMemo(
+    () => (!review && workItem ? (writtenHtml(workItem.descriptionHtml) ?? writtenHtml(workItem.reproStepsHtml)) : null),
+    [review, workItem],
+  );
   const mentionDisplayNames = useMentionIdentityNames(item.organizationId, [markdown]);
-  if (!markdown && !html) return null;
+  const start = useMemo(() => (expanded ? "" : richText(html)), [expanded, html]);
+  if (!html && !(markdown && expanded)) return null;
   return (
     <section aria-label="Description" data-inbox-description="true" className="rounded border border-border px-3 py-2 text-xs">
       {markdown ? (
@@ -204,6 +207,8 @@ export function InboxDescription({ item, review, workItem, resolveImageSource }:
           resolveImageSource={resolveImageSource}
           mentionDisplayNames={mentionDisplayNames}
         />
+      ) : html && workItem && !expanded ? (
+        start ? <p className="line-clamp-4 whitespace-pre-line break-words text-foreground">{start}</p> : null
       ) : html && workItem ? (
         <RichHtmlFrame
           baseUrl={workItem.webUrl}
@@ -212,6 +217,16 @@ export function InboxDescription({ item, review, workItem, resolveImageSource }:
           resolveImageSource={resolveImageSource}
           title="Description"
         />
+      ) : null}
+      {html ? (
+        <button
+          type="button"
+          onClick={onToggle}
+          aria-expanded={expanded}
+          className="mt-0.5 inline-flex items-center gap-1 rounded text-xs text-link hover:underline focus:outline-none focus:ring-1 focus:ring-ring"
+        >
+          {expanded ? "Show less" : "Show full description"} <Kbd>D</Kbd>
+        </button>
       ) : null}
     </section>
   );

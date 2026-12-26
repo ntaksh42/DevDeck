@@ -183,6 +183,8 @@ export async function createWorkItemBranch(
 export async function getWorkItemSummaries(input: {
   organizationId?: string;
   ids: number[];
+  /** Reference names of further fields to read into `extraFields`. */
+  extraFields?: string[];
 }): Promise<WorkItemSummary[]> {
   const result = await invokeCommand("get_work_item_summaries", { input });
   return workItemSummariesSchema.parse(result);

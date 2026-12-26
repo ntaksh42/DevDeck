@@ -97,7 +97,7 @@ export function startFakeAdo({ scenario, org, port, options, log = console.log }
       const value = matching.slice(skip, skip + top);
       return { count: value.length, value };
     }],
-    ["GET", /^\/[^/]+\/_apis\/git\/repositories\/[^/]+\/pullrequests\/(\d+)$/, (m) => {
+    ["GET", /^\/(?:[^/]+\/)?_apis\/git\/(?:repositories\/[^/]+\/)?pullrequests\/(\d+)$/, (m) => {
       const pr = state.prs.find((p) => p.pullRequestId === Number(m[1]));
       return pr ? withoutThreads(pr) : null;
     }],
@@ -197,10 +197,13 @@ export function startFakeAdo({ scenario, org, port, options, log = console.log }
       return list((itemOf(m[1])?.updates ?? []).slice(skip, skip + Number(url.searchParams.get("$top") ?? 200)));
     }],
     ["GET", /^(?:\/[^/]+)*\/_apis\/wit\/workitemtypes\/[^/]+\/states$/, () => ({ count: 4, value: ["New", "Active", "Resolved", "Closed"].map((name) => ({ name })) })],
-    ["GET", /^\/[^/]+\/_apis\/wit\/workitems\/(\d+)\/comments$/, (m) => {
+    ["GET", /^\/[^/]+\/_apis\/wit\/workitems\/(\d+)\/comments$/, (m, url) => {
       const comments = state.workItems.find((w) => w.id === Number(m[1]))?.comments ?? [];
       // Azure DevOps lists comments newest first.
-      const ordered = [...comments].sort((a, b) => b.id - a.id);
+      // Links to other work items lead to this server, as its other URLs do.
+      const here = (html) => html.replaceAll("https://dev.azure.com/fake/", `${url.origin}/${org}/`);
+      const ordered = [...comments].sort((a, b) => b.id - a.id)
+        .map((comment) => ({ ...comment, text: here(comment.text), renderedText: here(comment.renderedText) }));
       return { totalCount: ordered.length, count: ordered.length, comments: ordered };
     }],
     ["POST", /^\/[^/]+\/_apis\/wit\/workitems\/(\d+)\/comments$/, (m, _url, body) => {

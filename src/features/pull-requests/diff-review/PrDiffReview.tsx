@@ -8,14 +8,14 @@ import { buildSegments, changeStarts } from "./diffModel";
 import { useCrossFile } from "./useCrossFile";
 import { symbols } from "./callers";
 import { symbolsToLookUp } from "./symbolAtCaret";
-import { fileWebUrl } from "./openPrDiffReview";
+import { fileWebUrl, type LinkedDiff } from "./openPrDiffReview";
 import { jumpBack, MOVES_LINES } from "./keepPlace"; import { pageDiff } from "./pageDiff";
 import { useCopyDiffLink } from "./useCopyDiffLink";
 import { useLayeredEscape, useRevealComposer } from "./useLayeredEscape";
 import { PrDiffOverview } from "./PrDiffOverview";
 import { useDiffModel } from "./useDiffModel";
 import { useDiffCorpus } from "./useDiffCorpus";
-import { buildDiffSteppers, fileSection, showFileTop, useDiffPosition, usePendingDiffJump, type DiffScrollAlign, type PendingDiffJump } from "./useDiffPosition";
+import { buildDiffSteppers, fileSection, linkedThreadJump, showFileTop, useDiffPosition, usePendingDiffJump, type DiffScrollAlign, type PendingDiffJump } from "./useDiffPosition";
 import { changeLetter, useCollapsedFolders } from "./fileTree";
 import { useViewedMarks } from "./viewedStore";
 import { useOpenFileDiff, usePrDiffData, useSelectedFiles } from "./usePrDiffData";
@@ -50,7 +50,7 @@ import { askAgentAbout, ReviewAgentPanel } from "./ReviewAgentPanel";
 import { SubmitReviewDialog } from "./SubmitReviewDialog";
 import { reviewTools, toolForKey } from "./reviewTools";
 import { keepSelectionOnSide, readCodeSelection, trimDoubleClickSpace, type CodeTextSelection } from "./diffTextSelection";
-export function PrDiffReview({ pr, initialPath, nextPr, onOpenNext, onClose }: { pr: ReviewPullRequestSummary; initialPath?: string; nextPr?: ReviewPullRequestSummary | null; onOpenNext?: () => void; onClose: () => void }) {
+export function PrDiffReview({ pr, initialPath, initialThread, nextPr, onOpenNext, onClose }: { pr: ReviewPullRequestSummary; initialPath?: string; initialThread?: LinkedDiff["thread"]; nextPr?: ReviewPullRequestSummary | null; onOpenNext?: () => void; onClose: () => void }) {
   const rootRef = useRef<HTMLDivElement>(null);
   const diffScrollRef = useRef<HTMLDivElement>(null);
   const markdownTrigger = useRef<HTMLButtonElement>(null);
@@ -72,8 +72,8 @@ export function PrDiffReview({ pr, initialPath, nextPr, onOpenNext, onClose }: {
   const [panel, setPanel] = useState<ReviewPanel | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [quickOpen, setQuickOpen] = useState<string | null>(null); // The text it opens with.
-  const [pendingJump, setPendingJump] = useState<PendingDiffJump | null>(null);
-  const openedClosed = useState<ReadonlySet<number>>(() => new Set());
+  const [pendingJump, setPendingJump] = useState<PendingDiffJump | null>(initialThread ? linkedThreadJump(initialThread) : null);
+  const openedClosed = useState<ReadonlySet<number>>(() => new Set(initialThread && [initialThread.id]));
   const actions = usePrReviewActions(pr);
   const data = usePrDiffData(pr, range);
   const { changes, latest, reviewQuery, sincePaths, previousCommit, iterations, commits } = data;
@@ -134,7 +134,7 @@ export function PrDiffReview({ pr, initialPath, nextPr, onOpenNext, onClose }: {
     pendingJump,
     setPendingJump,
     selectedPath: selectedFile?.path ?? null,
-    ready: Boolean(diff) && !computing, threadsReady: settled,
+    ready: Boolean(diff) && !computing, threadsReady: settled && !reviewQuery.isLoading,
     lines, segments, starts, threadsByLine: placed.byLine, setCursor, setExpandedGaps,
     onArrive: (jump, line) => {
       if (jump.kind !== "find" || !jump.keepSelection) { setSelectionAnchor(null); setTextSelection(null); }

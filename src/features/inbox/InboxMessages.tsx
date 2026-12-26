@@ -13,6 +13,8 @@ export type InboxMessage = {
   body: ReactNode;
   /** E.g. the Reply button of a work item comment. */
   action?: ReactNode;
+  /** Shown under the comment. */
+  after?: ReactNode;
 };
 
 /** Comments always shown at the end of a long conversation. */
@@ -95,6 +97,7 @@ function Message({ message }: { message: InboxMessage }) {
         {message.action ? <span className="ml-auto shrink-0">{message.action}</span> : null}
       </div>
       <div className="mt-0.5 pl-7 text-base leading-relaxed text-foreground">{message.body}</div>
+      {message.after}
     </article>
   );
 }

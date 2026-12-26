@@ -1,16 +1,20 @@
 // Work items of the inbox-bulk scenario. `talk` is written as in
 // pull-requests.mjs. `to` is the assignee; `assign: [stage, who]` hands the
 // item to you, `close: [stage, state]` finishes it, `unassign` takes it away.
+// `about` is the description, a paragraph each; `#5002` in a text is a link.
 
 export const ITEMS = [
   { id: 5001, project: "platform", type: "Bug", title: "ゲートウェイがときどき 504 を返す", to: "me", priority: 1, relates: [5002],
+    about: ["本番のゲートウェイが 1 日に数回、10 秒ほど 504 を返す。", "発生は 9 時台と 13 時台に多い。決済と注文検索の両方で起きている。", "接続プールの上限は 50。下流の平均応答は 120 ミリ秒。", "再起動すると数時間は起きない。", "顧客 2 社から問い合わせが来ている。"],
     talk: [[0, "me", "再現手順をまとめました"], [1, "tanaka", "再現しました。原因は接続プールの枯渇でした"], [2, "grace", "{me} It happened again at 13:40 in production. Can you share the dashboard link?"], [3, "tanaka", "{me} 障害対応の部屋を作りました。すぐ入れますか"]] },
   { id: 5002, project: "platform", type: "User Story", title: "レート制限を顧客ごとに変えられるようにする", to: "tanaka", priority: 2,
+    about: ["顧客ごとに 1 分あたりの上限を変えられるようにする。", "上限は管理画面から設定し、1 分以内に反映する。", "設定が無い顧客には全体の初期値を使う。"],
     talk: [[0, "me", "README に追記する方針で良いですか"], [1, "suzuki", "README で良いと思います"], [1, "tanaka", "上限の初期値は 1 分 600 回にしました"]] },
   { id: 5003, project: "platform", type: "Task", title: "監視にヘルスチェックを登録する", to: "me", priority: 2, parent: 5002, close: [2, "Closed"],
-    talk: [[1, "sato", "{me} 登録先は本番だけで良いですか。検証環境も要りますか"]] },
+    talk: [[1, "sato", "{me} 登録先は本番だけで良いですか。#5001 の原因が分かるまで検証環境も要りますか"]] },
   { id: 5004, project: "data", type: "Bug", title: "2 月の締め日が 3 月 3 日になる", to: "watanabe", priority: 1,
-    talk: [[0, "watanabe", "影響する契約は 42 件です"], [1, "watanabe", "{me} 昨年も同じ問題がありましたか。対応の記録があれば教えてください"]] },
+    about: ["締め日を月末にしている契約で、2 月分の締め日が 3 月 3 日と表示される。", "31 日に固定して日付を作っているため、短い月は翌月へずれる。", "請求書の発行日も同じ計算を使っている。", "3 月 1 日の発行までに直す必要がある。", "対象は月末締めの契約だけ。"],
+    talk: [[0, "watanabe", "影響する契約は 42 件です"], [1, "watanabe", "{me} 昨年も同じ問題がありましたか。#5010 と #5005 の集計にも影響しそうです"]] },
   { id: 5005, project: "data", type: "Task", title: "インボイス制度の対応漏れを確認する", to: "me", priority: 2,
     talk: [[0, "me", "帳票 8 種類のうち 5 種類を確認しました"], [1, "sato", "残り 3 種類の見本を共有フォルダに置きました"], [2, "sato", "{me} 今週中に終わりそうですか"]] },
   { id: 5006, project: "mobile", type: "Bug", title: "Android 15 で戻る操作をするとアプリが終了する", to: "chen", priority: 1,

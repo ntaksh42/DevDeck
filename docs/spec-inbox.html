@@ -125,21 +125,30 @@
 <h3 id="会話の上の行">会話の上の行</h3>
 <ul>
   <li>左に <code>!42</code> / <code>#123</code> と現在の題名、右に Done / Snooze / Resolve + Done を置く (Done の一覧では Reopen、Snoozed の一覧では Unsnooze)。会話をスクロールしても動かない。</li>
+  <li>PR の項目ではその並びの先頭に Open diff (<kbd>Shift+Enter</kbd>) を置く。コードへのコメントなら Diff をそのファイルのコメントの行で開き、PR 全体へのコメントとレビュー依頼なら PR の Diff を開く。</li>
   <li>スレッドが解決済みなら Resolve + Done の代わりに Reactivate thread を出す。</li>
 </ul>
 
 <h3 id="会話">会話の枠</h3>
 <ul>
   <li>行コメントなら、枠の先頭に対象の前後 3 行のコードを出し、コメント行を強調する (<code>list_pull_request_changes</code> と <code>get_pull_request_file_diff</code> を使う)。長い行は折り返す。</li>
-  <li>コードの見出しに <code>src/app/dashboard.ts:7</code> の形で位置を出し、右端の Open diff (<kbd>Shift+Enter</kbd>) で Diff を開く。</li>
+  <li>コードの見出しに <code>src/app/dashboard.ts:7</code> の形で位置を出す。</li>
   <li>コードを取得できない理由や失敗は枠内に 1 行で出し、返信・Done は妨げない。</li>
   <li>コメントを古い順に並べる (WI も同じ)。</li>
   <li>この項目を Inbox に入れたコメント (<code>commentId</code> までの <code>hitCount</code> 件) に New を付ける。Open の一覧だけで付け、自分のコメントには付けない。</li>
+  <li>New の付いたコメントに出てくる別の WI は、そのコメントの下にカードで出す。
+    <ul>
+      <li>カードには番号、題名、種類、状態、担当者、本文 (<code>System.Description</code>、無ければ Repro Steps) の冒頭 2 行を出す。会話全体で 3 件まで。</li>
+      <li>PR のコメントは <code>#n</code>・<code>AB#n</code>・同じ組織の WI の URL (コードの中は除く。GitHub の PR は対象外)、WI のコメントは <code>AB#n</code> と WI へのリンクを拾う。</li>
+      <li>1 回の要求 <code>get_work_item_summaries</code> (<code>extraFields</code> に本文の列) でまとめて読む。届くまでは番号と Loading…、読めない WI は番号と読めないことを示す 1 行を出し、返信は妨げない。</li>
+      <li>クリックか、カードに出した番号のキー (関連リンクの <kbd>1</kbd>-<kbd>9</kbd> と共通)、Tab と Enter で Work Item ダイアログを開く。</li>
+    </ul>
+  </li>
   <li>長い会話は、最初のコメント (WI では省略) と、New の 1 つ前からの新しいコメントを残して畳み、<code>Show N earlier comments</code> で展開する。</li>
   <li>会話を読み込む前から、同期で保存したコメントの抜粋を出す。読み込んだ会話にそのコメントが無いときも抜粋を末尾に出す。</li>
   <li>スレッドが解決済みのときは会話の上に示す。</li>
   <li>スレッドの読み込みは My Reviews と同じ <code>prReview</code> クエリキャッシュを共有する。</li>
-  <li>レビュー依頼にはコメントが無いので、枠には依頼の状態 (必須かどうか、投票済みならその投票) と Open pull request (<kbd>Shift+Enter</kbd>) だけを出す。</li>
+  <li>レビュー依頼にはコメントが無いので、枠には依頼の状態 (必須かどうか、投票済みならその投票) だけを出す。</li>
   <li>アサインされた WI は、ほかの WI と同じくコメントとコメント欄を出す。</li>
   <li>失敗したパイプラインは、最初に失敗したステップの位置 (<code>Build › Publish › Push to registry</code>) と、そのログのエラー行 (無ければ末尾) を 20 行まで出す。Open run (<kbd>Shift+Enter</kbd>) でその実行を Pipelines で開く。</li>
   <li>コメントの下に Claude の判断メモ (設定でオンのときだけ)、その下に返信欄を置く。</li>
@@ -158,8 +167,9 @@
     </ul>
   </li>
   <li>パイプライン項目は、プロジェクト、ブランチ、結果、終了時刻、所要時間、依頼した人 (右の列だけ)。</li>
-  <li>その後に関連リンク (後述) と説明の開閉ボタンを置く。</li>
-  <li>説明は畳んでおき、<kbd>D</kbd> か <code>Description</code> で会話の枠の上に展開する (PR は Markdown を整形、WI はサニタイズ済み)。</li>
+  <li>その後に関連リンク (後述) と、PR では説明の開閉ボタンを置く。</li>
+  <li>PR の説明は畳んでおき、<kbd>D</kbd> か <code>Description</code> で会話の枠の上に展開する (Markdown を整形)。</li>
+  <li>WI の説明は会話の枠の上に冒頭 4 行を文字だけで常に出し、<kbd>D</kbd> か <code>Show full description</code> で全文 (サニタイズ済み HTML) にする。説明が空なら出さない。</li>
   <li>新しい割り当ては、説明を最初から開いておく。</li>
 </ul>
 
@@ -229,7 +239,7 @@
 </ul>
 
 <h2 id="キー操作">キー操作</h2>
-<p>キーボード (My Reviews の割当に揃える): <kbd>↑↓</kbd>/<code>J K</code>/<kbd>Home</kbd>/<kbd>End</kbd>/<kbd>PageUp</kbd>/<kbd>PageDown</kbd> で行移動、<kbd>Enter</kbd>/<kbd>→</kbd> で会話へ (<kbd>Esc</kbd>/<kbd>←</kbd> で行へ戻る。会話にフォーカスがある間も <kbd>E</kbd> や <kbd>Z</kbd> などの項目のキーは使え、入力中は使えない)、<kbd>Shift+Enter</kbd> で DevDeck 内の対象 PR の Diff を My Reviews 上で開く、<kbd>O</kbd> / <kbd>Ctrl+Enter</kbd> でブラウザ (<kbd>Ctrl+Enter</kbd> は会話からも有効、返信入力中は送信)、<kbd>E</kbd> で Done (Done の一覧では Reopen)、<kbd>Shift+E</kbd> で Resolve + Done (未解決スレッドの項目のみ。会話の上のボタンと同じ)、<kbd>Z</kbd> で Snooze (Snoozed の一覧では解除。開いたメニューでは <kbd>1</kbd>-<kbd>5</kbd> でプリセットを選べる。カスタム日時の入力中は数字を奪わない。この数字キーは共通の <code>SnoozeMenu</code> なので My Reviews / Work Items でも同じ)、<kbd>X</kbd> で選択行に印を付け外し、<kbd>Shift+↓</kbd> / <kbd>Shift+↑</kbd> で印の範囲を広げる (印は行に ✓ とステータスバーの <code>N marked (Esc clears)</code> で示し、印のある間の <kbd>E</kbd> / <kbd>Z</kbd> は印の付いた全項目に 1 リクエストで適用し (会話の上の Done / Snooze ボタンは選んだ項目だけ)、<kbd>Esc</kbd> で印を消す。印は一覧から消えた項目の分が自動で外れる。Shift+E の Resolve + Done は選択行だけ)、<kbd>U</kbd> で直前の Done / Snooze / Reopen / Resolve + Done を元に戻す (10 秒間・直近 1 回の操作。一括操作は全項目をまとめて戻す。状態変更の保存完了前に取り消した場合は、その保存完了を待ってから元の状態を書き戻す。ローカルの Inbox 状態だけを戻し、Azure DevOps で Resolve したスレッドはそのまま。一覧を切り替えると取り消せなくなる。ステータスバー左に「Marked done」等と Undo ボタンを出す)、<kbd>Space</kbd> / <kbd>Shift+Space</kbd> で一覧にフォーカスしたまま会話を約 1 画面ずつスクロールする、<kbd>D</kbd> で畳んだ説明 (PR の説明 / WI の Description) を展開・折りたたみ (項目を切り替えると初めの状態に戻す)、<kbd>Esc</kbd> で Done / Snoozed の一覧から Open へ戻る、<kbd>M</kbd> / <kbd>Ctrl+M</kbd> (設定の Focus comment、My Reviews / Work Items と同じ) で返信欄へ (読み込み中なら終わりしだい。WI メンションはメンション元コメントへの Reply、無ければコメント欄)、<kbd>A</kbd> で WI の担当者の選択欄を開く (My Items と同じキー)、<kbd>Shift+R</kbd> で Claude の返信案を返信欄に入れる、<kbd>Q</kbd> で Agent パネルをその項目の PR / WI を対象に開く (PR のメンション / 返信は対象スレッドも渡す)、<kbd>C</kbd> で URL コピー、<kbd>/</kbd> でフィルタ。</p>
+<p>キーボード (My Reviews の割当に揃える): <kbd>↑↓</kbd>/<code>J K</code>/<kbd>Home</kbd>/<kbd>End</kbd>/<kbd>PageUp</kbd>/<kbd>PageDown</kbd> で行移動、<kbd>Enter</kbd>/<kbd>→</kbd> で会話へ (<kbd>Esc</kbd>/<kbd>←</kbd> で行へ戻る。会話にフォーカスがある間も <kbd>E</kbd> や <kbd>Z</kbd> などの項目のキーは使え、入力中は使えない)、<kbd>Shift+Enter</kbd> で DevDeck 内の対象 PR の Diff を My Reviews 上で開く (コードへのコメントならその行)、<kbd>O</kbd> / <kbd>Ctrl+Enter</kbd> でブラウザ (<kbd>Ctrl+Enter</kbd> は会話からも有効、返信入力中は送信)、<kbd>E</kbd> で Done (Done の一覧では Reopen)、<kbd>Shift+E</kbd> で Resolve + Done (未解決スレッドの項目のみ。会話の上のボタンと同じ)、<kbd>Z</kbd> で Snooze (Snoozed の一覧では解除。開いたメニューでは <kbd>1</kbd>-<kbd>5</kbd> でプリセットを選べる。カスタム日時の入力中は数字を奪わない。この数字キーは共通の <code>SnoozeMenu</code> なので My Reviews / Work Items でも同じ)、<kbd>X</kbd> で選択行に印を付け外し、<kbd>Shift+↓</kbd> / <kbd>Shift+↑</kbd> で印の範囲を広げる (印は行に ✓ とステータスバーの <code>N marked (Esc clears)</code> で示し、印のある間の <kbd>E</kbd> / <kbd>Z</kbd> は印の付いた全項目に 1 リクエストで適用し (会話の上の Done / Snooze ボタンは選んだ項目だけ)、<kbd>Esc</kbd> で印を消す。印は一覧から消えた項目の分が自動で外れる。Shift+E の Resolve + Done は選択行だけ)、<kbd>U</kbd> で直前の Done / Snooze / Reopen / Resolve + Done を元に戻す (10 秒間・直近 1 回の操作。一括操作は全項目をまとめて戻す。状態変更の保存完了前に取り消した場合は、その保存完了を待ってから元の状態を書き戻す。ローカルの Inbox 状態だけを戻し、Azure DevOps で Resolve したスレッドはそのまま。一覧を切り替えると取り消せなくなる。ステータスバー左に「Marked done」等と Undo ボタンを出す)、<kbd>Space</kbd> / <kbd>Shift+Space</kbd> で一覧にフォーカスしたまま会話を約 1 画面ずつスクロールする、<kbd>D</kbd> で説明 (PR の説明 / WI の Description の全文) を展開・折りたたみ (項目を切り替えると初めの状態に戻す)、<kbd>Esc</kbd> で Done / Snoozed の一覧から Open へ戻る、<kbd>M</kbd> / <kbd>Ctrl+M</kbd> (設定の Focus comment、My Reviews / Work Items と同じ) で返信欄へ (読み込み中なら終わりしだい。WI メンションはメンション元コメントへの Reply、無ければコメント欄)、<kbd>A</kbd> で WI の担当者の選択欄を開く (My Items と同じキー)、<kbd>Shift+R</kbd> で Claude の返信案を返信欄に入れる、<kbd>Q</kbd> で Agent パネルをその項目の PR / WI を対象に開く (PR のメンション / 返信は対象スレッドも渡す)、<kbd>C</kbd> で URL コピー、<kbd>/</kbd> でフィルタ。</p>
 
 <h2 id="agent-パネルとの連携">Agent パネルとの連携</h2>
 <ul>

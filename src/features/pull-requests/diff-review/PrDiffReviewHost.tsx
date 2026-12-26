@@ -81,7 +81,8 @@ export function PrDiffReviewHost() {
       <PrDiffReview
         key={`${pr.organizationId}:${pr.repositoryId}:${pr.pullRequestId}`}
         pr={pr}
-        initialPath={"filePath" in open ? open.filePath : undefined}
+        initialPath={"filePath" in open ? open.filePath : target?.thread?.filePath}
+        initialThread={target?.thread}
         nextPr={nextPr}
         onOpenNext={openNext}
         onClose={close}
