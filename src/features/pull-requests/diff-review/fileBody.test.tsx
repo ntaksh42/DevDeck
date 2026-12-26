@@ -43,6 +43,17 @@ it.each(["left", "right"] as const)("keeps selection, hits and comment controls 
   expect(props.onCallers).toHaveBeenCalledWith("same");
 });
 
+it("treats lines selected upwards like the same lines selected downwards", () => {
+  const props = body(buildDiffLines("one\ntwo\nthree", "one\ntwo\nthree"));
+  const { container } = render(<PrDiffFileView {...props} composerLine={2} composing={{ startIndex: 2, endIndex: 0, startOffset: 3, endOffset: 2, side: "right" }} />);
+  const extras = container.querySelector("[data-diff-extras]")!;
+  expect(extras.children[0].textContent).toBe("");
+  expect(extras.children[1].textContent).toBe("Draft");
+  const marked = [...container.querySelectorAll(".diff-selected")];
+  expect(marked.map((node) => node.textContent)).toEqual(["ne", "two", "th"]);
+  expect(marked.every((node) => node.closest('[data-diff-side="right"]'))).toBe(true);
+});
+
 it("marks selected columns across a replacement in unified view", () => {
   const props = body();
   props.threadsByLine.set(2, [right]);
