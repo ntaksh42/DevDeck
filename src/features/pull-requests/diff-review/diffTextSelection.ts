@@ -21,6 +21,21 @@ export function keepSelectionOnSide(event: Pick<MouseEvent, "target" | "shiftKey
   else delete pane.dataset.selectSide;
 }
 
+/**
+ * Windows selects the space after a double-clicked word too; give it back.
+ * A double-click on the spaces themselves keeps them.
+ */
+export function trimDoubleClickSpace(clicks: number) {
+  const sel = window.getSelection();
+  if (clicks !== 2 || !sel || typeof sel.modify !== "function" || !sel.toString().trim()) return;
+  // "extend" moves the focus: after a drag to the left it has to be put back at the end.
+  const range = sel.getRangeAt(0);
+  sel.setBaseAndExtent(range.startContainer, range.startOffset, range.endContainer, range.endOffset);
+  for (let extra = sel.toString().length - sel.toString().trimEnd().length; extra > 0; extra -= 1) {
+    sel.modify("extend", "backward", "character");
+  }
+}
+
 function findCodeCell(node: Node | null, container: HTMLElement): HTMLElement | null {
   let current: Node | null = node;
   while (current && current !== container) {
