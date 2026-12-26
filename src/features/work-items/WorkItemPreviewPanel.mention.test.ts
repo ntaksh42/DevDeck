@@ -257,6 +257,33 @@ describe("renderAzureMentionMarkdown", () => {
       "@Alice and @Bob hi",
     );
   });
+
+  it("leaves mentions inside inline code and fenced code blocks untouched", () => {
+    const mentions = [
+      { id: ALICE_ID, displayName: "Alice", uniqueName: "alice@corp.com" },
+    ];
+    expect(renderAzureMentionMarkdown("hi @Alice, run `ping @Alice`", mentions)).toBe(
+      `hi @<${ALICE_ID}>, run \`ping @Alice\``,
+    );
+    expect(renderAzureMentionMarkdown("hi @Alice, run ``ping `@Alice` ``", mentions)).toBe(
+      `hi @<${ALICE_ID}>, run \`\`ping \`@Alice\` \`\``,
+    );
+    expect(renderAzureMentionMarkdown("hi @Alice, it`s for @Alice", mentions)).toBe(
+      `hi @<${ALICE_ID}>, it\`s for @<${ALICE_ID}>`,
+    );
+    expect(
+      renderAzureMentionMarkdown(
+        ["hi @Alice", "```sh", "ping @Alice", "```", "thanks @Alice"].join("\n"),
+        mentions,
+      ),
+    ).toBe(["hi @<" + ALICE_ID + ">", "```sh", "ping @Alice", "```", "thanks @<" + ALICE_ID + ">"].join("\n"));
+    expect(
+      renderAzureMentionMarkdown(
+        ["hi @Alice", "~~~sh", "ping @Alice", "~~~", "thanks @Alice"].join("\n"),
+        mentions,
+      ),
+    ).toBe(["hi @<" + ALICE_ID + ">", "~~~sh", "ping @Alice", "~~~", "thanks @<" + ALICE_ID + ">"].join("\n"));
+  });
 });
 
 describe("mentionTokenDeletionStart", () => {
