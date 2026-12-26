@@ -51,7 +51,7 @@ import { SubmitReviewDialog } from "./SubmitReviewDialog";
 import { reviewTools, toolForKey } from "./reviewTools";
 import { keepSelectionOnSide, readCodeSelection, trimDoubleClickSpace, type CodeTextSelection } from "./diffTextSelection";
 
-export function PrDiffReview({ pr, initialPath, onClose }: { pr: ReviewPullRequestSummary; initialPath?: string; onClose: () => void }) {
+export function PrDiffReview({ pr, initialPath, nextPr, onOpenNext, onClose }: { pr: ReviewPullRequestSummary; initialPath?: string; nextPr?: ReviewPullRequestSummary | null; onOpenNext?: () => void; onClose: () => void }) {
   const rootRef = useRef<HTMLDivElement>(null);
   const diffScrollRef = useRef<HTMLDivElement>(null);
   const markdownTrigger = useRef<HTMLButtonElement>(null);
@@ -489,7 +489,7 @@ export function PrDiffReview({ pr, initialPath, onClose }: { pr: ReviewPullReque
       ) : null}
       {submitting ? (
         <SubmitReviewDialog
-          pr={pr} pending={pending} currentVote={myVoteLabel(pr, reviewQuery.data)} actions={actions}
+          pr={pr} pending={pending} currentVote={myVoteLabel(pr, reviewQuery.data)} actions={actions} nextPr={nextPr} onSubmitAndNext={onOpenNext}
           onPosted={(note) => comments.notes.removePending(note.id)}
           onRemove={(note) => comments.notes.removePending(note.id)}
           onClose={() => { setSubmitting(false); backToReview(); }}

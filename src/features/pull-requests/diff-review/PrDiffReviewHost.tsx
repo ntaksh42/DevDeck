@@ -4,13 +4,14 @@ import { commandErrorMessage } from "@/lib/azdoCommands";
 import { resolveLinkedPr } from "./resolveLinkedPr";
 import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { focusPrimaryGrid } from "@/lib/utils";
-import { OPEN_LINKED_DIFF, type LinkedDiff, OPEN_PR_DIFF_REVIEW_EVENT, type OpenPrDiffReviewDetail } from "./openPrDiffReview";
+import { nextUnvotedPr, OPEN_LINKED_DIFF, type LinkedDiff, OPEN_PR_DIFF_REVIEW_EVENT, type OpenPrDiffReviewDetail } from "./openPrDiffReview";
 
 const PrDiffReview = lazy(() => import("./PrDiffReview").then((module) => ({ default: module.PrDiffReview })));
 
 /** Mounted once at the app root; shows the file review when asked to. */
 export function PrDiffReviewHost() {
   const [open, setOpen] = useState<OpenPrDiffReviewDetail | { target: LinkedDiff; returnFocus: HTMLElement | null } | null>(null);
+  const moved = useRef(false);
   const target = open && "target" in open ? open.target : null;
   const linked = useQuery({
     queryKey: ["linkedDiff", target?.organizationId, target?.repositoryId, target?.pullRequestId],
@@ -23,10 +24,14 @@ export function PrDiffReviewHost() {
   useEffect(() => {
     function onOpen(event: Event) {
       const detail = (event as CustomEvent<OpenPrDiffReviewDetail>).detail;
-      if (detail?.pr) setOpen(detail);
+      if (detail?.pr) {
+        moved.current = false;
+        setOpen(detail);
+      }
     }
     function onLinked(event: Event) {
       const target = (event as CustomEvent<LinkedDiff>).detail;
+      moved.current = false;
       setOpen({ target, returnFocus: document.activeElement instanceof HTMLElement ? document.activeElement : null });
     }
     window.addEventListener(OPEN_LINKED_DIFF, onLinked);
@@ -41,9 +46,11 @@ export function PrDiffReviewHost() {
 
   function close() {
     const opener = open?.returnFocus;
+    const advanced = moved.current;
+    moved.current = false;
     setOpen(null);
     window.setTimeout(() => {
-      if (opener && opener !== document.body && document.contains(opener)) opener.focus();
+      if (!advanced && opener && opener !== document.body && document.contains(opener)) opener.focus();
       else focusPrimaryGrid();
     }, 0);
   }
@@ -51,12 +58,32 @@ export function PrDiffReviewHost() {
   const pr = "pr" in open ? open.pr : linked.data;
   const pending = <LoadingDiff error={linked.error} onClose={close} />;
   if (!pr) return pending;
+  const queue = "queue" in open ? open.queue : undefined;
+  const nextPr = "pr" in open ? nextUnvotedPr(pr, queue) : null;
+  const openNext =
+    nextPr && "pr" in open
+      ? () => {
+          moved.current = true;
+          open.onSelectPr?.(nextPr);
+          const remaining = open.queue?.filter(
+            (item) =>
+              !(
+                item.organizationId === pr.organizationId &&
+                item.repositoryId === pr.repositoryId &&
+                item.pullRequestId === pr.pullRequestId
+              ),
+          );
+          setOpen({ ...open, pr: nextPr, filePath: undefined, queue: remaining });
+        }
+      : undefined;
   return (
     <Suspense fallback={pending}>
       <PrDiffReview
         key={`${pr.organizationId}:${pr.repositoryId}:${pr.pullRequestId}`}
         pr={pr}
         initialPath={"filePath" in open ? open.filePath : undefined}
+        nextPr={nextPr}
+        onOpenNext={openNext}
         onClose={close}
       />
     </Suspense>
