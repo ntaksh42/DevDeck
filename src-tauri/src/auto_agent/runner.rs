@@ -235,12 +235,11 @@ async fn prepare(
                     pr.web_url.as_deref().unwrap_or_default()
                 ),
                 repository: Some(pr.repository_name.clone()),
-                folder: PathBuf::from(
-                    settings
-                        .review_result_folder_path
-                        .as_deref()
-                        .unwrap_or_default(),
-                ),
+                folder: result_files::ensure_folder(
+                    db,
+                    settings.review_result_folder_path.as_deref(),
+                    NoteTarget::PullRequest,
+                )?,
                 base: changes.base_commit_id,
                 head: changes.target_commit_id,
                 complete: diff.complete,
@@ -251,12 +250,11 @@ async fn prepare(
             }))
         }
         AutoItem::WorkItem(wi) => {
-            let folder = PathBuf::from(
-                settings
-                    .work_item_result_folder_path
-                    .as_deref()
-                    .unwrap_or_default(),
-            );
+            let folder = result_files::ensure_folder(
+                db,
+                settings.work_item_result_folder_path.as_deref(),
+                NoteTarget::WorkItem,
+            )?;
             // Existing manual investigations keep their historical behavior.
             if history.runs.is_empty()
                 && result_files::find_work_item_result_file(&folder, wi.id)?.is_some()

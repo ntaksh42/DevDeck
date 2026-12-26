@@ -35,29 +35,40 @@ pub(super) fn candidates(
     org: &Organization,
 ) -> Result<Vec<AutoItem>> {
     let root = agent_notes::notes_root(db);
-    let (review_folder, work_item_folder) = (
-        folder(&settings.review_result_folder_path),
-        folder(&settings.work_item_result_folder_path),
+    let review_dir = crate::settings::result_files::resolve_folder(
+        db,
+        settings.review_result_folder_path.as_deref(),
+        NoteTarget::PullRequest,
     );
-    // A folder that cannot be read would mark every item handled and leave the
-    // queue silently empty, so say what is wrong instead.
-    for (label, path) in [("review", review_folder), ("work item", work_item_folder)] {
-        if let Some(path) = path.filter(|path| !path.is_dir()) {
+    let work_item_dir = crate::settings::result_files::resolve_folder(
+        db,
+        settings.work_item_result_folder_path.as_deref(),
+        NoteTarget::WorkItem,
+    );
+    // A user-configured folder that cannot be read would mark every item
+    // handled and leave the queue silently empty, so say what is wrong instead.
+    for (label, configured, path) in [
+        (
+            "review",
+            folder(&settings.review_result_folder_path),
+            &review_dir,
+        ),
+        (
+            "work item",
+            folder(&settings.work_item_result_folder_path),
+            &work_item_dir,
+        ),
+    ] {
+        if configured.is_some() && !path.is_dir() {
             return Err(AppError::InvalidInput(format!(
                 "The {label} result folder does not exist or is not a folder: {}",
                 path.display()
             )));
         }
     }
-    let prs = match review_folder {
-        Some(_) => db.list_review_pull_requests(&org.id)?,
-        None => Vec::new(),
-    };
-    let work_items = match work_item_folder {
-        Some(_) => db.list_my_work_items(&org.id)?,
-        None => Vec::new(),
-    };
-    let handled = handled_check(&root, review_folder, work_item_folder);
+    let prs = db.list_review_pull_requests(&org.id)?;
+    let work_items = db.list_my_work_items(&org.id)?;
+    let handled = handled_check(&root, Some(&review_dir), Some(&work_item_dir));
     let excluded = super::work::excluded_keys(db);
     Ok(pick(prs, work_items, usize::MAX, Utc::now(), handled)
         .into_iter()

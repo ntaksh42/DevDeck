@@ -233,7 +233,7 @@ pub fn run() {
             // Move notes older versions kept in the result folders and refresh
             // the agent notes guide so existing result folders pick up format
             // changes without re-saving Settings.
-            settings::prepare_agent_notes(&settings, &agent_notes::notes_root(&db));
+            settings::prepare_agent_notes(&db, &settings, &agent_notes::notes_root(&db));
             let (sync_tx, sync_rx) = SyncRunner::channel();
             app.manage(AppState {
                 db: db.clone(),

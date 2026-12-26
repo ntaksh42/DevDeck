@@ -30,7 +30,7 @@ export function ReviewResultFolderSettings() {
   return (
     <SettingsRow
       title="Review result previews"
-      description={<>Local HTML files matched by PR number.</>}
+      description={<>Optional folder for PR result HTML files. Leave blank to use the app data folder (<code>results/pull-requests</code>).</>}
     >
       <form className="grid max-w-xl gap-3" onSubmit={onSubmit}>
         <label className="grid gap-2">
@@ -38,7 +38,7 @@ export function ReviewResultFolderSettings() {
           <input
             value={folderPath}
             onChange={(event) => setFolderPath(event.target.value)}
-            placeholder="C:\\reports\\azdo-reviews"
+            placeholder="Default: app data results/pull-requests"
             className="h-9 rounded-md border border-input bg-field px-3 text-sm outline-none focus:ring-2 focus:ring-ring"
           />
         </label>
