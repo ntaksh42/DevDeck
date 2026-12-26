@@ -2,6 +2,7 @@ use wiremock::matchers::{body_partial_json, method, path, query_param};
 use wiremock::{Mock, MockServer, ResponseTemplate};
 
 use super::test_client;
+use crate::error::AdoError;
 use crate::pr_review::NewThreadContext;
 
 #[tokio::test]
@@ -365,6 +366,33 @@ async fn like_and_unlike_pull_request_comment_hit_likes_endpoint() {
         .unlike_pull_request_comment("project-1", "repo-1", 42, 7, 2)
         .await
         .unwrap();
+}
+
+#[tokio::test]
+async fn a_like_answered_with_something_else_than_json_is_an_error() {
+    for (body, liked) in [
+        ("", true),
+        ("{}", true),
+        ("<html>error</html>", false),
+        ("{broken", false),
+    ] {
+        let server = MockServer::start().await;
+        Mock::given(method("POST"))
+            .respond_with(ResponseTemplate::new(200).set_body_string(body))
+            .mount(&server)
+            .await;
+        let result = test_client(&server)
+            .await
+            .like_pull_request_comment("project-1", "repo-1", 42, 7, 2)
+            .await;
+        match result {
+            Ok(()) => assert!(liked, "{body}"),
+            Err(error) => assert!(
+                !liked && matches!(error, AdoError::Parse(_)),
+                "{body}: {error}"
+            ),
+        }
+    }
 }
 
 #[tokio::test]
