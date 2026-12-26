@@ -61,8 +61,12 @@ export function useDiffWindow(
     if (heights) cache.set(lines, { layout, heights });
   }, [lines, heights, layout]);
   const [viewport, setViewport] = useState({ top: 0, height: 800, jumpKey: "" });
+  /** The key the file became the live one with: until it changes, the reader only scrolled here. */
+  const entered = useRef<string | null>(null);
+  entered.current = jumpKey === "passive" ? null : entered.current ?? jumpKey;
   // Merely becoming the active file during manual scrolling must keep the current rows.
-  const pinned = heights && jumpKey !== "passive" && viewport.jumpKey !== jumpKey ? locateCursor() : null;
+  const scrolledHere = viewport.jumpKey === "passive" && entered.current === jumpKey;
+  const pinned = heights && jumpKey !== "passive" && viewport.jumpKey !== jumpKey && !scrolledHere ? locateCursor() : null;
   const keepAll = !!heights && count <= KEEP_ALL_MAX && (hasComments || (!!rootRef.current && hasSelection(rootRef.current)));
   const scrolled = useMemo(() => computeRowWindow(count, viewport.top, viewport.height, null, heights, rowHeight), [count, viewport, heights, rowHeight]);
   const slice = useMemo(() => {
