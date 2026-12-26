@@ -48,7 +48,7 @@ export default tseslint.config({
   // These hold colors as data: editor theme, work item type palette, HTML for
   // other apps and the user-selectable frame color.
   files: [
-    "src/features/pull-requests/diff-review/azureTheme.ts",
+    "src/features/pull-requests/diff-review/codeColors.ts",
     "src/features/work-items/WorkItemBadges.tsx",
     "src/features/work-items/workItemHtml.ts",
     "src/lib/clipboardTable.ts",
