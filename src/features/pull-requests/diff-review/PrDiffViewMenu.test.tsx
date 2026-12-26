@@ -16,6 +16,8 @@ const DEFAULT_PREFS: ReviewPrefs = {
   foldComments: false,
   renderedMarkdown: false,
   zoom: 1,
+  codeFontSize: 12,
+  codeLineHeight: 1.33,
 };
 
 describe("PrDiffViewMenu", () => {
@@ -26,6 +28,7 @@ describe("PrDiffViewMenu", () => {
     expect(activeViewOptionCount({ ...DEFAULT_PREFS, wrapLines: true })).toBe(1);
     expect(activeViewOptionCount({ ...DEFAULT_PREFS, foldComments: true })).toBe(1);
     expect(activeViewOptionCount({ ...DEFAULT_PREFS, zoom: 1.2 })).toBe(1);
+    expect(activeViewOptionCount({ ...DEFAULT_PREFS, codeFontSize: 15, codeLineHeight: 1.6 })).toBe(2);
   });
 
   it("opens focused on the first item, contains arrow keys, and restores focus on Escape", () => {
@@ -45,6 +48,7 @@ describe("PrDiffViewMenu", () => {
     const fullFile = screen.getByRole("menuitemcheckbox", { name: /Full file/ });
     const ignoreAll = screen.getByRole("menuitemradio", { name: "Ignore everywhere" });
     const zoomIn = screen.getByRole("menuitem", { name: "Zoom in diff" });
+    const incLineHeight = screen.getByRole("menuitem", { name: "Increase line height" });
 
     expect(document.activeElement).toBe(allFiles);
 
@@ -53,7 +57,7 @@ describe("PrDiffViewMenu", () => {
     expect(parentKeyDown).not.toHaveBeenCalled();
 
     fireEvent.keyDown(menu, { key: "End" });
-    expect(document.activeElement).toBe(zoomIn);
+    expect(document.activeElement).toBe(incLineHeight);
 
     fireEvent.keyDown(menu, { key: "Home" });
     expect(document.activeElement).toBe(allFiles);
@@ -75,6 +79,24 @@ describe("PrDiffViewMenu", () => {
 
     fireEvent.click(screen.getByRole("menuitem", { name: "Reset diff zoom" }));
     expect(setPref).toHaveBeenCalledWith("zoom", 1);
+
+    fireEvent.click(screen.getByRole("menuitem", { name: "Increase code size" }));
+    expect(setPref).toHaveBeenCalledWith("codeFontSize", 13);
+
+    fireEvent.click(screen.getByRole("menuitem", { name: "Decrease code size" }));
+    expect(setPref).toHaveBeenCalledWith("codeFontSize", 11);
+
+    fireEvent.click(screen.getByRole("menuitem", { name: "Reset code size" }));
+    expect(setPref).toHaveBeenCalledWith("codeFontSize", 12);
+
+    fireEvent.click(incLineHeight);
+    expect(setPref).toHaveBeenCalledWith("codeLineHeight", 1.45);
+
+    fireEvent.click(screen.getByRole("menuitem", { name: "Decrease line height" }));
+    expect(setPref).toHaveBeenCalledWith("codeLineHeight", 1.2);
+
+    fireEvent.click(screen.getByRole("menuitem", { name: "Reset line height" }));
+    expect(setPref).toHaveBeenCalledWith("codeLineHeight", 1.33);
 
     fireEvent.keyDown(menu, { key: "Escape" });
     expect(screen.queryByRole("menu", { name: "View options" })).toBeNull();

@@ -332,7 +332,7 @@ export function PrDiffReview({ pr, initialPath, onClose }: { pr: ReviewPullReque
     threadsByLine: placed.byLine, closed,
     composer: composerTarget?.kind === "lines" ? composerElement : null,
     wrap: prefs.wrapLines,
-    splitRatio: prefs.splitRatio,
+    splitRatio: prefs.splitRatio, codeFontSize: prefs.codeFontSize, codeLineHeight: prefs.codeLineHeight,
     onSplitRatio: (ratio) => setPref("splitRatio", ratio),
     scrollContainerRef: diffScrollRef,
   };
@@ -446,7 +446,7 @@ export function PrDiffReview({ pr, initialPath, onClose }: { pr: ReviewPullReque
                 {onePage && changes && files.length > 0 ? (
                   <PrDiffAllFiles revealRef={revealFile}
                     pr={pr} changes={changes} latest={latest} threads={threads} notes={comments.visible} commentFilter={fileFilter.comments} openedClosed={openedClosed}
-                    ignoreWhitespace={ignoreWhitespace} split={prefs.split} wrap={prefs.wrapLines} splitRatio={prefs.splitRatio} scrollRef={diffScrollRef}
+                    ignoreWhitespace={ignoreWhitespace} split={prefs.split} wrap={prefs.wrapLines} splitRatio={prefs.splitRatio} codeFontSize={prefs.codeFontSize} codeLineHeight={prefs.codeLineHeight} scrollRef={diffScrollRef}
                     renderThread={comments.renderThread} extras={lineMarks}
                     files={pageFiles} stats={corpus.stats} isViewed={checkViewed} onToggleViewed={toggleViewed} onSelect={selectFile}
                     onVisibleFile={(path) => { if (!composerTarget) setSelectedPath(path); }}
