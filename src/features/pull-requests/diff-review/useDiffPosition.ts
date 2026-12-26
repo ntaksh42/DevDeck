@@ -6,6 +6,7 @@ import { zoomOf } from "./diffWindow";
 import { isThreadShown } from "./fileFilter";
 import { fileIndex } from "./fileTree";
 import type { DiffSide, LineThreads } from "./threadPlacement";
+import { firstOnSide, halfOf } from "./splitPairs";
 import { nextChangeTarget, nextThreadTarget } from "./usePrDiffKeyboard";
 
 export type DiffScrollAlign = "nearest" | "center";
@@ -132,7 +133,7 @@ export function useDiffPosition(
 }
 
 export type PendingDiffJump =
-  | { kind: "thread" | "change"; path: string; edge: "first" | "last" }
+  | { kind: "thread" | "change"; path: string; edge: "first" | "last"; side?: DiffSide }
   | { kind: "line"; path: string; line: number; align?: DiffScrollAlign; side?: DiffSide; comment?: boolean }
   /** A place known by what is on it, looked up once the file's lines are there. */
   | { kind: "find"; path: string; find: (lines: DiffLine[], threads: LineThreads) => number | null; keepSelection?: boolean };
@@ -191,6 +192,7 @@ export function usePendingDiffJump({
     } else {
       const list = pendingJump.kind === "thread" ? [...threadsByLine.keys()].sort((a, b) => a - b) : starts;
       line = pendingJump.edge === "first" ? list[0] : list[list.length - 1];
+      if (line != null && pendingJump.side) line = firstOnSide(lines, line, pendingJump.side);
     }
     setCursor(line ?? (lines.length > 0 ? 0 : null), line != null ? align : "nearest");
     onArrive(pendingJump, line ?? null);
@@ -220,6 +222,8 @@ export function buildDiffSteppers({
   selectedFile,
   starts,
   cursor,
+  lines,
+  side,
   allFiles,
   threadsByLine,
   threads,
@@ -231,6 +235,9 @@ export function buildDiffSteppers({
   selectedFile: PrChangedFile | null;
   starts: number[];
   cursor: number | null;
+  lines: DiffLine[];
+  /** The half in use in the split view, which N / P keep to; null in one column. */
+  side: DiffSide | null;
   /** Also the files the list filter hides. */
   allFiles: PrChangedFile[];
   threadsByLine: LineThreads;
@@ -242,10 +249,15 @@ export function buildDiffSteppers({
   const index = fileIndex(files, selectedFile);
   return {
     moveChange: (direction: 1 | -1) => {
-      const target = nextChangeTarget(starts, cursor, direction, files, index);
+      const half = side && halfOf(lines[cursor ?? -1], side);
+      const land = (line: number) => (half ? firstOnSide(lines, line, half) : line);
+      // On the right half the first line of a change comes after its start: P must not stop at the same change again.
+      const start = starts.filter((at) => at <= (cursor ?? -1)).pop();
+      const from = start != null && land(start) === cursor ? start : cursor;
+      const target = nextChangeTarget(starts, from, direction, files, index);
       if (!target) return;
-      if ("line" in target) onJumpInFile(target.line);
-      else onJumpOtherFile({ kind: "change", path: target.file.path, edge: target.edge });
+      if ("line" in target) onJumpInFile(land(target.line));
+      else onJumpOtherFile({ kind: "change", path: target.file.path, edge: target.edge, ...(half ? { side: half } : {}) });
     },
     moveThread: (direction: 1 | -1) => {
       const target = nextThreadTarget([...threadsByLine.keys()], cursor, direction, files, index, (file) =>
