@@ -15,8 +15,8 @@ import type { useCodeSearch } from "./useCodeSearch";
 
 /** The one panel open at the right of the diff. */
 export type ReviewPanel =
+  | { kind: SymbolSearch; name: string; names: string[]; path?: string }
   | { kind: "graph" }
-  | { kind: SymbolSearch; name: string; names: string[] }
   | { kind: "search"; seq: number }
   | { kind: "mine" | "repeated" | "later" }
   | { kind: "history"; target: HistoryLine };
@@ -83,6 +83,7 @@ export function ReviewPanels({
           find={panel.kind}
           name={panel.name}
           names={panel.names}
+          path={panel.path}
           onChange={(name) => setPanel({ ...panel, name })}
           close={onClose}
         />
