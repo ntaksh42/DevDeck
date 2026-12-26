@@ -14,6 +14,45 @@ fn migrate_is_repeatable() {
 }
 
 #[test]
+fn migrate_v41_removes_only_notification_data() {
+    let conn = Connection::open_in_memory().unwrap();
+    super::merge_readiness::migrate_v29(&conn).unwrap();
+    conn.execute_batch(
+        "INSERT INTO pr_merge_readiness VALUES ('org', 'repo', 1, 1, 1);
+         CREATE TABLE notifications(id INTEGER PRIMARY KEY, is_read INTEGER);
+         CREATE INDEX idx_notifications_unread ON notifications(is_read, id DESC);
+         INSERT INTO notifications VALUES (1, 0), (2, 1);
+         CREATE TABLE app_settings(key TEXT PRIMARY KEY, value TEXT);
+         INSERT INTO app_settings VALUES
+           ('desktop_notifications_enabled','1'), ('notification_content_preview_enabled','1'),
+           ('notify_work_item_assignments','1'), ('notify_work_item_state_changes','1'),
+           ('notify_pr_review_requests','1'), ('notify_pr_vote_resets','1'),
+           ('notify_pr_comment_replies','1'), ('notification_rules','[]'),
+           ('quiet_hours_enabled','1'), ('quiet_hours_start','22:00'), ('quiet_hours_end','08:00'),
+           ('active_organization_id','org');
+         PRAGMA user_version = 40;",
+    )
+    .unwrap();
+
+    migrate(&conn).unwrap();
+    migrate(&conn).unwrap();
+    assert!(!table_exists(&conn, "notifications").unwrap());
+    assert!(!table_column_exists(&conn, "pr_merge_readiness", "notified").unwrap());
+    let ready: bool = conn
+        .query_row("SELECT ready FROM pr_merge_readiness", [], |row| row.get(0))
+        .unwrap();
+    assert!(ready);
+    let remaining: String = conn
+        .query_row(
+            "SELECT group_concat(key || '=' || value) FROM app_settings",
+            [],
+            |row| row.get(0),
+        )
+        .unwrap();
+    assert_eq!(remaining, "active_organization_id=org");
+}
+
+#[test]
 fn migrate_v1_db_upgrades_to_latest() {
     let conn = Connection::open_in_memory().unwrap();
     conn.pragma_update(None, "foreign_keys", "ON").unwrap();
