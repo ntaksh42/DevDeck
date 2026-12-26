@@ -60,3 +60,24 @@ it("reads GitHub paths, which have no slash at the start, like those of Azure Re
   expect(graph.edges.map(edge => `${edge.from} ${edge.to}`)).toEqual(["App/App.csproj Core/Core.csproj", "App/App.csproj nuget:a@1.2", "Root.csproj nuget:old@2.0"]);
   expect([...graph.types.keys()]).toEqual([...read("/").types.keys()].map(name => name.replace(/^\//, "")));
 });
+
+it("finds the project and the central versions of a folder whose name differs in case", () => {
+  const graph = dllGraph(new Map([
+    ["/App/Directory.Packages.props", same('<Project><ItemGroup><PackageVersion Include="A" Version="1.2" /></ItemGroup></Project>')],
+    ["/app/Src/App.csproj", same('<Project><ItemGroup><PackageReference Include="A" /></ItemGroup></Project>')],
+    ["/app/src/Native.cs", same('[DllImport("user32.dll")] static extern void Native();')],
+  ]));
+  expect(graph.owners.get("/app/src/Native.cs")).toBe("/app/Src/App.csproj");
+  expect(graph.edges.map((edge) => `${edge.from} ${edge.to}`)).toEqual(["/app/Src/App.csproj native:user32.dll", "/app/Src/App.csproj nuget:a@1.2"]);
+});
+
+it("prefers the folder spelled like the path when two differ only in case", () => {
+  const versions = (version: string) => same(`<Project><ItemGroup><PackageVersion Include="A" Version="${version}" /></ItemGroup></Project>`);
+  const graph = dllGraph(new Map([
+    ["/App/Directory.Packages.props", versions("1.0")], ["/app/Directory.Packages.props", versions("2.0")],
+    ["/App/A.csproj", same("<Project />")], ["/app/B.csproj", same('<Project><ItemGroup><PackageReference Include="A" /></ItemGroup></Project>')],
+    ["/app/Native.cs", same('[DllImport("user32.dll")] static extern void Native();')],
+  ]));
+  expect(graph.owners.get("/app/Native.cs")).toBe("/app/B.csproj");
+  expect(graph.types.has("nuget:a@2.0")).toBe(true);
+});
