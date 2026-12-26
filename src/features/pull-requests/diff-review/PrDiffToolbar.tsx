@@ -22,7 +22,6 @@ export function PrDiffToolbar({
   viewedCount,
   fileCount,
   actionError,
-  prCommentsSlot,
   toolsSlot,
 }: {
   prefs: ReviewPrefs;
@@ -34,7 +33,6 @@ export function PrDiffToolbar({
   viewedCount: number;
   fileCount: number;
   actionError: string | null;
-  prCommentsSlot?: ReactNode;
   toolsSlot?: ReactNode;
 }) {
   const closedShown = prefs.comments === "all" || prefs.comments === "resolved";
@@ -68,7 +66,6 @@ export function PrDiffToolbar({
         </button>
       ) : null}
       <PrDiffViewMenu prefs={prefs} setPref={setPref} />
-      {prCommentsSlot}
       {toolsSlot}
       <div className="flex shrink-0 items-center gap-2 whitespace-nowrap">
         <span className="text-muted-foreground" title={`${viewedCount} of ${fileCount} files viewed`}>

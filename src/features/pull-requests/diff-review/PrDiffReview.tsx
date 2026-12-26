@@ -369,7 +369,7 @@ export function PrDiffReview({ pr, initialPath, nextPr, onOpenNext, onClose }: {
           closedCount={threads.filter((thread) => thread.filePath && isThreadShown(thread, "resolved")).length}
           viewedCount={viewedCount} fileCount={allFiles.length}
           actionError={comments.notes.saveFailed ? "Notes could not be saved on this computer." : (comments.writeError ?? actions.actionError ?? null)}
-          toolsSlot={<ReviewToolsMenu tools={tools.filter((tool) => tool.group)} onClosed={backToReview} />} prCommentsSlot={<button type="button" aria-pressed={panel?.kind === "prComments"} title="PR comments (Shift+M)" onClick={() => setPanel((c) => (c?.kind === "prComments" ? null : { kind: "prComments" }))} className={`inline-flex h-7 shrink-0 items-center gap-1 rounded-md px-2 text-sm hover:bg-accent ${panel?.kind === "prComments" ? "bg-primary/15 font-medium text-link" : "text-muted-foreground"}`}>PR comments <kbd className="rounded-sm border border-border bg-muted px-1 font-mono text-2xs">Shift+M</kbd></button>}
+          toolsSlot={<ReviewToolsMenu tools={tools.filter((tool) => tool.group)} onClosed={backToReview} />}
         />
       </PrDiffHeader>
       {data.newPush ? <NewPushNotice onShow={() => { showNewPush(); backToReview(); }} /> : null}
