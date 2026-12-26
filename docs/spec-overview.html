@@ -856,6 +856,7 @@ crates/azdo-client/                            — Tauri 非依存の独立 ADO 
 <p>画像ファイルがバイナリ扱いになった場合は <code>get_pull_request_file_images</code> で取得し、Side by side / Overlay で比較表示する。</p>
 <ul>
   <li>画像は Side by side / Overlay / Differences (変わった画素を色で示す) で比べる。</li>
+  <li>テキスト扱いの SVG も既定で Image 比較にし、ファイルヘッダーの Image / Source で行差分へ切り替えられる。スクリプト・イベント属性・外部参照は描画前に除く。</li>
 </ul>
 </details>
 <h5 id="レビュー-コメントする">コメントする</h5>

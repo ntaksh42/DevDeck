@@ -132,6 +132,17 @@ it("handles unexpected canvas failures", async () => {
   expect(screen.getByText("The images could not be compared.")).toBeTruthy();
 });
 
+it("renders pre-computed dataUrls without calling getPullRequestFileImages", () => {
+  const changes = { files: [file], baseCommitId: "base", targetCommitId: "head", iterationId: 1, compareTo: null };
+  const svgFile = { path: "/icon.svg", changeType: "add", originalPath: null };
+  render(<QueryClientProvider client={new QueryClient()}>
+    <PrDiffImageView pr={demoReviewPullRequests()[0]} file={svgFile} changes={changes} fileUrl={null} dataUrls={{ baseDataUrl: null, targetDataUrl: "data:image/svg+xml;charset=utf-8,%3Csvg%2F%3E" }} />
+  </QueryClientProvider>);
+  expect(images).not.toHaveBeenCalled();
+  expect(screen.getByAltText("After: /icon.svg")).toBeTruthy();
+  expect(screen.queryByRole("group")).toBeNull();
+});
+
 it.each([true, false])("ignores late image completion after closing", async failed => {
   const { finish, context } = canvas();
   render(comparison()).unmount();

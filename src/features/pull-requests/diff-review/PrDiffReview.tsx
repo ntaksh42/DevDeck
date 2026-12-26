@@ -41,7 +41,7 @@ import { PrDiffSearchBar, usePrDiffSearch, useRevealHit } from "./PrDiffSearchBa
 import { cursorAfterGapAction, nearestExpandedGapToFold, nearestGapToExpand, stepGapExpansion, type GapAction } from "./PrDiffGapBar";
 import { PrDiffStickyScope } from "./PrDiffStickyScope";
 import { FileNotices, insteadOfLines, NewPushNotice } from "./FileNotices";
-import { isMarkdown } from "./MarkdownDiffView";
+import { isMarkdown } from "./MarkdownDiffView"; import { isSvgFilePath } from "./svgImageUrl";
 import type { ComposerTarget } from "./PrDiffLineComposer";
 import { ReviewComposer } from "./ReviewComposer";
 import { ReviewPanels, type ReviewPanel } from "./ReviewPanels";
@@ -57,7 +57,7 @@ export function PrDiffReview({ pr, initialPath, onClose }: { pr: ReviewPullReque
   const markdownTrigger = useRef<HTMLButtonElement>(null);
   const filterInputRef = useRef<HTMLInputElement>(null);
   const backToReview = useCallback(() => void window.setTimeout(() => rootRef.current?.focus(), 0), []);
-  const [selectedPath, setSelectedPath] = useState<string | null>(initialPath ?? null);
+  const [selectedPath, setSelectedPath] = useState<string | null>(initialPath ?? null); const [svgMode, setSvgMode] = useState<"image" | "source">("image");
   const [range, setRange] = useState<DiffRange>({ kind: "all" });
   const [prefs, savePref] = useReviewPrefs(); const diffZoom = useDiffZoom(diffScrollRef, prefs.zoom, savePref);
   const setPref: typeof savePref = (key, value) => { if (MOVES_LINES.has(key)) keepPlace(); savePref(key, value); };
@@ -313,7 +313,7 @@ export function PrDiffReview({ pr, initialPath, onClose }: { pr: ReviewPullReque
   };
 
   const instead = insteadOfLines({
-    pr, changes, file: selectedFile, diff, computing, fileUrl, stats,
+    pr, changes, file: selectedFile, diff, computing, fileUrl, stats, svgAsImage: svgMode === "image",
     error: data.changesError ?? diffQuery.error, rendered: prefs.renderedMarkdown, split: prefs.split,
     markdown: { lines, cursor, placed, renderThread, target: composerTarget, composer: composerElement,
       onOpen: (target, trigger) => { markdownTrigger.current = trigger; setComposerTarget(target); } },
@@ -418,8 +418,8 @@ export function PrDiffReview({ pr, initialPath, onClose }: { pr: ReviewPullReque
               onOpenGlobalSearch={() => codeSearch.open()}
               counterpart={counterpart}
               onOpenCounterpart={() => selectFile(counterpart ?? undefined)}
-              rendered={markdown ? prefs.renderedMarkdown : null}
-              onToggleRendered={() => setPref("renderedMarkdown", (value) => !value)}
+              rendered={markdown ? prefs.renderedMarkdown : null} onToggleRendered={() => setPref("renderedMarkdown", (value) => !value)}
+              svgMode={selectedFile && isSvgFilePath(selectedFile.path) && !unavailable ? svgMode : null} onSvgModeChange={setSvgMode}
             />
           ) : null}
           {search.open ? (
