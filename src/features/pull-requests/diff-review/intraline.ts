@@ -12,6 +12,9 @@ const MAX_EDITS = 768;
  * All blocks of a file share this much, so a file rewritten in many places does not freeze the view.
  */
 const EDIT_BUDGET = MAX_EDITS ** 2;
+// Leave some of the same file-wide budget for word comparisons after the
+// character diff reaches its limit.
+const WORD_RESERVE = Math.floor(EDIT_BUDGET / 8);
 
 type Range = [number, number];
 
@@ -77,9 +80,9 @@ function markBlock(lines: DiffLine[], removed: number[], added: number[], result
   const text = (indexes: number[]) => indexes.map((index) => lines[index].text).join("\n");
   const before = text(removed);
   const after = text(added);
-  const maxEdits = Math.floor(Math.sqrt(budget.left));
+  const maxEdits = Math.floor(Math.sqrt(Math.max(0, budget.left - WORD_RESERVE)));
   // The lengths alone can tell that there are too many edits.
-  const small = length <= MAX_BLOCK_CHARS && Math.abs(before.length - after.length) <= maxEdits;
+  const small = maxEdits > 0 && length <= MAX_BLOCK_CHARS && Math.abs(before.length - after.length) <= maxEdits;
   const parts = small ? diffChars(before, after, { maxEditLength: maxEdits }) : undefined;
   if (small) {
     const edits = parts ? parts.reduce((sum, part) => sum + (part.added || part.removed ? part.value.length : 0), 0) : maxEdits;

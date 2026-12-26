@@ -120,15 +120,16 @@ function repeatsRepeat(source: string): boolean {
   const open = [false];
   let closed = false;
   for (const [token] of tokens) {
-    const repeat = /^(?:[*+?]|\{\d+,\d*\})$/.test(token);
-    const quantified = repeat || /^\{\d+\}$/.test(token);
-    if (quantified && closed) return true;
+    const count = /^\{(\d+)(?:,(\d*))?\}$/.exec(token);
+    const repeat = token === "*" || token === "+";
+    const max = count?.[2] === "" ? Infinity : Number(count?.[2] ?? count?.[1]);
+    if ((repeat || max > 2) && closed) return true;
     closed = false;
     if (token.startsWith("(")) open.push(false);
     else if (token === ")" && open.length > 1) {
       closed = open.pop()!;
       if (closed) open[open.length - 1] = true;
-    } else if (repeat || token === "|") open[open.length - 1] = true;
+    } else if (repeat || token === "?" || token === "|" || (count != null && count[2] != null)) open[open.length - 1] = true;
   }
   return false;
 }
