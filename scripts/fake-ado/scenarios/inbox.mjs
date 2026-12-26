@@ -19,6 +19,7 @@ export const TEAM = { id: "22222222-2222-4222-8222-222222222222", displayName: "
 const TANAKA = { id: "33333333-3333-4333-8333-333333333333", displayName: "Tanaka Hiro", uniqueName: "tanaka@fake.example" };
 const SUZUKI = { id: "44444444-4444-4444-8444-444444444444", displayName: "Suzuki Mei", uniqueName: "suzuki@fake.example" };
 const GRACE = { id: "55555555-5555-4555-8555-555555555555", displayName: "Grace Kim", uniqueName: "grace@fake.example" };
+export const PEOPLE = [ME, TANAKA, SUZUKI, GRACE];
 
 export const PROJECT = { id: "p-platform", name: "Platform" };
 export const REPO = { id: "r-api", name: "api-gateway", project: PROJECT, defaultBranch: "refs/heads/main" };

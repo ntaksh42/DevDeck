@@ -8,7 +8,7 @@ use super::*;
 use crate::auth::PatProvider;
 use crate::client::AdoClient;
 
-async fn test_client(server: &MockServer) -> AdoClient {
+pub(super) async fn test_client(server: &MockServer) -> AdoClient {
     let base_url = Url::parse(&format!("{}/", server.uri())).unwrap();
     AdoClient::new("testorg", Arc::new(PatProvider::new("test-pat")))
         .unwrap()
@@ -39,41 +39,6 @@ async fn get_commit_parses_parents() {
     assert_eq!(
         commit.parents.as_deref(),
         Some(["parent1".to_string(), "parent0".to_string()].as_slice())
-    );
-}
-
-#[tokio::test]
-async fn get_commit_changes_maps_entries() {
-    let server = MockServer::start().await;
-    Mock::given(method("GET"))
-        .and(path(
-            "/project-1/_apis/git/repositories/repo-1/commits/abc123/changes",
-        ))
-        .respond_with(ResponseTemplate::new(200).set_body_json(serde_json::json!({
-            "changeCounts": { "Edit": 1 },
-            "changes": [
-                {
-                    "item": { "path": "/src/main.rs", "isFolder": false },
-                    "changeType": "edit"
-                },
-                {
-                    "item": { "path": "/src", "isFolder": true },
-                    "changeType": "edit"
-                }
-            ]
-        })))
-        .mount(&server)
-        .await;
-
-    let changes = test_client(&server)
-        .await
-        .get_commit_changes("project-1", "repo-1", "abc123")
-        .await
-        .unwrap();
-    assert_eq!(changes.len(), 2);
-    assert_eq!(
-        changes[0].item.as_ref().unwrap().path.as_deref(),
-        Some("/src/main.rs")
     );
 }
 

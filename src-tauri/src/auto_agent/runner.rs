@@ -5,8 +5,9 @@ use std::time::SystemTime;
 
 use chrono::Utc;
 
+use super::context::{self, RunMode};
 use super::state::{History, Status, TIMEOUT_SECS};
-use super::{context, diffs, AutoItem};
+use super::{diffs, AutoItem};
 use crate::agent_notes::launch::AgentKind;
 use crate::agent_notes::{
     automation, AgentNoteService, CreateAgentNoteInput, ListAgentNotesInput, NoteTarget,
@@ -32,6 +33,7 @@ struct Material {
     agent: Option<AgentKind>,
     /// Points the requester asked the agent to look at first (manual run).
     focus: Option<String>,
+    mode: RunMode,
 }
 
 pub(super) async fn process_item(
@@ -41,6 +43,7 @@ pub(super) async fn process_item(
     item: &AutoItem,
     agent: Option<AgentKind>,
     focus: Option<String>,
+    mode: RunMode,
 ) -> Result<bool> {
     let path = item.history_path(db, org);
     if super::state::has_number_collision(db, &path)? {
@@ -92,6 +95,7 @@ pub(super) async fn process_item(
         Ok(Some(mut material)) => {
             material.agent = agent;
             material.focus = focus;
+            material.mode = mode;
             material
         }
         Ok(None) => return Ok(false),
@@ -189,19 +193,6 @@ async fn prepare_clone(
     }
 }
 
-/// The material an attempt would hand to the agent, for the Auto queue
-/// preview. `None` when there is nothing reviewable to hand over.
-pub(super) async fn preview(
-    db: &AppDatabase,
-    settings: &AppSettings,
-    org: &Organization,
-    item: &AutoItem,
-) -> Result<Option<String>> {
-    let history = History::read(&item.history_path(db, org))?;
-    let material = prepare(db, settings, org, item, &history, &mut (None, None)).await?;
-    Ok(material.filter(|m| m.has_content).map(|m| m.document))
-}
-
 async fn prepare(
     db: &AppDatabase,
     settings: &AppSettings,
@@ -244,27 +235,26 @@ async fn prepare(
                     pr.web_url.as_deref().unwrap_or_default()
                 ),
                 repository: Some(pr.repository_name.clone()),
-                folder: PathBuf::from(
-                    settings
-                        .review_result_folder_path
-                        .as_deref()
-                        .unwrap_or_default(),
-                ),
+                folder: result_files::ensure_folder(
+                    db,
+                    settings.review_result_folder_path.as_deref(),
+                    NoteTarget::PullRequest,
+                )?,
                 base: changes.base_commit_id,
                 head: changes.target_commit_id,
                 complete: diff.complete,
                 has_content: diff.has_content || changes.files.is_empty(),
                 agent: None,
                 focus: None,
+                mode: RunMode::DeepDive,
             }))
         }
         AutoItem::WorkItem(wi) => {
-            let folder = PathBuf::from(
-                settings
-                    .work_item_result_folder_path
-                    .as_deref()
-                    .unwrap_or_default(),
-            );
+            let folder = result_files::ensure_folder(
+                db,
+                settings.work_item_result_folder_path.as_deref(),
+                NoteTarget::WorkItem,
+            )?;
             // Existing manual investigations keep their historical behavior.
             if history.runs.is_empty()
                 && result_files::find_work_item_result_file(&folder, wi.id)?.is_some()
@@ -277,6 +267,7 @@ async fn prepare(
                     project_id: wi.project_id.clone(),
                     work_item_id: wi.id,
                     custom_fields: None,
+                    defer_relation_titles: None,
                 })
                 .await?;
             Ok(Some(Material {
@@ -290,6 +281,7 @@ async fn prepare(
                 has_content: true,
                 agent: None,
                 focus: None,
+                mode: RunMode::DeepDive,
             }))
         }
     }
@@ -383,11 +375,21 @@ async fn execute_attempt(
         item.target(),
         &material.folder.display().to_string(),
         &review_guide.display().to_string(),
+        material.mode,
     );
-    body.push_str(&format!(
-        "\n- Review range: {} -> {}. Review ONLY this supplied range. Re-evaluate previous findings touched by this range and mark them fixed or still present; retain unrelated findings as previously observed, without claiming they were re-reviewed.\n- Record both commit IDs and coverage omissions in the HTML. Do not claim omitted files were reviewed.\n- If the range is empty, update the HTML to record that there are no new code changes.\n- Do not fetch or check out another revision to replace the supplied snapshot.",
-        material.base.as_deref().unwrap_or("initial PR base"), material.head.as_deref().unwrap_or("work item")
-    ));
+    let range_note = match material.mode {
+        RunMode::Summary => format!(
+            "\n- Range: {} -> {}. Summarize only this supplied range and note any omissions in one line.",
+            material.base.as_deref().unwrap_or("initial PR base"),
+            material.head.as_deref().unwrap_or("work item")
+        ),
+        RunMode::DeepDive => format!(
+            "\n- Review range: {} -> {}. Review ONLY this supplied range. Re-evaluate previous findings touched by this range and mark them fixed or still present; retain unrelated findings as previously observed, without claiming they were re-reviewed.\n- Record both commit IDs and coverage omissions in the HTML. Do not claim omitted files were reviewed.\n- If the range is empty, update the HTML to record that there are no new code changes.\n- Do not fetch or check out another revision to replace the supplied snapshot.",
+            material.base.as_deref().unwrap_or("initial PR base"),
+            material.head.as_deref().unwrap_or("work item")
+        ),
+    };
+    body.push_str(&range_note);
     if let Some(focus) = &material.focus {
         body.push_str(&format!(
             "
@@ -421,7 +423,7 @@ async fn execute_attempt(
         item_id: item.id(),
         repository_name: material.repository,
         agent: material.agent,
-        model: None,
+        model: context::summary_model(&db.get_app_settings()?, material.agent, material.mode),
     };
     let outcome = match service.run_agent_tracked(input, &log_path) {
         Ok(child) => tauri::async_runtime::spawn_blocking(move || wait_child(child, timeout_secs))

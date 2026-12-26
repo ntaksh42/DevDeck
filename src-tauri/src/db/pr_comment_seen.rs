@@ -1,4 +1,4 @@
-//! Last comment seen in each PR thread, for comment-reply notifications.
+//! Last comment seen in each PR thread, for snooze revival.
 
 use std::collections::BTreeMap;
 

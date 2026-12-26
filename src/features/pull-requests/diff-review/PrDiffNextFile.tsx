@@ -5,11 +5,14 @@ export function PrDiffNextFile({
   file,
   files,
   isViewed,
+  tight = false,
   onNext,
 }: {
   file: PrChangedFile;
   files: PrChangedFile[];
   isViewed: (file: PrChangedFile) => boolean;
+  /** No room for the key hint. */
+  tight?: boolean;
   onNext: () => void;
 }) {
   const next = nextUnviewedFile(files, file, isViewed);
@@ -23,7 +26,7 @@ export function PrDiffNextFile({
       className="inline-flex h-7 shrink-0 items-center gap-1 whitespace-nowrap rounded-md border border-primary/40 bg-primary/10 px-2 text-xs text-link hover:bg-primary/20"
     >
       {viewed ? "Next unviewed" : next ? "Viewed & next" : "Mark viewed"}{next && " →"}
-      <kbd className="hidden rounded border border-border bg-muted px-1 text-2xs xl:inline">Shift+V</kbd>
+      {tight ? null : <kbd className="hidden rounded border border-border bg-muted px-1 text-2xs xl:inline">Shift+V</kbd>}
     </button>
   );
 }

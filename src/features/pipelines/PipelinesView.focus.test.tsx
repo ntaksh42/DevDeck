@@ -80,13 +80,17 @@ describe("PipelinesView focused pipeline", () => {
       expect(sort.value).toBe("status");
       await header(/^CI/);
       await header(/Nightly/);
-      const before = screen.getAllByRole("button", { expanded: false }).filter((el) => el.dataset.boardHeader);
+      const shown = () => screen.getAllByRole("button", { expanded: false }).filter((el) => el.dataset.boardHeader);
+      // Status sort moves the failed Nightly to the top once the runs load. Wait
+      // for that, or the focused row can change position under the key press.
+      await waitFor(() => expect(shown()[0].textContent).toMatch(/^Nightly/), { timeout: 8000 });
+      const before = shown();
       const first = before[0];
       act(() => first.focus());
       fireEvent.keyDown(first, { key: "ArrowDown", altKey: true });
 
       await waitFor(() => expect(sort.value).toBe("manual"));
-      const after = screen.getAllByRole("button", { expanded: false }).filter((el) => el.dataset.boardHeader);
+      const after = shown();
       expect(after[1]).toBe(first);
       expect(after[0]).toBe(before[1]);
     },
@@ -110,6 +114,48 @@ describe("PipelinesView focused pipeline", () => {
       await waitFor(() =>
         expect(screen.getByRole("tab", { name: "Run" }).getAttribute("aria-selected")).toBe("true"),
       );
+    },
+    15000,
+  );
+
+  it(
+    "opens Queue run for the previewed run's pipeline and branch from the Re-run confirmation",
+    async () => {
+      renderView();
+      const ci = await header(/^CI/);
+      fireEvent.click(ci);
+      const failed = await screen.findByRole("row", { name: /feature\/login/ });
+      // The board stays on Nightly: the form must follow the run, not the focused row.
+      act(() => screen.getByRole("button", { name: /Nightly/, expanded: false }).focus());
+      fireEvent.click(failed);
+      const options = await screen.findByRole("button", { name: "View options" }, { timeout: 8000 });
+      await screen.findByText(/feature\/login/, { selector: "p span" }, { timeout: 8000 });
+      fireEvent.keyDown(document.querySelector("[data-primary-preview]") as HTMLElement, { key: "r" });
+      const bar = await screen.findByRole("alertdialog", { name: /uses the default variables/ });
+      fireEvent.click(within(bar).getByRole("button", { name: "Set variables…" }));
+
+      const dialog = await screen.findByRole("dialog", { name: "Queue CI" });
+      await waitFor(() =>
+        expect((within(dialog).getByLabelText("Branch") as HTMLInputElement).value).toBe("feature/login"),
+      );
+      fireEvent.keyDown(dialog, { key: "Escape" });
+      await waitFor(() => expect(document.activeElement).toBe(options));
+
+      // The next Queue run does not start from that run's branch.
+      const ciRow = document.querySelector<HTMLElement>("[data-board-header$=' 1']") as HTMLElement;
+      act(() => ciRow.focus());
+      fireEvent.keyDown(ciRow, { key: "q" });
+      const next = await screen.findByRole("dialog", { name: "Queue CI" });
+      expect((within(next).getByLabelText("Branch") as HTMLInputElement).value).toBe("main");
+
+      // Asked again while the form is open for the same pipeline, it starts over from the run.
+      fireEvent.click(screen.getByRole("row", { name: /feature\/login/ }));
+      await screen.findByText(/feature\/login/, { selector: "p span" });
+      fireEvent.keyDown(document.querySelector("[data-primary-preview]") as HTMLElement, { key: "r" });
+      fireEvent.click(await screen.findByRole("button", { name: "Set variables…" }));
+      const branch = () => within(screen.getByRole("dialog", { name: "Queue CI" })).getByLabelText("Branch") as HTMLInputElement;
+      await waitFor(() => expect(branch().value).toBe("feature/login"));
+      expect(document.activeElement).toBe(branch());
     },
     15000,
   );

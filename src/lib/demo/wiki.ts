@@ -19,12 +19,14 @@ function demoWikiUrl(pagePath: string) {
   return `${DEMO_WIKI_BASE}?pagePath=${encodeURIComponent(pagePath)}`;
 }
 
-export function demoSearchWiki(query: string) {
+export function demoSearchWiki(query: string, projects?: string[]) {
   const needle = query.toLowerCase();
+  const allowed = (projects ?? []).map((name) => name.trim().toLowerCase()).filter(Boolean);
   const results = needle
-    ? DEMO_WIKI_PAGES.filter((page) =>
-        `${page.pagePath} ${page.content}`.toLowerCase().includes(needle),
-      ).map((page) => ({
+    ? DEMO_WIKI_PAGES.filter((page) => {
+        if (allowed.length > 0 && !allowed.includes("demo project")) return false;
+        return `${page.pagePath} ${page.content}`.toLowerCase().includes(needle);
+      }).map((page) => ({
         fileName: page.fileName,
         pagePath: page.pagePath,
         projectId: "demo-project",

@@ -1,16 +1,18 @@
-import type { KeyboardEvent, RefObject } from "react";
+import { useCallback, type CSSProperties, type KeyboardEvent, type RefObject } from "react";
 import { ErrorState, LoadingState } from "@/components/StateDisplay";
 import { itemCount, ListStatusBar } from "@/components/ListStatusBar";
 import { activeColumnFilterCount } from "@/lib/columnFilters";
+import { useElementWidth } from "@/lib/useElementWidth";
+import { useLatestRef } from "@/lib/useLatestRef";
 import { useMinuteTick } from "@/lib/useMinuteTick";
 import { isEditableTarget } from "@/lib/utils";
-import { InboxColumnFilterBar } from "./InboxColumnFilterBar";
-import type { InboxFilterColumn } from "./inboxColumnFilters";
-import type { useGridVirtualizer } from "@/lib/useGridVirtualizer";
 import type { useInboxListFocus } from "./useInboxListFocus";
-import { InboxRow } from "./InboxRow";
+import type { InboxRowHandlers } from "./InboxRow";
+import { InboxRows } from "./InboxRows";
+import { InboxGridHeader, type InboxGridHeaderProps } from "./InboxGridHeader";
+import { inboxLayout } from "./inboxColumns";
 import { useInboxScanLimit } from "./useInboxScanLimit";
-import type { InboxEntry, InboxPriority, InboxTab } from "./inboxPresentation";
+import type { InboxEntry, InboxGroup, InboxTab } from "./inboxPresentation";
 import type { InboxUndo } from "./useInboxStateChanges";
 
 const EMPTY_MESSAGE: Record<InboxTab, string> = {
@@ -20,24 +22,22 @@ const EMPTY_MESSAGE: Record<InboxTab, string> = {
 };
 
 /**
- * The left pane: the virtualized list and its status bar. The Done / Snoozed
- * buttons there switch the list to that state; the filter and the state chip
- * live in the dock tab band (see `InboxListHeader`).
+ * The left pane: column header, virtualized one-line rows and the status bar. The Done / Snoozed buttons there switch the list to that state; the
+ * filter and the state chip live in the dock tab band (see `InboxListHeader`).
  */
 export function InboxListPane({
   tab,
-  priority,
+  group,
   tabCounts,
   onTabChange,
   filterText,
-  columnFilters,
-  onOpenColumnFilter,
-  onClearColumnFilters,
+  header,
   listRef,
   focusHandlers,
   onFocusList,
   rowRefs,
-  virtual,
+  scroller,
+  onScroller,
   entries,
   selectedIndex,
   checkedIds,
@@ -51,18 +51,17 @@ export function InboxListPane({
   onUndo,
 }: {
   tab: InboxTab;
-  priority: InboxPriority;
+  group: InboxGroup;
   tabCounts: Record<InboxTab, number>;
   onTabChange: (tab: InboxTab) => void;
   filterText: string;
-  columnFilters: Partial<Record<InboxFilterColumn, Set<string>>>;
-  onOpenColumnFilter: (column: InboxFilterColumn, anchorEl: HTMLButtonElement) => void;
-  onClearColumnFilters: () => void;
+  header: InboxGridHeaderProps;
   listRef: RefObject<HTMLDivElement | null>;
   focusHandlers: ReturnType<typeof useInboxListFocus>;
   onFocusList: () => void;
   rowRefs: RefObject<(HTMLDivElement | null)[]>;
-  virtual: ReturnType<typeof useGridVirtualizer>;
+  scroller: HTMLDivElement | null;
+  onScroller: (element: HTMLDivElement | null) => void;
   entries: InboxEntry[];
   selectedIndex: number;
   checkedIds: ReadonlySet<number>;
@@ -70,15 +69,25 @@ export function InboxListPane({
   error: string | null;
   onRetry: () => void;
   onSelect: (index: number) => void;
+  /** Double click: the item itself, in DevDeck. */
   onOpen: (entry: InboxEntry) => void;
   onKeyDown: (event: KeyboardEvent) => void;
   undo: InboxUndo | null;
   onUndo: () => void;
 }) {
-  useMinuteTick();
+  const minuteTick = useMinuteTick();
   const scanLimit = useInboxScanLimit();
   const selected = entries[selectedIndex];
-  const virtualRows = entries.slice(virtual.firstRow, virtual.lastRow);
+  // Stable, so that moving the selection renders two rows only.
+  const latest = useLatestRef({ onSelect, onOpen });
+  const rowHandlers: InboxRowHandlers = {
+    rowRefs,
+    onSelect: useCallback((index: number) => latest.current.onSelect(index), [latest]),
+    onOpen: useCallback((entry: InboxEntry) => latest.current.onOpen(entry), [latest]),
+  };
+  // The scroller's content box: what the rows get beside the scrollbar.
+  const width = useElementWidth(scroller);
+  const layout = inboxLayout(width);
 
   // Escape from the Done / Snoozed list (rows or status bar) returns to the open list.
   function handleSectionKeyDown(event: KeyboardEvent) {
@@ -92,65 +101,52 @@ export function InboxListPane({
     <section
       aria-label="Inbox"
       onKeyDown={handleSectionKeyDown}
+      style={{ "--inbox-when": tab === "snoozed" ? "6.25rem" : "3rem" } as CSSProperties}
       className="flex h-full min-h-0 min-w-0 flex-col overflow-hidden bg-card"
     >
-      <InboxColumnFilterBar
-        columnFilters={columnFilters}
-        onOpenFilter={onOpenColumnFilter}
-        onClear={onClearColumnFilters}
-      />
       {error ? (
         <ErrorState message={error} onRetry={onRetry} />
       ) : (
-        <div
-          ref={listRef}
-          role="listbox"
-          aria-label="Inbox items"
-          aria-busy={isLoading}
-          aria-activedescendant={selected ? `inbox-row-${selected.id}` : undefined}
-          data-primary-grid="true"
-          tabIndex={entries.length > 0 ? -1 : 0}
-          onKeyDown={onKeyDown}
-          onFocusCapture={focusHandlers.onFocusCapture}
-          onBlurCapture={focusHandlers.onBlurCapture}
-          onFocus={(event) => {
-            if (event.target === event.currentTarget) onFocusList();
-          }}
-          className="flex min-h-0 flex-1 flex-col outline-none"
-        >
-          {isLoading ? (
-            <LoadingState />
-          ) : entries.length === 0 ? (
-            <div className="px-3 py-6 text-center text-sm text-muted-foreground">
-              {filterText.trim() || priority !== "all" || activeColumnFilterCount(columnFilters) > 0 ? "No items match the filter." : EMPTY_MESSAGE[tab]}
-            </div>
-          ) : (
-            <div ref={virtual.scrollerRef} className="min-h-0 flex-1 overflow-y-auto [overflow-anchor:none]">
-              <div style={{ minHeight: virtual.totalHeight }}>
-              {virtual.topPadding > 0 ? <div style={{ height: virtual.topPadding }} /> : null}
-              {virtualRows.map((entry, offset) => {
-                const rowIndex = virtual.firstRow + offset;
-                return (
-                  <InboxRow
-                    key={entry.id}
-                    ref={(el) => {
-                      rowRefs.current[rowIndex] = el;
-                    }}
-                    item={entry}
-                    tab={tab}
-                    domId={`inbox-row-${entry.id}`}
-                    selected={rowIndex === selectedIndex}
-                    checked={checkedIds.has(entry.id)}
-                    onSelect={() => onSelect(rowIndex)}
-                    onOpen={() => onOpen(entry)}
-                  />
-                );
-              })}
-              {virtual.bottomPadding > 0 ? <div style={{ height: virtual.bottomPadding }} /> : null}
+        <>
+          <InboxGridHeader layout={layout} width={width} {...header} />
+          <div
+            ref={listRef}
+            role="listbox"
+            aria-label="Inbox items"
+            aria-busy={isLoading}
+            aria-activedescendant={selected ? `inbox-row-${selected.id}` : undefined}
+            data-primary-grid="true"
+            tabIndex={entries.length > 0 ? -1 : 0}
+            onKeyDown={onKeyDown}
+            onFocusCapture={focusHandlers.onFocusCapture}
+            onBlurCapture={focusHandlers.onBlurCapture}
+            onFocus={(event) => {
+              if (event.target === event.currentTarget) onFocusList();
+            }}
+            className="flex min-h-0 flex-1 flex-col outline-none"
+          >
+            {isLoading ? (
+              <LoadingState />
+            ) : entries.length === 0 ? (
+              <div className="px-3 py-6 text-center text-sm text-muted-foreground">
+                {filterText.trim() || group !== "all" || activeColumnFilterCount(header.columnFilters) > 0 ? "No items match the filter." : EMPTY_MESSAGE[tab]}
               </div>
-            </div>
-          )}
-        </div>
+            ) : (
+              <div ref={onScroller} className="min-h-0 flex-1 overflow-y-auto [overflow-anchor:none]">
+                <InboxRows
+                  scroller={scroller}
+                  entries={entries}
+                  tab={tab}
+                  layout={layout}
+                  selectedIndex={selectedIndex}
+                  checkedIds={checkedIds}
+                  minuteTick={minuteTick}
+                  {...rowHandlers}
+                />
+              </div>
+            )}
+          </div>
+        </>
       )}
 
       <ListStatusBar

@@ -37,7 +37,7 @@ function serializeWorkItemQueryView(view: WorkItemQueryView): StoredWorkItemQuer
   return view.limit === LEGACY_DEFAULT_VIEW_LIMIT ? { ...view, limitExplicit: true } : view;
 }
 
-const MAX_VIEW_EXTRA_COLUMNS = 20;
+export const MAX_VIEW_EXTRA_COLUMNS = 20;
 
 export function normalizeViewExtraColumns(value: unknown): string[] {
   if (!Array.isArray(value)) return [];
@@ -223,6 +223,16 @@ export function viewCountKey(organizationId: string, viewId: string): string {
   return `${organizationId}:${viewId}`;
 }
 
+/**
+ * Whether a stored count belongs to a view that still exists. Compares view ids
+ * only, so recording for the active organization keeps the others' numbers.
+ */
+export function viewCountKeyFilter(knownKeys: string[]): (key: string) => boolean {
+  const viewId = (key: string) => key.slice(key.lastIndexOf(":") + 1);
+  const known = new Set(knownKeys.map(viewId));
+  return (key) => known.has(viewId(key));
+}
+
 export function viewCountBaseline(viewId: string): number | null {
   if (sessionCountBaselines === null) sessionCountBaselines = loadStoredViewCounts();
   return sessionCountBaselines[viewId] ?? null;
@@ -231,10 +241,8 @@ export function viewCountBaseline(viewId: string): number | null {
 export function recordViewCount(viewId: string, count: number, knownViewIds: string[]): void {
   if (sessionCountBaselines === null) sessionCountBaselines = loadStoredViewCounts();
   const stored = loadStoredViewCounts();
-  const next: Record<string, number> = {};
-  for (const id of knownViewIds) {
-    if (typeof stored[id] === "number") next[id] = stored[id];
-  }
+  const isKnown = viewCountKeyFilter(knownViewIds);
+  const next = Object.fromEntries(Object.entries(stored).filter(([id]) => isKnown(id)));
   next[viewId] = count;
   window.localStorage.setItem(WI_VIEW_COUNT_BASELINES_STORAGE_KEY, JSON.stringify(next));
 }

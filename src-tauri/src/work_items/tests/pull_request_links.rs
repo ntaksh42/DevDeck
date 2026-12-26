@@ -1,6 +1,11 @@
-use crate::db::{CachedPr, CachedReviewPr};
+use serde_json::json;
+use wiremock::matchers::{body_partial_json, method, path};
+use wiremock::{Mock, MockServer, ResponseTemplate};
+
+use crate::db::{CachedPr, CachedReviewPr, OrganizationDraft};
 
 use super::super::*;
+use super::test_client;
 
 const BASE_URL: &str = "https://dev.azure.com/contoso";
 
@@ -130,4 +135,62 @@ fn pull_request_links_fall_back_to_guid_web_url_when_uncached() {
             ),
         }]
     );
+}
+
+/// Azure DevOps answers a batch that names a deleted or hidden item with 404
+/// unless the request asks to omit such ids.
+#[tokio::test]
+async fn a_hidden_linked_item_does_not_take_the_titles_of_the_others() {
+    let server = MockServer::start().await;
+    Mock::given(method("POST"))
+        .and(path("/_apis/wit/workitemsbatch"))
+        .and(body_partial_json(json!({ "errorPolicy": "omit" })))
+        .respond_with(ResponseTemplate::new(200).set_body_json(json!({
+            "value": [{ "id": 7, "fields": { "System.Title": "Visible" } }, null]
+        })))
+        .mount(&server)
+        .await;
+    Mock::given(method("POST"))
+        .respond_with(ResponseTemplate::new(404))
+        .mount(&server)
+        .await;
+    let file = tempfile::NamedTempFile::new().unwrap();
+    let db = AppDatabase::new(file.path().to_path_buf());
+    db.initialize().unwrap();
+    let organization = db
+        .upsert_organization(OrganizationDraft {
+            id: "contoso".into(),
+            name: "contoso".into(),
+            display_name: None,
+            base_url: BASE_URL.into(),
+            auth_provider: "pat".into(),
+            credential_key: "azdodeck:org:contoso:pat".into(),
+            authenticated_user_id: None,
+            authenticated_user_display_name: None,
+            authenticated_user_unique_name: None,
+            provider_kind: "azdo".into(),
+        })
+        .unwrap();
+    let service = WorkItemService::new(db, SecretStore);
+    let related = |id: i64| WorkItemRelation {
+        rel: "System.LinkTypes.Related".into(),
+        url: format!("https://dev.azure.com/contoso/_apis/wit/workItems/{id}"),
+        attributes: None,
+    };
+
+    let relations = service
+        .resolve_preview_relations(
+            &test_client(&server).await,
+            &organization,
+            "Platform",
+            vec![related(7), related(8)],
+            false,
+        )
+        .await;
+
+    let titles: Vec<_> = relations
+        .iter()
+        .map(|r| (r.id, r.title.as_deref()))
+        .collect();
+    assert_eq!(titles, [(7, Some("Visible")), (8, None)]);
 }

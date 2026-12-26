@@ -19,7 +19,7 @@ export const MemoReviewPrRow = memo(function MemoReviewPrRow({
   prIndex,
   pr,
   selected,
-  inMultiSelection,
+  focused,
   returned,
   updated,
   columnTemplate,
@@ -34,7 +34,7 @@ export const MemoReviewPrRow = memo(function MemoReviewPrRow({
   prIndex: number;
   pr: ReviewPullRequestSummary;
   selected: boolean;
-  inMultiSelection: boolean;
+  focused: boolean;
   returned: boolean;
   updated: boolean;
   columnTemplate: string;
@@ -75,7 +75,7 @@ export const MemoReviewPrRow = memo(function MemoReviewPrRow({
       columnTemplate={columnTemplate}
       pr={pr}
       selected={selected}
-      inMultiSelection={inMultiSelection}
+      focused={focused}
       returned={returned}
       updated={updated}
       visibleColumns={visibleColumns}

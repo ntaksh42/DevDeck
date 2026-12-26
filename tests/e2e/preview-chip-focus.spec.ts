@@ -5,9 +5,7 @@ test("keyboard assignee pick draws the focus ring on the field chip, not the tri
   await page.goto("/");
   await page.getByRole("grid", { name: "My review pull requests" }).waitFor();
   await page.keyboard.press("g");
-  await page.keyboard.press("f");
-  await page.getByPlaceholder("Search work items…").fill("123");
-  await page.keyboard.press("Enter");
+  await page.keyboard.press("w");
   const grid = page.getByRole("grid", { name: "Work items", exact: true });
   await grid.getByText("Validate onboarding with PAT credentials").click();
   await page.keyboard.press("Enter");

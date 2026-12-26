@@ -7,15 +7,7 @@ test.describe("browser preview", () => {
     const sidebar = page.getByRole("complementary").first();
 
     await expect(main.getByRole("heading", { name: "My Reviews" })).toBeVisible();
-    await sidebar.getByRole("button", { name: "Search" }).first().click();
-    await expect(main.getByRole("heading", { name: "Pull Requests" })).toBeVisible();
-    // The PR My Reviews opened on is offered before the first search.
-    await expect(main.getByRole("heading", { name: "Recently viewed" })).toBeVisible();
-
-    await main.getByRole("button", { name: "Search" }).click();
-    await expect(main.getByRole("grid", { name: "Pull request search results" }).getByText("Add pull request search dashboard")).toBeVisible();
-    await expect(main.getByText("Platform / azdo-dashboard")).toBeVisible();
-
+    await expect(main.getByRole("grid", { name: "My review pull requests" }).getByRole("row", { selected: true })).toBeVisible();
     await page.getByRole("button", { name: "My Reviews" }).click();
     await expect(main.getByRole("heading", { name: "My Reviews" })).toBeVisible();
     await expect(main.getByRole("grid", { name: "My review pull requests" })).toBeVisible();
@@ -71,9 +63,8 @@ test.describe("browser preview", () => {
     await main.getByRole("button", { name: /^Drafts/ }).click();
     await expect(main.getByText("Draft", { exact: true })).toBeVisible();
 
-    await sidebar.getByRole("button", { name: "Search" }).nth(1).click();
-    await main.getByPlaceholder("Search work items…").fill("onboarding");
-    await main.getByRole("button", { name: "Search" }).click();
+    await sidebar.getByRole("button", { name: /^My Items/ }).click();
+    await main.getByText("Validate onboarding with PAT credentials").first().click();
     const editTitle = main.getByRole("button", { name: "Edit title" });
     await expect(editTitle).toContainText("Validate onboarding with PAT credentials");
     await editTitle.focus();
@@ -110,33 +101,14 @@ test.describe("browser preview", () => {
     const main = page.getByRole("main");
     const sidebar = page.getByRole("complementary").first();
 
-    await sidebar.getByRole("button", { name: "Search" }).nth(1).click();
-    await main.getByPlaceholder("Search work items…").fill("onboarding");
-    await main.getByRole("button", { name: "Search" }).click();
+    await sidebar.getByRole("button", { name: /^My Items/ }).click();
+    await main.getByText("Validate onboarding with PAT credentials").first().click();
 
     await expect(
       main.frameLocator('iframe[title="Description"]').getByText("rich Azure DevOps content"),
     ).toBeVisible();
     await expect(
       main.frameLocator('iframe[title="Description"]').getByText("Renders through fetch_work_item_image"),
-    ).toBeVisible();
-  });
-
-  test("can exercise large demo datasets", async ({ page }) => {
-    await page.goto("/?scenario=large-data");
-    const main = page.getByRole("main");
-    const sidebar = page.getByRole("complementary").first();
-
-    await sidebar.getByRole("button", { name: "Search" }).first().click();
-    await main.getByRole("button", { name: "Search" }).click();
-
-    await expect(
-      main.getByRole("grid", { name: "Pull request search results" }).getByText("Add pull request search dashboard #1", { exact: true }),
-    ).toBeVisible();
-    await expect(
-      main.getByText("Refactor authentication flow with OAuth 2.0 PKCE #2", {
-        exact: true,
-      }),
     ).toBeVisible();
   });
 
@@ -147,9 +119,8 @@ test.describe("browser preview", () => {
     const main = page.getByRole("main");
     const sidebar = page.getByRole("complementary").first();
 
-    await sidebar.getByRole("button", { name: "Search" }).nth(1).click();
-    await main.getByPlaceholder("Search work items…").fill("onboarding");
-    await main.getByRole("button", { name: "Search" }).click();
+    await sidebar.getByRole("button", { name: /^My Items/ }).click();
+    await main.getByText("Validate onboarding with PAT credentials").first().click();
 
     const commentInput = main.getByRole("textbox", { name: "Comment" });
     await commentInput.fill("@Demo");

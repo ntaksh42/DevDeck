@@ -7,7 +7,7 @@ use crate::error::{AppError, Result};
 use super::helpers::{changed_file, map_threads, ChangeFlags};
 use super::types::*;
 
-const MAX_IMAGE_BYTES: usize = 5 * 1024 * 1024;
+const MAX_IMAGE_BYTES: u64 = 5 * 1024 * 1024;
 
 fn image_mime_for_path(path: &str) -> Option<&'static str> {
     let ext = path.rsplit('.').next()?.to_ascii_lowercase();
@@ -32,19 +32,17 @@ async fn fetch_image_side(
     mime: &str,
 ) -> Result<(Option<String>, Option<String>)> {
     match client
-        .get_item_bytes(
+        .get_item_bytes_limited(
             &pr.project_id,
             &pr.repository_id,
             path,
             GitVersionType::Commit,
             commit_id,
+            MAX_IMAGE_BYTES,
         )
         .await
     {
         Ok(binary) => {
-            if binary.bytes.len() > MAX_IMAGE_BYTES {
-                return Ok((None, Some("tooLarge".to_string())));
-            }
             let encoded = base64::engine::general_purpose::STANDARD.encode(&binary.bytes);
             let content_type = binary
                 .content_type
@@ -53,6 +51,7 @@ async fn fetch_image_side(
                 .unwrap_or(mime);
             Ok((Some(format!("data:{content_type};base64,{encoded}")), None))
         }
+        Err(AdoError::BodyTooLarge(_)) => Ok((None, Some("tooLarge".to_string()))),
         Err(AdoError::Api { status: 404, .. }) => Ok((None, Some("missing".to_string()))),
         Err(error) => Err(error.into()),
     }
@@ -65,9 +64,7 @@ impl PrReviewService {
             .db
             .resolve_organization(pr.organization_id.as_deref())?;
         let client = client_for_organization(&organization, &self.secrets)?;
-        let mut iterations = client
-            .list_pull_request_iterations(&pr.project_id, &pr.repository_id, pr.pull_request_id)
-            .await?;
+        let mut iterations = self.iterations.list(&client, &pr).await?;
         iterations.sort_by_key(|it| it.id);
         Ok(iterations
             .into_iter()
@@ -110,9 +107,7 @@ impl PrReviewService {
             });
         }
 
-        let iterations = client
-            .list_pull_request_iterations(&pr.project_id, &pr.repository_id, pr.pull_request_id)
-            .await?;
+        let iterations = self.iterations.list(&client, pr).await?;
         let target_iter = match input.iteration_id {
             Some(id) => iterations.iter().find(|it| it.id == id),
             None => iterations.iter().max_by_key(|it| it.id),
@@ -236,7 +231,12 @@ impl PrReviewService {
             if flags.is_add {
                 Ok((None, None))
             } else if let Some(commit) = input.base_commit_id.as_deref() {
-                fetch_image_side(&client, &input.pr, &base_path, commit, mime).await
+                match image_mime_for_path(&base_path) {
+                    Some(base_mime) => {
+                        fetch_image_side(&client, &input.pr, &base_path, commit, base_mime).await
+                    }
+                    None => Ok((None, Some("unsupported".to_string()))),
+                }
             } else {
                 Ok((None, Some("missing".to_string())))
             }

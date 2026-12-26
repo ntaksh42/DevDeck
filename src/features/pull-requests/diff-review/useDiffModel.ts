@@ -1,4 +1,4 @@
-import { useEffect, useReducer, useState } from "react";
+import { startTransition, useEffect, useMemo, useReducer, useState } from "react";
 import type { PrFileDiff } from "@/lib/azdoCommands";
 import type { WhitespaceMode } from "./diffModel";
 import { preparedNow, prepareInWorker, type PreparedDiff } from "./prepareDiff";
@@ -11,8 +11,7 @@ const EMPTY: PreparedDiff = {
   lines: [],
   stats: { added: 0, removed: 0 },
   intraline: new Map(),
-  moves: new Map(),
-  guides: { unit: 4, levels: [] },
+  indentUnit: 4,
 };
 
 function createWorker(): Worker | null {
@@ -48,12 +47,18 @@ function runNext(): void {
     runNext();
   };
   shared.onmessage = ({ data }: MessageEvent<Colors>) => finish(data);
-  shared.onerror = () => {
+  const fail = () => {
     shared?.terminate();
     shared = null;
     finish(null);
   };
-  shared.postMessage(running.job);
+  shared.onerror = fail;
+  shared.onmessageerror = fail;
+  try {
+    shared.postMessage(running.job);
+  } catch {
+    fail();
+  }
 }
 
 /** Colors a file; returns how to give up on it. */
@@ -77,7 +82,12 @@ function highlight(job: ColorJob, background: boolean, done: (colors: Colors) =>
     done(data);
   };
   worker.onerror = () => worker.terminate();
-  worker.postMessage(job);
+  worker.onmessageerror = () => worker.terminate();
+  try {
+    worker.postMessage(job);
+  } catch {
+    worker.terminate();
+  }
   return () => {
     worker.onmessage = null;
     worker.terminate();
@@ -140,7 +150,8 @@ export function useDiffModel(diff: PrFileDiff | undefined, ignoreWhitespace: Whi
       stopWaiting = whenNothingSelected(() => {
         colored.set(diff, colors);
         if (colored.size > MAX_COLORED) colored.delete(colored.keys().next().value!);
-        refresh();
+        // Every drawn row takes its colors: in small parts, so scrolling goes on meanwhile.
+        startTransition(refresh);
       });
     });
     return () => {
@@ -149,13 +160,18 @@ export function useDiffModel(diff: PrFileDiff | undefined, ignoreWhitespace: Whi
     };
   }, [diff, language, background]);
 
-  const { lines, stats, intraline, moves, guides } = prepared ?? EMPTY;
+  const { lines, stats, intraline, indentUnit } = prepared ?? EMPTY;
   const colors = diff ? colored.get(diff) : undefined;
+  // Kept while nothing in it changes: every row of the file is redrawn with it.
+  const coloring = useMemo(
+    () => ({ intraline, indentUnit, base: colors?.base ?? null, target: colors?.target ?? null }),
+    [intraline, indentUnit, colors],
+  );
   return {
     lines,
     stats,
     language,
     computing: waiting && failed !== diff,
-    coloring: { intraline, moves, guides, base: colors?.base ?? null, target: colors?.target ?? null },
+    coloring,
   };
 }

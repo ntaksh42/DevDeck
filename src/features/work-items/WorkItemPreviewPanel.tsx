@@ -1,14 +1,5 @@
-import {
-  useEffect,
-  useMemo,
-  useRef,
-  useState,
-} from 'react';
-import {
-  commandErrorMessage,
-  type WorkItemPreview,
-  type WorkItemSummary,
-} from '@/lib/azdoCommands';
+import { useContext, useEffect, useMemo, useRef, useState } from 'react';
+import { commandErrorMessage, type WorkItemPreview, type WorkItemSummary } from '@/lib/azdoCommands';
 import { fetchWorkItemImageCached } from '@/lib/workItemImageCache';
 import { PreviewEmptyState, SELECT_EMPTY_HINT } from '@/components/StateDisplay';
 import {
@@ -23,6 +14,7 @@ import {
   type WorkItemDuplicateDraft,
 } from './workItemChanges';
 import { makeWorkItemPreviewKeyDown } from './workItemPreviewKeyDown';
+import { PreviewInDialogContext } from './previewInDialog';
 import { WorkItemPreviewToolbar } from './WorkItemPreviewToolbar';
 import {
   AssigneePicker,
@@ -33,6 +25,7 @@ import {
   StatePicker,
 } from './PreviewEditors';
 import { CommentComposer } from './CommentComposer';
+import { PreviewLinksRetry } from "./PreviewLinksRetry";
 import { WorkItemPreviewDetails } from './WorkItemPreviewDetails';
 import { PendingComparison, StagedStatusChip } from './StagedStatusChip';
 import { useWorkItemStagedChanges } from './useWorkItemStagedChanges';
@@ -90,6 +83,7 @@ export function WorkItemPreviewPanel({
   );
   const { canZoomIn, canZoomOut, resetZoom, zoom, zoomIn, zoomOut } = usePreviewZoom();
   const panelRef = useRef<HTMLElement | null>(null);
+  const inDialog = useContext(PreviewInDialogContext);
 
   const customFieldsSignature = useMemo(
     () => customPreviewFields.map((field) => field.referenceName).join("|"),
@@ -152,9 +146,9 @@ export function WorkItemPreviewPanel({
     setIterationPickerOpen,
     customFieldEditor,
     setCustomFieldEditor,
-    statesQuery,
+    statesQuery, statesError,
     classificationQuery,
-    customFieldValuesQuery,
+    customFieldValuesQuery, customFieldValuesError,
     selfOrg,
     assigneeOptions,
     assigneeDefaultLoading,
@@ -212,6 +206,7 @@ export function WorkItemPreviewPanel({
   }
 
   const handlePreviewPanelKeyDown = makeWorkItemPreviewKeyDown({
+    inDialog,
     applyStaged,
     discardStaged,
     undoLastApply,
@@ -255,6 +250,7 @@ export function WorkItemPreviewPanel({
             </div>
           ) : preview ? (
             <>
+              {preview.relationsUnavailable && <PreviewLinksRetry key={preview.organizationId + ":" + preview.id} preview={preview} onRestored={focusPanelBody} />}
               <WorkItemPreviewDetails
                 composer={
                   <CommentComposer
@@ -271,6 +267,7 @@ export function WorkItemPreviewPanel({
                 }
                 customPreviewFields={customPreviewFields}
                 zoom={zoom}
+                fieldEditorOpen={reasonEditorOpen || customFieldEditor !== null}
                 pendingComparison={<PendingComparison entries={stagedEntries} />}
                 statusChip={
                   <StagedStatusChip
@@ -381,7 +378,7 @@ export function WorkItemPreviewPanel({
                       staged.fields?.[field.referenceName]?.value ??
                       customPreviewFieldValue(preview, field.referenceName)
                     }
-                    error={null}
+                    error={customFieldEditor === field.referenceName ? customFieldValuesError : null}
                     loading={customFieldValuesQuery.isLoading}
                     onOpenChange={(open) => {
                       setCustomFieldEditor(open ? field.referenceName : null);
@@ -402,7 +399,7 @@ export function WorkItemPreviewPanel({
                 stateControl={
                   <StatePicker
                     current={staged.state ?? preview.state}
-                    error={null}
+                    error={statePickerOpen ? statesError : null}
                     loading={statesQuery.isFetching}
                     onOpenChange={(open) => {
                       setStatePickerOpen(open);

@@ -1,11 +1,11 @@
-import { saveHomePipelines } from "@/lib/azdoCommands";
+import { listPipelineRuns } from "@/lib/azdoCommands";
 import { isTauriRuntime } from "@/lib/runtime";
 import { readStoredString, writeStoredJson } from "@/lib/storage";
 
 const PIPELINE_SUBSCRIPTIONS_STORAGE_KEY = "azdodeck:pipelineSubscriptions";
 
 // Dispatched on `window` after the watch list is saved so same-tab listeners
-// (the app-wide watch notifier) can react; the native `storage` event only
+// (the app-wide investigation hook) can react; the native `storage` event only
 // fires in other tabs.
 export const PIPELINE_SUBSCRIPTIONS_CHANGED_EVENT = "azdodeck:pipeline-subscriptions-changed";
 
@@ -34,6 +34,8 @@ export type PipelineSubscription = {
   projectName: string;
   definitionId: number;
   definitionName: string;
+  /** The branch whose newest run decides the pipeline's state; unset for the newest run of any. */
+  branch?: string;
 };
 
 export function subscriptionKey(
@@ -50,6 +52,16 @@ export function pipelineSubscriptionHistoryQueryKey(
   definitionId: number,
 ) {
   return ["pipelineSubscriptionHistory", organizationId, projectId, definitionId] as const;
+}
+
+/** The runs that decide a watched pipeline's state, newest first: the board, the Inbox and investigations share them. */
+export function latestRunsQuery(sub: PipelineSubscription) {
+  const { organizationId, projectId, definitionId, branch } = sub;
+  const history = pipelineSubscriptionHistoryQueryKey(organizationId, projectId, definitionId);
+  return {
+    queryKey: branch ? [...history, "branch", branch] : history,
+    queryFn: () => listPipelineRuns({ organizationId, projectId, definitionId, ...(branch ? { branch } : {}) }),
+  };
 }
 
 function keyOf(sub: PipelineSubscription): string {
@@ -77,6 +89,7 @@ function normalizeSubscription(value: unknown): PipelineSubscription | null {
     projectName: sub.projectName,
     definitionId,
     definitionName: sub.definitionName,
+    ...(typeof sub.branch === "string" && sub.branch.trim() ? { branch: sub.branch.trim() } : {}),
   };
 }
 
@@ -112,14 +125,13 @@ export function savePipelineSubscriptions(subscriptions: PipelineSubscription[])
   if (typeof window === "undefined") return;
   writeStoredJson(PIPELINE_SUBSCRIPTIONS_STORAGE_KEY, subscriptions.slice(0, MAX_SUBSCRIPTIONS));
   window.dispatchEvent(new Event(PIPELINE_SUBSCRIPTIONS_CHANGED_EVENT));
-  shareWithLookAround(subscriptions);
 }
 
-/** Look around reads the watched pipelines from a copy in the backend. */
-export function shareWithLookAround(subscriptions: PipelineSubscription[] = loadPipelineSubscriptions()): void {
-  saveHomePipelines(subscriptions.slice(0, MAX_SUBSCRIPTIONS)).catch(() => {
-    // Best effort: the next change or Home visit sends it again.
-  });
+/** The projects of an organization's watched pipelines, each once, in watch order. */
+export function watchedProjectIds(subscriptions: PipelineSubscription[], organizationId: string): string[] {
+  return [
+    ...new Set(subscriptions.filter((sub) => sub.organizationId === organizationId).map((sub) => sub.projectId)),
+  ];
 }
 
 export function isSubscribed(
@@ -151,6 +163,20 @@ export function addSubscription(
     return { status: "limit", subscriptions };
   }
   return { status: "added", subscriptions: [...subscriptions, candidate] };
+}
+
+/** Sets the branch that decides a watched pipeline's state; `undefined` for every branch. */
+export function setSubscriptionBranch(
+  subscriptions: PipelineSubscription[],
+  target: PipelineSubscription,
+  branch: string | undefined,
+): PipelineSubscription[] {
+  const key = keyOf(target);
+  return subscriptions.map((sub) => {
+    if (keyOf(sub) !== key) return sub;
+    const { branch: _previous, ...rest } = sub;
+    return branch ? { ...rest, branch } : rest;
+  });
 }
 
 export function removeSubscription(

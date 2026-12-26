@@ -203,7 +203,9 @@ describe("App — Reviews", () => {
     // Section headers always show; "Needs your review" is expanded by default
     // while the other sections start collapsed (their rows hidden).
     expect(await main.findByRole("button", { name: /^Needs your review/ })).toBeTruthy();
-    expect(main.getByText("Needs review")).toBeTruthy();
+    // The preview also shows the row's title until the review itself has loaded.
+    const grid = within(main.getByRole("grid", { name: "My review pull requests" }));
+    expect(grid.getByText("Needs review")).toBeTruthy();
     expect(main.getByRole("button", { name: /^Waiting for author/ })).toBeTruthy();
     expect(main.getByRole("button", { name: /^Rejected by you/ })).toBeTruthy();
     expect(main.queryByText("Waiting on author")).toBeNull();

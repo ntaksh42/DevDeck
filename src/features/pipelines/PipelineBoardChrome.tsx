@@ -3,8 +3,10 @@ import { itemCount, ListStatusBar } from "@/components/ListStatusBar";
 import type { BoardSort, BoardStatusFilter } from "./pipelineBoard";
 import { RunningDot } from "./PipelineRunBadge";
 
+const clockFormatter = new Intl.DateTimeFormat(undefined, { hour: "2-digit", minute: "2-digit", second: "2-digit" });
+
 function formatClock(ms: number): string {
-  return new Intl.DateTimeFormat(undefined, { hour: "2-digit", minute: "2-digit", second: "2-digit" }).format(
+  return clockFormatter.format(
     new Date(ms),
   );
 }
@@ -92,7 +94,8 @@ export function PipelineBoardStatus({
         ) : (
           <>
             On a pipeline: <kbd className="font-mono">Q</kbd> queue run · <kbd className="font-mono">W</kbd> watch ·{" "}
-            <kbd className="font-mono">D</kbd> definition · <kbd className="font-mono">Alt+↑↓</kbd> reorder
+            <kbd className="font-mono">D</kbd> definition · <kbd className="font-mono">B</kbd> branch ·{" "}
+            <kbd className="font-mono">Alt+↑↓</kbd> reorder
           </>
         )}
       </div>
@@ -133,7 +136,7 @@ export function PipelineBoardStatus({
               type="button"
               aria-pressed={approvalsOpen}
               onClick={onToggleApprovals}
-              title="Pending approvals assigned to you in the selected project — click to show or hide them"
+              title="Pending approvals assigned to you in the watched and selected projects — click to show or hide them"
               className={`${PILL_BASE} bg-warning/10 text-warning ${approvalsOpen ? "ring-2 ring-amber-500" : ""}`}
             >
               {approvalCount} {approvalCount === 1 ? "approval" : "approvals"}

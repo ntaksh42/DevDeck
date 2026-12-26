@@ -106,6 +106,35 @@ describe("PrReviewPanel status actions", () => {
     }
   });
 
+  it("keeps the conversation when a refresh fails, and says so", async () => {
+    renderPanel();
+    await screen.findByRole("button", { name: "Complete" }, { timeout: 8000 });
+    vi.spyOn(commands, "getPullRequestReview").mockRejectedValue(new Error("Service unavailable"));
+    fireEvent.click(screen.getByRole("button", { name: "Refresh pull request preview" }));
+    expect(await screen.findByText(/Service unavailable/)).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Complete" })).toBeTruthy();
+  });
+
+  it("keeps an unsent comment for its own PR while another one is selected", async () => {
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const show = (id: number) => (
+      <QueryClientProvider client={client}>
+        <PrReviewHarness selectedPr={{ ...pr, pullRequestId: id }} />
+      </QueryClientProvider>
+    );
+    const { rerender } = render(show(999));
+    await screen.findByRole("button", { name: "Complete" }, { timeout: 8000 });
+    fireEvent.click(screen.getByRole("button", { name: "Add a comment…", hidden: true }));
+    fireEvent.change(screen.getByRole("textbox", { name: "Add a comment…", hidden: true }), {
+      target: { value: "half written" },
+    });
+
+    rerender(show(1000));
+    await waitFor(() => expect(screen.queryByDisplayValue("half written")).toBeNull());
+    rerender(show(999));
+    expect(await screen.findByDisplayValue("half written")).toBeTruthy();
+  });
+
   it(
     "shows the Conversation tab alongside the PR metadata",
     async () => {

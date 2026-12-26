@@ -14,9 +14,9 @@ use crate::pipelines::{
     ListPipelineArtifactsInput, ListPipelineDefinitionsInput, ListPipelineProjectsInput,
     ListPipelineRunsInput, ListPipelineTestResultsInput, PipelineApprovalSummary, PipelineArtifact,
     PipelineDefinitionDetail, PipelineDefinitionOption, PipelineLogTail, PipelineProjectOption,
-    PipelineRunDetail, PipelineRunSummary, PipelineTestResults, QueuePipelineRunInput,
-    RerunPipelineRunInput, RetryPipelineStageInput, UpdatePipelineApprovalInput,
-    UpdatePipelineDefinitionInput,
+    PipelineRunDetail, PipelineRunProgress, PipelineRunSummary, PipelineTestResults,
+    QueuePipelineRunInput, RerunPipelineRunInput, RetryPipelineStageInput,
+    UpdatePipelineApprovalInput, UpdatePipelineDefinitionInput,
 };
 use crate::pr_review::{
     AddPullRequestLabelInput, AddPullRequestReviewerInput, DeletePullRequestCommentInput,
@@ -30,20 +30,19 @@ use crate::pr_review::{
 use crate::project_info::{ProjectInfoInput, ProjectTeams, ServiceConnectionInfo, ServiceHookInfo};
 use crate::prs::{
     ListMyCreatedPullRequestsInput, ListMyReviewPullRequestsInput, MyCreatedPullRequestsResult,
-    PullRequestSearchResult, ReviewPullRequestSummary, SearchPullRequestsInput,
+    ReviewPullRequestSummary,
 };
 use crate::repos::{ListBranchesInput, ListRepositoriesInput, RepoBranch, RepositoryOption};
-use crate::search::{SearchAllInput, SearchAllResult};
+use crate::search_code::{CodeSearchResults, SearchCodeInput};
 use crate::secrets::SecretStore;
 use crate::wiki::{GetWikiPageInput, SearchWikiInput, WikiPageContent, WikiSearchResults};
 use crate::work_items::{
     AddWorkItemCommentInput, AssignWorkItemsInput, BulkWorkItemResult, DeleteWorkItemCommentInput,
     GetWorkItemPreviewInput, ListMyWorkItemsInput, ListWorkItemProjectsInput,
     ListWorkItemUpdatesInput, MentionCandidate, SearchWorkItemAssigneesInput,
-    SearchWorkItemMentionsInput, SearchWorkItemsInput, SetWorkItemsPriorityInput,
-    SetWorkItemsStateInput, SetWorkItemsTagsInput, UpdateWorkItemCommentInput,
-    WorkItemAssigneeCandidate, WorkItemComment, WorkItemPreview, WorkItemProjectOption,
-    WorkItemSummary, WorkItemUpdateSummary,
+    SearchWorkItemMentionsInput, SetWorkItemsPriorityInput, SetWorkItemsStateInput,
+    SetWorkItemsTagsInput, UpdateWorkItemCommentInput, WorkItemAssigneeCandidate, WorkItemComment,
+    WorkItemPreview, WorkItemProjectOption, WorkItemSummary, WorkItemUpdateSummary,
 };
 
 use super::{Provider, ProviderCapabilities};
@@ -73,13 +72,6 @@ impl Provider for GithubProvider {
         }
     }
 
-    async fn search_pull_requests(
-        &self,
-        input: SearchPullRequestsInput,
-    ) -> Result<PullRequestSearchResult> {
-        github::prs::search_from_input(&self.org, &self.secrets, input).await
-    }
-
     async fn list_my_created_pull_requests(
         &self,
         _input: ListMyCreatedPullRequestsInput,
@@ -96,11 +88,6 @@ impl Provider for GithubProvider {
         _input: ListMyReviewPullRequestsInput,
     ) -> Result<Vec<ReviewPullRequestSummary>> {
         github::prs::list_my_reviews(&self.org, &self.secrets).await
-    }
-
-    async fn search_work_items(&self, input: SearchWorkItemsInput) -> Result<Vec<WorkItemSummary>> {
-        let query = input.query.unwrap_or_default();
-        github::work_items::search(&self.org, &self.secrets, &query).await
     }
 
     async fn list_my_work_items(
@@ -374,6 +361,13 @@ impl Provider for GithubProvider {
         Err(pipelines_unsupported())
     }
 
+    async fn get_pipeline_run_progress(
+        &self,
+        _input: GetPipelineRunInput,
+    ) -> Result<Option<PipelineRunProgress>> {
+        Err(pipelines_unsupported())
+    }
+
     async fn list_pipeline_artifacts(
         &self,
         _input: ListPipelineArtifactsInput,
@@ -452,8 +446,19 @@ impl Provider for GithubProvider {
         Err(pipelines_unsupported())
     }
 
-    async fn search_all(&self, _input: SearchAllInput) -> Result<SearchAllResult> {
-        Err(AppError::NotSupported("Palette search is available for Azure DevOps connections. Use the GitHub PR/Issue search screens for this connection.".into()))
+    async fn search_all(
+        &self,
+        _input: crate::search::SearchAllInput,
+    ) -> Result<crate::search::SearchAllResult> {
+        Err(AppError::NotSupported(
+            "Palette search is available for Azure DevOps connections.".into(),
+        ))
+    }
+
+    async fn search_code(&self, _input: SearchCodeInput) -> Result<CodeSearchResults> {
+        Err(AppError::NotSupported(
+            "Code search is available for Azure DevOps connections.".into(),
+        ))
     }
 }
 

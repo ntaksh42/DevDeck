@@ -14,12 +14,9 @@ import { ValidationModeSettings } from './ValidationModeSettings';
 import { ExperimentalSettings } from './ExperimentalSettings';
 import { ExperimentalUsageStats } from './ExperimentalUsageStats';
 import { ExperimentalDiagnostics } from './ExperimentalDiagnostics';
-import { DesktopNotificationSettings } from './DesktopNotificationSettings';
-import { NotificationRulesSettings } from './NotificationRulesSettings';
 import { ReviewResultFolderSettings } from './ReviewResultFolderSettings';
 import { WorkItemResultFolderSettings } from './WorkItemResultFolderSettings';
 import { AgentCommandSettings } from './AgentCommandSettings';
-import { HomeBotSettingsPanel } from './HomeBotSettings';
 import { ReviewStaleThresholdSettings, WorkItemStaleThresholdSettings } from './StaleThresholdSettings';
 import { ShowWindowHotkeySettings } from './ShowWindowHotkeySettings';
 import { KeyboardShortcutSettings } from './KeyboardShortcutSettings';
@@ -88,24 +85,6 @@ export const SETTINGS_GROUPS: SettingsGroup[] = [
     ],
   },
   {
-    id: "notifications",
-    label: "Notifications",
-    entries: [
-      {
-        id: "desktop-notifications",
-        title: "Desktop notifications",
-        keywords: "toast alert review request vote reset reply assignment state change",
-        render: () => <DesktopNotificationSettings />,
-      },
-      {
-        id: "notification-rules",
-        title: "Notification rules",
-        keywords: "allow mute project repository filter condition",
-        render: () => <NotificationRulesSettings />,
-      },
-    ],
-  },
-  {
     id: "workflow",
     label: "Views & workflow",
     entries: [
@@ -126,12 +105,6 @@ export const SETTINGS_GROUPS: SettingsGroup[] = [
         title: "Agent command",
         keywords: "agent notes run claude codex shell ai",
         render: () => <AgentCommandSettings />,
-      },
-      {
-        id: "home-bot",
-        title: "Home Bot",
-        keywords: "home look around suggestions orchestrator chat claude codex bot",
-        render: () => <HomeBotSettingsPanel />,
       },
       {
         id: "quick-pipelines",

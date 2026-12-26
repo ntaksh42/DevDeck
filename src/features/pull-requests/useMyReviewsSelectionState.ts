@@ -1,5 +1,5 @@
 import { isAuthoredRow } from './toReviewSummary';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useQueries } from '@tanstack/react-query';
 import { listPullRequestChanges, prLocator, type ReviewPullRequestSummary } from '@/lib/azdoCommands';
 import { recordRecentPullRequest } from '@/lib/recentItems';
@@ -13,6 +13,8 @@ import { acknowledgeReturn } from './reviewReturnTracking';
 import { reviewSeenState } from './reviewFingerprint';
 import { reviewTriageKey } from './myReviewsHelpers';
 import type { MyReviewsSelectRequest } from './myReviewsTypes';
+
+const NO_PRS: ReviewPullRequestSummary[] = [];
 
 type SelectionStateInput = {
   sortedPrs: ReviewPullRequestSummary[];
@@ -48,7 +50,7 @@ export function useMyReviewsSelectionState({
   onSelectRequestHandled,
   onClearForSelectRequest,
 }: SelectionStateInput) {
-  const { selectedIndex, setSelectedIndex, selectedRow: selectedPr } =
+  const { visiblePositions, selectedIndex, setSelectedIndex, selectedRow: selectedPr } =
     useKeyedGridSelection(sortedPrs, reviewTriageKey, visibleSortedIndexes);
   const [selectedKeys, setSelectedKeys] = useState<Set<string>>(new Set());
   const [selectionAnchor, setSelectionAnchor] = useState<string | null>(null);
@@ -85,8 +87,8 @@ export function useMyReviewsSelectionState({
   }
 
   function moveSelectionBy(delta: number) {
-    const position = visibleSortedIndexes.indexOf(selectedIndex);
-    selectVisiblePosition((position < 0 ? 0 : position) + delta);
+    const position = visiblePositions?.get(selectedIndex) ?? 0;
+    selectVisiblePosition(position + delta);
   }
 
   const extendSelectionToIndex = useCallback((targetIndex: number, explicitAnchorKey?: string) => {
@@ -221,16 +223,30 @@ export function useMyReviewsSelectionState({
       },
     });
 
+  // A hidden anchor breaks the next Shift move. Remove hidden keys before
+  // paint so reopening a group cannot revive an old batch selection.
+  useLayoutEffect(() => {
+    if (!selectedKeys.size && !selectionAnchor) return;
+    const visible = new Set(visibleSortedIndexes.map(index => reviewTriageKey(sortedPrs[index])));
+    if (selectionAnchor && !visible.has(selectionAnchor)) setSelectionAnchor(null);
+    const kept = new Set([...selectedKeys].filter(key => visible.has(key)));
+    if (kept.size !== selectedKeys.size) setSelectedKeys(kept);
+  }, [sortedPrs, visibleSortedIndexes, selectedKeys, selectionAnchor]);
+
   // ── Multi-selection / overlap ──────────────────────────────────────────────
   const selectedPrs = useMemo(() => {
     if (selectedKeys.size === 0) return selectedPr ? [selectedPr] : [];
-    return sortedPrs.filter((pr) => selectedKeys.has(reviewTriageKey(pr)));
-  }, [selectedKeys, sortedPrs, selectedPr]);
+    const targets = visibleSortedIndexes
+      .map(index => sortedPrs[index])
+      .filter(pr => selectedKeys.has(reviewTriageKey(pr)));
+    return targets.length || !selectedPr ? targets : [selectedPr];
+  }, [selectedKeys, sortedPrs, visibleSortedIndexes, selectedPr]);
 
   const isMultiSelect = selectedPrs.length >= 2;
 
+  // One PR's file count is read by the status bar itself (SelectedFileCount).
   const changeQueries = useQueries({
-    queries: selectedPrs.map((pr) => ({
+    queries: (isMultiSelect ? selectedPrs : NO_PRS).map((pr) => ({
       queryKey: [
         'pullRequestChanges',
         pr.organizationId,
@@ -254,9 +270,6 @@ export function useMyReviewsSelectionState({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isMultiSelect, selectedPrs, changeQueries.map((q) => q.dataUpdatedAt).join('|')]);
 
-  const singleFileCount =
-    !isMultiSelect && changeQueries[0]?.data ? changeQueries[0].data.files.length : null;
-
   const prKeyToLabel = useMemo(() => {
     const map = new Map<string, string>();
     for (const pr of selectedPrs) {
@@ -278,7 +291,6 @@ export function useMyReviewsSelectionState({
     isMultiSelect,
     changesLoading,
     overlap,
-    singleFileCount,
     prKeyToLabel,
     handleGridFocusCapture,
     handleGridBlurCapture,

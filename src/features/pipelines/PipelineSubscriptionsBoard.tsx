@@ -1,8 +1,7 @@
-import { useQueries } from "@tanstack/react-query";
 import { type KeyboardEvent, type ReactNode, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { usePublishAgentSubject } from "@/components/agent/agentSubject";
-import { commandErrorMessage, listPipelineRuns, type PipelineRunSummary } from "@/lib/azdoCommands";
+import type { PipelineRunSummary } from "@/lib/azdoCommands";
 import {
   type BoardSort,
   type BoardStatusFilter,
@@ -17,20 +16,18 @@ import {
 } from "./pipelineBoard";
 import { pipelineRunSubject } from "./pipelineAgent";
 import { findBoardHeader } from "./pipelineBoard";
+import { PipelineBranchEditor } from "./PipelineBranchEditor";
 import { PipelineBoardStatus, PipelineBoardToolbar } from "./PipelineBoardChrome";
 import { type BoardRowData, PipelineBoardRow } from "./PipelineBoardRow";
 import type { RunSelection } from "./PipelineRunsGrid";
-import { isInProgressStatus, pipelineRunVisual } from "./pipelineStatus";
 import {
-  pipelineSubscriptionHistoryQueryKey,
   subscriptionKey,
   type PipelineSubscription,
 } from "./pipelineSubscriptionsStorage";
-import { useElementWidth } from "./useElementWidth";
+import { useElementWidth } from "@/lib/useElementWidth";
+import { usePipelineBoardRows } from "./usePipelineBoardRows";
 import { usePipelineManualOrder } from "./usePipelineManualOrder";
 
-const ACTIVE_REFRESH_INTERVAL_MS = 15_000;
-const IDLE_REFRESH_INTERVAL_MS = 60_000;
 // Panel widths at which the optional history cells / extra run columns fit.
 const SPARK_MIN_WIDTH = 560;
 const WIDE_COLUMNS_MIN_WIDTH = 900;
@@ -47,6 +44,7 @@ export function PipelineSubscriptionsBoard({
   subscriptions,
   tempSubscription = null,
   focusRequest = null,
+  shownKey = null,
   selectedBuildId,
   filters = NO_RUN_FILTERS,
   approvalCount = 0,
@@ -59,8 +57,10 @@ export function PipelineSubscriptionsBoard({
   onQueue,
   onToggleWatch,
   onShowDefinition,
+  onSetBranch,
   onToggleApprovals,
   toolbarSlot,
+  holdTarget = false,
 }: {
   organizationId: string;
   subscriptions: PipelineSubscription[];
@@ -68,6 +68,8 @@ export function PipelineSubscriptionsBoard({
   tempSubscription?: PipelineSubscription | null;
   /** Moves focus to this row's header; a new nonce repeats the request. */
   focusRequest?: { key: string; nonce: number } | null;
+  /** The pipeline of the run in the preview: the target until a row has had focus. */
+  shownKey?: string | null;
   selectedBuildId: number | null;
   filters?: PipelineRunFilters;
   approvalCount?: number;
@@ -84,12 +86,18 @@ export function PipelineSubscriptionsBoard({
   onQueue?: () => void;
   onToggleWatch?: () => void;
   onShowDefinition?: () => void;
+  /** The branch whose newest run decides a pipeline's state; `undefined` for every branch. */
+  onSetBranch?: (sub: PipelineSubscription, branch: string | undefined) => void;
   onToggleApprovals?: () => void;
   /** Dock tab-band element that receives the Sort select and refresh button. */
   toolbarSlot?: HTMLElement | null;
+  /** A form is open for the target: polls and filters must not move it to another pipeline. */
+  holdTarget?: boolean;
 }) {
   const [expanded, setExpanded] = useState<Set<string>>(() => new Set());
   const [activeKey, setActiveKey] = useState<string | null>(null);
+  // The row whose branch form is open.
+  const [branchKey, setBranchKey] = useState<string | null>(null);
   const [statusFilter, setStatusFilter] = useState<BoardStatusFilter>(null);
   const [sort, setSort] = useState<BoardSort>(() => loadBoardSort());
   const [rootEl, setRootEl] = useState<HTMLElement | null>(null);
@@ -98,10 +106,6 @@ export function PipelineSubscriptionsBoard({
   // history cells but keep the compact columns.
   const showSpark = width === 0 || width >= SPARK_MIN_WIDTH;
   const wideColumns = width >= WIDE_COLUMNS_MIN_WIDTH;
-
-  const branchCriterion = filters.branch.trim() || undefined;
-  const resultCriterion = filters.result || undefined;
-  const requestedForMe = filters.requestedForMe;
 
   const orgSubscriptions = useMemo(
     () => subscriptions.filter((sub) => sub.organizationId === organizationId),
@@ -128,66 +132,13 @@ export function PipelineSubscriptionsBoard({
     });
   }, [querySubs]);
 
-  // One runs query per pipeline. Collapsed pipelines keep polling so the
-  // header badge stays current, but only at the idle interval; the fast active
-  // interval is reserved for expanded (visible) pipelines with a live run, so
-  // watching many pipelines does not flood the API with short-interval polls.
-  const queries = useQueries({
-    queries: querySubs.map((sub) => {
-      const key = subscriptionKey(sub.organizationId, sub.projectId, sub.definitionId);
-      const isOpen = expanded.has(key);
-      const baseKey = pipelineSubscriptionHistoryQueryKey(organizationId, sub.projectId, sub.definitionId);
-      return {
-        queryKey:
-          branchCriterion || resultCriterion || requestedForMe
-            ? [...baseKey, branchCriterion ?? null, resultCriterion ?? null, requestedForMe]
-            : baseKey,
-        queryFn: () =>
-          listPipelineRuns({
-            organizationId,
-            projectId: sub.projectId,
-            definitionId: sub.definitionId,
-            branch: branchCriterion,
-            result: resultCriterion,
-            requestedForMe: requestedForMe || undefined,
-          }),
-        enabled: !!organizationId,
-        refetchInterval: (query: { state: { data?: PipelineRunSummary[] } }) => {
-          if (!isOpen) return IDLE_REFRESH_INTERVAL_MS;
-          const data = query.state.data;
-          return data?.some((run) => isInProgressStatus(run.status))
-            ? ACTIVE_REFRESH_INTERVAL_MS
-            : IDLE_REFRESH_INTERVAL_MS;
-        },
-      };
-    }),
+  const { rows: allRowsWithTemp, lastUpdated, refreshing, refresh, refreshHistory } = usePipelineBoardRows({
+    organizationId,
+    subs: querySubs,
+    temp,
+    expanded,
+    filters,
   });
-
-  // Pair each pipeline with its run query by original index, before any
-  // reordering, so the alignment between querySubs and queries never breaks.
-  const allRowsWithTemp = useMemo<BoardRowData[]>(
-    () =>
-      querySubs.map((sub, index) => {
-        const key = subscriptionKey(sub.organizationId, sub.projectId, sub.definitionId);
-        const query = queries[index];
-        const runs = query?.data ?? [];
-        const latest = runs[0];
-        const visual = pipelineRunVisual(latest?.status, latest?.result);
-        return {
-          sub,
-          key,
-          isTemp: sub === temp,
-          runs,
-          latest,
-          visual,
-          isRunning: latest != null && visual.tone === "active",
-          isFetching: !!query?.isFetching,
-          isLoading: !!query?.isLoading,
-          errorMessage: query?.isError ? commandErrorMessage(query.error) : null,
-        };
-      }),
-    [querySubs, queries, temp],
-  );
   const tempRow = allRowsWithTemp.find((row) => row.isTemp) ?? null;
   const allRows = useMemo(() => allRowsWithTemp.filter((row) => !row.isTemp), [allRowsWithTemp]);
 
@@ -219,8 +170,14 @@ export function PipelineSubscriptionsBoard({
 
   // Before the user focuses a row, the target is a running pipeline, else the first one with runs.
   const defaultRow = watchedRows.find(isRunningRow) ?? watchedRows.find((row) => row.latest) ?? boardRows[0];
-  const targetRow = boardRows.find(({ key }) => key === activeKey) ?? defaultRow;
-  const rovingKey = targetRow?.key;
+  const targetKeyRef = useRef<string | null>(null);
+  const heldRow = holdTarget ? allRowsWithTemp.find(({ key }) => key === targetKeyRef.current) : undefined;
+  const targetRow = boardRows.find(({ key }) => key === activeKey) ?? heldRow ?? boardRows.find(({ key }) => key === shownKey) ?? defaultRow;
+  // The tab stop must be a row on screen, which a held target may not be.
+  const rovingKey = (targetRow && boardRows.includes(targetRow) ? targetRow : defaultRow)?.key;
+  useEffect(() => {
+    targetKeyRef.current = targetRow?.key ?? null;
+  }, [targetRow]);
 
   const targetSub = targetRow?.sub;
   const targetIsTemp = !!targetRow?.isTemp;
@@ -242,22 +199,27 @@ export function PipelineSubscriptionsBoard({
   useLayoutEffect(() => {
     const key = pendingFocusKey.current;
     if (key === null) return;
-    const header = findBoardHeader(rootEl, key);
+    // Loading runs can move the row once more, or hide it, and a moved element loses the focus.
+    const isLoading = !!allRowsWithTemp.find((row) => row.key === key)?.isLoading;
+    const header = findBoardHeader(rootEl, key) ?? (isLoading ? null : findBoardHeader(rootEl, rovingKey ?? ""));
     if (!header) return;
-    pendingFocusKey.current = null;
-    header.focus();
-  }, [boardRows, rootEl]);
-
-  const lastUpdated = queries.reduce((latest, query) => Math.max(latest, query.dataUpdatedAt ?? 0), 0);
-  const refreshing = queries.some((query) => query.isFetching);
+    if (!isLoading) pendingFocusKey.current = null;
+    if (document.activeElement === document.body) header.focus();
+  }, [boardRows, rootEl]); // eslint-disable-line react-hooks/exhaustive-deps
 
   function toggle(key: string) {
+    if (!expanded.has(key)) refreshHistory(key);
     setExpanded((prev) => {
       const next = new Set(prev);
       if (next.has(key)) next.delete(key);
       else next.add(key);
       return next;
     });
+  }
+
+  function closeBranchEditor(key: string) {
+    setBranchKey(null);
+    findBoardHeader(rootEl, key)?.focus();
   }
 
   function toggleStatusFilter(next: Exclude<BoardStatusFilter, null>) {
@@ -295,6 +257,7 @@ export function PipelineSubscriptionsBoard({
     const action =
       key === "q" ? onQueue
         : key === "d" ? onShowDefinition
+          : key === "b" ? (row.isTemp ? null : () => setBranchKey(row.key))
           : key === "w" ? onToggleWatch
             : key === "Delete" ? () => onRemove(row.sub, row.isTemp)
               : null;
@@ -318,7 +281,7 @@ export function PipelineSubscriptionsBoard({
   const primaryGridKey = useMemo(() => {
     const expandedRows = boardRows.filter(({ key }) => expanded.has(key));
     if (selectedBuildId != null) {
-      const withSelection = expandedRows.find(({ runs }) => runs.some((run) => run.buildId === selectedBuildId));
+      const withSelection = expandedRows.find(({ history }) => history.runs.some((run) => run.buildId === selectedBuildId));
       if (withSelection) return withSelection.key;
     }
     return expandedRows[0]?.key ?? null;
@@ -352,7 +315,7 @@ export function PipelineSubscriptionsBoard({
     <PipelineBoardToolbar
       sort={sort}
       onSortChange={changeSort}
-      onRefresh={() => queries.forEach((query) => void query.refetch())}
+      onRefresh={refresh}
       lastUpdated={lastUpdated}
       refreshing={refreshing}
     />
@@ -384,6 +347,20 @@ export function PipelineSubscriptionsBoard({
             onKeyDown={(event) => onHeaderKeyDown(event, row)}
             onRemove={() => onRemove(row.sub, row.isTemp)}
             onSelectRun={onSelectRun}
+            onEditBranch={() => setBranchKey(row.key)}
+            branchEditor={
+              branchKey === row.key ? (
+                <PipelineBranchEditor
+                  sub={row.sub}
+                  onSave={(branch) => {
+                    pendingFocusKey.current = row.key;
+                    setBranchKey(null);
+                    onSetBranch?.(row.sub, branch);
+                  }}
+                  onClose={() => closeBranchEditor(row.key)}
+                />
+              ) : null
+            }
           />
         ))}
         {watchedRows.length === 0 && orgSubscriptions.length > 0 ? (

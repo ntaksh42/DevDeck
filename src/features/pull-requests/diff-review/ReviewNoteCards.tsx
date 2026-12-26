@@ -1,3 +1,4 @@
+import { isImeComposing } from "@/lib/utils";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Bookmark, ChevronDown, ChevronRight, Clock } from "lucide-react";
 import { MarkdownView } from "@/lib/markdown";
@@ -123,7 +124,7 @@ export function LaterCard({
           onBlur={onLeave}
           onKeyDown={(event) => {
             event.stopPropagation();
-            if (event.nativeEvent.isComposing || (event.key !== "Enter" && event.key !== "Escape")) return;
+            if (isImeComposing(event) || (event.key !== "Enter" && event.key !== "Escape")) return;
             event.preventDefault();
             onReturnFocus();
           }}
@@ -164,7 +165,7 @@ export function LaterPanel({
       renderRow={(mark) => (
         <>
           <PlaceLabel path={mark.filePath} line={mark.anchor.line} />
-          <span className="block truncate">{mark.note || <span className="font-mono text-muted-foreground">{mark.anchor.text.trim()}</span>}</span>
+          <span className="block truncate">{mark.note || <span className="font-code text-muted-foreground">{mark.anchor.text.trim()}</span>}</span>
         </>
       )}
     />

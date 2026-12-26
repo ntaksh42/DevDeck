@@ -1,5 +1,5 @@
 import type { PrThread } from "@/lib/azdoCommands";
-import type { DiffLine } from "./diffModel";
+import { oldText, type DiffLine } from "./diffModel";
 
 /** 1-based line-and-column text selection inside the diff code view. */
 export type CodeTextSelection = {
@@ -10,6 +10,31 @@ export type CodeTextSelection = {
   /** Set when the selection starts on the old (left) half of the split view. */
   side?: "left";
 };
+
+/** On a press in the diff: a drag from a half of the split view selects that half only (see syntax.css). */
+export function keepSelectionOnSide(event: Pick<MouseEvent, "target" | "shiftKey"> & { currentTarget: HTMLElement }) {
+  const pane = event.currentTarget;
+  // Shift + click extends the selection there is.
+  if (event.shiftKey && pane.dataset.selectSide) return;
+  const side = (event.target as Element).closest<HTMLElement>("[data-diff-side]")?.dataset.diffSide;
+  if (side) pane.dataset.selectSide = side;
+  else delete pane.dataset.selectSide;
+}
+
+/**
+ * Windows selects the space after a double-clicked word too; give it back.
+ * A double-click on the spaces themselves keeps them.
+ */
+export function trimDoubleClickSpace(clicks: number) {
+  const sel = window.getSelection();
+  if (clicks !== 2 || !sel || typeof sel.modify !== "function" || !sel.toString().trim()) return;
+  // "extend" moves the focus: after a drag to the left it has to be put back at the end.
+  const range = sel.getRangeAt(0);
+  sel.setBaseAndExtent(range.startContainer, range.startOffset, range.endContainer, range.endOffset);
+  for (let extra = sel.toString().length - sel.toString().trimEnd().length; extra > 0; extra -= 1) {
+    sel.modify("extend", "backward", "character");
+  }
+}
 
 function findCodeCell(node: Node | null, container: HTMLElement): HTMLElement | null {
   let current: Node | null = node;
@@ -46,6 +71,10 @@ export function readCodeSelection(container: HTMLElement | null): CodeTextSelect
   const endCell = findCodeCell(range.endContainer, container);
   if (!startCell || !endCell) return null;
 
+  // A comment anchor can only describe one revision.
+  if (startCell.closest("[data-diff-side]")?.getAttribute("data-diff-side") !==
+      endCell.closest("[data-diff-side]")?.getAttribute("data-diff-side")) return null;
+
   const startIndex = Number(startCell.getAttribute("data-diff-code-line"));
   const endIndex = Number(endCell.getAttribute("data-diff-code-line"));
   if (!Number.isInteger(startIndex) || !Number.isInteger(endIndex)) return null;
@@ -67,6 +96,20 @@ export function readCodeSelection(container: HTMLElement | null): CodeTextSelect
   };
 }
 
+/** Where the last click or selection starts in the code: line index, 0-based offset and the text shown there. */
+export function codeCaret(container: HTMLElement | null): { line: number; offset: number; text: string } | null {
+  const sel = window.getSelection();
+  if (!container || !sel || sel.rangeCount === 0) return null;
+  const range = sel.getRangeAt(0);
+  const cell = container.contains(range.startContainer) ? findCodeCell(range.startContainer, container) : null;
+  if (!cell) return null;
+  return {
+    line: Number(cell.getAttribute("data-diff-code-line")),
+    offset: offsetInCodeCell(cell, range.startContainer, range.startOffset) - 1,
+    text: cell.textContent ?? "",
+  };
+}
+
 /**
  * Maps threads that carry column offsets to 0-based `[start, end]` character
  * ranges per diff line index, so commented spans can be highlighted inline.
@@ -76,8 +119,7 @@ export function threadHighlightRanges(
   threads: PrThread[],
 ): Map<number, [number, number][]> {
   const map = new Map<number, [number, number][]>();
-  const add = (index: number, start: number, end: number) => {
-    const len = lines[index]?.text.length ?? 0;
+  const add = (index: number, len: number, start: number, end: number) => {
     const s = Math.max(0, Math.min(len, start));
     const e = Math.max(s, Math.min(len, end));
     if (e <= s) return;
@@ -99,8 +141,8 @@ export function threadHighlightRanges(
       const num = isRight ? (line.kind !== "del" ? line.targetLine : null) : (line.kind !== "add" ? line.baseLine : null);
       if (num == null || num < startLine || num > endLine) continue;
       const from = num === startLine ? startOff - 1 : 0;
-      const to = num === endLine ? endOff - 1 : line.text.length;
-      add(i, from, to);
+      const len = (isRight ? line.text : oldText(line)).length;
+      add(i, len, from, num === endLine ? endOff - 1 : len);
     }
   }
   return map;

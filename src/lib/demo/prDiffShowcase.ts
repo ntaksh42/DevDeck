@@ -1,7 +1,7 @@
 import type { FileCommit, PrChangedFile, PrThread } from "@/lib/azdoCommands";
 
 // One demo pull request with something for every tool of the file review:
-// moved code, a rename in many places, a test, Markdown, a lock file, an old
+// code moved between files, a rename in many places, a test, Markdown, a lock file, an old
 // comment of mine, a suggestion and findings of the automatic review.
 
 export const SHOWCASE_PR = 98;
@@ -16,8 +16,29 @@ const FORMAT_BODY = [
   "}",
 ];
 
+const cardReaderHeader = (port: string) => text(
+  "#pragma once", "#include <memory>", "#include \"Device.h\"", "",
+  "class CardReader final : public Device {", "public:", "  explicit CardReader(const ReaderConfig& config);",
+  "  void Open() override;", "", "private:", `  std::unique_ptr<${port}> port_;`, "};",
+);
+const cardReader = (port: string) => text(
+  "#include \"CardReader.h\"", "",
+  `CardReader::CardReader(const ReaderConfig& config) : port_{std::make_unique<${port}>(config.path)} {}`, "",
+  "void CardReader::Open() {", "  port_->Connect();", "  Log::Write(\"opened\");", "}",
+);
+
 type Versions = { base: string | null; first: string | null; latest: string | null };
 const text = (...lines: string[]) => `${lines.join("\n")}\n`;
+
+const checkout = (gateway: string) => text(
+  "namespace Checkout;",
+  "",
+  "public class PaymentService : ServiceBase, IPaymentService",
+  "{",
+  `    private readonly ${gateway} gateway = new();`,
+  "    public void Pay() => gateway.Charge();",
+  "}",
+);
 
 const FILES: Record<string, Versions & { changeType: string }> = {
   "/mobile/checkout/cart.ts": {
@@ -56,6 +77,24 @@ const FILES: Record<string, Versions & { changeType: string }> = {
     first: null,
     latest: text("{", "  \"lockfileVersion\": 3", "}"),
   },
+  "/server/PaymentService.cs": {
+    changeType: "edit", base: checkout("LegacyGateway"), first: null, latest: checkout("CardGateway"),
+  },
+  "/server/Checkout.cs": {
+    changeType: "edit", first: null,
+    base: text("namespace Checkout;", "public abstract class ServiceBase {}", "public interface IPaymentService { void Pay(); }",
+      "public class LegacyGateway { public void Charge() {} }",
+      "public class CartController { private readonly PaymentService payments = new(); }"),
+    latest: text("namespace Checkout;", "public abstract class ServiceBase {}", "public interface IPaymentService { void Pay(); }",
+      "public class CardGateway { public void Charge() {} }",
+      "public class CartController { private readonly PaymentService payments = new(); }"),
+  },
+  "/terminal/CardReader.cpp": {
+    changeType: "edit", base: cardReader("SerialPort"), first: null, latest: cardReader("UsbPort"),
+  },
+  "/terminal/CardReader.h": {
+    changeType: "edit", base: cardReaderHeader("SerialPort"), first: null, latest: cardReaderHeader("UsbPort"),
+  },
 };
 
 export function showcaseFiles(): PrChangedFile[] {
@@ -72,7 +111,24 @@ export function showcaseFiles(): PrChangedFile[] {
 const FIRST_PUSH = "c3d4e5f60718293a4b5c6d7e8f90123456789012";
 const OLD_COMMIT = "0ld0000000000000000000000000000000000000";
 
+export const dependencySources: Record<string, string> = {
+  "/server/Checkout.csproj": text("<Project>", "  <ItemGroup>",
+    '    <ProjectReference Include="../shared/Contracts.csproj" />',
+    '    <PackageReference Include="Example.Json" Version="2.1.0" />',
+    '    <Reference Include="Vendor.Pay"><HintPath>lib/Vendor.Pay.dll</HintPath></Reference>',
+    "  </ItemGroup>", "</Project>"),
+  "/shared/Contracts.csproj": "<Project />",
+  "/server/CheckoutPage.cs": "public class CheckoutPage { private CartController cart = new(); }",
+  "/terminal/Terminal.vcxproj": text("<Project>", "  <PropertyGroup><ConfigurationType>DynamicLibrary</ConfigurationType></PropertyGroup>",
+    "  <ItemDefinitionGroup><Link><AdditionalDependencies>setupapi.lib;%(AdditionalDependencies)</AdditionalDependencies></Link></ItemDefinitionGroup>", "</Project>"),
+  "/terminal/Device.h": text("struct ReaderConfig { std::string path; };", "class Device {", "public:", "  virtual ~Device() = default;", "  virtual void Open() = 0;", "};"),
+  "/terminal/Ports.h": text("class SerialPort { public: void Connect(); };", "class UsbPort { public: void Connect(); };", "class Log { public: static void Write(const char* text); };"),
+  "/terminal/Checkout.cpp": text("#include \"CardReader.h\"", "class Checkout {", "  CardReader reader_;", "public:", "  void Start() { reader_.Open(); }", "};"),
+  "/server/RetryJob.cs": "public class RetryJob { private PaymentService payments = new(); public void Run() => payments.Pay(); }",
+};
+
 export function showcaseContent(path: string, commitId: string | null | undefined): string | null | undefined {
+  if (Object.prototype.hasOwnProperty.call(dependencySources, path)) return dependencySources[path];
   const file = FILES[path];
   if (!file) return undefined;
   if (applied.has(path) && commitId === "demo-target") return applied.get(path)!;

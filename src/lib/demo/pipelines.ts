@@ -272,8 +272,37 @@ export function demoPipelineRunDetail(buildId: number) {
         warningCount: 0,
         order: 1,
       },
+      // A running run is in its second stage, with one more to come.
+      ...(run.status === "inProgress"
+        ? [
+            { name: "Deploy", state: "inProgress" },
+            { name: "Verify", state: "pending" },
+          ].map(({ name, state }, index) => ({
+            id: `stage-${index + 2}`,
+            parentId: null,
+            nodeType: "Stage",
+            name,
+            identifier: name,
+            state,
+            result: null,
+            startTime: state === "pending" ? null : run.startTime,
+            finishTime: null,
+            logId: null,
+            errorCount: 0,
+            warningCount: 0,
+            order: index + 2,
+          }))
+        : []),
     ],
   };
+}
+
+export function demoPipelineRunProgress(buildId: number) {
+  const stages = demoPipelineRunDetail(buildId).timeline.filter((node) => node.nodeType === "Stage");
+  const index = stages.findIndex((stage) => stage.state === "inProgress");
+  return index < 0
+    ? null
+    : { stage: stages[index].name, position: index + 1, total: stages.length, waiting: false };
 }
 
 export function demoPipelineLogTail(logId: number) {
@@ -307,6 +336,7 @@ function buildDemoPipelineDefinitionDetail(definitionId: number): PipelineDefini
     return {
       definitionId: 2,
       name: "Nightly",
+      revision: 1,
       triggers: [
         {
           triggerType: "schedule",
@@ -330,6 +360,7 @@ function buildDemoPipelineDefinitionDetail(definitionId: number): PipelineDefini
   return {
     definitionId: 1,
     name: "CI",
+    revision: 1,
     triggers: [
       {
         triggerType: "continuousIntegration",
@@ -372,11 +403,16 @@ export function demoPipelineDefinitionDetail(definitionId: number): PipelineDefi
 
 export function demoUpdatePipelineDefinition(input: {
   definitionId?: number;
+  baseRevision?: number;
   variables?: { name: string; value?: string | null; allowOverride: boolean }[];
   ciTrigger?: { enabled: boolean; branchFilters: string[]; pathFilters: string[] } | null;
 }): PipelineDefinitionDetail {
   const definitionId = input.definitionId ?? 1;
   const current = demoPipelineDefinitionDetail(definitionId);
+  const revision = current.revision ?? 1;
+  if (input.baseRevision != null && input.baseRevision !== revision) {
+    throw new Error("the pipeline definition was changed after you opened it");
+  }
 
   const secretVariables = current.variables.filter((variable) => variable.isSecret);
   const nextVariables: PipelineVariable[] = [
@@ -402,6 +438,7 @@ export function demoUpdatePipelineDefinition(input: {
 
   const updated: PipelineDefinitionDetail = {
     ...current,
+    revision: revision + 1,
     variables: nextVariables,
     triggers: nextTriggers,
   };

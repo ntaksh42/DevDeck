@@ -1,8 +1,21 @@
+import { handlePreviewZoomKey } from "@/lib/usePreviewZoom";
 import { useEffect, useRef, useState, type KeyboardEvent } from "react";
-import { Check, ChevronDown, SlidersHorizontal } from "lucide-react";
+import { Check, ChevronDown, SlidersHorizontal, ZoomIn, ZoomOut } from "lucide-react";
 import type { WhitespaceMode } from "./diffModel";
 import { COMMENT_FILTERS } from "./fileFilter";
-import type { ReviewPrefs } from "./reviewPrefs";
+import {
+  CODE_LINE_HEIGHT_STEPS,
+  DEFAULT_CODE_FONT_SIZE,
+  DEFAULT_CODE_LINE_HEIGHT,
+  DEFAULT_DIFF_ZOOM,
+  MAX_CODE_FONT_SIZE,
+  MAX_DIFF_ZOOM,
+  MIN_CODE_FONT_SIZE,
+  MIN_DIFF_ZOOM,
+  stepCodeLineHeight,
+  type ReviewPrefs,
+} from "./reviewPrefs";
+import { stepDiffZoom } from "./useDiffZoom";
 
 const kbd = "ml-auto rounded-sm border border-border bg-muted px-1 font-mono text-2xs text-muted-foreground";
 
@@ -17,9 +30,12 @@ export function activeViewOptionCount(prefs: ReviewPrefs): number {
   let count = 0;
   if (prefs.allFiles) count += 1;
   if (!prefs.fullFile && !prefs.allFiles) count += 1;
-  if (!prefs.wrapLines && !prefs.split) count += 1;
+  if (prefs.wrapLines) count += 1;
   if (prefs.foldComments) count += 1;
   if (prefs.ignoreWhitespace !== false) count += 1;
+  if (prefs.zoom !== DEFAULT_DIFF_ZOOM) count += 1;
+  if (prefs.codeFontSize !== DEFAULT_CODE_FONT_SIZE) count += 1;
+  if (prefs.codeLineHeight !== DEFAULT_CODE_LINE_HEIGHT) count += 1;
   return count;
 }
 
@@ -40,12 +56,12 @@ export function PrDiffViewMenu({
   const triggerRef = useRef<HTMLButtonElement>(null);
   const activeCount = activeViewOptionCount(prefs);
 
-  const items = () =>
-    [...(rootRef.current?.querySelectorAll<HTMLButtonElement>('[role="menuitemcheckbox"]:not(:disabled), [role="menuitemradio"]:not(:disabled)') ?? [])];
+  const items = (root: HTMLDivElement) =>
+    [...root.querySelectorAll<HTMLButtonElement>('[role="menuitemcheckbox"]:not(:disabled), [role="menuitemradio"]:not(:disabled), [role="menuitem"]:not(:disabled)')];
 
   useEffect(() => {
     if (!open) return;
-    items()[0]?.focus();
+    items(rootRef.current!)[0]?.focus();
     const onPointerDown = (event: PointerEvent) => {
       if (!rootRef.current?.contains(event.target as Node)) setOpen(false);
     };
@@ -68,7 +84,12 @@ export function PrDiffViewMenu({
       return;
     }
     event.stopPropagation();
-    const list = items();
+    if (handlePreviewZoomKey(event, {
+      zoomIn: () => setPref("zoom", stepDiffZoom(prefs.zoom, 1)),
+      zoomOut: () => setPref("zoom", stepDiffZoom(prefs.zoom, -1)),
+      resetZoom: () => setPref("zoom", DEFAULT_DIFF_ZOOM),
+    })) return;
+    const list = items(event.currentTarget);
     const at = list.indexOf(document.activeElement as HTMLButtonElement);
     const target = { ArrowDown: at + 1, ArrowUp: at - 1, Home: 0, End: list.length - 1 }[event.key];
     if (target != null && list.length > 0) {
@@ -83,13 +104,16 @@ export function PrDiffViewMenu({
   const summaryParts: string[] = [];
   if (prefs.allFiles) summaryParts.push("All files");
   if (!prefs.fullFile && !prefs.allFiles) summaryParts.push("Changes only");
-  if (!prefs.wrapLines && !prefs.split) summaryParts.push("No wrap");
+  if (prefs.wrapLines) summaryParts.push("Wrap lines");
   if (prefs.foldComments) summaryParts.push("Comments folded");
   if (prefs.ignoreWhitespace === true) summaryParts.push("Trim EOL whitespace");
   if (prefs.ignoreWhitespace === "all") summaryParts.push("Ignore whitespace");
+  if (prefs.zoom !== DEFAULT_DIFF_ZOOM) summaryParts.push(`Zoom ${Math.round(prefs.zoom * 100)}%`);
+  if (prefs.codeFontSize !== DEFAULT_CODE_FONT_SIZE) summaryParts.push(`Code ${prefs.codeFontSize}px`);
+  if (prefs.codeLineHeight !== DEFAULT_CODE_LINE_HEIGHT) summaryParts.push(`Line height ${prefs.codeLineHeight}`);
   const triggerTitle = summaryParts.length
     ? `View options · ${summaryParts.join(", ")}`
-    : "View options (All files, Full file, Wrap lines, Fold comments, Whitespace)";
+    : "View options (All files, Full file, Wrap lines, Fold comments, Whitespace, Zoom)";
 
   const rowClass =
     "flex h-7 w-full items-center gap-2 rounded-sm px-2 text-left text-xs hover:bg-accent focus:bg-accent focus:outline-none disabled:cursor-not-allowed disabled:opacity-50";
@@ -103,10 +127,10 @@ export function PrDiffViewMenu({
         aria-expanded={open}
         title={triggerTitle}
         onClick={() => setOpen((value) => !value)}
-        className={`inline-flex h-7 items-center gap-1.5 rounded-md border px-2.5 text-sm ${
+        className={`inline-flex h-7 items-center gap-1.5 rounded-md px-2 text-sm ${
           activeCount > 0
-            ? "border-primary/40 bg-primary/10 font-medium text-link hover:bg-primary/15"
-            : "border-input bg-field hover:bg-accent"
+            ? "bg-primary/10 font-medium text-link hover:bg-primary/15"
+            : "hover:bg-accent"
         }`}
       >
         <SlidersHorizontal className="h-3.5 w-3.5" aria-hidden="true" />
@@ -157,16 +181,14 @@ export function PrDiffViewMenu({
           <button
             type="button"
             role="menuitemcheckbox"
-            aria-checked={prefs.wrapLines || prefs.split}
-            disabled={prefs.split}
+            aria-checked={prefs.wrapLines}
             tabIndex={-1}
-            title={prefs.split ? "Split view always wraps long lines" : "Wrap long lines instead of scrolling sideways"}
+            title="Wrap long lines instead of scrolling sideways"
             onClick={() => setPref("wrapLines", !prefs.wrapLines)}
             className={rowClass}
           >
-            <CheckMark checked={prefs.wrapLines || prefs.split} />
+            <CheckMark checked={prefs.wrapLines} />
             <span>Wrap lines</span>
-            {prefs.split ? <span className="ml-auto text-2xs text-muted-foreground">On in Split</span> : null}
           </button>
           <button
             type="button"
@@ -238,6 +260,129 @@ export function PrDiffViewMenu({
               </button>
             );
           })}
+          <div className="my-1 border-t border-border" />
+          <div className="flex items-center px-2 pb-1 text-2xs font-semibold uppercase tracking-wide text-muted-foreground">
+            <span>Zoom</span>
+            <kbd className={kbd}>Ctrl+Scroll</kbd>
+          </div>
+          <div className="flex items-center gap-1 px-1 pb-0.5">
+            <button
+              type="button"
+              role="menuitem"
+              aria-disabled={prefs.zoom <= MIN_DIFF_ZOOM || undefined}
+              tabIndex={-1}
+              aria-label="Zoom out diff"
+              title="Zoom out diff (Ctrl+-)"
+              onClick={() => { if (prefs.zoom > MIN_DIFF_ZOOM) setPref("zoom", stepDiffZoom(prefs.zoom, -1)); }}
+              className={`inline-flex h-7 w-7 items-center justify-center rounded-sm hover:bg-accent focus:bg-accent focus:outline-none ${prefs.zoom <= MIN_DIFF_ZOOM ? "cursor-not-allowed opacity-40" : ""}`}
+            >
+              <ZoomOut className="h-3.5 w-3.5" aria-hidden="true" />
+            </button>
+            <button
+              type="button"
+              role="menuitem"
+              tabIndex={-1}
+              aria-label="Reset diff zoom"
+              title="Reset diff zoom (Ctrl+0)"
+              onClick={() => setPref("zoom", DEFAULT_DIFF_ZOOM)}
+              className={`inline-flex h-7 flex-1 items-center justify-center rounded-sm text-xs tabular-nums hover:bg-accent focus:bg-accent focus:outline-none ${
+                prefs.zoom !== DEFAULT_DIFF_ZOOM ? "font-semibold text-link" : "text-muted-foreground"
+              }`}
+            >
+              {Math.round(prefs.zoom * 100)}%
+            </button>
+            <button
+              type="button"
+              role="menuitem"
+              aria-disabled={prefs.zoom >= MAX_DIFF_ZOOM || undefined}
+              tabIndex={-1}
+              aria-label="Zoom in diff"
+              title="Zoom in diff (Ctrl+=)"
+              onClick={() => { if (prefs.zoom < MAX_DIFF_ZOOM) setPref("zoom", stepDiffZoom(prefs.zoom, 1)); }}
+              className={`inline-flex h-7 w-7 items-center justify-center rounded-sm hover:bg-accent focus:bg-accent focus:outline-none ${prefs.zoom >= MAX_DIFF_ZOOM ? "cursor-not-allowed opacity-40" : ""}`}
+            >
+              <ZoomIn className="h-3.5 w-3.5" aria-hidden="true" />
+            </button>
+          </div>
+          <div className="my-1 border-t border-border" />
+          <div className="px-2 pb-1 text-2xs font-semibold uppercase tracking-wide text-muted-foreground">
+            Code size
+          </div>
+          <div className="flex items-center gap-1 px-1 pb-0.5">
+            <button
+              type="button"
+              role="menuitem"
+              aria-disabled={prefs.codeFontSize <= MIN_CODE_FONT_SIZE || undefined}
+              tabIndex={-1}
+              aria-label="Decrease code size"
+              onClick={() => { if (prefs.codeFontSize > MIN_CODE_FONT_SIZE) setPref("codeFontSize", prefs.codeFontSize - 1); }}
+              className={`inline-flex h-7 w-7 items-center justify-center rounded-sm text-sm hover:bg-accent focus:bg-accent focus:outline-none ${prefs.codeFontSize <= MIN_CODE_FONT_SIZE ? "cursor-not-allowed opacity-40" : ""}`}
+            >
+              −
+            </button>
+            <button
+              type="button"
+              role="menuitem"
+              tabIndex={-1}
+              aria-label="Reset code size"
+              onClick={() => setPref("codeFontSize", DEFAULT_CODE_FONT_SIZE)}
+              className={`inline-flex h-7 flex-1 items-center justify-center rounded-sm text-xs tabular-nums hover:bg-accent focus:bg-accent focus:outline-none ${
+                prefs.codeFontSize !== DEFAULT_CODE_FONT_SIZE ? "font-semibold text-link" : "text-muted-foreground"
+              }`}
+            >
+              {prefs.codeFontSize}px
+            </button>
+            <button
+              type="button"
+              role="menuitem"
+              aria-disabled={prefs.codeFontSize >= MAX_CODE_FONT_SIZE || undefined}
+              tabIndex={-1}
+              aria-label="Increase code size"
+              onClick={() => { if (prefs.codeFontSize < MAX_CODE_FONT_SIZE) setPref("codeFontSize", prefs.codeFontSize + 1); }}
+              className={`inline-flex h-7 w-7 items-center justify-center rounded-sm text-sm hover:bg-accent focus:bg-accent focus:outline-none ${prefs.codeFontSize >= MAX_CODE_FONT_SIZE ? "cursor-not-allowed opacity-40" : ""}`}
+            >
+              +
+            </button>
+          </div>
+          <div className="px-2 pb-1 pt-1 text-2xs font-semibold uppercase tracking-wide text-muted-foreground">
+            Line height
+          </div>
+          <div className="flex items-center gap-1 px-1 pb-0.5">
+            <button
+              type="button"
+              role="menuitem"
+              aria-disabled={prefs.codeLineHeight <= CODE_LINE_HEIGHT_STEPS[0] || undefined}
+              tabIndex={-1}
+              aria-label="Decrease line height"
+              onClick={() => { if (prefs.codeLineHeight > CODE_LINE_HEIGHT_STEPS[0]) setPref("codeLineHeight", stepCodeLineHeight(prefs.codeLineHeight, -1)); }}
+              className={`inline-flex h-7 w-7 items-center justify-center rounded-sm text-sm hover:bg-accent focus:bg-accent focus:outline-none ${prefs.codeLineHeight <= CODE_LINE_HEIGHT_STEPS[0] ? "cursor-not-allowed opacity-40" : ""}`}
+            >
+              −
+            </button>
+            <button
+              type="button"
+              role="menuitem"
+              tabIndex={-1}
+              aria-label="Reset line height"
+              onClick={() => setPref("codeLineHeight", DEFAULT_CODE_LINE_HEIGHT)}
+              className={`inline-flex h-7 flex-1 items-center justify-center rounded-sm text-xs tabular-nums hover:bg-accent focus:bg-accent focus:outline-none ${
+                prefs.codeLineHeight !== DEFAULT_CODE_LINE_HEIGHT ? "font-semibold text-link" : "text-muted-foreground"
+              }`}
+            >
+              {prefs.codeLineHeight}
+            </button>
+            <button
+              type="button"
+              role="menuitem"
+              aria-disabled={prefs.codeLineHeight >= CODE_LINE_HEIGHT_STEPS[CODE_LINE_HEIGHT_STEPS.length - 1] || undefined}
+              tabIndex={-1}
+              aria-label="Increase line height"
+              onClick={() => { if (prefs.codeLineHeight < CODE_LINE_HEIGHT_STEPS[CODE_LINE_HEIGHT_STEPS.length - 1]) setPref("codeLineHeight", stepCodeLineHeight(prefs.codeLineHeight, 1)); }}
+              className={`inline-flex h-7 w-7 items-center justify-center rounded-sm text-sm hover:bg-accent focus:bg-accent focus:outline-none ${prefs.codeLineHeight >= CODE_LINE_HEIGHT_STEPS[CODE_LINE_HEIGHT_STEPS.length - 1] ? "cursor-not-allowed opacity-40" : ""}`}
+            >
+              +
+            </button>
+          </div>
         </div>
       ) : null}
     </div>

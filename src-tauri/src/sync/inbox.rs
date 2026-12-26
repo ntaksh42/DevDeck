@@ -1,13 +1,12 @@
-//! The Inbox lists only comments addressed to the user (mentions, replies,
-//! comments on the user's own PRs). Earlier versions also stored *condition*
-//! rows — a review request, a returned PR, a newly assigned work item — which
-//! My Reviews and My Items already show. Those rows are finished here so they
-//! leave the Inbox after the first sync of this version.
+//! The Inbox lists comments addressed to the user and new assignments (see
+//! `inbox_assignments`). Earlier versions also stored a row for a returned PR,
+//! which My Reviews already shows. Those rows are finished here so they leave
+//! the Inbox after the first sync of this version.
 
 use crate::db::{AppDatabase, Organization};
 use crate::prs::InboxUpdate;
 
-const RETIRED_KINDS: [&str; 3] = ["pr_review_request", "pr_returned", "wi_assigned"];
+const RETIRED_KINDS: [&str; 1] = ["pr_returned"];
 
 /// Records the Inbox scan of one sync kind (`inbox_prs` / `inbox_wi`) in Sync
 /// health, so a scan that left something out shows as "Limited" instead of
@@ -102,7 +101,7 @@ mod tests {
     }
 
     #[test]
-    fn condition_rows_from_earlier_versions_are_finished_and_comments_stay() {
+    fn returned_rows_from_earlier_versions_are_finished_and_others_stay() {
         let (_tf, db, org) = setup();
         db.insert_inbox_items(&[
             item("pr_review_request", 1),
@@ -112,13 +111,13 @@ mod tests {
         ])
         .unwrap();
         let update = retire_condition_items(&db, &org);
-        assert_eq!(update.resolved, 3);
+        assert_eq!(update.resolved, 1);
         let open: Vec<String> = db
             .list_inbox_items(None, InboxListState::Open, 100)
             .unwrap()
             .into_iter()
             .map(|item| item.kind)
             .collect();
-        assert_eq!(open, vec!["pr_mention".to_string()]);
+        assert_eq!(open, vec!["pr_mention", "wi_assigned", "pr_review_request"]);
     }
 }

@@ -13,8 +13,8 @@ use crate::pipelines::{
     ListPipelineArtifactsInput, ListPipelineDefinitionsInput, ListPipelineProjectsInput,
     ListPipelineRunsInput, ListPipelineTestResultsInput, PipelineApprovalSummary, PipelineArtifact,
     PipelineDefinitionDetail, PipelineDefinitionOption, PipelineLogTail, PipelineProjectOption,
-    PipelineRunDetail, PipelineRunSummary, PipelineService, PipelineTestResults,
-    QueuePipelineRunInput, RerunPipelineRunInput, RetryPipelineStageInput,
+    PipelineRunDetail, PipelineRunProgress, PipelineRunSummary, PipelineService,
+    PipelineTestResults, QueuePipelineRunInput, RerunPipelineRunInput, RetryPipelineStageInput,
     UpdatePipelineApprovalInput, UpdatePipelineDefinitionInput,
 };
 use crate::pr_review::{
@@ -30,12 +30,14 @@ use crate::project_info::ProjectInfoService;
 use crate::project_info::{ProjectInfoInput, ProjectTeams, ServiceConnectionInfo, ServiceHookInfo};
 use crate::prs::{
     ListMyCreatedPullRequestsInput, ListMyReviewPullRequestsInput, MyCreatedPullRequestsResult,
-    PullRequestSearchResult, PullRequestService, ReviewPullRequestSummary, SearchPullRequestsInput,
+    PullRequestService, ReviewPullRequestSummary,
 };
 use crate::repos::{
     ListBranchesInput, ListRepositoriesInput, RepoBranch, RepoService, RepositoryOption,
 };
 use crate::search::{self, SearchAllInput, SearchAllResult};
+use crate::search_code::{self, CodeSearchResults, SearchCodeInput};
+use crate::secrets::SecretStore;
 use crate::wiki::{
     GetWikiPageInput, SearchWikiInput, WikiPageContent, WikiSearchResults, WikiService,
 };
@@ -43,10 +45,10 @@ use crate::work_items::{
     AddWorkItemCommentInput, AssignWorkItemsInput, BulkWorkItemResult, DeleteWorkItemCommentInput,
     GetWorkItemPreviewInput, ListMyWorkItemsInput, ListWorkItemProjectsInput,
     ListWorkItemUpdatesInput, MentionCandidate, SearchWorkItemAssigneesInput,
-    SearchWorkItemMentionsInput, SearchWorkItemsInput, SetWorkItemsPriorityInput,
-    SetWorkItemsStateInput, SetWorkItemsTagsInput, UpdateWorkItemCommentInput,
-    WorkItemAssigneeCandidate, WorkItemComment, WorkItemPreview, WorkItemProjectOption,
-    WorkItemService, WorkItemSummary, WorkItemUpdateSummary,
+    SearchWorkItemMentionsInput, SetWorkItemsPriorityInput, SetWorkItemsStateInput,
+    SetWorkItemsTagsInput, UpdateWorkItemCommentInput, WorkItemAssigneeCandidate, WorkItemComment,
+    WorkItemPreview, WorkItemProjectOption, WorkItemService, WorkItemSummary,
+    WorkItemUpdateSummary,
 };
 
 use super::{Provider, ProviderCapabilities};
@@ -101,13 +103,6 @@ impl Provider for AzdoProvider {
         }
     }
 
-    async fn search_pull_requests(
-        &self,
-        input: SearchPullRequestsInput,
-    ) -> Result<PullRequestSearchResult> {
-        self.pull_requests.search(input).await
-    }
-
     async fn list_my_created_pull_requests(
         &self,
         input: ListMyCreatedPullRequestsInput,
@@ -123,11 +118,6 @@ impl Provider for AzdoProvider {
     ) -> Result<Vec<ReviewPullRequestSummary>> {
         let service = self.pull_requests.clone();
         run_blocking(move || service.list_my_reviews(input)).await
-    }
-
-    async fn search_work_items(&self, input: SearchWorkItemsInput) -> Result<Vec<WorkItemSummary>> {
-        let service = self.work_items.clone();
-        run_blocking(move || service.search(input)).await
     }
 
     async fn list_my_work_items(
@@ -420,6 +410,13 @@ impl Provider for AzdoProvider {
         self.pipelines.get_run(input).await
     }
 
+    async fn get_pipeline_run_progress(
+        &self,
+        input: GetPipelineRunInput,
+    ) -> Result<Option<PipelineRunProgress>> {
+        self.pipelines.get_run_progress(input).await
+    }
+
     async fn list_pipeline_artifacts(
         &self,
         input: ListPipelineArtifactsInput,
@@ -494,5 +491,9 @@ impl Provider for AzdoProvider {
 
     async fn search_all(&self, input: SearchAllInput) -> Result<SearchAllResult> {
         search::search_all(&self.db, &self.work_items, &self.pull_requests, input).await
+    }
+
+    async fn search_code(&self, input: SearchCodeInput) -> Result<CodeSearchResults> {
+        search_code::search_code(&self.db, &SecretStore, input).await
     }
 }

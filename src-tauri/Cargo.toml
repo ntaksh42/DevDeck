@@ -15,7 +15,6 @@ tauri-build = { version = "2", features = [] }
 
 [dependencies]
 tauri = { version = "2", features = [] }
-tauri-plugin-notification = "2"
 tauri-plugin-opener = "2"
 tauri-plugin-global-shortcut = "2"
 # native-tls keeps the updater on the OS TLS stack (schannel) like the rest of
@@ -31,6 +30,7 @@ keyring = { version = "3", features = ["windows-native"] }
 azdo-client = { path = "../crates/azdo-client" }
 github-client = { path = "../crates/github-client" }
 async-trait = "0.1"
+futures-util = { workspace = true }
 tokio = { workspace = true }
 tracing = { workspace = true }
 tracing-subscriber = { version = "0.3", features = ["env-filter"] }

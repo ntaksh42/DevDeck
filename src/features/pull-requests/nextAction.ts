@@ -40,6 +40,13 @@ export function isActionable(action: NextAction): boolean {
   return ACTIONABLE.has(action);
 }
 
+/** Shared rule for "needs my review": awaiting my vote and not a draft. */
+export function isNeedsMyReview(
+  pr: Pick<ReviewPullRequestSummary, 'myVote' | 'isDraft'>,
+): boolean {
+  return pr.myVote === 0 && !pr.isDraft;
+}
+
 export function reviewNextAction(
   pr: Pick<ReviewPullRequestSummary, 'isDraft' | 'mergeStatus' | 'ciStatus' | 'myVote'>,
 ): NextAction {

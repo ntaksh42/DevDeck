@@ -221,10 +221,25 @@ impl AdoClient {
         let path = format!(
             "{project_id}/_apis/git/repositories/{repository_id}/commits/{commit_id}/changes"
         );
-        let response: CommitChangesResponse = self
-            .get_json(&path, &[("api-version", "7.1-preview")])
-            .await?;
-        Ok(response.changes)
+        const PAGE_SIZE: usize = 100;
+        let mut changes = Vec::new();
+        loop {
+            let response: CommitChangesResponse = self
+                .get_json(
+                    &path,
+                    &[
+                        ("api-version", "7.1-preview"),
+                        ("top", &PAGE_SIZE.to_string()),
+                        ("skip", &changes.len().to_string()),
+                    ],
+                )
+                .await?;
+            let last_page = response.changes.len() < PAGE_SIZE;
+            changes.extend(response.changes);
+            if last_page {
+                return Ok(changes);
+            }
+        }
     }
 
     /// Diffs an arbitrary base/target commit pair via the Diffs API. The

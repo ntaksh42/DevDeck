@@ -1,10 +1,11 @@
+import type { ComponentProps } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { useAgentSubject } from "@/components/agent/agentSubject";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import type { PipelineRunSummary } from "@/lib/azdoCommands";
 import { PipelineSubscriptionsBoard } from "./PipelineSubscriptionsBoard";
-import type { PipelineSubscription } from "./pipelineSubscriptionsStorage";
+import { pipelineSubscriptionHistoryQueryKey, type PipelineSubscription } from "./pipelineSubscriptionsStorage";
 
 const listPipelineRuns = vi.fn();
 const openExternalUrl = vi.fn();
@@ -125,11 +126,11 @@ describe("PipelineSubscriptionsBoard primary grid marker", () => {
     expect(selectedRow).not.toBeNull();
   });
 
-  it("polls collapsed pipelines at the idle interval even with an in-progress run", async () => {
+  it("polls a collapsed pipeline with an in-progress run every 30 seconds, not at the fast interval", async () => {
     vi.useFakeTimers();
     try {
-      // CI (def 1) stays collapsed and has a run in progress; without the idle
-      // throttle it would poll on the fast active interval (15s).
+      // CI (def 1) stays collapsed and has a run in progress; only an
+      // expanded pipeline polls on the fast active interval (15s).
       listPipelineRuns.mockImplementation(async (input: { definitionId: number }) =>
         input.definitionId === 1
           ? [run({ buildId: 101, definitionId: 1, definitionName: "CI", status: "inProgress" })]
@@ -155,13 +156,18 @@ describe("PipelineSubscriptionsBoard primary grid marker", () => {
         ([input]) => input.definitionId === 1,
       ).length;
 
-      // Advance past the active interval (15s) but short of idle (60s). A
-      // collapsed pipeline must not refetch yet, even with an in-progress run.
+      // Past the active interval (15s) but short of the one for its stage (30s).
       await vi.advanceTimersByTimeAsync(20_000);
       const ciCallsAfterActiveWindow = listPipelineRuns.mock.calls.filter(
         ([input]) => input.definitionId === 1,
       ).length;
       expect(ciCallsAfterActiveWindow).toBe(ciCallsAfterInitial);
+
+      await vi.advanceTimersByTimeAsync(12_000);
+      const callsOf = (id: number) => listPipelineRuns.mock.calls.filter(([input]) => input.definitionId === id).length;
+      expect(callsOf(1)).toBe(ciCallsAfterInitial + 1);
+      // The one that is not running keeps the idle interval (60s).
+      expect(callsOf(2)).toBe(1);
     } finally {
       vi.useRealTimers();
     }
@@ -410,5 +416,79 @@ describe("PipelineSubscriptionsBoard Agent subject", () => {
     const nightly = await screen.findByRole("button", { name: /Nightly/, expanded: false });
     act(() => nightly.focus());
     expect(published()).toBe("");
+  });
+});
+
+describe("PipelineSubscriptionsBoard refresh", () => {
+  const ciKey = pipelineSubscriptionHistoryQueryKey("contoso", "demo-project", 1);
+
+  function renderWithClient(props: Partial<ComponentProps<typeof PipelineSubscriptionsBoard>> = {}) {
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const board = (extra: typeof props) => (
+      <QueryClientProvider client={client}>
+        <PipelineSubscriptionsBoard
+          organizationId="contoso"
+          subscriptions={subscriptions}
+          selectedBuildId={null}
+          onSelectRun={() => {}}
+          onRemove={() => {}}
+          {...props}
+          {...extra}
+        />
+      </QueryClientProvider>
+    );
+    return { client, ...render(board({})), board };
+  }
+
+  it("keeps the run rows when a poll fails", async () => {
+    const { client } = renderWithClient();
+    fireEvent.click(await screen.findByRole("button", { name: /^CI/, expanded: false }));
+    await waitFor(() => gridByLabel("CI runs"));
+    const row = gridByLabel("CI runs").querySelector<HTMLElement>("[role='row']")!;
+    act(() => row.focus());
+
+    listPipelineRuns.mockRejectedValue(new Error("Service unavailable"));
+    await act(() => client.refetchQueries({ queryKey: ciKey }));
+
+    await screen.findByTitle("Service unavailable");
+    expect(document.activeElement).toBe(row);
+  });
+
+  it("holds the target while a form acts on it, even if another pipeline starts running", async () => {
+    const onTargetChange = vi.fn();
+    const { client, rerender, board } = renderWithClient({ onTargetChange });
+    const target = () => onTargetChange.mock.lastCall?.[0]?.sub.definitionName;
+    await waitFor(() => expect(onTargetChange.mock.lastCall?.[0]?.latest).toBeTruthy());
+    expect(target()).toBe("CI");
+
+    rerender(board({ holdTarget: true }));
+    act(() => client.setQueryData(
+      pipelineSubscriptionHistoryQueryKey("contoso", "demo-project", 2),
+      [run({ buildId: 203, definitionId: 2, status: "inProgress", result: null })],
+    ));
+    await screen.findByRole("button", { name: /1 running/ });
+    expect(target()).toBe("CI");
+
+    // Not even when a status filter hides the row.
+    fireEvent.click(screen.getByRole("button", { name: /1 running/ }));
+    await waitFor(() => expect(screen.queryByRole("button", { name: /^CI/, expanded: false })).toBeNull());
+    expect(target()).toBe("CI");
+  });
+
+  it("holds the pipeline shown when the form opened, not a hidden one focused earlier", async () => {
+    listPipelineRuns.mockImplementation(async (input: { definitionId: number }) => [
+      run({ buildId: 100 + input.definitionId, result: input.definitionId === 1 ? "succeeded" : "failed" }),
+    ]);
+    const onTargetChange = vi.fn();
+    const { rerender, board } = renderWithClient({ onTargetChange });
+    const target = () => onTargetChange.mock.lastCall?.[0]?.sub.definitionName;
+    const failed = await screen.findByRole("button", { name: /1 failed/ });
+    act(() => screen.getByRole("button", { name: /^CI/, expanded: false }).focus());
+    expect(target()).toBe("CI");
+    fireEvent.click(failed);
+    expect(target()).toBe("Nightly");
+
+    rerender(board({ holdTarget: true }));
+    expect(target()).toBe("Nightly");
   });
 });

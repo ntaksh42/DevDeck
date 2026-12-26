@@ -1,5 +1,4 @@
 import { demoPaletteSearch } from "./demo/palette";
-import { stopDemoPrSearch } from "./demo/prSearch";
 import type {
   AddAzureCliOrganizationInput,
   AddPatOrganizationInput,
@@ -27,11 +26,9 @@ import type {
   PullRequestChanges,
   RunWorkItemQueryInput,
   SearchAllInput,
-  SearchPullRequestsInput,
   SearchPullRequestMentionsInput,
   SearchWorkItemAssigneesInput,
   SearchWorkItemMentionsInput,
-  SearchWorkItemsInput,
   SetPullRequestThreadStatusInput,
   SetWorkItemsPriorityInput,
   SetWorkItemsStateInput,
@@ -59,7 +56,6 @@ import {
 } from "@/lib/demo/settings";
 import {
   demoPrReviewDetail,
-  demoPullRequests,
   demoMyCreatedPullRequests,
   demoReviewPullRequests,
   setDemoPrVote,
@@ -80,7 +76,6 @@ import {
   demoProjectQueries,
   demoCountWorkItemQuery,
   demoRunWorkItemQuery,
-  demoWorkItems,
   demoWorkItemProjects,
 } from "@/lib/demo/workItems";
 import { demoUpdateWorkItemFields, demoWorkItemPreview } from "@/lib/demo/workItemPreview";
@@ -117,11 +112,6 @@ let demoSettings: AppSettings = { ...DEFAULT_DEMO_SETTINGS };
 let demoSyncStates: SyncState[] = DEFAULT_DEMO_SYNC_STATES.map((s) => ({ ...s }));
 
 export async function demoInvoke(command: string, args?: unknown): Promise<unknown> {
-  if (command === "stop_pull_request_search") {
-    const input = (args as { input: { organizationId?: string; searchId: string } }).input;
-    stopDemoPrSearch(input);
-    return;
-  }
   await new Promise((resolve) => window.setTimeout(resolve, demoResponseDelayMs()));
 
   if (shouldFailDemoCommand(command)) {
@@ -218,10 +208,6 @@ export async function demoInvoke(command: string, args?: unknown): Promise<unkno
         providerKind: "github",
       };
     }
-    case "search_pull_requests": {
-      const input = (args as { input?: SearchPullRequestsInput } | undefined)?.input;
-      return demoPullRequests(input);
-    }
     case "list_my_review_pull_requests":
       return demoOpenPrs(demoReviewPullRequests());
     case "list_my_created_pull_requests":
@@ -245,6 +231,10 @@ export async function demoInvoke(command: string, args?: unknown): Promise<unkno
         files: demoPrFilesFor(input?.pullRequestId ?? 0),
       };
       return changes;
+    }
+    case "list_pr_dependency_paths": {
+      const { input } = args as { input: { pullRequestId: number } };
+      return input.pullRequestId === 98 ? Object.keys((await import("./demo/prDiffShowcase")).dependencySources) : [];
     }
     case "search_pr_caller_files":
       return { branch: "main", commit: "demo-main", paths: ["/src/app/dashboard.ts", "/src/start.ts"], partial: false };
@@ -310,12 +300,16 @@ export async function demoInvoke(command: string, args?: unknown): Promise<unkno
         description: input?.description?.trim() ? input.description : null,
       };
     }
-    case "search_work_items": {
-      const input = (args as { input?: SearchWorkItemsInput } | undefined)?.input;
-      return demoWorkItems(input);
-    }
     case "search_all":
       return demoPaletteSearch((args as { input?: SearchAllInput } | undefined)?.input);
+    case "search_local_index": {
+      const result = demoPaletteSearch((args as { input?: SearchAllInput } | undefined)?.input);
+      return {
+        pullRequests: result.pullRequests,
+        workItems: result.workItems,
+        elapsedMs: 1,
+      };
+    }
     case "list_my_work_items": {
       const snoozed = demoSnoozedKeys("work_item");
       return demoMyWorkItems().filter((item) => !snoozed.has(String(item.id)));
@@ -332,6 +326,7 @@ export async function demoInvoke(command: string, args?: unknown): Promise<unkno
       const input = (args as { input?: RunWorkItemQueryInput } | undefined)?.input;
       return demoCountWorkItemQuery(input, demoSnoozedKeys("work_item"));
     }
+    case "get_work_item_preview_links":
     case "get_work_item_preview": {
       const input = (args as { input?: GetWorkItemPreviewInput } | undefined)?.input;
       return demoWorkItemPreview(input);

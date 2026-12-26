@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
+import { writeStoredString } from "@/lib/storage";
 import { clamp, storedNumber } from "@/lib/utils";
 
 const STORAGE_KEY = "azdodeck:view:previewZoom:v1";
@@ -13,7 +14,7 @@ export function usePreviewZoom() {
   const [zoom, setZoom] = useState(() => storedNumber(STORAGE_KEY, DEFAULT_ZOOM, MIN_ZOOM, MAX_ZOOM));
 
   useEffect(() => {
-    window.localStorage.setItem(STORAGE_KEY, String(zoom));
+    writeStoredString(STORAGE_KEY, String(zoom));
   }, [zoom]);
 
   const zoomIn = useCallback(() => {
@@ -36,17 +37,29 @@ export function usePreviewZoom() {
   };
 }
 
+// Windows virtual key (VK_OEM_PLUS) of the key that carries "+" on every layout.
+const PLUS_KEY_CODE = 187;
+
+/**
+ * True for the "+" key with or without Shift. On a Japanese layout the
+ * unshifted key types ";", so `key` alone misses it. The key code tells it
+ * apart from the US ";" key (186).
+ */
+export function isZoomInKey(event: { key: string; keyCode?: number }): boolean {
+  return event.key === "=" || event.key === "+" || event.keyCode === PLUS_KEY_CODE;
+}
+
 /**
  * Ctrl/Cmd +, -, 0 zoom a preview, matching the zoom buttons' tooltips. Call it
  * before any editable-target bailout so it also works while a text field has
  * focus, like a browser's own zoom keys. Returns true when it handled the key.
  */
 export function handlePreviewZoomKey(
-  event: { key: string; ctrlKey: boolean; metaKey: boolean; altKey: boolean; preventDefault: () => void },
+  event: { key: string; keyCode?: number; ctrlKey: boolean; metaKey: boolean; altKey: boolean; preventDefault: () => void },
   zoom: { zoomIn: () => void; zoomOut: () => void; resetZoom: () => void },
 ): boolean {
   if (!(event.ctrlKey || event.metaKey) || event.altKey) return false;
-  if (event.key === "=" || event.key === "+") zoom.zoomIn();
+  if (isZoomInKey(event)) zoom.zoomIn();
   else if (event.key === "-" || event.key === "_") zoom.zoomOut();
   else if (event.key === "0") zoom.resetZoom();
   else return false;

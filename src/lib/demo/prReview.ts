@@ -293,13 +293,17 @@ export function demoPrFileDiff(input: GetPullRequestFileDiffInput | undefined): 
   };
 }
 
+const demoCommentSequence = new WeakMap<PrThread, number>();
+
 export function demoPostPrComment(input: PostPullRequestCommentInput): PrThread {
   const threads = demoThreadsFor(input.pullRequestId);
   if (input.threadId != null) {
     const thread = threads.find((candidate) => candidate.id === input.threadId);
     if (!thread) throw new Error(`thread not found: ${input.threadId}`);
+    const id = (demoCommentSequence.get(thread) ?? Math.max(0, ...thread.comments.map((comment) => comment.id))) + 1;
+    demoCommentSequence.set(thread, id);
     thread.comments.push({
-      id: thread.comments.length + 1,
+      id,
       parentCommentId: thread.comments[0]?.id ?? 0,
       content: input.content,
       author: "Demo User",
@@ -353,11 +357,13 @@ export function demoEditPrComment(input: EditPullRequestCommentInput): PrThread 
 }
 
 export function demoDeletePrComment(input: DeletePullRequestCommentInput): null {
-  const thread = demoThreadsFor(input.pullRequestId).find(
-    (candidate) => candidate.id === input.threadId,
-  );
-  if (thread) {
+  const threads = demoThreadsFor(input.pullRequestId);
+  const index = threads.findIndex((candidate) => candidate.id === input.threadId);
+  if (index >= 0) {
+    const thread = threads[index];
+    demoCommentSequence.set(thread, demoCommentSequence.get(thread) ?? Math.max(0, ...thread.comments.map((comment) => comment.id)));
     thread.comments = thread.comments.filter((candidate) => candidate.id !== input.commentId);
+    if (thread.comments.length === 0) threads.splice(index, 1);
   }
   return null;
 }
@@ -416,17 +422,15 @@ export function demoPrChangesForRange(input: ListPullRequestChangesForRangeInput
       files: all.slice(0, 1),
     };
   }
-  if (input?.compareTo && input.compareTo > 0) {
-    return {
-      baseCommitId: `iter-${input.compareTo}`,
-      targetCommitId: `iter-${input.iterationId ?? 2}`,
-      files: all.slice(0, 1),
-    };
-  }
+  const iterations = demoPrIterationsFor();
+  const iteration = iterations.find(({ id }) => id === input?.iterationId) ?? iterations[iterations.length - 1];
+  const previous = iterations.find(({ id }) => id === input?.compareTo);
   return {
-    baseCommitId: "demo-base",
-    targetCommitId: `iter-${input?.iterationId ?? 2}`,
-    files: input?.iterationId === 1 ? all.slice(0, 2) : all,
+    baseCommitId: previous?.targetCommitId ?? iteration.baseCommitId,
+    targetCommitId: iteration.targetCommitId,
+    iterationId: iteration.id,
+    compareTo: previous?.id ?? 0,
+    files: previous ? all.slice(0, 1) : iteration.id === 1 ? all.slice(0, 2) : all,
   };
 }
 

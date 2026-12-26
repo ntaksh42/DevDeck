@@ -3,11 +3,10 @@ import type { InboxItem } from "@/lib/azdoCommands";
 import {
   extractInboxLinks,
   inboxKindLabel,
-  inboxLocationLabel,
   inboxRowSubject,
   isThreadItem,
   matchesInboxFilter,
-  matchesInboxPriority,
+  matchesInboxGroup,
   shortRefName,
 } from "./inboxPresentation";
 
@@ -63,6 +62,27 @@ describe("extractInboxLinks", () => {
   it("does not treat a path segment as a pull request mention", () => {
     expect(extractInboxLinks(["https://dev.azure.com/o/p/_git/r/pullrequest/9!x"])).toHaveLength(1);
   });
+
+  it("keeps balanced parentheses in urls while trimming surrounding sentence parens", () => {
+    const links = extractInboxLinks([
+      "https://en.wikipedia.org/wiki/Function_(mathematics)",
+      "https://dev.azure.com/o/p/_wiki/wikis/p.wiki/12/Release-(v2)",
+      "[spec](https://example.com/a_(b)/c)",
+      "(https://example.com/plain)",
+      "(see https://example.com/nested_(a_(b)))",
+      "(https://example.com/after) trailing",
+      "[full](https://example.com/doc（v1）)",
+    ]);
+    expect(links.map((link) => (link.kind === "external" ? link.url : link.label))).toEqual([
+      "https://en.wikipedia.org/wiki/Function_(mathematics)",
+      "https://dev.azure.com/o/p/_wiki/wikis/p.wiki/12/Release-(v2)",
+      "https://example.com/a_(b)/c",
+      "https://example.com/plain",
+      "https://example.com/nested_(a_(b))",
+      "https://example.com/after",
+      "https://example.com/doc%EF%BC%88v1%EF%BC%89",
+    ]);
+  });
 });
 
 describe("inboxRowSubject", () => {
@@ -108,20 +128,11 @@ describe("inbox presentation helpers", () => {
   });
 });
 
-describe("inboxLocationLabel", () => {
-  it("names the file and line of a code comment", () => {
-    expect(inboxLocationLabel({ filePath: "/src/app/dashboard.ts", line: 7 })).toBe("dashboard.ts:7");
-    expect(inboxLocationLabel({ filePath: "/README.md", line: null })).toBe("README.md");
-    expect(inboxLocationLabel({ filePath: null, line: null })).toBeNull();
-  });
-});
-
 describe("team mentions and work item replies", () => {
-  it("files them under Other and keeps team mentions answerable in their thread", () => {
-    for (const kind of ["pr_group_mention", "wi_reply"]) {
-      expect(matchesInboxPriority({ kind }, "priority")).toBe(false);
-      expect(matchesInboxPriority({ kind }, "other")).toBe(true);
-    }
+  it("files them with other mentions and replies and keeps team mentions answerable in their thread", () => {
+    expect(matchesInboxGroup({ kind: "pr_group_mention" }, "mentions")).toBe(true);
+    expect(matchesInboxGroup({ kind: "wi_reply" }, "replies")).toBe(true);
+    expect(matchesInboxGroup({ kind: "wi_reply" }, "mentions")).toBe(false);
     expect(inboxKindLabel("pr_group_mention")).toBe("Team");
     expect(inboxKindLabel("wi_reply")).toBe("WI reply");
     expect(isThreadItem({ kind: "pr_group_mention" })).toBe(true);
@@ -129,12 +140,19 @@ describe("team mentions and work item replies", () => {
 });
 
 describe("Waiting rows (an overdue reply reminder)", () => {
-  it("are labelled Waiting, count as Priority and keep their PR thread", () => {
+  it("are labelled Waiting, have their own group and keep their PR thread", () => {
     expect(inboxKindLabel("pr_waiting")).toBe("Waiting");
     expect(inboxKindLabel("wi_waiting")).toBe("Waiting");
-    expect(matchesInboxPriority(item({ kind: "pr_waiting" }), "priority")).toBe(true);
-    expect(matchesInboxPriority(item({ kind: "wi_waiting" }), "other")).toBe(false);
+    expect(matchesInboxGroup(item({ kind: "pr_waiting" }), "waiting")).toBe(true);
+    expect(matchesInboxGroup(item({ kind: "wi_waiting" }), "mentions")).toBe(false);
     expect(isThreadItem({ kind: "pr_waiting" })).toBe(true);
     expect(isThreadItem({ kind: "wi_waiting" })).toBe(false);
   });
+});
+
+it("lists kinds of older versions under All only", () => {
+  expect(matchesInboxGroup({ kind: "pr_returned" }, "all")).toBe(true);
+  for (const group of ["mentions", "replies", "waiting"] as const) {
+    expect(matchesInboxGroup({ kind: "pr_returned" }, group)).toBe(false);
+  }
 });

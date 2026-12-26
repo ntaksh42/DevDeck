@@ -4,7 +4,7 @@ import { uploadCommentImage, type CommentImageTarget } from "@/lib/commands/comm
 import { Loader2 } from "lucide-react";
 
 export const commentSecondaryButtonClass =
-  "rounded border border-border bg-card px-2 py-0.5 text-2xs text-muted-foreground hover:bg-secondary hover:text-foreground disabled:cursor-not-allowed disabled:opacity-50";
+  "shrink-0 whitespace-nowrap rounded border border-border bg-card px-2 py-0.5 text-2xs text-muted-foreground hover:bg-secondary hover:text-foreground disabled:cursor-not-allowed disabled:opacity-50";
 
 /**
  * The one comment input look shared by PR comments/replies/edits, work item
@@ -29,6 +29,7 @@ export function CommentField({
   status,
   error,
   showActions = true,
+  submitShortcut,
   className = "",
   imageTarget,
   onImagePaste,
@@ -53,6 +54,8 @@ export function CommentField({
   status?: ReactNode;
   error?: ReactNode;
   showActions?: boolean;
+  /** Shown on the submit button, which then comes first in the row, with the hint last. */
+  submitShortcut?: string;
   imageTarget?: CommentImageTarget;
   onImagePaste?: (text: string, caret: number) => void;
 }) {
@@ -92,6 +95,33 @@ export function CommentField({
     }
   }
 
+  const hintText = (
+    <span
+      className={`${submitShortcut ? "ml-auto" : "mr-auto"} min-w-0 truncate text-2xs text-muted-foreground`}
+      title={`${hint}${imageTarget ? " · Ctrl+V to paste an image" : ""}`}
+    >
+      {hint}
+    </span>
+  );
+  const cancelButton = onCancel ? (
+    <button type="button" onClick={onCancel} disabled={cancelDisabled} className={commentSecondaryButtonClass}>
+      Cancel
+    </button>
+  ) : null;
+  const submitButton = (
+    <button
+      type="button"
+      onClick={onSubmit}
+      disabled={submitDisabled || pending || imagePending}
+      aria-label={submitAriaLabel}
+      className={`inline-flex shrink-0 items-center gap-1 rounded bg-primary px-2 font-medium text-primary-foreground hover:bg-primary/90 disabled:cursor-not-allowed disabled:opacity-50 ${submitShortcut ? "py-1 text-xs" : "py-0.5 text-2xs"}`}
+    >
+      {pending ? <Loader2 className="h-3 w-3 animate-spin" aria-hidden="true" /> : null}
+      {submitLabel}
+      {submitShortcut ? <kbd aria-hidden="true" className="rounded bg-primary-foreground/20 px-1 font-mono text-2xs">{submitShortcut}</kbd> : null}
+    </button>
+  );
+
   return (
     <div className="grid gap-1">
       <div ref={containerRef} className="relative">
@@ -118,31 +148,23 @@ export function CommentField({
       {imageError ? <p role="alert" className="text-xs text-destructive">{imageError}</p> : null}
       {error ? <p className="text-xs text-destructive">{error}</p> : null}
       {showActions ? (
-        <div className="flex items-center gap-1.5">
-          <span className="mr-auto text-2xs text-muted-foreground">{hint}{imageTarget ? " · Ctrl+V to paste an image" : ""}</span>
-          {status}
-          {extraActions}
-          {onCancel ? (
-            <button
-              type="button"
-              onClick={onCancel}
-              disabled={cancelDisabled}
-              className={commentSecondaryButtonClass}
-            >
-              Cancel
-            </button>
-          ) : null}
-          <button
-            type="button"
-            onClick={onSubmit}
-            disabled={submitDisabled || pending || imagePending}
-            aria-label={submitAriaLabel}
-            className="inline-flex items-center gap-1 rounded bg-primary px-2 py-0.5 text-2xs font-medium text-primary-foreground hover:bg-primary/90 disabled:cursor-not-allowed disabled:opacity-50"
-          >
-            {pending ? <Loader2 className="h-3 w-3 animate-spin" aria-hidden="true" /> : null}
-            {submitLabel}
-          </button>
-        </div>
+        submitShortcut ? (
+          <div className="flex flex-wrap items-center gap-1.5">
+            {submitButton}
+            {extraActions}
+            {cancelButton}
+            {status}
+            {hintText}
+          </div>
+        ) : (
+          <div className="flex items-center gap-1.5">
+            {hintText}
+            {status}
+            {extraActions}
+            {cancelButton}
+            {submitButton}
+          </div>
+        )
       ) : status ? (
         // Keep a status (e.g. "Comment posted") visible after a successful
         // submit collapses the actions row.

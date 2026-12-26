@@ -14,21 +14,12 @@ use crate::work_items::{
     MentionCandidate, ProjectQueryOption, RecordAssigneeInteractionInput,
     RecordMentionInteractionInput, RemoveWorkItemLinkInput, ResolveMentionIdentitiesInput,
     RunWorkItemQueryInput, SavedQueryResult, SearchWorkItemAssigneesInput,
-    SearchWorkItemMentionsInput, SearchWorkItemsInput, SetWorkItemCommentReactionInput,
-    SetWorkItemsPriorityInput, SetWorkItemsStateInput, SetWorkItemsTagsInput,
-    UnfollowWorkItemInput, UpdateWorkItemCommentInput, UpdateWorkItemFieldsInput,
-    WorkItemAssigneeCandidate, WorkItemBranchResult, WorkItemComment, WorkItemFieldOption,
-    WorkItemImage, WorkItemPreview, WorkItemProjectOption, WorkItemSummary, WorkItemUpdateSummary,
+    SearchWorkItemMentionsInput, SetWorkItemCommentReactionInput, SetWorkItemsPriorityInput,
+    SetWorkItemsStateInput, SetWorkItemsTagsInput, UnfollowWorkItemInput,
+    UpdateWorkItemCommentInput, UpdateWorkItemFieldsInput, WorkItemAssigneeCandidate,
+    WorkItemBranchResult, WorkItemComment, WorkItemFieldOption, WorkItemImage, WorkItemPreview,
+    WorkItemProjectOption, WorkItemSummary, WorkItemUpdateSummary,
 };
-
-#[tauri::command]
-#[tracing::instrument(skip(state))]
-pub async fn search_work_items(
-    input: SearchWorkItemsInput,
-    state: State<'_, AppState>,
-) -> Result<Vec<WorkItemSummary>> {
-    state.provider().await?.search_work_items(input).await
-}
 
 #[tauri::command]
 #[tracing::instrument(skip(state))]
@@ -50,7 +41,11 @@ pub async fn list_work_item_projects(
     state: State<'_, AppState>,
 ) -> Result<Vec<WorkItemProjectOption>> {
     super::query_deadline::with_query_deadline(async {
-        state.provider().await?.list_work_item_projects(input).await
+        state
+            .provider_for_organization(input.organization_id.as_deref())
+            .await?
+            .list_work_item_projects(input)
+            .await
     })
     .await
 }
@@ -85,6 +80,15 @@ pub async fn count_work_item_query(
 
 #[tauri::command]
 #[tracing::instrument(skip(state))]
+pub async fn get_work_item_preview_links(
+    input: GetWorkItemPreviewInput,
+    state: State<'_, AppState>,
+) -> Result<crate::work_items::PreviewLinks> {
+    state.work_items.preview_links(input).await
+}
+
+#[tauri::command]
+#[tracing::instrument(skip(state))]
 pub async fn get_work_item_preview(
     input: GetWorkItemPreviewInput,
     state: State<'_, AppState>,
@@ -112,7 +116,7 @@ pub async fn search_work_item_mentions(
     state: State<'_, AppState>,
 ) -> Result<Vec<MentionCandidate>> {
     state
-        .provider()
+        .provider_for_organization(input.organization_id.as_deref())
         .await?
         .search_work_item_mentions(input)
         .await
@@ -154,7 +158,7 @@ pub async fn search_work_item_assignees(
     state: State<'_, AppState>,
 ) -> Result<Vec<WorkItemAssigneeCandidate>> {
     state
-        .provider()
+        .provider_for_organization(input.organization_id.as_deref())
         .await?
         .search_work_item_assignees(input)
         .await
@@ -211,7 +215,7 @@ pub async fn delete_work_item_comment(
 ) -> Result<()> {
     ensure_write_enabled(&state).await?;
     state
-        .provider()
+        .provider_for_organization(input.organization_id.as_deref())
         .await?
         .delete_work_item_comment(input)
         .await
@@ -225,7 +229,7 @@ pub async fn update_work_item_comment(
 ) -> Result<WorkItemComment> {
     ensure_write_enabled(&state).await?;
     state
-        .provider()
+        .provider_for_organization(input.organization_id.as_deref())
         .await?
         .update_work_item_comment(input)
         .await
@@ -247,7 +251,11 @@ pub async fn list_work_item_updates(
     input: ListWorkItemUpdatesInput,
     state: State<'_, AppState>,
 ) -> Result<Vec<WorkItemUpdateSummary>> {
-    state.provider().await?.list_work_item_updates(input).await
+    state
+        .provider_for_organization(input.organization_id.as_deref())
+        .await?
+        .list_work_item_updates(input)
+        .await
 }
 
 #[tauri::command]
@@ -257,7 +265,11 @@ pub async fn set_work_items_state(
     state: State<'_, AppState>,
 ) -> Result<Vec<BulkWorkItemResult>> {
     ensure_write_enabled(&state).await?;
-    state.provider().await?.set_work_items_state(input).await
+    state
+        .provider_for_organization(input.organization_id.as_deref())
+        .await?
+        .set_work_items_state(input)
+        .await
 }
 
 #[tauri::command]
@@ -267,7 +279,11 @@ pub async fn assign_work_items(
     state: State<'_, AppState>,
 ) -> Result<Vec<BulkWorkItemResult>> {
     ensure_write_enabled(&state).await?;
-    state.provider().await?.assign_work_items(input).await
+    state
+        .provider_for_organization(input.organization_id.as_deref())
+        .await?
+        .assign_work_items(input)
+        .await
 }
 
 #[tauri::command]
@@ -277,7 +293,11 @@ pub async fn set_work_items_priority(
     state: State<'_, AppState>,
 ) -> Result<Vec<BulkWorkItemResult>> {
     ensure_write_enabled(&state).await?;
-    state.provider().await?.set_work_items_priority(input).await
+    state
+        .provider_for_organization(input.organization_id.as_deref())
+        .await?
+        .set_work_items_priority(input)
+        .await
 }
 
 #[tauri::command]
@@ -287,7 +307,11 @@ pub async fn set_work_items_tags(
     state: State<'_, AppState>,
 ) -> Result<Vec<BulkWorkItemResult>> {
     ensure_write_enabled(&state).await?;
-    state.provider().await?.set_work_items_tags(input).await
+    state
+        .provider_for_organization(input.organization_id.as_deref())
+        .await?
+        .set_work_items_tags(input)
+        .await
 }
 
 #[tauri::command]
@@ -423,4 +447,15 @@ pub async fn list_followed_work_items(
 ) -> Result<Vec<WorkItemSummary>> {
     let service = state.work_items.clone();
     run_blocking(move || service.list_followed_work_items(input)).await
+}
+
+#[cfg(test)]
+mod tests {
+    /// Items of another connection can be open (from the Inbox), so commands
+    /// must not go to the active connection's provider.
+    #[test]
+    fn every_command_uses_the_provider_of_its_organization() {
+        let active = concat!(".provider", "()");
+        assert!(!include_str!("work_items.rs").contains(active));
+    }
 }

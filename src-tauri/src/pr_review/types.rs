@@ -273,6 +273,9 @@ pub struct PrCommit {
 #[serde(rename_all = "camelCase")]
 pub struct PullRequestReview {
     pub pull_request_id: i64,
+    /// Azure DevOps status; only read in Rust to drop closed PRs from the grids.
+    #[serde(skip)]
+    pub status: Option<String>,
     pub title: String,
     pub description: Option<String>,
     pub source_ref_name: String,
@@ -406,10 +409,15 @@ pub struct PrFileDiff {
 pub struct PrReviewService {
     pub(super) db: AppDatabase,
     pub(super) secrets: SecretStore,
+    pub(super) iterations: super::iterations::IterationRequests,
 }
 
 impl PrReviewService {
     pub fn new(db: AppDatabase, secrets: SecretStore) -> Self {
-        Self { db, secrets }
+        Self {
+            db,
+            secrets,
+            iterations: Default::default(),
+        }
     }
 }

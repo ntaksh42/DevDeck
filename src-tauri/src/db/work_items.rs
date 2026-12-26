@@ -2,10 +2,12 @@ use rusqlite::{params, OptionalExtension};
 
 use crate::error::{AppError, Result};
 
+#[cfg(test)]
+use super::search_work_items;
 use super::AppDatabase;
 use super::{
-    list_my_work_items, search_work_items, search_work_items_text, update_my_work_item_if_present,
-    upsert_my_work_items, upsert_work_items, WorkItemFilters,
+    list_my_work_items, update_my_work_item_if_present, upsert_my_work_items, upsert_work_items,
+    LocalEdit,
 };
 
 #[derive(Debug, Clone)]
@@ -33,6 +35,7 @@ impl AppDatabase {
         upsert_work_items(&conn, items)
     }
 
+    #[cfg(test)]
     pub fn search_work_items(
         &self,
         org_id: &str,
@@ -56,17 +59,6 @@ impl AppDatabase {
     pub fn search_work_items_fts(&self, org_id: &str, query: &str) -> Result<Vec<CachedWorkItem>> {
         let conn = self.open()?;
         super::search_work_items_fts(&conn, org_id, query)
-    }
-
-    /// Text search with the project / state / type filters applied in SQL.
-    pub fn search_work_items_text(
-        &self,
-        org_id: &str,
-        query: &str,
-        filters: WorkItemFilters<'_>,
-    ) -> Result<Vec<CachedWorkItem>> {
-        let conn = self.open()?;
-        search_work_items_text(&conn, org_id, query, filters)
     }
 
     pub fn list_my_work_items(&self, org_id: &str) -> Result<Vec<CachedWorkItem>> {
@@ -100,6 +92,7 @@ impl AppDatabase {
         item: &CachedWorkItem,
         my_unique_name: Option<&str>,
     ) -> Result<()> {
+        self.record_local_edit(&item.org_id, LocalEdit::WorkItem(Box::new(item.clone())));
         let conn = self.open()?;
         update_my_work_item_if_present(&conn, item, my_unique_name)
     }
@@ -114,6 +107,9 @@ impl AppDatabase {
     ) -> Result<()> {
         if items.is_empty() {
             return Ok(());
+        }
+        for item in items {
+            self.record_local_edit(&item.org_id, LocalEdit::WorkItem(Box::new(item.clone())));
         }
         let conn = self.open()?;
         let tx = conn.unchecked_transaction()?;
@@ -130,6 +126,7 @@ impl AppDatabase {
         item: &CachedWorkItem,
         my_unique_name: Option<&str>,
     ) -> Result<()> {
+        self.record_local_edit(&item.org_id, LocalEdit::WorkItem(Box::new(item.clone())));
         let conn = self.open()?;
         let tx = conn.unchecked_transaction()?;
         let items = std::slice::from_ref(item);

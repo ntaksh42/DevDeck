@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { buildDiffLines, buildSegments, changeStarts, diffStats, isLineEndingOnlyChange, pairSplitRows, detectMoves, enclosingDeclaration, indentGuides } from "./diffModel";
-import { buildFileTree, orderedFiles } from "./fileTree";
+import { buildDiffLines, buildSegments, changeStarts, diffStats, isLineEndingOnlyChange, pairSplitRows, enclosingDeclaration, indentUnit, oneSidedChanges } from "./diffModel";
+import { buildFileTree, filesByFolder, orderedFiles } from "./fileTree";
 import { nextChange } from "./usePrDiffKeyboard";
 import { isViewed, loadViewedMarks, saveViewedMarks, withViewed } from "./viewedStore";
 import { placeThreads } from "./threadPlacement";
@@ -91,20 +91,53 @@ describe("placeThreads", () => {
 });
 
 describe("file tree", () => {
-  it("groups files under their folder in a stable order", () => {
-    const file = (path: string) => ({ path, changeType: "edit", originalPath: null });
-    const tree = buildFileTree([file("/src/b.ts"), file("/README.md"), file("/src/a.ts")]);
-    expect(tree.map((row) => (row.kind === "folder" ? `dir:${row.path}` : row.name))).toEqual([
-      "README.md",
-      "dir:src",
-      "a.ts",
-      "b.ts",
+  const file = (path: string) => ({ path, changeType: "edit", originalPath: null });
+  const shown = (paths: string[]) => buildFileTree(paths.map(file)).map((row) => `${"  ".repeat(row.depth)}${row.name}${row.kind === "folder" ? "/" : ""}`);
+
+  it("nests folders, puts them before files and joins those without a branch", () => {
+    expect(shown([
+      "/swagger.json", "/FiberTests/Initialization.cs", "/FiberTests/NetworkSwitches/NetworkSwitch.cs",
+      "/FiberTest1/Transceivers/FiberOpticTransceiverTest.cs",
+    ])).toEqual([
+      "FiberTest1/Transceivers/",
+      "  FiberOpticTransceiverTest.cs",
+      "FiberTests/",
+      "  NetworkSwitches/",
+      "    NetworkSwitch.cs",
+      "  Initialization.cs",
+      "swagger.json",
     ]);
-    expect(orderedFiles(tree).map((f) => f.path)).toEqual(["/README.md", "/src/a.ts", "/src/b.ts"]);
+  });
+
+  it("joins folders below a branch too, and keeps the walk order equal to the rows", () => {
+    const paths = ["/src/web/b.ts", "/src/api/v1/x.ts", "/src/api/v1/a/y.ts", "/src/web/a.ts"];
+    expect(shown(paths)).toEqual(["src/", "  api/v1/", "    a/", "      y.ts", "    x.ts", "  web/", "    a.ts", "    b.ts"]);
+    expect(orderedFiles(buildFileTree(paths.map(file))).map((f) => f.path)).toEqual(["/src/api/v1/a/y.ts", "/src/api/v1/x.ts", "/src/web/a.ts", "/src/web/b.ts"]);
+  });
+
+  it("finds the files under each folder at any depth", () => {
+    const rows = buildFileTree(["/src/api/v1/a/y.ts", "/src/api/v1/x.ts", "/src/web/a.ts", "/top.ts", "/z/b.ts"].map(file));
+    const byFolder = [...filesByFolder(rows)].map(([path, files]) => [path, files.map((f) => f.path)]);
+    expect(Object.fromEntries(byFolder)).toEqual({
+      src: ["/src/api/v1/a/y.ts", "/src/api/v1/x.ts", "/src/web/a.ts"],
+      "src/api/v1": ["/src/api/v1/a/y.ts", "/src/api/v1/x.ts"],
+      "src/api/v1/a": ["/src/api/v1/a/y.ts"],
+      "src/web": ["/src/web/a.ts"],
+      z: ["/z/b.ts"],
+    });
   });
 });
 
 describe("viewed marks", () => {
+  it("evicts legacy entries before low-numbered PRs in a new organization", () => {
+    for (let id = 100; id < 300; id++) localStorage.setItem("prDiffViewed:old:repo:" + id, "{}");
+    const next = { organizationId: "new", repositoryId: "repo", pullRequestId: 1 };
+    saveViewedMarks(next, { "/file": "blob" });
+    expect(loadViewedMarks(next)).toEqual({ "/file": "blob" });
+    expect(Object.keys(localStorage).filter(k => k.startsWith("prDiffViewed:"))).toHaveLength(200);
+    localStorage.clear();
+  });
+
   const pr = { organizationId: "org", repositoryId: "repo", pullRequestId: 7 };
 
   it("stays viewed across a push that leaves the file alone", () => {
@@ -143,20 +176,6 @@ describe("pairSplitRows", () => {
   });
 });
 
-describe("detectMoves", () => {
-  it("links a block moved elsewhere but not a line changed in place", () => {
-    const base = "function a() {\n  doSomethingImportant();\n}\nkeep\nkeep2\nkeep3\nkeep4\nconst x = 1;\n";
-    const target = "function a() {\n}\nkeep\nkeep2\nkeep3\nkeep4\nconst x = 2;\n  doSomethingImportant();\n";
-    const lines = buildDiffLines(base, target);
-    const moves = detectMoves(lines);
-    const removed = lines.findIndex((line) => line.kind === "del" && line.text.includes("doSomething"));
-    const added = lines.findIndex((line) => line.kind === "add" && line.text.includes("doSomething"));
-    expect(moves.get(removed)).toBe(lines[added].targetLine);
-    expect(moves.get(added)).toBe(lines[removed].baseLine);
-    expect([...moves.keys()].some((index) => lines[index].text.includes("const x"))).toBe(false);
-  });
-});
-
 describe("enclosingDeclaration", () => {
   it("finds the function above a line", () => {
     const lines = buildDiffLines("export function load(id: string) {\n  const a = 1;\n  return a;\n}\n", "export function load(id: string) {\n  const a = 1;\n  return a;\n}\n");
@@ -175,21 +194,25 @@ describe("enclosingDeclaration", () => {
   });
 });
 
-describe("indentGuides", () => {
-  it("finds the indent step and carries guides through blank lines", () => {
-    const text = "class A {\n    void B() {\n        x();\n\n        y();\n    }\n}\n";
-    const { unit, levels } = indentGuides(buildDiffLines(text, text));
-    expect(unit).toBe(4);
-    expect(levels).toEqual([0, 1, 2, 2, 2, 1, 0]);
-  });
+describe("indentUnit", () => {
   it("uses two columns for two-space files", () => {
-    expect(indentGuides(buildDiffLines("a\n  b\n    c\n", "a\n  b\n    c\n")).unit).toBe(2);
+    expect(indentUnit(buildDiffLines("a\n  b\n    c\n", "a\n  b\n    c\n"))).toBe(2);
+  });
+  it("stays at four columns when a few lines are aligned off the grid", () => {
+    const text = "class A {\n    void B() {\n        x(1,\n          2);\n        y();\n        z();\n        w();\n    }\n}\n";
+    expect(indentUnit(buildDiffLines(text, text))).toBe(4);
   });
 });
 
-describe("indentGuides majority", () => {
-  it("stays at four columns when a few lines are aligned off the grid", () => {
-    const text = "class A {\n    void B() {\n        x(1,\n          2);\n        y();\n        z();\n        w();\n    }\n}\n";
-    expect(indentGuides(buildDiffLines(text, text)).unit).toBe(4);
+describe("oneSidedChanges", () => {
+  const marked = (before: string, after: string) => {
+    const lines = buildDiffLines(before, after);
+    return [...oneSidedChanges(lines)].map((index) => lines[index].text);
+  };
+  it("takes changes that only add or only remove, not rewritten lines", () => {
+    expect(marked("a\nold\nb\ngone\nc\n", "a\nnew\nb\nc\nadded\n")).toEqual(["gone", "added"]);
+  });
+  it("leaves a new file in the light color", () => {
+    expect(marked("", "a\nb\n")).toEqual([]);
   });
 });

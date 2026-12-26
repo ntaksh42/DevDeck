@@ -44,6 +44,14 @@
     --success: 142 72% 26%;
     --warning: 30 95% 30%;
     --info: 214 85% 40%;
+    /* Folder icons in file trees: outline at full strength, fill as a tint. */
+    --folder: 36 90% 38%;
+    /* PR diff, as on Azure DevOps: a changed line, and the words that changed in it. */
+    --diff-add-line: 78 42% 91%;
+    --diff-add-word: 78 43% 83%;
+    --diff-number: 195 62% 36%;
+    --diff-del-line: 0 100% 90%;
+    --diff-del-word: 0 100% 82%;
     /* App frame (sidebar + header): a deep blue-green band that sets the
        chrome apart from the white work surfaces. Inside .app-frame these
        replace the surface tokens; controls and popups inside it switch back
@@ -103,6 +111,12 @@
     --success: 142 65% 58%;
     --warning: 38 92% 62%;
     --info: 210 95% 76%;
+    --folder: 42 85% 62%;
+    --diff-number: 0 0% 56%;
+    --diff-add-line: 142 65% 58% / 0.1;
+    --diff-add-word: 142 65% 58% / 0.2;
+    --diff-del-line: 0 90% 80% / 0.12;
+    --diff-del-word: 0 90% 80% / 0.24;
     color-scheme: dark;
   }
 }
@@ -148,6 +162,27 @@
     font-family: var(--font-ui);
     -webkit-font-smoothing: antialiased;
     text-rendering: optimizeLegibility;
+  }
+}
+
+/* Scroll areas paint the surface they sit on. At 100% display scaling Chromium
+   scrolls an area on the compositor only if its own background is opaque;
+   otherwise it repaints the whole area for every scrolled frame, which stutters
+   on a 4K screen. `will-change` would also do, but it costs the text its
+   subpixel smoothing. `--surface` is inherited from the nearest opaque
+   background. A background not listed here (a tint, a hover color) clears it,
+   so the area stays transparent rather than hiding that color; a tinted panel
+   that scrolls sets `--surface` itself, as BoardColumn does. Checked in every
+   view by tests/e2e/scroll-layers.spec.ts. */
+@layer base {
+  :where([class*="bg-"]) { --surface: initial; }
+  :where(body, .bg-background) { --surface: hsl(var(--background)); }
+  :where(.bg-card, .dv-groupview) { --surface: hsl(var(--card)); }
+  :where(.bg-popover) { --surface: hsl(var(--popover)); }
+  :where(.bg-muted) { --surface: hsl(var(--muted)); }
+
+  :where(.overflow-auto, .overflow-x-auto, .overflow-y-auto) {
+    background-color: var(--surface, transparent);
   }
 }
 
@@ -226,6 +261,7 @@
    card-styled buttons, popups) switches back to the surface tokens. */
 :root:not(.dark)[data-frame="white"] aside.app-frame {
   background-color: #f5f7fb;
+  --surface: #f5f7fb;
 }
 
 .app-frame {
@@ -241,6 +277,7 @@
   --destructive: var(--frame-destructive);
   --info: var(--frame-info);
   background-color: hsl(var(--frame));
+  --surface: hsl(var(--frame));
   color: hsl(var(--frame-foreground));
 }
 .app-frame :is(input, select, textarea, [role="menu"], [role="listbox"], [role="dialog"], [data-nav-active], .frame-surface, .bg-card, .bg-popover, .bg-background, .bg-field) {
@@ -352,6 +389,26 @@ select:not([multiple]):not([size]) {
    and the inline controls do not touch the lines above and below. */
 .dv-dockview .dv-tabs-and-actions-container {
   border-bottom: 1px solid hsl(var(--border));
+}
+
+/* Controls that fit themselves into a narrow strip, before the tabs give up
+   any width. Otherwise an input at their end sticks out of the group, and
+   focusing it scrolls the whole group sideways. */
+.dv-right-actions-container:has([data-strip-shrinks]) {
+  flex-shrink: 999;
+}
+.dv-right-actions-container:has([data-strip-shrinks]),
+.dv-right-actions-container:has([data-strip-shrinks]) .dv-react-part,
+.dv-right-actions-container:has([data-strip-shrinks]) .dv-react-part > div {
+  min-width: 0;
+}
+[data-strip-shrinks] > [data-filter-reveal] {
+  min-width: 7.5rem;
+  flex-shrink: 999;
+}
+[data-strip-shrinks] > [data-filter-reveal] > div,
+[data-strip-shrinks] > select {
+  min-width: 0;
 }
 
 .dv-dockview .dv-tab {

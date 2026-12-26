@@ -1,6 +1,7 @@
 use std::time::Duration;
 
-use reqwest::header::HeaderMap;
+use reqwest::header::{HeaderMap, CONTENT_TYPE};
+use reqwest::StatusCode;
 use serde::de::DeserializeOwned;
 use url::Url;
 
@@ -103,6 +104,19 @@ pub(crate) fn almsearch_base_url(base_url: &Url) -> Result<Url> {
         .map_err(|e| AdoError::Auth(e.to_string()))
 }
 
+/// Azure DevOps answers an expired or invalid credential with its HTML sign-in
+/// page (a 203, or a redirect to `/_signin`) more often than with a 401.
+pub(crate) fn is_sign_in_page(resp: &reqwest::Response) -> bool {
+    let is_html = || {
+        resp.headers()
+            .get(CONTENT_TYPE)
+            .and_then(|value| value.to_str().ok())
+            .is_some_and(|value| value.to_ascii_lowercase().starts_with("text/html"))
+    };
+    resp.url().path().ends_with("/_signin")
+        || (resp.status() == StatusCode::NON_AUTHORITATIVE_INFORMATION && is_html())
+}
+
 /// Reads a successful response body and deserializes it as JSON.
 ///
 /// A failure to decode a 2xx body is a payload-shape problem, not a transport
@@ -120,19 +134,13 @@ pub(crate) async fn read_bounded_bytes(
     mut resp: reqwest::Response,
     max_bytes: u64,
 ) -> Result<Vec<u8>> {
-    if let Some(len) = resp.content_length() {
-        if len > max_bytes {
-            return Err(AdoError::Parse(serde::de::Error::custom(format!(
-                "response body ({len} bytes) exceeds limit ({max_bytes} bytes)"
-            ))));
-        }
+    if resp.content_length().is_some_and(|len| len > max_bytes) {
+        return Err(AdoError::BodyTooLarge(max_bytes));
     }
     let mut out = Vec::new();
     while let Some(chunk) = resp.chunk().await? {
         if out.len() as u64 + chunk.len() as u64 > max_bytes {
-            return Err(AdoError::Parse(serde::de::Error::custom(format!(
-                "response body exceeds limit ({max_bytes} bytes)"
-            ))));
+            return Err(AdoError::BodyTooLarge(max_bytes));
         }
         out.extend_from_slice(&chunk);
     }

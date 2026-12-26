@@ -22,7 +22,7 @@ export function useInboxListFocus({
   }
   function focusList() {
     window.setTimeout(() => {
-      if (!focusRow(currentIndex.current)) listRef.current?.focus();
+      if (!focusRow(currentIndex.current)) listRef.current?.focus({ preventScroll: true });
     }, 0);
   }
   const restoration = useGridFocusRestoration({

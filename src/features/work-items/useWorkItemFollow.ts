@@ -1,11 +1,13 @@
 import { useMemo } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
+  commandErrorMessage,
   followWorkItem,
   listFollowedWorkItems,
   unfollowWorkItem,
   type WorkItemPreview,
 } from '@/lib/azdoCommands';
+import { pushToast } from '@/lib/toast';
 import { workItemQueryKeys } from './queryKeys';
 
 /**
@@ -34,14 +36,18 @@ export function useWorkItemFollow(preview: WorkItemPreview | null) {
     void queryClient.invalidateQueries({ queryKey: workItemQueryKeys.follows(input.organizationId) });
   }
 
+  const onError = (error: unknown) => pushToast(`Could not update the watchlist: ${commandErrorMessage(error)}`);
+
   const followMutation = useMutation({
     mutationFn: followWorkItem,
     onSuccess: invalidate,
+    onError,
   });
 
   const unfollowMutation = useMutation({
     mutationFn: unfollowWorkItem,
     onSuccess: invalidate,
+    onError,
   });
 
   function toggleFollow() {

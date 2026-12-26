@@ -4,18 +4,19 @@ import {
   commandErrorMessage,
   generateActionInboxInsight,
 } from "@/lib/azdoCommands";
+import { threadWebUrl } from "@/features/pull-requests/PrThreadCard";
+import { openExternalUrl } from "@/lib/openExternal";
 import { createPrMentionSearch } from "@/features/pull-requests/prMentionSearch";
 import { fetchWorkItemImageCached } from "@/lib/workItemImageCache";
 import { pushToast } from "@/lib/toast";
 import { clamp, isEditableTarget } from "@/lib/utils";
-import { useGridVirtualizer } from "@/lib/useGridVirtualizer";
+import { scrollGridRowIntoView } from "@/lib/useGridVirtualizer";
+import { useFollowedSelection } from "@/lib/useFollowedSelection";
 import { parkGridFocus } from "@/lib/parkGridFocus";
 import { handlePreviewZoomKey, usePreviewZoom } from "@/lib/usePreviewZoom";
+import { activeColumnFilterCount } from "@/lib/columnFilters";
 import { useDockFilter } from "@/components/DockFilterBar";
 import { DockableWorkspace, type DockablePanelSpec } from "@/components/DockableWorkspace";
-import { ColumnFilterDropdown } from "@/components/ColumnFilterDropdown";
-import { SnoozeMenu } from "@/components/SnoozeMenu";
-import { toggleColumnFilterValue } from "@/lib/columnFilters";
 import type { InboxFilterColumn } from "./inboxColumnFilters";
 import { usePublishAgentListScope } from "@/components/agent/agentListScope";
 import { openAgentPanel, usePublishAgentSubject } from "@/components/agent/agentSubject";
@@ -23,19 +24,21 @@ import { inboxListKeyHandler } from "./inboxListKeyHandler";
 import { inboxAgentList } from "./inboxAgentList";
 import { InboxListHeader } from "./InboxListHeader";
 import { InboxListPane } from "./InboxListPane";
+import { InboxColumnFilterMenu, InboxTimeMenu } from "./InboxMenus";
+import { useInboxSort } from "./inboxSort";
 import { INBOX_ROW_HEIGHT } from "./InboxRow";
 import { InboxPreview } from "./InboxPreview";
 import { InboxPreviewToolbar } from "./InboxPreviewToolbar";
 import type { ReplySeed } from "./InboxPreviewPanels";
 import {
   agentRequestOf,
+  hasConversation,
   inboxAgentSubject,
-  type InboxEntry,
-  type InboxLink,
-  type InboxPriority,
-  type InboxTab,
+  isAssignmentItem,
+  isThreadItem,
+  type InboxEntry, type InboxGroup, type InboxLink, type InboxPaneRequest, type InboxTab,
 } from "./inboxPresentation";
-import { openInboxEntryInApp, openInboxEntryInBrowser, openInboxLink } from "./inboxNavigation";
+import { openInboxEntryInApp as openInApp, openInboxEntryInBrowser as openInBrowser, openInboxLink } from "./inboxNavigation";
 import { useInboxDetail } from "./useInboxDetail";
 import { useInboxEntries } from "./useInboxEntries";
 import { useInboxListFocus } from "./useInboxListFocus";
@@ -43,24 +46,27 @@ import { useInboxChecked } from "./useInboxChecked";
 import { useInboxStateChanges } from "./useInboxStateChanges";
 import { useInboxReminder } from "./useInboxReminder";
 
-const OVERSCAN = 8;
 /** Comment kinds Claude can write notes for (matches the backend). */
 const INSIGHT_KINDS: string[] = ["pr_mention", "pr_group_mention", "pr_reply", "wi_mention", "wi_reply"];
-const LAYOUT_STORAGE_KEY = "azdodeck:layout:inbox:dockview:v1";
+/** Keys that scroll the details or press the focused control there. */
+const LOCAL_DETAIL_KEYS = new Set(["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "Home", "End", "PageUp", "PageDown", " ", "Enter"]);
+const LAYOUT_STORAGE_KEY = "azdodeck:layout:inbox:dockview:v3";
 
 export function InboxView() {
   const [tab, setTab] = useState<InboxTab>("open");
-  const [priority, setPriority] = useState<InboxPriority>("all");
+  const [group, setGroup] = useState<InboxGroup>("all");
   const [organizationId, setOrganizationId] = useState("");
   const [filterText, setFilterText] = useState("");
   const [columnFilters, setColumnFilters] = useState<Partial<Record<InboxFilterColumn, Set<string>>>>({});
   const [openFilterCol, setOpenFilterCol] = useState<InboxFilterColumn | null>(null);
   const [filterAnchorRect, setFilterAnchorRect] = useState<DOMRect | null>(null);
   const filterButtonRef = useRef<HTMLElement | null>(null);
-  const [selectedIndex, setSelectedIndex] = useState(0);
-  const [timeMenu, setTimeMenu] = useState<{ kind: "snooze" | "reminder"; entryId: number; rect: DOMRect } | null>(null);
+  // `itemOnly`: opened by the preview's button, which acts on its own item even while others are marked.
+  const [timeMenu, setTimeMenu] = useState<{ kind: "snooze" | "reminder"; entryId: number; rect: DOMRect; itemOnly?: boolean } | null>(null);
   const [activateRequest, setActivateRequest] = useState<{ id: string; key: number }>();
-  // D: the description / work item body in the preview's Context, collapsed per item.
+  const [scroller, setScroller] = useState<HTMLDivElement | null>(null);
+  const [paneRequest, setPaneRequest] = useState<InboxPaneRequest | null>(null);
+  // D: the description / work item body in the preview's Context, folded per item.
   const [contextExpanded, setContextExpanded] = useState(false);
   // Shift+R: Claude's reply draft put into the reply box, per item.
   const [draft, setDraft] = useState<ReplySeed>();
@@ -74,12 +80,14 @@ export function InboxView() {
 
   const { organizations, readOnly, insightEnabled, tabCounts } = useInboxMeta(organizationId);
 
-  const { entries: fetchedEntries, priorityCounts, columnUniqueValues, isLoading, error, refetch } = useInboxEntries({
+  const { sort, sortBy } = useInboxSort();
+  const { entries: fetchedEntries, groupCounts, columnUniqueValues, isLoading, error, refetch } = useInboxEntries({
     tab,
-    priority,
+    group,
     organizationId,
     filterText,
     columnFilters,
+    sort,
   });
   const stateChanges = useInboxStateChanges({
     entries: fetchedEntries,
@@ -89,40 +97,29 @@ export function InboxView() {
   const entries = stateChanges.visibleEntries;
   const checked = useInboxChecked(entries);
 
-  const index = clamp(selectedIndex, 0, Math.max(entries.length - 1, 0));
+  // A sync can add rows above the selected one; the same conversation stays
+  // selected. moveSelectionTo records its target in selectedIdRef too, so an
+  // explicit pick in the same update (undo's reselect) is the one followed.
+  const { selectedIndex: index, setSelectedIndex, selectedIdRef } = useFollowedSelection(entries);
   const selected: InboxEntry | null = entries[index] ?? null;
-  // A sync can add rows above the selected one; keep the same conversation
-  // selected rather than whatever row now sits at its old position. When it
-  // left the list (Done / Snooze), the row that took its place is selected.
-  // moveSelectionTo records its target here too, so an explicit pick in the
-  // same update (undo's reselect) is the one followed.
-  const selectedIdRef = useRef<number | null>(null);
-  useEffect(() => {
-    const kept = selectedIdRef.current === null
-      ? -1
-      : entries.findIndex((entry) => entry.id === selectedIdRef.current);
-    setSelectedIndex((value) => (kept >= 0 ? kept : clamp(value, 0, Math.max(entries.length - 1, 0))));
-  }, [entries]);
-  useEffect(() => {
-    selectedIdRef.current = selected?.id ?? null;
-  }, [selected?.id]);
 
   const detail = useInboxDetail(selected);
   const reminder = useInboxReminder(selected);
-  const openingReminder = timeMenu?.kind === "reminder";
   // The Agent panel follows the selected entry's pull request / work item.
   usePublishAgentSubject(selected ? inboxAgentSubject(selected) : null);
   usePublishAgentListScope(inboxAgentList(entries, tab, filterText));
 
-  /** Brings a dock panel to the front of its group (a no-op when it is already visible). */
-  function activatePanel(id: "conversation") {
-    setActivateRequest((current) => ({ id, key: (current?.key ?? 0) + 1 }));
+  /** Brings the conversation to the front of its dock group. `passive` leaves it folded if the user hid it. */
+  function showConversation(passive = false) {
+    setActivateRequest((current) => ({ id: "conversation", passive, key: (current?.key ?? 0) + 1 }));
   }
   useEffect(() => {
-    if (selected) activatePanel("conversation");
-    setContextExpanded(false);
+    if (selected) showConversation(true);
+    // An assignment is read from its description; a comment from the conversation.
+    setContextExpanded(!!selected && isAssignmentItem(selected));
     setDraft(undefined);
     setTimeMenu(null);
+    setPaneRequest(null);
   }, [selected?.id]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const mentionSearch = useMemo(
@@ -135,13 +132,10 @@ export function InboxView() {
     [selected?.organizationId],
   );
 
-  const virtual = useGridVirtualizer({
-    rowCount: entries.length,
-    rowHeight: INBOX_ROW_HEIGHT,
-    overscan: OVERSCAN,
-  });
-
-  const listFocus = useInboxListFocus({ listRef, rowRefs, index, entries, scrollRowIntoView: virtual.scrollRowIntoView });
+  const scrollRowIntoView = (target: number) => {
+    if (scroller) scrollGridRowIntoView(scroller, target, INBOX_ROW_HEIGHT, entries.length);
+  };
+  const listFocus = useInboxListFocus({ listRef, rowRefs, index, entries, scrollRowIntoView });
   const { focusList, focusRow } = listFocus;
 
   const parkingFocusRef = useRef(false);
@@ -152,7 +146,7 @@ export function InboxView() {
     parkingFocusRef.current = true;
     parkGridFocus(rowRefs.current[target]);
     parkingFocusRef.current = false;
-    virtual.scrollRowIntoView(target);
+    scrollRowIntoView(target);
     setSelectedIndex(target);
     // The target row may not have mounted yet (it scrolls into the virtual
     // window first). Park focus on the list then; useInboxListFocus moves it
@@ -162,10 +156,15 @@ export function InboxView() {
     }, 0);
   }
 
-  /** The item leaves the list at once, so the next row is selected and the list keeps focus. */
+  /**
+   * The item leaves the list at once, so the next row is selected and the list
+   * keeps focus. A reply can finish posting after the user moved on; focus then
+   * stays where they are working.
+   */
   function changeState(entry: InboxEntry, state: InboxTab, snoozedUntil?: string, resolved = false) {
+    const stillSelected = selectedIdRef.current === entry.id;
     stateChanges.changeState(entry, state, snoozedUntil, { resolved });
-    focusList();
+    if (stillSelected) focusList();
   }
 
   /** E / Z on marked items applies to all of them; with none marked it is the selected row. */
@@ -176,14 +175,17 @@ export function InboxView() {
     focusList();
   }
 
-  /** Scrolls the preview by about a page without moving focus off the list. */
+  /** Scrolls the conversation by about a page without moving focus off the list. */
   function scrollPreview(direction: 1 | -1) {
     const preview = previewRef.current;
-    if (!preview) return;
-    preview.scrollBy({ top: direction * Math.max(preview.clientHeight * 0.9, 40) });
+    preview?.scrollBy({ top: direction * Math.max(preview.clientHeight * 0.9, 40) });
   }
 
-  const openInApp = openInboxEntryInApp;
+  function requestInPane(target: InboxPaneRequest["target"]) {
+    setPaneRequest({ target, from: document.activeElement });
+    showConversation();
+  }
+  const clearPaneRequest = useCallback(() => setPaneRequest(null), []);
 
   // Notes can be asked for on any open comment item (beyond the few each sync
   // writes, or again after a failure) while summaries are on and none is running.
@@ -205,10 +207,9 @@ export function InboxView() {
 
   function applyReplyDraft(text: string) {
     if (readOnly || !text) return;
-    activatePanel("conversation");
+    showConversation();
     setDraft((current) => ({ text, key: (current?.key ?? 0) + 1 }));
   }
-  const openInBrowser = openInboxEntryInBrowser;
   const openLink = (link: InboxLink) => selected && openInboxLink(link, selected.organizationId);
 
   async function replyAndFinish(content: string) {
@@ -227,7 +228,7 @@ export function InboxView() {
       await detail.setResolved(true);
     } catch {
       // The reply is posted, so the draft must clear; the item stays open and
-      // the preview shows why the thread could not be resolved.
+      // the details show why the thread could not be resolved.
       return;
     }
     changeState(entry, "done", undefined, true);
@@ -237,7 +238,7 @@ export function InboxView() {
     if (!selected || !detail.thread) return;
     const entry = selected;
     const resolving = !detail.thread.isResolved;
-    if (!(await detail.setResolved(resolving).then(() => true, () => false))) return; // the preview shows why
+    if (!(await detail.setResolved(resolving).then(() => true, () => false))) return; // the details show why
     // Resolving handles the item; reactivating a thread leaves it where it is.
     if (resolving) changeState(entry, "done", undefined, true);
   }
@@ -252,7 +253,7 @@ export function InboxView() {
   /** Where the Z / W menus open: under the selected row (or the list when it is not drawn). */
   function selectedRowRect(): DOMRect | null {
     const row = rowRefs.current[index];
-    const anchor = row?.isConnected ? row : listRef.current;
+    const anchor = row?.isConnected ? row : scroller;
     return anchor ? anchor.getBoundingClientRect() : null;
   }
 
@@ -263,7 +264,7 @@ export function InboxView() {
   }
 
   function openReminderMenu() {
-    if (!selected) return;
+    if (!selected || !hasConversation(selected)) return;
     const rect = selectedRowRect();
     if (rect) setTimeMenu({ kind: "reminder", entryId: selected.id, rect });
   }
@@ -294,28 +295,63 @@ export function InboxView() {
     selected, entries, index, tab, checked, stateChanges, detail, readOnly,
     filterBar, moveSelectionTo, openInBrowser, openInApp, toggleThreadStatus,
     changeMarkedOrSelected, setContextExpanded, scrollPreview, openSnoozeMenu, openReminderMenu,
-    canGenerateInsight, generateInsight, applyReplyDraft, activatePanel, previewRef, openLink,
+    canGenerateInsight, generateInsight, applyReplyDraft, openLink,
+    requestInPane,
+    focusPreview: () => {
+      showConversation();
+      // Bringing the panel to the front mounts it, or moves focus, first.
+      window.setTimeout(() => previewRef.current?.focus({ preventScroll: true }), 0);
+    },
   });
 
-  const returnToList = (event: React.KeyboardEvent) => {
+  /**
+   * Keys inside the conversation. The item's shortcuts work there as on its
+   * row, except those a focused control or the scroll position needs.
+   */
+  function handleDetailKeyDown(event: React.KeyboardEvent<HTMLDivElement>) {
     if (handlePreviewZoomKey(event, { zoomIn, zoomOut, resetZoom })) return;
-    if (event.key === "Escape" && !isEditableTarget(event.target)) {
+    if (event.defaultPrevented || isEditableTarget(event.target)) return;
+    const onDetail = event.target === previewRef.current;
+    if (event.key === "Escape") {
       event.preventDefault();
       focusList();
+      return;
     }
-  };
+    if ((event.target as HTMLElement).closest("[role='menu'], [role='separator'], [role='slider'], select")) return;
+    if (LOCAL_DETAIL_KEYS.has(event.key) && !event.ctrlKey && !(event.key === "Enter" && event.shiftKey && onDetail)) return;
+    handleListKeyDown(event);
+  }
+
+  const threadUrl = selected && isThreadItem(selected) ? threadWebUrl(selected.webUrl, selected.threadId) : null;
+  const toolbar = (
+    <InboxPreviewToolbar
+      zoom={{ zoom, canZoomIn, canZoomOut, onZoomIn: zoomIn, onZoomOut: zoomOut, onResetZoom: resetZoom }}
+      canOpenInApp={!!selected}
+      canOpenInBrowser={!!selected?.webUrl}
+      canCopyLink={!!selected?.webUrl}
+      canAskAgent={!!selected}
+      canRemind={!!selected && hasConversation(selected)}
+      onOpenInApp={() => selected && openInApp(selected)}
+      onOpenInBrowser={() => selected && openInBrowser(selected)}
+      onCopyLink={() => selected?.webUrl && void navigator.clipboard?.writeText(selected.webUrl)}
+      onAskAgent={() => selected && openAgentPanel(agentRequestOf(selected))}
+      onRemind={openReminderMenu}
+      onOpenThread={threadUrl ? () => void openExternalUrl(threadUrl).catch(() => undefined) : undefined}
+    />
+  );
 
   const panels: DockablePanelSpec[] = [
     {
       id: "list",
       title: "Items",
       minWidth: 340,
+      listShare: 0.42,
       headerActions: (
         <InboxListHeader
-          priority={priority}
-          priorityCounts={priorityCounts}
-          onPriorityChange={(value) => {
-            setPriority(value);
+          group={group}
+          groupCounts={groupCounts}
+          onGroupChange={(value) => {
+            setGroup(value);
             setSelectedIndex(0);
           }}
           onFocusList={() => listRef.current?.focus()}
@@ -337,25 +373,25 @@ export function InboxView() {
           }}
           filterBar={filterBar}
           filterInputRef={filterInputRef}
+          onClearColumnFilters={activeColumnFilterCount(columnFilters) > 0 ? () => updateColumnFilters(() => ({})) : undefined}
         />
       ),
       content: (
         <InboxListPane
           tab={tab}
-          priority={priority}
+          group={group}
           tabCounts={tabCounts}
           onTabChange={switchTab}
           filterText={filterText}
-          columnFilters={columnFilters}
-          onOpenColumnFilter={openColumnFilter}
-          onClearColumnFilters={() => updateColumnFilters(() => ({}))}
+          header={{ sort, onSort: sortBy, columnFilters, onOpenFilter: openColumnFilter }}
           listRef={listRef}
           focusHandlers={listFocus}
           onFocusList={() => {
             if (!parkingFocusRef.current) focusRow(index);
           }}
           rowRefs={rowRefs}
-          virtual={virtual}
+          scroller={scroller}
+          onScroller={setScroller}
           entries={entries}
           selectedIndex={index}
           checkedIds={checked.ids}
@@ -381,53 +417,38 @@ export function InboxView() {
       id: "conversation",
       title: "Conversation",
       position: { relativeTo: "list", direction: "right" },
-      initialWidth: 560,
+      initialWidth: 680,
       minWidth: 360,
-      headerActions: (
-        <InboxPreviewToolbar
-          zoom={{ zoom, canZoomIn, canZoomOut, onZoomIn: zoomIn, onZoomOut: zoomOut, onResetZoom: resetZoom }}
-          canOpenInApp={!!selected}
-          canOpenInBrowser={!!selected?.webUrl}
-          canCopyLink={!!selected?.webUrl}
-          canAskAgent={!!selected}
-          onOpenInApp={() => selected && openInApp(selected)}
-          onOpenInBrowser={() => selected && openInBrowser(selected)}
-          onCopyLink={() => selected?.webUrl && void navigator.clipboard?.writeText(selected.webUrl)}
-          onAskAgent={() => selected && openAgentPanel(agentRequestOf(selected))}
-          canRemind={!!selected}
-          onRemind={openReminderMenu}
-        />
-      ),
+      headerActions: toolbar,
       content: (
-        <div className="flex h-full min-h-0 flex-col bg-card" onKeyDown={returnToList}>
-          <InboxPreview
-            item={selected}
-              tab={tab}
-              zoom={zoom}
-              detail={detail}
-              readOnly={readOnly}
-              previewRef={previewRef}
-              mentionSearch={mentionSearch}
-              resolveImageSource={resolveImageSource}
-              onReply={replyAndFinish}
-              onReplyAndResolve={replyResolveAndFinish}
-              onToggleStatus={() => void toggleThreadStatus()}
-              onComment={commentAndFinish}
-              onResolveAndDone={() => void toggleThreadStatus()}
-              onDone={() => selected && changeState(selected, "done")}
-              onReopen={() => selected && changeState(selected, "open")}
-              onSnooze={(rect) => selected && setTimeMenu({ kind: "snooze", entryId: selected.id, rect })}
-              onWake={() => selected && changeState(selected, "open")}
-              onOpenLink={openLink}
-              contextExpanded={contextExpanded}
-              onToggleContext={() => setContextExpanded((value) => !value)}
-              draft={draft}
-              onUseDraft={applyReplyDraft}
-              onGenerateInsight={
-                canGenerateInsight(selected) ? () => generateInsight(selected) : undefined
-              }
-            />
-        </div>
+        <InboxPreview
+          item={selected}
+          tab={tab}
+          zoom={zoom}
+          detail={detail}
+          readOnly={readOnly}
+          previewRef={previewRef}
+          mentionSearch={mentionSearch}
+          resolveImageSource={resolveImageSource}
+          onKeyDown={handleDetailKeyDown}
+          onLeave={focusList}
+          onReply={replyAndFinish}
+          onReplyAndResolve={replyResolveAndFinish}
+          onToggleStatus={() => void toggleThreadStatus()}
+          onComment={commentAndFinish}
+          onDone={() => selected && changeState(selected, "done")}
+          onReopen={() => selected && changeState(selected, "open")}
+          onSnooze={(rect) => selected && setTimeMenu({ kind: "snooze", entryId: selected.id, rect, itemOnly: true })}
+          onOpenDiff={() => selected && openInApp(selected)}
+          onOpenLink={openLink}
+          contextExpanded={contextExpanded}
+          onToggleContext={() => setContextExpanded((value) => !value)}
+          draft={draft}
+          onUseDraft={applyReplyDraft}
+          onGenerateInsight={canGenerateInsight(selected) ? () => generateInsight(selected) : undefined}
+          paneRequest={paneRequest}
+          onPaneRequestHandled={clearPaneRequest}
+        />
       ),
     },
   ];
@@ -449,47 +470,26 @@ export function InboxView() {
       <DockableWorkspace storageKey={LAYOUT_STORAGE_KEY} panels={panels} activatePanel={activateRequest} />
 
       {openFilterCol && filterAnchorRect ? (
-        <ColumnFilterDropdown
+        <InboxColumnFilterMenu
+          column={openFilterCol}
           anchorRect={filterAnchorRect}
-          allValues={columnUniqueValues[openFilterCol] ?? []}
-          activeValues={columnFilters[openFilterCol]}
-          onToggle={(value) =>
-            updateColumnFilters((prev) =>
-              toggleColumnFilterValue(prev, openFilterCol, value, columnUniqueValues[openFilterCol] ?? []),
-            )
-          }
-          onClearAll={() =>
-            updateColumnFilters((prev) => {
-              const { [openFilterCol]: _, ...rest } = prev;
-              return rest;
-            })
-          }
-          onUncheckAll={() => updateColumnFilters((prev) => ({ ...prev, [openFilterCol]: new Set<string>() }))}
+          values={columnUniqueValues[openFilterCol] ?? []}
+          filters={columnFilters}
+          onChange={updateColumnFilters}
           restoreFocusRef={filterButtonRef}
           onClose={closeColumnFilter}
         />
       ) : null}
 
       {timeMenu && selected?.id === timeMenu.entryId ? (
-        <SnoozeMenu
-          anchorRect={timeMenu.rect}
-          title={openingReminder ? "Remind if no reply by" : undefined}
-          note={openingReminder ? "Cleared when someone comments on this conversation (seen at the next sync). Nothing is posted." : undefined}
-          confirmLabel={openingReminder ? "Remind at selected time" : undefined}
-          extraAction={
-            openingReminder && reminder.existing
-              ? {
-                  label: "Cancel the reminder",
-                  onSelect: () => {
-                    setTimeMenu(null);
-                    reminder.cancel(reminder.existing!);
-                  },
-                }
-              : undefined
-          }
+        <InboxTimeMenu
+          kind={timeMenu.kind}
+          rect={timeMenu.rect}
+          entry={selected}
+          reminder={reminder}
           onSnooze={(until) => {
             setTimeMenu(null);
-            if (openingReminder) reminder.set(selected, until);
+            if (timeMenu.itemOnly) changeState(selected, "snoozed", until);
             else changeMarkedOrSelected(selected, "snoozed", until);
           }}
           onClose={() => setTimeMenu(null)}

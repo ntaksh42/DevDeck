@@ -83,17 +83,14 @@ describe("App — Navigation", () => {
     fireEvent.click(nav.getByRole("button", { name: "Views" }));
     expect(await main.findByRole("heading", { name: "Work Items Views Assigned to me" })).toBeTruthy();
 
-    fireEvent.click(nav.getAllByRole("button", { name: "Search" })[1]);
-    expect(await main.findByRole("heading", { name: "Work Items Search" })).toBeTruthy();
-
-    fireEvent.click(nav.getByRole("button", { name: "Agent Work" }));
-    expect(await main.findByRole("heading", { name: "Agent Work" })).toBeTruthy();
+    fireEvent.click(nav.getByRole("button", { name: "Inbox" }));
+    expect(await main.findByRole("heading", { name: "Inbox" })).toBeTruthy();
 
     fireEvent.keyDown(window, { key: ",", ctrlKey: true });
     expect(await main.findByRole("heading", { name: "Connections" })).toBeTruthy();
   });
 
-  it.each(["Go to My Reviews", "Go to Work Item Search", "Go to Pull Request Search"])(
+  it.each(["Go to My Reviews", "Go to My Work Items", "Go to My Pull Requests"])(
     "focuses the list when the palette executes %s",
     async (command) => {
       delete (window as Window & { __TAURI_INTERNALS__?: unknown }).__TAURI_INTERNALS__;
@@ -170,10 +167,10 @@ describe("App — Navigation", () => {
     const nav = within(screen.getByRole("navigation", { name: "Primary navigation" }));
     fireEvent.click(nav.getByRole("button", { name: "Views" }));
     expect(await main.findByRole("heading", { name: "Work Items Views Assigned to me" })).toBeTruthy();
-    fireEvent.click(nav.getByRole("button", { name: "Agent Work" }));
-    expect(await main.findByRole("heading", { name: "Agent Work" })).toBeTruthy();
+    fireEvent.click(nav.getByRole("button", { name: "Inbox" }));
+    expect(await main.findByRole("heading", { name: "Inbox" })).toBeTruthy();
 
-    // Back: Agent Work -> Work Item Views -> My Reviews.
+    // Back: Inbox -> Work Item Views -> My Reviews.
     fireEvent.keyDown(window, { key: "ArrowLeft", altKey: true });
     expect(await main.findByRole("heading", { name: "Work Items Views Assigned to me" })).toBeTruthy();
     fireEvent.keyDown(window, { key: "ArrowLeft", altKey: true });
@@ -225,8 +222,8 @@ describe("App — Navigation", () => {
     expect(await main.findByRole("heading", { name: "Work Items My Items" })).toBeTruthy();
 
     fireEvent.keyDown(window, { key: "g" });
-    fireEvent.keyDown(window, { key: "a" });
-    expect(await main.findByRole("heading", { name: "Agent Work" })).toBeTruthy();
+    fireEvent.keyDown(window, { key: "i" });
+    expect(await main.findByRole("heading", { name: "Inbox" })).toBeTruthy();
 
     fireEvent.keyDown(window, { key: "g" });
     fireEvent.keyDown(window, { key: "r" });

@@ -5,30 +5,28 @@ import {
   useRef,
   useState,
 } from 'react';
-import { keepPreviousData, useQuery } from '@tanstack/react-query';
+import { useQuery } from '@tanstack/react-query';
 import {
   commandErrorMessage,
   listClassificationNodes,
   listOrganizations,
   listWorkItemFieldAllowedValues,
   listWorkItemTypeStates,
-  searchWorkItemAssignees,
   type WorkItemAssigneeCandidate,
   type WorkItemPreview,
   type WorkItemSummary,
 } from '@/lib/azdoCommands';
-import { useDebouncedValue } from '@/lib/useDebouncedValue';
+import { useAssigneeOptions } from './useAssigneeOptions';
 import { workItemQueryKeys } from './queryKeys';
 import { type CustomPreviewField } from './previewFieldsStorage';
 import {
   customPreviewFieldValue,
+  isCurrentAssignee,
   type StagedChanges,
 } from './workItemChanges';
 import {
-  rankMentionCandidates,
   recentWorkItemAssigneeCandidates,
   recentWorkItemMentionCandidates,
-  sortSelfLast,
   workItemMentionPriorityNames,
 } from './workItemMentions';
 
@@ -138,70 +136,20 @@ export function useWorkItemPickerState({
     [preview],
   );
 
-  const assigneeDefaultQuery = useQuery({
-    queryKey: workItemQueryKeys.assignees(
-      selectedItem?.organizationId,
-      selectedItem?.projectId,
-      selectedItem?.id,
-      "",
-    ),
-    queryFn: () =>
-      searchWorkItemAssignees({
-        organizationId: selectedItem!.organizationId,
-        projectId: selectedItem!.projectId,
-        workItemId: selectedItem!.id,
-        query: "",
-      }),
-    enabled: !!selectedItem && assigneeOpen,
-    staleTime: 60_000,
+  const assignees = useAssigneeOptions({
+    item: selectedItem,
+    preview,
+    selfOrg,
+    open: assigneeOpen,
+    query: assigneeQuery,
   });
-  const debouncedAssigneeQuery = useDebouncedValue(assigneeQuery, 200);
-  const assigneeOptionsQuery = useQuery({
-    queryKey: workItemQueryKeys.assignees(
-      selectedItem?.organizationId,
-      selectedItem?.projectId,
-      selectedItem?.id,
-      debouncedAssigneeQuery,
-    ),
-    queryFn: () =>
-      searchWorkItemAssignees({
-        organizationId: selectedItem!.organizationId,
-        projectId: selectedItem!.projectId,
-        workItemId: selectedItem!.id,
-        query: debouncedAssigneeQuery,
-      }),
-    enabled: !!selectedItem && assigneeOpen && debouncedAssigneeQuery.trim().length > 0,
-    staleTime: 60_000,
-    placeholderData: keepPreviousData,
-  });
-
-  const assigneeOptions = useMemo(
-    () =>
-      sortSelfLast(
-        rankMentionCandidates({
-          recent: [...recentAssigneeOptions, ...(assigneeDefaultQuery.data ?? [])],
-          remote: assigneeOptionsQuery.data ?? [],
-          query: assigneeQuery,
-          priorityNames: mentionPriorityNames,
-        }),
-        selfOrg,
-      ),
-    [
-      assigneeDefaultQuery.data,
-      assigneeOptionsQuery.data,
-      assigneeQuery,
-      mentionPriorityNames,
-      recentAssigneeOptions,
-      selfOrg,
-    ],
-  );
 
   function assignTo(candidate: WorkItemAssigneeCandidate) {
     if (!selectedItem) return;
     setStagedChanges((current) => ({
       ...current,
       assignee:
-        candidate.displayName === preview?.assignedTo
+        preview && isCurrentAssignee(preview, candidate)
           ? undefined
           : {
               assignValue: candidate.assignValue,
@@ -386,16 +334,16 @@ export function useWorkItemPickerState({
     statesQuery,
     classificationQuery,
     customFieldValuesQuery,
+    statesError: statesQuery.isError ? commandErrorMessage(statesQuery.error) : null,
+    customFieldValuesError: customFieldValuesQuery.isError
+      ? commandErrorMessage(customFieldValuesQuery.error)
+      : null,
     selfOrg,
-    assigneeOptions,
-    assigneeDefaultLoading: assigneeDefaultQuery.isLoading,
-    assigneeOptionsLoading: assigneeOptionsQuery.isLoading,
-    assigneeDefaultError: assigneeDefaultQuery.isError
-      ? commandErrorMessage(assigneeDefaultQuery.error)
-      : null,
-    assigneeOptionsError: assigneeOptionsQuery.isError
-      ? commandErrorMessage(assigneeOptionsQuery.error)
-      : null,
+    assigneeOptions: assignees.options,
+    assigneeDefaultLoading: assignees.defaultLoading,
+    assigneeOptionsLoading: assignees.optionsLoading,
+    assigneeDefaultError: assignees.defaultError,
+    assigneeOptionsError: assignees.optionsError,
     recentMentionOptions,
     recentAssigneeOptions,
     mentionPriorityNames,

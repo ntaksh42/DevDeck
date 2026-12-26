@@ -1,4 +1,4 @@
-use tauri::State;
+use tauri::{AppHandle, Emitter, State};
 
 use crate::app_state::{ensure_write_enabled, AppState};
 use crate::error::Result;
@@ -12,15 +12,29 @@ use crate::pr_review::{
     SetPullRequestThreadStatusInput, SubmitPullRequestVoteInput, TogglePullRequestCommentLikeInput,
     UpdatePullRequestDetailsInput, UpdatePullRequestInput,
 };
+use crate::sync::{SyncScope, SyncUpdatedEvent};
 use crate::work_items::MentionCandidate;
+
+#[tauri::command]
+pub(crate) async fn list_pr_dependency_paths(
+    input: PrLocator,
+    commit: String,
+    state: State<'_, AppState>,
+) -> Result<Vec<String>> {
+    state.pr_review.dependency_paths(input, commit).await
+}
 
 #[tauri::command]
 pub(crate) async fn search_pr_caller_files(
     input: PrLocator,
     symbol: String,
+    definition: bool,
     state: State<'_, AppState>,
 ) -> Result<crate::pr_review::callers::CallerFiles> {
-    state.pr_review.caller_files(input, symbol).await
+    state
+        .pr_review
+        .caller_files(input, symbol, definition)
+        .await
 }
 
 #[tauri::command]
@@ -56,12 +70,27 @@ pub(crate) async fn upload_comment_image(
 pub async fn get_pull_request_review(
     input: PrLocator,
     state: State<'_, AppState>,
+    app: AppHandle,
 ) -> Result<PullRequestReview> {
-    state
+    let locator = input.clone();
+    let review = state
         .provider_for_organization(input.organization_id.as_deref())
         .await?
         .get_pull_request_review(input)
-        .await
+        .await?;
+    // Someone may have abandoned or completed it since the last sync.
+    if let Some(status) = review.status.as_deref().filter(|s| *s != "active") {
+        if let Some(org_id) = forget_closed_pull_request(&state, &locator, status).await {
+            let event = SyncUpdatedEvent {
+                org_id,
+                scopes: vec![SyncScope::MyReviews],
+            };
+            if let Err(error) = app.emit("sync:updated", event) {
+                tracing::warn!(%error, "failed to emit sync:updated");
+            }
+        }
+    }
+    Ok(review)
 }
 
 #[tauri::command]
@@ -176,7 +205,7 @@ pub async fn list_pull_request_commits(
     state: State<'_, AppState>,
 ) -> Result<Vec<PrCommit>> {
     state
-        .provider()
+        .provider_for_organization(input.organization_id.as_deref())
         .await?
         .list_pull_request_commits(input)
         .await
@@ -231,7 +260,7 @@ pub async fn submit_pull_request_vote(
 ) -> Result<PrReviewer> {
     ensure_write_enabled(&state).await?;
     state
-        .provider()
+        .provider_for_organization(input.pr.organization_id.as_deref())
         .await?
         .submit_pull_request_vote(input)
         .await
@@ -245,35 +274,66 @@ pub async fn update_pull_request(
 ) -> Result<PrStatusResult> {
     ensure_write_enabled(&state).await?;
     let locator = input.pr.clone();
-    let result = state.provider().await?.update_pull_request(input).await?;
+    let result = state
+        .provider_for_organization(input.pr.organization_id.as_deref())
+        .await?
+        .update_pull_request(input)
+        .await?;
     if let Some(status) = result.status.as_deref().filter(|s| *s != "active") {
         forget_closed_pull_request(&state, &locator, status).await;
+    } else if result.status.is_some() {
+        // Reactivated: the next sync must list it again right away.
+        let db = state.db.clone();
+        let _ = tokio::task::spawn_blocking(move || {
+            if let Ok(org) = db.resolve_organization(locator.organization_id.as_deref()) {
+                db.forget_local_close(&org.id, &locator.repository_id, locator.pull_request_id);
+            }
+        })
+        .await;
     }
     Ok(result)
 }
 
 /// The grids read the synced cache, which still lists a PR this app just
 /// completed or abandoned; drop it now instead of waiting for the next sync.
-/// Best-effort: the next sync removes it anyway.
-async fn forget_closed_pull_request(state: &AppState, pr: &PrLocator, status: &str) {
+/// Best-effort: the next sync removes it anyway. Returns the organization id
+/// when a grid was still listing the PR.
+async fn forget_closed_pull_request(
+    state: &AppState,
+    pr: &PrLocator,
+    status: &str,
+) -> Option<String> {
     let db = state.db.clone();
     let (pr, status) = (pr.clone(), status.to_string());
     let shared_cache_path = crate::shared_cache::path();
-    let outcome = tokio::task::spawn_blocking(move || -> Result<()> {
+    let outcome = tokio::task::spawn_blocking(move || -> Result<Option<String>> {
         let org = db.resolve_organization(pr.organization_id.as_deref())?;
-        db.forget_closed_pull_request(&org.id, &pr.repository_id, pr.pull_request_id)?;
-        let conn = crate::shared_cache::open_at(shared_cache_path)?;
-        crate::shared_cache::set_pull_request_status(
-            &conn,
-            &org.name,
-            &pr.repository_id,
-            pr.pull_request_id,
-            &status,
-        )
+        let listed =
+            db.forget_if_closed(&org.id, &pr.repository_id, pr.pull_request_id, &status)?;
+        // The rows are already gone, so a shared cache failure must not stop
+        // the grids from being told.
+        let shared = crate::shared_cache::open_at(shared_cache_path).and_then(|conn| {
+            crate::shared_cache::set_pull_request_status(
+                &conn,
+                &org.name,
+                &pr.repository_id,
+                pr.pull_request_id,
+                &status,
+            )
+        });
+        if let Err(error) = shared {
+            tracing::warn!(%error, "failed to mark a closed pull request in the shared cache");
+        }
+        Ok(listed.then_some(org.id))
     })
     .await;
-    if let Ok(Err(error)) = outcome {
-        tracing::warn!(%error, "failed to drop a closed pull request from the cache");
+    match outcome {
+        Ok(Ok(org_id)) => org_id,
+        Ok(Err(error)) => {
+            tracing::warn!(%error, "failed to drop a closed pull request from the cache");
+            None
+        }
+        Err(_) => None,
     }
 }
 
@@ -285,7 +345,7 @@ pub async fn set_pull_request_reviewer_required(
 ) -> Result<()> {
     ensure_write_enabled(&state).await?;
     state
-        .provider()
+        .provider_for_organization(input.pr.organization_id.as_deref())
         .await?
         .set_pull_request_reviewer_required(input)
         .await
@@ -298,7 +358,11 @@ pub async fn add_pull_request_label(
     state: State<'_, AppState>,
 ) -> Result<PrLabel> {
     ensure_write_enabled(&state).await?;
-    state.provider().await?.add_pull_request_label(input).await
+    state
+        .provider_for_organization(input.pr.organization_id.as_deref())
+        .await?
+        .add_pull_request_label(input)
+        .await
 }
 
 #[tauri::command]
@@ -309,7 +373,7 @@ pub async fn remove_pull_request_label(
 ) -> Result<()> {
     ensure_write_enabled(&state).await?;
     state
-        .provider()
+        .provider_for_organization(input.pr.organization_id.as_deref())
         .await?
         .remove_pull_request_label(input)
         .await
@@ -323,7 +387,7 @@ pub async fn add_pull_request_reviewer(
 ) -> Result<()> {
     ensure_write_enabled(&state).await?;
     state
-        .provider()
+        .provider_for_organization(input.pr.organization_id.as_deref())
         .await?
         .add_pull_request_reviewer(input)
         .await
@@ -337,7 +401,7 @@ pub async fn remove_pull_request_reviewer(
 ) -> Result<()> {
     ensure_write_enabled(&state).await?;
     state
-        .provider()
+        .provider_for_organization(input.pr.organization_id.as_deref())
         .await?
         .remove_pull_request_reviewer(input)
         .await
@@ -351,7 +415,7 @@ pub async fn update_pull_request_details(
 ) -> Result<PrDetailsResult> {
     ensure_write_enabled(&state).await?;
     state
-        .provider()
+        .provider_for_organization(input.pr.organization_id.as_deref())
         .await?
         .update_pull_request_details(input)
         .await
@@ -378,7 +442,7 @@ pub async fn edit_pull_request_comment(
 ) -> Result<PrThread> {
     ensure_write_enabled(&state).await?;
     state
-        .provider()
+        .provider_for_organization(input.pr.organization_id.as_deref())
         .await?
         .edit_pull_request_comment(input)
         .await
@@ -392,8 +456,19 @@ pub async fn delete_pull_request_comment(
 ) -> Result<()> {
     ensure_write_enabled(&state).await?;
     state
-        .provider()
+        .provider_for_organization(input.pr.organization_id.as_deref())
         .await?
         .delete_pull_request_comment(input)
         .await
+}
+
+#[cfg(test)]
+mod tests {
+    /// Items of another connection can be open (from the Inbox), so commands
+    /// must not go to the active connection's provider.
+    #[test]
+    fn every_command_uses_the_provider_of_its_organization() {
+        let active = concat!(".provider", "()");
+        assert!(!include_str!("pr_review.rs").contains(active));
+    }
 }

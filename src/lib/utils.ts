@@ -13,9 +13,10 @@ export type SortDirection = "asc" | "desc";
 export function isImeComposing(event: {
   key: string;
   isComposing?: boolean;
-  nativeEvent?: { isComposing?: boolean };
+  keyCode?: number;
+  nativeEvent?: { isComposing?: boolean; keyCode?: number };
 }): boolean {
-  return Boolean(event.nativeEvent?.isComposing ?? event.isComposing) || event.key === "Process";
+  return Boolean(event.nativeEvent?.isComposing ?? event.isComposing) || event.key === "Process" || (event.nativeEvent?.keyCode ?? event.keyCode) === 229;
 }
 
 export function clamp(value: number, min: number, max: number): number {
@@ -125,8 +126,7 @@ export function hasTextSelectionWithin(target: EventTarget | null): boolean {
 
 // Dockview mounts an inactive tab's content after activation.
 export function revealCommentPanel(id: "review" | "preview", focus: () => void): boolean {
-  const event = new CustomEvent("azdodeck:reveal-panel", { detail: id, cancelable: true });
-  if (window.dispatchEvent(event)) return false;
+  if (!revealPane(id)) return false;
   requestAnimationFrame(() => focus());
   return true;
 }
@@ -148,9 +148,10 @@ export function revealExpandedComment(container: HTMLElement) {
   });
 }
 
-export function focusWorkItemCommentInput(): boolean {
-  if (revealCommentPanel("preview", focusWorkItemCommentInput)) return true;
-  const textarea = document.querySelector<HTMLTextAreaElement>(
+/** `root` limits the lookup to one preview; a docked one is revealed first otherwise. */
+export function focusWorkItemCommentInput(root?: ParentNode): boolean {
+  if (!root && revealCommentPanel("preview", () => focusWorkItemCommentInput())) return true;
+  const textarea = (root ?? document).querySelector<HTMLTextAreaElement>(
     "[data-work-item-comment-input='true']",
   );
   if (!textarea) return false;
@@ -207,8 +208,17 @@ export function focusNextPullRequestThreadReply(): boolean {
   if (openPrComments(focusNextPullRequestThreadReply)) return true;
   const threads = [...document.querySelectorAll<HTMLElement>("[data-unresolved-thread]")]
     .filter((thread) => thread.getClientRects().length > 0);
-  if (!threads.length) return false;
   const current = threads.findIndex((thread) => thread.contains(document.activeElement));
+  // A long list draws its comments a step at a time: go on to those not drawn yet before starting over.
+  const more = current === threads.length - 1
+    ? [...document.querySelectorAll<HTMLElement>("[data-step-list-more]")].find((button) => button.getClientRects().length > 0)
+    : undefined;
+  if (more) {
+    more.click();
+    requestAnimationFrame(focusNextPullRequestThreadReply);
+    return true;
+  }
+  if (!threads.length) return false;
   const next = threads[(current + 1) % threads.length];
   const expand = next.querySelector<HTMLButtonElement>('[data-thread-toggle][aria-expanded="false"]');
   if (expand) {
@@ -252,10 +262,23 @@ function isOnScreen(element: HTMLElement): boolean {
   return right > left && bottom > top && getComputedStyle(element).visibility !== "hidden";
 }
 
+/** Opens a docked pane that is folded or behind another tab. False when it was already showing. */
+export function revealPane(id: string): boolean {
+  return !window.dispatchEvent(new CustomEvent("azdodeck:reveal-panel", { detail: id, cancelable: true }));
+}
+
 export function focusPrimaryPreview(): boolean {
+  const selector = "[data-primary-preview='true']";
+  // The view's own preview comes first even when the user hid it: open it.
+  for (const id of ["review", "preview", "conversation"]) {
+    const hidden = document.querySelector<HTMLElement>(`[inert] [data-focus-pane="${id}"] ${selector}`);
+    if (!hidden || !revealPane(id)) continue;
+    hidden.focus();
+    return true;
+  }
   // Stacked dock groups can keep a collapsed preview earlier in the DOM than
   // the one the user sees, so prefer the first preview that is on screen.
-  const previews = Array.from(document.querySelectorAll<HTMLElement>("[data-primary-preview='true']"));
+  const previews = Array.from(document.querySelectorAll<HTMLElement>(selector));
   const preview = previews.find(isOnScreen) ?? previews[0];
   if (!preview) return false;
   preview.focus();
@@ -349,13 +372,15 @@ export function markdownLink(text: string, url: string): string {
   return `[${text.replace(/[[\]]/g, "")}](${url})`;
 }
 
+const dateTimeFormatter = new Intl.DateTimeFormat(undefined, {
+  dateStyle: "medium",
+  timeStyle: "short",
+});
+
 export function formatDate(value: string): string {
   const date = new Date(value);
   if (!Number.isFinite(date.getTime())) return "—";
-  return new Intl.DateTimeFormat(undefined, {
-    dateStyle: "medium",
-    timeStyle: "short",
-  }).format(date);
+  return dateTimeFormatter.format(date);
 }
 
 export function formatRelativeDate(isoString: string): string {

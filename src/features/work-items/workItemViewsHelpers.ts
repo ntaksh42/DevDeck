@@ -193,8 +193,9 @@ export function wiqlTokenRange(
 ): { start: number; end: number; token: string } {
   const before = value.slice(0, cursor);
   const after = value.slice(cursor);
-  const startMatch = /(?:^|[\s,=<>()[\]])([@\w.]*)$/.exec(before);
-  const endMatch = /^([@\w.]*)/.exec(after);
+  // A field's brackets belong to the token: completions replace both of them.
+  const startMatch = /(?:^|[\s,=<>()[\]])(\[?[@\w.]*)$/.exec(before);
+  const endMatch = (startMatch?.[1].startsWith("[") ? /^([@\w.]*\]?)/ : /^([@\w.]*)/).exec(after);
   const token = `${startMatch?.[1] ?? ""}${endMatch?.[1] ?? ""}`;
   return {
     start: cursor - (startMatch?.[1]?.length ?? 0),
@@ -209,7 +210,7 @@ export function wiqlCompletionMatches(
   pool: WiqlCompletion[],
 ): WiqlCompletion[] {
   const token = wiqlTokenRange(value, cursor).token.toLowerCase();
-  const normalizedToken = token.replace(/^\[/, "");
+  const normalizedToken = token.replace(/^\[|\]$/g, "");
   return pool
     .filter((completion) => {
       const haystack = `${completion.label} ${completion.value} ${completion.detail}`.toLowerCase();

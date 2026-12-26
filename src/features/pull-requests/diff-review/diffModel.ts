@@ -1,6 +1,6 @@
-import { diffArrays, diffLines, diffWordsWithSpace } from "diff";
-import { pairSplitRows } from "./splitPairs";
+import { matchLines } from "./matchLines";
 
+export { intralineChanges } from "./intraline";
 export { pairSplitRows, type SplitRow } from "./splitPairs";
 
 export type DiffLineKind = "context" | "add" | "del";
@@ -12,9 +12,14 @@ export type DiffLine = {
   /** 1-based line in the target (new) file; null for a removed line. */
   targetLine: number | null;
   text: string;
+  /** The old file's text of an unchanged line, when it differs in ignored whitespace. */
+  baseText?: string;
   /** The file ends here without a newline, unlike its other side. */
   noNewline?: true;
 };
+
+/** A line as the old file has it. */
+export const oldText = (line: DiffLine) => line.baseText ?? line.text;
 
 /** Whitespace to leave out of the comparison: none, at both ends of a line (`true`), or everywhere. */
 export type WhitespaceMode = boolean | "all";
@@ -22,6 +27,7 @@ export type WhitespaceMode = boolean | "all";
 /** A run of rows shown, or a run of unchanged rows folded away. */
 export type DiffSegment =
   | { kind: "rows"; rows: DiffLine[] }
+  /** `id` is the index of its first line, so it stays the same when other gaps come and go. */
   | { kind: "gap"; id: number; rows: DiffLine[] };
 
 export type DiffStats = { added: number; removed: number };
@@ -50,23 +56,10 @@ export function isLineEndingOnlyChange(base: string | null, target: string | nul
 
 const endsWithoutNewline = (text: string) => text !== "" && !text.endsWith("\n");
 
-/** Runs of removed, added and unchanged lines. */
-function lineRuns(base: string, target: string, ignoreWhitespace: WhitespaceMode) {
-  if (ignoreWhitespace !== "all") {
-    return diffLines(base, target, { ignoreWhitespace }).map((part) => ({ ...part, lines: splitLines(part.value) }));
-  }
-  const old = splitLines(base);
-  const current = splitLines(target);
-  const bare = (line: string) => line.replace(/\s+/g, "");
-  let oldAt = 0;
-  let newAt = 0;
-  return diffArrays(old.map(bare), current.map(bare)).map((part) => {
-    const count = part.value.length;
-    const lines = part.removed ? old.slice(oldAt, oldAt + count) : current.slice(newAt, newAt + count);
-    if (!part.added) oldAt += count;
-    if (!part.removed) newAt += count;
-    return { ...part, lines };
-  });
+/** What each line is compared by. */
+function lineKeys(lines: string[], ignoreWhitespace: WhitespaceMode, markLast: boolean): string[] {
+  if (ignoreWhitespace) return lines.map((line) => (ignoreWhitespace === "all" ? line.replace(/\s+/g, "") : line.trim()));
+  return markLast ? [...lines.slice(0, -1), `${lines[lines.length - 1]}\n`] : lines;
 }
 
 /** Line-by-line diff of two file versions; a missing side counts as empty. */
@@ -75,27 +68,36 @@ export function buildDiffLines(
   target: string | null,
   options: { ignoreWhitespace?: WhitespaceMode } = {},
 ): DiffLine[] {
-  const out: DiffLine[] = [];
-  let baseLine = 1;
-  let targetLine = 1;
   const old = normalizeNewlines(base ?? "");
   const current = normalizeNewlines(target ?? "");
-  for (const part of lineRuns(old, current, options.ignoreWhitespace ?? false)) {
-    for (const text of part.lines) {
-      if (part.added) {
-        out.push({ kind: "add", baseLine: null, targetLine: targetLine++, text });
-      } else if (part.removed) {
-        out.push({ kind: "del", baseLine: baseLine++, targetLine: null, text });
-      } else {
-        out.push({ kind: "context", baseLine: baseLine++, targetLine: targetLine++, text });
-      }
-    }
+  const oldLines = splitLines(old);
+  const newLines = splitLines(current);
+  const mode = options.ignoreWhitespace ?? false;
+  // A last line without a newline is not the same as one with it. When neither side has
+  // one, a line added at the end leaves the line above it unchanged.
+  const endsDiffer = old !== "" && current !== "" && endsWithoutNewline(old) !== endsWithoutNewline(current);
+  const out: DiffLine[] = [];
+  let left = 0;
+  let right = 0;
+  const changesUpTo = (oldEnd: number, newEnd: number) => {
+    while (left < oldEnd) out.push({ kind: "del", baseLine: left + 1, targetLine: null, text: oldLines[left++] });
+    while (right < newEnd) out.push({ kind: "add", baseLine: null, targetLine: right + 1, text: newLines[right++] });
+  };
+  for (const [oldAt, newAt] of matchLines(
+    lineKeys(oldLines, mode, endsDiffer && endsWithoutNewline(old)),
+    lineKeys(newLines, mode, endsDiffer && endsWithoutNewline(current)),
+  )) {
+    changesUpTo(oldAt, newAt);
+    const before = oldLines[left++];
+    const text = newLines[right++];
+    out.push({ kind: "context", baseLine: left, targetLine: right, text, ...(before !== text ? { baseText: before } : {}) });
   }
+  changesUpTo(oldLines.length, newLines.length);
   // Otherwise the last line shows as removed and added with the same text.
-  if (old && current && endsWithoutNewline(old) !== endsWithoutNewline(current)) {
+  if (endsDiffer) {
     const kind = endsWithoutNewline(old) ? "del" : "add";
     const last = out.filter((line) => line.kind === kind).pop();
-    if (last && (kind === "del" ? last.baseLine === baseLine - 1 : last.targetLine === targetLine - 1)) last.noNewline = true;
+    if (last && (kind === "del" ? last.baseLine === oldLines.length : last.targetLine === newLines.length)) last.noNewline = true;
   }
   return out;
 }
@@ -131,7 +133,6 @@ export function buildSegments(
   });
 
   const segments: DiffSegment[] = [];
-  let gapId = 0;
   let index = 0;
   while (index < lines.length) {
     const shown = visible[index];
@@ -140,10 +141,11 @@ export function buildSegments(
     const rows = lines.slice(index, end);
     const previous = segments[segments.length - 1];
     if (shown || rows.length < minGap) {
-      if (previous?.kind === "rows") previous.rows.push(...rows);
-      else segments.push({ kind: "rows", rows });
+      if (previous?.kind === "rows") {
+        for (const row of rows) previous.rows.push(row);
+      } else segments.push({ kind: "rows", rows });
     } else {
-      segments.push({ kind: "gap", id: gapId++, rows });
+      segments.push({ kind: "gap", id: index, rows });
     }
     index = end;
   }
@@ -160,104 +162,14 @@ export function changeStarts(lines: DiffLine[]): number[] {
   return starts;
 }
 
-/**
- * Joins marks separated by at most two characters, so a reworded phrase (and
- * Japanese text, which compares character by character) reads as one change
- * instead of scattered letters.
- */
-export function joinNearby(ranges: [number, number][], gap = 2): [number, number][] {
-  const joined: [number, number][] = [];
-  for (const range of ranges) {
-    const last = joined[joined.length - 1];
-    if (last && range[0] - last[1] <= gap) last[1] = Math.max(last[1], range[1]);
-    else joined.push([range[0], range[1]]);
-  }
-  return joined;
-}
-
-/** Below this share of unchanged characters a pair is a rewrite: no in-line marks. */
-const MIN_SHARED = 0.5;
-
-/**
- * Character ranges that actually changed inside each removed / added line
- * that pairs with one on the other side (as the split view pairs them), keyed
- * by index into `lines`. Words are compared, so a renamed identifier lights up
- * whole rather than letter by letter.
- */
-export function intralineChanges(lines: DiffLine[]): Map<number, [number, number][]> {
-  const result = new Map<number, [number, number][]>();
-  const indexOf = new Map<DiffLine, number>();
-  lines.forEach((line, index) => indexOf.set(line, index));
-  for (const { left, right } of pairSplitRows(lines)) {
-    if (!left || !right || left === right) continue;
-    const parts = diffWordsWithSpace(left.text, right.text);
-    const shared = parts.filter((part) => !part.added && !part.removed).reduce((sum, part) => sum + part.value.trim().length, 0);
-    // Measured against the shorter line, so a line that only grew still gets marks.
-    const shorter = Math.min(left.text.trim().length, right.text.trim().length);
-    if (shorter === 0 || shared / shorter < MIN_SHARED) continue;
-    const oldRanges: [number, number][] = [];
-    const newRanges: [number, number][] = [];
-    let oldAt = 0;
-    let newAt = 0;
-    for (const part of parts) {
-      const length = part.value.length;
-      if (part.removed) {
-        oldRanges.push([oldAt, oldAt + length]);
-        oldAt += length;
-      } else if (part.added) {
-        newRanges.push([newAt, newAt + length]);
-        newAt += length;
-      } else {
-        oldAt += length;
-        newAt += length;
-      }
-    }
-    result.set(indexOf.get(left)!, joinNearby(oldRanges));
-    result.set(indexOf.get(right)!, joinNearby(newRanges));
-  }
-  return result;
-}
-
-/** Shortest trimmed text that counts as a moved line; shorter ones (`}`, `return;`) repeat too often. */
-const MIN_MOVED_LENGTH = 8;
-
-/**
- * Lines removed in one place and added unchanged (ignoring indentation) in
- * another change block. Maps each such line's index to the line number on
- * the other side: where a removed line went to, where an added line came from.
- * Only text that appears once among the removed and once among the added
- * lines counts, so common boilerplate never looks moved.
- */
-export function detectMoves(lines: DiffLine[]): Map<number, number> {
-  const block: number[] = [];
-  let current = -1;
-  lines.forEach((line, index) => {
-    if (line.kind !== "context" && (index === 0 || lines[index - 1].kind === "context")) current += 1;
-    block.push(line.kind === "context" ? -1 : current);
-  });
-  const removed = new Map<string, number[]>();
-  const added = new Map<string, number[]>();
-  lines.forEach((line, index) => {
-    const key = line.text.trim();
-    if (key.length < MIN_MOVED_LENGTH || line.kind === "context") return;
-    const bucket = line.kind === "del" ? removed : added;
-    bucket.set(key, [...(bucket.get(key) ?? []), index]);
-  });
-  const moves = new Map<number, number>();
-  for (const [key, [from, ...moreFrom]] of removed) {
-    const to = added.get(key);
-    if (moreFrom.length > 0 || !to || to.length !== 1 || block[from] === block[to[0]]) continue;
-    moves.set(from, lines[to[0]].targetLine ?? 0);
-    moves.set(to[0], lines[from].baseLine ?? 0);
-  }
-  return moves;
-}
-
 const DECLARATION =
   /^\s*(?:export\s+|public\s+|private\s+|protected\s+|internal\s+|static\s+|async\s+|abstract\s+|override\s+|virtual\s+|sealed\s+|partial\s+|default\s+)*(?:function|class|interface|record|struct|enum|namespace|module|def|fn|func|impl|trait|type|(?:const|let|var)\s+\w+\s*=\s*(?:async\s*)?\([^)]*\)\s*(?::[^=]+)?=>|(?<=export\s+)(?:const|let|var)\s+\w+|[\w<>[\],.?]+\s+\w+\s*\()/;
 
 const indentOf = (text: string) => (/^[ \t]*/.exec(text)?.[0] ?? "").replace(/\t/g, "    ").length;
 const NOT_DECLARATION = /^\s*(?:return|if|for|foreach|while|switch|else|new|throw|await|yield|using|var\s+\w+\s*=(?!.*=>))\b/;
+
+/** A line that belongs to the declaration above it, or stands outside the indentation (labels, comments, directives). */
+const CONTINUES = /^\s*(?:[{#*]|\/[/*]|\)|[}\]>].*[{:]\s*$|where\b|\w+:\s*$)/;
 
 export type DeclarationEntry = {
   text: string;
@@ -276,7 +188,7 @@ export function enclosingDeclarationEntry(
 ): DeclarationEntry | null {
   if (!language || index < 0) return null;
   let nextIndex = index + 1;
-  while (nextIndex < lines.length && !lines[nextIndex].text.trim()) nextIndex++;
+  while (nextIndex < lines.length && (lines[nextIndex].kind === "del" || !lines[nextIndex].text.trim())) nextIndex++;
   const next = lines[nextIndex];
   if (language === "markdown") {
     for (let i = Math.min(index, lines.length - 1); i >= 0; i -= 1) {
@@ -287,8 +199,8 @@ export function enclosingDeclarationEntry(
     return null;
   }
   if (!next) return null;
-  const limit = indentOf(next.text);
-  for (let i = Math.min(index, lines.length - 1); i >= 0; i -= 1) {
+  let limit = indentOf(next.text);
+  for (let i = Math.min(index, lines.length - 1); i >= 0 && limit > 0; i -= 1) {
     const text = lines[i].text;
     if (lines[i].kind === "del" || text.trim() === "") continue;
     if (indentOf(text) >= limit) continue;
@@ -299,6 +211,8 @@ export function enclosingDeclarationEntry(
         lineNumber: lines[i].targetLine ?? lines[i].baseLine,
       };
     }
+    // Whatever is above and as deep as this line has already ended.
+    if (!CONTINUES.test(text)) limit = indentOf(text);
   }
   return null;
 }
@@ -320,29 +234,32 @@ function leadColumns(text: string): number {
   return [...lead].reduce((sum, char) => sum + (char === "\t" ? 4 : 1), 0);
 }
 
-/**
- * Indent guides, as in VS Code: the file's indent step (2 or 4 columns, or 4
- * for tabs) and how many guide lines each row gets. Blank rows take the
- * smaller level of the rows around them so the lines run through them.
- */
-export function indentGuides(lines: DiffLine[]): { unit: number; levels: number[] } {
-  const columns = lines.map((line) => (line.text.trim() === "" ? null : leadColumns(line.text)));
-  const steps = columns.filter((value): value is number => value != null && value > 0);
+/** The file's indent step in columns: 2 or 4, and 4 for tabs. */
+export function indentUnit(lines: DiffLine[]): number {
+  const steps = lines.map((line) => (line.text.trim() === "" ? 0 : leadColumns(line.text))).filter((value) => value > 0);
   const usesTabs = lines.some((line) => line.text.startsWith("\t"));
   // Most lines decide: a few odd lines (aligned continuations, doc comments)
   // must not halve the step of a four-space file.
   const multiplesOfFour = steps.filter((value) => value % 4 === 0).length;
-  const unit = usesTabs || steps.length === 0 || multiplesOfFour >= steps.length * 0.8 ? 4 : 2;
-  const levels = columns.map((value) => (value == null ? -1 : Math.floor(value / unit)));
-  for (let i = 0; i < levels.length; i += 1) {
-    if (levels[i] !== -1) continue;
-    let before = i - 1;
-    while (before >= 0 && levels[before] === -1) before -= 1;
-    let after = i + 1;
-    while (after < levels.length && columns[after] == null) after += 1;
-    const above = before >= 0 ? levels[before] : 0;
-    const below = after < levels.length ? Math.floor((columns[after] ?? 0) / unit) : 0;
-    levels[i] = Math.min(above, below);
+  return usesTabs || steps.length === 0 || multiplesOfFour >= steps.length * 0.8 ? 4 : 2;
+}
+
+/**
+ * Lines of a change that only removes or only adds, drawn in the stronger
+ * color as Azure DevOps does. None when the whole file is new or deleted.
+ */
+export function oneSidedChanges(lines: DiffLine[]): ReadonlySet<number> {
+  const found = new Set<number>();
+  for (let start = 0; start < lines.length; start += 1) {
+    if (lines[start].kind === "context") continue;
+    let end = start;
+    let mixed = false;
+    while (end < lines.length && lines[end].kind !== "context") {
+      mixed ||= lines[end].kind !== lines[start].kind;
+      end += 1;
+    }
+    if (!mixed && end - start < lines.length) for (let i = start; i < end; i += 1) found.add(i);
+    start = end;
   }
-  return { unit, levels };
+  return found;
 }

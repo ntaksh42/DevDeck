@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   getPullRequestReview,
@@ -14,11 +14,14 @@ import {
   type ReviewPullRequestSummary,
 } from "@/lib/azdoCommands";
 import { commitSeenBefore } from "@/lib/lastSeen";
+import { isPassing, SETTLE_MS } from "@/lib/settledFetch";
 import { reviewTriageKey } from "../myReviewsHelpers";
 import { sameVersion } from "./commentVersions";
 import { fileDiffQuery } from "./fileDiffQuery";
-import { buildFileTree, orderedFiles } from "./fileTree";
+import { orderedFiles } from "./fileTree";
 import { filterFiles, type FileFilter } from "./fileFilter";
+import { listRows } from "./listRows";
+import type { DiffStats } from "./diffModel";
 import { diffRangeKey, type DiffRange } from "./PrDiffRangeSelect";
 
 /**
@@ -101,22 +104,40 @@ export function usePrDiffData(pr: ReviewPullRequestSummary, range: DiffRange) {
     queryFn: () => getPullRequestReview(prLocator(pr)),
   });
 
+  const sincePaths = useMemo(() => new Set((since?.files ?? []).map((file) => file.path)), [since]);
+  const isNew = useCallback((file: PrChangedFile) => sincePaths.has(file.path), [sincePaths]);
+
+  const changes = range.kind === "all" ? held.shown : range.kind === "since" ? since : rangeQuery.data;
   const source = range.kind === "all" ? latestQuery : range.kind === "since" ? sinceQuery : rangeQuery;
   return {
-    changes: range.kind === "all" ? held.shown : range.kind === "since" ? since : rangeQuery.data,
-    changesError: source.isError ? source.error : null,
+    changes,
+    changesError: !changes && source.isError ? source.error : null,
     latest,
+    /** All changes, at the version being read. */
+    whole: held.shown,
     newPush: held.newPush,
     showNewPush: held.update,
     iterations: iterationsQuery.data ?? [],
     commits: commitsQuery.data ?? [],
     reviewQuery,
-    sincePaths: useMemo(() => new Set((since?.files ?? []).map((file) => file.path)), [since]),
+    sincePaths,
+    /** Undefined when there is nothing to compare with; empty while the comparison loads. */
+    comparedPaths: previousCommit && !sinceQuery.isError ? sincePaths : undefined,
+    newUnavailable: !previousCommit
+      ? "no push since an earlier review is recorded"
+      : sinceQuery.isError
+        ? "the changes since your last review could not be loaded"
+        : null,
+    /** Changed since the last review. */
+    isNew,
     previousCommit,
   };
 }
 
-/** The open file's diff; the next file is fetched meanwhile so J shows it at once. */
+/**
+ * The open file's diff; the next file is fetched meanwhile so J shows it at
+ * once. While files go by quickly, only the one stopped on is fetched.
+ */
 export function useOpenFileDiff(
   pr: ReviewPullRequestSummary,
   changes: PullRequestChanges | undefined,
@@ -124,32 +145,79 @@ export function useOpenFileDiff(
   next: PrChangedFile | null,
 ) {
   const queryClient = useQueryClient();
-  const diffQuery = useQuery({ ...fileDiffQuery(pr, changes, selected), enabled: !!changes && !!selected });
   useEffect(() => {
-    if (changes && next) void queryClient.prefetchQuery(fileDiffQuery(pr, changes, next));
-  }, [changes, next, pr, queryClient]);
-  return diffQuery;
+    if (!changes || !selected) return;
+    const fetch = () => {
+      for (const file of [selected, next]) if (file) void queryClient.prefetchQuery(fileDiffQuery(pr, changes, file));
+    };
+    if (!isPassing({ list: `diff:${pr.repositoryId}:${pr.pullRequestId}`, id: selected.path })) return fetch();
+    const timer = window.setTimeout(fetch, SETTLE_MS);
+    return () => window.clearTimeout(timer);
+  }, [changes, selected, next, pr, queryClient]);
+  return useQuery({
+    ...fileDiffQuery(pr, changes, selected),
+    // The effect above sends the first request; a failed one is retried here.
+    enabled: ({ state }) => !!changes && !!selected && (state.fetchStatus !== "idle" || state.status !== "pending"),
+  });
 }
 
-/** The files to list after the filters, and which one is open. */
-export function selectFiles(
+/** A sorted list has no folder order to step from, so the open file stays in it after V. */
+const isSorted = (filter: FileFilter) => filter.flat || (filter.sort ?? "folder") !== "folder";
+
+/** The files to list after the filters. */
+function listFiles(
   changes: PullRequestChanges | undefined,
   threads: PrThread[],
   selectedPath: string | null,
   filter: FileFilter,
   isViewed: (file: PrChangedFile) => boolean,
+  facts: { since?: ReadonlySet<string>; stats?: ReadonlyMap<string, DiffStats> } = {},
 ) {
   const allFiles = changes?.files ?? [];
-  const matches = filterFiles(allFiles, filter, threads);
-  const tree = buildFileTree(filter.status === "All" ? matches :
-    matches.filter((file) => isViewed(file) === (filter.status === "Viewed")));
-  const files = orderedFiles(tree);
-  const index = files.findIndex((file) => file.path === selectedPath);
+  const matches = filterFiles(allFiles, filter, threads, facts.since);
+  const listed = filter.status === "All" ? matches : matches.filter((file) =>
+    isViewed(file) === (filter.status === "Viewed") || (isSorted(filter) && file.path === selectedPath));
+  const tree = listRows(listed, filter, threads, facts.stats);
+  return { allFiles, tree, files: orderedFiles(tree) };
+}
+
+/** Which of them is open, and the one after it. */
+function pickFile(list: ReturnType<typeof listFiles>, selectedPath: string | null) {
+  const { allFiles, files } = list;
+  // An older range may omit the selected path. Show its first file without
+  // overwriting the selection to restore when the reader switches back.
+  const selected = allFiles.find(file => file.path === selectedPath) ?? files[0] ?? null;
+  const index = selected ? files.indexOf(selected) : -1;
   return {
-    allFiles,
-    tree,
-    files,
-    selected: index >= 0 ? files[index] : (allFiles.find((file) => file.path === selectedPath) ?? null),
+    ...list,
+    selected,
     next: index >= 0 ? (files[index + 1] ?? null) : null,
   };
+}
+
+/** The files to list after the filters, and which one is open. */
+export function selectFiles(...[changes, threads, selectedPath, filter, isViewed, facts]: Parameters<typeof listFiles>) {
+  return pickFile(listFiles(changes, threads, selectedPath, filter, isViewed, facts), selectedPath);
+}
+
+/**
+ * `selectFiles`, worked out again only when an input changes. The list is
+ * sorted without the open file unless the filter keeps that file in it, so
+ * stepping through a long list does not sort it each time.
+ */
+export function useSelectedFiles(
+  changes: PullRequestChanges | undefined,
+  threads: PrThread[],
+  selectedPath: string | null,
+  filter: FileFilter,
+  isViewed: (file: PrChangedFile) => boolean,
+  since: ReadonlySet<string> | undefined,
+  stats: ReadonlyMap<string, DiffStats>,
+) {
+  const keptPath = filter.status !== "All" && isSorted(filter) ? selectedPath : null;
+  const listed = useMemo(
+    () => listFiles(changes, threads, keptPath, filter, isViewed, { since, stats }),
+    [changes, threads, keptPath, filter, isViewed, since, stats],
+  );
+  return useMemo(() => pickFile(listed, selectedPath), [listed, selectedPath]);
 }

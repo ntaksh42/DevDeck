@@ -54,6 +54,12 @@ export interface WiKeyHandlerDeps {
   selectRangeTo: (index: number, anchorIndex?: number) => void;
 }
 
+/** Asks the preview for an editor, first bringing it up when another dock tab hides it. */
+function openPreviewEditor(setRequest: React.Dispatch<React.SetStateAction<number>>) {
+  const request = () => setRequest((value) => value + 1);
+  if (!revealCommentPanel("preview", request)) request();
+}
+
 export function createWiKeyHandler(deps: WiKeyHandlerDeps): (e: React.KeyboardEvent) => void {
   return (e) => {
     if (e.defaultPrevented) return;
@@ -205,7 +211,7 @@ export function createWiKeyHandler(deps: WiKeyHandlerDeps): (e: React.KeyboardEv
       }
     } else if (e.key === "m" || e.key === "M") {
       e.preventDefault();
-      if (!revealCommentPanel("preview", focusWorkItemCommentInput)) {
+      if (!revealCommentPanel("preview", () => focusWorkItemCommentInput())) {
         setFocusCommentRequest((value) => value + 1);
       }
     } else if (e.key === "u" || e.key === "U") {
@@ -236,7 +242,7 @@ export function createWiKeyHandler(deps: WiKeyHandlerDeps): (e: React.KeyboardEv
         setBulkPriorityOpen(false);
         setBulkAssignOpen(true);
       } else {
-        setOpenAssigneeRequest((value) => value + 1);
+        openPreviewEditor(setOpenAssigneeRequest);
       }
     } else if (e.key === "s" || e.key === "S") {
       e.preventDefault();
@@ -245,7 +251,7 @@ export function createWiKeyHandler(deps: WiKeyHandlerDeps): (e: React.KeyboardEv
         setBulkPriorityOpen(false);
         setBulkStateOpen(true);
       } else {
-        setOpenStateRequest((value) => value + 1);
+        openPreviewEditor(setOpenStateRequest);
       }
     } else if (e.key === "p" || e.key === "P") {
       e.preventDefault();
@@ -254,11 +260,11 @@ export function createWiKeyHandler(deps: WiKeyHandlerDeps): (e: React.KeyboardEv
         setBulkStateOpen(false);
         setBulkPriorityOpen(true);
       } else {
-        setOpenPriorityRequest((value) => value + 1);
+        openPreviewEditor(setOpenPriorityRequest);
       }
     } else if (e.key === "f" || e.key === "F") {
       e.preventDefault();
-      setOpenFieldRequest((value) => value + 1);
+      openPreviewEditor(setOpenFieldRequest);
     } else if (e.key === "r" || e.key === "R") {
       e.preventDefault();
       setResultCommentRequest((value) => value + 1);

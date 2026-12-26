@@ -3,7 +3,9 @@ import {
   applySettingsImport,
   buildSettingsExport,
   isTransferableKey,
+  isValidTransferValue,
   parseSettingsImport,
+  summarizeSettingsImport,
 } from "./settingsTransfer";
 
 describe("isTransferableKey", () => {
@@ -70,5 +72,52 @@ describe("export / import round trip", () => {
     expect(parseSettingsImport(JSON.stringify({ app: "other", version: 1, entries: {} })).ok).toBe(false);
     expect(parseSettingsImport(JSON.stringify({ app: "devdeck", version: 2, entries: {} })).ok).toBe(false);
     expect(parseSettingsImport(JSON.stringify({ app: "devdeck", version: 1 })).ok).toBe(false);
+  });
+
+  it("validates values by setting kind so corrupt entries are skipped while valid ones remain", () => {
+    expect(isValidTransferValue("azdodeck:theme", "dark")).toBe(true);
+    expect(isValidTransferValue("azdodeck:theme", "neon")).toBe(false);
+    expect(isValidTransferValue("azdodeck:layout:sidebarWidth", "280")).toBe(true);
+    expect(isValidTransferValue("azdodeck:layout:sidebarWidth", "abc")).toBe(false);
+    expect(isValidTransferValue("azdodeck:keybindings:v1", "{bad")).toBe(false);
+    expect(isValidTransferValue("azdodeck:keybindings:v1", '{"a":"b"}')).toBe(true);
+    expect(isValidTransferValue("prDiffReviewPrefs", '{"zoom":1}')).toBe(true);
+
+    const parsed = parseSettingsImport(
+      JSON.stringify({
+        app: "devdeck",
+        version: 1,
+        entries: {
+          "azdodeck:theme": "dark",
+          "azdodeck:keybindings:v1": "{bad-json",
+          "azdodeck:layout:sidebarWidth": "-10",
+        },
+      }),
+    );
+    expect(parsed).toEqual({
+      ok: true,
+      entries: { "azdodeck:theme": "dark" },
+      skipped: 2,
+    });
+  });
+
+  it("summarizes new, changed, and unchanged entries per category", () => {
+    window.localStorage.setItem("azdodeck:theme", "light");
+    window.localStorage.setItem("azdodeck:layout:sidebarWidth", "280");
+    const summary = summarizeSettingsImport(
+      {
+        "azdodeck:theme": "dark",
+        "azdodeck:layout:sidebarWidth": "280",
+        "azdodeck:keybindings:v1": '{"open":"o"}',
+      },
+      window.localStorage,
+    );
+    expect(summary).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ category: "appearance", added: 0, changed: 1, unchanged: 0 }),
+        expect.objectContaining({ category: "layouts", added: 0, changed: 0, unchanged: 1 }),
+        expect.objectContaining({ category: "keybindings", added: 1, changed: 0, unchanged: 0 }),
+      ]),
+    );
   });
 });

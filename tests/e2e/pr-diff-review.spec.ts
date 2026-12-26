@@ -29,7 +29,7 @@ test('reviews PR files by keyboard: diff, viewed, line comment, back to the grid
   await expect(files).toBeVisible();
   await box.fill('Needs a test');
   await page.keyboard.press('Control+Enter');
-  await expect(review.getByText('Needs a test')).toBeVisible();
+  await expect(review.getByRole('region', { name: 'Diff', exact: true }).getByText('Needs a test')).toBeVisible();
   await expect(review).toBeFocused();
 
   // Leaving takes Esc twice, so one stray Esc keeps the review open.
@@ -39,32 +39,6 @@ test('reviews PR files by keyboard: diff, viewed, line comment, back to the grid
   await page.keyboard.press('Escape');
   await expect(review).toBeHidden();
   await expect(row).toBeFocused();
-});
-
-test('toggles the file list with Ctrl+B and backslash', async ({ page }) => {
-  await page.goto('/');
-  const grid = page.getByRole('grid', { name: 'My review pull requests' });
-  const row = grid.getByRole('row', { selected: true });
-  await expect(row).toBeVisible();
-  await row.focus();
-
-  await page.keyboard.press('v');
-  const review = page.getByRole('dialog', { name: /Review files of pull request/ });
-  await expect(review).toBeVisible();
-  await expect(review).toBeFocused();
-  const files = review.getByRole('list', { name: 'Changed files' });
-  // Files are listed by folder then name; the first one opens.
-  await expect(files.locator('[aria-current="true"]')).toContainText('config.ts');
-  await expect(review.locator('[data-diff-line]').first()).toBeVisible();
-
-  await page.keyboard.press('Control+b');
-  await expect(files).toBeHidden();
-  await page.keyboard.press('Control+b');
-  await expect(files).toBeVisible();
-  await page.keyboard.press('Backslash');
-  await expect(files).toBeHidden();
-  await page.keyboard.press('Control+b');
-  await expect(files).toBeVisible();
 });
 
 test('jumps and filters in the file review by keyboard', async ({ page }) => {
@@ -82,7 +56,7 @@ test('jumps and filters in the file review by keyboard', async ({ page }) => {
   // Shift+N goes to the next comment thread, here in the next file.
   await page.keyboard.press('Shift+N');
   await expect(current).toContainText('dashboard.ts');
-  await expect(review.getByText('This constant should be configurable.')).toBeVisible();
+  await expect(review.getByRole('region', { name: 'Diff', exact: true }).getByText('This constant should be configurable.')).toBeVisible();
 
   // / filters the list by path; Enter opens the first match and hands focus back.
   await page.keyboard.press('/');
@@ -117,10 +91,10 @@ test('jumps and filters in the file review by keyboard', async ({ page }) => {
   await viewMenu('true'); await page.keyboard.press('f'); await viewMenu('false'); await page.keyboard.press('f'); await viewMenu('true');
   await expect(review.getByRole('button', { name: /unchanged lines/ })).toHaveCount(0);
 
-  // S switches between unified and split; the old and new copies of a line sit side by side.
-  await page.keyboard.press('s');
+  // D switches between unified and split; the old and new copies of a line sit side by side.
+  await page.keyboard.press('d');
   await expect(review.getByRole('button', { name: 'Unified', pressed: true })).toBeVisible();
-  await page.keyboard.press('s');
+  await page.keyboard.press('d');
   await expect(review.getByRole('button', { name: 'Split', pressed: true })).toBeVisible();
   await expect(review.locator('[data-diff-line-mirror]').first()).toBeVisible();
   // The line between the sides moves from the keyboard too.
@@ -129,10 +103,10 @@ test('jumps and filters in the file review by keyboard', async ({ page }) => {
   await page.keyboard.press('ArrowLeft');
   await expect(sides).toHaveAttribute('aria-valuenow', '48');
   await review.focus();
-  await page.keyboard.press('s');
+  await page.keyboard.press('d');
   await expect(review.getByRole('button', { name: 'Unified', pressed: true })).toBeVisible();
 
-  // The bar between the panes resizes the file list from the keyboard; \ hides the list.
+  // The bar between the panes resizes the file list from the keyboard; Ctrl+B hides the list.
   const list = review.getByRole('region', { name: 'Changed files' });
   const before = (await list.boundingBox())!.width;
   const splitter = review.getByRole('separator', { name: 'Resize file list' });
@@ -141,15 +115,15 @@ test('jumps and filters in the file review by keyboard', async ({ page }) => {
   await expect.poll(async () => (await list.boundingBox())!.width).toBeGreaterThan(before + 50);
   await expect(review).toBeVisible();
   await review.focus();
-  await page.keyboard.press('\\');
+  await page.keyboard.press('Control+b');
   await expect(list).toBeHidden();
-  await page.keyboard.press('\\');
+  await page.keyboard.press('Control+b');
   await expect(list).toBeVisible();
 
   // Comment filter (in View menu) hides resolved threads.
   await review.getByRole('button', { name: /^View\b/ }).click(); await review.getByRole('menuitemradio', { name: 'Active comments' }).click(); await page.keyboard.press('Escape');
-  await expect(review.getByText('This constant should be configurable.')).toBeHidden();
-  await expect(review.getByText('Could you add a test for the empty case?')).toBeVisible();
+  await expect(review.getByRole('region', { name: 'Diff', exact: true }).getByText('This constant should be configurable.')).toBeHidden();
+  await expect(review.getByRole('region', { name: 'Diff', exact: true }).getByText('Could you add a test for the empty case?')).toBeVisible();
 });
 
 function selectWord(element: Element, word: string) {
@@ -198,7 +172,7 @@ test('supports iteration compare, in-file search, folder collapse, file comments
   await expect(review).toBeFocused();
 
   // Folder collapse hides and restores its files.
-  const folderBtn = review.getByRole('button', { name: /src\/app/ });
+  const folderBtn = review.getByRole('button', { name: /^src\/app/ });
   await folderBtn.click();
   await expect(folderBtn).toHaveAttribute('aria-expanded', 'false');
   await folderBtn.click();
@@ -225,7 +199,12 @@ test('supports iteration compare, in-file search, folder collapse, file comments
   const compareSelect = review.getByRole('combobox', { name: 'Compare changes' });
   await compareSelect.selectOption('iter:1');
   await expect(compareSelect).toHaveValue('iter:1');
+  // Update 1 has no config.ts. Let it load fully before switching back.
+  const selectedFile = review.locator('[data-diff-file][aria-current=true]');
+  await expect(selectedFile).toContainText('dashboard.ts');
   await compareSelect.selectOption('all');
+
+  await expect(selectedFile).toContainText('config.ts');
 
   // Shift+C opens a file-level comment composer.
   await review.focus();
@@ -294,7 +273,7 @@ test('restores a file position and expanded context, but honors explicit change 
   const pane = review.getByRole('region', { name: 'Diff' }).locator('div.overflow-auto').first();
   const gap = review.getByRole('button', { name: /Show .* unchanged/ }).first();
   await expect(review.locator('.diff-code .shiki-token').first()).toBeVisible();
-  await page.keyboard.press('s');
+  await page.keyboard.press('d');
   await page.keyboard.press('f');
   await gap.click();
   await review.focus();
@@ -311,8 +290,7 @@ test('restores a file position and expanded context, but honors explicit change 
   await review.focus();
   await page.keyboard.press('n');
   await expect(badge).toHaveAttribute('data-change-label', /^2 \/ 2/);
-  await expect(badge).toBeVisible();
-  await expect(review.getByTitle(/function summarize/)).toBeVisible();
+  await expect(review.locator('[data-diff-cursor="true"]').first()).toBeInViewport();
   await pane.evaluate(el => el.scrollTop = 45);
   await expect.poll(() => pane.evaluate(el => el.scrollTop)).toBe(45);
   await page.keyboard.press('j');
@@ -329,7 +307,7 @@ test('restores a file position and expanded context, but honors explicit change 
   await page.keyboard.press('p');
   await expect(file).toContainText('config.ts');
   await expect(badge).toHaveAttribute('data-change-label', /^2 \/ 2/);
-  await expect(badge).toBeInViewport();
+  await expect(review.locator('[data-diff-cursor="true"]').first()).toBeInViewport();
 });
 
 test('highlights only search text across tokens and both split panes', async ({ page }) => {
@@ -394,7 +372,7 @@ test('comments on either side of an unchanged line in the split view', async ({ 
   await expect(review.getByText(/New comment on line 4 \(before\)/)).toBeVisible();
   await box.fill('On the old file');
   await page.keyboard.press('Control+Enter');
-  await expect(review.getByText('On the old file')).toBeVisible();
+  await expect(review.getByRole('region', { name: 'Diff', exact: true }).getByText('On the old file')).toBeVisible();
   await expect(review).toBeFocused();
   await page.keyboard.press('ArrowRight');
   await page.keyboard.press('c');
@@ -403,12 +381,12 @@ test('comments on either side of an unchanged line in the split view', async ({ 
   await page.keyboard.press('Control+Enter');
 
   // Each thread sits under its own half.
-  await expect(review.getByText('On the new file')).toBeVisible();
+  await expect(review.getByRole('region', { name: 'Diff', exact: true }).getByText('On the new file')).toBeVisible();
   await expect(review).toBeFocused();
-  await expect(review.getByText('On the old file')).toBeVisible();
+  await expect(review.getByRole('region', { name: 'Diff', exact: true }).getByText('On the old file')).toBeVisible();
   const middle = (await review.getByRole('separator', { name: 'Resize old and new sides' }).boundingBox())!.x;
-  await expect.poll(async () => (await review.getByText('On the old file').boundingBox())?.x).toBeLessThan(middle);
-  await expect.poll(async () => (await review.getByText('On the new file').boundingBox())?.x).toBeGreaterThan(middle);
+  await expect.poll(async () => (await review.getByRole('region', { name: 'Diff', exact: true }).getByText('On the old file').boundingBox())?.x).toBeLessThan(middle);
+  await expect.poll(async () => (await review.getByRole('region', { name: 'Diff', exact: true }).getByText('On the new file').boundingBox())?.x).toBeGreaterThan(middle);
 });
 
 test('Esc cancels an open comment box before it leaves, and the box opens fully in view', async ({ page }) => {
@@ -497,4 +475,26 @@ test('offers the people on the PR first as soon as @ is typed', async ({ page })
   await expect(people).toHaveCount(1);
   await page.keyboard.press('Enter');
   await expect(box).toHaveValue('@Bob Tanaka ');
+});
+
+test('opens PR-wide comments from the file list and returns to the diff', async ({ page }) => {
+  await page.goto('/');
+  await page.getByRole('grid', { name: 'My review pull requests' }).getByRole('row', { selected: true }).press('v');
+  const review = page.getByRole('dialog', { name: /Review files of pull request/ });
+  const general = review.getByRole('button', { name: /Overview/ });
+  const diff = review.getByRole('region', { name: 'Diff', exact: true });
+  await expect(diff).toBeVisible();
+  await page.keyboard.press('Alt+o');
+  await expect(review.getByRole('region', { name: 'Overview' })).toBeFocused();
+  await page.keyboard.press('Alt+o');
+  await expect(review).toBeFocused();
+  await expect(diff).toBeVisible();
+  await general.press('Enter');
+  await expect(review.getByRole('region', { name: 'Overview' })).toBeFocused();
+  await expect(diff).toBeHidden();
+  await page.keyboard.press('Escape');
+  await expect(diff).toBeVisible();
+  await general.click();
+  await review.locator('[data-diff-file]').first().click();
+  await expect(diff).toBeVisible();
 });

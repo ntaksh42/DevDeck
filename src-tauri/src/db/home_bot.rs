@@ -1,5 +1,6 @@
 //! Schema of the Home Bot (Look around runs, suggestions, the Orchestrator
-//! chat and the workers it started). The queries live in `crate::home_bot::store`.
+//! chat and the workers it started). The Home view was removed; only its
+//! tables and their migrations remain, and nothing reads or writes them.
 //! Times are Unix milliseconds.
 
 use rusqlite::Connection;

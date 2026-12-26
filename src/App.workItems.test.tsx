@@ -66,41 +66,16 @@ describe("App — Work Items", () => {
     window.localStorage.setItem(WORK_ITEM_COMMENT_HEIGHT_STORAGE_KEY, "168");
 
     renderApp();
-    const main = within(await screen.findByRole("main"));
 
     await screen.findByText("No pull requests assigned to you.");
-    fireEvent.click(within(screen.getByRole("navigation", { name: "Primary navigation" })).getAllByRole("button", { name: "Search" })[1]);
-    // Projects load into the Filters popover's multi-select project filter.
-    fireEvent.click(await main.findByRole("button", { name: /^Filters/ }));
-    const filtersDialog = within(await screen.findByRole("dialog", { name: "Work item search filters" }));
-    const projectFilter = await filtersDialog.findByRole("button", { name: "Filter by project" });
-    await waitFor(() => expect(projectFilter.hasAttribute("disabled")).toBe(false));
-    fireEvent.click(projectFilter);
-    await screen.findByRole("option", { name: "Platform" });
-    fireEvent.click(filtersDialog.getByRole("button", { name: "Close filters" }));
-    fireEvent.change(await main.findByPlaceholderText("Search work items…"), {
-      target: { value: "save" },
-    });
-    fireEvent.click(main.getByRole("button", { name: "Search" }));
+    fireEvent.click(within(screen.getByRole("navigation", { name: "Primary navigation" })).getByRole("button", { name: /^My Items/ }));
 
     await waitFor(() => {
-      expect(invokeMock).toHaveBeenCalledWith("search_work_items", {
-        input: {
-          organizationId: "contoso",
-          query: "save",
-          states: undefined,
-          workItemTypes: undefined,
-          projectIds: undefined,
-        },
-      });
-      expect(invokeMock).toHaveBeenCalledWith("list_work_item_projects", {
-        input: {
-          organizationId: "contoso",
-        },
+      expect(invokeMock).toHaveBeenCalledWith("list_my_work_items", {
+        input: { organizationId: "contoso" },
       });
     });
     expect((await screen.findAllByText("Fix save workflow")).length).toBeGreaterThan(0);
-    expect(screen.getAllByText("Test User").length).toBeGreaterThan(0);
     expect(await screen.findByLabelText("Comment")).toBeTruthy();
     // Grid title cell plus the preview heading (which shows the full title on hover).
     expect(screen.getAllByTitle("Fix save workflow")).toHaveLength(2);
@@ -230,9 +205,6 @@ describe("App — Work Items", () => {
     });
     await waitFor(() => {
       expect(screen.queryByText("1 pending")).toBeNull();
-    });
-    await waitFor(() => {
-      expect(within(workItemsGrid).getAllByText("Creator").length).toBeGreaterThan(0);
     });
 
     // A successful assignment is learned into the local assignee history.
@@ -399,18 +371,9 @@ describe("App — Work Items", () => {
     invokeMock.mockImplementation(workItemsSearchInvoke);
 
     renderApp();
-    const main = within(await screen.findByRole("main"));
 
     await screen.findByText("No pull requests assigned to you.");
-    fireEvent.click(
-      within(
-        screen.getByRole("navigation", { name: "Primary navigation" }),
-      ).getAllByRole("button", { name: "Search" })[1],
-    );
-    fireEvent.change(await main.findByPlaceholderText("Search work items…"), {
-      target: { value: "save" },
-    });
-    fireEvent.click(main.getByRole("button", { name: "Search" }));
+    fireEvent.click(within(screen.getByRole("navigation", { name: "Primary navigation" })).getByRole("button", { name: /^My Items/ }));
 
     // The preview (with its comments) loads once results arrive.
     await screen.findByLabelText("Comment");
@@ -451,17 +414,8 @@ describe("App — Work Items", () => {
     invokeMock.mockImplementation(workItemsSearchInvoke);
 
     renderApp();
-    const main = within(await screen.findByRole("main"));
     await screen.findByText("No pull requests assigned to you.");
-    fireEvent.click(
-      within(
-        screen.getByRole("navigation", { name: "Primary navigation" }),
-      ).getAllByRole("button", { name: "Search" })[1],
-    );
-    fireEvent.change(await main.findByPlaceholderText("Search work items…"), {
-      target: { value: "save" },
-    });
-    fireEvent.click(main.getByRole("button", { name: "Search" }));
+    fireEvent.click(within(screen.getByRole("navigation", { name: "Primary navigation" })).getByRole("button", { name: /^My Items/ }));
     await screen.findByLabelText("Comment");
 
     // An HTML comment from the web UI opens as markdown, not HTML source.

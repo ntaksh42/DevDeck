@@ -2,14 +2,14 @@ import type { RefObject } from "react";
 import { DockFilterBar, DockFilterInput, type useDockFilter } from "@/components/DockFilterBar";
 import { ListStateChip } from "@/components/ListStatusBar";
 import type { Organization } from "@/lib/azdoCommands";
-import { InboxPriorityFilter } from "./InboxPriorityFilter";
-import type { InboxPriority, InboxTab } from "./inboxPresentation";
+import { InboxGroupFilter } from "./InboxGroupFilter";
+import type { InboxGroup, InboxTab } from "./inboxPresentation";
 
-/** Tab-band controls of the Inbox list pane: Done / Snoozed chip, organization, folded filter, priority. */
+/** The Inbox list's controls in the dock tab strip: comment groups, then the filters. */
 export function InboxListHeader({
-  priority,
-  priorityCounts,
-  onPriorityChange,
+  group,
+  groupCounts,
+  onGroupChange,
   onFocusList,
   tab,
   onLeaveTab,
@@ -20,10 +20,11 @@ export function InboxListHeader({
   onFilterTextChange,
   filterBar,
   filterInputRef,
+  onClearColumnFilters,
 }: {
-  priority: InboxPriority;
-  priorityCounts: Record<InboxPriority, number>;
-  onPriorityChange: (priority: InboxPriority) => void;
+  group: InboxGroup;
+  groupCounts: Record<InboxGroup, number>;
+  onGroupChange: (group: InboxGroup) => void;
   onFocusList: () => void;
   tab: InboxTab;
   /** Returns the list to the open items. */
@@ -35,9 +36,15 @@ export function InboxListHeader({
   onFilterTextChange: (value: string) => void;
   filterBar: ReturnType<typeof useDockFilter>;
   filterInputRef: RefObject<HTMLInputElement | null>;
+  /** Set while a column filter hides rows. */
+  onClearColumnFilters?: () => void;
 }) {
   return (
-    <div className="flex h-full min-w-0 items-center gap-1.5">
+    <div data-strip-shrinks={filterBar.open || undefined} className="flex min-w-0 items-center gap-2">
+      {/* In a narrow strip this gives its room to the open filter. */}
+      <div className="flex min-w-0 overflow-hidden">
+        <InboxGroupFilter value={group} counts={groupCounts} onChange={onGroupChange} onFocusList={onFocusList} />
+      </div>
       {tab !== "open" ? (
         <ListStateChip label={tab === "done" ? "Done" : "Snoozed"} onClear={onLeaveTab} />
       ) : null}
@@ -63,11 +70,10 @@ export function InboxListHeader({
         onClose={filterBar.onClose}
         inputRef={filterInputRef}
         hasValue={filterText.trim().length > 0}
-        chips={
-          filterText.trim()
-            ? [{ label: filterText.trim(), onClear: () => onFilterTextChange("") }]
-            : []
-        }
+        chips={[
+          ...(filterText.trim() ? [{ label: filterText.trim(), onClear: () => onFilterTextChange("") }] : []),
+          ...(onClearColumnFilters ? [{ label: "Column filters", onClear: onClearColumnFilters }] : []),
+        ]}
       >
         <DockFilterInput
           inputRef={filterInputRef}
@@ -77,13 +83,6 @@ export function InboxListHeader({
           ariaLabel="Filter inbox items"
         />
       </DockFilterBar>
-      {/* Last in the band so Shift+Tab from the list reaches it first. */}
-      <InboxPriorityFilter
-        value={priority}
-        counts={priorityCounts}
-        onChange={onPriorityChange}
-        onFocusList={onFocusList}
-      />
     </div>
   );
 }

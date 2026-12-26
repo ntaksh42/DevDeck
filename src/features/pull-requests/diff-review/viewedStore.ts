@@ -10,8 +10,9 @@
  * Marks from before that, and files without an id, go by the target commit.
  */
 
-import { useState } from "react";
+import { useCallback, useRef, useState } from "react";
 import type { PrChangedFile } from "@/lib/azdoCommands";
+import { NOTICE_TOAST_MS, pushToast } from "@/lib/toast";
 
 const PREFIX = "prDiffViewed:";
 /** Older PRs are dropped once more than this many are remembered. */
@@ -41,30 +42,40 @@ export function loadViewedMarks(pr: PrViewedKey): ViewedMarks {
   }
 }
 
-function pruneOldest(): void {
-  const keys: string[] = [];
-  for (let i = 0; i < window.localStorage.length; i += 1) {
-    const key = window.localStorage.key(i);
-    if (key?.startsWith(PREFIX)) keys.push(key);
+const ORDER_KEY = "prDiffViewedOrder";
+
+function remember(key: string, present: boolean) {
+  const storage = window.localStorage;
+  let order: string[] = [];
+  try {
+    const saved: unknown = JSON.parse(storage.getItem(ORDER_KEY) ?? "[]");
+    if (Array.isArray(saved)) order = saved.filter((k) => typeof k === "string" && k.startsWith(PREFIX));
+  } catch { /* Rebuild a damaged index from legacy entries. */ }
+  const keys = new Set<string>();
+  for (let i = 0; i < storage.length; i++) {
+    const k = storage.key(i);
+    if (k?.startsWith(PREFIX) && k !== key) keys.add(k);
   }
-  if (keys.length <= MAX_PRS) return;
-  // Insertion order is not kept by localStorage; PR ids grow over time, so the
-  // lowest ids are the oldest PRs.
-  const id = (key: string) => Number(key.slice(key.lastIndexOf(":") + 1)) || 0;
-  keys.sort((a, b) => id(a) - id(b));
-  for (const key of keys.slice(0, keys.length - MAX_PRS)) window.localStorage.removeItem(key);
+  const known = order.filter((k) => keys.delete(k));
+  // Legacy marks have no timestamp. Evict them before any known recent edits.
+  const next = [...keys, ...known, ...(present ? [key] : [])];
+  for (const old of next.slice(0, -MAX_PRS)) storage.removeItem(old);
+  storage.setItem(ORDER_KEY, JSON.stringify(next.slice(-MAX_PRS)));
 }
 
-export function saveViewedMarks(pr: PrViewedKey, marks: ViewedMarks): void {
+export function saveViewedMarks(pr: PrViewedKey, marks: ViewedMarks): boolean {
   try {
     if (Object.keys(marks).length === 0) {
       window.localStorage.removeItem(storageKey(pr));
-      return;
+      remember(storageKey(pr), false);
+      return true;
     }
     window.localStorage.setItem(storageKey(pr), JSON.stringify(marks));
-    pruneOldest();
+    remember(storageKey(pr), true);
+    return true;
   } catch {
-    // Storage full or unavailable: viewed marks are a convenience only.
+    // Storage full or unavailable: viewed marks stay in memory for this session.
+    return false;
   }
 }
 
@@ -85,7 +96,7 @@ export function withViewed(
   viewed: boolean,
 ): ViewedMarks {
   const next = { ...marks };
-  if (viewed) next[file.path] = file.contentId ?? targetCommitId ?? "";
+  if (viewed) next[file.path] = file.contentId || targetCommitId || "";
   else delete next[file.path];
   return next;
 }
@@ -97,12 +108,20 @@ export function useViewedMarks(
   targetCommitId: string | null,
 ) {
   const [marks, setMarks] = useState(() => loadViewedMarks(pr));
-  const checkViewed = (file: PrChangedFile) => isViewed(marks, file, targetCommitId);
+  const warnedRef = useRef(false);
+  const checkViewed = useCallback((file: PrChangedFile) => isViewed(marks, file, targetCommitId), [marks, targetCommitId]);
   const viewedCount = allFiles.filter(checkViewed).length;
   function setViewed(targets: PrChangedFile[], viewed: boolean) {
     const next = targets.reduce((all, file) => withViewed(all, file, targetCommitId, viewed), marks);
     setMarks(next);
-    saveViewedMarks(pr, next);
+    if (!saveViewedMarks(pr, next) && !warnedRef.current) {
+      warnedRef.current = true;
+      pushToast(
+        "Viewed marks could not be saved; they apply only to this session.",
+        undefined,
+        NOTICE_TOAST_MS,
+      );
+    }
     return next;
   }
   const toggleViewed = (file: PrChangedFile) => {

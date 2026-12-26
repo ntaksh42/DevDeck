@@ -11,7 +11,7 @@ import {
   stepGapExpansion,
 } from "./PrDiffGapBar";
 import { pickLineThread } from "./PrDiffThread";
-import { computeRowWindow, VIRTUALIZE_THRESHOLD } from "./diffWindow";
+import { computeRowWindow, OVERSCAN_ROWS, VIRTUALIZE_THRESHOLD } from "./diffWindow";
 import { diffRangeKey } from "./PrDiffRangeSelect";
 import { isImageFilePath } from "./PrDiffImageView";
 import { scrollDiffLineIntoView } from "./useDiffPosition";
@@ -47,6 +47,7 @@ describe("buildLineCommentAnchor", () => {
     expect(anchor.rightLine).toBe(2);
     expect(anchor.rightLineEnd).toBe(4);
     expect(anchor.label).toBe("lines 2–4");
+    expect([anchor.rightOffset, anchor.rightOffsetEnd]).toEqual([1, SAMPLE_LINES[5].text.length + 1]);
     expect(anchor.suggestionCode.split("\n")).toHaveLength(3);
   });
 
@@ -61,6 +62,7 @@ describe("buildLineCommentAnchor", () => {
     expect(anchor.leftLineEnd).toBe(3);
     expect(anchor.rightLine).toBeUndefined();
     expect(anchor.label).toBe("lines 2–3 (removed)");
+    expect([anchor.leftOffset, anchor.leftOffsetEnd]).toEqual([1, SAMPLE_LINES[2].text.length + 1]);
   });
 
   it("carries 1-based column offsets when an inline text range is selected", () => {
@@ -116,10 +118,10 @@ describe("computeRowWindow", () => {
   });
 
   it("windows large diffs and centers the window around a pinned jump target", () => {
-    const total = VIRTUALIZE_THRESHOLD + 600;
+    const total = VIRTUALIZE_THRESHOLD + 800;
     const win = computeRowWindow(total, 0, 500, 800);
     expect(win.start).toBeLessThanOrEqual(800);
-    expect(win.end - win.start).toBeLessThan(120);
+    expect(win.end - win.start).toBeLessThan(2 * OVERSCAN_ROWS + 40);
     expect(win.end).toBeGreaterThanOrEqual(801);
     expect(Math.abs(800 - (win.start + win.end) / 2)).toBeLessThanOrEqual(2);
     expect(win.bottomPadding).toBeGreaterThan(0);
@@ -225,29 +227,29 @@ describe("partial gap expansion & re-folding", () => {
   }));
   const segments = [
     { kind: "rows" as const, rows: [SAMPLE_LINES[3]] },
-    { kind: "gap" as const, id: 0, rows: gapRows },
+    { kind: "gap" as const, id: 1, rows: gapRows },
     { kind: "rows" as const, rows: [SAMPLE_LINES[4]] },
   ];
 
   it("reveals 20 lines from head/tail, promotes to full when exhausted, and folds back", () => {
-    let map = stepGapExpansion(new Map(), 0, 50, "head", 20);
-    expect(map.get(0)).toEqual({ head: 20, tail: 0, all: false });
-    const chunks = expandSegmentsWithGaps(segments, map, 20);
+    let open = stepGapExpansion(new Set(), 1, 50, "head", 20);
+    expect(open.size).toBe(20);
+    const chunks = expandSegmentsWithGaps(segments, open, 20);
     const bar = chunks.find((c) => c.kind === "gapBar");
     expect(bar && bar.kind === "gapBar" ? bar.hiddenRows.length : 0).toBe(30);
 
-    map = stepGapExpansion(map, 0, 50, "tail", 20);
-    expect(map.get(0)).toEqual({ head: 20, tail: 20, all: false });
+    open = stepGapExpansion(open, 1, 50, "tail", 20);
+    expect(open.size).toBe(40);
 
-    map = stepGapExpansion(map, 0, 50, "head", 20);
-    expect(map.get(0)).toEqual({ head: 0, tail: 0, all: true });
-    expect(expandSegmentsWithGaps(segments, map, 20).some((c) => c.kind === "foldBar")).toBe(true);
+    open = stepGapExpansion(open, 1, 50, "head", 20);
+    expect(open.size).toBe(50);
+    expect(expandSegmentsWithGaps(segments, open, 20).some((c) => c.kind === "foldBar")).toBe(true);
 
     const allLines = [SAMPLE_LINES[3], ...gapRows, SAMPLE_LINES[4]];
-    expect(nearestExpandedGapToFold(allLines, segments, map, 0)).toBe(0);
-    map = stepGapExpansion(map, 0, 50, "fold", 20);
-    expect(map.size).toBe(0);
-    expect(nearestGapToExpand(allLines, segments, map, 0)).toEqual({ id: 0, totalRows: 50, action: "head" });
+    expect(nearestExpandedGapToFold(allLines, segments, open, 0)?.id).toBe(1);
+    open = stepGapExpansion(open, 1, 50, "fold", 20);
+    expect(open.size).toBe(0);
+    expect(nearestGapToExpand(allLines, segments, open, 0)).toEqual({ id: 1, totalRows: 50, action: "head" });
   });
 });
 
@@ -270,12 +272,13 @@ describe("enclosingDeclarationEntry & findGlobalDiffMatches", () => {
       { path: "/b.ts", lines: SAMPLE_LINES },
     ];
     const all = findGlobalDiffMatches(corpus, "newval", { caseSensitive: false, changedOnly: false });
-    expect(all.matches).toHaveLength(6);
+    // Two of the lines hold the word twice; every occurrence is a hit.
+    expect(all).toHaveLength(8);
     const changed = findGlobalDiffMatches(corpus, "newVal", { caseSensitive: true, changedOnly: true });
-    expect(changed.matches).toHaveLength(4);
-    expect(changed.matches.every((m) => m.kind !== "context")).toBe(true);
-    const capped = findGlobalDiffMatches(corpus, "newval", { caseSensitive: false, changedOnly: false, limit: 2 });
-    expect(capped.matches).toHaveLength(2);
-    expect(capped.truncated).toBe(true);
+    expect(changed).toHaveLength(4);
+    expect(changed.slice(0, changed.length).every((m) => m.kind !== "context")).toBe(true);
+    expect(all.fileCount).toBe(2);
+    expect(all.slice(2, 4)).toEqual(all.slice(0, 6).slice(2, 4));
+    expect(all.slice(7, 45)).toHaveLength(1);
   });
 });

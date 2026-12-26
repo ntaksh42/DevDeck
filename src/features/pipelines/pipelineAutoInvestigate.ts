@@ -13,7 +13,7 @@ import { pipelineRunSubject } from "./pipelineAgent";
 // `autoAgentPipelinesEnabled`): when a watched pipeline's latest run finishes
 // as failed, the default agent gets an `investigate` request (an Agent panel
 // "ask") with the run's material and the failed tests compared with recent
-// runs. The agent's reply raises the usual "Agent replied" notification.
+// runs.
 
 const MAX_DOCUMENT_CHARS = 400_000;
 const MAX_TESTS_CHARS = 40_000;
@@ -90,9 +90,6 @@ export async function startPipelineInvestigation(run: PipelineRunSummary): Promi
     organizationId: run.organizationId,
     projectId: run.projectId,
     buildId: run.buildId,
-    title: [run.definitionName, run.buildNumber].filter(Boolean).join(" · "),
-    projectName: run.projectName,
-    webUrl: run.webUrl,
     body: INVESTIGATION_REQUEST,
     context: contextLine(subject),
     contextDocument: [material, tests.slice(0, MAX_TESTS_CHARS)]

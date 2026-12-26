@@ -17,7 +17,7 @@ afterEach(() => {
 });
 
 describe("InboxView related links", () => {
-  it("folds a pull request's links to one line under the conversation and opens them", async () => {
+  it("folds a pull request's links to one line and opens them", async () => {
     renderView();
     const list = await openList();
     fireEvent.click(rowFor(list, "!42"));
@@ -29,9 +29,6 @@ describe("InboxView related links", () => {
       expect(within(links).getByRole("button", { name: /#118/ })).toBeTruthy();
     });
     expect(within(links).getByText("Linked")).toBeTruthy();
-    // After the thread, so the comment is the first thing to read.
-    const thread = await screen.findByText("Could you add a test for the empty case?");
-    expect(thread.compareDocumentPosition(links) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 
   it("lists a work item's parent and opens a link with its number key", async () => {

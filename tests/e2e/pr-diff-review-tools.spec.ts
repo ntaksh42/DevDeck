@@ -44,17 +44,21 @@ test('keeps unsent text, adds a suggestion after it, and sends pending comments 
   await expect(review).toBeFocused();
   await page.keyboard.press('Shift+S');
   const dialog = page.getByRole('dialog', { name: 'Submit review' });
-  await dialog.getByRole('combobox', { name: 'Vote' }).selectOption('-5');
-  await page.keyboard.press('Control+Enter');
+  await expect(dialog.getByRole('combobox', { name: 'Vote' })).toBeFocused();
+  // A click on the text must not hand the vote keys to the diff underneath.
+  await dialog.getByRole('heading').click();
+  await expect(dialog).toBeFocused();
+  await page.keyboard.press('w');
   await expect(dialog).toBeHidden();
   await expect(review.getByText(/Pending · only you see it/)).toBeHidden();
-  await expect(review.getByText('Use debug here')).toBeVisible();
-  await expect(review.getByRole('combobox', { name: 'Your vote' })).toHaveValue('-5');
+  await expect(review.getByRole('region', { name: 'Diff', exact: true }).getByText('Use debug here')).toBeVisible();
+  await expect(review.getByRole('button', { name: 'Submit review · Wait for author' })).toBeVisible();
 });
 
 test('shows my comment with the code then and now, and goes to its line', async ({ page }) => {
   const review = await openReview(page);
-  await page.keyboard.press('m');
+  await review.getByRole('button', { name: 'Tools' }).click();
+  await review.getByRole('menuitem', { name: 'My comments: then and now' }).click();
   const panel = review.getByRole('complementary', { name: 'My comments' });
   await expect(panel).toBeFocused();
   await expect(panel.getByText('Changed since your comment')).toBeVisible();
@@ -70,19 +74,8 @@ test('shows my comment with the code then and now, and goes to its line', async 
   await expect(review).toBeFocused();
 });
 
-test('finds moved code and repeated changes across files', async ({ page }) => {
+test('finds repeated changes across files', async ({ page }) => {
   const review = await openReview(page);
-  await page.keyboard.press('d');
-  const moved = review.getByRole('complementary', { name: 'Moved code' });
-  await expect(moved.getByText(/cart\.ts/)).toBeVisible();
-  await expect(moved.getByText(/1 changed on the way/)).toBeVisible();
-  await page.keyboard.press('Enter');
-  await expect(review.locator('[data-diff-file][aria-current="true"]')).toHaveAttribute('data-diff-file', /money\.ts$/);
-  await expect(review.locator('[data-diff-line][title*="Moved from /mobile/checkout/cart.ts"]').first()).toBeVisible();
-
-  await moved.focus();
-  await page.keyboard.press('Escape');
-  await expect(review).toBeFocused();
   await page.keyboard.press('x');
   const repeated = review.getByRole('complementary', { name: 'Repeated changes' });
   await expect(repeated.getByText('formatTitle')).toBeVisible();
@@ -130,6 +123,30 @@ test('traces a line, opens a definition, and switches between code and test', as
   await expect(review.locator('[data-diff-file][aria-current="true"]')).toHaveAttribute('data-diff-file', /cart\.ts$/);
 });
 
+test('looks up the definition of the name that was clicked', async ({ page }) => {
+  const review = await openReview(page);
+  await goTo(page, 'cart.ts');
+  const row = review.locator('[data-diff-side="right"]').filter({ hasText: 'import { formatAmount }' }).first();
+  await row.click();
+  // The end of the name, found by its place on screen.
+  const at = await row.locator('[data-diff-code-line]').evaluate((cell, name) => {
+    const walker = document.createTreeWalker(cell, NodeFilter.SHOW_TEXT);
+    for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+      const start = node.textContent!.indexOf(name);
+      if (start < 0) continue;
+      const range = document.createRange();
+      range.setStart(node, start);
+      range.setEnd(node, start + name.length);
+      const box = range.getBoundingClientRect();
+      return { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+    }
+    return null;
+  }, 'money');
+  await page.mouse.click(at!.x, at!.y);
+  await page.keyboard.press('F12');
+  await expect(review.getByRole('complementary', { name: 'Possible definitions' })).toContainText('Possible definitions · money');
+});
+
 test('marks a line to check later and finds it again after reopening', async ({ page }) => {
   let review = await openReview(page);
   await goTo(page, 'cart.ts');
@@ -163,8 +180,10 @@ test('reads all files on one page with the same keys', async ({ page }) => {
   const cart = review.getByRole('region', { name: '/mobile/checkout/cart.ts', exact: true });
   const current = review.locator('[data-diff-file][aria-current="true"]');
   await expect(cart).toBeVisible();
+  await cart.getByRole('button', { name: 'Fold /mobile/checkout/cart.ts' }).click();
   await goTo(page, 'cart.ts');
   await expect(cart).toBeInViewport();
+  await expect(cart.locator('[data-diff-line]').first()).toBeVisible();
   await page.keyboard.press('j');
   await expect(current).toHaveAttribute('data-diff-file', /money\.ts$/);
   await page.keyboard.press('k');
@@ -186,14 +205,29 @@ test('reads all files on one page with the same keys', async ({ page }) => {
   await expect(current).not.toHaveAttribute('data-diff-file', /receipt\.ts$/);
 });
 
-test('lists generated files last and folded, with line counts for every file', async ({ page }) => {
+test('shows the files as nested folders, and finds a comment with Ctrl+M', async ({ page }) => {
   const review = await openReview(page);
   const files = review.getByRole('list', { name: 'Changed files' });
-  const heading = files.getByRole('button', { name: /Generated files/ });
-  await expect(heading).toHaveAttribute('aria-expanded', 'false');
-  await expect(files.getByRole('button', { name: /receipt\.ts/ })).toContainText('+6');
-  await goTo(page, 'package-lock.json');
-  await expect(heading).toHaveAttribute('aria-expanded', 'true');
+  const names = files.locator('[data-diff-file], button[aria-expanded]');
+  // Folders come first at every level, and each shows only its own name.
+  expect((await names.allTextContents()).slice(0, 4)).toEqual(['mobile', 'checkout', 'tests', 'cart.test.ts']);
+  await expect(files.getByRole('button', { name: 'package-lock.json' })).toBeVisible();
+
+  // A file shows how many active comments it has, not the comments.
+  await expect(files.getByTitle('1 active comment', { exact: true }).first()).toBeVisible();
+  await expect(files.getByText('Two decimals are enough here.')).toHaveCount(0);
+
+  await page.keyboard.press('Control+m');
+  const box = review.getByRole('combobox', { name: 'File name' });
+  await expect(box).toHaveValue('>');
+  await page.keyboard.type('two dec');
+  await expect(box).toHaveValue('>two dec');
+  await expect(review.getByRole('listbox', { name: 'Matching files' }).getByRole('option')).toHaveCount(1);
+  await page.keyboard.press('Enter');
+  await expect(box).toBeHidden();
+  await expect(review).toBeFocused();
+  await expect(review.locator('[data-diff-file][aria-current="true"]')).toHaveAttribute('data-diff-file', /money\.ts$/);
+  await expect(review.locator('[data-diff-cursor="true"]').first()).toContainText('rounded');
 });
 
 test('folds every comment to one line with Z, and R still opens the reply box', async ({ page }) => {
@@ -213,7 +247,7 @@ test('folds every comment to one line with Z, and R still opens the reply box', 
   await expect(review).toBeFocused();
   await page.keyboard.press('z');
   await expect(review.getByRole('button', { name: 'Reply', exact: true })).toBeHidden();
-  await expect(review.getByText('This runs four times, not three. Is that intended?')).toBeVisible();
+  await expect(review.getByRole('region', { name: 'Diff', exact: true }).getByText('This runs four times, not three. Is that intended?')).toBeVisible();
   await expect(review.getByText(/Pending · only you see it/)).toBeHidden();
   await expect(review.getByText('Kept for later')).toBeVisible();
   // Files opened later are folded too.
@@ -265,12 +299,14 @@ test('asks the agent about the selected lines beside the diff', async ({ page })
   await expect(agent.getByRole('textbox').first()).toBeFocused();
 });
 
-test('lists every tool with its key in the Tools menu, and steps through commits', async ({ page }) => {
+test('groups the tools with their keys in the Tools menu, and steps through commits', async ({ page }) => {
   const review = await openReview(page);
   await review.getByRole('button', { name: 'Tools' }).focus();
   await page.keyboard.press('Enter');
   const menu = page.getByRole('menu', { name: 'Review tools' });
   await expect(menu.getByRole('menuitem').first()).toBeFocused();
+  await expect(menu.getByRole('menuitem')).toHaveCount(11);
+  await expect(menu.getByRole('menuitem', { name: /PR comments/ })).toBeVisible();
   await page.keyboard.press('ArrowDown');
   await expect(menu.getByRole('menuitem').nth(1)).toBeFocused();
   await page.keyboard.press('Escape');
@@ -296,6 +332,7 @@ test('keeps a text selection when the syntax colors arrive after it', async ({ p
   const held = new Promise<void>((resolve) => { release = resolve; });
   await page.route(/syntax\.worker/, async (route) => { await held; await route.continue(); });
   const review = await openReview(page);
+  await goTo(page, 'cart.ts');
   const code = review.locator('[data-diff-side="right"] .diff-code').filter({ hasText: 'export function retry' });
   await code.dblclick({ position: { x: 20, y: 8 } });
   const selected = () => page.evaluate(() => getSelection()?.toString().trim());
@@ -310,14 +347,15 @@ test('keeps a text selection when the syntax colors arrive after it', async ({ p
   await expect(code.locator('.shiki-token').first()).toBeAttached();
 });
 
-test('shows what changed inside moved code', async ({ page }) => {
+test('shows code moved to another file as plain removed and added lines', async ({ page }) => {
   const review = await openReview(page);
   await goTo(page, 'money.ts');
-  const edited = review.locator('[data-diff-line]').filter({ hasText: 'value * 1000' });
-  await expect(edited).toHaveAttribute('title', /Moved from \/mobile\/checkout\/cart\.ts:10 and changed/);
-  await expect(edited.getByRole('img', { name: 'Was 100 before the move' })).toBeVisible();
-  await expect(edited).not.toContainText('↘');
-  await expect(review.locator('[data-diff-line]').filter({ hasText: 'const sign' })).toContainText('↘');
+  const arrived = review.locator('[data-diff-line]').filter({ hasText: 'const sign' });
+  await expect(arrived).toContainText('+');
+  await expect(arrived).not.toHaveAttribute('title', /Moved/);
+  await goTo(page, 'cart.ts');
+  await expect(review.getByText(/lines? (removed|added)/)).toHaveCount(0);
+  await expect(review.getByRole('button', { name: /moved to/ })).toHaveCount(0);
 });
 
 test('marks a file viewed and opens the next one from the file header', async ({ page }) => {
@@ -355,6 +393,7 @@ test('keeps the comment count and whole key hints in view, and ? lists all keys'
 });
 test('filters by review status and advances through unviewed files with the keyboard', async ({ page }) => {
   const review = await openReview(page);
+  await goTo(page, 'cart.ts');
   const filters = review.getByRole('button', { name: 'Filters', exact: true });
   const popup = review.getByRole('dialog', { name: 'File filters' });
   await filters.focus();
@@ -368,7 +407,7 @@ test('filters by review status and advances through unviewed files with the keyb
   await page.keyboard.press('Enter');
   await expect(review).toBeFocused();
   await expect(review.locator('[data-diff-file][aria-current="true"]')).toHaveAttribute('data-diff-file', /money\.ts$/);
-  await expect(review.getByText('7 / 8 files', { exact: true })).toBeVisible();
+  await expect(review.getByText('11 / 12 files', { exact: true })).toBeVisible();
   await filters.click();
   await popup.getByRole('button', { name: 'Viewed', exact: true }).click();
   await popup.getByRole('button', { name: 'Done' }).click();
@@ -376,5 +415,64 @@ test('filters by review status and advances through unviewed files with the keyb
   await filters.click();
   await popup.getByRole('button', { name: 'Reset' }).click();
   await popup.getByRole('button', { name: 'Done' }).click();
-  await expect(review.getByText('8 files', { exact: true }).first()).toBeVisible();
+  await expect(review.getByText('12 files', { exact: true }).first()).toBeVisible();
+});
+
+test('keeps the file name readable beside a panel, with the buttons in a menu', async ({ page }) => {
+  const review = await openReview(page);
+  await goTo(page, 'receipt.ts');
+  await review.getByRole('button', { name: 'Tools' }).click();
+  await review.getByRole('menuitem', { name: 'My comments: then and now' }).click();
+  for (const width of [1100, 1280, 1440]) {
+    await page.setViewportSize({ width, height: 800 });
+    const name = review.locator('section[aria-label="Diff"] [title="/mobile/checkout/receipt.ts"]').first();
+    await expect.poll(async () => (await name.boundingBox())!.width).toBeGreaterThan(50);
+    await expect(name).toBeInViewport({ ratio: 1 });
+  }
+  await page.keyboard.press('Escape');
+  await expect(review).toBeFocused();
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await review.getByRole('button', { name: 'More file actions' }).focus();
+  await page.keyboard.press('Enter');
+  const menu = page.getByRole('menu', { name: 'File actions' });
+  await expect(menu.getByRole('menuitem', { name: /Find in file/ })).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(review).toBeFocused();
+  await review.getByRole('button', { name: 'More file actions' }).click();
+  await menu.getByRole('menuitem', { name: /Find in file/ }).click();
+  await expect(review.getByRole('textbox', { name: 'Find in file' })).toBeFocused();
+});
+
+test('steps through the active comments from the count, and starts over after the last', async ({ page }) => {
+  const review = await openReview(page);
+  await goTo(page, 'receipt.ts');
+  const count = review.getByRole('button', { name: /3 active comments/ });
+  const current = review.locator('[data-diff-file][aria-current="true"]');
+  const visited: string[] = [];
+  for (let step = 0; step < 4; step += 1) {
+    const before = await current.getAttribute('data-diff-file');
+    await count.click();
+    await expect(current).not.toHaveAttribute('data-diff-file', before!);
+    visited.push((await current.getAttribute('data-diff-file'))!);
+    await expect(review).toBeFocused();
+  }
+  expect(new Set(visited).size).toBe(3);
+  expect(visited[3]).toBe(visited[0]);
+});
+
+test('keeps wrapped rows in place when the syntax colors arrive', async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem('prDiffReviewPrefs', JSON.stringify({ version: 3, wrapLines: true })));
+  let release = () => {};
+  const held = new Promise<void>((resolve) => { release = resolve; });
+  await page.route(/syntax\.worker/, async (route) => { await held; await route.continue(); });
+  await page.setViewportSize({ width: 1100, height: 800 });
+  const review = await openReview(page);
+  await goTo(page, 'receipt.ts');
+  const rows = review.locator('[data-diff-side="right"]');
+  const heights = () => rows.evaluateAll((all) => all.map((row) => Math.round(row.getBoundingClientRect().height)));
+  const before = await heights();
+  expect(Math.max(...before)).toBeGreaterThan(Math.min(...before));
+  release();
+  await expect(review.locator('.shiki-token').first()).toBeAttached();
+  expect(await heights()).toEqual(before);
 });

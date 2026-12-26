@@ -44,9 +44,9 @@ struct CountingTokenSource {
 
 impl AzureCliTokenSource for CountingTokenSource {
     fn access_token(&self) -> Result<AzureCliToken> {
-        self.calls.fetch_add(1, Ordering::SeqCst);
+        let call = self.calls.fetch_add(1, Ordering::SeqCst) + 1;
         Ok(AzureCliToken {
-            token: "token".to_string(),
+            token: format!("token-{call}"),
             expires_in: None,
         })
     }
@@ -59,9 +59,29 @@ async fn invalidate_forces_refetch_of_cached_token() {
     });
     let provider = AzureCliProvider::with_token_source(source.clone(), Duration::from_secs(300));
 
+    let header = provider.auth_header_value().await.unwrap();
+    assert!(provider.invalidate(&header));
     provider.auth_header_value().await.unwrap();
-    assert!(provider.invalidate());
-    provider.auth_header_value().await.unwrap();
+
+    assert_eq!(source.calls.load(Ordering::SeqCst), 2);
+}
+
+#[tokio::test]
+async fn late_rejections_of_an_old_token_keep_the_new_one() {
+    let source = Arc::new(CountingTokenSource {
+        calls: AtomicUsize::new(0),
+    });
+    let provider = AzureCliProvider::with_token_source(source.clone(), Duration::from_secs(300));
+
+    // Eight requests went out with the same token; their 401s arrive one by one.
+    let old = provider.auth_header_value().await.unwrap();
+    for _ in 0..8 {
+        assert!(provider.invalidate(&old));
+        assert_eq!(
+            provider.auth_header_value().await.unwrap(),
+            "Bearer token-2"
+        );
+    }
 
     assert_eq!(source.calls.load(Ordering::SeqCst), 2);
 }

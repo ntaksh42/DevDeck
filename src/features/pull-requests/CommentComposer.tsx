@@ -5,14 +5,16 @@ import { focusPrimaryGrid, focusPrimaryPreview, isImeComposing, revealExpandedCo
 import { type MentionCandidate } from "@/lib/azdoCommands";
 import {
   activeMentionAt,
-  addSelectedMention,
   isMentionResolvableId,
+  mentionLabel,
+  mentionsInText,
   mentionTokenDeletionStart,
-  mentionTokenPattern,
   renderAzureMentionMarkdown,
+  selectMention,
   type SelectedMention,
 } from "@/features/work-items/workItemMentions";
 import {
+  INBOX_REPLY_HEIGHT_STORAGE_KEY,
   PULL_REQUEST_COMMENT_HEIGHT_STORAGE_KEY,
   usePersistedTextareaHeight,
 } from "@/lib/usePersistedTextareaHeight";
@@ -40,6 +42,7 @@ export function CommentComposer({
   onAltSubmit,
   altSubmitHint,
   onCancel,
+  onEscape,
   escapeToGrid,
   onSubmitted,
   mentionSearch,
@@ -49,6 +52,7 @@ export function CommentComposer({
   draftKey,
   append,
   altSubmitLabel,
+  shortcutButtons = false,
 }: {
   placeholder: string;
   destination?: { scope: "Reply to thread" | "Comment on PR"; detail: string };
@@ -66,8 +70,10 @@ export function CommentComposer({
   /** Hint for `onAltSubmit`, appended to the shortcut line. */
   altSubmitHint?: string;
   onCancel?: () => void;
+  /** Esc in a box that always stays open: leaves it, keeping the text. */
+  onEscape?: () => void;
   escapeToGrid?: boolean;
-  onSubmitted?: () => void;
+  onSubmitted?: (movedOn?: boolean) => void;
   mentionSearch?: MentionSearch;
   /** Folds to a one-line button while empty and unfocused; Esc folds it back. */
   collapsible?: boolean;
@@ -79,17 +85,22 @@ export function CommentComposer({
   append?: { seq: number; text: string };
   /** Shows `onAltSubmit` as a button too. */
   altSubmitLabel?: string;
+  /** The Inbox reply box: two lines, then the buttons with their keys on them. */
+  shortcutButtons?: boolean;
 }) {
   const [draft] = useState(() => (draftKey ? loadCommentDraft(draftKey) : null));
   const [text, setText] = useState(draft?.text ?? initialValue);
   // A prefilled draft (e.g. "Use as reply") opens straight away instead of hiding behind the fold.
-  const [expanded, setExpanded] = useState(!collapsible || initialValue.trim().length > 0);
+  const [expanded, setExpanded] = useState(!collapsible || (draft?.text ?? initialValue).trim().length > 0);
+  // A stored draft shows by itself (e.g. on moving to its PR), so it must not take the focus.
+  const [focusOnExpand, setFocusOnExpand] = useState(!draft);
+  const rootRef = useRef<HTMLDivElement | null>(null);
   const [submitting, setSubmitting] = useState(false);
   // PR comment boxes stay one line, draft included, until focused (like the work item composer).
   const [focused, setFocused] = useState(false);
   const compact = !!destination && !focused;
   const textareaRef = usePersistedTextareaHeight(
-    PULL_REQUEST_COMMENT_HEIGHT_STORAGE_KEY,
+    shortcutButtons ? INBOX_REPLY_HEIGHT_STORAGE_KEY : PULL_REQUEST_COMMENT_HEIGHT_STORAGE_KEY,
   );
 
   const [mention, setMention] = useState<{ start: number; query: string } | null>(null);
@@ -119,11 +130,7 @@ export function CommentComposer({
     try {
       await handler(content);
       mentionSearch?.recordPosted?.(
-        selectedMentions.filter(
-          (selected) =>
-            isMentionResolvableId(selected.id) &&
-            mentionTokenPattern(selected.displayName).test(trimmed),
-        ),
+        mentionsInText(trimmed, selectedMentions).filter((selected) => isMentionResolvableId(selected.id)),
       );
       setText("");
       setMention(null);
@@ -131,7 +138,11 @@ export function CommentComposer({
       // The box may unmount before the effect above sees the empty text.
       if (draftKey) saveCommentDraft(draftKey, null);
       if (collapsible) setExpanded(false);
-      onSubmitted?.();
+      // Posting can take a while: whoever moved on (another row, another field) keeps their place.
+      const active = document.activeElement;
+      const movedOn = active instanceof HTMLElement && active !== document.body && !rootRef.current?.contains(active);
+      onSubmitted?.(movedOn);
+      if (movedOn && active.isConnected) active.focus({ preventScroll: true });
     } catch {
       // Keep the draft; the caller surfaces the error.
     } finally {
@@ -148,7 +159,7 @@ export function CommentComposer({
       activeMentionAt(
         value,
         caret,
-        selectedMentions.map((selected) => selected.displayName),
+        selectedMentions.map(mentionLabel),
       ),
     );
   }
@@ -189,9 +200,10 @@ export function CommentComposer({
     const caret = textareaRef.current?.selectionStart ?? text.length;
     const before = text.slice(0, mention.start);
     const after = text.slice(caret);
-    const inserted = `@${candidate.displayName} `;
+    const selected = selectMention(selectedMentions, candidate);
+    const inserted = `@${selected.label} `;
     setText(before + inserted + after);
-    setSelectedMentions((current) => addSelectedMention(current, candidate));
+    setSelectedMentions(selected.mentions);
     setMention(null);
     setCandidates([]);
     const pos = before.length + inserted.length;
@@ -214,7 +226,7 @@ export function CommentComposer({
       const start = mentionTokenDeletionStart(
         text,
         cursor,
-        selectedMentions.map((selected) => selected.displayName),
+        selectedMentions.map(mentionLabel),
       );
       if (start !== null) {
         event.preventDefault();
@@ -236,7 +248,8 @@ export function CommentComposer({
         setActiveIndex((index) => (index - 1 + candidates.length) % candidates.length);
         return;
       }
-      if (event.key === "Enter" || event.key === "Tab") {
+      // Ctrl+Enter posts, also while the picker is open.
+      if ((event.key === "Enter" && !event.ctrlKey && !event.metaKey) || event.key === "Tab") {
         event.preventDefault();
         insertMention(candidates[activeIndex]);
         return;
@@ -258,6 +271,10 @@ export function CommentComposer({
       if (escapeToGrid && text.trim() && focusPrimaryGrid()) return;
       onCancel();
       if (escapeToGrid) focusPrimaryGrid();
+    } else if (event.key === "Escape" && onEscape) {
+      event.preventDefault();
+      event.stopPropagation();
+      onEscape();
     } else if (event.key === "Escape" && collapsible) {
       event.stopPropagation();
       // A draft stays open (and kept); focus still leaves the box for its owner.
@@ -292,7 +309,10 @@ export function CommentComposer({
     return (
       <button
         type="button"
-        onClick={() => setExpanded(true)}
+        onClick={() => {
+          setFocusOnExpand(true);
+          setExpanded(true);
+        }}
         title={placeholder}
         aria-label={placeholder}
         aria-describedby={destination ? destinationId : undefined}
@@ -307,6 +327,7 @@ export function CommentComposer({
 
   return (
     <div
+      ref={rootRef}
       // A click on a disabled button (or padding) lands focus here instead of on
       // <body>, so the box does not fold; hand it straight back to the textarea.
       tabIndex={-1}
@@ -326,7 +347,8 @@ export function CommentComposer({
       <div className="min-w-0 flex-1">
       <CommentField
         textareaRef={textareaRef}
-        autoFocus={autoFocus || (collapsible && expanded)}
+        readOnly={submitting}
+        autoFocus={autoFocus || (collapsible && focusOnExpand)}
         value={text}
         imageTarget={busy || submitting ? undefined : imageTarget}
         onImagePaste={(value) => {
@@ -344,12 +366,12 @@ export function CommentComposer({
           refreshMention(target.value, target.selectionStart ?? target.value.length);
         }}
         onKeyDown={handleKeyDown}
-        rows={compact ? 1 : 4}
-        className={compact ? "!h-7 !min-h-0 !resize-none" : "min-h-24"}
+        rows={compact ? 1 : shortcutButtons ? 2 : 4}
+        className={compact ? "!h-7 !min-h-0 !resize-none" : shortcutButtons ? "min-h-[3.25rem]" : "min-h-24"}
         placeholder={placeholder}
         aria-describedby={destination ? destinationId : undefined}
         aria-label={placeholder}
-        hint={`Ctrl+Enter to ${submitLabel === "Save" ? "save" : "post"}${altSubmitHint ? ` · ${altSubmitHint}` : ""} · Esc to ${escapeToGrid ? "return to list" : "cancel"}`}
+        hint={shortcutButtons ? "Esc to return to list" : `Ctrl+Enter to ${submitLabel === "Save" ? "save" : "post"}${altSubmitHint && !altSubmitLabel ? ` · ${altSubmitHint}` : ""} · Esc to ${escapeToGrid || onEscape ? "return to list" : "cancel"}`}
         overlay={
           showMentions ? (
             <MentionPickerDropdown
@@ -362,6 +384,7 @@ export function CommentComposer({
           ) : null
         }
         submitLabel={submitLabel}
+        submitShortcut={shortcutButtons ? "Ctrl+Enter" : undefined}
         submitDisabled={!text.trim()}
         pending={submitting || busy}
         onSubmit={() => void submit()}
@@ -371,9 +394,13 @@ export function CommentComposer({
               type="button"
               disabled={!text.trim() || submitting || busy}
               onClick={() => void submit(onAltSubmit)}
-              className={commentSecondaryButtonClass}
+              title={altSubmitHint}
+              className={shortcutButtons
+                ? "inline-flex shrink-0 items-center gap-1 rounded border border-border bg-card px-2 py-1 text-xs font-medium hover:bg-secondary disabled:cursor-not-allowed disabled:opacity-50"
+                : commentSecondaryButtonClass}
             >
               {altSubmitLabel}
+              {shortcutButtons ? <kbd aria-hidden="true" className="rounded border border-border bg-muted px-1 font-mono text-2xs">Ctrl+Shift+Enter</kbd> : null}
             </button>
           ) : undefined
         }

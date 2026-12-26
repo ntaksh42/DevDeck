@@ -2,6 +2,7 @@ import { Fragment, useEffect, useState, type ReactNode } from "react";
 import type { MentionSearch } from "./prMentionSearch";
 import { Check, ChevronDown, ChevronRight, ExternalLink, FileCode, ThumbsUp } from "lucide-react";
 import { openExternalUrl } from "@/lib/openExternal";
+import { NOTICE_TOAST_MS, pushToast } from "@/lib/toast";
 import { ThreadStatusDropdown } from "./PrThreadStatusDropdown";
 import { type PrThread, type PrThreadStatus } from "@/lib/azdoCommands";
 import { focusPrimaryPreview, formatDate, formatRelativeDate } from "@/lib/utils";
@@ -12,6 +13,7 @@ import type { CommentImageTarget } from "@/lib/commands/commentImages";
 import { PrCodeSnippet } from "./PrCodeSnippet";
 import { CommentComposer } from "./CommentComposer";
 import { splitSuggestions } from "./suggestions";
+import { CreateWorkItemFromThread, ThreadMoreMenu, type ThreadWorkItemTarget } from "./CreateWorkItemFromThread";
 import { markdownMentionsToEditable } from "@/features/work-items/mentionEditDraft";
 
 function editDraftProps(
@@ -68,6 +70,9 @@ export function threadWebUrl(baseUrl: string | null | undefined, threadId: numbe
   }
 }
 
+const HEADER_BUTTON =
+  "inline-flex h-6 items-center gap-1 rounded border border-border bg-field px-2 text-xs text-muted-foreground hover:text-foreground focus:outline-none focus:ring-2 focus:ring-ring disabled:opacity-50";
+
 /**
  * Shared thread card used by the Review tab and the inline diff view.
  * Replies go through CommentComposer (plain-text editor with mentions), which
@@ -93,10 +98,13 @@ export function PrThreadCard({
   codeContext,
   reviewNavigation = false,
   replyRequest,
+  onReplyRequestHandled,
   folded = false,
+  compact = false,
   onReturnFocus = focusPrimaryPreview,
   draftKey,
   renderSuggestion,
+  workItemTarget,
 }: {
   thread: PrThread;
   busy: boolean;
@@ -126,24 +134,31 @@ export function PrThreadCard({
   };
   /** Incrementing signal that expands this thread and focuses its reply box. */
   replyRequest?: number;
+  /** Called once a request has opened the reply box, so a card drawn again does not reopen it. */
+  onReplyRequestHandled?: (request: number) => void;
+  /** Tighter card for the diff: a lone open comment carries Reply and Resolve in its header. */
+  compact?: boolean;
   /** Show the thread on one line; each card can still be opened. */
   folded?: boolean;
   /** Keeps an unsent reply under this name (see CommentComposer). */
   draftKey?: string;
   /** Draws a ```suggestion block; without it the block shows as code. */
   renderSuggestion?: (code: string | null) => ReactNode;
+  /** When set, shows `⋯` → Create work item to turn the thread into a follow-up work item. */
+  workItemTarget?: ThreadWorkItemTarget;
 }) {
   const mentionDisplayNames = useMentionIdentityNames(
     organizationId,
     thread.comments.map((comment) => comment.content),
   );
   const [replying, setReplying] = useState(false);
+  const [creatingWorkItem, setCreatingWorkItem] = useState(false);
   const [editingId, setEditingId] = useState<number | null>(null);
   const [collapsed, setCollapsed] = useState(thread.isResolved || folded);
   // A card being written in stays open, or folding would drop the text.
   const writing = replying || editingId != null;
   useEffect(() => {
-    setCollapsed(thread.isResolved || (folded && !writing));
+    setCollapsed(!writing && (thread.isResolved || folded));
   }, [thread.isResolved]);
   useEffect(() => {
     setCollapsed(!writing && (thread.isResolved || folded));
@@ -152,8 +167,9 @@ export function PrThreadCard({
     if (replyRequest) {
       setCollapsed(false);
       setReplying(true);
+      onReplyRequestHandled?.(replyRequest);
     }
-  }, [replyRequest]);
+  }, [replyRequest, onReplyRequestHandled]);
   const { confirm, dialogProps } = useConfirm();
   const resolved = thread.isResolved;
   const visibleComments = thread.comments.filter((comment) => !comment.isSystem);
@@ -172,6 +188,8 @@ export function PrThreadCard({
     : firstComment?.author ?? `Thread #${thread.id}`;
   const firstAuthorInHeader = !filePath && !collapsed;
   const threadUrl = threadWebUrl(baseUrl, thread.id);
+  // A lone open comment takes Reply and Resolve into its header instead of a row of their own.
+  const headerActions = compact && !collapsed && !writing && !resolved && showReply && visibleComments.length === 1;
 
   function commentHeader(comment: PrThread["comments"][number], inThreadHeader = false) {
     return (
@@ -244,15 +262,16 @@ export function PrThreadCard({
   return (
     <div
       data-unresolved-thread={reviewNavigation && !resolved && showReply || undefined}
-      className={`rounded-md border px-2 py-1.5 ${
+      className={`rounded-md border px-2 ${compact ? "py-0.5" : "py-1.5"} ${
         resolved
           ? "border-border bg-muted/60"
           : showFilePath
             ? "border-border border-l-[3px] border-l-warning bg-card"
-            : "border-border border-l-[3px] border-l-primary/70 bg-card"
+            : "border-input border-l-[3px] border-l-primary/70 bg-muted"
       }`}
     >
-      <div className="group/comment flex min-w-0 items-center gap-1.5 text-xs">
+      {/* In a narrow half of the split view the buttons go to a line of their own instead of out of the card. */}
+      <div className={`group/comment flex min-w-0 items-center gap-1.5 text-xs ${headerActions ? "flex-wrap" : ""}`}>
         {filePath ? (
           <span
             className="flex min-w-0 shrink items-center gap-1 font-mono text-2xs"
@@ -293,10 +312,40 @@ export function PrThreadCard({
           commentHeader(firstComment, true)
         ) : null}
         <div className="ml-auto flex shrink-0 items-center gap-1">
+          {headerActions ? (
+            <span data-thread-reply-area="true" className="flex items-center gap-1">
+              <button type="button" data-thread-reply="true" aria-label="Reply" onClick={() => setReplying(true)} className={HEADER_BUTTON}>
+                Reply <kbd aria-hidden="true" className="font-mono text-2xs">R</kbd>
+              </button>
+              <button
+                type="button"
+                disabled={busy}
+                title="Resolve thread (Shift+R)"
+                // The button goes away with the open state, so hand the focus back first.
+                onClick={() => { onToggleStatus(); onReturnFocus(); }}
+                className={HEADER_BUTTON}
+              >
+                <Check className="h-3 w-3" aria-hidden="true" /> Resolve
+              </button>
+            </span>
+          ) : null}
           {threadUrl ? (
             <button
               type="button"
-              onClick={() => void openExternalUrl(threadUrl).catch(() => undefined)}
+              onClick={() =>
+                void openExternalUrl(threadUrl).catch(() => {
+                  const write = navigator.clipboard?.writeText(threadUrl);
+                  if (!write) {
+                    pushToast(`Could not open the thread link: ${threadUrl}`, undefined, NOTICE_TOAST_MS);
+                    onReturnFocus();
+                    return;
+                  }
+                  void write.then(
+                    () => pushToast("Could not open the thread link. Link copied to clipboard.", undefined, NOTICE_TOAST_MS),
+                    () => pushToast(`Could not open the thread link: ${threadUrl}`, undefined, NOTICE_TOAST_MS),
+                  ).finally(onReturnFocus);
+                })
+              }
               aria-label="Open thread in Azure DevOps"
               title="Open thread in Azure DevOps"
               className="shrink-0 rounded p-0.5 text-muted-foreground hover:bg-secondary hover:text-foreground focus:outline-none focus:ring-1 focus:ring-ring"
@@ -327,6 +376,7 @@ export function PrThreadCard({
             onSetResolved={onToggleStatus}
             onSelectStatus={onSetStatus}
           />
+          {workItemTarget ? <ThreadMoreMenu readOnly={workItemTarget.readOnly} onCreateWorkItem={() => { setCollapsed(false); setCreatingWorkItem(true); }} onClosed={onReturnFocus} /> : null}
         </div>
       </div>
       {collapsed ? null : (
@@ -359,9 +409,9 @@ export function PrThreadCard({
                         setEditingId(null);
                         onReturnFocus();
                       }}
-                      onSubmitted={() => {
+                      onSubmitted={(movedOn) => {
                         setEditingId(null);
-                        onReturnFocus();
+                        if (!movedOn) onReturnFocus();
                       }}
                     />
                   </div>
@@ -383,7 +433,7 @@ export function PrThreadCard({
               </div>
             ))}
           </div>
-          {showReply || showFooterToggle ? (
+          {!headerActions && (showReply || showFooterToggle) ? (
           <div className="mt-1" data-thread-reply-area="true">
             {replying ? (
               <CommentComposer
@@ -401,9 +451,9 @@ export function PrThreadCard({
                   setReplying(false);
                   onReturnFocus();
                 }}
-                onSubmitted={() => {
+                onSubmitted={(movedOn) => {
                   setReplying(false);
-                  onReturnFocus();
+                  if (!movedOn) onReturnFocus();
                 }}
               />
             ) : (
@@ -414,7 +464,7 @@ export function PrThreadCard({
                     data-thread-reply="true"
                     onClick={() => setReplying(true)}
                     aria-label="Reply"
-                    className={`flex h-7 min-w-0 flex-1 items-center rounded border px-2 text-left text-xs text-muted-foreground hover:border-ring focus:outline-none focus:ring-2 focus:ring-ring ${showFilePath ? "border-input bg-field" : "border-border bg-muted/50 hover:bg-field"}`}
+                    className={`flex h-7 min-w-0 flex-1 items-center rounded border px-2 text-left text-xs text-muted-foreground hover:border-ring focus:outline-none focus:ring-2 focus:ring-ring border-input bg-field`}
                   >
                     <span className="truncate">Reply to thread…</span><kbd aria-hidden="true" className="ml-auto pl-2 font-mono text-2xs">{showFilePath ? (resolved ? "" : "Shift+M") : "R"}</kbd>
                   </button>
@@ -441,6 +491,7 @@ export function PrThreadCard({
           ) : null}
         </>
       )}
+      {creatingWorkItem && workItemTarget ? <CreateWorkItemFromThread target={workItemTarget} thread={thread} baseUrl={baseUrl} onReply={onReply} onDone={() => { setCreatingWorkItem(false); onReturnFocus(); }} /> : null}
       {dialogProps ? <ConfirmDialog {...dialogProps} /> : null}
     </div>
   );

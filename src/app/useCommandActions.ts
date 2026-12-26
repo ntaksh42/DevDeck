@@ -5,11 +5,18 @@ import {
   focusFilterInput,
   focusPrimaryGrid,
   focusPrimaryPreview,
+  revealCommentPanel,
 } from "@/lib/utils";
 import { resetLayoutWidths } from "@/lib/layoutReset";
 import { resolveKeybindings } from "@/lib/keybindings";
 import { dispatchWorkItemCommand } from "./appHelpers";
 import type { View } from "./types";
+
+/** Opens one of the preview's editors, first bringing the preview up when it is folded or behind a tab. */
+function openWorkItemEditor(command: Parameters<typeof dispatchWorkItemCommand>[0]) {
+  const open = () => dispatchWorkItemCommand(command);
+  if (!revealCommentPanel("preview", open)) open();
+}
 
 export interface UseCommandActionsParams {
   activeView: View;
@@ -38,21 +45,12 @@ export function useCommandActions({
 }: UseCommandActionsParams): CommandPaletteAction[] {
   const isWorkItemView =
     activeView === "myWorkItems" ||
-    activeView === "workItems" ||
     activeView === "workItemViews";
   const keys = resolveKeybindings();
-  const gotoHint = (id: keyof typeof keys) => `${keys.gotoLeader} ${keys[id]}`;
+  const gotoHint = (id: keyof typeof keys) =>
+    keys[id] ? `${keys.gotoLeader} ${keys[id]}` : undefined;
 
   return [
-    {
-      disabled: organizationsLength === 0,
-      group: "Navigation",
-      id: "nav.home",
-      keywords: ["home", "suggestions", "orchestrator", "brief", "next"],
-      label: "Go to Home",
-      run: () => setView("home"),
-      shortcut: gotoHint("gotoHome"),
-    },
     {
       disabled: organizationsLength === 0,
       group: "Navigation",
@@ -65,11 +63,11 @@ export function useCommandActions({
     {
       disabled: organizationsLength === 0,
       group: "Navigation",
-      id: "nav.autoQueue",
-      keywords: ["agent", "auto", "queue", "review", "investigate", "result", "failed"],
-      label: "Go to Agent Work",
-      run: () => setView("autoQueue"),
-      shortcut: gotoHint("gotoAutoQueue"),
+      id: "nav.search",
+      keywords: ["find", "search", "pull request", "work item", "wiki", "code"],
+      label: "Go to Search",
+      run: () => setView("search"),
+      shortcut: keys.openSearch,
     },
     {
       disabled: organizationsLength === 0,
@@ -83,18 +81,10 @@ export function useCommandActions({
     {
       disabled: organizationsLength === 0,
       group: "Navigation",
-      id: "nav.pullRequestSearch",
-      keywords: ["pull request", "search"],
-      label: "Go to Pull Request Search",
-      run: () => setView("pullRequestSearch"),
-      shortcut: gotoHint("gotoPullRequestSearch"),
-    },
-    {
-      disabled: organizationsLength === 0,
-      group: "Navigation",
       id: "nav.myPullRequests",
       keywords: ["pull request", "authored", "mine"],
       label: "Go to My Pull Requests",
+      shortcut: gotoHint("gotoMyPullRequests"),
       run: () => setView("myPullRequests"),
     },
     {
@@ -118,15 +108,6 @@ export function useCommandActions({
     {
       disabled: organizationsLength === 0,
       group: "Navigation",
-      id: "nav.workItemSearch",
-      keywords: ["work item", "search"],
-      label: "Go to Work Item Search",
-      run: () => setView("workItems"),
-      shortcut: gotoHint("gotoWorkItemSearch"),
-    },
-    {
-      disabled: organizationsLength === 0,
-      group: "Navigation",
       id: "nav.pipelines",
       keywords: ["build", "ci", "pipeline"],
       label: "Go to Pipelines",
@@ -135,19 +116,11 @@ export function useCommandActions({
     },
     {
       group: "Navigation",
-      id: "nav.notifications",
-      keywords: ["history", "unread"],
-      label: "Go to Notifications",
-      run: () => setView("notifications"),
-      shortcut: gotoHint("gotoNotifications"),
-    },
-    {
-      group: "Navigation",
       id: "nav.settings",
       keywords: ["option", "preferences"],
       label: "Go to Settings",
       run: () => setView("settings"),
-      shortcut: "Ctrl+,",
+      shortcut: keys.openSettings,
     },
     {
       group: "Focus",
@@ -157,7 +130,7 @@ export function useCommandActions({
       run: () => {
         focusFilterInput();
       },
-      shortcut: "Ctrl+F",
+      shortcut: keys.focusFilter,
     },
     {
       group: "Focus",
@@ -165,7 +138,7 @@ export function useCommandActions({
       keywords: ["list", "table", "rows"],
       label: "Focus grid",
       run: focusPrimaryGrid,
-      shortcut: "Ctrl+G",
+      shortcut: keys.focusGrid,
     },
     {
       group: "Focus",
@@ -173,7 +146,7 @@ export function useCommandActions({
       keywords: ["details", "pane"],
       label: "Focus preview",
       run: focusPrimaryPreview,
-      shortcut: "Ctrl+P",
+      shortcut: keys.focusPreview,
     },
     {
       group: "Focus",
@@ -191,7 +164,7 @@ export function useCommandActions({
       id: "wi.state",
       keywords: ["status", "transition"],
       label: "Change selected work item state",
-      run: () => dispatchWorkItemCommand("open-state"),
+      run: () => openWorkItemEditor("open-state"),
       shortcut: "S",
     },
     {
@@ -200,7 +173,7 @@ export function useCommandActions({
       id: "wi.assignee",
       keywords: ["assign", "owner"],
       label: "Change selected work item assignee",
-      run: () => dispatchWorkItemCommand("open-assignee"),
+      run: () => openWorkItemEditor("open-assignee"),
       shortcut: "A",
     },
     {
@@ -209,7 +182,7 @@ export function useCommandActions({
       id: "wi.priority",
       keywords: ["prio"],
       label: "Change selected work item priority",
-      run: () => dispatchWorkItemCommand("open-priority"),
+      run: () => openWorkItemEditor("open-priority"),
       shortcut: "P",
     },
     {
@@ -218,7 +191,7 @@ export function useCommandActions({
       id: "wi.customField",
       keywords: ["custom", "field", "edit"],
       label: "Change selected work item custom field",
-      run: () => dispatchWorkItemCommand("open-field"),
+      run: () => openWorkItemEditor("open-field"),
       shortcut: "F",
     },
     {
@@ -237,7 +210,7 @@ export function useCommandActions({
       keywords: ["save", "pending", "apply"],
       label: "Apply pending work item changes",
       run: () => dispatchWorkItemCommand("apply-staged"),
-      shortcut: "Ctrl+S",
+      shortcut: keys.applyStaged,
     },
     {
       disabled: organizationsLength === 0 || syncPending,
@@ -246,7 +219,7 @@ export function useCommandActions({
       keywords: ["refresh"],
       label: "Sync now",
       run: syncAll,
-      shortcut: "Ctrl+E",
+      shortcut: keys.syncNow,
     },
     {
       disabled: organizationsLength === 0 || syncPending,
@@ -255,7 +228,7 @@ export function useCommandActions({
       keywords: ["refresh", "current", "sync"],
       label: "Refresh current view",
       run: refreshCurrentView,
-      shortcut: "Ctrl+R",
+      shortcut: keys.refreshCurrentView,
     },
     {
       group: "General",
@@ -263,7 +236,7 @@ export function useCommandActions({
       keywords: ["keyboard", "help"],
       label: "Show keyboard shortcuts",
       run: () => openHelp(),
-      shortcut: "?",
+      shortcut: keys.help,
     },
     {
       group: "General",

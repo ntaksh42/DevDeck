@@ -11,8 +11,8 @@ use crate::error::{AdoError, Result};
 
 use super::helpers::{
     almsearch_base_url, decode_json, is_allowed_attachment_path, is_legacy_visualstudio_org_url,
-    join_api_path, parse_retry_after, same_azure_devops_organization_url, url_path_is_within_base,
-    vssps_base_url,
+    is_sign_in_page, join_api_path, parse_retry_after, same_azure_devops_organization_url,
+    url_path_is_within_base, vssps_base_url,
 };
 use super::throttle::{parse_rate_limit_delay, Gate};
 use super::{AdoClient, BinaryResponse};
@@ -118,6 +118,7 @@ impl AdoClient {
         &self,
         path: &str,
         query: &[(&str, &str)],
+        max_bytes: u64,
     ) -> Result<BinaryResponse> {
         let url = join_api_path(&self.base_url, path)?;
 
@@ -126,14 +127,14 @@ impl AdoClient {
             path,
             true,
             || self.http.get(url.clone()).query(query),
-            |resp| async move {
+            move |resp| async move {
                 let content_type = resp
                     .headers()
                     .get(CONTENT_TYPE)
                     .and_then(|value| value.to_str().ok())
                     .map(str::to_string);
                 Ok(BinaryResponse {
-                    bytes: super::helpers::read_bounded_bytes(resp, 32 * 1024 * 1024).await?,
+                    bytes: super::helpers::read_bounded_bytes(resp, max_bytes).await?,
                     content_type,
                 })
             },
@@ -192,18 +193,18 @@ impl AdoClient {
                     if let Some(delay) = parse_rate_limit_delay(resp.headers()) {
                         gate.pause_for(delay);
                     }
-                    if status.is_success() {
-                        return on_success(resp).await;
-                    }
-                    if status == StatusCode::UNAUTHORIZED {
+                    if status == StatusCode::UNAUTHORIZED || is_sign_in_page(&resp) {
                         // The cached token may have been revoked or outlived its
                         // real expiry (e.g. after sleep); drop it and re-send once.
-                        if !refreshed_after_401 && self.auth.invalidate() {
+                        if !refreshed_after_401 && self.auth.invalidate(&auth) {
                             refreshed_after_401 = true;
                             attempt -= 1;
                             continue;
                         }
                         return Err(AdoError::Unauthorized);
+                    }
+                    if status.is_success() {
+                        return on_success(resp).await;
                     }
 
                     let retry_after = parse_retry_after(resp.headers());

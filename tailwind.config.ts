@@ -16,11 +16,16 @@ export default {
         // --font-ui is set in index.css and switched by Settings > Appearance.
         sans: ["var(--font-ui)"],
         mono: ['"Atkinson Hyperlegible Mono Variable"', '"BIZ UDPGothic"', ...defaultTheme.fontFamily.mono],
+        // Source code in the PR diff: the face of the Azure DevOps web diff.
+        code: ["Consolas", '"Cascadia Mono"', '"BIZ UDGothic"', ...defaultTheme.fontFamily.mono],
       },
       // Compact text sizes with explicit line-heights so chips and dense rows
       // keep clean visual hierarchy (12.5px / 11.25px / 10.3px at 15px root).
       fontSize: {
         xs: ["0.8333rem", { lineHeight: "1.125rem" }],
+        // Code lines of the PR diff: 12px on 16px rows, as on Azure DevOps, at every window width. A ratio, not a
+        // length: the zero-size indent inside a row would otherwise make that row taller.
+        code: ["12px", { lineHeight: "calc(16 / 12)" }],
         "2xs": ["0.75rem", { lineHeight: "1rem" }],
         "3xs": ["0.6875rem", { lineHeight: "0.9375rem" }],
       },
@@ -56,9 +61,17 @@ export default {
           foreground: "hsl(var(--popover-foreground))",
         },
         link: "hsl(var(--link))",
+        diff: {
+          number: "hsl(var(--diff-number))",
+          "add-line": "hsl(var(--diff-add-line))",
+          "add-word": "hsl(var(--diff-add-word))",
+          "del-line": "hsl(var(--diff-del-line))",
+          "del-word": "hsl(var(--diff-del-word))",
+        },
         success: "hsl(var(--success))",
         warning: "hsl(var(--warning))",
         info: "hsl(var(--info))",
+        folder: "hsl(var(--folder) / <alpha-value>)",
         card: {
           DEFAULT: "hsl(var(--card))",
           foreground: "hsl(var(--card-foreground))",

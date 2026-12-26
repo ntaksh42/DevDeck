@@ -9,18 +9,17 @@
 //! not to change code or propose comments. With an agent workspace folder set,
 //! a pull request's repository is shallow-cloned there first ([`clone`]) so the
 //! agent can read the code around the diff. Every batch runs new items and
-//! follows pushes by itself. [`queue`] also lets the user preview candidates
-//! and start picked items manually through the same runner.
+//! follows pushes by itself. [`queue`] starts items picked in the views
+//! through the same runner.
 
 mod clone;
 mod context;
 mod diffs;
-pub(crate) mod material;
 pub(crate) mod pipeline;
 pub(crate) mod queue;
 mod runner;
 mod state;
-pub(crate) mod work;
+mod work;
 
 use chrono::{DateTime, Duration, Utc};
 use std::collections::{HashMap, HashSet};
@@ -242,14 +241,10 @@ pub(crate) fn start(
     });
 }
 
-fn folder_path(path: &Option<String>) -> Option<&Path> {
-    path.as_deref().map(Path::new)
-}
-
 /// The items one batch may start: PRs an earlier attempt tracks (they follow
 /// pushes), plus the initial candidates. Anything handled outside automatic
-/// tracking (a notes folder or a result HTML made by hand) waits for a pick in
-/// Auto queue instead, unless an attempt already tracks it.
+/// tracking (a notes folder or a result HTML made by hand) is left
+/// alone, unless an attempt already tracks it.
 fn batch_items(
     db: &AppDatabase,
     org: &Organization,
@@ -287,24 +282,22 @@ async fn run_batch(
     assignments: &Assignments,
     periodic_due: bool,
 ) -> Result<()> {
-    let prs = if settings.review_result_folder_path.is_some() {
-        db.list_review_pull_requests(&org.id)?
-    } else {
-        Vec::new()
-    };
-    let work_items = if settings.work_item_result_folder_path.is_some() {
-        db.list_my_work_items(&org.id)?
-    } else {
-        Vec::new()
-    };
+    let prs = db.list_review_pull_requests(&org.id)?;
+    let work_items = db.list_my_work_items(&org.id)?;
     let root = agent_notes::notes_root(db);
-    let handled = handled_check(
-        &root,
-        folder_path(&settings.review_result_folder_path),
-        folder_path(&settings.work_item_result_folder_path),
+    let review_dir = crate::settings::result_files::resolve_folder(
+        db,
+        settings.review_result_folder_path.as_deref(),
+        NoteTarget::PullRequest,
     );
+    let wi_dir = crate::settings::result_files::resolve_folder(
+        db,
+        settings.work_item_result_folder_path.as_deref(),
+        NoteTarget::WorkItem,
+    );
+    let handled = handled_check(&root, Some(&review_dir), Some(&wi_dir));
     let mut items = batch_items(db, org, prs, work_items, handled);
-    // Items excluded in Agent Work are never started automatically.
+    // Excluded items are never started automatically.
     let excluded = work::excluded_keys(db);
     items.retain(|item| !excluded.contains(&work::key(&org.id, item.target(), item.id())));
     // Never-attempted and least-recently-attempted items get their turn before
@@ -334,8 +327,17 @@ async fn run_batch(
         if !db.get_app_settings()?.auto_agent_enabled {
             break;
         }
-        work::remember(db, org, &item);
-        match runner::process_item(db, settings, org, &item, None, None).await {
+        match runner::process_item(
+            db,
+            settings,
+            org,
+            &item,
+            None,
+            None,
+            context::RunMode::Summary,
+        )
+        .await
+        {
             Ok(true) => attempted += 1,
             Ok(false) => (),
             Err(error) => {

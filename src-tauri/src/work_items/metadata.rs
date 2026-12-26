@@ -112,12 +112,14 @@ impl WorkItemService {
     ) -> Result<ClassificationNodesResult> {
         let organization = self.resolve_organization(input.organization_id.as_deref())?;
         let client = client_for_organization(&organization, &self.secrets)?;
-        let areas_root = client
-            .get_classification_nodes(&input.project_id, "areas", CLASSIFICATION_NODE_DEPTH)
-            .await?;
-        let iterations_root = client
-            .get_classification_nodes(&input.project_id, "iterations", CLASSIFICATION_NODE_DEPTH)
-            .await?;
+        let (areas_root, iterations_root) = tokio::try_join!(
+            client.get_classification_nodes(&input.project_id, "areas", CLASSIFICATION_NODE_DEPTH),
+            client.get_classification_nodes(
+                &input.project_id,
+                "iterations",
+                CLASSIFICATION_NODE_DEPTH
+            ),
+        )?;
         let mut areas = Vec::new();
         flatten_classification_node(&areas_root, None, 0, &mut areas);
         let mut iterations = Vec::new();

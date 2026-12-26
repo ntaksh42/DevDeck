@@ -1,6 +1,6 @@
 import { useEffect, useRef } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { homeBotKey, homeChatKey, syncUpdatedEventSchema, triggerSync, type SyncScope } from "@/lib/azdoCommands";
+import { syncUpdatedEventSchema, triggerSync, type SyncScope } from "@/lib/azdoCommands";
 import { subscribeTauriEvent } from "@/lib/tauriEvents";
 import { invalidateSyncedDataQueries, invalidationScopesForSyncScope } from "./appHelpers";
 import { HOT_SYNC_FOCUS_MIN_INTERVAL_MS } from "./types";
@@ -8,7 +8,6 @@ import type { View } from "./types";
 
 export function currentViewSyncScope(activeView: View): SyncScope {
   if (
-    activeView === "workItems" ||
     activeView === "myWorkItems" ||
     activeView === "workItemViews"
   ) {
@@ -17,11 +16,8 @@ export function currentViewSyncScope(activeView: View): SyncScope {
   // These views show pull requests and work items together (the Inbox's work
   // item mentions come from the work item sync), so refresh both.
   if (
-    activeView === "home" ||
     activeView === "settings" ||
     activeView === "inbox" ||
-    activeView === "notifications" ||
-    activeView === "autoQueue" ||
     activeView === "crossOrgSummary"
   ) {
     return "all";
@@ -36,10 +32,20 @@ export function useSyncManager(organizationsLength: number, activeView: View) {
 
   const isPendingRef = useRef(false);
 
+  // What `sync:updated` already refreshed since the running sync was requested.
+  // Refreshing it again when the sync ends would send every open preview's and
+  // view's requests to Azure DevOps twice.
+  const refreshedRef = useRef(new Set<SyncScope>());
+
   const syncMutation = useMutation({
-    mutationFn: (input: { scope?: SyncScope; force?: boolean }) => triggerSync(input),
+    mutationFn: (input: { scope?: SyncScope; force?: boolean }) => {
+      refreshedRef.current.clear();
+      return triggerSync(input);
+    },
     onSuccess: (_data, input) => {
-      invalidateSyncedDataQueries(queryClient, invalidationScopesForSyncScope(input.scope ?? "all"));
+      const scopes = invalidationScopesForSyncScope(input.scope).filter((scope) => !refreshedRef.current.has(scope));
+      // Requests already on their way are not started over.
+      invalidateSyncedDataQueries(queryClient, scopes, { cancelRefetch: false });
       void queryClient.invalidateQueries({ queryKey: ["syncStates"] });
     },
   });
@@ -53,10 +59,6 @@ export function useSyncManager(organizationsLength: number, activeView: View) {
         predicate: (query) => typeof query.queryKey[0] === "string" && query.queryKey[0].startsWith("pipeline"),
       });
       return;
-    }
-    if (activeView === "home") {
-      void queryClient.invalidateQueries({ queryKey: homeBotKey });
-      void queryClient.invalidateQueries({ queryKey: homeChatKey });
     }
     if (organizationsLength > 0 && !syncMutation.isPending) {
       syncMutation.mutate({ scope: currentViewSyncScope(activeView), force: true });
@@ -84,7 +86,9 @@ export function useSyncManager(organizationsLength: number, activeView: View) {
       // Background syncs while hidden mark queries stale with refetchType: "none".
       // Global refetchOnWindowFocus is disabled, so explicitly refetch stale active
       // queries whenever the window returns to the foreground.
-      void queryClient.refetchQueries({ type: "active", stale: true });
+      // Restoring the window fires both visibilitychange and focus; the second
+      // one must not start the same requests over.
+      void queryClient.refetchQueries({ type: "active", stale: true }, { cancelRefetch: false });
     }
     function onVisibilityChange() {
       if (document.visibilityState === "visible") {
@@ -108,7 +112,9 @@ export function useSyncManager(organizationsLength: number, activeView: View) {
   useEffect(() => {
     return subscribeTauriEvent("sync:updated", (payload) => {
       const parsed = syncUpdatedEventSchema.safeParse(payload);
-      invalidateSyncedDataQueries(queryClient, parsed.success ? parsed.data.scopes : ["all"]);
+      const scopes = parsed.success ? parsed.data.scopes : ["all" as const];
+      for (const scope of scopes.flatMap(invalidationScopesForSyncScope)) refreshedRef.current.add(scope);
+      invalidateSyncedDataQueries(queryClient, scopes);
     });
   }, [queryClient]);
 

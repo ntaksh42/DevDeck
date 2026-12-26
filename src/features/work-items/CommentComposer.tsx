@@ -23,7 +23,7 @@ import { workItemSummaryKey } from "./workItemsGridHelpers";
 import {
   isMentionResolvableId,
   markdownWithHardLineBreaks,
-  mentionTokenPattern,
+  mentionsInText,
   renderAzureMentionMarkdown,
 } from "./workItemMentions";
 import { useWorkItemMentionPicker } from "./useWorkItemMentionPicker";
@@ -112,7 +112,7 @@ export function CommentComposer({
   useEffect(() => {
     updateCommentText("");
     mentionPicker.resetMentions();
-    commentMutation.reset();
+    if (!commentMutation.isIdle) commentMutation.reset();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [scopeKey]);
 
@@ -146,13 +146,8 @@ export function CommentComposer({
 
   function postComment(): boolean {
     if (!selectedItem || !scopeKey || !commentText.trim() || commentMutation.isPending) return false;
-    const mentions = mentionPicker.selectedMentions
-      .filter(
-        (m) =>
-          m.uniqueName &&
-          isMentionResolvableId(m.id) &&
-          mentionTokenPattern(m.displayName).test(commentText),
-      )
+    const mentions = mentionsInText(commentText, mentionPicker.selectedMentions)
+      .filter((m) => m.uniqueName && isMentionResolvableId(m.id))
       .map((m) => ({
         userId: m.id,
         displayName: m.displayName,

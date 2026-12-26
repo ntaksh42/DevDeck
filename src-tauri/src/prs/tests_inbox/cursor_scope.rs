@@ -1,13 +1,12 @@
 use super::*;
-use crate::prs::notifications::pr_comment_notification_items;
 
 #[test]
-fn notifications_find_new_comments_with_thread_local_ids() {
+fn activity_find_new_comments_with_thread_local_ids() {
     let (_tf, db, org) = setup();
     let original = thread(1, "active", vec![comment(12, "other", "older thread")]);
     let followed = thread(2, "active", vec![comment(1, ME, "request")]);
     let mut updated = scan(5, vec![original, followed]);
-    assert!(pr_comment_notifications_from(&db, &org, &updated).is_empty());
+    update_comment_activity(&db, &org, &updated);
     let before = db
         .get_pr_comment_activity_revision("org1", "repo", 5)
         .unwrap()
@@ -24,8 +23,8 @@ fn notifications_find_new_comments_with_thread_local_ids() {
         vec![comment(1, "other", &format!("@<{ME}> new mention"))],
     ));
 
-    assert_eq!(pr_comment_notifications_from(&db, &org, &updated).len(), 2);
-    assert!(pr_comment_notifications_from(&db, &org, &updated).is_empty());
+    assert_eq!(update_comment_activity(&db, &org, &updated), 1);
+    update_comment_activity(&db, &org, &updated);
     assert_eq!(
         db.get_pr_comment_activity_revision("org1", "repo", 5)
             .unwrap(),
@@ -34,7 +33,7 @@ fn notifications_find_new_comments_with_thread_local_ids() {
 }
 
 #[test]
-fn notifications_upgrade_preserves_activity_newer_than_the_legacy_cursor() {
+fn activity_upgrade_preserves_activity_newer_than_the_legacy_cursor() {
     let (file, db, org) = setup();
     let conn = rusqlite::Connection::open(file.path()).unwrap();
     conn.execute(
@@ -64,10 +63,8 @@ fn notifications_upgrade_preserves_activity_newer_than_the_legacy_cursor() {
         ],
     );
 
-    let hits = pr_comment_notifications_from(&db, &org, &snapshot);
-    assert_eq!(hits.len(), 1);
-    assert_eq!(hits[0].snippet.as_deref(), Some("new reply"));
-    assert!(pr_comment_notifications_from(&db, &org, &snapshot).is_empty());
+    assert_eq!(update_comment_activity(&db, &org, &snapshot), 1);
+    assert_eq!(update_comment_activity(&db, &org, &snapshot), 0);
     assert_eq!(
         db.get_pr_comment_activity_revision("org1", "repo", 5)
             .unwrap(),
@@ -137,67 +134,4 @@ fn inbox_upgrade_keeps_comments_known_to_be_newer_than_the_legacy_cursor() {
         .unwrap();
     assert_eq!(rows.len(), 1);
     assert_eq!((rows[0].thread_id, rows[0].comment_id), (1, 13));
-}
-
-#[test]
-fn comment_items_suppressed_on_first_observation() {
-    let threads = vec![thread(
-        1,
-        "active",
-        vec![comment(10, "me", "q"), comment(11, "other", "a")],
-    )];
-    let (hits, max) = pr_comment_notification_items(&threads, Some("me"), &PrCommentCursor::Unseen);
-    assert!(hits.is_empty());
-    assert_eq!(max, Some([(1, 11)].into()));
-}
-
-#[test]
-fn comment_items_detects_reply_to_my_thread() {
-    let threads = vec![thread(
-        1,
-        "active",
-        vec![comment(10, "me", "q"), comment(12, "other", "a")],
-    )];
-    let cursor = PrCommentCursor::Threads([(1, 11)].into());
-    let (hits, max) = pr_comment_notification_items(&threads, Some("me"), &cursor);
-    assert_eq!(hits.len(), 1);
-    assert_eq!(hits[0].author.as_deref(), Some("other-name"));
-    assert_eq!(max, Some([(1, 12)].into()));
-}
-
-#[test]
-fn comment_items_detects_mention_without_my_thread() {
-    let threads = vec![thread(
-        1,
-        "active",
-        vec![comment(20, "other", "hello @<me-guid> please")],
-    )];
-    let cursor = PrCommentCursor::Threads(Default::default());
-    let (hits, _max) = pr_comment_notification_items(&threads, Some("me-guid"), &cursor);
-    assert_eq!(hits.len(), 1);
-}
-
-#[test]
-fn comment_items_ignores_my_own_and_seen() {
-    let threads = vec![thread(
-        1,
-        "active",
-        vec![comment(30, "me", "note"), comment(31, "other", "unrelated")],
-    )];
-    let cursor = PrCommentCursor::Threads([(1, 31)].into());
-    let (hits, _max) = pr_comment_notification_items(&threads, Some("me"), &cursor);
-    assert!(hits.is_empty());
-}
-
-#[test]
-fn comment_items_ignores_unrelated_thread() {
-    let threads = vec![thread(
-        1,
-        "active",
-        vec![comment(40, "alice", "hi"), comment(41, "bob", "yo")],
-    )];
-    let cursor = PrCommentCursor::Threads(Default::default());
-    let (hits, max) = pr_comment_notification_items(&threads, Some("me"), &cursor);
-    assert!(hits.is_empty());
-    assert_eq!(max, Some([(1, 41)].into()));
 }

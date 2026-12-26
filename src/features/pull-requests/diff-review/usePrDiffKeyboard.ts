@@ -1,5 +1,7 @@
 import type { KeyboardEvent } from "react";
 import type { PrChangedFile } from "@/lib/azdoCommands";
+import { fileIndex, stepIndex } from "./fileTree";
+import { diffPageMove, type DiffPageMove } from "./pageDiff";
 import { requestHelp } from "@/lib/helpEvents";
 import { isEditableTarget, isImeComposing } from "@/lib/utils";
 
@@ -17,6 +19,8 @@ export type PrDiffKeyboardOptions = {
   starts: number[];
   moveCursor: (index: number) => void;
   extendSelection?: (index: number) => void;
+  /** Page Down / Page Up / Space / Home / End: scroll the diff and take the cursor along. */
+  pageDiff?: (move: DiffPageMove) => void;
   openComposer: () => void;
   /** L: copy the link to the selected lines; Shift+L: to the file. */
   copyLink?: (wholeFile: boolean) => void;
@@ -31,6 +35,11 @@ export type PrDiffKeyboardOptions = {
   openSearch?: () => void;
   /** Ctrl+Shift+F: search across all changed files in the PR. */
   openGlobalSearch?: () => void;
+  /** F4 / Shift+F4: the next or previous hit of the PR search, from the code. */
+  stepCodeHit?: (delta: 1 | -1) => void;
+  /** Alt+U / Alt+N: the unviewed and new-since-review filters. */
+  toggleUnviewed?: () => void;
+  toggleNew?: () => void;
   openInBrowser: () => void;
   toggleWhitespace: () => void;
   toggleFullFile: () => void;
@@ -43,12 +52,15 @@ export type PrDiffKeyboardOptions = {
   /** N / P: the next or previous change block, stepping into adjacent files. */
   moveChange?: (direction: 1 | -1) => void;
   focusFilter: () => void;
-  openQuickOpen: () => void;
+  /** Opens Go to file with this text; `>` lists the comments. */
+  openQuickOpen: (query: string) => void;
   /** Shift+S: send the comments kept for this review. */
   submitReview?: () => void;
   /** Keys of the review tools; true when it was one of them. */
   toolKey?: (key: string, shift: boolean) => boolean;
   close: () => void;
+  /** Enter: open or close the hidden closed threads on the cursor line. */
+  toggleClosedAtCursor?: () => void;
 };
 
 /** The next index in `starts` after (or before) `from`, if any. */
@@ -74,11 +86,11 @@ export function usePrDiffKeyboard(options: PrDiffKeyboardOptions) {
       options.close();
       return;
     }
-    if ((event.ctrlKey || event.metaKey) && !event.altKey && !event.shiftKey && event.key.toLowerCase() === "p") {
-      // Go to file. Stops the browser's print dialog as well.
+    if ((event.ctrlKey || event.metaKey) && !event.altKey && !event.shiftKey && ["p", "m"].includes(event.key.toLowerCase())) {
+      // Go to file, or with Ctrl+M to a comment. Stops the browser's print dialog as well.
       event.preventDefault();
       event.stopPropagation();
-      options.openQuickOpen();
+      options.openQuickOpen(event.key.toLowerCase() === "m" ? ">" : "");
       return;
     }
     if ((event.ctrlKey || event.metaKey) && !event.altKey && event.shiftKey && event.key.toLowerCase() === "f") {
@@ -104,24 +116,43 @@ export function usePrDiffKeyboard(options: PrDiffKeyboardOptions) {
       if (!event.repeat) options.toggleFileList();
       return;
     }
-    if (isEditableTarget(event.target) || event.ctrlKey || event.metaKey || event.altKey) return;
+    // Alt+U / Alt+N also work from the filter box, where its hint offers them.
+    if (isEditableTarget(event.target) && !(event.altKey && (event.target as HTMLInputElement).type === "search")) return;
+    const alt = event.altKey && !event.ctrlKey && !event.metaKey ? { u: options.toggleUnviewed, n: options.toggleNew }[event.key.toLowerCase()] : undefined;
+    if (alt || (event.key === "F4" && !event.ctrlKey && !event.altKey && options.stepCodeHit)) {
+      event.preventDefault();
+      event.stopPropagation();
+      if (alt) alt();
+      else options.stepCodeHit!(event.shiftKey ? -1 : 1);
+      return;
+    }
+    if (event.ctrlKey || event.metaKey || event.altKey) return;
+
+    const page = options.pageDiff ? diffPageMove(event.key, event.shiftKey) : null;
+    if (page) {
+      event.stopPropagation();
+      const target = event.target as HTMLElement;
+      // Other panels scroll themselves, but a file just opened from the list is what these keys
+      // are for. A focused button or link keeps its own Space.
+      const inDiff = target === event.currentTarget || !!target.closest("[data-diff-scroll],[data-diff-file]");
+      if (!inDiff || (event.key === " " && target.closest("button,a,summary,[role=button]"))) return;
+      event.preventDefault();
+      options.pageDiff!(page);
+      return;
+    }
 
     const { files, selectedFile, cursor } = options;
-    const index = selectedFile ? files.findIndex((file) => file.path === selectedFile.path) : -1;
+    const index = fileIndex(files, selectedFile);
     let handled = true;
     switch (event.key) {
       case "j":
       case "J":
-        options.selectFile(files[Math.min(files.length - 1, index + 1)]);
+        options.selectFile(files[Math.min(files.length - 1, stepIndex(index, 1))]);
         break;
       case "k":
       case "K":
-        options.selectFile(files[Math.max(0, index - 1)]);
+        options.selectFile(files[Math.max(0, stepIndex(index, -1))]);
         break;
-      case "]": {
-        options.selectFile(nextUnviewedFile(files, selectedFile, options.isViewed));
-        break;
-      }
       case "v":
       case "V":
         if (selectedFile) {
@@ -167,6 +198,11 @@ export function usePrDiffKeyboard(options: PrDiffKeyboardOptions) {
         if (target != null) options.moveCursor(target);
         break;
       }
+      case "Enter":
+        // A focused button or link keeps its own Enter.
+        if (event.target === event.currentTarget) options.toggleClosedAtCursor?.();
+        else handled = false;
+        break;
       case "?":
         requestHelp("file-review");
         break;
@@ -203,13 +239,13 @@ export function usePrDiffKeyboard(options: PrDiffKeyboardOptions) {
       case "O":
         options.openInBrowser();
         break;
+      case "d":
+      case "D":
+        options.toggleSplit();
+        break;
       case "s":
       case "S":
-        if (event.shiftKey && options.submitReview) options.submitReview();
-        else options.toggleSplit();
-        break;
-      case "\\":
-        options.toggleFileList();
+        if (event.shiftKey) options.submitReview?.();
         break;
       case "f":
       case "F":
@@ -235,8 +271,8 @@ export function nextUnviewedFile(
   current: PrChangedFile | null,
   isViewed: (file: PrChangedFile) => boolean,
 ): PrChangedFile | undefined {
-  const index = current ? files.findIndex((file) => file.path === current.path) : -1;
-  const rotated = [...files.slice(index + 1), ...files.slice(0, Math.max(0, index))];
+  const index = fileIndex(files, current);
+  const rotated = [...files.slice(stepIndex(index, 1)), ...files.slice(0, Math.max(0, Math.ceil(index)))];
   return rotated.find((file) => !isViewed(file));
 }
 
@@ -261,7 +297,7 @@ export function nextThreadTarget(
   if (here != null) return { line: here };
   const count = files.length;
   for (let step = 1; step <= count; step += 1) {
-    const index = (((selectedIndex + direction * step) % count) + count) % count;
+    const index = ((stepIndex(selectedIndex, direction * step) % count) + count) % count;
     const file = files[index];
     if (index === selectedIndex) break;
     if (fileHasThreads(file)) return { file, edge: direction === 1 ? "first" : "last" };
@@ -282,7 +318,7 @@ export function nextChangeTarget(
 ): { line: number } | { file: PrChangedFile; edge: "first" | "last" } | null {
   const here = nextChange(starts, cursor, direction);
   if (here != null) return { line: here };
-  const nextIndex = selectedIndex + direction;
+  const nextIndex = stepIndex(selectedIndex, direction);
   if (nextIndex >= 0 && nextIndex < files.length) {
     return { file: files[nextIndex], edge: direction === 1 ? "first" : "last" };
   }

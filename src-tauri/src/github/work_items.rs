@@ -44,27 +44,6 @@ pub async fn list_my(
         .collect())
 }
 
-/// Issue search scoped to the authenticated user's involvement, mirroring how
-/// the Azure DevOps work-item search is scoped to the connection.
-pub async fn search(
-    organization: &Organization,
-    secrets: &SecretStore,
-    query: &str,
-) -> Result<Vec<WorkItemSummary>> {
-    let client = github_client_for_organization(organization, secrets)?;
-    let mut q = String::from("is:issue involves:@me");
-    let trimmed = query.trim();
-    if !trimmed.is_empty() {
-        q.push(' ');
-        q.push_str(trimmed);
-    }
-    let items = client.search_issues(&q, LIMIT).await?;
-    Ok(items
-        .into_iter()
-        .map(|item| item_to_summary(&organization.id, item, None))
-        .collect())
-}
-
 /// Maps a GitHub issue comment to the work-item comment DTO.
 fn comment_to_dto(comment: IssueComment) -> WorkItemComment {
     WorkItemComment {
@@ -88,11 +67,11 @@ pub async fn get_preview(
 ) -> Result<WorkItemPreview> {
     let (owner, repo) = split_owner_repo(&input.project_id)?;
     let client = github_client_for_organization(organization, secrets)?;
-    let issue = client.get_issue(&owner, &repo, input.work_item_id).await?;
-
-    let comments_result = client
-        .list_issue_comments(&owner, &repo, input.work_item_id)
-        .await;
+    let (issue, comments_result) = tokio::join!(
+        client.get_issue(&owner, &repo, input.work_item_id),
+        client.list_issue_comments(&owner, &repo, input.work_item_id),
+    );
+    let issue = issue?;
     let (comments, comments_unavailable) = match comments_result {
         Ok(list) => (list.into_iter().map(comment_to_dto).collect(), false),
         Err(_) => (Vec::new(), true),
@@ -145,6 +124,7 @@ pub async fn get_preview(
         web_url: Some(issue.html_url),
         comments,
         comments_unavailable,
+        relations_unavailable: false,
         relations: Vec::new(),
         pull_requests: Vec::new(),
         attachments: Vec::new(),
@@ -307,6 +287,7 @@ fn item_to_summary(
         work_item_type: Some("Issue".to_string()),
         state: Some(item.state),
         assigned_to,
+        assigned_to_unique_name: None,
         changed_date: item.updated_at,
         web_url: Some(item.html_url),
         // GitHub issue search results do not carry labels; the grid Tags column

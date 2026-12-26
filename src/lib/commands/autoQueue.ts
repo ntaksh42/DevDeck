@@ -2,50 +2,14 @@ import { z } from "zod";
 import { invokeCommand } from "./runtime";
 import type { AgentKind } from "./agentNotes";
 
-// Auto queue lists review and investigation candidates for manual execution,
+// Hands pull requests and work items picked in the views to the agent,
 // independently of the automatic review setting.
 
-export type AutoQueueTargetKind = "pull-request" | "work-item";
-
-const autoQueueItemSchema = z.object({
-  organizationId: z.string(),
-  organizationName: z.string(),
-  target: z.enum(["pull-request", "work-item"]),
-  id: z.number().int(),
-  title: z.string(),
-  scope: z.string(),
-  scopeId: z.string().default(""),
-  webUrl: z.string().nullable().default(null),
-  createdDate: z.string().nullable().default(null),
-});
-
-export type AutoQueueItem = z.infer<typeof autoQueueItemSchema>;
-
-const autoQueuePreviewSchema = z.object({
-  document: z.string(),
-  chars: z.number().int(),
-  estimatedTokens: z.number().int(),
-  unavailable: z.string().nullable().default(null),
-});
-
-export type AutoQueuePreview = z.infer<typeof autoQueuePreviewSchema>;
-
-export type AutoQueueTarget = Pick<AutoQueueItem, "organizationId" | "target" | "id">;
-
-export function autoQueueKey(item: AutoQueueTarget): string {
-  return `${item.organizationId}:${item.target}:${item.id}`;
-}
-
-export async function listAutoQueue(): Promise<AutoQueueItem[]> {
-  const result = await invokeCommand("list_auto_queue", {});
-  return z.array(autoQueueItemSchema).parse(result);
-}
-
-/** The material the agent would get; fetched for one item at a time. */
-export async function getAutoQueuePreview(input: AutoQueueTarget): Promise<AutoQueuePreview> {
-  const result = await invokeCommand("get_auto_queue_preview", { input });
-  return autoQueuePreviewSchema.parse(result);
-}
+export type AutoQueueTarget = {
+  organizationId: string;
+  target: "pull-request" | "work-item";
+  id: number;
+};
 
 /** Hands the picked items to the agent; resolves with how many were queued. `focus` is what the agent should look at first. */
 export async function runAutoQueue(input: AutoQueueTarget[], focus?: string): Promise<number> {
@@ -71,4 +35,16 @@ export type WorkItemInvestigationTarget = {
 export async function runWorkItemInvestigations(input: WorkItemInvestigationTarget[], agent?: AgentKind): Promise<number> {
   const result = await invokeCommand("run_work_item_investigations", { input, agent });
   return z.number().int().parse(result);
+}
+
+/** Hands a failed pipeline run and its material to the agent; false when it was not accepted. */
+export async function submitPipelineInvestigation(input: {
+  organizationId: string;
+  projectId: string;
+  buildId: number;
+  body: string;
+  context: string;
+  contextDocument: string;
+}): Promise<boolean> {
+  return z.boolean().parse(await invokeCommand("start_pipeline_investigation", { input }));
 }

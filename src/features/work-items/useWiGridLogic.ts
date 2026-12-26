@@ -11,6 +11,7 @@ import {
 } from '@/lib/azdoCommands';
 import { recordRecentWorkItem } from '@/lib/recentItems';
 import { isTauriRuntime } from '@/lib/runtime';
+import { whenSettled } from '@/lib/settledFetch';
 import { useKeyedGridSelection } from '@/lib/useKeyedGridSelection';
 import { useGridFocusRestoration } from '@/lib/useGridFocusRestoration';
 import { markWorkItemRead, reconcileUnread, seedDemoUnread, workItemUnreadKey } from './workItemUnreadTracking';
@@ -28,6 +29,7 @@ import {
 import { useRowColorRules } from './WorkItemGridRow';
 import { useBulkActions } from './useBulkActions';
 import { workItemQueryKeys } from './queryKeys';
+import { loadWorkItemPreview } from './loadWorkItemPreview';
 import { createWiKeyHandler } from './wiGridKeyHandler';
 import { useWiRowSelection } from './wiRowSelection';
 import type { WiGridState } from './useWiGridState';
@@ -89,23 +91,20 @@ export function useWiGridLogic(
             (!triageScope || archivedKeys.has(workItemSummaryKey(item)) === showDone) &&
             !snoozedKeys.has(String(item.id)),
         )
-        .map((item) => ({
-          ...item,
-          ...(itemOverrides.get(workItemSummaryKey(item)) ?? {}),
-        })),
+        .map((item) => {
+          if (!itemOverrides.size) return item;
+          const override = itemOverrides.get(workItemSummaryKey(item));
+          return override ? { ...item, ...override } : item;
+        }),
     [archivedKeys, itemOverrides, results, showDone, snoozedKeys, triageScope],
   );
 
   const sorted = useMemo(
     () =>
-      effectiveResults
-        .map((item, index) => ({ item, index }))
-        .sort((a, b) => {
-          const result = compareWorkItems(a.item, b.item, sort.key);
-          const directed = sort.direction === "asc" ? result : -result;
-          return directed || a.index - b.index;
-        })
-        .map(({ item }) => item),
+      effectiveResults.slice().sort((a, b) => {
+        const result = compareWorkItems(a, b, sort.key);
+        return sort.direction === "asc" ? result : -result;
+      }),
     [effectiveResults, sort],
   );
 
@@ -167,13 +166,15 @@ export function useWiGridLogic(
       selectedItem?.id,
       customPreviewFieldSignature,
     ),
-    queryFn: () =>
-      getWorkItemPreview({
+    queryFn: async (context) => {
+      await whenSettled({ list: "work-item", id: selectedItem?.id }, context);
+      return loadWorkItemPreview(queryClient, context.queryKey, {
         organizationId: selectedItem?.organizationId,
         projectId: selectedItem?.projectId ?? "",
         workItemId: selectedItem?.id ?? 0,
         customFields: customPreviewFieldRefs,
-      }),
+      });
+    },
     enabled: !!selectedItem,
     staleTime: 30_000,
   });
@@ -273,11 +274,10 @@ export function useWiGridLogic(
     const previous = previousResultKeysRef.current;
     previousResultKeysRef.current = resultKeysSignature;
     if (previous === null || previous === resultKeysSignature) return;
-    setItemOverrides(new Map());
     setCheckedIds(new Set());
     setLastCheckedIndex(null);
     setOpenFilterCol(null);
-  }, [previousResultKeysRef, resultKeysSignature, setCheckedIds, setItemOverrides, setLastCheckedIndex, setOpenFilterCol]);
+  }, [previousResultKeysRef, resultKeysSignature, setCheckedIds, setLastCheckedIndex, setOpenFilterCol]);
 
   const {
     onFocusCapture: handleGridFocusCapture,
@@ -303,6 +303,8 @@ export function useWiGridLogic(
   // Stable: the memoized preview panel receives it as a prop.
   const handlePreviewUpdated = useCallback((preview: WorkItemPreview) => {
     const key = workItemSummaryKey(preview);
+    // The user's own edit is not news to them once a sync brings it back.
+    markWorkItemRead(workItemUnreadKey(preview.organizationId, preview.id), preview.changedDate);
     setItemOverrides((current) => {
       const next = new Map(current);
       next.set(key, {
@@ -354,7 +356,8 @@ export function useWiGridLogic(
         next.delete(value);
       } else {
         next.add(value);
-        if (next.size === allValues.length) {
+        // Not a size comparison: a saved filter can hold values no row has now.
+        if (allValues.every((candidate) => next.has(candidate))) {
           const { [col]: _, ...rest } = prev;
           return rest;
         }
@@ -376,6 +379,7 @@ export function useWiGridLogic(
 
   function clearAllFilters() {
     setColumnFilters({});
+    state.setStaleOnly(false);
     setOpenFilterCol(null);
     setFilterAnchorRect(null);
     onClearExternalFilters?.();

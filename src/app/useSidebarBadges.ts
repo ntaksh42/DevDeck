@@ -1,17 +1,16 @@
 import { useEffect, useMemo, useState } from "react";
 import { useQueries, useQuery } from "@tanstack/react-query";
 import {
-  getUnreadNotificationsCount,
-  listAgentWork,
   listMyCreatedPullRequests,
   listMyReviewPullRequests,
   listMyWorkItems,
   listPipelineApprovals,
 } from "@/lib/azdoCommands";
 import type { NavBadgeTone } from "@/components/Nav";
-import { needsAttention } from "@/features/auto-queue/agentWorkStatus";
+import { isNeedsMyReview } from "@/features/pull-requests/nextAction";
 import {
   loadPipelineSubscriptions,
+  watchedProjectIds,
   PIPELINE_SUBSCRIPTIONS_CHANGED_EVENT,
 } from "@/features/pipelines/pipelineSubscriptionsStorage";
 
@@ -40,42 +39,13 @@ export function useSidebarBadges(badgeOrganizationId: string) {
   });
   // My Reviews badge counts PRs still awaiting my vote (the actionable inbox).
   const myReviewsBadge = myReviewsCountQuery.data
-    ? myReviewsCountQuery.data.filter((pr) => pr.myVote === 0 && !pr.isDraft).length
+    ? myReviewsCountQuery.data.filter(isNeedsMyReview).length
     : null;
   const myPullRequestsBadge = myCreatedCountQuery.data
     ? myCreatedCountQuery.data.pullRequests.filter((pr) => !pr.isDraft).length
     : null;
   const myWorkItemsBadge = myWorkItemsCountQuery.data?.length ?? null;
 
-  // The notifications badge is cross-org, so it stays enabled independent of
-  // the active connection (unlike the badges above).
-  const notificationsUnreadQuery = useQuery({
-    queryKey: ["notifications", "unreadCount"],
-    queryFn: getUnreadNotificationsCount,
-    staleTime: 30_000,
-  });
-  const notificationsBadge = notificationsUnreadQuery.data ?? null;
-
-  // Agent Work: surface failed/partial runs as an alert badge, else active runs.
-  const agentWorkQuery = useQuery({
-    queryKey: ["agentWork"],
-    queryFn: listAgentWork,
-    enabled: !!badgeOrganizationId,
-    staleTime: 30_000,
-    refetchInterval: 30_000,
-    retry: false,
-  });
-  const { agentWorkBadge, agentWorkBadgeTone } = useMemo<{
-    agentWorkBadge: number | null;
-    agentWorkBadgeTone: NavBadgeTone;
-  }>(() => {
-    const entries = agentWorkQuery.data ?? [];
-    const attention = entries.filter((entry) => !entry.excluded && needsAttention(entry)).length;
-    if (attention > 0) return { agentWorkBadge: attention, agentWorkBadgeTone: "alert" };
-    const active = entries.filter((entry) => !entry.excluded && (entry.status === "running" || entry.status === "waiting")).length;
-    if (active > 0) return { agentWorkBadge: active, agentWorkBadgeTone: "info" };
-    return { agentWorkBadge: null, agentWorkBadgeTone: "neutral" };
-  }, [agentWorkQuery.data]);
 
   // Pipelines: count pending manual approvals across watched projects for the active org.
   const [subscriptionsRevision, setSubscriptionsRevision] = useState(0);
@@ -90,14 +60,7 @@ export function useSidebarBadges(badgeOrganizationId: string) {
   }, []);
   const watchedProjects = useMemo(() => {
     if (!badgeOrganizationId) return [];
-    const seen = new Set<string>();
-    const ids: string[] = [];
-    for (const sub of loadPipelineSubscriptions()) {
-      if (sub.organizationId !== badgeOrganizationId || seen.has(sub.projectId)) continue;
-      seen.add(sub.projectId);
-      ids.push(sub.projectId);
-    }
-    return ids;
+    return watchedProjectIds(loadPipelineSubscriptions(), badgeOrganizationId);
     // subscriptionsRevision triggers reload after watch/unwatch updates localStorage.
   }, [badgeOrganizationId, subscriptionsRevision]);
   const approvalQueries = useQueries({
@@ -120,9 +83,6 @@ export function useSidebarBadges(badgeOrganizationId: string) {
     myReviewsBadge,
     myPullRequestsBadge,
     myWorkItemsBadge,
-    notificationsBadge,
-    agentWorkBadge,
-    agentWorkBadgeTone,
     pipelinesBadge,
     pipelinesBadgeTone,
   };

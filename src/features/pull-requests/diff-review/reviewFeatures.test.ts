@@ -5,9 +5,9 @@ import { splitSuggestions } from "../suggestions";
 import { loadCommentDraft, saveCommentDraft } from "../commentDrafts";
 import { definitionLines, identifiers } from "./callers";
 import { anchorComment, lineMapper, threadsOnVersion } from "./commentVersions";
-import { findMovedBlocks, findRepeatedChanges, movedElsewhere, plainRepeats } from "./crossFile";
+import { findRepeatedChanges, plainRepeats } from "./crossFile";
 import { buildDiffLines, pairSplitRows } from "./diffModel";
-import { buildFileTree, GENERATED_FOLDER, orderedFiles } from "./fileTree";
+import { buildFileTree, filesByFolder, orderedFiles } from "./fileTree";
 import { pixelDifference } from "./ImageDifference";
 import { markdownRows } from "./MarkdownDiffView";
 import { changesAround } from "./MyCommentsPanel";
@@ -45,6 +45,10 @@ describe("whitespace and the final newline", () => {
   it("marks the side that ends without a newline", () => {
     expect(buildDiffLines("x\n", "x").map((line) => [line.kind, line.noNewline])).toEqual([["del", undefined], ["add", true]]);
     expect(buildDiffLines("a", "b").some((line) => line.noNewline)).toBe(false);
+  });
+  it("keeps the last line unchanged when neither side ends with a newline", () => {
+    expect(buildDiffLines("a\nb", "a\nb\nc").map((line) => [line.kind, line.text])).toEqual([["context", "a"], ["context", "b"], ["add", "c"]]);
+    expect(buildDiffLines("a\nb", "a").map((line) => [line.kind, line.text])).toEqual([["context", "a"], ["del", "b"]]);
   });
 });
 
@@ -109,24 +113,6 @@ describe("private notes", () => {
 });
 
 describe("patterns across files", () => {
-  const body = ["export function total(items: Item[]) {", "  const sum = items.reduce(add, 0);", "  const rounded = Math.round(sum);", "  return rounded;"];
-  it("finds code moved to another file and what changed on the way", () => {
-    const corpus = new Map([
-      ["/cart.ts", buildDiffLines(`keep\n${body.join("\n")}\n`, "keep\n")],
-      ["/money.ts", buildDiffLines("head\n", `head\n${body.join("\n").replace("Math.round(sum)", "Math.floor(sum)")}\n`)],
-    ]);
-    const blocks = findMovedBlocks(corpus);
-    expect(blocks).toHaveLength(1);
-    expect(blocks[0]).toMatchObject({ from: { path: "/cart.ts", start: 1, end: 4 }, to: { path: "/money.ts", start: 1, end: 4 }, lines: 4, changed: 1 });
-    const left = movedElsewhere(blocks, corpus, "/cart.ts");
-    expect(left.get(1)?.title).toContain("Moved to /money.ts:2");
-    expect(left.get(1)?.edit).toBeUndefined();
-    // The line edited on the way says so, with what it was.
-    const arrived = movedElsewhere(blocks, corpus, "/money.ts").get(3);
-    expect(arrived?.title).toContain("Moved from /cart.ts:4 and changed");
-    expect(arrived?.edit?.was).toBe("round");
-    expect(arrived?.edit?.ranges.map(([from, to]) => corpus.get("/money.ts")![3].text.slice(from, to))).toEqual(["floor"]);
-  });
   it("groups a rename and sets apart the line that also changed otherwise", () => {
     const call = (name: string, i: number, extra = "") => `const v${i} = ${name}(row${i}${extra});`;
     const lines = buildDiffLines([1, 2, 3, 4].map((i) => call("getName", i)).join("\n"), [1, 2, 3, 4].map((i) => call("getTitle", i, i === 3 ? ", true" : "")).join("\n"));
@@ -137,11 +123,25 @@ describe("patterns across files", () => {
   });
 });
 
+describe("files of a folder", () => {
+  it("lists what is inside each folder row at any depth, and nothing after it", () => {
+    const paths = ["src/a/one.ts", "src/a/deep/two.ts", "src/three.ts", "srcs/four.ts", "five.ts"];
+    const rows = buildFileTree(paths.map((path) => ({ path: `/${path}`, changeType: "edit" }) as Parameters<typeof buildFileTree>[0][number]));
+    const inside = Object.fromEntries([...filesByFolder(rows)].map(([folder, files]) => [folder, files.map((file) => file.path)]));
+    expect(inside).toEqual({
+      src: ["/src/a/deep/two.ts", "/src/a/one.ts", "/src/three.ts"],
+      "src/a": ["/src/a/deep/two.ts", "/src/a/one.ts"],
+      "src/a/deep": ["/src/a/deep/two.ts"],
+      srcs: ["/srcs/four.ts"],
+    });
+  });
+});
+
 describe("navigation", () => {
-  it("lists generated files last under one heading", () => {
+  it("lists generated files in their own folder", () => {
     const rows = buildFileTree([file("/a/package-lock.json"), file("/z/b.ts"), file("/a/Form.Designer.cs"), file("/a/a.ts")]);
-    expect(orderedFiles(rows).map((entry) => entry.path)).toEqual(["/a/a.ts", "/z/b.ts", "/a/Form.Designer.cs", "/a/package-lock.json"]);
-    expect(rows.filter((row) => row.kind === "folder").map((row) => row.path)).toEqual(["a", "z", GENERATED_FOLDER]);
+    expect(orderedFiles(rows).map((entry) => entry.path)).toEqual(["/a/a.ts", "/a/Form.Designer.cs", "/a/package-lock.json", "/z/b.ts"]);
+    expect(rows.filter((row) => row.kind === "folder").map((row) => row.path)).toEqual(["a", "z"]);
   });
   it("pairs code with its test, and not with a name that only looks like one", () => {
     const files = [file("/src/cart.ts"), file("/src/tests/cart.test.ts"), file("/src/OrderService.cs"), file("/test/OrderServiceTests.cs"), file("/src/latest.ts"), file("/src/la.ts")];

@@ -30,8 +30,17 @@ struct IdentityPickerOptions {
 #[derive(Debug, Deserialize)]
 #[serde(untagged)]
 enum IdentitySearchResponse {
-    Wrapped { value: Vec<Identity> },
-    List(Vec<Identity>),
+    Wrapped { value: Vec<Option<Identity>> },
+    List(Vec<Option<Identity>>),
+}
+
+impl IdentitySearchResponse {
+    /// The service answers each unknown id with a `null` entry.
+    fn into_identities(self) -> Vec<Identity> {
+        match self {
+            Self::Wrapped { value } | Self::List(value) => value.into_iter().flatten().collect(),
+        }
+    }
 }
 
 impl AdoClient {
@@ -46,11 +55,14 @@ impl AdoClient {
             return Ok(Vec::new());
         }
 
+        // Four independent lookups per typed query; the client's throttle
+        // still bounds how many run at once.
+        let [first, second, third, fourth] = identity_search_filters(query)
+            .map(|search_filter| self.search_identities_with_filter(search_filter, query));
+        let batches = tokio::try_join!(first, second, third, fourth)?;
+
         let mut identities = Vec::new();
-        for search_filter in identity_search_filters(query) {
-            let batch = self
-                .search_identities_with_filter(search_filter, query)
-                .await?;
+        for batch in [batches.0, batches.1, batches.2, batches.3] {
             for identity in batch {
                 if !identity_is_duplicate(&identities, &identity) {
                     identities.push(identity);
@@ -79,10 +91,7 @@ impl AdoClient {
                 ],
             )
             .await?;
-        Ok(match response {
-            IdentitySearchResponse::Wrapped { value } => value,
-            IdentitySearchResponse::List(value) => value,
-        })
+        Ok(response.into_identities())
     }
 
     pub async fn search_identity_picker(
@@ -155,9 +164,6 @@ impl AdoClient {
                 ],
             )
             .await?;
-        Ok(match response {
-            IdentitySearchResponse::Wrapped { value } => value,
-            IdentitySearchResponse::List(value) => value,
-        })
+        Ok(response.into_identities())
     }
 }

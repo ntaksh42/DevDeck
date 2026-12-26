@@ -59,7 +59,7 @@ describe("InboxView", () => {
     const top = demoListInboxItems().find((item) => item.subjectId === 42)!;
     demoSetInboxItemState({ ids: [top.id], state: "done" });
     await act(() => client.invalidateQueries({ queryKey: ["actionInbox"] }));
-    await waitFor(() => expect(storedRows(list)).toHaveLength(3));
+    await waitFor(() => expect(storedRows(list)).toHaveLength(6));
     expect(rowFor(list, "!103").getAttribute("aria-selected")).toBe("true");
   });
 
@@ -81,7 +81,7 @@ describe("InboxView", () => {
       notifyManager.setScheduler(defaultScheduler);
     }
 
-    expect(storedRows(list)).toHaveLength(5);
+    expect(storedRows(list)).toHaveLength(8);
     expect(next.getAttribute("aria-selected")).toBe("true");
     expect(screen.getByRole("heading", { name: /!189/ })).toBeTruthy();
   });
@@ -89,7 +89,7 @@ describe("InboxView", () => {
   it("shows how many comments wait in a conversation when there are several", async () => {
     renderView();
     const list = await openList();
-    expect(within(rowFor(list, "!42")).getByTitle("2 comments waiting in this conversation").textContent).toBe("2");
+    expect(within(rowFor(list, "!42")).getByTitle("2 comments waiting in this conversation").textContent).toBe("2 new");
     expect(within(rowFor(list, "!103")).queryByTitle(/comments waiting/)).toBeNull();
   });
 
@@ -97,7 +97,7 @@ describe("InboxView", () => {
     renderView();
     await openList();
     await waitFor(() => {
-      expect(screen.getByText("4 items")).toBeTruthy();
+      expect(screen.getByText("7 items")).toBeTruthy();
     });
     expect(screen.getByRole("button", { name: "Snoozed 0" })).toBeTruthy();
     expect(screen.getByRole("button", { name: "Done 0" })).toBeTruthy();
@@ -120,7 +120,7 @@ describe("InboxView", () => {
     });
     fireEvent.click(screen.getByRole("button", { name: /Back to open list/ }));
     await waitFor(() => {
-      expect(storedRows(screen.getByRole("listbox", { name: "Inbox items" }))).toHaveLength(3);
+      expect(storedRows(screen.getByRole("listbox", { name: "Inbox items" }))).toHaveLength(6);
     });
     expect(screen.queryByRole("button", { name: /Back to open list/ })).toBeNull();
 
@@ -131,7 +131,7 @@ describe("InboxView", () => {
     });
     fireEvent.keyDown(again, { key: "Escape" });
     await waitFor(() => {
-      expect(storedRows(screen.getByRole("listbox", { name: "Inbox items" }))).toHaveLength(3);
+      expect(storedRows(screen.getByRole("listbox", { name: "Inbox items" }))).toHaveLength(6);
     });
   });
 
@@ -145,7 +145,7 @@ describe("InboxView", () => {
     expect(storedRows(list)).toHaveLength(0);
     list.focus();
     fireEvent.keyDown(list, { key: "Escape" });
-    await waitFor(() => expect(storedRows(list)).toHaveLength(4));
+    await waitFor(() => expect(storedRows(list)).toHaveLength(7));
     expect(list.contains(document.activeElement)).toBe(true);
   });
 
@@ -174,7 +174,7 @@ describe("InboxView", () => {
     fireEvent.keyDown(list, { key: "e" });
 
     await waitFor(() => {
-      expect(storedRows(list)).toHaveLength(3);
+      expect(storedRows(list)).toHaveLength(6);
     });
     expect(storedRows(list).some((row) => row.textContent?.includes("!42"))).toBe(false);
 
@@ -193,7 +193,7 @@ describe("InboxView", () => {
     fireEvent.click(screen.getByRole("button", { name: /^Done \d+$/ }));
     const reopened = await screen.findByRole("listbox", { name: "Inbox items" });
     await waitFor(() => {
-      expect(storedRows(reopened)).toHaveLength(4);
+      expect(storedRows(reopened)).toHaveLength(7);
     });
   });
 
@@ -206,7 +206,7 @@ describe("InboxView", () => {
     fireEvent.click(await screen.findByRole("menuitem", { name: /In 3 days/ }));
 
     await waitFor(() => {
-      expect(storedRows(list)).toHaveLength(3);
+      expect(storedRows(list)).toHaveLength(6);
     });
     fireEvent.click(await screen.findByRole("button", { name: "Snoozed 1" }));
     const snoozed = await screen.findByRole("listbox", { name: "Inbox items" });
@@ -235,7 +235,7 @@ describe("InboxView", () => {
     const selected = demoListInboxItems().find((item) => item.subjectId === 42)!;
     demoSetInboxItemState({ ids: [selected.id], state: "done" });
     await act(() => client.invalidateQueries({ queryKey: ["actionInbox"] }));
-    await waitFor(() => expect(storedRows(list)).toHaveLength(3));
+    await waitFor(() => expect(storedRows(list)).toHaveLength(6));
 
     expect(screen.queryByRole("menu", { name })).toBeNull();
     await waitFor(() => expect(list.contains(document.activeElement)).toBe(true));
@@ -275,9 +275,9 @@ describe("InboxView", () => {
     renderView();
     const list = await openList();
     fireEvent.click(rowFor(list, "!42"));
-    const heading = await screen.findByRole("heading", { name: /!42/ });
-    fireEvent.keyDown(heading.closest('[data-primary-preview="true"]')!, { key: "Enter", ctrlKey: true });
-    fireEvent.keyDown(screen.getByRole("button", { name: "Open in DevDeck (Shift+Enter)" }), { key: "Enter", ctrlKey: true });
+    await screen.findByRole("heading", { name: /!42/ });
+    fireEvent.keyDown(screen.getByRole("region", { name: "Selected item" })!, { key: "Enter", ctrlKey: true });
+    fireEvent.keyDown(await screen.findByRole("button", { name: /^Open diff/ }), { key: "Enter", ctrlKey: true });
     expect(openExternalUrl).toHaveBeenCalledTimes(2);
     expect(openExternalUrl).toHaveBeenCalledWith("https://dev.azure.com/contoso/Platform/_git/azdo-dashboard/pullrequest/42");
   });
@@ -286,10 +286,9 @@ describe("InboxView", () => {
     renderView();
     const list = await openList();
     fireEvent.click(rowFor(list, "!42"));
-    // The reply box is folded to one line until it is asked for.
-    await screen.findByRole("button", { name: "Reply…" });
+    await screen.findByPlaceholderText(/^Reply to /);
     fireEvent.keyDown(list, { key: "m", ctrlKey: true });
-    const input = await screen.findByPlaceholderText("Reply…");
+    const input = await screen.findByPlaceholderText(/^Reply to /);
     await waitFor(() => expect(document.activeElement).toBe(input));
   });
 
@@ -297,9 +296,9 @@ describe("InboxView", () => {
     renderView();
     const list = await openList();
     fireEvent.click(rowFor(list, "!42"));
-    await screen.findByRole("button", { name: "Reply…" });
+    await screen.findByPlaceholderText(/^Reply to /);
     fireEvent.keyDown(list, { key: "m" });
-    const input = await screen.findByPlaceholderText("Reply…");
+    const input = await screen.findByPlaceholderText(/^Reply to /);
     await waitFor(() => expect(document.activeElement).toBe(input));
     fireEvent.change(input, { target: { value: "Confirmed the null handling." } });
     fireEvent.keyDown(input, { key: "Enter", ctrlKey: true });
@@ -316,9 +315,8 @@ describe("InboxView", () => {
     renderView();
     const list = await openList();
     fireEvent.click(rowFor(list, "!189"));
-    fireEvent.click(await screen.findByRole("button", { name: "Reply…" }));
-    const input = await screen.findByPlaceholderText("Reply…");
-    expect(screen.getByText(/Ctrl\+Shift\+Enter to post & resolve/)).toBeTruthy();
+    const input = await screen.findByPlaceholderText(/^Reply to /);
+    expect(screen.getByRole("button", { name: "Reply + Resolve" }).title).toContain("Ctrl+Shift+Enter");
     fireEvent.change(input, { target: { value: "Added the test." } });
     fireEvent.keyDown(input, { key: "Enter", ctrlKey: true, shiftKey: true });
     await waitFor(() => {
@@ -333,12 +331,11 @@ describe("InboxView", () => {
     renderView();
     const list = await openList();
     fireEvent.click(rowFor(list, "!42"));
-    fireEvent.click(await screen.findByRole("button", { name: "Reply…" }));
-    fireEvent.change(await screen.findByPlaceholderText("Reply…"), { target: { value: "For PR 42 only" } });
+    fireEvent.change(await screen.findByPlaceholderText(/^Reply to /), { target: { value: "For PR 42 only" } });
     fireEvent.click(rowFor(list, "!189"));
     await screen.findByRole("heading", { name: /!189/ });
-    // The draft is gone: the next thread's box is folded and empty again.
-    await screen.findByRole("button", { name: "Reply…" });
+    // The draft is gone: the next thread's box is empty.
+    expect(((await screen.findByPlaceholderText(/^Reply to /)) as HTMLTextAreaElement).value).toBe("");
     expect(screen.queryByDisplayValue("For PR 42 only")).toBeNull();
   });
 
@@ -362,7 +359,7 @@ describe("InboxView", () => {
     expect(await screen.findByRole("heading", { name: /#123/ })).toBeTruthy();
     const input = await screen.findByPlaceholderText("Comment…");
     fireEvent.change(input, { target: { value: "Only the onboarding flow is affected." } });
-    fireEvent.click(screen.getByRole("button", { name: "Comment" }));
+    fireEvent.click(screen.getByRole("button", { name: "Comment + Done" }));
 
     await waitFor(() => {
       expect(storedRows(list).some((row) => row.textContent?.includes("#123"))).toBe(false);
@@ -376,7 +373,8 @@ describe("InboxView", () => {
     fireEvent.click(rowFor(list, "#123"));
 
     const replyButtons = await screen.findAllByRole("button", { name: "Reply" });
-    fireEvent.click(replyButtons[0]);
+    // Oldest first, as in a pull request thread.
+    fireEvent.click(replyButtons[replyButtons.length - 1]);
 
     const input = (await screen.findByPlaceholderText("Reply…")) as HTMLTextAreaElement;
     expect(input.value).toBe("> LGTM — shipped this in the last sprint, no blockers.\n\n@Alice Johnson ");

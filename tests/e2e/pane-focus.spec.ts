@@ -20,24 +20,20 @@ for (const view of [
   { name: "My Reviews", key: "r" },
   { name: "My Work Items", key: "w" },
   { name: "Inbox", key: "i" },
-  { name: "PR Search", key: "q" },
-  { name: "Work Item Search", key: "f" },
   { name: "Work Item Views", key: "v" },
 ]) {
   test(`${view.name}: arrows move between editable previews and grid rows`, async ({ page }) => {
     await start(page, view.key);
-    if (view.key === "q") await page.getByRole("main").getByRole("button", { name: "Search", exact: true }).click();
-    if (view.key === "f") {
-      await page.getByPlaceholder("Search work items…").fill("onboarding");
-      await page.getByRole("main").getByRole("button", { name: "Search", exact: true }).click();
-    }
     const grid = page.locator("[data-primary-grid='true']:visible").first();
     const row = grid.locator("[role='row'][aria-selected='true'], [role='option'][aria-selected='true']").first();
-    const preview = view.key === "r" || view.key === "q"
+    const preview = view.key === "r"
       ? page.locator("[data-focus-pane='review'] [data-primary-preview='true']")
       : page.locator("[data-primary-preview='true']:visible").first();
-    if (view.key === "r" || view.key === "q") {
+    // ArrowRight has no pane to move to until the preview has loaded.
+    if (view.key === "r") {
       await page.locator("[data-focus-pane='review'] [data-pane-editable='true']").waitFor();
+    } else {
+      await page.locator("[data-pane-editable='true'][data-primary-preview='true']:visible").first().waitFor();
     }
     await row.focus();
     await page.keyboard.press("ArrowRight");
@@ -129,20 +125,6 @@ test("Work Item preview columns and iframe body follow pane focus", async ({ pag
   });
   await page.keyboard.press("ArrowRight");
   await expect(side).toBeFocused();
-});
-
-test("Notifications and the Agent drawer support arrows without a dock", async ({ page }) => {
-  await start(page, "n");
-  await openAgent(page);
-  const row = page.getByRole("grid", { name: "Notifications" }).getByRole("row", { selected: true }).first();
-  const agent = page.getByLabel("Agent conversations");
-  await row.focus();
-  await page.keyboard.press("ArrowRight");
-  await expect(agent).toBeFocused();
-  await page.keyboard.press("ArrowLeft");
-  await expect(row).toBeFocused();
-  await page.keyboard.press("Control+g");
-  await expect(row).toBeFocused();
 });
 
 test("Pipelines skips the read-only Preview while tree arrows stay local", async ({ page }) => {
@@ -247,7 +229,7 @@ test("My Pull Requests opens the diff and restores row focus after commenting", 
   await expect(box).toBeFocused();
   await box.fill('Needs a test');
   await page.keyboard.press('Control+Enter');
-  await expect(review.getByText('Needs a test')).toBeVisible();
+  await expect(review.getByRole('region', { name: 'Diff', exact: true }).getByText('Needs a test')).toBeVisible();
   await expect(review).toBeFocused();
 
   // Leaving takes Esc twice, so one stray Esc keeps the review open.

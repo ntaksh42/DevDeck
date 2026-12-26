@@ -1,9 +1,8 @@
 import type { PrFileDiff } from "@/lib/azdoCommands";
 import {
   buildDiffLines,
-  detectMoves,
   diffStats,
-  indentGuides,
+  indentUnit,
   intralineChanges,
   type DiffLine,
   type WhitespaceMode,
@@ -18,8 +17,7 @@ export function prepareDiff(source: DiffSource, ignoreWhitespace: WhitespaceMode
     lines,
     stats: diffStats(lines),
     intraline: intralineChanges(lines),
-    moves: detectMoves(lines),
-    guides: indentGuides(lines),
+    indentUnit: indentUnit(lines),
   };
 }
 export type PreparedDiff = ReturnType<typeof prepareDiff>;
@@ -41,9 +39,8 @@ export function preparedNow(source: DiffSource, mode: WhitespaceMode): PreparedD
   const known = cache.get(source)?.get(String(mode));
   if (known) return known;
   const size = (source.baseContent?.length ?? 0) + (source.targetContent?.length ?? 0);
-  // A one-sided file has nothing to compare.
-  const quick = size <= MAX_INLINE_CHARS || !source.baseContent || !source.targetContent;
-  if (!quick && typeof Worker !== "undefined") return null;
+  // Additions and deletions still need line numbers and their indent step.
+  if (size > MAX_INLINE_CHARS && typeof Worker !== "undefined") return null;
   return remember(source, mode, prepareDiff(source, mode));
 }
 
@@ -82,11 +79,16 @@ function startWorker(source: DiffSource, mode: WhitespaceMode): Promise<Prepared
       worker.terminate();
       resolve(remember(source, mode, data));
     };
-    worker.onerror = () => {
+    const recover = () => {
       worker.terminate();
       fallback();
     };
-    worker.postMessage({ baseContent: source.baseContent, targetContent: source.targetContent, mode });
+    worker.onerror = recover;
+    try {
+      worker.postMessage({ baseContent: source.baseContent, targetContent: source.targetContent, mode });
+    } catch {
+      recover();
+    }
   });
 }
 

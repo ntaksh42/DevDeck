@@ -8,6 +8,7 @@
 //   GET  /_fake/state  the current stage
 
 import http from "node:http";
+import { applyWorkItemPatch, findPeople } from "./work-item-updates.mjs";
 
 const json = (res, status, body) => {
   res.writeHead(status, { "content-type": "application/json; charset=utf-8" });
@@ -29,16 +30,25 @@ function readBody(req) {
 }
 
 const withoutThreads = ({ threads, ...pr }) => pr;
-const withoutComments = ({ comments, ...item }) => item;
+const withoutComments = ({ comments, updates, ...item }) => ({ rev: 1, ...item });
 
 /**
  * Starts the server for `scenario` (a module exporting createState / advance /
- * wiqlIds / ME / TEAM / PROJECT / REPO). Resolves with the http.Server.
+ * wiqlIds / ME / TEAM / PROJECT / REPO, `git` when its PRs have files, and
+ * PROJECTS / REPOS / PEOPLE when it has more than one of them).
+ * Resolves with the http.Server.
  */
 export function startFakeAdo({ scenario, org, port, options, log = console.log }) {
   const state = scenario.createState(options);
-  const { ME, TEAM, PROJECT, REPO } = scenario;
+  const { ME, TEAM, PROJECT, REPO, PROJECTS = [PROJECT], REPOS = [REPO], PEOPLE = [ME], git } = scenario;
+  // A path segment is an id or a name, already in lower case.
+  const isNamed = (thing, segment) => [thing.id, thing.name].some((value) => value.toLowerCase() === decodeURIComponent(segment));
+  const list = (value = []) => ({ count: value.length, value });
+  const itemOf = (id) => state.workItems.find((w) => w.id === Number(id));
+  const users = PEOPLE.filter((person) => person.uniqueName);
   let commentSeq = 900_000;
+  // Above the ids a scenario added after your last post, too.
+  const nextCommentId = (comments) => (commentSeq = Math.max(commentSeq, ...comments.map((comment) => comment.id)) + 1);
 
   const routes = [
     ["GET", /^\/_apis\/connectiondata$/, () => ({
@@ -49,22 +59,35 @@ export function startFakeAdo({ scenario, org, port, options, log = console.log }
         properties: { Account: { $value: ME.uniqueName } },
       },
     })],
-    ["GET", /^\/_apis\/projects$/, () => ({ count: 1, value: [PROJECT] })],
+    ["GET", /^\/_apis\/projects$/, () => list(PROJECTS)],
     ["GET", /^\/_apis\/identities$/, (_m, url) => {
-      if (url.searchParams.get("identityIds")) {
-        return { count: 1, value: [{ id: ME.id, displayName: ME.displayName, memberOf: [TEAM.descriptor] }] };
+      const ids = url.searchParams.get("identityIds")?.toLowerCase().split(",");
+      if (ids) {
+        return list(PEOPLE.filter((person) => ids.includes(person.id)).map(({ id, displayName }) => ({
+          id, displayName, ...(id === ME.id ? { memberOf: [TEAM.descriptor] } : {}),
+        })));
       }
       if (url.searchParams.get("descriptors")) {
         return { count: 1, value: [{ id: TEAM.id, displayName: TEAM.displayName, descriptor: TEAM.descriptor }] };
       }
-      return { count: 0, value: [] };
+      return list(findPeople(users, url.searchParams.get("filterValue")));
     }],
-    ["GET", /^\/[^/]+\/_apis\/git\/repositories$/, () => ({ count: 1, value: [REPO] })],
-    ["GET", /^\/[^/]+\/_apis\/git\/(?:repositories\/[^/]+\/)?pullrequests$/, (_m, url) => {
+    // The people an assignee or a mention is picked from.
+    ["POST", /^\/_apis\/identitypicker\/identities$/, (_m, _url, body) => ({
+      results: [{
+        queryToken: body.query ?? "",
+        identities: findPeople(users, body.query).map(({ id, displayName, uniqueName }) => ({
+          entityId: `vss.ds.v1.ims.user.${id}`, entityType: "User", localId: id, displayName, mail: uniqueName, signInAddress: uniqueName, active: true,
+        })),
+      }],
+    })],
+    ["GET", /^\/([^/]+)\/_apis\/git\/repositories$/, (m) => list(REPOS.filter((repo) => isNamed(repo.project, m[1])))],
+    ["GET", /^\/([^/]+)\/_apis\/git\/(?:repositories\/([^/]+)\/)?pullrequests$/, (m, url) => {
       const reviewer = url.searchParams.get("searchCriteria.reviewerId");
       const creator = url.searchParams.get("searchCriteria.creatorId");
       const status = url.searchParams.get("searchCriteria.status") ?? "active";
       const matching = state.prs
+        .filter((pr) => isNamed(pr.repository.project, m[1]) && (!m[2] || isNamed(pr.repository, m[2])))
         .filter((pr) => status === "all" || pr.status === status)
         .filter((pr) => !reviewer || pr.reviewers.some((r) => r.id === reviewer))
         .filter((pr) => !creator || pr.createdBy.id === creator)
@@ -106,9 +129,8 @@ export function startFakeAdo({ scenario, org, port, options, log = console.log }
     ["POST", /^\/[^/]+\/_apis\/git\/repositories\/[^/]+\/pullrequests\/(\d+)\/threads\/(\d+)\/comments$/, (m, _url, body) => {
       const thread = state.prs.find((p) => p.pullRequestId === Number(m[1]))?.threads.find((t) => t.id === Number(m[2]));
       if (!thread) return null;
-      commentSeq += 1;
       const added = {
-        id: commentSeq,
+        id: nextCommentId(thread.comments),
         parentCommentId: body.parentCommentId ?? 0,
         content: body.content ?? "",
         commentType: "text",
@@ -119,14 +141,39 @@ export function startFakeAdo({ scenario, org, port, options, log = console.log }
       thread.comments.push(added);
       return added;
     }],
+    // Read before a reply is posted, to find the comment it answers.
+    ["GET", /^\/[^/]+\/_apis\/git\/repositories\/[^/]+\/pullrequests\/(\d+)\/threads\/(\d+)$/, (m) =>
+      state.prs.find((p) => p.pullRequestId === Number(m[1]))?.threads.find((t) => t.id === Number(m[2])) ?? null],
+    ["PUT", /^\/[^/]+\/_apis\/git\/repositories\/[^/]+\/pullrequests\/(\d+)\/reviewers\/([^/]+)$/, (m, _url, body) => {
+      const pr = state.prs.find((p) => p.pullRequestId === Number(m[1]));
+      if (!pr) return null;
+      let reviewer = pr.reviewers.find((r) => r.id === m[2]);
+      if (!reviewer) {
+        reviewer = { ...(PEOPLE.find((person) => person.id === m[2]) ?? { id: m[2] }), vote: 0, isRequired: false };
+        pr.reviewers.push(reviewer);
+      }
+      reviewer.vote = body.vote ?? 0;
+      reviewer.isRequired = body.isRequired ?? reviewer.isRequired;
+      return reviewer;
+    }],
     ["PATCH", /^\/[^/]+\/_apis\/git\/repositories\/[^/]+\/pullrequests\/(\d+)\/threads\/(\d+)$/, (m, _url, body) => {
       const thread = state.prs.find((p) => p.pullRequestId === Number(m[1]))?.threads.find((t) => t.id === Number(m[2]));
       if (!thread) return null;
       if (body.status) thread.status = body.status;
       return thread;
     }],
-    ["POST", /^(?:\/[^/]+)?\/_apis\/wit\/wiql$/, (_m, _url, body) => {
-      const result = scenario.wiqlIds(state, body.query ?? "");
+    // Only scenarios with files (`git`) answer the file review.
+    ["GET", /^\/[^/]+\/_apis\/git\/repositories\/[^/]+\/pullrequests\/(\d+)\/iterations$/, (m) => list(git?.iterations(state, Number(m[1])))],
+    ["GET", /^\/[^/]+\/_apis\/git\/repositories\/[^/]+\/pullrequests\/(\d+)\/iterations\/(\d+)\/changes$/, (m, url) => ({
+      changeEntries: git?.changes(state, Number(m[2]), Number(url.searchParams.get("$compareTo") ?? 0), Number(m[1])) ?? [],
+    })],
+    ["GET", /^\/[^/]+\/_apis\/git\/repositories\/[^/]+\/pullrequests\/(\d+)\/commits$/, (m) => list(git?.commits(state, Number(m[1])))],
+    ["GET", /^\/[^/]+\/_apis\/git\/repositories\/[^/]+\/items$/, (_m, url) => {
+      const content = git?.content(url.searchParams.get("path"), url.searchParams.get("versionDescriptor.version"));
+      return content == null ? null : { path: url.searchParams.get("path"), content, contentMetadata: { isBinary: false } };
+    }],
+    ["POST", /^(?:\/([^/]+))?\/_apis\/wit\/wiql$/, (m, _url, body) => {
+      const result = scenario.wiqlIds(state, body.query ?? "", m[1] && decodeURIComponent(m[1]));
       if (result.error) return { status: 400, body: { message: result.error, typeKey: "WorkItemTrackingQueryException" } };
       return { workItems: result.ids.map((id) => ({ id })) };
     }],
@@ -136,8 +183,18 @@ export function startFakeAdo({ scenario, org, port, options, log = console.log }
       return { count: value.length, value };
     }],
     ["GET", /^\/[^/]+\/_apis\/wit\/workitems\/(\d+)$/, (m) => {
-      const item = state.workItems.find((w) => w.id === Number(m[1]));
+      const item = itemOf(m[1]);
       return item ? withoutComments(item) : null;
+    }],
+    ["PATCH", /^\/[^/]+\/_apis\/wit\/workitems\/(\d+)$/, (m, _url, body) => {
+      const item = itemOf(m[1]);
+      if (!item) return null;
+      const refused = applyWorkItemPatch(item, body, { me: ME, users });
+      return refused ?? withoutComments(item);
+    }],
+    ["GET", /^\/[^/]+\/_apis\/wit\/workitems\/(\d+)\/updates$/, (m, url) => {
+      const skip = Number(url.searchParams.get("$skip") ?? 0);
+      return list((itemOf(m[1])?.updates ?? []).slice(skip, skip + Number(url.searchParams.get("$top") ?? 200)));
     }],
     ["GET", /^(?:\/[^/]+)*\/_apis\/wit\/workitemtypes\/[^/]+\/states$/, () => ({ count: 4, value: ["New", "Active", "Resolved", "Closed"].map((name) => ({ name })) })],
     ["GET", /^\/[^/]+\/_apis\/wit\/workitems\/(\d+)\/comments$/, (m) => {
@@ -149,8 +206,7 @@ export function startFakeAdo({ scenario, org, port, options, log = console.log }
     ["POST", /^\/[^/]+\/_apis\/wit\/workitems\/(\d+)\/comments$/, (m, _url, body) => {
       const item = state.workItems.find((w) => w.id === Number(m[1]));
       if (!item) return null;
-      commentSeq += 1;
-      const added = { id: commentSeq, text: body.text ?? "", renderedText: body.text ?? "", createdDate: new Date().toISOString(), createdBy: ME, reactions: [] };
+      const added = { id: nextCommentId(item.comments), text: body.text ?? "", renderedText: body.text ?? "", createdDate: new Date().toISOString(), createdBy: ME, reactions: [] };
       item.comments.push(added);
       item.fields["System.ChangedDate"] = added.createdDate;
       return added;

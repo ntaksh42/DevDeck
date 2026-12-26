@@ -1,0 +1,206 @@
+import { startTransition, useEffect, useLayoutEffect, useMemo, useRef, useState, type RefObject } from "react";
+import { flushSync } from "react-dom";
+import { computeRowWindow, hasSelection, holdsRow, indexBelow, KEEP_ALL_MAX, REFILL_ROWS, RowHeights, URGENT_ROWS, VIRTUALIZE_THRESHOLD, zoomOf } from "./diffWindow";
+import { DIFF_JUMPED } from "./useDiffPosition";
+
+// Measured heights by file, so one drawn again (J / K, or scrolled back to on
+// the page of all files) takes exactly the space it had.
+const cache = new WeakMap<object, { layout: string; heights: RowHeights }>();
+
+/** The keys of the rows somebody is writing in. */
+function editedRows(root: HTMLElement | null): string[] {
+  const rows = [...(root?.querySelectorAll("textarea") ?? [])].map((box) => box.closest<HTMLElement>("[data-row-key]")?.dataset.rowKey);
+  return [...new Set(rows.filter((key) => key != null))];
+}
+
+function measureRow(heights: RowHeights, row: HTMLElement): void {
+  const height = row.getBoundingClientRect().height / zoomOf(row);
+  if (height > 0) heights.measure(Number(row.dataset.windowRow), [height]);
+}
+
+export function useDiffWindow(
+  container: RefObject<HTMLDivElement | null> | undefined,
+  lines: object,
+  count: number,
+  layout: string,
+  jumpKey: string,
+  locateCursor: () => number,
+  /** The index a row's `data-row-key` has now; -1 when it is gone. */
+  locateRow: (key: string) => number,
+  /** The rows hold comments or a comment box, whose state would be lost with them. */
+  hasComments = false,
+  rowHeight?: number,
+) {
+  const rootRef = useRef<HTMLDivElement>(null);
+  const heights = useMemo(() => {
+    if (count <= VIRTUALIZE_THRESHOLD) return;
+    const saved = cache.get(lines);
+    if (saved?.layout === layout && saved.heights.count === count) return saved.heights;
+    return new RowHeights(count, rowHeight);
+  }, [lines, count, layout, rowHeight]);
+  useLayoutEffect(() => {
+    if (heights) cache.set(lines, { layout, heights });
+  }, [lines, heights, layout]);
+  const [viewport, setViewport] = useState({ top: 0, height: 800, jumpKey: "" });
+  // Merely becoming the active file during manual scrolling must keep the current rows.
+  const pinned = heights && jumpKey !== "passive" && viewport.jumpKey !== jumpKey ? locateCursor() : null;
+  const keepAll = !!heights && count <= KEEP_ALL_MAX && (hasComments || (!!rootRef.current && hasSelection(rootRef.current)));
+  const scrolled = useMemo(() => computeRowWindow(count, viewport.top, viewport.height, null, heights, rowHeight), [count, viewport, heights, rowHeight]);
+  const slice = useMemo(() => {
+    if (keepAll) return { start: 0, end: count, topPadding: 0, bottomPadding: 0 };
+    // Checked against the rows drawn now: heights measured since would move the window.
+    if (pinned == null || pinned < 0 || holdsRow(scrolled, pinned, count, viewport.height, rowHeight)) return scrolled;
+    return computeRowWindow(count, viewport.top, viewport.height, pinned, heights, rowHeight);
+  }, [keepAll, count, viewport, pinned, heights, scrolled, rowHeight]);
+  /** The view is read anew after a move to rows that were not drawn, when the file becomes the live one or stops being it, and while all rows are drawn. */
+  const follow = useRef(false);
+  follow.current = slice !== scrolled || (viewport.jumpKey === "passive") !== (jumpKey === "passive");
+  // These stay drawn wherever the reader scrolls to: a draft keeps its caret, and typing still reaches it.
+  const kept = !heights || keepAll ? [] : editedRows(rootRef.current).map(locateRow)
+    .filter((row) => row >= 0 && (row < slice.start || row >= slice.end)).sort((a, b) => a - b);
+  /** The space the rows from one index up to another take while they are not drawn. */
+  const space = (from: number, to: number) => {
+    if (from === 0 && to === slice.start) return slice.topPadding;
+    if (from === slice.end && to === count) return slice.bottomPadding;
+    return heights ? heights.top(to) - heights.top(from) : 0;
+  };
+  const current = useRef(slice);
+  const atEnd = useRef(false);
+  /** The line being read and its place in the file, which neither scrolling nor other files growing changes. */
+  const anchor = useRef<{ row: HTMLElement; top: number } | null>(null);
+  /** Turns the browser's own scroll anchoring on again: both making up for the same rows moves the text twice. */
+  const release = useRef<(() => void) | null>(null);
+  /** The width the lines were last wrapped for. */
+  const width = useRef<number | null>(null);
+  /** Set while rows are being drawn between two frames. */
+  const drawing = useRef(false);
+  /** The file and layout the view was last read for. */
+  const shownFor = useRef<RowHeights | undefined>(undefined);
+  const watched = useRef<{ observer: ResizeObserver | null; rows: Set<HTMLElement> } | null>(null);
+
+  useLayoutEffect(() => {
+    if (!heights) return;
+    const measure = (entries: ResizeObserverEntry[]) => {
+      for (const { target } of entries) measureRow(heights, target as HTMLElement);
+    };
+    const own = { observer: typeof ResizeObserver === "undefined" ? null : new ResizeObserver(measure), rows: new Set<HTMLElement>() };
+    watched.current = own;
+    return () => {
+      own.observer?.disconnect();
+      watched.current = null;
+    };
+  }, [heights]);
+
+  useLayoutEffect(() => {
+    current.current = slice;
+    const root = rootRef.current;
+    const pane = container?.current;
+    const own = watched.current;
+    if (!heights || !root || !pane || !own) return;
+    // Only the rows that came or went: the others are watched already.
+    const rows = new Set(root.querySelectorAll<HTMLElement>(":scope > [data-window-row]"));
+    for (const row of own.rows) if (!rows.has(row)) own.observer?.unobserve(row);
+    for (const row of rows) {
+      if (own.rows.has(row)) continue;
+      measureRow(heights, row);
+      own.observer?.observe(row);
+    }
+    own.rows = rows;
+    // A scrollbar jump to the end can replace estimates with much taller rows.
+    if (atEnd.current && slice.end === count && pinned == null) pane.scrollTop = pane.scrollHeight;
+    atEnd.current = false;
+  }, [container, heights, slice.start, slice.end, count, pinned]);
+
+  // Rows drawn for the first time above the view are rarely as tall as estimated.
+  // The browser's own scroll anchoring misses that while the reader is scrolling.
+  useLayoutEffect(() => {
+    drawing.current = false;
+    const pane = container?.current;
+    const held = anchor.current;
+    anchor.current = null;
+    const root = rootRef.current;
+    if (pane && root && held?.row.isConnected) {
+      const moved = (held.row.getBoundingClientRect().top - root.getBoundingClientRect().top - held.top) / zoomOf(pane);
+      if (Math.abs(moved) >= 1) {
+        pane.scrollTop += moved;
+        held.row.dispatchEvent(new Event(DIFF_JUMPED, { bubbles: true }));
+      }
+    }
+    release.current?.();
+  }, [container, viewport]);
+
+  useEffect(() => () => release.current?.(), []);
+
+  useEffect(() => {
+    const pane = container?.current;
+    const root = rootRef.current;
+    if (!heights || !pane || !root) return;
+    drawing.current = false;
+    const forget = () => {
+      anchor.current = null;
+      release.current?.();
+    };
+    const update = (force: boolean, scrolling: boolean) => {
+      const zoom = zoomOf(pane);
+      const view = pane.getBoundingClientRect();
+      const top = Math.max(0, view.top - root.getBoundingClientRect().top) / zoom;
+      const height = pane.clientHeight || 800;
+      const { start, end } = current.current;
+      const first = heights.rowAt(top);
+      const last = heights.rowAt(top + height);
+      const buffered = (rows: number) => (start === 0 || first >= start + rows) && (end === count || last < end - rows);
+      // Keep the existing DOM while both edges still have a buffer.
+      if (!force && buffered(REFILL_ROWS)) return;
+      const urgent = !buffered(URGENT_ROWS);
+      if (!force && !urgent && drawing.current) return;
+      // What was noted for rows still being drawn is out of date after a jump.
+      forget();
+      atEnd.current = !force && pane.scrollTop + height >= pane.scrollHeight - 1;
+      const next = { top, height, jumpKey };
+      const rows = force ? [] : root.querySelectorAll<HTMLElement>(":scope > [data-window-row]");
+      const row = rows[indexBelow(rows, view.top)];
+      const rowTop = row?.getBoundingClientRect().top ?? Infinity;
+      // A jump, or a file outside the view: the browser keeps the place by itself.
+      if (!row || rowTop >= view.bottom) return setViewport(next);
+      if (!atEnd.current) {
+        anchor.current = { row, top: rowTop - root.getBoundingClientRect().top };
+        // Before the rows change: the browser notes its own place as soon as they do.
+        if (pane.style.overflowAnchor !== "none") {
+          pane.style.overflowAnchor = "none";
+          release.current = () => {
+            pane.style.overflowAnchor = "";
+            release.current = null;
+          };
+        }
+      }
+      // Rows about to be needed are drawn before the next scroll step. Others are
+      // drawn in small parts, so the frames in between are not held up.
+      if (urgent) return scrolling ? flushSync(() => setViewport(next)) : setViewport(next);
+      drawing.current = true;
+      startTransition(() => setViewport(next));
+    };
+    // Parent layout effects have now scrolled to the requested line. A held arrow
+    // key moves within the rows already drawn: those only follow the scrolling.
+    const first = shownFor.current !== heights;
+    shownFor.current = heights;
+    update(first || follow.current, false);
+    const scroll = () => update(false, true);
+    // Lines wrapped anew: the browser and `useHoldWidth` keep the place, and what was noted is out of date.
+    width.current ??= pane.clientWidth;
+    const resize = () => {
+      const wrapped = pane.clientWidth !== width.current;
+      width.current = pane.clientWidth;
+      update(false, !wrapped);
+      if (wrapped) forget();
+    };
+    pane.addEventListener("scroll", scroll, { passive: true });
+    const observer = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(resize);
+    observer?.observe(pane);
+    return () => {
+      pane.removeEventListener("scroll", scroll);
+      observer?.disconnect();
+    };
+  }, [container, heights, count, jumpKey]);
+
+  return { rootRef, slice, kept, space, virtual: !!heights };
+}

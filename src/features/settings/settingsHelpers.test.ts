@@ -37,26 +37,8 @@ function nonDefaultSettings(): AppSettings {
     autoAgentIntervalMinutes: 15,
     autoAgentPipelinesEnabled: true,
     readOnlyValidationModeEnabled: true,
-    desktopNotificationsEnabled: true,
-    notificationContentPreviewEnabled: false,
-    notifyWorkItemAssignments: false,
-    notifyWorkItemStateChanges: false,
-    notifyPrReviewRequests: false,
-    notifyPrVoteResets: false,
-    notifyPrCommentReplies: false,
-    quietHoursEnabled: true,
-    quietHoursStart: "21:30",
-    quietHoursEnd: "06:15",
     reviewStaleThresholdDays: 42,
     workItemStaleThresholdDays: 43,
-    notificationRules: [
-      {
-        types: ["reviewRequested"],
-        projects: ["Platform"],
-        repositories: ["infra"],
-        mute: true,
-      },
-    ],
     experimentalFeaturesEnabled: true,
     experimentalUsageStats: true,
     experimentalRetryToasts: true,
@@ -91,8 +73,8 @@ describe("settingsInput", () => {
     // The settings query can still be in flight when a section saves, so
     // `settings` is undefined; the result must still be a complete object
     // rather than one with holes the backend would read as "reset me".
-    const sent = settingsInput(undefined, { desktopNotificationsEnabled: true });
     const schemaKeys = Object.keys(appSettingsSchema.shape).sort();
+    const sent = settingsInput(undefined, { readOnlyValidationModeEnabled: true });
     expect(Object.keys(sent).sort()).toEqual(schemaKeys);
   });
 });

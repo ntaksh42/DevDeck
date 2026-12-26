@@ -33,3 +33,19 @@ export async function uploadCommentImage(target: CommentImageTarget, file: File)
   });
   return new URL(z.string().url().parse(result)).href;
 }
+
+const workItemImageSchema = z.object({
+  dataUrl: z.string(),
+});
+
+export type FetchWorkItemImageInput = {
+  organizationId?: string;
+  url: string;
+};
+
+export async function fetchWorkItemImage(
+  input: FetchWorkItemImageInput,
+): Promise<string> {
+  const result = await invokeCommand("fetch_work_item_image", { input });
+  return workItemImageSchema.parse(result).dataUrl;
+}

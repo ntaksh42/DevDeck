@@ -15,6 +15,7 @@ export const workItemSummarySchema = z.object({
   workItemType: z.string().nullable(),
   state: z.string().nullable(),
   assignedTo: z.string().nullable(),
+  assignedToUniqueName: z.string().nullable().optional(),
   changedDate: z.string().nullable(),
   webUrl: z.string().nullable(),
   tags: z.string().nullable().default(null),
@@ -158,12 +159,16 @@ export const workItemPreviewSchema = z.object({
   webUrl: z.string().nullable(),
   comments: z.array(workItemCommentSchema).default([]),
   commentsUnavailable: z.boolean().default(false),
+  relationsUnavailable: z.boolean().optional(),
   relations: z.array(workItemRelationSchema).default([]),
   pullRequests: z.array(workItemPullRequestLinkSchema).default([]),
   attachments: z.array(workItemAttachmentSchema).default([]),
 });
 
-export type WorkItemPreview = z.infer<typeof workItemPreviewSchema>;
+export type WorkItemPreview = z.infer<typeof workItemPreviewSchema> & {
+  /** Set while the titles of the related items are still being read (`loadWorkItemPreview`). */
+  relationTitlesPending?: boolean;
+};
 
 const workItemFieldChangeSchema = z.object({
   referenceName: z.string(),
@@ -224,21 +229,6 @@ export const bulkWorkItemResultSchema = z.object({
 });
 export const bulkWorkItemResultsSchema = z.array(bulkWorkItemResultSchema);
 
-const workItemImageSchema = z.object({
-  dataUrl: z.string(),
-});
-
-export type SearchWorkItemsInput = {
-  organizationId?: string;
-  query?: string;
-  /** States to include. Empty/omitted means all states. */
-  states?: string[];
-  /** Work item types to include. Empty/omitted means any type. */
-  workItemTypes?: string[];
-  /** Projects to include. Empty/omitted means all projects. */
-  projectIds?: string[];
-};
-
 export type RunWorkItemQueryInput = {
   organizationId?: string;
   projectId: string;
@@ -260,6 +250,8 @@ export type GetWorkItemPreviewInput = {
   projectId: string;
   workItemId: number;
   customFields?: string[];
+  /** Leave out the titles of related items, which take a second round trip. */
+  deferRelationTitles?: boolean;
 };
 
 export type SearchWorkItemMentionsInput = {
@@ -283,11 +275,6 @@ export type SearchWorkItemAssigneesInput = {
   projectId: string;
   workItemId: number;
   query: string;
-};
-
-export type FetchWorkItemImageInput = {
-  organizationId?: string;
-  url: string;
 };
 
 export type ListWorkItemUpdatesInput = {
@@ -335,13 +322,6 @@ export type ListProjectQueriesInput = {
   projectId: string;
 };
 
-export async function searchWorkItems(
-  input: SearchWorkItemsInput,
-): Promise<WorkItemSummary[]> {
-  const result = await invokeCommand("search_work_items", { input });
-  return workItemSummariesSchema.parse(result);
-}
-
 export async function listMyWorkItems(
   input: ListMyWorkItemsInput,
 ): Promise<WorkItemSummary[]> {
@@ -381,6 +361,11 @@ export async function countWorkItemQuery(
 ): Promise<number> {
   const result = await invokeCommand("count_work_item_query", { input });
   return z.number().parse(result);
+}
+
+export async function getWorkItemPreviewLinks(input: GetWorkItemPreviewInput) {
+  const result = await invokeCommand("get_work_item_preview_links", { input });
+  return workItemPreviewSchema.pick({ relations: true, attachments: true, pullRequests: true }).parse(result);
 }
 
 export async function getWorkItemPreview(
@@ -426,13 +411,6 @@ export async function searchWorkItemAssignees(
 ): Promise<WorkItemAssigneeCandidate[]> {
   const result = await invokeCommand("search_work_item_assignees", { input });
   return workItemAssigneeCandidatesSchema.parse(result);
-}
-
-export async function fetchWorkItemImage(
-  input: FetchWorkItemImageInput,
-): Promise<string> {
-  const result = await invokeCommand("fetch_work_item_image", { input });
-  return workItemImageSchema.parse(result).dataUrl;
 }
 
 export async function listWorkItemUpdates(

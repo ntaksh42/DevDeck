@@ -112,6 +112,27 @@ describe("FilterableSelect", () => {
     expect(input.getAttribute("aria-activedescendant")).toBe(optionEls[1].id);
   });
 
+  it("scrolls the active option into view for the keyboard but not for the pointer", () => {
+    const scrolled: string[] = [];
+    Element.prototype.scrollIntoView = function (this: Element) {
+      scrolled.push(this.textContent ?? "");
+    };
+    try {
+      render(<FilterableSelect value="" options={options} onChange={() => {}} ariaLabel="Project" />);
+      const input = screen.getByRole("combobox");
+      fireEvent.keyDown(input, { key: "ArrowDown" });
+      fireEvent.keyDown(input, { key: "ArrowDown" });
+      expect(scrolled).toEqual([options[0].label, options[1].label]);
+      fireEvent.mouseMove(screen.getByRole("option", { name: options[2].label }));
+      expect(screen.getByRole("option", { name: options[2].label }).id).toBe(
+        input.getAttribute("aria-activedescendant"),
+      );
+      expect(scrolled).toHaveLength(2);
+    } finally {
+      Reflect.deleteProperty(Element.prototype, "scrollIntoView");
+    }
+  });
+
   it("without allowCustomValue, Enter on unmatched text does not commit", () => {
     const { input, onChange } = setup();
     fireEvent.mouseDown(input);
@@ -196,5 +217,35 @@ describe("FilterableSelect", () => {
       const { input } = setupCustom("release/9.9");
       expect((input as HTMLInputElement).value).toBe("release/9.9");
     });
+  });
+});
+
+describe("FilterableSelect Ctrl+Enter", () => {
+  function submitSetup(value: string, names: string[]) {
+    const onSubmitValue = vi.fn();
+    const onChange = vi.fn();
+    const props = { ariaLabel: "Branch", value, onChange, onSubmitValue, allowCustomValue: true };
+    const toOptions = (list: string[]) => list.map((name) => ({ value: name, label: name }));
+    const view = render(<FilterableSelect {...props} options={toOptions(names)} />);
+    const input = screen.getByRole("combobox", { name: "Branch" });
+    const submit = () => fireEvent.keyDown(input, { key: "Enter", ctrlKey: true });
+    const reload = (list: string[]) => view.rerender(<FilterableSelect {...props} options={toOptions(list)} />);
+    return { input, submit, reload, onSubmitValue };
+  }
+
+  it("prefers the option matching the typed case exactly", () => {
+    const { input, submit, onSubmitValue } = submitSetup("", ["main", "Release", "release"]);
+    fireEvent.mouseDown(input);
+    fireEvent.change(input, { target: { value: "release" } });
+    submit();
+    expect(onSubmitValue).toHaveBeenCalledWith("release");
+  });
+
+  it("keeps a current value that is not among the options", () => {
+    const { input, submit, reload, onSubmitValue } = submitSetup("feature/new", ["main"]);
+    fireEvent.mouseDown(input);
+    reload(["main", "dev"]);
+    submit();
+    expect(onSubmitValue).toHaveBeenCalledWith("feature/new");
   });
 });

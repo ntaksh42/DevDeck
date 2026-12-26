@@ -42,11 +42,9 @@ describe("crossOrgSummary", () => {
     });
   });
 
-  // Queries are still loading on first render, so undefined must read as zero
-  // rather than blanking the totals.
-  it("treats missing query data as zero", () => {
-    const summary = summarizeOrganization("a", "A", undefined, undefined);
-    expect(summary.needsMyReview).toBe(0);
+  it("keeps missing data distinct from a successful empty list", () => {
+    const summary = summarizeOrganization("a", "A", undefined, []);
+    expect(summary.needsMyReview).toBeNull();
     expect(summary.myWorkItems).toBe(0);
   });
 

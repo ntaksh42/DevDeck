@@ -7,8 +7,7 @@ use crate::db::AppDatabase;
 use crate::secrets::SecretStore;
 
 mod inbox;
-mod merge_readiness;
-mod notifications;
+mod inbox_assignments;
 mod org;
 mod reply_reminders;
 mod runner;
@@ -16,13 +15,11 @@ mod wi_candidates;
 mod wi_mentions;
 
 #[cfg(test)]
-mod merge_readiness_tests;
-#[cfg(test)]
 mod tests;
 #[cfg(test)]
+mod wi_mentions_scan_tests;
+#[cfg(test)]
 mod wi_mentions_tests;
-
-pub use notifications::{PrNotificationItem, PrNotificationKind};
 
 /// Shared upper bound on concurrent in-flight Azure DevOps requests across the
 /// whole sync pass. Every network-bound sync task acquires a permit before its
@@ -73,31 +70,21 @@ pub struct SyncUpdatedEvent {
     pub scopes: Vec<SyncScope>,
 }
 
-/// Emitted when automatic sync has failed `consecutive_failures` passes in a
-/// row, so the frontend can surface an explicit "sync is failing" notification
-/// instead of leaving the user to infer it from a stale last-synced time.
-#[derive(Debug, Clone, Serialize, PartialEq, Eq)]
-#[serde(rename_all = "camelCase")]
-pub struct SyncFailedEvent {
-    pub consecutive_failures: u32,
-    pub retry_in_secs: u64,
-    pub last_error: Option<String>,
-}
-
 /// Base automatic sync interval; also the backoff floor.
 const BASE_INTERVAL_SECS: u64 = 300;
 /// Backoff ceiling so a long outage still retries roughly every 30 minutes.
 const MAX_BACKOFF_SECS: u64 = 1800;
-/// Notify the user once this many consecutive automatic passes have failed.
-const FAILURE_NOTIFY_THRESHOLD: u32 = 3;
 
 /// Reports whether an automatic sync pass made any progress. A pass counts as
 /// failed only when every org sync attempt errored and none succeeded, so a
-/// single flaky org does not trip the backoff/notification path.
+/// single flaky org does not trip the backoff path.
 #[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
 pub struct SyncPassOutcome {
     succeeded: bool,
     failed: bool,
+    /// Which caches the pass already announced with `sync:updated`.
+    announced_prs: bool,
+    announced_work_items: bool,
 }
 
 impl SyncPassOutcome {
@@ -114,6 +101,21 @@ impl SyncPassOutcome {
     fn merge(&mut self, other: SyncPassOutcome) {
         self.succeeded |= other.succeeded;
         self.failed |= other.failed;
+        self.announced_prs |= other.announced_prs;
+        self.announced_work_items |= other.announced_work_items;
+    }
+
+    /// The scopes to announce when a full pass ends. Screens reread everything
+    /// a scope covers, previews and live queries included, so a scope announced
+    /// during the pass is not repeated. The event itself still goes out: it also
+    /// refreshes the sync state.
+    fn unannounced_scopes(&self) -> Vec<SyncScope> {
+        match (self.announced_prs, self.announced_work_items) {
+            (true, true) => vec![],
+            (true, false) => vec![SyncScope::MyWorkItems],
+            (false, true) => vec![SyncScope::MyReviews],
+            (false, false) => vec![SyncScope::All],
+        }
     }
 
     /// A pass is a failure only when it errored without any success. A pass

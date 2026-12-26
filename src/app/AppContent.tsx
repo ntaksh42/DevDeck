@@ -1,68 +1,65 @@
-import { Suspense, type Dispatch, type SetStateAction } from "react";
+import { memo, Suspense, useCallback, useEffect, useState, type Dispatch, type SetStateAction } from "react";
 import type { UseQueryResult } from "@tanstack/react-query";
 import { commandErrorMessage, type Organization } from "@/lib/azdoCommands";
 import { AppErrorBoundary } from "@/components/AppErrorBoundary";
 import { LoadingState, ErrorState } from "@/components/StateDisplay";
+import { NAVIGATE_PIPELINE_RUN_EVENT, type NavigatePipelineRunDetail } from "@/lib/crossLinks";
 import { handlePaneFocusKey } from "@/lib/paneFocus";
 import { MyReviewsGrid } from "@/features/pull-requests/MyReviewsGrid";
 import type { MyReviewsSelectRequest } from "@/features/pull-requests/MyReviewsGrid";
 import type { WorkItemQueryView } from "@/features/work-items/workItemViewsStorage";
 import {
   PipelinesView,
-  WorkItemSearch,
   WorkItemViewsPanel,
   MyWorkItemsPanel,
   OrganizationSettings,
   SetupPanel,
-  PullRequestSearch,
   MyPullRequestsGrid,
   CrossOrgSummaryView,
-  HomeView,
-  NotificationsView,
   InboxView,
-  AgentWorkView,
+  SearchView,
 } from "./lazyViews";
-import type { View, ExternalSearchRequest } from "./types";
+import type { View } from "./types";
 
-export interface AppContentProps {
+export interface AppContentProps extends Pick<UseQueryResult, "isLoading" | "isError" | "error" | "refetch"> {
   activeView: View;
   organizations: Organization[];
-  organizationsQuery: Pick<UseQueryResult, "isLoading" | "isError" | "error" | "refetch">;
-  pullRequestSearchRequest: ExternalSearchRequest | null;
-  workItemSearchRequest: ExternalSearchRequest | null;
   myReviewsSelectRequest: MyReviewsSelectRequest | null;
   selectedWorkItemViewRequestId: string | null;
-  onPullRequestSearchHandled: () => void;
-  onWorkItemSearchHandled: () => void;
   onMyReviewsSelectHandled: () => void;
   onSelectedViewChange: (id: string | null) => void;
   onSelectedViewRequestHandled: () => void;
   workItemNavViews: WorkItemQueryView[];
   setWorkItemNavViews: Dispatch<SetStateAction<WorkItemQueryView[]>>;
-  onOpenSettings: () => void;
-  onOpenPullRequest: (query: string, organizationId?: string) => void;
   onOpenView: (view: "pipelines" | "settings" | "myReviews" | "myWorkItems") => void;
+  onOpenSettings: () => void;
 }
 
-export function AppContent({
+export const AppContent = memo(function AppContent({
   activeView,
   organizations,
-  organizationsQuery,
-  pullRequestSearchRequest,
-  workItemSearchRequest,
+  isLoading, isError, error, refetch,
   myReviewsSelectRequest,
   selectedWorkItemViewRequestId,
-  onPullRequestSearchHandled,
-  onWorkItemSearchHandled,
   onMyReviewsSelectHandled,
   onSelectedViewChange,
   onSelectedViewRequestHandled,
   workItemNavViews,
   setWorkItemNavViews,
   onOpenSettings,
-  onOpenPullRequest,
   onOpenView,
 }: AppContentProps) {
+  // A run opened from another view (the Inbox); the Pipelines view shows it once mounted.
+  const [pipelineRunRequest, setPipelineRunRequest] = useState<NavigatePipelineRunDetail | null>(null);
+  const clearPipelineRunRequest = useCallback(() => setPipelineRunRequest(null), []);
+  useEffect(() => {
+    const onNavigate = (event: Event) => {
+      setPipelineRunRequest((event as CustomEvent<NavigatePipelineRunDetail>).detail);
+      onOpenView("pipelines");
+    };
+    window.addEventListener(NAVIGATE_PIPELINE_RUN_EVENT, onNavigate);
+    return () => window.removeEventListener(NAVIGATE_PIPELINE_RUN_EVENT, onNavigate);
+  }, [onOpenView]);
   return (
     <section
       data-focus-pane="view"
@@ -76,18 +73,13 @@ export function AppContent({
     >
       <AppErrorBoundary key={activeView} compact>
       <Suspense fallback={<LoadingState />}>
-        {organizationsQuery.isLoading ? (
+        {isLoading ? (
           <LoadingState />
-        ) : organizationsQuery.isError ? (
+        ) : isError ? (
           <ErrorState
-            message={commandErrorMessage(organizationsQuery.error)}
-            onRetry={() => void organizationsQuery.refetch()}
+            message={commandErrorMessage(error)}
+            onRetry={() => void refetch()}
             onOpenSettings={onOpenSettings}
-          />
-        ) : activeView === "pullRequestSearch" ? (
-          <PullRequestSearch
-            externalSearch={pullRequestSearchRequest}
-            onExternalSearchHandled={onPullRequestSearchHandled}
           />
         ) : activeView === "myReviews" ? (
           <MyReviewsGrid
@@ -96,11 +88,6 @@ export function AppContent({
           />
         ) : activeView === "myPullRequests" ? (
           <MyPullRequestsGrid />
-        ) : activeView === "workItems" ? (
-          <WorkItemSearch
-            externalSearch={workItemSearchRequest}
-            onExternalSearchHandled={onWorkItemSearchHandled}
-          />
         ) : activeView === "myWorkItems" ? (
           <MyWorkItemsPanel />
         ) : activeView === "workItemViews" ? (
@@ -112,15 +99,11 @@ export function AppContent({
             setViews={setWorkItemNavViews}
           />
         ) : activeView === "pipelines" ? (
-          <PipelinesView />
+          <PipelinesView runRequest={pipelineRunRequest} onRunRequestHandled={clearPipelineRunRequest} />
         ) : activeView === "inbox" ? (
           <InboxView />
-        ) : activeView === "home" ? (
-          <HomeView />
-        ) : activeView === "autoQueue" ? (
-          <AgentWorkView />
-        ) : activeView === "notifications" ? (
-          <NotificationsView onOpenPullRequest={onOpenPullRequest} onOpenView={onOpenView} />
+        ) : activeView === "search" ? (
+          <SearchView organizations={organizations} />
         ) : activeView === "crossOrgSummary" ? (
           <CrossOrgSummaryView onOpenView={onOpenView} />
         ) : organizations.length === 0 ? (
@@ -132,4 +115,4 @@ export function AppContent({
       </AppErrorBoundary>
     </section>
   );
-}
+});

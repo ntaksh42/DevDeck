@@ -5,9 +5,6 @@ import { lazy } from "react";
 export const PipelinesView = lazy(() =>
   import("@/features/pipelines/PipelinesView").then((m) => ({ default: m.PipelinesView })),
 );
-export const WorkItemSearch = lazy(() =>
-  import("@/features/work-items/WorkItemSearch").then((m) => ({ default: m.WorkItemSearch })),
-);
 export const WorkItemViewsPanel = lazy(() =>
   import("@/features/work-items/WorkItemViewsPanel").then((m) => ({
     default: m.WorkItemViewsPanel,
@@ -26,11 +23,6 @@ export const OrganizationSettings = lazy(() =>
 export const SetupPanel = lazy(() =>
   import("@/features/settings/OrganizationSettings").then((m) => ({ default: m.SetupPanel })),
 );
-export const PullRequestSearch = lazy(() =>
-  import("@/features/pull-requests/PullRequestSearch").then((m) => ({
-    default: m.PullRequestSearch,
-  })),
-);
 export const MyPullRequestsGrid = lazy(() =>
   import("@/features/pull-requests/MyPullRequestsGrid").then((m) => ({
     default: m.MyPullRequestsGrid,
@@ -41,23 +33,13 @@ export const CrossOrgSummaryView = lazy(() =>
     default: m.CrossOrgSummaryView,
   })),
 );
-export const HomeView = lazy(() =>
-  import("@/features/home/HomeView").then((m) => ({
-    default: m.HomeView,
-  })),
-);
 export const InboxView = lazy(() =>
   import("@/features/inbox/InboxView").then((m) => ({
     default: m.InboxView,
   })),
 );
-export const AgentWorkView = lazy(() =>
-  import("@/features/auto-queue/AgentWorkView").then((m) => ({
-    default: m.AgentWorkView,
-  })),
-);
-export const NotificationsView = lazy(() =>
-  import("@/features/notifications/NotificationsView").then((m) => ({
-    default: m.NotificationsView,
+export const SearchView = lazy(() =>
+  import("@/features/search/SearchView").then((m) => ({
+    default: m.SearchView,
   })),
 );

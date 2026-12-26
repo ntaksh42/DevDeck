@@ -26,15 +26,4 @@ pub(super) fn reconcile(
     if let Err(e) = handle.emit("action-inbox:updated", json!({})) {
         tracing::warn!(org = %org.name, error = ?e, "sync: failed to emit action inbox update");
     }
-    if outcome.fired.is_empty() {
-        return;
-    }
-    let event = json!({
-        "organizationId": org.id,
-        "organizationName": org.name,
-        "items": outcome.fired,
-    });
-    if let Err(e) = handle.emit("inbox:reply-reminders-due", event) {
-        tracing::warn!(org = %org.name, error = ?e, "sync: failed to emit reply reminder event");
-    }
 }

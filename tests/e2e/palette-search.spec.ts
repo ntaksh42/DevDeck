@@ -14,23 +14,28 @@ test("palette opens exact work item and active PR IDs with the keyboard", async 
   await expect(palette.getByRole("option", { name: /#123 Validate onboarding/ })).toBeVisible();
   await page.keyboard.press("Enter");
   await expect(palette).toBeHidden();
-  const wiGrid = page.getByRole("grid", { name: "Work items" });
-  await expect(wiGrid.getByText("Validate onboarding with PAT credentials")).toBeVisible();
-  await expect(wiGrid.locator('tr[aria-selected="true"], [role="row"][aria-selected="true"]')).toBeFocused();
+  const workItem = page.getByRole("dialog", { name: "Work item #123" });
+  await expect(workItem.locator("[data-primary-preview='true']")).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(workItem).toBeHidden();
+  await expect(initialGrid).toBeFocused();
 
   await page.keyboard.press("Control+k");
   await expect(palette.getByText("Recent", { exact: true })).toBeVisible();
   await page.keyboard.press("Escape");
   await expect(palette).toBeHidden();
-  await expect(wiGrid.locator('tr[aria-selected="true"], [role="row"][aria-selected="true"]')).toBeFocused();
 
   await page.keyboard.press("Control+k");
   await input.fill("pr: 42");
   await expect(palette.getByRole("option", { name: /^!42 Add pull request search dashboard/ })).toBeVisible();
   await page.keyboard.press("Enter");
   await expect(palette).toBeHidden();
-  const prGrid = page.getByRole("grid", { name: "Pull request search results" });
-  await expect(prGrid.getByText("Add pull request search dashboard")).toBeVisible();
+  const diff = page.getByRole("dialog", { name: "Review files of pull request 42" });
+  await expect(diff).toBeVisible();
+  await expect(diff.getByRole("button", { name: "Open PR !42 in browser" })).toBeVisible();
+  await diff.getByRole("button", { name: "Back", exact: true }).press("Enter");
+  await expect(diff).toBeHidden();
+  await expect(initialGrid).toBeVisible();
 });
 
 test("palette does not use numeric prefixes and contains Tab navigation", async ({ page }) => {

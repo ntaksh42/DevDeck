@@ -5,7 +5,6 @@ import { ResizeHandle } from "./ResizeHandle";
 
 const previewNames = {
   workItems: "Work Items",
-  inbox: "Inbox",
   pipelines: "Pipelines",
 };
 type PreviewKind = keyof typeof previewNames;

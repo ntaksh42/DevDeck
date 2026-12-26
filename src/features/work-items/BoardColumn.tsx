@@ -1,6 +1,8 @@
 import {
   type DragEvent,
+  memo,
   useEffect,
+  useLayoutEffect,
   useRef,
   useState,
 } from 'react';
@@ -69,23 +71,47 @@ export function buildColumns(
   return columns;
 }
 
-function BoardCard({
+/** Scrolls a column just far enough that the card at `index` is inside it. */
+export function revealBoardCard(scroller: HTMLElement, index: number) {
+  const top = index * BOARD_ROW_STRIDE;
+  const bottom = top + BOARD_ROW_STRIDE + BOARD_CARD_GAP;
+  if (top < scroller.scrollTop) scroller.scrollTop = top;
+  else if (bottom > scroller.scrollTop + scroller.clientHeight) {
+    scroller.scrollTop = bottom - scroller.clientHeight;
+  }
+  // Render the new window now instead of waiting for the browser's own event.
+  scroller.dispatchEvent(new Event('scroll'));
+}
+
+// Memoized so a key press renders the cards that change, not the whole board.
+const BoardCard = memo(function BoardCard({
   item,
+  columnIndex,
+  cardIndex,
   selected,
   dragging,
-  cardRef,
-  onSelect,
-  onDragStart,
-  onDragEnd,
+  registerCard,
+  onSelectCard,
+  onDragStartCard,
+  onDragEndCard,
 }: {
   item: WorkItemSummary;
+  columnIndex: number;
+  cardIndex: number;
   selected: boolean;
   dragging: boolean;
-  cardRef: (element: HTMLDivElement | null) => void;
-  onSelect: () => void;
-  onDragStart: () => void;
-  onDragEnd: () => void;
+  registerCard: (key: string, element: HTMLDivElement | null) => void;
+  onSelectCard: (columnIndex: number, cardIndex: number, key: string) => void;
+  onDragStartCard: (key: string) => void;
+  onDragEndCard: () => void;
 }) {
+  const key = workItemKey(item);
+  const cardRef = useRef<HTMLDivElement | null>(null);
+  useLayoutEffect(() => {
+    registerCard(key, cardRef.current);
+    return () => registerCard(key, null);
+  }, [key, registerCard]);
+  const onSelect = () => onSelectCard(columnIndex, cardIndex, key);
   const priority = cardPriority(item);
   const tags = splitWorkItemTags(item.tags);
   const typeColor = workItemTypeColor(item.workItemType ?? "");
@@ -100,10 +126,10 @@ function BoardCard({
       onFocus={onSelect}
       onDragStart={(event) => {
         event.dataTransfer.effectAllowed = 'move';
-        event.dataTransfer.setData('text/plain', workItemKey(item));
-        onDragStart();
+        event.dataTransfer.setData('text/plain', key);
+        onDragStartCard(key);
       }}
-      onDragEnd={onDragEnd}
+      onDragEnd={onDragEndCard}
       className={`flex flex-col gap-1 rounded-md border bg-card p-2 text-left outline-none transition-colors focus:ring-2 focus:ring-inset focus:ring-ring ${
         dragging ? 'opacity-40' : ''
       } ${selected ? 'border-primary bg-secondary' : 'border-border hover:bg-muted/60'}`}
@@ -155,7 +181,7 @@ function BoardCard({
       </div>
     </div>
   );
-}
+});
 
 export function BoardJumpBar({
   totalCount,
@@ -231,7 +257,7 @@ export function BoardColumnView({
   draggingKey: string | null;
   dropActive: boolean;
   registerCard: (key: string, element: HTMLDivElement | null) => void;
-  onSelectCard: (columnIndex: number, cardIndex: number) => void;
+  onSelectCard: (columnIndex: number, cardIndex: number, key: string) => void;
   onDragStartCard: (key: string) => void;
   onDragEndCard: () => void;
   onDragOverColumn: (columnIndex: number, event: DragEvent<HTMLDivElement>) => void;
@@ -276,7 +302,7 @@ export function BoardColumnView({
     // An empty state stays visible as a drop target but gives its room to the others.
     <div
       data-board-column={column.state}
-      className={`flex min-h-0 shrink-0 flex-col rounded-md border border-border bg-muted/30 ${column.items.length === 0 ? 'w-20' : 'w-60'}`}
+      className={`flex min-h-0 shrink-0 flex-col rounded-md border border-border [--surface:color-mix(in_srgb,hsl(var(--muted))_30%,hsl(var(--card)))] bg-[color:var(--surface)] ${column.items.length === 0 ? 'w-20' : 'w-60'}`}
     >
       <div className="flex items-center justify-between gap-1 border-b border-border px-1.5 py-2">
         <span className="truncate text-xs font-semibold" title={column.state}>
@@ -293,7 +319,7 @@ export function BoardColumnView({
         onDragOver={(event) => onDragOverColumn(columnIndex, event)}
         onDragLeave={onDragLeaveColumn}
         onDrop={(event) => onDropColumn(columnIndex, event)}
-        className={`min-h-0 flex-1 overflow-auto p-2 ${dropActive ? 'bg-primary/10 ring-2 ring-inset ring-primary' : ''}`}
+        className={`min-h-0 flex-1 overflow-auto rounded-b-md p-2 ${dropActive ? 'bg-primary/10 ring-2 ring-inset ring-primary' : ''}`}
       >
         {column.items.length === 0 ? (
           <p className="px-1 py-2 text-2xs text-muted-foreground">No items</p>
@@ -301,18 +327,19 @@ export function BoardColumnView({
           <div style={{ paddingTop: topPad, paddingBottom: bottomPad }}>
             <div className="flex flex-col" style={{ gap: BOARD_CARD_GAP }}>
               {rows.map((item, index) => {
-                const cardIndex = firstRow + index;
                 const key = workItemKey(item);
                 return (
                   <BoardCard
                     key={key}
                     item={item}
+                    columnIndex={columnIndex}
+                    cardIndex={firstRow + index}
                     selected={selectedKey === key}
                     dragging={draggingKey === key}
-                    cardRef={(element) => registerCard(key, element)}
-                    onSelect={() => onSelectCard(columnIndex, cardIndex)}
-                    onDragStart={() => onDragStartCard(key)}
-                    onDragEnd={onDragEndCard}
+                    registerCard={registerCard}
+                    onSelectCard={onSelectCard}
+                    onDragStartCard={onDragStartCard}
+                    onDragEndCard={onDragEndCard}
                   />
                 );
               })}

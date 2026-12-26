@@ -53,6 +53,16 @@ describe("richFieldHtml", () => {
     );
   });
 
+  it("keeps escaped tags in real markup as text, such as a code sample", () => {
+    const html = '<p>Wrap it:</p><pre><code>&lt;div&gt;&lt;p&gt;Hi&lt;/p&gt;&lt;/div&gt;</code></pre>';
+    expect(richFieldHtml(html)).toBe(html);
+    expect(commentRichHtml(html, null, new Map())).toBe(html);
+  });
+
+  it("decodes a value that was escaped as a whole", () => {
+    expect(richFieldHtml("&lt;p&gt;Hi&lt;/p&gt;")).toBe("<p>Hi</p>");
+  });
+
   it("returns null for empty input", () => {
     expect(richFieldHtml("   ")).toBeNull();
     expect(richFieldHtml(null)).toBeNull();

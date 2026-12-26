@@ -1,14 +1,15 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { keepPreviousData, useQuery, useQueryClient } from "@tanstack/react-query";
+import { navigateToWorkItem } from "@/lib/crossLinks";
+import { openLinkedDiff } from "@/features/pull-requests/diff-review/openPrDiffReview";
 import {
   listActionInboxItems,
-  searchAll,
   searchWiki,
-  setActiveOrganization,
   setActionInboxItemState,
   submitPullRequestVote,
   type Organization,
   type PullRequestSummary,
+  type WorkItemSummary,
   commandErrorMessage,
 } from "@/lib/azdoCommands";
 import { openWikiPagePreview } from "@/features/wiki/wikiPreviewEvents";
@@ -16,19 +17,14 @@ import { pushToast } from "@/lib/toast";
 import { isTauriRuntime } from "@/lib/runtime";
 import { openExternalUrl } from "@/lib/openExternal";
 import { useActiveOrganizationId } from "@/lib/useActiveConnection";
-import { loadRecentPaletteEntries } from "@/lib/recentItems";
+import { loadRecentPaletteEntries, recordRecentPullRequest } from "@/lib/recentItems";
 import { formatPrNumber } from "@/lib/prNumber";
 import { SNOOZE_PRESETS, presetToIso } from "@/lib/snoozePresets";
 import type { CommandPaletteSearchItem } from "@/components/CommandPalette";
-import { invalidateSyncedDataQueries, parsePaletteSearch } from "./appHelpers";
+import { parsePaletteSearch } from "./appHelpers";
+import { usePaletteItemSearch } from "./usePaletteItemSearch";
 import { paletteUrlItems, parsePaletteUrl } from "./paletteUrl";
-import type { ExternalSearchRequest, View } from "./types";
 
-export interface PaletteSearchCallbacks {
-  setWorkItemSearchRequest: (req: ExternalSearchRequest) => void;
-  setPullRequestSearchRequest: (req: ExternalSearchRequest) => void;
-  setView: (view: View) => void;
-}
 
 export interface UsePaletteSearchResult {
   paletteSearchText: string;
@@ -44,7 +40,6 @@ export interface UsePaletteSearchResult {
 export function usePaletteSearch(
   commandPaletteOpen: boolean,
   organizations: Organization[],
-  callbacks: PaletteSearchCallbacks,
 ): UsePaletteSearchResult {
   const queryClient = useQueryClient();
   const [paletteSearchText, setPaletteSearchText] = useState("");
@@ -86,14 +81,11 @@ export function usePaletteSearch(
     paletteSearch.kind === "wiki" &&
     paletteSearch.query.length >= 2;
 
-  const searchAllQuery = useQuery({
-    queryKey: ["searchAll", activeOrganizationId, paletteSearch.kind, paletteSearch.query],
-    queryFn: () => searchAll({ organizationId: activeOrganizationId, query: paletteSearch.query,
-      ...(paletteSearch.kind === "workItems" || paletteSearch.kind === "pullRequests" ? { kind: paletteSearch.kind } : {}),
-    }),
+  const itemSearch = usePaletteItemSearch({
+    organizationId: activeOrganizationId,
+    kind: paletteSearch.kind === "workItems" || paletteSearch.kind === "pullRequests" ? paletteSearch.kind : null,
+    query: paletteSearch.query,
     enabled: paletteSearchEnabled,
-    staleTime: 15_000,
-    retry: false,
   });
 
   // Wiki search targets the active connection (the palette has no org
@@ -121,45 +113,20 @@ export function usePaletteSearch(
     staleTime: 5_000,
   });
 
-  function openSearchTarget(
-    kind: "workItems" | "pullRequests",
-    query: string,
-    organizationId?: string,
-    target?: Pick<ExternalSearchRequest, "workItem" | "pullRequest">,
-  ): void {
-    if (kind === "workItems") {
-      callbacks.setWorkItemSearchRequest({ query, requestId: Date.now(), organizationId, ...target });
-      callbacks.setView("workItems");
-    } else {
-      callbacks.setPullRequestSearchRequest({ query, requestId: Date.now(), organizationId, ...target });
-      callbacks.setView("pullRequestSearch");
-    }
-  }
-
-  // The search views read the active connection, so targets in another
-  // organization switch to it before opening the search view.
+  // Work items open in the app-wide dialog, pull requests in the diff review.
+  // Both read the item's own organization, so the active connection stays put.
   function openLinkedItem(
     kind: "workItems" | "pullRequests", query: string, organizationId: string,
-    target?: Pick<ExternalSearchRequest, "workItem" | "pullRequest">,
+    pullRequest?: PullRequestSummary, workItem?: WorkItemSummary,
   ): void {
-    void (async () => {
-      if (organizationId !== activeOrganizationId) {
-        await setActiveOrganization(organizationId);
-        void queryClient.invalidateQueries({ queryKey: ["organizations"] });
-        void queryClient.invalidateQueries({ queryKey: ["activeOrganization"] });
-        invalidateSyncedDataQueries(queryClient, ["all"]);
-      }
-      if (!target) {
-        const result = await searchAll({ organizationId, query, kind });
-        const workItem = result.workItems.find((wi) => String(wi.id) === query);
-        const pullRequest = result.pullRequests.find((pr) => String(pr.pullRequestId) === query);
-        if (kind === "workItems" ? !workItem : !pullRequest) {
-          throw new Error(result.warnings?.join("; ") || "Item not found or no longer accessible (PRs must be active).");
-        }
-        target = kind === "workItems" ? { workItem } : { pullRequest };
-      }
-      openSearchTarget(kind, query, organizationId, target);
-    })().catch((error) => pushToast(commandErrorMessage(error)));
+    if (kind === "workItems") {
+      navigateToWorkItem({ workItemId: Number(query), organizationId, item: workItem });
+      return;
+    }
+    if (pullRequest) recordRecentPullRequest(pullRequest);
+    openLinkedDiff({
+      organizationId, repositoryId: pullRequest?.repositoryId, pullRequestId: Number(query),
+    });
   }
 
   // Cast a review vote on a PR directly from the command palette (E-36). The
@@ -203,7 +170,7 @@ export function usePaletteSearch(
   );
 
   const paletteSearchItems = useMemo<CommandPaletteSearchItem[]>(() => {
-    if (paletteUrl) return paletteUrlItems(paletteUrl, activeOrganizationId, openLinkedItem);
+    if (paletteUrl) return paletteUrlItems(paletteUrl, openLinkedItem);
     const kind = paletteSearch.kind;
     const showOrg = organizations.length > 1;
 
@@ -248,10 +215,12 @@ export function usePaletteSearch(
         const detail = [showOrg ? item.organizationId : null, item.repositoryName, item.author]
           .filter(Boolean)
           .join(" · ");
+        // "CI" alone does not say what happened to it.
+        const title = item.kind === "pipeline_failed" ? `${item.title} failed` : item.title;
         inboxItems.push({
           id: `inbox-done:${item.id}`,
           group: "Inbox",
-          label: `Done — ${item.title}`,
+          label: `Done — ${title}`,
           detail,
           run: () => changeInboxItem(item.id, "done"),
         });
@@ -259,7 +228,7 @@ export function usePaletteSearch(
           inboxItems.push({
             id: `inbox-snooze:${item.id}`,
             group: "Inbox",
-            label: `Snooze until tomorrow — ${item.title}`,
+            label: `Snooze until tomorrow — ${title}`,
             detail,
             run: () => changeInboxItem(item.id, "snoozed", presetToIso(tomorrow)),
           });
@@ -268,7 +237,7 @@ export function usePaletteSearch(
       return inboxItems;
     }
 
-    const data = paletteSearchEnabled ? searchAllQuery.data : undefined;
+    const data = itemSearch.data;
     if (!data) return [];
     const items: CommandPaletteSearchItem[] = [];
     const rawQuery = paletteSearch.query;
@@ -289,7 +258,7 @@ export function usePaletteSearch(
             .filter(Boolean)
             .join(" · "),
           run: () => {
-            openLinkedItem("workItems", String(item.id), item.organizationId, { workItem: item });
+            openLinkedItem("workItems", String(item.id), item.organizationId, undefined, item);
           },
           runAlt: item.webUrl
             ? () => {
@@ -309,7 +278,7 @@ export function usePaletteSearch(
             .filter(Boolean)
             .join(" · "),
           run: () => {
-            openLinkedItem("pullRequests", String(pr.pullRequestId), pr.organizationId, { pullRequest: pr });
+            openLinkedItem("pullRequests", String(pr.pullRequestId), pr.organizationId, pr);
           },
           runAlt: pr.webUrl
             ? () => {
@@ -348,8 +317,7 @@ export function usePaletteSearch(
   }, [
     paletteSearch.kind,
     paletteSearch.query,
-    paletteSearchEnabled,
-    searchAllQuery.data,
+    itemSearch.data,
     votePullRequest,
     changeInboxItem,
     paletteInboxEnabled,
@@ -409,15 +377,15 @@ export function usePaletteSearch(
     paletteSearchItems: paletteSearchText === debouncedPaletteSearchText ? paletteSearchItems : [],
     paletteRecentItems: paletteSearchText === debouncedPaletteSearchText ? paletteRecentItems : [],
     paletteSearchEnabled,
-    searchAllQueryIsFetching: searchAllQuery.isFetching || paletteWikiQuery.isFetching || (paletteSearchText.trim() !== "" && paletteSearchText !== debouncedPaletteSearchText),
-    paletteSearchError: paletteSearchEnabled && searchAllQuery.isError ? commandErrorMessage(searchAllQuery.error) : undefined,
+    searchAllQueryIsFetching: itemSearch.isFetching || paletteWikiQuery.isFetching || (paletteSearchText.trim() !== "" && paletteSearchText !== debouncedPaletteSearchText),
+    paletteSearchError: itemSearch.error,
     paletteSearchStatus: [
       isTauriRuntime() ? `Search: ${organizations.find((org) => org.id === activeOrganizationId)?.displayName || organizations.find((org) => org.id === activeOrganizationId)?.name || "current organization"} · all accessible projects · active PRs only`
         : "Demo data only — real Azure DevOps items are available in the desktop app.",
-      ...(paletteSearchEnabled ? searchAllQuery.data?.warnings ?? [] : []),
-      paletteSearchEnabled && searchAllQuery.data &&
-        ((paletteSearch.kind !== "pullRequests" && searchAllQuery.data.totals.workItems > searchAllQuery.data.workItems.length) ||
-         (paletteSearch.kind !== "workItems" && searchAllQuery.data.totals.pullRequests > searchAllQuery.data.pullRequests.length))
+      ...(itemSearch.data?.warnings ?? []),
+      itemSearch.data &&
+        (itemSearch.data.totals.workItems > itemSearch.data.workItems.length ||
+         itemSearch.data.totals.pullRequests > itemSearch.data.pullRequests.length)
           ? "More matches available. Refine your search to narrow the results." : "",
     ].filter(Boolean).join(" · "),
   };

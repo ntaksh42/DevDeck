@@ -14,6 +14,8 @@ pub struct WorkItemSummary {
     pub work_item_type: Option<String>,
     pub state: Option<String>,
     pub assigned_to: Option<String>,
+    /// Tells apart assignees who share a display name.
+    pub assigned_to_unique_name: Option<String>,
     pub changed_date: Option<String>,
     pub web_url: Option<String>,
     /// Raw `System.Tags` value ("tag1; tag2"); `None` when the item has no tags.
@@ -38,6 +40,14 @@ pub struct WorkItemSummary {
 pub struct WorkItemProjectOption {
     pub project_id: String,
     pub project_name: String,
+}
+
+#[derive(Debug, Serialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct PreviewLinks {
+    pub relations: Vec<WorkItemRelationSummary>,
+    pub pull_requests: Vec<WorkItemPullRequestLink>,
+    pub attachments: Vec<WorkItemAttachment>,
 }
 
 #[derive(Debug, Serialize, PartialEq, Eq)]
@@ -77,6 +87,7 @@ pub struct WorkItemPreview {
     /// True when the comment fetch failed, so the UI can distinguish "no
     /// comments" from "comments could not be loaded".
     pub comments_unavailable: bool,
+    pub relations_unavailable: bool,
     pub relations: Vec<WorkItemRelationSummary>,
     /// Pull requests linked to this work item via `ArtifactLink` relations.
     pub pull_requests: Vec<WorkItemPullRequestLink>,

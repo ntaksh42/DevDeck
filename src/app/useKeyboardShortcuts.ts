@@ -17,6 +17,7 @@ import { GOTO_CHAIN_TIMEOUT_MS } from "./types";
 import { toggleAgentPanel } from "@/components/agent/agentSubject";
 import { focusPrCommentFilter } from "@/features/pull-requests/PrCommentFilter";
 import { resetUiScale, stepUiScale } from "@/lib/uiScale";
+import { isZoomInKey } from "@/lib/usePreviewZoom";
 import { bindFramePaneFocus, handlePaneCycleKey } from "@/lib/paneFocus";
 import type { View } from "./types";
 
@@ -74,6 +75,10 @@ export function useKeyboardShortcuts({
   // (it's a new lambda every render). The ref is always current.
   const syncAllRef = useRef(syncAll);
   syncAllRef.current = syncAll;
+  // These two switch behavior when the window crosses the narrow breakpoint,
+  // which is not a dependency of the listener below either.
+  const sidebarActionsRef = useRef({ setSidebarCollapsed, focusNavigation });
+  sidebarActionsRef.current = { setSidebarCollapsed, focusNavigation };
   // The G chain runs in the capture phase so the second key wins over
   // grid-level single-letter shortcuts (S, P, C, …).
   useEffect(() => {
@@ -125,7 +130,6 @@ export function useKeyboardShortcuts({
   useEffect(() => {
     const isWorkItemView =
       activeView === "myWorkItems" ||
-      activeView === "workItems" ||
       activeView === "workItemViews";
 
     function onGlobalKeyDown(event: KeyboardEvent) {
@@ -146,6 +150,21 @@ export function useKeyboardShortcuts({
       if (!event.defaultPrevented && matchesCombo(keybindings.commandPalette, event)) {
         event.preventDefault();
         openCommandPalette();
+        return;
+      }
+
+      if (
+        !event.defaultPrevented &&
+        matchesCombo(keybindings.openSearch, event) &&
+        !document.querySelector('[aria-modal="true"]') &&
+        organizationsLength > 0
+      ) {
+        event.preventDefault();
+        if (activeView === "search") {
+          focusFilterInput();
+        } else {
+          setView("search");
+        }
         return;
       }
 
@@ -207,7 +226,7 @@ export function useKeyboardShortcuts({
 
       if (!inEditableTarget && matchesCombo(keybindings.focusNavigation, event)) {
         event.preventDefault();
-        focusNavigation();
+        sidebarActionsRef.current.focusNavigation();
         return;
       }
 
@@ -232,7 +251,7 @@ export function useKeyboardShortcuts({
       }
 
       const prCommentKeys = !inEditableTarget &&
-        (activeView === "myReviews" || activeView === "myPullRequests" || activeView === "pullRequestSearch") &&
+        (activeView === "myReviews" || activeView === "myPullRequests") &&
         !document.querySelector('[aria-modal="true"]');
       if (prCommentKeys && (
         matchesCombo(keybindings.focusComment, event) ||
@@ -285,7 +304,7 @@ export function useKeyboardShortcuts({
 
       if (matchesCombo(keybindings.toggleSidebar, event)) {
         event.preventDefault();
-        setSidebarCollapsed((collapsed) => !collapsed);
+        sidebarActionsRef.current.setSidebarCollapsed((collapsed) => !collapsed);
         return;
       }
 
@@ -295,11 +314,7 @@ export function useKeyboardShortcuts({
         return;
       }
 
-      // Ctrl+Shift+= reports key "+", so accept it as zoom-in too.
-      if (
-        matchesCombo(keybindings.uiScaleUp, event) ||
-        (keybindings.uiScaleUp === "Ctrl+=" && event.ctrlKey && event.key === "+")
-      ) {
+      if (matchesCombo(keybindings.uiScaleUp, event)) {
         event.preventDefault();
         stepUiScale(1);
         return;
@@ -314,6 +329,17 @@ export function useKeyboardShortcuts({
       if (matchesCombo(keybindings.uiScaleReset, event)) {
         event.preventDefault();
         resetUiScale();
+        return;
+      }
+
+      // The default also takes the "+" key as typed on other layouts ("+", or
+      // ";" on a Japanese one). Last, so a customized Ctrl+; or Ctrl++ wins.
+      if (
+        keybindings.uiScaleUp === "Ctrl+=" &&
+        event.ctrlKey && !event.metaKey && !event.altKey && isZoomInKey(event)
+      ) {
+        event.preventDefault();
+        stepUiScale(1);
         return;
       }
 

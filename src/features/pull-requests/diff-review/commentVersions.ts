@@ -19,6 +19,7 @@ import type { DiffRange } from "./PrDiffRangeSelect";
 
 /** Where a line of `from` is in `to`; null when that line was changed or removed. */
 export function lineMapper(from: string | null, to: string | null): (line: number | null) => number | null {
+  if (from == null || to == null) return () => null;
   if (from === to) return (line) => line;
   const moved = new Map<number, number>();
   for (const line of buildDiffLines(from, to)) {
@@ -38,13 +39,17 @@ export function threadsOnVersion(threads: PrThread[], latest: Side, shown: Side)
     const move = onRight ? right : left;
     const start = move(onRight ? thread.rightLine : thread.leftLine);
     const lastLine = onRight ? thread.rightLineEnd : thread.leftLineEnd;
-    const end = lastLine == null ? null : (move(lastLine) ?? start);
+    const movedEnd = move(lastLine ?? null);
+    const end = lastLine == null ? null : (movedEnd ?? start);
+    // The end column belongs to the last line; without that line the whole first line is meant.
+    const lostEnd = lastLine != null && movedEnd == null;
     return {
       ...thread,
       rightLine: onRight ? start : null,
       rightLineEnd: onRight ? end : null,
       leftLine: onRight ? null : start,
       leftLineEnd: onRight ? null : end,
+      ...(lostEnd ? { rightOffsetEnd: null, leftOffsetEnd: null } : {}),
     };
   });
 }
@@ -53,7 +58,7 @@ export function threadsOnVersion(threads: PrThread[], latest: Side, shown: Side)
 export const sameVersion = (a: PullRequestChanges, b: PullRequestChanges) =>
   a.baseCommitId === b.baseCommitId && a.targetCommitId === b.targetCommitId;
 
-/** A file's threads at their lines in the version on screen. */
+/** A file's threads at their lines in the version on screen; `settled` once those lines are known. */
 export function useThreadsOnScreen(
   pr: ReviewPullRequestSummary,
   threads: PrThread[],
@@ -61,18 +66,21 @@ export function useThreadsOnScreen(
   shown: PullRequestChanges | undefined,
   latest: PullRequestChanges | undefined,
   diff: PrFileDiff | undefined,
-): PrThread[] {
+): { threads: PrThread[]; settled: boolean } {
   const same = !shown || !latest || sameVersion(shown, latest);
-  const latestFile = latest?.files.find((candidate) => candidate.path === file?.path) ?? null;
+  const latestFile = latest?.files.find((candidate) => candidate.path === file?.path)
+    ?? (file ? { ...file, changeType: "edit", originalPath: null, changeTrackingId: null } : null);
   const anchored = threads.some((thread) => thread.rightLine != null || thread.leftLine != null);
-  const needed = !same && anchored && !!latestFile;
-  const { data } = useQuery({ ...fileDiffQuery(pr, latest, latestFile), enabled: needed });
-  return useMemo(() => {
-    if (!needed) return threads;
+  const translate = !same && anchored;
+  const needed = translate && !!latestFile;
+  const { data, isError } = useQuery({ ...fileDiffQuery(pr, latest, latestFile), enabled: needed });
+  const placed = useMemo(() => {
+    if (!translate) return threads;
     // Until the other version is known, no line is better than a wrong one.
-    if (!data || !diff) return threads.map((thread) => ({ ...thread, rightLine: null, leftLine: null }));
+    if (!needed || !data || !diff) return threads.map((thread) => ({ ...thread, rightLine: null, leftLine: null, rightLineEnd: null, leftLineEnd: null }));
     return threadsOnVersion(threads, data, diff);
-  }, [needed, threads, data, diff]);
+  }, [translate, needed, threads, data, diff]);
+  return { threads: placed, settled: !needed || !!data || isError };
 }
 
 export type CommentAnchor = Pick<
@@ -117,7 +125,7 @@ export async function anchorComment(input: {
   const latestFile = latest.files.find((candidate) => candidate.path === file.path);
   const current = latestFile ? await client.fetchQuery(fileDiffQuery(pr, latest, latestFile)) : null;
   const move = current
-    ? lineMapper(onRight ? diff.targetContent : diff.baseContent, current.targetContent)
+    ? lineMapper(onRight ? diff.targetContent : diff.baseContent, onRight ? current.targetContent : current.baseContent)
     : () => null;
   const start = move((onRight ? anchor.rightLine : anchor.leftLine) ?? null);
   const lastLine = onRight ? anchor.rightLineEnd : anchor.leftLineEnd;
@@ -129,10 +137,9 @@ export async function anchorComment(input: {
   return {
     filePath: file.path,
     content,
-    rightLine: start,
-    rightLineEnd: end,
-    rightOffset: onRight ? anchor.rightOffset : anchor.leftOffset,
-    rightOffsetEnd: onRight ? anchor.rightOffsetEnd : anchor.leftOffsetEnd,
+    ...(onRight
+      ? { rightLine: start, rightLineEnd: end, rightOffset: anchor.rightOffset, rightOffsetEnd: anchor.rightOffsetEnd }
+      : { leftLine: start, leftLineEnd: end, leftOffset: anchor.leftOffset, leftOffsetEnd: anchor.leftOffsetEnd }),
     ...(latest.iterationId != null && latestFile?.changeTrackingId != null
       ? { iterationId: latest.iterationId, compareTo: 0, changeTrackingId: latestFile.changeTrackingId }
       : {}),

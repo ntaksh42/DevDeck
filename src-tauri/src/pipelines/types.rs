@@ -114,6 +114,8 @@ pub struct UpdatePipelineDefinitionInput {
     pub organization_id: Option<String>,
     pub project_id: String,
     pub definition_id: i64,
+    /// The revision the edit started from; saving over a newer one is refused.
+    pub base_revision: Option<i64>,
     /// The complete desired set of non-secret variables (adds, changes, and
     /// removes are expressed by what is present/absent here). Secret
     /// variables are never included and cannot be changed through this
@@ -218,6 +220,18 @@ pub struct PipelineRunDetail {
     pub timeline_unavailable: bool,
 }
 
+/// The stage a running run is in.
+#[derive(Debug, Serialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct PipelineRunProgress {
+    pub stage: String,
+    /// 1-based, in stage order.
+    pub position: usize,
+    pub total: usize,
+    /// The stage has not started: it waits for an approval, a check or an agent.
+    pub waiting: bool,
+}
+
 #[derive(Debug, Serialize, PartialEq, Eq)]
 #[serde(rename_all = "camelCase")]
 pub struct PipelineArtifact {
@@ -300,6 +314,7 @@ pub struct PipelineVariable {
 pub struct PipelineDefinitionDetail {
     pub definition_id: i64,
     pub name: String,
+    pub revision: Option<i64>,
     pub triggers: Vec<PipelineTrigger>,
     pub variables: Vec<PipelineVariable>,
     pub repository: Option<PipelineDefinitionRepository>,

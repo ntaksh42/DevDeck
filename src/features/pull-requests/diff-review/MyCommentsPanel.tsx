@@ -1,5 +1,5 @@
-import { useMemo } from "react";
-import { useQuery } from "@tanstack/react-query";
+import { useMemo, useState } from "react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import type { PrIteration, PrThread, PullRequestChanges, ReviewPullRequestSummary } from "@/lib/azdoCommands";
 import { MarkdownView } from "@/lib/markdown";
 import { buildDiffLines, type DiffLine } from "./diffModel";
@@ -8,12 +8,24 @@ import { fileAtCommitQuery } from "./fileDiffQuery";
 import { PlaceLabel, ReviewSidePanel } from "./ReviewSidePanel";
 
 const CONTEXT = 6;
+type FileThread = PrThread & { filePath: string };
 
 /** The threads I started on a line or a file, unresolved ones first. */
-export function myThreads(threads: PrThread[]): PrThread[] {
+export function myThreads(threads: PrThread[]): FileThread[] {
   return threads
-    .filter((thread) => thread.filePath && thread.comments.find((comment) => !comment.isSystem)?.isMine)
+    .filter((thread): thread is FileThread => !!thread.filePath && !!thread.comments.find((comment) => !comment.isSystem)?.isMine)
     .sort((a, b) => Number(a.isResolved) - Number(b.isResolved));
+}
+
+function originTarget(thread: FileThread, iterations: PrIteration[], latest: PullRequestChanges | undefined) {
+  const { origin } = thread;
+  const onRight = origin?.rightLine != null;
+  const line = origin?.rightLine ?? origin?.leftLine ?? null;
+  const iteration = iterations.find((candidate) => candidate.id === origin?.iterationId);
+  const thenCommit = (onRight ? iteration?.targetCommitId : iteration?.baseCommitId) ?? null;
+  const nowCommit = (onRight ? latest?.targetCommitId : latest?.baseCommitId) ?? null;
+  const thenPath = origin?.filePath ?? thread.filePath;
+  return { line, thenCommit, nowCommit, thenPath, known: line != null && !!thenCommit && !!nowCommit };
 }
 
 /** The commented line then, with what became of it and the lines around it. */
@@ -35,20 +47,14 @@ function ThenAndNow({
   latest,
 }: {
   pr: ReviewPullRequestSummary;
-  thread: PrThread;
+  thread: FileThread;
   iterations: PrIteration[];
   latest: PullRequestChanges | undefined;
 }) {
   const { origin } = thread;
-  const onRight = origin?.rightLine != null;
-  const line = origin?.rightLine ?? origin?.leftLine ?? null;
-  const iteration = iterations.find((candidate) => candidate.id === origin?.iterationId);
-  const thenCommit = (onRight ? iteration?.targetCommitId : iteration?.baseCommitId) ?? null;
-  const nowCommit = latest?.targetCommitId ?? null;
-  const thenPath = origin?.filePath ?? thread.filePath ?? "";
-  const known = line != null && !!thenCommit && !!nowCommit;
+  const { line, thenCommit, nowCommit, thenPath, known } = originTarget(thread, iterations, latest);
   const then = useQuery({ ...fileAtCommitQuery(pr, thenCommit ?? "", thenPath), enabled: known });
-  const now = useQuery({ ...fileAtCommitQuery(pr, nowCommit ?? "", thread.filePath ?? ""), enabled: known });
+  const now = useQuery({ ...fileAtCommitQuery(pr, nowCommit ?? "", thread.filePath), enabled: known });
   const around = useMemo(() => {
     if (then.data?.targetContent == null || now.data?.targetContent == null || line == null) return null;
     return changesAround(then.data.targetContent, now.data.targetContent, line);
@@ -76,7 +82,7 @@ function ThenAndNow({
   );
 }
 
-/** My comments one after another, each with the code as I saw it and as it is now (M). */
+/** My comments one after another, each with the code as I saw it and as it is now. */
 export function MyCommentsPanel({
   pr,
   threads,
@@ -84,6 +90,7 @@ export function MyCommentsPanel({
   latest,
   onOpen,
   onToggleResolved,
+  onSetStatus,
   onClose,
 }: {
   pr: ReviewPullRequestSummary;
@@ -92,34 +99,155 @@ export function MyCommentsPanel({
   latest: PullRequestChanges | undefined;
   onOpen: (thread: PrThread) => void;
   onToggleResolved: (thread: PrThread) => void;
+  onSetStatus?: (thread: PrThread, status: "active" | "fixed") => Promise<unknown>;
   onClose: () => void;
 }) {
+  const queryClient = useQueryClient();
   const mine = useMemo(() => myThreads(threads), [threads]);
+  const [selectedIds, setSelectedIds] = useState<ReadonlySet<number>>(() => new Set());
+  const [busy, setBusy] = useState(false);
+  const [statusMessage, setStatusMessage] = useState<string | null>(null);
+  const activeSelected = useMemo(
+    () => mine.filter((thread) => selectedIds.has(thread.id)),
+    [mine, selectedIds],
+  );
+
+  function toggleSelected(id: number) {
+    setSelectedIds((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  }
+
+  async function resolveSelected() {
+    if (busy || activeSelected.length === 0) return;
+    setBusy(true);
+    setStatusMessage(`Resolving ${activeSelected.length}…`);
+    const failed = new Set<number>();
+    let resolvedCount = 0;
+    for (const thread of activeSelected) {
+      try {
+        if (onSetStatus) await onSetStatus(thread, "fixed");
+        else if (!thread.isResolved) onToggleResolved(thread);
+        resolvedCount += 1;
+      } catch {
+        failed.add(thread.id);
+      }
+    }
+    setSelectedIds(failed);
+    if (failed.size > 0) {
+      setStatusMessage(`Resolved ${resolvedCount}; ${failed.size} failed (still selected).`);
+    } else {
+      setStatusMessage(`Resolved ${resolvedCount} ${resolvedCount === 1 ? "thread" : "threads"}.`);
+    }
+    setBusy(false);
+  }
+
+  async function selectChanged() {
+    if (busy) return;
+    const candidates = mine.filter((thread) => !thread.isResolved);
+    setBusy(true);
+    setStatusMessage("Checking changed lines…");
+    const changed = new Set<number>();
+    let failed = 0;
+    for (const thread of candidates) {
+      const { line, thenCommit, nowCommit, thenPath, known } = originTarget(thread, iterations, latest);
+      if (!known || line == null || !thenCommit || !nowCommit) continue;
+      try {
+        const [then, now] = await Promise.all([
+          queryClient.fetchQuery(fileAtCommitQuery(pr, thenCommit, thenPath)),
+          queryClient.fetchQuery(fileAtCommitQuery(pr, nowCommit, thread.filePath)),
+        ]);
+        if (then?.targetContent != null && now?.targetContent != null) {
+          if (changesAround(then.targetContent, now.targetContent, line)?.changed) changed.add(thread.id);
+        }
+      } catch {
+        failed += 1;
+      }
+    }
+    setSelectedIds(changed);
+    if (changed.size === 0) {
+      setStatusMessage(failed > 0 ? `No changed threads found (${failed} failed to compare).` : "No changed threads found.");
+    } else {
+      setStatusMessage(
+        failed > 0
+          ? `Selected ${changed.size} changed (${failed} failed to compare).`
+          : `Selected ${changed.size} changed ${changed.size === 1 ? "thread" : "threads"}.`,
+      );
+    }
+    setBusy(false);
+  }
+
+  const statusText = activeSelected.length > 0
+    ? `${activeSelected.length} selected${statusMessage ? ` · ${statusMessage}` : ""}`
+    : statusMessage;
+
   return (
     <ReviewSidePanel
       title="My comments"
       items={mine}
       keyOf={(thread) => String(thread.id)}
       emptyText="You have no comments on the files of this pull request."
-      hint="↑ ↓ select · Enter go to line · R resolve / reactivate · Esc close"
+      hint="↑ ↓ select · Space mark · Enter go to line · R resolve · Esc close"
+      status={statusText}
+      actions={mine.length > 0 ? (
+        <div className="flex items-center gap-1">
+          <button
+            type="button"
+            disabled={busy}
+            onClick={() => void selectChanged()}
+            className="h-6 rounded border border-input bg-field px-1.5 text-2xs hover:bg-accent disabled:opacity-50"
+          >
+            Select changed
+          </button>
+          {activeSelected.length > 0 ? (
+            <button
+              type="button"
+              disabled={busy}
+              onClick={() => void resolveSelected()}
+              className="h-6 rounded border border-primary bg-primary/15 px-1.5 text-2xs font-medium text-link hover:bg-primary/25 disabled:opacity-50"
+            >
+              Resolve ({activeSelected.length})
+            </button>
+          ) : null}
+        </div>
+      ) : null}
       onOpen={onOpen}
       onClose={onClose}
       onKey={(key, thread) => {
+        if (key === " ") {
+          toggleSelected(thread.id);
+          return true;
+        }
         if (key !== "r") return false;
-        onToggleResolved(thread);
+        if (activeSelected.length > 0) void resolveSelected();
+        else onToggleResolved(thread);
         return true;
       }}
-      renderRow={(thread) => (
-        <>
-          <span className="flex min-w-0 items-center gap-2">
-            <PlaceLabel path={thread.filePath ?? ""} line={thread.rightLine ?? thread.leftLine} />
-            <span className={`ml-auto shrink-0 ${thread.isResolved ? "text-muted-foreground" : "font-medium text-warning"}`}>
-              {thread.isResolved ? "Resolved" : "Active"}
+      renderRow={(thread) => {
+        const checked = selectedIds.has(thread.id);
+        return (
+          <>
+            <span className="flex min-w-0 items-center gap-2">
+              <input
+                type="checkbox"
+                tabIndex={-1}
+                checked={checked}
+                aria-label={`Select comment at ${thread.filePath}:${thread.rightLine ?? thread.leftLine ?? ""}`}
+                onClick={(event) => event.stopPropagation()}
+                onChange={() => toggleSelected(thread.id)}
+              />
+              <PlaceLabel path={thread.filePath} line={thread.rightLine ?? thread.leftLine} />
+              <span className={`ml-auto shrink-0 ${thread.isResolved ? "text-muted-foreground" : "font-medium text-warning"}`}>
+                {thread.isResolved ? "Resolved" : "Active"}
+              </span>
             </span>
-          </span>
-          <span className="block truncate text-muted-foreground">{thread.comments.find((comment) => !comment.isSystem)?.content}</span>
-        </>
-      )}
+            <span className="block truncate pl-5 text-muted-foreground">{thread.comments.find((comment) => !comment.isSystem)?.content}</span>
+          </>
+        );
+      }}
       renderDetail={(thread) => (
         <>
           <div className="space-y-1 border-b border-border/60 px-2.5 py-2">

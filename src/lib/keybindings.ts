@@ -13,6 +13,7 @@ export type KeybindingScope = "global" | "goto";
 
 export type KeybindingId =
   | "commandPalette"
+  | "openSearch"
   | "focusFilter"
   | "refreshCurrentView"
   | "applyStaged"
@@ -31,16 +32,13 @@ export type KeybindingId =
   | "openSettings"
   | "gotoLeader"
   | "gotoMyReviews"
-  | "gotoPullRequestSearch"
+  | "gotoMyPullRequests"
   | "gotoMyWorkItems"
-  | "gotoWorkItemSearch"
   | "gotoWorkItemViews"
   | "gotoPipelines"
-  | "gotoNotifications"
   | "gotoInbox"
-  | "gotoHome"
+  | "gotoSearch"
   | "gotoCrossOrgSummary"
-  | "gotoAutoQueue"
   | "gotoSettings";
 
 export type Keybinding = {
@@ -67,6 +65,7 @@ export type Keybinding = {
 // Declaration order drives the Settings list and help dialog order.
 export const KEYBINDINGS: readonly Keybinding[] = [
   { id: "commandPalette", label: "Command palette", group: "General", defaultCombo: "Ctrl+K", scope: "global" },
+  { id: "openSearch", label: "Open Search view", group: "General", defaultCombo: "Ctrl+Shift+F", scope: "global" },
   { id: "help", label: "Show keyboard shortcuts", group: "General", defaultCombo: "?", scope: "global" },
   { id: "syncNow", label: "Sync now", group: "General", defaultCombo: "Ctrl+E", scope: "global" },
   { id: "refreshCurrentView", label: "Refresh current view", group: "General", defaultCombo: "Ctrl+R", scope: "global" },
@@ -87,16 +86,13 @@ export const KEYBINDINGS: readonly Keybinding[] = [
 
   { id: "gotoLeader", label: "Go to view (leader key, then a letter below)", group: "Go to view", defaultCombo: "G", scope: "global", reserved: true },
   { id: "gotoMyReviews", label: "My Reviews", group: "Go to view", defaultCombo: "R", scope: "goto" },
-  { id: "gotoPullRequestSearch", label: "Pull Request Search", group: "Go to view", defaultCombo: "Q", scope: "goto" },
+  { id: "gotoMyPullRequests", label: "My Pull Requests", group: "Go to view", defaultCombo: "M", scope: "goto" },
   { id: "gotoMyWorkItems", label: "My Work Items", group: "Go to view", defaultCombo: "W", scope: "goto" },
-  { id: "gotoWorkItemSearch", label: "Work Item Search", group: "Go to view", defaultCombo: "F", scope: "goto" },
   { id: "gotoWorkItemViews", label: "Work Item Views", group: "Go to view", defaultCombo: "V", scope: "goto" },
   { id: "gotoPipelines", label: "Pipelines", group: "Go to view", defaultCombo: "P", scope: "goto" },
-  { id: "gotoNotifications", label: "Notifications", group: "Go to view", defaultCombo: "N", scope: "goto" },
   { id: "gotoInbox", label: "Inbox", group: "Go to view", defaultCombo: "I", scope: "goto" },
-  { id: "gotoHome", label: "Home", group: "Go to view", defaultCombo: "H", scope: "goto" },
+  { id: "gotoSearch", label: "Search", group: "Go to view", defaultCombo: "F", scope: "goto" },
   { id: "gotoCrossOrgSummary", label: "Cross-organization summary", group: "Go to view", defaultCombo: "O", scope: "goto" },
-  { id: "gotoAutoQueue", label: "Agent Work", group: "Go to view", defaultCombo: "A", scope: "goto" },
   { id: "gotoSettings", label: "Settings", group: "Go to view", defaultCombo: "S", scope: "goto" },
 ] as const;
 
@@ -166,6 +162,11 @@ export function resolveKeybindings(): KeybindingMap {
     const value = overrides[binding.id];
     if (value) map[binding.id] = value;
   }
+  // "M" was free before this binding existed: a saved goto key keeps it.
+  const takesM = KEYBINDINGS.some(
+    (b) => b.scope === "goto" && normalizeKey(overrides[b.id] ?? "") === "M",
+  );
+  if (takesM && !overrides.gotoMyPullRequests) map.gotoMyPullRequests = "";
   return map;
 }
 
@@ -201,6 +202,8 @@ function shiftIsSignificant(key: string): boolean {
 
 export function parseCombo(combo: string): ParsedCombo | null {
   const parts = combo.split("+").map((part) => part.trim()).filter(Boolean);
+  // The plus key itself ("+", "Ctrl++") is lost by splitting on the separator.
+  if (/\+\s*$/.test(combo)) parts.push("+");
   if (parts.length === 0) return null;
   const parsed: ParsedCombo = { ctrl: false, alt: false, shift: false, meta: false, key: "" };
   for (const part of parts) {

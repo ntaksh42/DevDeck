@@ -50,6 +50,7 @@ export function FilterableSelect({
   const [query, setQuery] = useState("");
   const [activeIndex, setActiveIndex] = useState(0);
   const containerRef = useRef<HTMLDivElement | null>(null);
+  const hoveredRef = useRef(false);
   const listboxId = useId();
   const optionId = (index: number) => `${listboxId}-option-${index}`;
 
@@ -65,20 +66,46 @@ export function FilterableSelect({
     return options.filter((option) => option.label.toLowerCase().includes(needle));
   }, [options, query]);
 
+  // The option to highlight before anything is typed: the current one. A typed
+  // value that is not listed highlights nothing, so Ctrl+Enter still sends it.
+  function currentIndex(list: SelectOption[]) {
+    const index = list.findIndex((option) => option.value === value);
+    if (index >= 0) return index;
+    return allowCustomValue && value ? -1 : 0;
+  }
+
   // Reset the active option whenever the filtered set changes, so a new query
   // never leaves the highlight on an unrelated option. An option that matches
   // the typed text exactly wins over the first partial match: typing "release"
-  // must not pick "release/1.0" just because it is listed first.
+  // must not pick "release/1.0" just because it is listed first. A match in the
+  // same case wins over one that differs only in case (branch names can).
   useEffect(() => {
-    const needle = query.trim().toLowerCase();
-    const exact = needle
-      ? filtered.findIndex(
-          (option) => option.label.toLowerCase() === needle || option.value.toLowerCase() === needle,
-        )
-      : -1;
+    const typed = query.trim();
+    if (!typed) {
+      setActiveIndex(currentIndex(filtered));
+      return;
+    }
+    const needle = typed.toLowerCase();
+    let exact = filtered.findIndex((option) => option.value === typed || option.label === typed);
+    if (exact < 0) {
+      exact = filtered.findIndex(
+        (option) => option.label.toLowerCase() === needle || option.value.toLowerCase() === needle,
+      );
+    }
     setActiveIndex(Math.max(exact, 0));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [filtered]);
+
+  // Keep the active option in view as the arrow keys move past the visible
+  // ones, and show the selected one on opening. Hovering must not scroll.
+  useEffect(() => {
+    if (hoveredRef.current) {
+      hoveredRef.current = false;
+      return;
+    }
+    if (!open) return;
+    document.getElementById(`${listboxId}-option-${activeIndex}`)?.scrollIntoView?.({ block: "nearest" });
+  }, [open, activeIndex, listboxId]);
 
   // Close when a click lands outside the widget. Routed through a ref so the
   // listener (subscribed only when `open` changes) always calls the latest
@@ -99,7 +126,7 @@ export function FilterableSelect({
     if (disabled || open || !offersSuggestions) return;
     setQuery("");
     // Highlight the currently selected option so it is the default Enter target.
-    setActiveIndex(Math.max(options.findIndex((option) => option.value === value), 0));
+    setActiveIndex(currentIndex(options));
     setOpen(true);
   }
 
@@ -142,7 +169,7 @@ export function FilterableSelect({
       } else if (option) {
         event.preventDefault();
         commit(option);
-      } else if (open && allowCustomValue && query.trim()) {
+      } else if (open && allowCustomValue && (query.trim() || activeIndex < 0)) {
         event.preventDefault();
         closeList(true);
       }
@@ -220,7 +247,11 @@ export function FilterableSelect({
                 id={optionId(index)}
                 role="option"
                 aria-selected={option.value === value}
-                onMouseEnter={() => setActiveIndex(index)}
+                onMouseMove={() => {
+                  if (index === activeIndex) return;
+                  hoveredRef.current = true;
+                  setActiveIndex(index);
+                }}
                 onPointerDown={(event) => {
                   // Prevent the input from losing focus before we commit.
                   event.preventDefault();

@@ -17,6 +17,7 @@ import {
   buildTrend,
   insightsToMarkdown,
   isPathField,
+  isTrendField,
   parseAxisId,
   percent,
   type InsightsAxis,
@@ -95,7 +96,8 @@ export function WorkItemInsights({
   const optionIds = new Set(axisOptions.map((option) => option.id));
 
   const areaId = extraColumns.find((name) => name.toLowerCase() === "system.areapath");
-  const customId = extraColumns.find((name) => !name.toLowerCase().startsWith("system."));
+  // The trend's date columns hold one distinct value per item, so they are not a useful default axis.
+  const customId = extraColumns.find((name) => !/^system\./i.test(name) && !isTrendField(name));
 
   const [prefs, setPrefs] = useState(() => loadInsightsPrefs(viewId));
   const { groupBy, colorBy, heatRows, heatCols, pathDepth } = prefs;
@@ -144,7 +146,9 @@ export function WorkItemInsights({
   const [copied, setCopied] = useState(false);
   const [fieldsOpen, setFieldsOpen] = useState(false);
   const fieldsRef = useRef<HTMLDetailsElement>(null);
-  const [activeCell, setActiveCell] = useState("0,0");
+  const [activeCell, setActiveCell] = useState<[number, number]>([0, 0]);
+  // The heatmap may have shrunk since that cell had focus.
+  const tabRow = Math.min(activeCell[0], heat.rows.length - 1), tabCol = Math.min(activeCell[1], heat.columnKeys.length - 1);
   function copyHeatmap() {
     const text = insightsToMarkdown(heat, axisLabel(heatRowAxis), axisLabel(heatColAxis));
     void navigator.clipboard
@@ -410,8 +414,8 @@ export function WorkItemInsights({
                         <button
                           type="button"
                           data-hm={`${r},${c}`}
-                          tabIndex={activeCell === `${r},${c}` ? 0 : -1}
-                          onFocus={() => setActiveCell(`${r},${c}`)}
+                          tabIndex={r === tabRow && c === tabCol ? 0 : -1}
+                          onFocus={() => setActiveCell([r, c])}
                           aria-disabled={!cell}
                           onClick={(e) => openDrill(e, `${row.key} × ${colKey}`, cell)}
                           aria-label={`${row.key}, ${colKey}, ${cell?.count ?? 0} items`}

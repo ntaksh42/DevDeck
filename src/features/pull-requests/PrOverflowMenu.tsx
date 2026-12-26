@@ -4,6 +4,7 @@ import type { PullRequestAction } from "@/lib/azdoCommands";
 
 type OverflowProps = {
   isDraft: boolean;
+  supportsAzureActions?: boolean;
   isAbandoned: boolean;
   autoComplete: boolean;
   readOnly: boolean;
@@ -61,6 +62,7 @@ function OverflowMenuPopup({
   triggerRef,
   onClose,
   isDraft,
+  supportsAzureActions = true,
   isAbandoned,
   autoComplete,
   readOnly,
@@ -169,94 +171,98 @@ function OverflowMenuPopup({
       className="fixed z-50 w-56 rounded-md border border-border bg-popover p-1 shadow-lg"
       style={{ top, left }}
     >
-      {isDraft ? (
-        <button
-          type="button"
-          role="menuitem"
-          data-menu-item="true"
-          disabled={readOnly || pending}
-          title={readOnly ? "Read-only validation mode is enabled" : undefined}
-          onClick={() => runAndClose("publish", "Publish this draft pull request?")}
-          className={itemClass}
-        >
-          Publish
-        </button>
-      ) : !isAbandoned ? (
-        <button
-          type="button"
-          role="menuitem"
-          data-menu-item="true"
-          disabled={readOnly || pending}
-          title={readOnly ? "Read-only validation mode is enabled" : undefined}
-          onClick={() => runAndClose("draft", "Convert this pull request to a draft?")}
-          className={itemClass}
-        >
-          Convert to draft
-        </button>
+      {supportsAzureActions ? (
+        <>
+          {isDraft ? (
+            <button
+              type="button"
+              role="menuitem"
+              data-menu-item="true"
+              disabled={readOnly || pending}
+              title={readOnly ? "Read-only validation mode is enabled" : undefined}
+              onClick={() => runAndClose("publish", "Publish this draft pull request?")}
+              className={itemClass}
+            >
+              Publish
+            </button>
+          ) : !isAbandoned ? (
+            <button
+              type="button"
+              role="menuitem"
+              data-menu-item="true"
+              disabled={readOnly || pending}
+              title={readOnly ? "Read-only validation mode is enabled" : undefined}
+              onClick={() => runAndClose("draft", "Convert this pull request to a draft?")}
+              className={itemClass}
+            >
+              Convert to draft
+            </button>
+          ) : null}
+          {autoComplete ? (
+            <button
+              type="button"
+              role="menuitem"
+              data-menu-item="true"
+              disabled={readOnly || pending}
+              title={readOnly ? "Read-only validation mode is enabled" : "Auto-complete is on"}
+              onClick={() =>
+                runAndClose("cancelAutoComplete", "Turn off auto-complete for this pull request?")
+              }
+              className={itemClass}
+            >
+              <Check className="h-3.5 w-3.5 text-success" aria-hidden="true" />
+              Auto-complete on
+            </button>
+          ) : (
+            <button
+              type="button"
+              role="menuitem"
+              data-menu-item="true"
+              disabled={readOnly || pending}
+              title={readOnly ? "Read-only validation mode is enabled" : undefined}
+              onClick={() =>
+                runAndClose(
+                  "enableAutoComplete",
+                  `Enable auto-complete (merge with ${mergeStrategy} once policies pass)?`,
+                )
+              }
+              className={itemClass}
+            >
+              Enable auto-complete
+            </button>
+          )}
+          <button
+            type="button"
+            role="menuitemcheckbox"
+            aria-checked={deleteSourceBranch}
+            data-menu-item="true"
+            disabled={readOnly || pending}
+            onClick={onToggleDeleteSourceBranch}
+            className={itemClass}
+          >
+            <span className="flex h-3.5 w-3.5 items-center justify-center" aria-hidden="true">
+              {deleteSourceBranch ? <Check className="h-3.5 w-3.5" /> : null}
+            </span>
+            Delete source branch
+          </button>
+          <button
+            type="button"
+            role="menuitemcheckbox"
+            aria-checked={transitionWorkItems}
+            data-menu-item="true"
+            disabled={readOnly || pending}
+            title="Transition linked work items to their next state on completion"
+            onClick={onToggleTransitionWorkItems}
+            className={itemClass}
+          >
+            <span className="flex h-3.5 w-3.5 items-center justify-center" aria-hidden="true">
+              {transitionWorkItems ? <Check className="h-3.5 w-3.5" /> : null}
+            </span>
+            Transition work items
+          </button>
+          <div className="my-1 border-t border-border" />
+        </>
       ) : null}
-      {autoComplete ? (
-        <button
-          type="button"
-          role="menuitem"
-          data-menu-item="true"
-          disabled={readOnly || pending}
-          title={readOnly ? "Read-only validation mode is enabled" : "Auto-complete is on"}
-          onClick={() =>
-            runAndClose("cancelAutoComplete", "Turn off auto-complete for this pull request?")
-          }
-          className={itemClass}
-        >
-          <Check className="h-3.5 w-3.5 text-success" aria-hidden="true" />
-          Auto-complete on
-        </button>
-      ) : (
-        <button
-          type="button"
-          role="menuitem"
-          data-menu-item="true"
-          disabled={readOnly || pending}
-          title={readOnly ? "Read-only validation mode is enabled" : undefined}
-          onClick={() =>
-            runAndClose(
-              "enableAutoComplete",
-              `Enable auto-complete (merge with ${mergeStrategy} once policies pass)?`,
-            )
-          }
-          className={itemClass}
-        >
-          Enable auto-complete
-        </button>
-      )}
-      <button
-        type="button"
-        role="menuitemcheckbox"
-        aria-checked={deleteSourceBranch}
-        data-menu-item="true"
-        disabled={readOnly || pending}
-        onClick={onToggleDeleteSourceBranch}
-        className={itemClass}
-      >
-        <span className="flex h-3.5 w-3.5 items-center justify-center" aria-hidden="true">
-          {deleteSourceBranch ? <Check className="h-3.5 w-3.5" /> : null}
-        </span>
-        Delete source branch
-      </button>
-      <button
-        type="button"
-        role="menuitemcheckbox"
-        aria-checked={transitionWorkItems}
-        data-menu-item="true"
-        disabled={readOnly || pending}
-        title="Transition linked work items to their next state on completion"
-        onClick={onToggleTransitionWorkItems}
-        className={itemClass}
-      >
-        <span className="flex h-3.5 w-3.5 items-center justify-center" aria-hidden="true">
-          {transitionWorkItems ? <Check className="h-3.5 w-3.5" /> : null}
-        </span>
-        Transition work items
-      </button>
-      <div className="my-1 border-t border-border" />
       {isAbandoned ? (
         <button
           type="button"

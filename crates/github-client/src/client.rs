@@ -1,3 +1,4 @@
+use std::sync::OnceLock;
 use std::time::Duration;
 
 use reqwest::header::{HeaderMap, HeaderValue, ACCEPT, AUTHORIZATION, USER_AGENT};
@@ -55,19 +56,49 @@ impl Default for RetryPolicy {
     }
 }
 
+/// One HTTP client for the process. The app builds a `GitHubClient` per command,
+/// and a separate pool each would repeat the TLS setup for every one.
+fn shared_http() -> Result<reqwest::Client> {
+    static SHARED_HTTP: OnceLock<reqwest::Client> = OnceLock::new();
+    if let Some(http) = SHARED_HTTP.get() {
+        return Ok(http.clone());
+    }
+    let mut headers = HeaderMap::new();
+    headers.insert(
+        ACCEPT,
+        HeaderValue::from_static("application/vnd.github+json"),
+    );
+    headers.insert(
+        "X-GitHub-Api-Version",
+        HeaderValue::from_static(API_VERSION),
+    );
+    // GitHub rejects requests without a User-Agent.
+    headers.insert(
+        USER_AGENT,
+        HeaderValue::from_static(concat!("DevDeck/", env!("CARGO_PKG_VERSION"))),
+    );
+    let http = reqwest::Client::builder()
+        .connect_timeout(Duration::from_secs(10))
+        .timeout(Duration::from_secs(30))
+        .default_headers(headers)
+        .build()?;
+    Ok(SHARED_HTTP.get_or_init(|| http).clone())
+}
+
 /// A GitHub REST client. Free of any Tauri-specific dependencies so it can be
 /// reused. Authenticates with a personal access token (classic or
 /// fine-grained) sent as a bearer token.
 #[derive(Clone)]
 pub struct GitHubClient {
     http: reqwest::Client,
+    /// The token, sent per request because `http` is shared by all clients.
+    authorization: HeaderValue,
     base_url: Url,
     retry_policy: RetryPolicy,
 }
 
 impl GitHubClient {
-    /// Builds a client for github.com. The token is baked into the default
-    /// headers so it never has to be threaded through call sites.
+    /// Builds a client for github.com.
     pub fn new(token: &str) -> Result<Self> {
         Self::with_base_url(token, DEFAULT_BASE_URL)
     }
@@ -80,34 +111,14 @@ impl GitHubClient {
         if token.is_empty() {
             return Err(GitHubError::Auth("token is required".to_string()));
         }
-        let mut headers = HeaderMap::new();
-        headers.insert(
-            ACCEPT,
-            HeaderValue::from_static("application/vnd.github+json"),
-        );
-        headers.insert(
-            "X-GitHub-Api-Version",
-            HeaderValue::from_static(API_VERSION),
-        );
-        let mut auth = HeaderValue::from_str(&format!("Bearer {token}"))
+        let mut authorization = HeaderValue::from_str(&format!("Bearer {token}"))
             .map_err(|e| GitHubError::Auth(format!("invalid token: {e}")))?;
-        auth.set_sensitive(true);
-        headers.insert(AUTHORIZATION, auth);
-        // GitHub rejects requests without a User-Agent.
-        headers.insert(
-            USER_AGENT,
-            HeaderValue::from_static(concat!("DevDeck/", env!("CARGO_PKG_VERSION"))),
-        );
-
-        let http = reqwest::Client::builder()
-            .connect_timeout(Duration::from_secs(10))
-            .timeout(Duration::from_secs(30))
-            .default_headers(headers)
-            .build()?;
+        authorization.set_sensitive(true);
         let base_url = Url::parse(base_url)
             .map_err(|e| GitHubError::Auth(format!("invalid base url: {e}")))?;
         Ok(Self {
-            http,
+            http: shared_http()?,
+            authorization,
             base_url,
             retry_policy: RetryPolicy::default(),
         })
@@ -123,19 +134,37 @@ impl GitHubClient {
         path: &str,
         query: &[(&str, &str)],
     ) -> Result<T> {
+        let response = self
+            .get_response(path, query, "application/vnd.github+json")
+            .await?;
+        serde_json::from_slice(&response.bytes().await?).map_err(GitHubError::Parse)
+    }
+
+    pub(crate) async fn get_response(
+        &self,
+        path: &str,
+        query: &[(&str, &str)],
+        accept: &'static str,
+    ) -> Result<reqwest::Response> {
         let url = self
             .base_url
             .join(&escape_path(path))
             .map_err(|e| GitHubError::Auth(e.to_string()))?;
 
         for attempt in 1..=self.retry_policy.attempts() {
-            let response = self.http.get(url.clone()).query(query).send().await;
+            let response = self
+                .http
+                .get(url.clone())
+                .header(AUTHORIZATION, &self.authorization)
+                .header(ACCEPT, accept)
+                .query(query)
+                .send()
+                .await;
             match response {
                 Ok(resp) => {
                     let status = resp.status();
                     if status.is_success() {
-                        let bytes = resp.bytes().await?;
-                        return serde_json::from_slice::<T>(&bytes).map_err(GitHubError::Parse);
+                        return Ok(resp);
                     }
                     if status == StatusCode::UNAUTHORIZED {
                         return Err(GitHubError::Unauthorized);
@@ -200,7 +229,10 @@ impl GitHubClient {
             .base_url
             .join(&escape_path(path))
             .map_err(|e| GitHubError::Auth(e.to_string()))?;
-        let mut request = self.http.request(method, url);
+        let mut request = self
+            .http
+            .request(method, url)
+            .header(AUTHORIZATION, &self.authorization);
         if let Some(body) = body {
             request = request.json(body);
         }

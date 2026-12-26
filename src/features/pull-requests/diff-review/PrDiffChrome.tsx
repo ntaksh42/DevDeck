@@ -1,13 +1,7 @@
 import { Fragment, type ReactNode } from "react";
 import { formatPrNumber } from "@/lib/prNumber";
-import { ArrowLeft } from "lucide-react";
-import type { UseMutationResult } from "@tanstack/react-query";
-import {
-  prLocator,
-  type PullRequestReview,
-  type ReviewPullRequestSummary,
-  type SubmitPullRequestVoteInput,
-} from "@/lib/azdoCommands";
+import { ArrowLeft, ExternalLink } from "lucide-react";
+import type { PullRequestReview, ReviewPullRequestSummary, SubmitPullRequestVoteInput } from "@/lib/azdoCommands";
 import { requestHelp } from "@/lib/helpEvents";
 import { openExternalUrl } from "@/lib/openExternal";
 
@@ -46,37 +40,11 @@ export function ToggleButton({
   );
 }
 
-export function PrDiffVoteSelect({
-  pr,
-  review,
-  voteMutation,
-}: {
-  pr: ReviewPullRequestSummary;
-  review: PullRequestReview | undefined;
-  voteMutation: UseMutationResult<unknown, unknown, SubmitPullRequestVoteInput>;
-}) {
-  const myVote = review?.reviewers.find((reviewer) => reviewer.isMe)?.vote ?? pr.myVote ?? 0;
-  return (
-    <select
-      aria-label="Your vote"
-      title="Your vote"
-      value={String(myVote)}
-      disabled={voteMutation.isPending}
-      onChange={(event) =>
-        voteMutation.mutate({
-          ...prLocator(pr),
-          vote: Number(event.target.value) as SubmitPullRequestVoteInput["vote"],
-        })
-      }
-      className="h-7 w-32 shrink-0 rounded-md border border-input bg-field px-1.5 text-sm text-foreground"
-    >
-      {VOTES.map((option) => (
-        <option key={option.vote} value={option.vote}>
-          {option.label}
-        </option>
-      ))}
-    </select>
-  );
+const voteLabel = (vote: number) => VOTES.find((option) => option.vote === vote)?.label ?? "No vote";
+
+/** The signed-in user's vote on the pull request, as a label. */
+export function myVoteLabel(pr: ReviewPullRequestSummary, review: PullRequestReview | undefined): string {
+  return voteLabel(review?.reviewers.find((reviewer) => reviewer.isMe)?.vote ?? pr.myVote ?? 0);
 }
 
 const UNAVAILABLE: Record<string, string> = {
@@ -110,14 +78,15 @@ const SHORTCUTS: { keys: string[]; label: string }[] = [
   { keys: ["C"], label: "Comment" },
   { keys: ["R"], label: "Reply" },
   { keys: ["Ctrl+P"], label: "Go to file" },
+  { keys: ["Ctrl+M"], label: "Find comment" },
   { keys: ["/"], label: "Filter" },
+  { keys: ["Ctrl+Shift+F"], label: "Search PR" },
 ];
 
 /** The one row above the files; it wraps when the window is too narrow for everything. */
 export function PrDiffHeader({
   pr,
   review,
-  voteMutation,
   pendingCount = 0,
   hasOverlay = false,
   onSubmitReview,
@@ -126,7 +95,6 @@ export function PrDiffHeader({
 }: {
   pr: ReviewPullRequestSummary;
   review: PullRequestReview | undefined;
-  voteMutation: UseMutationResult<unknown, unknown, SubmitPullRequestVoteInput>;
   /** Comments kept until the review is sent. */
   pendingCount?: number;
   /** True when a side panel, composer, or search bar will consume the first Esc. */
@@ -148,20 +116,26 @@ export function PrDiffHeader({
         className="inline-flex h-7 items-center gap-1 rounded-md px-2 text-muted-foreground hover:bg-accent focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring"
       >
         <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
-        Back <Kbd>Esc×2</Kbd>
+        Back
       </button>
-      <span className="font-mono text-link">{formatPrNumber(pr.pullRequestId)}</span>
+      {pr.webUrl ? (
+        <button type="button" className="inline-flex items-center gap-1 font-mono text-link hover:underline"
+          title="Open pull request in browser" aria-label={`Open PR !${pr.pullRequestId} in browser`}
+          onClick={() => void openExternalUrl(pr.webUrl!)}>
+          {formatPrNumber(pr.pullRequestId)} <ExternalLink className="h-3.5 w-3.5" aria-hidden />
+        </button>
+      ) : <span className="font-mono">{formatPrNumber(pr.pullRequestId)}</span>}
       <h1 className="min-w-0 flex-1 basis-24 truncate font-semibold" title={pr.title}>{pr.title}</h1>
       {children}
-      <PrDiffVoteSelect pr={pr} review={review} voteMutation={voteMutation} />
       {onSubmitReview ? (
         <button
           type="button"
           onClick={onSubmitReview}
-          title="Send the pending comments and a vote together (Shift+S)"
-          className={`h-7 shrink-0 rounded-md border px-2.5 text-sm ${pendingCount > 0 ? "border-primary bg-primary/15 font-medium text-link hover:bg-primary/25" : "border-input bg-field hover:bg-accent"}`}
+          title="Your vote · send it with the pending comments (Shift+S)"
+          className="h-7 shrink-0 rounded-md bg-primary px-3 text-sm font-medium text-primary-foreground hover:bg-primary/90"
         >
           Submit review{pendingCount > 0 ? ` (${pendingCount})` : ""}
+          <span className="font-normal"> · {myVoteLabel(pr, review)}</span>
         </button>
       ) : null}
     </header>
@@ -169,7 +143,7 @@ export function PrDiffHeader({
 }
 
 /** One line of key hints, as many as fit whole (all are in the app's Help), and the open comment count. */
-export function PrDiffShortcutBar({ unresolved }: { unresolved: number }) {
+export function PrDiffShortcutBar({ unresolved, onNextUnresolved }: { unresolved: number; onNextUnresolved: () => void }) {
   return (
     <footer className="flex h-8 shrink-0 items-center gap-x-3.5 whitespace-nowrap border-t border-border bg-card px-3 text-xs text-muted-foreground">
       {/* One row high: hints that do not fit wrap out of sight instead of being cut. */}
@@ -192,9 +166,15 @@ export function PrDiffShortcutBar({ unresolved }: { unresolved: number }) {
       >
         <Kbd>?</Kbd> All keys
       </button>
-      <span className="shrink-0">
-        {unresolved} active {unresolved === 1 ? "comment" : "comments"}
-      </span>
+      <button
+        type="button"
+        disabled={unresolved === 0}
+        onClick={onNextUnresolved}
+        title="Go to the next active comment (Shift+N / Shift+P step through all comments)"
+        className="inline-flex h-6 shrink-0 items-center rounded border border-input bg-field px-2 text-link hover:bg-accent disabled:border-transparent disabled:bg-transparent disabled:text-muted-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring"
+      >
+        {unresolved} active {unresolved === 1 ? "comment" : "comments"}{unresolved > 0 ? " →" : ""}
+      </button>
     </footer>
   );
 }

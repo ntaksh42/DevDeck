@@ -25,6 +25,8 @@ export async function searchWiki(input: {
   top?: number;
   /** Number of leading results to skip, for "load more" paging. */
   skip?: number;
+  /** Optional project names to restrict results to. */
+  project?: string[];
 }): Promise<WikiSearchResults> {
   const result = await invokeCommand("search_wiki", { input });
   return wikiSearchResultsSchema.parse(result);

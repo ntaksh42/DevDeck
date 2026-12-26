@@ -51,7 +51,7 @@ export function PaneSplitter({ width, max, onResize }: { width: number; max: num
       onPointerMove={onPointerMove}
       onPointerUp={onPointerUp}
       onPointerCancel={onPointerUp}
-      onDoubleClick={() => onResize(DEFAULT_FILE_LIST_WIDTH)}
+      onDoubleClick={() => onResize(clampFileListWidth(DEFAULT_FILE_LIST_WIDTH, max))}
       onKeyDown={onKeyDown}
       className="group relative w-2 shrink-0 cursor-col-resize touch-none outline-none"
     >

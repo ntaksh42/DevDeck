@@ -23,6 +23,7 @@ import { PrCommentsSection } from "./PrCommentsSection";
 import { PrOverflowMenu } from "./PrOverflowMenu";
 import { PREVIEW_TEXT_INSET } from "@/components/PreviewBand";
 import { VOTE_BADGE_CLASSES, voteTone } from "./voteVisual";
+import { reviewTriageKey } from "./myReviewsHelpers";
 import { usePrReviewActions } from "./usePrReviewActions";
 import { NativeSelect } from "@/components/SearchBar";
 import { ConfirmDialog } from "@/components/ConfirmDialog";
@@ -209,6 +210,7 @@ export function ReviewTab({
           ) : null}
           <PrOverflowMenu
             isDraft={review.isDraft}
+            supportsAzureActions={!pr.organizationId.startsWith("github:")}
             isAbandoned={pr.status === "abandoned"}
             autoComplete={review.autoComplete}
             readOnly={readOnly}
@@ -356,6 +358,7 @@ export function ReviewTab({
             <div data-pr-comment-composer="true" className="py-1.5">
               <CommentComposer
                 collapsible
+                draftKey={`comment:${reviewTriageKey(pr)}`}
                 destination={{ scope: "Comment on PR", detail: `!${pr.pullRequestId}` }}
                 placeholder="Add a comment…"
                 shortcut="M"
@@ -376,6 +379,7 @@ export function ReviewTab({
               key={thread.id}
               thread={thread}
               reviewNavigation
+              draftKey={`reply:${reviewTriageKey(pr)}:${thread.id}`}
               busy={commentMutation.isPending || statusMutation.isPending}
               mentionSearch={mentionSearch}
               imageTarget={imageTarget}

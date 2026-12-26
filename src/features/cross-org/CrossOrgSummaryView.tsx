@@ -56,8 +56,8 @@ export function CrossOrgSummaryView({
     summarizeOrganization(
       org.id,
       orgLabel(org),
-      reviewQueries[index]?.data,
-      workItemQueries[index]?.data,
+      reviewQueries[index]?.isError ? undefined : reviewQueries[index]?.data,
+      workItemQueries[index]?.isError ? undefined : workItemQueries[index]?.data,
     ),
   );
   const totals = totalsFor(summaries);
@@ -102,6 +102,22 @@ export function CrossOrgSummaryView({
     return <LoadingState />;
   }
 
+  if (organizationsQuery.isError) {
+    return (
+      <div role="alert" className="p-4 text-sm">
+        Could not load connections. {commandErrorMessage(organizationsQuery.error)}
+        <button className="ml-2 underline" onClick={() => void organizationsQuery.refetch()}>Retry</button>
+      </div>
+    );
+  }
+
+  function total(field: keyof typeof totals) {
+    const count = summaries.filter(row => row[field] !== null).length;
+    if (count === summaries.length) return totals[field];
+    return <>{count ? totals[field] : "—"} <small className="text-xs">Partial ({count}/{summaries.length} connections)</small></>;
+  }
+  const failures = [...reviewQueries, ...workItemQueries].filter(query => query.isError);
+
   if (organizations.length === 0) {
     return (
       <div className="p-4 text-sm text-muted-foreground">
@@ -118,6 +134,12 @@ export function CrossOrgSummaryView({
         already synced.
       </p>
 
+      {failures.length > 0 && (
+        <p role="alert" className="text-sm">
+          Some counts are unavailable.{" "}
+          <button className="underline" onClick={() => failures.forEach(query => void query.refetch())}>Retry failed counts</button>
+        </p>
+      )}
       {switchMutation.isError ? (
         <p role="alert" className="text-sm text-destructive">
           {commandErrorMessage(switchMutation.error)}
@@ -131,7 +153,7 @@ export function CrossOrgSummaryView({
             Needs my review
           </dt>
           <dd className="text-2xl font-semibold tabular-nums">
-            {totals.needsMyReview}
+            {total("needsMyReview")}
           </dd>
         </div>
         <div className="rounded-md border border-border bg-card p-3">
@@ -140,7 +162,7 @@ export function CrossOrgSummaryView({
             My work items
           </dt>
           <dd className="text-2xl font-semibold tabular-nums">
-            {totals.myWorkItems}
+            {total("myWorkItems")}
           </dd>
         </div>
       </dl>
@@ -169,7 +191,7 @@ export function CrossOrgSummaryView({
               className="inline-flex h-9 items-center gap-2 rounded-md border border-border px-3 text-sm hover:bg-secondary focus:outline-none focus:ring-2 focus:ring-ring disabled:opacity-60"
             >
               <GitPullRequest className="h-4 w-4" aria-hidden="true" />
-              {summary.needsMyReview} to review
+              {summary.needsMyReview ?? "—"} to review
             </button>
             <button
               type="button"
@@ -182,7 +204,7 @@ export function CrossOrgSummaryView({
               className="inline-flex h-9 items-center gap-2 rounded-md border border-border px-3 text-sm hover:bg-secondary focus:outline-none focus:ring-2 focus:ring-ring disabled:opacity-60"
             >
               <ListChecks className="h-4 w-4" aria-hidden="true" />
-              {summary.myWorkItems} work items
+              {summary.myWorkItems ?? "—"} work items
             </button>
           </div>
         ))}

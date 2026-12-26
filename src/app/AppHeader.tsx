@@ -5,46 +5,36 @@ import { HeaderToolbarTarget } from "@/components/HeaderToolbarSlot";
 import type { View } from "./types";
 
 const VIEW_TITLES: Record<View, string> = {
-  pullRequestSearch: "Pull Requests",
   myReviews: "My Reviews",
   myPullRequests: "My Pull Requests",
-  workItems: "Work Items",
   myWorkItems: "My Work Items",
   workItemViews: "Work Item Views",
   pipelines: "Pipelines",
-  notifications: "Notifications",
   inbox: "Inbox",
-  home: "Home",
-  autoQueue: "Agent Work",
+  search: "Search",
   crossOrgSummary: "Cross-organization summary",
   settings: "Settings",
 };
 
 // Breadcrumb path for views nested under a nav section, so the header names
 // both the section and the active screen (e.g. "Work Items › Search") instead
-// of just one or the other. Top-level views (Pipelines, Notifications,
+// of just one or the other. Top-level views (Pipelines,
 // Settings, ...) are left out and keep a single-segment title.
 const VIEW_BREADCRUMBS: Partial<Record<View, readonly [string, string]>> = {
-  pullRequestSearch: ["Pull Requests", "Search"],
   myReviews: ["Pull Requests", "My Reviews"],
   myPullRequests: ["Pull Requests", "My Pull Requests"],
-  workItems: ["Work Items", "Search"],
   myWorkItems: ["Work Items", "My Items"],
   workItemViews: ["Work Items", "Views"],
 };
 
 const VIEW_DESCRIPTIONS: Record<View, string> = {
-  pullRequestSearch: "Search Azure DevOps pull requests across projects and repositories",
   myReviews: "Pull requests assigned to you for review",
   myPullRequests: "Active pull requests you authored",
-  workItems: "Search Azure DevOps work items across projects",
   myWorkItems: "Work items assigned to you",
   workItemViews: "Saved WIQL views with counts, grid results, and preview",
   pipelines: "Azure DevOps build runs by project",
-  notifications: "History of review requests, work item updates, and pipeline alerts",
   inbox: "Mentions and replies that need your response",
-  home: "What to do next across reviews and work items, and the Orchestrator chat",
-  autoQueue: "What the agent is reviewing and investigating, what failed, and its results",
+  search: "Search Pull Requests, Work Items, Wiki, and Code across the organization",
   crossOrgSummary: "Reviews and work items totalled across every connection",
   settings: "Local Azure DevOps organization setup",
 };

@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { describe, expect, it } from "vitest";
-import { buildDiffLines, intralineChanges, joinNearby } from "./diffModel";
+import { buildDiffLines, intralineChanges } from "./diffModel";
 import { highlightLines } from "./highlight";
 import { languageForPath, markRanges } from "./syntax";
 
@@ -22,10 +22,22 @@ describe("syntax", () => {
     expect(markRanges(lines[1], [[1, 2]])[1].style).toEqual(lines[0][0].style);
   });
 
-  it("distinguishes a method call from a property", async () => {
-    const [line] = (await highlightLines("a.value.trim()", "typescript"))!;
-    expect(line.find(t => t.text === "trim")?.style).toBeDefined();
-    expect(line.find(t => t.text === "value")?.style).not.toEqual(line.find(t => t.text === "trim")?.style);
+  it("colors code as VS Code does", async () => {
+    const colorOf = async (code: string, language: string, word: string, side: "light" | "dark" = "light") =>
+      (await highlightLines(code, language))![0].find((token) => token.text.includes(word))?.style?.[`--diff-${side}`].toLowerCase();
+    expect(await colorOf("a.value.trim()", "typescript", "trim")).toBe("#795e26");
+    expect(await colorOf("a.value.trim()", "typescript", "value")).toBe("#001080");
+    expect(await colorOf("const a: Foo = 1;", "typescript", "Foo")).toBe("#267f99");
+    expect(await colorOf("if (x) return 1;", "typescript", "return")).toBe("#af00db");
+    expect(await colorOf("public class Foo : Bar { }", "csharp", "Foo")).toBe("#267f99");
+    expect(await colorOf("public class Foo { }", "csharp", "class")).toBe("#0000ff");
+    expect(await colorOf("void Draw(const Scene& s);", "cpp", "Scene")).toBe("#267f99");
+    expect(await colorOf("a.value.trim()", "typescript", "trim", "dark")).toBe("#dcdcaa");
+  });
+
+  it("replaces the theme colors that are too faint to read on the diff", async () => {
+    const [tag] = (await highlightLines("<a/>", "xml"))![0];
+    expect(tag.style?.["--diff-dark"].toLowerCase()).toBe("#9a9a9a");
   });
 
   it("cuts tokens at changed ranges", () => {
@@ -47,14 +59,33 @@ describe("intralineChanges", () => {
     expect(lines[added].text.slice(from, to)).toContain("options.x");
   });
 
-  it("skips pairs that were rewritten completely", () => {
-    const lines = buildDiffLines("alpha beta gamma\n", "totally different words here\n");
-    expect(intralineChanges(lines).size).toBe(0);
+  it("marks a rewritten line across the lines of its block", () => {
+    const lines = buildDiffLines("# Introduction\nfirst words\n", "# dnceng\n");
+    const texts = [...intralineChanges(lines)].flatMap(([index, ranges]) => ranges.map(([from, to]) => lines[index].text.slice(from, to)));
+    expect(texts).toEqual(["Introduction", "first words", "dnceng"]);
+  });
+
+  it("counts fewer than three unchanged characters between changes as changed", () => {
+    const lines = buildDiffLines("aaaa-xx-bbbb\n", "cccc-xx-dddd\n");
+    expect(intralineChanges(lines).get(0)).toEqual([[0, 4], [8, 12]]);
+    const close = buildDiffLines("aaaa--bbbb\n", "cccc--dddd\n");
+    expect(intralineChanges(close).get(0)).toEqual([[0, 10]]);
+  });
+
+  it("leaves a run that only removes to the color of the whole line", () => {
+    expect(intralineChanges(buildDiffLines("a\nb\n", "a\n")).size).toBe(0);
   });
 });
 
-describe("joinNearby", () => {
-  it("joins marks two characters apart or closer", () => {
-    expect(joinNearby([[0, 1], [3, 4], [10, 12]])).toEqual([[0, 4], [10, 12]]);
+describe("a very long line", () => {
+  it("stays plain without holding up the colors of the other lines", async () => {
+    const long = `var a = 1;${"function f(x){return x+1}".repeat(7000)}`;
+    const started = performance.now();
+    const colored = (await highlightLines(`const b = 2;\n${long}\nconst c = 3;\n`, "javascript"))!;
+    expect(performance.now() - started).toBeLessThan(5000);
+    expect(colored[1].map((token) => token.text).join("")).toBe(long);
+    expect(colored[1]).toHaveLength(1);
+    expect(colored[0].length).toBeGreaterThan(1);
+    expect(colored[2].length).toBeGreaterThan(1);
   });
 });

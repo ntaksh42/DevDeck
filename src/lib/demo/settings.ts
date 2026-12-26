@@ -89,19 +89,8 @@ export const DEFAULT_DEMO_SETTINGS: AppSettings = {
   autoAgentIntervalMinutes: 15,
   autoAgentPipelinesEnabled: false,
   readOnlyValidationModeEnabled: false,
-  desktopNotificationsEnabled: false,
-  notificationContentPreviewEnabled: true,
-  notifyWorkItemAssignments: true,
-  notifyWorkItemStateChanges: true,
-  notifyPrReviewRequests: true,
-  notifyPrVoteResets: true,
-  notifyPrCommentReplies: true,
-  quietHoursEnabled: false,
-  quietHoursStart: "22:00",
-  quietHoursEnd: "08:00",
   reviewStaleThresholdDays: DEFAULT_REVIEW_STALE_THRESHOLD_DAYS,
   workItemStaleThresholdDays: DEFAULT_WORK_ITEM_STALE_THRESHOLD_DAYS,
-  notificationRules: [],
   experimentalFeaturesEnabled: false,
   experimentalUsageStats: false,
   experimentalRetryToasts: false,
@@ -218,46 +207,6 @@ export function applyDemoSettingsUpdate(
       input && "readOnlyValidationModeEnabled" in input
         ? Boolean(input.readOnlyValidationModeEnabled)
         : current.readOnlyValidationModeEnabled,
-    desktopNotificationsEnabled:
-      input && "desktopNotificationsEnabled" in input
-        ? Boolean(input.desktopNotificationsEnabled)
-        : current.desktopNotificationsEnabled,
-    notificationContentPreviewEnabled:
-      input && "notificationContentPreviewEnabled" in input
-        ? Boolean(input.notificationContentPreviewEnabled)
-        : current.notificationContentPreviewEnabled,
-    notifyWorkItemAssignments:
-      input && "notifyWorkItemAssignments" in input
-        ? Boolean(input.notifyWorkItemAssignments)
-        : current.notifyWorkItemAssignments,
-    notifyWorkItemStateChanges:
-      input && "notifyWorkItemStateChanges" in input
-        ? Boolean(input.notifyWorkItemStateChanges)
-        : current.notifyWorkItemStateChanges,
-    notifyPrReviewRequests:
-      input && "notifyPrReviewRequests" in input
-        ? Boolean(input.notifyPrReviewRequests)
-        : current.notifyPrReviewRequests,
-    notifyPrVoteResets:
-      input && "notifyPrVoteResets" in input
-        ? Boolean(input.notifyPrVoteResets)
-        : current.notifyPrVoteResets,
-    notifyPrCommentReplies:
-      input && "notifyPrCommentReplies" in input
-        ? Boolean(input.notifyPrCommentReplies)
-        : current.notifyPrCommentReplies,
-    quietHoursEnabled:
-      input && "quietHoursEnabled" in input
-        ? Boolean(input.quietHoursEnabled)
-        : current.quietHoursEnabled,
-    quietHoursStart:
-      input && "quietHoursStart" in input
-        ? input.quietHoursStart?.trim() || current.quietHoursStart
-        : current.quietHoursStart,
-    quietHoursEnd:
-      input && "quietHoursEnd" in input
-        ? input.quietHoursEnd?.trim() || current.quietHoursEnd
-        : current.quietHoursEnd,
     reviewStaleThresholdDays:
       input && "reviewStaleThresholdDays" in input
         ? Number(input.reviewStaleThresholdDays) || DEFAULT_REVIEW_STALE_THRESHOLD_DAYS
@@ -266,10 +215,6 @@ export function applyDemoSettingsUpdate(
       input && "workItemStaleThresholdDays" in input
         ? Number(input.workItemStaleThresholdDays) || DEFAULT_WORK_ITEM_STALE_THRESHOLD_DAYS
         : current.workItemStaleThresholdDays,
-    notificationRules:
-      input && "notificationRules" in input
-        ? (input.notificationRules ?? [])
-        : current.notificationRules,
     experimentalFeaturesEnabled:
       input && "experimentalFeaturesEnabled" in input
         ? Boolean(input.experimentalFeaturesEnabled)

@@ -6,9 +6,14 @@
   color: var(--diff-dark);
 }
 
-/* The words that changed inside a line: the tinted background carries the
-   meaning, so the text takes the plain foreground to stay readable on it. */
-.diff-code .diff-changed { color: hsl(var(--foreground)) !important; }
+/* Changed lines and words keep their syntax colors, pulled towards the text
+   color so that each stays 4.5:1 or more on the red and green. */
+.diff-tinted .shiki-token { color: color-mix(in srgb, var(--diff-light), black 25%); }
+.diff-one-sided .shiki-token,
+.diff-code .shiki-token.diff-changed { color: color-mix(in srgb, var(--diff-light), black 40%); }
+.dark .diff-tinted .shiki-token { color: color-mix(in srgb, var(--diff-dark), white 15%); }
+.dark .diff-one-sided .shiki-token,
+.dark .diff-code .shiki-token.diff-changed { color: color-mix(in srgb, var(--diff-dark), white 47%); }
 
 .diff-code mark {
   color: #241900;
@@ -31,4 +36,10 @@
 .diff-code .diff-selected {
   background-color: rgb(255 196 0 / 0.45);
   box-shadow: inset 0 -2px 0 rgb(176 112 0);
+}
+
+/* A selection started on one half of the split view stays on it, and so does the copied text. */
+[data-select-side="left"] :is([data-diff-side="right"], [data-diff-extras], button),
+[data-select-side="right"] :is([data-diff-side="left"], [data-diff-extras], button) {
+  user-select: none;
 }

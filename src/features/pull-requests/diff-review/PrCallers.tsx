@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { useQuery, useQueryClient, type QueryClient } from "@tanstack/react-query";
 import { listPullRequestChanges, prLocator, searchPrCallerFiles, type ReviewPullRequestSummary } from "@/lib/azdoCommands";
 import { fileAtCommitQuery } from "./fileDiffQuery";
-import { callerLines, definitionLines, unchangedPaths } from "./callers";
+import { callerLines, definitionLines, likelyFirst, unchangedPaths } from "./callers";
 
 type Pr = ReviewPullRequestSummary;
 type Hit = ReturnType<typeof callerLines>[number] & { path: string };
@@ -18,7 +18,8 @@ async function scan(client: QueryClient, pr: Pr, commit: string | null, paths: s
       try {
         const { targetContent } = await client.fetchQuery(fileAtCommitQuery(pr, commit, path));
         if (targetContent == null) partial = true;
-        return (find === "callers" ? callerLines : definitionLines)(targetContent ?? "", name).map(hit => ({ ...hit, path }));
+        const found = find === "callers" ? callerLines(targetContent ?? "", name) : definitionLines(targetContent ?? "", name, path);
+        return found.map(hit => ({ ...hit, path }));
       } catch {
         partial = true;
         return [];
@@ -30,9 +31,9 @@ async function scan(client: QueryClient, pr: Pr, commit: string | null, paths: s
   return { hits, partial };
 }
 
-type Props = { pr: Pr; find?: SymbolSearch; name: string; names: string[]; onChange: (name: string) => void; close: () => void };
+type Props = { pr: Pr; find?: SymbolSearch; name: string; names: string[]; path?: string; onChange: (name: string) => void; close: () => void };
 
-export function PrCallers({ pr, find = "callers", name, names, onChange, close }: Props) {
+export function PrCallers({ pr, find = "callers", name, names, path, onChange, close }: Props) {
   const client = useQueryClient();
   const locator = prLocator(pr);
   const changes = useQuery({
@@ -44,12 +45,12 @@ export function PrCallers({ pr, find = "callers", name, names, onChange, close }
   const local = useQuery({
     queryKey: [...key, "pr"], enabled: !!data, retry: false,
     queryFn: ({ signal }) => scan(client, pr, data!.targetCommitId,
-      data!.files.filter(f => !/\bdelete\b/i.test(f.changeType)).map(f => f.path), name, find, signal),
+      likelyFirst(data!.files.filter(f => !/\bdelete\b/i.test(f.changeType)).map(f => f.path), name, path), name, find, signal),
   });
   const remote = useQuery({
     queryKey: [...key, "branch"], enabled: !!data, retry: false,
     queryFn: async ({ signal }) => {
-      const result = await searchPrCallerFiles(locator, name);
+      const result = await searchPrCallerFiles(locator, name, find === "definition");
       const found = await scan(client, pr, result.commit, unchangedPaths(data!.files, result.paths), name, find, signal);
       return { ...found, branch: result.branch, partial: found.partial || result.partial };
     },

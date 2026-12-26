@@ -6,7 +6,7 @@ test("marks several Inbox items, finishes them together and undoes them together
   await page.getByRole("complementary").first().getByRole("button", { name: /^Inbox/ }).click();
   const list = page.getByRole("listbox", { name: "Inbox items" });
   const rows = list.getByRole("option");
-  await expect(rows).toHaveCount(4);
+  await expect(rows).toHaveCount(7);
   await rows.first().click();
 
   // Shift+Down extends the marked range over the rows it passes.
@@ -16,12 +16,15 @@ test("marks several Inbox items, finishes them together and undoes them together
 
   // E applies to every marked row at once.
   await page.keyboard.press("e");
-  await expect(rows).toHaveCount(1);
+  await expect(rows).toHaveCount(4);
   await expect(page.getByRole("status").filter({ hasText: "Marked done (3)" })).toBeVisible();
+  // The marked rows take focus with them; it reaches the remaining row a moment
+  // later, and U pressed before that would go to <body>.
+  await expect(list.getByRole("option", { selected: true })).toBeFocused();
 
   // U brings all of them back.
   await page.keyboard.press("u");
-  await expect(rows).toHaveCount(4);
+  await expect(rows).toHaveCount(7);
   await expect(list.getByRole("option", { selected: true })).toBeFocused();
 
   // X toggles a single mark and Esc clears it without touching the items.
@@ -29,5 +32,5 @@ test("marks several Inbox items, finishes them together and undoes them together
   await expect(page.getByText("1 marked (Esc clears)")).toBeVisible();
   await page.keyboard.press("Escape");
   await expect(page.getByText(/marked \(Esc clears\)/)).toBeHidden();
-  await expect(rows).toHaveCount(4);
+  await expect(rows).toHaveCount(7);
 });

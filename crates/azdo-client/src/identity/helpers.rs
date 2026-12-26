@@ -95,11 +95,11 @@ fn picker_bool_property(properties: &Value, name: &str) -> Option<bool> {
         })
 }
 
-pub(super) fn identity_search_filters(query: &str) -> &'static [&'static str] {
+pub(super) fn identity_search_filters(query: &str) -> [&'static str; 4] {
     if query.contains('@') {
-        &["MailAddress", "General", "AccountName", "DisplayName"]
+        ["MailAddress", "General", "AccountName", "DisplayName"]
     } else {
-        &["General", "DisplayName", "MailAddress", "AccountName"]
+        ["General", "DisplayName", "MailAddress", "AccountName"]
     }
 }
 

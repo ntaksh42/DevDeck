@@ -31,7 +31,6 @@ export function PipelineQueuePopover({
     queueParamValues,
     setQueueParamValues,
     queueError,
-    showQueueBranchSelect,
     queueBranchOptions,
     overridableVariables,
     queueMutation,
@@ -83,8 +82,8 @@ export function PipelineQueuePopover({
         <FilterableSelect
           ariaLabel="Branch"
           value={queueBranch}
-          options={showQueueBranchSelect ? queueBranchOptions : undefined}
-          placeholder={showQueueBranchSelect ? "Select a branch" : "main"}
+          options={queueBranchOptions}
+          placeholder={queueBranchOptions ? "Select a branch" : "main"}
           allowCustomValue
           onChange={setQueueBranch}
           onSubmitValue={submitQueue}

@@ -11,7 +11,6 @@ mod dev_overrides;
 mod diagnostics;
 mod error;
 mod github;
-mod home_bot;
 mod inbox_insight;
 #[cfg(test)]
 mod ipc_contract;
@@ -24,6 +23,8 @@ mod providers;
 mod prs;
 mod repos;
 mod search;
+mod search_code;
+mod search_local;
 mod secrets;
 mod settings;
 mod shared_cache;
@@ -182,7 +183,6 @@ pub fn run() {
     tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_fs::init())
-        .plugin(tauri_plugin_notification::init())
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_updater::Builder::new().build())
         .plugin(tauri_plugin_process::init())
@@ -234,7 +234,7 @@ pub fn run() {
             // Move notes older versions kept in the result folders and refresh
             // the agent notes guide so existing result folders pick up format
             // changes without re-saving Settings.
-            settings::prepare_agent_notes(&settings, &agent_notes::notes_root(&db));
+            settings::prepare_agent_notes(&db, &settings, &agent_notes::notes_root(&db));
             let (sync_tx, sync_rx) = SyncRunner::channel();
             app.manage(AppState {
                 db: db.clone(),
@@ -252,13 +252,6 @@ pub fn run() {
                 sync_trigger: sync_tx,
                 active_provider: std::sync::Arc::new(tokio::sync::RwLock::new(None)),
             });
-            let handle = app.handle().clone();
-            let notifier: home_bot::Notifier = std::sync::Arc::new(move || {
-                let _ = tauri::Emitter::emit(&handle, "home:updated", serde_json::json!({}));
-            });
-            let home_bot = home_bot::HomeBot::new(db.clone(), Some(notifier));
-            home_bot.start();
-            app.manage(home_bot);
             tauri::async_runtime::spawn(
                 SyncRunner::new(db, SecretStore).run(app.handle().clone(), sync_rx),
             );
@@ -283,29 +276,10 @@ pub fn run() {
             commands::agent_notes::run_agent,
             commands::agent_notes::post_agent_comment,
             commands::agent_notes::list_agent_asks,
-            commands::auto_queue::list_auto_queue,
-            commands::auto_queue::get_auto_queue_preview,
             commands::auto_queue::run_auto_queue,
             commands::auto_queue::run_assigned_work_item_investigations,
             commands::auto_queue::run_work_item_investigations,
-            commands::auto_queue::list_agent_work,
-            commands::home_bot::get_home_bot,
-            commands::home_bot::run_home_look_now,
-            commands::home_bot::mark_home_seen,
-            commands::home_bot::dismiss_home_suggestion,
-            commands::home_bot::start_home_suggestion,
-            commands::home_bot::save_home_bot_settings,
-            commands::home_bot::save_home_pipelines,
-            commands::home_bot::clear_home_dismissed,
-            commands::home_bot::count_home_dismissed,
-            commands::home_bot::get_home_chat,
-            commands::home_bot::send_home_message,
-            commands::home_bot::new_home_chat,
-            commands::home_bot::stop_home_worker,
             commands::auto_queue::start_pipeline_investigation,
-            commands::auto_queue::read_agent_work_log,
-            commands::auto_queue::retry_agent_work,
-            commands::auto_queue::set_agent_work_excluded,
             commands::settings::list_sync_states,
             commands::settings::export_diagnostics,
             commands::snooze::snooze_item,
@@ -318,8 +292,6 @@ pub fn run() {
             commands::orgs::get_active_organization,
             commands::orgs::set_active_organization,
             commands::orgs::get_provider_capabilities,
-            commands::prs::search_pull_requests,
-            commands::prs::stop_pull_request_search,
             commands::prs::list_my_review_pull_requests,
             commands::prs::list_my_created_pull_requests,
             commands::pr_review::get_pull_request_review,
@@ -332,6 +304,7 @@ pub fn run() {
             commands::pr_review::list_pull_request_policies,
             commands::pr_review::get_pull_request_file_diff,
             commands::pr_review::search_pr_caller_files,
+            commands::pr_review::list_pr_dependency_paths,
             commands::pr_review::list_pull_request_commits,
             commands::pr_review::list_file_commits,
             commands::pr_review::apply_pull_request_suggestion,
@@ -351,13 +324,15 @@ pub fn run() {
             commands::pr_review::edit_pull_request_comment,
             commands::pr_review::delete_pull_request_comment,
             commands::search::search_all,
-            commands::work_items::search_work_items,
+            commands::search::search_code,
+            commands::search::search_local_index,
             commands::work_items::list_my_work_items,
             commands::work_items::list_work_item_projects,
             commands::work_items::run_work_item_query,
             commands::work_items::get_cached_work_item_query,
             commands::work_items::count_work_item_query,
             commands::work_items::get_work_item_preview,
+            commands::work_items::get_work_item_preview_links,
             commands::work_items::get_linked_pull_request_status,
             commands::work_items::search_work_item_mentions,
             commands::work_items::resolve_mention_identities,
@@ -401,6 +376,7 @@ pub fn run() {
             commands::pipelines::list_pipeline_runs,
             commands::pipelines::list_pipeline_definitions,
             commands::pipelines::get_pipeline_run,
+            commands::pipelines::get_pipeline_run_progress,
             commands::pipelines::list_pipeline_artifacts,
             commands::pipelines::list_pipeline_test_results,
             commands::pipelines::list_flaky_tests,
@@ -414,15 +390,11 @@ pub fn run() {
             commands::pipelines::list_pipeline_approvals,
             commands::pipelines::update_pipeline_approval,
             commands::sync::trigger_sync,
-            commands::notifications::list_notifications,
-            commands::notifications::get_unread_notifications_count,
-            commands::notifications::mark_notifications_read,
-            commands::notifications::mark_all_notifications_read,
-            commands::notifications::record_notification,
             commands::action_inbox::list_action_inbox_items,
             commands::action_inbox::get_action_inbox_counts,
             commands::action_inbox::set_action_inbox_item_state,
             commands::action_inbox::generate_action_inbox_insight,
+            commands::action_inbox::report_watched_pipelines,
             commands::action_inbox::set_reply_reminder,
             commands::action_inbox::list_reply_reminders,
             commands::action_inbox::clear_reply_reminder

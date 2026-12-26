@@ -161,3 +161,59 @@ fn both_services_decode_shift_jis_and_return_large_file_path() {
         assert!(content.html.is_empty());
     }
 }
+
+#[test]
+fn unset_result_folders_fall_back_to_app_data_results() {
+    let temp = tempfile::tempdir().unwrap();
+    let db = AppDatabase::new(temp.path().join("test.sqlite3"));
+    db.initialize().unwrap();
+    let service = SettingsService::new(db.clone());
+    assert!(service
+        .review_result_preview(GetReviewResultPreviewInput {
+            pull_request_id: 96,
+            repository_name: None,
+        })
+        .unwrap()
+        .is_none());
+    assert!(service
+        .work_item_result_preview(GetWorkItemResultPreviewInput { work_item_id: 127 })
+        .unwrap()
+        .is_none());
+
+    let pr_dir = temp.path().join("results").join("pull-requests");
+    let wi_dir = temp.path().join("results").join("work-items");
+    std::fs::create_dir_all(&pr_dir).unwrap();
+    std::fs::create_dir_all(&wi_dir).unwrap();
+    std::fs::write(pr_dir.join("PR96.html"), "<p>pr</p>").unwrap();
+    std::fs::write(wi_dir.join("WIT127.html"), "<p>wi</p>").unwrap();
+
+    let pr = service
+        .review_result_preview(GetReviewResultPreviewInput {
+            pull_request_id: 96,
+            repository_name: None,
+        })
+        .unwrap()
+        .unwrap();
+    let wi = service
+        .work_item_result_preview(GetWorkItemResultPreviewInput { work_item_id: 127 })
+        .unwrap()
+        .unwrap();
+    assert_eq!(pr.content.html, "<p>pr</p>");
+    assert_eq!(wi.content.html, "<p>wi</p>");
+    assert_eq!(
+        service
+            .result_item_ids(crate::settings::ListResultItemIdsInput {
+                target: crate::settings::ResultTarget::PullRequest,
+            })
+            .unwrap(),
+        vec![96]
+    );
+    assert_eq!(
+        service
+            .result_item_ids(crate::settings::ListResultItemIdsInput {
+                target: crate::settings::ResultTarget::WorkItem,
+            })
+            .unwrap(),
+        vec![127]
+    );
+}

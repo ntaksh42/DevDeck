@@ -2,12 +2,13 @@
 //! service connections, and the service hook subscriptions of one project
 //! (issue #541). Nothing here edits project configuration.
 
-use azdo_client::{ProjectTeam, ServiceHookSubscription, TeamMember};
+use azdo_client::{AdoClient, ProjectTeam, ServiceHookSubscription, TeamMember};
 use serde::{Deserialize, Serialize};
+use tokio::task::JoinSet;
 
 use crate::auth::client_for_organization;
 use crate::db::AppDatabase;
-use crate::error::Result;
+use crate::error::{AppError, Result};
 use crate::secrets::SecretStore;
 
 /// Teams whose members are fetched; a project with more teams is truncated
@@ -86,13 +87,12 @@ impl ProjectInfoService {
         let client = client_for_organization(&organization, &self.secrets)?;
         let all_teams = client.list_project_teams(&input.project_id).await?;
         let truncated = all_teams.len() > MAX_TEAMS;
-        let mut teams = Vec::new();
-        for team in all_teams.into_iter().take(MAX_TEAMS) {
-            let members = client
-                .list_team_members(&input.project_id, &team.id)
-                .await?;
-            teams.push(build_team(team, members));
-        }
+        let mut teams = load_teams(
+            &client,
+            &input.project_id,
+            all_teams.into_iter().take(MAX_TEAMS),
+        )
+        .await?;
         teams.sort_by_key(|team| team.name.to_lowercase());
         Ok(ProjectTeams { teams, truncated })
     }
@@ -133,6 +133,31 @@ impl ProjectInfoService {
         let subscriptions = client.list_service_hook_subscriptions().await?;
         Ok(project_hooks(subscriptions, &input.project_id))
     }
+}
+
+async fn load_teams(
+    client: &AdoClient,
+    project_id: &str,
+    teams: impl Iterator<Item = ProjectTeam>,
+) -> Result<Vec<ProjectTeamInfo>> {
+    // One request per team; the client's throttle bounds how many run at once.
+    let mut requests: JoinSet<Result<ProjectTeamInfo>> = JoinSet::new();
+    for team in teams {
+        let client = client.clone();
+        let project_id = project_id.to_string();
+        requests.spawn(async move {
+            let members = client.list_team_members(&project_id, &team.id).await?;
+            Ok(build_team(team, members))
+        });
+    }
+    let mut loaded = Vec::new();
+    while let Some(result) = requests.join_next().await {
+        loaded.push(
+            result
+                .map_err(|e| AppError::AzureDevOps(format!("team members task failed: {e}")))??,
+        );
+    }
+    Ok(loaded)
 }
 
 fn build_team(team: ProjectTeam, members: Vec<TeamMember>) -> ProjectTeamInfo {
@@ -270,5 +295,43 @@ mod tests {
             ["Bob", "amy@contoso.com", "Zed"]
         );
         assert!(info.members[0].is_team_admin);
+    }
+
+    #[tokio::test]
+    async fn team_members_are_loaded_in_parallel() {
+        use std::time::{Duration, Instant};
+        use wiremock::{matchers::path_regex, Mock, MockServer, ResponseTemplate};
+
+        let server = MockServer::start().await;
+        Mock::given(path_regex("/teams/.+/members$"))
+            .respond_with(
+                ResponseTemplate::new(200)
+                    .set_body_json(serde_json::json!({
+                        "value": [{ "identity": { "displayName": "Amy" } }]
+                    }))
+                    .set_delay(Duration::from_millis(100)),
+            )
+            .expect(20)
+            .mount(&server)
+            .await;
+        let client = AdoClient::new(
+            "test",
+            std::sync::Arc::new(azdo_client::PatProvider::new("test")),
+        )
+        .unwrap()
+        .with_base_url(format!("{}/", server.uri()).parse().unwrap());
+        let teams = (0..20).map(|id| {
+            serde_json::from_value(serde_json::json!({ "id": format!("t{id}"), "name": "T" }))
+                .unwrap()
+        });
+
+        let started = Instant::now();
+        let loaded = load_teams(&client, "p", teams).await.unwrap();
+        let elapsed = started.elapsed();
+
+        println!("20 teams took {elapsed:?}");
+        assert_eq!(loaded.len(), 20);
+        assert!(loaded.iter().all(|team| team.members.len() == 1));
+        assert!(elapsed < Duration::from_millis(1500), "took {elapsed:?}");
     }
 }

@@ -253,3 +253,22 @@ async fn rebuilding_capped_active_prs_preserves_reviews_when_group_query_fails()
     assert_eq!(reviews.len(), 1);
     assert_eq!(reviews[0].pull_request_id, 999_999);
 }
+
+#[test]
+fn a_pr_read_as_closed_is_dropped_once() {
+    let (db, org_id, _file) = new_db("contoso", Some("me"));
+    db.replace_review_pull_requests(&org_id, &[review_row(&org_id, 1)])
+        .unwrap();
+    let row = db.list_review_pull_requests(&org_id).unwrap().remove(0);
+    let forget = |status| {
+        db.forget_if_closed(&org_id, &row.repository_id, row.pull_request_id, status)
+            .unwrap()
+    };
+
+    assert!(!forget("active"));
+    assert_eq!(db.list_review_pull_requests(&org_id).unwrap().len(), 1);
+    assert!(forget("abandoned"));
+    assert!(db.list_review_pull_requests(&org_id).unwrap().is_empty());
+    // Not listed any more, so the grids are not told to reload again.
+    assert!(!forget("abandoned"));
+}

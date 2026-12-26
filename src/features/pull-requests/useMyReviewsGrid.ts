@@ -5,15 +5,10 @@ import {
   getAppSettings,
   listMyCreatedPullRequests,
   listMyReviewPullRequests,
-  prLocator,
   snoozeItems,
-  submitPullRequestVote,
   type ReviewPullRequestSummary,
 } from '@/lib/azdoCommands';
 import { useActiveOrganizationId } from '@/lib/useActiveConnection';
-import { pushToast } from '@/lib/toast';
-import { recordUsage } from '@/lib/usageStats';
-import { useExperimentalFlags } from '@/features/settings/useExperimentalFlags';
 import { matchesAllSearchTerms, splitSearchTerms } from '@/lib/utils';
 import { useGridColumns } from '@/lib/useGridColumns';
 import { useColumnVisibility } from '@/lib/useColumnVisibility';
@@ -29,7 +24,7 @@ import {
   toggleColumnFilterValue,
 } from '@/lib/columnFilters';
 import { activeArchivedKeys } from '@/lib/triage';
-import { recordOwnVote } from './reviewReturnTracking';
+import { useGridVote } from './useGridVote';
 import { useReviewBadges } from './useReviewBadges';
 import {
   compareReviewPrs,
@@ -133,18 +128,7 @@ export function useMyReviewsGrid({
     settingsQuery.data?.reviewStaleThresholdDays ?? DEFAULT_REVIEW_STALE_THRESHOLD_DAYS;
   const queryClient = useQueryClient();
   const snoozedCount = useSnoozedCount('pull_request', organizationId);
-  const experimental = useExperimentalFlags();
-  const voteMutation = useMutation({
-    mutationFn: submitPullRequestVote,
-    onSuccess: (_data, variables) => {
-      void queryClient.invalidateQueries({ queryKey: ['myCreatedPullRequests'] });
-      void queryClient.invalidateQueries({ queryKey: ['myReviews', organizationId] });
-      // The preview reads "Your vote" from the PR's review, cached separately.
-      void queryClient.invalidateQueries({
-        queryKey: ['prReview', variables.organizationId, variables.repositoryId, variables.pullRequestId],
-      });
-    },
-  });
+  const submitVote = useGridVote({ authored, organizationId, setCopyToast });
   const snoozeMutation = useMutation({
     mutationFn: snoozeItems,
     onSuccess: (_result, variables) => {
@@ -212,7 +196,7 @@ export function useMyReviewsGrid({
     return [...values];
   }, [allPrs, authored]);
 
-  const { returnedKeys, setReturnedKeys, updatedKeys, setUpdatedKeys } = useReviewBadges(allPrs, authored);
+  const { returnedKeys, setReturnedKeys, updatedKeys, setUpdatedKeys } = useReviewBadges(authored ? undefined : inbox.data, organizationId);
   const triageScope = `${authored ? 'myPullRequests' : 'myReviews'}:${organizationId}`;
   const archivedKeys = useMemo(() => {
     const snapshots = new Map(
@@ -258,16 +242,12 @@ export function useMyReviewsGrid({
   );
   const sortedPrs = useMemo(
     () =>
-      filtered
-        .map((pr, index) => ({ pr, index }))
-        .sort((a, b) => {
-          const groupDelta = compareReviewGroups(a.pr, b.pr, groupBy, groupRanks);
-          if (groupDelta !== 0) return groupDelta;
-          const result = compareReviewPrs(a.pr, b.pr, sort.key);
-          const directed = sort.direction === 'asc' ? result : -result;
-          return directed || a.index - b.index;
-        })
-        .map(({ pr }) => pr),
+      filtered.slice().sort((a, b) => {
+        const groupDelta = compareReviewGroups(a, b, groupBy, groupRanks);
+        if (groupDelta !== 0) return groupDelta;
+        const result = compareReviewPrs(a, b, sort.key);
+        return sort.direction === 'asc' ? result : -result;
+      }),
     [filtered, sort, groupBy, groupRanks],
   );
 
@@ -368,26 +348,6 @@ export function useMyReviewsGrid({
     else setCollapsedSections(toggle);
   }
 
-  function submitVote(pr: (typeof sortedPrs)[number], vote: -10 | -5 | 0 | 5 | 10, label: string) {
-    if (voteMutation.isPending) return;
-    voteMutation.mutate(
-      { ...prLocator(pr), vote },
-      {
-        onSuccess: () => {
-          if (!authored) recordOwnVote(reviewTriageKey(pr), vote);
-          recordUsage('votes', experimental.usageStats);
-          setCopyToast(`Voted: ${label}`);
-          setTimeout(() => setCopyToast(null), 1500);
-        },
-        onError: (error) => {
-          const message = `Vote failed: ${commandErrorMessage(error)}`;
-          if (experimental.retryToasts) { pushToast(message, () => submitVote(pr, vote, label)); return; }
-          setCopyToast(message);
-          setTimeout(() => setCopyToast(null), 3000);
-        },
-      },
-    );
-  }
   function voteSelected(vote: -10 | -5 | 0 | 5 | 10, label: string) {
     const pr = sortedPrs[selection.selectedIndex];
     if (pr) submitVote(pr, vote, label);
@@ -452,10 +412,12 @@ export function useMyReviewsGrid({
   }
 
   // ── Presentation values ────────────────────────────────────────────────────
-  const visiblePrs = allPrs.filter(
-    (pr) => (showDrafts || !pr.isDraft) && !archivedKeys.has(reviewTriageKey(pr)),
-  );
-  const noVoteCount = visiblePrs.filter((pr) => pr.myVote === 0).length;
+  const { visiblePrs, noVoteCount } = useMemo(() => {
+    const visiblePrs = allPrs.filter(
+      (pr) => (showDrafts || !pr.isDraft) && !archivedKeys.has(reviewTriageKey(pr)),
+    );
+    return { visiblePrs, noVoteCount: visiblePrs.reduce((n, pr) => n + Number(pr.myVote === 0), 0) };
+  }, [allPrs, showDrafts, archivedKeys]);
   const columnFilterCount = activeColumnFilterCount(columnFilters);
   const activeFilterCount = (textFilter.trim() ? 1 : 0) + columnFilterCount;
   const isFiltered = activeFilterCount > 0;

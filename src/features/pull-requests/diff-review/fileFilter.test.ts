@@ -41,6 +41,25 @@ describe("filterFiles", () => {
       "/src/app/config.ts",
     ]);
   });
+  it("hides test files for JS/TS, .NET, Python, and Java without hiding ordinary words", () => {
+    const mixed = [
+      file("/src/a.test.ts"),
+      file("/src/b_spec.rb"),
+      file("/tests/helper.ts"),
+      file("/src/App.Tests/UserServiceTests.cs"),
+      file("/src/MyApp.UnitTests/FooTest.cs"),
+      file("/src/MyApp.IntegrationTests/Api.cs"),
+      file("/src/MyApp.Spec/Order.cs"),
+      file("/pkg/test_api.py"),
+      file("/src/UserTests.java"),
+      file("/src/UserTest.kt"),
+      file("/src/Contest.cs"),
+      file("/src/Latest.java"),
+      file("/src/attest_helper.py"),
+    ];
+    const hidden = filterFiles(mixed, { ...EMPTY_FILE_FILTER, hideTests: true }, []).map((f) => f.path);
+    expect(hidden).toEqual(["/src/Contest.cs", "/src/Latest.java", "/src/attest_helper.py"]);
+  });
 });
 
 describe("isThreadShown", () => {

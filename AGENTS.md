@@ -40,6 +40,15 @@ interpretation; the sections below hold the concrete rules.
 - When changing user-visible flows, add or update focused frontend tests or
   Playwright coverage when the behavior is risky enough to warrant it.
 
+## Folder Guides
+
+Read the guide for the folder before changing files in it.
+
+- `src/AGENTS.md`: data flow, keyboard and focus, layout, rich text.
+- `src-tauri/AGENTS.md`: services, errors, database, sync, REST client, URLs.
+  It also applies to `crates/`.
+- `docs/AGENTS.md`: how to write the HTML documents.
+
 ## Project Shape
 
 This is a Tauri + React dashboard for Azure DevOps. The frontend can run in a
@@ -55,8 +64,7 @@ Key areas:
   back to browser-only demo data (`src/lib/azdoDemo.ts` and `src/lib/demo/`).
 - `src-tauri/src/` contains the Tauri application: IPC commands
   (`commands/*.rs`, registered in `lib.rs`), one domain service module per area,
-  auth, SQLite access (`db/`), and error conversion. For `home_bot/`, see
-  `docs/spec-home-bot.html`.
+  auth, SQLite access (`db/`), and error conversion.
 - `crates/azdo-client/` and `crates/github-client/` are standalone REST client
   crates. Keep them free of Tauri-specific dependencies.
 - `tests/` contains Playwright coverage for the browser preview.
@@ -74,10 +82,11 @@ $env:PATH += ";$env:USERPROFILE\.cargo\bin"
 | --- | --- | --- |
 | Browser dev server | `pnpm dev` | |
 | Tauri desktop dev app | `pnpm tauri dev` | |
+| Lint TypeScript | `pnpm lint` | Frontend changed |
 | Type-check TypeScript | `pnpm tsc --noEmit` | Frontend or types changed |
-| Run TypeScript tests once | `pnpm test -- --run` | React behavior changed |
-| Run one TypeScript test file | `pnpm test -- --run src/path/to/file.test.ts` | |
-| Run Playwright browser tests | `pnpm test:e2e` | Browser workflow changed |
+| Run affected TypeScript tests | `pnpm test --run --changed origin/main` | React behavior changed |
+| Run one TypeScript test file | `pnpm test --run src/path/to/file.test.ts` | |
+| Run affected Playwright specs | `pnpm test:e2e <spec names>` | Browser workflow changed |
 | Build browser app | `pnpm build` | |
 | Check Rust formatting | `cargo fmt --all --check` | Rust changed |
 | Lint Rust strictly | `cargo clippy --workspace --all-targets -- -D warnings` | Rust changed |
@@ -87,6 +96,15 @@ $env:PATH += ";$env:USERPROFILE\.cargo\bin"
 | Check the 500-line file limit | `pnpm check:lines` | Source files changed |
 
 If a check is skipped, note why in the handoff.
+
+The full suites run in CI on every pull request; do not repeat them locally.
+
+- Locally, run only the tests for what you changed: for Playwright, the specs
+  that open the screens you touched.
+- Run a full suite locally only to reproduce a CI failure that the single spec
+  does not reproduce.
+- Merge with `gh pr merge --auto --merge`; GitHub merges once the `CI` check
+  passes, so there is no need to wait for it.
 
 ## Runtime Boundaries
 
@@ -122,144 +140,6 @@ Before calling the work done, make sure TypeScript still type-checks and the
 Rust tests pass. For new commands, the demo implementation and schema are part
 of the required work, not polish.
 
-## Frontend Conventions
-
-The UI uses React, TanStack Query, Tailwind, and hand-rolled shared components
-under `src/components/`. Prefer the existing feature structure under
-`src/features` for new work.
-
-### Data And Commands
-
-Keep command calls behind `src/lib/azdoCommands.ts`; components should not call
-Tauri IPC directly.
-
-Server state should go through TanStack Query. When a backend mutation changes
-data already shown on screen, update or invalidate the relevant query keys
-rather than relying on incidental rerenders.
-
-My Reviews and My Pull Requests work from locally synchronized active PR data;
-PR Search fetches active, completed, and abandoned PRs on demand. Do not add UI
-options that imply unsupported backend coverage, such as "all statuses" on a
-cache-backed screen, unless the service and cache layer are updated at the same
-time.
-
-### Keyboard And Focus
-
-When adding or changing shortcuts, make them discoverable in the UI, avoid
-stealing focus during normal row navigation, and preserve the expected tab order
-for grids, preview panes, filters, and comment editors.
-
-Every interactive element must have a complete keyboard path. Concretely, for
-any new popover, menu, or dialog:
-
-- Open it focused on a sensible first control, and let the user move between all
-  controls and activate them with the keyboard alone (arrow keys to move,
-  Enter/Space to confirm, Escape to cancel).
-- Contain navigation keys within the popup so the underlying grid does not also
-  react (e.g. stop arrow/Enter propagation).
-- On close — whether confirmed, cancelled, or dismissed — return focus to the
-  element that owned it (typically the originating grid) so keyboard navigation
-  resumes without being stranded on the preview pane or `<body>`.
-
-Verify new keyboard flows end to end, not just that the click path works.
-
-### Layout And Visuals
-
-Long lists should be virtualized with the existing local windowing pattern used
-by the grids instead of rendering all rows.
-
-Take colors and text sizes from the tokens in `src/index.css` and
-`tailwind.config.ts` instead of hard-coding them. Confirm destructive actions
-with `ConfirmDialog`, not `window.confirm`. The detailed visual rules are in the
-constraints section (制約・方針) of `docs/spec-overview.html`.
-
-### Rich Text
-
-When rendering Azure DevOps rich text, sanitize and normalize the HTML before
-displaying it, and never leak raw service HTML into the visible text.
-
-## Backend Conventions
-
-### Services And Errors
-
-Most Tauri services follow this shape:
-
-```rust
-XService {
-    db: AppDatabase,
-    secrets: SecretStore,
-}
-```
-
-Services that never call a remote API (such as `settings.rs` and `snooze.rs`)
-only hold the database.
-
-`AppError` in `src-tauri/src/error.rs` is the IPC-facing error type. It
-serializes to JSON containing a `message`, and the frontend should read that via
-`commandErrorMessage()` in `azdoCommands.ts`. `AppError` converts from
-`AdoError`, `GitHubError`, `keyring::Error`, `rusqlite::Error`, and
-`std::io::Error`.
-
-### Database And Migrations
-
-`AppDatabase` is a cloneable path wrapper that opens SQLite connections per call
-via `rusqlite`. Schema migrations live in `src-tauri/src/db/migrate.rs:migrate()`
-and use `PRAGMA user_version`; the current version is the `SCHEMA_VERSION`
-constant in `src-tauri/src/db/mod.rs`. `migrate()` applies each `if current < N`
-step in order and must stay repeatable; add a new numbered step rather than
-editing an existing one.
-
-### Shared Cache With Waypoint
-
-`azdodeck.sqlite3` is private to DevDeck. To avoid duplicate API calls,
-`src-tauri/src/shared_cache/` shares synced pull requests and work items with a
-separate app (waypoint, its own repository) through
-`%APPDATA%\AzDoSharedCache\cache.db`. That schema is its own contract: keep it to
-raw Azure DevOps facts, and change it or its mappings (`prs/sync_fetch.rs`,
-`work_items/sync.rs`) only in step with what waypoint expects.
-
-### Background Sync
-
-`sync/` runs a Tokio loop (`SyncRunner`) that periodically refreshes active
-PRs, review PRs, and work items into the SQLite cache, then emits
-Tauri events the frontend subscribes to: `sync:updated` after each cache write,
-plus `notifications:pull-requests` / `notifications:work-items` for desktop
-notifications. Read-only feature screens (My Reviews, My Work Items) render from
-the cache and react to `sync:updated`; they do not call the REST API directly.
-Use the `subscribeTauriEvent` helper in `src/lib/tauriEvents.ts` to subscribe and
-invalidate the relevant TanStack Query keys. Search/edit screens still issue
-on-demand commands that hit the API.
-
-### REST Client
-
-The `azdo-client` crate should remain a reusable REST client. Route HTTP calls
-through `AdoClient::get_json` and `post_json` so retry behavior, 401 handling,
-429 `Retry-After`, and 5xx retries stay consistent. Default: 3 attempts, 250ms
-base delay.
-
-### Azure DevOps URLs
-
-For pull request web links, build the browser URL from trusted fields instead
-of reusing REST metadata. `pr.url` is an API endpoint, and `_links.web.href` is
-not present in every response shape.
-
-Use this shape in Rust:
-
-```rust
-format!(
-    "{}/{}/_git/{}/pullrequest/{}",
-    organization.base_url,
-    proj_name,
-    repo_name,
-    pr.pull_request_id
-)
-```
-
-`organization.base_url` has no trailing slash and is expected to look like
-`https://dev.azure.com/{org}`. If the URL is used inside a struct literal,
-compute it in a local `let web_url = ...` first so moved fields are not borrowed
-afterward.
-
 ## Authentication And Secrets
 
 Azure DevOps organizations use `auth_provider` values of exactly `pat` or
@@ -288,19 +168,3 @@ spec and the code never drift apart. Treat the spec update as part of the
 work, not a follow-up: adding or changing a view, command, setting, sync
 scope, schema version, or keyboard shortcut should land together with its
 spec edit.
-
-All documents under `docs/` are hand-edited HTML; there is no Markdown source
-and no generation step. `docs/index.html` is the entry point.
-
-- Write only semantic HTML inside `<main>`. Styling lives in
-  `docs/assets/docs.css`, and the sidebar, table of contents, and search are
-  added by `docs/assets/docs.js`, so do not write them into pages.
-- Give every `h2`-`h6` a unique `id`, use `<kbd>` for keys and `<code>` for
-  identifiers, and wrap tables in `<div class="table-wrap">`.
-- Put one fact in each `<li>`. When a list covers more than one topic, split it
-  under its own subheading instead of growing a paragraph or table cell.
-- In `docs/spec-overview.html`, put details inside `<details class="topic">`
-  with a one-line takeaway in its `<summary>`. When a change affects a section,
-  update its takeaway and figure together with the details.
-- When adding, renaming, or removing a document, update
-  `docs/assets/docs-nav.js` in the same change.

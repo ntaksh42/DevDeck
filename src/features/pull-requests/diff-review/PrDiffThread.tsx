@@ -1,8 +1,10 @@
 import { useCallback, useMemo, useState, type ReactNode } from "react";
-import { prLocator, type MentionCandidate, type PrThread, type ReviewPullRequestSummary } from "@/lib/azdoCommands";
+import { useQuery } from "@tanstack/react-query";
+import { getAppSettings, prLocator, type MentionCandidate, type PrThread, type ReviewPullRequestSummary } from "@/lib/azdoCommands";
 import { fetchWorkItemImageCached } from "@/lib/workItemImageCache";
 import { createPrMentionSearch } from "../prMentionSearch";
 import { PrThreadCard } from "../PrThreadCard";
+import { useLatestRef } from "@/lib/useLatestRef";
 import type { usePrReviewActions } from "../usePrReviewActions";
 
 type Actions = ReturnType<typeof usePrReviewActions>;
@@ -23,8 +25,12 @@ export function usePrDiffThreadRenderer(
   onReturnFocus?: () => void,
   folded = false,
 ) {
-  const { commentMutation, statusMutation, likeMutation, editMutation, deleteMutation } = actions;
-  const [replySignal, setReplySignal] = useState<{ threadId: number; seq: number } | null>(null);
+  const { commentMutation, statusMutation, likeMutation } = actions;
+  const busy = commentMutation.isPending || statusMutation.isPending || likeMutation.isPending;
+  const latest = useLatestRef({ ...actions, onReturnFocus });
+  const [replySignal, setReplySignal] = useState<{ threadId: number; seq: number; handled: boolean } | null>(null);
+  const settingsQuery = useQuery({ queryKey: ["appSettings"], queryFn: getAppSettings, staleTime: 5 * 60_000 });
+  const readOnly = settingsQuery.data?.readOnlyValidationModeEnabled ?? false;
   const mentionSearch = useMemo(
     () => createPrMentionSearch(pr.organizationId, participants),
     [pr.organizationId, participants],
@@ -33,13 +39,16 @@ export function usePrDiffThreadRenderer(
     (url: string) => fetchWorkItemImageCached({ organizationId: pr.organizationId, url }),
     [pr.organizationId],
   );
-  const imageTarget = pr.webUrl?.includes("/_git/")
+  const imageTarget = useMemo(() => pr.webUrl?.includes("/_git/")
     ? {
         organizationId: pr.organizationId,
         projectId: pr.projectId,
         pr: { repositoryId: pr.repositoryId, pullRequestId: pr.pullRequestId },
       }
-    : undefined;
+    : undefined, [pr]);
+
+  const setThreadStatus = (thread: PrThread, status: "active" | "fixed") =>
+    statusMutation.mutateAsync({ ...prLocator(pr), threadId: thread.id, status });
 
   const toggleThreadStatus = (thread: PrThread) =>
     statusMutation.mutate({
@@ -49,54 +58,65 @@ export function usePrDiffThreadRenderer(
     });
 
   const requestReply = (thread: PrThread) =>
-    setReplySignal((prev) => ({ threadId: thread.id, seq: (prev?.seq ?? 0) + 1 }));
+    setReplySignal((prev) => ({ threadId: thread.id, seq: (prev?.seq ?? 0) + 1, handled: false }));
 
-  const returnFocus =
-    onReturnFocus ?? (() => document.querySelector<HTMLElement>("[data-diff-review]")?.focus());
-
-  const renderThread = (thread: PrThread, renderSuggestion?: (code: string | null) => ReactNode) => (
-    <PrThreadCard
-      draftKey={`reply:${pr.organizationId}:${pr.repositoryId}:${pr.pullRequestId}:${thread.id}`}
-      renderSuggestion={renderSuggestion}
-      thread={thread}
-      folded={folded}
-      busy={commentMutation.isPending || statusMutation.isPending || likeMutation.isPending}
-      showFilePath={false}
-      onReturnFocus={returnFocus}
-      mentionSearch={mentionSearch}
-      imageTarget={imageTarget}
-      resolveImageSource={resolveImageSource}
-      baseUrl={pr.webUrl}
-      organizationId={pr.organizationId}
-      replyRequest={replySignal?.threadId === thread.id ? replySignal.seq : 0}
-      onReply={(content) =>
-        commentMutation.mutateAsync({ ...prLocator(pr), threadId: thread.id, content }).then(() => undefined)
-      }
-      onToggleStatus={() => toggleThreadStatus(thread)}
-      onSetStatus={(status) =>
-        statusMutation.mutate({
-          ...prLocator(pr),
-          threadId: thread.id,
-          status,
-        })
-      }
-      onToggleLike={(commentId, liked) =>
-        likeMutation.mutate({
-          ...prLocator(pr),
-          threadId: thread.id,
-          commentId,
-          liked,
-        })
-      }
-      onEditComment={(commentId, content) =>
-        editMutation
-          .mutateAsync({ ...prLocator(pr), threadId: thread.id, commentId, content })
-          .then(() => undefined)
-      }
-      onDeleteComment={(commentId) =>
-        deleteMutation.mutateAsync({ ...prLocator(pr), threadId: thread.id, commentId }).then(() => undefined)
-      }
-    />
-  );
-  return { renderThread, mentionSearch, imageTarget, requestReply, toggleThreadStatus };
+  // Changes only with what a card shows: a new one redraws every line of the files on screen.
+  const renderThread = useCallback((thread: PrThread, renderSuggestion?: (code: string | null) => ReactNode) => {
+    const { commentMutation, statusMutation, likeMutation, editMutation, deleteMutation } = latest.current;
+    const returnFocus = () => {
+      const { onReturnFocus } = latest.current;
+      if (onReturnFocus) onReturnFocus();
+      else document.querySelector<HTMLElement>("[data-diff-review]")?.focus();
+    };
+    return (
+      <PrThreadCard
+        draftKey={`reply:${pr.organizationId}:${pr.repositoryId}:${pr.pullRequestId}:${thread.id}`}
+        renderSuggestion={renderSuggestion}
+        thread={thread}
+        folded={folded}
+        compact
+        busy={busy}
+        showFilePath={false}
+        onReturnFocus={returnFocus}
+        mentionSearch={mentionSearch}
+        imageTarget={imageTarget}
+        resolveImageSource={resolveImageSource}
+        baseUrl={pr.webUrl}
+        organizationId={pr.organizationId}
+        replyRequest={replySignal?.threadId === thread.id && !replySignal.handled ? replySignal.seq : 0}
+        onReplyRequestHandled={(seq) => setReplySignal((prev) => prev?.threadId === thread.id && prev.seq === seq && !prev.handled ? { ...prev, handled: true } : prev)}
+        onReply={(content) =>
+          commentMutation.mutateAsync({ ...prLocator(pr), threadId: thread.id, content }).then(() => undefined)
+        }
+        onToggleStatus={() =>
+          statusMutation.mutate({ ...prLocator(pr), threadId: thread.id, status: thread.isResolved ? "active" : "fixed" })
+        }
+        onSetStatus={(status) =>
+          statusMutation.mutate({
+            ...prLocator(pr),
+            threadId: thread.id,
+            status,
+          })
+        }
+        onToggleLike={(commentId, liked) =>
+          likeMutation.mutate({
+            ...prLocator(pr),
+            threadId: thread.id,
+            commentId,
+            liked,
+          })
+        }
+        onEditComment={(commentId, content) =>
+          editMutation
+            .mutateAsync({ ...prLocator(pr), threadId: thread.id, commentId, content })
+            .then(() => undefined)
+        }
+        onDeleteComment={(commentId) =>
+          deleteMutation.mutateAsync({ ...prLocator(pr), threadId: thread.id, commentId }).then(() => undefined)
+        }
+        workItemTarget={{ organizationId: pr.organizationId, projectId: pr.projectId, readOnly }}
+      />
+    );
+  }, [pr, busy, folded, mentionSearch, imageTarget, resolveImageSource, replySignal, latest, readOnly]);
+  return { renderThread, mentionSearch, imageTarget, requestReply, toggleThreadStatus, setThreadStatus };
 }

@@ -171,10 +171,6 @@ fn existing_created_at(conn: &Connection, id: &str) -> Result<Option<String>> {
 
 fn delete_organization(conn: &Connection, id: &str) -> Result<()> {
     let tx = conn.unchecked_transaction()?;
-    // Notification history has no foreign key to the organization (sync
-    // failures carry none), so its rows are removed here; otherwise they keep
-    // counting as unread and jump to items of a connection that is gone.
-    tx.execute("DELETE FROM notifications WHERE organization_id = ?1", [id])?;
     tx.execute(
         "DELETE FROM work_item_pull_requests WHERE org_id = ?1",
         [id],

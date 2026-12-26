@@ -134,7 +134,9 @@ jobs:
           $cargoToml = $cargoToml -replace '(?m)^version = "[^"]+"', "version = `"$version`""
           Set-Content src-tauri/Cargo.toml -Value $cargoToml -NoNewline -Encoding utf8
 
-          cargo update -p azdo-dashboard --offline
+          # Only the workspace's own versions change in Cargo.lock. Not --offline: the
+          # runner has no crates.io index yet at this point.
+          cargo update --workspace
 
       - name: Create release tag
         if: steps.release.outputs.create_tag == 'true'
@@ -148,12 +150,14 @@ jobs:
           $versionChanges = git status --short -- package.json src-tauri/tauri.conf.json src-tauri/Cargo.toml Cargo.lock
           if ($versionChanges) {
             git add package.json src-tauri/tauri.conf.json src-tauri/Cargo.toml Cargo.lock
+            # main only accepts pull requests, so this commit is reachable from the tag alone.
             git commit -m "Release ${{ steps.release.outputs.tag }}"
-            git push origin HEAD:main
+            if ($LASTEXITCODE -ne 0) { throw "Failed to commit the release version." }
           }
 
           git tag -a "${{ steps.release.outputs.tag }}" -m "Release ${{ steps.release.outputs.tag }}"
           git push origin "${{ steps.release.outputs.tag }}"
+          if ($LASTEXITCODE -ne 0) { throw "Failed to push the release tag." }
 
       - uses: dtolnay/rust-toolchain@stable
         if: steps.release.outputs.should_release == 'true'

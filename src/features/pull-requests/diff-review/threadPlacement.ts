@@ -5,6 +5,11 @@ import { threadHighlightRanges } from "./diffTextSelection";
 /** The old file (left of the split view) or the new one (right). */
 export type DiffSide = "left" | "right";
 
+export function lineCommentSide(lines: DiffLine[], side: DiffSide): DiffSide {
+  return lines.every((line) => line.kind === "del") ||
+    (side === "left" && lines.some((line) => line.kind !== "add")) ? "left" : "right";
+}
+
 export type LineThreads = Map<number, PrThread[]>;
 
 /** Which file a thread was written on. */

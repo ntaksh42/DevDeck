@@ -1,18 +1,13 @@
-import type { WorkItemSummary, PullRequestSummary } from "@/lib/azdoCommands";
 import type { KeybindingMap } from "@/lib/keybindings";
 
 export type View =
-  | "pullRequestSearch"
   | "myReviews"
   | "myPullRequests"
-  | "workItems"
   | "myWorkItems"
   | "workItemViews"
   | "pipelines"
-  | "notifications"
   | "inbox"
-  | "home"
-  | "autoQueue"
+  | "search"
   | "crossOrgSummary"
   | "settings";
 
@@ -20,7 +15,6 @@ export type NavSectionId = "pullRequests" | "workItems";
 
 export type PaletteSearchKind = "workItems" | "pullRequests" | "wiki" | "inbox";
 
-export type ExternalSearchRequest = { query: string; requestId: number; organizationId?: string; workItem?: WorkItemSummary; pullRequest?: PullRequestSummary };
 
 export const DEFAULT_SIDEBAR_WIDTH = 232;
 export const SIDEBAR_WIDTH_STORAGE_KEY = "azdodeck:layout:sidebarWidth";
@@ -32,16 +26,13 @@ export const HOT_SYNC_FOCUS_MIN_INTERVAL_MS = 2 * 60_000;
 // registry so users can rebind them in Settings.
 export const GOTO_BINDING_VIEWS = {
   gotoMyReviews: "myReviews",
-  gotoPullRequestSearch: "pullRequestSearch",
+  gotoMyPullRequests: "myPullRequests",
   gotoMyWorkItems: "myWorkItems",
-  gotoWorkItemSearch: "workItems",
   gotoWorkItemViews: "workItemViews",
   gotoPipelines: "pipelines",
-  gotoNotifications: "notifications",
   gotoInbox: "inbox",
-  gotoHome: "home",
+  gotoSearch: "search",
   gotoCrossOrgSummary: "crossOrgSummary",
-  gotoAutoQueue: "autoQueue",
   gotoSettings: "settings",
 } satisfies Partial<Record<keyof KeybindingMap, View>>;
 

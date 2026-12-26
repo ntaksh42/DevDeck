@@ -1,17 +1,12 @@
 import { usePreviewColumns } from "@/components/usePreviewColumns";
-import {
-  Fragment,
-  type ReactNode,
-  useEffect,
-  useRef,
-  useState,
-} from "react";
+import { Fragment, type ReactNode, useContext, useEffect, useRef, useState } from "react";
 import type {
   MentionCandidate,
   Organization,
   WorkItemPreview,
 } from "@/lib/azdoCommands";
 import { richFieldHtml } from "./workItemHtml";
+import { PreviewInDialogContext } from "./previewInDialog";
 import { focusPrimaryGrid, formatRelativeDate, isEditableTarget } from "@/lib/utils";
 import { readStoredJson, writeStoredJson } from "@/lib/storage";
 import type { CustomPreviewField, PreviewFieldKey } from "./previewFieldsStorage";
@@ -69,6 +64,7 @@ export function WorkItemPreviewDetails({
   stateControl,
   pendingComparison,
   statusChip,
+  fieldEditorOpen = false,
   tagsPending,
   onTagsChange,
   onTitleChange,
@@ -105,6 +101,8 @@ export function WorkItemPreviewDetails({
   stateControl: ReactNode;
   pendingComparison?: ReactNode;
   statusChip?: ReactNode;
+  /** An editor behind "+N" was opened by its shortcut, so the fields must unfold. */
+  fieldEditorOpen?: boolean;
   tagsPending: boolean;
   onTagsChange: (tags: string[]) => void;
   onTitleChange: (title: string) => void;
@@ -115,6 +113,7 @@ export function WorkItemPreviewDetails({
   /** The new-comment box; follows the comments into the side column. */
   composer?: ReactNode;
 }) {
+  const inDialog = useContext(PreviewInDialogContext);
   const rootRef = useRef<HTMLDivElement>(null);
   const [lightboxSrc, setLightboxSrc] = useState<string | null>(null);
   const columns = usePreviewColumns("workItems");
@@ -135,6 +134,10 @@ export function WorkItemPreviewDetails({
   const [fieldsExpanded, setFieldsExpanded] = useState<boolean>(() =>
     readStoredJson<boolean>(FIELDS_EXPANDED_KEY, (raw) => (raw === true ? true : undefined), false),
   );
+
+  const fieldsShown = fieldsExpanded || fieldEditorOpen;
+  // Stay unfolded afterwards: the editor hands focus back to its trigger.
+  if (fieldEditorOpen && !fieldsExpanded) setFieldsExpanded(true);
 
   function toggleFieldsExpanded() {
     const next = !fieldsExpanded;
@@ -233,7 +236,7 @@ export function WorkItemPreviewDetails({
   function wrapSecondaryField(node: ReactNode, key: string, editable: string | undefined) {
     if (isPrimaryField(key, editable)) return node;
     return (
-      <span key={key} className={fieldsExpanded ? "contents" : "hidden"}>
+      <span key={key} className={fieldsShown ? "contents" : "hidden"}>
         {node}
       </span>
     );
@@ -382,7 +385,7 @@ export function WorkItemPreviewDetails({
       ref={rootRef}
       aria-keyshortcuts="Control+P"
       aria-label="Work item preview"
-      className={`min-h-0 flex-1 overflow-auto px-2.5 pb-2 bg-card text-[13px] outline-none focus:bg-primary/[0.02] ${
+      className={`min-h-0 flex-1 overflow-auto px-2.5 pb-2 bg-card text-[13px] outline-none focus:bg-[color-mix(in_srgb,hsl(var(--primary))_2%,hsl(var(--card)))] ${
         sections.dragging ? "[&_iframe]:pointer-events-none" : ""
       }`}
       data-primary-preview="true"
@@ -401,7 +404,7 @@ export function WorkItemPreviewDetails({
         ) {
           event.preventDefault();
           event.stopPropagation();
-          focusPrimaryGrid();
+          if (!inDialog) focusPrimaryGrid();
           return;
         }
         stopPreviewNavigationKeyDown(event);

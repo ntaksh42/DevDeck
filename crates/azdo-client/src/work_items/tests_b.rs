@@ -299,21 +299,21 @@ async fn list_work_item_type_states_returns_names() {
         .respond_with(ResponseTemplate::new(200).set_body_json(serde_json::json!({
             "count": 3,
             "value": [
-                { "name": "New" },
-                { "name": "Active" },
-                { "name": "Resolved" }
+                { "name": "New", "category": "Proposed" },
+                { "name": "Active", "category": "InProgress" },
+                { "name": "Resolved", "category": "Completed" }
             ]
         })))
         .mount(&server)
         .await;
-
-    let states = test_client(&server)
-        .await
+    let api = test_client(&server).await;
+    let states = api
         .list_work_item_type_states("project-1", "Bug")
         .await
         .unwrap();
-
     assert_eq!(states, vec!["New", "Active", "Resolved"]);
+    let terminal = api.terminal_state_names("project-1", "Bug").await.unwrap();
+    assert_eq!(terminal, vec!["Resolved"]);
 }
 
 #[tokio::test]

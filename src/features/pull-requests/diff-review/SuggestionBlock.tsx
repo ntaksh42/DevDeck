@@ -54,14 +54,14 @@ export function SuggestionBlock({
   }, [range?.start, range?.text, code]); // eslint-disable-line react-hooks/exhaustive-deps
   const applied = !!range && range.text === code;
 
-  async function apply() {
-    if (!range || !thread.filePath) return;
+  const filePath = thread.filePath;
+  async function apply(filePath: string, range: NonNullable<ReturnType<typeof suggestedRange>>) {
     setApplying(true);
     setError(null);
     try {
       const commit = await applyPullRequestSuggestion({
         ...prLocator(pr),
-        filePath: thread.filePath,
+        filePath,
         startLine: range.start,
         endLine: range.end,
         expected: range.text,
@@ -84,16 +84,16 @@ export function SuggestionBlock({
         <span className="flex-1" />
         {applied ? <span className="text-muted-foreground">Already in the file</span> : null}
         {supported && !onLatest && !applied ? <span className="text-muted-foreground">Open the latest changes to apply it</span> : null}
-        {supported && range && onLatest && !applied ? (
+        {supported && filePath && range && onLatest && !applied ? (
           <button
             type="button"
             disabled={applying}
             onClick={() =>
               confirm({
                 title: "Commit this suggestion?",
-                message: `Adds a commit to the source branch that changes ${thread.filePath} line ${range.start}${range.end > range.start ? `–${range.end}` : ""}, and resolves the comment. Those lines now read: ${range.text.trim().slice(0, 200) || "(blank)"}`,
+                message: `Adds a commit to the source branch that changes ${filePath} line ${range.start}${range.end > range.start ? `–${range.end}` : ""}, and resolves the comment. Those lines now read: ${range.text.trim().slice(0, 200) || "(blank)"}`,
                 confirmLabel: "Commit",
-                onConfirm: () => void apply(),
+                onConfirm: () => void apply(filePath, range),
               })
             }
             className="h-6 rounded border border-input bg-field px-2 font-medium hover:bg-accent disabled:opacity-50"

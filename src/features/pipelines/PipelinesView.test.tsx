@@ -190,7 +190,7 @@ describe("PipelinesView", () => {
   );
 
   it(
-    "sends only variable values changed from their default, with item inputs taking precedence over the textarea",
+    "rejects duplicate parameters and sends only changed variables after correction",
     async () => {
       const detail: PipelineDefinitionDetail = {
         definitionId: 1,
@@ -240,13 +240,14 @@ describe("PipelinesView", () => {
       // Change the item input away from its default; DeploySecret stays untouched.
       fireEvent.change(buildConfigField, { target: { value: "Release" } });
 
-      // The textarea tries to override the same key plus adds an unrelated one;
-      // the item input must win for BuildConfiguration.
       const paramsTextarea = screen.getByLabelText("Parameters");
-      fireEvent.change(paramsTextarea, {
-        target: { value: "BuildConfiguration=ShouldBeIgnored\nextra=value1" },
-      });
-
+      for (const value of ["BuildConfiguration=hidden", "extra=hidden\nextra=second"]) {
+        fireEvent.change(paramsTextarea, { target: { value } });
+        fireEvent.click(screen.getByRole("button", { name: "Queue" }));
+        expect(queuePipelineRun).not.toHaveBeenCalled();
+        expect(screen.getByText(/both Variables|Duplicate parameter/).textContent).not.toContain("hidden");
+      }
+      fireEvent.change(paramsTextarea, { target: { value: "extra=value1" } });
       fireEvent.click(screen.getByRole("button", { name: "Queue" }));
 
       await waitFor(() => expect(queuePipelineRun).toHaveBeenCalled());

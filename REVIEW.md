@@ -1,6 +1,6 @@
 # Review instructions
 
-`AGENTS.md` holds the rules for this repository. This file only sets what a
+`AGENTS.md` and the `AGENTS.md` of each changed folder hold the rules. This file only sets what a
 review should spend attention on, how severe a finding is, and what to skip.
 
 ## What Important means here

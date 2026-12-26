@@ -1,116 +1,163 @@
-import type { ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
+import { Check } from "lucide-react";
+import type { PrThread, PullRequestReview, WorkItemComment, WorkItemPreview } from "@/lib/azdoCommands";
 import type { MentionSearch } from "@/features/pull-requests/prMentionSearch";
-import { useEffect, useRef, useState } from "react";
-import type {
-  PrThread,
-  WorkItemComment,
-  WorkItemPreview,
-} from "@/lib/azdoCommands";
 import type { SelectedMention } from "@/features/work-items/workItemMentions";
-import { focusPrimaryPreview, formatRelativeDate } from "@/lib/utils";
 import { CommentComposer } from "@/features/pull-requests/CommentComposer";
-import { PrThreadCard } from "@/features/pull-requests/PrThreadCard";
 import { RichHtmlFrame } from "@/features/work-items/RichHtmlFrame";
 import { commentRichHtml } from "@/features/work-items/workItemHtml";
+import { MarkdownView } from "@/lib/markdown";
 import { useMentionIdentityNames } from "@/lib/useMentionIdentityNames";
-import type { InboxEntry } from "./inboxPresentation";
+import { InboxMessages, newCommentIds, storedMessage, type InboxMessage } from "./InboxMessages";
+import type { InboxEntry, InboxTab } from "./inboxPresentation";
 
 /** Text to start the reply box with; a new `key` remounts the composer with it. */
 export type ReplySeed = { text: string; key: number };
 
 export const ACTION_BUTTON =
-  "inline-flex items-center gap-1 rounded border border-border bg-card px-2 py-0.5 text-xs font-medium hover:bg-secondary focus:outline-none focus:ring-2 focus:ring-ring disabled:cursor-not-allowed disabled:opacity-50";
+  "inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded border border-border bg-card px-1.5 py-0.5 text-xs font-medium hover:bg-secondary focus:outline-none focus:ring-2 focus:ring-ring disabled:cursor-not-allowed disabled:opacity-50";
 
 export function Kbd({ children }: { children: string }) {
-  return <kbd className="rounded border border-border bg-muted px-1 text-3xs font-mono">{children}</kbd>;
+  return <kbd className="rounded border border-border bg-muted px-1 text-2xs font-mono">{children}</kbd>;
 }
 
-export function ThreadPanel({
-  item,
-  thread,
-  busy,
-  readOnly,
-  mentionSearch,
-  resolveImageSource,
-  onReply,
-  onReplyAndResolve,
-  onToggleStatus,
-  beforeComposer,
-  draft,
-}: {
+export type ConversationProps = {
   item: InboxEntry;
-  thread: PrThread | null;
+  tab: InboxTab;
+  loading: boolean;
   busy: boolean;
   readOnly: boolean;
   mentionSearch: MentionSearch;
   resolveImageSource: (url: string) => Promise<string | null>;
+  draft?: ReplySeed;
+  /** Esc in the reply box. */
+  onLeave: () => void;
+  /** What went wrong, right above the reply box. */
+  error: ReactNode;
+  /** Claude's notes, between the comments and the reply box. */
+  notes: ReactNode;
+};
+
+/** The reply box, kept at the bottom of the view while the conversation is on screen. */
+export function ReplyArea({ error, children }: { error: ReactNode; children?: ReactNode }) {
+  return (
+    <div className="sticky bottom-0 z-10 rounded-b bg-card px-3 py-2 empty:hidden">
+      {error}
+      {children}
+    </div>
+  );
+}
+
+function withStored(messages: InboxMessage[], item: InboxEntry, tab: InboxTab): InboxMessage[] {
+  const stored = messages.some((message) => message.id === item.commentId) ? null : storedMessage(item, tab);
+  return stored ? [...messages, stored] : messages;
+}
+
+/** An item without a conversation to load or answer: kinds of older versions, or one that could not be loaded. */
+export function StoredPanel({ item, tab, note, notes, error }: Pick<ConversationProps, "item" | "tab" | "error" | "notes"> & { note?: ReactNode }) {
+  return (
+    <>
+      <InboxMessages messages={withStored([], item, tab)} keepFirst note={note} />
+      {notes}
+      <ReplyArea error={error} />
+    </>
+  );
+}
+
+/** A pull request that asks for the user's review: there is no comment to answer, so it leads to the review. */
+export function ReviewRequestPanel({ review, loading, error, onOpen }: Pick<ConversationProps, "loading" | "error"> & {
+  review: PullRequestReview | null;
+  onOpen: () => void;
+}) {
+  const me = review?.reviewers.find((reviewer) => reviewer.isMe);
+  const request = me && me.vote !== 0
+    ? `You voted: ${me.voteLabel}. The next sync marks this item Done.`
+    : `Your ${me?.isRequired ? "required " : ""}review is requested.`;
+  return (
+    <>
+      <div className="flex items-center gap-2 px-3 py-2 text-sm">
+        <span className="min-w-0 flex-1">
+          {loading ? "Loading the pull request…" : request}
+          {review && !review.description ? <span className="text-muted-foreground"> The pull request has no description.</span> : null}
+        </span>
+        <button type="button" className={ACTION_BUTTON} onClick={onOpen}>
+          Open pull request <Kbd>Shift+Enter</Kbd>
+        </button>
+      </div>
+      <ReplyArea error={error} />
+    </>
+  );
+}
+
+const READ_ONLY = <p className="text-2xs text-muted-foreground">Read-only validation mode: replies and status changes are disabled.</p>;
+
+export function ThreadPanel({
+  item, tab, thread, loading, busy, readOnly, mentionSearch, resolveImageSource, onReply, onReplyAndResolve,
+  onLeave, draft, error, notes,
+}: ConversationProps & {
+  thread: PrThread | null;
   onReply: (content: string) => Promise<void>;
   /** Ctrl+Shift+Enter in the reply box: reply, then resolve the thread. */
   onReplyAndResolve: (content: string) => Promise<void>;
-  onToggleStatus: () => void;
-  /** Shown between the thread and the reply box (the code under the comment). */
-  beforeComposer?: ReactNode;
-  draft?: ReplySeed;
 }) {
+  const comments = thread?.comments.filter((comment) => !comment.isSystem) ?? [];
+  const mentionDisplayNames = useMentionIdentityNames(item.organizationId, comments.map((comment) => comment.content));
   if (!thread) {
-    return (
-      <p className="py-2 text-xs text-muted-foreground">
-        This thread is no longer on the pull request (it may have been deleted). Mark the item Done
-        to clear it.
-      </p>
-    );
+    const note = loading
+      ? "Loading the conversation…"
+      : error ? undefined : "This thread is no longer on the pull request (it may have been deleted). Mark the item Done to clear it.";
+    return <StoredPanel item={item} tab={tab} note={note} error={error} notes={notes} />;
   }
-  return (
-    <>
-      <PrThreadCard
-        thread={thread}
-        busy={busy || readOnly}
-        showFilePath
-        showReply={false}
-        showFooterToggle={false}
-        mentionSearch={mentionSearch}
+  const fresh = newCommentIds(comments, item, tab);
+  const messages = comments.map((comment): InboxMessage => ({
+    id: comment.id,
+    author: comment.author,
+    date: comment.publishedDate,
+    isNew: fresh.has(comment.id) && !comment.isMine,
+    body: (
+      <MarkdownView
+        text={comment.content ?? ""}
+        className="break-words text-base"
         resolveImageSource={resolveImageSource}
         baseUrl={item.webUrl}
-        organizationId={item.organizationId}
-        onReply={onReply}
-        onToggleStatus={onToggleStatus}
+        mentionDisplayNames={mentionDisplayNames}
       />
-      {beforeComposer}
-      {readOnly ? (
-        <p className="mt-1 text-2xs text-muted-foreground">
-          Read-only validation mode: replies and status changes are disabled.
-        </p>
-      ) : (
-        <div data-inbox-composer="true" className="sticky -bottom-2 z-10 mt-1 border-t border-border bg-card pb-2 pt-1">
-          <CommentComposer
-            key={draft?.key ?? 0}
-            initialValue={draft?.text ?? ""}
-            autoFocus={!!draft}
-            collapsible
-            // Folding unmounts the focused textarea. When the item stays open (e.g. resolving failed)
-            // nothing else takes focus, so land on the preview instead of <body>; a row leaving the
-            // list moves focus on its own first, which this leaves alone.
-            onSubmitted={() =>
-              window.setTimeout(() => {
-                if (document.activeElement === document.body) focusPrimaryPreview();
-              }, 0)
-            }
-            placeholder="Reply…"
-            submitLabel="Reply"
-            busy={busy}
-            mentionSearch={mentionSearch}
-            imageTarget={item.repositoryId && item.webUrl?.includes("/_git/") ? {
-              organizationId: item.organizationId,
-              projectId: item.projectId,
-              pr: { repositoryId: item.repositoryId, pullRequestId: item.subjectId },
-            } : undefined}
-            onSubmit={onReply}
-            onAltSubmit={thread.isResolved ? undefined : onReplyAndResolve}
-            altSubmitHint={thread.isResolved ? undefined : "Ctrl+Shift+Enter to post & resolve"}
-            onCancel={focusPrimaryPreview}
-          />
-        </div>
-      )}
+    ),
+  }));
+  return (
+    <>
+      <InboxMessages
+        messages={withStored(messages, item, tab)}
+        keepFirst
+        note={thread.isResolved ? <span className="inline-flex items-center gap-1"><Check className="h-3 w-3" aria-hidden="true" /> This thread is resolved.</span> : undefined}
+      />
+      {notes}
+      <ReplyArea error={error}>
+        {readOnly ? READ_ONLY : (
+          <div data-inbox-composer="true">
+            <CommentComposer
+              key={draft?.key ?? 0}
+              initialValue={draft?.text ?? ""}
+              autoFocus={!!draft}
+              placeholder={item.author ? `Reply to ${item.author}…` : "Reply…"}
+              shortcutButtons
+              submitLabel="Reply + Done"
+              busy={busy}
+              mentionSearch={mentionSearch}
+              imageTarget={item.repositoryId && item.webUrl?.includes("/_git/") ? {
+                organizationId: item.organizationId,
+                projectId: item.projectId,
+                pr: { repositoryId: item.repositoryId, pullRequestId: item.subjectId },
+              } : undefined}
+              onSubmit={onReply}
+              onAltSubmit={thread.isResolved ? undefined : onReplyAndResolve}
+              altSubmitLabel={thread.isResolved ? undefined : "Reply + Resolve"}
+              altSubmitHint={thread.isResolved ? undefined : "Ctrl+Shift+Enter to post & resolve"}
+              onEscape={onLeave}
+            />
+          </div>
+        )}
+      </ReplyArea>
     </>
   );
 }
@@ -138,34 +185,20 @@ export function workItemReplyDraft(comment: WorkItemComment): {
   };
 }
 
-/** The work item behind an assignment or a mention, with its latest comments. */
+/** A work item's discussion, oldest comment first as in a pull request thread. */
 export function WorkItemPanel({
-  item,
-  workItem,
-  busy,
-  readOnly,
-  mentionSearch,
-  resolveImageSource,
-  onComment,
-  draft,
-}: {
-  item: InboxEntry;
+  item, tab, workItem, loading, busy, readOnly, mentionSearch, resolveImageSource, onComment, onLeave, draft, error, notes,
+}: ConversationProps & {
   workItem: WorkItemPreview | null;
-  busy: boolean;
-  readOnly: boolean;
-  mentionSearch: MentionSearch;
-  resolveImageSource: (url: string) => Promise<string | null>;
   onComment: (markdown: string) => Promise<void>;
-  draft?: ReplySeed;
 }) {
-  const [showAll, setShowAll] = useState(false);
   // The comment being answered; `key` remounts the composer with its draft.
   const [replyTo, setReplyTo] = useState<{ comment: WorkItemComment; key: number } | null>(null);
   const composerRef = useRef<HTMLDivElement | null>(null);
   useEffect(() => {
     if (!replyTo) return;
     const textarea = composerRef.current?.querySelector("textarea");
-    textarea?.focus();
+    textarea?.focus({ preventScroll: true });
     textarea?.setSelectionRange(textarea.value.length, textarea.value.length);
   }, [replyTo]);
   // A reply draft from Claude's notes replaces any reply in progress.
@@ -179,105 +212,77 @@ export function WorkItemPanel({
   );
 
   if (!workItem) {
-    return (
-      <p className="py-2 text-xs text-muted-foreground">
-        {item.snippet ?? "The work item could not be loaded."}
-      </p>
-    );
+    return <StoredPanel item={item} tab={tab} note={loading ? "Loading the discussion…" : undefined} error={error} notes={notes} />;
   }
-  // Newest first from the service; show the mention and what followed it.
-  const mentionIndex = workItem.comments.findIndex((comment) => comment.id === item.commentId);
-  const shown = Math.max(3, mentionIndex + 1);
-  const latest = workItem.comments.slice(0, showAll ? undefined : shown);
+  // The service lists the newest first.
+  const comments = [...workItem.comments].reverse();
+  const fresh = newCommentIds(comments, item, tab);
+  const messages = comments.map((comment): InboxMessage => ({
+    id: comment.id,
+    author: comment.createdBy,
+    date: comment.createdDate,
+    isNew: fresh.has(comment.id),
+    action: readOnly ? undefined : (
+      <button
+        type="button"
+        data-inbox-mention-reply={comment.id === item.commentId ? "true" : undefined}
+        onClick={() => setReplyTo((current) => ({ comment, key: (current?.key ?? 0) + 1 }))}
+        className="rounded px-1 text-xs font-medium text-link hover:underline focus:outline-none focus:ring-2 focus:ring-ring"
+      >
+        Reply
+      </button>
+    ),
+    body: (
+      // The frame pads its text; line it up with the name above.
+      <div className="-ml-2"><RichHtmlFrame
+        baseUrl={workItem.webUrl}
+        density="compact"
+        framed={false}
+        html={commentRichHtml(comment.renderedText, comment.text, mentionDisplayNames)}
+        lazy
+        title={`Comment by ${comment.createdBy ?? "Unknown"}`}
+        resolveImageSource={resolveImageSource}
+        minHeight={22}
+      /></div>
+    ),
+  }));
   return (
-    <div className="space-y-1.5 py-1">
-      <p className="text-xs text-muted-foreground">
-        {[workItem.workItemType, workItem.state, workItem.assignedTo ?? "Unassigned", workItem.priority && `P${workItem.priority}`]
-          .filter(Boolean)
-          .join(" · ")}
-      </p>
-      {latest.length === 0 ? (
-        <p className="text-xs text-muted-foreground">No comments yet.</p>
-      ) : (
-        <div className="divide-y divide-border rounded border border-border">
-          {latest.map((comment) => (
-            <div
-              key={comment.id}
-              className={`px-2 py-1 ${
-                comment.id === item.commentId ? "border-l-[3px] border-l-warning bg-warning/10" : ""
-              }`}
-            >
-              <div className="flex items-center gap-1.5 text-2xs text-muted-foreground">
-                <span className="font-medium text-foreground">{comment.createdBy ?? "Unknown"}</span>
-                {comment.createdDate ? <span>{formatRelativeDate(comment.createdDate)}</span> : null}
-                {readOnly ? null : (
-                  <button
-                    type="button"
-                    data-inbox-mention-reply={comment.id === item.commentId ? "true" : undefined}
-                    onClick={() => setReplyTo((current) => ({ comment, key: (current?.key ?? 0) + 1 }))}
-                    className="ml-auto rounded px-1 font-medium text-primary hover:underline focus:outline-none focus:ring-2 focus:ring-ring"
-                  >
-                    Reply
-                  </button>
-                )}
+    <>
+      <InboxMessages messages={withStored(messages, item, tab)} keepFirst={false} />
+      {notes}
+      <ReplyArea error={error}>
+        {readOnly ? READ_ONLY : (
+          <div ref={composerRef} data-inbox-composer="true">
+            {replyTo ? (
+              <div className="mb-0.5 flex items-center gap-1.5 text-2xs text-muted-foreground">
+                <span>Replying to {replyTo.comment.createdBy ?? "Unknown"}</span>
+                <button
+                  type="button"
+                  onClick={() => setReplyTo(null)}
+                  className="rounded px-1 hover:text-foreground hover:underline focus:outline-none focus:ring-2 focus:ring-ring"
+                >
+                  Cancel
+                </button>
               </div>
-              <RichHtmlFrame
-                baseUrl={workItem.webUrl}
-                density="compact"
-                framed={false}
-                html={commentRichHtml(comment.renderedText, comment.text, mentionDisplayNames)}
-                lazy
-                title={`Comment by ${comment.createdBy ?? "Unknown"}`}
-                resolveImageSource={resolveImageSource}
-                minHeight={22}
-              />
-            </div>
-          ))}
-        </div>
-      )}
-      {workItem.comments.length > shown && !showAll ? (
-        <button
-          type="button"
-          onClick={() => setShowAll(true)}
-          className="text-2xs text-muted-foreground hover:text-foreground hover:underline"
-        >
-          Show {workItem.comments.length - shown} older comments
-        </button>
-      ) : null}
-      {readOnly ? (
-        <p className="text-2xs text-muted-foreground">
-          Read-only validation mode: commenting is disabled.
-        </p>
-      ) : (
-        // Pinned to the bottom of the preview so it stays in reach of long discussions.
-        <div ref={composerRef} data-inbox-composer="true" className="sticky bottom-0 z-10 bg-card pt-1">
-          {replyTo ? (
-            <div className="mb-0.5 flex items-center gap-1.5 text-2xs text-muted-foreground">
-              <span>Replying to {replyTo.comment.createdBy ?? "Unknown"}</span>
-              <button
-                type="button"
-                onClick={() => setReplyTo(null)}
-                className="rounded px-1 hover:text-foreground hover:underline focus:outline-none focus:ring-2 focus:ring-ring"
-              >
-                Cancel
-              </button>
-            </div>
-          ) : null}
-          <CommentComposer
-            key={`${replyTo?.key ?? 0}:${draft?.key ?? 0}`}
-            autoFocus={!replyTo && !!draft}
-            placeholder={replyTo ? "Reply…" : "Comment…"}
-            submitLabel={replyTo ? "Reply" : "Comment"}
-            initialValue={replyTo ? workItemReplyDraft(replyTo.comment).text : (draft?.text ?? "")}
-            initialMentions={replyTo ? workItemReplyDraft(replyTo.comment).mentions : undefined}
-            busy={busy}
-            mentionSearch={mentionSearch}
-            imageTarget={{ organizationId: item.organizationId, projectId: item.projectId }}
-            onSubmit={onComment}
-            onSubmitted={() => setReplyTo(null)}
-          />
-        </div>
-      )}
-    </div>
+            ) : null}
+            <CommentComposer
+              key={`${replyTo?.key ?? 0}:${draft?.key ?? 0}`}
+              autoFocus={!replyTo && !!draft}
+              shortcutButtons
+              placeholder={replyTo ? "Reply…" : "Comment…"}
+              submitLabel={replyTo ? "Reply + Done" : "Comment + Done"}
+              initialValue={replyTo ? workItemReplyDraft(replyTo.comment).text : (draft?.text ?? "")}
+              initialMentions={replyTo ? workItemReplyDraft(replyTo.comment).mentions : undefined}
+              busy={busy}
+              mentionSearch={mentionSearch}
+              imageTarget={{ organizationId: item.organizationId, projectId: item.projectId }}
+              onSubmit={onComment}
+              onSubmitted={() => setReplyTo(null)}
+              onEscape={onLeave}
+            />
+          </div>
+        )}
+      </ReplyArea>
+    </>
   );
 }

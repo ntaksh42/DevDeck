@@ -49,7 +49,7 @@ test('supports folder auto-expand, Shift+V, R/Shift+R thread keys, E/Shift+E gap
   await expect(review.locator('[data-diff-line]').first()).toBeVisible();
 
   // 1) Collapsing the active folder hides its rows, and moving files (J) auto-expands it back.
-  const folderBtn = review.getByRole('button', { name: /src\/app/ });
+  const folderBtn = review.getByRole('button', { name: /^src\/app/ });
   await folderBtn.click();
   await expect(folderBtn).toHaveAttribute('aria-expanded', 'false');
   await review.focus();
@@ -72,7 +72,7 @@ test('supports folder auto-expand, Shift+V, R/Shift+R thread keys, E/Shift+E gap
   await expect(replyInput).toBeFocused();
   await replyInput.fill('Keyboard reply via R');
   await page.keyboard.press('Control+Enter');
-  await expect(review.getByText('Keyboard reply via R')).toBeVisible();
+  await expect(review.getByRole('region', { name: 'Diff', exact: true }).getByText('Keyboard reply via R')).toBeVisible();
   await expect(review).toBeFocused();
 
   const unresolvedFooter = review.locator('footer');
@@ -115,4 +115,66 @@ test('supports folder auto-expand, Shift+V, R/Shift+R thread keys, E/Shift+E gap
   await page.keyboard.press('Escape');
   await expect(prSearch).toBeHidden();
   await expect(review).toBeFocused();
+});
+
+test('toggles the file list with Ctrl+B', async ({ page }) => {
+  await page.goto('/');
+  const grid = page.getByRole('grid', { name: 'My review pull requests' });
+  const row = grid.getByRole('row', { selected: true });
+  await expect(row).toBeVisible();
+  await row.focus();
+
+  await page.keyboard.press('v');
+  const review = page.getByRole('dialog', { name: /Review files of pull request/ });
+  await expect(review).toBeVisible();
+  await expect(review).toBeFocused();
+  const files = review.getByRole('list', { name: 'Changed files' });
+  // Files are listed by folder then name; the first one opens.
+  await expect(files.locator('[aria-current="true"]')).toContainText('config.ts');
+  await expect(review.locator('[data-diff-line]').first()).toBeVisible();
+
+  await page.keyboard.press('Control+b');
+  await expect(files).toBeHidden();
+  await page.keyboard.press('Control+b');
+  await expect(files).toBeVisible();
+});
+
+test('moves the cursor across the split view, and N / P stay on that half', async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem('prDiffReviewPrefs', JSON.stringify({ version: 3, split: true })));
+  await page.goto('/');
+  await page.getByRole('grid', { name: 'My review pull requests' }).getByRole('row', { selected: true }).focus();
+  await page.keyboard.press('v');
+  const review = page.getByRole('dialog', { name: /Review files of pull request/ });
+  const cursor = review.locator('[data-diff-scroll] [data-diff-cursor="true"]');
+  const file = review.getByRole('list', { name: 'Changed files' }).locator('[aria-current="true"]');
+  await expect(cursor).toHaveAttribute('data-diff-side', 'left');
+  const first = await cursor.getAttribute('data-diff-line');
+  await page.keyboard.press('ArrowRight');
+  await expect(cursor).toHaveAttribute('data-diff-side', 'right');
+  const across = await cursor.getAttribute('data-diff-line');
+  expect(across).not.toBe(first);
+  await page.keyboard.press('n');
+  await expect(cursor).not.toHaveAttribute('data-diff-line', across!);
+  await expect(cursor).toHaveAttribute('data-diff-side', 'right');
+  await page.keyboard.press('n');
+  await expect(file).toContainText('dashboard.ts');
+  await expect(cursor).toHaveAttribute('data-diff-side', 'right');
+  await page.keyboard.press('p');
+  await expect(file).toContainText('config.ts');
+  await expect(cursor).toHaveAttribute('data-diff-side', 'right');
+  await page.keyboard.press('p');
+  await expect(cursor).toHaveAttribute('data-diff-line', across!);
+  await page.keyboard.press('ArrowLeft');
+  await expect(cursor).toHaveAttribute('data-diff-line', first!);
+  // The left half is kept in the next file.
+  await page.keyboard.press('n');
+  await page.keyboard.press('n');
+  await expect(file).toContainText('dashboard.ts');
+  await expect(cursor).toHaveAttribute('data-diff-side', 'left');
+  // ← / → keep a selection of several lines.
+  await page.keyboard.press('n');
+  await page.keyboard.press('Shift+ArrowDown');
+  const end = await cursor.getAttribute('data-diff-line');
+  await page.keyboard.press('ArrowLeft');
+  await expect(cursor).toHaveAttribute('data-diff-line', end!);
 });

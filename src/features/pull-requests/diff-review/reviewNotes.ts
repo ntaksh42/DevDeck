@@ -1,7 +1,7 @@
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import type { PrThread } from "@/lib/azdoCommands";
 import type { AnchoredComment } from "./commentVersions";
-import type { DiffLine } from "./diffModel";
+import { oldText, type DiffLine } from "./diffModel";
 import type { DiffSide } from "./threadPlacement";
 
 // Notes only this user sees: comments kept until the review is sent, and lines
@@ -53,16 +53,17 @@ const newId = () => `${Date.now().toString(36)}-${Math.random().toString(36).sli
 /** This pull request's private notes, saved as they change. */
 export function useReviewNotes(prKey: string) {
   const [notes, setNotes] = useState(() => load(prKey));
-  const [saveFailed, setSaveFailed] = useState(false);
+  const unsaved = useRef<Stored | null>(null);
   // Read back first: a comment sent after the review was closed is already gone from storage.
   const change = (edit: (current: Stored) => Stored) => {
-    const next = edit(load(prKey));
-    setSaveFailed(!save(prKey, next));
+    // A failed write leaves storage behind the draft still visible in this review.
+    const next = edit(unsaved.current ?? load(prKey));
+    unsaved.current = save(prKey, next) ? null : next;
     setNotes(next);
   };
   return {
     ...notes,
-    saveFailed,
+    saveFailed: unsaved.current !== null,
     addPending: (note: Omit<PendingComment, "kind" | "id">) =>
       change((all) => ({ ...all, pending: [...all.pending, { ...note, kind: "pending", id: newId() }] })),
     editPending: (id: string, content: string) =>
@@ -72,13 +73,16 @@ export function useReviewNotes(prKey: string) {
       })),
     removePending: (id: string) => change((all) => ({ ...all, pending: all.pending.filter((note) => note.id !== id) })),
     /** Marks the line and gives the mark's id, or takes the mark off when it already has one. */
-    toggleLater: (filePath: string, anchor: NoteAnchor): string | null => {
-      const isHere = (note: LaterMark) =>
-        note.filePath === filePath && note.anchor.side === anchor.side && note.anchor.line === anchor.line;
-      const id = notes.later.some(isHere) ? null : newId();
+    toggleLater: (filePath: string, anchor: NoteAnchor, lines: DiffLine[]): string | null => {
+      // A push moves lines, so a mark is found where it is drawn, not by its saved number.
+      const here = locateNote(lines, anchor);
+      const marked = notes.later.find(
+        (note) => note.filePath === filePath && note.anchor.side === anchor.side && locateNote(lines, note.anchor) === here,
+      );
+      const id = marked ? null : newId();
       change((all) => ({
         ...all,
-        later: id ? [...all.later, { kind: "later", id, filePath, anchor, note: "" }] : all.later.filter((note) => !isHere(note)),
+        later: id ? [...all.later, { kind: "later", id, filePath, anchor, note: "" }] : all.later.filter((note) => note.id !== marked?.id),
       }));
       return id;
     },
@@ -102,7 +106,7 @@ export function locateNote(lines: DiffLine[], anchor: NoteAnchor): number | null
     if (number == null) continue;
     const distance = Math.abs(number - anchor.line);
     // A blank line has no text; its number is all there is to go by.
-    if (anchor.text === "" ? distance !== 0 : lines[index].text !== anchor.text) continue;
+    if (anchor.text === "" ? distance !== 0 : (onLeft ? oldText(lines[index]) : lines[index].text) !== anchor.text) continue;
     if (!nearest || distance < nearest.distance) nearest = { index, distance };
   }
   // A blank line or a lone brace is everywhere; only its own place counts.
@@ -169,6 +173,6 @@ export function anchorOf(lines: DiffLine[], from: number, to: number, side: Diff
     side: left ? "left" : "right",
     line: numberOf(last),
     lineEnd: onSide.length > 1 ? numberOf(first) : null,
-    text: last.text,
+    text: left ? oldText(last) : last.text,
   };
 }

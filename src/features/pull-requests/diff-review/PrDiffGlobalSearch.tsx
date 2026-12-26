@@ -1,52 +1,15 @@
-import { useEffect, useMemo, useRef, useState } from "react";
-import { Search, X } from "lucide-react";
+import { isImeComposing } from "@/lib/utils";
+import { useEffect, useMemo, useRef } from "react";
+import { ChevronDown, ChevronRight, Search, X } from "lucide-react";
 import type { PrChangedFile } from "@/lib/azdoCommands";
 import type { DiffLine } from "./diffModel";
 import type { DiffCorpusState } from "./useDiffCorpus";
+import { findGlobalDiffMatches, searchEntries, useGlobalSearchState, type GlobalSearchState, type LineKinds } from "./globalSearch";
+import { snippetStart } from "./searchQuery";
 
-export type GlobalDiffMatch = {
-  path: string;
-  lineIndex: number;
-  lineNumber: number | null;
-  kind: DiffLine["kind"];
-  text: string;
-  matchStart: number;
-  matchLength: number;
-};
+const PAGE_SIZE = 40;
 
-const MAX_MATCHES = 200;
-
-/** Pure search across pre-built diff lines of multiple PR files. */
-export function findGlobalDiffMatches(
-  corpus: { path: string; lines: DiffLine[] }[],
-  query: string,
-  options: { caseSensitive: boolean; changedOnly: boolean; limit?: number },
-): { matches: GlobalDiffMatch[]; truncated: boolean } {
-  const needle = options.caseSensitive ? query : query.toLowerCase();
-  if (!needle) return { matches: [], truncated: false };
-  const limit = options.limit ?? MAX_MATCHES;
-  const matches: GlobalDiffMatch[] = [];
-  for (const entry of corpus) {
-    for (let i = 0; i < entry.lines.length; i += 1) {
-      const line = entry.lines[i];
-      if (options.changedOnly && line.kind === "context") continue;
-      const haystack = options.caseSensitive ? line.text : line.text.toLowerCase();
-      const at = haystack.indexOf(needle);
-      if (at < 0) continue;
-      if (matches.length >= limit) return { matches, truncated: true };
-      matches.push({
-        path: entry.path,
-        lineIndex: i,
-        lineNumber: line.targetLine ?? line.baseLine,
-        kind: line.kind,
-        text: line.text,
-        matchStart: at,
-        matchLength: query.length,
-      });
-    }
-  }
-  return { matches, truncated: false };
-}
+export { findGlobalDiffMatches, type GlobalDiffMatch } from "./globalSearch";
 
 const KIND_SIGN: Record<DiffLine["kind"], { sign: string; cls: string }> = {
   add: { sign: "+", cls: "text-success font-semibold" },
@@ -62,84 +25,103 @@ const KIND_SIGN: Record<DiffLine["kind"], { sign: string; cls: string }> = {
 export function PrDiffGlobalSearch({
   corpus,
   files,
+  allFiles = files,
+  search,
+  results,
   focusSeq,
   onJump,
   onClose,
 }: {
   corpus: DiffCorpusState;
+  /** The files the list filter keeps. */
   files: PrChangedFile[];
+  allFiles?: PrChangedFile[];
+  /** Kept by the review so the panel reopens as it was left. */
+  search?: GlobalSearchState;
+  /** Already searched by the review, so the lines are read once. */
+  results?: ReturnType<typeof findGlobalDiffMatches>;
   focusSeq: number;
   onJump: (path: string, lineIndex: number) => void;
   onClose: () => void;
 }) {
   const inputRef = useRef<HTMLInputElement>(null);
   const listRef = useRef<HTMLDivElement>(null);
-  const [query, setQuery] = useState("");
-  const [caseSensitive, setCaseSensitive] = useState(false);
-  const [changedOnly, setChangedOnly] = useState(false);
-  const [active, setActive] = useState(0);
-  const [lastJumped, setLastJumped] = useState<number | null>(null);
+  const own = useGlobalSearchState();
+  const state = search ?? own;
+  const { query, caseSensitive, changedOnly, wholeWord, regex, lines, glob, everything, folded } = state;
+  const limited = files.length < allFiles.length;
+  const searched = everything && limited ? allFiles : files;
 
   useEffect(() => {
     inputRef.current?.focus();
     inputRef.current?.select();
   }, [focusSeq]);
 
-  // In the order of the file list, and only the files it shows.
-  const entries = useMemo(
-    () => files.flatMap((file) => (corpus.lines.has(file.path) ? [{ path: file.path, lines: corpus.lines.get(file.path)! }] : [])),
-    [files, corpus.lines],
+  const computed = useMemo(
+    () => results ?? findGlobalDiffMatches(searchEntries(searched, corpus, glob), query, { caseSensitive, changedOnly, wholeWord, regex, lines }),
+    [results, searched, corpus, glob, query, caseSensitive, changedOnly, wholeWord, regex, lines],
   );
+  const matches = computed;
 
-  const { matches, truncated } = useMemo(
-    () =>
-      findGlobalDiffMatches(entries, query, {
-        caseSensitive,
-        changedOnly,
-      }),
-    [entries, query, caseSensitive, changedOnly],
-  );
+  const jumpedAt = matches.indexOfKey(state.jumped);
+  const safeActive = jumpedAt >= 0 && state.active >= 0 && state.jumped !== null && !state.moved ? jumpedAt
+    : matches.length > 0 ? Math.min(state.active, matches.length - 1) : 0;
+  const start = Math.floor(safeActive / PAGE_SIZE) * PAGE_SIZE;
+  const page = useMemo(() => matches.slice(start, start + PAGE_SIZE), [matches, start]);
 
-  useEffect(() => {
-    setActive(0);
-    setLastJumped(null);
-  }, [query, caseSensitive, changedOnly]);
+  /** Folded files have no visible hits, so the arrows pass over them. */
+  function neighbour(from: number, delta: 1 | -1) {
+    let index = from;
+    for (let step = 0; step < matches.length; step++) {
+      index = (index + delta + matches.length) % matches.length;
+      const hidden = [...folded].some((path) => {
+        const group = matches.perFile.get(path);
+        return group && index >= group.start && index < group.start + group.count;
+      });
+      if (!hidden) break;
+    }
+    return index;
+  }
 
-  const safeActive = matches.length > 0 ? Math.min(active, matches.length - 1) : 0;
+  function select(index: number) {
+    inputRef.current?.focus();
+    state.set({ active: index, jumped: null, moved: true });
+  }
 
   useEffect(() => {
     listRef.current
       ?.querySelector<HTMLElement>(`[data-global-hit="${safeActive}"]`)
       ?.scrollIntoView?.({ block: "nearest" });
-  }, [safeActive]);
+  }, [safeActive, query, caseSensitive, changedOnly]);
 
+  // Clicks use a rendered hit. Keyboard navigation wraps within a nonempty result set.
   function activateHit(index: number) {
-    const hit = matches[index];
-    if (!hit) return;
-    setActive(index);
-    setLastJumped(index);
+    const hit = page[index - start] ?? matches.slice(index, index + 1)[0];
+    state.set({ active: index, jumped: matches.keyAt(index), moved: false });
     onJump(hit.path, hit.lineIndex);
   }
 
   function stepAndJump(delta: 1 | -1) {
-    if (matches.length === 0) return;
-    const next =
-      lastJumped === safeActive
-        ? (safeActive + delta + matches.length) % matches.length
-        : delta === -1
-          ? (safeActive - 1 + matches.length) % matches.length
-          : safeActive;
-    activateHit(next);
+    activateHit(jumpedAt === safeActive || delta === -1 ? neighbour(safeActive, delta) : safeActive);
   }
 
-  const fileCount = useMemo(() => new Set(matches.map((m) => m.path)).size, [matches]);
+  function fold(path: string) {
+    const next = new Set(folded);
+    if (next.has(path)) next.delete(path);
+    else next.add(path);
+    state.set({ folded: next });
+  }
+
+  const fileCount = matches.fileCount;
+  const toggle = (on: boolean) =>
+    `h-6 rounded border px-1.5 font-mono text-2xs ${on ? "border-primary bg-primary/15 font-semibold text-link" : "border-input bg-field text-muted-foreground hover:bg-accent"}`;
 
   return (
     <aside
       aria-label="Search in PR files"
       onKeyDown={(event) => {
         event.stopPropagation();
-        if (event.nativeEvent.isComposing) return;
+        if (isImeComposing(event)) return;
         if (event.key === "Escape") {
           event.preventDefault();
           onClose();
@@ -151,12 +133,14 @@ export function PrDiffGlobalSearch({
           event.preventDefault();
           inputRef.current?.focus();
           inputRef.current?.select();
+        } else if (event.key === "Enter" && event.target !== inputRef.current) {
+          return; // Let the focused button activate normally.
         } else if (event.key === "ArrowDown" && matches.length > 0) {
           event.preventDefault();
-          setActive((i) => (i + 1) % matches.length);
+          select(neighbour(safeActive, 1));
         } else if (event.key === "ArrowUp" && matches.length > 0) {
           event.preventDefault();
-          setActive((i) => (i - 1 + matches.length) % matches.length);
+          select(neighbour(safeActive, -1));
         } else if (event.key === "Enter" && matches.length > 0) {
           event.preventDefault();
           stepAndJump(event.shiftKey ? -1 : 1);
@@ -184,79 +168,80 @@ export function PrDiffGlobalSearch({
           ref={inputRef}
           type="text"
           value={query}
-          onChange={(e) => setQuery(e.target.value)}
+          onChange={(e) => state.search({ query: e.target.value })}
           placeholder="Search across changed files…"
           aria-label="Search across changed files"
           className="h-7 w-full rounded border border-input bg-field px-2 text-xs text-foreground focus:outline-none focus:ring-2 focus:ring-ring"
         />
-        <div className="flex items-center gap-1.5">
-          <button
-            type="button"
-            aria-pressed={caseSensitive}
-            title="Match case"
-            onClick={() => setCaseSensitive((v) => !v)}
-            className={`h-6 rounded border px-1.5 font-mono text-2xs ${
-              caseSensitive
-                ? "border-primary bg-primary/15 font-semibold text-link"
-                : "border-input bg-field text-muted-foreground hover:bg-accent"
-            }`}
-          >
-            Aa
-          </button>
-          <button
-            type="button"
-            aria-pressed={changedOnly}
-            title="Only search added and removed lines"
-            onClick={() => setChangedOnly((v) => !v)}
-            className={`h-6 rounded border px-2 text-2xs ${
-              changedOnly
-                ? "border-primary bg-primary/15 font-medium text-link"
-                : "border-input bg-field text-muted-foreground hover:bg-accent"
-            }`}
-          >
-            Changed lines only
-          </button>
-          <span className="ml-auto tabular-nums text-2xs text-muted-foreground">
-            {!corpus.done
-              ? "Loading…"
-              : query
-                ? `${matches.length}${truncated ? "+" : ""} in ${fileCount} ${fileCount === 1 ? "file" : "files"}`
-                : ""}
-          </span>
+        <div className="flex flex-wrap items-center gap-1">
+          <button type="button" aria-pressed={caseSensitive} title="Match case" className={toggle(caseSensitive)}
+            onClick={() => state.search({ caseSensitive: !caseSensitive })}>Aa</button>
+          <button type="button" aria-pressed={wholeWord} aria-label="Whole word" title="Whole word" className={toggle(wholeWord)}
+            onClick={() => state.search({ wholeWord: !wholeWord })}>ab</button>
+          <button type="button" aria-pressed={regex} aria-label="Regular expression" title="Regular expression" className={toggle(regex)}
+            onClick={() => state.search({ regex: !regex })}>.*</button>
+          <button type="button" aria-pressed={changedOnly} title="Only search added and removed lines" className={toggle(changedOnly)}
+            onClick={() => state.search({ changedOnly: !changedOnly })}>Changed lines only</button>
+          <div role="group" aria-label="Lines to search" className="flex gap-0.5">
+            {([["all", "All"], ["add", "Added"], ["del", "Removed"]] as [LineKinds, string][]).map(([value, label]) => (
+              <button key={value} type="button" aria-pressed={lines === value} className={toggle(lines === value)}
+                onClick={() => state.search({ lines: value })}>{label}</button>
+            ))}
+          </div>
+        </div>
+        <input type="search" aria-label="Files to search" placeholder="Files: *.ts, !*.test.ts" value={glob}
+          onChange={(e) => state.search({ glob: e.target.value })}
+          className="h-6 w-full rounded border border-input bg-field px-2 text-2xs text-foreground focus:outline-none focus:ring-2 focus:ring-ring" />
+        {limited ? (
+          <div className="flex items-center justify-between gap-2 rounded border border-warning/60 bg-warning/10 px-1.5 py-0.5 text-2xs">
+            <span>{everything ? "Searching all files" : `Filtered: ${files.length} of ${allFiles.length} files`}</span>
+            <button type="button" className="font-semibold text-link" onClick={() => state.search({ everything: !everything })}>
+              {everything ? "Use the file filter" : "Search all files"}
+            </button>
+          </div>
+        ) : null}
+        <div data-search-count className="text-right tabular-nums text-2xs text-muted-foreground">
+          {matches.invalid ? "" : !corpus.done ? "Loading…" : query ? `${matches.length}${matches.truncated ? "+" : ""} in ${fileCount} ${fileCount === 1 ? "file" : "files"}` : ""}
         </div>
       </div>
       <div ref={listRef} role="listbox" aria-label="PR search results" className="min-h-0 flex-1 overflow-auto">
         {!query ? (
           <p className="p-3 text-muted-foreground">Type to search across all changed files in this PR.</p>
+        ) : matches.invalid ? (
+          <p className="p-3 text-muted-foreground">Invalid or too slow regular expression.</p>
         ) : !corpus.done && matches.length === 0 ? (
           <p className="p-3 text-muted-foreground">Indexing changed files…</p>
         ) : matches.length === 0 ? (
           <p className="p-3 text-muted-foreground">No matches found.</p>
         ) : (
-          matches.map((hit, index) => {
-            const prevPath = index > 0 ? matches[index - 1].path : null;
+          page.map((hit, offset) => {
+            const index = start + offset;
+            const prevPath = offset > 0 ? page[offset - 1].path : null;
             const showHeader = hit.path !== prevPath;
             const sign = KIND_SIGN[hit.kind];
-            const before = hit.text.slice(0, hit.matchStart);
+            const from = snippetStart(hit.text, hit.matchStart);
+            const before = (from ? "…" : "") + hit.text.slice(from, hit.matchStart);
             const matched = hit.text.slice(hit.matchStart, hit.matchStart + hit.matchLength);
             const after = hit.text.slice(hit.matchStart + hit.matchLength);
             return (
-              <div key={`${hit.path}:${hit.lineIndex}`}>
+              <div key={`${hit.path}:${hit.lineIndex}:${hit.matchStart}`}>
                 {showHeader ? (
-                  <div
-                    className="sticky top-0 truncate border-y border-border/60 bg-muted/80 px-2.5 py-1 font-mono text-2xs font-medium text-muted-foreground"
-                    title={hit.path}
-                  >
-                    {hit.path.replace(/^\/+/, "")}
-                  </div>
+                  <button type="button" aria-expanded={!folded.has(hit.path)} onClick={() => fold(hit.path)} title={hit.path}
+                    className="sticky top-0 flex w-full items-center gap-1 border-y border-border/60 bg-muted px-2.5 py-1 text-left font-code text-2xs font-medium text-muted-foreground">
+                    {folded.has(hit.path) ? <ChevronRight className="h-3 w-3 shrink-0" /> : <ChevronDown className="h-3 w-3 shrink-0" />}
+                    <span className="min-w-0 flex-1 truncate">{hit.path.replace(/^\/+/, "")}</span>
+                    <span className="tabular-nums">{matches.perFile.get(hit.path)?.count}</span>
+                  </button>
                 ) : null}
+                {folded.has(hit.path) ? null : (
                 <button
                   type="button"
                   role="option"
                   aria-selected={index === safeActive}
+                  tabIndex={-1}
                   data-global-hit={index}
-                  onClick={() => activateHit(index)}
-                  className={`flex w-full items-baseline gap-1.5 px-2.5 py-1 text-left font-mono text-xs ${
+                  onClick={() => { inputRef.current?.focus(); activateHit(index); }}
+                  className={`flex w-full items-baseline gap-1.5 px-2.5 py-1 text-left font-code text-xs ${
                     index === safeActive
                       ? "bg-primary/15 shadow-[inset_3px_0_0_hsl(var(--primary))]"
                       : "hover:bg-accent"
@@ -272,18 +257,34 @@ export function PrDiffGlobalSearch({
                     {after}
                   </span>
                 </button>
+                )}
               </div>
             );
           })
         )}
       </div>
-      {corpus.partial || truncated ? (
+      {matches.length > PAGE_SIZE && (
+        <div className="flex items-center justify-between border-t border-border px-2 py-1 tabular-nums">
+          <button type="button" className="text-link disabled:text-muted-foreground" disabled={!start}
+            onClick={() => select(start - PAGE_SIZE)}>Previous</button>
+          {start + 1}–{Math.min(matches.length, start + PAGE_SIZE)} / {matches.length}
+          <button type="button" className="text-link disabled:text-muted-foreground" disabled={start + PAGE_SIZE >= matches.length}
+            onClick={() => select(start + PAGE_SIZE)}>Next</button>
+        </div>
+      )}
+      {corpus.done && corpus.remaining > 0 && (
+        <button type="button" className="border-t border-border px-2 py-1 text-link"
+          onClick={() => { inputRef.current?.focus(); corpus.loadMore?.(); }}>
+          Load more files ({corpus.remaining} remaining)
+        </button>
+      )}
+      {corpus.failed && (
         <p className="border-t border-border px-2.5 py-1 text-2xs text-muted-foreground">
-          {truncated ? `Showing first ${MAX_MATCHES} matches.` : "Some files could not be read and are left out."}
+          Some files could not be read and are left out.
         </p>
-      ) : null}
+      )}
       <div className="border-t border-border bg-muted/40 px-2.5 py-1.5 text-2xs text-muted-foreground">
-        ↑↓ select · Enter jump · Esc close
+        ↑↓ select · Enter jump · F4 next from the code · Esc close
       </div>
     </aside>
   );

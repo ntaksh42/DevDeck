@@ -12,6 +12,10 @@ function focusableWithin(container: HTMLElement): HTMLElement[] {
   );
 }
 
+// Open traps, newest last. Only the newest acts: with two modals up, the lower
+// one would otherwise pull focus back on every Tab.
+const traps: symbol[] = [];
+
 /**
  * Keeps Tab / Shift+Tab cycling inside a modal container so focus never reaches
  * the page behind the overlay. Listens on the document (capture) so it also
@@ -32,8 +36,10 @@ export function useFocusTrap(
     // must not fire while the modal is still open.
     window.clearTimeout(restoreTimerRef.current);
 
+    const trap = Symbol();
+    traps.push(trap);
     function onKeyDown(event: KeyboardEvent) {
-      if (event.key !== "Tab") return;
+      if (event.key !== "Tab" || traps[traps.length - 1] !== trap) return;
       const container = containerRef.current;
       if (!container) return;
       const items = focusableWithin(container);
@@ -58,6 +64,7 @@ export function useFocusTrap(
     document.addEventListener("keydown", onKeyDown, true);
     return () => {
       document.removeEventListener("keydown", onKeyDown, true);
+      traps.splice(traps.indexOf(trap), 1);
       if (restoreFocus) {
         restoreTimerRef.current = window.setTimeout(() => {
           if (document.activeElement === document.body) openerRef.current?.focus();

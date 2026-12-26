@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { gotoViewMapFromKeybindings } from "@/app/appHelpers";
 import {
   KEYBINDINGS_STORAGE_KEY,
   comboFromEvent,
@@ -35,12 +36,13 @@ describe("keybindings registry", () => {
     expect(resolveKeybindings()).toEqual(defaultKeybindingMap());
   });
 
-  it("uses A for Agent Work and ignores retired Analyze overrides", () => {
-    window.localStorage.setItem(KEYBINDINGS_STORAGE_KEY, JSON.stringify({ gotoAnalyze: "Z" }));
-    expect(resolveKeybindings().gotoAutoQueue).toBe("A");
+  it("ignores overrides of retired views", () => {
+    window.localStorage.setItem(
+      KEYBINDINGS_STORAGE_KEY,
+      JSON.stringify({ gotoAnalyze: "Z", gotoHome: "Y", gotoAutoQueue: "X" }),
+    );
     expect(loadKeybindingOverrides()).toEqual({});
-    saveKeybindingOverrides({ gotoAutoQueue: "Z" });
-    expect(resolveKeybindings().gotoAutoQueue).toBe("Z");
+    expect(resolveKeybindings()).toEqual(defaultKeybindingMap());
   });
 
   it("applies stored overrides and falls back to defaults for the rest", () => {
@@ -119,6 +121,16 @@ describe("comboFromEvent", () => {
     expect(comboFromEvent(evt("?", { shiftKey: true }))).toBe("?");
   });
 
+  it("captures the plus key as a combo that matches it again", () => {
+    for (const event of [
+      evt("+", { ctrlKey: true }),
+      evt("+", { ctrlKey: true, shiftKey: true }),
+      evt("+", { shiftKey: true }),
+    ]) {
+      expect(matchesCombo(comboFromEvent(event) ?? "", event)).toBe(true);
+    }
+  });
+
   it("keeps Shift for letters", () => {
     expect(comboFromEvent(evt("K", { shiftKey: true }))).toBe("Shift+K");
     expect(comboFromEvent(evt("P", { ctrlKey: true, shiftKey: true }))).toBe("Ctrl+Shift+P");
@@ -139,6 +151,18 @@ describe("findConflicts", () => {
     // global gotoSettings "S" lives in the goto scope; no global binding
     // collides with another global binding -> no conflict.
     expect(findConflicts(map).size).toBe(0);
+  });
+
+  it("keeps a saved M goto key ahead of the My Pull Requests default", () => {
+    saveKeybindingOverrides({ gotoMyReviews: "M" });
+    const map = resolveKeybindings();
+    expect(gotoViewMapFromKeybindings(map).M).toBe("myReviews");
+    expect(findConflicts(map).size).toBe(0);
+  });
+
+  it("opens My Pull Requests with M by default", () => {
+    window.localStorage.clear();
+    expect(gotoViewMapFromKeybindings(resolveKeybindings()).M).toBe("myPullRequests");
   });
 
   it("flags duplicate goto keys", () => {
