@@ -7,6 +7,7 @@ import {
   listPipelineApprovals,
 } from "@/lib/azdoCommands";
 import type { NavBadgeTone } from "@/components/Nav";
+import { isNeedsMyReview } from "@/features/pull-requests/nextAction";
 import {
   loadPipelineSubscriptions,
   watchedProjectIds,
@@ -38,7 +39,7 @@ export function useSidebarBadges(badgeOrganizationId: string) {
   });
   // My Reviews badge counts PRs still awaiting my vote (the actionable inbox).
   const myReviewsBadge = myReviewsCountQuery.data
-    ? myReviewsCountQuery.data.filter((pr) => pr.myVote === 0 && !pr.isDraft).length
+    ? myReviewsCountQuery.data.filter(isNeedsMyReview).length
     : null;
   const myPullRequestsBadge = myCreatedCountQuery.data
     ? myCreatedCountQuery.data.pullRequests.filter((pr) => !pr.isDraft).length

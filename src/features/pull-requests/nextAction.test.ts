@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   createdNextAction,
+  isNeedsMyReview,
   nextActionableIndex,
   reviewNextAction,
   type NextAction,
@@ -21,6 +22,15 @@ describe('reviewNextAction', () => {
     expect(reviewNextAction({ ...base, myVote: -5 })).toBe('waitingAuthor');
     expect(reviewNextAction({ ...base, myVote: -10 })).toBe('waitingAuthor');
     expect(reviewNextAction({ ...base, myVote: 10 })).toBe('done');
+  });
+});
+
+describe('isNeedsMyReview', () => {
+  it('matches only unvoted non-draft pull requests', () => {
+    expect(isNeedsMyReview({ myVote: 0, isDraft: false })).toBe(true);
+    expect(isNeedsMyReview({ myVote: 0, isDraft: true })).toBe(false);
+    expect(isNeedsMyReview({ myVote: 10, isDraft: false })).toBe(false);
+    expect(isNeedsMyReview({ myVote: -5, isDraft: false })).toBe(false);
   });
 });
 
