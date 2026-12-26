@@ -121,7 +121,7 @@ export function buildHelpGroups(keys: KeybindingMap): HelpShortcutGroup[] {
       title: "Inbox",
       items: [
         ["Move row · open in app / web", "J/K ↑ ↓ · Shift+Enter · O"],
-        ["Open row, then go into it · close it", "Enter / → · ←"],
+        ["Open row, then go into it · close it", "Enter / → · Esc / ←"],
         ["All / Mentions / Replies / Waiting", "Shift+Tab, then ← →"],
         ["Done / reopen · resolve + done · snooze · remind", "E · Shift+E · Z · W"],
         ["Mark row / range · undo last bulk change", "X / Shift+↑↓ · U"],

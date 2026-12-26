@@ -316,8 +316,13 @@ export function InboxView() {
     handleListKeyDown(event);
   }
 
-  /** A click on a row opens it. */
-  function selectRow(target: number) {
+  /** A click opens a row, and closes the one that is open. */
+  function toggleRow(target: number) {
+    if (open && target === index) {
+      closeRow();
+      focusRow(target);
+      return;
+    }
     selectedIdRef.current = entries[target]?.id ?? null;
     setSelectedIndex(target);
     setClosed(null);
@@ -328,15 +333,12 @@ export function InboxView() {
   const toolbar = selected ? (
     <InboxPreviewToolbar
       zoom={{ zoom, canZoomIn, canZoomOut, onZoomIn: zoomIn, onZoomOut: zoomOut, onResetZoom: resetZoom }}
-      canOpenInApp
       canOpenInBrowser={!!selected.webUrl}
       canCopyLink={!!selected.webUrl}
-      canAskAgent
       onOpenInApp={() => openInApp(selected)}
       onOpenInBrowser={() => openInBrowser(selected)}
       onCopyLink={() => selected.webUrl && void navigator.clipboard?.writeText(selected.webUrl)}
       onAskAgent={() => openAgentPanel(agentRequestOf(selected))}
-      canRemind
       onRemind={openReminderMenu}
       onOpenThread={threadUrl ? () => void openExternalUrl(threadUrl).catch(() => undefined) : undefined}
     />
@@ -374,6 +376,7 @@ export function InboxView() {
           }}
           filterBar={filterBar}
           filterInputRef={filterInputRef}
+          columnFilters={{ columnFilters, onOpenFilter: openColumnFilter, onClear: () => updateColumnFilters(() => ({})) }}
         />
       ),
       content: (
@@ -384,8 +387,6 @@ export function InboxView() {
           onTabChange={switchTab}
           filterText={filterText}
           columnFilters={columnFilters}
-          onOpenColumnFilter={openColumnFilter}
-          onClearColumnFilters={() => updateColumnFilters(() => ({}))}
           listRef={listRef}
           sectionRef={sectionRef}
           focusHandlers={listFocus}
@@ -412,6 +413,10 @@ export function InboxView() {
                 resolveImageSource={resolveImageSource}
                 onKeyDown={handleDetailKeyDown}
                 onLeave={returnToRow}
+                onClose={() => {
+                  closeRow();
+                  returnToRow();
+                }}
                 onReply={replyAndFinish}
                 onReplyAndResolve={replyResolveAndFinish}
                 onToggleStatus={() => void toggleThreadStatus()}
@@ -435,12 +440,7 @@ export function InboxView() {
           isLoading={isLoading}
           error={error ? commandErrorMessage(error) : null}
           onRetry={refetch}
-          onSelect={selectRow}
-          onToggle={(target) => {
-            if (!open || target !== index) return selectRow(target);
-            closeRow();
-            focusRow(target);
-          }}
+          onToggle={toggleRow}
           onOpen={openInApp}
           onKeyDown={handleListKeyDown}
           undo={stateChanges.undo}

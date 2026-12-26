@@ -1,11 +1,16 @@
-import type { RefObject } from "react";
+import type { ComponentProps, RefObject } from "react";
 import { DockFilterBar, DockFilterInput, type useDockFilter } from "@/components/DockFilterBar";
 import { ListStateChip } from "@/components/ListStatusBar";
 import type { Organization } from "@/lib/azdoCommands";
+import { InboxColumnFilterBar } from "./InboxColumnFilterBar";
 import { InboxGroupFilter } from "./InboxGroupFilter";
 import type { InboxGroup, InboxTab } from "./inboxPresentation";
 
-/** Tab-band controls of the Inbox list pane: Done / Snoozed chip, organization, folded filter, group. */
+/**
+ * The Inbox list's band: comment groups at the start, filters at the end.
+ * `data-dock-band` makes it take the whole tab strip (see index.css): the only
+ * panel needs no tab of its own.
+ */
 export function InboxListHeader({
   group,
   groupCounts,
@@ -20,6 +25,7 @@ export function InboxListHeader({
   onFilterTextChange,
   filterBar,
   filterInputRef,
+  columnFilters,
 }: {
   group: InboxGroup;
   groupCounts: Record<InboxGroup, number>;
@@ -35,9 +41,10 @@ export function InboxListHeader({
   onFilterTextChange: (value: string) => void;
   filterBar: ReturnType<typeof useDockFilter>;
   filterInputRef: RefObject<HTMLInputElement | null>;
+  columnFilters: ComponentProps<typeof InboxColumnFilterBar>;
 }) {
   return (
-    <div className="flex h-full min-w-0 items-center gap-1.5">
+    <div data-dock-band="true" className="flex h-full min-w-0 flex-1 items-center gap-2 pl-2">
       {tab !== "open" ? (
         <ListStateChip label={tab === "done" ? "Done" : "Snoozed"} onClear={onLeaveTab} />
       ) : null}
@@ -56,6 +63,7 @@ export function InboxListHeader({
           ))}
         </select>
       ) : null}
+      <InboxColumnFilterBar {...columnFilters} />
       <DockFilterBar
         label="Filter inbox"
         open={filterBar.open}
@@ -77,13 +85,10 @@ export function InboxListHeader({
           ariaLabel="Filter inbox items"
         />
       </DockFilterBar>
-      {/* Last in the band so Shift+Tab from the list reaches it first. */}
-      <InboxGroupFilter
-        value={group}
-        counts={groupCounts}
-        onChange={onGroupChange}
-        onFocusList={onFocusList}
-      />
+      {/* Last in the DOM so Shift+Tab from the list reaches it first. */}
+      <div className="order-first mr-auto shrink-0">
+        <InboxGroupFilter value={group} counts={groupCounts} onChange={onGroupChange} onFocusList={onFocusList} />
+      </div>
     </div>
   );
 }

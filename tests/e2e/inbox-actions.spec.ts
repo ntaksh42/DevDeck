@@ -5,8 +5,8 @@ test("replies and resolves PR threads in Inbox using the keyboard", async ({ pag
   await page.getByRole("complementary").first().getByRole("button", { name: /^Inbox/ }).click();
   const list = page.getByRole("listbox", { name: "Inbox items" });
   const row = list.getByRole("option").filter({ hasText: "!42 Add pull request search dashboard" });
-  await row.click();
-  const reply = page.getByPlaceholder("Reply…", { exact: true });
+  await row.focus(); // Open from the start: a click would close it.
+  const reply = page.getByPlaceholder(/^Reply to /);
   await expect(reply).toBeVisible();
   await list.focus();
   await page.keyboard.press("m");
@@ -37,13 +37,13 @@ test("Ctrl+Enter opens the browser from Inbox preview but submits in the reply e
   await page.goto("/");
   await page.getByRole("complementary").first().getByRole("button", { name: /^Inbox/ }).click();
   const list = page.getByRole("listbox", { name: "Inbox items" });
-  await list.getByRole("option").filter({ hasText: "!42 Add pull request search dashboard" }).click();
+  await list.getByRole("option").filter({ hasText: "!42 Add pull request search dashboard" }).focus();
   const preview = page.locator('[data-primary-preview="true"]').filter({ has: page.getByRole("heading", { name: /!42/ }) });
   await preview.focus();
   await page.keyboard.press("Control+Enter");
   const urls = () => page.evaluate(() => (window as Window & { openedUrls: string[] }).openedUrls);
   await expect.poll(urls).toEqual(["https://dev.azure.com/contoso/Platform/_git/azdo-dashboard/pullrequest/42"]);
-  const reply = page.getByPlaceholder("Reply…", { exact: true });
+  const reply = page.getByPlaceholder(/^Reply to /);
   await reply.fill("Reply instead of opening a browser.");
   await page.keyboard.press("Control+Enter");
   await expect(list.getByRole("option").filter({ hasText: "!42 Add pull request search dashboard" })).toHaveCount(0);
@@ -55,7 +55,7 @@ test("finishes, undoes and snoozes Inbox items with the keyboard alone", async (
   await page.getByRole("complementary").first().getByRole("button", { name: /^Inbox/ }).click();
   const list = page.getByRole("listbox", { name: "Inbox items" });
   const first = list.getByRole("option").filter({ hasText: "!42 Add pull request search dashboard" });
-  await first.click();
+  await first.focus();
   const selected = list.getByRole("option", { selected: true });
 
   // E finishes the item; the next row is selected and keeps focus.
@@ -84,10 +84,10 @@ test("shows the commented code and the PR summary without leaving Inbox", async 
   await page.getByRole("complementary").first().getByRole("button", { name: /^Inbox/ }).click();
   const list = page.getByRole("listbox", { name: "Inbox items" });
   const row = list.getByRole("option").filter({ hasText: "!42 Add pull request search dashboard" });
-  await row.click();
+  await row.focus(); // Open from the start: a click would close it.
   const context = page.getByRole("region", { name: "Context" });
   await expect(context.locator('[data-commented-line="true"]')).toContainText("options.refreshIntervalMs ?? 30000");
-  await expect(context).toContainText("open conversation");
+  await expect(page.getByText("Your vote: none")).toBeVisible();
 });
 
 test("pastes a clipboard image and posts a PR reply with the keyboard", async ({ page, context }) => {
@@ -95,8 +95,8 @@ test("pastes a clipboard image and posts a PR reply with the keyboard", async ({
   await page.goto("/");
   await page.getByRole("complementary").first().getByRole("button", { name: /^Inbox/ }).click();
   const row = page.getByRole("option").filter({ hasText: "!42 Add pull request search dashboard" });
-  await row.click();
-  const reply = page.getByPlaceholder("Reply…", { exact: true });
+  await row.focus(); // Open from the start: a click would close it.
+  const reply = page.getByPlaceholder(/^Reply to /);
   await reply.fill("Screenshot:");
   await page.evaluate(async () => {
     const canvas = document.createElement("canvas");

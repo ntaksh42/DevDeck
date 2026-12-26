@@ -64,7 +64,7 @@ export function InboxRelatedLinks({
         onClick={() => setExpandedFor(expanded ? null : itemId)}
         className="rounded text-xs text-link hover:underline focus:outline-none focus:ring-1 focus:ring-ring"
       >
-        {expanded ? "▾" : "▸"} {summary}
+        {summary}
       </button>
       {expanded ? INBOX_LINK_ORIGINS.map(({ origin, label }) => {
         const group = links.map((link, index) => ({ link, number: index + 1 })).filter(({ link }) => link.origin === origin);

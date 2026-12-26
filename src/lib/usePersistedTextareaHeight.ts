@@ -4,6 +4,7 @@ export const WORK_ITEM_COMMENT_HEIGHT_STORAGE_KEY =
   "azdodeck:commentInputHeight:workItems";
 export const PULL_REQUEST_COMMENT_HEIGHT_STORAGE_KEY =
   "azdodeck:commentInputHeight:pullRequests";
+export const INBOX_REPLY_HEIGHT_STORAGE_KEY = "azdodeck:commentInputHeight:inbox";
 
 const MIN_HEIGHT = 36;
 // Capped well below typical preview-panel heights: the textarea sits as a

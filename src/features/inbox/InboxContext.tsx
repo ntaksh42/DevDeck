@@ -6,21 +6,20 @@ import { useMentionIdentityNames } from "@/lib/useMentionIdentityNames";
 import { RichHtmlFrame } from "@/features/work-items/RichHtmlFrame";
 import { richFieldHtml } from "@/features/work-items/workItemHtml";
 import { InboxCodeSnippet } from "./InboxCodeSnippet";
-import { Kbd } from "./InboxPreviewPanels";
-import { isThreadItem, type InboxEntry } from "./inboxPresentation";
+import type { InboxEntry } from "./inboxPresentation";
 
 /** A thread a person wrote in (not only system notes such as vote changes). */
 function isConversation(thread: PrThread): boolean {
   return thread.comments.some((comment) => !comment.isSystem);
 }
 
-/** Open conversations elsewhere in the PR: in the same file, and in total. */
+/** Open conversations elsewhere in the PR: in the same file, and in all. */
 export function openThreadCounts(review: PullRequestReview, thread: PrThread | null) {
   const open = review.threads.filter((candidate) => !candidate.isResolved && isConversation(candidate));
   const others = open.filter((candidate) => candidate.id !== thread?.id);
   return {
     sameFile: thread?.filePath ? others.filter((candidate) => candidate.filePath === thread.filePath).length : 0,
-    total: open.length,
+    others: others.length,
   };
 }
 
@@ -30,50 +29,62 @@ function ExpandToggle({ expanded, onToggle, label }: { expanded: boolean; onTogg
       type="button"
       onClick={onToggle}
       aria-expanded={expanded}
+      title={`${label} (D)`}
       className="rounded text-xs text-link hover:underline focus:outline-none focus:ring-1 focus:ring-ring"
     >
-      {expanded ? "▾" : "▸"} {label} <Kbd>D</Kbd>
+      {label}
     </button>
   );
 }
 
-function PullRequestSummary({ review }: { review: PullRequestReview }) {
+function PullRequestSummary({ review, thread }: { review: PullRequestReview; thread: PrThread | null }) {
   const me = review.reviewers.find((reviewer) => reviewer.isMe);
   const requiredWaiting = review.reviewers.filter((reviewer) => reviewer.isRequired && reviewer.vote === 0).length;
-  const parts = [
+  const counts = openThreadCounts(review, thread);
+  const details = [
     review.createdBy ? `by ${review.createdBy}` : null,
-    review.isDraft ? "Draft" : null,
-    me ? `Your vote: ${me.voteLabel}` : null,
     requiredWaiting > 0 ? `${requiredWaiting} required reviewer${requiredWaiting === 1 ? "" : "s"} not voted` : null,
-    review.autoComplete ? "Auto-complete on" : null,
-  ].filter(Boolean);
-  return <p className="text-xs text-muted-foreground">{parts.join(" · ")}</p>;
+  ].filter(Boolean).join(" · ");
+  return (
+    <>
+      {review.isDraft ? <span>Draft</span> : null}
+      {me ? <span title={details}>Your vote: {me.vote === 0 ? "none" : me.voteLabel}</span> : null}
+      {review.autoComplete ? <span>Auto-complete on</span> : null}
+      {counts.others > 0 ? (
+        <span title={counts.sameFile > 0 ? `${counts.sameFile} in this file` : undefined}>
+          {counts.others} more open thread{counts.others === 1 ? "" : "s"}
+        </span>
+      ) : null}
+    </>
+  );
 }
 
 function WorkItemSummary({ item, workItem }: { item: InboxEntry; workItem: WorkItemPreview }) {
   const parent = workItem.relations.find((relation) => relation.relationType === "Parent");
-  const stateLine = [
+  const state = [
     workItem.workItemType,
     workItem.state,
     workItem.assignedTo ?? "Unassigned",
     workItem.priority ? `P${workItem.priority}` : null,
+  ].filter(Boolean).join(" · ");
+  const details = [
     workItem.reason ? `Reason: ${workItem.reason}` : null,
     workItem.changedDate ? `changed ${formatRelativeDate(workItem.changedDate)}` : null,
-  ].filter(Boolean);
+  ].filter(Boolean).join(" · ");
   return (
-    <div className="flex min-w-0 flex-wrap items-center gap-x-2 text-xs text-muted-foreground">
-      <span>{stateLine.join(" · ")}</span>
+    <>
+      <span title={details}>{state}</span>
       {parent ? (
         <button
           type="button"
           onClick={() => navigateToWorkItem({ workItemId: parent.id, organizationId: item.organizationId })}
-          className="min-w-0 truncate rounded text-left hover:underline focus:outline-none focus:ring-1 focus:ring-ring"
-          title={`Open parent #${parent.id} in DevDeck`}
+          className="min-w-0 truncate rounded text-left text-link hover:underline focus:outline-none focus:ring-1 focus:ring-ring"
+          title={`Open parent #${parent.id} in DevDeck: ${parent.title ?? ""}`}
         >
-          Parent: #{parent.id} {parent.title ?? ""}
+          Parent: #{parent.id}
         </button>
       ) : null}
-    </div>
+    </>
   );
 }
 
@@ -84,47 +95,38 @@ type ContextProps = {
   workItem: WorkItemPreview | null;
 };
 
-/** One line under the heading: who opened the PR and where the votes stand, or a work item's reason and parent. */
-export function InboxContextSummary({ item, review, workItem }: ContextProps) {
-  if (review) return <PullRequestSummary review={review} />;
+/** Where the PR or work item stands, as parts of the line under the notes. */
+export function InboxContextSummary({ item, review, thread, workItem }: ContextProps) {
+  if (review) return <PullRequestSummary review={review} thread={thread} />;
   if (workItem) return <WorkItemSummary item={item} workItem={workItem} />;
   return null;
 }
 
-/** What the comment is about: the code it points at, and how many other conversations are open. */
-export function InboxContextCode({ item, review, thread, onOpenDiff }: ContextProps & { onOpenDiff: () => void }) {
-  if (!review) return null;
-  const counts = isThreadItem(item) ? openThreadCounts(review, thread) : null;
-  const path = thread?.filePath ?? null;
-  if (!path && !(counts && counts.total > 0)) return null;
-  const line = thread?.rightLine ?? thread?.leftLine;
-  const nameAt = path ? path.lastIndexOf("/") + 1 : 0;
+/** The code the comment points at. */
+export function InboxContextCode({ item, thread, onOpenDiff }: Pick<ContextProps, "item" | "thread"> & { onOpenDiff: () => void }) {
+  const path = thread?.filePath;
+  if (!path) return null;
+  const line = thread.rightLine ?? thread.leftLine;
+  const nameAt = path.lastIndexOf("/") + 1;
   return (
-    <section aria-label="Context" tabIndex={-1} data-inbox-context="true" className="space-y-1">
-      {path && thread ? (
-        <div className="rounded border border-border [&_[data-pr-code]]:border-0 [&_[data-pr-code]]:bg-transparent">
-          <div className="flex items-center gap-2 border-b border-border bg-muted px-2 py-1 text-xs">
-            <span className="flex min-w-0 font-mono" title={`${path}${line != null ? `:${line}` : ""}`}>
-              <span className="truncate text-muted-foreground">{path.slice(0, nameAt)}</span>
-              <span className="shrink-0 font-semibold">{path.slice(nameAt)}{line != null ? `:${line}` : ""}</span>
-            </span>
-            <button
-              type="button"
-              onClick={onOpenDiff}
-              className="ml-auto shrink-0 rounded px-1 font-medium text-link hover:underline focus:outline-none focus:ring-2 focus:ring-ring"
-            >
-              Open diff <Kbd>Shift+Enter</Kbd>
-            </button>
-          </div>
-          <InboxCodeSnippet key={thread.id} item={item} thread={thread} />
+    <section aria-label="Context" tabIndex={-1} data-inbox-context="true">
+      <div className="rounded border border-border [&_[data-pr-code]]:border-0 [&_[data-pr-code]]:bg-transparent">
+        <div className="flex items-center gap-2 border-b border-border bg-muted px-3 py-1.5 text-xs">
+          <span className="flex min-w-0 font-mono" title={`${path}${line != null ? `:${line}` : ""}`}>
+            <span className="truncate text-muted-foreground">{path.slice(0, nameAt).replace(/^\//, "")}</span>
+            <span className="shrink-0 font-semibold">{path.slice(nameAt)}{line != null ? `:${line}` : ""}</span>
+          </span>
+          <button
+            type="button"
+            onClick={onOpenDiff}
+            title="Open diff (Shift+Enter)"
+            className="ml-auto shrink-0 rounded px-1 font-medium text-link hover:underline focus:outline-none focus:ring-2 focus:ring-ring"
+          >
+            Open diff
+          </button>
         </div>
-      ) : null}
-      {counts && counts.total > 0 ? (
-        <p className="text-2xs text-muted-foreground">
-          {counts.sameFile > 0 ? `${counts.sameFile} more open in this file · ` : ""}
-          {counts.total} open conversation{counts.total === 1 ? "" : "s"} in the PR
-        </p>
-      ) : null}
+        <InboxCodeSnippet key={thread.id} item={item} thread={thread} />
+      </div>
     </section>
   );
 }

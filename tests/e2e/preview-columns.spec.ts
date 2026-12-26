@@ -28,7 +28,7 @@ test("Inbox preserves the reply draft when preview width changes", async ({ page
   const code = page.getByRole("region", { name: "Context" });
   const comment = page.getByRole("article").first();
   await expectColumns(code, comment);
-  const draft = page.getByPlaceholder("Reply…", { exact: true });
+  const draft = page.getByPlaceholder(/^Reply to /);
   await draft.fill("Keep this text");
   await page.setViewportSize({ width: 700, height: 860 });
   await expect.poll(async () => Math.abs((await comment.boundingBox())!.x - (await code.boundingBox())!.x)).toBeLessThan(5);

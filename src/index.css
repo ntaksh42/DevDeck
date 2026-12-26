@@ -400,6 +400,26 @@ select:not([multiple]):not([size]) {
   box-shadow: inset 0 -2px 0 hsl(var(--primary));
 }
 
+/* A view with one panel can put its own controls across the whole strip
+   (`data-dock-band`) instead of a lone tab. The tab comes back once another
+   panel, such as the Agent, is tabbed with it. */
+.dv-tabs-and-actions-container:has([data-dock-band]) {
+  & .dv-tabs-container:not(:has(.dv-tab ~ .dv-tab)),
+  & .dv-void-container {
+    display: none;
+  }
+
+  & .dv-right-actions-container {
+    flex: 1;
+    min-width: 0;
+  }
+
+  & .dv-right-actions-container :has([data-dock-band]) {
+    flex: 1;
+    min-width: 0;
+  }
+}
+
 /* dockview draws its own group-boundary drag handle (`.dv-sash`) the full
    length of the boundary, independent of ResizeHandle in
    DockableWorkspace.tsx. The two overlap along the boundary, and which one a

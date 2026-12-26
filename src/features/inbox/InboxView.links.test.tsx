@@ -3,7 +3,7 @@ import { cleanup, fireEvent, screen, waitFor, within } from "@testing-library/re
 import { resetAgentPanelState } from "@/components/agent/agentPanelStore";
 import { NAVIGATE_WORK_ITEM_EVENT } from "@/lib/crossLinks";
 import { resetDemoInbox } from "@/lib/demo/actionInbox";
-import { openList, renderView, rowFor } from "./inboxViewTestUtils";
+import { openList, openRow, renderView, rowFor } from "./inboxViewTestUtils";
 
 vi.mock("@/lib/openExternal", () => ({ openExternalUrl: vi.fn() }));
 
@@ -20,7 +20,7 @@ describe("InboxView related links", () => {
   it("folds a pull request's links to one line and opens them", async () => {
     renderView();
     const list = await openList();
-    fireEvent.click(rowFor(list, "!42"));
+    openRow(list, "!42");
     const links = await screen.findByRole("region", { name: "Related links" });
     expect(within(links).queryByRole("button", { name: /#123/ })).toBeNull();
     fireEvent.click(within(links).getByRole("button", { name: /Linked/ }));

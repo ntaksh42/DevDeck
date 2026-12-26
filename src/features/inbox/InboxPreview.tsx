@@ -42,6 +42,7 @@ export function InboxPreview({
   resolveImageSource,
   onKeyDown,
   onLeave,
+  onClose,
   onReply,
   onReplyAndResolve,
   onToggleStatus,
@@ -65,13 +66,14 @@ export function InboxPreview({
   detail: InboxDetail;
   readOnly: boolean;
   previewRef: RefObject<HTMLDivElement | null>;
-  /** Open, zoom and "⋯", at the end of the action row. */
+  /** The "⋯" menu, at the end of the action row. */
   toolbar: ReactNode;
   mentionSearch: MentionSearch;
   resolveImageSource: (url: string) => Promise<string | null>;
   onKeyDown: (event: KeyboardEvent<HTMLDivElement>) => void;
   /** Back to the row, from the reply box. */
   onLeave: () => void;
+  onClose: () => void;
   onReply: (content: string) => Promise<void>;
   onReplyAndResolve: (content: string) => Promise<void>;
   /** Resolves the thread (which finishes the item) or reactivates it. */
@@ -110,35 +112,29 @@ export function InboxPreview({
     : null;
   const contextProps = { item, review, thread, workItem };
 
-  const code = <InboxContextCode {...contextProps} onOpenDiff={onOpenDiff} />;
+  const code = <InboxContextCode item={item} thread={thread} onOpenDiff={onOpenDiff} />;
   const about = (
     <>
       <InboxInsightPanel itemId={item.id} insight={item.insight} onUseDraft={readOnly ? undefined : onUseDraft} onGenerate={onGenerateInsight} />
-      <div className="space-y-0.5">
-        <h2 className="break-words text-sm font-semibold leading-snug">{subject}</h2>
-        {currentTitle && currentTitle !== item.title ? (
-          <p className="text-xs text-muted-foreground">Current title: {currentTitle}</p>
-        ) : null}
-        <p className="flex flex-wrap items-baseline gap-x-3 text-xs text-muted-foreground">
-          <span>
-            {item.projectName}
-            {item.repositoryName ? ` / ${item.repositoryName}` : ""}
-          </span>
-          {branches ? <span className="break-all font-mono text-2xs">{branches}</span> : null}
-        </p>
+      {/* The row right above already shows it, unless the list is too narrow for that column. */}
+      <h2 className={columns.split ? "sr-only" : "break-words text-sm font-semibold leading-snug"}>{subject}</h2>
+      <div className="flex flex-wrap items-baseline gap-x-4 gap-y-1 text-xs text-muted-foreground">
+        {currentTitle && currentTitle !== item.title ? <span>Now titled: {currentTitle}</span> : null}
+        <span title={item.projectName}>{item.repositoryName || item.projectName}</span>
+        {branches ? <span className="break-all">{branches}</span> : null}
         <InboxContextSummary {...contextProps} />
+        {!detail.isLoading ? (
+          <>
+            <InboxRelatedLinks itemId={item.id} links={detail.links} onOpen={onOpenLink} />
+            <InboxContextDescription
+              {...contextProps}
+              expanded={contextExpanded}
+              onToggleExpanded={onToggleContext}
+              resolveImageSource={resolveImageSource}
+            />
+          </>
+        ) : null}
       </div>
-      {!detail.isLoading ? (
-        <div className="flex flex-wrap items-baseline gap-x-4 gap-y-1">
-          <InboxRelatedLinks itemId={item.id} links={detail.links} onOpen={onOpenLink} />
-          <InboxContextDescription
-            {...contextProps}
-            expanded={contextExpanded}
-            onToggleExpanded={onToggleContext}
-            resolveImageSource={resolveImageSource}
-          />
-        </div>
-      ) : null}
     </>
   );
 
@@ -173,7 +169,12 @@ export function InboxPreview({
           Reactivate thread
         </button>
       ) : null}
-      <span className="ml-auto">{toolbar}</span>
+      <span className="ml-auto flex items-center gap-1.5">
+        <button type="button" className={ACTION_BUTTON} onClick={onClose} title="Close this row (Esc / ← on the row)">
+          Close <Kbd>Esc</Kbd>
+        </button>
+        {toolbar}
+      </span>
     </div>
   );
 

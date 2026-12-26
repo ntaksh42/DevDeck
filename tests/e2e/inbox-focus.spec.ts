@@ -44,7 +44,7 @@ test("an Inbox row opens in place, and the keyboard goes in, out and closes it",
   const list = page.getByRole("listbox", { name: "Inbox items" });
   const row = list.getByRole("option").filter({ hasText: "!42 " });
   const next = list.getByRole("option").filter({ hasText: "#123 " });
-  await row.click();
+  await row.focus(); // Open from the start.
   const details = page.getByRole("region", { name: "Open item" });
   await expect(details).toContainText("未指定の場合も確認してください");
   await expect(details.getByRole("region", { name: "Context" })).toContainText("dashboard.ts:7");
@@ -61,7 +61,7 @@ test("an Inbox row opens in place, and the keyboard goes in, out and closes it",
   await page.keyboard.press("Enter");
   await expect(details).toBeFocused();
   await page.keyboard.press("m");
-  await expect(page.getByPlaceholder("Reply…", { exact: true })).toBeFocused();
+  await expect(page.getByPlaceholder(/^Reply to /)).toBeFocused();
   await page.keyboard.press("Escape");
   await expect(row).toBeFocused();
   await page.keyboard.press("ArrowLeft");
@@ -71,6 +71,20 @@ test("an Inbox row opens in place, and the keyboard goes in, out and closes it",
   await expect(details).toBeHidden();
   await page.keyboard.press("ArrowRight");
   await expect(details).toContainText("影響範囲");
+
+  // Escape goes out one step at a time: reply box, row, closed. So does a second click on the row.
+  await page.keyboard.press("m");
+  await expect(details.locator("textarea")).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(next).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(details).toBeHidden();
+  await next.click();
+  await expect(details).toBeVisible();
+  await page.waitForTimeout(600); // Not a double click.
+  await next.click();
+  await expect(details).toBeHidden();
+  await expect(next).toBeFocused();
 });
 
 test("Space reads through long Inbox details and the row keeps the keyboard", async ({ page }) => {

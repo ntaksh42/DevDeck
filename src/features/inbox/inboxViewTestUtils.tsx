@@ -1,4 +1,4 @@
-import { render, screen, waitFor, within } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { expect } from "vitest";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { InboxView } from "./InboxView";
@@ -34,4 +34,10 @@ export function rowFor(list: HTMLElement, text: string): HTMLElement {
     .find((candidate) => candidate.textContent?.includes(text));
   if (!row) throw new Error(`no row containing ${text}`);
   return row;
+}
+
+/** Clicks the row open; a click on the row that is open would close it. */
+export function openRow(list: HTMLElement, text: string) {
+  const row = rowFor(list, text);
+  if (row.getAttribute("aria-selected") !== "true" || !screen.queryByRole("region", { name: "Open item" })) fireEvent.click(row);
 }

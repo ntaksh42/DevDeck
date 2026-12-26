@@ -113,7 +113,8 @@ export function ThreadPanel({
               key={draft?.key ?? 0}
               initialValue={draft?.text ?? ""}
               autoFocus={!!draft}
-              placeholder="Reply…"
+              placeholder={item.author ? `Reply to ${item.author}…` : "Reply…"}
+              shortcutButtons
               submitLabel="Reply + Done"
               busy={busy}
               mentionSearch={mentionSearch}
@@ -240,6 +241,7 @@ export function WorkItemPanel({
             <CommentComposer
               key={`${replyTo?.key ?? 0}:${draft?.key ?? 0}`}
               autoFocus={!replyTo && !!draft}
+              shortcutButtons
               placeholder={replyTo ? "Reply…" : "Comment…"}
               submitLabel={replyTo ? "Reply + Done" : "Comment + Done"}
               initialValue={replyTo ? workItemReplyDraft(replyTo.comment).text : (draft?.text ?? "")}

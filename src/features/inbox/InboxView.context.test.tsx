@@ -3,7 +3,7 @@ import { cleanup, fireEvent, screen, waitFor, within } from "@testing-library/re
 import { resetAgentPanelState } from "@/components/agent/agentPanelStore";
 import { resetDemoInbox } from "@/lib/demo/actionInbox";
 import { snippetLines } from "./InboxCodeSnippet";
-import { openList, renderView, rowFor } from "./inboxViewTestUtils";
+import { openList, openRow, renderView, rowFor } from "./inboxViewTestUtils";
 
 vi.mock("@/lib/openExternal", () => ({ openExternalUrl: vi.fn() }));
 
@@ -27,10 +27,10 @@ describe("snippetLines", () => {
 });
 
 describe("InboxView context", () => {
-  it("shows the commented code, the PR summary and the open conversations", async () => {
+  it("shows the commented code, and where the PR stands", async () => {
     renderView();
     const list = await openList();
-    fireEvent.click(rowFor(list, "!42"));
+    openRow(list, "!42");
     const context = await screen.findByRole("region", { name: "Context" });
     const commented = await waitFor(() => {
       const row = context.querySelector('[data-commented-line="true"]');
@@ -39,9 +39,9 @@ describe("InboxView context", () => {
     });
     expect(commented.textContent).toContain("7");
     expect(commented.textContent).toContain("options.refreshIntervalMs ?? 30000");
-    expect(within(context).getByTitle("/src/app/dashboard.ts:7").textContent).toBe("/src/app/dashboard.ts:7");
+    expect(within(context).getByTitle("/src/app/dashboard.ts:7").textContent).toBe("src/app/dashboard.ts:7");
     expect(within(context).getByRole("button", { name: /Open diff/ })).toBeTruthy();
-    expect(within(context).getByText(/open conversations? in the PR/)).toBeTruthy();
+    expect(screen.getByText("Your vote: none").title).toContain("required reviewer");
   });
 
   it("shows a work item's parent and expands its description with d", async () => {
@@ -59,19 +59,19 @@ describe("InboxView context", () => {
   it("shows Claude's verdict, evidence and reply draft beside the code", async () => {
     renderView();
     const list = await openList();
-    fireEvent.click(rowFor(list, "!42"));
+    openRow(list, "!42");
     const notes = await screen.findByRole("region", { name: "Notes by Claude" });
     expect(within(notes).getByText("Fix first")).toBeTruthy();
     // Evidence and the draft's text are folded; the reply button is not.
     expect(within(notes).queryByText("unverified")).toBeNull();
-    expect(within(notes).getByRole("button", { name: /Use as reply/ })).toBeTruthy();
+    expect(within(notes).getByRole("button", { name: /Use draft/ })).toBeTruthy();
     fireEvent.click(within(notes).getByRole("button", { name: /Evidence/ }));
     expect(within(notes).getAllByText("src/app/dashboard.ts:7").length).toBeGreaterThan(0);
     expect(within(notes).getByText("unverified")).toBeTruthy();
 
     // Shift+R puts the draft into the reply box, focused, without sending it.
     fireEvent.keyDown(list, { key: "R", shiftKey: true });
-    const reply = (await screen.findByPlaceholderText("Reply…")) as HTMLTextAreaElement;
+    const reply = (await screen.findByPlaceholderText(/^Reply to /)) as HTMLTextAreaElement;
     await waitFor(() => expect(reply.value).toContain("dashboard.test.ts"));
     await waitFor(() => expect(document.activeElement).toBe(reply));
   });
@@ -90,9 +90,9 @@ describe("InboxView context", () => {
   it("puts the reply box right after the conversation and folds the PR description as markdown", async () => {
     renderView();
     const list = await openList();
-    fireEvent.click(rowFor(list, "!42"));
+    openRow(list, "!42");
     const context = await screen.findByRole("region", { name: "Context" });
-    const reply = await screen.findByPlaceholderText("Reply…");
+    const reply = await screen.findByPlaceholderText(/^Reply to /);
     const first = screen.getByRole("article", { name: "Comment by Riley Reviewer" });
     const latest = screen.getByRole("article", { name: "Comment by Frank Lee" });
     // Code, then the comments oldest first, then the reply box.

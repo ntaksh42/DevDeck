@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, screen, waitFor } from "@testing-library/react";
 import { resetAgentPanelState } from "@/components/agent/agentPanelStore";
 import { resetDemoInbox } from "@/lib/demo/actionInbox";
-import { openList, renderView, rowFor, storedRows } from "./inboxViewTestUtils";
+import { openList, openRow, renderView, rowFor, storedRows } from "./inboxViewTestUtils";
 
 vi.mock("@/lib/openExternal", () => ({ openExternalUrl: vi.fn() }));
 
@@ -52,7 +52,7 @@ describe("InboxView bulk actions", () => {
     const list = await openList();
     fireEvent.click(rowFor(list, "!103"));
     fireEvent.keyDown(list, { key: "x" });
-    fireEvent.click(rowFor(list, "!42"));
+    openRow(list, "!42");
     fireEvent.click(await screen.findByRole("button", { name: /^Snooze Z/ }));
     fireEvent.click(await screen.findByRole("menuitem", { name: /In 3 days/ }));
     await waitFor(() => expect(storedRows(list)).toHaveLength(3));

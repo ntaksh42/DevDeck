@@ -75,6 +75,12 @@ export function inboxListKeyHandler({
       checked.clear();
       return;
     }
+    // In the Done / Snoozed list Escape goes back to the open items instead (`InboxListPane`).
+    if (key === "Escape" && open && tab === "open" && selected) {
+      event.preventDefault();
+      onCloseRow();
+      return;
+    }
     if (key.toLowerCase() === "u" && !event.shiftKey) {
       // Works on an emptied list too: undoing the last item brings it back.
       if (stateChanges.undoLast()) event.preventDefault();

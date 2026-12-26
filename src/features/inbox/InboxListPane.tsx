@@ -5,7 +5,6 @@ import { activeColumnFilterCount } from "@/lib/columnFilters";
 import { useLatestRef } from "@/lib/useLatestRef";
 import { useMinuteTick } from "@/lib/useMinuteTick";
 import { isEditableTarget } from "@/lib/utils";
-import { InboxColumnFilterBar } from "./InboxColumnFilterBar";
 import type { InboxFilterColumn } from "./inboxColumnFilters";
 import type { useInboxListFocus } from "./useInboxListFocus";
 import type { InboxRowHandlers } from "./InboxRow";
@@ -34,8 +33,6 @@ export function InboxListPane({
   onTabChange,
   filterText,
   columnFilters,
-  onOpenColumnFilter,
-  onClearColumnFilters,
   listRef,
   sectionRef,
   focusHandlers,
@@ -51,7 +48,6 @@ export function InboxListPane({
   isLoading,
   error,
   onRetry,
-  onSelect,
   onToggle,
   onOpen,
   onKeyDown,
@@ -64,8 +60,6 @@ export function InboxListPane({
   onTabChange: (tab: InboxTab) => void;
   filterText: string;
   columnFilters: Partial<Record<InboxFilterColumn, Set<string>>>;
-  onOpenColumnFilter: (column: InboxFilterColumn, anchorEl: HTMLButtonElement) => void;
-  onClearColumnFilters: () => void;
   listRef: RefObject<HTMLDivElement | null>;
   sectionRef: RefObject<HTMLElement | null>;
   focusHandlers: ReturnType<typeof useInboxListFocus>;
@@ -83,7 +77,6 @@ export function InboxListPane({
   isLoading: boolean;
   error: string | null;
   onRetry: () => void;
-  onSelect: (index: number) => void;
   onToggle: (index: number) => void;
   /** Double click: the item itself, in DevDeck. */
   onOpen: (entry: InboxEntry) => void;
@@ -95,10 +88,9 @@ export function InboxListPane({
   const scanLimit = useInboxScanLimit();
   const selected = entries[selectedIndex];
   // Stable, so that moving the selection renders two rows only.
-  const latest = useLatestRef({ onSelect, onToggle });
-  const selectRow = useCallback((index: number) => latest.current.onSelect(index), [latest]);
+  const latest = useLatestRef({ onToggle });
   const toggleRow = useCallback((index: number) => latest.current.onToggle(index), [latest]);
-  const rowHandlers: InboxRowHandlers = { rowRefs, onSelect: selectRow, onToggle: toggleRow };
+  const rowHandlers: InboxRowHandlers = { rowRefs, onToggle: toggleRow };
 
   const [scroller, setScroller] = useState<HTMLDivElement | null>(null);
   const scrollerRef = useCallback((element: HTMLDivElement | null) => {
@@ -113,7 +105,7 @@ export function InboxListPane({
     open: shown && open,
   });
 
-  // The first click of a double click opens the row and can move others under
+  // The first click of a double click opens or closes the row and can move others under
   // the pointer; the second must not press what is there now.
   const clickedRow = useRef<InboxEntry | null>(null);
   function handleClickCapture(event: MouseEvent) {
@@ -140,11 +132,6 @@ export function InboxListPane({
       onKeyDown={handleSectionKeyDown}
       className="flex h-full min-h-0 min-w-0 flex-col overflow-hidden bg-card"
     >
-      <InboxColumnFilterBar
-        columnFilters={columnFilters}
-        onOpenFilter={onOpenColumnFilter}
-        onClear={onClearColumnFilters}
-      />
       {error ? (
         <ErrorState message={error} onRetry={onRetry} />
       ) : (

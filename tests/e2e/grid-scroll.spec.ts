@@ -133,7 +133,7 @@ test.describe("fast wheel from the bottom with a focused row", () => {
     // The clicked row opens below itself, and its details take their final height once loaded.
     await expectExactWheelFromBottom(page, '[id^="inbox-row-"]', async () => {
       const details = page.getByRole("region", { name: "Open item" });
-      await expect(details.getByPlaceholder(/^(Reply|Comment)…$/)).toBeVisible();
+      await expect(details.getByPlaceholder(/^(Reply to .+|Comment)…$/)).toBeVisible();
       await page.waitForTimeout(500);
     });
   });

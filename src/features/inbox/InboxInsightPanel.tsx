@@ -35,7 +35,7 @@ export function InboxInsightPanel({
     <button
       type="button"
       onClick={onGenerate}
-      className="ml-auto shrink-0 inline-flex items-center gap-1 rounded border border-border bg-card px-1.5 py-0.5 text-xs hover:bg-muted focus:outline-none focus:ring-2 focus:ring-ring"
+      className="shrink-0 inline-flex items-center gap-1 rounded border border-border bg-card px-1.5 py-0.5 text-xs hover:bg-muted focus:outline-none focus:ring-2 focus:ring-ring"
     >
       {insight ? "Regenerate" : "Generate notes"} <Kbd>I</Kbd>
     </button>
@@ -54,54 +54,49 @@ export function InboxInsightPanel({
   }
   const verdict = insight.verdict ? VERDICTS[insight.verdict] : undefined;
   const hasDetails = insight.status === "ready" && (insight.evidence.length > 0 || !!insight.replyDraft);
-  const detailsLabel = insight.evidence.length > 0 ? `Evidence (${insight.evidence.length})` : "Suggested reply";
+  const detailsLabel = insight.evidence.length > 0 ? `Evidence ${insight.evidence.length}` : "Suggested reply";
   return (
     <section
       aria-label="Notes by Claude"
       className="rounded border border-border bg-muted/40 px-3 py-2 text-xs"
     >
-      <div className="flex flex-wrap items-start gap-2">
-        <span className="shrink-0 font-semibold text-muted-foreground">Claude</span>
-        {insight.status === "pending" ? (
-          <span className="text-muted-foreground">Looking into this item…</span>
-        ) : insight.status === "failed" ? (
-          <span className="text-muted-foreground">
-            Could not write notes: {insight.error ?? "Claude Code did not answer."}
-          </span>
-        ) : (
-          <>
-            {verdict ? (
-              <span className={`shrink-0 font-semibold ${verdict.className}`}>
-                {verdict.label}
-              </span>
-            ) : null}
-            <span className="min-w-0 flex-1 break-words">{insight.reason}</span>
-          </>
-        )}
-        {insight.status === "pending" ? null : generateButton}
-      </div>
-
-      {hasDetails ? (
-        <div className="mt-1 flex flex-wrap items-center gap-2">
-          <button
-            type="button"
-            aria-expanded={expanded}
-            onClick={() => setExpandedFor(expanded ? null : itemId)}
-            className="rounded text-xs text-link hover:underline focus:outline-none focus:ring-1 focus:ring-ring"
-          >
-            {expanded ? "▾" : "▸"} {detailsLabel}
-          </button>
-          {insight.replyDraft && onUseDraft ? (
+      <div className="flex items-start gap-2.5">
+        {verdict && insight.status === "ready" ? (
+          <span className={`shrink-0 font-semibold ${verdict.className}`}>{verdict.label}</span>
+        ) : null}
+        <div className="min-w-0 flex-1 break-words">
+          {insight.status === "ready" ? insight.reason : (
+            <span className="text-muted-foreground">
+              {insight.status === "pending"
+                ? "Looking into this item…"
+                : `Could not write notes: ${insight.error ?? "Claude Code did not answer."}`}
+            </span>
+          )}{" "}
+          <span className="text-muted-foreground">Claude</span>
+          {hasDetails ? (
             <button
               type="button"
-              onClick={() => onUseDraft(insight.replyDraft ?? "")}
-              className="inline-flex items-center gap-1 rounded border border-border bg-card px-1.5 py-0.5 text-xs hover:bg-muted focus:outline-none focus:ring-2 focus:ring-ring"
+              aria-expanded={expanded}
+              onClick={() => setExpandedFor(expanded ? null : itemId)}
+              className="mt-0.5 block rounded text-link hover:underline focus:outline-none focus:ring-1 focus:ring-ring"
             >
-              Use as reply <Kbd>Shift+R</Kbd>
+              {detailsLabel}
             </button>
           ) : null}
         </div>
-      ) : null}
+        <div className="flex shrink-0 flex-wrap items-center justify-end gap-1.5">
+          {insight.status === "ready" && insight.replyDraft && onUseDraft ? (
+            <button
+              type="button"
+              onClick={() => onUseDraft(insight.replyDraft ?? "")}
+              className="inline-flex items-center gap-1 rounded font-medium text-link hover:underline focus:outline-none focus:ring-2 focus:ring-ring"
+            >
+              Use draft <Kbd>Shift+R</Kbd>
+            </button>
+          ) : null}
+          {insight.status === "pending" ? null : generateButton}
+        </div>
+      </div>
 
       {expanded && insight.evidence.length > 0 ? (
         <ul className="mt-1 space-y-1">

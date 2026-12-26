@@ -3,7 +3,7 @@ import { cleanup, fireEvent, screen, waitFor, within } from "@testing-library/re
 import { resetAgentPanelState } from "@/components/agent/agentPanelStore";
 import { NAVIGATE_PULL_REQUEST_EVENT } from "@/lib/crossLinks";
 import { resetDemoInbox } from "@/lib/demo/actionInbox";
-import { openList, renderView, rowFor, storedRows } from "./inboxViewTestUtils";
+import { openList, openRow, renderView, rowFor, storedRows } from "./inboxViewTestUtils";
 
 vi.mock("@/lib/openExternal", () => ({ openExternalUrl: vi.fn() }));
 
@@ -59,8 +59,8 @@ describe("InboxView keyboard flow", () => {
   it("closes the open row with ArrowLeft, reads on as plain rows, and opens one with Enter", async () => {
     renderView();
     const list = await openList();
-    fireEvent.click(rowFor(list, "!42"));
-    const reply = await screen.findByPlaceholderText("Reply…");
+    openRow(list, "!42");
+    const reply = await screen.findByPlaceholderText(/^Reply to /);
     fireEvent.change(reply, { target: { value: "not sent yet" } });
     fireEvent.keyDown(list, { key: "ArrowLeft" });
     // Closing keeps what was written.
@@ -83,15 +83,37 @@ describe("InboxView keyboard flow", () => {
     await waitFor(() => expect(document.activeElement).toBe(rowFor(list, "#123")));
   });
 
+  it("closes the open row with a second click, the Close button, and Escape from the reply box", async () => {
+    renderView();
+    const list = await openList();
+    const details = () => screen.queryByRole("region", { name: "Open item" });
+    fireEvent.click(rowFor(list, "!189"));
+    expect(details()).not.toBeNull();
+    fireEvent.click(rowFor(list, "!189"));
+    expect(details()).toBeNull();
+
+    fireEvent.click(rowFor(list, "!189"));
+    fireEvent.click(await screen.findByRole("button", { name: /^Close/ }));
+    expect(details()).toBeNull();
+    await waitFor(() => expect(document.activeElement).toBe(rowFor(list, "!189")));
+
+    fireEvent.click(rowFor(list, "!189"));
+    fireEvent.keyDown(await screen.findByPlaceholderText(/^Reply to /), { key: "Escape" });
+    await waitFor(() => expect(document.activeElement).toBe(rowFor(list, "!189")));
+    expect(details()).not.toBeNull();
+    fireEvent.keyDown(document.activeElement!, { key: "Escape" });
+    expect(details()).toBeNull();
+  });
+
   it("opens a closed row and focuses its reply box with M once it has loaded", async () => {
     renderView();
     const list = await openList();
-    fireEvent.click(rowFor(list, "!42"));
+    openRow(list, "!42");
     fireEvent.keyDown(list, { key: "ArrowLeft" });
     fireEvent.keyDown(list, { key: "End" });
     await waitFor(() => expect(rowFor(list, "!189").getAttribute("aria-selected")).toBe("true"));
     fireEvent.keyDown(list, { key: "m" });
-    await waitFor(() => expect((document.activeElement as HTMLTextAreaElement).placeholder).toBe("Reply…"));
+    await waitFor(() => expect((document.activeElement as HTMLTextAreaElement).placeholder).toMatch(/^Reply to /));
     // Esc leaves the box for its row.
     fireEvent.keyDown(document.activeElement!, { key: "Escape" });
     await waitFor(() => expect(document.activeElement).toBe(rowFor(list, "!189")));
@@ -100,8 +122,8 @@ describe("InboxView keyboard flow", () => {
   it("finishes the item with E while focus is in its details, but not while writing", async () => {
     renderView();
     const list = await openList();
-    fireEvent.click(rowFor(list, "!42"));
-    fireEvent.keyDown(await screen.findByPlaceholderText("Reply…"), { key: "e" });
+    openRow(list, "!42");
+    fireEvent.keyDown(await screen.findByPlaceholderText(/^Reply to /), { key: "e" });
     expect(storedRows(list)).toHaveLength(4);
     fireEvent.keyDown(screen.getByRole("region", { name: "Open item" }), { key: "e" });
     await waitFor(() => expect(storedRows(list)).toHaveLength(3));

@@ -1,18 +1,11 @@
-import { AppWindow, ExternalLink } from "lucide-react";
-import { PreviewToolbar, type PreviewToolbarZoom } from "@/components/PreviewToolbar";
+import type { PreviewToolbarZoom } from "@/components/PreviewToolbar";
+import { ViewOptionsMenu } from "@/components/ViewOptionsMenu";
 
-const ICON_BUTTON_CLASS =
-  "shrink-0 rounded p-0.5 text-muted-foreground hover:bg-secondary hover:text-foreground focus:outline-none focus:ring-2 focus:ring-ring disabled:cursor-default disabled:opacity-40 disabled:hover:bg-transparent";
-
-// Right end of the open row's action line: the two "open" actions as icon
-// buttons ahead of the shared zoom + "⋯" View options group.
+/** The "⋯" at the end of the open row's action line: everything without a button of its own. */
 export function InboxPreviewToolbar({
   zoom,
-  canOpenInApp,
   canOpenInBrowser,
   canCopyLink,
-  canAskAgent,
-  canRemind,
   onOpenThread,
   onOpenInApp,
   onOpenInBrowser,
@@ -21,11 +14,8 @@ export function InboxPreviewToolbar({
   onRemind,
 }: {
   zoom: PreviewToolbarZoom;
-  canOpenInApp: boolean;
   canOpenInBrowser: boolean;
   canCopyLink: boolean;
-  canAskAgent: boolean;
-  canRemind: boolean;
   /** Set when Azure DevOps can open the pull request at this thread. */
   onOpenThread?: () => void;
   onOpenInApp: () => void;
@@ -35,37 +25,17 @@ export function InboxPreviewToolbar({
   onRemind: () => void;
 }) {
   return (
-    <PreviewToolbar
-      zoom={zoom}
-      leading={
-        <>
-          <button
-            type="button"
-            disabled={!canOpenInApp}
-            onClick={onOpenInApp}
-            aria-label="Open in DevDeck (Shift+Enter)"
-            title="Open in DevDeck (Shift+Enter)"
-            className={ICON_BUTTON_CLASS}
-          >
-            <AppWindow className="h-3.5 w-3.5" aria-hidden="true" />
-          </button>
-          <button
-            type="button"
-            disabled={!canOpenInBrowser}
-            onClick={onOpenInBrowser}
-            aria-label="Open in Azure DevOps (O / Ctrl+Enter)"
-            title="Open in Azure DevOps (O / Ctrl+Enter)"
-            className={ICON_BUTTON_CLASS}
-          >
-            <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
-          </button>
-        </>
-      }
+    <ViewOptionsMenu
       items={[
+        { label: "Open in DevDeck", hint: "Shift+Enter", onSelect: onOpenInApp },
+        { label: "Open in Azure DevOps", hint: "O", onSelect: onOpenInBrowser, disabled: !canOpenInBrowser },
         ...(onOpenThread ? [{ label: "Open thread in Azure DevOps", onSelect: onOpenThread }] : []),
         { label: "Copy URL", hint: "C", onSelect: onCopyLink, disabled: !canCopyLink },
-        { label: "Ask the agent", hint: "Q", onSelect: onAskAgent, disabled: !canAskAgent },
-        { label: "Remind if no reply…", hint: "W", onSelect: onRemind, disabled: !canRemind },
+        { label: "Ask the agent", hint: "Q", onSelect: onAskAgent },
+        { label: "Remind if no reply…", hint: "W", onSelect: onRemind },
+        { label: "Zoom in", hint: "Ctrl++", onSelect: zoom.onZoomIn, disabled: !zoom.canZoomIn, keepOpen: true },
+        { label: "Zoom out", hint: "Ctrl+-", onSelect: zoom.onZoomOut, disabled: !zoom.canZoomOut, keepOpen: true },
+        { label: `Reset zoom (${Math.round(zoom.zoom * 100)}%)`, hint: "Ctrl+0", onSelect: zoom.onResetZoom, disabled: zoom.zoom === 1, keepOpen: true },
       ]}
     />
   );
