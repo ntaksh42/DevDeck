@@ -3,7 +3,7 @@ import type { AgentSubject, OpenAgentPanelDetail } from "@/components/agent/agen
 
 export type InboxTab = "open" | "snoozed" | "done";
 /** The list's quick filter. */
-export type InboxGroup = "all" | "mentions" | "replies" | "waiting";
+export type InboxGroup = "all" | "mentions" | "replies" | "assigned" | "waiting";
 
 const KIND_GROUPS: Record<string, InboxGroup> = {
   pr_mention: "mentions",
@@ -11,6 +11,8 @@ const KIND_GROUPS: Record<string, InboxGroup> = {
   wi_mention: "mentions",
   pr_reply: "replies",
   wi_reply: "replies",
+  pr_review_request: "assigned",
+  wi_assigned: "assigned",
   // A reminder the user set: nobody has answered yet.
   pr_waiting: "waiting",
   wi_waiting: "waiting",
@@ -21,7 +23,7 @@ export function matchesInboxGroup(item: Pick<InboxItem, "kind">, group: InboxGro
   return group === "all" || KIND_GROUPS[item.kind] === group;
 }
 
-/** A row of the Inbox: a comment addressed to the user, stored by the sync. */
+/** A row of the Inbox: a comment addressed to the user or a new assignment, stored by the sync. */
 export type InboxEntry = InboxItem;
 
 /** How Q opens the Agent panel for an entry: on its pull request (with the thread) or work item. */
@@ -54,8 +56,8 @@ export function inboxAgentSubject(entry: InboxEntry): AgentSubject | null {
   return agentRequestOf(entry).subject ?? null;
 }
 
-// Review / Returned / Assigned are no longer created, but their finished rows
-// stay in the Done list for up to 30 days.
+// Returned is no longer created, but its finished rows stay in the Done list
+// for up to 30 days.
 const KIND_LABELS: Record<string, string> = {
   pr_mention: "Mention",
   pr_group_mention: "Team",
@@ -100,11 +102,21 @@ export function isThreadItem(item: Pick<InboxItem, "kind">): boolean {
   return ["pr_mention", "pr_group_mention", "pr_reply", "pr_waiting"].includes(item.kind);
 }
 
+/** A work item newly assigned to the user, or a pull request that asks for their review. */
+export function isAssignmentItem(item: Pick<InboxItem, "kind">): boolean {
+  return KIND_GROUPS[item.kind] === "assigned";
+}
+
+/** Whether there are comments someone could answer: a review request is about the whole pull request. */
+export function hasConversation(item: Pick<InboxItem, "kind">): boolean {
+  return isThreadItem(item) || isWorkItemItem(item);
+}
+
 export function isWorkItemItem(item: Pick<InboxItem, "kind">): boolean {
   return item.kind.startsWith("wi_");
 }
 
-/** The Type column: what the comment was written on. */
+/** The Type column: what the item is about. */
 export function inboxTypeLabel(item: Pick<InboxItem, "kind">): string {
   return isWorkItemItem(item) ? "WIT" : "PR";
 }

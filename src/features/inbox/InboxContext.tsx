@@ -50,7 +50,7 @@ function pullRequestFacts(review: PullRequestReview, thread: PrThread | null): F
   if (counts.others > 0) {
     facts.push({
       label: "In this PR",
-      value: `${counts.others} more open thread${counts.others === 1 ? "" : "s"}`,
+      value: `${counts.others} ${thread ? "more " : ""}open thread${counts.others === 1 ? "" : "s"}`,
       title: counts.sameFile > 0 ? `${counts.sameFile} in this file` : undefined,
     });
   }

@@ -122,7 +122,7 @@ export function buildHelpGroups(keys: KeybindingMap): HelpShortcutGroup[] {
       items: [
         ["Move row · open in app / web", "J/K ↑ ↓ · Shift+Enter · O"],
         ["Go into the conversation · back to the row", "Enter / → · Esc / ←"],
-        ["All / Mentions / Replies / Waiting · sort or filter a column", "Shift+Tab, then ← → or Enter"],
+        ["All / Mentions / Replies / Assigned / Waiting · sort or filter a column", "Shift+Tab, then ← → or Enter"],
         ["Done / reopen · resolve + done · snooze · remind", "E · Shift+E · Z · W"],
         ["Mark row / range · undo last bulk change", "X / Shift+↑↓ · U"],
         ["Scroll conversation · toggle description · related link", "Space · D · 1–9"],

@@ -16,12 +16,12 @@ describe("Inbox column filters", () => {
     const typeButton = screen.getByRole("button", { name: "Filter by Type" });
     fireEvent.click(typeButton);
     fireEvent.click(screen.getByRole("checkbox", { name: "WIT" }));
-    await waitFor(() => expect(storedRows(list)).toHaveLength(3));
+    await waitFor(() => expect(storedRows(list)).toHaveLength(4));
     expect(() => rowFor(list, "#123")).toThrow();
-    expect(screen.getByRole("radio", { name: "All" }).textContent).toBe("All 3");
+    expect(screen.getByRole("radio", { name: "All" }).textContent).toBe("All 4");
 
     fireEvent.click(screen.getByRole("button", { name: "Clear Column filters" }));
-    await waitFor(() => expect(storedRows(list)).toHaveLength(4));
+    await waitFor(() => expect(storedRows(list)).toHaveLength(6));
   });
 
   it("returns focus to the column button when the dropdown is dismissed with Escape", async () => {
@@ -41,11 +41,11 @@ describe("Inbox column filters", () => {
     renderView();
     const list = await openList();
     const ids = () => storedRows(list).map((row) => row.textContent?.match(/[!#]\d+/)?.[0]);
-    expect(ids()).toEqual(["!42", "#123", "!103", "!189"]);
+    expect(ids()).toEqual(["!42", "#123", "!103", "!189", "#118", "!101"]);
     fireEvent.click(screen.getByRole("button", { name: "Sort by Type" }));
-    expect(ids()).toEqual(["!42", "!103", "!189", "#123"]);
+    expect(ids()).toEqual(["!42", "!103", "!189", "!101", "#123", "#118"]);
     fireEvent.click(screen.getByRole("button", { name: "Sort by Type" }));
-    expect(ids()).toEqual(["#123", "!42", "!103", "!189"]);
+    expect(ids()).toEqual(["#123", "#118", "!42", "!103", "!189", "!101"]);
     cleanup();
     renderView();
     const again = await openList();

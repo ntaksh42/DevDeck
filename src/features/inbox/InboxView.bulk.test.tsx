@@ -25,12 +25,12 @@ describe("InboxView bulk actions", () => {
     expect(screen.getByText(/3 marked/)).toBeTruthy();
 
     fireEvent.keyDown(list, { key: "e" });
-    await waitFor(() => expect(storedRows(list)).toHaveLength(1));
+    await waitFor(() => expect(storedRows(list)).toHaveLength(3));
     expect(screen.getByText("Marked done (3)")).toBeTruthy();
     expect(screen.queryByText(/marked \(Esc/)).toBeNull();
 
     fireEvent.keyDown(list, { key: "u" });
-    await waitFor(() => expect(storedRows(list)).toHaveLength(4));
+    await waitFor(() => expect(storedRows(list)).toHaveLength(6));
   });
 
   it("toggles a mark with x and clears marks with Escape", async () => {
@@ -44,7 +44,7 @@ describe("InboxView bulk actions", () => {
     fireEvent.keyDown(list, { key: "x" });
     fireEvent.keyDown(list, { key: "Escape" });
     expect(screen.queryByText(/marked/)).toBeNull();
-    expect(storedRows(list)).toHaveLength(4);
+    expect(storedRows(list)).toHaveLength(6);
   });
 
   it("snoozes the item in the preview, not the marked ones, from the preview's button", async () => {
@@ -55,7 +55,7 @@ describe("InboxView bulk actions", () => {
     fireEvent.click(rowFor(list, "!42"));
     fireEvent.click(await screen.findByRole("button", { name: /^Snooze Z/ }));
     fireEvent.click(await screen.findByRole("menuitem", { name: /In 3 days/ }));
-    await waitFor(() => expect(storedRows(list)).toHaveLength(3));
+    await waitFor(() => expect(storedRows(list)).toHaveLength(5));
     expect(rowFor(list, "!103")).toBeTruthy();
     expect(await screen.findByRole("button", { name: "Snoozed 1" })).toBeTruthy();
     expect(screen.getByText(/1 marked/)).toBeTruthy();

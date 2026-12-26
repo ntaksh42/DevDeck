@@ -32,12 +32,11 @@ import { InboxPreviewToolbar } from "./InboxPreviewToolbar";
 import type { ReplySeed } from "./InboxPreviewPanels";
 import {
   agentRequestOf,
+  hasConversation,
   inboxAgentSubject,
-  type InboxEntry,
-  type InboxLink,
+  isAssignmentItem,
   isThreadItem,
-  type InboxGroup,
-  type InboxTab,
+  type InboxEntry, type InboxGroup, type InboxLink, type InboxTab,
 } from "./inboxPresentation";
 import { openInboxEntryInApp as openInApp, openInboxEntryInBrowser as openInBrowser, openInboxLink } from "./inboxNavigation";
 import { useInboxDetail } from "./useInboxDetail";
@@ -116,7 +115,8 @@ export function InboxView() {
   }
   useEffect(() => {
     if (selected) showConversation();
-    setContextExpanded(false);
+    // An assignment is read from its description; a comment from the conversation.
+    setContextExpanded(!!selected && isAssignmentItem(selected));
     setDraft(undefined);
     setTimeMenu(null);
     setReplyRequested(false);
@@ -264,7 +264,7 @@ export function InboxView() {
   }
 
   function openReminderMenu() {
-    if (!selected) return;
+    if (!selected || !hasConversation(selected)) return;
     const rect = selectedRowRect();
     if (rect) setTimeMenu({ kind: "reminder", entryId: selected.id, rect });
   }
@@ -330,7 +330,7 @@ export function InboxView() {
       canOpenInBrowser={!!selected?.webUrl}
       canCopyLink={!!selected?.webUrl}
       canAskAgent={!!selected}
-      canRemind={!!selected}
+      canRemind={!!selected && hasConversation(selected)}
       onOpenInApp={() => selected && openInApp(selected)}
       onOpenInBrowser={() => selected && openInBrowser(selected)}
       onCopyLink={() => selected?.webUrl && void navigator.clipboard?.writeText(selected.webUrl)}

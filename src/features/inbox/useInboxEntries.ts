@@ -62,7 +62,13 @@ export function useInboxEntries({
   /** Rows per group for the current text and column filters. */
   const groupCounts = useMemo<Record<InboxGroup, number>>(() => {
     const count = (value: InboxGroup) => textMatches.filter((entry) => matchesInboxGroup(entry, value)).length;
-    return { all: textMatches.length, mentions: count("mentions"), replies: count("replies"), waiting: count("waiting") };
+    return {
+      all: textMatches.length,
+      mentions: count("mentions"),
+      replies: count("replies"),
+      assigned: count("assigned"),
+      waiting: count("waiting"),
+    };
   }, [textMatches]);
 
   return {

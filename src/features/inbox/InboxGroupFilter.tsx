@@ -6,10 +6,11 @@ const OPTIONS = [
   { value: "all", label: "All" },
   { value: "mentions", label: "Mentions" },
   { value: "replies", label: "Replies" },
+  { value: "assigned", label: "Assigned" },
   { value: "waiting", label: "Waiting" },
 ] as const;
 
-/** What kind of comment to list, with counts, in the pane's dock tab strip. */
+/** What kind of item to list, with counts, in the pane's dock tab strip. */
 export function InboxGroupFilter({ value, counts, onChange, onFocusList }: {
   value: InboxGroup;
   counts: Record<InboxGroup, number>;
@@ -17,10 +18,12 @@ export function InboxGroupFilter({ value, counts, onChange, onFocusList }: {
   onFocusList: () => void;
 }) {
   const buttons = useRef<(HTMLButtonElement | null)[]>([]);
+  // Reminders are rare: their button takes the narrow strip's room only when there is one to show.
+  const options = OPTIONS.filter((option) => option.value !== "waiting" || counts.waiting > 0 || value === "waiting");
 
   return (
     <div role="radiogroup" aria-label="Inbox comments" className={SEGMENT_GROUP}>
-      {OPTIONS.map((option, index) => (
+      {options.map((option, index) => (
         <button
           key={option.value}
           ref={(element) => { buttons.current[index] = element; }}
@@ -38,11 +41,11 @@ export function InboxGroupFilter({ value, counts, onChange, onFocusList }: {
               onFocusList();
               return;
             }
-            const next = nextSegmentIndex(event.key, index, OPTIONS.length);
+            const next = nextSegmentIndex(event.key, index, options.length);
             if (next === null) return;
             event.preventDefault();
             event.stopPropagation();
-            onChange(OPTIONS[next].value);
+            onChange(options[next].value);
             buttons.current[next]?.focus();
           }}
           className={segmentClass(value === option.value)}

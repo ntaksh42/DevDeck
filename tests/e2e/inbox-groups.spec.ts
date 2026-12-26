@@ -6,7 +6,7 @@ test("Inbox comment groups can be switched and processed entirely by keyboard", 
   await page.getByRole("complementary").first().getByRole("button", { name: /^Inbox/ }).click();
   const list = page.getByRole("listbox", { name: "Inbox items" });
   const rows = list.getByRole("option");
-  await expect(rows).toHaveCount(4);
+  await expect(rows).toHaveCount(6);
   await rows.first().click();
   // The group switch sits in the tab band; Shift+Tab passes the column
   // filter buttons and the panel's Move button first. It must stay reachable
@@ -48,5 +48,5 @@ test("Inbox comment groups can be switched and processed entirely by keyboard", 
   await backToGroups();
   await expect(page.getByRole("radio", { name: "Replies", exact: true })).toBeFocused();
   await page.keyboard.press("Home");
-  await expect(rows).toHaveCount(3);
+  await expect(rows).toHaveCount(5);
 });

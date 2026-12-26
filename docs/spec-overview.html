@@ -545,7 +545,7 @@ crates/azdo-client/                            — Tauri 非依存の独立 ADO 
 <div class="chips" role="group" aria-label="その場でできること"><span>返信</span><span>Resolve</span><span>Done</span><span>Snooze</span></div>
 <p>詳しくは <a href="spec-inbox.html">Inbox の仕様</a>。</p>
 <details class="topic"><summary><b>詳細</b><span>自分宛てのコメントを集め、その場で返信・解決・先送りする。</span></summary>
-<p>自分に向けられたコメント (PR / WI のメンション・返信、自作 PR へのコメント) を 1 か所で見て、左の一覧で選んだ項目のコードと会話を右に出し、その場で返信・Resolve・Done・Snooze するビュー (サイドバー最上位に固定、<kbd>G</kbd> → <kbd>I</kbd>)。<strong>詳細な仕様 (検出・状態・種類・会話・キー操作・関連リンク・Claude の判断メモ・コマンド) は <a href="spec-inbox.html"><code>docs/spec-inbox.html</code></a> に分けた。Inbox を変えるときはそちらを更新する。</strong></p>
+<p>自分に向けられたコメント (PR / WI のメンション・返信、自作 PR へのコメント) と、新しくアサインされた WI・レビューを求められた PR を 1 か所で見て、左の一覧で選んだ項目のコードと会話を右に出し、その場で返信・Resolve・Done・Snooze するビュー (サイドバー最上位に固定、<kbd>G</kbd> → <kbd>I</kbd>)。<strong>詳細な仕様 (検出・状態・種類・会話・キー操作・関連リンク・Claude の判断メモ・コマンド) は <a href="spec-inbox.html"><code>docs/spec-inbox.html</code></a> に分けた。Inbox を変えるときはそちらを更新する。</strong></p>
 </details>
 
 <h3 id="一覧とプレビューの表示">一覧とプレビューの表示</h3>
@@ -3064,7 +3064,7 @@ crates/azdo-client/                            — Tauri 非依存の独立 ADO 
   <li>検索欄は残り幅に合わせて縮み、PR Search の条件チップは収まらない分を隠す (Filters ダイアログで確認・変更できる)。</li>
   <li>検証エラー・「Press Enter to search」以外の一時的な通知 (Queue run の受付など) はドックの上に 1 行で出す。</li>
   <li>パンくずの最後の区切り (長いビュー名) は 16rem で切り詰める。</li>
-  <li>一覧を絞り込む件数付きの切り替え (Inbox の All / Mentions / Replies / Waiting、 Notifications のカテゴリ) は、どの View でも一覧のタブ帯に、つながった区切りボタン (<code>segmentedFilter.ts</code>) で置く。</li>
+  <li>一覧を絞り込む件数付きの切り替え (Inbox の All / Mentions / Replies / Assigned / Waiting、 Notifications のカテゴリ) は、どの View でも一覧のタブ帯に、つながった区切りボタン (<code>segmentedFilter.ts</code>) で置く。</li>
   <li>Pipelines の承認待ちの琥珀色の帯はヘッダー行の右端に 1 行で置き、開くと下に重ねて表示する。</li>
   <li>一覧ペインの名前は PR Search が「Pull requests」(Work Item Search の「Work items」と対)。</li>
   <li>プレビューが空のときは、選択を促す中央の文言 (<code>PreviewEmptyState</code>) だけを出し、「No PR selected」のような見出し行は出さない。</li>
@@ -3115,7 +3115,7 @@ crates/azdo-client/                            — Tauri 非依存の独立 ADO 
 </details>
 <details class="topic"><summary><b>Inbox</b><span>件数付きの切り替えと、Claude の判定を出す。</span></summary>
 <ul>
-  <li>Inbox: All / Mentions / Replies / Waiting は件数付きで一覧のタブ帯に置き、一覧から <kbd>Shift+Tab</kbd> で届く。説明文は <kbd>?</kbd> のキー一覧に移した。Claude の判断メモがある項目は、行の Claude 列に判定 (Fix first / Reply / No action) を出す (表示のみ)。</li>
+  <li>Inbox: All / Mentions / Replies / Assigned / Waiting は件数付きで一覧のタブ帯に置き、一覧から <kbd>Shift+Tab</kbd> で届く。説明文は <kbd>?</kbd> のキー一覧に移した。Claude の判断メモがある項目は、行の Claude 列に判定 (Fix first / Reply / No action) を出す (表示のみ)。</li>
 </ul>
 </details>
 <details class="topic"><summary><b>Notifications</b><span>Today と Earlier に分け、種別をアイコンで示す。</span></summary>

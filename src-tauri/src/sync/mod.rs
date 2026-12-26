@@ -7,6 +7,7 @@ use crate::db::AppDatabase;
 use crate::secrets::SecretStore;
 
 mod inbox;
+mod inbox_assignments;
 mod merge_readiness;
 mod notifications;
 mod org;

@@ -4,7 +4,7 @@ export type InboxLayout = "narrow" | "normal" | "wide";
 /** 0 before the first measurement (and in tests): treated as a normal list. */
 export function inboxLayout(width: number): InboxLayout {
   if (width === 0) return "normal";
-  return width < 430 ? "narrow" : width < 760 ? "normal" : "wide";
+  return width < 500 ? "narrow" : width < 760 ? "normal" : "wide";
 }
 
 const GRID = "grid items-center gap-x-2.5 px-2.5 ";

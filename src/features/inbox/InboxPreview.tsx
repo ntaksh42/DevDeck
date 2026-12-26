@@ -7,6 +7,7 @@ import { InboxInsightPanel } from "./InboxInsightPanel";
 import {
   ACTION_BUTTON,
   Kbd,
+  ReviewRequestPanel,
   StoredPanel,
   ThreadPanel,
   WorkItemPanel,
@@ -202,6 +203,8 @@ export function InboxPreview({
                 <ThreadPanel key={item.id} {...conversation} thread={thread} onReply={onReply} onReplyAndResolve={onReplyAndResolve} />
               ) : isWorkItemItem(item) ? (
                 <WorkItemPanel key={item.id} {...conversation} workItem={workItem} onComment={onComment} />
+              ) : item.kind === "pr_review_request" ? (
+                <ReviewRequestPanel error={conversation.error} loading={detail.isLoading} review={review} onOpen={onOpenDiff} />
               ) : (
                 <StoredPanel key={item.id} item={item} tab={tab} error={conversation.error} notes={conversation.notes} />
               )}

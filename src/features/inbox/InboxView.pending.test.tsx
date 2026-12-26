@@ -45,7 +45,7 @@ it("keeps a reply being written when a sync changes the rows above its item", as
   const top = demoListInboxItems().find((item) => item.subjectId === 42)!;
   demoSetInboxItemState({ ids: [top.id], state: "done" });
   await act(() => client.invalidateQueries({ queryKey: ["actionInbox"] }));
-  await waitFor(() => expect(storedRows(list)).toHaveLength(3));
+  await waitFor(() => expect(storedRows(list)).toHaveLength(5));
   expect(screen.getByDisplayValue("half-written reply")).toBeTruthy();
 });
 
@@ -63,7 +63,7 @@ it("leaves focus in the next item's reply box when an earlier reply finishes pos
     finish({} as PrThread);
     await new Promise((resolve) => window.setTimeout(resolve, 20));
   });
-  await waitFor(() => expect(storedRows(list)).toHaveLength(3));
+  await waitFor(() => expect(storedRows(list)).toHaveLength(5));
   expect(screen.getByDisplayValue("second reply")).toBe(document.activeElement);
   // Wait for the stored state so it does not land after the next test resets the demo.
   expect(await screen.findByRole("button", { name: "Done 1" })).toBeTruthy();

@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Check } from "lucide-react";
-import type { PrThread, WorkItemComment, WorkItemPreview } from "@/lib/azdoCommands";
+import type { PrThread, PullRequestReview, WorkItemComment, WorkItemPreview } from "@/lib/azdoCommands";
 import type { MentionSearch } from "@/features/pull-requests/prMentionSearch";
 import type { SelectedMention } from "@/features/work-items/workItemMentions";
 import { CommentComposer } from "@/features/pull-requests/CommentComposer";
@@ -59,6 +59,31 @@ export function StoredPanel({ item, tab, note, notes, error }: Pick<Conversation
     <>
       <InboxMessages messages={withStored([], item, tab)} keepFirst note={note} />
       {notes}
+      <ReplyArea error={error} />
+    </>
+  );
+}
+
+/** A pull request that asks for the user's review: there is no comment to answer, so it leads to the review. */
+export function ReviewRequestPanel({ review, loading, error, onOpen }: Pick<ConversationProps, "loading" | "error"> & {
+  review: PullRequestReview | null;
+  onOpen: () => void;
+}) {
+  const me = review?.reviewers.find((reviewer) => reviewer.isMe);
+  const request = me && me.vote !== 0
+    ? `You voted: ${me.voteLabel}. The next sync marks this item Done.`
+    : `Your ${me?.isRequired ? "required " : ""}review is requested.`;
+  return (
+    <>
+      <div className="flex items-center gap-2 px-3 py-2 text-sm">
+        <span className="min-w-0 flex-1">
+          {loading ? "Loading the pull request…" : request}
+          {review && !review.description ? <span className="text-muted-foreground"> The pull request has no description.</span> : null}
+        </span>
+        <button type="button" className={ACTION_BUTTON} onClick={onOpen}>
+          Open pull request <Kbd>Shift+Enter</Kbd>
+        </button>
+      </div>
       <ReplyArea error={error} />
     </>
   );

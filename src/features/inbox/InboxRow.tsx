@@ -10,6 +10,7 @@ import {
   inboxKindLabel,
   inboxKindClass,
   inboxTypeLabel,
+  isAssignmentItem,
   isWorkItemItem,
   type InboxEntry,
   type InboxTab,
@@ -97,7 +98,7 @@ export const InboxRow = memo(function InboxRow({
         )}
         {inboxTypeLabel(item)}
       </span>
-      <span className="truncate font-medium text-foreground" title={item.author ?? undefined}>{item.author ?? "Unknown"}</span>
+      <span className="truncate font-medium text-foreground" title={item.author ?? undefined}>{item.author ?? (isAssignmentItem(item) ? "—" : "Unknown")}</span>
       <span className="flex min-w-0 items-center gap-2">
         <span className={`truncate text-foreground ${selected ? "font-semibold" : ""}`} title={comment}>
           <span className={PLAIN_KINDS.includes(item.kind) ? "sr-only" : `mr-1.5 text-2xs font-semibold ${inboxKindClass(item.kind)}`}>

@@ -17,8 +17,10 @@ describe("Inbox comment groups", () => {
     const list = await openList();
     expect(groupButton("Mentions").textContent).toBe("Mentions 3");
     expect(groupButton("Replies").textContent).toBe("Replies 1");
-    expect(groupButton("All").textContent).toBe("All 4");
-    expect(groupButton("Waiting").textContent).toBe("Waiting 0");
+    expect(groupButton("All").textContent).toBe("All 6");
+    expect(groupButton("Assigned").textContent).toBe("Assigned 2");
+    // Shown only while a reply reminder has come due.
+    expect(screen.queryByRole("radio", { name: "Waiting" })).toBeNull();
     expect(screen.queryByText(/direct PR \/ WI mentions/)).toBeNull();
     expect(rowFor(list, "!42").textContent).toContain("Fix first");
     expect(rowFor(list, "#123").textContent).toContain("Reply");
@@ -38,7 +40,7 @@ describe("Inbox comment groups", () => {
     expect(storedRows(list)).toHaveLength(1);
     expect(rowFor(list, "!103")).toBeTruthy();
     fireEvent.click(groupButton("All"));
-    expect(storedRows(list)).toHaveLength(4);
+    expect(storedRows(list)).toHaveLength(6);
     expect(demoListInboxItems({ state: "done" })).toHaveLength(0);
   });
 
@@ -59,7 +61,7 @@ describe("Inbox comment groups", () => {
     await waitFor(() => expect(storedRows(list)).toHaveLength(3));
     await screen.findByRole("button", { name: "Done 0" });
     fireEvent.click(groupButton("All"));
-    await waitFor(() => expect(storedRows(list)).toHaveLength(4));
+    await waitFor(() => expect(storedRows(list)).toHaveLength(6));
   });
 
   it("supports keyboard switching, row navigation and filtering Done without changing hidden items", async () => {

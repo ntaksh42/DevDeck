@@ -75,15 +75,15 @@ test("Inbox sorts and filters by type from the column header with the keyboard",
   await page.getByRole("complementary").first().getByRole("button", { name: /^Inbox/ }).click();
   const list = page.getByRole("listbox", { name: "Inbox items" });
   const rows = list.getByRole("option");
-  await expect(rows).toHaveCount(4);
+  await expect(rows).toHaveCount(6);
   await page.getByRole("button", { name: "Sort by Type" }).press("Enter");
-  await expect(rows.last()).toContainText("#123");
+  await expect(rows.last()).toContainText("#118");
   await page.keyboard.press("ArrowRight");
   const filter = page.getByRole("button", { name: "Filter by Type" });
   await expect(filter).toBeFocused();
   await page.keyboard.press("Enter");
   await page.getByRole("checkbox", { name: "WIT" }).press("Space");
-  await expect(rows).toHaveCount(3);
+  await expect(rows).toHaveCount(4);
   await page.keyboard.press("Escape");
   await expect(filter).toBeFocused();
   await page.keyboard.press("Control+g");

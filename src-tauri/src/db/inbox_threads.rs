@@ -24,6 +24,8 @@ const COMMENT_KINDS: [&str; 5] = [
     "wi_mention",
     "wi_reply",
 ];
+/// Kinds raised by a new assignment: one row per PR / work item.
+const ASSIGNMENT_KINDS: [&str; 2] = ["pr_review_request", "wi_assigned"];
 /// PR comment kinds, as SQL.
 pub(super) const PR_COMMENT_KINDS_SQL: &str = "('pr_mention', 'pr_group_mention', 'pr_reply')";
 
@@ -52,6 +54,8 @@ pub(super) fn insert_inbox_items(
     for item in ordered {
         changed += if COMMENT_KINDS.contains(&item.kind.as_str()) {
             upsert_conversation_item(conn, item, &detected_at)?
+        } else if ASSIGNMENT_KINDS.contains(&item.kind.as_str()) {
+            insert_or_reopen_assignment(conn, item, &detected_at)?
         } else {
             insert_row(conn, item, &detected_at)?
         };
@@ -85,6 +89,34 @@ fn insert_row(conn: &Connection, item: &NewInboxItem, detected_at: &str) -> Resu
         item.file_path,
         item.line,
     ])?)
+}
+
+/// Being assigned again brings a finished row back; one still waiting stays as it is.
+fn insert_or_reopen_assignment(
+    conn: &Connection,
+    item: &NewInboxItem,
+    detected_at: &str,
+) -> Result<usize> {
+    let reopened = conn.execute(
+        "UPDATE action_inbox_items SET state = 'open', snoozed_until = NULL, done_at = NULL, \
+             title = ?5, author = ?6, web_url = COALESCE(?7, web_url), detected_at = ?8 \
+         WHERE org_id = ?1 AND kind = ?2 AND repository_id = ?3 AND subject_id = ?4 \
+           AND state = 'done'",
+        params![
+            item.organization_id,
+            item.kind,
+            item.repository_id,
+            item.subject_id,
+            item.title,
+            item.author,
+            item.web_url,
+            detected_at,
+        ],
+    )?;
+    if reopened > 0 {
+        return Ok(reopened);
+    }
+    insert_row(conn, item, detected_at)
 }
 
 fn upsert_conversation_item(
