@@ -10,7 +10,7 @@ type Graph = ReturnType<typeof csharpGraph>;
 const ring = "outline-none focus-visible:ring-2 focus-visible:ring-ring";
 const tone = { added: "text-success", removed: "text-destructive", same: "text-muted-foreground" };
 const sign = { added: "+ ", removed: "− ", same: "" };
-const folder = (path: string) => path.slice(0, path.lastIndexOf("/")) || "/";
+const folder = (path: string) => path.slice(0, Math.max(0, path.lastIndexOf("/"))) || "/";
 
 /** Drops the part every layer name starts with, such as the name of the solution. */
 function shortNames(names: string[]) {

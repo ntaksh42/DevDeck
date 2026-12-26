@@ -1,8 +1,9 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { render } from "@testing-library/react";
+import { render, renderHook } from "@testing-library/react";
 import { beforeAll, expect, it, vi } from "vitest";
 import { CsharpGraphPanel } from "./CsharpGraphPanel";
 import { buildDiffLines } from "./diffModel";
+import { useDependencySources } from "./useDependencySources";
 
 beforeAll(() => vi.stubGlobal("ResizeObserver", class { observe() {} disconnect() {} }));
 
@@ -31,4 +32,19 @@ it("uses folders as layers only without several projects, and keeps equal folder
   expect(show(files, "/Sales/Services/A.cs").bands).toEqual(["/Sales/Services", "/Billing/Services"]);
   const projects = { "/x/X.csproj": "<Project />", "/y/Y.csproj": "<Project />", "/x/one/A.cs": code["A.cs"], "/x/two/B.cs": code["B.cs"] };
   expect(show(projects, "/x/one/A.cs").bands).toEqual(["X"]);
+});
+
+it("names the folders of a GitHub pull request in full", () => {
+  const projects = { "x/X.csproj": "<Project />", "y/Y.csproj": "<Project />" };
+  expect(show({ ...projects, "src/Sales/A.cs": code["A.cs"], "src/Billing/B.cs": code["B.cs"] }, "src/Sales/A.cs").bands).toEqual(["src/Sales", "src/Billing"]);
+  expect(show(code, "A.cs").bands).toEqual(["/"]);
+});
+
+it("reads the package list at the top of a GitHub repository", () => {
+  const lines = new Map([["packages.config", buildDiffLines("<packages />", "<packages />")]]);
+  const corpus = { lines, stats: new Map(), done: true, partial: false, failed: false, remaining: 0 };
+  const { result } = renderHook(() => useDependencySources({} as never, undefined, corpus), {
+    wrapper: ({ children }) => <QueryClientProvider client={new QueryClient()}>{children}</QueryClientProvider>,
+  });
+  expect([...result.current.lines.keys()]).toEqual(["packages.config"]);
 });

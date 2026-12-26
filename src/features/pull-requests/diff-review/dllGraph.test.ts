@@ -43,3 +43,20 @@ it("keeps standalone native references attached to the source file", () => {
   expect(graph.edges).toHaveLength(1);
   expect(graph.edges[0]).toMatchObject({ from: "/Native.cs", to: "native:lib.dll", index: 1 });
 });
+
+it("reads GitHub paths, which have no slash at the start, like those of Azure Repos", () => {
+  const files = {
+    "App/App.csproj": '<Project><ItemGroup><ProjectReference Include="..\\Core\\Core.csproj" /><PackageReference Include="A" /></ItemGroup></Project>',
+    "Core/Core.csproj": "<Project />",
+    "Native/Native.vcxproj": '<Project><ItemGroup><ClCompile Include="..\\Shared\\foo.cpp" /></ItemGroup></Project>',
+    "Shared/foo.cpp": "int foo;",
+    "Directory.Packages.props": '<Project><ItemGroup><PackageVersion Include="A" Version="1.2" /></ItemGroup></Project>',
+    "Root.csproj": "<Project />",
+    "packages.config": '<packages><package id="Old" version="2.0" /></packages>',
+  };
+  const read = (root: string) => dllGraph(new Map(Object.entries(files).map(([path, text]) => [root + path, same(text)])));
+  const graph = read("");
+  expect(graph.owners.get("Shared/foo.cpp")).toBe("Native/Native.vcxproj");
+  expect(graph.edges.map(edge => `${edge.from} ${edge.to}`)).toEqual(["App/App.csproj Core/Core.csproj", "App/App.csproj nuget:a@1.2", "Root.csproj nuget:old@2.0"]);
+  expect([...graph.types.keys()]).toEqual([...read("/").types.keys()].map(name => name.replace(/^\//, "")));
+});

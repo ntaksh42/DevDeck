@@ -7,13 +7,14 @@ const dir = (path: string) => path.slice(0, path.lastIndexOf("/") + 1);
 const file = (path: string) => path.split(/[\\/]/).pop()!;
 const dll = (value: string) => /\.dll$/i.test(value) ? value : value + ".dll";
 
+/** Paths of Azure Repos start with a slash, those of GitHub do not; the result is written like `path`. */
 function resolve(path: string, include: string) {
   const parts = dir(path).split("/").filter(Boolean);
   for (const part of include.split(/[\\/]/)) {
     if (part === "..") parts.pop();
     else if (part && part !== ".") parts.push(part);
   }
-  return "/" + parts.join("/");
+  return (path.startsWith("/") ? "/" : "") + parts.join("/");
 }
 
 function scan(files: DiffCorpus, before: boolean) {
@@ -38,7 +39,7 @@ function scan(files: DiffCorpus, before: boolean) {
     const code = content.join("\n").replace(/^\uFEFF/, "");
     const line = (offset: number) => offsets[code.slice(0, offset).split("\n").length - 1] ?? 0;
     sources.set(path, { code, line });
-    if (!/\.(?:cs|vcx)proj$|\/Directory\.Packages\.props$/i.test(path)) continue;
+    if (!/\.(?:cs|vcx)proj$|(?:^|\/)Directory\.Packages\.props$/i.test(path)) continue;
     const xml = new DOMParser().parseFromString(code, "application/xml");
     if (xml.querySelector("parsererror")) { invalid++; continue; }
     if (/\.props$/i.test(path)) {
@@ -102,7 +103,7 @@ function scan(files: DiffCorpus, before: boolean) {
       }
       continue;
     }
-    if (!project || !/\.(?:cs|vcx)proj$|\/packages\.config$/i.test(path)) continue;
+    if (!project || !/\.(?:cs|vcx)proj$|(?:^|\/)packages\.config$/i.test(path)) continue;
     const xml = new DOMParser().parseFromString(code, "application/xml");
     const central = [...versions.keys()].filter(d => path.startsWith(d)).sort((a, b) => b.length - a.length)[0];
     let offset = 0;
