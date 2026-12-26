@@ -42,16 +42,22 @@ Work Item の判定は色と文字の両方で示す。各章の見出しは `<h
 
 PR と Work Item のどちらも、一覧から数秒で「結論」と「自分が確認すべき点」を掴めるように、次の構成で 1 枚の薄い HTML を作る。
 
-1. **上端の状態帯と札**: 開いた瞬間に「自分が動く必要があるか」が分かるように、ページ上端の 5px の帯と札の色をそろえる。琥珀 (`ask`) は要確認・判断あり、赤 (`act`) は問題・退行の懸念あり、灰 (`info`) は気になる点なし。色だけでなく文字も書く (`要確認 2 件`、`要注意 1 件`、`気になる点なし` など)。
+1. **上端の状態帯と札**: 開いた瞬間に「自分が動く必要があるか」が分かるように、ページ上端の 5px の帯と札の色をそろえる。琥珀 (`ask`) は要確認・判断あり、赤 (`act`) は問題・退行の懸念あり、灰 (`info`) は気になる点なし。色だけでなく文字も書く (`要確認 3 件`、`要注意 1 件`、`気になる点なし` など)。札の件数は下の「AI が気になったこと」の行数を正確に数えて一致させる。
 2. **結論 1 文のタイトル**: 元の題名をそのまま写さず、資料から分かった要点を 1 文 (40 字以内) で書く。上に小さな等幅の 1 行 (`!番号` / `#番号` のリンク、種類・状態またはリポジトリ・ブランチ、作成日時、`自動サマリー`) を置く。
-3. **絵での要約 (インライン SVG 1 枚)**: `viewBox="0 0 640 ..."` の図を 1 つ、淡い地 (`.lead`) の中に置く。画面に現れる問題は画面の略図、PR の修正は Before / After (前は点線枠・薄い文字、修正は緑の太線と `✓` 丸バッジ)、問題箇所は赤の太線と `!` 丸バッジで示す。箱の文字は 3〜5 語にし、図の下に `<figcaption>` を 1 行置く。
-4. **AI が気になったこと (2〜5 点)**: 左線付きのカードか短い箇条書きで並べる。各行は札 (`要確認` / `注意` / `unverified`)、結論 1 文 (80 字以内)、確認先のリンク (分かるなら PR の Files タブ) に絞る。特に無ければ「与えられた資料の範囲で、特に気になる点はありません。」と 1 行で書く。
+3. **絵での要約 (インライン SVG 1 枚)**: `viewBox="0 0 640 ..."` の図を 1 つ、淡い地 (`.lead`) の中に置く。**四角い箱に文を割って入れるだけの図は作らない。** 文字を消しても形だけで分かる絵にするため、内容に合わせて次の型を選ぶ。
+   - **画面やデータに現れる WI / バグ・要望**: 画面やデータ (入力欄・ボタン・一覧行・履歴・JSON など) の略図を描き、壊れる流れ (赤 `!`) と期待する結果 (緑 `■` または `✓`) を並べる。
+   - **分岐・ガード・ロジック変更の PR**: 入口 (角丸) → 分岐 (ひし形など、追加・変更箇所を緑で強調) → 結果のフローを描き、下段に **具体値の 3 列ミニ表** (通常 / 今回変更 / 境界値・要確認) を置く。
+   - **複数部品・非同期・競合**: 部品の縦線と矢印 (シーケンス / タイムライン) で、逆転や上書きが起きる位置を赤 `!` で示す。
+   - 図の下に `<figcaption>` を 1 行置く。
+4. **AI が気になったこと (2〜5 点)**: 左線付きのカードで並べる。各行は札 (`要注意` / `要確認` / `unverified`)、結論 1 文 (80 字以内)、確認先のリンク (分かるなら PR の Files タブ) に絞る。特に無ければ「与えられた資料の範囲で、特に気になる点はありません。」と 1 行で書く。
 5. **確認した範囲**: 切り詰め・コード未確認・PR の対象コミット範囲などがあるときだけ、末尾に等幅フォントで 1 行だけ薄く添える。
 
-- 色は意味で固定する: 灰は中立・変更前、琥珀は要確認・判断、赤は問題・要対応 (`.key`)、緑は改善・解決 (`.changed`)。色だけで状態を示さず、`!` / `✓` の丸バッジや文字を必ず添える。
+- 色は意味で固定する: 灰は中立・変更前、琥珀は要確認・境界値・判断、赤は問題・要対応 (`.key`)、緑は改善・解決・追加箇所 (`.changed`)。色だけで状態を示さず、`!` / `✓` / `■` の記号や文字を必ず添える。
 - 深い調査レポート・原因の断定・コード抜粋・網羅的な対応案・PR 投稿用のコメント提案 (`data-ado-comment`) は書かない。
 - 事実と推測を分け、推測には `unverified` を付ける。
 - 既存の `PR{番号}.html` / `WIT{番号}.html` を上書きするとき、`data-agent-note` が付いた要素があれば残す。
+
+以下は分岐フロー + 具体値 3 列ミニ表の例 (実際の変更に合わせて、画面略図やシーケンス図に描き替える)。
 
 ```html
 <!doctype html>
@@ -87,14 +93,16 @@ h2{font-size:13.5px;font-weight:700;margin:18px 0 8px}
 a{color:var(--link)}figure{margin:0}
 .lead{background:var(--dim);border-radius:10px;padding:12px 10px 10px}
 svg{display:block;width:100%;max-width:100%;height:auto}
-svg text{fill:var(--ink);font-size:13px}
-svg .muted{fill:var(--sub);font-size:11.5px}
-svg .old rect{fill:var(--bg);stroke:var(--sub);stroke-dasharray:5 4;stroke-width:1.5}
-svg .old text{fill:var(--sub)}
-svg .key rect{fill:var(--red-bg);stroke:var(--red);stroke-width:2.5}
+svg text{fill:var(--ink);font-size:12.5px}
+svg .mono{font-family:Consolas,Menlo,monospace}
+svg .muted{fill:var(--sub);font-size:11px}
+svg .pill rect{fill:var(--bg);stroke:var(--sub);stroke-width:1.5}
+svg .key rect,svg .key polygon{fill:var(--red-bg);stroke:var(--red);stroke-width:2.5}
 svg .key text{fill:var(--red);font-weight:700}
-svg .changed rect{fill:var(--green-bg);stroke:var(--green);stroke-width:2.5}
+svg .changed rect,svg .changed polygon{fill:var(--green-bg);stroke:var(--green);stroke-width:2.5}
 svg .changed text{fill:var(--green);font-weight:700}
+svg .tbl rect{fill:var(--bg);stroke:var(--line);stroke-width:1}
+svg .tbl line{stroke:var(--line);stroke-width:1}
 svg .badge circle{fill:var(--red)}
 svg .changed .badge circle{fill:var(--green)}
 svg .badge text{fill:var(--bg);font-size:11px;font-weight:800}
@@ -114,21 +122,35 @@ li.warn .tag{color:var(--red)}li.ask .tag{color:var(--amber)}
 <h1>{開いた瞬間に分かる結論 1 文}</h1>
 <figure>
   <div class="lead">
-    <svg viewBox="0 0 640 160" role="img" aria-label="{図の要点}">
-      <g class="old">
-        <rect x="20" y="30" width="256" height="90" rx="8"/>
-        <text x="40" y="64">{変更前 / 今の状態}</text>
-        <text class="muted" x="40" y="90">{要点}</text>
-      </g>
-      <line x1="286" y1="75" x2="342" y2="75" stroke="var(--sub)" stroke-width="2"/>
-      <polygon points="340,70 352,75 340,80" fill="var(--sub)"/>
+    <svg viewBox="0 0 640 218" role="img" aria-label="{図の要点}">
+      <g class="pill"><rect x="18" y="42" width="116" height="44" rx="22"/><text class="mono" x="76" y="68" text-anchor="middle">{入口}</text></g>
+      <line x1="134" y1="64" x2="174" y2="64" stroke="var(--sub)" stroke-width="2"/>
+      <polygon points="172,59 182,64 172,69" fill="var(--sub)"/>
       <g class="changed">
-        <rect x="364" y="30" width="256" height="90" rx="8"/>
-        <text x="384" y="64">{変更後 / 要点}</text>
-        <text class="muted" x="384" y="90">{結果}</text>
-        <g class="badge"><circle cx="606" cy="34" r="11"/><text x="606" y="38" text-anchor="middle">✓</text></g>
+        <polygon points="242,20 302,64 242,108 182,64"/>
+        <text class="mono" x="242" y="62" text-anchor="middle">{条件?}</text>
+        <text class="muted" x="242" y="78" text-anchor="middle">追加</text>
       </g>
-      <text class="muted" x="320" y="144" text-anchor="middle">{図全体の補足 1 行}</text>
+      <line x1="302" y1="54" x2="368" y2="40" stroke="var(--green)" stroke-width="2"/>
+      <polygon points="364,36 376,38 367,46" fill="var(--green)"/>
+      <g class="key"><rect x="378" y="16" width="242" height="44" rx="8"/><text class="mono" x="394" y="37">{例外・新しい分岐}</text><text class="muted" x="394" y="52">{旧挙動}</text></g>
+      <line x1="302" y1="74" x2="368" y2="88" stroke="var(--sub)" stroke-width="2"/>
+      <polygon points="367,82 376,90 364,92" fill="var(--sub)"/>
+      <g class="pill"><rect x="378" y="70" width="242" height="40" rx="8"/><text class="mono" x="394" y="94">{既存パス (変更なし)}</text></g>
+      <g class="tbl">
+        <rect x="18" y="128" width="602" height="74" rx="8"/>
+        <line x1="18" y1="152" x2="620" y2="152"/>
+        <line x1="218" y1="128" x2="218" y2="202"/><line x1="418" y1="128" x2="418" y2="202"/>
+        <text class="muted" x="118" y="144" text-anchor="middle">通常ケース</text>
+        <text class="muted" x="318" y="144" text-anchor="middle">今回変更</text>
+        <text x="518" y="144" text-anchor="middle" fill="var(--amber)" font-size="11" font-weight="700">境界値 (要確認)</text>
+        <text class="mono" x="118" y="177" text-anchor="middle">{例1: 旧 → 新}</text>
+        <text class="mono" x="318" y="177" text-anchor="middle" fill="var(--green)" font-weight="700">{例2: 旧 → 新}</text>
+        <text class="mono" x="518" y="177" text-anchor="middle" fill="var(--amber)" font-weight="700">{例3: 旧 → 新}</text>
+        <text class="muted" x="118" y="193" text-anchor="middle">{補足}</text>
+        <text class="muted" x="318" y="193" text-anchor="middle">{補足}</text>
+        <text class="muted" x="518" y="193" text-anchor="middle">{補足}</text>
+      </g>
     </svg>
   </div>
   <figcaption>{この図で見ること (1 行)}</figcaption>
