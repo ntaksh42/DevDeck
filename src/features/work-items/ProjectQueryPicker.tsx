@@ -1,5 +1,8 @@
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useMemo, useState, type ReactNode } from 'react';
 import type { ProjectQueryOption } from '@/lib/azdoCommands';
+import { useGridVirtualizer } from '@/lib/useGridVirtualizer';
+
+const ROW_HEIGHT = 28;
 
 function splitTerms(filter: string): string[] {
   return filter.toLowerCase().split(/[\s　]+/).filter(Boolean);
@@ -65,7 +68,7 @@ type ProjectQueryPickerProps = {
   hasProject: boolean;
   loading: boolean;
   error: string | null;
-  onSelect: (queryId: string) => void;
+  onSelect: (query: ProjectQueryOption) => void;
 };
 
 export function ProjectQueryPicker({
@@ -77,14 +80,19 @@ export function ProjectQueryPicker({
 }: ProjectQueryPickerProps) {
   const [filter, setFilter] = useState('');
   const [activeIndex, setActiveIndex] = useState(0);
-  const listRef = useRef<HTMLUListElement | null>(null);
   const filtered = useMemo(() => filterProjectQueries(queries, filter), [queries, filter]);
   const terms = useMemo(() => splitTerms(filter), [filter]);
-  const disabled = !hasProject || loading;
+  // Enabled while loading: the tab moves focus here before the queries arrive.
+  const disabled = !hasProject;
 
-  useEffect(() => {
-    listRef.current?.children[activeIndex]?.scrollIntoView?.({ block: 'nearest' });
-  }, [activeIndex]);
+  // Projects can hold thousands of queries, so only the visible rows are drawn.
+  const { scrollerRef, firstRow, lastRow, topPadding, bottomPadding, totalHeight, scrollRowIntoView } =
+    useGridVirtualizer({ rowCount: filtered.length, rowHeight: ROW_HEIGHT, overscan: 6 });
+
+  function moveTo(index: number) {
+    setActiveIndex(index);
+    scrollRowIntoView(index);
+  }
 
   const placeholder = !hasProject
     ? 'Select a project first'
@@ -119,7 +127,7 @@ export function ProjectQueryPicker({
         placeholder={placeholder}
         onChange={(event) => {
           setFilter(event.target.value);
-          setActiveIndex(0);
+          moveTo(0);
         }}
         onKeyDown={(event) => {
           // Enter while an IME is composing confirms the candidate, not the row.
@@ -129,54 +137,65 @@ export function ProjectQueryPicker({
             event.stopPropagation();
             if (filtered.length === 0) return;
             const step = event.key === 'ArrowDown' ? 1 : -1;
-            setActiveIndex((index) => (index + step + filtered.length) % filtered.length);
+            moveTo((activeIndex + step + filtered.length) % filtered.length);
           } else if (event.key === 'Enter') {
             // Never let Enter submit the surrounding form from this field.
             event.preventDefault();
             if (event.ctrlKey || event.metaKey) return;
             event.stopPropagation();
             const query = filtered[activeIndex];
-            if (query) onSelect(query.id);
+            if (query) onSelect(query);
           } else if (event.key === 'Escape' && filter) {
             // First Escape clears the filter; the next one closes the dialog.
             event.stopPropagation();
             setFilter('');
-            setActiveIndex(0);
+            moveTo(0);
           }
         }}
         className="h-9 rounded-md border border-input bg-field px-3 text-sm outline-none focus:ring-2 focus:ring-ring disabled:opacity-60"
       />
       {!disabled && queries.length > 0 ? (
-        <ul
-          ref={listRef}
-          id="view-project-query-list"
-          role="listbox"
-          aria-label="Azure DevOps queries"
+        <div
+          ref={scrollerRef}
           className="max-h-72 overflow-y-auto rounded-md border border-border bg-background text-sm"
         >
           {filtered.length === 0 ? (
-            <li className="px-3 py-1.5 text-xs text-muted-foreground">No matching queries</li>
-          ) : (
-            filtered.map((query, index) => (
-              <li
-                key={query.id}
-                id={`view-project-query-${query.id}`}
-                role="option"
-                aria-selected={index === activeIndex}
-                onMouseEnter={() => setActiveIndex(index)}
-                onClick={() => onSelect(query.id)}
-                className={`flex cursor-pointer items-baseline gap-2 px-3 py-1 ${
-                  index === activeIndex ? 'bg-secondary' : ''
-                }`}
-              >
-                <span className="truncate">{highlightTerms(query.name, terms)}</span>
-                <span className="ml-auto shrink-0 text-2xs text-muted-foreground">
-                  {highlightTerms(query.folderPath, terms)}
-                </span>
-              </li>
-            ))
-          )}
-        </ul>
+            <p className="px-3 py-1.5 text-xs text-muted-foreground">No matching queries</p>
+          ) : null}
+          <ul
+            id="view-project-query-list"
+            role="listbox"
+            aria-label="Azure DevOps queries"
+            style={{ minHeight: totalHeight, paddingTop: topPadding, paddingBottom: bottomPadding }}
+          >
+            {filtered.slice(firstRow, lastRow).map((query, offset) => {
+              const index = firstRow + offset;
+              return (
+                <li
+                  key={query.id}
+                  id={`view-project-query-${query.id}`}
+                  role="option"
+                  aria-selected={index === activeIndex}
+                  title={`${query.folderPath}/${query.name}`}
+                  aria-setsize={filtered.length}
+                  aria-posinset={index + 1}
+                  // Not mouseenter: scrolling with the arrow keys moves rows under a resting pointer.
+                  onMouseMove={() => setActiveIndex(index)}
+                  onClick={() => onSelect(query)}
+                  style={{ height: ROW_HEIGHT }}
+                  className={`flex cursor-pointer items-center gap-2 px-3 ${
+                    index === activeIndex ? 'bg-secondary' : ''
+                  }`}
+                >
+                  <span className="min-w-0 truncate">{highlightTerms(query.name, terms)}</span>
+                  <span className="ml-auto max-w-[50%] shrink-0 truncate text-2xs text-muted-foreground">
+                    {highlightTerms(query.folderPath, terms)}
+                  </span>
+                </li>
+              );
+            })}
+          </ul>
+        </div>
       ) : null}
       {error ? <p className="text-xs text-destructive">{error}</p> : null}
     </div>

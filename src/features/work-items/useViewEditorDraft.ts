@@ -3,7 +3,6 @@ import { useQuery } from '@tanstack/react-query';
 import {
   countWorkItemQuery,
   getSavedQuery,
-  listProjectQueries,
   listWorkItemFields,
   commandErrorMessage,
   type WorkItemProjectOption,
@@ -38,6 +37,8 @@ type UseViewEditorDraftParams = {
 
 export type ViewEditorDraftReturn = ReturnType<typeof useViewEditorDraft>;
 
+const URL_LOADING_ERROR = "The query URL is still loading.";
+
 export type ViewTestResult =
   | { status: "running" }
   | { status: "ok"; count: number }
@@ -70,6 +71,10 @@ export function useViewEditorDraft({
     initialSelectedView?.extraColumns ?? [],
   );
   const draftNameRef = useRef(draftName);
+  /** Name filled in by the last import, so importing another query replaces it. */
+  const importedNameRef = useRef<string | null>(null);
+  /** The WIQL was edited or picked after the URL was pasted, so the URL must not replace it. */
+  const urlSupersededRef = useRef(false);
   const draftProjectIdRef = useRef(draftProjectId);
   const draftWiqlRef = useRef(draftWiql);
   const draftLimitRef = useRef(draftLimit);
@@ -149,17 +154,6 @@ export function useViewEditorDraft({
     staleTime: 5 * 60_000,
   });
 
-  const projectQueriesFetch = useQuery({
-    queryKey: workItemQueryKeys.projectQueries(selectedOrganizationId, draftProjectId || null),
-    queryFn: () =>
-      listProjectQueries({
-        organizationId: selectedOrganizationId,
-        projectId: draftProjectId,
-      }),
-    enabled: dialogOpen && !!selectedOrganizationId && !!draftProjectId,
-    staleTime: 5 * 60_000,
-  });
-
   useEffect(() => {
     if (!draftProjectId && projectOptions[0]) {
       setDraftProjectId(projectOptions[0].projectId);
@@ -175,23 +169,23 @@ export function useViewEditorDraft({
 
   useEffect(() => {
     const data = savedQueryFetch.data;
-    if (!data || data.id !== urlQueryId) return;
-    if (data.wiql) {
-      setDraftWiql(data.wiql);
-      draftWiqlRef.current = data.wiql;
-      setWiqlCursor(data.wiql.length);
-      discardTestResult();
-    }
-    setDraftName((prev) => {
-      if (prev) return prev;
-      draftNameRef.current = data.name;
-      return data.name;
-    });
+    if (!data || data.id.toLowerCase() !== urlQueryId?.toLowerCase() || urlSupersededRef.current) return;
+    importQuery(data);
+    // Only the user's own edit or pick outranks the URL; a fresher copy of it may still land.
+    urlSupersededRef.current = false;
+    // importQuery only touches refs and setters; the draft must change once per loaded query.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [savedQueryFetch.data, urlQueryId]);
+
+  useEffect(() => {
+    if (savedQueryFetch.isFetching) return;
+    setFormError((error) => (error === URL_LOADING_ERROR ? null : error));
+  }, [savedQueryFetch.isFetching]);
 
   function loadDraft(view: WorkItemQueryView) {
     setEditingViewId(view.id);
     setDraftName(view.name);
+    importedNameRef.current = null;
     draftNameRef.current = view.name;
     setDraftProjectId(view.projectId);
     draftProjectIdRef.current = view.projectId;
@@ -221,6 +215,7 @@ export function useViewEditorDraft({
     const defaultWiql = defaultWorkItemWiql();
     setEditingViewId(null);
     setDraftName("");
+    importedNameRef.current = null;
     draftNameRef.current = "";
     setDraftProjectId(defaultProjectId);
     draftProjectIdRef.current = defaultProjectId;
@@ -253,6 +248,8 @@ export function useViewEditorDraft({
   }
 
   function handleUrlChange(url: string) {
+    urlSupersededRef.current = false;
+    setFormError(null);
     setDraftUrl(url);
   }
 
@@ -269,6 +266,15 @@ export function useViewEditorDraft({
     const name = draftNameRef.current.trim();
     const projectId = draftProjectIdRef.current;
     const wiql = draftWiqlRef.current.trim();
+    // Until the pasted URL has loaded, the draft still holds another query.
+    if (urlQueryId && urlStatus?.severity !== "success" && !urlSupersededRef.current) {
+      setFormError(
+        urlStatus?.severity === "error"
+          ? "The query URL could not be loaded. Fix it or clear it."
+          : URL_LOADING_ERROR,
+      );
+      return;
+    }
     // A blank limit runs the query unbounded.
     const limitInput = draftLimitRef.current.trim();
     if (!name) { setFormError("View name is required."); return; }
@@ -331,6 +337,7 @@ export function useViewEditorDraft({
   function updateDraftWiql(value: string, cursor?: number) {
     setDraftWiql(value);
     draftWiqlRef.current = value;
+    urlSupersededRef.current = true;
     if (typeof cursor === "number") setWiqlCursor(cursor);
     discardTestResult();
   }
@@ -376,21 +383,16 @@ export function useViewEditorDraft({
     }
   }
 
-  function selectProjectQuery(queryId: string) {
-    if (!queryId) return;
-    const query = (projectQueriesFetch.data ?? []).find((q) => q.id === queryId);
-    if (!query) return;
-    if (query.wiql) {
-      setDraftWiql(query.wiql);
-      draftWiqlRef.current = query.wiql;
-      setWiqlCursor(query.wiql.length);
+  /** Copies a query of Azure DevOps into the draft. A name the user typed is kept. */
+  function importQuery(query: { name: string; wiql?: string | null }) {
+    if (!query.wiql) return;
+    updateDraftWiql(query.wiql, query.wiql.length);
+    setFormError(null);
+    const name = draftNameRef.current;
+    if (!name.trim() || name === importedNameRef.current) {
+      handleNameChange(query.name);
+      importedNameRef.current = query.name;
     }
-    setDraftName((prev) => {
-      if (prev.trim()) return prev;
-      draftNameRef.current = query.name;
-      return query.name;
-    });
-    discardTestResult();
   }
 
   function insertWiqlText(value: string) {
@@ -437,6 +439,7 @@ export function useViewEditorDraft({
   const handleExtraColumnsChange = (cols: string[]) => { setDraftExtraColumns(cols); draftExtraColumnsRef.current = cols; };
 
   return {
+    organizationId: selectedOrganizationId,
     // Dialog open state
     dialogOpen,
     setDialogOpen,
@@ -461,18 +464,13 @@ export function useViewEditorDraft({
     formError,
     // Computed display values
     urlStatus,
+    loadedUrlQueryId: urlStatus?.severity === "success" ? urlQueryId : null,
     wiqlValidation,
     wiqlCompletions,
     // Field data for extra columns
     fields: fieldsQuery.data ?? [],
     fieldsLoading: fieldsQuery.isLoading,
-    // Project query picker ("import from Azure DevOps")
-    projectQueries: projectQueriesFetch.data ?? [],
-    projectQueriesLoading: projectQueriesFetch.isLoading,
-    projectQueriesError: projectQueriesFetch.isError
-      ? commandErrorMessage(projectQueriesFetch.error)
-      : null,
-    onProjectQuerySelect: selectProjectQuery,
+    importQuery,
     // Refs
     draftWiqlTextareaRef,
     // Change handlers

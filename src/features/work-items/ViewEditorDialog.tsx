@@ -1,8 +1,8 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { CheckCircle2, Loader2, Play, Plus, TriangleAlert, X } from 'lucide-react';
 import { type WorkItemProjectOption } from '@/lib/azdoCommands';
 import type { ViewEditorDraftReturn } from './useViewEditorDraft';
-import { ProjectQueryPicker } from './ProjectQueryPicker';
+import { ExistingQueryTab } from './ExistingQueryTab';
 import { ViewAdvancedSettings } from './ViewAdvancedSettings';
 import { CONDITION_GRID_FOCUS_ID, ViewConditionGrid } from './ViewConditionGrid';
 import { WiqlEditor } from './WiqlEditor';
@@ -39,6 +39,7 @@ export function ViewEditorDialog({
     draftUrl,
     onUrlChange,
     urlStatus,
+    loadedUrlQueryId,
     draftName,
     onNameChange,
     draftProjectId,
@@ -58,10 +59,6 @@ export function ViewEditorDialog({
     applyWiqlCompletion: onApplyCompletion,
     insertWiqlText: onInsertWiqlText,
     wiqlValidation,
-    projectQueries,
-    projectQueriesLoading,
-    projectQueriesError,
-    onProjectQuerySelect,
     formError,
     saveView: onSave,
   } = draft;
@@ -69,9 +66,31 @@ export function ViewEditorDialog({
   const viewFormRef = useRef<HTMLFormElement | null>(null);
   const dialogRef = useRef<HTMLDivElement | null>(null);
   useFocusTrap(dialogRef);
+  const saveButtonRef = useRef<HTMLButtonElement | null>(null);
   const [sourceTab, setSourceTab] = useState<SourceTab>("url");
-  function selectSourceTab(tab: SourceTab) {
+  // A new view usually comes from a URL or an existing query, so its WIQL stays folded.
+  const [wiqlOpen, setWiqlOpen] = useState(Boolean(editingViewId));
+  const wiqlNeedsAttention =
+    wiqlValidation.errors.length > 0 || !draftWiql.trim() || Boolean(urlStatus?.needsWiql);
+  useEffect(() => {
+    if (wiqlNeedsAttention) setWiqlOpen(true);
+  }, [wiqlNeedsAttention]);
+
+  function focusSave() {
+    window.setTimeout(() => saveButtonRef.current?.focus(), 0);
+  }
+  // Once a pasted URL has loaded, Enter alone saves the view.
+  useEffect(() => {
+    if (loadedUrlQueryId && document.activeElement?.id === SOURCE_TAB_FOCUS_ID.url) saveButtonRef.current?.focus();
+  }, [loadedUrlQueryId]);
+
+  function showSourceTab(tab: SourceTab) {
     setSourceTab(tab);
+    // The condition rows and the WIQL are two sides of the same query.
+    if (tab === "conditions") setWiqlOpen(true);
+  }
+  function selectSourceTab(tab: SourceTab) {
+    showSourceTab(tab);
     window.setTimeout(() => document.getElementById(SOURCE_TAB_FOCUS_ID[tab])?.focus(), 0);
   }
 
@@ -87,7 +106,7 @@ export function ViewEditorDialog({
     event.preventDefault();
     event.stopPropagation();
     const tab = SOURCE_TABS[(next + SOURCE_TABS.length) % SOURCE_TABS.length];
-    setSourceTab(tab.id);
+    showSourceTab(tab.id);
     window.setTimeout(() => document.getElementById(`view-source-tab-${tab.id}`)?.focus(), 0);
   }
   // Focus returns to whatever opened the dialog (button, preview pane, grid),
@@ -222,13 +241,7 @@ export function ViewEditorDialog({
               aria-labelledby="view-source-tab-query"
               hidden={sourceTab !== "query"}
             >
-              <ProjectQueryPicker
-                queries={projectQueries}
-                hasProject={Boolean(draftProjectId)}
-                loading={projectQueriesLoading}
-                error={projectQueriesError}
-                onSelect={onProjectQuerySelect}
-              />
+              {sourceTab === "query" ? <ExistingQueryTab draft={draft} onImported={focusSave} /> : null}
             </div>
 
             <div
@@ -277,8 +290,16 @@ export function ViewEditorDialog({
             </label>
           </div>
 
-          <div className="grid gap-1.5">
-            <div className="flex flex-wrap items-center justify-between gap-2">
+          <details
+            open={wiqlOpen}
+            onToggle={(event) => setWiqlOpen(event.currentTarget.open)}
+            className="rounded-md border border-border bg-muted/30"
+          >
+            <summary className="cursor-pointer select-none px-3 py-1.5 text-xs text-muted-foreground">
+              <span className="font-medium text-foreground">Query text</span>
+              <span className="ml-2">{wiqlOpen ? "" : "Edit the WIQL directly"}</span>
+            </summary>
+            <div className="grid gap-1.5 border-t border-border p-3">
               <span className="flex flex-wrap gap-1">
                 {["@Me", "@Today", "@CurrentIteration", "@Follows"].map((macro) => (
                   <button
@@ -291,71 +312,61 @@ export function ViewEditorDialog({
                   </button>
                 ))}
               </span>
-              <button
-                type="button"
-                onClick={onTestRun}
-                disabled={testResult?.status === "running"}
-                title="Run the query and show how many work items match"
-                className="inline-flex items-center gap-1 rounded border border-border bg-card px-1.5 py-0.5 text-2xs font-medium hover:bg-secondary disabled:cursor-not-allowed disabled:opacity-50"
-              >
-                <Play className="h-3 w-3" aria-hidden="true" />
-                Test
-              </button>
+              <WiqlEditor
+                value={draftWiql}
+                onChange={updateDraftWiql}
+                textareaRef={draftWiqlTextareaRef}
+                onCursorChange={setWiqlCursor}
+                completionsOpen={wiqlCompletionsOpen}
+                setCompletionsOpen={setWiqlCompletionsOpen}
+                completions={wiqlCompletions}
+                activeCompletionIndex={activeCompletionIndex}
+                setActiveCompletionIndex={setActiveCompletionIndex}
+                onApplyCompletion={onApplyCompletion}
+                expanded={wiqlExpanded}
+                onExpandedChange={setWiqlExpanded}
+              />
             </div>
-            <WiqlEditor
-              value={draftWiql}
-              onChange={updateDraftWiql}
-              textareaRef={draftWiqlTextareaRef}
-              onCursorChange={setWiqlCursor}
-              completionsOpen={wiqlCompletionsOpen}
-              setCompletionsOpen={setWiqlCompletionsOpen}
-              completions={wiqlCompletions}
-              activeCompletionIndex={activeCompletionIndex}
-              setActiveCompletionIndex={setActiveCompletionIndex}
-              onApplyCompletion={onApplyCompletion}
-              expanded={wiqlExpanded}
-              onExpandedChange={setWiqlExpanded}
-            />
-            {wiqlValidation.errors.length > 0 || wiqlValidation.warnings.length > 0 ? (
-              <div className="space-y-0.5 text-xs">
-                {wiqlValidation.errors.map((error) => (
-                  <p key={error} className="text-destructive">{error}</p>
-                ))}
-                {wiqlValidation.warnings.map((warning) => (
-                  <p key={warning} className="text-warning">{warning}</p>
-                ))}
-              </div>
-            ) : null}
-            {testResult ? (
-              <div
-                role="status"
-                className={`flex items-center gap-2 rounded-md border px-2.5 py-1.5 text-xs font-medium ${
-                  testResult.status === "error"
-                    ? "border-destructive/40 bg-destructive/10 text-destructive"
-                    : testResult.status === "ok"
-                      ? "border-success/40 bg-success/10 text-success"
-                      : "border-border bg-muted text-muted-foreground"
-                }`}
-              >
-                {testResult.status === "running" ? (
-                  <>
-                    <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
-                    Running test query…
-                  </>
-                ) : testResult.status === "ok" ? (
-                  <>
-                    <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />
-                    {testResult.count} matching work item{testResult.count === 1 ? "" : "s"}
-                  </>
-                ) : (
-                  <>
-                    <TriangleAlert className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-                    <span className="min-w-0 break-words">{testResult.message}</span>
-                  </>
-                )}
-              </div>
-            ) : null}
-          </div>
+          </details>
+          {wiqlValidation.errors.length > 0 || wiqlValidation.warnings.length > 0 ? (
+            <div className="space-y-0.5 text-xs">
+              {wiqlValidation.errors.map((error) => (
+                <p key={error} className="text-destructive">{error}</p>
+              ))}
+              {wiqlValidation.warnings.map((warning) => (
+                <p key={warning} className="text-warning">{warning}</p>
+              ))}
+            </div>
+          ) : null}
+          {testResult ? (
+            <div
+              role="status"
+              className={`flex items-center gap-2 rounded-md border px-2.5 py-1.5 text-xs font-medium ${
+                testResult.status === "error"
+                  ? "border-destructive/40 bg-destructive/10 text-destructive"
+                  : testResult.status === "ok"
+                    ? "border-success/40 bg-success/10 text-success"
+                    : "border-border bg-muted text-muted-foreground"
+              }`}
+            >
+              {testResult.status === "running" ? (
+                <>
+                  <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
+                  Running test query…
+                </>
+              ) : testResult.status === "ok" ? (
+                <>
+                  <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />
+                  {testResult.count} matching work item{testResult.count === 1 ? "" : "s"}
+                </>
+              ) : (
+                <>
+                  <TriangleAlert className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                  <span className="min-w-0 break-words">{testResult.message}</span>
+                </>
+              )}
+            </div>
+          ) : null}
 
           <ViewAdvancedSettings draft={draft} />
 
@@ -375,6 +386,17 @@ export function ViewEditorDialog({
             </button>
             <div className="flex items-center gap-2">
               <button
+                type="button"
+                onClick={onTestRun}
+                disabled={testResult?.status === "running"}
+                title="Run the query and show how many work items match"
+                className="inline-flex items-center h-9 gap-1.5 rounded-md border border-border px-3 text-sm font-medium hover:bg-secondary disabled:cursor-not-allowed disabled:opacity-50"
+              >
+                <Play className="h-3.5 w-3.5" aria-hidden="true" />
+                Test
+              </button>
+              <button
+                ref={saveButtonRef}
                 type="submit"
                 className="inline-flex h-9 items-center gap-2 rounded-md bg-primary px-4 text-sm font-medium text-primary-foreground hover:bg-primary/90"
               >
