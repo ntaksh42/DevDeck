@@ -4,7 +4,15 @@ import type { ReviewPrefs } from "./reviewPrefs";
 import { fileSection, type PendingDiffJump } from "./useDiffPosition";
 
 /** The settings that move the lines of a file up or down. */
-export const MOVES_LINES: ReadonlySet<keyof ReviewPrefs> = new Set(["fullFile", "split", "wrapLines", "ignoreWhitespace", "allFiles"]);
+export const MOVES_LINES: ReadonlySet<keyof ReviewPrefs> = new Set([
+  "fullFile",
+  "split",
+  "wrapLines",
+  "ignoreWhitespace",
+  "allFiles",
+  "codeFontSize",
+  "codeLineHeight",
+]);
 
 /** The cursor's line while it is on screen, else the line in the middle of the pane. */
 function lineBeingRead(pane: HTMLElement, path: string, cursor: number | null): number | null {
