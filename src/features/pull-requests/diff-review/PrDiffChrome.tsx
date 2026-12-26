@@ -53,7 +53,7 @@ const UNAVAILABLE: Record<string, string> = {
   missing: "This file is not in this version of the pull request.",
 };
 
-export function UnavailableNotice({ reason, url }: { reason: string; url: string | null }) {
+export function UnavailableNotice({ reason, url, passive = false }: { reason: string; url: string | null; /** Not the file the O key opens. */ passive?: boolean }) {
   return (
     <div className="flex flex-col items-start gap-2 p-4 text-sm">
       <p className="text-muted-foreground">{UNAVAILABLE[reason] ?? "The diff is not available."}</p>
@@ -63,7 +63,7 @@ export function UnavailableNotice({ reason, url }: { reason: string; url: string
           onClick={() => void openExternalUrl(url)}
           className="h-7 rounded-md border border-input bg-field px-2.5 text-sm hover:bg-accent"
         >
-          Open in Azure DevOps (O)
+          Open in Azure DevOps{passive ? "" : " (O)"}
         </button>
       ) : null}
     </div>

@@ -424,3 +424,47 @@ test("End moves the cursor to the last line when several files share the final p
   await expect(last).toBeInViewport();
   await expect(last).toHaveAttribute("data-diff-cursor", "true");
 });
+
+test("a file keeps its height when the reader scrolls into it and out of it again", async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem("prDiffReviewPrefs", JSON.stringify({ version: 3, allFiles: true, renderedMarkdown: true })));
+  await page.route("**/demo/prReview.ts*", async (route) => {
+    const response = await route.fetch();
+    const body = (await response.text())
+      .replace(/const files = \[/, `const files = [...["a.ts", "comment.ts", "guide.md", "logo.svg", "space.ts", "z.ts"].map((name) => ({path: "/kinds/" + name, changeType: "edit", originalPath: null})),`)
+      .replace(/function demoPrFileDiff\(input\)\s*\{/, `$&
+        if (input?.filePath.startsWith("/kinds/")) {
+          const code = (word) => Array.from({length: 120}, (_, i) => (i % 40 === 20 ? word : "line") + " " + i).join("\\n");
+          const guide = (word) => Array.from({length: 40}, (_, i) => "## Part " + i + "\\n\\n" + (i === 7 ? word : "Some text")).join("\\n\\n");
+          const logo = (color) => '<svg xmlns="http://www.w3.org/2000/svg" width="600" height="400"><rect width="600" height="400" fill="' + color + '"/></svg>';
+          const [baseContent, targetContent] = input.filePath.endsWith(".md") ? [guide("old"), guide("new")]
+            : input.filePath.endsWith(".svg") ? [logo("red"), logo("blue")]
+            : input.filePath.endsWith("space.ts") ? ["a = 1;\\n", "a  =  1;\\n"] : [code("old"), code("new")];
+          return {filePath: input.filePath, baseContent, targetContent, baseUnavailableReason: null, targetUnavailableReason: null};
+        }`)
+      // A comment on the whole file stands above its lines.
+      .replace(/const threads(?:: PrThread\[\])? = \[/, `$&{id: 900, status: "active", isResolved: false, filePath: "/kinds/comment.ts", rightLine: null, rightLineEnd: null, leftLine: null, leftLineEnd: null,
+        comments: [{id: 1, parentCommentId: 0, content: "On the file", author: "Riley Reviewer", publishedDate: "2026-05-22T09:00:00Z", isSystem: false, isMine: false, likesCount: 0, isLikedByMe: false}]},`);
+    await route.fulfill({ response, body });
+  });
+  await page.goto("/");
+  await page.getByRole("grid", { name: "My review pull requests" }).getByRole("row", { selected: true }).focus();
+  await page.keyboard.press("v");
+  const pane = page.locator("[data-diff-scroll]");
+  const section = (name: string) => pane.locator(`[data-diff-section="/kinds/${name}"]`);
+  const file = (name: string) => page.locator(`[data-diff-file="/kinds/${name}"]`);
+  const height = (name: string) => section(name).evaluate((el) => el.offsetHeight);
+  const names = ["a.ts", "comment.ts", "guide.md", "logo.svg", "space.ts"];
+  for (const [at, name] of names.entries()) {
+    if (at === 0) continue;
+    await file(name).click();
+    await expect(file(name)).toHaveAttribute("aria-current", "true");
+    await expect(section(name).getByText("Loading…")).toHaveCount(0);
+    await expect(section(name).locator("[data-diff-line], h2, img").first()).toBeAttached();
+    if (name === "comment.ts") await expect(section(name)).toContainText("Comments on the file");
+    const inside = await height(name);
+    // The file next to it, so that this one stays drawn.
+    await file(names[at - 1]).click();
+    await expect(file(names[at - 1])).toHaveAttribute("aria-current", "true");
+    expect(await height(name), name).toBe(inside);
+  }
+});

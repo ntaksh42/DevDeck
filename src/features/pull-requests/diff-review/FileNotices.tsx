@@ -29,6 +29,8 @@ export function insteadOfLines(input: {
   rendered: boolean;
   svgAsImage?: boolean;
   svgDataUrls?: ReturnType<typeof getSvgDataUrls>;
+  /** Not the file the keys act on. */
+  passive?: boolean;
   split: boolean;
   stats: DiffStats;
   markdown: {
@@ -47,8 +49,8 @@ export function insteadOfLines(input: {
   if (!file) return <p className="p-4 text-sm text-muted-foreground">No changed files.</p>;
   if (!diff || input.computing) return <LoadingState />;
   const unavailable = diff.targetUnavailableReason ?? diff.baseUnavailableReason;
-  if (unavailable === "binary" && isImageFilePath(file.path)) return <PrDiffImageView pr={pr} file={file} changes={changes} fileUrl={fileUrl} />;
-  if (unavailable) return <UnavailableNotice reason={unavailable} url={fileUrl} />;
+  if (unavailable === "binary" && isImageFilePath(file.path)) return <PrDiffImageView pr={pr} file={file} changes={changes} fileUrl={fileUrl} passive={input.passive} />;
+  if (unavailable) return <UnavailableNotice reason={unavailable} url={fileUrl} passive={input.passive} />;
   const dataUrls = input.svgDataUrls === undefined ? getSvgDataUrls(file, diff, input.svgAsImage) : input.svgDataUrls;
   if (dataUrls) {
     const { placed, renderThread, target, composer } = input.markdown;

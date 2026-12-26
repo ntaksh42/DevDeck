@@ -22,20 +22,23 @@ export function pageDiff(
   openPath: string | undefined,
   moveCursor: (line: number) => void,
   jumpTo: (jump: PendingDiffJump) => void,
+  /** Moves to a file without scrolling. */
+  enter: (path: string) => void,
 ): void {
   const to = pane && scrollPage(pane, move);
   if (!to) return;
-  if (to.path && to.path !== openPath) jumpTo({ kind: "line", path: to.path, line: to.line, align: "nearest" });
+  if (to.line == null) { if (to.path !== openPath) enter(to.path); }
+  else if (to.path && to.path !== openPath) jumpTo({ kind: "line", path: to.path, line: to.line, align: "nearest" });
   else moveCursor(to.line);
 }
 
 /**
  * Scrolls by a page or to one of the ends and returns the line the cursor goes
  * to: the one at the same height in the view as before, or the
- * first (last) one when there is nothing more to scroll. Null when no line of
- * code is in view. `path` is set on the page that shows all files.
+ * first (last) one when there is nothing more to scroll. Without a line in view
+ * it is the file at the top, which can be a picture or rendered Markdown. `path` is set on the page that shows all files.
  */
-function scrollPage(pane: HTMLElement, move: DiffPageMove): { path: string | null; line: number } | null {
+function scrollPage(pane: HTMLElement, move: DiffPageMove): { path: string | null; line: number } | { path: string; line: null } | null {
   const view = pane.getBoundingClientRect();
   const cursorTop = pane.querySelector("[data-diff-cursor]")?.getBoundingClientRect().top ?? -Infinity;
   const before = pane.scrollTop;
@@ -62,7 +65,10 @@ function scrollPage(pane: HTMLElement, move: DiffPageMove): { path: string | nul
       .map((row) => ({ path, line: Number(row.dataset.diffLine), rect: row.getBoundingClientRect() }))
       .filter(({ rect }) => rect.top >= top && rect.bottom <= view.bottom);
   });
-  if (rows.length === 0) return null;
+  if (rows.length === 0) {
+    const path = sections.find((section) => section.getBoundingClientRect().bottom > top)?.dataset.diffSection;
+    return path ? { path, line: null } : null;
+  }
   const stuck = Math.abs(pane.scrollTop - before) < 1;
   if (move === "end" || (stuck && move === "pageDown")) return rows[rows.length - 1];
   if (move === "start" || stuck) return rows[0];

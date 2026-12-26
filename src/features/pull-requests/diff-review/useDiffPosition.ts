@@ -138,9 +138,12 @@ export function useDiffPosition(
   };
 }
 
+/** A comment on several lines: the first of them, and the button the focus goes back to. */
+export type CommentStart = { startIndex: number; trigger: HTMLButtonElement };
+
 export type PendingDiffJump =
   | { kind: "thread" | "change"; path: string; edge: "first" | "last"; side?: DiffSide }
-  | { kind: "line"; path: string; line: number; align?: DiffScrollAlign; side?: DiffSide; comment?: boolean }
+  | { kind: "line"; path: string; line: number; align?: DiffScrollAlign; side?: DiffSide; comment?: boolean; from?: CommentStart }
   /** A place known by what is on it, looked up once the file's lines are there. */
   | { kind: "find"; path: string; find: (lines: DiffLine[], threads: LineThreads) => number | null; keepSelection?: boolean };
 

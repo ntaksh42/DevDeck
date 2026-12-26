@@ -33,14 +33,14 @@ function Host(props: ComponentProps<typeof PrDiffAllFiles>) {
   return <PrDiffAllFiles {...props} gapsOf={() => gaps} onGaps={(_path, change) => setGaps(change)} />;
 }
 
-function setup(threads: ComponentProps<typeof PrDiffAllFiles>["threads"] = []) {
-  const files = [{ path: "/example.ts", changeType: "edit", originalPath: null }];
+function setup(threads: ComponentProps<typeof PrDiffAllFiles>["threads"] = [], path = "/example.ts") {
+  const files = [{ path, changeType: "edit", originalPath: null }];
   const changes = { files, baseCommitId: "before", targetCommitId: "after", iterationId: null, compareTo: null };
   const props: ComponentProps<typeof PrDiffAllFiles> = {
     files, changes, latest: changes, live: null, stats: new Map(), pr: demoReviewPullRequests()[0],
     isViewed: () => false, onToggleViewed: vi.fn(), onSelect: vi.fn(), onVisibleFile: vi.fn(), onFoldLive: vi.fn(),
     notes: [], threads, commentFilter: "all", openedClosed: [new Set(), vi.fn()],
-    ignoreWhitespace: false, split: false, wrap: false, splitRatio: 0.5,
+    ignoreWhitespace: false, renderedMarkdown: true, svgAsImage: true, split: false, wrap: false, splitRatio: 0.5,
     scrollRef: { current: null }, revealRef: { current: null }, renderThread: () => "discussion",
     onActivate: vi.fn(), onCallers: vi.fn(), extras: () => ({}), gapsOf: () => new Set(), onGaps: vi.fn(),
   };
@@ -130,4 +130,16 @@ it("retains a discussion whose original line is gone", async () => {
   expect(await screen.findByText("discussion")).toBeTruthy();
   expect(await screen.findByText("callers")).toBeTruthy();
   expect(screen.getByText("discussion")).toBeTruthy();
+});
+
+it("shows Markdown as it reads in a file without the cursor, and comments on all lines of a paragraph", async () => {
+  fetchDiff.mockResolvedValue({ filePath: "/guide.md", baseContent: "# Title", targetContent: "# Title\n\nfirst\nsecond" });
+  const props = setup([], "/guide.md");
+  expect(await screen.findByRole("heading", { name: "Title" })).toBeTruthy();
+  fireEvent.click(screen.getByRole("button", { name: "Comment on after Markdown, lines 3 to 4" }));
+  expect(props.onActivate).toHaveBeenCalledWith("/guide.md", 3, "right", true, { startIndex: 2, trigger: expect.any(HTMLButtonElement) });
+  // A click on the text makes it the file the keys act on, as one on a line of code does.
+  expect(props.onVisibleFile).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByRole("heading", { name: "Title" }));
+  expect(props.onVisibleFile).toHaveBeenCalledWith("/guide.md");
 });
