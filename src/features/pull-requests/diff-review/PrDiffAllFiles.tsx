@@ -36,6 +36,8 @@ type Shared = {
   split: boolean;
   wrap: boolean;
   splitRatio: number;
+  codeFontSize?: number;
+  codeLineHeight?: number;
   scrollRef: RefObject<HTMLDivElement | null>;
   renderThread: RenderFileThread;
   /** Moves the cursor to a line of another file; `comment` opens the comment box on it. */
@@ -139,6 +141,8 @@ const FileBody = memo(function FileBody({ file, live, height, gaps, ...shared }:
           coloring,
           language,
           splitRatio: shared.splitRatio,
+          codeFontSize: shared.codeFontSize,
+          codeLineHeight: shared.codeLineHeight,
           scrollContainerRef: scrollRef,
           ...shared.extras(file.path, lines),
         };

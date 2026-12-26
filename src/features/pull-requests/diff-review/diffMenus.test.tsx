@@ -75,6 +75,18 @@ it("navigates display choices and restores trigger focus on Escape and Tab", () 
   const all = screen.getByText("All files").closest("button");
   expect(document.activeElement).toBe(all);
   press("ArrowUp");
+  expect(document.activeElement?.getAttribute("aria-label")).toBe("Increase line height");
+  press("ArrowUp");
+  expect(document.activeElement?.getAttribute("aria-label")).toBe("Reset line height");
+  press("ArrowUp");
+  expect(document.activeElement?.getAttribute("aria-label")).toBe("Decrease line height");
+  press("ArrowUp");
+  expect(document.activeElement?.getAttribute("aria-label")).toBe("Increase code size");
+  press("ArrowUp");
+  expect(document.activeElement?.getAttribute("aria-label")).toBe("Reset code size");
+  press("ArrowUp");
+  expect(document.activeElement?.getAttribute("aria-label")).toBe("Decrease code size");
+  press("ArrowUp");
   expect(document.activeElement?.getAttribute("aria-label")).toBe("Zoom in diff");
   press("ArrowUp");
   expect(document.activeElement?.getAttribute("aria-label")).toBe("Reset diff zoom");

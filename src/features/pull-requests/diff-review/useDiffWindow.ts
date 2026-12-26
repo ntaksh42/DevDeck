@@ -29,14 +29,15 @@ export function useDiffWindow(
   locateRow: (key: string) => number,
   /** The rows hold comments or a comment box, whose state would be lost with them. */
   hasComments = false,
+  rowHeight?: number,
 ) {
   const rootRef = useRef<HTMLDivElement>(null);
   const heights = useMemo(() => {
     if (count <= VIRTUALIZE_THRESHOLD) return;
     const saved = cache.get(lines);
     if (saved?.layout === layout && saved.heights.count === count) return saved.heights;
-    return new RowHeights(count);
-  }, [lines, count, layout]);
+    return new RowHeights(count, rowHeight);
+  }, [lines, count, layout, rowHeight]);
   useLayoutEffect(() => {
     if (heights) cache.set(lines, { layout, heights });
   }, [lines, heights, layout]);
@@ -44,13 +45,13 @@ export function useDiffWindow(
   // Merely becoming the active file during manual scrolling must keep the current rows.
   const pinned = heights && viewport.jumpKey !== "passive" && viewport.jumpKey !== jumpKey ? locateCursor() : null;
   const keepAll = !!heights && count <= KEEP_ALL_MAX && (hasComments || (!!rootRef.current && hasSelection(rootRef.current)));
-  const scrolled = useMemo(() => computeRowWindow(count, viewport.top, viewport.height, null, heights), [count, viewport, heights]);
+  const scrolled = useMemo(() => computeRowWindow(count, viewport.top, viewport.height, null, heights, rowHeight), [count, viewport, heights, rowHeight]);
   const slice = useMemo(() => {
     if (keepAll) return { start: 0, end: count, topPadding: 0, bottomPadding: 0 };
     // Checked against the rows drawn now: heights measured since would move the window.
-    if (pinned == null || pinned < 0 || holdsRow(scrolled, pinned, count, viewport.height)) return scrolled;
-    return computeRowWindow(count, viewport.top, viewport.height, pinned, heights);
-  }, [keepAll, count, viewport, pinned, heights, scrolled]);
+    if (pinned == null || pinned < 0 || holdsRow(scrolled, pinned, count, viewport.height, rowHeight)) return scrolled;
+    return computeRowWindow(count, viewport.top, viewport.height, pinned, heights, rowHeight);
+  }, [keepAll, count, viewport, pinned, heights, scrolled, rowHeight]);
   /** The view is read anew after a move to rows that were not drawn, when the file becomes the live one or stops being it, and while all rows are drawn. */
   const follow = useRef(false);
   follow.current = slice !== scrolled || (viewport.jumpKey === "passive") !== (jumpKey === "passive");
