@@ -6,17 +6,30 @@ pub async fn post_comment(
     secrets: &SecretStore,
     input: PostPullRequestCommentInput,
 ) -> Result<PrThread> {
-    let (owner, repo) = split_owner_repo(&input.pr.repository_id)?;
     let client = client(organization, secrets)?;
-    let me = login_for(organization);
+    post_comment_with(&client, &login_for(organization), input).await
+}
+
+pub(super) async fn post_comment_with(
+    client: &GitHubClient,
+    me: &str,
+    input: PostPullRequestCommentInput,
+) -> Result<PrThread> {
+    let (owner, repo) = split_owner_repo(&input.pr.repository_id)?;
     let number = input.pr.pull_request_id;
 
-    if let Some(thread_id) = input.thread_id.filter(|id| *id > 0) {
-        let mut thread = review_thread(&client, &owner, &repo, number, thread_id, &me).await?;
+    if let Some(thread_id) = input.thread_id {
+        // Conversation comments have negative IDs, see `issue_comment_thread`.
+        if thread_id <= 0 {
+            return Err(AppError::InvalidInput(
+                "GitHub has no replies to conversation comments".to_string(),
+            ));
+        }
+        let mut thread = review_thread(client, &owner, &repo, number, thread_id, me).await?;
         let reply = client
             .reply_review_comment(&owner, &repo, number, thread_id, &input.content)
             .await?;
-        thread.comments.push(map_review_comment(reply, &me));
+        thread.comments.push(map_review_comment(reply, me));
         return Ok(thread);
     }
 
@@ -42,14 +55,14 @@ pub async fn post_comment(
         let comment = client
             .create_review_comment(&owner, &repo, number, &payload)
             .await?;
-        return Ok(review_comment_thread(comment, &me));
+        return Ok(review_comment_thread(comment, me));
     }
 
     // A new top-level conversation comment.
     let comment = client
         .create_issue_comment(&owner, &repo, number, &input.content)
         .await?;
-    Ok(issue_comment_thread(comment, &me))
+    Ok(issue_comment_thread(comment, me))
 }
 
 pub(super) fn review_comment_thread(comment: ReviewComment, me: &str) -> PrThread {

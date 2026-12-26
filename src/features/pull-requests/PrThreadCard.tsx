@@ -82,7 +82,7 @@ export function PrThreadCard({
   thread,
   busy,
   showFilePath = true,
-  showReply = true,
+  showReply: withReply = true,
   showFooterToggle = true,
   onReply,
   onToggleStatus,
@@ -147,6 +147,8 @@ export function PrThreadCard({
   /** When set, shows `⋯` → Create work item to turn the thread into a follow-up work item. */
   workItemTarget?: ThreadWorkItemTarget;
 }) {
+  // GitHub conversation comments have negative IDs. They are single comments, not threads.
+  const showReply = withReply && thread.id > 0;
   const mentionDisplayNames = useMentionIdentityNames(
     organizationId,
     thread.comments.map((comment) => comment.content),
@@ -164,12 +166,12 @@ export function PrThreadCard({
     setCollapsed(!writing && (thread.isResolved || folded));
   }, [folded, folded && writing]);
   useEffect(() => {
-    if (replyRequest) {
+    if (replyRequest && thread.id > 0) {
       setCollapsed(false);
       setReplying(true);
       onReplyRequestHandled?.(replyRequest);
     }
-  }, [replyRequest, onReplyRequestHandled]);
+  }, [replyRequest, onReplyRequestHandled, thread.id]);
   const { confirm, dialogProps } = useConfirm();
   const resolved = thread.isResolved;
   const visibleComments = thread.comments.filter((comment) => !comment.isSystem);
@@ -468,7 +470,7 @@ export function PrThreadCard({
                   >
                     <span className="truncate">Reply to thread…</span><kbd aria-hidden="true" className="ml-auto pl-2 font-mono text-2xs">{showFilePath ? (resolved ? "" : "Shift+M") : "R"}</kbd>
                   </button>
-                ) : null}
+                ) : withReply ? <span className="min-w-0 flex-1 truncate text-xs text-muted-foreground">GitHub has no replies to conversation comments</span> : null}
                 {showFooterToggle ? (
                 <button
                   type="button"

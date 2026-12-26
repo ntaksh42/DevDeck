@@ -160,7 +160,7 @@ crates/azdo-client/                            — Tauri 非依存の独立 ADO 
   <li>Diff ヘッダーの PR 番号と作業項目の関連 PR 右端のボタンで、PR 全体をブラウザで開ける。</li>
   <li>変更ファイル一覧は Preview に置かず、状況の 1 行に件数と「Review files」ボタンを出す。</li>
   <li>同じ行の <code>N unresolved / M comments</code> ボタンで、コメント一覧と入力欄を開閉する。<kbd>M</kbd>・<kbd>Shift+M</kbd>・<kbd>F</kbd> は閉じていれば開く (閉じるのはボタン)。</li>
-  <li>PR 全体コメント (<code>filePath == null</code>) の閲覧・返信・投稿・絞り込みは、Diff 画面の <code>PR comments</code> サイドパネル (<code>PrCommentsPanel</code>) に集約する。説明とリンクされた Work Item も同じパネルに並べる。</li>
+  <li>PR 全体コメント (<code>filePath == null</code>) の閲覧・返信・投稿・絞り込みは、Diff 画面の <code>PR comments</code> サイドパネル (<code>PrCommentsPanel</code>) に集約する。GitHub の会話コメントにはスレッドがないので、返信欄の代わりに返信できないことを表示し、<kbd>Shift+M</kbd> の移動先からも外す。説明とリンクされた Work Item も同じパネルに並べる。</li>
   <li><code>PR comments</code> サイドパネルは、Diff 内の <code>Tools</code> メニュー / <kbd>Shift+M</kbd> で開閉する。ほかの道具のサイドパネルとは同時に開かない。</li>
   <li>システムスレッド (投票・push などの自動イベント) は表示しない。</li>
 </ul>
