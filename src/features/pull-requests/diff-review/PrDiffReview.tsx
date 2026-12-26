@@ -91,7 +91,7 @@ export function PrDiffReview({ pr, initialPath, onClose }: { pr: ReviewPullReque
   const { lines, coloring, language, stats, computing } = useDiffModel(diff, ignoreWhitespace);
   const { repeated, dimRepeats, setDimRepeats, lineMarks } = useCrossFile(corpus, panel?.kind === "repeated");
   const { dimmed } = useMemo(() => lineMarks(selectedFile?.path ?? "", lines), [lineMarks, selectedFile?.path, lines]);
-  const { renderThread: drawThread, mentionSearch, imageTarget, requestReply, toggleThreadStatus } =
+  const { renderThread: drawThread, mentionSearch, imageTarget, requestReply, toggleThreadStatus, setThreadStatus } =
     usePrDiffThreadRenderer(pr, actions, reviewQuery.data?.participants, backToReview, prefs.foldComments);
   const comments = useReviewComments({ pr, range, shown: changes, latest, actions, mentionSearch, drawThread, backToReview, folded: prefs.foldComments });
   const { placed, highlights, noteById, closed, settled } = useFileThreads({
@@ -468,7 +468,7 @@ export function PrDiffReview({ pr, initialPath, onClose }: { pr: ReviewPullReque
         <ReviewPanels origin={selectedFile ? { path: selectedFile.path, index: cursor ?? 0 } : undefined} focusReview={backToReview}
           panel={panel} setPanel={setPanel} onClose={closePanel} pr={pr} files={files} allFiles={allFiles} codeSearch={codeSearch} corpus={corpus} threads={threads} iterations={iterations}
           changes={changes} latest={latest} notes={comments.notes} repeated={repeated} dimmed={dimRepeats} onDimmed={setDimRepeats}
-          onJump={jumpTo} onToggleResolved={toggleThreadStatus}
+          onJump={jumpTo} onToggleResolved={toggleThreadStatus} onSetStatus={setThreadStatus}
           onReveal={(thread) => { if (!isThreadShown(thread, fileFilter.comments)) setPref("comments", "all"); }}
         />
         <ReviewAgentPanel />
