@@ -170,5 +170,8 @@ export function spansOf(text: string, pattern: RegExp): { start: number; end: nu
 
 /** Where a one-line result starts so the match is in view. */
 export function snippetStart(text: string, matchStart: number, lead = 16): number {
-  return matchStart > lead * 2 && text.length > 48 ? matchStart - lead : 0;
+  if (matchStart <= lead * 2 || text.length <= 48) return 0;
+  const start = matchStart - lead;
+  // A code point spanning the boundary starts one UTF-16 unit earlier.
+  return (text.codePointAt(start - 1) ?? 0) > 0xffff ? start - 1 : start;
 }

@@ -86,6 +86,8 @@ describe("findInText", () => {
 });
 
 it("starts a long line shortly before the match", () => {
+  const line = "x".repeat(30) + "😀" + "y".repeat(15) + "needle end";
+  expect(line.slice(snippetStart(line, line.indexOf("needle")))).toBe("😀" + "y".repeat(15) + "needle end");
   expect(snippetStart("const a = 1;", 6)).toBe(0);
   expect(snippetStart(`${"x".repeat(80)}needle`, 80)).toBe(64);
 });
