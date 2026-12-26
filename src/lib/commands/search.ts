@@ -19,7 +19,7 @@ export type SearchAllInput = {
   organizationId?: string;
   query: string;
   limitPerKind?: number;
-  kind?: "workItems" | "pullRequests";
+  kind?: "workItems" | "pullRequests" | "linkedPullRequest";
 };
 
 export async function searchAll(input: SearchAllInput): Promise<SearchAllResult> {

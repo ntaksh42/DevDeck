@@ -2,7 +2,7 @@ import type { ComponentProps } from "react";
 import { fireEvent, render, screen } from "@testing-library/react";
 import { expect, it, vi } from "vitest";
 import type { PrThread } from "@/lib/azdoCommands";
-import { buildDiffLines, indentGuides } from "./diffModel";
+import { buildDiffLines, indentUnit } from "./diffModel";
 import { PrDiffFileView } from "./PrDiffFileView";
 
 type Props = ComponentProps<typeof PrDiffFileView>;
@@ -12,7 +12,7 @@ function body(lines = buildDiffLines("same()\n    old\nend", "same()\n    new\ne
     cursor: 0, onCallers: vi.fn(), onPickLine: vi.fn(), threadsByLine: new Map(),
     renderThread: thread => "Thread " + thread.id, composerLine: null, composer: "Draft",
     split: true, wrap: false, language: "ts",
-    coloring: { base: null, target: null, intraline: new Map(), guides: indentGuides(lines) },
+    coloring: { base: null, target: null, intraline: new Map(), indentUnit: indentUnit(lines) },
   };
 }
 const left = { id: 1, leftLine: 1, rightLine: null } as PrThread;

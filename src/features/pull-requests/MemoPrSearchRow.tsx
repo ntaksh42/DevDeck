@@ -11,7 +11,7 @@ export const MemoPrSearchRow = memo(function MemoPrSearchRow({
   index,
   pr,
   selected,
-  inMultiSelection,
+  focused,
   columnTemplate,
   visibleColumns,
   rowRefs,
@@ -21,7 +21,7 @@ export const MemoPrSearchRow = memo(function MemoPrSearchRow({
   index: number;
   pr: PullRequestSummary;
   selected: boolean;
-  inMultiSelection: boolean;
+  focused: boolean;
   columnTemplate: string;
   visibleColumns: PrSearchColumnKey[];
   rowRefs: React.RefObject<(HTMLDivElement | null)[]>;
@@ -51,7 +51,7 @@ export const MemoPrSearchRow = memo(function MemoPrSearchRow({
       ref={setRef}
       pr={pr}
       selected={selected}
-      inMultiSelection={inMultiSelection}
+      focused={focused}
       columnTemplate={columnTemplate}
       visibleColumns={visibleColumns}
       onSelect={onSelect}

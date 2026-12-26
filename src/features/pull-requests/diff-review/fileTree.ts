@@ -114,6 +114,21 @@ export function orderedFiles(rows: FileTreeRow[]): PrChangedFile[] {
   return rows.flatMap((row) => (row.kind === "file" ? [row.file] : []));
 }
 
+/** The files inside each folder row, at any depth: one walk, however many folders there are. */
+export function filesByFolder(rows: FileTreeRow[]): ReadonlyMap<string, PrChangedFile[]> {
+  const byFolder = new Map<string, PrChangedFile[]>();
+  const around: { depth: number; files: PrChangedFile[] }[] = [];
+  for (const row of rows) {
+    while (around.length > 0 && around[around.length - 1].depth >= row.depth) around.pop();
+    if (row.kind === "folder") {
+      const files: PrChangedFile[] = [];
+      byFolder.set(row.path, files);
+      around.push({ depth: row.depth, files });
+    } else for (const folder of around) folder.files.push(row.file);
+  }
+  return byFolder;
+}
+
 /** One letter for the change type, as the web UI shows it. */
 export function changeLetter(changeType: string): { letter: string; label: string } {
   // Whole words, as the backend reads them: "undelete" brings a file back.

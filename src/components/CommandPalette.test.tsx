@@ -52,6 +52,17 @@ it("keeps the row picked with the arrow keys when search results arrive above it
   expect(runResult).not.toHaveBeenCalled();
 });
 
+it("follows real pointer movement only, not rows sliding under a resting pointer", () => {
+  render(<CommandPalette actions={actions} onClose={vi.fn()} />);
+  const [first, , third] = screen.getAllByRole("option");
+  // What the browser sends when the list opens or scrolls under the pointer.
+  fireEvent.mouseOver(third);
+  fireEvent.mouseEnter(third);
+  expect(first.getAttribute("aria-selected")).toBe("true");
+  fireEvent.mouseMove(third);
+  expect(third.getAttribute("aria-selected")).toBe("true");
+});
+
 it("leaves Enter on the close button to its native click action", () => {
   const run = vi.fn();
   const onClose = vi.fn();

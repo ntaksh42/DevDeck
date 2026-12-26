@@ -128,6 +128,7 @@ export function CreateWorkItemDialog({
     enabled: !!effectiveProjectId,
     staleTime: 5 * 60_000,
   });
+  const loadError = projectsQuery.error ?? typesQuery.error ?? nodesQuery.error;
   const areas = nodesQuery.data?.areas ?? [];
   const iterations = nodesQuery.data?.iterations ?? [];
 
@@ -191,7 +192,7 @@ export function CreateWorkItemDialog({
   // A portal: the preview opens this from its tab strip, whose clicks drag the dock.
   return createPortal(
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-sm"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/40"
       onMouseDown={(event) => {
         if (event.target === event.currentTarget) close();
       }}
@@ -375,9 +376,9 @@ export function CreateWorkItemDialog({
               {formError}
             </p>
           ) : null}
-          {mutation.isError ? (
+          {mutation.isError || loadError ? (
             <p role="alert" className="text-xs text-destructive">
-              {commandErrorMessage(mutation.error)}
+              {commandErrorMessage(mutation.error ?? loadError)}
             </p>
           ) : null}
 

@@ -1,6 +1,7 @@
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { CommentComposer } from "./CommentComposer";
+import { saveCommentDraft } from "./commentDrafts";
 import type { MentionCandidate } from "@/lib/azdoCommands";
 import { PULL_REQUEST_COMMENT_HEIGHT_STORAGE_KEY } from "@/lib/usePersistedTextareaHeight";
 
@@ -60,6 +61,23 @@ describe("CommentComposer mentions", () => {
 
     fireEvent.keyDown(textarea, { key: "Enter" });
     expect(textarea.value).toContain("@田中太郎");
+  });
+
+  it("posts on Ctrl+Enter while the mention picker is open, without picking a person", async () => {
+    const onSubmit = vi.fn().mockResolvedValue(undefined);
+    render(
+      <CommentComposer
+        placeholder="Reply…"
+        onSubmit={onSubmit}
+        mentionSearch={vi.fn().mockResolvedValue([candidate])}
+      />,
+    );
+    const textarea = screen.getByRole("textbox");
+    fireEvent.change(textarea, { target: { value: "see @田中" } });
+    expect(await screen.findByRole("button", { name: /田中太郎/ })).toBeTruthy();
+
+    fireEvent.keyDown(textarea, { key: "Enter", ctrlKey: true });
+    await waitFor(() => expect(onSubmit).toHaveBeenCalledWith("see @田中"));
   });
 
   it("converts a selected mention to Azure DevOps @<guid> markdown on submit", async () => {
@@ -163,5 +181,59 @@ describe("CommentComposer collapsible", () => {
     expect(onCollapse).toHaveBeenCalledTimes(1);
     expect(outer).not.toHaveBeenCalled();
     expect((screen.getByRole("textbox", { name: "Add a comment…" }) as HTMLTextAreaElement).value).toBe("draft");
+  });
+
+  it("shows a stored draft without taking the focus", () => {
+    window.localStorage.clear();
+    saveCommentDraft("comment:pr", { text: "half written", mentions: [] });
+    render(<CommentComposer collapsible draftKey="comment:pr" placeholder="Add a comment…" onSubmit={async () => {}} />);
+
+    const textarea = screen.getByRole("textbox", { name: "Add a comment…" }) as HTMLTextAreaElement;
+    expect(textarea.value).toBe("half written");
+    expect(document.activeElement).toBe(document.body);
+  });
+});
+
+describe("CommentComposer after posting", () => {
+  afterEach(cleanup);
+
+  it("takes no more text while posting, which clearing the box would lose", async () => {
+    let fail!: (error: Error) => void;
+    render(<CommentComposer placeholder="Reply…" onSubmit={() => new Promise((_resolve, reject) => (fail = reject))} />);
+    const textarea = screen.getByRole("textbox") as HTMLTextAreaElement;
+    fireEvent.change(textarea, { target: { value: "done" } });
+    fireEvent.keyDown(textarea, { key: "Enter", ctrlKey: true });
+    await waitFor(() => expect(textarea.readOnly).toBe(true));
+    fail(new Error("offline"));
+    await waitFor(() => expect(textarea.readOnly).toBe(false));
+    expect(textarea.value).toBe("done");
+  });
+
+  it.each(["still open", "gone"])("leaves the focus where the user moved it while the post was pending (box %s)", async (box) => {
+    let finish!: () => void;
+    const onSubmitted = vi.fn(() => screen.getByTestId("preview").focus());
+    const page = (open: boolean) => (
+      <>
+        <button type="button">row</button>
+        <div data-testid="preview" tabIndex={-1} />
+        {open ? (
+          <CommentComposer
+            placeholder="Reply…"
+            onSubmit={() => new Promise<void>((resolve) => (finish = resolve))}
+            onSubmitted={onSubmitted}
+          />
+        ) : null}
+      </>
+    );
+    const { rerender } = render(page(true));
+    const textarea = screen.getByRole("textbox");
+    fireEvent.change(textarea, { target: { value: "done" } });
+    fireEvent.keyDown(textarea, { key: "Enter", ctrlKey: true });
+    const row = screen.getByRole("button", { name: "row" });
+    row.focus();
+    if (box === "gone") rerender(page(false));
+    finish();
+    await waitFor(() => expect(onSubmitted).toHaveBeenCalled());
+    expect(document.activeElement).toBe(row);
   });
 });

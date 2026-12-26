@@ -4,6 +4,7 @@ import {
   clamp,
   isEditableTarget,
   focusFilterInput,
+  focusPrimaryGrid,
   focusPrimaryPreview,
   markdownLink,
   hasTextSelectionWithin,
@@ -150,8 +151,10 @@ export function PullRequestResults({
   const virtualRows = filteredResults.slice(firstVirtualRow, lastVirtualRow);
 
   const columnFilterCount = activeColumnFilterCount(columnFilters);
-  const hasActiveColumnFilters = columnFilterCount > 0;
-  const activeFilterCount = Math.max(0, activeExternalFilterCount) + columnFilterCount;
+  // Filters on the loaded rows, as opposed to the conditions of the search itself.
+  const localFilterCount = columnFilterCount + (textFilter.trim() ? 1 : 0);
+  const hasLocalFilters = localFilterCount > 0;
+  const activeFilterCount = Math.max(0, activeExternalFilterCount) + localFilterCount;
 
   useEffect(() => {
     if (filterResetKey !== undefined) { setColumnFilters({}); setTextFilter(""); }
@@ -160,7 +163,7 @@ export function PullRequestResults({
   const countLabel = useMemo(() => {
     if (failed && results.length === 0) return "Search failed";
     if (progress?.progressive && searched) {
-      const count = hasActiveColumnFilters ? `${filteredResults.length} visible / ${results.length} found` : `${results.length} found`;
+      const count = hasLocalFilters ? `${filteredResults.length} visible / ${results.length} found` : `${results.length} found`;
       const status = loading ? (progress.stopping ? "Stopping…" : "Searching…") : progress.complete ? "Search complete" : progress.hasMore ? "More to search" : "Partial results";
       return `${count} · ${progress.scannedCount.toLocaleString()} checked · ${status}`;
     }
@@ -169,12 +172,12 @@ export function PullRequestResults({
     // When the backend capped the result set, show the cap (e.g. "100+") so the
     // count does not read as the full match total.
     const shown = truncated ? `${results.length}+` : `${results.length}`;
-    if (hasActiveColumnFilters) {
+    if (hasLocalFilters) {
       return `${filteredResults.length} of ${shown} items`;
     }
     const suffix = truncated ? ` (showing first ${results.length} of ${total}+)` : "";
     return `${shown} item${results.length === 1 ? "" : "s"}${suffix}`;
-  }, [failed, filteredResults.length, hasActiveColumnFilters, loading, results.length, searched, total, truncated, progress]);
+  }, [failed, filteredResults.length, hasLocalFilters, loading, results.length, searched, total, truncated, progress]);
 
   const selection = useRangeSelection({
     rows: filteredResults,
@@ -229,12 +232,18 @@ export function PullRequestResults({
     setSelectedIndex(0);
   }
 
-  function clearAllFilters() {
+  function clearLocalFilters() {
+    setTextFilter("");
     setColumnFilters({});
     setOpenFilterCol(null);
     setFilterAnchorRect(null);
-    onClearExternalFilters?.();
     setSelectedIndex(0);
+  }
+
+  function clearAllFilters() {
+    clearLocalFilters();
+    // Searches again, so only when the search has conditions to drop.
+    if (activeExternalFilterCount > 0) onClearExternalFilters?.();
   }
 
   function handleKeyDown(e: React.KeyboardEvent) {
@@ -370,7 +379,7 @@ export function PullRequestResults({
               <span>No results match the active filters.</span>
               <button
                 type="button"
-                onClick={clearAllFilters}
+                onClick={() => { clearLocalFilters(); window.setTimeout(focusPrimaryGrid, 0); }}
                 className="rounded border border-border px-2 py-0.5 text-xs hover:bg-secondary"
               >
                 Clear filters
@@ -386,10 +395,10 @@ export function PullRequestResults({
                     key={`${pr.repositoryId}:${pr.pullRequestId}`}
                     index={index}
                     pr={pr}
-                    selected={index === selectedIndex}
-                    inMultiSelection={selection.selectedKeys.has(
-                      `${pr.repositoryId}:${pr.pullRequestId}`,
-                    )}
+                    focused={index === selectedIndex}
+                    selected={selection.selectedKeys.size
+                      ? selection.selectedKeys.has(`${pr.repositoryId}:${pr.pullRequestId}`)
+                      : index === selectedIndex}
                     columnTemplate={columnTemplate}
                     visibleColumns={shownColumns}
                     rowRefs={rowRefs}

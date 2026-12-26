@@ -19,6 +19,16 @@ const FORMAT_BODY = [
 type Versions = { base: string | null; first: string | null; latest: string | null };
 const text = (...lines: string[]) => `${lines.join("\n")}\n`;
 
+const checkout = (gateway: string) => text(
+  "namespace Checkout;",
+  "",
+  "public class PaymentService : ServiceBase, IPaymentService",
+  "{",
+  `    private readonly ${gateway} gateway = new();`,
+  "    public void Pay() => gateway.Charge();",
+  "}",
+);
+
 const FILES: Record<string, Versions & { changeType: string }> = {
   "/mobile/checkout/cart.ts": {
     changeType: "edit",
@@ -56,6 +66,18 @@ const FILES: Record<string, Versions & { changeType: string }> = {
     first: null,
     latest: text("{", "  \"lockfileVersion\": 3", "}"),
   },
+  "/server/PaymentService.cs": {
+    changeType: "edit", base: checkout("LegacyGateway"), first: null, latest: checkout("CardGateway"),
+  },
+  "/server/Checkout.cs": {
+    changeType: "edit", first: null,
+    base: text("namespace Checkout;", "public abstract class ServiceBase {}", "public interface IPaymentService { void Pay(); }",
+      "public class LegacyGateway { public void Charge() {} }",
+      "public class CartController { private readonly PaymentService payments = new(); }"),
+    latest: text("namespace Checkout;", "public abstract class ServiceBase {}", "public interface IPaymentService { void Pay(); }",
+      "public class CardGateway { public void Charge() {} }",
+      "public class CartController { private readonly PaymentService payments = new(); }"),
+  },
 };
 
 export function showcaseFiles(): PrChangedFile[] {
@@ -72,7 +94,19 @@ export function showcaseFiles(): PrChangedFile[] {
 const FIRST_PUSH = "c3d4e5f60718293a4b5c6d7e8f90123456789012";
 const OLD_COMMIT = "0ld0000000000000000000000000000000000000";
 
+export const dependencySources: Record<string, string> = {
+  "/server/Checkout.csproj": text("<Project>", "  <ItemGroup>",
+    '    <ProjectReference Include="../shared/Contracts.csproj" />',
+    '    <PackageReference Include="Example.Json" Version="2.1.0" />',
+    '    <Reference Include="Vendor.Pay"><HintPath>lib/Vendor.Pay.dll</HintPath></Reference>',
+    "  </ItemGroup>", "</Project>"),
+  "/shared/Contracts.csproj": "<Project />",
+  "/server/CheckoutPage.cs": "public class CheckoutPage { private CartController cart = new(); }",
+  "/server/RetryJob.cs": "public class RetryJob { private PaymentService payments = new(); public void Run() => payments.Pay(); }",
+};
+
 export function showcaseContent(path: string, commitId: string | null | undefined): string | null | undefined {
+  if (Object.prototype.hasOwnProperty.call(dependencySources, path)) return dependencySources[path];
   const file = FILES[path];
   if (!file) return undefined;
   if (applied.has(path) && commitId === "demo-target") return applied.get(path)!;

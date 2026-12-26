@@ -237,6 +237,7 @@ async fn sync_org_prs(
         Err(error) => tracing::warn!(%error, "merge readiness sync failed"),
     }
     emit_sync_updated(handle, &org.id, vec![SyncScope::MyReviews]);
+    outcome.announced_prs = true;
     if should_collect || !items.is_empty() {
         items.retain(|item| {
             !snoozed_pr_keys.contains(&format!("{}:{}", item.repository_id, item.pull_request_id))
@@ -325,6 +326,7 @@ async fn sync_org_work_items(
                 }
             };
             emit_sync_updated(handle, &org.id, vec![SyncScope::MyWorkItems]);
+            outcome.announced_work_items = true;
             if settings.auto_agent_enabled && baseline_established {
                 if let Ok(previous) = &previous_my_work_items {
                     let ids: HashSet<_> = previous.iter().map(|wi| wi.id).collect();

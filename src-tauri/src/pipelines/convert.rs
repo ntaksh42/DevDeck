@@ -171,6 +171,7 @@ pub(super) fn definition_to_detail(definition: BuildDefinitionDetail) -> Pipelin
     PipelineDefinitionDetail {
         definition_id: definition.id,
         name: definition.name,
+        revision: definition.revision,
         triggers: definition
             .triggers
             .into_iter()
@@ -275,6 +276,7 @@ mod tests {
         let detail = definition_to_detail(BuildDefinitionDetail {
             id: 12,
             name: "CI".to_string(),
+            revision: Some(4),
             triggers: vec![DefinitionTrigger {
                 trigger_type: Some("continuousIntegration".to_string()),
                 branch_filters: vec!["+refs/heads/main".to_string()],

@@ -1,25 +1,26 @@
-import { useEffect, useMemo, useRef, type ReactNode } from "react";
-import { Check, ChevronDown, ChevronRight, Folder, MessageSquare, Minus } from "lucide-react";
-import type { PrChangedFile, PrThread } from "@/lib/azdoCommands";
-import { CommentAvatar } from "../PrThreadCard";
-import { commentLine } from "./commentRows";
-import { changeLetter, folderOf, isUnder, openRows, orderedFiles, type FileTreeRow } from "./fileTree";
+import { memo, useEffect, useMemo, useRef, type ReactNode } from "react";
+import { Check, ChevronDown, ChevronRight, File, Folder, FolderOpen, MessageSquare, Minus } from "lucide-react";
+import type { PrChangedFile } from "@/lib/azdoCommands";
+import { useStableHandlers } from "@/lib/useStableHandlers";
+import { changeLetter, filesByFolder, folderOf, openRows, type FileTreeRow } from "./fileTree";
 import { Highlighted } from "./Highlighted";
 import { matchFile, parseSearch, type ParsedSearch } from "./searchQuery";
 
 const FOCUS = "focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring";
 const INDENT = 14;
 /** Marks after the name; an edited file has none, as in the web UI. */
-const CHANGE_MARK: Record<string, string> = { A: "+", D: "−", R: "→" };
-/** Where the open state of a file's comments is kept, beside the folders. */
-const commentsKey = (path: string) => `comments:${path}`;
+const CHANGE_MARK: Record<string, { mark: string; tone: string }> = {
+  A: { mark: "+", tone: "border-success/40 text-success" },
+  D: { mark: "−", tone: "border-destructive/40 text-destructive" },
+  R: { mark: "→", tone: "border-info/40 text-info" },
+};
 
 /**
- * The changed files as Azure DevOps shows them: nested folders, then the files,
- * with the comments of a file under it. J / K move through files, and Tab
- * reaches folder checkboxes, folder toggles, files and comments. A folder's
- * checkbox (or V on its row) marks every listed file under it, subfolders
- * included.
+ * The changed files as Azure DevOps nests them: folders, then the files. A file
+ * shows how many active comments it has; Ctrl+M finds the comments themselves.
+ * J / K move through files, and Tab reaches folder checkboxes, folder toggles
+ * and files. A folder's checkbox (or V on its row) marks every listed file
+ * under it, subfolders included.
  */
 export function PrDiffFileList({
   rows,
@@ -27,15 +28,13 @@ export function PrDiffFileList({
   isViewed,
   isNew,
   commentCount,
-  threads,
-  mentionNames,
   collapsedFolders,
   onToggleFolder,
   onSelect,
-  onOpenThread,
   onToggleViewed,
   onSetViewed,
   query = "",
+  narrowed = query !== "",
   candidatePath,
   searchHits,
 }: {
@@ -44,17 +43,15 @@ export function PrDiffFileList({
   isViewed: (file: PrChangedFile) => boolean;
   isNew: (file: PrChangedFile) => boolean;
   commentCount: (file: PrChangedFile) => number;
-  /** The threads to list under each file. */
-  threads?: ReadonlyMap<string, PrThread[]>;
-  mentionNames?: ReadonlyMap<string, string>;
   collapsedFolders?: ReadonlySet<string>;
   onToggleFolder?: (key: string) => void;
   onSelect: (file: PrChangedFile) => void;
-  onOpenThread?: (thread: PrThread) => void;
   onToggleViewed: (file: PrChangedFile) => void;
   onSetViewed: (files: PrChangedFile[], viewed: boolean) => void;
   /** The text of the file filter, marked in the names. */
   query?: string;
+  /** A filter leaves files out, so a folder may hold more than it lists. */
+  narrowed?: boolean;
   /** The match ↑ / ↓ in the filter box points at. */
   candidatePath?: string | null;
   /** Matches of the open PR search per file. */
@@ -71,8 +68,9 @@ export function PrDiffFileList({
   useEffect(() => {
     if (candidatePath) listRef.current?.querySelector<HTMLElement>('[data-candidate="true"]')?.scrollIntoView?.({ block: "nearest" });
   }, [candidatePath]);
-  const parsed = parseSearch(query);
-  const files = orderedFiles(rows);
+  const parsed = useMemo(() => parseSearch(query), [query]);
+  const handlers = useStableHandlers({ onSelect, onToggleViewed });
+  const byFolder = useMemo(() => filesByFolder(rows), [rows]);
 
   return (
     <ul ref={listRef} aria-label="Changed files" className="py-1 text-sm">
@@ -82,8 +80,8 @@ export function PrDiffFileList({
             <FolderRow
               key={`d:${row.path}`}
               row={row}
-              files={files.filter((file) => isUnder(file.path, row.path))}
-              filtered={query !== ""}
+              files={byFolder.get(row.path) ?? []}
+              filtered={narrowed}
               ranges={folderRanges(row.path, parsed)}
               closed={collapsedFolders?.has(row.path) ?? false}
               isViewed={isViewed}
@@ -94,81 +92,93 @@ export function PrDiffFileList({
           );
         }
         const { file } = row;
-        const match = parsed.terms.length ? matchFile(file, parsed) : null;
-        const candidate = file.path === candidatePath;
-        const hits = searchHits?.get(file.path)?.count;
-        const selected = file.path === selectedPath;
-        const viewed = isViewed(file);
-        const change = changeLetter(file.changeType);
-        const comments = commentCount(file);
-        const listed = threads?.get(file.path) ?? [];
-        const commentsOpen = listed.length > 0 && !collapsedFolders?.has(commentsKey(file.path));
-        return [
-          <li
+        return (
+          <FileRow
             key={file.path}
-            aria-level={row.depth + 1}
-            data-candidate={candidate || undefined}
-            className={`flex min-h-[26px] items-center gap-1.5 px-2 ${
-              selected ? "bg-primary/15 shadow-[inset_3px_0_0_hsl(var(--primary))]" : "hover:bg-accent"
-            } ${candidate ? "outline outline-2 -outline-offset-2 outline-ring" : ""}`}
-          >
-            <ViewedBox checked={viewed} label={`Viewed: ${file.path}`} tabIndex={-1} onClick={() => onToggleViewed(file)} />
-            <span className="flex w-3 shrink-0" style={{ marginLeft: row.depth * INDENT }}>
-              {listed.length > 0 ? (
-                <button
-                  type="button"
-                  aria-expanded={commentsOpen}
-                  aria-label={`Comments on ${file.path}`}
-                  title={commentsOpen ? "Hide comments" : "Show comments"}
-                  className={`text-muted-foreground hover:text-foreground ${FOCUS}`}
-                  onClick={() => onToggleFolder?.(commentsKey(file.path))}
-                >
-                  <Chevron open={commentsOpen} />
-                </button>
-              ) : null}
-            </span>
-            <button
-              type="button"
-              aria-current={selected ? "true" : undefined}
-              data-diff-file={file.path}
-              className={`flex min-w-0 flex-1 items-center gap-1.5 text-left ${FOCUS}`}
-              title={file.originalPath ? `${file.originalPath} → ${file.path}` : file.path}
-              onClick={() => onSelect(file)}
-            >
-              <span className={`min-w-0 truncate text-[0.85rem] ${viewed ? "text-muted-foreground" : "text-foreground"}`}>
-                <Highlighted text={row.name} ranges={match?.ranges ?? []} offset={file.path.length - row.name.length} />
-                {match?.viaOriginal ? <span className="block truncate text-2xs text-muted-foreground">old: {file.originalPath}</span> : null}
-                {row.depth === 0 && folderOf(file.path) ? (
-                  <span className="ml-1.5 text-2xs text-muted-foreground">{folderOf(file.path)}</span>
-                ) : null}
-              </span>
-              {CHANGE_MARK[change.letter] ? (
-                <span role="img" aria-label={change.label} title={change.label}
-                  className="shrink-0 rounded-full border border-input px-1.5 text-2xs leading-4 text-muted-foreground">
-                  {CHANGE_MARK[change.letter]}
-                </span>
-              ) : null}
-              <span className="ml-auto" />
-              {hits ? (
-                <span className="shrink-0 rounded bg-warning/35 px-1 text-2xs tabular-nums" title={`${hits} search matches`}>{hits}</span>
-              ) : null}
-              {isNew(file) ? (
-                <span className="shrink-0 rounded bg-info/10 px-1 text-2xs font-medium text-info" title="Changed since your last review">
-                  New
-                </span>
-              ) : null}
-              {/* Also while the rows below show only resolved ones. */}
-              {comments > 0 && !(commentsOpen && listed.some((thread) => !thread.isResolved)) ? <CommentCount count={comments} /> : null}
-            </button>
-          </li>,
-          ...(commentsOpen ? listed : []).map((thread) => (
-            <CommentRow key={`c:${thread.id}`} thread={thread} depth={row.depth + 1} names={mentionNames} onOpen={() => onOpenThread?.(thread)} />
-          )),
-        ];
+            file={file}
+            name={row.name}
+            depth={row.depth}
+            selected={file.path === selectedPath}
+            candidate={file.path === candidatePath}
+            viewed={isViewed(file)}
+            isNew={isNew(file)}
+            query={parsed}
+            hits={searchHits?.get(file.path)?.count}
+            comments={commentCount(file)}
+            {...handlers}
+          />
+        );
       })}
     </ul>
   );
 }
+
+/** Memoized: stepping to another file redraws only the row left and the row entered. */
+const FileRow = memo(function FileRow({ file, name, depth, selected, candidate, viewed, isNew, query, hits, comments, onSelect, onToggleViewed }: {
+  file: PrChangedFile;
+  name: string;
+  depth: number;
+  selected: boolean;
+  candidate: boolean;
+  viewed: boolean;
+  isNew: boolean;
+  query: ParsedSearch;
+  hits: number | undefined;
+  comments: number;
+  onSelect: (file: PrChangedFile) => void;
+  onToggleViewed: (file: PrChangedFile) => void;
+}) {
+  const match = query.terms.length ? matchFile(file, query) : null;
+  const change = changeLetter(file.changeType);
+  const changeMark = CHANGE_MARK[change.letter];
+  return (
+    <li
+      aria-level={depth + 1}
+      data-candidate={candidate || undefined}
+      className={`flex min-h-[26px] items-center gap-1.5 px-2 ${
+        selected ? "bg-primary/15 shadow-[inset_3px_0_0_hsl(var(--primary))]" : "hover:bg-accent"
+      } ${candidate ? "outline outline-2 -outline-offset-2 outline-ring" : ""}`}
+    >
+      <ViewedBox checked={viewed} label={`Viewed: ${file.path}`} tabIndex={-1} onClick={() => onToggleViewed(file)} />
+      {/* The width of a folder's chevron. */}
+      <span className="w-3 shrink-0" style={{ marginLeft: depth * INDENT }} />
+      <button
+        type="button"
+        aria-current={selected ? "true" : undefined}
+        data-diff-file={file.path}
+        className={`flex min-w-0 flex-1 items-center gap-1.5 text-left ${FOCUS}`}
+        title={file.originalPath ? `${file.originalPath} → ${file.path}` : file.path}
+        onClick={() => onSelect(file)}
+      >
+        {/* As wide as the folder icon, so names line up one step inside their folder. */}
+        <File className="h-3.5 w-3.5 shrink-0 text-muted-foreground/70" aria-hidden="true" />
+        <span className={`min-w-0 truncate text-[0.85rem] ${viewed ? "text-muted-foreground" : "text-foreground"}`}>
+          <Highlighted text={name} ranges={match?.ranges ?? []} offset={file.path.length - name.length} />
+          {match?.viaOriginal ? <span className="block truncate text-2xs text-muted-foreground">old: {file.originalPath}</span> : null}
+          {depth === 0 && folderOf(file.path) ? (
+            <span className="ml-1.5 text-2xs text-muted-foreground">{folderOf(file.path)}</span>
+          ) : null}
+        </span>
+        {changeMark ? (
+          <span role="img" aria-label={change.label} title={change.label}
+            className={`shrink-0 rounded-full border px-1.5 text-2xs leading-4 ${changeMark.tone}`}>
+            {changeMark.mark}
+          </span>
+        ) : null}
+        <span className="ml-auto" />
+        {hits ? (
+          <span className="shrink-0 rounded bg-warning/35 px-1 text-2xs tabular-nums" title={`${hits} search matches`}>{hits}</span>
+        ) : null}
+        {isNew ? (
+          <span className="shrink-0 rounded bg-info/10 px-1 text-2xs font-medium text-info" title="Changed since your last review">
+            New
+          </span>
+        ) : null}
+        {comments > 0 ? <CommentCount count={comments} /> : null}
+      </button>
+    </li>
+  );
+});
 
 function FolderRow({ row, files, filtered, ranges, closed, isViewed, commentCount, onToggle, onSetViewed }: {
   row: Extract<FileTreeRow, { kind: "folder" }>;
@@ -184,13 +194,14 @@ function FolderRow({ row, files, filtered, ranges, closed, isViewed, commentCoun
 }) {
   const viewed = files.filter(isViewed).length;
   const allViewed = viewed === files.length;
+  const FolderIcon = closed ? Folder : FolderOpen;
   const toggleViewed = () => onSetViewed(files, !allViewed);
   const comments = closed ? files.reduce((sum, file) => sum + commentCount(file), 0) : 0;
   const scope = filtered ? `the ${files.length} listed file${files.length === 1 ? "" : "s"}` : "all files";
   return (
     <li
       aria-level={row.depth + 1}
-      className="flex items-center gap-1.5 px-2 hover:bg-accent/60"
+      className="flex min-h-[26px] items-center gap-1.5 px-2 hover:bg-accent"
       onKeyDown={(event) => {
         if (event.key.toLowerCase() !== "v" || event.ctrlKey || event.metaKey || event.altKey) return;
         event.preventDefault();
@@ -209,44 +220,15 @@ function FolderRow({ row, files, filtered, ranges, closed, isViewed, commentCoun
         aria-expanded={!closed}
         onClick={onToggle}
         style={{ marginLeft: row.depth * INDENT }}
-        className={`flex h-6 min-w-0 flex-1 items-center gap-1.5 text-left text-[0.85rem] text-muted-foreground hover:text-foreground ${FOCUS}`}
+        className={`flex h-6 min-w-0 flex-1 items-center gap-1.5 text-left text-[0.85rem] text-foreground ${FOCUS}`}
       >
         <Chevron open={!closed} />
-        <Folder className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-        <span className="min-w-0 flex-1 truncate" title={row.path}>
+        <FolderIcon className="h-3.5 w-3.5 shrink-0 fill-folder/40 text-folder" aria-hidden="true" />
+        <span className="min-w-0 flex-1 truncate font-semibold" title={row.path}>
           <Highlighted text={row.name} ranges={ranges} offset={row.path.length - row.name.length} />
         </span>
-        {closed ? <span className="shrink-0 text-2xs tabular-nums">{files.length}</span> : null}
+        {closed ? <span className="shrink-0 text-2xs tabular-nums text-muted-foreground">{files.length}</span> : null}
         {comments > 0 ? <CommentCount count={comments} /> : null}
-      </button>
-    </li>
-  );
-}
-
-function CommentRow({ thread, depth, names, onOpen }: {
-  thread: PrThread;
-  depth: number;
-  names?: ReadonlyMap<string, string>;
-  onOpen: () => void;
-}) {
-  const first = thread.comments.find((comment) => !comment.isSystem);
-  const text = useMemo(() => commentLine(first?.content, names), [first?.content, names]);
-  const label = `${first?.author ?? "Unknown"}: ${text}${thread.isResolved ? " (resolved)" : ""}`;
-  return (
-    // The 22px stand for the checkbox the other rows start with.
-    <li aria-level={depth + 1} className="flex min-h-[26px] items-center px-2 hover:bg-accent">
-      <button
-        type="button"
-        data-diff-thread={thread.id}
-        aria-label={label}
-        title={label}
-        onClick={onOpen}
-        style={{ marginLeft: 22 + depth * INDENT }}
-        className={`flex min-w-0 flex-1 items-center gap-1.5 text-left text-xs text-muted-foreground hover:text-foreground ${FOCUS}`}
-      >
-        <CommentAvatar name={first?.author} />
-        <span className="min-w-0 truncate">{text}</span>
-        {thread.isResolved ? <Check className="h-3 w-3 shrink-0 text-success" aria-hidden="true" /> : null}
       </button>
     </li>
   );
@@ -260,6 +242,10 @@ function ViewedBox({ checked, label, title, tabIndex, onClick }: {
   onClick: () => void;
 }) {
   let mark: ReactNode = null;
+  let tone = "border-input bg-field";
+  // Partly viewed is only outlined, so the fill always means "done".
+  if (checked === "mixed") tone = "border-success bg-field text-success";
+  else if (checked) tone = "border-success bg-success text-primary-foreground";
   if (checked === "mixed") mark = <Minus className="h-3 w-3" aria-hidden="true" />;
   else if (checked) mark = <Check className="h-3 w-3" aria-hidden="true" />;
   return (
@@ -270,9 +256,7 @@ function ViewedBox({ checked, label, title, tabIndex, onClick }: {
       aria-label={label}
       title={title}
       tabIndex={tabIndex}
-      className={`flex h-4 w-4 shrink-0 items-center justify-center rounded border ${FOCUS} ${
-        checked ? "border-success bg-success text-primary-foreground" : "border-input bg-field"
-      }`}
+      className={`flex h-4 w-4 shrink-0 items-center justify-center rounded border ${FOCUS} ${tone}`}
       onClick={onClick}
     >
       {mark}

@@ -90,7 +90,7 @@ function WorkItemLinks({ preview }: { preview: WorkItemPreview }) {
                 <WorkItemTypeBadge type={relation.workItemType} />
               ) : null}
               <span className="order-last min-w-0 flex-[1_0_min(100%,9rem)] truncate">
-                {relation.title ?? "(unresolved)"}
+                {relation.title ?? (preview.relationTitlesPending ? "…" : "(unresolved)")}
               </span>
               {relation.state ? <WorkItemStatePill state={relation.state} /> : null}
             </button>

@@ -16,6 +16,27 @@ async fn test_client(server: &MockServer) -> AdoClient {
 }
 
 #[tokio::test]
+async fn list_commit_files_pins_revision_and_excludes_folders() {
+    let server = MockServer::start().await;
+    Mock::given(method("GET"))
+        .and(path("/project-1/_apis/git/repositories/repo-1/items"))
+        .and(query_param("recursionLevel", "Full"))
+        .and(query_param("versionDescriptor.versionType", "commit"))
+        .and(query_param("versionDescriptor.version", "deadbeef"))
+        .respond_with(ResponseTemplate::new(200).set_body_json(serde_json::json!({
+            "count": 2, "value": [{"path":"/src","isFolder":true},{"path":"/src/A.cs"}]
+        })))
+        .mount(&server)
+        .await;
+    let files = test_client(&server)
+        .await
+        .list_commit_files("project-1", "repo-1", "deadbeef")
+        .await
+        .unwrap();
+    assert_eq!(files, ["/src/A.cs"]);
+}
+
+#[tokio::test]
 async fn list_projects_follows_continuation_tokens() {
     let server = MockServer::start().await;
     Mock::given(method("GET"))

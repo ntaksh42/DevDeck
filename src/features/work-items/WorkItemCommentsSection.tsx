@@ -1,5 +1,8 @@
 import { useEffect, useState } from "react";
+import { createPortal } from "react-dom";
+import { ConfirmDialog, useConfirm } from "@/components/ConfirmDialog";
 import type { MentionCandidate, Organization, WorkItemPreview } from "@/lib/azdoCommands";
+import { focusPrimaryPreview } from "@/lib/utils";
 import { commentRichHtml } from "./workItemHtml";
 import { PreviewSection } from "./PreviewSection";
 import { CollapsibleComment } from "./CollapsibleComment";
@@ -51,6 +54,7 @@ export function WorkItemCommentsSection({
   className = "",
 }: WorkItemCommentsProps & { className?: string }) {
   const [showAllComments, setShowAllComments] = useState(false);
+  const { confirm, dialogProps } = useConfirm();
 
   useEffect(() => {
     setShowAllComments(false);
@@ -99,6 +103,7 @@ export function WorkItemCommentsSection({
               deletePending={deletePending}
               editing={editing}
               editPending={editPending}
+              editFailed={editCommentError !== null}
               id={comment.id}
               key={comment.id}
               mentionScope={{
@@ -110,7 +115,19 @@ export function WorkItemCommentsSection({
               mentionPriorityNames={mentionPriorityNames}
               selfOrg={selfOrg}
               onMentionApplied={onMentionApplied}
-              onDelete={onDeleteComment}
+              onDelete={(commentId) =>
+                confirm({
+                  title: "Delete comment",
+                  message: "Delete this comment?",
+                  confirmLabel: "Delete",
+                  destructive: true,
+                  onConfirm: () => {
+                    onDeleteComment(commentId);
+                    // The button that opened this goes away with its comment.
+                    window.setTimeout(focusPrimaryPreview, 0);
+                  },
+                })
+              }
               onEdit={onEditComment}
               onImageOpen={onImageOpen}
               reactions={comment.reactions ?? []}
@@ -130,6 +147,15 @@ export function WorkItemCommentsSection({
           </button>
         ) : null}
       </div>
+      {/* A portal, with its keys contained, so the pane and grid behind do not react. */}
+      {dialogProps
+        ? createPortal(
+            <div onKeyDown={(event) => event.stopPropagation()}>
+              <ConfirmDialog {...dialogProps} />
+            </div>,
+            document.body,
+          )
+        : null}
     </PreviewSection>
   ) : preview.commentsUnavailable ? (
     <PreviewSection

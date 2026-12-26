@@ -96,6 +96,7 @@ export function PrThreadCard({
   codeContext,
   reviewNavigation = false,
   replyRequest,
+  onReplyRequestHandled,
   folded = false,
   compact = false,
   onReturnFocus = focusPrimaryPreview,
@@ -130,6 +131,8 @@ export function PrThreadCard({
   };
   /** Incrementing signal that expands this thread and focuses its reply box. */
   replyRequest?: number;
+  /** Called once a request has opened the reply box, so a card drawn again does not reopen it. */
+  onReplyRequestHandled?: (request: number) => void;
   /** Tighter card for the diff: a lone open comment carries Reply and Resolve in its header. */
   compact?: boolean;
   /** Show the thread on one line; each card can still be opened. */
@@ -158,8 +161,9 @@ export function PrThreadCard({
     if (replyRequest) {
       setCollapsed(false);
       setReplying(true);
+      onReplyRequestHandled?.(replyRequest);
     }
-  }, [replyRequest]);
+  }, [replyRequest, onReplyRequestHandled]);
   const { confirm, dialogProps } = useConfirm();
   const resolved = thread.isResolved;
   const visibleComments = thread.comments.filter((comment) => !comment.isSystem);
@@ -257,10 +261,11 @@ export function PrThreadCard({
           ? "border-border bg-muted/60"
           : showFilePath
             ? "border-border border-l-[3px] border-l-warning bg-card"
-            : "border-border border-l-[3px] border-l-primary/70 bg-card"
+            : "border-input border-l-[3px] border-l-primary/70 bg-muted"
       }`}
     >
-      <div className="group/comment flex min-w-0 items-center gap-1.5 text-xs">
+      {/* In a narrow half of the split view the buttons go to a line of their own instead of out of the card. */}
+      <div className={`group/comment flex min-w-0 items-center gap-1.5 text-xs ${headerActions ? "flex-wrap" : ""}`}>
         {filePath ? (
           <span
             className="flex min-w-0 shrink items-center gap-1 font-mono text-2xs"
@@ -439,7 +444,7 @@ export function PrThreadCard({
                     data-thread-reply="true"
                     onClick={() => setReplying(true)}
                     aria-label="Reply"
-                    className={`flex h-7 min-w-0 flex-1 items-center rounded border px-2 text-left text-xs text-muted-foreground hover:border-ring focus:outline-none focus:ring-2 focus:ring-ring ${showFilePath ? "border-input bg-field" : "border-border bg-muted/50 hover:bg-field"}`}
+                    className={`flex h-7 min-w-0 flex-1 items-center rounded border px-2 text-left text-xs text-muted-foreground hover:border-ring focus:outline-none focus:ring-2 focus:ring-ring border-input bg-field`}
                   >
                     <span className="truncate">Reply to thread…</span><kbd aria-hidden="true" className="ml-auto pl-2 font-mono text-2xs">{showFilePath ? (resolved ? "" : "Shift+M") : "R"}</kbd>
                   </button>

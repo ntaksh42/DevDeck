@@ -68,6 +68,7 @@ import { useKeyboardShortcuts } from "./app/useKeyboardShortcuts";
 import { useSidebarBadges } from "./app/useSidebarBadges";
 import { useNarrowSidebar } from "./app/useNarrowSidebar";
 import { AgentPanelHost } from "@/components/agent/AgentPanelHost";
+import { openLinkedDiff } from "@/features/pull-requests/diff-review/openPrDiffReview";
 import { PrDiffReviewHost } from "@/features/pull-requests/diff-review/PrDiffReviewHost";
 import {
   DEFAULT_SIDEBAR_WIDTH,
@@ -232,6 +233,7 @@ function AppShell() {
     function onNavigatePullRequest(event: Event) {
       const detail = (event as CustomEvent<NavigatePullRequestDetail>).detail;
       if (!detail) return;
+      openLinkedDiff({ ...detail, organizationId: detail.organizationId ?? badgeOrganizationId });
       setMyReviewsSelectRequest({
         pullRequestId: detail.pullRequestId,
         repositoryId: detail.repositoryId ?? null,
@@ -246,7 +248,7 @@ function AppShell() {
       window.removeEventListener(NAVIGATE_WORK_ITEM_EVENT, onNavigateWorkItem);
       window.removeEventListener(NAVIGATE_PULL_REQUEST_EVENT, onNavigatePullRequest);
     };
-  }, []);
+  }, [badgeOrganizationId]);
 
   useAppEvents(queryClient);
 
@@ -397,9 +399,10 @@ function AppShell() {
   const onOpenSettings = useCallback(() => setView("settings"), []);
   // Notifications pass a PR query upward; resolve it as a PR search.
   const openPullRequestSearch = useCallback((query: string, organizationId?: string): void => {
+    openLinkedDiff({ organizationId: organizationId ?? badgeOrganizationId, pullRequestId: Number(query) });
     setPullRequestSearchRequest({ query, requestId: Date.now(), organizationId });
     setView("pullRequestSearch");
-  }, []);
+  }, [badgeOrganizationId]);
   return (
     <div className="h-screen overflow-hidden bg-background text-foreground">
       <AppSidebar

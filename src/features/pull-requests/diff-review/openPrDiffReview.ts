@@ -2,6 +2,13 @@ import type { ReviewPullRequestSummary } from "@/lib/azdoCommands";
 
 export const OPEN_PR_DIFF_REVIEW_EVENT = "devdeck:open-pr-diff-review";
 
+export const OPEN_LINKED_DIFF = "devdeck:open-linked-diff";
+export type LinkedDiff = { organizationId: string; repositoryId?: string | null; pullRequestId: number };
+
+export function openLinkedDiff(target: LinkedDiff) {
+  window.dispatchEvent(new CustomEvent(OPEN_LINKED_DIFF, { detail: target }));
+}
+
 export type OpenPrDiffReviewDetail = {
   pr: ReviewPullRequestSummary;
   /** Opens on this file instead of the first one. */

@@ -1,8 +1,11 @@
-import { useEffect, useImperativeHandle, useMemo, useRef, useState, type ReactNode, type RefObject } from "react";
+import { memo, useCallback, useEffect, useImperativeHandle, useMemo, useRef, useState, type ReactNode, type RefObject } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { ChevronDown, ChevronRight } from "lucide-react";
 import { commandErrorMessage, type PrChangedFile, type PrThread, type PullRequestChanges, type ReviewPullRequestSummary } from "@/lib/azdoCommands";
+import { useLatestRef } from "@/lib/useLatestRef";
+import { useStableHandlers } from "@/lib/useStableHandlers";
 import { buildSegments, type DiffLine, type DiffStats, type WhitespaceMode } from "./diffModel";
+import { hasSelection } from "./diffWindow";
 import { fileDiffQuery } from "./fileDiffQuery";
 import { changeLetter, isGenerated } from "./fileTree";
 import type { CommentFilter } from "./fileFilter";
@@ -14,6 +17,7 @@ import type { ReviewNote } from "./reviewNotes";
 import type { DiffSide } from "./threadPlacement";
 import { useDiffModel } from "./useDiffModel";
 import { useFileThreads, type OpenedClosed } from "./useFileThreads";
+import { sectionBelow, useHoldPlace } from "./useHoldPlace";
 
 type FileViewProps = Parameters<typeof PrDiffFileView>[0];
 /** The file with the cursor: everything above its lines, and the lines with their full set of handlers. */
@@ -37,43 +41,73 @@ type Shared = {
   /** Moves the cursor to a line of another file; `comment` opens the comment box on it. */
   onActivate: (path: string, line: number, side: DiffSide, comment: boolean) => void;
   onCallers: (path: string, name: string) => void;
-  /** The unchanged lines opened in a file; the review keeps them, so they stay open when the cursor moves in or out. */
-  gapsOf: (path: string) => RevealedLines;
   onGaps: (path: string, change: (gaps: RevealedLines) => RevealedLines) => void;
   extras: (path: string, lines: DiffLine[]) => Pick<FileViewProps, "dimmed">;
 };
 
-/** True once the element has come near the visible part of the scroll area. */
-function useNear(ref: RefObject<HTMLElement | null>, scrollRef: RefObject<HTMLElement | null>): boolean {
-  const [near, setNear] = useState(typeof IntersectionObserver === "undefined");
+/** Files are drawn this close to the visible part, and taken out again beyond the second distance. */
+const DRAW_MARGIN = 1500;
+const DROP_MARGIN = 4000;
+
+/**
+ * Whether the element is near the visible part of the scroll area. Once it has
+ * been left far behind, `height` is the space to keep for it. It stays near
+ * while `keep` is set, or the focus or selected code is in it.
+ */
+function useNear(ref: RefObject<HTMLElement | null>, scrollRef: RefObject<HTMLElement | null>, keep: boolean) {
+  const kept = useLatestRef(keep);
+  const [state, setState] = useState<{ near: boolean; height: number | null }>({ near: typeof IntersectionObserver === "undefined", height: null });
   useEffect(() => {
-    if (near || !ref.current) return;
-    const observer = new IntersectionObserver((entries) => entries.some((entry) => entry.isIntersecting) && setNear(true), {
-      root: scrollRef.current,
-      rootMargin: "1500px 0px",
-    });
-    observer.observe(ref.current);
-    return () => observer.disconnect();
-  }, [near, ref, scrollRef]);
-  return near;
+    const el = ref.current;
+    if (typeof IntersectionObserver === "undefined" || !el) return;
+    const watch = (margin: number, onChange: (inside: boolean) => void) => {
+      const observer = new IntersectionObserver((entries) => onChange(entries[entries.length - 1].isIntersecting), {
+        root: scrollRef.current,
+        rootMargin: `${margin}px 0px`,
+      });
+      observer.observe(el);
+      return observer;
+    };
+    const observers = [
+      watch(DRAW_MARGIN, (inside) => { if (inside) setState((now) => (now.near ? now : { ...now, near: true })); }),
+      watch(DROP_MARGIN, (inside) => {
+        if (inside || kept.current || el.contains(document.activeElement) || hasSelection(el)) return;
+        const height = el.offsetHeight;
+        setState((now) => (now.near ? { near: false, height } : now));
+      }),
+    ];
+    return () => observers.forEach((observer) => observer.disconnect());
+  }, [ref, scrollRef, kept]);
+  return state;
 }
 
 /** How long after a wheel turn or Page Down the view still glides. */
 const HAND_SCROLL_MS = 400;
 
-function FileBody({ file, live, height, ...shared }: Shared & { file: PrChangedFile; live: LiveFile | null; height: number }) {
+/** Memoized: the cursor moving in the live file must not redraw the lines of the others. */
+const FileBody = memo(function FileBody({ file, live, height, gaps, ...shared }: Shared & {
+  file: PrChangedFile;
+  live: LiveFile | null;
+  height: number;
+  gaps: RevealedLines;
+}) {
   const { pr, changes, latest, ignoreWhitespace, scrollRef, renderThread, onActivate, onCallers } = shared;
   const ref = useRef<HTMLDivElement>(null);
-  const near = useNear(ref, scrollRef) || live != null;
+  // Cards keep replies being written and what was folded or opened by hand.
+  const hasComments = [...shared.threads, ...shared.notes].some((comment) => comment.filePath === file.path);
+  const seen = useNear(ref, scrollRef, hasComments);
+  const near = seen.near || live != null;
+  const left = useRef(0);
+  const restoreLeft = useCallback((el: HTMLDivElement | null) => { if (el) el.scrollLeft = left.current; }, []);
   const query = useQuery({ ...fileDiffQuery(pr, changes, file), enabled: near });
   // The live file is compared and colored by the review itself.
-  const { lines, coloring, language, computing } = useDiffModel(live ? undefined : query.data, ignoreWhitespace, true);
+  const { lines, coloring, language, computing } = useDiffModel(live || !near ? undefined : query.data, ignoreWhitespace, true);
   const { placed, highlights, noteById, closed } = useFileThreads({
     pr, file, diff: query.data, lines, shown: changes, latest, threads: shared.threads, notes: shared.notes, filter: shared.commentFilter, openedClosed: shared.openedClosed,
   });
   const segments = useMemo(() => buildSegments(lines, { keep: new Set(placed.byLine.keys()) }), [lines, placed]);
   const unavailable = query.data?.targetUnavailableReason ?? query.data?.baseUnavailableReason;
-  const draw = (thread: PrThread) => renderThread(thread, lines, noteById);
+  const draw = useCallback((thread: PrThread) => renderThread(thread, lines, noteById), [renderThread, lines, noteById]);
 
   let notices: ReactNode = null;
   if (live) notices = live.notices;
@@ -89,7 +123,7 @@ function FileBody({ file, live, height, ...shared }: Shared & { file: PrChangedF
       : {
           lines,
           segments,
-          expandedGaps: shared.gapsOf(file.path),
+          expandedGaps: gaps,
           onGapAction: (id, total, action) => shared.onGaps(file.path, (current) => stepGapExpansion(current, id, total, action)),
           cursor: null,
           threadHighlights: highlights,
@@ -109,15 +143,58 @@ function FileBody({ file, live, height, ...shared }: Shared & { file: PrChangedF
           ...shared.extras(file.path, lines),
         };
   const view = live ? live.view : passive;
+  if (!near) return <div ref={ref} style={{ height: seen.height ?? height }} aria-hidden="true" />;
   return (
     <div ref={ref}>
       {notices}
       {loading ? <p className="p-3 text-sm text-muted-foreground" style={{ minHeight: height }}>Loading…</p> : null}
       {/* The same element with and without the cursor, so a click does not rebuild the lines under it. */}
-      <div className={shared.wrap || shared.split ? "" : "overflow-x-auto"}>{view ? <PrDiffFileView {...view} /> : null}</div>
+      <div ref={restoreLeft} onScroll={(event) => { left.current = event.currentTarget.scrollLeft; }} className={view?.split || view?.wrap ? "" : "overflow-x-auto"}>{view ? <PrDiffFileView {...view} /> : null}</div>
     </div>
   );
-}
+});
+
+/** Memoized: moving into another file redraws only the headers of the file left and the one entered. */
+const SectionHeader = memo(function SectionHeader({ file, closed, live, viewed, counts, onFold, onSelect, onToggleViewed }: {
+  file: PrChangedFile;
+  closed: boolean;
+  live: boolean;
+  viewed: boolean;
+  counts: DiffStats | undefined;
+  onFold: (path: string, closed: boolean) => void;
+  onSelect: (file: PrChangedFile) => void;
+  onToggleViewed: (file: PrChangedFile) => void;
+}) {
+  const change = changeLetter(file.changeType);
+  const Chevron = closed ? ChevronRight : ChevronDown;
+  return (
+    <div className={`sticky left-0 top-0 z-20 flex h-8 items-center gap-2 border-b border-border px-2 text-sm ${live ? "bg-accent shadow-[inset_3px_0_0_hsl(var(--primary))]" : "bg-muted"}`}>
+      <button
+        type="button"
+        aria-expanded={!closed}
+        aria-label={`${closed ? "Show" : "Fold"} ${file.path}`}
+        onClick={() => onFold(file.path, !closed)}
+        className="rounded p-0.5 text-muted-foreground hover:bg-card hover:text-foreground"
+      >
+        <Chevron className="h-4 w-4" aria-hidden="true" />
+      </button>
+      <button type="button" tabIndex={-1} onClick={() => onSelect(file)} className="flex min-w-0 text-left">
+        <TailTruncate text={file.path} className="font-code font-medium" />
+      </button>
+      <span className="shrink-0 text-2xs text-muted-foreground">{change.label}</span>
+      {counts ? (
+        <span className="shrink-0 text-xs tabular-nums">
+          <span className="text-success">+{counts.added}</span> <span className="text-destructive">−{counts.removed}</span>
+        </span>
+      ) : null}
+      <span className="flex-1" />
+      <label className="flex shrink-0 items-center gap-1.5 text-xs">
+        <input type="checkbox" tabIndex={-1} checked={viewed} onChange={() => onToggleViewed(file)} />
+        Viewed
+      </label>
+    </div>
+  );
+});
 
 /**
  * Every changed file one under another. One file is live: it has the cursor
@@ -133,7 +210,8 @@ export function PrDiffAllFiles({
   onToggleViewed,
   onSelect,
   onVisibleFile,
-  ...shared
+  gapsOf,
+  ...rest
 }: Shared & {
   revealRef: RefObject<((path: string) => void) | null>;
   files: PrChangedFile[];
@@ -144,14 +222,25 @@ export function PrDiffAllFiles({
   onSelect: (file: PrChangedFile) => void;
   /** The reader scrolled to another file. */
   onVisibleFile: (path: string) => void;
+  /** The unchanged lines opened in a file; the review keeps them, so they stay open when the cursor moves in or out. */
+  gapsOf: (path: string) => RevealedLines;
 }) {
+  const { onActivate, onCallers, onGaps } = rest;
+  const handlers = useStableHandlers({ onActivate, onCallers, onGaps });
+  const onHeader = useStableHandlers({ onSelect, onToggleViewed });
+  const [opened, setOpened] = rest.openedClosed;
+  const openedClosed = useMemo<OpenedClosed>(() => [opened, setOpened], [opened, setOpened]);
+  const shared = { ...rest, ...handlers, openedClosed };
   // Viewed and generated files start folded; opening one by hand wins over that.
   const [folded, setFolded] = useState<ReadonlyMap<string, boolean>>(new Map());
+  const fold = useCallback((path: string, closed: boolean) => setFolded((current) => new Map(current).set(path, closed)), []);
   // Explicit navigation reveals the destination. Scrolling past a folded file leaves it alone.
   useImperativeHandle(revealRef, () => (path: string) => {
     setFolded(current => current.get(path) ? new Map(current).set(path, false) : current);
   }, []);
   const { scrollRef } = shared;
+  const pageRef = useRef<HTMLDivElement>(null);
+  useHoldPlace(scrollRef, pageRef);
   const latest = useRef({ live: live?.path, onVisibleFile });
   latest.current = { live: live?.path, onVisibleFile };
 
@@ -163,10 +252,10 @@ export function PrDiffAllFiles({
     let lastInput = -Infinity;
     let dragging = false;
     const hand = () => { lastInput = performance.now(); };
-    const onKey = (event: KeyboardEvent) => {
+    // Page keys choose their own cursor file, which may be below the top file.
+    const onKey = () => {
       dragging = false;
-      if (["PageDown", "PageUp", "Home", "End", " "].includes(event.key)) hand();
-      else lastInput = -Infinity;
+      lastInput = -Infinity;
     };
     // A press on the area itself, not on a line in it, is on its scroll bar.
     const onPointerDown = (event: PointerEvent) => {
@@ -179,8 +268,7 @@ export function PrDiffAllFiles({
     const onScroll = () => {
       if (!dragging && performance.now() - lastInput > HAND_SCROLL_MS) return;
       const top = el.getBoundingClientRect().top + 40;
-      const section = [...el.querySelectorAll<HTMLElement>("[data-diff-section]")].find((s) => s.getBoundingClientRect().bottom > top);
-      const path = section?.dataset.diffSection;
+      const path = sectionBelow(el, top)?.dataset.diffSection;
       if (path && path !== latest.current.live) latest.current.onVisibleFile(path);
     };
     el.addEventListener("wheel", hand, { passive: true });
@@ -200,46 +288,30 @@ export function PrDiffAllFiles({
   }, [scrollRef]);
 
   return (
-    <div>
+    <div ref={pageRef}>
       {files.map((file) => {
         const viewed = isViewed(file);
         const isLive = live?.path === file.path;
         const closed = folded.get(file.path) ?? (!isLive && (viewed || isGenerated(file.path)));
         const counts = stats.get(file.path);
-        const change = changeLetter(file.changeType);
-        const Chevron = closed ? ChevronRight : ChevronDown;
         return (
           <section key={file.path} data-diff-section={file.path} aria-label={file.path} className="border-b border-border">
-            <div className={`sticky left-0 top-0 z-20 flex h-8 items-center gap-2 border-b border-border px-2 text-sm ${isLive ? "bg-accent shadow-[inset_3px_0_0_hsl(var(--primary))]" : "bg-muted"}`}>
-              <button
-                type="button"
-                aria-expanded={!closed}
-                aria-label={`${closed ? "Show" : "Fold"} ${file.path}`}
-                onClick={() => setFolded((current) => new Map(current).set(file.path, !closed))}
-                className="rounded p-0.5 text-muted-foreground hover:bg-card hover:text-foreground"
-              >
-                <Chevron className="h-4 w-4" aria-hidden="true" />
-              </button>
-              <button type="button" tabIndex={-1} onClick={() => onSelect(file)} className="flex min-w-0 text-left">
-                <TailTruncate text={file.path} className="font-code font-medium" />
-              </button>
-              <span className="shrink-0 text-2xs text-muted-foreground">{change.label}</span>
-              {counts ? (
-                <span className="shrink-0 text-xs tabular-nums">
-                  <span className="text-success">+{counts.added}</span> <span className="text-destructive">−{counts.removed}</span>
-                </span>
-              ) : null}
-              <span className="flex-1" />
-              <label className="flex shrink-0 items-center gap-1.5 text-xs">
-                <input type="checkbox" tabIndex={-1} checked={viewed} onChange={() => onToggleViewed(file)} />
-                Viewed
-              </label>
-            </div>
+            <SectionHeader
+              file={file}
+              closed={closed}
+              live={isLive}
+              viewed={viewed}
+              counts={counts}
+              onFold={fold}
+              onSelect={onHeader.onSelect}
+              onToggleViewed={onHeader.onToggleViewed}
+            />
             {closed ? null : (
               <FileBody
                 {...shared}
                 file={file}
                 live={isLive ? live : null}
+                gaps={gapsOf(file.path)}
                 height={Math.min(1200, 60 + 18 * ((counts?.added ?? 10) + (counts?.removed ?? 0)))}
               />
             )}

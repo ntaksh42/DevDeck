@@ -31,17 +31,17 @@ it("routes commands within the review and preserves native activation of control
   const help = vi.fn();
   window.addEventListener(OPEN_HELP_EVENT, help, { once: true });
   const a = setup();
-  for (const key of ["j", "J", "k", "K", "]", "v", "V", "c", "C", "s", "S", "o", "O", "w", "W", "f", "F", "\\", "/", "?", "Escape"]) {
+  for (const key of ["j", "J", "k", "K", "v", "V", "c", "C", "d", "D", "o", "O", "w", "W", "f", "F", "/", "?", "Escape"]) {
     expect(a.key(key, { shiftKey: /^[A-Z]$/.test(key) })).toBe(false);
   }
-  expect(a.selectFile.mock.calls.flat()).toEqual([files[2], files[2], files[0], files[0], files[2]]);
+  expect(a.selectFile.mock.calls.flat()).toEqual([files[2], files[2], files[0], files[0]]);
   for (const fn of [a.toggleViewed, a.openComposer, a.toggleSplit, a.openInBrowser, a.toggleWhitespace, a.toggleFullFile]) {
     expect(fn).toHaveBeenCalledTimes(2);
   }
   expect(help.mock.calls[0][0].detail.section).toBe("file-review");
   expect(a.focusFilter).toHaveBeenCalledOnce();
   expect(a.close).toHaveBeenCalledOnce();
-  expect(a.toggleFileList).toHaveBeenCalledOnce();
+  expect(a.toggleFileList).not.toHaveBeenCalled();
   expect(a.key("Enter", {}, screen.getByRole("button"))).toBe(true);
   expect(a.key("ArrowRight")).toBe(true);
   expect(a.key("x")).toBe(true);
@@ -66,7 +66,8 @@ it("respects IME, editable targets, modifier chords and auto-repeat", () => {
   for (const repeat of [false, true]) expect(a.key("b", { ctrlKey: true, repeat })).toBe(false);
   expect(a.toggleFileList).toHaveBeenCalledOnce();
   expect(a.key("p", { metaKey: true })).toBe(false);
-  expect(a.openQuickOpen).toHaveBeenCalledOnce();
+  expect(a.key("m", { ctrlKey: true }, input)).toBe(false);
+  expect(a.openQuickOpen.mock.calls).toEqual([[""], [">"]]);
 });
 
 it("maps shifted shortcuts to review actions and forwards the chosen side and direction", () => {
@@ -80,7 +81,7 @@ it("maps shifted shortcuts to review actions and forwards the chosen side and di
   for (const key of ["V", "R", "E", "N", "P", "ArrowUp", "ArrowDown", "C", "L", "S"]) {
     expect(a.key(key, { shiftKey: true })).toBe(false);
   }
-  for (const key of ["r", "e", "n", "p", "l", "ArrowLeft", "ArrowRight", "Enter", "d"]) {
+  for (const key of ["r", "e", "n", "p", "l", "ArrowLeft", "ArrowRight", "Enter", "y"]) {
     expect(a.key(key)).toBe(false);
   }
   a.key("f", { ctrlKey: true });
@@ -91,7 +92,7 @@ it("maps shifted shortcuts to review actions and forwards the chosen side and di
   expect(callbacks.moveChange.mock.calls.flat()).toEqual([1, -1]);
   expect(a.moveThread.mock.calls.flat()).toEqual([1, -1]);
   expect(callbacks.copyLink.mock.calls.flat()).toEqual([true, false]);
-  expect(callbacks.toolKey).toHaveBeenCalledWith("d", false);
+  expect(callbacks.toolKey).toHaveBeenCalledWith("y", false);
   for (const fn of Object.values(callbacks)) expect(fn).toHaveBeenCalled();
 });
 
@@ -132,9 +133,23 @@ it("dispatches menu shortcuts and consumes unavailable commands without running 
     toggleAllFiles: vi.fn(), toggleFoldComments: vi.fn(), toggleClosed: vi.fn(), stepCommit,
   });
   expect(toolForKey(tools, "unknown", false)).toBe(false);
-  for (const key of ["x", "m", "b", "g", "h", "i", "t", "u", ",", "."]) expect(toolForKey(tools, key, false)).toBe(true);
+  for (const key of ["x", "b", "g", "h", "i", "t", ",", "."]) expect(toolForKey(tools, key, false)).toBe(true);
   expect(toolForKey(tools, "b", true)).toBe(true);
-  expect(setPanel.mock.calls.map(([panel]) => panel.kind)).toEqual(["repeated", "mine", "later"]);
+  expect(setPanel.mock.calls.map(([panel]) => panel.kind)).toEqual(["repeated", "later"]);
   expect(stepCommit.mock.calls.flat()).toEqual([-1, 1]);
   expect(disabled).not.toHaveBeenCalled();
+});
+
+it("scrolls the diff by page keys, except where a control or a text box needs them", () => {
+  const pageDiff = vi.fn();
+  const a = setup({ pageDiff });
+  for (const [key, shiftKey] of [["PageDown", false], ["PageUp", false], [" ", false], [" ", true], ["Home", false], ["End", false]] as const) {
+    expect(a.key(key, { shiftKey })).toBe(false);
+  }
+  expect(pageDiff.mock.calls.flat()).toEqual(["pageDown", "pageUp", "pageDown", "pageUp", "start", "end"]);
+  for (const target of [screen.getByRole("textbox"), screen.getByRole("button")]) {
+    for (const key of [" ", "Home", "End"]) expect(a.key(key, {}, target)).toBe(true);
+  }
+  expect(a.key("End", { ctrlKey: true })).toBe(true);
+  expect(pageDiff).toHaveBeenCalledTimes(6);
 });

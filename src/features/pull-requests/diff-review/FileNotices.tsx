@@ -22,6 +22,7 @@ export function insteadOfLines(input: {
   stats: DiffStats;
   markdown: {
     lines: DiffLine[];
+    cursor: number | null;
     placed: { byLine: LineThreads; unplaced: PrThread[] };
     renderThread: (thread: PrThread) => ReactNode;
     target: ComposerTarget | null;
@@ -60,10 +61,14 @@ export function insteadOfLines(input: {
       const endIndex = lines.findIndex((line) => lineOnSide(line, side) === last);
       if (startIndex >= 0 && endIndex >= 0) onOpen({ kind: "lines", startIndex, endIndex, side }, trigger);
     }
+    const at = input.markdown.cursor == null ? undefined : lines[input.markdown.cursor];
+    const side = at?.targetLine != null ? "right" : "left";
+    const line = lineOnSide(at, side);
     return (
       <>
         <FileNotices file={file} diff={diff} stats={input.stats} composer={target?.kind === "file" ? composer : null} unplaced={placed.unplaced} renderThread={renderThread} />
-        <MarkdownDiffView key={file.path} before={diff.baseContent} after={diff.targetContent} split={input.split} review={{ annotations, onComment }} />
+        <MarkdownDiffView key={file.path} before={diff.baseContent} after={diff.targetContent} split={input.split} review={{ annotations, onComment }}
+          cursor={line == null ? null : { side, line, index: input.markdown.cursor! }} />
       </>
     );
   }
@@ -99,6 +104,8 @@ export function FileNotices({
       ) : null}
       {diff && isLineEndingOnlyChange(diff.baseContent, diff.targetContent) ? (
         <p className="border-b border-border bg-warning/10 px-3 py-1 text-xs text-warning">Only line endings changed in this file.</p>
+      ) : diff && !diff.baseContent && !diff.targetContent && diff.baseContent !== diff.targetContent ? (
+        <p className="border-b border-border bg-info/10 px-3 py-1 text-xs text-info">This file is empty.</p>
       ) : diff && unchanged && diff.baseContent !== diff.targetContent ? (
         <p className="border-b border-border bg-warning/10 px-3 py-1 text-xs text-warning">Only whitespace changed in this file. The Whitespace setting (W) hides it.</p>
       ) : null}
@@ -119,7 +126,7 @@ export function NewPushNotice({ onShow }: { onShow: () => void }) {
     <p role="status" className="flex items-center gap-2 border-b border-info/30 bg-info/10 px-3 py-1 text-sm">
       New changes were pushed. You are still reading the earlier version.
       <button type="button" onClick={onShow} className="h-6 rounded border border-input bg-field px-2 text-xs font-medium hover:bg-accent">
-        Show new changes (U)
+        Show new changes
       </button>
     </p>
   );

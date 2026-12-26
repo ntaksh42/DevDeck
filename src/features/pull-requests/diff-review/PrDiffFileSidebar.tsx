@@ -1,32 +1,31 @@
-import { useEffect, useMemo, useState, type ComponentProps, type RefObject } from "react";
-import type { PrThread } from "@/lib/azdoCommands";
-import { useMentionIdentityNames } from "@/lib/useMentionIdentityNames";
-import { threadsByFile } from "./commentRows";
+import { PanelsTopLeft } from "lucide-react";
+import { memo, useEffect, useState, type ComponentProps, type RefObject } from "react";
+import { useStableHandlers } from "@/lib/useStableHandlers";
 import { EMPTY_FILE_FILTER, filterConditions, type FileFilter } from "./fileFilter";
 import { orderedFiles } from "./fileTree";
 import { PaneSplitter } from "./PaneSplitter";
 import { PrDiffFileList } from "./PrDiffFileList";
 import { PrDiffFilterBar } from "./PrDiffFilterBar";
 
-/** Left changed-files pane and its keyboard/drag resize splitter. */
-export function PrDiffFileSidebar({
-  hidden,
-  width,
-  maxWidth,
-  onResize,
-  fileFilter,
-  onFilterChange,
-  filterInputRef,
-  listedCount,
-  totalCount,
-  onFilterSubmit,
-  onFilterLeave,
-  onSearchCode,
-  hasPreviousReview,
-  organizationId,
-  threads,
-  ...list
-}: Omit<ComponentProps<typeof PrDiffFileList>, "rows" | "threads" | "mentionNames" | "query" | "candidatePath"> & {
+/**
+ * Left changed-files pane and its keyboard/drag resize splitter. The review
+ * renders on every cursor move; the pane is drawn again only when the data it
+ * shows changes. What it calls while drawing (isViewed, isNew, commentCount)
+ * must therefore change identity with that data.
+ */
+export function PrDiffFileSidebar(props: SidebarProps) {
+  const { onResize, onFilterChange, onFilterSubmit, onFilterLeave, onSearchCode, onSelect, onToggleViewed, onSetViewed } = props;
+  const handlers = useStableHandlers({
+    onResize, onFilterChange, onFilterSubmit, onFilterLeave, onSearchCode, onSelect, onToggleViewed, onSetViewed,
+    onToggleFolder: (key: string) => props.onToggleFolder?.(key),
+  });
+  return <SidebarPane {...props} {...handlers} />;
+}
+
+type SidebarProps = Omit<ComponentProps<typeof PrDiffFileList>, "rows" | "query" | "candidatePath"> & {
+  onGeneral?: () => void;
+  generalOpen?: boolean;
+  generalCount?: number;
   tree: ComponentProps<typeof PrDiffFileList>["rows"];
   hidden: boolean;
   width: number;
@@ -42,9 +41,25 @@ export function PrDiffFileSidebar({
   onFilterLeave: () => void;
   onSearchCode: (query: string) => void;
   hasPreviousReview: boolean;
-  organizationId: string;
-  threads: PrThread[];
-}) {
+};
+
+const SidebarPane = memo(function SidebarPane({
+  hidden,
+  width,
+  maxWidth,
+  onResize,
+  fileFilter,
+  onFilterChange,
+  filterInputRef,
+  listedCount,
+  totalCount,
+  onFilterSubmit,
+  onFilterLeave,
+  onSearchCode,
+  hasPreviousReview,
+  onGeneral, generalOpen, generalCount,
+  ...list
+}: SidebarProps) {
   const { tree, ...rest } = list;
   const files = orderedFiles(tree);
   const [picked, setPicked] = useState<string | null>(null);
@@ -55,8 +70,6 @@ export function PrDiffFileSidebar({
     const next = at < 0 ? (step === 1 ? 0 : files.length - 1) : (at + step + files.length) % files.length;
     setPicked(files[next]?.path ?? null);
   };
-  const shownThreads = useMemo(() => threadsByFile(threads, fileFilter.comments), [threads, fileFilter.comments]);
-  const mentionNames = useMentionIdentityNames(organizationId, threads.map((thread) => thread.comments.find((comment) => !comment.isSystem)?.content));
   const conditions = filterConditions(fileFilter);
   const outside = rest.selectedPath && totalCount > 0 && !files.some((file) => file.path === rest.selectedPath)
     ? rest.selectedPath.slice(rest.selectedPath.lastIndexOf("/") + 1) : null;
@@ -69,6 +82,13 @@ export function PrDiffFileSidebar({
         style={{ width }}
         className={`${hidden ? "hidden" : "flex"} shrink-0 flex-col overflow-hidden rounded-lg border border-border bg-card shadow-pane`}
       >
+        {onGeneral && (
+          <button type="button" aria-keyshortcuts="Alt+O" aria-current={generalOpen || undefined} onClick={onGeneral}
+            onKeyDown={event => { if (event.key === "Enter" || event.key === " ") event.stopPropagation(); }}
+            className={`flex shrink-0 items-center justify-between border-b border-border px-3 py-1 text-sm hover:bg-accent ${generalOpen ? "bg-accent font-semibold" : ""}`}>
+            <span className="flex items-center gap-2 font-semibold"><PanelsTopLeft size={15}/>Overview<kbd className="rounded border border-border px-1 text-2xs font-normal text-muted-foreground">Alt+O</kbd></span><span className="text-xs text-muted-foreground">{generalCount}</span>
+          </button>
+        )}
         <PrDiffFilterBar
           filter={fileFilter}
           onChange={onFilterChange}
@@ -93,7 +113,7 @@ export function PrDiffFileSidebar({
               </div>
             </div>
           ) : (
-            <PrDiffFileList {...rest} rows={tree} threads={shownThreads} mentionNames={mentionNames} query={fileFilter.query.trim()} candidatePath={candidate} />
+            <PrDiffFileList {...rest} rows={tree} query={fileFilter.query.trim()} narrowed={conditions.length > 0} candidatePath={candidate} />
           )}
         </div>
         {outside ? (
@@ -106,4 +126,4 @@ export function PrDiffFileSidebar({
       {hidden ? null : <PaneSplitter width={width} max={maxWidth} onResize={onResize} />}
     </>
   );
-}
+});

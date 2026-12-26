@@ -94,6 +94,7 @@
   <li>WI のコメントには 1 件ごとに Reply を付け、押すとそのコメントの 1 行引用と投稿者への @メンション (<code>createdById</code> があれば通知される <code>@&lt;id&gt;</code> に変換) を入れた返信欄にフォーカスする (WI コメントには返信スレッドが無いため新規コメントとして投稿する)。</li>
   <li>メンション元のコメントは古くても常に表示する。</li>
   <li>返信の送信、WI へのコメント、スレッドの Resolve は成功後に項目を Done にする (Reactivate は状態を変えない)。</li>
+  <li>送信の完了前に別の項目へ移っていた場合、成功してもフォーカスは移さず、失敗したときはトーストで知らせて Retry で同じ内容を送り直せる。</li>
 </ul>
 <p>Azure DevOps の PR 返信欄と WI コメント欄では、Ctrl+V で画像を貼り付けられる。</p>
 <p>PR スレッドの返信欄は、入力前は「Reply…」の 1 行ボタンに畳んである (プレビューの高さをスレッドとコードに回すため)。クリック・<kbd>M</kbd> / <kbd>Ctrl+M</kbd>・<kbd>Shift+R</kbd> (Claude の下書きを入れる)・「Use as reply」で開き、入力欄にフォーカスする。空のままフォーカスが外れると畳み直す。下書きがあるときは畳まない。</p>
@@ -111,7 +112,7 @@
 
 <h3 id="pr-項目と-wi-項目のリンク">PR 項目と WI 項目のリンク</h3>
 <ul>
-  <li>PR 項目は <code>Linked</code> に PR の Development 欄の WI (<code>list_pull_request_work_items</code>、My Reviews の Linked Work Items と同じ <code>prWorkItems</code> キャッシュ) と説明文の <code>AB#n</code> を、タイトルと状態付きで出す (タイトルの取得は先頭 8 件まで。それ以降は番号だけ)。</li>
+  <li>PR 項目は <code>Linked</code> に PR の Development 欄の WI (<code>list_pull_request_work_items</code>、My Reviews の Linked Work Items と同じ <code>prWorkItems</code> キャッシュ) と説明文の <code>AB#n</code> を、タイトルと状態付きで出す (全件を 1 回の要求 <code>get_work_item_summaries</code> で取得し、読めない WI は番号だけ)。</li>
   <li><code>Description</code> は PR の説明、<code>Comments</code> は対象スレッドの人が書いたコメントから拾う。</li>
   <li>WI 項目は <code>Linked</code> に関連 WI (親 / 子 / 関連などの種別と状態付き) と関連 PR (状態と自分の投票付き)、<code>Description</code> に本文、<code>Comments</code> にメンション元を先頭にした全コメント (レンダリング済み HTML のリンク先を含む)、<code>Attachments</code> に添付ファイルを出す。</li>
   <li>項目自身の PR / WI / URL は含めない。</li>
@@ -119,7 +120,7 @@
 
 <h3 id="開き方">開き方</h3>
 <ul>
-  <li>リンクは <code>AB#n</code> / <code>#n</code> (WI)、<code>!n</code> (PR)、http(s) URL で、WI は DevDeck 内の Work Item Search、PR は My Reviews (リポジトリが分かれば指定して) へ、URL は外部ブラウザで開く。</li>
+  <li>リンクは <code>AB#n</code> / <code>#n</code> (WI)、<code>!n</code> (PR)、http(s) URL で、WI は DevDeck 内の Work Item Search、PR は My Reviews に移動して Diff を自動表示し、URL は外部ブラウザで開く。</li>
   <li>クリックのほか、一覧から <kbd>1</kbd>-<kbd>9</kbd> で先頭 9 件を開き、10 件目以降は Tab と Enter で開く。</li>
 </ul>
 
@@ -136,7 +137,7 @@
 </ul>
 
 <h2 id="キー操作">キー操作</h2>
-<p>キーボード (My Reviews の割当に揃える): <kbd>↑↓</kbd>/<code>J K</code>/<kbd>Home</kbd>/<kbd>End</kbd>/<kbd>PageUp</kbd>/<kbd>PageDown</kbd> で行移動、<kbd>Enter</kbd>/<kbd>→</kbd> でプレビューへ (<kbd>Esc</kbd> で一覧へ戻る)、<kbd>Shift+Enter</kbd> で DevDeck 内の対象 PR (My Reviews) を開く、<kbd>O</kbd> / <kbd>Ctrl+Enter</kbd> でブラウザ (<kbd>Ctrl+Enter</kbd> はプレビュー・ツールバーからも有効、返信入力中は送信)、<kbd>E</kbd> で Done (Done の一覧では Reopen)、<kbd>Shift+E</kbd> で Resolve + Done (未解決スレッドの項目のみ。プレビューのボタンと同じ)、<kbd>Z</kbd> で Snooze (Snoozed の一覧では解除。開いたメニューでは <kbd>1</kbd>-<kbd>5</kbd> でプリセットを選べる。カスタム日時の入力中は数字を奪わない。この数字キーは共通の <code>SnoozeMenu</code> なので My Reviews / Work Items でも同じ)、<kbd>X</kbd> で選択行に印を付け外し、<kbd>Shift+↓</kbd> / <kbd>Shift+↑</kbd> で印の範囲を広げる (印は行に ✓ とステータスバーの <code>N marked (Esc clears)</code> で示し、印のある間の <kbd>E</kbd> / <kbd>Z</kbd> は印の付いた全項目に 1 リクエストで適用し、<kbd>Esc</kbd> で印を消す。印は一覧から消えた項目の分が自動で外れる。Shift+E の Resolve + Done は選択行だけ)、<kbd>U</kbd> で直前の Done / Snooze / Reopen / Resolve + Done を元に戻す (10 秒間・直近 1 回の操作。一括操作は全項目をまとめて戻す。状態変更の保存完了前に取り消した場合は、その保存完了を待ってから元の状態を書き戻す。ローカルの Inbox 状態だけを戻し、Azure DevOps で Resolve したスレッドはそのまま。一覧を切り替えると取り消せなくなる。ステータスバー左に「Marked done」等と Undo ボタンを出す)、<kbd>Space</kbd> / <kbd>Shift+Space</kbd> で一覧にフォーカスしたままプレビューを約 1 画面スクロール、<kbd>D</kbd> でプレビューの畳んだ説明 (PR の説明 / WI の Description) を展開・折りたたみ (項目を切り替えると畳む)、<kbd>Esc</kbd> で Done / Snoozed の一覧から Open へ戻る、<kbd>M</kbd> / <kbd>Ctrl+M</kbd> (設定の Focus comment、My Reviews / Work Items と同じ) で返信欄を開く (WI メンションはメンション元コメントへの Reply、無ければコメント欄)、<kbd>Shift+R</kbd> で Claude の返信案を返信欄に入れる、<kbd>Q</kbd> で Agent パネルをその項目の PR / WI を対象に開く (PR のメンション / 返信は対象スレッドも渡す)、<kbd>C</kbd> で URL コピー、<kbd>/</kbd> でフィルタ。</p>
+<p>キーボード (My Reviews の割当に揃える): <kbd>↑↓</kbd>/<code>J K</code>/<kbd>Home</kbd>/<kbd>End</kbd>/<kbd>PageUp</kbd>/<kbd>PageDown</kbd> で行移動、<kbd>Enter</kbd>/<kbd>→</kbd> でプレビューへ (<kbd>Esc</kbd> で一覧へ戻る)、<kbd>Shift+Enter</kbd> で DevDeck 内の対象 PR の Diff を My Reviews 上で開く、<kbd>O</kbd> / <kbd>Ctrl+Enter</kbd> でブラウザ (<kbd>Ctrl+Enter</kbd> はプレビュー・ツールバーからも有効、返信入力中は送信)、<kbd>E</kbd> で Done (Done の一覧では Reopen)、<kbd>Shift+E</kbd> で Resolve + Done (未解決スレッドの項目のみ。プレビューのボタンと同じ)、<kbd>Z</kbd> で Snooze (Snoozed の一覧では解除。開いたメニューでは <kbd>1</kbd>-<kbd>5</kbd> でプリセットを選べる。カスタム日時の入力中は数字を奪わない。この数字キーは共通の <code>SnoozeMenu</code> なので My Reviews / Work Items でも同じ)、<kbd>X</kbd> で選択行に印を付け外し、<kbd>Shift+↓</kbd> / <kbd>Shift+↑</kbd> で印の範囲を広げる (印は行に ✓ とステータスバーの <code>N marked (Esc clears)</code> で示し、印のある間の <kbd>E</kbd> / <kbd>Z</kbd> は印の付いた全項目に 1 リクエストで適用し (プレビューの Done / Snooze ボタンは表示中の項目だけ)、<kbd>Esc</kbd> で印を消す。印は一覧から消えた項目の分が自動で外れる。Shift+E の Resolve + Done は選択行だけ)、<kbd>U</kbd> で直前の Done / Snooze / Reopen / Resolve + Done を元に戻す (10 秒間・直近 1 回の操作。一括操作は全項目をまとめて戻す。状態変更の保存完了前に取り消した場合は、その保存完了を待ってから元の状態を書き戻す。ローカルの Inbox 状態だけを戻し、Azure DevOps で Resolve したスレッドはそのまま。一覧を切り替えると取り消せなくなる。ステータスバー左に「Marked done」等と Undo ボタンを出す)、<kbd>Space</kbd> / <kbd>Shift+Space</kbd> で一覧にフォーカスしたままプレビューを約 1 画面スクロール、<kbd>D</kbd> でプレビューの畳んだ説明 (PR の説明 / WI の Description) を展開・折りたたみ (項目を切り替えると畳む)、<kbd>Esc</kbd> で Done / Snoozed の一覧から Open へ戻る、<kbd>M</kbd> / <kbd>Ctrl+M</kbd> (設定の Focus comment、My Reviews / Work Items と同じ) で返信欄を開く (WI メンションはメンション元コメントへの Reply、無ければコメント欄)、<kbd>Shift+R</kbd> で Claude の返信案を返信欄に入れる、<kbd>Q</kbd> で Agent パネルをその項目の PR / WI を対象に開く (PR のメンション / 返信は対象スレッドも渡す)、<kbd>C</kbd> で URL コピー、<kbd>/</kbd> でフィルタ。</p>
 
 <h2 id="agent-パネルとの連携">Agent パネルとの連携</h2>
 <ul>
@@ -154,6 +155,7 @@
 <ul>
   <li>WI のコメント項目 (<code>wi_mention</code> / <code>wi_reply</code>) は、組織全体の WIQL マクロ <code>@RecentMentions</code> の結果、<code>[System.ChangedBy] EVER @Me</code> かつ 30 日以内に変更された WI (コメントすると変更者になるため、自分がコメントした WI を含む)、フォロー中の WI を合わせて候補にする (<code>sync/wi_candidates.rs</code>)。</li>
   <li><code>@RecentMentions</code> が拒否された場合は最近変更した割当 WI 30 件だけを走査し、その旨を Sync health の <code>Inbox / Work item comments</code> に「Limited」として出す (このマクロが REST で受理されるかは実サービスで未検証)。</li>
+  <li>初めて走査する WI では、前回の走査の 1 日前より後に書かれ、自分がまだ返信していないメンションだけを項目にする。その組織の初回の走査では何も積まない。</li>
   <li>PR 側も、走査の上限 (レビュー対象 PR 100 件・自作 PR 60 件) を超えて読めなかった PR があれば <code>Inbox / PR comments</code> に件数付きで出す (scope は <code>inbox_prs:{org}</code> / <code>inbox_wi:{org}</code>)。</li>
 </ul>
 

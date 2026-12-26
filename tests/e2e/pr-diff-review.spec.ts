@@ -91,10 +91,10 @@ test('jumps and filters in the file review by keyboard', async ({ page }) => {
   await viewMenu('true'); await page.keyboard.press('f'); await viewMenu('false'); await page.keyboard.press('f'); await viewMenu('true');
   await expect(review.getByRole('button', { name: /unchanged lines/ })).toHaveCount(0);
 
-  // S switches between unified and split; the old and new copies of a line sit side by side.
-  await page.keyboard.press('s');
+  // D switches between unified and split; the old and new copies of a line sit side by side.
+  await page.keyboard.press('d');
   await expect(review.getByRole('button', { name: 'Unified', pressed: true })).toBeVisible();
-  await page.keyboard.press('s');
+  await page.keyboard.press('d');
   await expect(review.getByRole('button', { name: 'Split', pressed: true })).toBeVisible();
   await expect(review.locator('[data-diff-line-mirror]').first()).toBeVisible();
   // The line between the sides moves from the keyboard too.
@@ -103,10 +103,10 @@ test('jumps and filters in the file review by keyboard', async ({ page }) => {
   await page.keyboard.press('ArrowLeft');
   await expect(sides).toHaveAttribute('aria-valuenow', '48');
   await review.focus();
-  await page.keyboard.press('s');
+  await page.keyboard.press('d');
   await expect(review.getByRole('button', { name: 'Unified', pressed: true })).toBeVisible();
 
-  // The bar between the panes resizes the file list from the keyboard; \ hides the list.
+  // The bar between the panes resizes the file list from the keyboard; Ctrl+B hides the list.
   const list = review.getByRole('region', { name: 'Changed files' });
   const before = (await list.boundingBox())!.width;
   const splitter = review.getByRole('separator', { name: 'Resize file list' });
@@ -115,9 +115,9 @@ test('jumps and filters in the file review by keyboard', async ({ page }) => {
   await expect.poll(async () => (await list.boundingBox())!.width).toBeGreaterThan(before + 50);
   await expect(review).toBeVisible();
   await review.focus();
-  await page.keyboard.press('\\');
+  await page.keyboard.press('Control+b');
   await expect(list).toBeHidden();
-  await page.keyboard.press('\\');
+  await page.keyboard.press('Control+b');
   await expect(list).toBeVisible();
 
   // Comment filter (in View menu) hides resolved threads.
@@ -273,7 +273,7 @@ test('restores a file position and expanded context, but honors explicit change 
   const pane = review.getByRole('region', { name: 'Diff' }).locator('div.overflow-auto').first();
   const gap = review.getByRole('button', { name: /Show .* unchanged/ }).first();
   await expect(review.locator('.diff-code .shiki-token').first()).toBeVisible();
-  await page.keyboard.press('s');
+  await page.keyboard.press('d');
   await page.keyboard.press('f');
   await gap.click();
   await review.focus();
@@ -475,4 +475,26 @@ test('offers the people on the PR first as soon as @ is typed', async ({ page })
   await expect(people).toHaveCount(1);
   await page.keyboard.press('Enter');
   await expect(box).toHaveValue('@Bob Tanaka ');
+});
+
+test('opens PR-wide comments from the file list and returns to the diff', async ({ page }) => {
+  await page.goto('/');
+  await page.getByRole('grid', { name: 'My review pull requests' }).getByRole('row', { selected: true }).press('v');
+  const review = page.getByRole('dialog', { name: /Review files of pull request/ });
+  const general = review.getByRole('button', { name: /Overview/ });
+  const diff = review.getByRole('region', { name: 'Diff', exact: true });
+  await expect(diff).toBeVisible();
+  await page.keyboard.press('Alt+o');
+  await expect(review.getByRole('region', { name: 'Overview' })).toBeFocused();
+  await page.keyboard.press('Alt+o');
+  await expect(review).toBeFocused();
+  await expect(diff).toBeVisible();
+  await general.press('Enter');
+  await expect(review.getByRole('region', { name: 'Overview' })).toBeFocused();
+  await expect(diff).toBeHidden();
+  await page.keyboard.press('Escape');
+  await expect(diff).toBeVisible();
+  await general.click();
+  await review.locator('[data-diff-file]').first().click();
+  await expect(diff).toBeVisible();
 });

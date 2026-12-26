@@ -20,6 +20,8 @@ export function pipelineRunVisual(
 ): RunVisual {
   const s = (status ?? "").toLowerCase();
   if (s === "cancelling") return { label: "Cancelling", tone: "canceled" };
+  // Only timeline steps are "pending": they have not started yet.
+  if (s === "pending") return { label: "Pending", tone: "neutral" };
   if (s && s !== "completed" && s !== "none") return { label: "Running", tone: "active" };
   switch ((result ?? "").toLowerCase()) {
     case "succeeded":
@@ -30,6 +32,13 @@ export function pipelineRunVisual(
       return { label: "Partial", tone: "warning" };
     case "canceled":
       return { label: "Canceled", tone: "canceled" };
+    // Results only timeline steps have.
+    case "succeededwithissues":
+      return { label: "Succeeded with issues", tone: "warning" };
+    case "skipped":
+      return { label: "Skipped", tone: "neutral" };
+    case "abandoned":
+      return { label: "Abandoned", tone: "canceled" };
     default:
       return { label: "Unknown", tone: "neutral" };
   }

@@ -50,6 +50,13 @@ export function buildLineCommentAnchor(
     return singleLine ? ` (col ${offStart}–${offEnd})` : ` (col ${offStart} → ${offEnd})`;
   };
 
+  /** Columns picked by hand, or all of the lines: an end column is exclusive, so without one the last line is left out. */
+  const columns = (single: boolean) => {
+    if (hasColumns) return { start: offStart, end: offEnd };
+    const last = slice.filter((line) => line.kind !== (onLeft ? "add" : "del")).pop();
+    return single || !last ? null : { start: 1, end: (onLeft ? oldText(last) : last.text).length + 1 };
+  };
+
   if (onLeft) {
     const baseLines = slice.map((line) => line.baseLine).filter((n): n is number => n != null);
     const start = baseLines[0];
@@ -60,11 +67,12 @@ export function buildLineCommentAnchor(
     const label = single
       ? `line ${start ?? ""}${colSuffix(true)} (${singleNote})`
       : `lines ${start}–${end}${colSuffix(false)} (${note})`;
+    const range = columns(single);
     return {
       label,
       leftLine: start,
       leftLineEnd: end,
-      ...(hasColumns ? { leftOffset: offStart, leftOffsetEnd: offEnd } : {}),
+      ...(range ? { leftOffset: range.start, leftOffsetEnd: range.end } : {}),
       suggestionCode: slice.filter((line) => line.baseLine != null).map(oldText).join("\n"),
     };
   }
@@ -77,11 +85,12 @@ export function buildLineCommentAnchor(
   const label = single
     ? `line ${start ?? first?.baseLine ?? ""}${colSuffix(true)}`
     : `lines ${start}–${end}${colSuffix(false)}`;
+  const range = columns(single);
   return {
     label,
     rightLine: start,
     rightLineEnd: !single ? end : undefined,
-    ...(hasColumns ? { rightOffset: offStart, rightOffsetEnd: offEnd } : {}),
+    ...(range ? { rightOffset: range.start, rightOffsetEnd: range.end } : {}),
     suggestionCode: slice.filter((line) => line.targetLine != null).map((line) => line.text).join("\n"),
   };
 }
@@ -129,7 +138,10 @@ export function PrDiffLineComposer({
       : null;
 
   function insertSuggestion(code: string) {
-    setAppend(({ seq }) => ({ seq: seq + 1, text: `\`\`\`suggestion\n${code}\n\`\`\`\n` }));
+    // A code block inside the lines (Markdown) must not end the suggestion.
+    const inner = Math.max(2, ...[...code.matchAll(/^[ \t]*(`{3,})/gm)].map((match) => match[1].length));
+    const fence = "`".repeat(inner + 1);
+    setAppend(({ seq }) => ({ seq: seq + 1, text: `${fence}suggestion\n${code}\n${fence}\n` }));
   }
 
   const where = anchor ? `${anchor.leftLine != null ? "L" : "R"}${anchor.leftLine ?? anchor.rightLine}-${anchor.leftLineEnd ?? anchor.rightLineEnd ?? ""}` : "file";

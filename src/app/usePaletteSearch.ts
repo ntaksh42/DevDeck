@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { keepPreviousData, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   listActionInboxItems,
@@ -21,6 +21,7 @@ import { formatPrNumber } from "@/lib/prNumber";
 import { SNOOZE_PRESETS, presetToIso } from "@/lib/snoozePresets";
 import type { CommandPaletteSearchItem } from "@/components/CommandPalette";
 import { invalidateSyncedDataQueries, parsePaletteSearch } from "./appHelpers";
+import { usePaletteItemSearch } from "./usePaletteItemSearch";
 import { paletteUrlItems, parsePaletteUrl } from "./paletteUrl";
 import type { ExternalSearchRequest, View } from "./types";
 
@@ -86,14 +87,11 @@ export function usePaletteSearch(
     paletteSearch.kind === "wiki" &&
     paletteSearch.query.length >= 2;
 
-  const searchAllQuery = useQuery({
-    queryKey: ["searchAll", activeOrganizationId, paletteSearch.kind, paletteSearch.query],
-    queryFn: () => searchAll({ organizationId: activeOrganizationId, query: paletteSearch.query,
-      ...(paletteSearch.kind === "workItems" || paletteSearch.kind === "pullRequests" ? { kind: paletteSearch.kind } : {}),
-    }),
+  const itemSearch = usePaletteItemSearch({
+    organizationId: activeOrganizationId,
+    kind: paletteSearch.kind === "workItems" || paletteSearch.kind === "pullRequests" ? paletteSearch.kind : null,
+    query: paletteSearch.query,
     enabled: paletteSearchEnabled,
-    staleTime: 15_000,
-    retry: false,
   });
 
   // Wiki search targets the active connection (the palette has no org
@@ -136,28 +134,38 @@ export function usePaletteSearch(
     }
   }
 
+  // Only the item picked last may open: a slow lookup of an earlier one must not
+  // take the view away from it.
+  const openRequestRef = useRef(0);
+
   // The search views read the active connection, so targets in another
   // organization switch to it before opening the search view.
   function openLinkedItem(
     kind: "workItems" | "pullRequests", query: string, organizationId: string,
     target?: Pick<ExternalSearchRequest, "workItem" | "pullRequest">,
   ): void {
+    const request = ++openRequestRef.current;
     void (async () => {
       if (organizationId !== activeOrganizationId) {
         await setActiveOrganization(organizationId);
         void queryClient.invalidateQueries({ queryKey: ["organizations"] });
         void queryClient.invalidateQueries({ queryKey: ["activeOrganization"] });
+        // The sidebar hides views the connection's provider does not support.
+        void queryClient.invalidateQueries({ queryKey: ["providerCapabilities"] });
         invalidateSyncedDataQueries(queryClient, ["all"]);
       }
       if (!target) {
-        const result = await searchAll({ organizationId, query, kind });
+        const result = await searchAll({
+          organizationId, query, kind: kind === "pullRequests" ? "linkedPullRequest" : kind,
+        });
         const workItem = result.workItems.find((wi) => String(wi.id) === query);
         const pullRequest = result.pullRequests.find((pr) => String(pr.pullRequestId) === query);
         if (kind === "workItems" ? !workItem : !pullRequest) {
-          throw new Error(result.warnings?.join("; ") || "Item not found or no longer accessible (PRs must be active).");
+          throw new Error(result.warnings?.join("; ") || "Item not found or no longer accessible.");
         }
         target = kind === "workItems" ? { workItem } : { pullRequest };
       }
+      if (request !== openRequestRef.current) return;
       openSearchTarget(kind, query, organizationId, target);
     })().catch((error) => pushToast(commandErrorMessage(error)));
   }
@@ -268,7 +276,7 @@ export function usePaletteSearch(
       return inboxItems;
     }
 
-    const data = paletteSearchEnabled ? searchAllQuery.data : undefined;
+    const data = itemSearch.data;
     if (!data) return [];
     const items: CommandPaletteSearchItem[] = [];
     const rawQuery = paletteSearch.query;
@@ -348,8 +356,7 @@ export function usePaletteSearch(
   }, [
     paletteSearch.kind,
     paletteSearch.query,
-    paletteSearchEnabled,
-    searchAllQuery.data,
+    itemSearch.data,
     votePullRequest,
     changeInboxItem,
     paletteInboxEnabled,
@@ -409,15 +416,15 @@ export function usePaletteSearch(
     paletteSearchItems: paletteSearchText === debouncedPaletteSearchText ? paletteSearchItems : [],
     paletteRecentItems: paletteSearchText === debouncedPaletteSearchText ? paletteRecentItems : [],
     paletteSearchEnabled,
-    searchAllQueryIsFetching: searchAllQuery.isFetching || paletteWikiQuery.isFetching || (paletteSearchText.trim() !== "" && paletteSearchText !== debouncedPaletteSearchText),
-    paletteSearchError: paletteSearchEnabled && searchAllQuery.isError ? commandErrorMessage(searchAllQuery.error) : undefined,
+    searchAllQueryIsFetching: itemSearch.isFetching || paletteWikiQuery.isFetching || (paletteSearchText.trim() !== "" && paletteSearchText !== debouncedPaletteSearchText),
+    paletteSearchError: itemSearch.error,
     paletteSearchStatus: [
       isTauriRuntime() ? `Search: ${organizations.find((org) => org.id === activeOrganizationId)?.displayName || organizations.find((org) => org.id === activeOrganizationId)?.name || "current organization"} · all accessible projects · active PRs only`
         : "Demo data only — real Azure DevOps items are available in the desktop app.",
-      ...(paletteSearchEnabled ? searchAllQuery.data?.warnings ?? [] : []),
-      paletteSearchEnabled && searchAllQuery.data &&
-        ((paletteSearch.kind !== "pullRequests" && searchAllQuery.data.totals.workItems > searchAllQuery.data.workItems.length) ||
-         (paletteSearch.kind !== "workItems" && searchAllQuery.data.totals.pullRequests > searchAllQuery.data.pullRequests.length))
+      ...(itemSearch.data?.warnings ?? []),
+      itemSearch.data &&
+        (itemSearch.data.totals.workItems > itemSearch.data.workItems.length ||
+         itemSearch.data.totals.pullRequests > itemSearch.data.pullRequests.length)
           ? "More matches available. Refine your search to narrow the results." : "",
     ].filter(Boolean).join(" · "),
   };

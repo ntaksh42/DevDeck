@@ -1,4 +1,4 @@
-import { useEffect, useReducer, useState } from "react";
+import { startTransition, useEffect, useMemo, useReducer, useState } from "react";
 import type { PrFileDiff } from "@/lib/azdoCommands";
 import type { WhitespaceMode } from "./diffModel";
 import { preparedNow, prepareInWorker, type PreparedDiff } from "./prepareDiff";
@@ -11,7 +11,7 @@ const EMPTY: PreparedDiff = {
   lines: [],
   stats: { added: 0, removed: 0 },
   intraline: new Map(),
-  guides: { unit: 4, levels: [] },
+  indentUnit: 4,
 };
 
 function createWorker(): Worker | null {
@@ -139,7 +139,8 @@ export function useDiffModel(diff: PrFileDiff | undefined, ignoreWhitespace: Whi
       stopWaiting = whenNothingSelected(() => {
         colored.set(diff, colors);
         if (colored.size > MAX_COLORED) colored.delete(colored.keys().next().value!);
-        refresh();
+        // Every drawn row takes its colors: in small parts, so scrolling goes on meanwhile.
+        startTransition(refresh);
       });
     });
     return () => {
@@ -148,13 +149,18 @@ export function useDiffModel(diff: PrFileDiff | undefined, ignoreWhitespace: Whi
     };
   }, [diff, language, background]);
 
-  const { lines, stats, intraline, guides } = prepared ?? EMPTY;
+  const { lines, stats, intraline, indentUnit } = prepared ?? EMPTY;
   const colors = diff ? colored.get(diff) : undefined;
+  // Kept while nothing in it changes: every row of the file is redrawn with it.
+  const coloring = useMemo(
+    () => ({ intraline, indentUnit, base: colors?.base ?? null, target: colors?.target ?? null }),
+    [intraline, indentUnit, colors],
+  );
   return {
     lines,
     stats,
     language,
     computing: waiting && failed !== diff,
-    coloring: { intraline, guides, base: colors?.base ?? null, target: colors?.target ?? null },
+    coloring,
   };
 }

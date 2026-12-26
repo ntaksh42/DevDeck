@@ -110,3 +110,33 @@ export function pairSplitRows(rows: DiffLine[]): SplitRow[] {
   }
   return result;
 }
+
+/** The half of the split view a line is on; an unchanged line is on both, so `side` decides. */
+export function halfOf(line: DiffLine | undefined, side: "left" | "right"): "left" | "right" {
+  return line?.kind === "del" ? "left" : line?.kind === "add" ? "right" : side;
+}
+
+/** Where N / P land in the change that starts at `start`: its first line on the `side` half, or its start without one. */
+export function firstOnSide(lines: DiffLine[], start: number, side: "left" | "right"): number {
+  for (let at = start; at < lines.length && lines[at].kind !== "context"; at += 1) if (halfOf(lines[at], side) === side) return at;
+  return start;
+}
+
+/**
+ * The line on the `side` half in the row of `index`, or in the nearest row of
+ * the same change when that cell is empty. `index` itself when the change has
+ * no line on that half.
+ */
+export function lineOnSide(lines: DiffLine[], index: number, side: "left" | "right"): number {
+  const line = lines[index];
+  if (!line || halfOf(line, side) === side) return index;
+  let start = index;
+  while (start > 0 && lines[start - 1].kind !== "context") start -= 1;
+  let end = index + 1;
+  while (end < lines.length && lines[end].kind !== "context") end += 1;
+  const rows = pairSplitRows(lines.slice(start, end));
+  const at = rows.findIndex((row) => row.left === line || row.right === line);
+  let found: DiffLine | null = null;
+  for (let step = 0; !found && step < rows.length; step += 1) found = rows[at - step]?.[side] ?? rows[at + step]?.[side] ?? null;
+  return found ? lines.indexOf(found, start) : index;
+}

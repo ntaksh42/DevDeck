@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { describe, expect, it } from "vitest";
-import { buildDiffLines, intralineChanges, joinNearby } from "./diffModel";
+import { buildDiffLines, intralineChanges } from "./diffModel";
 import { highlightLines } from "./highlight";
 import { languageForPath, markRanges } from "./syntax";
 
@@ -18,14 +18,22 @@ describe("syntax", () => {
   it("preserves multiline comments, source text and both palettes across cuts", async () => {
     const lines = (await highlightLines("/* a\r\nb */ x < y", "typescript"))!;
     expect(lines[1].map(t => t.text).join("")).toBe("b */ x < y");
-    expect(lines[0][0].style).toEqual({ "--diff-light": "#008000", "--diff-dark": "#6A9955" });
+    expect(lines[0][0].style).toEqual({ "--diff-light": "#007200", "--diff-dark": "#6A9955" });
     expect(markRanges(lines[1], [[1, 2]])[1].style).toEqual(lines[0][0].style);
   });
 
-  it("distinguishes a method call from a property", async () => {
-    const [line] = (await highlightLines("a.value.trim()", "typescript"))!;
-    expect(line.find(t => t.text === "trim")?.style).toBeDefined();
-    expect(line.find(t => t.text === "value")?.style).not.toEqual(line.find(t => t.text === "trim")?.style);
+  it("colors code as the Azure DevOps web diff does", async () => {
+    const colorOf = async (code: string, language: string, word: string) =>
+      (await highlightLines(code, language))![0].find((token) => token.text.includes(word))?.style?.["--diff-light"].toLowerCase();
+    expect(await colorOf("a.value.trim()", "typescript", "trim")).toBe("#000000");
+    expect(await colorOf("const a: Foo = 1;", "typescript", "Foo")).toBe("#008080");
+    expect(await colorOf("if (x) return 1;", "typescript", "return")).toBe("#0000ff");
+    expect(await colorOf("public class Foo : Bar { }", "csharp", "Foo")).toBe("#000000");
+    expect(await colorOf("public class Foo { }", "csharp", "class")).toBe("#0000ff");
+    expect(await colorOf('{"a": "x"}', "json", "a")).toBe("#a31515");
+    expect(await colorOf('{"a": "x"}', "json", "x")).toBe("#0451a5");
+    expect(await colorOf("a: 1", "yaml", "a")).toBe("#008080");
+    expect(await colorOf("# Title", "markdown", "Title")).toBe("#0000ff");
   });
 
   it("cuts tokens at changed ranges", () => {
@@ -47,14 +55,33 @@ describe("intralineChanges", () => {
     expect(lines[added].text.slice(from, to)).toContain("options.x");
   });
 
-  it("skips pairs that were rewritten completely", () => {
-    const lines = buildDiffLines("alpha beta gamma\n", "totally different words here\n");
-    expect(intralineChanges(lines).size).toBe(0);
+  it("marks a rewritten line across the lines of its block", () => {
+    const lines = buildDiffLines("# Introduction\nfirst words\n", "# dnceng\n");
+    const texts = [...intralineChanges(lines)].flatMap(([index, ranges]) => ranges.map(([from, to]) => lines[index].text.slice(from, to)));
+    expect(texts).toEqual(["Introduction", "first words", "dnceng"]);
+  });
+
+  it("counts fewer than three unchanged characters between changes as changed", () => {
+    const lines = buildDiffLines("aaaa-xx-bbbb\n", "cccc-xx-dddd\n");
+    expect(intralineChanges(lines).get(0)).toEqual([[0, 4], [8, 12]]);
+    const close = buildDiffLines("aaaa--bbbb\n", "cccc--dddd\n");
+    expect(intralineChanges(close).get(0)).toEqual([[0, 10]]);
+  });
+
+  it("leaves a run that only removes to the color of the whole line", () => {
+    expect(intralineChanges(buildDiffLines("a\nb\n", "a\n")).size).toBe(0);
   });
 });
 
-describe("joinNearby", () => {
-  it("joins marks two characters apart or closer", () => {
-    expect(joinNearby([[0, 1], [3, 4], [10, 12]])).toEqual([[0, 4], [10, 12]]);
+describe("a very long line", () => {
+  it("stays plain without holding up the colors of the other lines", async () => {
+    const long = `var a = 1;${"function f(x){return x+1}".repeat(7000)}`;
+    const started = performance.now();
+    const colored = (await highlightLines(`const b = 2;\n${long}\nconst c = 3;\n`, "javascript"))!;
+    expect(performance.now() - started).toBeLessThan(5000);
+    expect(colored[1].map((token) => token.text).join("")).toBe(long);
+    expect(colored[1]).toHaveLength(1);
+    expect(colored[0].length).toBeGreaterThan(1);
+    expect(colored[2].length).toBeGreaterThan(1);
   });
 });

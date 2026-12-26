@@ -1,4 +1,4 @@
-import { useLayoutEffect, useMemo, useRef, useState, type RefObject } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type RefObject } from "react";
 import { ChevronDown, ChevronUp, Search, X } from "lucide-react";
 import { isImeComposing } from "@/lib/utils";
 import type { DiffLine } from "./diffModel";
@@ -64,11 +64,21 @@ export function usePrDiffSearch(
     jumpToFirst.current = false;
     if (matches.length) onJump(matches[0].line);
   }, [matches, onJump]);
-  useLayoutEffect(() => setMatchIndex(0), [fileKey]);
+  /** Another file: the match shown as the first has not been gone to yet. */
+  const fresh = useRef(false);
+  useLayoutEffect(() => {
+    fresh.current = true;
+    setMatchIndex(0);
+  }, [fileKey]);
 
   const activeHit = matches.length > 0 ? matches[matchIndex % matches.length] : null;
 
-  function openBar() {
+  /** `text`: the code selected in the diff, searched as it reads. A selection over several lines matches no line. */
+  function openBar(text?: unknown) {
+    if (typeof text === "string" && text && !text.includes("\n") && (!open || text !== query)) {
+      setRegex(false);
+      setQueryAndJump(text);
+    }
     setOpen(true);
     window.setTimeout(() => {
       inputRef.current?.focus();
@@ -84,13 +94,15 @@ export function usePrDiffSearch(
 
   function step(delta: 1 | -1) {
     if (matches.length === 0) return;
-    const next = (matchIndex + delta + matches.length) % matches.length;
+    const next = fresh.current && delta === 1 ? 0 : (matchIndex + delta + matches.length) % matches.length;
+    fresh.current = false;
     setMatchIndex(next);
     onJump(matches[next].line);
   }
 
   function setQueryAndJump(nextQuery: string) {
     jumpToFirst.current = true;
+    fresh.current = false;
     setMatchIndex(0);
     setQuery(nextQuery);
   }
@@ -129,6 +141,14 @@ export function usePrDiffSearch(
       setQueryAndJump(query);
     },
   };
+}
+
+/** Brings the hit the search is on into view, also inside a long line. */
+export function useRevealHit(scrollRef: RefObject<HTMLElement | null>, hit: SearchHit | null, cursor: number | null) {
+  useEffect(() => {
+    if (!hit) return;
+    scrollRef.current?.querySelector<HTMLElement>(".diff-code mark[aria-current]")?.scrollIntoView?.({ block: "nearest", inline: "nearest" });
+  }, [scrollRef, hit, cursor]);
 }
 
 /**

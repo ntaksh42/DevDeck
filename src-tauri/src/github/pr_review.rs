@@ -74,24 +74,35 @@ pub async fn get_review(
     let client = client(organization, secrets)?;
     let me = login_for(organization);
 
-    let detail = client
-        .get_pull_request(&owner, &repo, pr.pull_request_id)
-        .await?;
-    let reviews = client
-        .list_pull_request_reviews(&owner, &repo, pr.pull_request_id)
-        .await?;
-    let issue_comments = client
-        .list_issue_comments(&owner, &repo, pr.pull_request_id)
-        .await?;
+    load_review(&client, &owner, &repo, pr.pull_request_id, &me).await
+}
 
-    let reviewers = build_reviewers(&detail, &reviews, &me);
-    let mut threads: Vec<PrThread> = Vec::new();
-    // Conversation (issue) comments are flat: one thread per comment.
-    for comment in issue_comments {
-        threads.push(issue_comment_thread(comment, &me));
-    }
+async fn load_review(
+    client: &GitHubClient,
+    owner: &str,
+    repo: &str,
+    number: i64,
+    me: &str,
+) -> Result<PullRequestReview> {
     // Inline review threads carry resolution state, fetched via GraphQL.
-    threads.extend(fetch_review_threads(&client, &owner, &repo, pr.pull_request_id, &me).await?);
+    let (detail, reviews, issue_comments, review_threads) = tokio::try_join!(
+        async { Ok(client.get_pull_request(owner, repo, number).await?) },
+        async {
+            Ok(client
+                .list_pull_request_reviews(owner, repo, number)
+                .await?)
+        },
+        async { Ok(client.list_issue_comments(owner, repo, number).await?) },
+        fetch_review_threads(client, owner, repo, number, me),
+    )?;
+
+    let reviewers = build_reviewers(&detail, &reviews, me);
+    // Conversation (issue) comments are flat: one thread per comment.
+    let threads = issue_comments
+        .into_iter()
+        .map(|comment| issue_comment_thread(comment, me))
+        .chain(review_threads)
+        .collect();
 
     Ok(PullRequestReview {
         status: None,
@@ -361,12 +372,10 @@ pub async fn list_changes(
 ) -> Result<PullRequestChanges> {
     let (owner, repo) = split_owner_repo(&pr.repository_id)?;
     let client = client(organization, secrets)?;
-    let detail = client
-        .get_pull_request(&owner, &repo, pr.pull_request_id)
-        .await?;
-    let files = client
-        .list_pull_request_files(&owner, &repo, pr.pull_request_id)
-        .await?;
+    let (detail, files) = tokio::try_join!(
+        client.get_pull_request(&owner, &repo, pr.pull_request_id),
+        client.list_pull_request_files(&owner, &repo, pr.pull_request_id),
+    )?;
     Ok(PullRequestChanges {
         // The files are relative to the merge base; the base branch tip may
         // have moved on, and diffing against it would show those newer base
@@ -402,63 +411,6 @@ fn file_to_changed(file: PrFileItem) -> PrChangedFile {
     }
 }
 
-/// One side of a diff and why it has no text, as the Azure DevOps path reports it.
-fn file_side(content: FileContent) -> (Option<String>, Option<String>) {
-    match content {
-        FileContent::Text(text) => (Some(text), None),
-        FileContent::Missing => (None, None),
-        FileContent::Binary => (None, Some("binary".to_string())),
-    }
-}
-
-pub async fn get_file_diff(
-    organization: &Organization,
-    secrets: &SecretStore,
-    input: GetPullRequestFileDiffInput,
-) -> Result<PrFileDiff> {
-    let (owner, repo) = split_owner_repo(&input.pr.repository_id)?;
-    let client = client(organization, secrets)?;
-    let base_path = input.original_path.as_deref().unwrap_or(&input.file_path);
-
-    let mut base_content = None;
-    let mut target_content = None;
-    let mut base_unavailable_reason = None;
-    let mut target_unavailable_reason = None;
-
-    if input.change_type != "add" {
-        match &input.base_commit_id {
-            Some(sha) => {
-                (base_content, base_unavailable_reason) = file_side(
-                    client
-                        .get_file_content(&owner, &repo, base_path, sha)
-                        .await?,
-                )
-            }
-            None => base_unavailable_reason = Some("base commit unavailable".to_string()),
-        }
-    }
-    if input.change_type != "delete" {
-        match &input.target_commit_id {
-            Some(sha) => {
-                (target_content, target_unavailable_reason) = file_side(
-                    client
-                        .get_file_content(&owner, &repo, &input.file_path, sha)
-                        .await?,
-                )
-            }
-            None => target_unavailable_reason = Some("target commit unavailable".to_string()),
-        }
-    }
-
-    Ok(PrFileDiff {
-        file_path: input.file_path,
-        base_content,
-        target_content,
-        base_unavailable_reason,
-        target_unavailable_reason,
-    })
-}
-
 pub async fn list_commits(
     organization: &Organization,
     secrets: &SecretStore,
@@ -484,9 +436,11 @@ fn commit_to_pr_commit(item: PrCommitItem) -> PrCommit {
     }
 }
 
+mod file_diff;
 mod mutations;
 #[cfg(test)]
 mod tests;
+pub use file_diff::get_file_diff;
 pub use mutations::{
     add_reviewer, delete_comment, edit_comment, post_comment, remove_reviewer,
     set_reviewer_required, set_thread_status, submit_vote, update_pull_request,

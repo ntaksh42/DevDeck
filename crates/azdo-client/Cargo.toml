@@ -14,6 +14,7 @@ chrono = { workspace = true }
 url = { workspace = true }
 tracing = { workspace = true }
 tokio = { workspace = true }
+futures-util = { workspace = true }
 async-trait = "0.1"
 base64 = "0.22"
 secrecy = { workspace = true }

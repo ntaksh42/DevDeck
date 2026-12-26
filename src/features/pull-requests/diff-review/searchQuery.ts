@@ -113,12 +113,30 @@ export function matchFile(file: { path: string; originalPath?: string | null }, 
 
 export type TextSearchOptions = { caseSensitive: boolean; wholeWord: boolean; regex: boolean };
 
-const REPEATED_REPEAT = /\((?:[^()\\]|\\.)*(?:[+*]|\{\d+,\d*\})(?:[^()\\]|\\.)*\)(?:[+*]|\{\d+,\d*\})/;
+/** Whether a repeated group holds something that itself repeats, at any depth: `((a+))+`. */
+function repeatsRepeat(source: string): boolean {
+  const tokens = source.matchAll(/\\.|\[(?:\\.|[^\]\\])*\]|\((?:\?(?:[:=!]|<[=!]|<\w+>))?|\)|[*+]|\{\d+(?:,\d*)?\}|[^]/g);
+  /** For each open group, whether it holds a repeat; the last entry is the innermost one. */
+  const open = [false];
+  let closed = false;
+  for (const [token] of tokens) {
+    // `{2}` always takes the same length, so it cannot be split in many ways.
+    const repeat = /^(?:[*+]|\{\d+,\d*\})$/.test(token);
+    if (repeat && closed) return true;
+    closed = false;
+    if (token.startsWith("(")) open.push(false);
+    else if (token === ")" && open.length > 1) {
+      closed = open.pop()!;
+      if (closed) open[open.length - 1] = true;
+    } else if (repeat) open[open.length - 1] = true;
+  }
+  return false;
+}
 
 /** The expression of a search in the code; null when the typed pattern does not compile. */
 export function searchPattern(query: string, options: TextSearchOptions): RegExp | null {
   // A repeated group that itself repeats can backtrack for hours, and nothing can stop it on this thread.
-  if (options.regex && REPEATED_REPEAT.test(query)) return null;
+  if (options.regex && repeatsRepeat(query)) return null;
   // Match the original string so case folding cannot shift the UTF-16 offsets.
   let source = options.regex ? query : query.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
   if (options.wholeWord) source = `(?<![\\p{L}\\p{N}_])(?:${source})(?![\\p{L}\\p{N}_])`;

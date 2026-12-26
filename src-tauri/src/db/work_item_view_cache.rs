@@ -79,6 +79,14 @@ fn save_work_item_view_result(
             fetched_at = excluded.fetched_at",
         params![org_id, signature, results_json, fetched_at],
     )?;
+    // Sorting by `fetched_at` reads every stored result (it sits behind the
+    // JSON in the row), so only do that when there is something to drop.
+    let count: i64 = conn.query_row("SELECT COUNT(*) FROM work_item_view_results", [], |row| {
+        row.get(0)
+    })?;
+    if count <= MAX_CACHED_VIEW_RESULTS {
+        return Ok(());
+    }
     conn.execute(
         "DELETE FROM work_item_view_results WHERE rowid NOT IN (
             SELECT rowid FROM work_item_view_results ORDER BY fetched_at DESC LIMIT ?1

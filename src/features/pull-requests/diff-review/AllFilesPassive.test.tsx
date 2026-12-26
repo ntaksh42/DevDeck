@@ -48,27 +48,67 @@ function setup(threads: ComponentProps<typeof PrDiffAllFiles>["threads"] = []) {
   return props;
 }
 
-it("defers offscreen requests and forwards passive line actions to the correct file", async () => {
-  let notify: (near: boolean) => void;
-  const disconnect = vi.fn();
+/** The two distances a file is watched at, moved by hand. */
+function stubObservers() {
+  const notify = new Map<string, (inside: boolean) => void>();
   vi.stubGlobal("IntersectionObserver", class {
-    constructor(cb: (entries: { isIntersecting: boolean }[]) => void) {
-      notify = near => cb([{ isIntersecting: near }]);
+    constructor(cb: (entries: { isIntersecting: boolean }[]) => void, { rootMargin }: { rootMargin: string }) {
+      notify.set(rootMargin, (inside) => cb([{ isIntersecting: inside }]));
     }
     observe() {}
-    disconnect = disconnect;
+    disconnect() {}
   });
+  return {
+    near: (inside: boolean) => notify.get("1500px 0px")!(inside),
+    withinDrop: (inside: boolean) => notify.get("4000px 0px")!(inside),
+  };
+}
+
+it("defers offscreen requests and forwards passive line actions to the correct file", async () => {
+  const { near } = stubObservers();
   fetchDiff.mockResolvedValue({ baseContent: "old", targetContent: "new", filePath: "/example.ts" });
   const props = setup();
-  act(() => notify(false));
+  act(() => near(false));
   expect(fetchDiff).not.toHaveBeenCalled();
-  act(() => notify(true));
+  act(() => near(true));
   fireEvent.click(await screen.findByText("callers"));
-  expect(disconnect).toHaveBeenCalled();
   expect(props.onCallers).toHaveBeenCalledWith("/example.ts", "read");
   for (const label of ["comment", "expand"]) fireEvent.click(screen.getByText(label));
   expect(props.onActivate).toHaveBeenCalledWith("/example.ts", 0, "right", true);
   expect(screen.getByText("30 expanded")).toBeTruthy();
+});
+
+it("takes the lines out far from view, keeps their height, and draws them again", async () => {
+  const { near, withinDrop } = stubObservers();
+  vi.spyOn(HTMLElement.prototype, "offsetHeight", "get").mockReturnValue(777);
+  fetchDiff.mockResolvedValue({ baseContent: "old", targetContent: "new", filePath: "/example.ts" });
+  setup();
+  act(() => near(true));
+  const line = await screen.findByText("callers");
+  act(() => near(false));
+  expect(screen.getByText("callers")).toBeTruthy();
+  // Not while the focus is in it.
+  line.focus();
+  act(() => withinDrop(false));
+  expect(screen.getByText("callers")).toBeTruthy();
+  line.blur();
+  act(() => withinDrop(false));
+  expect(screen.queryByText("callers")).toBeNull();
+  expect(document.querySelector<HTMLElement>("[data-diff-section] > [aria-hidden]")!.style.height).toBe("777px");
+  act(() => near(true));
+  expect(screen.getByText("callers")).toBeTruthy();
+  expect(fetchDiff).toHaveBeenCalledOnce();
+  vi.restoreAllMocks();
+});
+
+it("keeps a file with comments drawn, so nothing opened or written in them is lost", async () => {
+  const { near, withinDrop } = stubObservers();
+  fetchDiff.mockResolvedValue({ baseContent: "old", targetContent: "new", filePath: "/example.ts" });
+  setup([{ ...demoThreadsFor(demoReviewPullRequests()[0].pullRequestId)[0], filePath: "/example.ts" }]);
+  act(() => near(true));
+  await screen.findByText("callers");
+  act(() => withinDrop(false));
+  expect(screen.getByText("callers")).toBeTruthy();
 });
 
 it("shows a failed fetch in its section", async () => {

@@ -1,5 +1,6 @@
 import type { SearchAllInput, SearchAllResult } from "@/lib/azdoCommands";
 import { demoPullRequests, demoReviewPullRequests, demoPrReviewDetail } from "./prData";
+import { demoLinkedPullRequestStatus } from "./linkedPullRequests";
 import { demoWorkItems } from "./workItems";
 
 export function demoPaletteSearch(input?: SearchAllInput): SearchAllResult {
@@ -9,15 +10,26 @@ export function demoPaletteSearch(input?: SearchAllInput): SearchAllResult {
   const matches = (org: string, id: number, title: string) =>
     (!input?.organizationId || org === input.organizationId) &&
     (/^\d+$/.test(query) ? Number(query) === id : title.toLowerCase().includes(query));
-  const workItems = (input?.kind === "pullRequests" ? [] : demoWorkItems()).filter((wi) => matches(wi.organizationId, wi.id, wi.title));
+  const linked = input?.kind === "linkedPullRequest";
+  const workItems = (linked || input?.kind === "pullRequests" ? [] : demoWorkItems()).filter((wi) => matches(wi.organizationId, wi.id, wi.title));
   const allPrs = demoPullRequests({ statuses: ["active", "completed", "abandoned"] }).pullRequests;
-  const pullRequests = allPrs.filter((pr) => pr.status === "active");
+  const pullRequests = allPrs.filter((pr) => linked || pr.status === "active");
   // Include active review-cache PRs, as the desktop's shared PR cache does.
   for (const pr of demoReviewPullRequests()) {
     if (!allPrs.some((row) => row.repositoryId === pr.repositoryId && row.pullRequestId === pr.pullRequestId)) {
       pullRequests.push({ ...pr, status: "active", closedDate: null,
         sourceRefName: demoPrReviewDetail(pr.pullRequestId).sourceRefName });
     }
+  }
+  if (linked && query === "9001") {
+    const status = demoLinkedPullRequestStatus({ pullRequestId: 9001 })!;
+    pullRequests.push({
+      organizationId: "contoso", projectId: "demo-project-guid", projectName: "demo-project",
+      repositoryId: "demo-repo-guid", repositoryName: "demo-repo", pullRequestId: 9001,
+      title: status.title, status: status.status, createdBy: null, creationDate: "2026-05-01T00:00:00Z",
+      closedDate: status.closedDate, sourceRefName: "refs/heads/retry", targetRefName: "refs/heads/release/2.4",
+      webUrl: "https://dev.azure.com/contoso/demo-project-guid/_git/demo-repo-guid/pullrequest/9001", isDraft: false,
+    });
   }
   const matchedPrs = (input?.kind === "workItems" ? [] : pullRequests).filter((pr) => matches(pr.organizationId, pr.pullRequestId, pr.title));
   workItems.sort((a, b) => Number(String(b.id) === query) - Number(String(a.id) === query) ||

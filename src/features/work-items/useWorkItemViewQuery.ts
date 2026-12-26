@@ -1,5 +1,6 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { getCachedWorkItemQuery, runWorkItemQuery } from '@/lib/azdoCommands';
+import { whenSettled } from '@/lib/settledFetch';
 import { workItemQueryKeys } from './queryKeys';
 import type { WorkItemQueryView } from './workItemViewsStorage';
 
@@ -43,7 +44,8 @@ export function useWorkItemViewQuery({ organizationId, view, projectId, extraCol
 
   const query = useQuery({
     queryKey,
-    queryFn: async () => {
+    queryFn: async (context) => {
+      await whenSettled({ list: "work-item-view", id: view?.id }, context);
       const items = await runWorkItemQuery(commandInput!);
       // Keep the persisted copy in step so a later placeholder is never older
       // than what this session already showed.
@@ -62,10 +64,13 @@ export function useWorkItemViewQuery({ organizationId, view, projectId, extraCol
     refetchInterval: view?.refreshIntervalSec ? view.refreshIntervalSec * 1000 : false,
   });
 
+  // Placeholder rows vanish once the query fails. Keep the persisted ones next
+  // to the error, as a failed refetch keeps the rows of this session.
+  const data = query.data ?? (query.isError ? cachedItems : undefined);
   const showingCached =
-    query.isPlaceholderData && !!cachedItems && query.data === cachedItems;
+    (query.isPlaceholderData || query.isError) && !!cachedItems && data === cachedItems;
   const dataUpdatedAt = showingCached
     ? Date.parse(cached.data!.fetchedAt) || undefined
     : query.dataUpdatedAt;
-  return { query, dataUpdatedAt };
+  return { query, data, dataUpdatedAt };
 }

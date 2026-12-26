@@ -1,6 +1,6 @@
 import { useEffect, useId, useMemo, useRef, type KeyboardEvent as ReactKeyboardEvent } from 'react';
 import { Maximize2, Minimize2, WandSparkles } from 'lucide-react';
-import { formatWiql, tokenizeWiql, type WiqlCompletion } from './workItemViewsHelpers';
+import { formatWiql, tokenizeWiql, wiqlTokenRange, type WiqlCompletion } from './workItemViewsHelpers';
 import { isImeComposing } from '@/lib/utils';
 
 // The overlay and the textarea must resolve to the exact same text metrics, or
@@ -208,15 +208,15 @@ export function WiqlEditor({
           onChange={(event) => {
             onChange(event.target.value, event.target.selectionStart);
             setActiveCompletionIndex(0);
-            setCompletionsOpen(true);
+            // Without a word to complete, Enter and Tab must keep their own meaning.
+            setCompletionsOpen(
+              wiqlTokenRange(event.target.value, event.target.selectionStart).token !== "",
+            );
           }}
           onScroll={syncScroll}
           onClick={(event) => onCursorChange(event.currentTarget.selectionStart)}
           onKeyUp={(event) => onCursorChange(event.currentTarget.selectionStart)}
-          onFocus={(event) => {
-            onCursorChange(event.currentTarget.selectionStart);
-            setCompletionsOpen(true);
-          }}
+          onFocus={(event) => onCursorChange(event.currentTarget.selectionStart)}
           onKeyDown={handleKeyDown}
           rows={expanded ? 18 : 7}
           spellCheck={false}

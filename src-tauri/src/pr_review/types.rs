@@ -409,10 +409,15 @@ pub struct PrFileDiff {
 pub struct PrReviewService {
     pub(super) db: AppDatabase,
     pub(super) secrets: SecretStore,
+    pub(super) iterations: super::iterations::IterationRequests,
 }
 
 impl PrReviewService {
     pub fn new(db: AppDatabase, secrets: SecretStore) -> Self {
-        Self { db, secrets }
+        Self {
+            db,
+            secrets,
+            iterations: Default::default(),
+        }
     }
 }

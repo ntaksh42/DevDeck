@@ -68,6 +68,19 @@ describe('useWorkItemViewQuery', () => {
     expect(result.current.dataUpdatedAt).toBeGreaterThan(Date.parse('2026-11-20T10:00:00.000Z'));
   });
 
+  it('keeps the persisted rows when the query fails', async () => {
+    const cachedRows = [row(1, 'old')];
+    commands.getCachedWorkItemQuery.mockResolvedValue({
+      items: cachedRows,
+      fetchedAt: '2026-11-20T10:00:00.000Z',
+    });
+    commands.runWorkItemQuery.mockRejectedValue(new Error('offline'));
+    const { result } = setup();
+    await waitFor(() => expect(result.current.query.isError).toBe(true));
+    await waitFor(() => expect(result.current.data).toEqual(cachedRows));
+    expect(result.current.dataUpdatedAt).toBe(Date.parse('2026-11-20T10:00:00.000Z'));
+  });
+
   it('waits for the query when nothing was persisted', async () => {
     commands.getCachedWorkItemQuery.mockResolvedValue(null);
     commands.runWorkItemQuery.mockResolvedValue([row(3, 'only')]);

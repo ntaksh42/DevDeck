@@ -2,6 +2,8 @@
 // Kept out of workItemViewsStorage.ts so that file stays focused on the view
 // definitions themselves (which are exported, imported, and shared).
 
+import { viewCountKeyFilter } from "./workItemViewsStorage";
+
 const WI_VIEWS_COLLAPSED_STORAGE_KEY = "azdodeck:workItemViewsCollapsed";
 const WI_VIEWS_CARD_MODE_STORAGE_KEY = "azdodeck:workItemViewsCardMode";
 export const WI_VIEW_COUNT_HISTORY_STORAGE_KEY = "azdodeck:workItems:viewCountHistory";
@@ -73,10 +75,10 @@ export function recordViewCountHistory(
 ): void {
   if (typeof window === "undefined") return;
   const stored = loadStoredHistories();
-  const known = new Set(knownViewIds);
+  const isKnown = viewCountKeyFilter(knownViewIds);
   const next: Record<string, number[]> = {};
   for (const [id, points] of Object.entries(stored)) {
-    if (known.has(id)) next[id] = points;
+    if (isKnown(id)) next[id] = points;
   }
   const points = next[viewId] ?? [];
   if (points[points.length - 1] === count) return;

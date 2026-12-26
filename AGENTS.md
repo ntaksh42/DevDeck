@@ -181,6 +181,12 @@ Take colors and text sizes from the tokens in `src/index.css` and
 with `ConfirmDialog`, not `window.confirm`. The detailed visual rules are in the
 constraints section (制約・方針) of `docs/spec-overview.html`.
 
+Scroll areas (`overflow-auto`, `overflow-y-auto`, `overflow-x-auto`) get an
+opaque background from `--surface` in `src/index.css`; without one they stutter
+on large screens at 100% display scaling. Inside a tinted panel such as
+`bg-muted/30`, set `--surface` on the panel, as `BoardColumn` does. Add new views
+to `tests/e2e/scroll-layers.spec.ts`.
+
 ### Rich Text
 
 When rendering Azure DevOps rich text, sanitize and normalize the HTML before

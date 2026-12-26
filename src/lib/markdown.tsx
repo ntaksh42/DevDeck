@@ -202,6 +202,10 @@ export function MarkdownView({
     () => renderMarkdownHtml(text, mentionDisplayNames),
     [text, mentionDisplayNames],
   );
+  // React 19 assigns innerHTML again whenever this object's identity changes,
+  // even for equal markup: that dropped loaded images (they fell back to their
+  // unauthenticated URL) and any text selection on every parent re-render.
+  const content = useMemo(() => ({ __html: html }), [html]);
   const containerRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -261,7 +265,7 @@ export function MarkdownView({
         if (href && /^https?:\/\//i.test(href)) openExternalUrl(href);
       }}
       // The HTML below is sanitized by DOMPurify in renderMarkdownHtml.
-      dangerouslySetInnerHTML={{ __html: html }}
+      dangerouslySetInnerHTML={content}
     />
   );
 }

@@ -119,7 +119,7 @@ async fn numeric_search_looks_up_exact_unsynced_ids_without_scanning_projects_fo
         .await
         .unwrap();
     let (pr, warnings) = prs
-        .search_palette_with_client(&client, &org, "90001")
+        .search_palette_with_client(&client, &org, "90001", false)
         .await
         .unwrap();
     assert_eq!(wi[0].id, 90001);
@@ -147,17 +147,17 @@ async fn title_search_pages_all_active_prs_and_reuses_the_snapshot_for_other_que
     let (_file, _, org, _, prs) = setup();
     let client = client(&server).await;
     let (hits, _) = prs
-        .search_palette_with_client(&client, &org, "this title")
+        .search_palette_with_client(&client, &org, "this title", false)
         .await
         .unwrap();
     assert_eq!(hits[0].pull_request_id, 90001);
     let (hits, _) = prs
-        .search_palette_with_client(&client, &org, "Unrelated")
+        .search_palette_with_client(&client, &org, "Unrelated", false)
         .await
         .unwrap();
     assert_eq!(hits[0].pull_request_id, 1);
     let (hits, _) = prs
-        .search_palette_with_client(&client, &org, "Other repo")
+        .search_palette_with_client(&client, &org, "Other repo", false)
         .await
         .unwrap();
     assert!(hits.is_empty());
@@ -172,11 +172,16 @@ async fn completed_pr_ids_are_excluded() {
         .await;
     let (_file, _, org, _, prs) = setup();
     assert!(prs
-        .search_palette_with_client(&client(&server).await, &org, "42")
+        .search_palette_with_client(&client(&server).await, &org, "42", false)
         .await
         .unwrap()
         .0
         .is_empty());
+    let (linked, _) = prs
+        .search_palette_with_client(&client(&server).await, &org, "42", true)
+        .await
+        .unwrap();
+    assert_eq!(linked[0].status, "completed");
 }
 #[test]
 fn partial_failures_are_visible_and_single_kind_failures_are_errors() {

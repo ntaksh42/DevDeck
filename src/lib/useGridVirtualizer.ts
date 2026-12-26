@@ -160,9 +160,9 @@ export function scrollGridRowIntoView(
 ): void {
   const headerHeight = Math.max(0, scroller.scrollHeight - rowCount * rowHeight);
   const rowBottom = headerHeight + (index + 1) * rowHeight;
-  // Scrolling up keeps the old target (index * rowHeight), which leaves a
-  // header-height of context above the row and shows the header on Home.
-  if (headerHeight + index * rowHeight < scroller.scrollTop) {
+  // The sticky header covers the top of the viewport, so its height cancels
+  // out when comparing the row top with the first unobscured pixel.
+  if (index * rowHeight < scroller.scrollTop) {
     scroller.scrollTop = index * rowHeight;
   } else if (rowBottom > scroller.scrollTop + scroller.clientHeight) {
     scroller.scrollTop = rowBottom - scroller.clientHeight;

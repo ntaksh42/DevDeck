@@ -47,7 +47,7 @@ export function ReviewToolsMenu({ tools, more = false, onClosed }: { tools: Revi
         aria-label={more ? "More file actions" : undefined}
         title={more ? "More file actions" : undefined}
         onClick={() => setOpen((value) => !value)}
-        className={`inline-flex h-7 items-center gap-1.5 rounded-md ${more ? "px-1.5 text-muted-foreground hover:bg-accent hover:text-foreground" : "border border-input bg-field px-2.5 hover:bg-accent"}`}
+        className={`inline-flex h-7 items-center gap-1.5 rounded-md ${more ? "px-1.5 text-muted-foreground hover:bg-accent hover:text-foreground" : "px-2 hover:bg-accent"}`}
       >
         {more ? <MoreHorizontal className="h-4 w-4" aria-hidden="true" /> : <><Wrench className="h-3.5 w-3.5" aria-hidden="true" /> Tools</>}
       </button>
@@ -75,7 +75,7 @@ export function ReviewToolsMenu({ tools, more = false, onClosed }: { tools: Revi
             >
               <span className="min-w-0 flex-1 truncate">{tool.label}</span>
               {tool.count ? <span className="tabular-nums text-muted-foreground">{tool.count}</span> : null}
-              <kbd className="rounded-sm border border-border bg-muted px-1 font-mono text-2xs text-muted-foreground">{tool.keys}</kbd>
+              {tool.keys ? <kbd className="rounded-sm border border-border bg-muted px-1 font-mono text-2xs text-muted-foreground">{tool.keys}</kbd> : null}
             </button>
             </Fragment>
           ))}

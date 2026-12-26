@@ -1,4 +1,6 @@
-use rusqlite::{params, Connection, OptionalExtension};
+#[cfg(test)]
+use rusqlite::OptionalExtension;
+use rusqlite::{params, Connection};
 
 use super::AppDatabase;
 use crate::error::Result;
@@ -18,6 +20,7 @@ pub(super) fn migrate_v29(conn: &Connection) -> Result<()> {
 }
 
 impl AppDatabase {
+    #[cfg(test)]
     pub fn pr_ready_to_merge(&self, org: &str, repo: &str, id: i64) -> Result<bool> {
         let conn = self.open()?;
         Ok(conn.query_row(

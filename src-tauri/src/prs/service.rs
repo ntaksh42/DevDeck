@@ -8,6 +8,7 @@ use super::*;
 use crate::auth::client_for_organization;
 use crate::db::{AppDatabase, Organization};
 use crate::error::{AppError, Result};
+use crate::projects::ProjectDirectory;
 use crate::repos::cached_owning_project_ids;
 use crate::secrets::SecretStore;
 
@@ -16,6 +17,7 @@ pub struct PullRequestService {
     db: AppDatabase,
     #[allow(dead_code)]
     pub(super) secrets: SecretStore,
+    pub(super) projects: ProjectDirectory,
     pub(super) palette_cache: super::palette::PalettePrCache,
     pub(super) search_sessions: super::progressive::SearchSessions,
 }
@@ -25,6 +27,7 @@ impl PullRequestService {
         Self {
             db,
             secrets,
+            projects: ProjectDirectory::new(),
             palette_cache: Default::default(),
             search_sessions: Default::default(),
         }
@@ -108,11 +111,7 @@ impl PullRequestService {
             })
             .map(|row| {
                 let pr = row.pr;
-                let ready_to_merge = !pr.is_draft
-                    && self
-                        .db
-                        .pr_ready_to_merge(&organization.id, &pr.repository_id, pr.pull_request_id)
-                        .unwrap_or(false);
+                let ready_to_merge = !pr.is_draft && row.ready_to_merge;
                 MyCreatedPullRequestSummary {
                     organization_id: pr.org_id,
                     project_id: pr.project_id,

@@ -1,7 +1,7 @@
-import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 import { ChevronDown, Loader2, X } from 'lucide-react';
 import type { BulkWorkItemResult, WorkItemAssigneeCandidate } from '@/lib/azdoCommands';
-import { isImeComposing } from "@/lib/utils";
+import { focusPrimaryGrid, isImeComposing } from "@/lib/utils";
 
 /**
  * Counts non-empty values and returns them ordered by frequency (ties broken
@@ -168,13 +168,37 @@ export function BulkActionBar({
     return () => document.removeEventListener("mousedown", onDown);
   }, [editOpen]);
 
+  // A finished action clears the selection and with it this bar; hand the
+  // keyboard back to the grid instead of stranding it on <body>.
+  const barRef = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const bar = barRef.current;
+    return () => {
+      if (!bar?.contains(document.activeElement)) return;
+      window.setTimeout(() => {
+        if (document.activeElement === document.body) focusPrimaryGrid();
+      }, 0);
+    };
+  }, []);
+
   function onEditKeyDown(event: KeyboardEvent<HTMLDivElement>) {
-    // A picker inside handles its own Escape first; the panel closes on the next one.
-    if (event.key !== "Escape" || stateOpen || assignOpen || priorityOpen) return;
+    if (event.key !== "Escape" || !editOpen || isImeComposing(event)) return;
+    // Escape on the grid behind would drop the whole selection.
     event.stopPropagation();
+    if (stateOpen || assignOpen || priorityOpen) {
+      onStateOpenChange(false);
+      onAssignOpenChange(false);
+      onPriorityOpenChange(false);
+      const picker = (event.target as HTMLElement).closest("[data-bulk-picker]");
+      picker?.querySelector<HTMLElement>("button")?.focus();
+      return;
+    }
     setEditOpen(false);
     editButtonRef.current?.focus();
   }
+
+  // The chosen option unmounts with its list, so move the focus off it first.
+  const keepFocusInBar = () => editButtonRef.current?.focus();
 
   function applyTag(mode: "add" | "remove") {
     const tag = tagDraft.trim();
@@ -184,7 +208,7 @@ export function BulkActionBar({
   }
 
   return (
-    <div className="relative z-40 mb-2 flex flex-wrap items-center gap-2 rounded-md border border-primary/30 bg-primary/5 px-3 py-1.5">
+    <div ref={barRef} className="relative z-40 mb-2 flex flex-wrap items-center gap-2 rounded-md border border-primary/30 bg-primary/5 px-3 py-1.5">
       <span className="text-xs font-medium text-foreground">
         {count} item{count === 1 ? "" : "s"} selected
       </span>
@@ -231,7 +255,7 @@ export function BulkActionBar({
             <div data-edit-panel className="absolute left-0 top-full z-30 mt-1 flex w-max flex-col gap-2 rounded-md border border-border bg-popover p-2 shadow-lg">
               <div className="flex items-center gap-1.5">
         {/* State picker */}
-        <div className="relative">
+        <div data-bulk-picker className="relative">
           <button
             type="button"
             disabled={statePending}
@@ -254,10 +278,9 @@ export function BulkActionBar({
                     key={s}
                     type="button"
                     autoFocus={index === 0}
-                    onClick={() => { onStateSelect(s); onStateOpenChange(false); }}
+                    onClick={() => { keepFocusInBar(); onStateSelect(s); onStateOpenChange(false); }}
                     onKeyDown={(e) => {
-                      if (e.key === "Escape") onStateOpenChange(false);
-                      else if (e.key === "Enter") { e.stopPropagation(); }
+                      if (e.key === "Enter") { e.stopPropagation(); }
                       else if (e.key === "ArrowDown" || e.key === "ArrowUp") {
                         e.preventDefault();
                         const buttons = Array.from(stateListRef.current?.querySelectorAll<HTMLButtonElement>("button") ?? []);
@@ -276,7 +299,7 @@ export function BulkActionBar({
           ) : null}
         </div>
         {/* Assignee picker */}
-        <div className="relative">
+        <div data-bulk-picker className="relative">
           <button
             type="button"
             disabled={assignPending}
@@ -295,8 +318,7 @@ export function BulkActionBar({
                 value={assignQuery}
                 onChange={(e) => onAssignQueryChange(e.target.value)}
                 onKeyDown={(e) => {
-                  if (e.key === "Escape") onAssignOpenChange(false);
-                  else if (e.key === "ArrowDown") {
+                  if (e.key === "ArrowDown") {
                     e.preventDefault();
                     assignListRef.current?.querySelector<HTMLButtonElement>("button")?.focus();
                   }
@@ -312,10 +334,9 @@ export function BulkActionBar({
                     <button
                       key={c.id}
                       type="button"
-                      onClick={() => onAssignSelect(c)}
+                      onClick={() => { keepFocusInBar(); onAssignSelect(c); }}
                       onKeyDown={(e) => {
-                        if (e.key === "Escape") onAssignOpenChange(false);
-                        else if (e.key === "Enter") { e.stopPropagation(); }
+                        if (e.key === "Enter") { e.stopPropagation(); }
                         else if (e.key === "ArrowDown" || e.key === "ArrowUp") {
                           e.preventDefault();
                           const buttons = Array.from(assignListRef.current?.querySelectorAll<HTMLButtonElement>("button") ?? []);
@@ -342,7 +363,7 @@ export function BulkActionBar({
             </div>
           ) : null}
         </div>
-        <div className="relative">
+        <div data-bulk-picker className="relative">
           <button
             type="button"
             disabled={priorityPending}
@@ -361,12 +382,12 @@ export function BulkActionBar({
                   type="button"
                   autoFocus={index === 0}
                   onClick={() => {
+                    keepFocusInBar();
                     onPrioritySelect(priority);
                     onPriorityOpenChange(false);
                   }}
                   onKeyDown={(e) => {
-                    if (e.key === "Escape") onPriorityOpenChange(false);
-                    else if (e.key === "Enter") { e.stopPropagation(); }
+                    if (e.key === "Enter") { e.stopPropagation(); }
                     else if (e.key === "ArrowDown" || e.key === "ArrowUp") {
                       e.preventDefault();
                       const buttons = Array.from(priorityListRef.current?.querySelectorAll<HTMLButtonElement>("button") ?? []);

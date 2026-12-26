@@ -1,6 +1,6 @@
 import { prGridKeyboard } from './prGridKeyboard';
 import { reviewTriageKey } from './myReviewsHelpers';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { commandErrorMessage } from '@/lib/azdoCommands';
 import { readStoredJson, writeStoredJson } from '@/lib/storage';
 import { SnoozeMenu } from '@/components/SnoozeMenu';
@@ -61,11 +61,48 @@ export function MyReviewsGrid({
     setLinkedCollapsedState(collapsed);
     writeStoredJson(linkedKey, collapsed);
   }
+  const pendingLinkedFocus = useRef<string | null>(null);
+  const currentPrKey = g.selectedPr ? reviewTriageKey(g.selectedPr) : null;
+  // Folded, the dock neither draws nor reads the work items of the PRs passed;
+  // the one it was folded on stays, with whatever was being written there.
+  const [linkedShownFor, setLinkedShownFor] = useState<string | null>(null);
+  if (!linkedCollapsed && linkedShownFor !== currentPrKey) setLinkedShownFor(currentPrKey);
+  const linkedHidden = linkedCollapsed && linkedShownFor !== currentPrKey;
+  useEffect(() => {
+    if (linkedCollapsed || activateRequest?.id !== LINKED_WORK_ITEMS_PANEL_ID ||
+        pendingLinkedFocus.current !== currentPrKey || !currentPrKey) {
+      pendingLinkedFocus.current = null;
+      return;
+    }
+    // The dock and the linked records can finish loading in either order.
+    // A newer navigation must never hand focus back to this request.
+    let frame: number;
+    function cancel() {
+      pendingLinkedFocus.current = null;
+      cleanup();
+    }
+    function cleanup() {
+      cancelAnimationFrame(frame);
+      window.removeEventListener('keydown', cancel, true);
+      window.removeEventListener('pointerdown', cancel, true);
+      window.clearTimeout(timeout);
+    }
+    function tryFocus() {
+      if (focusLinkedWorkItems()) cancel();
+      else frame = requestAnimationFrame(tryFocus);
+    }
+    const timeout = window.setTimeout(cancel, 3000);
+    window.addEventListener('keydown', cancel, true);
+    window.addEventListener('pointerdown', cancel, true);
+    frame = requestAnimationFrame(tryFocus);
+    return cleanup;
+  }, [activateRequest, currentPrKey, linkedCollapsed]);
+
   function openLinkedWorkItems() {
     if (!g.selectedPr) return;
+    pendingLinkedFocus.current = currentPrKey;
     setLinkedCollapsed(false);
     setActivateRequest((prev) => ({ id: LINKED_WORK_ITEMS_PANEL_ID, key: (prev?.key ?? 0) + 1 }));
-    window.setTimeout(focusLinkedWorkItems, 50);
   }
   // Bumped by R: brings the Result tab forward and enters comment mode.
   const [resultCommentRequest, setResultCommentRequest] = useState(0);
@@ -136,6 +173,11 @@ export function MyReviewsGrid({
               Could not fetch {g.warnings.length} project(s): {g.warnings.join(", ")}.
             </p>
           )}
+          {g.query.isRefetchError && (
+            <p role="status" className="shrink-0 px-2 py-1 text-xs text-destructive">
+              Could not refresh the list: {commandErrorMessage(g.query.error)}
+            </p>
+          )}
           {g.showSnoozed ? (
             <SnoozedItemsPanel
               organizationId={g.organizationId}
@@ -172,7 +214,7 @@ export function MyReviewsGrid({
                 </div>
                 {g.query.isLoading ? (
                   <LoadingState />
-                ) : g.query.isError ? (
+                ) : g.query.isLoadingError ? (
                   <ErrorState message={commandErrorMessage(g.query.error)} onRetry={() => void g.query.refetch()} />
                 ) : g.sortedPrs.length === 0 ? (
                   <div className="flex min-h-24 flex-col items-center justify-center gap-2 text-sm text-muted-foreground">
@@ -208,8 +250,8 @@ export function MyReviewsGrid({
                           prIndex={row.prIndex}
                           columnTemplate={g.COLS}
                           pr={row.pr}
-                          selected={row.prIndex === g.selectedIndex}
-                          inMultiSelection={g.selectedKeys.has(reviewTriageKey(row.pr))}
+                          focused={row.prIndex === g.selectedIndex}
+                          selected={g.selectedKeys.size ? g.selectedKeys.has(reviewTriageKey(row.pr)) : row.prIndex === g.selectedIndex}
                           returned={g.returnedKeys.has(reviewTriageKey(row.pr))}
                           updated={g.updatedKeys.has(reviewTriageKey(row.pr))}
                           visibleColumns={g.shownColumns}
@@ -240,7 +282,6 @@ export function MyReviewsGrid({
             overlap={g.overlap}
             overlapPopupOpen={g.overlapPopupOpen}
             overlapButtonRef={g.overlapButtonRef}
-            singleFileCount={g.singleFileCount}
             showDone={g.showDone}
             archivedKeys={g.archivedKeys}
             showSnoozed={g.showSnoozed}
@@ -272,6 +313,10 @@ export function MyReviewsGrid({
             panel.id === LINKED_WORK_ITEMS_PANEL_ID
               ? {
                   ...panel,
+                  // The folded dock shows its tab strip only: loading and drawing the
+                  // work items behind it would be paid on every row passed.
+                  // Not null: a panel without content cannot be moved.
+                  content: linkedHidden ? <div className="h-full bg-card" /> : panel.content,
                   headerActions: (
                     <LinkedWorkItemsToggle
                       pr={g.selectedPr}

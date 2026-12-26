@@ -44,8 +44,11 @@ test('keeps unsent text, adds a suggestion after it, and sends pending comments 
   await expect(review).toBeFocused();
   await page.keyboard.press('Shift+S');
   const dialog = page.getByRole('dialog', { name: 'Submit review' });
-  await dialog.getByRole('combobox', { name: 'Vote' }).selectOption('-5');
-  await page.keyboard.press('Control+Enter');
+  await expect(dialog.getByRole('combobox', { name: 'Vote' })).toBeFocused();
+  // A click on the text must not hand the vote keys to the diff underneath.
+  await dialog.getByRole('heading').click();
+  await expect(dialog).toBeFocused();
+  await page.keyboard.press('w');
   await expect(dialog).toBeHidden();
   await expect(review.getByText(/Pending · only you see it/)).toBeHidden();
   await expect(review.getByRole('region', { name: 'Diff', exact: true }).getByText('Use debug here')).toBeVisible();
@@ -54,7 +57,8 @@ test('keeps unsent text, adds a suggestion after it, and sends pending comments 
 
 test('shows my comment with the code then and now, and goes to its line', async ({ page }) => {
   const review = await openReview(page);
-  await page.keyboard.press('m');
+  await review.getByRole('button', { name: 'Tools' }).click();
+  await review.getByRole('menuitem', { name: 'My comments: then and now' }).click();
   const panel = review.getByRole('complementary', { name: 'My comments' });
   await expect(panel).toBeFocused();
   await expect(panel.getByText('Changed since your comment')).toBeVisible();
@@ -201,28 +205,29 @@ test('reads all files on one page with the same keys', async ({ page }) => {
   await expect(current).not.toHaveAttribute('data-diff-file', /receipt\.ts$/);
 });
 
-test('shows the files as nested folders with their comments, all by keyboard', async ({ page }) => {
+test('shows the files as nested folders, and finds a comment with Ctrl+M', async ({ page }) => {
   const review = await openReview(page);
   const files = review.getByRole('list', { name: 'Changed files' });
-  const names = files.locator('[data-diff-file], button[aria-expanded]:not([aria-label])');
+  const names = files.locator('[data-diff-file], button[aria-expanded]');
   // Folders come first at every level, and each shows only its own name.
   expect((await names.allTextContents()).slice(0, 4)).toEqual(['mobile', 'checkout', 'tests', 'cart.test.ts']);
   await expect(files.getByRole('button', { name: 'package-lock.json' })).toBeVisible();
 
-  // Tab goes from the file to its comment, and Enter opens it on its line.
-  await files.getByRole('button', { name: 'money.ts Added' }).focus();
-  await page.keyboard.press('Tab');
-  const comment = files.getByRole('button', { name: 'Riley Reviewer: Two decimals are enough here. [suggestion]' });
-  await expect(comment).toBeFocused();
+  // A file shows how many active comments it has, not the comments.
+  await expect(files.getByTitle('1 active comment', { exact: true }).first()).toBeVisible();
+  await expect(files.getByText('Two decimals are enough here.')).toHaveCount(0);
+
+  await page.keyboard.press('Control+m');
+  const box = review.getByRole('combobox', { name: 'File name' });
+  await expect(box).toHaveValue('>');
+  await page.keyboard.type('two dec');
+  await expect(box).toHaveValue('>two dec');
+  await expect(review.getByRole('listbox', { name: 'Matching files' }).getByRole('option')).toHaveCount(1);
   await page.keyboard.press('Enter');
+  await expect(box).toBeHidden();
+  await expect(review).toBeFocused();
   await expect(review.locator('[data-diff-file][aria-current="true"]')).toHaveAttribute('data-diff-file', /money\.ts$/);
   await expect(review.locator('[data-diff-cursor="true"]').first()).toContainText('rounded');
-
-  const toggle = files.getByRole('button', { name: 'Comments on /mobile/checkout/money.ts' });
-  await toggle.focus();
-  await page.keyboard.press('Enter');
-  await expect(comment).toBeHidden();
-  await expect(files.getByTitle('1 active comment', { exact: true }).first()).toBeVisible();
 });
 
 test('folds every comment to one line with Z, and R still opens the reply box', async ({ page }) => {
@@ -300,7 +305,7 @@ test('groups the tools with their keys in the Tools menu, and steps through comm
   await page.keyboard.press('Enter');
   const menu = page.getByRole('menu', { name: 'Review tools' });
   await expect(menu.getByRole('menuitem').first()).toBeFocused();
-  await expect(menu.getByRole('menuitem')).toHaveCount(8);
+  await expect(menu.getByRole('menuitem')).toHaveCount(10);
   await page.keyboard.press('ArrowDown');
   await expect(menu.getByRole('menuitem').nth(1)).toBeFocused();
   await page.keyboard.press('Escape');
@@ -401,7 +406,7 @@ test('filters by review status and advances through unviewed files with the keyb
   await page.keyboard.press('Enter');
   await expect(review).toBeFocused();
   await expect(review.locator('[data-diff-file][aria-current="true"]')).toHaveAttribute('data-diff-file', /money\.ts$/);
-  await expect(review.getByText('7 / 8 files', { exact: true })).toBeVisible();
+  await expect(review.getByText('9 / 10 files', { exact: true })).toBeVisible();
   await filters.click();
   await popup.getByRole('button', { name: 'Viewed', exact: true }).click();
   await popup.getByRole('button', { name: 'Done' }).click();
@@ -409,13 +414,14 @@ test('filters by review status and advances through unviewed files with the keyb
   await filters.click();
   await popup.getByRole('button', { name: 'Reset' }).click();
   await popup.getByRole('button', { name: 'Done' }).click();
-  await expect(review.getByText('8 files', { exact: true }).first()).toBeVisible();
+  await expect(review.getByText('10 files', { exact: true }).first()).toBeVisible();
 });
 
 test('keeps the file name readable beside a panel, with the buttons in a menu', async ({ page }) => {
   const review = await openReview(page);
   await goTo(page, 'receipt.ts');
-  await page.keyboard.press('m');
+  await review.getByRole('button', { name: 'Tools' }).click();
+  await review.getByRole('menuitem', { name: 'My comments: then and now' }).click();
   for (const width of [1100, 1280, 1440]) {
     await page.setViewportSize({ width, height: 800 });
     const name = review.locator('section[aria-label="Diff"] [title="/mobile/checkout/receipt.ts"]').first();
@@ -454,6 +460,7 @@ test('steps through the active comments from the count, and starts over after th
 });
 
 test('keeps wrapped rows in place when the syntax colors arrive', async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem('prDiffReviewPrefs', JSON.stringify({ version: 3, wrapLines: true })));
   let release = () => {};
   const held = new Promise<void>((resolve) => { release = resolve; });
   await page.route(/syntax\.worker/, async (route) => { await held; await route.continue(); });

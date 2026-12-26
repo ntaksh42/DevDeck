@@ -11,7 +11,7 @@ import {
   stepGapExpansion,
 } from "./PrDiffGapBar";
 import { pickLineThread } from "./PrDiffThread";
-import { computeRowWindow, VIRTUALIZE_THRESHOLD } from "./diffWindow";
+import { computeRowWindow, OVERSCAN_ROWS, VIRTUALIZE_THRESHOLD } from "./diffWindow";
 import { diffRangeKey } from "./PrDiffRangeSelect";
 import { isImageFilePath } from "./PrDiffImageView";
 import { scrollDiffLineIntoView } from "./useDiffPosition";
@@ -47,6 +47,7 @@ describe("buildLineCommentAnchor", () => {
     expect(anchor.rightLine).toBe(2);
     expect(anchor.rightLineEnd).toBe(4);
     expect(anchor.label).toBe("lines 2–4");
+    expect([anchor.rightOffset, anchor.rightOffsetEnd]).toEqual([1, SAMPLE_LINES[5].text.length + 1]);
     expect(anchor.suggestionCode.split("\n")).toHaveLength(3);
   });
 
@@ -61,6 +62,7 @@ describe("buildLineCommentAnchor", () => {
     expect(anchor.leftLineEnd).toBe(3);
     expect(anchor.rightLine).toBeUndefined();
     expect(anchor.label).toBe("lines 2–3 (removed)");
+    expect([anchor.leftOffset, anchor.leftOffsetEnd]).toEqual([1, SAMPLE_LINES[2].text.length + 1]);
   });
 
   it("carries 1-based column offsets when an inline text range is selected", () => {
@@ -116,10 +118,10 @@ describe("computeRowWindow", () => {
   });
 
   it("windows large diffs and centers the window around a pinned jump target", () => {
-    const total = VIRTUALIZE_THRESHOLD + 600;
+    const total = VIRTUALIZE_THRESHOLD + 800;
     const win = computeRowWindow(total, 0, 500, 800);
     expect(win.start).toBeLessThanOrEqual(800);
-    expect(win.end - win.start).toBeLessThan(120);
+    expect(win.end - win.start).toBeLessThan(2 * OVERSCAN_ROWS + 40);
     expect(win.end).toBeGreaterThanOrEqual(801);
     expect(Math.abs(800 - (win.start + win.end) / 2)).toBeLessThanOrEqual(2);
     expect(win.bottomPadding).toBeGreaterThan(0);

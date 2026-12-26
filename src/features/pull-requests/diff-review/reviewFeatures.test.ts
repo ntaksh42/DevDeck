@@ -7,7 +7,7 @@ import { definitionLines, identifiers } from "./callers";
 import { anchorComment, lineMapper, threadsOnVersion } from "./commentVersions";
 import { findRepeatedChanges, plainRepeats } from "./crossFile";
 import { buildDiffLines, pairSplitRows } from "./diffModel";
-import { buildFileTree, orderedFiles } from "./fileTree";
+import { buildFileTree, filesByFolder, orderedFiles } from "./fileTree";
 import { pixelDifference } from "./ImageDifference";
 import { markdownRows } from "./MarkdownDiffView";
 import { changesAround } from "./MyCommentsPanel";
@@ -45,6 +45,10 @@ describe("whitespace and the final newline", () => {
   it("marks the side that ends without a newline", () => {
     expect(buildDiffLines("x\n", "x").map((line) => [line.kind, line.noNewline])).toEqual([["del", undefined], ["add", true]]);
     expect(buildDiffLines("a", "b").some((line) => line.noNewline)).toBe(false);
+  });
+  it("keeps the last line unchanged when neither side ends with a newline", () => {
+    expect(buildDiffLines("a\nb", "a\nb\nc").map((line) => [line.kind, line.text])).toEqual([["context", "a"], ["context", "b"], ["add", "c"]]);
+    expect(buildDiffLines("a\nb", "a").map((line) => [line.kind, line.text])).toEqual([["context", "a"], ["del", "b"]]);
   });
 });
 
@@ -116,6 +120,20 @@ describe("patterns across files", () => {
     expect(group).toMatchObject({ before: "getName", after: "getTitle" });
     expect([group.plain.length, group.mixed.map((line) => line.line)]).toEqual([3, [3]]);
     expect(plainRepeats([group], lines, "/a.ts").size).toBe(6);
+  });
+});
+
+describe("files of a folder", () => {
+  it("lists what is inside each folder row at any depth, and nothing after it", () => {
+    const paths = ["src/a/one.ts", "src/a/deep/two.ts", "src/three.ts", "srcs/four.ts", "five.ts"];
+    const rows = buildFileTree(paths.map((path) => ({ path: `/${path}`, changeType: "edit" }) as Parameters<typeof buildFileTree>[0][number]));
+    const inside = Object.fromEntries([...filesByFolder(rows)].map(([folder, files]) => [folder, files.map((file) => file.path)]));
+    expect(inside).toEqual({
+      src: ["/src/a/deep/two.ts", "/src/a/one.ts", "/src/three.ts"],
+      "src/a": ["/src/a/deep/two.ts", "/src/a/one.ts"],
+      "src/a/deep": ["/src/a/deep/two.ts"],
+      srcs: ["/srcs/four.ts"],
+    });
   });
 });
 

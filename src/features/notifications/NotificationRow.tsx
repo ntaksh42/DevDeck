@@ -1,4 +1,4 @@
-import { forwardRef } from "react";
+import { memo, useCallback, type RefObject } from "react";
 import { AlertTriangle, ExternalLink, GitBranch, GitPullRequest, ListChecks } from "lucide-react";
 import type { NotificationRecord } from "@/lib/azdoCommands";
 import { formatDate, formatRelativeDate } from "@/lib/utils";
@@ -49,16 +49,29 @@ function CategoryIcon({ record }: { record: NotificationRecord }) {
   );
 }
 
-export const NotificationRow = forwardRef<
-  HTMLDivElement,
-  {
-    record: NotificationRecord;
-    selected: boolean;
-    organizationLabel?: string | null;
-    onSelect: () => void;
-    onMarkRead?: () => void;
-  }
->(({ record, selected, organizationLabel, onSelect, onMarkRead }, ref) => {
+/**
+ * Memoized so that moving the selection only renders the two rows it touches;
+ * `onSelect` / `onMarkRead` must be stable.
+ */
+export const NotificationRow = memo(function NotificationRow({
+  record, rowIndex, rowRefs, selected, organizationLabel, onSelect, onMarkRead,
+}: {
+  record: NotificationRecord;
+  rowIndex: number;
+  rowRefs: RefObject<(HTMLDivElement | null)[]>;
+  selected: boolean;
+  organizationLabel?: string | null;
+  onSelect: (index: number) => void;
+  onMarkRead: (record: NotificationRecord) => void;
+  /** Changes every minute, so the relative time stays current. */
+  minuteTick: number;
+}) {
+  const ref = useCallback(
+    (element: HTMLDivElement | null) => {
+      rowRefs.current[rowIndex] = element;
+    },
+    [rowRefs, rowIndex],
+  );
   const webUrl = notificationWebUrl(record);
   const detail = record.body?.split("\n")[0]?.trim() || "";
   const kindLabel = notificationKindLabel(record.kind);
@@ -77,7 +90,7 @@ export const NotificationRow = forwardRef<
       tabIndex={selected ? 0 : -1}
       role="row"
       aria-selected={selected}
-      onClick={onSelect}
+      onClick={() => onSelect(rowIndex)}
       className={`flex h-[44px] cursor-pointer select-none items-start gap-2 border-b border-border px-3 py-1 text-left outline-none focus:ring-2 focus:ring-inset focus:ring-ring ${
         selected ? "bg-primary/10" : "hover:bg-muted/50"
       }`}
@@ -116,7 +129,7 @@ export const NotificationRow = forwardRef<
           tabIndex={-1}
           onClick={(event) => {
             event.stopPropagation();
-            if (!record.isRead) onMarkRead?.();
+            onMarkRead(record);
             void openExternalUrl(webUrl);
           }}
           className="shrink-0 rounded p-1 text-muted-foreground hover:bg-secondary hover:text-foreground"
@@ -131,4 +144,3 @@ export const NotificationRow = forwardRef<
     </div>
   );
 });
-NotificationRow.displayName = "NotificationRow";

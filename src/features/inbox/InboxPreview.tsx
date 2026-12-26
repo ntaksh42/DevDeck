@@ -142,7 +142,7 @@ export function InboxPreview({
       // A thread's reply box stays pinned to the bottom while its thread is in view.
       // Children keep their height (the clamped heading would otherwise shrink
       // away once a long thread overflows the pane).
-      className="flex min-h-0 flex-1 flex-col overflow-y-auto [&>*]:shrink-0 px-3 py-2 outline-none [&_[data-thread-reply-area]]:sticky [&_[data-thread-reply-area]]:bottom-0 [&_[data-thread-reply-area]]:z-10 [&_[data-thread-reply-area]]:bg-card [&_[data-thread-reply-area]]:py-0.5"
+      className="flex min-h-0 flex-1 flex-col overflow-y-auto bg-card [&>*]:shrink-0 px-3 py-2 outline-none [&_[data-thread-reply-area]]:sticky [&_[data-thread-reply-area]]:bottom-0 [&_[data-thread-reply-area]]:z-10 [&_[data-thread-reply-area]]:bg-card [&_[data-thread-reply-area]]:py-0.5"
     >
       <h2 className="line-clamp-2 text-lg font-semibold leading-snug">{subject}</h2>
       {heading !== subject ? <div className="text-xs text-muted-foreground">Current title: {heading}</div> : null}

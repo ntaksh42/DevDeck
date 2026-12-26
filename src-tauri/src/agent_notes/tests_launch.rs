@@ -205,7 +205,8 @@ fn the_agent_starts_signed_out_of_azure() {
     )
     .unwrap();
     for _ in 0..50 {
-        if out.exists() {
+        // The shell creates the file before it writes to it.
+        if std::fs::read_to_string(&out).is_ok_and(|text| !text.is_empty()) {
             break;
         }
         std::thread::sleep(std::time::Duration::from_millis(100));

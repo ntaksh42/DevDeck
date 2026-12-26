@@ -1,5 +1,7 @@
 import type { PrChangedFile, PrIteration, PrThread, PullRequestChanges, ReviewPullRequestSummary } from "@/lib/azdoCommands";
 import type { RepeatedChange } from "./crossFile";
+import { CsharpGraphPanel } from "./CsharpGraphPanel";
+import type { Place } from "./csharpGraph";
 import { RepeatedChangesPanel } from "./CrossFilePanels";
 import { LineHistoryPanel, type HistoryLine } from "./LineHistoryPanel";
 import { MyCommentsPanel } from "./MyCommentsPanel";
@@ -14,11 +16,15 @@ import type { useCodeSearch } from "./useCodeSearch";
 /** The one panel open at the right of the diff. */
 export type ReviewPanel =
   | { kind: SymbolSearch; name: string; names: string[]; path?: string }
+  | { kind: "graph" }
   | { kind: "search"; seq: number }
   | { kind: "mine" | "repeated" | "later" }
   | { kind: "history"; target: HistoryLine };
 
 export function ReviewPanels({
+  changes,
+  origin,
+  focusReview,
   panel,
   setPanel,
   onClose,
@@ -38,6 +44,9 @@ export function ReviewPanels({
   onToggleResolved,
   onReveal,
 }: {
+  changes?: PullRequestChanges;
+  origin?: Place;
+  focusReview: () => void;
   panel: ReviewPanel | null;
   setPanel: (panel: ReviewPanel) => void;
   onClose: () => void;
@@ -62,6 +71,9 @@ export function ReviewPanels({
   if (!panel) return null;
   const toLine = (path: string, line: number) => onJump({ kind: "line", path, line });
   switch (panel.kind) {
+    case "graph":
+      return <CsharpGraphPanel pr={pr} changes={changes} corpus={corpus} origin={origin} onClose={onClose}
+        onOpen={(path, index) => { toLine(path, index); focusReview(); }} onFollow={toLine} />;
     case "callers":
     case "definition":
       return (

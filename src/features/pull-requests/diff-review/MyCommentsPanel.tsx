@@ -77,7 +77,7 @@ function ThenAndNow({
   );
 }
 
-/** My comments one after another, each with the code as I saw it and as it is now (M). */
+/** My comments one after another, each with the code as I saw it and as it is now. */
 export function MyCommentsPanel({
   pr,
   threads,

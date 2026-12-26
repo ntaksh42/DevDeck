@@ -1,13 +1,15 @@
 import {
   getPullRequestFileDiff,
-  prLocator,
   type PrChangedFile,
+  type PrLocatorInput,
   type PullRequestChanges,
-  type ReviewPullRequestSummary,
 } from "@/lib/azdoCommands";
 
+/** Coming back to a review within this time reads none of its files again. */
+const KEEP_MS = 30 * 60_000;
+
 export function fileDiffQueryKey(
-  pr: ReviewPullRequestSummary,
+  pr: PrLocatorInput,
   changes: PullRequestChanges | undefined,
   file: PrChangedFile | null,
 ) {
@@ -23,7 +25,7 @@ export function fileDiffQueryKey(
 }
 
 export function fileDiffQuery(
-  pr: ReviewPullRequestSummary,
+  pr: PrLocatorInput,
   changes: PullRequestChanges | undefined,
   file: PrChangedFile | null,
 ) {
@@ -31,7 +33,10 @@ export function fileDiffQuery(
     queryKey: fileDiffQueryKey(pr, changes, file),
     queryFn: () =>
       getPullRequestFileDiff({
-        ...prLocator(pr),
+        organizationId: pr.organizationId,
+        projectId: pr.projectId,
+        repositoryId: pr.repositoryId,
+        pullRequestId: pr.pullRequestId,
         filePath: file?.path ?? "",
         originalPath: file?.originalPath ?? null,
         changeType: file?.changeType ?? "edit",
@@ -40,12 +45,13 @@ export function fileDiffQuery(
       }),
     // Both sides are fixed by their commit ids, so a fetched diff never goes stale.
     staleTime: Infinity,
+    gcTime: KEEP_MS,
     retry: false,
   } as const;
 }
 
 /** One file as it was at a commit, read through the same cache as the diffs. */
-export function fileAtCommitQuery(pr: ReviewPullRequestSummary, commitId: string, path: string) {
+export function fileAtCommitQuery(pr: PrLocatorInput, commitId: string, path: string) {
   const file: PrChangedFile = { path, originalPath: null, changeType: "add", contentId: null, changeTrackingId: null };
   return fileDiffQuery(
     pr,

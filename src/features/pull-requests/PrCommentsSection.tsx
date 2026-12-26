@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import type { PrReviewer, PrThread } from "@/lib/azdoCommands";
+import { StepList } from "@/components/StepList";
 import { PrPreviewSection } from "./PrPreviewSection";
 import { PrCommentFilter } from "./PrCommentFilter";
 import { usePrCommentFilter } from "./usePrCommentFilter";
@@ -42,7 +43,7 @@ export function PrCommentsSection({
             </button>
           </p>
         ) : (
-          state.visible.map(renderThread)
+          <StepList items={state.visible} noun="comments" render={renderThread} />
         )}
       </div>
     </PrPreviewSection>

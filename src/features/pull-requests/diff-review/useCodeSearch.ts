@@ -1,6 +1,7 @@
 import { useMemo, type Dispatch, type SetStateAction } from "react";
 import type { PrChangedFile } from "@/lib/azdoCommands";
 import { findGlobalDiffMatches, searchEntries, useGlobalSearchState } from "./globalSearch";
+import type { TextSearchOptions } from "./searchQuery";
 import type { ReviewPanel } from "./ReviewPanels";
 import type { DiffCorpusState } from "./useDiffCorpus";
 import type { PendingDiffJump } from "./useDiffPosition";
@@ -29,10 +30,12 @@ export function useCodeSearch({ panel, setPanel, files, allFiles, corpus, onJump
     state,
     results,
     perFile: query ? results?.perFile : undefined,
-    /** Opens the search with `text`, or with the selected text, or as it was left. */
-    open(text = window.getSelection()?.toString().trim()) {
+    /** Opens the search with `text`, or with the selected text, or as it was left. `options`: how `text` was searched so far. */
+    open(text = window.getSelection()?.toString().trim(), options?: TextSearchOptions) {
       // A new text is searched as typed, without the narrowing left from the last one.
-      if (text && !text.includes("\n") && text !== state.query) state.search({ query: text, regex: false, lines: "all", glob: "" });
+      if (text && !text.includes("\n") && (options || text !== state.query)) {
+        state.search({ query: text, regex: false, lines: "all", glob: "", ...options });
+      }
       setPanel((panelNow) => ({ kind: "search", seq: panelNow?.kind === "search" ? panelNow.seq + 1 : 1 }));
     },
     step(delta: 1 | -1) {

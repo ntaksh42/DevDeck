@@ -8,9 +8,23 @@ import { markRanges, type Token } from "./syntax";
 
 const CHANGED: Record<DiffLine["kind"], string> = {
   context: "",
-  add: "diff-changed rounded-sm bg-success/[0.18] [box-decoration-break:clone]",
-  del: "diff-changed rounded-sm bg-destructive/[0.18] [box-decoration-break:clone]",
+  add: "diff-changed bg-diff-add-word [box-decoration-break:clone]",
+  del: "diff-changed bg-diff-del-word [box-decoration-break:clone]",
 };
+
+/**
+ * A longer line (minified code, data in one line) is drawn without syntax colors,
+ * function links and break hints, and marks only the hits around the active one:
+ * one element for each of its tens of thousands of names stops the window for seconds.
+ */
+export const PLAIN_LINE_CHARS = 10_000;
+const PLAIN_LINE_HITS = 200;
+
+/** The hits to mark in a very long line. */
+function hitsNear(hits: SearchHit[], active: SearchHit | null | undefined): SearchHit[] {
+  const from = Math.max(0, (active ? hits.indexOf(active) : 0) - PLAIN_LINE_HITS / 2);
+  return hits.slice(from, from + PLAIN_LINE_HITS);
+}
 
 /** The leading whitespace of a line and its width in columns (tab = 4). */
 export function leadOf(text: string): { length: number; columns: number } {
@@ -26,16 +40,15 @@ export const indentScale = (unit: number) => (unit === 4 ? 0.75 : 1);
  * copy keeps them) but are drawn at zero width; the indent comes from CSS
  * instead, capped at a share of the cell so a deep line in a narrow column
  * keeps its text in view. Continuation rows hang two columns further in.
- * `guideLimit` is where indent guides must stop so they never cross text.
  */
-export function hangingIndent(text: string, scale = 1): { paddingLeft: string; textIndent: string; guideLimit: string } {
+export function hangingIndent(text: string, scale = 1) {
   const columns = leadOf(text).columns * scale;
   const hang = `min(${columns + 2}ch, 35%)`;
   const first = `min(${columns}ch, max(0px, 35% - 2ch))`;
   return {
+    first,
     paddingLeft: `calc(0.25rem + ${hang})`,
     textIndent: `calc(${first} - ${hang})`,
-    guideLimit: `calc(0.25rem + ${first})`,
   };
 }
 
@@ -64,9 +77,10 @@ export const DiffCodeText = memo(function DiffCodeText({
   intraline = [],
   commentRanges,
   selected,
-  hits,
+  hits: allHits,
   activeHit,
   glueLead,
+  indentWidth,
   onCallers,
 }: {
   line: DiffLine;
@@ -78,9 +92,12 @@ export const DiffCodeText = memo(function DiffCodeText({
   activeHit?: SearchHit | null;
   /** Wrapped text: draw the indent with CSS (see hangingIndent). */
   glueLead: boolean;
+  indentWidth?: string;
   onCallers: (name: string) => void;
 }): ReactNode {
-  const source = tokens && tokens.map((token) => token.text).join("") === line.text ? tokens : [{ text: line.text, cls: "" }];
+  const plain = line.text.length > PLAIN_LINE_CHARS;
+  const hits = plain && allHits ? hitsNear(allHits, activeHit) : allHits;
+  const source = !plain && tokens && tokens.map((token) => token.text).join("") === line.text ? tokens : [{ text: line.text, cls: "" }];
   let shown: Token[] = markRanges(source, intraline).map((piece) => ({
     ...piece,
     cls: `${piece.cls} ${piece.changed ? CHANGED[line.kind] : ""}`.trim(),
@@ -92,8 +109,9 @@ export const DiffCodeText = memo(function DiffCodeText({
   decorate(commentRanges, "rounded-xs bg-primary/10 underline decoration-primary/70 decoration-2 underline-offset-2");
   decorate(selected, "diff-selected");
 
-  const names = symbols(line.text);
-  const breaks = glueLead ? codeBreaks(line.text) : [];
+  const names = plain ? [] : symbols(line.text);
+  let nextName = 0;
+  const breaks = glueLead && !plain ? codeBreaks(line.text) : [];
   let offset = 0;
   /** Function names answer Ctrl+Click. Called once per piece, in text order. */
   function link(text: string) {
@@ -101,7 +119,9 @@ export const DiffCodeText = memo(function DiffCodeText({
     offset += text.length;
     const parts: ReactNode[] = [];
     let pos = start;
-    for (const match of names) {
+    while (nextName < names.length && names[nextName].index + names[nextName][0].length <= start) nextName += 1;
+    for (let at = nextName; at < names.length && names[at].index < offset; at += 1) {
+      const match = names[at];
       const from = Math.max(start, match.index);
       const to = Math.min(offset, match.index + match[0].length);
       if (from >= to) continue;
@@ -133,6 +153,7 @@ export const DiffCodeText = memo(function DiffCodeText({
   // The leading spaces (zero width) and the first character cannot be split:
   // otherwise a long first word wraps past the spaces and leaves the first row empty.
   const [spaces, rest] = splitTokens(shown, lead);
+  const paintIndent = indentWidth && intraline.some(([start]) => start < lead);
   // A hit starting inside the first word must stay in one mark, so it is not cut off.
   // Counted in the text, not in the pieces, so the rows stay put when the syntax colors arrive.
   const word = firstWordLength(line.text.slice(lead));
@@ -140,8 +161,15 @@ export const DiffCodeText = memo(function DiffCodeText({
   return (
     <>
       <span className="whitespace-pre">
+        {paintIndent && (
+          // Holds no text and takes no room: it ends where the first character starts, and copying skips it.
+          <span aria-hidden="true" data-indent-paint className="inline-flex h-[1lh] select-none align-top indent-0"
+            style={{ width: indentWidth, marginLeft: `calc(-1 * ${indentWidth})` }}>
+            {spaces.map((piece, at) => <span key={at} className={`min-w-0 ${piece.cls}`} style={{ flex: leadOf(piece.text).columns }} />)}
+          </span>
+        )}
         {lead > 0 ? (
-          <span className="text-[0px]">{spaces.map((piece, at) => <span key={at} className={piece.cls}>{link(piece.text)}</span>)}</span>
+          <span className="text-[0px] [tab-size:0]">{spaces.map((piece, at) => <span key={at} className={piece.cls}>{link(piece.text)}</span>)}</span>
         ) : null}
         {first.map((piece, at) => <span key={at} className={piece.cls} style={piece.style}>{link(piece.text)}</span>)}
       </span>

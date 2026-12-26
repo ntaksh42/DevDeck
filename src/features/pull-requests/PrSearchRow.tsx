@@ -84,18 +84,18 @@ export const PrSearchRow = forwardRef<
   {
     pr: PullRequestSummary;
     selected: boolean;
-    inMultiSelection: boolean;
+    focused: boolean;
     columnTemplate: string;
     visibleColumns: PrSearchColumnKey[];
     onSelect: (modifiers: { shiftKey: boolean; ctrlKey: boolean }) => void;
   }
->(({ pr, selected, inMultiSelection, columnTemplate, visibleColumns, onSelect }, ref) => {
+>(({ pr, selected, focused, columnTemplate, visibleColumns, onSelect }, ref) => {
   return (
     <div
       ref={ref}
-      tabIndex={selected ? 0 : -1}
+      tabIndex={focused ? 0 : -1}
       role="row"
-      aria-selected={selected || inMultiSelection}
+      aria-selected={selected}
       onClick={(e) => onSelect({ shiftKey: e.shiftKey, ctrlKey: e.ctrlKey || e.metaKey })}
       onKeyDown={(e) => {
         if ((e.target as HTMLElement).closest("button")) return;
@@ -105,7 +105,7 @@ export const PrSearchRow = forwardRef<
           else focusPrimaryPreview();
         }
       }}
-      className={`grid h-[29px] cursor-pointer select-none items-center whitespace-nowrap gap-2 border-b border-border px-2 text-sm outline-none focus:ring-2 focus:ring-inset focus:ring-ring ${gridRowStateClass({ selected, inMultiSelection })}`}
+      className={`grid h-[29px] cursor-pointer select-none items-center whitespace-nowrap gap-2 border-b border-border px-2 text-sm outline-none focus:ring-2 focus:ring-inset focus:ring-ring ${gridRowStateClass({ selected: selected && focused, inMultiSelection: selected })}`}
       style={{ gridTemplateColumns: columnTemplate }}
     >
       {visibleColumns.map((key) => (

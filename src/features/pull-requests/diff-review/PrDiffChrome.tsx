@@ -1,6 +1,6 @@
 import { Fragment, type ReactNode } from "react";
 import { formatPrNumber } from "@/lib/prNumber";
-import { ArrowLeft } from "lucide-react";
+import { ArrowLeft, ExternalLink } from "lucide-react";
 import type { PullRequestReview, ReviewPullRequestSummary, SubmitPullRequestVoteInput } from "@/lib/azdoCommands";
 import { requestHelp } from "@/lib/helpEvents";
 import { openExternalUrl } from "@/lib/openExternal";
@@ -78,6 +78,7 @@ const SHORTCUTS: { keys: string[]; label: string }[] = [
   { keys: ["C"], label: "Comment" },
   { keys: ["R"], label: "Reply" },
   { keys: ["Ctrl+P"], label: "Go to file" },
+  { keys: ["Ctrl+M"], label: "Find comment" },
   { keys: ["/"], label: "Filter" },
   { keys: ["Ctrl+Shift+F"], label: "Search PR" },
 ];
@@ -117,7 +118,13 @@ export function PrDiffHeader({
         <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
         Back
       </button>
-      <span className="font-mono text-link">{formatPrNumber(pr.pullRequestId)}</span>
+      {pr.webUrl ? (
+        <button type="button" className="inline-flex items-center gap-1 font-mono text-link hover:underline"
+          title="Open pull request in browser" aria-label={`Open PR !${pr.pullRequestId} in browser`}
+          onClick={() => void openExternalUrl(pr.webUrl!)}>
+          {formatPrNumber(pr.pullRequestId)} <ExternalLink className="h-3.5 w-3.5" aria-hidden />
+        </button>
+      ) : <span className="font-mono">{formatPrNumber(pr.pullRequestId)}</span>}
       <h1 className="min-w-0 flex-1 basis-24 truncate font-semibold" title={pr.title}>{pr.title}</h1>
       {children}
       {onSubmitReview ? (
@@ -125,10 +132,10 @@ export function PrDiffHeader({
           type="button"
           onClick={onSubmitReview}
           title="Your vote · send it with the pending comments (Shift+S)"
-          className={`h-7 shrink-0 rounded-md border px-2.5 text-sm ${pendingCount > 0 ? "border-primary bg-primary/15 font-medium text-link hover:bg-primary/25" : "border-input bg-field hover:bg-accent"}`}
+          className="h-7 shrink-0 rounded-md bg-primary px-3 text-sm font-medium text-primary-foreground hover:bg-primary/90"
         >
           Submit review{pendingCount > 0 ? ` (${pendingCount})` : ""}
-          <span className="font-normal text-muted-foreground"> · {myVoteLabel(pr, review)}</span>
+          <span className="font-normal"> · {myVoteLabel(pr, review)}</span>
         </button>
       ) : null}
     </header>

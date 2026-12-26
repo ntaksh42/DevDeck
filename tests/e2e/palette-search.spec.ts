@@ -29,6 +29,11 @@ test("palette opens exact work item and active PR IDs with the keyboard", async 
   await expect(palette.getByRole("option", { name: /^!42 Add pull request search dashboard/ })).toBeVisible();
   await page.keyboard.press("Enter");
   await expect(palette).toBeHidden();
+  const diff = page.getByRole("dialog", { name: "Review files of pull request 42" });
+  await expect(diff).toBeVisible();
+  await expect(diff.getByRole("button", { name: "Open PR !42 in browser" })).toBeVisible();
+  await diff.getByRole("button", { name: "Back", exact: true }).press("Enter");
+  await expect(diff).toBeHidden();
   const prGrid = page.getByRole("grid", { name: "Pull request search results" });
   await expect(prGrid.getByText("Add pull request search dashboard")).toBeVisible();
 });

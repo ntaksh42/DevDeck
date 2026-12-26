@@ -38,3 +38,25 @@ test('new PR threads persist their comment, author and file context for later re
     method: 'POST', headers: { 'content-type': 'application/json' }, body: '{}',
   })).status, 404);
 });
+
+test('the diff scenario serves the files of a review at each update', async (t) => {
+  const diff = await import('./scenarios/diff.mjs');
+  const server = await startFakeAdo({ scenario: diff, org: 'diff-test', port: 0, options: {}, log: () => {} });
+  t.after(() => { server.closeAllConnections(); return new Promise((resolve) => server.close(resolve)); });
+  const root = `http://127.0.0.1:${server.address().port}`;
+  const repository = `${root}/diff-test/p-platform/_apis/git/repositories/r-api`;
+  const get = async (path) => (await fetch(`${repository}${path}`)).json();
+  const { value: iterations } = await get('/pullRequests/301/iterations');
+  assert.equal(iterations.length, 2);
+  const { changeEntries } = await get('/pullRequests/301/iterations/2/changes?$compareTo=0');
+  const typeOf = (path) => changeEntries.find((entry) => (entry.item.path ?? entry.originalPath) === path)?.changeType;
+  assert.equal(typeOf('/src/new-name.ts'), 'edit, rename');
+  assert.equal(typeOf('/src/removed.cs'), 'delete');
+  const { changeEntries: pushed } = await get('/pullRequests/301/iterations/2/changes?$compareTo=1');
+  assert.deepEqual(pushed.map((entry) => entry.item.path), ['/src/service.ts']);
+  const item = (path, version) => fetch(`${repository}/items?path=${encodeURIComponent(path)}&versionDescriptor.version=${version}`);
+  assert.equal((await (await item('/src/__init__.py', '2'.repeat(40))).json()).content, '');
+  assert.equal((await item('/src/added.go', '0'.repeat(40))).status, 404);
+  await fetch(`${root}/_fake/next`, { method: 'POST' });
+  assert.equal((await get('/pullRequests/301/iterations')).count, 3);
+});

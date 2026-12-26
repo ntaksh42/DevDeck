@@ -15,7 +15,9 @@ import { PrSearchFilterChips } from './PrSearchFilterChips';
 import { normalizePrSearchFilters, type PrSearchFilters, summarizePrSearchFilters } from './prSearchHistoryHelpers';
 import { initialPrSearchFilters, prSearchInput, sortPrSearchRows } from './prSearchState';
 import { useProgressivePrSearch } from './useProgressivePrSearch';
-import { PR_SEARCH_STATUS_STORAGE_KEY, PR_SEARCH_DATE_BASIS_STORAGE_KEY, PR_SEARCH_SORT_STORAGE_KEY, type PrSearchSortBy } from './PrSearchTypes';
+import { PR_SEARCH_STATUS_STORAGE_KEY, PR_SEARCH_DATE_BASIS_STORAGE_KEY, PR_SEARCH_SORT_STORAGE_KEY, type PrSearchSortBy, toReviewSummary } from './PrSearchTypes';
+
+import { openLinkedDiff, openPrDiffReview } from "./diff-review/openPrDiffReview";
 
 export function PullRequestSearch({ externalSearch, onExternalSearchHandled }: {
   externalSearch?: { query: string; requestId: number; organizationId?: string; pullRequest?: PullRequestSummary } | null;
@@ -73,8 +75,12 @@ export function PullRequestSearch({ externalSearch, onExternalSearchHandled }: {
     if (externalSearch.organizationId && externalSearch.organizationId !== organizationId) return;
     const next = { ...initialPrSearchFilters(), statuses: ['active'] as PrSearchFilters['statuses'] };
     setQuery(externalSearch.query); setSubmittedQuery(externalSearch.query); setFilters(next); setValidationError(null); setSelectionEpoch((value) => value + 1);
-    if (externalSearch.pullRequest) search.openSummary(externalSearch.pullRequest);
-    else search.start(prSearchInput(externalSearch.query, next));
+    if (externalSearch.pullRequest) {
+      search.openSummary(externalSearch.pullRequest);
+      openPrDiffReview(toReviewSummary(externalSearch.pullRequest));
+    } else {
+      search.start(prSearchInput(externalSearch.query, next));
+    }
     onExternalSearchHandled?.();
     // The request id identifies a new palette navigation; callback identities do not.
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -126,7 +132,10 @@ export function PullRequestSearch({ externalSearch, onExternalSearchHandled }: {
       progress={searchState} sortBy={filters.sortBy} onSortChange={(sortBy: PrSearchSortBy) => saveFilters({ ...filters, sortBy })}
       emptyContent={<PrSearchHistory organizationId={organizationId} history={searchHistory} onRun={runSearch}
         // Looked up again by number, whatever state it is in by now.
-        onOpenPullRequest={(pr) => runSearch(`#${pr.pullRequestId}`, { ...initialPrSearchFilters(), statuses: ['active', 'completed', 'abandoned'] })} />} />
+        onOpenPullRequest={(pr) => {
+          openLinkedDiff(pr);
+          runSearch(`#${pr.pullRequestId}`, { ...initialPrSearchFilters(), statuses: ['active', 'completed', 'abandoned'] });
+        }} />} />
     {filterAnchor ? <PrSearchFiltersDialog key={organizationId} organizationId={organizationId} azure={azure} filters={filters} anchor={filterAnchor}
       onClose={() => setFilterAnchor(null)} onApply={(next) => { setFilterAnchor(null); runSearch(query, next); }} /> : null}
   </div>;

@@ -112,6 +112,27 @@ describe("FilterableSelect", () => {
     expect(input.getAttribute("aria-activedescendant")).toBe(optionEls[1].id);
   });
 
+  it("scrolls the active option into view for the keyboard but not for the pointer", () => {
+    const scrolled: string[] = [];
+    Element.prototype.scrollIntoView = function (this: Element) {
+      scrolled.push(this.textContent ?? "");
+    };
+    try {
+      render(<FilterableSelect value="" options={options} onChange={() => {}} ariaLabel="Project" />);
+      const input = screen.getByRole("combobox");
+      fireEvent.keyDown(input, { key: "ArrowDown" });
+      fireEvent.keyDown(input, { key: "ArrowDown" });
+      expect(scrolled).toEqual([options[0].label, options[1].label]);
+      fireEvent.mouseMove(screen.getByRole("option", { name: options[2].label }));
+      expect(screen.getByRole("option", { name: options[2].label }).id).toBe(
+        input.getAttribute("aria-activedescendant"),
+      );
+      expect(scrolled).toHaveLength(2);
+    } finally {
+      Reflect.deleteProperty(Element.prototype, "scrollIntoView");
+    }
+  });
+
   it("without allowCustomValue, Enter on unmatched text does not commit", () => {
     const { input, onChange } = setup();
     fireEvent.mouseDown(input);

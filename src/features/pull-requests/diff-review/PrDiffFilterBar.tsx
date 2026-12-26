@@ -76,48 +76,41 @@ export function PrDiffFilterBar({
 
   return (
     <div className="space-y-1.5 border-b border-border p-2">
-      <div className="flex h-7 items-center gap-1.5 rounded-md border border-input bg-field px-2 focus-within:outline focus-within:outline-2 focus-within:outline-ring">
-        <Search className="h-3.5 w-3.5 shrink-0 text-muted-foreground" aria-hidden="true" />
-        <input
-          ref={inputRef}
-          type="search"
-          aria-label="Filter files by path"
-          placeholder="Filter files  /"
-          title="Words all match; !word excludes; *.ts is a glob. ↑↓ pick, Enter open. Alt+U unviewed, Alt+N new"
-          value={filter.query}
-          onChange={(event) => onChange({ ...filter, query: event.target.value })}
-          onKeyDown={onKeyDown}
-          className="min-w-0 flex-1 bg-transparent text-sm outline-none [&::-webkit-search-cancel-button]:appearance-none"
-        />
-        {filter.query ? (
-          <button
-            type="button"
-            aria-label="Clear file filter"
-            onClick={() => onChange({ ...filter, query: "" })}
-            className="text-muted-foreground hover:text-foreground"
-          >
-            <X className="h-3.5 w-3.5" aria-hidden="true" />
-          </button>
-        ) : null}
-      </div>
-      <div className="flex flex-wrap items-center gap-1">
-        <button ref={trigger} type="button" aria-haspopup="dialog" onClick={openFilters}
-          className={`${chip} gap-1 border-input bg-field hover:bg-accent`}>
-          <ListFilter size={14} /> Filters{count ? ` (${count})` : ""}
+      <div className="flex items-center gap-1.5">
+        <div className="flex h-7 min-w-0 flex-1 items-center gap-1.5 rounded-md border border-input bg-field px-2 focus-within:outline focus-within:outline-2 focus-within:outline-ring">
+          <Search className="h-3.5 w-3.5 shrink-0 text-muted-foreground" aria-hidden="true" />
+          <input
+            ref={inputRef}
+            type="search"
+            aria-label="Filter files by path"
+            placeholder="Filter files  /"
+            title="Words all match; !word excludes; *.ts is a glob. ↑↓ pick, Enter open. Alt+U unviewed, Alt+N new"
+            value={filter.query}
+            onChange={(event) => onChange({ ...filter, query: event.target.value })}
+            onKeyDown={onKeyDown}
+            className="min-w-0 flex-1 bg-transparent text-sm outline-none [&::-webkit-search-cancel-button]:appearance-none"
+          />
+          {filter.query ? (
+            <button
+              type="button"
+              aria-label="Clear file filter"
+              onClick={() => onChange({ ...filter, query: "" })}
+              className="text-muted-foreground hover:text-foreground"
+            >
+              <X className="h-3.5 w-3.5" aria-hidden="true" />
+            </button>
+          ) : null}
+          <span className="shrink-0 whitespace-nowrap text-2xs tabular-nums text-muted-foreground">
+            {shown === total ? "" : `${shown} / `}
+            {total} {total === 1 ? "file" : "files"}
+          </span>
+        </div>
+        <button ref={trigger} type="button" aria-haspopup="dialog" title="Filters" onClick={openFilters}
+          className={`inline-flex h-7 shrink-0 items-center gap-1 rounded-md border px-1.5 text-2xs font-semibold tabular-nums ${
+            count ? "border-primary/40 bg-primary/10 text-link" : "border-input bg-field hover:bg-accent"
+          }`}>
+          <ListFilter size={14} aria-hidden="true" /><span className="sr-only">Filters</span>{count ? ` (${count})` : ""}
         </button>
-        {filter.status !== "All" && (
-          <button type="button" className={`${chip} gap-1 border-primary/40 bg-primary/10 text-link`}
-            onClick={() => { onChange({ ...filter, status: "All" }); trigger.current?.focus(); }}>
-            {filter.status} <X size={12} />
-          </button>
-        )}
-        {chips.map((toggle) => (
-          <button key={toggle.key} type="button" aria-label={`Remove ${toggle.chip} filter`}
-            className={`${chip} gap-1 border-primary/40 bg-primary/10 text-link`}
-            onClick={() => { onChange({ ...filter, [toggle.key]: false }); trigger.current?.focus(); }}>
-            {toggle.chip} <X size={12} />
-          </button>
-        ))}
         <dialog ref={popup} aria-label="File filters" onClose={() => trigger.current?.focus()}
           className="fixed m-0 max-h-[90vh] w-64 overflow-auto rounded-lg border border-border bg-card p-0 text-sm text-foreground shadow-lg backdrop:bg-transparent"
           onClick={(event) => { if (event.target === event.currentTarget) popup.current?.close(); }}
@@ -183,11 +176,24 @@ export function PrDiffFilterBar({
             </div>
           </div>
         </dialog>
-        <span className="ml-auto whitespace-nowrap pl-1 text-2xs tabular-nums text-muted-foreground">
-          {shown === total ? "" : `${shown} / `}
-          {total} {total === 1 ? "file" : "files"}
-        </span>
       </div>
+      {filter.status !== "All" || chips.length ? (
+        <div className="flex flex-wrap items-center gap-1">
+          {filter.status !== "All" && (
+            <button type="button" className={`${chip} gap-1 border-primary/40 bg-primary/10 text-link`}
+              onClick={() => { onChange({ ...filter, status: "All" }); trigger.current?.focus(); }}>
+              {filter.status} <X size={12} />
+            </button>
+          )}
+          {chips.map((toggle) => (
+            <button key={toggle.key} type="button" aria-label={`Remove ${toggle.chip} filter`}
+              className={`${chip} gap-1 border-primary/40 bg-primary/10 text-link`}
+              onClick={() => { onChange({ ...filter, [toggle.key]: false }); trigger.current?.focus(); }}>
+              {toggle.chip} <X size={12} />
+            </button>
+          ))}
+        </div>
+      ) : null}
     </div>
   );
 }

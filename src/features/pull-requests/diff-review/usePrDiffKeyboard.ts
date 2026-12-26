@@ -1,6 +1,7 @@
 import type { KeyboardEvent } from "react";
 import type { PrChangedFile } from "@/lib/azdoCommands";
 import { fileIndex, stepIndex } from "./fileTree";
+import { diffPageMove, type DiffPageMove } from "./pageDiff";
 import { requestHelp } from "@/lib/helpEvents";
 import { isEditableTarget, isImeComposing } from "@/lib/utils";
 
@@ -18,6 +19,8 @@ export type PrDiffKeyboardOptions = {
   starts: number[];
   moveCursor: (index: number) => void;
   extendSelection?: (index: number) => void;
+  /** Page Down / Page Up / Space / Home / End: scroll the diff and take the cursor along. */
+  pageDiff?: (move: DiffPageMove) => void;
   openComposer: () => void;
   /** L: copy the link to the selected lines; Shift+L: to the file. */
   copyLink?: (wholeFile: boolean) => void;
@@ -49,7 +52,8 @@ export type PrDiffKeyboardOptions = {
   /** N / P: the next or previous change block, stepping into adjacent files. */
   moveChange?: (direction: 1 | -1) => void;
   focusFilter: () => void;
-  openQuickOpen: () => void;
+  /** Opens Go to file with this text; `>` lists the comments. */
+  openQuickOpen: (query: string) => void;
   /** Shift+S: send the comments kept for this review. */
   submitReview?: () => void;
   /** Keys of the review tools; true when it was one of them. */
@@ -82,11 +86,11 @@ export function usePrDiffKeyboard(options: PrDiffKeyboardOptions) {
       options.close();
       return;
     }
-    if ((event.ctrlKey || event.metaKey) && !event.altKey && !event.shiftKey && event.key.toLowerCase() === "p") {
-      // Go to file. Stops the browser's print dialog as well.
+    if ((event.ctrlKey || event.metaKey) && !event.altKey && !event.shiftKey && ["p", "m"].includes(event.key.toLowerCase())) {
+      // Go to file, or with Ctrl+M to a comment. Stops the browser's print dialog as well.
       event.preventDefault();
       event.stopPropagation();
-      options.openQuickOpen();
+      options.openQuickOpen(event.key.toLowerCase() === "m" ? ">" : "");
       return;
     }
     if ((event.ctrlKey || event.metaKey) && !event.altKey && event.shiftKey && event.key.toLowerCase() === "f") {
@@ -124,6 +128,19 @@ export function usePrDiffKeyboard(options: PrDiffKeyboardOptions) {
     }
     if (event.ctrlKey || event.metaKey || event.altKey) return;
 
+    const page = options.pageDiff ? diffPageMove(event.key, event.shiftKey) : null;
+    if (page) {
+      event.stopPropagation();
+      const target = event.target as HTMLElement;
+      // Other panels scroll themselves, but a file just opened from the list is what these keys
+      // are for. A focused button or link keeps its own Space.
+      const inDiff = target === event.currentTarget || !!target.closest("[data-diff-scroll],[data-diff-file]");
+      if (!inDiff || (event.key === " " && target.closest("button,a,summary,[role=button]"))) return;
+      event.preventDefault();
+      options.pageDiff!(page);
+      return;
+    }
+
     const { files, selectedFile, cursor } = options;
     const index = fileIndex(files, selectedFile);
     let handled = true;
@@ -136,10 +153,6 @@ export function usePrDiffKeyboard(options: PrDiffKeyboardOptions) {
       case "K":
         options.selectFile(files[Math.max(0, stepIndex(index, -1))]);
         break;
-      case "]": {
-        options.selectFile(nextUnviewedFile(files, selectedFile, options.isViewed));
-        break;
-      }
       case "v":
       case "V":
         if (selectedFile) {
@@ -226,13 +239,13 @@ export function usePrDiffKeyboard(options: PrDiffKeyboardOptions) {
       case "O":
         options.openInBrowser();
         break;
+      case "d":
+      case "D":
+        options.toggleSplit();
+        break;
       case "s":
       case "S":
-        if (event.shiftKey && options.submitReview) options.submitReview();
-        else options.toggleSplit();
-        break;
-      case "\\":
-        options.toggleFileList();
+        if (event.shiftKey) options.submitReview?.();
         break;
       case "f":
       case "F":

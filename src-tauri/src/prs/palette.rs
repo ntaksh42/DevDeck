@@ -6,12 +6,15 @@ use crate::{
     error::{AppError, Result},
 };
 use azdo_client::AdoClient;
+use futures_util::{stream, StreamExt};
 use std::{
     collections::HashMap,
     sync::Arc,
     time::{Duration, Instant},
 };
-use tokio::{sync::Mutex, task::JoinSet};
+use tokio::sync::Mutex;
+
+const PARALLEL_PROJECTS: usize = 4;
 
 pub(super) type PalettePrCache = Arc<Mutex<HashMap<String, Snapshot>>>;
 #[derive(Debug)]
@@ -25,10 +28,12 @@ impl PullRequestService {
         &self,
         org_id: &str,
         query: &str,
+        linked: bool,
     ) -> Result<(Vec<PullRequestSummary>, Vec<String>)> {
         let org = self.resolve_organization(Some(org_id))?;
         let client = client_for_organization(&org, &self.secrets)?;
-        self.search_palette_with_client(&client, &org, query).await
+        self.search_palette_with_client(&client, &org, query, linked)
+            .await
     }
 
     pub(crate) async fn search_palette_with_client(
@@ -36,6 +41,7 @@ impl PullRequestService {
         client: &AdoClient,
         org: &Organization,
         query: &str,
+        linked: bool,
     ) -> Result<(Vec<PullRequestSummary>, Vec<String>)> {
         // Only bare digits are an id: "-5" or "+5" is text to search for.
         let id = Some(query)
@@ -44,12 +50,15 @@ impl PullRequestService {
         if let Some(id) = id {
             let pr = client.get_pull_request_by_id(i64::from(id)).await?;
             return Ok((
-                pr.filter(|p| p.status == "active")
+                pr.filter(|p| linked || p.status == "active")
                     .and_then(|p| live_pr_to_summary(org, "", "", p))
                     .into_iter()
                     .collect(),
                 Vec::new(),
             ));
+        }
+        if linked {
+            return Err(AppError::InvalidInput("Expected a PR number".into()));
         }
         // Coalesce overlapping requests, including those from superseded input.
         let mut cache = self.palette_cache.lock().await;
@@ -59,32 +68,28 @@ impl PullRequestService {
         {
             return Ok((matching(&snapshot.rows, query), Vec::new()));
         }
-        let projects = client.list_projects().await?;
+        let projects = self.projects.list(client, &org.id).await?;
         let mut rows = Vec::new();
         let mut warnings = Vec::new();
         let mut successful = 0;
-        for batch in projects.chunks(4) {
-            let mut tasks = JoinSet::new();
-            for project in batch {
-                let client = client.clone();
-                let project = project.clone();
-                tasks.spawn(async move {
-                    let result = client.list_palette_active_pull_requests(&project.id).await;
-                    (project, result)
-                });
-            }
-            while let Some(joined) = tasks.join_next().await {
-                let (project, result) = joined.map_err(|e| AppError::AzureDevOps(e.to_string()))?;
-                match result {
-                    Ok(prs) => {
-                        successful += 1;
-                        rows.extend(prs.into_iter().filter(|p| p.status == "active").filter_map(
-                            |p| live_pr_to_summary(org, &project.id, &project.name, p),
-                        ));
-                    }
-                    Err(error) => {
-                        warnings.push(format!("PR search in {} failed: {error}", project.name))
-                    }
+        let mut answers = stream::iter(projects)
+            .map(|project| async move {
+                let result = client.list_palette_active_pull_requests(&project.id).await;
+                (project, result)
+            })
+            .buffered(PARALLEL_PROJECTS);
+        while let Some((project, result)) = answers.next().await {
+            match result {
+                Ok(prs) => {
+                    successful += 1;
+                    rows.extend(
+                        prs.into_iter()
+                            .filter(|p| p.status == "active")
+                            .filter_map(|p| live_pr_to_summary(org, &project.id, &project.name, p)),
+                    );
+                }
+                Err(error) => {
+                    warnings.push(format!("PR search in {} failed: {error}", project.name))
                 }
             }
         }

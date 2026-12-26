@@ -1,11 +1,47 @@
 /**
  * Lightweight local windowing for large diffs (> VIRTUALIZE_THRESHOLD rows)
- * so multi-thousand-line files stay responsive without external virtualizer
+ * so files of a few hundred lines and more open and scroll quickly without external virtualizer
  * dependencies. Smaller files render all rows directly.
  */
-export const VIRTUALIZE_THRESHOLD = 400;
-export const ESTIMATED_ROW_HEIGHT = 20;
-export const OVERSCAN_ROWS = 40;
+export const VIRTUALIZE_THRESHOLD = 200;
+/** Up to this many rows all stay drawn while a comment, a comment box or selected code would be lost with them. */
+export const KEEP_ALL_MAX = 400;
+export const ESTIMATED_ROW_HEIGHT = 16;
+/** Rows kept drawn beyond each edge. */
+export const OVERSCAN_ROWS = 100;
+/** With fewer rows than this left beyond an edge it is filled up again: few rows at a time, so no frame waits for many. */
+export const REFILL_ROWS = 80;
+/** With fewer rows than this left beyond an edge, new ones are drawn at once instead of when there is time. */
+export const URGENT_ROWS = 24;
+
+/**
+ * How much larger `getBoundingClientRect` reports `el` than `scrollTop` and
+ * the heights in a style count it: the UI scale in Settings is a CSS zoom.
+ */
+export function zoomOf(el: Element): number {
+  return (el as Element & { currentCSSZoom?: number }).currentCSSZoom || 1;
+}
+
+/**
+ * The first of `els`, which follow each other down the page, that reaches below
+ * `edge`. Reading the place of every one on every scroll event held up long pages.
+ */
+export function indexBelow(els: ArrayLike<Element>, edge: number): number {
+  let from = 0;
+  let to = els.length;
+  while (from < to) {
+    const middle = (from + to) >> 1;
+    if (els[middle].getBoundingClientRect().bottom > edge) to = middle;
+    else from = middle + 1;
+  }
+  return from;
+}
+
+/** Whether some of the text in `el` is selected. */
+export function hasSelection(el: Node): boolean {
+  const selection = window.getSelection();
+  return !!selection && !selection.isCollapsed && selection.containsNode(el, true);
+}
 
 export type RowWindow = {
   start: number;
@@ -13,6 +49,14 @@ export type RowWindow = {
   topPadding: number;
   bottomPadding: number;
 };
+
+const rowsInView = (viewportHeight: number) => Math.max(20, Math.ceil(viewportHeight / ESTIMATED_ROW_HEIGHT));
+
+/** Whether a row is drawn with others around it: one near the edge would be scrolled to with nothing drawn above or below it yet. */
+export function holdsRow({ start, end }: { start: number; end: number }, row: number, totalRows: number, viewportHeight: number): boolean {
+  const buffer = Math.min(Math.floor(rowsInView(viewportHeight) / 2), OVERSCAN_ROWS);
+  return (start === 0 || row >= start + buffer) && (end >= totalRows || row < end - buffer);
+}
 
 export function computeRowWindow(
   totalRows: number,
@@ -25,13 +69,13 @@ export function computeRowWindow(
     return { start: 0, end: totalRows, topPadding: 0, bottomPadding: 0 };
   }
   const visibleStart = heights?.rowAt(scrollTop) ?? Math.min(totalRows - 1, Math.floor(scrollTop / ESTIMATED_ROW_HEIGHT));
-  const visibleCount = Math.max(20, Math.ceil(viewportHeight / ESTIMATED_ROW_HEIGHT));
+  const visibleCount = rowsInView(viewportHeight);
   let start = Math.max(0, visibleStart - OVERSCAN_ROWS);
   const last = heights?.rowAt(scrollTop + viewportHeight) ?? visibleStart;
   let end = Math.min(totalRows, Math.max(last + 1, visibleStart + visibleCount) + OVERSCAN_ROWS);
   if (pinnedIndex != null && pinnedIndex >= 0 && pinnedIndex < totalRows) {
-    if (pinnedIndex < start || pinnedIndex >= end) {
-      const half = Math.floor(visibleCount / 2);
+    const half = Math.floor(visibleCount / 2);
+    if (!holdsRow({ start, end }, pinnedIndex, totalRows, viewportHeight)) {
       start = Math.max(0, pinnedIndex - half - OVERSCAN_ROWS);
       end = Math.min(totalRows, pinnedIndex + (visibleCount - half) + OVERSCAN_ROWS);
     }

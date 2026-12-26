@@ -44,8 +44,12 @@ it("repairs invalid settings and clamps saved widths", () => {
   expect(loadReviewPrefs()).toMatchObject({
     split: false, comments: "all", ignoreWhitespace: "all", fileListWidth: 720,
   });
-  localStorage.setItem("prDiffReviewPrefs", JSON.stringify({ fileListWidth: "bad", splitRatio: 0 }));
-  expect(loadReviewPrefs()).toMatchObject({ fileListWidth: 288, splitRatio: 0.5 });
+  localStorage.setItem("prDiffReviewPrefs", JSON.stringify({ fileListWidth: "bad", splitRatio: 0, zoom: 9 }));
+  expect(loadReviewPrefs()).toMatchObject({ fileListWidth: 288, splitRatio: 0.5, zoom: 2 });
+  localStorage.setItem("prDiffReviewPrefs", JSON.stringify({ zoom: 0.1 }));
+  expect(loadReviewPrefs().zoom).toBe(0.5);
+  localStorage.setItem("prDiffReviewPrefs", JSON.stringify({ zoom: "bad" }));
+  expect(loadReviewPrefs().zoom).toBe(1);
 });
 
 it("keeps preferences usable with storage disabled", () => {

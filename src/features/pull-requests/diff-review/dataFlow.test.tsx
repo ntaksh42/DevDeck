@@ -64,3 +64,50 @@ it("lists viewed files, retaining a filtered selection without prefetching an un
   await waitFor(() => expect(result.current.isSuccess).toBe(true));
   expect(api.getPullRequestFileDiff.mock.calls.map(([arg]) => arg.filePath).sort()).toEqual(["/one", "/two"]);
 });
+
+it("fetches only the file stopped on while files go by quickly", async () => {
+  vi.useFakeTimers();
+  vi.advanceTimersByTime(60_000);
+  try {
+    const many = Array.from({ length: 12 }, (_, i) => ({ ...files[0], path: `/f${i}` }));
+    const changes = { ...shown, files: many };
+    const client = new QueryClient();
+    const wrapper = ({ children }: { children: ReactNode }) => <QueryClientProvider client={client}>{children}</QueryClientProvider>;
+    const fetched = () => api.getPullRequestFileDiff.mock.calls.map(([arg]) => arg.filePath);
+    const wait = (ms: number) => act(() => vi.advanceTimersByTimeAsync(ms));
+    api.getPullRequestFileDiff.mockReset().mockImplementation(async ({ filePath }) => ({ filePath }));
+    const { result, rerender } = renderHook((at: number) => {
+      const { data, error } = useOpenFileDiff(pr, changes, many[at], many[at + 1] ?? null);
+      return { data, error };
+    }, { wrapper, initialProps: 0 });
+    await wait(0);
+    expect(fetched()).toEqual(["/f0", "/f1"]);
+    for (let at = 1; at <= 8; at += 1) {
+      rerender(at);
+      await wait(30);
+    }
+    expect(fetched()).toEqual(["/f0", "/f1"]);
+    expect(result.current.data).toBeUndefined();
+    await wait(200);
+    expect(fetched()).toEqual(["/f0", "/f1", "/f8", "/f9"]);
+    expect(result.current.data?.filePath).toBe("/f8");
+
+    // A step taken after a pause is fetched at once, and so is a file passed before.
+    await wait(1000);
+    rerender(3);
+    await wait(0);
+    expect(result.current.data?.filePath).toBe("/f3");
+
+    // The window coming back to the front retries a diff that could not be read.
+    await wait(1000);
+    api.getPullRequestFileDiff.mockRejectedValueOnce(new Error("offline"));
+    rerender(11);
+    await wait(0);
+    expect(result.current.error?.message).toBe("offline");
+    await act(() => client.refetchQueries({ type: "active", stale: true }));
+    await wait(0);
+    expect(result.current.data?.filePath).toBe("/f11");
+  } finally {
+    vi.useRealTimers();
+  }
+});
