@@ -77,3 +77,32 @@ it("shows description, linked work items, and filters PR-wide comments with keyb
   fireEvent.keyDown(panel, { key: "Escape" });
   expect(onClose).toHaveBeenCalledOnce();
 });
+
+it("closes on Shift+M instead of focusing the comment composer, and ignores Shift+F", () => {
+  const onClose = vi.fn();
+  const review = { description: "PR summary body", reviewers: [], threads: [] } as unknown as PullRequestReview;
+  const actions = { commentMutation: { mutateAsync: vi.fn() } } as unknown as ReturnType<typeof usePrReviewActions>;
+
+  render(
+    <QueryClientProvider client={new QueryClient()}>
+      <PrCommentsPanel
+        pr={pr}
+        review={review}
+        threads={[generalActive]}
+        actions={actions}
+        renderThread={(thread) => <div>{thread.comments[0]?.content}</div>}
+        onClose={onClose}
+      />
+    </QueryClientProvider>,
+  );
+
+  const panel = screen.getByRole("complementary", { name: "PR comments" });
+  expect(document.activeElement).toBe(panel);
+
+  fireEvent.keyDown(panel, { key: "F", shiftKey: true });
+  expect(document.activeElement).toBe(panel);
+
+  fireEvent.keyDown(panel, { key: "M", shiftKey: true });
+  expect(onClose).toHaveBeenCalledOnce();
+  expect(screen.queryByRole("textbox")).toBeNull();
+});
