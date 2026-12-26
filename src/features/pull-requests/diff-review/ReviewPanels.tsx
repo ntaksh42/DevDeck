@@ -42,6 +42,7 @@ export function ReviewPanels({
   onDimmed,
   onJump,
   onToggleResolved,
+  onSetStatus,
   onReveal,
 }: {
   changes?: PullRequestChanges;
@@ -65,6 +66,7 @@ export function ReviewPanels({
   onDimmed: (value: boolean) => void;
   onJump: (jump: PendingDiffJump) => void;
   onToggleResolved: (thread: PrThread) => void;
+  onSetStatus?: (thread: PrThread, status: "active" | "fixed") => Promise<unknown>;
   /** Makes sure the comment filter does not hide the thread. */
   onReveal: (thread: PrThread) => void;
 }) {
@@ -98,6 +100,7 @@ export function ReviewPanels({
           iterations={iterations}
           latest={latest}
           onToggleResolved={onToggleResolved}
+          onSetStatus={onSetStatus}
           onClose={onClose}
           onOpen={(thread) => {
             onReveal(thread);

@@ -759,7 +759,7 @@ crates/azdo-client/                            — Tauri 非依存の独立 ADO 
 <details class="topic"><summary><h6 id="道具のパネル">道具のパネル</h6><span>右側に My comments、Repeated changes、Line history などを 1 つ開く。</span></summary>
 <p>ファイルレビュー画面の右には道具のパネルを 1 つ開ける。「Tools」メニューには、見出しのボタンや View メニューと重ならない 10 項目を This line / Across files / My notes に分けて出し、<kbd>↑</kbd> / <kbd>↓</kbd> で選択、<kbd>Enter</kbd> で該当行へ移動、<kbd>Esc</kbd> で閉じる。</p>
 <ul>
-  <li><code>Tools</code> メニューの My comments: 自分が始めたスレッドを順に開き、書いた版と最新版の該当箇所を差分で見せる。<kbd>R</kbd> で解決・再開。書いた版が分からなければ「Position unknown」と出す。</li>
+  <li><code>Tools</code> メニューの My comments: 自分が始めたスレッドを順に開き、書いた版と最新版の該当箇所を差分で見せる。<kbd>R</kbd> で解決・再開。<kbd>Space</kbd> で複数選択するか <code>Select changed</code> で該当行が変わったスレッドを選び、<kbd>R</kbd> でまとめて解決できる（失敗分だけ選択に残す）。書いた版が分からなければ「Position unknown」と出す。</li>
   <li><kbd>X</kbd> Repeated changes: 3 行以上で同じ置き換えをまとめ、ほかの変更も混じる行を先に示す。「Dim in diff」で置き換えだけの行を薄くする。</li>
   <li><kbd>H</kbd> Line history: 行を書いたコミットと PR を、ファイルの過去の版 (最大 40 コミット、<code>list_file_commits</code>) と内容を比べてたどる。Azure DevOps のみ。</li>
   <li><kbd>B</kbd> でカーソル行に「Check later」の印と自分用メモを付け、<kbd>Shift+B</kbd> で一覧を開く。</li>
