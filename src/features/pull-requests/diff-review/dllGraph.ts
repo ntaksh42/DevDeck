@@ -4,6 +4,10 @@ import { oldText } from "./diffModel";
 import type { DiffCorpus } from "./prepareDiff";
 
 const dir = (path: string) => path.slice(0, path.lastIndexOf("/") + 1);
+/** Whether `path` is below `folder`. Like on Windows, the case of folder names does not matter. */
+const isIn = (path: string, folder: string) => path.toLowerCase().startsWith(folder.toLowerCase());
+/** Sorts the folders around `path`: the closest first, of two spellings the one `path` uses. */
+const closest = (path: string) => (a: string, b: string) => b.length - a.length || Number(path.startsWith(b)) - Number(path.startsWith(a));
 const file = (path: string) => path.split(/[\\/]/).pop()!;
 const dll = (value: string) => /\.dll$/i.test(value) ? value : value + ".dll";
 
@@ -73,7 +77,6 @@ function scan(files: DiffCorpus, before: boolean) {
     projects.set(path.toLowerCase(), path);
     types.set(path, { path, name: path, label, kind: "project", index: line(code.indexOf("<Project")), end: lines.length });
   }
-  const directories = [...projects.values()].sort((a, b) => dir(b).length - dir(a).length);
   const owners = new Map<string, string>();
   function connect(from: string, to: string, path: string, index: number, kind: string, label: string) {
     if (!types.has(to)) types.set(to, { name: to, kind, label, path, index, end: index });
@@ -87,7 +90,7 @@ function scan(files: DiffCorpus, before: boolean) {
     if (built !== from) connect(from, built ?? "native:" + key, path, index, kind, label);
   }
   for (const [path, { code, line }] of sources) {
-    const candidates = directories.filter(project => path.startsWith(dir(project)));
+    const candidates = [...projects.values()].filter(project => isIn(path, dir(project))).sort((a, b) => closest(path)(dir(a), dir(b)));
     const project = projects.get(path.toLowerCase()) ?? listed.get(path.toLowerCase()) ?? (candidates[0] && (!candidates[1] ||
       dir(candidates[0]) !== dir(candidates[1])) ? candidates[0] : undefined);
     if (project) owners.set(path, project);
@@ -105,7 +108,7 @@ function scan(files: DiffCorpus, before: boolean) {
     }
     if (!project || !/\.(?:cs|vcx)proj$|(?:^|\/)packages\.config$/i.test(path)) continue;
     const xml = new DOMParser().parseFromString(code, "application/xml");
-    const central = [...versions.keys()].filter(d => path.startsWith(d)).sort((a, b) => b.length - a.length)[0];
+    const central = [...versions.keys()].filter(d => isIn(path, d)).sort(closest(path))[0];
     let offset = 0;
     for (const node of xml.getElementsByTagName("*")) {
       const tag = node.localName;
