@@ -888,6 +888,7 @@ crates/azdo-client/                            — Tauri 非依存の独立 ADO 
 <p>コメントは <kbd>Ctrl+Shift+Enter</kbd> /「Add to review」で送らずにためられ、<kbd>Shift+S</kbd> /「Submit review」で投票と一緒に順に送る。</p>
 <ul>
   <li>Submit review の画面で <kbd>A</kbd> (Approve) / <kbd>S</kbd> (Approve with suggestions) / <kbd>W</kbd> (Wait for author) / <kbd>X</kbd> (Reject) / <kbd>0</kbd> (No vote) を押すと、ためたコメントとその投票をすぐに送る。キーは PR 一覧の投票と同じ。</li>
+  <li>PR 一覧から差分を開いたとき、ほかに未投票の PR があれば Submit review の画面に次の PR の番号・タイトルと <code>Submit &amp; next</code> ボタンを出し、送信成功後に差分画面のまま開く。失敗時は今の PR に残る。</li>
   <li>途中で失敗したら、送れていない分だけが残る。</li>
   <li>自動レビューの投稿候補は diff には重ねず、Result タブから投稿する。</li>
   <li>ためたコメント・印は localStorage (<code>prDiffNotes:{org}:{repo}:{pr}</code>) に保存する。</li>
