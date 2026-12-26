@@ -8,7 +8,7 @@ import { expect, test, type Page } from "@playwright/test";
 const VIEWS: Record<string, { keys: string[]; layout?: string }> = {
   "My Reviews": { keys: [] },
   "PR diff": { keys: ["v"] },
-  "PR C# dependencies": { keys: ["v", "Shift+u"] },
+  "PR C# / C++ dependencies": { keys: ["v", "Shift+u"] },
   "My Pull Requests": { keys: ["g", "m"] },
   "PR search": { keys: ["g", "s"] },
   Inbox: { keys: ["g", "i"] },
@@ -58,7 +58,7 @@ for (const [view, { keys, layout }] of Object.entries(VIEWS)) {
     await page.setViewportSize({ width: 2560, height: 1440 });
     await page.goto("/?scenario=rich-text");
     const grid = page.getByRole("grid", { name: "My review pull requests" });
-    if (view === "PR C# dependencies") await grid.getByRole("row", { name: /Migrate token signing/ }).click();
+    if (view === "PR C# / C++ dependencies") await grid.getByRole("row", { name: /Migrate token signing/ }).click();
     else await grid.getByRole("row", { selected: true }).focus();
     for (const key of keys) await page.keyboard.press(key);
     await page.waitForTimeout(1000);

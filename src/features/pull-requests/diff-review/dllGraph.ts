@@ -1,4 +1,5 @@
 import { compareGraphs, type Declaration, type Link } from "./csharpGraph";
+import { isCpp } from "./cppSource";
 import { oldText } from "./diffModel";
 import type { DiffCorpus } from "./prepareDiff";
 
@@ -21,6 +22,8 @@ function scan(files: DiffCorpus, before: boolean) {
   const projects = new Map<string, string>();
   const sources = new Map<string, { code: string; line: (offset: number) => number }>();
   const versions = new Map<string, Map<string, string>>();
+  /** The project that a .vcxproj lists a source file in, and the one that builds a library. */
+  const listed = new Map<string, string>(), outputs = new Map<string, string>();
   let invalid = 0;
   for (const [path, lines] of files) {
     const offsets: number[] = [];
@@ -31,10 +34,11 @@ function scan(files: DiffCorpus, before: boolean) {
       content.push(before ? oldText(row) : row.text);
     });
     if (!content.length) continue;
-    const code = content.join("\n");
+    // Visual Studio starts a .vcxproj with a byte order mark, which the XML parser rejects.
+    const code = content.join("\n").replace(/^\uFEFF/, "");
     const line = (offset: number) => offsets[code.slice(0, offset).split("\n").length - 1] ?? 0;
     sources.set(path, { code, line });
-    if (!/\.csproj$|\/Directory\.Packages\.props$/i.test(path)) continue;
+    if (!/\.(?:cs|vcx)proj$|\/Directory\.Packages\.props$/i.test(path)) continue;
     const xml = new DOMParser().parseFromString(code, "application/xml");
     if (xml.querySelector("parsererror")) { invalid++; continue; }
     if (/\.props$/i.test(path)) {
@@ -43,6 +47,24 @@ function scan(files: DiffCorpus, before: boolean) {
         map.set(node.getAttribute("Include") ?? "", node.getAttribute("Version") ?? "");
       }
       versions.set(dir(path), map);
+      continue;
+    }
+    if (/\.vcxproj$/i.test(path)) {
+      const value = (tag: string) => [...xml.getElementsByTagName(tag)].map(node => node.textContent!.trim()).find(text => text && !text.includes("$("));
+      const name = value("TargetName") ?? file(path).replace(/\.vcxproj$/i, "");
+      const type = value("ConfigurationType");
+      const label = name + (type === "DynamicLibrary" ? ".dll" : type === "StaticLibrary" ? ".lib" : ".exe");
+      projects.set(path.toLowerCase(), path);
+      types.set(path, { path, name: path, label, kind: "project", index: line(code.indexOf("<Project")), end: lines.length });
+      // A DLL is linked through the import library beside it.
+      if (type === "DynamicLibrary") outputs.set(name.toLowerCase() + ".dll", path);
+      if (type === "DynamicLibrary" || type === "StaticLibrary") outputs.set(name.toLowerCase() + ".lib", path);
+      for (const tag of ["ClCompile", "ClInclude"]) for (const node of xml.getElementsByTagName(tag)) {
+        const include = node.getAttribute("Include")?.replace(/^\$\((?:ProjectDir|MSBuildThisFileDirectory|MSBuildProjectDirectory)\)/i, "");
+        if (!include || /[*$]/.test(include)) continue;
+        const source = resolve(path, include).toLowerCase();
+        if (!listed.has(source)) listed.set(source, path);
+      }
       continue;
     }
     const assembly = xml.getElementsByTagName("AssemblyName")[0]?.textContent?.trim();
@@ -57,30 +79,43 @@ function scan(files: DiffCorpus, before: boolean) {
     const key = from + "\n" + to;
     if (!links.has(key)) links.set(key, { from, to, path, index, relation: kind === "native DLL" ? "imports" : "references" });
   }
+  /** A native library, or the project in the repository that builds it. */
+  function connectLibrary(from: string, value: string, path: string, index: number, kind: string) {
+    const label = file(value.trim().replace(/^"|"$/g, "")), key = label.toLowerCase();
+    const built = outputs.get(key) ?? outputs.get(key + ".dll");
+    if (built !== from) connect(from, built ?? "native:" + key, path, index, kind, label);
+  }
   for (const [path, { code, line }] of sources) {
     const candidates = directories.filter(project => path.startsWith(dir(project)));
-    const project = projects.get(path.toLowerCase()) ?? (candidates[0] && (!candidates[1] ||
+    const project = projects.get(path.toLowerCase()) ?? listed.get(path.toLowerCase()) ?? (candidates[0] && (!candidates[1] ||
       dir(candidates[0]) !== dir(candidates[1])) ? candidates[0] : undefined);
     if (project) owners.set(path, project);
-    if (/\.cs$/i.test(path)) {
+    if (/\.cs$/i.test(path) || isCpp(path)) {
       const source = code.replace(/\/\/[^\n]*|\/\*[\s\S]*?\*\//g, s => " ".repeat(s.length));
-      for (const hit of source.matchAll(/\b(?:DllImport|LibraryImport)(?:Attribute)?\s*\(\s*@?"([^"]+)"/g)) {
-        const label = file(hit[1]);
+      const pattern = isCpp(path) ? /#\s*pragma\s+comment\s*\(\s*lib\s*,\s*"([^"]+)"/g : /\b(?:DllImport|LibraryImport)(?:Attribute)?\s*\(\s*@?"([^"]+)"/g;
+      for (const hit of source.matchAll(pattern)) {
         if (!project) {
           types.set(path, { name: path, label: file(path), kind: "source", path, index: 0, end: 0 });
           owners.set(path, path);
         }
-        connect(project ?? path, "native:" + label.toLowerCase(), path, line(hit.index!), "native DLL", label);
+        connectLibrary(project ?? path, hit[1], path, line(hit.index!), isCpp(path) ? "native library" : "native DLL");
       }
       continue;
     }
-    if (!project || !/\.csproj$|\/packages\.config$/i.test(path)) continue;
+    if (!project || !/\.(?:cs|vcx)proj$|\/packages\.config$/i.test(path)) continue;
     const xml = new DOMParser().parseFromString(code, "application/xml");
     const central = [...versions.keys()].filter(d => path.startsWith(d)).sort((a, b) => b.length - a.length)[0];
     let offset = 0;
     for (const node of xml.getElementsByTagName("*")) {
       const tag = node.localName;
-      if (!["PackageReference", "ProjectReference", "Reference", "package"].includes(tag)) continue;
+      if (!["PackageReference", "ProjectReference", "Reference", "package", "AdditionalDependencies"].includes(tag)) continue;
+      if (tag === "AdditionalDependencies") {
+        offset = code.indexOf("<" + tag, offset + 1);
+        for (const library of node.textContent!.split(";")) {
+          if (/\.lib"?\s*$/i.test(library)) connectLibrary(project, library, path, line(Math.max(0, offset)), "native library");
+        }
+        continue;
+      }
       const value = node.getAttribute("Include") ?? node.getAttribute("id");
       if (!value) continue;
       offset = code.indexOf("<" + tag, offset + 1);

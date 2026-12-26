@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ArrowLeft, Maximize2, Minimize2, Network, X } from "lucide-react";
 import { csharpGraph, declarations, type Declaration, type Place } from "./csharpGraph";
+import { isCpp } from "./cppSource";
 import type { DiffCorpusState } from "./useDiffCorpus";
 import { DependencyDiagram } from "./DependencyDiagram";
 import { NearbyDiagram } from "./NearbyDiagram";
@@ -40,15 +41,15 @@ export function CsharpGraphPanel({ pr, changes, corpus, origin, onClose, onOpen,
   const projects = useMemo(() => dllGraph(sources.lines), [sources.lines]);
   const assemblies = dll ? projects : null;
   const groupOf = useCallback((type: Declaration) => {
-    if (dll) return type.kind.startsWith("NuGet") ? "NuGet" : type.kind === "native DLL" ? "Native DLLs" : type.kind === "assembly" ? "Assemblies" : "Projects";
+    if (dll) return type.kind.startsWith("NuGet") ? "NuGet" : type.kind === "native DLL" ? "Native DLLs" : type.kind === "native library" ? "Native libraries" : type.kind === "assembly" ? "Assemblies" : "Projects";
     if (type.kind === "unresolved") return "Not found in the repository";
     const project = projects.owners.get(type.path);
-    return (project && projects.types.get(project)?.label?.replace(/\.dll$/i, "")) || type.path.split("/").slice(1, -1).join("/") || "/";
+    return (project && projects.types.get(project)?.label?.replace(/\.(?:dll|lib|exe)$/i, "")) || type.path.split("/").slice(1, -1).join("/") || "/";
   }, [dll, projects]);
   const graph = useMemo(() => assemblies ?? csharpGraph(sources.lines), [assemblies, sources.lines]);
   /** The projects as layers: those that reference others first. */
   const projectOrder = useMemo(() => {
-    const name = (id: string) => projects.types.get(id)!.label!.replace(/\.dll$/i, "");
+    const name = (id: string) => projects.types.get(id)!.label!.replace(/\.(?:dll|lib|exe)$/i, "");
     const own = [...projects.types.values()].filter(type => type.kind === "project").map(type => type.name);
     return layerOrder([...new Set(own.map(name))], projects.edges.filter(e => own.includes(e.from) && own.includes(e.to)).map(e => ({ from: name(e.from), to: name(e.to) })));
   }, [projects]);
@@ -117,7 +118,7 @@ export function CsharpGraphPanel({ pr, changes, corpus, origin, onClose, onOpen,
     return place.path.split("/").pop() + " · L" + (line?.targetLine ?? line?.baseLine);
   };
   return (
-    <aside ref={root} tabIndex={-1} aria-label="C# dependencies"
+    <aside ref={root} tabIndex={-1} aria-label="C# / C++ dependencies"
       style={wide ?? { width }}
       className={(wide ? "fixed inset-x-2 z-40" : "relative ml-2") + " flex shrink-0 flex-col overflow-hidden rounded-lg border border-border bg-card text-xs shadow-pane"}
       onKeyDown={event => {
@@ -135,7 +136,7 @@ export function CsharpGraphPanel({ pr, changes, corpus, origin, onClose, onOpen,
       {!wide && <ResizeHandle ariaLabel="Resize dependencies panel" className="absolute inset-y-0 left-0" direction={-1}
         value={width} min={MIN_WIDTH} max={max} onChange={resize} onReset={() => resize(DEFAULT_WIDTH)} />}
       <header className="flex items-center gap-2 border-b border-border bg-muted/40 px-3 py-2">
-        <Network className="size-4 text-primary" /><strong className="flex-1 text-sm">C# dependencies</strong>
+        <Network className="size-4 text-primary" /><strong className="flex-1 text-sm">Dependencies</strong>
         {["Nearby", "Everything"].map((mode, i) => (
           <button key={mode} aria-pressed={whole === Boolean(i)} className={control + " px-2 aria-pressed:bg-primary/15 aria-pressed:text-primary"}
             onClick={() => { setWhole(Boolean(i)); setSnippet(undefined); }}>{mode}</button>
@@ -180,7 +181,7 @@ export function CsharpGraphPanel({ pr, changes, corpus, origin, onClose, onOpen,
           grabFocus={grabFocus} onGrabbed={() => setGrabFocus(false)} explore={explore} open={open} location={location} />
         : <p role="status" className="flex-1 p-3">{!corpus.done ? "Reading changed files…"
           : dll ? "No project or native import matched this file. Choose an assembly above."
-          : origin?.path.toLowerCase().endsWith(".cs") ? "No unique C# types in this file." : "Select a C# file to see its dependencies."}</p>}
+          : origin && (/\.cs$/i.test(origin.path) || isCpp(origin.path)) ? "No unique types in this file." : "Select a C# or C++ file to see its dependencies."}</p>}
       {snippet && <section className="max-h-[30%] overflow-auto border-t border-border p-2" aria-label="Outside diff">
         <button className={control + " float-right"} aria-label="Close source" onClick={() => { setSnippet(undefined); root.current?.focus(); }}><X className="size-4" /></button>
         <p className="break-all text-muted-foreground">Outside diff · {snippet.path}</p>

@@ -64,7 +64,7 @@ export function buildHelpGroups(keys: KeybindingMap): HelpShortcutGroup[] {
         ["Definition · callers · move · close", "F12 · Shift+F12 · ↑/↓ · Esc"],
         ["Add to review · submit review", "Ctrl+Shift+Enter · Shift+S"],
         ["Submit with Approve / Suggestions / Wait / Reject / None", "Shift+S, then A / S / W / X / 0"],
-        ["C# dependencies", "Shift+U"],
+        ["C# / C++ dependencies", "Shift+U"],
         ["Check line later · list · ask agent · history", "B · Shift+B · I · H"],
         ["Next / prev file · viewed · viewed and next", "J / K · V · Shift+V"],
         ["Toggle PR Overview", "Alt+O"],
