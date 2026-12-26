@@ -1,21 +1,12 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { useQuery } from "@tanstack/react-query";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Clock, Search, X } from "lucide-react";
-import {
-  commandErrorMessage,
-  listWorkItemProjects,
-  searchAll,
-  searchCode,
-  searchWiki,
-  type Organization,
-} from "@/lib/azdoCommands";
+import type { Organization } from "@/lib/azdoCommands";
 import { navigateToWorkItem } from "@/lib/crossLinks";
 import { openLinkedDiff } from "@/features/pull-requests/diff-review/openPrDiffReview";
 import { openWikiPagePreview } from "@/features/wiki/wikiPreviewEvents";
 import { parsePaletteUrl } from "@/app/paletteUrl";
 import { openExternalUrl } from "@/lib/openExternal";
 import { useActiveOrganizationId } from "@/lib/useActiveConnection";
-import { formatPrNumber } from "@/lib/prNumber";
 import { pushToast } from "@/lib/toast";
 import { SearchFiltersBar } from "./SearchFiltersBar";
 import { SearchPreviewPane } from "./SearchPreviewPane";
@@ -32,8 +23,7 @@ import {
   type SearchResultItem,
   type SearchScope,
 } from "./searchTypes";
-
-const RESULT_LIMIT = 50;
+import { useCrossSearch } from "./useCrossSearch";
 
 export function SearchView({ organizations }: { organizations: Organization[] }) {
   const activeOrganizationId = useActiveOrganizationId();
@@ -42,6 +32,7 @@ export function SearchView({ organizations }: { organizations: Organization[] })
     ? selectedOrgId
     : activeOrganizationId || organizations[0]?.id || "";
   const [draftQuery, setDraftQuery] = useState("");
+  const [debouncedDraft, setDebouncedDraft] = useState("");
   const [submittedQuery, setSubmittedQuery] = useState("");
   const [scope, setScope] = useState<SearchScope>("all");
   const [filters, setFilters] = useState<SearchFilters>(DEFAULT_SEARCH_FILTERS);
@@ -58,197 +49,35 @@ export function SearchView({ organizations }: { organizations: Organization[] })
     inputRef.current?.focus();
   }, []);
 
-  const projectsQuery = useQuery({
-    queryKey: ["workItemProjects", organizationId],
-    queryFn: () => listWorkItemProjects({ organizationId }),
-    enabled: !!organizationId,
-    staleTime: 5 * 60_000,
-    retry: false,
+  useEffect(() => {
+    if (draftQuery.trim() === "") {
+      setDebouncedDraft("");
+      return;
+    }
+    const timer = window.setTimeout(() => setDebouncedDraft(draftQuery), 120);
+    return () => window.clearTimeout(timer);
+  }, [draftQuery]);
+
+  const {
+    projects,
+    counts,
+    visibleItems,
+    warnings,
+    singleError,
+    isFetching,
+    hasSearched,
+    retryActive,
+  } = useCrossSearch({
+    organizationId,
+    organizations,
+    scope,
+    debouncedDraft,
+    submittedQuery,
+    submittedFilters,
   });
-
-  const cleanQuery = submittedQuery.trim().replace(/^#(?=\d+$)/, "");
-  const pastedUrl = useMemo(
-    () => parsePaletteUrl(cleanQuery, organizations),
-    [cleanQuery, organizations],
-  );
-  const queryReady = !!organizationId && !pastedUrl && canRunSearch(cleanQuery, submittedFilters);
-  const projectFilter = submittedFilters.projectName.trim() || undefined;
-  const projectArray = projectFilter ? [projectFilter] : undefined;
-
-  const prQuery = useQuery({
-    queryKey: ["crossSearch", "pullRequests", organizationId, cleanQuery, submittedFilters],
-    queryFn: () =>
-      searchAll({
-        organizationId,
-        query: cleanQuery,
-        kind: "pullRequests",
-        limitPerKind: RESULT_LIMIT,
-        projectName: projectFilter,
-        prStatuses: submittedFilters.prStatuses,
-        createdBy: submittedFilters.createdBy.trim() || undefined,
-        fromDate: submittedFilters.fromDate || undefined,
-        toDate: submittedFilters.toDate || undefined,
-      }),
-    enabled: queryReady && (scope === "all" || scope === "pullRequests"),
-    staleTime: 15_000,
-    retry: false,
-  });
-
-  const wiQuery = useQuery({
-    queryKey: ["crossSearch", "workItems", organizationId, cleanQuery, submittedFilters],
-    queryFn: () =>
-      searchAll({
-        organizationId,
-        query: cleanQuery,
-        kind: "workItems",
-        limitPerKind: RESULT_LIMIT,
-        projectName: projectFilter,
-        wiState: submittedFilters.wiState.trim() || undefined,
-        createdBy: submittedFilters.createdBy.trim() || undefined,
-        fromDate: submittedFilters.fromDate || undefined,
-        toDate: submittedFilters.toDate || undefined,
-      }),
-    enabled: queryReady && (scope === "all" || scope === "workItems"),
-    staleTime: 15_000,
-    retry: false,
-  });
-
-  const wikiQuery = useQuery({
-    queryKey: ["crossSearch", "wiki", organizationId, cleanQuery, projectFilter],
-    queryFn: () =>
-      searchWiki({
-        organizationId,
-        query: cleanQuery,
-        top: RESULT_LIMIT,
-        project: projectArray,
-      }),
-    enabled: queryReady && cleanQuery.length >= 2 && (scope === "all" || scope === "wiki"),
-    staleTime: 30_000,
-    retry: false,
-  });
-
-  const codeQuery = useQuery({
-    queryKey: ["crossSearch", "code", organizationId, cleanQuery, projectFilter],
-    queryFn: () =>
-      searchCode({
-        organizationId,
-        query: cleanQuery,
-        top: RESULT_LIMIT,
-        project: projectArray,
-      }),
-    enabled: queryReady && cleanQuery.length >= 2 && (scope === "all" || scope === "code"),
-    staleTime: 30_000,
-    retry: false,
-  });
-
-  const prItems = useMemo<SearchResultItem[]>(
-    () =>
-      (prQuery.data?.pullRequests ?? []).map((pr) => ({
-        kind: "pullRequests",
-        key: `pr:${pr.organizationId}:${pr.repositoryId}:${pr.pullRequestId}`,
-        title: `${formatPrNumber(pr.pullRequestId)} ${pr.title}`,
-        subtitle: `${pr.projectName} / ${pr.repositoryName} · ${pr.createdBy ?? "Unknown"}`,
-        badge: pr.isDraft ? "Draft" : pr.status,
-        date: pr.creationDate,
-        webUrl: pr.webUrl ?? null,
-        data: pr,
-      })),
-    [prQuery.data],
-  );
-
-  const wiItems = useMemo<SearchResultItem[]>(
-    () =>
-      (wiQuery.data?.workItems ?? []).map((wi) => ({
-        kind: "workItems",
-        key: `wi:${wi.organizationId}:${wi.id}`,
-        title: `#${wi.id} ${wi.title}`,
-        subtitle: `${wi.projectName} · ${wi.workItemType} · ${wi.assignedTo ?? "Unassigned"}`,
-        badge: wi.state ?? "—",
-        date: wi.changedDate ?? null,
-        webUrl: wi.webUrl ?? null,
-        data: wi,
-      })),
-    [wiQuery.data],
-  );
-
-  const wikiItems = useMemo<SearchResultItem[]>(
-    () =>
-      (wikiQuery.data?.results ?? []).map((hit) => ({
-        kind: "wiki",
-        key: `wiki:${hit.projectId}:${hit.wikiId}:${hit.pagePath}`,
-        title: hit.pagePath,
-        subtitle: `${hit.projectName} / ${hit.wikiName}`,
-        badge: "Wiki",
-        date: null,
-        webUrl: hit.webUrl,
-        data: hit,
-      })),
-    [wikiQuery.data],
-  );
-
-  const codeItems = useMemo<SearchResultItem[]>(
-    () =>
-      (codeQuery.data?.results ?? []).map((hit) => ({
-        kind: "code",
-        key: `code:${hit.projectName}:${hit.repositoryName}:${hit.path}`,
-        title: hit.fileName,
-        subtitle: `${hit.projectName} / ${hit.repositoryName}${hit.path}`,
-        badge: "Code",
-        date: null,
-        webUrl: hit.webUrl,
-        data: hit,
-      })),
-    [codeQuery.data],
-  );
-
-  const counts: Record<SearchScope, number> = {
-    all: prItems.length + wiItems.length + wikiItems.length + codeItems.length,
-    pullRequests: prItems.length,
-    workItems: wiItems.length,
-    wiki: wikiItems.length,
-    code: codeItems.length,
-  };
-
-  const visibleItems = useMemo(() => {
-    if (scope === "pullRequests") return prItems;
-    if (scope === "workItems") return wiItems;
-    if (scope === "wiki") return wikiItems;
-    if (scope === "code") return codeItems;
-    return [...prItems, ...wiItems, ...wikiItems, ...codeItems];
-  }, [codeItems, prItems, scope, wiItems, wikiItems]);
 
   const selectedItem =
     visibleItems.find((item) => item.key === selectedKey) ?? visibleItems[0] ?? null;
-
-  const warnings = useMemo(() => {
-    const list: string[] = [];
-    if (scope === "all" || scope === "pullRequests") list.push(...(prQuery.data?.warnings ?? []));
-    if (scope === "all" || scope === "workItems") list.push(...(wiQuery.data?.warnings ?? []));
-    if ((scope === "all" || scope === "wiki") && wikiQuery.data?.notice) list.push(wikiQuery.data.notice);
-    if ((scope === "all" || scope === "code") && codeQuery.data?.notice) list.push(codeQuery.data.notice);
-    if (scope === "all" && wikiQuery.isError) list.push(`Wiki: ${commandErrorMessage(wikiQuery.error)}`);
-    if (scope === "all" && codeQuery.isError) list.push(`Code: ${commandErrorMessage(codeQuery.error)}`);
-    if (scope === "all" && prQuery.isError) list.push(`Pull Requests: ${commandErrorMessage(prQuery.error)}`);
-    if (scope === "all" && wiQuery.isError) list.push(`Work Items: ${commandErrorMessage(wiQuery.error)}`);
-    return [...new Set(list)];
-  }, [codeQuery, prQuery, scope, wiQuery, wikiQuery]);
-
-  const singleError =
-    scope === "pullRequests" && prQuery.isError
-      ? commandErrorMessage(prQuery.error)
-      : scope === "workItems" && wiQuery.isError
-        ? commandErrorMessage(wiQuery.error)
-        : scope === "wiki" && wikiQuery.isError
-          ? commandErrorMessage(wikiQuery.error)
-          : scope === "code" && codeQuery.isError
-            ? commandErrorMessage(codeQuery.error)
-            : null;
-
-  const isFetching =
-    (scope === "all" || scope === "pullRequests") && prQuery.isFetching ||
-    (scope === "all" || scope === "workItems") && wiQuery.isFetching ||
-    (scope === "all" || scope === "wiki") && wikiQuery.isFetching ||
-    (scope === "all" || scope === "code") && codeQuery.isFetching;
 
   const submitSearch = useCallback(
     (rawText: string, nextScope: SearchScope = scope, nextFilters: SearchFilters = filters) => {
@@ -321,13 +150,6 @@ export function SearchView({ organizations }: { organizations: Organization[] })
       .then(() => pushToast("Link copied", undefined, 2500))
       .catch(() => pushToast("Could not copy link"));
   }, []);
-
-  const retryActive = useCallback(() => {
-    if (scope === "all" || scope === "pullRequests") void prQuery.refetch();
-    if (scope === "all" || scope === "workItems") void wiQuery.refetch();
-    if (scope === "all" || scope === "wiki") void wikiQuery.refetch();
-    if (scope === "all" || scope === "code") void codeQuery.refetch();
-  }, [codeQuery, prQuery, scope, wiQuery, wikiQuery]);
 
   function applyHistory(entry: SearchHistoryEntry) {
     setDraftQuery(entry.query);
@@ -455,7 +277,7 @@ export function SearchView({ organizations }: { organizations: Organization[] })
         organizations={organizations}
         organizationId={organizationId}
         onOrganizationChange={(id) => setSelectedOrgId(id)}
-        projects={projectsQuery.data ?? []}
+        projects={projects}
         filters={filters}
         onFiltersChange={setFilters}
         filtersOpen={filtersOpen}
@@ -476,7 +298,7 @@ export function SearchView({ organizations }: { organizations: Organization[] })
           onOpenExternal={openExternal}
           onCopyUrl={copyUrl}
           isFetching={isFetching}
-          hasSearched={queryReady}
+          hasSearched={hasSearched}
           warnings={warnings}
           error={singleError}
           onRetry={retryActive}

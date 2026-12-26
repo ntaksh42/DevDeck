@@ -464,5 +464,8 @@ pub fn migrate(conn: &Connection) -> Result<()> {
         tx.pragma_update(None, "user_version", 41)?;
         tx.commit()?;
     }
+    if current < 42 {
+        super::search_fts::migrate_v42(conn)?;
+    }
     Ok(())
 }

@@ -178,6 +178,11 @@ export function SearchResultsList({
                   <div className="truncate font-medium">{item.title}</div>
                   <div className="truncate text-xs text-muted-foreground">{item.subtitle}</div>
                 </div>
+                {"cached" in item && item.cached ? (
+                  <span className="shrink-0 rounded border border-border/70 bg-muted/60 px-1 py-0.5 text-3xs text-muted-foreground">
+                    Cached
+                  </span>
+                ) : null}
                 <span className="shrink-0 rounded border border-border bg-card px-1.5 py-0.5 text-3xs text-muted-foreground">
                   {item.badge}
                 </span>

@@ -24,6 +24,7 @@ mod prs;
 mod repos;
 mod search;
 mod search_code;
+mod search_local;
 mod secrets;
 mod settings;
 mod shared_cache;
@@ -324,6 +325,7 @@ pub fn run() {
             commands::pr_review::delete_pull_request_comment,
             commands::search::search_all,
             commands::search::search_code,
+            commands::search::search_local_index,
             commands::work_items::list_my_work_items,
             commands::work_items::list_work_item_projects,
             commands::work_items::run_work_item_query,

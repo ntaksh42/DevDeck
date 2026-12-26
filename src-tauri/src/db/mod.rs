@@ -27,6 +27,7 @@ mod prs;
 mod prs_closed;
 mod prs_linked;
 mod reply_reminders;
+mod search_fts;
 mod settings;
 mod settings_kv;
 mod snooze;
@@ -74,6 +75,7 @@ pub use organizations::*;
 pub use prs::*;
 pub use prs_closed::CachedPrKey;
 pub use reply_reminders::*;
+pub use search_fts::*;
 pub use settings::*;
 pub use sync_state::*;
 pub use work_item_follows::*;
@@ -84,7 +86,7 @@ pub(crate) use pr_comment_seen::{PrCommentCursor, ThreadCommentCursors};
 pub(crate) use project_prune::{PULL_REQUEST_TABLES, WORK_ITEM_TABLES};
 pub(crate) use work_items_query::*;
 
-pub(crate) const SCHEMA_VERSION: i64 = 41;
+pub(crate) const SCHEMA_VERSION: i64 = 42;
 
 // ── AppDatabase ───────────────────────────────────────────────────────────────
 

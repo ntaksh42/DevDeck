@@ -49,6 +49,7 @@ export type SearchResultItem =
       badge: string;
       date: string | null;
       webUrl: string | null;
+      cached?: boolean;
       data: PullRequestSummary;
     }
   | {
@@ -59,6 +60,7 @@ export type SearchResultItem =
       badge: string;
       date: string | null;
       webUrl: string | null;
+      cached?: boolean;
       data: WorkItemSummary;
     }
   | {

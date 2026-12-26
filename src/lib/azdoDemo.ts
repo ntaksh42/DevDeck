@@ -302,6 +302,14 @@ export async function demoInvoke(command: string, args?: unknown): Promise<unkno
     }
     case "search_all":
       return demoPaletteSearch((args as { input?: SearchAllInput } | undefined)?.input);
+    case "search_local_index": {
+      const result = demoPaletteSearch((args as { input?: SearchAllInput } | undefined)?.input);
+      return {
+        pullRequests: result.pullRequests,
+        workItems: result.workItems,
+        elapsedMs: 1,
+      };
+    }
     case "list_my_work_items": {
       const snoozed = demoSnoozedKeys("work_item");
       return demoMyWorkItems().filter((item) => !snoozed.has(String(item.id)));
