@@ -253,7 +253,7 @@ export function PrDiffReview({ pr, initialPath, onClose }: { pr: ReviewPullReque
     toggleRendered: () => setPref("renderedMarkdown", (value) => !value),
     toggleAllFiles: () => setPref("allFiles", (value) => !value),
     toggleFoldComments: () => setPref("foldComments", (value) => !value),
-    toggleClosed: () => setPref("comments", (value) => (value === "all" || value === "resolved" ? "active" : "all")),
+    toggleClosed: () => setPref("comments", (value) => (value === "all" || value === "resolved" ? "active" : "all")), togglePrComments: () => setPanel((current) => (current?.kind === "prComments" ? null : { kind: "prComments" })),
     showNewPush,
     stepCommit: (direction) => changeRange(stepCommit(commits, range, direction)),
   });
@@ -369,7 +369,7 @@ export function PrDiffReview({ pr, initialPath, onClose }: { pr: ReviewPullReque
           closedCount={threads.filter((thread) => thread.filePath && isThreadShown(thread, "resolved")).length}
           viewedCount={viewedCount} fileCount={allFiles.length}
           actionError={comments.notes.saveFailed ? "Notes could not be saved on this computer." : (comments.writeError ?? actions.actionError ?? null)}
-          toolsSlot={<ReviewToolsMenu tools={tools.filter((tool) => tool.group)} onClosed={backToReview} />}
+          toolsSlot={<ReviewToolsMenu tools={tools.filter((tool) => tool.group)} onClosed={backToReview} />} prCommentsSlot={<button type="button" aria-pressed={panel?.kind === "prComments"} title="PR comments (Shift+M)" onClick={() => setPanel((c) => (c?.kind === "prComments" ? null : { kind: "prComments" }))} className={`inline-flex h-7 shrink-0 items-center gap-1 rounded-md px-2 text-sm hover:bg-accent ${panel?.kind === "prComments" ? "bg-primary/15 font-medium text-link" : "text-muted-foreground"}`}>PR comments <kbd className="rounded-sm border border-border bg-muted px-1 font-mono text-2xs">Shift+M</kbd></button>}
         />
       </PrDiffHeader>
       {data.newPush ? <NewPushNotice onShow={() => { showNewPush(); backToReview(); }} /> : null}
@@ -468,7 +468,7 @@ export function PrDiffReview({ pr, initialPath, onClose }: { pr: ReviewPullReque
         <ReviewPanels origin={selectedFile ? { path: selectedFile.path, index: cursor ?? 0 } : undefined} focusReview={backToReview}
           panel={panel} setPanel={setPanel} onClose={closePanel} pr={pr} files={files} allFiles={allFiles} codeSearch={codeSearch} corpus={corpus} threads={threads} iterations={iterations}
           changes={changes} latest={latest} notes={comments.notes} repeated={repeated} dimmed={dimRepeats} onDimmed={setDimRepeats}
-          onJump={jumpTo} onToggleResolved={toggleThreadStatus}
+          onJump={jumpTo} onToggleResolved={toggleThreadStatus} prComments={{ review: reviewQuery.data, actions, mentionSearch, imageTarget, renderThread: drawThread }}
           onReveal={(thread) => { if (!isThreadShown(thread, fileFilter.comments)) setPref("comments", "all"); }}
         />
         <ReviewAgentPanel />

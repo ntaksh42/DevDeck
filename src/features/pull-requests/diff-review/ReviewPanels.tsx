@@ -1,10 +1,15 @@
-import type { PrChangedFile, PrIteration, PrThread, PullRequestChanges, ReviewPullRequestSummary } from "@/lib/azdoCommands";
+import type { PrChangedFile, PrIteration, PrThread, PullRequestChanges, PullRequestReview, ReviewPullRequestSummary } from "@/lib/azdoCommands";
+import type { ReactNode } from "react";
+import type { CommentImageTarget } from "@/lib/commands/commentImages";
+import type { MentionSearch } from "../prMentionSearch";
+import type { usePrReviewActions } from "../usePrReviewActions";
 import type { RepeatedChange } from "./crossFile";
 import { CsharpGraphPanel } from "./CsharpGraphPanel";
 import type { Place } from "./csharpGraph";
 import { RepeatedChangesPanel } from "./CrossFilePanels";
 import { LineHistoryPanel, type HistoryLine } from "./LineHistoryPanel";
 import { MyCommentsPanel } from "./MyCommentsPanel";
+import { PrCommentsPanel } from "./PrCommentsPanel";
 import { PrCallers, type SymbolSearch } from "./PrCallers";
 import { PrDiffGlobalSearch } from "./PrDiffGlobalSearch";
 import { LaterPanel } from "./ReviewNoteCards";
@@ -18,7 +23,7 @@ export type ReviewPanel =
   | { kind: SymbolSearch; name: string; names: string[]; path?: string }
   | { kind: "graph" }
   | { kind: "search"; seq: number }
-  | { kind: "mine" | "repeated" | "later" }
+  | { kind: "mine" | "repeated" | "later" | "prComments" }
   | { kind: "history"; target: HistoryLine };
 
 export function ReviewPanels({
@@ -43,6 +48,7 @@ export function ReviewPanels({
   onJump,
   onToggleResolved,
   onReveal,
+  prComments,
 }: {
   changes?: PullRequestChanges;
   origin?: Place;
@@ -67,6 +73,7 @@ export function ReviewPanels({
   onToggleResolved: (thread: PrThread) => void;
   /** Makes sure the comment filter does not hide the thread. */
   onReveal: (thread: PrThread) => void;
+  prComments?: { review?: PullRequestReview; actions: ReturnType<typeof usePrReviewActions>; mentionSearch?: MentionSearch; imageTarget?: CommentImageTarget; renderThread: (thread: PrThread) => ReactNode };
 }) {
   if (!panel) return null;
   const toLine = (path: string, line: number) => onJump({ kind: "line", path, line });
@@ -118,5 +125,10 @@ export function ReviewPanels({
       );
     case "history":
       return <LineHistoryPanel key={`${panel.target.path}:${panel.target.line}`} pr={pr} target={panel.target} onClose={onClose} />;
+    case "prComments":
+      return prComments ? (
+        <PrCommentsPanel pr={pr} review={prComments.review} threads={threads} actions={prComments.actions}
+          mentionSearch={prComments.mentionSearch} imageTarget={prComments.imageTarget} renderThread={prComments.renderThread} onClose={onClose} />
+      ) : null;
   }
 }
