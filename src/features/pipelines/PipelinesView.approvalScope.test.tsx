@@ -1,4 +1,4 @@
-import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { afterEach, expect, it, vi } from "vitest";
 import type { PipelineApprovalSummary } from "@/lib/azdoCommands";
@@ -27,6 +27,7 @@ it("refreshes the project where an approval finished after switching projects", 
   const approvals = await screen.findByRole("button", { name: /^Pending approvals/ });
   fireEvent.click(approvals);
   fireEvent.click(screen.getAllByRole("button", { name: "Approve" })[0]);
+  fireEvent.click(within(screen.getByRole("alertdialog")).getByRole("button", { name: "Approve" }));
   await waitFor(() => expect(updatePipelineApproval.mock.calls[0]?.[0]).toMatchObject({
     projectId: "demo-project",
     status: "approved",

@@ -43,3 +43,11 @@ it("maps every boundary after overlapping measurements in an uneven file", () =>
   });
   expect(rows.top(heights.length)).toBe(top);
 });
+
+it("uses a custom estimated row height for unseen rows above 400 lines", () => {
+  const rows = new RowHeights(600, 24);
+  const win = computeRowWindow(600, 24 * 350, 480, null, rows);
+  expect(win.topPadding).toBe(win.start * 24);
+  expect(win.bottomPadding).toBe((600 - win.end) * 24);
+  expect(rows.rowAt(24 * 450)).toBe(450);
+});

@@ -27,15 +27,22 @@ const latest = { baseCommitId: "base", targetCommitId: "now", files: [], iterati
 
 beforeEach(() => { fetchDiff.mockReset(); });
 
-function setup(threads: PrThread[], current = true) {
+function setup(threads: PrThread[], current = true, onSetStatus?: (thread: PrThread, status: "active" | "fixed") => Promise<unknown>) {
   const props = { pr, threads, iterations: [iteration], latest: current ? latest : undefined,
-    onOpen: vi.fn(), onClose: vi.fn(), onToggleResolved: vi.fn() };
+    onOpen: vi.fn(), onClose: vi.fn(), onToggleResolved: vi.fn(), onSetStatus };
   render(<QueryClientProvider client={new QueryClient()}>
     <MyCommentsPanel {...props} />
   </QueryClientProvider>);
   const panel = screen.getByRole("complementary");
   return { ...props, panel, key: (key: string, options = {}) => fireEvent.keyDown(panel, { key, ...options }) };
 }
+
+it("compares a left-side comment against the latest base commit", async () => {
+  fetchDiff.mockResolvedValue({ targetContent: "old", targetUnavailableReason: null });
+  setup([{ ...thread, rightLine: null, leftLine: 1, origin: { ...origin, rightLine: null, leftLine: 1 } }]);
+  await waitFor(() => expect(fetchDiff).toHaveBeenCalledTimes(2));
+  expect(fetchDiff.mock.calls.map(([input]) => input.targetCommitId)).toEqual(["base", "base"]);
+});
 
 it("keeps active discussions first and drives them by keyboard and pointer", () => {
   const resolved = { ...thread, id: 2, isResolved: true, rightLine: null, leftLine: 3, origin: null,
@@ -67,6 +74,53 @@ it("keeps active discussions first and drives them by keyboard and pointer", () 
   key("Escape");
   expect(onClose).toHaveBeenCalledOnce();
   expect(fetchDiff).not.toHaveBeenCalled();
+});
+
+it("selects multiple threads with Space, resolves them with R, and keeps only failed ones selected", async () => {
+  const second: PrThread = { ...thread, id: 2, rightLine: 2, comments: [{ ...comment, content: "second" }] };
+  const onSetStatus = vi.fn(async (target: PrThread) => {
+    if (target.id === 2) throw new Error("boom");
+  });
+  const { key, onToggleResolved } = setup([thread, second], true, onSetStatus);
+
+  key(" ");
+  expect(screen.getByRole("status").textContent).toContain("1 selected");
+  key("ArrowDown");
+  key(" ");
+  expect(screen.getByRole("status").textContent).toContain("2 selected");
+
+  key("R");
+  await waitFor(() => expect(screen.getByRole("status").textContent).toContain("Resolved 1; 1 failed (still selected)."));
+  expect(onToggleResolved).not.toHaveBeenCalled();
+  expect(onSetStatus).toHaveBeenCalledWith(thread, "fixed");
+  expect(onSetStatus).toHaveBeenCalledWith(second, "fixed");
+  expect(screen.getByRole("status").textContent).toContain("1 selected");
+  const checks = screen.getAllByRole("checkbox") as HTMLInputElement[];
+  expect(checks.map((c) => c.checked)).toEqual([false, true]);
+});
+
+it("does not toggle row selection when Space is pressed on a focused button", () => {
+  setup([thread], true, vi.fn());
+  const selectChanged = screen.getByRole("button", { name: "Select changed" });
+  selectChanged.focus();
+  const notCancelled = fireEvent.keyDown(selectChanged, { key: " " });
+  expect(notCancelled).toBe(true);
+  expect((screen.getByRole("checkbox") as HTMLInputElement).checked).toBe(false);
+});
+
+it("selects only unresolved threads whose commented line changed", async () => {
+  const changed: PrThread = { ...thread, id: 10, origin: { ...origin, rightLine: 1 } };
+  const unchanged: PrThread = { ...thread, id: 11, origin: { ...origin, rightLine: 2 } };
+  const resolved: PrThread = { ...thread, id: 12, isResolved: true, origin: { ...origin, rightLine: 1 } };
+  fetchDiff.mockImplementation(async ({ targetCommitId }) => ({
+    targetContent: targetCommitId === "then" ? "a\nb\n" : "a-updated\nb\n",
+    targetUnavailableReason: null,
+  }));
+  setup([changed, unchanged, resolved]);
+  fireEvent.click(screen.getByRole("button", { name: "Select changed" }));
+  await waitFor(() => expect(screen.getByRole("status").textContent).toContain("Selected 1 changed thread."));
+  const checks = screen.getAllByRole("checkbox") as HTMLInputElement[];
+  expect(checks.map((c) => c.checked)).toEqual([true, false, false]);
 });
 
 it("excludes PR-wide, automated and other authors' comments", () => {
@@ -179,11 +233,11 @@ it("groups closed comments and toggles the entire line without losing other line
   expect(update.mock.calls[1][0](opened)).toEqual(new Set([5]));
 });
 
-it("preserves column anchors on the latest target and iteration metadata", async () => {
+it("maps comment columns to the correct side and uses latest iteration metadata", async () => {
   const client = new QueryClient();
   fetchDiff.mockResolvedValue(newer);
   const input = {
-    client, pr, range: { kind: "all" as const }, file, shown, latest: { ...latest, files: [file] }, diff,
+    client, pr, range: { kind: "all" as const }, file, shown, latest: { ...latest, files: [{ ...file, changeTrackingId: 43 }] }, diff,
     anchor: { leftLine: 1, leftLineEnd: 2, leftOffset: 2, leftOffsetEnd: 3 },
     content: "why", code: "a", label: "line 1",
   };
@@ -195,7 +249,7 @@ it("preserves column anchors on the latest target and iteration metadata", async
   expect(await anchorComment({ ...input, shown: { ...latest, compareTo: null } })).toMatchObject({ compareTo: 0 });
   expect(fetchDiff).not.toHaveBeenCalled();
   expect(await anchorComment(input)).toMatchObject({
-    rightLine: 2, rightLineEnd: 3, rightOffset: 2, rightOffsetEnd: 3, iterationId: 2, changeTrackingId: 42,
+    leftLine: 2, leftLineEnd: 3, leftOffset: 2, leftOffsetEnd: 3, iterationId: 2, changeTrackingId: 43,
   });
   expect(await anchorComment({ ...input, anchor: { rightLine: 1, rightLineEnd: 2, rightOffset: 1, rightOffsetEnd: 2 } }))
     .toMatchObject({ rightLine: 2, rightLineEnd: 3, rightOffset: 1, rightOffsetEnd: 2 });

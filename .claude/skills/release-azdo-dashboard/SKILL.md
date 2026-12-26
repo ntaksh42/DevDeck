@@ -14,8 +14,8 @@ Release — you do **not** build installers locally.
 ## Prerequisites
 
 - `gh` CLI authenticated against the repo (`gh auth status`).
-- Push access to `main` and tags (the workflow needs `contents: write`, which
-  it already has).
+- Push access to tags (the workflow needs `contents: write`, which it already
+  has). `main` only accepts pull requests; a release does not push to it.
 - Releases are cut from `main`. Make sure the work you want to ship is already
   merged into `main` (check with `git log --oneline origin/main`), then
   `git fetch origin --tags` so local tags are current.
@@ -33,7 +33,8 @@ Read `release.yml` if behavior is unclear, but the contract is:
   release tag" step is **skipped** (the tag already exists) and the version
   commit is skipped if main's version files already match. When triggered by
   cron/dispatch, the workflow computes the next version, commits the version
-  bump, and creates the tag itself.
+  bump, and tags that commit. Only the tag is pushed, so the version files on
+  `main` are not updated.
 - If `main` has not advanced since the latest tag, an auto/cron run exits
   without releasing unless `force_release=true`.
 
@@ -53,12 +54,10 @@ gh workflow run release.yml --ref main
 The workflow computes the next `vX.Y.Z`, writes the version files, commits, tags,
 builds, and publishes.
 
-### B. Main already carries a version bump but the tag is missing
+### B. Release a specific main commit with a manual tag
 
-This happens when a "Release vX.Y.Z" commit landed on `main` (version files
-already bumped) but the tag/Release was never created — e.g. a previous workflow
-run failed. Tag the exact main commit and push; the tag-push path runs and the
-version commit is correctly skipped.
+Use when you need to choose the version or the commit. Tag the exact main commit
+and push; the tag-push path runs and applies the version during the build.
 
 ```powershell
 git fetch origin --tags

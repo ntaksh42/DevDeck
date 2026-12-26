@@ -46,7 +46,8 @@ for (const split of [true, false]) {
     await expect(pane.locator('[data-diff-line="4200"]')).toBeInViewport();
     expect(await pane.locator("[data-diff-line]").count()).toBeLessThan(500);
     await page.keyboard.press("ArrowDown");
-    await expect(pane.locator('[data-diff-line="1"]')).toBeInViewport();
+    // In Split the first row holds the removed line and line 1, so the next row is line 2.
+    await expect(pane.locator(`[data-diff-line="${split ? 2 : 1}"]`)).toBeInViewport();
   });
 }
 
@@ -398,3 +399,21 @@ for (const allFiles of [false, true]) {
     await expect(cursor).toBeInViewport({ ratio: 1 });
   });
 }
+
+test("End moves the cursor to the last line when several files share the final page", async ({ page }) => {
+  await page.setViewportSize({ width: 1200, height: 900 });
+  await page.addInitScript(() => {
+    localStorage.setItem("prDiffReviewPrefs", JSON.stringify({ version: 3, fullFile: true, allFiles: true }));
+  });
+  await page.goto("/");
+  await page.getByRole("grid", { name: "My review pull requests" }).getByRole("row", { selected: true }).focus();
+  await page.keyboard.press("v");
+  const pane = page.locator("[data-diff-scroll]");
+  await expect(pane.locator("[data-diff-cursor]").first()).toBeInViewport();
+  await page.keyboard.press("End");
+  const files = pane.locator("[data-diff-section]");
+  await expect(files.nth(-2)).toBeInViewport();
+  const last = files.last().locator("[data-diff-line]").last();
+  await expect(last).toBeInViewport();
+  await expect(last).toHaveAttribute("data-diff-cursor", "true");
+});

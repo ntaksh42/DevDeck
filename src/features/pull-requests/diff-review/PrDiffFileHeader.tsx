@@ -79,6 +79,8 @@ export function PrDiffFileHeader({
   onOpenCounterpart,
   rendered = null,
   onToggleRendered,
+  svgMode = null,
+  onSvgModeChange,
   titleBelow = false,
   onMenuClosed,
 }: {
@@ -103,6 +105,9 @@ export function PrDiffFileHeader({
   /** Markdown files: shown as they read (true) or as source (false); null for other files. */
   rendered?: boolean | null;
   onToggleRendered?: () => void;
+  /** Textual SVG files: compared as images ("image") or XML lines ("source"); null otherwise. */
+  svgMode?: "image" | "source" | null;
+  onSvgModeChange?: (mode: "image" | "source") => void;
   /** All files: each file has its own heading below, so this bar leaves the name to it. */
   titleBelow?: boolean;
   /** The ⋯ menu closed without another place taking the focus. */
@@ -158,6 +163,25 @@ export function PrDiffFileHeader({
         <Check checked={rendered} onChange={() => onToggleRendered?.()} title="Show the Markdown as it reads (G)">
           Rendered {tight ? null : <kbd className={kbd}>G</kbd>}
         </Check>
+      ) : null}
+      {svgMode != null ? (
+        <div role="group" aria-label="SVG diff mode" className="inline-flex shrink-0 overflow-hidden rounded-md border border-input">
+          {(["image", "source"] as const).map((mode) => (
+            <button
+              key={mode}
+              type="button"
+              aria-pressed={svgMode === mode}
+              onClick={() => onSvgModeChange?.(mode)}
+              className={`h-7 px-2 text-xs ${
+                svgMode === mode
+                  ? "bg-primary/15 font-medium text-link"
+                  : "bg-field text-muted-foreground hover:bg-accent"
+              }`}
+            >
+              {mode === "image" ? "Image" : "Source"}
+            </button>
+          ))}
+        </div>
       ) : null}
       {counterpart && !compact ? (
         <button

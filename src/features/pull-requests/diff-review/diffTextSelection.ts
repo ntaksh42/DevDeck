@@ -21,6 +21,21 @@ export function keepSelectionOnSide(event: Pick<MouseEvent, "target" | "shiftKey
   else delete pane.dataset.selectSide;
 }
 
+/**
+ * Windows selects the space after a double-clicked word too; give it back.
+ * A double-click on the spaces themselves keeps them.
+ */
+export function trimDoubleClickSpace(clicks: number) {
+  const sel = window.getSelection();
+  if (clicks !== 2 || !sel || typeof sel.modify !== "function" || !sel.toString().trim()) return;
+  // "extend" moves the focus: after a drag to the left it has to be put back at the end.
+  const range = sel.getRangeAt(0);
+  sel.setBaseAndExtent(range.startContainer, range.startOffset, range.endContainer, range.endOffset);
+  for (let extra = sel.toString().length - sel.toString().trimEnd().length; extra > 0; extra -= 1) {
+    sel.modify("extend", "backward", "character");
+  }
+}
+
 function findCodeCell(node: Node | null, container: HTMLElement): HTMLElement | null {
   let current: Node | null = node;
   while (current && current !== container) {
@@ -78,6 +93,20 @@ export function readCodeSelection(container: HTMLElement | null): CodeTextSelect
     startOffset: endOffset,
     endOffset: startOffset,
     side,
+  };
+}
+
+/** Where the last click or selection starts in the code: line index, 0-based offset and the text shown there. */
+export function codeCaret(container: HTMLElement | null): { line: number; offset: number; text: string } | null {
+  const sel = window.getSelection();
+  if (!container || !sel || sel.rangeCount === 0) return null;
+  const range = sel.getRangeAt(0);
+  const cell = container.contains(range.startContainer) ? findCodeCell(range.startContainer, container) : null;
+  if (!cell) return null;
+  return {
+    line: Number(cell.getAttribute("data-diff-code-line")),
+    offset: offsetInCodeCell(cell, range.startContainer, range.startOffset) - 1,
+    text: cell.textContent ?? "",
   };
 }
 

@@ -123,6 +123,30 @@ test('traces a line, opens a definition, and switches between code and test', as
   await expect(review.locator('[data-diff-file][aria-current="true"]')).toHaveAttribute('data-diff-file', /cart\.ts$/);
 });
 
+test('looks up the definition of the name that was clicked', async ({ page }) => {
+  const review = await openReview(page);
+  await goTo(page, 'cart.ts');
+  const row = review.locator('[data-diff-side="right"]').filter({ hasText: 'import { formatAmount }' }).first();
+  await row.click();
+  // The end of the name, found by its place on screen.
+  const at = await row.locator('[data-diff-code-line]').evaluate((cell, name) => {
+    const walker = document.createTreeWalker(cell, NodeFilter.SHOW_TEXT);
+    for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+      const start = node.textContent!.indexOf(name);
+      if (start < 0) continue;
+      const range = document.createRange();
+      range.setStart(node, start);
+      range.setEnd(node, start + name.length);
+      const box = range.getBoundingClientRect();
+      return { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+    }
+    return null;
+  }, 'money');
+  await page.mouse.click(at!.x, at!.y);
+  await page.keyboard.press('F12');
+  await expect(review.getByRole('complementary', { name: 'Possible definitions' })).toContainText('Possible definitions · money');
+});
+
 test('marks a line to check later and finds it again after reopening', async ({ page }) => {
   let review = await openReview(page);
   await goTo(page, 'cart.ts');
@@ -281,7 +305,8 @@ test('groups the tools with their keys in the Tools menu, and steps through comm
   await page.keyboard.press('Enter');
   const menu = page.getByRole('menu', { name: 'Review tools' });
   await expect(menu.getByRole('menuitem').first()).toBeFocused();
-  await expect(menu.getByRole('menuitem')).toHaveCount(10);
+  await expect(menu.getByRole('menuitem')).toHaveCount(11);
+  await expect(menu.getByRole('menuitem', { name: /PR comments/ })).toBeVisible();
   await page.keyboard.press('ArrowDown');
   await expect(menu.getByRole('menuitem').nth(1)).toBeFocused();
   await page.keyboard.press('Escape');
@@ -382,7 +407,7 @@ test('filters by review status and advances through unviewed files with the keyb
   await page.keyboard.press('Enter');
   await expect(review).toBeFocused();
   await expect(review.locator('[data-diff-file][aria-current="true"]')).toHaveAttribute('data-diff-file', /money\.ts$/);
-  await expect(review.getByText('9 / 10 files', { exact: true })).toBeVisible();
+  await expect(review.getByText('11 / 12 files', { exact: true })).toBeVisible();
   await filters.click();
   await popup.getByRole('button', { name: 'Viewed', exact: true }).click();
   await popup.getByRole('button', { name: 'Done' }).click();
@@ -390,7 +415,7 @@ test('filters by review status and advances through unviewed files with the keyb
   await filters.click();
   await popup.getByRole('button', { name: 'Reset' }).click();
   await popup.getByRole('button', { name: 'Done' }).click();
-  await expect(review.getByText('10 files', { exact: true }).first()).toBeVisible();
+  await expect(review.getByText('12 files', { exact: true }).first()).toBeVisible();
 });
 
 test('keeps the file name readable beside a panel, with the buttons in a menu', async ({ page }) => {

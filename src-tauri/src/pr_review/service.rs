@@ -74,7 +74,9 @@ impl PrReviewService {
                 .unwrap_or_default()
                 .into_iter()
                 .map(|reviewer| PrReviewer {
-                    is_me: me.is_some() && reviewer.id.as_deref() == me,
+                    is_me: me
+                        .zip(reviewer.id.as_deref())
+                        .is_some_and(|(me, id)| me.eq_ignore_ascii_case(id)),
                     id: reviewer.id.clone(),
                     display_name: reviewer.display_name.unwrap_or_default(),
                     vote: reviewer.vote,
@@ -273,7 +275,8 @@ impl PrReviewService {
         // A bare "@" lists them at once, without asking the directory.
         // Mentioning yourself is allowed, but never the first offer.
         let me = organization.authenticated_user_id.as_deref();
-        let is_me = |person: &MentionCandidate| Some(person.id.as_str()) == me;
+        let is_me =
+            |person: &MentionCandidate| me.is_some_and(|me| me.eq_ignore_ascii_case(&person.id));
         if query.is_empty() {
             candidates.sort_by_key(is_me);
             return Ok(candidates);

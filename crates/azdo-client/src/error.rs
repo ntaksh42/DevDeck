@@ -20,6 +20,8 @@ pub enum AdoError {
     },
     #[error("network error: {0}")]
     Network(#[from] reqwest::Error),
+    #[error("response body exceeds limit ({0} bytes)")]
+    BodyTooLarge(u64),
     #[error("parse error: {0}")]
     Parse(#[from] serde_json::Error),
     #[error("auth provider error: {0}")]

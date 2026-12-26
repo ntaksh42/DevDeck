@@ -27,13 +27,7 @@ describe("snippetLines", () => {
 });
 
 describe("InboxView context", () => {
-  it("labels a code comment's row with its file and line", async () => {
-    renderView();
-    const list = await openList();
-    expect(rowFor(list, "!42").textContent).toContain("dashboard.ts:7");
-  });
-
-  it("shows the commented code, the PR summary and the open conversations", async () => {
+  it("shows the commented code, and where the PR stands", async () => {
     renderView();
     const list = await openList();
     fireEvent.click(rowFor(list, "!42"));
@@ -45,23 +39,23 @@ describe("InboxView context", () => {
     });
     expect(commented.textContent).toContain("7");
     expect(commented.textContent).toContain("options.refreshIntervalMs ?? 30000");
-    expect(within(context).getByText("/src/app/dashboard.ts")).toBeTruthy();
-    expect(within(context).getByText(/open conversations? in the PR/)).toBeTruthy();
+    expect(within(context).getByTitle("/src/app/dashboard.ts:7").textContent).toBe("src/app/dashboard.ts:7");
+    expect(within(context).getByRole("button", { name: /Open diff/ })).toBeTruthy();
+    expect(screen.getByTitle("Reviewers").textContent).toContain("required not voted");
   });
 
   it("shows a work item's parent and expands its description with d", async () => {
     renderView();
     const list = await openList();
     fireEvent.click(rowFor(list, "#123"));
-    expect(await screen.findByText(/Parent: #90/)).toBeTruthy();
-    const description = await screen.findByRole("region", { name: "Description" });
-    const toggle = within(description).getByRole("button", { name: /Description/ });
+    expect(await screen.findByRole("button", { name: "#90" })).toBeTruthy();
+    const toggle = await screen.findByRole("button", { name: /^Description/ });
     expect(toggle.getAttribute("aria-expanded")).toBe("false");
     fireEvent.keyDown(list, { key: "d" });
     await waitFor(() => expect(toggle.getAttribute("aria-expanded")).toBe("true"));
   });
 
-  it("shows Claude's verdict, evidence and reply draft above the conversation", async () => {
+  it("shows Claude's verdict, evidence and reply draft beside the code", async () => {
     renderView();
     const list = await openList();
     fireEvent.click(rowFor(list, "!42"));
@@ -69,16 +63,14 @@ describe("InboxView context", () => {
     expect(within(notes).getByText("Fix first")).toBeTruthy();
     // Evidence and the draft's text are folded; the reply button is not.
     expect(within(notes).queryByText("unverified")).toBeNull();
-    expect(within(notes).getByRole("button", { name: /Use as reply/ })).toBeTruthy();
+    expect(within(notes).getByRole("button", { name: /Use draft/ })).toBeTruthy();
     fireEvent.click(within(notes).getByRole("button", { name: /Evidence/ }));
     expect(within(notes).getAllByText("src/app/dashboard.ts:7").length).toBeGreaterThan(0);
     expect(within(notes).getByText("unverified")).toBeTruthy();
-    const thread = await screen.findByText("Could you add a test for the empty case?");
-    expect(notes.compareDocumentPosition(thread) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
 
     // Shift+R puts the draft into the reply box, focused, without sending it.
     fireEvent.keyDown(list, { key: "R", shiftKey: true });
-    const reply = (await screen.findByPlaceholderText("Reply…")) as HTMLTextAreaElement;
+    const reply = (await screen.findByPlaceholderText(/^Reply to /)) as HTMLTextAreaElement;
     await waitFor(() => expect(reply.value).toContain("dashboard.test.ts"));
     await waitFor(() => expect(document.activeElement).toBe(reply));
   });
@@ -94,22 +86,32 @@ describe("InboxView context", () => {
     );
   });
 
-  it("puts the conversation above the code and folds the PR description as markdown", async () => {
+  it("puts the reply box right after the conversation and folds the PR description as markdown", async () => {
     renderView();
     const list = await openList();
     fireEvent.click(rowFor(list, "!42"));
     const context = await screen.findByRole("region", { name: "Context" });
-    // Folded to one line until asked for; it still sits below the code.
-    const reply = await screen.findByRole("button", { name: "Reply…" });
-    const thread = await screen.findByText("Could you add a test for the empty case?");
-    // Comment → code → reply box, so the comment is the first thing to read.
-    expect(thread.compareDocumentPosition(context) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    expect(context.compareDocumentPosition(reply) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    const description = screen.getByRole("region", { name: "Description" });
-    expect(description.textContent).not.toContain("## Summary");
+    const reply = await screen.findByPlaceholderText(/^Reply to /);
+    const first = screen.getByRole("article", { name: "Comment by Riley Reviewer" });
+    const latest = screen.getByRole("article", { name: "Comment by Frank Lee" });
+    // Code, then the comments oldest first, then the reply box.
+    for (const [before, after] of [[context, first], [first, latest], [latest, reply]]) {
+      expect(before.compareDocumentPosition(after) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    }
+    expect(within(latest).getByText("New")).toBeTruthy();
+    expect(within(first).queryByText("New")).toBeNull();
+    expect(screen.queryByRole("region", { name: "Description" })).toBeNull();
     fireEvent.keyDown(list, { key: "d" });
-    const heading = await within(description).findByRole("heading", { name: "Summary" });
-    expect(heading).toBeTruthy();
+    const description = await screen.findByRole("region", { name: "Description" });
+    expect(await within(description).findByRole("heading", { name: "Summary" })).toBeTruthy();
   });
 
+  it("shows the stored comment before its conversation has loaded", async () => {
+    renderView();
+    const list = await openList();
+    fireEvent.click(rowFor(list, "!103"));
+    expect(screen.getByText("Loading the conversation…")).toBeTruthy();
+    expect(screen.getByRole("article", { name: "Comment by Grace Kim" }).textContent).toContain("修正しました");
+    await waitFor(() => expect(screen.queryByText("Loading the conversation…")).toBeNull());
+  });
 });

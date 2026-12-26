@@ -1,6 +1,7 @@
 // Fails when a source file exceeds the 500-line limit from AGENTS.md.
 // Test files that were already over the limit are listed in BASELINE with their
 // current size: they may shrink but not grow. Remove an entry once it is split.
+// Pass repository-relative paths to check only those files.
 import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 
@@ -17,11 +18,13 @@ const BASELINE = {
   "crates/azdo-client/src/work_items/tests_b.rs": 504,
 };
 
-const files = execFileSync("git", ["ls-files", "--cached", "--others", "--exclude-standard"], {
-  encoding: "utf8",
-})
-  .split("\n")
-  .filter((file) => EXTENSIONS.test(file));
+const args = process.argv.slice(2);
+const listed = args.length
+  ? args
+  : execFileSync("git", ["ls-files", "--cached", "--others", "--exclude-standard"], {
+      encoding: "utf8",
+    }).split("\n");
+const files = listed.filter((file) => EXTENSIONS.test(file));
 
 const problems = [];
 for (const file of files) {

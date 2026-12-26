@@ -47,6 +47,37 @@ function cleanValue(value: string | null | undefined): string {
   return identity && identity[1] ? identity[1].trim() : trimmed;
 }
 
+/** The account behind an identity value, when it is known. */
+function accountOf(item: WorkItemSummary, axis: InsightsAxis): string | null {
+  if (axis.kind === "builtin") {
+    if (axis.id !== "assignedTo") return null;
+    if (item.assignedToUniqueName) return item.assignedToUniqueName.toLowerCase();
+  }
+  const wanted = axis.kind === "field" ? axis.referenceName.toLowerCase() : null;
+  const raw = wanted
+    ? item.extraFields.find((f) => f.referenceName.toLowerCase() === wanted)?.value
+    : item.assignedTo;
+  return /<([^<>]*@[^<>]*)>\s*$/.exec(raw ?? "")?.[1]?.toLowerCase() ?? null;
+}
+
+/** `axisValues`, telling apart people who share a display name. */
+function labelledValues(items: WorkItemSummary[], axis: InsightsAxis): (item: WorkItemSummary) => string[] {
+  const accounts = new Map<string, Set<string>>();
+  for (const item of items) {
+    const account = accountOf(item, axis);
+    if (!account) continue;
+    for (const name of axisValues(item, axis)) {
+      accounts.set(name, (accounts.get(name) ?? new Set()).add(account));
+    }
+  }
+  return (item) => {
+    const account = accountOf(item, axis);
+    return axisValues(item, axis).map((name) =>
+      account && (accounts.get(name)?.size ?? 0) > 1 ? `${name} (${account})` : name,
+    );
+  };
+}
+
 /** Values an item contributes to an axis (Tags can contribute several). */
 export function axisValues(item: WorkItemSummary, axis: InsightsAxis): string[] {
   if (axis.kind === "field") {
@@ -119,10 +150,12 @@ export function buildInsightsTable(
   const columnTotals = new Map<string, number>();
   const shorten = (axis: InsightsAxis, value: string) =>
     isPathField(axis) ? truncatePath(value, depth) : value;
+  const rowValues = labelledValues(items, rowAxis);
+  const columnValues = labelledValues(items, columnAxis);
 
   for (const item of items) {
-    const rowKeys = [...new Set(axisValues(item, rowAxis).map((v) => shorten(rowAxis, v)))];
-    const colKeys = [...new Set(axisValues(item, columnAxis).map((v) => shorten(columnAxis, v)))];
+    const rowKeys = [...new Set(rowValues(item).map((v) => shorten(rowAxis, v)))];
+    const colKeys = [...new Set(columnValues(item).map((v) => shorten(columnAxis, v)))];
     for (const rowKey of rowKeys) {
       let row = rowMap.get(rowKey);
       if (!row) {
@@ -192,7 +225,7 @@ export function buildHighlights(
 
 /** Markdown table of the heatmap, for pasting into a ticket or chat. */
 export function insightsToMarkdown(table: InsightsTable, rowLabel: string, columnLabel: string): string {
-  const esc = (value: string) => value.replace(/\\/g, "\\\\").replace(/\|/g, "\\|");
+  const esc = (value: string) => value.replace(/\r\n|\r|\n/g, " ").replace(/\\/g, "\\\\").replace(/\|/g, "\\|");
   const head = `| ${esc(rowLabel)} \\ ${esc(columnLabel)} | ${table.columnKeys.map(esc).join(" | ")} | Total |`;
   const sep = `| --- |${table.columnKeys.map(() => " ---: |").join("")} ---: |`;
   const lines = table.rows.map(
@@ -210,6 +243,8 @@ export const isTrendField = (name: string) =>
 
 export type TrendSeries = {
   key: string;
+  /** The series over every item. A tag can also be called "All". */
+  total?: boolean;
   opened: number[];
   resolved: number[];
   openedItems: WorkItemSummary[];
@@ -266,10 +301,11 @@ export function buildTrend(
     resolved: Array(options.weeks).fill(0),
     openedItems: [],
   });
-  const all = make("All");
+  const all: TrendSeries = { ...make("All"), total: true };
   const byKey = new Map<string, TrendSeries>();
   const totals = new Map<string, number>();
   const depth = options.pathDepth ?? 0;
+  const values = labelledValues(items, axis);
   let hasCreated = false;
   let hasResolved = false;
 
@@ -281,9 +317,8 @@ export function buildTrend(
     const o = index(created);
     const r = index(resolved);
     const keys = [
-      ...new Set(axisValues(item, axis).map((v) => (isPathField(axis) ? truncatePath(v, depth) : v))),
+      ...new Set(values(item).map((v) => (isPathField(axis) ? truncatePath(v, depth) : v))),
     ];
-    totals.set("All", (totals.get("All") ?? 0) + 1);
     if (o >= 0) {
       all.opened[o]! += 1;
       all.openedItems.push(item);

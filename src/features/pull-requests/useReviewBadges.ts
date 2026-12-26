@@ -4,6 +4,7 @@ import { isTauriRuntime } from '@/lib/runtime';
 import { reconcileReturns, seedDemoReturn } from './reviewReturnTracking';
 import { reviewFingerprint, updatedReviewKeys } from './reviewFingerprint';
 import { reviewTriageKey } from './myReviewsHelpers';
+import { isNeedsMyReview } from './nextAction';
 
 const NO_PRS: ReviewPullRequestSummary[] = [];
 
@@ -22,7 +23,7 @@ export function useReviewBadges(reviews: ReviewPullRequestSummary[] | undefined,
     if (!loaded) return;
     if (!demoSeededRef.current && !isTauriRuntime()) {
       demoSeededRef.current = true;
-      const candidate = allPrs.find((pr) => pr.myVote === 0 && !pr.isDraft);
+      const candidate = allPrs.find(isNeedsMyReview);
       if (candidate) seedDemoReturn(reviewTriageKey(candidate));
     }
     setReturnedKeys(

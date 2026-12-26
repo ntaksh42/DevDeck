@@ -1,4 +1,5 @@
 import type { ReviewPullRequestSummary, WorkItemSummary } from '@/lib/azdoCommands';
+import { isNeedsMyReview } from '@/features/pull-requests/nextAction';
 
 export type OrgSummary = {
   organizationId: string;
@@ -14,10 +15,10 @@ export type CrossOrgTotals = {
 
 /**
  * A pull request is "needs my review" when I have not voted yet and it is not a
- * draft. Mirrors the sidebar badge rule in App.tsx so the two never disagree.
+ * draft. Shares `isNeedsMyReview` with the sidebar badge so the two never disagree.
  */
 export function needsMyReviewCount(prs: ReviewPullRequestSummary[]): number {
-  return prs.filter((pr) => pr.myVote === 0 && !pr.isDraft).length;
+  return prs.filter(isNeedsMyReview).length;
 }
 
 export function summarizeOrganization(

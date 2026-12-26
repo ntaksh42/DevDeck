@@ -12,6 +12,9 @@ const MAX_EDITS = 768;
  * All blocks of a file share this much, so a file rewritten in many places does not freeze the view.
  */
 const EDIT_BUDGET = MAX_EDITS ** 2;
+// Leave some of the same file-wide budget for word comparisons after the
+// character diff reaches its limit.
+const WORD_RESERVE = Math.floor(EDIT_BUDGET / 8);
 
 type Range = [number, number];
 
@@ -72,28 +75,37 @@ export function intralineChanges(lines: DiffLine[]): Map<number, Range[]> {
 }
 
 function markBlock(lines: DiffLine[], removed: number[], added: number[], result: Map<number, Range[]>, budget: { left: number }) {
+  if (budget.left === 0) return;
   const length = [...removed, ...added].reduce((sum, index) => sum + lines[index].text.length + 1, 0);
   const text = (indexes: number[]) => indexes.map((index) => lines[index].text).join("\n");
   const before = text(removed);
   const after = text(added);
-  const maxEdits = Math.floor(Math.sqrt(budget.left));
+  const maxEdits = Math.floor(Math.sqrt(Math.max(0, budget.left - WORD_RESERVE)));
   // The lengths alone can tell that there are too many edits.
-  const small = length <= MAX_BLOCK_CHARS && Math.abs(before.length - after.length) <= maxEdits;
+  const small = maxEdits > 0 && length <= MAX_BLOCK_CHARS && Math.abs(before.length - after.length) <= maxEdits;
   const parts = small ? diffChars(before, after, { maxEditLength: maxEdits }) : undefined;
-  if (small) {
-    const edits = parts ? parts.reduce((sum, part) => sum + (part.added || part.removed ? part.value.length : 0), 0) : maxEdits;
-    budget.left = Math.max(0, budget.left - edits ** 2);
-  }
   if (parts) {
+    const edits = parts.reduce((sum, part) => sum + (part.added || part.removed ? part.value.length : 0), 0);
+    budget.left -= edits ** 2;
     const ranges = changedRanges(parts);
     toLines(lines, removed, ranges.before, result);
     toLines(lines, added, ranges.after, result);
     return;
   }
+  if (small) budget.left = WORD_RESERVE;
+  if (budget.left === 0) return;
   const indexOf = new Map([...removed, ...added].map((index) => [lines[index], index]));
   for (const { left, right } of pairSplitRows([...removed, ...added].map((index) => lines[index]))) {
     // A minified file can be a single enormous line: too expensive to compare, so all of it counts as changed.
-    const words = left && right ? diffWordsWithSpace(left.text, right.text, { maxEditLength: MAX_EDITS }) : undefined;
+    if (budget.left === 0) break;
+    const maxEditLength = Math.floor(Math.sqrt(budget.left));
+    const words = left && right && left.text.length + right.text.length <= MAX_BLOCK_CHARS
+      ? diffWordsWithSpace(left.text, right.text, { maxEditLength })
+      : undefined;
+    if (left && right && left.text.length + right.text.length <= MAX_BLOCK_CHARS) {
+      const edits = words ? words.reduce((sum, part) => sum + (part.added || part.removed ? part.count! : 0), 0) : maxEditLength;
+      budget.left = Math.max(0, budget.left - edits ** 2);
+    }
     const ranges = words ? changedRanges(words) : { before: [[0, left?.text.length ?? 0] as Range], after: [[0, right?.text.length ?? 0] as Range] };
     if (left) toLines(lines, [indexOf.get(left)!], ranges.before, result);
     if (right) toLines(lines, [indexOf.get(right)!], ranges.after, result);

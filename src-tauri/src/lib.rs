@@ -23,6 +23,8 @@ mod providers;
 mod prs;
 mod repos;
 mod search;
+mod search_code;
+mod search_local;
 mod secrets;
 mod settings;
 mod shared_cache;
@@ -181,7 +183,6 @@ pub fn run() {
     tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_fs::init())
-        .plugin(tauri_plugin_notification::init())
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_updater::Builder::new().build())
         .plugin(tauri_plugin_process::init())
@@ -233,7 +234,7 @@ pub fn run() {
             // Move notes older versions kept in the result folders and refresh
             // the agent notes guide so existing result folders pick up format
             // changes without re-saving Settings.
-            settings::prepare_agent_notes(&settings, &agent_notes::notes_root(&db));
+            settings::prepare_agent_notes(&db, &settings, &agent_notes::notes_root(&db));
             let (sync_tx, sync_rx) = SyncRunner::channel();
             app.manage(AppState {
                 db: db.clone(),
@@ -291,8 +292,6 @@ pub fn run() {
             commands::orgs::get_active_organization,
             commands::orgs::set_active_organization,
             commands::orgs::get_provider_capabilities,
-            commands::prs::search_pull_requests,
-            commands::prs::stop_pull_request_search,
             commands::prs::list_my_review_pull_requests,
             commands::prs::list_my_created_pull_requests,
             commands::pr_review::get_pull_request_review,
@@ -325,7 +324,8 @@ pub fn run() {
             commands::pr_review::edit_pull_request_comment,
             commands::pr_review::delete_pull_request_comment,
             commands::search::search_all,
-            commands::work_items::search_work_items,
+            commands::search::search_code,
+            commands::search::search_local_index,
             commands::work_items::list_my_work_items,
             commands::work_items::list_work_item_projects,
             commands::work_items::run_work_item_query,
@@ -376,6 +376,7 @@ pub fn run() {
             commands::pipelines::list_pipeline_runs,
             commands::pipelines::list_pipeline_definitions,
             commands::pipelines::get_pipeline_run,
+            commands::pipelines::get_pipeline_run_progress,
             commands::pipelines::list_pipeline_artifacts,
             commands::pipelines::list_pipeline_test_results,
             commands::pipelines::list_flaky_tests,
@@ -389,15 +390,11 @@ pub fn run() {
             commands::pipelines::list_pipeline_approvals,
             commands::pipelines::update_pipeline_approval,
             commands::sync::trigger_sync,
-            commands::notifications::list_notifications,
-            commands::notifications::get_unread_notifications_count,
-            commands::notifications::mark_notifications_read,
-            commands::notifications::mark_all_notifications_read,
-            commands::notifications::record_notification,
             commands::action_inbox::list_action_inbox_items,
             commands::action_inbox::get_action_inbox_counts,
             commands::action_inbox::set_action_inbox_item_state,
             commands::action_inbox::generate_action_inbox_insight,
+            commands::action_inbox::report_watched_pipelines,
             commands::action_inbox::set_reply_reminder,
             commands::action_inbox::list_reply_reminders,
             commands::action_inbox::clear_reply_reminder

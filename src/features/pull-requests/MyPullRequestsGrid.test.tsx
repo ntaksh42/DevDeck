@@ -103,13 +103,15 @@ describe("MyPullRequestsGrid copy shortcuts", () => {
     client.setQueryData(["activeOrganization"], { id: "contoso" });
     const pullRequests = [1, 2, 3, 4, 5, 6].map((id) => ({ ...pr, pullRequestId: 100 - id }));
     client.setQueryData(["myCreatedPullRequests", "contoso"], { pullRequests, warnings: [] });
+    // The last selection is shared between tests: open the list long after the previous test's.
+    const now = vi.spyOn(performance, "now").mockReturnValue(performance.now() + 10_000);
     render(
       <QueryClientProvider client={client}>
         <MyPullRequestsGrid />
       </QueryClientProvider>,
     );
     const grid = await screen.findByRole("grid", { name: "My pull requests" });
-    const now = vi.spyOn(performance, "now").mockReturnValue(1000);
+    now.mockReturnValue(1000);
     for (let i = 0; i < 5; i += 1) fireEvent.keyDown(grid, { key: "ArrowDown" });
     now.mockRestore();
     await waitFor(() => expect(review).toHaveBeenCalledWith(expect.objectContaining({ pullRequestId: 94 })));

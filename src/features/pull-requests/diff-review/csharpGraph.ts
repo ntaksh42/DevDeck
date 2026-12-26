@@ -1,9 +1,11 @@
 import { isDotnetType } from "./dotnetTypes";
+import { cppMembers, linkCpp, type OwnedSource } from "./cppGraph";
+import { isCpp, readCpp } from "./cppSource";
 import { oldText } from "./diffModel";
 import type { DiffCorpus } from "./prepareDiff";
 
 export type Place = { path: string; index: number };
-export type Declaration = Place & { name: string; kind: string; end: number; label?: string; /** The other places that declare a `partial` type. */ parts?: Declaration[] };
+export type Declaration = Place & { name: string; kind: string; end: number; label?: string; /** The other places that declare a `partial` type or define members of a C++ class. */ parts?: Declaration[]; /** A C++ type that .NET code cannot use. */ native?: boolean };
 export type Link = Place & { from: string; to: string; relation: "has" | "uses" | "calls" | "inherits" | "implements" | "imports" | "references"; /** The field or property that holds the type. */ member?: string };
 export type Edge = Link & { status: "added" | "removed" | "same" };
 
@@ -45,8 +47,21 @@ function snapshot(files: DiffCorpus, before: boolean) {
   const unresolved = new Map<string, Declaration>();
   const links = new Map<string, Link>();
   const sources = new Map<string, { code: string; offsets: number[] }>();
+  const cpp = new Map<string, OwnedSource & { row: (offset: number) => number }>();
+  const link = (from: Declaration, to: { name: string }, relation: Link["relation"], place: Place, member?: string) => {
+    const key = [from.name, relation === "calls" ? "uses" : relation, to.name].join(" ");
+    if (!links.has(key) || (relation === "calls" && links.get(key)?.relation === "uses")) {
+      links.set(key, { from: from.name, to: to.name, relation, ...place, ...(member ? { member } : {}) });
+    }
+  };
+  const unknown = (identifier: string, { path, index }: Place) => {
+    const name = "unresolved:" + identifier;
+    const type: Declaration = { name, label: identifier, kind: "unresolved", path, index, end: index };
+    if (!unresolved.has(name)) unresolved.set(name, type);
+    return type;
+  };
   for (const [path, lines] of files) {
-    if (!/\.cs$/i.test(path)) continue;
+    if (!/\.cs$/i.test(path) && !isCpp(path)) continue;
     const offsets: number[] = [];
     const content: string[] = [];
     lines.forEach((line, index) => {
@@ -54,7 +69,29 @@ function snapshot(files: DiffCorpus, before: boolean) {
       offsets.push(index);
       content.push(before ? oldText(line) : line.text);
     });
-    const code = content.join("\n")
+    const text = content.join("\n");
+    if (isCpp(path)) {
+      const source = readCpp(text);
+      const starts = [0, ...[...text.matchAll(/\n/g)].map(hit => hit.index! + 1)];
+      const row = (offset: number) => {
+        let low = 0, high = starts.length - 1;
+        while (low < high) { const middle = (low + high + 1) >> 1; if (starts[middle] <= offset) low = middle; else high = middle - 1; }
+        return offsets[low];
+      };
+      const owners: OwnedSource["owners"] = new Map();
+      for (const scope of source.scopes) {
+        if (!scope.type) continue;
+        const { name, kind, at } = scope.type;
+        const native = !(source.managed && /^(?:ref|value|interface|enum)\b/.test(kind));
+        const type: Declaration = { name, kind, path, index: row(at), end: row(scope.close), ...(native ? { native } : {}) };
+        owners.set(scope, type);
+        if (types.has(name)) ambiguous.add(name);
+        else { types.set(name, type); spaces.set(name, null); }
+      }
+      cpp.set(path, { ...source, owners, row });
+      continue;
+    }
+    const code = text
       .replace(/\/\/[^\n]*|\/\*[\s\S]*?(?:\*\/|$)|"""[\s\S]*?"""|@"(?:""|[^"])*"|"(?:\\.|[^"\\\n])*"|'(?:\\.|[^'\\\n])*'/g,
         match => match.replace(/[^\n]/g, " "));
     sources.set(path, { code, offsets });
@@ -71,6 +108,7 @@ function snapshot(files: DiffCorpus, before: boolean) {
     }
   }
   for (const name of ambiguous) types.delete(name);
+  linkCppSources();
   for (const [path, { code, offsets }] of sources) {
     let row = 0, depth = 0;
     const stack: { owner: Declaration; depth: number; bases: boolean; nesting: number; parens: number; variables: Map<string, string> }[] = [];
@@ -120,30 +158,49 @@ function snapshot(files: DiffCorpus, before: boolean) {
         : depth === current.depth + 1 && !current.parens ? FIELD.exec(after)
         : depth === current.depth && !current.bases && current.parens === 1 && owner.kind.startsWith("record") ? RECORD_FIELD.exec(after) : null;
       let target = types.get(identifier);
+      if (target?.native) target = undefined;
       if (!target) {
         if (!/^[A-Z][\w]+$/.test(identifier) || isDotnetType(identifier)) continue;
         const prefix = code.slice(Math.max(0, token.index! - 80), token.index);
         const constructed = /\bnew\s+$/.test(prefix) && /^(?:<[^;{}()]+>)?\s*[(\[{]/.test(after);
         const argument = /<[^;(){}>]*$/.test(prefix) && /^\s*[,>]/.test(after);
         if (!variable && !field && !called && !constructed && !argument) continue;
-        const name = "unresolved:" + identifier;
-        target = { name, label: identifier, kind: "unresolved", path, index: offsets[row], end: offsets[row] };
-        if (!unresolved.has(name)) unresolved.set(name, target);
+        target = unknown(identifier, { path, index: offsets[row] });
       }
       if (variable) current.variables.set(variable[1], identifier);
       const relation = depth === current.depth && current.bases && !current.nesting
         ? target.kind === "interface" && owner.kind !== "interface" ? "implements" : "inherits"
         : field ? "has" : called ? "calls" : "uses";
-      const key = [owner.name, relation === "calls" ? "uses" : relation, target.name].join(" ");
-      if (!links.has(key) || (called && links.get(key)?.relation === "uses")) {
-        links.set(key, { from: owner.name, to: target.name, relation, path, index: offsets[row], ...(field ? { member: field[1] } : {}) });
-      }
+      link(owner, target, relation, { path, index: offsets[row] }, field?.[1]);
     }
   }
   for (const [key, type] of unresolved) types.set(key, type);
   return { types, links, ambiguous };
+
+  /** Gives each member defined outside its class to that class, then links what the C++ code mentions. */
+  function linkCppSources() {
+    const native = new Set([...types.values()].filter(type => isCpp(type.path)).map(type => type.name));
+    for (const [path, { scopes, owners, row }] of cpp) for (const scope of scopes) {
+      if (!scope.member) { if (ambiguous.has(owners.get(scope)!.name)) owners.delete(scope); continue; }
+      const type = native.has(scope.member) ? types.get(scope.member)! : undefined;
+      if (!type) continue;
+      owners.set(scope, type);
+      const start = scope.start + /^\s*/.exec(cpp.get(path)!.code.slice(scope.start, scope.open))![0].length;
+      (type.parts ??= []).push({ name: type.name, kind: type.kind, path, index: row(start), end: row(scope.close) });
+    }
+    const members = new Map<string, Map<string, string>>();
+    // Only C++/CLI code sees .NET types.
+    const finder = (managed: boolean) => (name: string) => { const type = types.get(name); return type && (managed || native.has(name)) ? type : undefined; };
+    for (const source of cpp.values()) cppMembers(source, finder(source.managed), members);
+    for (const [path, source] of cpp) linkCpp(source, members, {
+      find: finder(source.managed), skip: name => ambiguous.has(name),
+      unknown: (name, offset) => unknown(name, { path, index: source.row(offset) }),
+      link: (from, to, relation, offset, member) => link(from, to, relation, { path, index: source.row(offset) }, member),
+    });
+  }
 }
 
+/** The C# and C++ types of the files, and how they are linked before and after the pull request. */
 export function csharpGraph(files: DiffCorpus) {
   const base = snapshot(files, true);
   const head = snapshot(files, false);

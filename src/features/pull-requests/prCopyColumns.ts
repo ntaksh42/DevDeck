@@ -1,7 +1,6 @@
 import { isAuthoredRow } from "./toReviewSummary";
 import type {
   MyCreatedPullRequestSummary,
-  PullRequestSummary,
   ReviewPullRequestSummary,
 } from "@/lib/azdoCommands";
 import type { CopyColumn } from "@/lib/clipboardTable";
@@ -9,7 +8,6 @@ import { formatDate } from "@/lib/utils";
 import { reviewAgeDays } from "./myReviewsHelpers";
 import { sortLabels as reviewLabels, type SortKey as ReviewKey } from "./myReviewsTypes";
 import { sortLabels as createdLabels, type SortKey as CreatedKey } from "./myPullRequestsTypes";
-import { PR_SEARCH_COLUMN_LABELS, type PrSearchColumnKey } from "./PrSearchTypes";
 
 // "Copy as Link" label, matching the single-row `l` Markdown link: "!123 Title".
 export function prLinkTarget(pr: { pullRequestId: number; title: string; webUrl?: string | null }) {
@@ -94,33 +92,6 @@ export function createdCopyColumns(visible: CreatedKey[]): CopyColumn<MyCreatedP
   return visible.map((key) => ({
     label: createdLabels[key],
     text: (pr) => createdCellText(pr, key),
-    href: LINKED_KEYS.includes(key) ? (pr) => pr.webUrl : undefined,
-  }));
-}
-
-function searchCellText(pr: PullRequestSummary, key: PrSearchColumnKey): string {
-  switch (key) {
-    case "pullRequestId":
-      return `#${pr.pullRequestId}`;
-    case "status":
-      return pr.status;
-    case "title":
-      return pr.title;
-    case "repository":
-      return `${pr.projectName} / ${pr.repositoryName}`;
-    case "author":
-      return pr.createdBy ?? "Unknown";
-    case "date":
-      return formatDate(pr.creationDate);
-    case "branch":
-      return `${pr.sourceRefName} → ${pr.targetRefName}`;
-  }
-}
-
-export function prSearchCopyColumns(visible: PrSearchColumnKey[]): CopyColumn<PullRequestSummary>[] {
-  return visible.map((key) => ({
-    label: PR_SEARCH_COLUMN_LABELS[key],
-    text: (pr) => searchCellText(pr, key),
     href: LINKED_KEYS.includes(key) ? (pr) => pr.webUrl : undefined,
   }));
 }

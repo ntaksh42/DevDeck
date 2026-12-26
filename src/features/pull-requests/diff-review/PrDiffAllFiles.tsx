@@ -1,3 +1,4 @@
+import { zoomOf } from "./diffWindow";
 import { memo, useCallback, useEffect, useImperativeHandle, useMemo, useRef, useState, type ReactNode, type RefObject } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { ChevronDown, ChevronRight } from "lucide-react";
@@ -36,6 +37,8 @@ type Shared = {
   split: boolean;
   wrap: boolean;
   splitRatio: number;
+  codeFontSize?: number;
+  codeLineHeight?: number;
   scrollRef: RefObject<HTMLDivElement | null>;
   renderThread: RenderFileThread;
   /** Moves the cursor to a line of another file; `comment` opens the comment box on it. */
@@ -139,6 +142,8 @@ const FileBody = memo(function FileBody({ file, live, height, gaps, ...shared }:
           coloring,
           language,
           splitRatio: shared.splitRatio,
+          codeFontSize: shared.codeFontSize,
+          codeLineHeight: shared.codeLineHeight,
           scrollContainerRef: scrollRef,
           ...shared.extras(file.path, lines),
         };
@@ -252,10 +257,10 @@ export function PrDiffAllFiles({
     let lastInput = -Infinity;
     let dragging = false;
     const hand = () => { lastInput = performance.now(); };
-    const onKey = (event: KeyboardEvent) => {
+    // Page keys choose their own cursor file, which may be below the top file.
+    const onKey = () => {
       dragging = false;
-      if (["PageDown", "PageUp", "Home", "End", " "].includes(event.key)) hand();
-      else lastInput = -Infinity;
+      lastInput = -Infinity;
     };
     // A press on the area itself, not on a line in it, is on its scroll bar.
     const onPointerDown = (event: PointerEvent) => {
@@ -267,9 +272,13 @@ export function PrDiffAllFiles({
     const onPointerMove = (event: PointerEvent) => { if (event.buttons === 0) dragging = false; };
     const onScroll = () => {
       if (!dragging && performance.now() - lastInput > HAND_SCROLL_MS) return;
-      const top = el.getBoundingClientRect().top + 40;
+      const top = el.getBoundingClientRect().top + 40 * zoomOf(el);
       const path = sectionBelow(el, top)?.dataset.diffSection;
-      if (path && path !== latest.current.live) latest.current.onVisibleFile(path);
+      if (!path || path === latest.current.live) return;
+      const current = latest.current.live;
+      const activeSection = Array.from(el.querySelectorAll<HTMLElement>("[data-diff-section]"))
+        .find((section) => section.dataset.diffSection === current);
+      if (!activeSection?.querySelector("textarea,[contenteditable=true]")) latest.current.onVisibleFile(path);
     };
     el.addEventListener("wheel", hand, { passive: true });
     el.addEventListener("pointerdown", onPointerDown, { passive: true });

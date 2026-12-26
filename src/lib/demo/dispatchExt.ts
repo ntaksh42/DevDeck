@@ -1,4 +1,4 @@
-// Pipeline, repo, notification, and agent-note dispatch cases extracted from
+// Pipeline, repo, and agent-note dispatch cases extracted from
 // demoInvoke to keep the main file within the 500-line limit.
 // Returns `undefined` for unrecognised commands so the caller can fall through.
 import type {
@@ -7,10 +7,8 @@ import type {
   CreateAgentNoteInput,
   GetLinkedPullRequestStatusInput,
   ListInboxItemsInput,
-  ListNotificationsInput,
   SetInboxItemStateInput,
   SetReplyReminderInput,
-  RecordNotificationInput,
   ReplyAgentNoteInput,
   AgentNoteTarget,
   UpdateAgentNoteInput,
@@ -36,6 +34,7 @@ import {
   demoPipelineProjects,
   demoPipelineLogTail,
   demoPipelineRunDetail,
+  demoPipelineRunProgress,
   demoPipelineTestResults,
   demoFlakyTests,
   demoPipelineRuns,
@@ -44,14 +43,8 @@ import {
 } from "@/lib/demo/pipelines";
 import { demoProjectTeams, demoServiceConnections, demoServiceHooks } from "@/lib/demo/projectInfo";
 import { demoGetWikiPage, demoSearchWiki } from "@/lib/demo/wiki";
+import { demoSearchCode } from "@/lib/demo/codeSearch";
 import { demoCreateWorkItemBranch, demoRepoBranches, demoRepositories } from "@/lib/demo/repos";
-import {
-  demoListNotifications,
-  demoMarkAllNotificationsRead,
-  demoMarkNotificationsRead,
-  demoRecordNotification,
-  demoUnreadNotificationsCount,
-} from "@/lib/demo/notifications";
 import {
   demoClearReplyReminder,
   demoInboxCounts,
@@ -138,6 +131,10 @@ export function dispatchExt(command: string, args: unknown): unknown {
     case "get_pipeline_run": {
       const input = (args as { input?: { buildId?: number } } | undefined)?.input;
       return demoPipelineRunDetail(input?.buildId ?? 1001);
+    }
+    case "get_pipeline_run_progress": {
+      const input = (args as { input?: { buildId?: number } } | undefined)?.input;
+      return demoPipelineRunProgress(input?.buildId ?? 1003);
     }
     case "list_pipeline_artifacts": {
       const input = (args as { input?: { buildId?: number } } | undefined)?.input;
@@ -244,8 +241,12 @@ export function dispatchExt(command: string, args: unknown): unknown {
     case "list_service_hooks":
       return demoServiceHooks();
     case "search_wiki": {
-      const input = (args as { input?: { query?: string } } | undefined)?.input;
-      return demoSearchWiki(input?.query?.trim() ?? "");
+      const input = (args as { input?: { query?: string; project?: string[] } } | undefined)?.input;
+      return demoSearchWiki(input?.query?.trim() ?? "", input?.project);
+    }
+    case "search_code": {
+      const input = (args as { input?: { query?: string; project?: string[] } } | undefined)?.input;
+      return demoSearchCode(input?.query?.trim() ?? "", input?.project);
     }
     case "get_wiki_page": {
       const input = (args as { input?: { pagePath?: string } } | undefined)?.input;
@@ -256,26 +257,6 @@ export function dispatchExt(command: string, args: unknown): unknown {
       return demoRepositories();
     case "list_repo_branches":
       return demoRepoBranches();
-    // ── Notification history ──────────────────────────────────────────────
-    case "list_notifications": {
-      const input = (args as { input?: ListNotificationsInput } | undefined)?.input;
-      return demoListNotifications(input);
-    }
-    case "get_unread_notifications_count":
-      return demoUnreadNotificationsCount();
-    case "mark_notifications_read": {
-      const input = (args as { input?: { ids?: number[] } } | undefined)?.input;
-      demoMarkNotificationsRead(input?.ids ?? []);
-      return null;
-    }
-    case "mark_all_notifications_read":
-      demoMarkAllNotificationsRead();
-      return null;
-    case "record_notification": {
-      const input = (args as { input?: RecordNotificationInput } | undefined)?.input;
-      if (input) demoRecordNotification(input);
-      return null;
-    }
     // ── Action inbox ──────────────────────────────────────────────────────
     case "list_action_inbox_items": {
       const input = (args as { input?: ListInboxItemsInput } | undefined)?.input;
@@ -291,6 +272,9 @@ export function dispatchExt(command: string, args: unknown): unknown {
       if (!input) throw new Error("missing input");
       return demoSetInboxItemState(input);
     }
+    case "report_watched_pipelines":
+      // The demo's failed run is part of the seeded Inbox.
+      return 0;
     case "generate_action_inbox_insight":
       return null;
     case "set_reply_reminder": {

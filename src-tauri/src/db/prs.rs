@@ -83,6 +83,7 @@ pub struct CachedReviewPr {
 }
 
 impl AppDatabase {
+    #[cfg(test)]
     pub fn search_pull_requests(
         &self,
         org_id: &str,
@@ -271,6 +272,7 @@ fn upsert_pull_requests(conn: &Connection, prs: &[CachedPr]) -> Result<()> {
     Ok(())
 }
 
+#[cfg(test)]
 fn search_pull_requests(
     conn: &Connection,
     org_id: &str,

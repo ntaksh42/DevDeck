@@ -27,6 +27,7 @@ export function reviewTools(input: {
   toggleFoldComments: () => void;
   showNewPush: () => void;
   toggleClosed: () => void;
+  togglePrComments?: () => void;
   stepCommit: (direction: 1 | -1) => void;
 }): KeyedTool[] {
   const { counts, canMark, counterpart } = input;
@@ -39,7 +40,7 @@ export function reviewTools(input: {
     { group: "This line", label: "Check this line later", keys: "B", key: "b", disabled: !canMark, run: input.toggleLater },
     { group: "Across files", label: "Repeated changes", keys: "X", key: "x", run: () => input.setPanel({ kind: "repeated" }) },
     { group: "Across files", label: "Show new changes", keys: "", key: null, disabled: !input.newPush, run: input.showNewPush },
-    { group: "Across files", label: "C# dependencies", keys: "Shift+U", key: "u", shift: true, run: () => input.setPanel({ kind: "graph" }) },
+    { group: "Across files", label: "C# / C++ dependencies", keys: "Shift+U", key: "u", shift: true, run: () => input.setPanel({ kind: "graph" }) },
     { group: "My notes", label: "My comments: then and now", keys: "", key: null, run: () => input.setPanel({ kind: "mine" }) },
     { group: "My notes", label: "Lines to check later", keys: "Shift+B", key: "b", shift: true, count: counts.later, run: () => input.setPanel({ kind: "later" }) },
     { label: "Switch between code and test", keys: "T", key: "t", disabled: !counterpart, run: input.openCounterpart },
@@ -47,6 +48,7 @@ export function reviewTools(input: {
     { label: "All files on one page", keys: "A", key: "a", run: input.toggleAllFiles },
     { label: "Fold comments to one line", keys: "Z", key: "z", run: input.toggleFoldComments },
     { label: "Show or hide closed comments", keys: "Q", key: "q", run: input.toggleClosed },
+    { group: "My notes", label: "PR comments", keys: "Shift+M", key: "m", shift: true, run: () => input.togglePrComments?.() },
     { label: "Previous commit", keys: ",", key: ",", disabled: !input.canStep, run: () => input.stepCommit(-1) },
     { label: "Next commit", keys: ".", key: ".", disabled: !input.canStep, run: () => input.stepCommit(1) },
   ];

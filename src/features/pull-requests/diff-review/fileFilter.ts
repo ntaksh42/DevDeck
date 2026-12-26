@@ -60,7 +60,14 @@ export function activeCommentCounter(threads: PrThread[]): (file: PrChangedFile)
   return (file) => counts.get(file.path) ?? 0;
 }
 
-const TEST_PATH = /(?:[._](?:test|spec)\.[^/]+$)|(?:^|\/)(?:tests?|__tests__|e2e)\//i;
+const TEST_PATH =
+  /(?:[._](?:tests?|specs?)\.[^/]+$)|(?:^|\/)test_[^/]+\.py$|(?:^|\/)(?:(?:[^/]+\.)?(?:(?:unit|integration|functional|acceptance|e2e|smoke|component|contract)?tests?|specs?)|__tests__|e2e)\//i;
+// PascalCase suffixes are case-sensitive so ordinary words like Contest.cs or Latest.java stay visible.
+const TEST_CLASS_FILE = /(?:Tests?|Specs?)\.(?:cs|fs|vb|java|kt|scala)$/;
+
+function isTestPath(path: string): boolean {
+  return TEST_PATH.test(path) || TEST_CLASS_FILE.test(path);
+}
 
 export function isFileFilterActive(filter: FileFilter): boolean {
   return filterConditions(filter).length > 0;
@@ -94,8 +101,8 @@ export function filterFiles(files: PrChangedFile[], filter: FileFilter, threads:
     if (filter.kinds.size > 0 && !filter.kinds.has(changeLetter(file.changeType).letter)) return [];
     if (filter.withComments && !commented.has(file.path)) return [];
     if (filter.unresolvedOnly && !unresolved.has(file.path)) return [];
-    if (filter.newOnly && !since?.has(file.path)) return [];
-    if (filter.hideTests && TEST_PATH.test(file.path)) return [];
+    if (filter.newOnly && since && !since.has(file.path)) return [];
+    if (filter.hideTests && isTestPath(file.path)) return [];
     if (filter.hideGenerated && isGenerated(file.path)) return [];
     return [{ file, match }];
   });

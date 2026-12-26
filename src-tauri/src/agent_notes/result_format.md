@@ -36,6 +36,135 @@ Work Item の調査結果と Pull Request のレビュー結果を、DevDeck の
 番号は対象の PR / Work Item へのリンクにする (`context_file` の `URL` を `<a href>` に使う。DevDeck はリンクを既定のブラウザで開く)。本文で触れる関連 PR / Work Item もリンクにする。
 Work Item の判定は色と文字の両方で示す。各章の見出しは `<h2>`。
 
+自動実行の Note は下の「軽量サマリー (自動実行)」で薄い HTML + インライン SVG を作る。手動で依頼された詳細調査・詳細レビュー (`investigate` / `redo` / `fix`) は「Pull Request のレビュー」「Work Item の調査」に従う。
+
+## 軽量サマリー (自動実行)
+
+PR と Work Item のどちらも、一覧から数秒で「結論」と「自分が確認すべき点」を掴めるように、次の構成で 1 枚の薄い HTML を作る。
+
+1. **上端の状態帯と札**: 開いた瞬間に「自分が動く必要があるか」が分かるように、ページ上端の 5px の帯と札の色をそろえる。琥珀 (`ask`) は要確認・判断あり、赤 (`act`) は問題・退行の懸念あり、灰 (`info`) は気になる点なし。色だけでなく文字も書く (`要確認 3 件`、`要注意 1 件`、`気になる点なし` など)。札の件数は下の「AI が気になったこと」の行数を正確に数えて一致させる。
+2. **結論 1 文のタイトル**: 元の題名をそのまま写さず、資料から分かった要点を 1 文 (40 字以内) で書く。上に小さな等幅の 1 行 (`!番号` / `#番号` のリンク、種類・状態またはリポジトリ・ブランチ、作成日時、`自動サマリー`) を置く。
+3. **絵での要約 (インライン SVG 1 枚)**: `viewBox="0 0 640 ..."` の図を 1 つ、淡い地 (`.lead`) の中に置く。**四角い箱に文を割って入れるだけの図は作らない。** 文字を消しても形だけで分かる絵にするため、内容に合わせて次の型を選ぶ。
+   - **画面やデータに現れる WI / バグ・要望**: 画面やデータ (入力欄・ボタン・一覧行・履歴・JSON など) の略図を描き、壊れる流れ (赤 `!`) と期待する結果 (緑 `■` または `✓`) を並べる。
+   - **分岐・ガード・ロジック変更の PR**: 入口 (角丸) → 分岐 (ひし形など、追加・変更箇所を緑で強調) → 結果のフローを描き、下段に **具体値の 3 列ミニ表** (通常 / 今回変更 / 境界値・要確認) を置く。
+   - **複数部品・非同期・競合**: 部品の縦線と矢印 (シーケンス / タイムライン) で、逆転や上書きが起きる位置を赤 `!` で示す。
+   - 図の下に `<figcaption>` を 1 行置く。
+4. **AI が気になったこと (2〜5 点)**: 左線付きのカードで並べる。各行は札 (`要注意` / `要確認` / `unverified`)、結論 1 文 (80 字以内)、確認先のリンク (分かるなら PR の Files タブ) に絞る。特に無ければ「与えられた資料の範囲で、特に気になる点はありません。」と 1 行で書く。
+5. **確認した範囲**: 切り詰め・コード未確認・PR の対象コミット範囲などがあるときだけ、末尾に等幅フォントで 1 行だけ薄く添える。
+
+- 色は意味で固定する: 灰は中立・変更前、琥珀は要確認・境界値・判断、赤は問題・要対応 (`.key`)、緑は改善・解決・追加箇所 (`.changed`)。色だけで状態を示さず、`!` / `✓` / `■` の記号や文字を必ず添える。
+- 深い調査レポート・原因の断定・コード抜粋・網羅的な対応案・PR 投稿用のコメント提案 (`data-ado-comment`) は書かない。
+- 事実と推測を分け、推測には `unverified` を付ける。
+- 既存の `PR{番号}.html` / `WIT{番号}.html` を上書きするとき、`data-agent-note` が付いた要素があれば残す。
+
+以下は分岐フロー + 具体値 3 列ミニ表の例 (実際の変更に合わせて、画面略図やシーケンス図に描き替える)。
+
+```html
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<style>
+:root{
+  color-scheme:light dark;
+  --ink:#212529;--sub:#64707c;--line:#dee2e6;--bg:#fff;--dim:#f6f8fa;--link:#2563eb;
+  --red:#dc2626;--red-bg:rgba(220,38,38,.10);
+  --amber:#b45309;--amber-dot:#d97706;--amber-bg:rgba(217,119,6,.10);
+  --green:#15803d;--green-bg:rgba(22,163,74,.10);
+}
+@media(prefers-color-scheme:dark){
+ :root{
+  --ink:#e6e8eb;--sub:#9aa4ae;--line:#343a40;--bg:#16181b;--dim:#22262a;--link:#6ea0ff;
+  --red:#f87171;--red-bg:rgba(248,113,113,.14);
+  --amber:#fbbf24;--amber-bg:rgba(251,191,36,.12);
+  --green:#4ade80;--green-bg:rgba(74,222,128,.12);
+ }
+}
+*{box-sizing:border-box}
+body{--st:var(--line);margin:0;padding:16px 18px 20px;border-top:5px solid var(--st);background:var(--bg);color:var(--ink);font:14.5px/1.7 'Segoe UI','Hiragino Kaku Gothic ProN','Yu Gothic UI','Meiryo',sans-serif;overflow-wrap:anywhere}
+body.ask{--st:var(--amber-dot)}body.act{--st:var(--red)}
+.state{display:inline-flex;align-items:center;gap:6px;margin:0 0 8px;padding:4px 10px 4px 8px;border-radius:4px;font-size:12px;font-weight:700;line-height:1;background:var(--dim);color:var(--sub)}
+.state::before{content:"";width:7px;height:7px;border-radius:2px;background:currentColor}
+body.ask .state{background:var(--amber-bg);color:var(--amber)}
+body.act .state{background:var(--red-bg);color:var(--red)}
+.meta{font:11.5px/1.5 Consolas,Menlo,monospace;color:var(--sub);display:flex;gap:4px 8px;flex-wrap:wrap}
+h1{font-size:20px;line-height:1.4;font-weight:700;margin:6px 0 12px;text-wrap:balance;word-break:auto-phrase}
+h2{font-size:13.5px;font-weight:700;margin:18px 0 8px}
+a{color:var(--link)}figure{margin:0}
+.lead{background:var(--dim);border-radius:10px;padding:12px 10px 10px}
+svg{display:block;width:100%;max-width:100%;height:auto}
+svg text{fill:var(--ink);font-size:12.5px}
+svg .mono{font-family:Consolas,Menlo,monospace}
+svg .muted{fill:var(--sub);font-size:11px}
+svg .pill rect{fill:var(--bg);stroke:var(--sub);stroke-width:1.5}
+svg .key rect,svg .key polygon{fill:var(--red-bg);stroke:var(--red);stroke-width:2.5}
+svg .key text{fill:var(--red);font-weight:700}
+svg .changed rect,svg .changed polygon{fill:var(--green-bg);stroke:var(--green);stroke-width:2.5}
+svg .changed text{fill:var(--green);font-weight:700}
+svg .tbl rect{fill:var(--bg);stroke:var(--line);stroke-width:1}
+svg .tbl line{stroke:var(--line);stroke-width:1}
+svg .badge circle{fill:var(--red)}
+svg .changed .badge circle{fill:var(--green)}
+svg .badge text{fill:var(--bg);font-size:11px;font-weight:800}
+figcaption{margin:6px 2px 0;font-size:12px;color:var(--sub)}
+ul.concerns{margin:0;padding:0;list-style:none;display:grid;gap:6px}
+ul.concerns li{padding:8px 12px;border-left:3px solid var(--line);border-radius:0 6px 6px 0;background:var(--dim);font-size:13px;line-height:1.55}
+ul.concerns li.warn{border-left-color:var(--red)}
+ul.concerns li.ask{border-left-color:var(--amber-dot)}
+.tag{display:inline-block;margin-right:6px;font-size:11px;font-weight:700;color:var(--sub)}
+li.warn .tag{color:var(--red)}li.ask .tag{color:var(--amber)}
+.scope{margin:14px 0 0;font:11.5px/1.5 Consolas,Menlo,monospace;color:var(--sub)}
+</style>
+</head>
+<body class="ask">
+<div class="state">要確認 2 件</div>
+<div class="meta"><a href="{PR または WI の URL}">{!番号 または #番号}</a><span>{対象情報}</span><span>{作成日時}</span><span>自動サマリー</span></div>
+<h1>{開いた瞬間に分かる結論 1 文}</h1>
+<figure>
+  <div class="lead">
+    <svg viewBox="0 0 640 218" role="img" aria-label="{図の要点}">
+      <g class="pill"><rect x="18" y="42" width="116" height="44" rx="22"/><text class="mono" x="76" y="68" text-anchor="middle">{入口}</text></g>
+      <line x1="134" y1="64" x2="174" y2="64" stroke="var(--sub)" stroke-width="2"/>
+      <polygon points="172,59 182,64 172,69" fill="var(--sub)"/>
+      <g class="changed">
+        <polygon points="242,20 302,64 242,108 182,64"/>
+        <text class="mono" x="242" y="62" text-anchor="middle">{条件?}</text>
+        <text class="muted" x="242" y="78" text-anchor="middle">追加</text>
+      </g>
+      <line x1="302" y1="54" x2="368" y2="40" stroke="var(--green)" stroke-width="2"/>
+      <polygon points="364,36 376,38 367,46" fill="var(--green)"/>
+      <g class="key"><rect x="378" y="16" width="242" height="44" rx="8"/><text class="mono" x="394" y="37">{例外・新しい分岐}</text><text class="muted" x="394" y="52">{旧挙動}</text></g>
+      <line x1="302" y1="74" x2="368" y2="88" stroke="var(--sub)" stroke-width="2"/>
+      <polygon points="367,82 376,90 364,92" fill="var(--sub)"/>
+      <g class="pill"><rect x="378" y="70" width="242" height="40" rx="8"/><text class="mono" x="394" y="94">{既存パス (変更なし)}</text></g>
+      <g class="tbl">
+        <rect x="18" y="128" width="602" height="74" rx="8"/>
+        <line x1="18" y1="152" x2="620" y2="152"/>
+        <line x1="218" y1="128" x2="218" y2="202"/><line x1="418" y1="128" x2="418" y2="202"/>
+        <text class="muted" x="118" y="144" text-anchor="middle">通常ケース</text>
+        <text class="muted" x="318" y="144" text-anchor="middle">今回変更</text>
+        <text x="518" y="144" text-anchor="middle" fill="var(--amber)" font-size="11" font-weight="700">境界値 (要確認)</text>
+        <text class="mono" x="118" y="177" text-anchor="middle">{例1: 旧 → 新}</text>
+        <text class="mono" x="318" y="177" text-anchor="middle" fill="var(--green)" font-weight="700">{例2: 旧 → 新}</text>
+        <text class="mono" x="518" y="177" text-anchor="middle" fill="var(--amber)" font-weight="700">{例3: 旧 → 新}</text>
+        <text class="muted" x="118" y="193" text-anchor="middle">{補足}</text>
+        <text class="muted" x="318" y="193" text-anchor="middle">{補足}</text>
+        <text class="muted" x="518" y="193" text-anchor="middle">{補足}</text>
+      </g>
+    </svg>
+  </div>
+  <figcaption>{この図で見ること (1 行)}</figcaption>
+</figure>
+<h2>AI が気になったこと</h2>
+<ul class="concerns">
+  <li class="warn"><span class="tag">要注意</span>{気になった点} <a href="{参照 URL}">{場所}</a></li>
+  <li class="ask"><span class="tag">unverified</span>{仮説や確認したい点}</li>
+</ul>
+<p class="scope">{確認範囲・未確認範囲 (1 行)}</p>
+</body>
+</html>
+```
+
 ## Pull Request のレビュー
 
 最初にレビューの基準ファイル (`{pr_review_guide}`) を読む。レビューの観点、重要度、指摘のリンク、投稿コメントは基準ファイルに従う。旧版が判定を求めても、結果 HTML の構成は次の指示を優先する。

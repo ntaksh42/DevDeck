@@ -1,6 +1,6 @@
 import { expect, it, vi } from "vitest";
 import type { DiffLine } from "./diffModel";
-import { splitCursorKeys } from "./splitCursor";
+import { splitLineStep } from "./splitCursor";
 import type { DiffSide } from "./threadPlacement";
 
 const line = (kind: DiffLine["kind"], text: string, baseLine: number | null, targetLine: number | null): DiffLine =>
@@ -16,30 +16,11 @@ const lines = [
   line("context", "end", 4, 5),
 ];
 
-function keys(cursor: number, side: DiffSide = "right") {
+function keys(cursor: number | null, side: DiffSide = "right") {
   const setSide = vi.fn();
-  const moveCursor = vi.fn();
-  const result = splitCursorKeys({ split: true, lines, cursor, side, setSide, moveCursor });
-  return { up: () => result.lineStep!(-1), down: () => result.lineStep!(1), to: result.setSide!, setSide, moveCursor };
+  const step = (direction: 1 | -1) => splitLineStep({ lines, cursor, side, setSide }, direction);
+  return { up: () => step(-1), down: () => step(1), setSide };
 }
-
-it("moves to the other half of a changed row with left and right", () => {
-  const a = keys(1);
-  a.to("right");
-  expect(a.moveCursor).toHaveBeenCalledWith(3);
-  const b = keys(3);
-  b.to("left");
-  expect(b.moveCursor).toHaveBeenCalledWith(1);
-});
-
-it("only picks the side where the row has no other line", () => {
-  for (const [cursor, to] of [[0, "left"], [5, "left"], [1, "left"]] as const) {
-    const a = keys(cursor);
-    a.to(to);
-    expect(a.setSide).toHaveBeenCalledWith(to);
-    expect(a.moveCursor).not.toHaveBeenCalled();
-  }
-});
 
 it("steps row by row on the half the cursor is on", () => {
   expect(keys(1).down()).toBe(2);
@@ -55,11 +36,26 @@ it("takes the other line where the half is empty and keeps the side", () => {
   expect(a.setSide).toHaveBeenCalledWith("left");
   const b = keys(5, "left");
   expect(b.down()).toBe(6);
-  expect(b.setSide).not.toHaveBeenCalled();
+  expect(b.setSide).not.toHaveBeenCalledWith("right");
 });
 
-it("stays at the ends and leaves the unified view alone", () => {
+it("returns to the same half after a row that has only the other one", () => {
+  // Rows on screen: [0|0], [ |2], [1|3], [4|4]
+  const added = [
+    line("context", "start", 1, 1),
+    line("del", "const alpha = 1;", 2, null),
+    line("add", "import extra;", null, 2),
+    line("add", "const alpha = 10;", null, 3),
+    line("context", "end", 3, 4),
+  ];
+  const step = (cursor: number, direction: 1 | -1) => splitLineStep({ lines: added, cursor, side: "left", setSide: vi.fn() }, direction);
+  expect(step(0, 1)).toBe(2);
+  expect(step(2, 1)).toBe(1);
+  expect(step(1, -1)).toBe(2);
+});
+
+it("stays at the ends and needs a cursor", () => {
   expect(keys(0).up()).toBe(0);
   expect(keys(6).down()).toBe(6);
-  expect(splitCursorKeys({ split: false, lines, cursor: 1, side: "right", setSide: vi.fn(), moveCursor: vi.fn() })).toEqual({});
+  expect(keys(null).down()).toBeUndefined();
 });

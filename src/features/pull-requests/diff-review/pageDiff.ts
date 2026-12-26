@@ -1,5 +1,6 @@
+import { zoomOf } from "./diffWindow";
 import { flushSync } from "react-dom";
-import { DIFF_JUMPED, fileSection, type PendingDiffJump } from "./useDiffPosition";
+import { DIFF_JUMPED, type PendingDiffJump } from "./useDiffPosition";
 
 export type DiffPageMove = "pageDown" | "pageUp" | "start" | "end";
 
@@ -49,16 +50,22 @@ function scrollPage(pane: HTMLElement, move: DiffPageMove): { path: string | nul
   if (move === "end") scrollTo();
   pane.dispatchEvent(new Event(DIFF_JUMPED));
 
-  const top = view.top + TOP_BAR;
-  const section = [...pane.querySelectorAll<HTMLElement>("[data-diff-section]")].find((el) => el.getBoundingClientRect().bottom > top + 8);
-  const path = section?.dataset.diffSection ?? null;
-  const rows = [...(fileSection(pane, path ?? undefined) ?? pane).querySelectorAll<HTMLElement>("[data-diff-line]")]
-    .map((row) => ({ line: Number(row.dataset.diffLine), rect: row.getBoundingClientRect() }))
-    .filter(({ rect }) => rect.top >= (pane.scrollTop > 0 ? top : view.top) && rect.bottom <= view.bottom);
+  const top = pane.scrollTop > 0 ? view.top + TOP_BAR * zoomOf(pane) : view.top;
+  // Several files may share a page. Keep each line paired with its file,
+  // measuring rows only in sections that intersect the viewport.
+  const sections = [...pane.querySelectorAll<HTMLElement>("[data-diff-section]")];
+  const rows = (sections.length ? sections : [pane]).flatMap((section) => {
+    const bounds = section.getBoundingClientRect();
+    if (bounds.bottom <= top || bounds.top >= view.bottom) return [];
+    const path = section.dataset.diffSection ?? null;
+    return [...section.querySelectorAll<HTMLElement>("[data-diff-line]")]
+      .map((row) => ({ path, line: Number(row.dataset.diffLine), rect: row.getBoundingClientRect() }))
+      .filter(({ rect }) => rect.top >= top && rect.bottom <= view.bottom);
+  });
   if (rows.length === 0) return null;
   const stuck = Math.abs(pane.scrollTop - before) < 1;
-  if (move === "end" || (stuck && move === "pageDown")) return { path, line: rows[rows.length - 1].line };
-  if (move === "start" || stuck) return { path, line: rows[0].line };
+  if (move === "end" || (stuck && move === "pageDown")) return rows[rows.length - 1];
+  if (move === "start" || stuck) return rows[0];
   const distance = (row: (typeof rows)[number]) => Math.abs(row.rect.top - cursorTop);
-  return { path, line: rows.reduce((best, row) => (distance(row) < distance(best) ? row : best)).line };
+  return rows.reduce((best, row) => (distance(row) < distance(best) ? row : best));
 }

@@ -188,7 +188,7 @@ export function enclosingDeclarationEntry(
 ): DeclarationEntry | null {
   if (!language || index < 0) return null;
   let nextIndex = index + 1;
-  while (nextIndex < lines.length && !lines[nextIndex].text.trim()) nextIndex++;
+  while (nextIndex < lines.length && (lines[nextIndex].kind === "del" || !lines[nextIndex].text.trim())) nextIndex++;
   const next = lines[nextIndex];
   if (language === "markdown") {
     for (let i = Math.min(index, lines.length - 1); i >= 0; i -= 1) {

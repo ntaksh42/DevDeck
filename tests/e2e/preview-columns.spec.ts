@@ -23,19 +23,19 @@ async function expectColumns(left: Locator, right: Locator) {
   }).toBe(true);
 }
 
-test("Inbox preserves the reply draft when preview width changes", async ({ page }) => {
+test("Inbox moves the facts beside or above the conversation and preserves the reply draft", async ({ page }) => {
   await openView(page, "i");
-  const insight = page.getByRole("heading", { name: "Insight", exact: true });
-  const thread = page.getByRole("heading", { name: "Thread", exact: true });
-  await expectColumns(insight, thread);
-  await page.getByRole("button", { name: "Reply…", exact: true }).press("Enter");
-  const draft = page.getByPlaceholder("Reply…", { exact: true });
+  const card = page.getByRole("region", { name: "Context" });
+  const branch = page.getByText(/dashboard-loading/);
+  await expectColumns(card, page.getByRole("complementary", { name: "Details" }));
+  const draft = page.getByPlaceholder(/^Reply to /);
   await draft.fill("Keep this text");
-  await page.setViewportSize(narrow);
-  await expect(insight).toHaveCount(0);
+  await page.setViewportSize({ width: 1000, height: 860 });
+  await expect(page.getByRole("complementary", { name: "Details" })).toHaveCount(0);
+  await expect.poll(async () => (await branch.boundingBox())!.y < (await card.boundingBox())!.y).toBe(true);
   await expect(draft).toHaveValue("Keep this text");
   await page.setViewportSize(wide);
-  await expectColumns(insight, thread);
+  await expectColumns(card, page.getByRole("complementary", { name: "Details" }));
   await expect(draft).toHaveValue("Keep this text");
 });
 

@@ -13,6 +13,7 @@ import {
   listPipelineArtifacts,
   rerunPipelineRun,
   type PipelineRunDetail,
+  type PipelineRunSummary,
 } from "@/lib/azdoCommands";
 import { openExternalUrl } from "@/lib/openExternal";
 import { formatDate, formatRelativeDate, isEditableTarget } from "@/lib/utils";
@@ -51,6 +52,8 @@ type PipelineRunDetailPanelProps = {
   organizationId: string;
   projectId: string;
   buildId: number | null;
+  /** Opens the Queue run form for a run's pipeline and branch; `opener` gets the focus back. */
+  onQueueLike?: (run: PipelineRunSummary, opener: HTMLElement | null) => void;
 };
 
 export function PipelineRunDetailPanel(props: PipelineRunDetailPanelProps) {
@@ -61,6 +64,7 @@ function PipelineRunDetail({
   organizationId,
   projectId,
   buildId,
+  onQueueLike,
 }: PipelineRunDetailPanelProps) {
   const queryClient = useQueryClient();
   const columns = usePreviewColumns("pipelines");
@@ -355,11 +359,22 @@ function PipelineRunDetail({
               <PipelineConfirmBar
                 message={
                   confirm === "rerun"
-                    ? `Queue a new run of ${run.definitionName ?? "this pipeline"} on ${shortBranch(run.sourceBranch)}?`
+                    ? `Queue a new run of ${run.definitionName ?? "this pipeline"} on ${shortBranch(run.sourceBranch)}? It uses the default variables, not this run's.`
                     : "Cancel this run?"
                 }
                 confirmLabel={confirm === "rerun" ? "Re-run" : "Cancel run"}
                 cancelLabel={confirm === "rerun" ? "Cancel" : "Keep running"}
+                extra={
+                  confirm === "rerun" && onQueueLike
+                    ? {
+                        label: "Set variables…",
+                        onSelect: () => {
+                          setConfirm(null);
+                          onQueueLike(run, menuTriggerRef.current);
+                        },
+                      }
+                    : undefined
+                }
                 onConfirm={runConfirmed}
                 onCancel={closeConfirm}
               />

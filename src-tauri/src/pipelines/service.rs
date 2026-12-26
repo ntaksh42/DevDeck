@@ -11,6 +11,7 @@ use super::convert::{
     normalize_optional, resolve_requested_for, summarize_test_results, timeline_to_nodes,
 };
 use super::definition_update::{apply_definition_update, ensure_base_revision};
+use super::progress::run_progress;
 use super::types::*;
 
 mod flaky_fetch;
@@ -130,6 +131,19 @@ impl PipelineService {
             timeline: timeline_to_nodes(timeline),
             timeline_unavailable,
         })
+    }
+
+    /// Only the stage of a running run: one request, for the list to poll.
+    pub async fn get_run_progress(
+        &self,
+        input: GetPipelineRunInput,
+    ) -> Result<Option<PipelineRunProgress>> {
+        let organization = self.resolve_organization(input.organization_id.as_deref())?;
+        let client = client_for_organization(&organization, &self.secrets)?;
+        let timeline = client
+            .get_build_timeline(&input.project_id, input.build_id)
+            .await?;
+        Ok(run_progress(&timeline))
     }
 
     pub async fn list_artifacts(

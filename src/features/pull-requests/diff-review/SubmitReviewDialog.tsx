@@ -1,3 +1,4 @@
+import { isImeComposing } from "@/lib/utils";
 import { useRef, useState } from "react";
 import { commandErrorMessage, prLocator, type ReviewPullRequestSummary, type SubmitPullRequestVoteInput } from "@/lib/azdoCommands";
 import { useFocusTrap } from "@/lib/useFocusTrap";
@@ -20,8 +21,10 @@ export function SubmitReviewDialog({
   pending,
   currentVote,
   actions,
+  nextPr,
   onPosted,
   onRemove,
+  onSubmitAndNext,
   onClose,
 }: {
   pr: ReviewPullRequestSummary;
@@ -29,19 +32,23 @@ export function SubmitReviewDialog({
   /** The label of the vote already given. */
   currentVote: string;
   actions: ReturnType<typeof usePrReviewActions>;
+  nextPr?: ReviewPullRequestSummary | null;
   onPosted: (note: PendingComment) => void;
   onRemove: (note: PendingComment) => void;
+  onSubmitAndNext?: () => void;
   onClose: () => void;
 }) {
   const dialogRef = useRef<HTMLDivElement>(null);
   const [vote, setVote] = useState(KEEP);
+  const submitting = useRef(false);
   const [sending, setSending] = useState(false);
   const [error, setError] = useState<string | null>(null);
   useFocusTrap(dialogRef);
   const nothing = pending.length === 0 && vote === KEEP;
 
-  async function submit(vote: string) {
-    if (sending || (pending.length === 0 && vote === KEEP)) return;
+  async function submit(vote: string, advance = false) {
+    if (submitting.current || (pending.length === 0 && vote === KEEP)) return;
+    submitting.current = true;
     // The focused control is about to be disabled; the keys have to keep reaching the dialog.
     dialogRef.current?.focus();
     setSending(true);
@@ -56,12 +63,14 @@ export function SubmitReviewDialog({
       if (vote !== KEEP) {
         await actions.voteMutation.mutateAsync({ ...prLocator(pr), vote: Number(vote) as SubmitPullRequestVoteInput["vote"] });
       }
-      onClose();
+      if (advance && onSubmitAndNext) onSubmitAndNext();
+      else onClose();
     } catch (failure) {
       const detail = posted < pending.length
         ? "The comments listed above were not sent."
         : posted > 0 ? "The comments were sent, the vote was not." : "The vote was not sent.";
       setError(`${commandErrorMessage(failure)} ${detail}`);
+      submitting.current = false;
       setSending(false);
     }
   }
@@ -76,7 +85,7 @@ export function SubmitReviewDialog({
         tabIndex={-1}
         onKeyDown={(event) => {
           event.stopPropagation();
-          if (event.nativeEvent.isComposing) return;
+          if (isImeComposing(event)) return;
           if (event.key === "Escape" && !sending) {
             event.preventDefault();
             onClose();
@@ -114,6 +123,11 @@ export function SubmitReviewDialog({
           ))}
         </ul>
         {error ? <p role="alert" className="border-t border-border px-4 py-2 text-destructive">{error}</p> : null}
+        {nextPr ? (
+          <p className="truncate border-t border-border px-4 pt-2 text-xs text-muted-foreground" title={`Next: !${nextPr.pullRequestId} ${nextPr.title}`}>
+            Next: <span className="font-medium text-foreground">!{nextPr.pullRequestId}</span> {nextPr.title}
+          </p>
+        ) : null}
         <p className="flex flex-wrap items-center gap-x-3 gap-y-1 border-t border-border px-4 pt-2.5 text-xs text-muted-foreground">
           <span>{pending.length > 0 ? "Vote and send all now:" : "Vote now:"}</span>
           {VOTES.map((option) => (
@@ -132,9 +146,14 @@ export function SubmitReviewDialog({
           </label>
           <span className="flex-1" />
           <button type="button" disabled={sending} onClick={onClose} className="h-7 rounded-md border border-input bg-field px-2.5 hover:bg-accent disabled:opacity-50">Cancel</button>
-          <button type="button" disabled={sending || nothing} title="Ctrl+Enter" onClick={() => void submit(vote)} className="h-7 rounded-md bg-primary px-2.5 font-medium text-primary-foreground disabled:opacity-50">
+          <button type="button" disabled={sending || nothing} title="Ctrl+Enter" onClick={() => void submit(vote)} className={`h-7 rounded-md px-2.5 font-medium disabled:opacity-50 ${nextPr && onSubmitAndNext ? "border border-input bg-field hover:bg-accent" : "bg-primary text-primary-foreground"}`}>
             {sending ? "Sending…" : "Submit"}
           </button>
+          {nextPr && onSubmitAndNext ? (
+            <button type="button" disabled={sending || nothing} onClick={() => void submit(vote, true)} className="h-7 rounded-md bg-primary px-2.5 font-medium text-primary-foreground disabled:opacity-50">
+              {sending ? "Sending…" : "Submit & next"}
+            </button>
+          ) : null}
         </div>
       </div>
     </div>

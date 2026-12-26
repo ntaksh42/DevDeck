@@ -60,7 +60,7 @@ async fn file_side(
     Ok(
         match client.get_file_content(owner, repo, path, sha).await? {
             FileContent::Text(text) => (Some(text), None),
-            FileContent::Missing => (None, None),
+            FileContent::Missing => (None, Some("missing".to_string())),
             FileContent::Binary => (None, Some("binary".to_string())),
         },
     )

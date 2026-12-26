@@ -134,19 +134,13 @@ pub(crate) async fn read_bounded_bytes(
     mut resp: reqwest::Response,
     max_bytes: u64,
 ) -> Result<Vec<u8>> {
-    if let Some(len) = resp.content_length() {
-        if len > max_bytes {
-            return Err(AdoError::Parse(serde::de::Error::custom(format!(
-                "response body ({len} bytes) exceeds limit ({max_bytes} bytes)"
-            ))));
-        }
+    if resp.content_length().is_some_and(|len| len > max_bytes) {
+        return Err(AdoError::BodyTooLarge(max_bytes));
     }
     let mut out = Vec::new();
     while let Some(chunk) = resp.chunk().await? {
         if out.len() as u64 + chunk.len() as u64 > max_bytes {
-            return Err(AdoError::Parse(serde::de::Error::custom(format!(
-                "response body exceeds limit ({max_bytes} bytes)"
-            ))));
+            return Err(AdoError::BodyTooLarge(max_bytes));
         }
         out.extend_from_slice(&chunk);
     }

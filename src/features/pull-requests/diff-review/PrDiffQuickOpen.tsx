@@ -1,3 +1,4 @@
+import { isImeComposing } from "@/lib/utils";
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
 import { MessageSquare } from "lucide-react";
 import type { PrChangedFile, PrThread } from "@/lib/azdoCommands";
@@ -67,7 +68,7 @@ export function PrDiffQuickOpen({
 
   function onKeyDown(event: KeyboardEvent<HTMLDivElement>) {
     event.stopPropagation();
-    if (event.nativeEvent.isComposing) return;
+    if (isImeComposing(event)) return;
     const last = items.length - 1;
     const moves: Record<string, () => number> = {
       ArrowDown: () => (active >= last ? 0 : active + 1),
@@ -155,7 +156,7 @@ function Item({ item, facts }: { item: QuickOpenItem; facts: (file: PrChangedFil
       <>
         <span className="min-w-0 flex-1 truncate">{item.text}</span>
         <span className="shrink-0 text-xs text-muted-foreground">
-          {item.thread.filePath!.slice(item.thread.filePath!.lastIndexOf("/") + 1)}:{item.thread.rightLine ?? item.thread.leftLine}
+          {item.thread.filePath!.slice(item.thread.filePath!.lastIndexOf("/") + 1)}{(item.thread.rightLine ?? item.thread.leftLine) != null ? `:${item.thread.rightLine ?? item.thread.leftLine}` : ""}
         </span>
       </>
     );

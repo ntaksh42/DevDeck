@@ -3,8 +3,6 @@
 
 mod cache;
 
-use std::collections::HashSet;
-
 use azdo_client::{AdoClient, GitRepository, TeamProject};
 use serde::{Deserialize, Serialize};
 use tokio::task::JoinSet;
@@ -157,16 +155,6 @@ async fn project_repositories(
     let repos = client.list_repositories(project).await?;
     cache::put(db_key, org_id, project, &repos);
     Ok(repos)
-}
-
-/// Projects owning the given repositories, as far as the repository cache
-/// knows. Empty when none of them have been listed recently.
-pub(crate) fn cached_owning_project_ids(
-    db: &AppDatabase,
-    org_id: &str,
-    repository_ids: &HashSet<String>,
-) -> HashSet<String> {
-    cache::owning_project_ids(&db.cache_key(), org_id, repository_ids)
 }
 
 fn strip_heads_prefix(ref_name: &str) -> &str {

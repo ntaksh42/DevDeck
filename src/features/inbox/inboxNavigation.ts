@@ -1,8 +1,8 @@
-import { navigateToPullRequest, navigateToWorkItem } from "@/lib/crossLinks";
+import { navigateToPipelineRun, navigateToPullRequest, navigateToWorkItem } from "@/lib/crossLinks";
 import { openExternalUrl } from "@/lib/openExternal";
-import { isPullRequestItem, isWorkItemItem, type InboxEntry, type InboxLink } from "./inboxPresentation";
+import { isPipelineItem, isPullRequestItem, isWorkItemItem, type InboxEntry, type InboxLink } from "./inboxPresentation";
 
-/** Shift+Enter: the entry's pull request / work item inside DevDeck. */
+/** Shift+Enter: the entry's pull request / work item / pipeline run inside DevDeck. */
 export function openInboxEntryInApp(entry: InboxEntry) {
   if (isPullRequestItem(entry)) {
     navigateToPullRequest({
@@ -12,6 +12,13 @@ export function openInboxEntryInApp(entry: InboxEntry) {
     });
   } else if (isWorkItemItem(entry)) {
     navigateToWorkItem({ workItemId: entry.subjectId, organizationId: entry.organizationId });
+  } else if (isPipelineItem(entry)) {
+    navigateToPipelineRun({
+      organizationId: entry.organizationId,
+      projectId: entry.projectId,
+      definitionId: entry.subjectId,
+      buildId: entry.commentId,
+    });
   }
 }
 

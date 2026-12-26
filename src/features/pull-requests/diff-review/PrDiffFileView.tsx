@@ -12,6 +12,7 @@ import type { GapAction, RevealedLines } from "./PrDiffGapBar";
 import type { Token } from "./syntax";
 import { SplitDivider } from "./SplitDivider";
 import { SIDEWAYS_ROOM, SplitScroller } from "./SplitScroller";
+import { DEFAULT_CODE_FONT_SIZE, DEFAULT_CODE_LINE_HEIGHT } from "./reviewPrefs";
 import type { DiffSide, LineThreads, SideHighlights } from "./threadPlacement";
 import "./syntax.css";
 
@@ -79,6 +80,8 @@ export function PrDiffFileView({
   scrollContainerRef,
   dimmed,
   closed,
+  codeFontSize = DEFAULT_CODE_FONT_SIZE,
+  codeLineHeight = DEFAULT_CODE_LINE_HEIGHT,
 }: {
   lines: DiffLine[];
   segments: DiffSegment[];
@@ -113,6 +116,8 @@ export function PrDiffFileView({
   /** Lines to fade: only a change repeated across the pull request. */
   dimmed?: ReadonlySet<number>;
   closed?: ClosedComments;
+  codeFontSize?: number;
+  codeLineHeight?: number;
 }) {
   const handlers = useStableHandlers({ onPickLine, onGapAction, onCallers });
   const { indexOf, maxLine } = useMemo(() => {
@@ -151,13 +156,16 @@ export function PrDiffFileView({
     [segments, expandedGaps, split, indexOf],
   );
 
+  const effectiveLineHeight = codeLineHeight === DEFAULT_CODE_LINE_HEIGHT ? 16 / 12 : codeLineHeight;
+  const rowHeight = Math.max(10, Math.round(codeFontSize * effectiveLineHeight));
   const { rootRef, slice, kept, space, virtual } = useDiffWindow(
-    scrollContainerRef, lines, displayItems.length, `${split ? "split" : "one"}-${wraps ? "wrap" : "plain"}`,
+    scrollContainerRef, lines, displayItems.length, `${split ? "split" : "one"}-${wraps ? "wrap" : "plain"}-${codeFontSize}-${codeLineHeight}`,
     jumpSeq == null && cursor == null ? "passive" : `${cursor ?? ""}:${jumpSeq ?? 0}`,
     () => cursor == null ? -1 : displayItems.findIndex((item) =>
       linesOf(item, indexOf).includes(cursor)),
     (key) => displayItems.findIndex((item, index) => String(rowKey(item, index, indexOf)) === key),
     threadsByLine.size > 0 || composerLine != null,
+    rowHeight,
   );
   useHoldWidth(scrollContainerRef, rootRef);
   // Rows without the cursor, a selection or the like are the same elements again,
@@ -211,8 +219,16 @@ export function PrDiffFileView({
   kept.filter((index) => index >= slice.end).forEach(draw);
   skipTo(displayItems.length);
 
+  const codeStyle =
+    codeFontSize !== DEFAULT_CODE_FONT_SIZE || codeLineHeight !== DEFAULT_CODE_LINE_HEIGHT
+      ? {
+          ...(codeFontSize !== DEFAULT_CODE_FONT_SIZE ? { fontSize: `${codeFontSize}px` } : {}),
+          ...(codeLineHeight !== DEFAULT_CODE_LINE_HEIGHT ? { lineHeight: String(codeLineHeight) } : {}),
+        }
+      : undefined;
+
   return (
-    <div ref={rootRef} className={`relative py-0.5 font-code text-code ${wraps || split ? "" : "w-max min-w-full"} ${split && !wraps ? SIDEWAYS_ROOM : ""}`}>
+    <div ref={rootRef} style={codeStyle} className={`relative py-0.5 font-code text-code ${wraps || split ? "" : "w-max min-w-full"} ${split && !wraps ? SIDEWAYS_ROOM : ""}`}>
       {split && onSplitRatio ? <SplitDivider ratio={splitRatio} onChange={onSplitRatio} /> : null}
       {rows}
       {split && !wraps ? <SplitScroller rootRef={rootRef} lines={lines} ratio={splitRatio} digits={digits} closed={closed} activeHit={activeSearchHit ?? null} /> : null}

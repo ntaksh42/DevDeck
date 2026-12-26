@@ -25,17 +25,32 @@ impl PrReviewService {
             .await?;
         paths.retain(|path| {
             let lower = path.to_ascii_lowercase();
-            !lower
-                .split('/')
-                .any(|s| matches!(s, "obj" | "bin" | "node_modules" | ".git"))
-                && [
-                    ".cs",
-                    ".csproj",
-                    "/packages.config",
-                    "/directory.packages.props",
-                ]
-                .iter()
-                .any(|suffix| lower.ends_with(suffix))
+            !lower.split('/').any(|s| {
+                matches!(
+                    s,
+                    "obj" | "bin" | "node_modules" | "vcpkg_installed" | ".git"
+                )
+            }) && [
+                ".cs",
+                ".csproj",
+                ".vcxproj",
+                ".cpp",
+                ".cc",
+                ".cxx",
+                ".h",
+                ".hh",
+                ".hpp",
+                ".hxx",
+                ".inl",
+                ".ipp",
+                ".tpp",
+                ".ixx",
+                ".cppm",
+                "/packages.config",
+                "/directory.packages.props",
+            ]
+            .iter()
+            .any(|suffix| lower.ends_with(suffix))
         });
         Ok(paths)
     }

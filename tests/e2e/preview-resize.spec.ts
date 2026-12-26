@@ -17,7 +17,7 @@ async function openPreview(page: Page, key: string, name: string) {
   return handle;
 }
 
-for (const [name, key] of [["Work Items", "v"], ["Inbox", "i"], ["Pipelines", "p"]]) {
+for (const [name, key] of [["Work Items", "v"], ["Pipelines", "p"]]) {
   test(`${name}: drag, persist, resize with the keyboard and reset the preview split`, async ({ page }) => {
     await page.setViewportSize({ width: 1920, height: 900 });
     const handle = await openPreview(page, key, name);

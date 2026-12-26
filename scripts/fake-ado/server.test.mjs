@@ -60,3 +60,97 @@ test('the diff scenario serves the files of a review at each update', async (t) 
   await fetch(`${root}/_fake/next`, { method: 'POST' });
   assert.equal((await get('/pullRequests/301/iterations')).count, 3);
 });
+
+test('the inbox-bulk scenario keeps projects apart, records votes and answers what you post', async (t) => {
+  const bulk = await import('./scenarios/inbox-bulk.mjs');
+  const server = await startFakeAdo({ scenario: bulk, org: 'bulk-test', port: 0, options: {}, log: () => {} });
+  t.after(() => { server.closeAllConnections(); return new Promise((resolve) => server.close(resolve)); });
+  const root = `http://127.0.0.1:${server.address().port}`;
+  const call = async (path, method = 'GET', body) => (await fetch(`${root}${path}`, {
+    method, ...(body ? { headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) } : {}),
+  })).json();
+  const project = (id) => `/bulk-test/${id}/_apis/git`;
+  const repository = `${project('p-platform')}/repositories/r-api`;
+  const next = () => call('/_fake/next', 'POST');
+
+  assert.equal((await call('/bulk-test/_apis/projects')).count, 3);
+  const mobile = await call(`${project('p-mobile')}/pullrequests`);
+  assert.ok(mobile.count > 0 && mobile.value.every((pr) => pr.repository.name === 'mobile-app'));
+
+  const threads = `${repository}/pullRequests/1201/threads`;
+  const { value: [first] } = await call(threads);
+  assert.deepEqual(await call(`${threads}/${first.id}`), first);
+  const { filePath, rightFileStart } = first.threadContext;
+  const file = await call(`${repository}/items?path=${filePath}&versionDescriptor.version=00001201${'a'.repeat(32)}`);
+  assert.match(file.content.split('\n')[rightFileStart.line - 1], /BASE_DELAY_MS/);
+
+  await call(`${repository}/pullRequests/1202/reviewers/${bulk.ME.id}`, 'PUT', { id: bulk.ME.id, vote: 10, isRequired: true });
+  const { reviewers } = await call(`${repository}/pullRequests/1202`);
+  assert.equal(reviewers.find((reviewer) => reviewer.id === bulk.ME.id).vote, 10);
+
+  const mine = await call(`${threads}/${first.id}/comments`, 'POST', { content: '確認します' });
+  await next();
+  const answer = (await call(threads)).value[0].comments.at(-1);
+  assert.ok(answer.id > mine.id && answer.author.id !== bulk.ME.id);
+  assert.equal((await next()).stage, 2);
+  assert.equal((await next()).stage, 3);
+  assert.equal((await next()).changed, null);
+  await call(`${threads}/${first.id}/comments`, 'POST', { content: '対応します' });
+  assert.match((await next()).changed, /1 answer/);
+  assert.equal((await next()).changed, null);
+
+  // A post after an answer must stay the newest comment, or its item never closes.
+  const last = await call(`${threads}/${first.id}/comments`, 'POST', { content: '完了しました' });
+  const ids = (await call(threads)).value[0].comments.map((comment) => comment.id);
+  assert.equal(new Set(ids).size, ids.length);
+  assert.equal(last.id, Math.max(...ids));
+});
+
+test('a work item keeps the assignee and fields you set, and leaves your queries when it is no longer yours', async (t) => {
+  const bulk = await import('./scenarios/inbox-bulk.mjs');
+  const server = await startFakeAdo({ scenario: bulk, org: 'edit-test', port: 0, options: {}, log: () => {} });
+  t.after(() => { server.closeAllConnections(); return new Promise((resolve) => server.close(resolve)); });
+  const root = `http://127.0.0.1:${server.address().port}/edit-test`;
+  const send = (path, method = 'GET', body) => fetch(`${root}${path}`, {
+    method, ...(body ? { headers: { 'content-type': 'application/json-patch+json' }, body: JSON.stringify(body) } : {}),
+  });
+  const item = '/p-platform/_apis/wit/workItems/5001';
+  const patch = (...operations) => send(item, 'PATCH', operations);
+  const read = async () => (await send(item)).json();
+  const mine = async () => (await (await send('/_apis/wit/wiql', 'POST', { query: 'WHERE [System.AssignedTo] = @me' })).json()).workItems.map(({ id }) => id);
+
+  const search = async (query) => (await (await send('/_apis/IdentityPicker/Identities', 'POST', { query })).json()).results[0].identities;
+  const [suzuki, ...others] = await search('suzu');
+  assert.equal(others.length, 0);
+  assert.deepEqual([suzuki.displayName, suzuki.mail, suzuki.entityType], ['Suzuki Mei', 'suzuki@fake.example', 'User']);
+  assert.equal((await search('Reviewers')).length, 0, 'a group cannot be an assignee');
+
+  assert.ok((await mine()).includes(5001));
+  const before = await read();
+  const changed = await (await patch(
+    { op: 'add', path: '/fields/System.AssignedTo', value: 'Suzuki Mei <suzuki@fake.example>' },
+    { op: 'add', path: '/fields/System.State', value: 'Resolved' },
+  )).json();
+  assert.equal(changed.fields['System.AssignedTo'].uniqueName, 'suzuki@fake.example');
+  assert.equal(changed.fields['System.ChangedBy'].id, bulk.ME.id);
+  assert.equal(changed.rev, before.rev + 1);
+  assert.deepEqual(await read(), changed);
+  assert.ok(!(await mine()).includes(5001));
+  const { value: [update] } = await (await send(`${item}/updates`)).json();
+  assert.equal(update.fields['System.AssignedTo'].oldValue.id, bulk.ME.id);
+  assert.equal(update.fields['System.State'].newValue, 'Resolved');
+
+  // A refused request changes nothing, not even its valid part.
+  const unknown = await patch(
+    { op: 'add', path: '/fields/System.State', value: 'Closed' },
+    { op: 'add', path: '/fields/System.AssignedTo', value: 'Nobody <nobody@fake.example>' },
+  );
+  assert.equal(unknown.status, 400);
+  assert.equal((await patch({ op: 'test', path: '/rev', value: before.rev }, { op: 'add', path: '/fields/System.Tags', value: 'x' })).status, 412);
+  assert.deepEqual(await read(), changed);
+
+  // Nobody assigned: the queries still work.
+  await patch({ op: 'add', path: '/fields/System.AssignedTo', value: '' });
+  assert.equal((await read()).fields['System.AssignedTo'], undefined);
+  assert.ok(!(await mine()).includes(5001));
+});

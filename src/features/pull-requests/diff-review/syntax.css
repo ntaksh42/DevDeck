@@ -13,7 +13,7 @@
 .diff-code .shiki-token.diff-changed { color: color-mix(in srgb, var(--diff-light), black 40%); }
 .dark .diff-tinted .shiki-token { color: color-mix(in srgb, var(--diff-dark), white 15%); }
 .dark .diff-one-sided .shiki-token,
-.dark .diff-code .shiki-token.diff-changed { color: color-mix(in srgb, var(--diff-dark), white 40%); }
+.dark .diff-code .shiki-token.diff-changed { color: color-mix(in srgb, var(--diff-dark), white 47%); }
 
 .diff-code mark {
   color: #241900;

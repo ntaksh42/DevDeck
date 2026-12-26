@@ -32,9 +32,16 @@ export function minRowWidth(panels: DockablePanelSpec[]): number {
 /** Share of the list + preview row a default arrangement gives the list: half, so the preview reads without wrapping. */
 export const DEFAULT_LIST_SHARE = 0.5;
 
+/** The list's default share when `panel` is the preview right of it; otherwise undefined. */
+export function listShareBeside(panel: DockablePanelSpec, panels: DockablePanelSpec[]): number | undefined {
+  const anchor = panels.find((candidate) => !candidate.position);
+  if (panel.position?.direction !== "right" || panel.position.relativeTo !== anchor?.id) return undefined;
+  return anchor.listShare ?? DEFAULT_LIST_SHARE;
+}
+
 /**
  * Splits the anchor panel (the view's list) and the panel opened to its right
- * (the preview) `DEFAULT_LIST_SHARE` : rest. Used once a freshly built layout
+ * (the preview) by the list's share. Used once a freshly built layout
  * is laid out, and again after the Agent column is first docked into it, since
  * that column is carved out of the list; a restored layout keeps the user's sizes.
  */
@@ -49,7 +56,7 @@ export function balanceListAndPreview(api: DockviewApi, panels: DockablePanelSpe
   const total = list.group.api.width + preview.group.api.width;
   if (total <= 0) return;
   // Never below the list's own minimum: dockview would take the shortfall from the far column.
-  const listWidth = Math.max(Math.round(total * DEFAULT_LIST_SHARE), list.group.minimumWidth ?? 0);
+  const listWidth = Math.max(Math.round(total * (anchor.listShare ?? DEFAULT_LIST_SHARE)), list.group.minimumWidth ?? 0);
   // Shrinking the preview first hands its space to the list, its neighbour;
   // growing the list directly would take it from the far (Agent) column.
   preview.group.api.setSize({ width: total - listWidth });

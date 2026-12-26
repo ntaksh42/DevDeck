@@ -62,7 +62,7 @@ export function SplitDivider({ ratio, onChange }: { ratio: number; onChange: (ra
       onMouseDown={(event) => event.stopPropagation()}
       onDoubleClick={() => onChange(0.5)}
       onKeyDown={onKeyDown}
-      className="group absolute inset-y-0 z-20 w-2 -translate-x-1/2 cursor-col-resize touch-none outline-none"
+      className="group absolute inset-y-0 z-[5] w-2 -translate-x-1/2 cursor-col-resize touch-none outline-none"
     >
       <span className="absolute inset-y-0 left-1/2 w-0.5 -translate-x-1/2 bg-transparent transition-colors group-hover:bg-primary/50 group-focus-visible:bg-primary group-active:bg-primary" />
     </div>

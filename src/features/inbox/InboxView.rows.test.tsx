@@ -6,8 +6,8 @@ import { openList, renderView, rowFor } from "./inboxViewTestUtils";
 
 vi.mock("./inboxPresentation", async (original) => {
   const actual = await original<typeof import("./inboxPresentation")>();
-  // Only the list rows color a kind, so its calls count row renders.
-  return { ...actual, inboxKindClass: vi.fn(actual.inboxKindClass) };
+  // A selection move asks for a type label from the rows only, so its calls count row renders.
+  return { ...actual, inboxTypeLabel: vi.fn(actual.inboxTypeLabel) };
 });
 
 beforeEach(() => {
@@ -19,12 +19,12 @@ it("renders only the two rows a selection move touches", async () => {
   const list = await openList();
   fireEvent.click(rowFor(list, "!42"));
   await screen.findByRole("heading", { name: /!42/ });
-  vi.mocked(presentation.inboxKindClass).mockClear();
+  vi.mocked(presentation.inboxTypeLabel).mockClear();
 
   fireEvent.keyDown(list, { key: "j" });
   await screen.findByRole("heading", { name: /#123/ });
   await waitFor(() => expect(rowFor(list, "#123").getAttribute("aria-selected")).toBe("true"));
   await screen.findByPlaceholderText("Comment…");
 
-  expect(vi.mocked(presentation.inboxKindClass)).toHaveBeenCalledTimes(2);
+  expect(vi.mocked(presentation.inboxTypeLabel)).toHaveBeenCalledTimes(2);
 });

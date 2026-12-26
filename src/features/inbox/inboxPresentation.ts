@@ -2,15 +2,30 @@ import type { InboxItem } from "@/lib/azdoCommands";
 import type { AgentSubject, OpenAgentPanelDetail } from "@/components/agent/agentSubject";
 
 export type InboxTab = "open" | "snoozed" | "done";
-export type InboxPriority = "all" | "priority" | "other";
+/** What a key asked to open in the conversation, and what had focus then. */
+export type InboxPaneRequest = { target: "reply" | "assignee"; from: Element | null };
+/** The list's quick filter. */
+export type InboxGroup = "all" | "mentions" | "replies" | "assigned" | "waiting";
 
-export function matchesInboxPriority(item: Pick<InboxItem, "kind">, priority: InboxPriority): boolean {
-  // A reminder the user set themselves counts as priority.
-  const mention = ["pr_mention", "wi_mention", "pr_waiting", "wi_waiting"].includes(item.kind);
-  return priority === "all" || (priority === "priority" ? mention : !mention);
+const KIND_GROUPS: Record<string, InboxGroup> = {
+  pr_mention: "mentions",
+  pr_group_mention: "mentions",
+  wi_mention: "mentions",
+  pr_reply: "replies",
+  wi_reply: "replies",
+  pr_review_request: "assigned",
+  wi_assigned: "assigned",
+  // A reminder the user set: nobody has answered yet.
+  pr_waiting: "waiting",
+  wi_waiting: "waiting",
+};
+
+/** Failed pipelines, and kinds no longer created (still in the Done list), only show under All. */
+export function matchesInboxGroup(item: Pick<InboxItem, "kind">, group: InboxGroup): boolean {
+  return group === "all" || KIND_GROUPS[item.kind] === group;
 }
 
-/** A row of the Inbox: a comment addressed to the user, stored by the sync. */
+/** A row of the Inbox: a comment addressed to the user, a new assignment or a failed run of a watched pipeline. */
 export type InboxEntry = InboxItem;
 
 /** How Q opens the Agent panel for an entry: on its pull request (with the thread) or work item. */
@@ -35,6 +50,9 @@ export function agentRequestOf(entry: InboxEntry): OpenAgentPanelDetail {
     };
   }
   if (isWorkItemItem(entry)) return { subject: { kind: "work-item", ...base } };
+  if (isPipelineItem(entry)) {
+    return { subject: { kind: "pipeline-run", ...base, id: entry.commentId, title: `${entry.title} ${entry.snippet ?? ""}` } };
+  }
   return { subject: null };
 }
 
@@ -43,8 +61,8 @@ export function inboxAgentSubject(entry: InboxEntry): AgentSubject | null {
   return agentRequestOf(entry).subject ?? null;
 }
 
-// Review / Returned / Assigned are no longer created, but their finished rows
-// stay in the Done list for up to 30 days.
+// Returned is no longer created, but its finished rows stay in the Done list
+// for up to 30 days.
 const KIND_LABELS: Record<string, string> = {
   pr_mention: "Mention",
   pr_group_mention: "Team",
@@ -56,6 +74,7 @@ const KIND_LABELS: Record<string, string> = {
   wi_reply: "WI reply",
   wi_waiting: "Waiting",
   wi_assigned: "Assigned",
+  pipeline_failed: "Failed",
 };
 
 const KIND_CLASSES: Record<string, string> = {
@@ -69,6 +88,7 @@ const KIND_CLASSES: Record<string, string> = {
   pr_waiting: "text-rose-700 dark:text-rose-300",
   wi_waiting: "text-rose-700 dark:text-rose-300",
   wi_assigned: "text-emerald-700 dark:text-emerald-300",
+  pipeline_failed: "text-destructive",
 };
 
 export function inboxKindLabel(kind: string): string {
@@ -89,8 +109,28 @@ export function isThreadItem(item: Pick<InboxItem, "kind">): boolean {
   return ["pr_mention", "pr_group_mention", "pr_reply", "pr_waiting"].includes(item.kind);
 }
 
+/** A work item newly assigned to the user, or a pull request that asks for their review. */
+export function isAssignmentItem(item: Pick<InboxItem, "kind">): boolean {
+  return KIND_GROUPS[item.kind] === "assigned";
+}
+
+/** Whether there are comments someone could answer: a review request is about the whole pull request. */
+export function hasConversation(item: Pick<InboxItem, "kind">): boolean {
+  return isThreadItem(item) || isWorkItemItem(item);
+}
+
 export function isWorkItemItem(item: Pick<InboxItem, "kind">): boolean {
   return item.kind.startsWith("wi_");
+}
+
+/** A watched pipeline whose newest finished run failed: `subjectId` is the pipeline, `commentId` the run. */
+export function isPipelineItem(item: Pick<InboxItem, "kind">): boolean {
+  return item.kind === "pipeline_failed";
+}
+
+/** The Type column: what the item is about. */
+export function inboxTypeLabel(item: Pick<InboxItem, "kind">): string {
+  return isPipelineItem(item) ? "Pipeline" : isWorkItemItem(item) ? "WIT" : "PR";
 }
 
 /** `!42 api-gateway` / `#3120 Platform` — what the item is about, in one token. */
@@ -120,7 +160,7 @@ export function matchesInboxFilter(item: InboxItem, query: string): boolean {
   const needle = query.trim().toLowerCase();
   if (!needle) return true;
   // The id as the row shows it: `!42` for a pull request, `#42` for a work item.
-  const id = `${isPullRequestItem(item) ? "!" : "#"}${item.subjectId}`;
+  const id = isPipelineItem(item) ? "" : `${isPullRequestItem(item) ? "!" : "#"}${item.subjectId}`;
   return [item.title, item.author, item.snippet, item.repositoryName, item.projectName, id]
     .some((value) => value?.toLowerCase().includes(needle));
 }
@@ -142,7 +182,58 @@ export type InboxLink =
   | (InboxLinkBase & { kind: "pullRequest"; id: number; repositoryId?: string | null })
   | (InboxLinkBase & { kind: "external"; url: string });
 
-const LINK_PATTERN = /https?:\/\/[^\s<>"')\]]+|\bAB#\d+|(?<![\w/])!\d+\b/gi;
+/** Full-width punctuation and brackets, which Japanese text puts right after a URL without a space. */
+const FULL_WIDTH_PUNCTUATION = "、。，．！？：；…「」『』（）［］｛｝【】〔〕〈〉《》“”‘’";
+
+/** Encodes that punctuation in a known link target, so it is not taken for the end of the URL. */
+export function encodeFullWidthPunctuation(url: string): string {
+  return url.replace(new RegExp(`[${FULL_WIDTH_PUNCTUATION}]`, "g"), encodeURIComponent);
+}
+
+/** Ends a URL at the first `)` that closes nothing inside the URL itself. */
+function sliceBalancedParens(raw: string): string {
+  let depth = 0;
+  for (let index = 0; index < raw.length; index++) {
+    const ch = raw[index];
+    if (ch === "(") depth++;
+    else if (ch === ")") {
+      if (depth === 0) return raw.slice(0, index);
+      depth--;
+    }
+  }
+  return raw;
+}
+
+/** Encodes full-width punctuation inside markdown `](url)` targets while keeping balanced parens. */
+function encodeMarkdownTargets(text: string): string {
+  const opener = /\]\(https?:\/\//gi;
+  let out = "";
+  let cursor = 0;
+  for (const match of text.matchAll(opener)) {
+    const start = match.index! + 2;
+    if (start < cursor) continue;
+    let depth = 0;
+    let end = start;
+    while (end < text.length) {
+      const ch = text[end];
+      if (/\s/.test(ch)) break;
+      if (ch === "(") depth++;
+      else if (ch === ")") {
+        if (depth === 0) break;
+        depth--;
+      }
+      end++;
+    }
+    out += text.slice(cursor, start) + encodeFullWidthPunctuation(text.slice(start, end));
+    cursor = end;
+  }
+  return out + text.slice(cursor);
+}
+
+const LINK_PATTERN = new RegExp(
+  `https?://[^\\s<>"'\\]${FULL_WIDTH_PUNCTUATION}]+|\\bAB#\\d+|(?<![\\w/])!\\d+\\b`,
+  "gi",
+);
 
 function trimUrl(url: string): string {
   return url.replace(/[.,;:!?]+$/, "");
@@ -171,7 +262,8 @@ export function extractInboxLinks(
   const seen = new Set<string>();
   for (const text of texts) {
     if (!text) continue;
-    for (const match of text.matchAll(LINK_PATTERN)) {
+    const source = encodeMarkdownTargets(text);
+    for (const match of source.matchAll(LINK_PATTERN)) {
       const raw = match[0];
       let link: InboxLink;
       if (/^AB#/i.test(raw)) {
@@ -181,7 +273,7 @@ export function extractInboxLinks(
         const id = Number(raw.slice(1));
         link = { kind: "pullRequest", id, label: `!${id}`, origin };
       } else {
-        const url = trimUrl(raw);
+        const url = trimUrl(sliceBalancedParens(raw));
         link = { kind: "external", url, label: shortUrlLabel(url), origin };
       }
       const key =
@@ -207,11 +299,4 @@ export function formatSnoozeUntil(iso: string | null): string {
   const date = new Date(iso);
   if (!Number.isFinite(date.getTime())) return "—";
   return snoozeFormatter.format(date);
-}
-
-/** `dashboard.ts:7` for a comment on a line of code; null for PR-wide threads and other kinds. */
-export function inboxLocationLabel(item: Pick<InboxEntry, "filePath" | "line">): string | null {
-  if (!item.filePath) return null;
-  const name = item.filePath.split("/").filter(Boolean).pop() ?? item.filePath;
-  return item.line ? `${name}:${item.line}` : name;
 }

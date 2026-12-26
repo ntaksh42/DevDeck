@@ -14,6 +14,8 @@ pub struct WorkItemSummary {
     pub work_item_type: Option<String>,
     pub state: Option<String>,
     pub assigned_to: Option<String>,
+    /// Tells apart assignees who share a display name.
+    pub assigned_to_unique_name: Option<String>,
     pub changed_date: Option<String>,
     pub web_url: Option<String>,
     /// Raw `System.Tags` value ("tag1; tag2"); `None` when the item has no tags.

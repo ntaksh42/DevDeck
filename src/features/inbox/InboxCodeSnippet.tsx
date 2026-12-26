@@ -2,7 +2,7 @@ import type { PrThread } from "@/lib/azdoCommands";
 import { PrCodeSnippet } from "@/features/pull-requests/PrCodeSnippet";
 import type { InboxEntry } from "./inboxPresentation";
 
-export { SNIPPET_CONTEXT_LINES, snippetLines } from "@/features/pull-requests/PrCodeSnippet";
+export { snippetLines } from "@/features/pull-requests/PrCodeSnippet";
 
 /** The code an Inbox line comment points at (the thread's file and line). */
 export function InboxCodeSnippet({ item, thread }: { item: InboxEntry; thread: PrThread }) {
@@ -16,6 +16,7 @@ export function InboxCodeSnippet({ item, thread }: { item: InboxEntry; thread: P
       line={thread.rightLine ?? thread.leftLine}
       onNewSide={thread.rightLine != null}
       showHeader={false}
+      standalone
     />
   );
 }

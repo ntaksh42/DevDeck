@@ -7,7 +7,49 @@ use std::sync::LazyLock;
 
 use regex::Regex;
 
+use crate::agent_notes::NoteTarget;
+use crate::db::AppDatabase;
 use crate::error::Result;
+
+/// Default folder used when a custom result folder is not set in Settings.
+/// Lives beside the SQLite database inside app data.
+pub(crate) fn default_folder(db: &AppDatabase, target: NoteTarget) -> PathBuf {
+    let sub = match target {
+        NoteTarget::PullRequest => "pull-requests",
+        NoteTarget::WorkItem => "work-items",
+        NoteTarget::Ask => "asks",
+    };
+    db.data_dir().join("results").join(sub)
+}
+
+/// Configured folder if set, otherwise the default app-data folder.
+pub(crate) fn resolve_folder(
+    db: &AppDatabase,
+    configured: Option<&str>,
+    target: NoteTarget,
+) -> PathBuf {
+    configured
+        .map(str::trim)
+        .filter(|path| !path.is_empty())
+        .map(PathBuf::from)
+        .unwrap_or_else(|| default_folder(db, target))
+}
+
+/// Like [`resolve_folder`], but creates the default folder when used.
+/// A user-configured path that does not exist is returned as-is so callers
+/// report the invalid path instead of silently creating it.
+pub(crate) fn ensure_folder(
+    db: &AppDatabase,
+    configured: Option<&str>,
+    target: NoteTarget,
+) -> Result<PathBuf> {
+    if let Some(path) = configured.map(str::trim).filter(|path| !path.is_empty()) {
+        return Ok(PathBuf::from(path));
+    }
+    let folder = default_folder(db, target);
+    fs::create_dir_all(&folder)?;
+    Ok(folder)
+}
 
 pub(crate) fn find_review_result_file(
     folder: &Path,

@@ -41,6 +41,8 @@ type SidebarProps = Omit<ComponentProps<typeof PrDiffFileList>, "rows" | "query"
   onFilterLeave: () => void;
   onSearchCode: (query: string) => void;
   hasPreviousReview: boolean;
+  /** Why the New filter cannot be applied, or null when it can. */
+  newUnavailable: string | null;
 };
 
 const SidebarPane = memo(function SidebarPane({
@@ -57,6 +59,7 @@ const SidebarPane = memo(function SidebarPane({
   onFilterLeave,
   onSearchCode,
   hasPreviousReview,
+  newUnavailable,
   onGeneral, generalOpen, generalCount,
   ...list
 }: SidebarProps) {
@@ -70,7 +73,7 @@ const SidebarPane = memo(function SidebarPane({
     const next = at < 0 ? (step === 1 ? 0 : files.length - 1) : (at + step + files.length) % files.length;
     setPicked(files[next]?.path ?? null);
   };
-  const conditions = filterConditions(fileFilter);
+  const conditions = filterConditions({ ...fileFilter, newOnly: fileFilter.newOnly && !newUnavailable });
   const outside = rest.selectedPath && totalCount > 0 && !files.some((file) => file.path === rest.selectedPath)
     ? rest.selectedPath.slice(rest.selectedPath.lastIndexOf("/") + 1) : null;
   const action = "rounded border border-input bg-field px-2 py-0.5 text-xs hover:bg-accent";
@@ -113,13 +116,15 @@ const SidebarPane = memo(function SidebarPane({
               </div>
             </div>
           ) : (
-            <PrDiffFileList {...rest} rows={tree} query={fileFilter.query.trim()} candidatePath={candidate} />
+            <PrDiffFileList {...rest} rows={tree} query={fileFilter.query.trim()} narrowed={conditions.length > 0} candidatePath={candidate} />
           )}
         </div>
         {outside ? (
           <p className="border-t border-border px-2.5 py-1.5 text-2xs text-muted-foreground">The open file {outside} is outside the filter.</p>
         ) : null}
-        {hasPreviousReview ? (
+        {fileFilter.newOnly && newUnavailable ? (
+          <p role="status" className="border-t border-border px-2.5 py-1.5 text-2xs text-muted-foreground">New is not applied: {newUnavailable}.</p>
+        ) : hasPreviousReview ? (
           <p className="border-t border-border px-2.5 py-1.5 text-2xs text-muted-foreground">New = changed since your last review</p>
         ) : null}
       </section>

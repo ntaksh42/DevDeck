@@ -40,10 +40,17 @@ export function mentionNamesFromHtml(html: string | null | undefined): Map<strin
   return names;
 }
 
-function addMention(mentions: SelectedMention[], id: string, displayName: string) {
+/**
+ * The editable text of a mention. A second person with the same name stays as
+ * `@<id>`, which saves as a working mention; `@Name` would mean the first one.
+ */
+function addMention(mentions: SelectedMention[], id: string, displayName: string): string {
+  const namesake = mentions.find((mention) => mention.displayName === displayName);
+  if (namesake && namesake.id.toLowerCase() !== id.toLowerCase()) return `@<${id}>`;
   if (!mentions.some((mention) => mention.id.toLowerCase() === id.toLowerCase())) {
     mentions.push({ id, displayName, uniqueName: null });
   }
+  return `@${displayName}`;
 }
 
 /**
@@ -71,8 +78,7 @@ export function markdownMentionsToEditable(
           : segment.replace(/@<([^<>\s]+)>/g, (token, id: string) => {
               const name = names.get(id) ?? names.get(id.toLowerCase());
               if (!name) return token;
-              addMention(mentions, id, name);
-              return `@${name}`;
+              return addMention(mentions, id, name);
             }),
       )
       .join("`");
@@ -101,8 +107,13 @@ export function stripHardLineBreaks(markdown: string): string {
 
 const BLOCK_TAGS = new Set([
   "P", "DIV", "LI", "UL", "OL", "H1", "H2", "H3", "H4", "H5", "H6",
-  "BLOCKQUOTE", "PRE", "TABLE", "TR",
+  "BLOCKQUOTE", "PRE", "TABLE",
 ]);
+
+/** Appends inline markdown; neighbouring strikethrough runs become one. */
+function joinInline(left: string, right: string): string {
+  return left.endsWith("~~") && right.startsWith("~~") ? left.slice(0, -2) + right.slice(2) : left + right;
+}
 
 function inlineMarkdown(node: Node, mentions: SelectedMention[]): string {
   if (node.nodeType === Node.TEXT_NODE) {
@@ -110,7 +121,7 @@ function inlineMarkdown(node: Node, mentions: SelectedMention[]): string {
   }
   if (!(node instanceof Element)) return "";
   const children = () =>
-    [...node.childNodes].map((child) => inlineMarkdown(child, mentions)).join("");
+    [...node.childNodes].map((child) => inlineMarkdown(child, mentions)).reduce(joinInline, "");
   switch (node.tagName) {
     case "BR":
       return "\n";
@@ -118,8 +129,7 @@ function inlineMarkdown(node: Node, mentions: SelectedMention[]): string {
       const id = mentionIdFromAttribute(node.getAttribute("data-vss-mention"));
       const name = mentionNameFromText(node.textContent);
       if (id && name) {
-        addMention(mentions, id, name);
-        return `@${name}`;
+        return addMention(mentions, id, name);
       }
       const href = node.getAttribute("href") ?? "";
       const text = children();
@@ -139,11 +149,73 @@ function inlineMarkdown(node: Node, mentions: SelectedMention[]): string {
       const text = children();
       return text.trim() ? `_${text}_` : text;
     }
+    case "S":
+    case "STRIKE":
+    case "DEL": {
+      const text = children();
+      // "~~ text ~~" is not strikethrough, so the spaces stay outside the markers.
+      return text.replace(/^(\s*)([\s\S]*?\S)(\s*)$/, "$1~~$2~~$3");
+    }
+    case "U": {
+      // Markdown has no underline; the tag itself renders.
+      const text = children();
+      return text.trim() ? `<u>${text}</u>` : text;
+    }
     case "CODE":
       return node.parentElement?.tagName === "PRE" ? children() : `\`${children()}\``;
     default:
       return children();
   }
+}
+
+/**
+ * A table cell holds a single markdown line: code blocks become one code span
+ * per line, and headings and quotes keep only their text.
+ */
+function cellMarkdown(cell: HTMLTableCellElement, mentions: SelectedMention[]): string {
+  const copy = cell.cloneNode(true) as HTMLTableCellElement;
+  for (const element of copy.querySelectorAll("pre, h1, h2, h3, h4, h5, h6, blockquote")) {
+    const div = copy.ownerDocument.createElement("div");
+    if (element.tagName === "PRE") {
+      for (const line of (element.textContent ?? "").replace(/\n$/, "").split("\n")) {
+        const code = div.appendChild(copy.ownerDocument.createElement("div"));
+        code.appendChild(copy.ownerDocument.createElement("code")).textContent = line;
+      }
+    } else {
+      div.append(...element.childNodes);
+    }
+    element.replaceWith(div);
+  }
+  const lines: string[] = [];
+  blockMarkdown(copy, mentions, lines);
+  // GFM reads a pipe as a column break unless an odd number of backslashes precedes it.
+  return lines.filter(Boolean).join("<br>").replace(/(\\*)\|/g, "$1$1\\|");
+}
+
+/**
+ * A rich-editor table as a GFM table. The first row becomes the header, which
+ * GFM requires, and a merged cell leaves the other places it covered empty.
+ */
+function tableMarkdown(table: HTMLTableElement, mentions: SelectedMention[]): string[] {
+  const grid: string[][] = [...table.rows].map(() => []);
+  [...table.rows].forEach((row, y) => {
+    let x = 0;
+    for (const cell of row.cells) {
+      while (grid[y][x] !== undefined) x += 1;
+      const text = cellMarkdown(cell, mentions);
+      // rowspan="0" spans the rest of the table.
+      const rowSpan = cell.rowSpan || grid.length;
+      for (let dy = 0; dy < rowSpan && y + dy < grid.length; dy += 1) {
+        for (let dx = 0; dx < cell.colSpan; dx += 1) grid[y + dy][x + dx] = dy || dx ? "" : text;
+      }
+      x += cell.colSpan;
+    }
+  });
+  const width = Math.max(0, ...grid.map((row) => row.length));
+  if (width === 0) return [];
+  const line = (cells: string[]) => `| ${Array.from(cells, (cell) => cell ?? "").join(" | ")} |`;
+  const [header, ...body] = grid.map((row) => Array.from({ length: width }, (_, x) => row[x] ?? ""));
+  return [line(header), line(header.map(() => "---")), ...body.map(line)];
 }
 
 function blockMarkdown(node: Element, mentions: SelectedMention[], lines: string[]) {
@@ -166,14 +238,33 @@ function blockMarkdown(node: Element, mentions: SelectedMention[], lines: string
         const itemLines: string[] = [];
         blockMarkdown(child, mentions, itemLines);
         const marker = child.parentElement?.tagName === "OL" ? "1." : "-";
+        // Blank lines go, except the ones that end a table or a quote.
+        const closes = (line = "") => /^[|>]/.test(line);
         itemLines
-          .filter((line) => line !== "")
-          .forEach((line, index) => lines.push(index === 0 ? `${marker} ${line}` : `  ${line}`));
+          .filter((line, at) => line !== "" || closes(itemLines[at - 1]) || closes(itemLines[at + 1]))
+          .filter((line, at, kept) => line !== "" || at > 0 && kept[at - 1] !== "")
+          .forEach((line, index) => lines.push(index === 0 ? `${marker} ${line}` : line && `  ${line}`));
+      } else if (child instanceof HTMLTableElement) {
+        // Blank lines keep the surrounding text from becoming part of the table.
+        if (child.caption) blockMarkdown(child.caption, mentions, lines);
+        lines.push("", ...tableMarkdown(child, mentions), "");
       } else {
-        blockMarkdown(child, mentions, lines);
+        const inner: string[] = [];
+        blockMarkdown(child, mentions, inner);
+        const level = /^H([1-6])$/.exec(child.tagName)?.[1];
+        if (level) {
+          const text = inner.filter(Boolean).join(" ");
+          if (text) lines.push(`${"#".repeat(Number(level))} ${text}`);
+        } else if (child.tagName === "BLOCKQUOTE") {
+          const quoted = inner.join("\n").trim();
+          // The blank line ends the quote; markdown would continue it otherwise.
+          if (quoted) lines.push("", ...quoted.split("\n").map((line) => (line ? `> ${line}` : ">")), "");
+        } else {
+          for (const line of inner) lines.push(line);
+        }
       }
     } else {
-      current += inlineMarkdown(child, mentions);
+      current = joinInline(current, inlineMarkdown(child, mentions));
     }
   }
   flush();

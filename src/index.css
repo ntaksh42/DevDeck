@@ -391,6 +391,26 @@ select:not([multiple]):not([size]) {
   border-bottom: 1px solid hsl(var(--border));
 }
 
+/* Controls that fit themselves into a narrow strip, before the tabs give up
+   any width. Otherwise an input at their end sticks out of the group, and
+   focusing it scrolls the whole group sideways. */
+.dv-right-actions-container:has([data-strip-shrinks]) {
+  flex-shrink: 999;
+}
+.dv-right-actions-container:has([data-strip-shrinks]),
+.dv-right-actions-container:has([data-strip-shrinks]) .dv-react-part,
+.dv-right-actions-container:has([data-strip-shrinks]) .dv-react-part > div {
+  min-width: 0;
+}
+[data-strip-shrinks] > [data-filter-reveal] {
+  min-width: 7.5rem;
+  flex-shrink: 999;
+}
+[data-strip-shrinks] > [data-filter-reveal] > div,
+[data-strip-shrinks] > select {
+  min-width: 0;
+}
+
 .dv-dockview .dv-tab {
   padding: 0 10px;
 }

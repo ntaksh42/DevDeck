@@ -14,7 +14,7 @@ function extraFieldValue(item: WorkItemSummary, referenceName: string): string |
 
 /**
  * Projects a WorkItemSummary onto the fields the smart-search matcher needs, so
- * both My Work Items and Work Item Search filter results with identical
+ * My Work Items filters results with the
  * `parseSearchQuery` / `matchesWorkItemQuery` semantics.
  */
 export function toMatchTarget(item: WorkItemSummary): WorkItemMatchTarget {

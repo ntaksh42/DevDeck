@@ -19,7 +19,6 @@ import {
 } from './workItemsGridHelpers';
 import { gridRowStateClass } from '@/lib/gridRowState';
 import { AgentNotesBadge } from '@/components/agent-notes/AgentNotesBadge';
-import { AgentResultMark } from '@/components/agent-notes/AgentResultMark';
 
 // Reactively reads the row color rules and refreshes when they change in
 // Settings or another tab (mirrors useKeybindings in App.tsx).
@@ -151,7 +150,6 @@ export const WorkItemGridRow = forwardRef<
                 </AlertTriangle>
               ) : null}
               <LinkedPullRequestBadge item={item} />
-              <AgentResultMark target="work-item" itemId={item.id} />
               <AgentNotesBadge target="work-item" itemId={item.id} />
             </span>
           ) : null}

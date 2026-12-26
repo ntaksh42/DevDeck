@@ -111,7 +111,7 @@ it("waits for the requested path before unfolding a destination", () => {
 
 it("steps locally, crosses files and wraps only through active review threads", () => {
   const input = {
-    files, allFiles: files, selectedFile: files[0], starts: [1, 2], cursor: 0, threadsByLine: placed,
+    files, allFiles: files, selectedFile: files[0], starts: [1, 2], cursor: 0, lines, side: null, threadsByLine: placed,
     threads: [active, other], shownThread: () => true, onJumpInFile: vi.fn(), onJumpOtherFile: vi.fn(),
   };
   const local = buildDiffSteppers(input);
@@ -149,4 +149,32 @@ it("does not overwrite individual offsets when browsing all files or loading", (
     result.current.rememberScroll();
     expect(result.current.cursor).toBeNull();
   }
+});
+
+it("N and P stay on the half of the split view the cursor is on", () => {
+  // Rows: context, -1/+2, context, -4/+5, context.
+  const lines = buildDiffLines("a\nold one\nb\nold two\nc", "a\nnew one\nb\nnew two\nc");
+  const step = (cursor: number, direction: 1 | -1, side: "left" | "right" | null = "right") => {
+    const onJumpInFile = vi.fn();
+    const onJumpOtherFile = vi.fn();
+    buildDiffSteppers({
+      files, allFiles: files, selectedFile: files[0], starts: [1, 4], cursor, lines, side, threadsByLine: new Map(),
+      threads: [], shownThread: () => true, onJumpInFile, onJumpOtherFile,
+    }).moveChange(direction);
+    return onJumpInFile.mock.calls[0]?.[0] ?? onJumpOtherFile.mock.calls[0]?.[0];
+  };
+  expect(step(1, 1)).toBe(4);
+  expect(step(2, 1)).toBe(5);
+  expect(step(5, -1)).toBe(2);
+  expect(step(4, -1)).toBe(1);
+  expect(step(0, 1, "left")).toBe(1);
+  expect(step(5, -1, null)).toBe(4);
+  // The first added line has no line across from it.
+  const uneven = buildDiffLines("a\nfoo(x)\nb", "a\n// note\nfoo(x, y)\nb");
+  const input = { files, allFiles: files, selectedFile: files[0], starts: [1], lines: uneven, side: "right" as const, threadsByLine: new Map(), threads: [], shownThread: () => true, onJumpInFile: vi.fn(), onJumpOtherFile: vi.fn() };
+  buildDiffSteppers({ ...input, cursor: 0 }).moveChange(1);
+  expect(input.onJumpInFile.mock.calls).toEqual([[2]]);
+  buildDiffSteppers({ ...input, cursor: 2 }).moveChange(-1);
+  expect(input.onJumpInFile).toHaveBeenCalledTimes(1);
+  expect(step(5, 1)).toEqual({ kind: "change", path: files[1].path, edge: "first", side: "right" });
 });

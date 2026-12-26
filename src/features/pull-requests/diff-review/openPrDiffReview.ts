@@ -13,17 +13,45 @@ export type OpenPrDiffReviewDetail = {
   pr: ReviewPullRequestSummary;
   /** Opens on this file instead of the first one. */
   filePath?: string;
+  /** Ordered list the PR was opened from, used by Submit & next. */
+  queue?: ReviewPullRequestSummary[];
+  /** Keeps the originating grid aligned with the PR shown when the diff closes. */
+  onSelectPr?: (pr: ReviewPullRequestSummary) => void;
   /** Gets focus back when the review closes (the grid row, typically). */
   returnFocus: HTMLElement | null;
 };
+
+const samePr = (a: ReviewPullRequestSummary, b: ReviewPullRequestSummary) =>
+  a.organizationId === b.organizationId &&
+  a.repositoryId === b.repositoryId &&
+  a.pullRequestId === b.pullRequestId;
+
+/** Next unvoted PR after `current` in `queue`, wrapping around; null when none remains. */
+export function nextUnvotedPr(
+  current: ReviewPullRequestSummary,
+  queue?: ReviewPullRequestSummary[],
+): ReviewPullRequestSummary | null {
+  if (!queue || queue.length < 2) return null;
+  const start = queue.findIndex((candidate) => samePr(candidate, current));
+  if (start < 0) return null;
+  for (let offset = 1; offset < queue.length; offset += 1) {
+    const candidate = queue[(start + offset) % queue.length];
+    if (!candidate.myVote) return candidate;
+  }
+  return null;
+}
 
 /**
  * Opens the full-window file review for a pull request. The review is mounted
  * once at the app root (PrDiffReviewHost), so any view can open it.
  */
-export function openPrDiffReview(pr: ReviewPullRequestSummary, filePath?: string): void {
+export function openPrDiffReview(
+  pr: ReviewPullRequestSummary,
+  filePath?: string,
+  options?: Pick<OpenPrDiffReviewDetail, "queue" | "onSelectPr">,
+): void {
   const returnFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null;
-  const detail: OpenPrDiffReviewDetail = { pr, filePath, returnFocus };
+  const detail: OpenPrDiffReviewDetail = { pr, filePath, returnFocus, ...options };
   window.dispatchEvent(new CustomEvent<OpenPrDiffReviewDetail>(OPEN_PR_DIFF_REVIEW_EVENT, { detail }));
 }
 

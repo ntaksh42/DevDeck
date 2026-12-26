@@ -30,7 +30,7 @@ export function WorkItemResultFolderSettings() {
   return (
     <SettingsRow
       title="Work item result previews"
-      description={<>Local HTML files matched by work item id.</>}
+      description={<>Optional folder for work item result HTML files. Leave blank to use the app data folder (<code>results/work-items</code>).</>}
     >
       <form className="grid max-w-xl gap-3" onSubmit={onSubmit}>
         <label className="grid gap-2">
@@ -38,7 +38,7 @@ export function WorkItemResultFolderSettings() {
           <input
             value={folderPath}
             onChange={(event) => setFolderPath(event.target.value)}
-            placeholder="C:\\reports\\azdo-work-items"
+            placeholder="Default: app data results/work-items"
             className="h-9 rounded-md border border-input bg-field px-3 text-sm outline-none focus:ring-2 focus:ring-ring"
           />
         </label>

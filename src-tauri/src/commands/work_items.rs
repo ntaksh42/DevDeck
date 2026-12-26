@@ -14,25 +14,12 @@ use crate::work_items::{
     MentionCandidate, ProjectQueryOption, RecordAssigneeInteractionInput,
     RecordMentionInteractionInput, RemoveWorkItemLinkInput, ResolveMentionIdentitiesInput,
     RunWorkItemQueryInput, SavedQueryResult, SearchWorkItemAssigneesInput,
-    SearchWorkItemMentionsInput, SearchWorkItemsInput, SetWorkItemCommentReactionInput,
-    SetWorkItemsPriorityInput, SetWorkItemsStateInput, SetWorkItemsTagsInput,
-    UnfollowWorkItemInput, UpdateWorkItemCommentInput, UpdateWorkItemFieldsInput,
-    WorkItemAssigneeCandidate, WorkItemBranchResult, WorkItemComment, WorkItemFieldOption,
-    WorkItemImage, WorkItemPreview, WorkItemProjectOption, WorkItemSummary, WorkItemUpdateSummary,
+    SearchWorkItemMentionsInput, SetWorkItemCommentReactionInput, SetWorkItemsPriorityInput,
+    SetWorkItemsStateInput, SetWorkItemsTagsInput, UnfollowWorkItemInput,
+    UpdateWorkItemCommentInput, UpdateWorkItemFieldsInput, WorkItemAssigneeCandidate,
+    WorkItemBranchResult, WorkItemComment, WorkItemFieldOption, WorkItemImage, WorkItemPreview,
+    WorkItemProjectOption, WorkItemSummary, WorkItemUpdateSummary,
 };
-
-#[tauri::command]
-#[tracing::instrument(skip(state))]
-pub async fn search_work_items(
-    input: SearchWorkItemsInput,
-    state: State<'_, AppState>,
-) -> Result<Vec<WorkItemSummary>> {
-    state
-        .provider_for_organization(input.organization_id.as_deref())
-        .await?
-        .search_work_items(input)
-        .await
-}
 
 #[tauri::command]
 #[tracing::instrument(skip(state))]

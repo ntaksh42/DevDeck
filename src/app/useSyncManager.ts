@@ -8,7 +8,6 @@ import type { View } from "./types";
 
 export function currentViewSyncScope(activeView: View): SyncScope {
   if (
-    activeView === "workItems" ||
     activeView === "myWorkItems" ||
     activeView === "workItemViews"
   ) {
@@ -19,7 +18,6 @@ export function currentViewSyncScope(activeView: View): SyncScope {
   if (
     activeView === "settings" ||
     activeView === "inbox" ||
-    activeView === "notifications" ||
     activeView === "crossOrgSummary"
   ) {
     return "all";

@@ -1,6 +1,7 @@
 mod convert;
 mod definition_update;
 mod flaky;
+mod progress;
 mod service;
 mod types;
 

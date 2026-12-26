@@ -62,6 +62,20 @@ it("copies selected columns, drops deleted endpoints and falls back to the file"
   expect(writeText).not.toHaveBeenCalled();
 });
 
+it("drops left-side column offsets and guards out-of-range textSelection indices", async () => {
+  const writeText = vi.fn().mockResolvedValue(undefined);
+  vi.stubGlobal("navigator", { clipboard: { writeText } });
+  const leftProps: Parameters<typeof useCopyDiffLink>[0] = { ...input, textSelection: { startIndex: 1, endIndex: 1, startOffset: 2, endOffset: 5, side: "left" } };
+  const { result, rerender } = renderHook((props: Parameters<typeof useCopyDiffLink>[0]) => useCopyDiffLink(props),
+    { initialProps: leftProps });
+  await act(async () => result.current.copy(false));
+  expect(writeText).toHaveBeenLastCalledWith(expect.stringContaining("lineStartColumn=1&lineEndColumn=1"));
+
+  rerender({ ...input, textSelection: { startIndex: 99, endIndex: 100, startOffset: 2, endOffset: 5 } });
+  await act(async () => result.current.copy(false));
+  expect(writeText).toHaveBeenLastCalledWith(fileUrl);
+});
+
 it("opens the review without a return target if the document has no focus", () => {
   const listener = vi.fn();
   window.addEventListener(OPEN_PR_DIFF_REVIEW_EVENT, listener, { once: true });

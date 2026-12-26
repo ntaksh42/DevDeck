@@ -1,17 +1,12 @@
 import { usePreviewColumns } from "@/components/usePreviewColumns";
-import {
-  Fragment,
-  type ReactNode,
-  useEffect,
-  useRef,
-  useState,
-} from "react";
+import { Fragment, type ReactNode, useContext, useEffect, useRef, useState } from "react";
 import type {
   MentionCandidate,
   Organization,
   WorkItemPreview,
 } from "@/lib/azdoCommands";
 import { richFieldHtml } from "./workItemHtml";
+import { PreviewInDialogContext } from "./previewInDialog";
 import { focusPrimaryGrid, formatRelativeDate, isEditableTarget } from "@/lib/utils";
 import { readStoredJson, writeStoredJson } from "@/lib/storage";
 import type { CustomPreviewField, PreviewFieldKey } from "./previewFieldsStorage";
@@ -118,6 +113,7 @@ export function WorkItemPreviewDetails({
   /** The new-comment box; follows the comments into the side column. */
   composer?: ReactNode;
 }) {
+  const inDialog = useContext(PreviewInDialogContext);
   const rootRef = useRef<HTMLDivElement>(null);
   const [lightboxSrc, setLightboxSrc] = useState<string | null>(null);
   const columns = usePreviewColumns("workItems");
@@ -408,7 +404,7 @@ export function WorkItemPreviewDetails({
         ) {
           event.preventDefault();
           event.stopPropagation();
-          focusPrimaryGrid();
+          if (!inDialog) focusPrimaryGrid();
           return;
         }
         stopPreviewNavigationKeyDown(event);

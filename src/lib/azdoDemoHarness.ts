@@ -1,6 +1,5 @@
 import type {
   InboxItem,
-  NotificationRecord,
   PullRequestSummary,
   ReviewPullRequestSummary,
   WorkItemPreview,
@@ -38,9 +37,7 @@ export function demoResponseDelayMs(): number {
 export function shouldFailDemoCommand(command: string): boolean {
   if (currentDemoScenario() !== "api-errors") return false;
   return new Set([
-    "search_pull_requests",
     "list_my_review_pull_requests",
-    "search_work_items",
     "add_work_item_comment",
     "update_work_item_fields",
   ]).has(command);
@@ -79,14 +76,6 @@ function largeWorkItemCount(): number {
   return Number.isInteger(requested) && requested > 0 ? requested : 420;
 }
 
-export function applyNotificationScenario(
-  notifications: NotificationRecord[],
-): NotificationRecord[] {
-  const scenario = currentDemoScenario();
-  if (scenario === "empty") return [];
-  if (scenario !== "large-data") return notifications;
-  return [...notifications, ...repeatNotifications(notifications, 300)];
-}
 
 export function applyInboxScenario(items: InboxItem[]): InboxItem[] {
   const scenario = currentDemoScenario();
@@ -206,22 +195,6 @@ function repeatWorkItems(
 
 // Negative ids sort the extra rows after the seed rows (the list is ordered by
 // id, newest first) and never collide with ids recorded during the session.
-function repeatNotifications(
-  base: NotificationRecord[],
-  count: number,
-): NotificationRecord[] {
-  return Array.from({ length: count }, (_, index) => {
-    const source = base[index % base.length];
-    return {
-      ...source,
-      id: -(index + 1),
-      title: `${source.title} #${index + 1}`,
-      createdAt: shiftedIso(source.createdAt, index + 60),
-      isRead: index % 3 !== 0,
-    };
-  });
-}
-
 function repeatInboxItems(base: InboxItem[], count: number): InboxItem[] {
   return Array.from({ length: count }, (_, index) => {
     const source = base[index % base.length];

@@ -56,7 +56,7 @@ export function NearbyDiagram({ graph, changed, groupOf, projectOrder, name, gra
   const { layout, bandOf } = useMemo(() => {
     const types = [...shown].map(id => graph.types.get(id)!);
     // With a single project the folders stand in for its layers.
-    const single = projectOrder.length <= 1 && !types.some(type => /^(nuget|assembly|native):|\.csproj$/i.test(type.name));
+    const single = projectOrder.length <= 1 && !types.some(type => /^(nuget|assembly|native):|\.(?:cs|vcx)proj$/i.test(type.name));
     const band = new Map(types.map(type => [type.name, single && type.kind !== "unresolved" ? folder(type.path) : groupOf(type)]));
     const bandOf = (id: string) => band.get(id)!;
     const present = [...new Set(band.values())];

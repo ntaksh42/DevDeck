@@ -15,6 +15,7 @@ export const workItemSummarySchema = z.object({
   workItemType: z.string().nullable(),
   state: z.string().nullable(),
   assignedTo: z.string().nullable(),
+  assignedToUniqueName: z.string().nullable().optional(),
   changedDate: z.string().nullable(),
   webUrl: z.string().nullable(),
   tags: z.string().nullable().default(null),
@@ -228,17 +229,6 @@ export const bulkWorkItemResultSchema = z.object({
 });
 export const bulkWorkItemResultsSchema = z.array(bulkWorkItemResultSchema);
 
-export type SearchWorkItemsInput = {
-  organizationId?: string;
-  query?: string;
-  /** States to include. Empty/omitted means all states. */
-  states?: string[];
-  /** Work item types to include. Empty/omitted means any type. */
-  workItemTypes?: string[];
-  /** Projects to include. Empty/omitted means all projects. */
-  projectIds?: string[];
-};
-
 export type RunWorkItemQueryInput = {
   organizationId?: string;
   projectId: string;
@@ -331,13 +321,6 @@ export type ListProjectQueriesInput = {
   organizationId?: string;
   projectId: string;
 };
-
-export async function searchWorkItems(
-  input: SearchWorkItemsInput,
-): Promise<WorkItemSummary[]> {
-  const result = await invokeCommand("search_work_items", { input });
-  return workItemSummariesSchema.parse(result);
-}
 
 export async function listMyWorkItems(
   input: ListMyWorkItemsInput,

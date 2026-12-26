@@ -107,10 +107,11 @@ export function usePrDiffData(pr: ReviewPullRequestSummary, range: DiffRange) {
   const sincePaths = useMemo(() => new Set((since?.files ?? []).map((file) => file.path)), [since]);
   const isNew = useCallback((file: PrChangedFile) => sincePaths.has(file.path), [sincePaths]);
 
+  const changes = range.kind === "all" ? held.shown : range.kind === "since" ? since : rangeQuery.data;
   const source = range.kind === "all" ? latestQuery : range.kind === "since" ? sinceQuery : rangeQuery;
   return {
-    changes: range.kind === "all" ? held.shown : range.kind === "since" ? since : rangeQuery.data,
-    changesError: source.isError ? source.error : null,
+    changes,
+    changesError: !changes && source.isError ? source.error : null,
     latest,
     /** All changes, at the version being read. */
     whole: held.shown,
@@ -120,6 +121,13 @@ export function usePrDiffData(pr: ReviewPullRequestSummary, range: DiffRange) {
     commits: commitsQuery.data ?? [],
     reviewQuery,
     sincePaths,
+    /** Undefined when there is nothing to compare with; empty while the comparison loads. */
+    comparedPaths: previousCommit && !sinceQuery.isError ? sincePaths : undefined,
+    newUnavailable: !previousCommit
+      ? "no push since an earlier review is recorded"
+      : sinceQuery.isError
+        ? "the changes since your last review could not be loaded"
+        : null,
     /** Changed since the last review. */
     isNew,
     previousCommit,
@@ -203,7 +211,7 @@ export function useSelectedFiles(
   selectedPath: string | null,
   filter: FileFilter,
   isViewed: (file: PrChangedFile) => boolean,
-  since: ReadonlySet<string>,
+  since: ReadonlySet<string> | undefined,
   stats: ReadonlyMap<string, DiffStats>,
 ) {
   const keptPath = filter.status !== "All" && isSorted(filter) ? selectedPath : null;

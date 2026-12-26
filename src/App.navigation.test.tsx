@@ -83,9 +83,6 @@ describe("App — Navigation", () => {
     fireEvent.click(nav.getByRole("button", { name: "Views" }));
     expect(await main.findByRole("heading", { name: "Work Items Views Assigned to me" })).toBeTruthy();
 
-    fireEvent.click(nav.getAllByRole("button", { name: "Search" })[1]);
-    expect(await main.findByRole("heading", { name: "Work Items Search" })).toBeTruthy();
-
     fireEvent.click(nav.getByRole("button", { name: "Inbox" }));
     expect(await main.findByRole("heading", { name: "Inbox" })).toBeTruthy();
 
@@ -93,7 +90,7 @@ describe("App — Navigation", () => {
     expect(await main.findByRole("heading", { name: "Connections" })).toBeTruthy();
   });
 
-  it.each(["Go to My Reviews", "Go to Work Item Search", "Go to Pull Request Search"])(
+  it.each(["Go to My Reviews", "Go to My Work Items", "Go to My Pull Requests"])(
     "focuses the list when the palette executes %s",
     async (command) => {
       delete (window as Window & { __TAURI_INTERNALS__?: unknown }).__TAURI_INTERNALS__;

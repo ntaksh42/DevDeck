@@ -47,7 +47,7 @@ describe("paletteUrlItems", () => {
   it("opens a pull request in DevDeck and in the browser with Ctrl+Enter", () => {
     const target = parsePaletteUrl("https://dev.azure.com/contoso/Web/_git/site/pullrequest/12", orgs)!;
     const openInApp = vi.fn();
-    const [item] = paletteUrlItems(target, "org-1", openInApp);
+    const [item] = paletteUrlItems(target, openInApp);
     expect(item.label).toBe("Open pull request !12");
     item.run();
     expect(openInApp).toHaveBeenCalledWith("pullRequests", "12", "org-1");
@@ -55,17 +55,11 @@ describe("paletteUrlItems", () => {
     expect(openExternalUrl).toHaveBeenCalledWith(target.url);
   });
 
-  it("opens a work item in the work item search", () => {
+  it("opens a work item through openInApp", () => {
     const target = parsePaletteUrl("https://dev.azure.com/contoso/Web/_workitems/edit/8", orgs)!;
     const openInApp = vi.fn();
-    paletteUrlItems(target, "org-1", openInApp)[0].run();
+    paletteUrlItems(target, openInApp)[0].run();
     expect(openInApp).toHaveBeenCalledWith("workItems", "8", "org-1");
-  });
-
-  it("says when opening switches the active connection", () => {
-    const target = parsePaletteUrl("https://fabrikam.visualstudio.com/Ops/_workitems/edit/3", orgs)!;
-    const [item] = paletteUrlItems(target, "org-1", vi.fn());
-    expect(item.detail).toBe("Switches the active connection to fabrikam");
   });
 
   it("only offers the browser for unregistered organizations and pipeline runs", () => {
@@ -74,7 +68,7 @@ describe("paletteUrlItems", () => {
       "https://dev.azure.com/other/Web/_workitems/edit/1",
       "https://dev.azure.com/contoso/Web/_build/results?buildId=3",
     ]) {
-      const items = paletteUrlItems(parsePaletteUrl(text, orgs)!, "org-1", openInApp);
+      const items = paletteUrlItems(parsePaletteUrl(text, orgs)!, openInApp);
       expect(items).toHaveLength(1);
       items[0].run();
       expect(openExternalUrl).toHaveBeenLastCalledWith(text);

@@ -17,7 +17,6 @@ import { resizeAdjacentBoundary } from "./dockableWorkspaceResize";
 import { applyGroupConstraints } from "./dockableGroupConstraints";
 import type { DockablePanelSpec } from "./DockableWorkspace";
 import type { PanelContentParams } from "./DockablePanelContent";
-import { DEFAULT_LIST_SHARE } from "./dockableWorkspaceLayout";
 
 const MOVE_DIRECTIONS: {
   direction: "left" | "right" | "above" | "below" | "within";
@@ -44,10 +43,12 @@ function PanelMoveMenu({
   panel,
   containerApi,
   panelsRef,
+  onMoved,
 }: {
   panel: IDockviewPanel;
   containerApi: DockviewApi;
   panelsRef: { current: DockablePanelSpec[] };
+  onMoved: (id: string) => void;
 }) {
   const [open, setOpen] = useState(false);
   const buttonRef = useRef<HTMLButtonElement>(null);
@@ -114,6 +115,7 @@ function PanelMoveMenu({
     // Moving a panel changes which panels share a group, so the per-group
     // bounds no longer match the membership they were computed from.
     applyGroupConstraints(containerApi, panelsRef.current);
+    onMoved(spec.id);
     setOpen(false);
     buttonRef.current?.focus();
   }
@@ -187,8 +189,8 @@ export interface ResizeSpec {
   minHeight?: number;
   maxHeight?: number;
   defaultHeight?: number;
-  /** The preview right of the view's list: its default width is the list's share split (`DEFAULT_LIST_SHARE`), not a fixed size. */
-  splitsWithList?: boolean;
+  /** Set on the preview right of the view's list: its default width is what this share leaves, not a fixed size. */
+  listShare?: number;
   title: string;
 }
 
@@ -310,11 +312,11 @@ function GroupResizeOverlay({
       // away past it.
       onChange={resizeBoundary}
       onReset={() => {
-        const list = resizeSpec.splitsWithList && !vertical
+        const list = resizeSpec.listShare !== undefined && !vertical
           ? containerApi.groups.find((candidate) => placement.previousView.contains(candidate.element))
           : undefined;
         resizeBoundary(
-          list ? Math.round((list.api.width + group.api.width) * (1 - DEFAULT_LIST_SHARE)) : defaultSize,
+          list ? Math.round((list.api.width + group.api.width) * (1 - resizeSpec.listShare!)) : defaultSize,
         );
       }}
       className="absolute left-0 top-0 z-20"
@@ -334,6 +336,7 @@ export function createHeaderActions(
   resizeSpecs: Map<string, ResizeSpec>,
   panelsRef: { current: DockablePanelSpec[] },
   headerSlots: HeaderSlotStore,
+  onMoved: (id: string) => void,
 ) {
   return function HeaderActions({ api, group, containerApi, activePanel }: IDockviewHeaderActionsProps) {
     const slot = useSyncExternalStore(headerSlots.subscribe, () => headerSlots.get(activePanel?.id));
@@ -394,6 +397,7 @@ export function createHeaderActions(
             panel={activePanel}
             containerApi={containerApi}
             panelsRef={panelsRef}
+            onMoved={onMoved}
           />
         ) : null}
         {placements.map((placement, index) => (

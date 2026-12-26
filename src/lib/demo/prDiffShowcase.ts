@@ -16,6 +16,17 @@ const FORMAT_BODY = [
   "}",
 ];
 
+const cardReaderHeader = (port: string) => text(
+  "#pragma once", "#include <memory>", "#include \"Device.h\"", "",
+  "class CardReader final : public Device {", "public:", "  explicit CardReader(const ReaderConfig& config);",
+  "  void Open() override;", "", "private:", `  std::unique_ptr<${port}> port_;`, "};",
+);
+const cardReader = (port: string) => text(
+  "#include \"CardReader.h\"", "",
+  `CardReader::CardReader(const ReaderConfig& config) : port_{std::make_unique<${port}>(config.path)} {}`, "",
+  "void CardReader::Open() {", "  port_->Connect();", "  Log::Write(\"opened\");", "}",
+);
+
 type Versions = { base: string | null; first: string | null; latest: string | null };
 const text = (...lines: string[]) => `${lines.join("\n")}\n`;
 
@@ -78,6 +89,12 @@ const FILES: Record<string, Versions & { changeType: string }> = {
       "public class CardGateway { public void Charge() {} }",
       "public class CartController { private readonly PaymentService payments = new(); }"),
   },
+  "/terminal/CardReader.cpp": {
+    changeType: "edit", base: cardReader("SerialPort"), first: null, latest: cardReader("UsbPort"),
+  },
+  "/terminal/CardReader.h": {
+    changeType: "edit", base: cardReaderHeader("SerialPort"), first: null, latest: cardReaderHeader("UsbPort"),
+  },
 };
 
 export function showcaseFiles(): PrChangedFile[] {
@@ -102,6 +119,11 @@ export const dependencySources: Record<string, string> = {
     "  </ItemGroup>", "</Project>"),
   "/shared/Contracts.csproj": "<Project />",
   "/server/CheckoutPage.cs": "public class CheckoutPage { private CartController cart = new(); }",
+  "/terminal/Terminal.vcxproj": text("<Project>", "  <PropertyGroup><ConfigurationType>DynamicLibrary</ConfigurationType></PropertyGroup>",
+    "  <ItemDefinitionGroup><Link><AdditionalDependencies>setupapi.lib;%(AdditionalDependencies)</AdditionalDependencies></Link></ItemDefinitionGroup>", "</Project>"),
+  "/terminal/Device.h": text("struct ReaderConfig { std::string path; };", "class Device {", "public:", "  virtual ~Device() = default;", "  virtual void Open() = 0;", "};"),
+  "/terminal/Ports.h": text("class SerialPort { public: void Connect(); };", "class UsbPort { public: void Connect(); };", "class Log { public: static void Write(const char* text); };"),
+  "/terminal/Checkout.cpp": text("#include \"CardReader.h\"", "class Checkout {", "  CardReader reader_;", "public:", "  void Start() { reader_.Open(); }", "};"),
   "/server/RetryJob.cs": "public class RetryJob { private PaymentService payments = new(); public void Run() => payments.Pay(); }",
 };
 

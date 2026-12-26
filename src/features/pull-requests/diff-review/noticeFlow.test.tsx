@@ -10,7 +10,7 @@ import type { MarkdownReview } from "./MarkdownDiffView";
 const actions = vi.hoisted(() => ({ requestHelp: vi.fn(), openExternalUrl: vi.fn() }));
 vi.mock("@/lib/helpEvents", () => actions);
 vi.mock("@/lib/openExternal", () => actions);
-vi.mock("./PrDiffImageView", () => ({ isImageFilePath: (path: string) => path.endsWith(".png"), PrDiffImageView: () => "Image" }));
+vi.mock("./PrDiffImageView", () => ({ isImageFilePath: (path: string) => path.endsWith(".png"), PrDiffImageView: ({ dataUrls }: { dataUrls?: { baseDataUrl: string | null; targetDataUrl: string | null } }) => dataUrls ? `SVG:${Boolean(dataUrls.baseDataUrl)}:${Boolean(dataUrls.targetDataUrl)}` : "Image" }));
 vi.mock("./MarkdownDiffView", async original => ({
   ...await original<typeof import("./MarkdownDiffView")>(),
   MarkdownDiffView: ({ review }: { review: MarkdownReview }) => <>
@@ -75,6 +75,12 @@ it("distinguishes loading, empty, unavailable, image, error and code states", ()
   expect(screen.getByText("Image")).toBeTruthy();
   view.rerender(insteadOfLines({ ...input, diff: { ...diff, baseUnavailableReason: "unknown" }, fileUrl: null }));
   expect(screen.queryByText(/Open in Azure/)).toBeNull();
+  const svg = { ...file, path: "/icon.svg" };
+  view.rerender(insteadOfLines({ ...input, svgAsImage: true, file: svg, diff: { ...diff, baseContent: "", targetContent: '<svg viewBox="0 0 1 1"></svg>' } }));
+  expect(screen.getByText("SVG:false:true")).toBeTruthy();
+  view.rerender(insteadOfLines({ ...input, svgAsImage: true, file: svg, diff: { ...diff, baseContent: '<svg viewBox="0 0 1 1"></svg>', targetContent: "" } }));
+  expect(screen.getByText("SVG:true:false")).toBeTruthy();
+  expect(insteadOfLines({ ...input, svgAsImage: false, file: svg, diff: { ...diff, baseContent: '<svg></svg>', targetContent: '<svg></svg>' } })).toBeNull();
 });
 
 it("identifies a newline change in a renamed file and allows loading a new push", () => {

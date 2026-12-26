@@ -34,6 +34,7 @@ export function PrDiffFileList({
   onToggleViewed,
   onSetViewed,
   query = "",
+  narrowed = query !== "",
   candidatePath,
   searchHits,
 }: {
@@ -49,6 +50,8 @@ export function PrDiffFileList({
   onSetViewed: (files: PrChangedFile[], viewed: boolean) => void;
   /** The text of the file filter, marked in the names. */
   query?: string;
+  /** A filter leaves files out, so a folder may hold more than it lists. */
+  narrowed?: boolean;
   /** The match ↑ / ↓ in the filter box points at. */
   candidatePath?: string | null;
   /** Matches of the open PR search per file. */
@@ -78,7 +81,7 @@ export function PrDiffFileList({
               key={`d:${row.path}`}
               row={row}
               files={byFolder.get(row.path) ?? []}
-              filtered={query !== ""}
+              filtered={narrowed}
               ranges={folderRanges(row.path, parsed)}
               closed={collapsedFolders?.has(row.path) ?? false}
               isViewed={isViewed}

@@ -47,7 +47,7 @@ describe("OrganizationSettings", () => {
     renderSettings();
     expect(await screen.findByRole("heading", { name: "Connections" })).toBeTruthy();
     const nav = screen.getByRole("navigation", { name: "Settings sections" });
-    expect(within(nav).getByRole("button", { name: "Notifications" })).toBeTruthy();
+    expect(within(nav).queryByRole("button", { name: "Notifications" })).toBeNull();
     expect(screen.getByRole("region", { name: "Accounts" })).toBeTruthy();
     expect(screen.getByRole("region", { name: "Data & sync" })).toBeTruthy();
   });

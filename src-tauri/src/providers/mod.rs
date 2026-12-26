@@ -24,9 +24,9 @@ use crate::pipelines::{
     ListPipelineArtifactsInput, ListPipelineDefinitionsInput, ListPipelineProjectsInput,
     ListPipelineRunsInput, ListPipelineTestResultsInput, PipelineApprovalSummary, PipelineArtifact,
     PipelineDefinitionDetail, PipelineDefinitionOption, PipelineLogTail, PipelineProjectOption,
-    PipelineRunDetail, PipelineRunSummary, PipelineTestResults, QueuePipelineRunInput,
-    RerunPipelineRunInput, RetryPipelineStageInput, UpdatePipelineApprovalInput,
-    UpdatePipelineDefinitionInput,
+    PipelineRunDetail, PipelineRunProgress, PipelineRunSummary, PipelineTestResults,
+    QueuePipelineRunInput, RerunPipelineRunInput, RetryPipelineStageInput,
+    UpdatePipelineApprovalInput, UpdatePipelineDefinitionInput,
 };
 use crate::pr_review::{
     AddPullRequestLabelInput, AddPullRequestReviewerInput, DeletePullRequestCommentInput,
@@ -42,7 +42,7 @@ use crate::pr_review::{
 use crate::project_info::{ProjectInfoInput, ProjectTeams, ServiceConnectionInfo, ServiceHookInfo};
 use crate::prs::{
     ListMyCreatedPullRequestsInput, ListMyReviewPullRequestsInput, MyCreatedPullRequestsResult,
-    PullRequestSearchResult, ReviewPullRequestSummary, SearchPullRequestsInput,
+    ReviewPullRequestSummary,
 };
 use crate::repos::{ListBranchesInput, ListRepositoriesInput, RepoBranch, RepositoryOption};
 use crate::wiki::{GetWikiPageInput, SearchWikiInput, WikiPageContent, WikiSearchResults};
@@ -50,10 +50,9 @@ use crate::work_items::{
     AddWorkItemCommentInput, AssignWorkItemsInput, BulkWorkItemResult, DeleteWorkItemCommentInput,
     GetWorkItemPreviewInput, ListMyWorkItemsInput, ListWorkItemProjectsInput,
     ListWorkItemUpdatesInput, MentionCandidate, SearchWorkItemAssigneesInput,
-    SearchWorkItemMentionsInput, SearchWorkItemsInput, SetWorkItemsPriorityInput,
-    SetWorkItemsStateInput, SetWorkItemsTagsInput, UpdateWorkItemCommentInput,
-    WorkItemAssigneeCandidate, WorkItemComment, WorkItemPreview, WorkItemProjectOption,
-    WorkItemSummary, WorkItemUpdateSummary,
+    SearchWorkItemMentionsInput, SetWorkItemsPriorityInput, SetWorkItemsStateInput,
+    SetWorkItemsTagsInput, UpdateWorkItemCommentInput, WorkItemAssigneeCandidate, WorkItemComment,
+    WorkItemPreview, WorkItemProjectOption, WorkItemSummary, WorkItemUpdateSummary,
 };
 
 /// Which optional features the active provider supports. Serialized to the
@@ -90,11 +89,6 @@ pub struct ProviderInfo {
 pub(crate) trait Provider: Send + Sync {
     fn capabilities(&self) -> ProviderCapabilities;
 
-    // --- Pull requests ---
-    async fn search_pull_requests(
-        &self,
-        input: SearchPullRequestsInput,
-    ) -> Result<PullRequestSearchResult>;
     async fn list_my_created_pull_requests(
         &self,
         input: ListMyCreatedPullRequestsInput,
@@ -104,8 +98,6 @@ pub(crate) trait Provider: Send + Sync {
         input: ListMyReviewPullRequestsInput,
     ) -> Result<Vec<ReviewPullRequestSummary>>;
 
-    // --- Work items (GitHub: issues) ---
-    async fn search_work_items(&self, input: SearchWorkItemsInput) -> Result<Vec<WorkItemSummary>>;
     async fn list_my_work_items(&self, input: ListMyWorkItemsInput)
         -> Result<Vec<WorkItemSummary>>;
     async fn list_work_item_projects(
@@ -275,6 +267,10 @@ pub(crate) trait Provider: Send + Sync {
         input: ListPipelineDefinitionsInput,
     ) -> Result<Vec<PipelineDefinitionOption>>;
     async fn get_pipeline_run(&self, input: GetPipelineRunInput) -> Result<PipelineRunDetail>;
+    async fn get_pipeline_run_progress(
+        &self,
+        input: GetPipelineRunInput,
+    ) -> Result<Option<PipelineRunProgress>>;
     async fn list_pipeline_artifacts(
         &self,
         input: ListPipelineArtifactsInput,
@@ -317,4 +313,8 @@ pub(crate) trait Provider: Send + Sync {
         &self,
         input: crate::search::SearchAllInput,
     ) -> Result<crate::search::SearchAllResult>;
+    async fn search_code(
+        &self,
+        input: crate::search_code::SearchCodeInput,
+    ) -> Result<crate::search_code::CodeSearchResults>;
 }

@@ -26,6 +26,7 @@ export function buildHelpGroups(keys: KeybindingMap): HelpShortcutGroup[] {
         ["Back / forward through views", "Alt+← / Alt+→"],
         ["Sync now · refresh current view", `${combo("syncNow")} · ${combo("refreshCurrentView")}`],
         ["Command palette", combo("commandPalette")],
+        ["Open Search view", combo("openSearch")],
         ["Focus grid · focus preview · views panel", `${combo("focusGrid")} · ${combo("focusPreview")} · ${combo("focusViewsPanel")}`],
         ["Next / previous visible pane (wraps around)", "Ctrl+Tab / Ctrl+Shift+Tab"],
         ["Grid → preview / back to grid", "Enter / → · Esc / ←"],
@@ -34,10 +35,10 @@ export function buildHelpGroups(keys: KeybindingMap): HelpShortcutGroup[] {
     {
       title: `Go to view (${gotoLeader} then …)`,
       items: [
-        ["Inbox · Cross-org summary", `${combo("gotoInbox")} · ${combo("gotoCrossOrgSummary")}`],
-        ["My Reviews · My PRs · PR Search", `${combo("gotoMyReviews")} · ${combo("gotoMyPullRequests")} · ${combo("gotoPullRequestSearch")}`],
-        ["My Items · Work Item Views · WI Search", `${combo("gotoMyWorkItems")} · ${combo("gotoWorkItemViews")} · ${combo("gotoWorkItemSearch")}`],
-        ["Pipelines · Notifications · Settings", `${combo("gotoPipelines")} · ${combo("gotoNotifications")} · ${combo("gotoSettings")}`],
+        ["Inbox · Search · Cross-org summary", `${combo("gotoInbox")} · ${combo("gotoSearch")} · ${combo("gotoCrossOrgSummary")}`],
+        ["My Reviews · My PRs", `${combo("gotoMyReviews")} · ${combo("gotoMyPullRequests")}`],
+        ["My Items · Work Item Views", `${combo("gotoMyWorkItems")} · ${combo("gotoWorkItemViews")}`],
+        ["Pipelines · Settings", `${combo("gotoPipelines")} · ${combo("gotoSettings")}`],
       ],
     },
     {
@@ -64,7 +65,7 @@ export function buildHelpGroups(keys: KeybindingMap): HelpShortcutGroup[] {
         ["Definition · callers · move · close", "F12 · Shift+F12 · ↑/↓ · Esc"],
         ["Add to review · submit review", "Ctrl+Shift+Enter · Shift+S"],
         ["Submit with Approve / Suggestions / Wait / Reject / None", "Shift+S, then A / S / W / X / 0"],
-        ["C# dependencies", "Shift+U"],
+        ["C# / C++ dependencies", "Shift+U"],
         ["Check line later · list · ask agent · history", "B · Shift+B · I · H"],
         ["Next / prev file · viewed · viewed and next", "J / K · V · Shift+V"],
         ["Toggle PR Overview", "Alt+O"],
@@ -80,15 +81,6 @@ export function buildHelpGroups(keys: KeybindingMap): HelpShortcutGroup[] {
         ["Pick a filtered file · unviewed only · new only", "/ then ↑/↓ Enter · Alt+U · Alt+N"],
         ["Next / prev PR search hit · keep Go to file open", "F4 / Shift+F4 · Ctrl+Enter"],
         ["Toggle file list · leave review", "Ctrl+B · Esc ×2"],
-      ],
-    },
-    {
-      id: "pr-search",
-      title: "PR Search / WI Search",
-      items: [
-        ["Focus search · open preview · open in browser", "/ · Enter / → · O / Ctrl+Enter"],
-        ["Maximize preview · copy URL / Grid / Link / Markdown", "\\ · C · Ctrl+C · Ctrl+Shift+C · L"],
-        ["Move row · select multiple", "J/K ↑ ↓ · Shift+↑↓"],
       ],
     },
     {
@@ -111,7 +103,7 @@ export function buildHelpGroups(keys: KeybindingMap): HelpShortcutGroup[] {
       title: "Pipelines",
       items: [
         ["Move between watched pipelines · expand · unwatch", "J/K ↑ ↓ · Enter · Del"],
-        ["Queue run · watch · definition · reorder", "Q · W · D · Alt+↑↓"],
+        ["Queue run · watch · definition · state branch · reorder", "Q · W · D · B · Alt+↑↓"],
         ["Open run preview · open in browser", "Enter · Ctrl+Enter"],
         ["First failure · re-run · cancel · retry stage", "F · R · X · T"],
       ],
@@ -120,22 +112,15 @@ export function buildHelpGroups(keys: KeybindingMap): HelpShortcutGroup[] {
       id: "inbox",
       title: "Inbox",
       items: [
-        ["Move row · focus preview · open in app / web", "J/K ↑ ↓ · Enter · Shift+Enter · O"],
+        ["Move row · open in app / web", "J/K ↑ ↓ · Shift+Enter · O"],
+        ["Go into the conversation · back to the row", "Enter / → · Esc / ←"],
+        ["All / Mentions / Replies / Assigned / Waiting · sort or filter a column", "Shift+Tab, then ← → or Enter"],
         ["Done / reopen · resolve + done · snooze · remind", "E · Shift+E · Z · W"],
         ["Mark row / range · undo last bulk change", "X / Shift+↑↓ · U"],
-        ["Scroll preview · toggle description · related link", "Space · D · 1–9"],
+        ["Scroll conversation · toggle description · related link", "Space · D · 1–9"],
         ["Reply · reply with Claude draft · ask agent", `${combo("focusComment")} / M · Shift+R · Q`],
         ["Post reply · post & resolve", "Ctrl+Enter · Ctrl+Shift+Enter"],
-      ],
-    },
-    {
-      id: "notifications",
-      title: "Notifications",
-      items: [
-        ["Move row", "J/K ↑ ↓ · PgUp/PgDn"],
-        ["Open / jump to item (marks read)", "Enter"],
-        ["Open in Azure DevOps (marks read)", "Ctrl+Enter"],
-        ["Mark selected read", "R"],
+        ["Change work item assignee", "A"],
       ],
     },
     {

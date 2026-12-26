@@ -21,6 +21,9 @@ pub struct SearchWikiInput {
     /// Number of leading results to skip, for "load more" paging.
     #[serde(default)]
     pub skip: Option<u32>,
+    /// Optional project names to restrict results to.
+    #[serde(default)]
+    pub project: Option<Vec<String>>,
 }
 
 #[derive(Debug, Serialize, PartialEq, Eq)]
@@ -90,12 +93,19 @@ impl WikiService {
             .resolve_organization(input.organization_id.as_deref())?;
         let client = client_for_organization(&organization, &self.secrets)?;
 
+        let project = input
+            .project
+            .unwrap_or_default()
+            .into_iter()
+            .map(|name| name.trim().to_string())
+            .filter(|name| !name.is_empty())
+            .collect();
         let response = client
             .search_wiki(WikiSearchRequest {
                 search_text: query.to_string(),
                 top: resolve_top(input.top),
                 skip: input.skip.unwrap_or(0),
-                project: vec![],
+                project,
             })
             .await
             .map_err(|error| match error {

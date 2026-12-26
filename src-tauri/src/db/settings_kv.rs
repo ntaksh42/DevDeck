@@ -7,7 +7,7 @@ use rusqlite::{params, Connection, OptionalExtension};
 use crate::error::Result;
 
 use super::settings::{
-    NotificationRule, DEFAULT_REVIEW_STALE_THRESHOLD_DAYS, DEFAULT_WORK_ITEM_STALE_THRESHOLD_DAYS,
+    DEFAULT_REVIEW_STALE_THRESHOLD_DAYS, DEFAULT_WORK_ITEM_STALE_THRESHOLD_DAYS,
     REVIEW_STALE_THRESHOLD_DAY_OPTIONS, WORK_ITEM_STALE_THRESHOLD_DAY_OPTIONS,
 };
 
@@ -19,37 +19,12 @@ pub(super) fn get_review_stale_threshold_days(conn: &Connection) -> Result<i64> 
     Ok(value)
 }
 
-// Accepts a zero-padded "HH:MM" string with valid hour/minute ranges. Used to
-// reject corrupt or legacy values read back from the key-value store.
-pub(super) fn is_valid_hh_mm(value: &str) -> bool {
-    let Some((h, m)) = value.trim().split_once(':') else {
-        return false;
-    };
-    if h.len() != 2
-        || m.len() != 2
-        || !h.bytes().all(|b| b.is_ascii_digit())
-        || !m.bytes().all(|b| b.is_ascii_digit())
-    {
-        return false;
-    }
-    matches!((h.parse::<u32>(), m.parse::<u32>()), (Ok(hour), Ok(minute)) if hour < 24 && minute < 60)
-}
-
 pub(super) fn get_work_item_stale_threshold_days(conn: &Connection) -> Result<i64> {
     let value = get_setting(conn, "work_item_stale_threshold_days")?
         .and_then(|raw| raw.trim().parse::<i64>().ok())
         .filter(|days| WORK_ITEM_STALE_THRESHOLD_DAY_OPTIONS.contains(days))
         .unwrap_or(DEFAULT_WORK_ITEM_STALE_THRESHOLD_DAYS);
     Ok(value)
-}
-
-// Stored as a JSON array string. Corrupt or absent JSON falls back to an empty
-// rule set, which preserves the legacy per-toggle notification behaviour.
-pub(super) fn get_notification_rules(conn: &Connection) -> Result<Vec<NotificationRule>> {
-    match get_setting(conn, "notification_rules")? {
-        Some(raw) if !raw.trim().is_empty() => Ok(serde_json::from_str(&raw).unwrap_or_default()),
-        _ => Ok(Vec::new()),
-    }
 }
 
 pub(super) fn get_setting(conn: &Connection, key: &str) -> Result<Option<String>> {

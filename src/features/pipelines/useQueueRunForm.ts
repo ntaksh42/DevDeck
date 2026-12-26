@@ -1,13 +1,12 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
 import {
   commandErrorMessage,
-  getPipelineDefinition,
-  listRepoBranches,
   type PipelineVariable,
   queuePipelineRun,
 } from "@/lib/azdoCommands";
 import { loadQueueRecent, type QueueRecent, saveQueueRecent } from "./pipelineQueueRecent";
+import { usePipelineBranches } from "./usePipelineBranches";
 
 // The Queue run branch picker (and its free-text fallback) works with short
 // branch names, e.g. "main", but the build API's sourceBranch requires the
@@ -48,6 +47,8 @@ export function useQueueRunForm({
 }: UseQueueRunFormParams) {
   const queryClient = useQueryClient();
   const [queueOpen, setQueueOpenState] = useState(false);
+  // Counts openings, so opening the form again while it is open also starts it afresh.
+  const [opening, setOpening] = useState(0);
   const [branchOverride, setQueueBranch] = useState<string | null>(null);
   const [queueParams, setQueueParams] = useState("");
   const [queueParamValues, setQueueParamValues] = useState<Record<string, string>>({});
@@ -56,43 +57,37 @@ export function useQueueRunForm({
   // The branch / variable values last queued for this pipeline, read each time
   // the form opens. Held in a ref so loading them does not re-render the form.
   const recentRef = useRef<QueueRecent | null>(null);
+  // A branch to start from instead of the last one queued, for this opening only.
+  const startBranchRef = useRef<string | null>(null);
   const formRevision = useRef(0);
   const noticeTimer = useRef<number | undefined>(undefined);
   useEffect(() => () => window.clearTimeout(noticeTimer.current), []);
-  const setQueueOpen = useCallback((open: boolean) => {
+  const setQueueOpen = useCallback((open: boolean, startBranch: string | null = null) => {
     formRevision.current += 1;
+    startBranchRef.current = startBranch;
     setQueueOpenState(open);
+    if (open) setOpening((count) => count + 1);
   }, []);
 
   useEffect(() => {
     if (!queueOpen || definitionId == null) return;
     recentRef.current = loadQueueRecent(organizationId, projectId, definitionId);
-    if (recentRef.current) setQueueBranch(recentRef.current.branch);
-  }, [queueOpen, organizationId, projectId, definitionId]);
+    const branch = startBranchRef.current ?? recentRef.current?.branch;
+    if (branch) setQueueBranch(branch);
+  }, [queueOpen, opening, organizationId, projectId, definitionId]);
 
-  // The definition detail (same query PipelineDefinitionPanel uses, so the
-  // cache is shared) carries the repository the pipeline builds from. Only a
-  // TfsGit repository with a known id can back a branch picker.
-  const queueDefinitionDetailQuery = useQuery({
-    queryKey: ["pipelineDefinition", organizationId, projectId, definitionId],
-    queryFn: () =>
-      getPipelineDefinition({
-        organizationId,
-        projectId,
-        definitionId: definitionId as number,
-      }),
-    enabled: queueOpen && canQueue && definitionId != null,
-    staleTime: 5 * 60_000,
+  const { definition, options: queueBranchOptions, defaultBranch } = usePipelineBranches({
+    organizationId,
+    projectId,
+    definitionId,
+    enabled: queueOpen && canQueue,
   });
-  const queueRepository = queueDefinitionDetailQuery.data?.repository ?? null;
-  const canPickQueueBranch =
-    !!queueRepository && queueRepository.type === "TfsGit" && !!queueRepository.id;
 
   // Variables the definition allows overriding at queue time get their own
   // labeled input; everything else keeps using the free-text textarea below.
   const overridableVariables = useMemo(
-    () => (queueDefinitionDetailQuery.data?.variables ?? []).filter((v) => v.allowOverride),
-    [queueDefinitionDetailQuery.data],
+    () => (definition?.variables ?? []).filter((v) => v.allowOverride),
+    [definition],
   );
 
   // Populate variables from this pipeline's recent values or defaults, even
@@ -104,34 +99,8 @@ export function useQueueRunForm({
       defaults[variable.name] = recentRef.current?.variables[variable.name] ?? queueParamDefault(variable);
     }
     setQueueParamValues(defaults);
-  }, [queueOpen, overridableVariables]);
+  }, [queueOpen, opening, overridableVariables]);
 
-  const queueBranchesQuery = useQuery({
-    queryKey: ["pipelineQueueBranches", organizationId, projectId, queueRepository?.id],
-    queryFn: () =>
-      listRepoBranches({
-        organizationId,
-        project: projectId,
-        repository: queueRepository!.id,
-      }),
-    enabled: queueOpen && canPickQueueBranch,
-    staleTime: 5 * 60_000,
-  });
-  const queueBranchOptions = useMemo(
-    () =>
-      (queueBranchesQuery.data ?? []).map((branch) => ({
-        value: branch.name,
-        label: branch.isDefault ? `${branch.name} (default)` : branch.name,
-      })),
-    [queueBranchesQuery.data],
-  );
-  // Keep free-text entry available while suggestions load or when unavailable.
-  const showQueueBranchSelect =
-    canPickQueueBranch && !queueBranchesQuery.isLoading && !queueBranchesQuery.isError;
-
-  const defaultBranch = canPickQueueBranch
-    ? queueBranchesQuery.data?.find((branch) => branch.isDefault)?.name
-    : undefined;
   const queueBranch = branchOverride ?? defaultBranch ?? "main";
 
   const queueMutation = useMutation({
@@ -211,6 +180,7 @@ export function useQueueRunForm({
 
   return {
     queueOpen,
+    opening,
     setQueueOpen,
     queueBranch,
     setQueueBranch,
@@ -222,7 +192,6 @@ export function useQueueRunForm({
     setQueueError,
     queueNotice,
     setQueueNotice,
-    showQueueBranchSelect,
     queueBranchOptions,
     overridableVariables,
     queueMutation,

@@ -1,10 +1,15 @@
-import type { PrChangedFile, PrIteration, PrThread, PullRequestChanges, ReviewPullRequestSummary } from "@/lib/azdoCommands";
+import type { PrChangedFile, PrIteration, PrThread, PullRequestChanges, PullRequestReview, ReviewPullRequestSummary } from "@/lib/azdoCommands";
+import type { ReactNode } from "react";
+import type { CommentImageTarget } from "@/lib/commands/commentImages";
+import type { MentionSearch } from "../prMentionSearch";
+import type { usePrReviewActions } from "../usePrReviewActions";
 import type { RepeatedChange } from "./crossFile";
 import { CsharpGraphPanel } from "./CsharpGraphPanel";
 import type { Place } from "./csharpGraph";
 import { RepeatedChangesPanel } from "./CrossFilePanels";
 import { LineHistoryPanel, type HistoryLine } from "./LineHistoryPanel";
 import { MyCommentsPanel } from "./MyCommentsPanel";
+import { PrCommentsPanel } from "./PrCommentsPanel";
 import { PrCallers, type SymbolSearch } from "./PrCallers";
 import { PrDiffGlobalSearch } from "./PrDiffGlobalSearch";
 import { LaterPanel } from "./ReviewNoteCards";
@@ -15,10 +20,10 @@ import type { useCodeSearch } from "./useCodeSearch";
 
 /** The one panel open at the right of the diff. */
 export type ReviewPanel =
+  | { kind: SymbolSearch; name: string; names: string[]; path?: string }
   | { kind: "graph" }
-  | { kind: SymbolSearch; name: string; names: string[] }
   | { kind: "search"; seq: number }
-  | { kind: "mine" | "repeated" | "later" }
+  | { kind: "mine" | "repeated" | "later" | "prComments" }
   | { kind: "history"; target: HistoryLine };
 
 export function ReviewPanels({
@@ -42,7 +47,9 @@ export function ReviewPanels({
   onDimmed,
   onJump,
   onToggleResolved,
+  onSetStatus,
   onReveal,
+  prComments,
 }: {
   changes?: PullRequestChanges;
   origin?: Place;
@@ -65,8 +72,10 @@ export function ReviewPanels({
   onDimmed: (value: boolean) => void;
   onJump: (jump: PendingDiffJump) => void;
   onToggleResolved: (thread: PrThread) => void;
+  onSetStatus?: (thread: PrThread, status: "active" | "fixed") => Promise<unknown>;
   /** Makes sure the comment filter does not hide the thread. */
   onReveal: (thread: PrThread) => void;
+  prComments?: { review?: PullRequestReview; actions: ReturnType<typeof usePrReviewActions>; mentionSearch?: MentionSearch; imageTarget?: CommentImageTarget; renderThread: (thread: PrThread) => ReactNode };
 }) {
   if (!panel) return null;
   const toLine = (path: string, line: number) => onJump({ kind: "line", path, line });
@@ -83,6 +92,7 @@ export function ReviewPanels({
           find={panel.kind}
           name={panel.name}
           names={panel.names}
+          path={panel.path}
           onChange={(name) => setPanel({ ...panel, name })}
           close={onClose}
         />
@@ -97,6 +107,7 @@ export function ReviewPanels({
           iterations={iterations}
           latest={latest}
           onToggleResolved={onToggleResolved}
+          onSetStatus={onSetStatus}
           onClose={onClose}
           onOpen={(thread) => {
             onReveal(thread);
@@ -117,5 +128,10 @@ export function ReviewPanels({
       );
     case "history":
       return <LineHistoryPanel key={`${panel.target.path}:${panel.target.line}`} pr={pr} target={panel.target} onClose={onClose} />;
+    case "prComments":
+      return prComments ? (
+        <PrCommentsPanel pr={pr} review={prComments.review} threads={threads} actions={prComments.actions}
+          mentionSearch={prComments.mentionSearch} imageTarget={prComments.imageTarget} renderThread={prComments.renderThread} onClose={onClose} />
+      ) : null;
   }
 }

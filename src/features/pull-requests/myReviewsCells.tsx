@@ -10,7 +10,6 @@ import {
 } from 'lucide-react';
 import type { ReviewPullRequestSummary } from '@/lib/azdoCommands';
 import { AgentNotesBadge } from '@/components/agent-notes/AgentNotesBadge';
-import { AgentResultMark } from '@/components/agent-notes/AgentResultMark';
 import { formatDate, formatRelativeDate } from '@/lib/utils';
 import { openExternalUrl } from '@/lib/openExternal';
 import { formatPrNumber } from '@/lib/prNumber';
@@ -135,7 +134,6 @@ export function renderPrCell(
     case 'title':
       return (
         <div className="flex min-w-0 items-center gap-1.5">
-          <AgentResultMark target="pull-request" itemId={pr.pullRequestId} />
           <span className="truncate font-medium text-foreground" title={pr.title}>
             {pr.title}
           </span>

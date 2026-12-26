@@ -48,16 +48,6 @@ test("Work items keep focus on long keyboard jumps", async ({ page }) => {
   await exerciseJumps(page, '[aria-label="Work items"] [role="row"][aria-selected]');
 });
 
-test("PR search keeps focus on long keyboard jumps", async ({ page }) => {
-  await page.locator("nav").getByRole("button", { name: /^Search$/ }).first().click();
-  await page.getByRole("main").getByRole("button", { name: "Search", exact: true }).click();
-  await exerciseJumps(page, '[aria-label="Pull request search results"] [role="row"][aria-selected]');
-});
-
-test("Notifications keep focus on long keyboard jumps", async ({ page }) => {
-  await page.locator("nav").getByRole("button", { name: /^Notifications/ }).click();
-  await exerciseJumps(page, '[aria-label="Notifications"] [role="row"]');
-});
 
 test("Inbox keeps focus on long keyboard jumps", async ({ page }) => {
   await page.locator("nav").getByRole("button", { name: /^Inbox/ }).click();

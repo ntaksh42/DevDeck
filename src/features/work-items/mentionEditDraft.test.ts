@@ -71,6 +71,51 @@ describe("HTML comments", () => {
   });
 });
 
+describe("rich-editor formatting survives an edit", () => {
+  const convert = (html: string) => htmlCommentToEditable(html).text;
+
+  it("keeps a table as a markdown table, apart from the text around it", () => {
+    expect(
+      convert(
+        "<div>before</div><table><tbody><tr><td>env</td><td>result</td></tr>" +
+          "<tr><td><div>prod</div><div>eu</div></td><td>a|b</td></tr></tbody></table><div>after</div>",
+      ),
+    ).toBe("before\n\n| env | result |\n| --- | --- |\n| prod<br>eu | a\\|b |\n\nafter");
+  });
+
+  it("keeps the columns of merged cells in place", () => {
+    expect(
+      convert(
+        '<table><tr><th rowspan="2">a</th><th colspan="2">b</th></tr><tr><td>c</td><td>d</td></tr></table>',
+      ),
+    ).toBe("| a | b |  |\n| --- | --- | --- |\n|  | c | d |");
+  });
+
+  it("keeps code, captions, backslashes and rowspan=0 in tables", () => {
+    expect(convert('<table><caption>Q3</caption><tr><td rowspan="0"><pre>a\nb</pre></td><td>x\\|y</td></tr></table>')).toBe(
+      "Q3\n\n| `a`<br>`b` | x\\\\\\|y |\n| --- | --- |",
+    );
+  });
+
+  it("does not pull the text after a table or quote in a list item into it", () => {
+    expect(convert("<ul><li><table><tr><td>k</td></tr></table>after</li></ul>")).toBe("- | k |\n  | --- |\n\n  after");
+    expect(convert("<ul><li><blockquote>q</blockquote>after</li></ul>")).toBe("- > q\n\n  after");
+  });
+
+  it("merges neighbouring strikethrough runs", () => {
+    expect(convert("<div><s>ab</s><del>cd</del></div>")).toBe("~~abcd~~");
+  });
+
+  it("keeps headings, quotes, strikethrough and underline", () => {
+    expect(
+      convert(
+        "<h2>Summary</h2><blockquote><div>quoted</div><div>words</div></blockquote>" +
+          "<div><s>obsolete </s><del>gone</del> <u>under</u></div>",
+      ),
+    ).toBe("## Summary\n\n> quoted\n> words\n\n~~obsolete~~ ~~gone~~ <u>under</u>");
+  });
+});
+
 describe("activeMentionAt after a finished mention", () => {
   it("does not reopen the search when typing after a one-word mention", () => {
     expect(activeMentionAt("@Bob t", 6, ["Bob"])).toBeNull();

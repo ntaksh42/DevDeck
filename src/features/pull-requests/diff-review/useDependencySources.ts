@@ -3,6 +3,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { listPrDependencyPaths, prLocator, type PullRequestChanges, type ReviewPullRequestSummary } from "@/lib/azdoCommands";
 import type { DiffCorpusState } from "./useDiffCorpus";
 import { fileAtCommitQuery } from "./fileDiffQuery";
+import { isCpp } from "./cppSource";
 import type { DiffLine } from "./diffModel";
 
 const batch = 60, maxSize = 5_000_000;
@@ -22,7 +23,11 @@ export function useDependencySources(pr: ReviewPullRequestSummary, changes: Pull
   const extra = useMemo(() => {
     const changed = new Set(changes?.files.map(file => file.path));
     const dirs = new Set([...changed].map(path => path.slice(0, path.lastIndexOf("/"))));
-    const rank = (path: string) => !/\.cs$/i.test(path) ? 0 : dirs.has(path.slice(0, path.lastIndexOf("/"))) ? 1 : 2;
+    // A C++ class and its members are often in folders of their own, so the other half of a changed file comes first.
+    const stem = (path: string) => path.slice(path.lastIndexOf("/") + 1).replace(/\.\w+$/, "").toLowerCase();
+    const stems = new Set([...changed].filter(isCpp).map(stem));
+    const rank = (path: string) => !/\.cs$/i.test(path) && !isCpp(path) ? 0 : isCpp(path) && stems.has(stem(path)) ? 1
+      : dirs.has(path.slice(0, path.lastIndexOf("/"))) ? 2 : 3;
     return (paths.data ?? []).filter(path => !changed.has(path)).sort((a, b) => rank(a) - rank(b));
   }, [paths.data, changes]);
   const sources = useQuery<DependencyFiles>({
@@ -56,7 +61,7 @@ export function useDependencySources(pr: ReviewPullRequestSummary, changes: Pull
     const result = new Map<string, DiffLine[]>();
     if (corpus.done) {
       for (const [path, rows] of corpus.lines) {
-        if (/\.(cs|csproj|props)$|\/packages\.config$/i.test(path)) result.set(path, rows);
+        if (isCpp(path) || /\.(cs|csproj|vcxproj|props)$|\/packages\.config$/i.test(path)) result.set(path, rows);
       }
       for (const [path, rows] of sources.data?.files ?? []) result.set(path, rows);
     }

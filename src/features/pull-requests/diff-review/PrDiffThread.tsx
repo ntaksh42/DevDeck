@@ -1,5 +1,6 @@
 import { useCallback, useMemo, useState, type ReactNode } from "react";
-import { prLocator, type MentionCandidate, type PrThread, type ReviewPullRequestSummary } from "@/lib/azdoCommands";
+import { useQuery } from "@tanstack/react-query";
+import { getAppSettings, prLocator, type MentionCandidate, type PrThread, type ReviewPullRequestSummary } from "@/lib/azdoCommands";
 import { fetchWorkItemImageCached } from "@/lib/workItemImageCache";
 import { createPrMentionSearch } from "../prMentionSearch";
 import { PrThreadCard } from "../PrThreadCard";
@@ -27,7 +28,9 @@ export function usePrDiffThreadRenderer(
   const { commentMutation, statusMutation, likeMutation } = actions;
   const busy = commentMutation.isPending || statusMutation.isPending || likeMutation.isPending;
   const latest = useLatestRef({ ...actions, onReturnFocus });
-  const [replySignal, setReplySignal] = useState<{ threadId: number; seq: number } | null>(null);
+  const [replySignal, setReplySignal] = useState<{ threadId: number; seq: number; handled: boolean } | null>(null);
+  const settingsQuery = useQuery({ queryKey: ["appSettings"], queryFn: getAppSettings, staleTime: 5 * 60_000 });
+  const readOnly = settingsQuery.data?.readOnlyValidationModeEnabled ?? false;
   const mentionSearch = useMemo(
     () => createPrMentionSearch(pr.organizationId, participants),
     [pr.organizationId, participants],
@@ -44,6 +47,9 @@ export function usePrDiffThreadRenderer(
       }
     : undefined, [pr]);
 
+  const setThreadStatus = (thread: PrThread, status: "active" | "fixed") =>
+    statusMutation.mutateAsync({ ...prLocator(pr), threadId: thread.id, status });
+
   const toggleThreadStatus = (thread: PrThread) =>
     statusMutation.mutate({
       ...prLocator(pr),
@@ -52,7 +58,7 @@ export function usePrDiffThreadRenderer(
     });
 
   const requestReply = (thread: PrThread) =>
-    setReplySignal((prev) => ({ threadId: thread.id, seq: (prev?.seq ?? 0) + 1 }));
+    setReplySignal((prev) => ({ threadId: thread.id, seq: (prev?.seq ?? 0) + 1, handled: false }));
 
   // Changes only with what a card shows: a new one redraws every line of the files on screen.
   const renderThread = useCallback((thread: PrThread, renderSuggestion?: (code: string | null) => ReactNode) => {
@@ -77,7 +83,8 @@ export function usePrDiffThreadRenderer(
         resolveImageSource={resolveImageSource}
         baseUrl={pr.webUrl}
         organizationId={pr.organizationId}
-        replyRequest={replySignal?.threadId === thread.id ? replySignal.seq : 0}
+        replyRequest={replySignal?.threadId === thread.id && !replySignal.handled ? replySignal.seq : 0}
+        onReplyRequestHandled={(seq) => setReplySignal((prev) => prev?.threadId === thread.id && prev.seq === seq && !prev.handled ? { ...prev, handled: true } : prev)}
         onReply={(content) =>
           commentMutation.mutateAsync({ ...prLocator(pr), threadId: thread.id, content }).then(() => undefined)
         }
@@ -107,8 +114,9 @@ export function usePrDiffThreadRenderer(
         onDeleteComment={(commentId) =>
           deleteMutation.mutateAsync({ ...prLocator(pr), threadId: thread.id, commentId }).then(() => undefined)
         }
+        workItemTarget={{ organizationId: pr.organizationId, projectId: pr.projectId, readOnly }}
       />
     );
-  }, [pr, busy, folded, mentionSearch, imageTarget, resolveImageSource, replySignal, latest]);
-  return { renderThread, mentionSearch, imageTarget, requestReply, toggleThreadStatus };
+  }, [pr, busy, folded, mentionSearch, imageTarget, resolveImageSource, replySignal, latest, readOnly]);
+  return { renderThread, mentionSearch, imageTarget, requestReply, toggleThreadStatus, setThreadStatus };
 }

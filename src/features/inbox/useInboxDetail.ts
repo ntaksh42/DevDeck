@@ -3,22 +3,27 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   addWorkItemComment,
   commandErrorMessage,
+  getPipelineRun,
   getPullRequestReview,
   listPullRequestWorkItems,
   postPullRequestComment,
   prLocator,
+  recordAssigneeInteraction,
   setPullRequestThreadStatus,
+  updateWorkItemFields,
   type PrLocatorInput,
+  type PipelineRunDetail,
   type PrThread,
   type PullRequestReview,
+  type WorkItemAssigneeCandidate,
   type WorkItemPreview,
 } from "@/lib/azdoCommands";
 import { whenSettled } from "@/lib/settledFetch";
 import { pushToast } from "@/lib/toast";
-import { workItemQueryKeys } from "@/features/work-items/queryKeys";
+import { invalidateWorkItemMutationCaches, workItemQueryKeys } from "@/features/work-items/queryKeys";
 import { loadWorkItemPreview } from "@/features/work-items/loadWorkItemPreview";
 import { useLinkedWorkItemSummaries } from "@/features/pull-requests/useLinkedWorkItemSummaries";
-import { isPullRequestItem, isWorkItemItem, type InboxEntry, type InboxLink } from "./inboxPresentation";
+import { isPipelineItem, isPullRequestItem, isWorkItemItem, type InboxEntry, type InboxLink } from "./inboxPresentation";
 import {
   pullRequestInboxLinks,
   pullRequestWorkItemIds,
@@ -30,6 +35,8 @@ export type InboxDetail = {
   review: PullRequestReview | null;
   thread: PrThread | null;
   workItem: WorkItemPreview | null;
+  /** The failed run of a pipeline item. */
+  run: PipelineRunDetail | null;
   links: InboxLink[];
   isLoading: boolean;
   error: string | null;
@@ -37,6 +44,9 @@ export type InboxDetail = {
   reply: (content: string) => Promise<void>;
   setResolved: (resolved: boolean) => Promise<void>;
   commentOnWorkItem: (markdown: string) => Promise<void>;
+  assign: (candidate: WorkItemAssigneeCandidate) => Promise<void>;
+  /** An assignee change is on its way. */
+  assigning: boolean;
 };
 
 /**
@@ -48,6 +58,7 @@ export function useInboxDetail(item: InboxEntry | null): InboxDetail {
   const queryClient = useQueryClient();
   const isPr = !!item && isPullRequestItem(item);
   const isWorkItem = !!item && isWorkItemItem(item);
+  const isPipeline = !!item && isPipelineItem(item);
   const locator = item
     ? prLocator({
         organizationId: item.organizationId,
@@ -86,6 +97,22 @@ export function useInboxDetail(item: InboxEntry | null): InboxDetail {
     staleTime: 30_000,
   });
   const workItem = isWorkItem ? (workItemQuery.data ?? null) : null;
+
+  // Same cache as the Pipelines view.
+  const runQuery = useQuery({
+    queryKey: ["pipelineRun", item?.organizationId, item?.projectId, item?.commentId],
+    queryFn: async (context) => {
+      await whenSettled({ list: "inbox", id: item?.id }, context);
+      return getPipelineRun({
+        organizationId: item?.organizationId,
+        projectId: item?.projectId ?? "",
+        buildId: item?.commentId ?? 0,
+      });
+    },
+    enabled: isPipeline,
+    staleTime: 60_000,
+  });
+  const run = isPipeline ? (runQuery.data ?? null) : null;
 
   // Work items on the PR's Development section (same cache as the PR's linked-items tab).
   const prWorkItemsQuery = useQuery({
@@ -138,21 +165,57 @@ export function useInboxDetail(item: InboxEntry | null): InboxDetail {
     void queryClient.invalidateQueries({ queryKey: workItemQueryKeys.previewRoot() });
   }
 
+  async function putAssignee({ candidate, ...target }: {
+    organizationId: string;
+    projectId: string;
+    workItemId: number;
+    candidate: WorkItemAssigneeCandidate;
+  }) {
+    await updateWorkItemFields({
+      ...target,
+      fields: [{ referenceName: "System.AssignedTo", value: candidate.assignValue }],
+    });
+    if (candidate.uniqueName) {
+      void recordAssigneeInteraction({
+        organizationId: target.organizationId,
+        userId: candidate.id,
+        displayName: candidate.displayName,
+        uniqueName: candidate.uniqueName,
+      }).catch(() => undefined); // History is best-effort; the assignment itself succeeded.
+    }
+    const queryKey = ["inboxWorkItem", target.organizationId, target.projectId, target.workItemId];
+    // A read that started before the change would bring the old name back.
+    await queryClient.cancelQueries({ queryKey });
+    queryClient.setQueryData<WorkItemPreview>(queryKey, (current) => current && {
+      ...current,
+      assignedTo: candidate.displayName,
+      assignedToUniqueName: candidate.uniqueName,
+    });
+    void queryClient.invalidateQueries({ queryKey });
+    invalidateWorkItemMutationCaches(queryClient);
+  }
+
   const replyMutation = useMutation({ mutationFn: postReply });
   const statusMutation = useMutation({ mutationFn: putStatus });
   const commentMutation = useMutation({ mutationFn: postWorkItemComment });
-  // A failed reply / resolve / comment belongs to the item it was made on.
+  const assignMutation = useMutation({ mutationFn: putAssignee });
+  // A failed reply / resolve / comment / assignment belongs to the item it was made on.
   const itemId = item?.id;
   useEffect(() => {
     replyMutation.reset();
     statusMutation.reset();
     commentMutation.reset();
+    assignMutation.reset();
   }, [itemId]); // eslint-disable-line react-hooks/exhaustive-deps
   const openItemId = useRef<number | null>(null);
+  /** Counts the items opened: coming back to one does not bring its mutations back. */
+  const openings = useRef(0);
   useEffect(() => {
     openItemId.current = itemId ?? null;
+    openings.current += 1;
     return () => {
       openItemId.current = null;
+      openings.current += 1;
     };
   }, [itemId]);
 
@@ -169,11 +232,18 @@ export function useInboxDetail(item: InboxEntry | null): InboxDetail {
     request: (input: Input) => Promise<void>,
     input: Input,
   ): Promise<void> {
-    const isOpen = () => !item || openItemId.current === item.id;
+    const isOpen = !item || openItemId.current === item.id;
+    const opening = openings.current;
+    if (isOpen) {
+      // The one error shown must be about the latest request.
+      for (const mutation of [replyMutation, statusMutation, commentMutation, assignMutation]) {
+        if (mutation.isError) mutation.reset();
+      }
+    }
     try {
-      await (isOpen() ? mutate(input) : request(input));
+      await (isOpen ? mutate(input) : request(input));
     } catch (error) {
-      if (item && !isOpen()) {
+      if (item && (!isOpen || openings.current !== opening)) {
         const subject = `${isPr ? "!" : "#"}${item.subjectId}`;
         pushToast(`Could not ${what} on ${subject}: ${commandErrorMessage(error)}`, () => {
           void send(what, mutate, request, input).catch(() => undefined);
@@ -186,21 +256,26 @@ export function useInboxDetail(item: InboxEntry | null): InboxDetail {
   const mutationError =
     replyMutation.error ??
     statusMutation.error ??
-    commentMutation.error;
+    commentMutation.error ??
+    assignMutation.error;
   const loadError = isPr
     ? reviewQuery.isError
       ? reviewQuery.error
       : null
     : isWorkItem && workItemQuery.isError
       ? workItemQuery.error
-      : null;
+      : isPipeline && runQuery.isError
+        ? runQuery.error
+        : null;
 
   return {
     review,
     thread,
     workItem,
+    run,
     links,
-    isLoading: (isPr && reviewQuery.isLoading) || (isWorkItem && workItemQuery.isLoading),
+    isLoading:
+      (isPr && reviewQuery.isLoading) || (isWorkItem && workItemQuery.isLoading) || (isPipeline && runQuery.isLoading),
     error: loadError
       ? commandErrorMessage(loadError)
       : mutationError
@@ -210,6 +285,7 @@ export function useInboxDetail(item: InboxEntry | null): InboxDetail {
       replyMutation.isPending ||
       statusMutation.isPending ||
       commentMutation.isPending,
+    assigning: assignMutation.isPending,
     async reply(content) {
       if (!item || !locator) return;
       await send("reply", replyMutation.mutateAsync, postReply, { ...locator, threadId: item.threadId, content });
@@ -229,6 +305,15 @@ export function useInboxDetail(item: InboxEntry | null): InboxDetail {
         projectId: item.projectId,
         workItemId: item.subjectId,
         markdown,
+      });
+    },
+    async assign(candidate) {
+      if (!item) return;
+      await send("change the assignee", assignMutation.mutateAsync, putAssignee, {
+        organizationId: item.organizationId,
+        projectId: item.projectId,
+        workItemId: item.subjectId,
+        candidate,
       });
     },
   };

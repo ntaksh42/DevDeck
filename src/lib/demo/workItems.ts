@@ -2,7 +2,6 @@ import type {
   CreateWorkItemInput,
   ProjectQueryOption,
   RunWorkItemQueryInput,
-  SearchWorkItemsInput,
   WorkItemProjectOption,
   WorkItemSummary,
 } from "@/lib/azdoCommands";
@@ -69,7 +68,7 @@ export function demoCreateWorkItem(input?: CreateWorkItemInput): WorkItemSummary
   return created;
 }
 
-export function demoWorkItems(input?: SearchWorkItemsInput): WorkItemSummary[] {
+export function demoWorkItems(): WorkItemSummary[] {
   const all: WorkItemSeed[] = [
     {
       organizationId: "contoso",
@@ -192,27 +191,10 @@ export function demoWorkItems(input?: SearchWorkItemsInput): WorkItemSummary[] {
     },
   ];
 
-  const query = input?.query?.trim().toLowerCase();
-  const stateFilter = new Set((input?.states ?? []).filter(Boolean));
-  const typeFilter = new Set((input?.workItemTypes ?? []).filter(Boolean));
-  const projectFilter = new Set((input?.projectIds ?? []).filter(Boolean));
-
   return [
     ...demoCreatedWorkItems,
     ...applyWorkItemScenario(withEmptyExtraFields(all)),
-  ].filter((item) => {
-    if (projectFilter.size > 0 && !projectFilter.has(item.projectId)) return false;
-    if (stateFilter.size > 0 && !(item.state && stateFilter.has(item.state))) return false;
-    if (typeFilter.size > 0 && !(item.workItemType && typeFilter.has(item.workItemType))) return false;
-    if (query) {
-      const textMatch = [item.title, item.projectName, item.workItemType ?? "", item.state ?? "", item.assignedTo ?? ""].some(
-        (v) => v.toLowerCase().includes(query),
-      );
-      const idMatch = /^\d+$/.test(query) && String(item.id).startsWith(query);
-      if (!textMatch && !idMatch) return false;
-    }
-    return true;
-  });
+  ];
 }
 
 export function demoMyWorkItems(): WorkItemSummary[] {
@@ -354,7 +336,7 @@ export function demoProjectQueries(): ProjectQueryOption[] {
 
 export function demoRunWorkItemQuery(input?: RunWorkItemQueryInput): WorkItemSummary[] {
   const wiql = input?.wiql.toLowerCase() ?? "";
-  let results = demoWorkItems({ projectIds: input?.projectId ? [input.projectId] : undefined });
+  let results = demoWorkItems().filter((item) => !input?.projectId || item.projectId === input.projectId);
   if (wiql.includes(DEMO_BULK_QUERY_MARKER)) {
     // Opt-in fake data set for the Insights layout; plain queries stay small.
     results = demoBulkBugs().filter((item) => !input?.projectId || item.projectId === input.projectId);

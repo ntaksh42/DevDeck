@@ -35,7 +35,7 @@ pub(super) fn participants(
         let (Some(id), Some(display_name)) = (id, display_name) else {
             continue;
         };
-        if Some(id.as_str()) == me
+        if me.is_some_and(|me| me.eq_ignore_ascii_case(id))
             || display_name.starts_with('[')
             || found.iter().any(|known| &known.id == id)
         {

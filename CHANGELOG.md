@@ -5,7 +5,7 @@ All notable changes to DevDeck (formerly AzDoDeck) are documented here.
 ## [Unreleased]
 
 ### Added
-- **C# dependencies (experimental).** Tools > C# dependencies (Shift+U) in a pull request's files draws the types around the open file layer by layer, with UML lines for members, uses, inheritance and implementations, and marks what the pull request adds and removes. Everything shows all changed links, DLLs the project and package references.
+- **C# / C++ dependencies (experimental).** Tools > C# / C++ dependencies (Shift+U) in a pull request's files draws the types around the open file layer by layer, with UML lines for members, uses, inheritance and implementations, and marks what the pull request adds and removes. Everything shows all changed links, DLLs the project and package references. C++ classes are joined with the members defined in their source files, and Visual Studio C++ projects (`.vcxproj`) are read like C# ones.
 - Work item previews show each linked pull request's state, CI, approvals, open comments and your own vote, including merged pull requests. Rows in Work Item Views mark the state in front of the title: `CI ✕`, `Conflict` and `Waiting` are spelled out, other states are an icon, and the number of open comments follows. Each mark can be turned off under Columns.
 - Bug previews show Repro steps and System info in their own sections, even when the Description is filled in.
 - **UI scale.** The whole app can be zoomed from Settings and with keyboard shortcuts (#724).
@@ -35,6 +35,12 @@ All notable changes to DevDeck (formerly AzDoDeck) are documented here.
 - A work item preview opens without waiting for the titles of its related items; they appear a moment later.
 
 ### Fixed
+- Mentioning someone after picking a person with the same name no longer notifies the first one. The person picked second shows their account name too (#969).
+- The Inbox lists a failed run again when its retried stage fails, or when its pipeline is watched again (#967).
+- Checking one value in a column filter no longer shows every row when the filter holds values that left the list (#968).
+- Related links in the Inbox no longer run into the next line or into full-width punctuation (#970, #971).
+- Inbox snippets keep text with `<` in it, such as `count < 3` (#972).
+- In a pull request's files, a reply box that was cancelled no longer opens again when its comment scrolls out of view and back.
 - With Wrap lines on, the files of a pull request mark the leading spaces that changed, and lines indented with tabs are no longer indented twice.
 - Holding an arrow key in a pull request's diff scrolls evenly: the drawn rows are kept and only the cursor's rows are drawn again. Rows further down and syntax colors are drawn in smaller parts while scrolling. With long lines wrapped, the text no longer jumps after scrolling up to lines not drawn before.
 - Scrolling a pull request's diff no longer jerks: with a UI scale other than 100% the lines jumped or went blank, in the split view every turn of the wheel waited for the lines to be drawn, and the bar with the enclosing function flickered.
@@ -50,6 +56,7 @@ All notable changes to DevDeck (formerly AzDoDeck) are documented here.
 - Typing in the command palette and in dialogs keeps up on 4K screens and over remote desktop; the app behind them is dimmed but no longer blurred.
 - `Alt+O` returns from the Overview to the place left in the diff, and switching to All files stays on the line being read.
 - In long files, a comment being written keeps its caret and the keyboard focus while you scroll elsewhere.
+- Go to definition (`F12`) in the pull request diff looks up the name you clicked or selected instead of the first one on the line, and finds properties, fields, constants, enum members, expression-bodied and interface methods. On the default branch it reads the files Code Search knows to declare the name first.
 
 ## [0.2.30] — 2026-10-17
 

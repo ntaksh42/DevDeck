@@ -190,27 +190,16 @@ impl GitHubClient {
         .await
     }
 
-    #[allow(clippy::too_many_arguments)]
     pub async fn create_review_comment(
         &self,
         owner: &str,
         repo: &str,
         number: i64,
-        body: &str,
-        commit_id: &str,
-        path: &str,
-        line: i64,
-        side: &str,
+        input: &serde_json::Value,
     ) -> Result<ReviewComment> {
         self.post_json(
             &format!("repos/{owner}/{repo}/pulls/{number}/comments"),
-            &json!({
-                "body": body,
-                "commit_id": commit_id,
-                "path": path,
-                "line": line,
-                "side": side,
-            }),
+            input,
         )
         .await
     }

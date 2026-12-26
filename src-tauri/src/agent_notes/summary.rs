@@ -1,5 +1,5 @@
 //! Per-item note counts across one target's notes, for grid badges, change
-//! detection and desktop notifications.
+//! detection.
 
 use std::collections::HashMap;
 use std::fs;

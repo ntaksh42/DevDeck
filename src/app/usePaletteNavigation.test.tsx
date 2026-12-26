@@ -10,10 +10,10 @@ afterEach(() => {
 it("focuses a lazily mounted grid after input autofocus, including repeat navigation", async () => {
   const setView = vi.fn();
   const { result, rerender } = renderHook(({ view }) => usePaletteNavigation(setView, view), {
-    initialProps: { view: "myReviews" as "myReviews" | "workItems" },
+    initialProps: { view: "myReviews" as "myReviews" | "myWorkItems" },
   });
-  act(() => result.current("workItems"));
-  expect(setView).toHaveBeenCalledWith("workItems");
+  act(() => result.current("myWorkItems"));
+  expect(setView).toHaveBeenCalledWith("myWorkItems");
   await act(async () => { await new Promise((resolve) => setTimeout(resolve, 10)); });
   const input = document.createElement("input");
   const grid = document.createElement("div");
@@ -27,19 +27,19 @@ it("focuses a lazily mounted grid after input autofocus, including repeat naviga
   document.body.append(input, grid);
   input.focus();
   await waitFor(() => expect(document.activeElement).toBe(row));
-  rerender({ view: "workItems" });
+  rerender({ view: "myWorkItems" });
   input.focus();
-  act(() => result.current("workItems"));
+  act(() => result.current("myWorkItems"));
   await waitFor(() => expect(document.activeElement).toBe(row));
 });
 
 it("focuses the empty list surface", async () => {
-  const { result } = renderHook(() => usePaletteNavigation(vi.fn(), "pullRequestSearch"));
+  const { result } = renderHook(() => usePaletteNavigation(vi.fn(), "myPullRequests"));
   const grid = document.createElement("div");
   grid.dataset.gridFocusFallback = "true";
   grid.tabIndex = -1;
   document.body.append(grid);
-  act(() => result.current("pullRequestSearch"));
+  act(() => result.current("myPullRequests"));
   await waitFor(() => expect(document.activeElement).toBe(grid));
 });
 
@@ -63,7 +63,7 @@ it("skips the previous view's list while the destination is still loading", asyn
   previous.dataset.primaryGrid = "true";
   previous.tabIndex = -1;
   document.body.append(previous);
-  act(() => result.current("notifications"));
+  act(() => result.current("myWorkItems"));
   await act(async () => { await new Promise((resolve) => setTimeout(resolve, 10)); });
   expect(document.activeElement).not.toBe(previous);
   previous.remove();

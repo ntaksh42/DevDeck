@@ -18,6 +18,7 @@ export function InboxPreviewToolbar({
   onCopyLink,
   onAskAgent,
   onRemind,
+  onOpenThread,
 }: {
   zoom: PreviewToolbarZoom;
   canOpenInApp: boolean;
@@ -30,6 +31,8 @@ export function InboxPreviewToolbar({
   onCopyLink: () => void;
   onAskAgent: () => void;
   onRemind: () => void;
+  /** Set when Azure DevOps can open the pull request at this thread. */
+  onOpenThread?: () => void;
 }) {
   return (
     <PreviewToolbar
@@ -59,6 +62,7 @@ export function InboxPreviewToolbar({
         </>
       }
       items={[
+        ...(onOpenThread ? [{ label: "Open thread in Azure DevOps", onSelect: onOpenThread }] : []),
         { label: "Copy URL", hint: "C", onSelect: onCopyLink, disabled: !canCopyLink },
         { label: "Ask the agent", hint: "Q", onSelect: onAskAgent, disabled: !canAskAgent },
         { label: "Remind if no reply…", hint: "W", onSelect: onRemind, disabled: !canRemind },

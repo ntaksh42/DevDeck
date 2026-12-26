@@ -53,6 +53,7 @@ fn ipc_response_contract() {
         work_item_type: Some("Task".into()),
         state: Some("Active".into()),
         assigned_to: None,
+        assigned_to_unique_name: None,
         changed_date: Some(TIMESTAMP.into()),
         web_url: None,
         tags: Some("release; docs".into()),

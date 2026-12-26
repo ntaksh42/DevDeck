@@ -82,7 +82,7 @@ test("R asks before re-running; Esc keeps the run and Enter on Re-run queues it"
   await preview.getByRole("tree", { name: "Run timeline" }).getByRole("treeitem").first().focus();
 
   await page.keyboard.press("r");
-  const bar = page.getByRole("alertdialog", { name: "Queue a new run of CI on feature/login?" });
+  const bar = page.getByRole("alertdialog", { name: /^Queue a new run of CI on feature\/login\?/ });
   await expect(bar).toBeVisible();
   await expect(bar.getByRole("button", { name: "Cancel" })).toBeFocused();
   await page.keyboard.press("Escape");
@@ -92,6 +92,8 @@ test("R asks before re-running; Esc keeps the run and Enter on Re-run queues it"
   await preview.getByRole("tree", { name: "Run timeline" }).getByRole("treeitem").first().focus();
   await page.keyboard.press("r");
   await expect(bar.getByRole("button", { name: "Cancel" })).toBeFocused();
+  await page.keyboard.press("Tab");
+  await expect(bar.getByRole("button", { name: "Set variables…" })).toBeFocused();
   await page.keyboard.press("Tab");
   await expect(bar.getByRole("button", { name: "Re-run" })).toBeFocused();
   await page.keyboard.press("Enter");
@@ -232,4 +234,44 @@ test("keeps Branch focused and queues typed text with Azure Repos suggestions", 
   await expect(page.getByText("Queued CI #1005.")).toBeVisible();
   await page.getByRole("button", { name: "Queue run" }).press("Enter");
   await expect(branch).toHaveValue("release/9");
+});
+
+test("Set variables… on Re-run opens the queue form for that run's branch and returns focus on Esc", async ({ page }) => {
+  await openPipelines(page);
+  const { preview } = await openFailedCiRun(page);
+  await preview.getByRole("tree", { name: "Run timeline" }).getByRole("treeitem").first().focus();
+  await page.keyboard.press("r");
+  await page.keyboard.press("Tab");
+  await page.keyboard.press("Enter");
+
+  const dialog = page.getByRole("dialog", { name: "Queue CI" });
+  await expect(dialog.getByRole("textbox", { name: "Branch" })).toBeFocused();
+  await expect(dialog.getByRole("textbox", { name: "Branch" })).toHaveValue("feature/login");
+  await page.keyboard.press("Escape");
+  await expect(dialog).toBeHidden();
+  await expect(page.getByRole("button", { name: "View options" })).toBeFocused();
+});
+
+test("an approval is confirmed with the keyboard before it is sent", async ({ page }) => {
+  await openPipelines(page);
+  const banner = page.getByRole("button", { name: /^Pending approvals/ });
+  await banner.focus();
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("button", { name: "Approve" }).first()).toBeFocused();
+  await page.keyboard.press("Enter");
+
+  const bar = page.getByRole("alertdialog", { name: /Approve and let the run continue/ });
+  await expect(bar.getByRole("button", { name: "Cancel" })).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("button", { name: "Approve" }).first()).toBeFocused();
+
+  await page.keyboard.press("Enter");
+  await page.keyboard.press("Shift+Tab");
+  await page.keyboard.type("Looks good");
+  await page.keyboard.press("Tab");
+  await page.keyboard.press("Tab");
+  await expect(bar.getByRole("button", { name: "Approve" })).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(banner).toContainText("(1)");
+  await expect(page.getByRole("button", { name: "Approve" })).toBeFocused();
 });

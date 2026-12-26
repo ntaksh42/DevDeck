@@ -212,15 +212,16 @@ export function usePrDiffKeyboard(options: PrDiffKeyboardOptions) {
         options.focusFilter();
         break;
       case "ArrowDown": {
-        const next = options.lineStep?.(1) ?? Math.min(options.lineCount - 1, (cursor ?? -1) + 1);
+        const next = Math.min(options.lineCount - 1, (cursor ?? -1) + 1);
+        // A selection is a run of lines, so it grows line by line in the split view too.
         if (event.shiftKey && options.extendSelection) options.extendSelection(next);
-        else options.moveCursor(next);
+        else options.moveCursor(options.lineStep?.(1) ?? next);
         break;
       }
       case "ArrowUp": {
-        const prev = options.lineStep?.(-1) ?? Math.max(0, (cursor ?? 1) - 1);
+        const prev = Math.max(0, (cursor ?? 1) - 1);
         if (event.shiftKey && options.extendSelection) options.extendSelection(prev);
-        else options.moveCursor(prev);
+        else options.moveCursor(options.lineStep?.(-1) ?? prev);
         break;
       }
       case "ArrowLeft":

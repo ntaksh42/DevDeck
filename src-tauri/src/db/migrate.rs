@@ -441,5 +441,31 @@ pub fn migrate(conn: &Connection) -> Result<()> {
         // My Work Items: linked pull requests, for the state mark on each row.
         super::work_item_pull_requests::migrate_v39(conn)?;
     }
+    if current < 40 {
+        super::inbox_pipelines::migrate_v40(conn)?;
+    }
+    if current < 41 {
+        let tx = conn.unchecked_transaction()?;
+        tx.execute_batch("DROP TABLE IF EXISTS notifications;")?;
+        if table_exists(&tx, "app_settings")? {
+            tx.execute_batch(
+                "DELETE FROM app_settings WHERE key IN (
+                    'desktop_notifications_enabled', 'notification_content_preview_enabled',
+                    'notify_work_item_assignments', 'notify_work_item_state_changes',
+                    'notify_pr_review_requests', 'notify_pr_vote_resets', 'notify_pr_comment_replies',
+                    'quiet_hours_enabled', 'quiet_hours_start', 'quiet_hours_end', 'notification_rules'
+                );",
+            )?;
+        }
+        // My Pull Requests still reads the ready flag.
+        if table_column_exists(&tx, "pr_merge_readiness", "notified")? {
+            tx.execute_batch("ALTER TABLE pr_merge_readiness DROP COLUMN notified;")?;
+        }
+        tx.pragma_update(None, "user_version", 41)?;
+        tx.commit()?;
+    }
+    if current < 42 {
+        super::search_fts::migrate_v42(conn)?;
+    }
     Ok(())
 }

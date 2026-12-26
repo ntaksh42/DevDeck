@@ -63,6 +63,34 @@ describe("richTextSources", () => {
   });
 });
 
+describe("links in rich text and Japanese text", () => {
+  const urls = (texts: string[]) => extractInboxLinks(texts).map((link) => (link.kind === "external" ? link.url : link.label));
+
+  it("does not join neighbouring lines", () => {
+    expect(urls(richTextSources("<div>See AB#12</div><div>34 items</div>"))).toEqual(["AB#12"]);
+    expect(urls(richTextSources("https://example.com/a<br>Next"))).toEqual(["https://example.com/a"]);
+    expect(urls(richTextSources('<p><a href="https://example.com/a">https://example.com/a</a></p><p>Next</p>'))).toEqual([
+      "https://example.com/a",
+    ]);
+  });
+
+  it("keeps full-width punctuation in the target of a markdown link", () => {
+    expect(urls(["[設計](https://example.com/設計（案）)。確認"])).toEqual([
+      `https://example.com/設計${encodeURIComponent("（")}案${encodeURIComponent("）")}`,
+    ]);
+  });
+
+  it("ends a URL at full-width punctuation, but keeps it in a link target", () => {
+    expect(urls(["詳細（https://example.com/a）と https://example.com/設計。確認"])).toEqual([
+      "https://example.com/a",
+      "https://example.com/設計",
+    ]);
+    expect(urls(richTextSources('<a href="https://example.com/設計（案）">https://example.com/設計（案）</a>'))).toEqual([
+      `https://example.com/設計${encodeURIComponent("（")}案${encodeURIComponent("）")}`,
+    ]);
+  });
+});
+
 describe("pullRequestWorkItemIds", () => {
   it("joins the linked ids with AB# mentions in the description", () => {
     expect(pullRequestWorkItemIds([9, 3], "closes AB#5 and AB#3")).toEqual([3, 5, 9]);

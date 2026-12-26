@@ -46,7 +46,7 @@ node .claude/skills/run-azdo-dashboard/driver.mjs screenshot
 # Navigate to a specific view and screenshot
 node .claude/skills/run-azdo-dashboard/driver.mjs nav workitems
 node .claude/skills/run-azdo-dashboard/driver.mjs nav home
-node .claude/skills/run-azdo-dashboard/driver.mjs nav prsearch
+node .claude/skills/run-azdo-dashboard/driver.mjs nav workitems
 node .claude/skills/run-azdo-dashboard/driver.mjs nav commits
 node .claude/skills/run-azdo-dashboard/driver.mjs nav settings
 

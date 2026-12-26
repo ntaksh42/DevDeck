@@ -1,26 +1,24 @@
-import type { KeyboardEvent, RefObject } from "react";
-import { isEditableTarget, focusPrimaryPreview } from "@/lib/utils";
+import type { KeyboardEvent } from "react";
+import { isEditableTarget, revealPane } from "@/lib/utils";
 import { openAgentPanel } from "@/components/agent/agentSubject";
-import { agentRequestOf, isThreadItem, type InboxEntry, type InboxLink, type InboxTab } from "./inboxPresentation";
+import { agentRequestOf, isThreadItem, isWorkItemItem, type InboxEntry, type InboxLink, type InboxPaneRequest, type InboxTab } from "./inboxPresentation";
 import type { useInboxChecked } from "./useInboxChecked";
 import type { useInboxStateChanges } from "./useInboxStateChanges";
 import type { useInboxDetail } from "./useInboxDetail";
 
+/** The reply box; for a work item, a reply to the comment that mentions you when it is shown. */
 export function focusInboxReply(preview: HTMLElement | null) {
-  const target =
-    preview?.querySelector<HTMLElement>('[data-inbox-mention-reply="true"], [data-thread-reply="true"]') ??
-    preview?.querySelector<HTMLElement>('[data-inbox-composer="true"] textarea') ??
-    // Folded to one line: clicking it opens the box and focuses the textarea.
-    preview?.querySelector<HTMLElement>('[data-inbox-composer="true"] > button');
-  if (target instanceof HTMLTextAreaElement) target.focus();
-  else target?.click();
+  const reply = preview?.querySelector<HTMLElement>('[data-inbox-mention-reply="true"]');
+  if (reply) reply.click();
+  else preview?.querySelector<HTMLElement>('[data-inbox-composer="true"] textarea')?.focus({ preventScroll: true });
 }
 
 export function inboxListKeyHandler({
   selected, entries, index, tab, checked, stateChanges, detail, readOnly,
   filterBar, moveSelectionTo, openInBrowser, openInApp, toggleThreadStatus,
   changeMarkedOrSelected, setContextExpanded, scrollPreview, openSnoozeMenu, openReminderMenu,
-  canGenerateInsight, generateInsight, applyReplyDraft, activatePanel, previewRef, openLink,
+  canGenerateInsight, generateInsight, applyReplyDraft, openLink,
+  focusPreview, requestInPane,
 }: {
   selected: InboxEntry | null;
   entries: InboxEntry[];
@@ -37,27 +35,17 @@ export function inboxListKeyHandler({
   toggleThreadStatus: () => Promise<void>;
   changeMarkedOrSelected: (entry: InboxEntry, state: InboxTab) => void;
   setContextExpanded: (update: (value: boolean) => boolean) => void;
+  /** Reads on in the conversation without moving focus off the list. */
   scrollPreview: (direction: 1 | -1) => void;
   openSnoozeMenu: () => void;
   openReminderMenu: () => void;
   canGenerateInsight: (entry: InboxEntry | null) => entry is InboxEntry;
   generateInsight: (entry: InboxEntry) => void;
   applyReplyDraft: (text: string) => void;
-  activatePanel: (id: "conversation") => void;
-  previewRef: RefObject<HTMLDivElement | null>;
   openLink: (link: InboxLink) => void;
+  focusPreview: () => void;
+  requestInPane: (target: InboxPaneRequest["target"]) => void;
 }) {
-  // M / Ctrl+M, like "Focus comment" in My Reviews and Work Items: the reply
-  // box (WI mentions: a Reply to the mentioning comment, else the comment box).
-  function focusReply(event: KeyboardEvent) {
-    event.preventDefault();
-    activatePanel("conversation");
-    // Wait for the panel to mount if it was stacked behind the agent's tab.
-    window.setTimeout(() => {
-      focusInboxReply(previewRef.current);
-    }, 0);
-  }
-
   return function handleListKeyDown(event: KeyboardEvent) {
     if (isEditableTarget(event.target)) return;
     if (event.altKey || event.metaKey) return;
@@ -66,7 +54,8 @@ export function inboxListKeyHandler({
         event.preventDefault();
         openInBrowser(selected);
       } else if (event.key.toLowerCase() === "m" && !event.shiftKey && selected) {
-        focusReply(event);
+        event.preventDefault();
+        requestInPane("reply");
       }
       return;
     }
@@ -119,7 +108,7 @@ export function inboxListKeyHandler({
       moveSelectionTo(index - 10);
     } else if (key === "Enter" || key === "ArrowRight") {
       event.preventDefault();
-      focusPrimaryPreview();
+      focusPreview();
     } else if (!selected) {
       return;
     } else if (lower === "o") {
@@ -139,10 +128,11 @@ export function inboxListKeyHandler({
       changeMarkedOrSelected(selected, tab === "done" ? "open" : "done");
     } else if (lower === "d") {
       event.preventDefault();
-      setContextExpanded((value) => !value);
+      const opened = revealPane("conversation");
+      setContextExpanded((value) => opened || !value);
     } else if (key === " ") {
       event.preventDefault();
-      scrollPreview(event.shiftKey ? -1 : 1);
+      if (!revealPane("conversation")) scrollPreview(event.shiftKey ? -1 : 1);
     } else if (lower === "z") {
       event.preventDefault();
       if (tab === "snoozed") changeMarkedOrSelected(selected, "open");
@@ -161,7 +151,13 @@ export function inboxListKeyHandler({
         applyReplyDraft(selected.insight.replyDraft);
       }
     } else if (lower === "m" && !event.shiftKey) {
-      focusReply(event);
+      event.preventDefault();
+      requestInPane("reply");
+    } else if (lower === "a") {
+      if (isWorkItemItem(selected) && !readOnly) {
+        event.preventDefault();
+        requestInPane("assignee");
+      }
     } else if (lower === "q") {
       event.preventDefault();
       openAgentPanel(agentRequestOf(selected));

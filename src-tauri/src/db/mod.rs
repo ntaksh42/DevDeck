@@ -13,13 +13,13 @@ mod home_bot;
 mod inbox_comment_cursor;
 mod inbox_insight;
 mod inbox_item_identity;
+mod inbox_pipelines;
 mod inbox_refs;
 mod inbox_threads;
 mod local_edits;
 mod merge_readiness;
 mod migrate;
 mod migrate_early;
-mod notifications;
 mod organizations;
 mod pr_comment_seen;
 mod project_prune;
@@ -27,6 +27,7 @@ mod prs;
 mod prs_closed;
 mod prs_linked;
 mod reply_reminders;
+mod search_fts;
 mod settings;
 mod settings_kv;
 mod snooze;
@@ -45,13 +46,13 @@ mod tests_action_inbox;
 #[cfg(test)]
 mod tests_cache_retention;
 #[cfg(test)]
+mod tests_inbox_pipelines;
+#[cfg(test)]
 mod tests_inbox_threads;
 #[cfg(test)]
 mod tests_migrations;
 #[cfg(test)]
 mod tests_misc;
-#[cfg(test)]
-mod tests_notifications;
 #[cfg(test)]
 mod tests_prs;
 #[cfg(test)]
@@ -67,13 +68,14 @@ mod tests_work_items;
 
 pub use action_inbox::*;
 pub use inbox_insight::{InboxInsight, InsightEvidence, PR_INSIGHT_KINDS, WI_INSIGHT_KINDS};
+pub use inbox_pipelines::*;
 pub use inbox_refs::*;
 pub use migrate::migrate;
-pub use notifications::*;
 pub use organizations::*;
 pub use prs::*;
 pub use prs_closed::CachedPrKey;
 pub use reply_reminders::*;
+pub use search_fts::*;
 pub use settings::*;
 pub use sync_state::*;
 pub use work_item_follows::*;
@@ -84,7 +86,7 @@ pub(crate) use pr_comment_seen::{PrCommentCursor, ThreadCommentCursors};
 pub(crate) use project_prune::{PULL_REQUEST_TABLES, WORK_ITEM_TABLES};
 pub(crate) use work_items_query::*;
 
-pub(crate) const SCHEMA_VERSION: i64 = 39;
+pub(crate) const SCHEMA_VERSION: i64 = 42;
 
 // ── AppDatabase ───────────────────────────────────────────────────────────────
 

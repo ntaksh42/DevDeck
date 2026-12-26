@@ -211,7 +211,7 @@ export function createWiKeyHandler(deps: WiKeyHandlerDeps): (e: React.KeyboardEv
       }
     } else if (e.key === "m" || e.key === "M") {
       e.preventDefault();
-      if (!revealCommentPanel("preview", focusWorkItemCommentInput)) {
+      if (!revealCommentPanel("preview", () => focusWorkItemCommentInput())) {
         setFocusCommentRequest((value) => value + 1);
       }
     } else if (e.key === "u" || e.key === "U") {

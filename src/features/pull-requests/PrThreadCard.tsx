@@ -2,6 +2,7 @@ import { Fragment, useEffect, useState, type ReactNode } from "react";
 import type { MentionSearch } from "./prMentionSearch";
 import { Check, ChevronDown, ChevronRight, ExternalLink, FileCode, ThumbsUp } from "lucide-react";
 import { openExternalUrl } from "@/lib/openExternal";
+import { NOTICE_TOAST_MS, pushToast } from "@/lib/toast";
 import { ThreadStatusDropdown } from "./PrThreadStatusDropdown";
 import { type PrThread, type PrThreadStatus } from "@/lib/azdoCommands";
 import { focusPrimaryPreview, formatDate, formatRelativeDate } from "@/lib/utils";
@@ -12,6 +13,7 @@ import type { CommentImageTarget } from "@/lib/commands/commentImages";
 import { PrCodeSnippet } from "./PrCodeSnippet";
 import { CommentComposer } from "./CommentComposer";
 import { splitSuggestions } from "./suggestions";
+import { CreateWorkItemFromThread, ThreadMoreMenu, type ThreadWorkItemTarget } from "./CreateWorkItemFromThread";
 import { markdownMentionsToEditable } from "@/features/work-items/mentionEditDraft";
 
 function editDraftProps(
@@ -96,11 +98,13 @@ export function PrThreadCard({
   codeContext,
   reviewNavigation = false,
   replyRequest,
+  onReplyRequestHandled,
   folded = false,
   compact = false,
   onReturnFocus = focusPrimaryPreview,
   draftKey,
   renderSuggestion,
+  workItemTarget,
 }: {
   thread: PrThread;
   busy: boolean;
@@ -130,6 +134,8 @@ export function PrThreadCard({
   };
   /** Incrementing signal that expands this thread and focuses its reply box. */
   replyRequest?: number;
+  /** Called once a request has opened the reply box, so a card drawn again does not reopen it. */
+  onReplyRequestHandled?: (request: number) => void;
   /** Tighter card for the diff: a lone open comment carries Reply and Resolve in its header. */
   compact?: boolean;
   /** Show the thread on one line; each card can still be opened. */
@@ -138,18 +144,21 @@ export function PrThreadCard({
   draftKey?: string;
   /** Draws a ```suggestion block; without it the block shows as code. */
   renderSuggestion?: (code: string | null) => ReactNode;
+  /** When set, shows `⋯` → Create work item to turn the thread into a follow-up work item. */
+  workItemTarget?: ThreadWorkItemTarget;
 }) {
   const mentionDisplayNames = useMentionIdentityNames(
     organizationId,
     thread.comments.map((comment) => comment.content),
   );
   const [replying, setReplying] = useState(false);
+  const [creatingWorkItem, setCreatingWorkItem] = useState(false);
   const [editingId, setEditingId] = useState<number | null>(null);
   const [collapsed, setCollapsed] = useState(thread.isResolved || folded);
   // A card being written in stays open, or folding would drop the text.
   const writing = replying || editingId != null;
   useEffect(() => {
-    setCollapsed(thread.isResolved || (folded && !writing));
+    setCollapsed(!writing && (thread.isResolved || folded));
   }, [thread.isResolved]);
   useEffect(() => {
     setCollapsed(!writing && (thread.isResolved || folded));
@@ -158,8 +167,9 @@ export function PrThreadCard({
     if (replyRequest) {
       setCollapsed(false);
       setReplying(true);
+      onReplyRequestHandled?.(replyRequest);
     }
-  }, [replyRequest]);
+  }, [replyRequest, onReplyRequestHandled]);
   const { confirm, dialogProps } = useConfirm();
   const resolved = thread.isResolved;
   const visibleComments = thread.comments.filter((comment) => !comment.isSystem);
@@ -322,7 +332,20 @@ export function PrThreadCard({
           {threadUrl ? (
             <button
               type="button"
-              onClick={() => void openExternalUrl(threadUrl).catch(() => undefined)}
+              onClick={() =>
+                void openExternalUrl(threadUrl).catch(() => {
+                  const write = navigator.clipboard?.writeText(threadUrl);
+                  if (!write) {
+                    pushToast(`Could not open the thread link: ${threadUrl}`, undefined, NOTICE_TOAST_MS);
+                    onReturnFocus();
+                    return;
+                  }
+                  void write.then(
+                    () => pushToast("Could not open the thread link. Link copied to clipboard.", undefined, NOTICE_TOAST_MS),
+                    () => pushToast(`Could not open the thread link: ${threadUrl}`, undefined, NOTICE_TOAST_MS),
+                  ).finally(onReturnFocus);
+                })
+              }
               aria-label="Open thread in Azure DevOps"
               title="Open thread in Azure DevOps"
               className="shrink-0 rounded p-0.5 text-muted-foreground hover:bg-secondary hover:text-foreground focus:outline-none focus:ring-1 focus:ring-ring"
@@ -353,6 +376,7 @@ export function PrThreadCard({
             onSetResolved={onToggleStatus}
             onSelectStatus={onSetStatus}
           />
+          {workItemTarget ? <ThreadMoreMenu readOnly={workItemTarget.readOnly} onCreateWorkItem={() => { setCollapsed(false); setCreatingWorkItem(true); }} onClosed={onReturnFocus} /> : null}
         </div>
       </div>
       {collapsed ? null : (
@@ -385,9 +409,9 @@ export function PrThreadCard({
                         setEditingId(null);
                         onReturnFocus();
                       }}
-                      onSubmitted={() => {
+                      onSubmitted={(movedOn) => {
                         setEditingId(null);
-                        onReturnFocus();
+                        if (!movedOn) onReturnFocus();
                       }}
                     />
                   </div>
@@ -427,9 +451,9 @@ export function PrThreadCard({
                   setReplying(false);
                   onReturnFocus();
                 }}
-                onSubmitted={() => {
+                onSubmitted={(movedOn) => {
                   setReplying(false);
-                  onReturnFocus();
+                  if (!movedOn) onReturnFocus();
                 }}
               />
             ) : (
@@ -467,6 +491,7 @@ export function PrThreadCard({
           ) : null}
         </>
       )}
+      {creatingWorkItem && workItemTarget ? <CreateWorkItemFromThread target={workItemTarget} thread={thread} baseUrl={baseUrl} onReply={onReply} onDone={() => { setCreatingWorkItem(false); onReturnFocus(); }} /> : null}
       {dialogProps ? <ConfirmDialog {...dialogProps} /> : null}
     </div>
   );

@@ -1,5 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
-import { getAppSettings, getWorkItemResultPreview } from "@/lib/azdoCommands";
+import { getWorkItemResultPreview } from "@/lib/azdoCommands";
+import { useResultPresence } from "@/components/agent-notes/useResultPresence";
 import { AgentResultPanel } from "@/components/agent-notes/AgentResultPanel";
 
 // Mirrors the PR "Result" tab (PrSecondaryTabs.tsx), matching a locally
@@ -14,29 +15,22 @@ export function WorkItemResultSection({
   workItemId: number;
   commentModeRequest?: number;
 }) {
-  const settingsQuery = useQuery({
-    queryKey: ["appSettings"],
-    queryFn: getAppSettings,
-    staleTime: 5 * 60_000,
-  });
-
-  const hasFolder = !!settingsQuery.data?.workItemResultFolderPath;
-
+  // Polls for new result files, which refreshes the preview below when one appears.
+  useResultPresence("work-item", workItemId);
   const previewQuery = useQuery({
     queryKey: ["workItemResultPreview", workItemId],
     queryFn: () => getWorkItemResultPreview({ workItemId }),
-    enabled: hasFolder,
   });
 
   return (
     <AgentResultPanel
       item={{ target: "work-item", itemId: workItemId }}
-      hasFolder={hasFolder}
-      loading={settingsQuery.isLoading || previewQuery.isLoading}
+      hasFolder
+      loading={previewQuery.isLoading}
       error={previewQuery.isError ? previewQuery.error : null}
       preview={previewQuery.data ?? null}
       frameTitle={`Review result preview for work item ${workItemId}`}
-      noFolderMessage="Set a work item result folder in Settings to see investigation output here."
+      noFolderMessage=""
       noMatchMessage={`No HTML file matched work item ${workItemId}.`}
       commentModeRequest={commentModeRequest}
     />
