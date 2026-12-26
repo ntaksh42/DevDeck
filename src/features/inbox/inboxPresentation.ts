@@ -188,10 +188,48 @@ export function encodeFullWidthPunctuation(url: string): string {
   return url.replace(new RegExp(`[${FULL_WIDTH_PUNCTUATION}]`, "g"), encodeURIComponent);
 }
 
-/** `](url)`: the brackets of the markdown link say where the URL ends. */
-const MARKDOWN_TARGET = /\]\(https?:\/\/[^\s)]+/gi;
+/** Ends a URL at the first `)` that closes nothing inside the URL itself. */
+function sliceBalancedParens(raw: string): string {
+  let depth = 0;
+  for (let index = 0; index < raw.length; index++) {
+    const ch = raw[index];
+    if (ch === "(") depth++;
+    else if (ch === ")") {
+      if (depth === 0) return raw.slice(0, index);
+      depth--;
+    }
+  }
+  return raw;
+}
+
+/** Encodes full-width punctuation inside markdown `](url)` targets while keeping balanced parens. */
+function encodeMarkdownTargets(text: string): string {
+  const opener = /\]\(https?:\/\//gi;
+  let out = "";
+  let cursor = 0;
+  for (const match of text.matchAll(opener)) {
+    const start = match.index! + 2;
+    if (start < cursor) continue;
+    let depth = 0;
+    let end = start;
+    while (end < text.length) {
+      const ch = text[end];
+      if (/\s/.test(ch)) break;
+      if (ch === "(") depth++;
+      else if (ch === ")") {
+        if (depth === 0) break;
+        depth--;
+      }
+      end++;
+    }
+    out += text.slice(cursor, start) + encodeFullWidthPunctuation(text.slice(start, end));
+    cursor = end;
+  }
+  return out + text.slice(cursor);
+}
+
 const LINK_PATTERN = new RegExp(
-  `https?://[^\\s<>"')\\]${FULL_WIDTH_PUNCTUATION}]+|\\bAB#\\d+|(?<![\\w/])!\\d+\\b`,
+  `https?://[^\\s<>"'\\]${FULL_WIDTH_PUNCTUATION}]+|\\bAB#\\d+|(?<![\\w/])!\\d+\\b`,
   "gi",
 );
 
@@ -222,7 +260,7 @@ export function extractInboxLinks(
   const seen = new Set<string>();
   for (const text of texts) {
     if (!text) continue;
-    const source = text.replace(MARKDOWN_TARGET, encodeFullWidthPunctuation);
+    const source = encodeMarkdownTargets(text);
     for (const match of source.matchAll(LINK_PATTERN)) {
       const raw = match[0];
       let link: InboxLink;
@@ -233,7 +271,7 @@ export function extractInboxLinks(
         const id = Number(raw.slice(1));
         link = { kind: "pullRequest", id, label: `!${id}`, origin };
       } else {
-        const url = trimUrl(raw);
+        const url = trimUrl(sliceBalancedParens(raw));
         link = { kind: "external", url, label: shortUrlLabel(url), origin };
       }
       const key =
