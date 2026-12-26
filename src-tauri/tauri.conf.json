@@ -1,7 +1,7 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
   "productName": "DevDeck",
-  "version": "0.1.16",
+  "version": "0.2.97",
   "identifier": "com.azdodeck.app",
   "build": {
     "beforeDevCommand": "pnpm dev",
