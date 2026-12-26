@@ -17,6 +17,7 @@ import { GOTO_CHAIN_TIMEOUT_MS } from "./types";
 import { toggleAgentPanel } from "@/components/agent/agentSubject";
 import { focusPrCommentFilter } from "@/features/pull-requests/PrCommentFilter";
 import { resetUiScale, stepUiScale } from "@/lib/uiScale";
+import { isZoomInKey } from "@/lib/usePreviewZoom";
 import { bindFramePaneFocus, handlePaneCycleKey } from "@/lib/paneFocus";
 import type { View } from "./types";
 
@@ -299,11 +300,7 @@ export function useKeyboardShortcuts({
         return;
       }
 
-      // Ctrl+Shift+= reports key "+", so accept it as zoom-in too.
-      if (
-        matchesCombo(keybindings.uiScaleUp, event) ||
-        (keybindings.uiScaleUp === "Ctrl+=" && event.ctrlKey && event.key === "+")
-      ) {
+      if (matchesCombo(keybindings.uiScaleUp, event)) {
         event.preventDefault();
         stepUiScale(1);
         return;
@@ -318,6 +315,17 @@ export function useKeyboardShortcuts({
       if (matchesCombo(keybindings.uiScaleReset, event)) {
         event.preventDefault();
         resetUiScale();
+        return;
+      }
+
+      // The default also takes the "+" key as typed on other layouts ("+", or
+      // ";" on a Japanese one). Last, so a customized Ctrl+; or Ctrl++ wins.
+      if (
+        keybindings.uiScaleUp === "Ctrl+=" &&
+        event.ctrlKey && !event.metaKey && !event.altKey && isZoomInKey(event)
+      ) {
+        event.preventDefault();
+        stepUiScale(1);
         return;
       }
 
