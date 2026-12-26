@@ -180,7 +180,20 @@ export type InboxLink =
   | (InboxLinkBase & { kind: "pullRequest"; id: number; repositoryId?: string | null })
   | (InboxLinkBase & { kind: "external"; url: string });
 
-const LINK_PATTERN = /https?:\/\/[^\s<>"')\]]+|\bAB#\d+|(?<![\w/])!\d+\b/gi;
+/** Full-width punctuation and brackets, which Japanese text puts right after a URL without a space. */
+const FULL_WIDTH_PUNCTUATION = "、。，．！？：；…「」『』（）［］｛｝【】〔〕〈〉《》“”‘’";
+
+/** Encodes that punctuation in a known link target, so it is not taken for the end of the URL. */
+export function encodeFullWidthPunctuation(url: string): string {
+  return url.replace(new RegExp(`[${FULL_WIDTH_PUNCTUATION}]`, "g"), encodeURIComponent);
+}
+
+/** `](url)`: the brackets of the markdown link say where the URL ends. */
+const MARKDOWN_TARGET = /\]\(https?:\/\/[^\s)]+/gi;
+const LINK_PATTERN = new RegExp(
+  `https?://[^\\s<>"')\\]${FULL_WIDTH_PUNCTUATION}]+|\\bAB#\\d+|(?<![\\w/])!\\d+\\b`,
+  "gi",
+);
 
 function trimUrl(url: string): string {
   return url.replace(/[.,;:!?]+$/, "");
@@ -209,7 +222,8 @@ export function extractInboxLinks(
   const seen = new Set<string>();
   for (const text of texts) {
     if (!text) continue;
-    for (const match of text.matchAll(LINK_PATTERN)) {
+    const source = text.replace(MARKDOWN_TARGET, encodeFullWidthPunctuation);
+    for (const match of source.matchAll(LINK_PATTERN)) {
       const raw = match[0];
       let link: InboxLink;
       if (/^AB#/i.test(raw)) {

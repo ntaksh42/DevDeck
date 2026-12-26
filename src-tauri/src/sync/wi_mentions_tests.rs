@@ -162,3 +162,19 @@ fn work_item_links_encode_the_project_name() {
         "https://dev.azure.com/org/My%20Project/_workitems/edit/42"
     );
 }
+
+#[test]
+fn text_with_angle_brackets_is_not_taken_for_markup() {
+    assert_eq!(
+        strip_markup("retry when count < 3 and List<int> is empty<br/>a <-- b"),
+        "retry when count < 3 and List<int> is empty a <-- b"
+    );
+    assert_eq!(
+        strip_markup("<P class=\"x\">日本語<o:p></o:p></P><!-- <b> -->end"),
+        "日本語 end"
+    );
+    assert_eq!(
+        strip_markup("<![if !supportLists]>・<![endif]>項目 map<a::b>"),
+        "・ 項目 map<a::b>"
+    );
+}

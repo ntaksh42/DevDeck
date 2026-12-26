@@ -67,7 +67,8 @@ export function toggleColumnFilterValue<Col extends string>(
     next.delete(value);
   } else {
     next.add(value);
-    if (next.size === allValues.length) {
+    // Not a size comparison: a filter can hold values no row has now.
+    if (allValues.every((candidate) => next.has(candidate))) {
       const cleared = { ...filters };
       delete cleared[col];
       return cleared;
