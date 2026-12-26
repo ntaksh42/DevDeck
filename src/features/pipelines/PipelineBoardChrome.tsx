@@ -94,7 +94,8 @@ export function PipelineBoardStatus({
         ) : (
           <>
             On a pipeline: <kbd className="font-mono">Q</kbd> queue run · <kbd className="font-mono">W</kbd> watch ·{" "}
-            <kbd className="font-mono">D</kbd> definition · <kbd className="font-mono">Alt+↑↓</kbd> reorder
+            <kbd className="font-mono">D</kbd> definition · <kbd className="font-mono">B</kbd> branch ·{" "}
+            <kbd className="font-mono">Alt+↑↓</kbd> reorder
           </>
         )}
       </div>

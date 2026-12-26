@@ -1,12 +1,12 @@
 import { useEffect, useRef, useState } from "react";
 import { useQueries } from "@tanstack/react-query";
-import { type AppSettings, listPipelineRuns } from "@/lib/azdoCommands";
+import type { AppSettings } from "@/lib/azdoCommands";
 import { isInProgressStatus } from "./pipelineStatus";
 import { isInvestigableFailure, startPipelineInvestigation } from "./pipelineAutoInvestigate";
 import { useWatchedPipelineInbox } from "./watchedPipelineInbox";
 import {
+  latestRunsQuery,
   loadPipelineSubscriptions,
-  pipelineSubscriptionHistoryQueryKey,
   PIPELINE_SUBSCRIPTIONS_CHANGED_EVENT,
   type PipelineSubscription,
   subscriptionKey,
@@ -21,6 +21,11 @@ const HIDDEN_WATCH_POLL_INTERVAL_MS = 60_000;
 const INBOX_POLL_INTERVAL_MS = 5 * 60_000;
 /** Baseline of a pipeline without runs: any run is newer than it. */
 const NO_RUN: WatchedRunState = { buildId: 0, inProgress: false };
+
+/** A pipeline watched on another branch is followed afresh: its runs are not newer or older than the previous branch's. */
+function watchKey(sub: PipelineSubscription): string {
+  return `${subscriptionKey(sub.organizationId, sub.projectId, sub.definitionId)} ${sub.branch ?? ""}`;
+}
 
 export type WatchedRunState = { buildId: number; inProgress: boolean };
 
@@ -58,7 +63,7 @@ export function usePipelineInvestigation(settings: AppSettings | null): void {
     const reload = () => {
       const next = loadPipelineSubscriptions();
       const watchedKeys = new Set(next.map((sub) =>
-        subscriptionKey(sub.organizationId, sub.projectId, sub.definitionId),
+        watchKey(sub),
       ));
       for (const key of lastSeenRef.current.keys()) {
         if (!watchedKeys.has(key)) lastSeenRef.current.delete(key);
@@ -75,18 +80,9 @@ export function usePipelineInvestigation(settings: AppSettings | null): void {
 
   const queries = useQueries({
     queries: subscriptions.map((sub) => ({
-      queryKey: pipelineSubscriptionHistoryQueryKey(
-        sub.organizationId,
-        sub.projectId,
-        sub.definitionId,
-      ),
-      queryFn: () =>
-        listPipelineRuns({
-          organizationId: sub.organizationId,
-          projectId: sub.projectId,
-          definitionId: sub.definitionId,
-        }),
+      ...latestRunsQuery(sub),
       enabled: settings !== null,
+      refetchOnMount: "always" as const,
       refetchInterval: () =>
         !enabled ? INBOX_POLL_INTERVAL_MS :
         document.visibilityState === "hidden" ? HIDDEN_WATCH_POLL_INTERVAL_MS : WATCH_POLL_INTERVAL_MS,
@@ -94,7 +90,10 @@ export function usePipelineInvestigation(settings: AppSettings | null): void {
     })),
   });
 
-  useWatchedPipelineInbox(subscriptions, queries.map((query) => query.data), settings !== null);
+  // Runs cached before a pipeline was watched this way (its branch was changed
+  // back) are out of date: what they miss would look like it had just happened.
+  const observedRuns = queries.map((query) => (query.isFetchedAfterMount ? query.data : undefined));
+  useWatchedPipelineInbox(subscriptions, observedRuns, settings !== null);
 
   const settingsRef = useRef(settings);
   settingsRef.current = settings;
@@ -103,8 +102,8 @@ export function usePipelineInvestigation(settings: AppSettings | null): void {
   // that returns identical data.
   const fingerprint = subscriptions
     .map((sub, index) => {
-      const key = subscriptionKey(sub.organizationId, sub.projectId, sub.definitionId);
-      const runs = queries[index]?.data;
+      const key = watchKey(sub);
+      const runs = observedRuns[index];
       const latest = runs?.[0];
       if (!latest) return `${key}:${runs ? "empty" : "none"}`;
       return `${key}:${latest.buildId}:${isInProgressStatus(latest.status) ? 1 : 0}`;
@@ -121,9 +120,9 @@ export function usePipelineInvestigation(settings: AppSettings | null): void {
     const settingsValue = settingsRef.current;
     if (!settingsValue) return;
     subscriptions.forEach((sub, index) => {
-      const runs = queries[index]?.data;
+      const runs = observedRuns[index];
       if (!runs) return;
-      const key = subscriptionKey(sub.organizationId, sub.projectId, sub.definitionId);
+      const key = watchKey(sub);
       const latest = runs[0];
       if (!latest) {
         if (!lastSeenRef.current.has(key)) lastSeenRef.current.set(key, NO_RUN);
@@ -145,7 +144,7 @@ export function usePipelineInvestigation(settings: AppSettings | null): void {
           .catch((error) => console.error("Failed to submit pipeline investigation", error));
       }
     });
-    // `subscriptions`/`queries` are read fresh each render and are consistent
+    // `subscriptions`/`observedRuns` are read fresh each render and are consistent
     // with `fingerprint`, so depending on the fingerprint is sufficient.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [fingerprint, enabled]);

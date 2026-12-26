@@ -27,6 +27,7 @@ export function watchedPipelineReport(
     projectName: sub.projectName,
     definitionId: sub.definitionId,
     definitionName: sub.definitionName,
+    branch: sub.branch ?? null,
     passed: !!newest && !failed,
     failedRun:
       newest && failed && recent

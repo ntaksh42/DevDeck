@@ -39,3 +39,26 @@ test('reorders watched pipelines from any sort, switching to Manual, and restore
   await expect(sort).toHaveValue('manual');
   await expect(rows).toHaveText([/Nightly/, /CI/]);
 });
+
+test("B sets the branch that decides a pipeline's state, with the keyboard alone", async ({ page }) => {
+  await page.goto("/");
+  await page.getByRole("grid", { name: "My review pull requests" }).waitFor();
+  await page.keyboard.press("g");
+  await page.keyboard.press("p");
+  const nightly = page.locator("[data-board-row]").filter({ hasText: "Nightly" });
+  await expect(nightly).toContainText("Deploy2/3");
+
+  const ci = page.locator("[data-board-row]").filter({ hasText: "CI" });
+  await expect(ci).toContainText("Succeeded");
+  await ci.locator("[data-board-header]").focus();
+  await page.keyboard.press("b");
+  const form = page.getByRole("dialog", { name: "Branch for CI" });
+  await expect(form.getByLabel("Branch", { exact: true })).toBeFocused();
+  await page.keyboard.type("feature/login");
+  await page.keyboard.press("Tab");
+  await expect(form.getByRole("button", { name: "Save" })).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(form).toBeHidden();
+  await expect(ci).toContainText("Failed");
+  await expect(ci.locator("[data-board-header]")).toBeFocused();
+});

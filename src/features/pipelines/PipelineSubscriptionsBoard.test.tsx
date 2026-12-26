@@ -126,11 +126,11 @@ describe("PipelineSubscriptionsBoard primary grid marker", () => {
     expect(selectedRow).not.toBeNull();
   });
 
-  it("polls collapsed pipelines at the idle interval even with an in-progress run", async () => {
+  it("polls a collapsed pipeline with an in-progress run every 30 seconds, not at the fast interval", async () => {
     vi.useFakeTimers();
     try {
-      // CI (def 1) stays collapsed and has a run in progress; without the idle
-      // throttle it would poll on the fast active interval (15s).
+      // CI (def 1) stays collapsed and has a run in progress; only an
+      // expanded pipeline polls on the fast active interval (15s).
       listPipelineRuns.mockImplementation(async (input: { definitionId: number }) =>
         input.definitionId === 1
           ? [run({ buildId: 101, definitionId: 1, definitionName: "CI", status: "inProgress" })]
@@ -156,13 +156,18 @@ describe("PipelineSubscriptionsBoard primary grid marker", () => {
         ([input]) => input.definitionId === 1,
       ).length;
 
-      // Advance past the active interval (15s) but short of idle (60s). A
-      // collapsed pipeline must not refetch yet, even with an in-progress run.
+      // Past the active interval (15s) but short of the one for its stage (30s).
       await vi.advanceTimersByTimeAsync(20_000);
       const ciCallsAfterActiveWindow = listPipelineRuns.mock.calls.filter(
         ([input]) => input.definitionId === 1,
       ).length;
       expect(ciCallsAfterActiveWindow).toBe(ciCallsAfterInitial);
+
+      await vi.advanceTimersByTimeAsync(12_000);
+      const callsOf = (id: number) => listPipelineRuns.mock.calls.filter(([input]) => input.definitionId === id).length;
+      expect(callsOf(1)).toBe(ciCallsAfterInitial + 1);
+      // The one that is not running keeps the idle interval (60s).
+      expect(callsOf(2)).toBe(1);
     } finally {
       vi.useRealTimers();
     }

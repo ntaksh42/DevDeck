@@ -16,6 +16,7 @@ import {
 } from "./pipelineBoard";
 import { pipelineRunSubject } from "./pipelineAgent";
 import { findBoardHeader } from "./pipelineBoard";
+import { PipelineBranchEditor } from "./PipelineBranchEditor";
 import { PipelineBoardStatus, PipelineBoardToolbar } from "./PipelineBoardChrome";
 import { type BoardRowData, PipelineBoardRow } from "./PipelineBoardRow";
 import type { RunSelection } from "./PipelineRunsGrid";
@@ -56,6 +57,7 @@ export function PipelineSubscriptionsBoard({
   onQueue,
   onToggleWatch,
   onShowDefinition,
+  onSetBranch,
   onToggleApprovals,
   toolbarSlot,
   holdTarget = false,
@@ -84,6 +86,8 @@ export function PipelineSubscriptionsBoard({
   onQueue?: () => void;
   onToggleWatch?: () => void;
   onShowDefinition?: () => void;
+  /** The branch whose newest run decides a pipeline's state; `undefined` for every branch. */
+  onSetBranch?: (sub: PipelineSubscription, branch: string | undefined) => void;
   onToggleApprovals?: () => void;
   /** Dock tab-band element that receives the Sort select and refresh button. */
   toolbarSlot?: HTMLElement | null;
@@ -92,6 +96,8 @@ export function PipelineSubscriptionsBoard({
 }) {
   const [expanded, setExpanded] = useState<Set<string>>(() => new Set());
   const [activeKey, setActiveKey] = useState<string | null>(null);
+  // The row whose branch form is open.
+  const [branchKey, setBranchKey] = useState<string | null>(null);
   const [statusFilter, setStatusFilter] = useState<BoardStatusFilter>(null);
   const [sort, setSort] = useState<BoardSort>(() => loadBoardSort());
   const [rootEl, setRootEl] = useState<HTMLElement | null>(null);
@@ -193,11 +199,13 @@ export function PipelineSubscriptionsBoard({
   useLayoutEffect(() => {
     const key = pendingFocusKey.current;
     if (key === null) return;
-    const header = findBoardHeader(rootEl, key);
+    // Loading runs can move the row once more, or hide it, and a moved element loses the focus.
+    const isLoading = !!allRowsWithTemp.find((row) => row.key === key)?.isLoading;
+    const header = findBoardHeader(rootEl, key) ?? (isLoading ? null : findBoardHeader(rootEl, rovingKey ?? ""));
     if (!header) return;
-    pendingFocusKey.current = null;
-    header.focus();
-  }, [boardRows, rootEl]);
+    if (!isLoading) pendingFocusKey.current = null;
+    if (document.activeElement === document.body) header.focus();
+  }, [boardRows, rootEl]); // eslint-disable-line react-hooks/exhaustive-deps
 
   function toggle(key: string) {
     if (!expanded.has(key)) refreshHistory(key);
@@ -207,6 +215,11 @@ export function PipelineSubscriptionsBoard({
       else next.add(key);
       return next;
     });
+  }
+
+  function closeBranchEditor(key: string) {
+    setBranchKey(null);
+    findBoardHeader(rootEl, key)?.focus();
   }
 
   function toggleStatusFilter(next: Exclude<BoardStatusFilter, null>) {
@@ -244,6 +257,7 @@ export function PipelineSubscriptionsBoard({
     const action =
       key === "q" ? onQueue
         : key === "d" ? onShowDefinition
+          : key === "b" ? (row.isTemp ? null : () => setBranchKey(row.key))
           : key === "w" ? onToggleWatch
             : key === "Delete" ? () => onRemove(row.sub, row.isTemp)
               : null;
@@ -333,6 +347,20 @@ export function PipelineSubscriptionsBoard({
             onKeyDown={(event) => onHeaderKeyDown(event, row)}
             onRemove={() => onRemove(row.sub, row.isTemp)}
             onSelectRun={onSelectRun}
+            onEditBranch={() => setBranchKey(row.key)}
+            branchEditor={
+              branchKey === row.key ? (
+                <PipelineBranchEditor
+                  sub={row.sub}
+                  onSave={(branch) => {
+                    pendingFocusKey.current = row.key;
+                    setBranchKey(null);
+                    onSetBranch?.(row.sub, branch);
+                  }}
+                  onClose={() => closeBranchEditor(row.key)}
+                />
+              ) : null
+            }
           />
         ))}
         {watchedRows.length === 0 && orgSubscriptions.length > 0 ? (

@@ -13,8 +13,8 @@ use crate::pipelines::{
     ListPipelineArtifactsInput, ListPipelineDefinitionsInput, ListPipelineProjectsInput,
     ListPipelineRunsInput, ListPipelineTestResultsInput, PipelineApprovalSummary, PipelineArtifact,
     PipelineDefinitionDetail, PipelineDefinitionOption, PipelineLogTail, PipelineProjectOption,
-    PipelineRunDetail, PipelineRunSummary, PipelineService, PipelineTestResults,
-    QueuePipelineRunInput, RerunPipelineRunInput, RetryPipelineStageInput,
+    PipelineRunDetail, PipelineRunProgress, PipelineRunSummary, PipelineService,
+    PipelineTestResults, QueuePipelineRunInput, RerunPipelineRunInput, RetryPipelineStageInput,
     UpdatePipelineApprovalInput, UpdatePipelineDefinitionInput,
 };
 use crate::pr_review::{
@@ -408,6 +408,13 @@ impl Provider for AzdoProvider {
 
     async fn get_pipeline_run(&self, input: GetPipelineRunInput) -> Result<PipelineRunDetail> {
         self.pipelines.get_run(input).await
+    }
+
+    async fn get_pipeline_run_progress(
+        &self,
+        input: GetPipelineRunInput,
+    ) -> Result<Option<PipelineRunProgress>> {
+        self.pipelines.get_run_progress(input).await
     }
 
     async fn list_pipeline_artifacts(

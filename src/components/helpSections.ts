@@ -103,7 +103,7 @@ export function buildHelpGroups(keys: KeybindingMap): HelpShortcutGroup[] {
       title: "Pipelines",
       items: [
         ["Move between watched pipelines · expand · unwatch", "J/K ↑ ↓ · Enter · Del"],
-        ["Queue run · watch · definition · reorder", "Q · W · D · Alt+↑↓"],
+        ["Queue run · watch · definition · state branch · reorder", "Q · W · D · B · Alt+↑↓"],
         ["Open run preview · open in browser", "Enter · Ctrl+Enter"],
         ["First failure · re-run · cancel · retry stage", "F · R · X · T"],
       ],

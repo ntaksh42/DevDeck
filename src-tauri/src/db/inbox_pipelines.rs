@@ -27,6 +27,8 @@ pub struct WatchedPipeline {
     pub project_name: String,
     pub definition_id: i64,
     pub definition_name: String,
+    /// The branch it is watched on; unset for every branch.
+    pub branch: Option<String>,
     /// The newest finished run did not fail.
     pub passed: bool,
     /// The newest finished run, when it failed. Unset together with `passed`
@@ -44,9 +46,19 @@ pub struct FailedPipelineRun {
     pub web_url: Option<String>,
 }
 
+impl WatchedPipeline {
+    /// Kept in the row's `repository_id`, which is part of its key: build
+    /// numbers of different branches do not follow each other, so a row belongs
+    /// to one branch.
+    fn scope(&self) -> &str {
+        self.branch.as_deref().unwrap_or_default()
+    }
+}
+
 impl AppDatabase {
     /// `watched` is the whole watch list: rows of a pipeline that is not in it
-    /// are finished, like those of one that passed. Returns the changed rows.
+    /// are finished, like those of one that passed or is now watched on another
+    /// branch. Returns the changed rows.
     pub fn report_watched_pipelines(&self, watched: &[WatchedPipeline]) -> Result<usize> {
         let mut conn = self.open()?;
         let now = Utc::now();
@@ -68,7 +80,7 @@ impl AppDatabase {
                     subject_id: pipeline.definition_id,
                     project_id: pipeline.project_id.clone(),
                     project_name: pipeline.project_name.clone(),
-                    repository_id: String::new(),
+                    repository_id: pipeline.scope().to_string(),
                     repository_name: String::new(),
                     thread_id: 0,
                     comment_id: run.build_id,
@@ -93,25 +105,30 @@ fn finish_settled(
     watched: &[WatchedPipeline],
     now: DateTime<Utc>,
 ) -> Result<usize> {
-    let passed: HashMap<(&str, i64), bool> = watched
+    let passed: HashMap<(&str, i64, &str), bool> = watched
         .iter()
-        .map(|p| ((p.organization_id.as_str(), p.definition_id), p.passed))
+        .map(|p| {
+            (
+                (p.organization_id.as_str(), p.definition_id, p.scope()),
+                p.passed,
+            )
+        })
         .collect();
     let tx = conn.transaction()?;
-    let open: Vec<(i64, String, i64)> = {
+    let open: Vec<(i64, String, i64, String)> = {
         let mut stmt = tx.prepare(
-            "SELECT id, org_id, subject_id FROM action_inbox_items \
+            "SELECT id, org_id, subject_id, repository_id FROM action_inbox_items \
              WHERE kind = ?1 AND state != 'done'",
         )?;
         let rows = stmt.query_map([PIPELINE_FAILED_KIND], |row| {
-            Ok((row.get(0)?, row.get(1)?, row.get(2)?))
+            Ok((row.get(0)?, row.get(1)?, row.get(2)?, row.get(3)?))
         })?;
         rows.collect::<rusqlite::Result<_>>()?
     };
     let mut finished = 0;
-    for (id, org_id, definition_id) in open {
+    for (id, org_id, definition_id, scope) in open {
         if *passed
-            .get(&(org_id.as_str(), definition_id))
+            .get(&(org_id.as_str(), definition_id, scope.as_str()))
             .unwrap_or(&true)
         {
             finished += tx.execute(
@@ -149,9 +166,14 @@ pub(super) fn upsert_pipeline_failure(
     let existing: Option<(i64, i64, bool)> = conn
         .query_row(
             "SELECT id, comment_id, state = 'done' AND auto_done FROM action_inbox_items \
-             WHERE org_id = ?1 AND kind = ?2 AND subject_id = ?3 \
+             WHERE org_id = ?1 AND kind = ?2 AND subject_id = ?3 AND repository_id = ?4 \
              ORDER BY comment_id DESC LIMIT 1",
-            params![item.organization_id, item.kind, item.subject_id],
+            params![
+                item.organization_id,
+                item.kind,
+                item.subject_id,
+                item.repository_id
+            ],
             |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?)),
         )
         .optional()?;

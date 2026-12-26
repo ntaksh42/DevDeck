@@ -374,6 +374,7 @@ pub fn run() {
             commands::pipelines::list_pipeline_runs,
             commands::pipelines::list_pipeline_definitions,
             commands::pipelines::get_pipeline_run,
+            commands::pipelines::get_pipeline_run_progress,
             commands::pipelines::list_pipeline_artifacts,
             commands::pipelines::list_pipeline_test_results,
             commands::pipelines::list_flaky_tests,

@@ -31,6 +31,7 @@ import {
   type PipelineSubscription,
   removeSubscription,
   savePipelineSubscriptions,
+  setSubscriptionBranch,
   subscriptionKey,
 } from "./pipelineSubscriptionsStorage";
 import { usePipelineApprovals } from "./usePipelineApprovals";
@@ -380,6 +381,7 @@ export function PipelinesView({ runRequest = null, onRunRequestHandled }: { runR
                 onRemove={removePipeline}
                 onQueue={queue.open}
                 onToggleWatch={handleToggleWatch}
+                onSetBranch={(sub, branch) => persistSubscriptions(setSubscriptionBranch(subscriptions, sub, branch))}
                 onShowDefinition={() => setPreviewTab((tab) => (tab === "definition" ? "run" : "definition"))}
               />
             ),

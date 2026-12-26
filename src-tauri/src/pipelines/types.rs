@@ -220,6 +220,18 @@ pub struct PipelineRunDetail {
     pub timeline_unavailable: bool,
 }
 
+/// The stage a running run is in.
+#[derive(Debug, Serialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct PipelineRunProgress {
+    pub stage: String,
+    /// 1-based, in stage order.
+    pub position: usize,
+    pub total: usize,
+    /// The stage has not started: it waits for an approval, a check or an agent.
+    pub waiting: bool,
+}
+
 #[derive(Debug, Serialize, PartialEq, Eq)]
 #[serde(rename_all = "camelCase")]
 pub struct PipelineArtifact {

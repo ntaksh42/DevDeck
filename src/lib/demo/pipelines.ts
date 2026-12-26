@@ -272,8 +272,37 @@ export function demoPipelineRunDetail(buildId: number) {
         warningCount: 0,
         order: 1,
       },
+      // A running run is in its second stage, with one more to come.
+      ...(run.status === "inProgress"
+        ? [
+            { name: "Deploy", state: "inProgress" },
+            { name: "Verify", state: "pending" },
+          ].map(({ name, state }, index) => ({
+            id: `stage-${index + 2}`,
+            parentId: null,
+            nodeType: "Stage",
+            name,
+            identifier: name,
+            state,
+            result: null,
+            startTime: state === "pending" ? null : run.startTime,
+            finishTime: null,
+            logId: null,
+            errorCount: 0,
+            warningCount: 0,
+            order: index + 2,
+          }))
+        : []),
     ],
   };
+}
+
+export function demoPipelineRunProgress(buildId: number) {
+  const stages = demoPipelineRunDetail(buildId).timeline.filter((node) => node.nodeType === "Stage");
+  const index = stages.findIndex((stage) => stage.state === "inProgress");
+  return index < 0
+    ? null
+    : { stage: stages[index].name, position: index + 1, total: stages.length, waiting: false };
 }
 
 export function demoPipelineLogTail(logId: number) {

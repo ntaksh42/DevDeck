@@ -1,6 +1,6 @@
-import { ChevronDown, ChevronRight, GripVertical, Loader2, X } from "lucide-react";
-import type { KeyboardEvent } from "react";
-import type { PipelineRunSummary } from "@/lib/azdoCommands";
+import { ChevronDown, ChevronRight, GitBranch, GripVertical, Loader2, X } from "lucide-react";
+import type { KeyboardEvent, ReactNode } from "react";
+import type { PipelineRunProgress, PipelineRunSummary } from "@/lib/azdoCommands";
 import type { ColumnDragProps } from "@/lib/columnDrag";
 import { formatDate, formatRelativeDate } from "@/lib/utils";
 import { PipelineHistorySpark } from "./PipelineHistorySpark";
@@ -20,7 +20,10 @@ export type BoardRowData = {
   runs: PipelineRunSummary[];
   latest: PipelineRunSummary | undefined;
   visual: RunVisual;
+  /** The stage of a running run, once known. */
+  progress: PipelineRunProgress | null;
   isRunning: boolean;
+  isLoading: boolean;
   isFetching: boolean;
   errorMessage?: string | null;
   /** The runs listed when expanded: `runs`, or those matching the run filters. */
@@ -42,6 +45,8 @@ export function PipelineBoardRow({
   onKeyDown,
   onRemove,
   onSelectRun,
+  onEditBranch,
+  branchEditor,
 }: {
   row: BoardRowData;
   isOpen: boolean;
@@ -56,6 +61,9 @@ export function PipelineBoardRow({
   onKeyDown: (event: KeyboardEvent<HTMLButtonElement>) => void;
   onRemove: () => void;
   onSelectRun: (selection: RunSelection) => void;
+  onEditBranch: () => void;
+  /** The branch form, while it is open for this row. */
+  branchEditor: ReactNode;
 }) {
   const { sub, key, runs, latest, visual, isRunning, isTemp, history } = row;
   return (
@@ -84,11 +92,11 @@ export function PipelineBoardRow({
           data-board-header={key}
           data-grid-focus-fallback={isRoving ? "true" : undefined}
           aria-expanded={isOpen}
-          aria-keyshortcuts={isTemp ? "Q W D Delete" : "Q W D Delete Alt+ArrowUp Alt+ArrowDown"}
+          aria-keyshortcuts={isTemp ? "Q W D Delete" : "Q W D B Delete Alt+ArrowUp Alt+ArrowDown"}
           aria-description={
             isTemp
               ? "Not watched. Press W to watch, Q to queue a run, D for its definition, Delete to dismiss."
-              : "Q queues a run, W stops watching, D shows its definition, Alt+Up / Down reorders."
+              : "Q queues a run, W stops watching, D shows its definition, B chooses the branch that decides the state, Alt+Up / Down reorders."
           }
           className={`group flex min-w-0 flex-1 items-center gap-2 text-left focus:outline-none ${drag ? "cursor-grab" : ""}`}
         >
@@ -111,7 +119,15 @@ export function PipelineBoardRow({
           <span className="truncate text-xs text-muted-foreground" title={sub.projectName}>
             {sub.projectName}
           </span>
-          {latest?.sourceBranch ? (
+          {sub.branch ? (
+            <span
+              className="inline-flex max-w-[9rem] shrink-0 items-center gap-1 rounded border border-border bg-card px-1 font-mono text-2xs text-foreground"
+              title={`State of ${sub.branch} only (B to change)`}
+            >
+              <GitBranch className="h-3 w-3 shrink-0" aria-hidden="true" />
+              <span className="truncate">{sub.branch}</span>
+            </span>
+          ) : latest?.sourceBranch ? (
             <span
               className="hidden max-w-[9rem] truncate font-mono text-2xs text-muted-foreground md:inline"
               title={`${shortBranch(latest.sourceBranch)}${latest.buildNumber ? ` · #${latest.buildNumber}` : ""}`}
@@ -154,6 +170,7 @@ export function PipelineBoardRow({
             }}
           />
         ) : null}
+        {row.progress ? <StageProgress progress={row.progress} /> : null}
         {latest?.queueTime ? (
           <span className="hidden shrink-0 text-xs text-muted-foreground sm:inline" title={formatDate(latest.queueTime)}>
             {formatRelativeDate(latest.queueTime)}
@@ -167,7 +184,19 @@ export function PipelineBoardRow({
             Error
           </span>
         ) : (
-          <RunBadge visual={visual} label={latest ? undefined : "No runs"} />
+          <RunBadge visual={visual} label={latest ? undefined : row.isLoading ? "Loading…" : "No runs"} />
+        )}
+        {isTemp ? null : (
+          <button
+            type="button"
+            onClick={onEditBranch}
+            tabIndex={-1}
+            title="Choose the branch that decides the state (B)"
+            aria-label={`Branch for ${sub.definitionName}`}
+            className="shrink-0 rounded p-0.5 text-muted-foreground hover:bg-accent hover:text-foreground"
+          >
+            <GitBranch className="h-4 w-4" aria-hidden="true" />
+          </button>
         )}
         <button
           type="button"
@@ -180,6 +209,8 @@ export function PipelineBoardRow({
           <X className="h-4 w-4" aria-hidden="true" />
         </button>
       </div>
+
+      {branchEditor}
 
       {isOpen ? (
         history.isLoading ? (
@@ -203,5 +234,19 @@ export function PipelineBoardRow({
         )
       ) : null}
     </div>
+  );
+}
+
+/** `Deploy 2/3`: the stage a running run is in, or waits to start. */
+function StageProgress({ progress }: { progress: PipelineRunProgress }) {
+  const { stage, position, total, waiting } = progress;
+  return (
+    <span
+      className={`inline-flex min-w-0 max-w-[12rem] items-center gap-1 text-xs ${waiting ? "text-warning" : "text-info"}`}
+      title={`${waiting ? "Waiting to start" : "Running"} stage ${stage} (${position} of ${total})`}
+    >
+      <span className="truncate">{waiting ? `Waiting: ${stage}` : stage}</span>
+      {total > 1 ? <span className="shrink-0 tabular-nums">{position}/{total}</span> : null}
+    </span>
   );
 }

@@ -24,9 +24,9 @@ use crate::pipelines::{
     ListPipelineArtifactsInput, ListPipelineDefinitionsInput, ListPipelineProjectsInput,
     ListPipelineRunsInput, ListPipelineTestResultsInput, PipelineApprovalSummary, PipelineArtifact,
     PipelineDefinitionDetail, PipelineDefinitionOption, PipelineLogTail, PipelineProjectOption,
-    PipelineRunDetail, PipelineRunSummary, PipelineTestResults, QueuePipelineRunInput,
-    RerunPipelineRunInput, RetryPipelineStageInput, UpdatePipelineApprovalInput,
-    UpdatePipelineDefinitionInput,
+    PipelineRunDetail, PipelineRunProgress, PipelineRunSummary, PipelineTestResults,
+    QueuePipelineRunInput, RerunPipelineRunInput, RetryPipelineStageInput,
+    UpdatePipelineApprovalInput, UpdatePipelineDefinitionInput,
 };
 use crate::pr_review::{
     AddPullRequestLabelInput, AddPullRequestReviewerInput, DeletePullRequestCommentInput,
@@ -267,6 +267,10 @@ pub(crate) trait Provider: Send + Sync {
         input: ListPipelineDefinitionsInput,
     ) -> Result<Vec<PipelineDefinitionOption>>;
     async fn get_pipeline_run(&self, input: GetPipelineRunInput) -> Result<PipelineRunDetail>;
+    async fn get_pipeline_run_progress(
+        &self,
+        input: GetPipelineRunInput,
+    ) -> Result<Option<PipelineRunProgress>>;
     async fn list_pipeline_artifacts(
         &self,
         input: ListPipelineArtifactsInput,

@@ -126,6 +126,8 @@ export type WatchedPipelineReport = {
   projectName: string;
   definitionId: number;
   definitionName: string;
+  /** The branch it is watched on; null for every branch. */
+  branch: string | null;
   passed: boolean;
   failedRun: {
     buildId: number;

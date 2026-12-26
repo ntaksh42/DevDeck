@@ -18,6 +18,7 @@ fn pipeline(definition_id: i64, passed: bool, failed_build: Option<i64>) -> Watc
         project_name: "Project".into(),
         definition_id,
         definition_name: "CI".into(),
+        branch: None,
         passed,
         failed_run: failed_build.map(|build_id| FailedPipelineRun {
             build_id,
@@ -112,4 +113,28 @@ fn the_same_run_comes_back_only_when_the_app_finished_the_row() {
     db.report_watched_pipelines(&retrying).unwrap();
     assert_eq!(db.report_watched_pipelines(&failed).unwrap(), 0);
     assert!(open(&db).is_empty());
+}
+
+#[test]
+fn watching_another_branch_replaces_the_row_even_with_an_older_run() {
+    let (_tf, db) = setup();
+    let every_branch = [pipeline(1, false, Some(1002))];
+    db.report_watched_pipelines(&every_branch).unwrap();
+
+    // The runs of the new branch have not loaded yet.
+    let mut main = pipeline(1, false, None);
+    main.branch = Some("main".into());
+    db.report_watched_pipelines(&[main.clone()]).unwrap();
+    assert!(open(&db).is_empty());
+
+    main.failed_run = pipeline(1, false, Some(1000)).failed_run;
+    db.report_watched_pipelines(&[main]).unwrap();
+    let rows = open(&db);
+    assert_eq!(rows.len(), 1);
+    assert_eq!(rows[0].comment_id, 1000);
+
+    db.report_watched_pipelines(&every_branch).unwrap();
+    let rows = open(&db);
+    assert_eq!(rows.len(), 1);
+    assert_eq!(rows[0].comment_id, 1002);
 }
