@@ -92,6 +92,15 @@ it("selects multiple threads with Space, resolves them with R, and keeps only fa
   expect(checks.map((c) => c.checked)).toEqual([false, true]);
 });
 
+it("does not toggle row selection when Space is pressed on a focused button", () => {
+  setup([thread], true, vi.fn());
+  const selectChanged = screen.getByRole("button", { name: "Select changed" });
+  selectChanged.focus();
+  const notCancelled = fireEvent.keyDown(selectChanged, { key: " " });
+  expect(notCancelled).toBe(true);
+  expect((screen.getByRole("checkbox") as HTMLInputElement).checked).toBe(false);
+});
+
 it("selects only unresolved threads whose commented line changed", async () => {
   const changed: PrThread = { ...thread, id: 10, origin: { ...origin, rightLine: 1 } };
   const unchanged: PrThread = { ...thread, id: 11, origin: { ...origin, rightLine: 2 } };

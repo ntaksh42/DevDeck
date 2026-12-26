@@ -69,6 +69,7 @@ export function ReviewSidePanel<T>({
       setSelectedKey(keyOf(items[next]));
       panelRef.current?.focus();
     } else if (event.key === "Enter" && !onControl) onOpen(selected);
+    else if (onControl && event.key === " ") return;
     else if (!onKey?.(event.key.toLowerCase(), selected)) return;
     event.preventDefault();
   }
