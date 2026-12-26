@@ -47,6 +47,13 @@ export function SplitScroller({ rootRef, lines, ratio, digits, closed, activeHit
   const [overflows, setOverflows] = useState(false);
   const follow = () => rootRef.current?.style.setProperty("--diff-x", `${ref.current?.scrollLeft ?? 0}px`);
 
+  useEffect(() => {
+    const root = rootRef.current;
+    return () => {
+      root?.style.removeProperty("--diff-x");
+    };
+  }, [rootRef]);
+
   // Not for the first lines: a new bar is at the start, and setting that lays
   // out the page once for every file drawn on the page of all files.
   const shown = useRef(lines);
