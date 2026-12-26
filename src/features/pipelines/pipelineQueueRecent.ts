@@ -30,7 +30,14 @@ export function loadQueueRecent(
 ): QueueRecent | null {
   const entry = readStore()[recentKey(organizationId, projectId, definitionId)];
   if (!entry || typeof entry.branch !== "string") return null;
-  return { branch: entry.branch, variables: entry.variables && typeof entry.variables === "object" ? entry.variables : {} };
+  const rawVars: unknown = entry.variables;
+  const variables: Record<string, string> = {};
+  if (rawVars && typeof rawVars === "object" && !Array.isArray(rawVars)) {
+    for (const [key, value] of Object.entries(rawVars as Record<string, unknown>)) {
+      if (typeof value === "string") variables[key] = value;
+    }
+  }
+  return { branch: entry.branch, variables };
 }
 
 export function saveQueueRecent(
