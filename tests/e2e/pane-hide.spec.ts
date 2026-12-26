@@ -106,6 +106,24 @@ test("Space on an Inbox row opens a hidden Conversation", async ({ page }) => {
   await expect.poll(() => paneHeight(page, "Conversation")).toBeGreaterThan(100);
 });
 
+test("A on an Inbox work item opens a hidden Conversation with the assignee list", async ({ page }) => {
+  await page.keyboard.press("g");
+  await page.keyboard.press("i");
+  await page.locator(".dv-tab", { hasText: "Items" }).waitFor();
+  await stack(page, "Conversation", "Split below Items");
+  const row = page.getByRole("listbox", { name: "Inbox items" }).getByRole("option").filter({ hasText: "#118 " });
+  await row.click();
+  await expect(page.getByRole("button", { name: "Change assignee" })).toBeVisible();
+  await page.getByRole("button", { name: "Hide Conversation pane" }).click();
+  await expect.poll(() => paneHeight(page, "Conversation")).toBeLessThan(40);
+  await row.focus();
+  await page.keyboard.press("a");
+  await expect.poll(() => paneHeight(page, "Conversation")).toBeGreaterThan(100);
+  await expect(page.getByPlaceholder("Search assignee…")).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(row).toBeFocused();
+});
+
 test("the last pane open in a column stays open, and Enter on a row opens a hidden Conversation", async ({ page }) => {
   await stack(page, "Result", "Split below Reviews");
   await stack(page, "Conversation", "Split left of Reviews");

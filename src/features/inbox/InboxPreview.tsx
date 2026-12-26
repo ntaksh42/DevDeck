@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState, type KeyboardEvent, type RefObject } 
 import type { MentionSearch } from "@/features/pull-requests/prMentionSearch";
 import { useElementWidth } from "@/lib/useElementWidth";
 import { focusInboxReply } from "./inboxListKeyHandler";
+import { InboxAssignee, type AssigneePickerState } from "./InboxAssignee";
 import { InboxContextCode, InboxContextFacts, InboxDescription, InboxDescriptionToggle } from "./InboxContext";
 import { InboxPipelinePanel } from "./InboxPipelinePanel";
 import { InboxInsightPanel } from "./InboxInsightPanel";
@@ -21,6 +22,7 @@ import {
   isWorkItemItem,
   type InboxEntry,
   type InboxLink,
+  type InboxPaneRequest,
   type InboxTab,
 } from "./inboxPresentation";
 import { InboxRelatedLinks } from "./InboxRelatedLinks";
@@ -59,8 +61,8 @@ export function InboxPreview({
   draft,
   onUseDraft,
   onGenerateInsight,
-  replyRequested,
-  onReplyRequestHandled,
+  paneRequest,
+  onPaneRequestHandled,
 }: {
   item: InboxEntry | null;
   tab: InboxTab;
@@ -90,28 +92,31 @@ export function InboxPreview({
   onUseDraft: (text: string) => void;
   /** Writes Claude's notes for this item now; unset when it cannot be asked. */
   onGenerateInsight?: () => void;
-  /** M was pressed, maybe before the reply box was there. */
-  replyRequested: boolean;
-  onReplyRequestHandled: () => void;
+  /** M or A was pressed, maybe before the reply box or the assignee was there. */
+  paneRequest: InboxPaneRequest | null;
+  onPaneRequestHandled: () => void;
 }) {
   const [scroller, setScroller] = useState<HTMLDivElement | null>(null);
   const attachScroller = useCallback((element: HTMLDivElement | null) => {
     previewRef.current = element;
     setScroller(element);
   }, [previewRef]);
+  const [assigneePicker, setAssigneePicker] = useState<AssigneePickerState | null>(null);
+  const itemId = item?.id;
+  useEffect(() => setAssigneePicker(null), [itemId]);
   const wide = useElementWidth(scroller) >= SIDE_COLUMN_FROM * zoom;
   const { review, thread, workItem, run } = detail;
   const editable =
     !!item && !readOnly && !detail.isLoading && ((isThreadItem(item) && !!thread) || (isWorkItemItem(item) && !!workItem));
   useEffect(() => {
-    if (!replyRequested || !editable) return;
+    if (paneRequest?.target !== "reply" || !editable) return;
     // The panel may just have been brought to the front, which moves focus too.
     const timer = window.setTimeout(() => {
       focusInboxReply(previewRef.current);
-      onReplyRequestHandled();
+      onPaneRequestHandled();
     }, 0);
     return () => window.clearTimeout(timer);
-  }, [replyRequested, editable, previewRef, onReplyRequestHandled]);
+  }, [paneRequest, editable, previewRef, onPaneRequestHandled]);
 
   if (!item) {
     return <div className="flex h-full items-center justify-center bg-card text-sm text-muted-foreground">Select an item to read its conversation.</div>;
@@ -120,9 +125,23 @@ export function InboxPreview({
   const currentTitle = isPullRequestItem(item) ? review?.title : workItem?.title;
   const canChangeThread = isThreadItem(item) && !!thread && !readOnly;
   const contextProps = { item, review, thread, workItem, run };
+  const assignee = workItem && !readOnly ? (
+    <InboxAssignee
+      key={item.id}
+      itemId={item.id}
+      workItem={workItem}
+      picker={assigneePicker?.itemId === item.id ? assigneePicker : null}
+      onPickerChange={setAssigneePicker}
+      detail={detail}
+      stacked={wide}
+      request={paneRequest}
+      onRequestHandled={onPaneRequestHandled}
+      onLeave={onLeave}
+    />
+  ) : undefined;
   const about = (
     <>
-      <InboxContextFacts {...contextProps} stacked={wide} />
+      <InboxContextFacts {...contextProps} assignee={assignee} stacked={wide} />
       {!detail.isLoading ? (
         <>
           <InboxRelatedLinks itemId={item.id} links={detail.links} stacked={wide} onOpen={onOpenLink} />
@@ -202,7 +221,7 @@ export function InboxPreview({
         className="min-h-0 flex-1 overflow-y-auto outline-none focus:ring-2 focus:ring-inset focus:ring-ring"
       >
         <div style={{ zoom }} className={wide ? "grid grid-cols-[minmax(0,1fr)_11rem] gap-4 p-3" : "flex flex-col gap-2 p-3"}>
-          {wide ? null : <div className="flex flex-wrap items-baseline gap-x-4 gap-y-1 text-xs text-muted-foreground">{about}</div>}
+          {wide ? null : <div className="relative flex flex-wrap items-baseline gap-x-4 gap-y-1 text-xs text-muted-foreground">{about}</div>}
           <div className="flex min-w-0 flex-col gap-2">
             {contextExpanded ? <InboxDescription {...contextProps} resolveImageSource={resolveImageSource} /> : null}
             <div className="divide-y divide-border rounded border border-border">

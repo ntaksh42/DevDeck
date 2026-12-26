@@ -33,6 +33,8 @@ type ContextProps = {
   workItem: WorkItemPreview | null;
   /** The failed run of a pipeline item. */
   run?: PipelineRunDetail | null;
+  /** The control that changes who the work item is assigned to; without it the name is shown. */
+  assignee?: ReactNode;
 };
 
 /** `label` names the value in the side column; the one-line form shows it only when `inline` asks for it. */
@@ -60,7 +62,7 @@ function pullRequestFacts(review: PullRequestReview, thread: PrThread | null): F
   return facts;
 }
 
-function workItemFacts(item: InboxEntry, workItem: WorkItemPreview): Fact[] {
+function workItemFacts(item: InboxEntry, workItem: WorkItemPreview, assignee: ReactNode): Fact[] {
   const parent = workItem.relations.find((relation) => relation.relationType === "Parent");
   const facts: Fact[] = [
     { label: "Type", value: workItem.workItemType },
@@ -72,7 +74,7 @@ function workItemFacts(item: InboxEntry, workItem: WorkItemPreview): Fact[] {
         workItem.changedDate ? `changed ${formatRelativeDate(workItem.changedDate)}` : null,
       ].filter(Boolean).join(" · "),
     },
-    { label: "Assigned to", value: workItem.assignedTo ?? "Unassigned" },
+    { label: "Assigned to", value: assignee ?? workItem.assignedTo ?? "Unassigned" },
   ];
   if (workItem.priority) facts.push({ label: "Priority", value: `P${workItem.priority}` });
   if (parent) {
@@ -105,12 +107,12 @@ function pipelineFacts({ run }: PipelineRunDetail): Fact[] {
 }
 
 /** Where the PR or work item stands: named values in the side column, or one line above a narrow conversation. */
-export function InboxContextFacts({ item, review, thread, workItem, run, stacked }: ContextProps & { stacked: boolean }) {
+export function InboxContextFacts({ item, review, thread, workItem, run, assignee, stacked }: ContextProps & { stacked: boolean }) {
   const facts: Fact[] = [
     item.repositoryName
       ? { label: "Repository", value: stacked ? `${item.projectName} / ${item.repositoryName}` : item.repositoryName, title: item.projectName }
       : { label: "Project", value: item.projectName },
-    ...(review ? pullRequestFacts(review, thread) : workItem ? workItemFacts(item, workItem) : run ? pipelineFacts(run) : []),
+    ...(review ? pullRequestFacts(review, thread) : workItem ? workItemFacts(item, workItem, assignee) : run ? pipelineFacts(run) : []),
   ];
   if (stacked) {
     return (

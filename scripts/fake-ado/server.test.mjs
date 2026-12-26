@@ -105,3 +105,52 @@ test('the inbox-bulk scenario keeps projects apart, records votes and answers wh
   assert.equal(new Set(ids).size, ids.length);
   assert.equal(last.id, Math.max(...ids));
 });
+
+test('a work item keeps the assignee and fields you set, and leaves your queries when it is no longer yours', async (t) => {
+  const bulk = await import('./scenarios/inbox-bulk.mjs');
+  const server = await startFakeAdo({ scenario: bulk, org: 'edit-test', port: 0, options: {}, log: () => {} });
+  t.after(() => { server.closeAllConnections(); return new Promise((resolve) => server.close(resolve)); });
+  const root = `http://127.0.0.1:${server.address().port}/edit-test`;
+  const send = (path, method = 'GET', body) => fetch(`${root}${path}`, {
+    method, ...(body ? { headers: { 'content-type': 'application/json-patch+json' }, body: JSON.stringify(body) } : {}),
+  });
+  const item = '/p-platform/_apis/wit/workItems/5001';
+  const patch = (...operations) => send(item, 'PATCH', operations);
+  const read = async () => (await send(item)).json();
+  const mine = async () => (await (await send('/_apis/wit/wiql', 'POST', { query: 'WHERE [System.AssignedTo] = @me' })).json()).workItems.map(({ id }) => id);
+
+  const search = async (query) => (await (await send('/_apis/IdentityPicker/Identities', 'POST', { query })).json()).results[0].identities;
+  const [suzuki, ...others] = await search('suzu');
+  assert.equal(others.length, 0);
+  assert.deepEqual([suzuki.displayName, suzuki.mail, suzuki.entityType], ['Suzuki Mei', 'suzuki@fake.example', 'User']);
+  assert.equal((await search('Reviewers')).length, 0, 'a group cannot be an assignee');
+
+  assert.ok((await mine()).includes(5001));
+  const before = await read();
+  const changed = await (await patch(
+    { op: 'add', path: '/fields/System.AssignedTo', value: 'Suzuki Mei <suzuki@fake.example>' },
+    { op: 'add', path: '/fields/System.State', value: 'Resolved' },
+  )).json();
+  assert.equal(changed.fields['System.AssignedTo'].uniqueName, 'suzuki@fake.example');
+  assert.equal(changed.fields['System.ChangedBy'].id, bulk.ME.id);
+  assert.equal(changed.rev, before.rev + 1);
+  assert.deepEqual(await read(), changed);
+  assert.ok(!(await mine()).includes(5001));
+  const { value: [update] } = await (await send(`${item}/updates`)).json();
+  assert.equal(update.fields['System.AssignedTo'].oldValue.id, bulk.ME.id);
+  assert.equal(update.fields['System.State'].newValue, 'Resolved');
+
+  // A refused request changes nothing, not even its valid part.
+  const unknown = await patch(
+    { op: 'add', path: '/fields/System.State', value: 'Closed' },
+    { op: 'add', path: '/fields/System.AssignedTo', value: 'Nobody <nobody@fake.example>' },
+  );
+  assert.equal(unknown.status, 400);
+  assert.equal((await patch({ op: 'test', path: '/rev', value: before.rev }, { op: 'add', path: '/fields/System.Tags', value: 'x' })).status, 412);
+  assert.deepEqual(await read(), changed);
+
+  // Nobody assigned: the queries still work.
+  await patch({ op: 'add', path: '/fields/System.AssignedTo', value: '' });
+  assert.equal((await read()).fields['System.AssignedTo'], undefined);
+  assert.ok(!(await mine()).includes(5001));
+});

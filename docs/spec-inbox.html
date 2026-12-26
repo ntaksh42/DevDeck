@@ -149,7 +149,14 @@
 <ul>
   <li>会話のパネルの幅が 620px 以上なら枠の右の列に、狭ければ枠の上に 1 行で出す。</li>
   <li>PR 項目は、リポジトリ、ブランチ、作成者 (右の列だけ)、Draft / Auto-complete、自分の投票、未投票の必須レビュアー数、ほかに未解決のスレッドがあればその件数。</li>
-  <li>WI 項目は、プロジェクト、種類、状態、担当者、優先度と、親 WI (クリックで DevDeck 内で開く)。Reason と最終更新は状態のツールチップに出す。</li>
+  <li>WI 項目は、プロジェクト、種類、状態、担当者、優先度と、親 WI (クリックで DevDeck 内で開く)。Reason と最終更新は状態のツールチップに出す。
+    <ul>
+      <li>担当者は名前のボタンか <kbd>A</kbd> で変更できる (WI 項目だけ。読み取り専用モードでは名前だけを出す)。My Items のプレビューと同じ選択欄で、名前の一部で検索し、<kbd>↓</kbd> <kbd>↑</kbd> と <kbd>Enter</kbd> で選ぶ。</li>
+      <li>選ぶと確認や Apply なしですぐ Azure DevOps に保存する。失敗したら会話のパネルに理由を出し、別の項目へ移った後ならトーストで知らせる。</li>
+      <li><kbd>A</kbd> で開いた場合は、選択後も <kbd>Esc</kbd> の後も、開く前の場所にフォーカスを戻す。印を付けた項目があっても、変えるのは選択中の項目だけ。</li>
+      <li>他の人に変えても項目はその場では消えない。アサインの項目は次の同期で自動で Done になり、メンションや返信の項目は残る。</li>
+    </ul>
+  </li>
   <li>パイプライン項目は、プロジェクト、ブランチ、結果、終了時刻、所要時間、依頼した人 (右の列だけ)。</li>
   <li>その後に関連リンク (後述) と説明の開閉ボタンを置く。</li>
   <li>説明は畳んでおき、<kbd>D</kbd> か <code>Description</code> で会話の枠の上に展開する (PR は Markdown を整形、WI はサニタイズ済み)。</li>
@@ -222,7 +229,7 @@
 </ul>
 
 <h2 id="キー操作">キー操作</h2>
-<p>キーボード (My Reviews の割当に揃える): <kbd>↑↓</kbd>/<code>J K</code>/<kbd>Home</kbd>/<kbd>End</kbd>/<kbd>PageUp</kbd>/<kbd>PageDown</kbd> で行移動、<kbd>Enter</kbd>/<kbd>→</kbd> で会話へ (<kbd>Esc</kbd>/<kbd>←</kbd> で行へ戻る。会話にフォーカスがある間も <kbd>E</kbd> や <kbd>Z</kbd> などの項目のキーは使え、入力中は使えない)、<kbd>Shift+Enter</kbd> で DevDeck 内の対象 PR の Diff を My Reviews 上で開く、<kbd>O</kbd> / <kbd>Ctrl+Enter</kbd> でブラウザ (<kbd>Ctrl+Enter</kbd> は会話からも有効、返信入力中は送信)、<kbd>E</kbd> で Done (Done の一覧では Reopen)、<kbd>Shift+E</kbd> で Resolve + Done (未解決スレッドの項目のみ。会話の上のボタンと同じ)、<kbd>Z</kbd> で Snooze (Snoozed の一覧では解除。開いたメニューでは <kbd>1</kbd>-<kbd>5</kbd> でプリセットを選べる。カスタム日時の入力中は数字を奪わない。この数字キーは共通の <code>SnoozeMenu</code> なので My Reviews / Work Items でも同じ)、<kbd>X</kbd> で選択行に印を付け外し、<kbd>Shift+↓</kbd> / <kbd>Shift+↑</kbd> で印の範囲を広げる (印は行に ✓ とステータスバーの <code>N marked (Esc clears)</code> で示し、印のある間の <kbd>E</kbd> / <kbd>Z</kbd> は印の付いた全項目に 1 リクエストで適用し (会話の上の Done / Snooze ボタンは選んだ項目だけ)、<kbd>Esc</kbd> で印を消す。印は一覧から消えた項目の分が自動で外れる。Shift+E の Resolve + Done は選択行だけ)、<kbd>U</kbd> で直前の Done / Snooze / Reopen / Resolve + Done を元に戻す (10 秒間・直近 1 回の操作。一括操作は全項目をまとめて戻す。状態変更の保存完了前に取り消した場合は、その保存完了を待ってから元の状態を書き戻す。ローカルの Inbox 状態だけを戻し、Azure DevOps で Resolve したスレッドはそのまま。一覧を切り替えると取り消せなくなる。ステータスバー左に「Marked done」等と Undo ボタンを出す)、<kbd>Space</kbd> / <kbd>Shift+Space</kbd> で一覧にフォーカスしたまま会話を約 1 画面ずつスクロールする、<kbd>D</kbd> で畳んだ説明 (PR の説明 / WI の Description) を展開・折りたたみ (項目を切り替えると初めの状態に戻す)、<kbd>Esc</kbd> で Done / Snoozed の一覧から Open へ戻る、<kbd>M</kbd> / <kbd>Ctrl+M</kbd> (設定の Focus comment、My Reviews / Work Items と同じ) で返信欄へ (読み込み中なら終わりしだい。WI メンションはメンション元コメントへの Reply、無ければコメント欄)、<kbd>Shift+R</kbd> で Claude の返信案を返信欄に入れる、<kbd>Q</kbd> で Agent パネルをその項目の PR / WI を対象に開く (PR のメンション / 返信は対象スレッドも渡す)、<kbd>C</kbd> で URL コピー、<kbd>/</kbd> でフィルタ。</p>
+<p>キーボード (My Reviews の割当に揃える): <kbd>↑↓</kbd>/<code>J K</code>/<kbd>Home</kbd>/<kbd>End</kbd>/<kbd>PageUp</kbd>/<kbd>PageDown</kbd> で行移動、<kbd>Enter</kbd>/<kbd>→</kbd> で会話へ (<kbd>Esc</kbd>/<kbd>←</kbd> で行へ戻る。会話にフォーカスがある間も <kbd>E</kbd> や <kbd>Z</kbd> などの項目のキーは使え、入力中は使えない)、<kbd>Shift+Enter</kbd> で DevDeck 内の対象 PR の Diff を My Reviews 上で開く、<kbd>O</kbd> / <kbd>Ctrl+Enter</kbd> でブラウザ (<kbd>Ctrl+Enter</kbd> は会話からも有効、返信入力中は送信)、<kbd>E</kbd> で Done (Done の一覧では Reopen)、<kbd>Shift+E</kbd> で Resolve + Done (未解決スレッドの項目のみ。会話の上のボタンと同じ)、<kbd>Z</kbd> で Snooze (Snoozed の一覧では解除。開いたメニューでは <kbd>1</kbd>-<kbd>5</kbd> でプリセットを選べる。カスタム日時の入力中は数字を奪わない。この数字キーは共通の <code>SnoozeMenu</code> なので My Reviews / Work Items でも同じ)、<kbd>X</kbd> で選択行に印を付け外し、<kbd>Shift+↓</kbd> / <kbd>Shift+↑</kbd> で印の範囲を広げる (印は行に ✓ とステータスバーの <code>N marked (Esc clears)</code> で示し、印のある間の <kbd>E</kbd> / <kbd>Z</kbd> は印の付いた全項目に 1 リクエストで適用し (会話の上の Done / Snooze ボタンは選んだ項目だけ)、<kbd>Esc</kbd> で印を消す。印は一覧から消えた項目の分が自動で外れる。Shift+E の Resolve + Done は選択行だけ)、<kbd>U</kbd> で直前の Done / Snooze / Reopen / Resolve + Done を元に戻す (10 秒間・直近 1 回の操作。一括操作は全項目をまとめて戻す。状態変更の保存完了前に取り消した場合は、その保存完了を待ってから元の状態を書き戻す。ローカルの Inbox 状態だけを戻し、Azure DevOps で Resolve したスレッドはそのまま。一覧を切り替えると取り消せなくなる。ステータスバー左に「Marked done」等と Undo ボタンを出す)、<kbd>Space</kbd> / <kbd>Shift+Space</kbd> で一覧にフォーカスしたまま会話を約 1 画面ずつスクロールする、<kbd>D</kbd> で畳んだ説明 (PR の説明 / WI の Description) を展開・折りたたみ (項目を切り替えると初めの状態に戻す)、<kbd>Esc</kbd> で Done / Snoozed の一覧から Open へ戻る、<kbd>M</kbd> / <kbd>Ctrl+M</kbd> (設定の Focus comment、My Reviews / Work Items と同じ) で返信欄へ (読み込み中なら終わりしだい。WI メンションはメンション元コメントへの Reply、無ければコメント欄)、<kbd>A</kbd> で WI の担当者の選択欄を開く (My Items と同じキー)、<kbd>Shift+R</kbd> で Claude の返信案を返信欄に入れる、<kbd>Q</kbd> で Agent パネルをその項目の PR / WI を対象に開く (PR のメンション / 返信は対象スレッドも渡す)、<kbd>C</kbd> で URL コピー、<kbd>/</kbd> でフィルタ。</p>
 
 <h2 id="agent-パネルとの連携">Agent パネルとの連携</h2>
 <ul>

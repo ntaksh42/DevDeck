@@ -20,6 +20,7 @@ export function AssigneePicker({
   pending,
   query,
   shortcut,
+  popupAlign = "left",
 }: {
   current: string | null;
   error: string | null;
@@ -33,6 +34,8 @@ export function AssigneePicker({
   pending: boolean;
   query: string;
   shortcut?: string;
+  /** Where the list opens: from the trigger's left or right edge, or from the left edge of the positioned element around it. */
+  popupAlign?: "left" | "right" | "container";
 }) {
   const pickerRef = useCloseOnOutsidePointer<HTMLDivElement>(open, () =>
     onOpenChange(false),
@@ -47,7 +50,7 @@ export function AssigneePicker({
   }, [open]);
 
   return (
-    <div ref={pickerRef} className="relative min-w-0">
+    <div ref={pickerRef} className={`min-w-0 ${popupAlign === "container" ? "" : "relative"}`}>
       <button
         ref={triggerRef}
         type="button"
@@ -64,7 +67,7 @@ export function AssigneePicker({
         <p className="mt-0.5 text-2xs text-destructive">{mutationError}</p>
       )}
       {open ? (
-        <div className="absolute left-0 top-full z-30 mt-1 w-64 rounded-md border border-border bg-popover p-1 shadow-lg">
+        <div className={`absolute ${popupAlign === "right" ? "right-0" : "left-0"} top-full z-30 mt-1 w-64 rounded-md border border-border bg-popover p-1 shadow-lg`}>
           <input
             ref={inputRef}
             autoFocus
