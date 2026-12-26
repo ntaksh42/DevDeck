@@ -132,6 +132,30 @@ it("draws the line jumped to in a file that was not the live one before", () => 
   expect(Number(screen.getByTestId("rows").dataset.end)).toBeGreaterThan(800);
 });
 
+it("keeps the rows on screen when scrolling makes the file the live one", () => {
+  vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(() => new DOMRect(0, 0, 100, ROW));
+  const lines = {};
+  const seen: string[] = [];
+  const locate = vi.fn(() => 800);
+  function Live({ jump }: { jump: string }) {
+    const pane = useRef<HTMLDivElement>(null);
+    const { rootRef, slice } = useDiffWindow(pane, lines, 1000, "split", jump, locate, Number);
+    seen.push(`${jump} ${slice.start}`);
+    return <div ref={pane}><div ref={rootRef} /></div>;
+  }
+  const view = render(<Live jump="passive" />);
+  seen.length = 0;
+  view.rerender(<Live jump="800:0" />);
+  view.rerender(<Live jump="800:0" />);
+  expect(new Set(seen)).toEqual(new Set(["800:0 0"]));
+  // Leaving the file and coming back by scrolling is no jump either; a move of the cursor is.
+  view.rerender(<Live jump="passive" />);
+  view.rerender(<Live jump="800:0" />);
+  expect(new Set(seen)).toEqual(new Set(["800:0 0", "passive 0"]));
+  view.rerender(<Live jump="800:1" />);
+  expect(seen.some((entry) => entry.startsWith("800:1 ") && !entry.endsWith(" 0"))).toBe(true);
+});
+
 it("keeps the drawn rows while the cursor moves within rows taller than estimated", () => {
   let top = 0;
   let tall = ROW;
