@@ -416,4 +416,54 @@ describe("SearchView", () => {
       pullRequestId: 98,
     });
   });
+
+  it("closes history on Escape and returns focus to input on Escape and history selection", async () => {
+    window.localStorage.setItem(
+      SEARCH_HISTORY_STORAGE_KEY,
+      JSON.stringify([
+        {
+          id: "contoso|all|auth||active||||",
+          query: "auth",
+          scope: "all",
+          organizationId: "contoso",
+          projectName: "",
+          prStatuses: ["active"],
+          wiState: "",
+          createdBy: "",
+          fromDate: "",
+          toDate: "",
+          usedAt: "2026-05-01T00:00:00Z",
+        },
+      ]),
+    );
+
+    renderSearch();
+    const input = screen.getByRole("searchbox");
+    fireEvent.focus(input);
+
+    const menu = await screen.findByRole("menu", { name: "Recent searches" });
+    fireEvent.keyDown(input, { key: "ArrowDown" });
+    const historyItem = within(menu).getByRole("menuitem");
+    expect(document.activeElement).toBe(historyItem);
+
+    fireEvent.keyDown(historyItem, { key: "Escape" });
+    expect(document.activeElement).toBe(input);
+    expect(screen.queryByRole("menu", { name: "Recent searches" })).toBeNull();
+
+    // Reopen history and confirm the entry
+    fireEvent.blur(input);
+    fireEvent.focus(input);
+    const reopened = await screen.findByRole("menu", { name: "Recent searches" });
+    fireEvent.keyDown(input, { key: "ArrowDown" });
+    const itemToPick = within(reopened).getByRole("menuitem");
+    expect(document.activeElement).toBe(itemToPick);
+
+    fireEvent.click(itemToPick);
+    expect(screen.queryByRole("menu", { name: "Recent searches" })).toBeNull();
+    expect(document.activeElement).toBe(input);
+
+    const listbox = await screen.findByRole("listbox", { name: "Search result rows" });
+    fireEvent.keyDown(input, { key: "ArrowDown" });
+    expect(document.activeElement).toBe(within(listbox).getAllByRole("option")[0]);
+  });
 });
