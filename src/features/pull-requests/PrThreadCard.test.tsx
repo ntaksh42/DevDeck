@@ -207,6 +207,29 @@ describe("PrThreadCard status dropdown", () => {
   });
 });
 
+describe("PrThreadCard resolve while writing", () => {
+  afterEach(cleanup);
+
+  it("keeps the edit composer open with its text when the thread becomes resolved", () => {
+    const props = {
+      busy: false,
+      onReply: async () => {},
+      onToggleStatus: () => {},
+      onEditComment: async () => {},
+    };
+    const { rerender } = render(<PrThreadCard thread={thread} {...props} />);
+    fireEvent.click(screen.getByRole("button", { name: "Edit" }));
+    const editor = screen.getByRole("textbox") as HTMLTextAreaElement;
+    fireEvent.change(editor, { target: { value: "Unsaved edit" } });
+    expect(document.activeElement).toBe(editor);
+
+    rerender(<PrThreadCard thread={{ ...thread, isResolved: true }} {...props} />);
+    const stillOpen = screen.getByRole("textbox") as HTMLTextAreaElement;
+    expect(stillOpen.value).toBe("Unsaved edit");
+    expect(document.activeElement).toBe(stillOpen);
+  });
+});
+
 describe("PrThreadCard collapse toggle", () => {
   afterEach(cleanup);
 
