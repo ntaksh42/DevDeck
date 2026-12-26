@@ -10,6 +10,7 @@ import {
   type InboxEntry,
   type InboxLink,
   type InboxLinkOrigin,
+  type InboxLinkSource,
 } from "./inboxPresentation";
 
 /** Group order in the preview; the numbered keys follow it. */
@@ -52,23 +53,35 @@ const LINE_ELEMENTS =
   "br, p, div, li, ul, ol, dl, dt, dd, h1, h2, h3, h4, h5, h6, hr, blockquote, pre, table, tr, td, th";
 
 /** The text of a rich-text (HTML) field plus the targets of its anchors, so link URLs are found, not just the visible words. */
-export function richTextSources(html: string | null | undefined): string[] {
+export function richTextSources(html: string | null | undefined): InboxLinkSource[] {
   if (!html) return [];
   const doc = new DOMParser().parseFromString(html, "text/html");
-  const hrefs = Array.from(doc.querySelectorAll("a[href]"), (anchor) => {
+  const inline: InboxLinkSource[] = [];
+  const hrefs: InboxLinkSource[] = [];
+  doc.querySelectorAll("a[href]").forEach((anchor) => {
     const href = encodeFullWidthPunctuation(anchor.getAttribute("href") ?? "");
     // A URL shown as its own text is the same link; its target is the exact spelling.
-    if (/^https?:\/\//i.test(href) && /^https?:\/\/\S+$/i.test(anchor.textContent?.trim() ?? "")) {
-      anchor.textContent = ` ${href} `;
+    if (!/^https?:\/\//i.test(href.trim())) return;
+    const target = { href: href.trim() };
+    if (/^https?:\/\/\S+$/i.test(anchor.textContent?.trim() ?? "")) {
+      // The HTML parser removes or replaces NUL, so it cannot collide with field text.
+      anchor.textContent = "\0";
+      inline.push(target);
+    } else {
+      hrefs.push(target);
     }
-    return href;
   });
   // textContent joins neighbouring lines and cells without a break.
   for (const element of doc.body.querySelectorAll(LINE_ELEMENTS)) {
     element.before("\n");
     element.after("\n");
   }
-  return [doc.body.textContent, ...hrefs].filter((text): text is string => !!text);
+  const sources: InboxLinkSource[] = [];
+  (doc.body.textContent ?? "").split("\0").forEach((text, index) => {
+    if (text) sources.push(text);
+    if (index < inline.length) sources.push(inline[index]);
+  });
+  return [...sources, ...hrefs];
 }
 
 /** The text of a rich-text (HTML) field, one line per block and without blank lines. */
@@ -91,7 +104,7 @@ export function richText(html: string | null | undefined): string {
 }
 
 /** Links in the texts of `item`; the URL of a work item of its organization opens in DevDeck like `AB#123`. */
-function linksIn(item: InboxEntry, texts: (string | null | undefined)[], origin: InboxLinkOrigin): InboxLink[] {
+function linksIn(item: InboxEntry, texts: (InboxLinkSource | null | undefined)[], origin: InboxLinkOrigin): InboxLink[] {
   return extractInboxLinks(texts, origin).map((link) => {
     const id = link.kind === "external" ? workItemIdOfUrl(link.url, item.webUrl) : null;
     return id ? workItemLink(id, origin, null, null) : link;
