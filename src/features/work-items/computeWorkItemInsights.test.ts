@@ -79,6 +79,14 @@ describe("buildInsightsTable", () => {
     ]);
   });
 
+  it("keeps a literal (none) tag separate from items without tags", () => {
+    const items = [item(1, { tags: "(none); needs-triage" }), item(2, {}), item(3, { tags: " ; " })];
+    const table = buildInsightsTable(items, tags, state);
+    expect(table.rows.find((row) => row.key === "(none)")?.total).toBe(1);
+    expect(table.rows.find((row) => row.key === EMPTY_KEY)?.total).toBe(2);
+    expect(buildInsightsTable(items, state, tags).columnKeys).toContainEqual("(none)");
+  });
+
   it("splits tags and counts each tag", () => {
     const table = buildInsightsTable(
       [item(1, { tags: "ui; perf" }), item(2, { tags: "ui" })],

@@ -20,7 +20,12 @@ export const BUILTIN_AXES: { id: BuiltinAxisId; label: string }[] = [
   { id: "tags", label: "Tags" },
 ];
 
-export const EMPTY_KEY = "(none)";
+// Axis values are trimmed and blank tags are discarded, so no real value uses this key.
+export const EMPTY_KEY = "";
+
+export function insightLabel(key: string): string {
+  return key === EMPTY_KEY ? "(empty)" : key;
+}
 
 export function axisId(axis: InsightsAxis): string {
   return axis.kind === "builtin" ? `b:${axis.id}` : `f:${axis.referenceName}`;
@@ -217,7 +222,7 @@ export function buildHighlights(
   if (hot && hot.count >= 2 && heat.rows.length > 1) {
     out.push({
       tone: "info",
-      text: `Hottest cell: ${rowLabel} ${hot.row} × ${columnLabel} ${hot.col} (${hot.count}).`,
+      text: `Hottest cell: ${rowLabel} ${insightLabel(hot.row)} × ${columnLabel} ${insightLabel(hot.col)} (${hot.count}).`,
     });
   }
   return out;
@@ -226,11 +231,11 @@ export function buildHighlights(
 /** Markdown table of the heatmap, for pasting into a ticket or chat. */
 export function insightsToMarkdown(table: InsightsTable, rowLabel: string, columnLabel: string): string {
   const esc = (value: string) => value.replace(/\r\n|\r|\n/g, " ").replace(/\\/g, "\\\\").replace(/\|/g, "\\|");
-  const head = `| ${esc(rowLabel)} \\ ${esc(columnLabel)} | ${table.columnKeys.map(esc).join(" | ")} | Total |`;
+  const head = `| ${esc(rowLabel)} \\ ${esc(columnLabel)} | ${table.columnKeys.map((key) => esc(insightLabel(key))).join(" | ")} | Total |`;
   const sep = `| --- |${table.columnKeys.map(() => " ---: |").join("")} ---: |`;
   const lines = table.rows.map(
     (row) =>
-      `| ${esc(row.key)} | ${table.columnKeys.map((key) => row.cells.get(key)?.count ?? 0).join(" | ")} | ${row.total} |`,
+      `| ${esc(insightLabel(row.key))} | ${table.columnKeys.map((key) => row.cells.get(key)?.count ?? 0).join(" | ")} | ${row.total} |`,
   );
   return [head, sep, ...lines].join("\n");
 }
