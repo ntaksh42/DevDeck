@@ -76,4 +76,33 @@ it("ignores C while an SVG is shown in Image mode and allows commenting in Sourc
   fireEvent.keyDown(root, { key: "j" });
   fireEvent.keyDown(root, { key: "c" });
   expect(await screen.findByPlaceholderText("Write a comment…")).toBeTruthy();
+
+  // Back in Image mode the box and its lines are gone, so nothing may wait for it to be closed.
+  fireEvent.click(screen.getByRole("button", { name: "Image" }));
+  expect(screen.queryByPlaceholderText("Write a comment…")).toBeNull();
+  onClose.mockClear();
+  fireEvent.keyDown(root, { key: "Escape" });
+  fireEvent.keyDown(root, { key: "Escape" });
+  expect(onClose).toHaveBeenCalledOnce();
+  fireEvent.click(screen.getByRole("button", { name: "Source" }));
+  expect(screen.queryByPlaceholderText("Write a comment…")).toBeNull();
+
+  // Selected code goes with the lines as well.
+  const line = document.querySelector("[data-diff-code-line]")!;
+  const range = document.createRange();
+  range.selectNodeContents(line);
+  window.getSelection()!.removeAllRanges();
+  window.getSelection()!.addRange(range);
+  fireEvent.mouseUp(line);
+  expect(screen.getByRole("button", { name: /Comment selection/ })).toBeTruthy();
+  window.getSelection()!.removeAllRanges();
+  fireEvent.click(screen.getByRole("button", { name: "Image" }));
+  expect(screen.queryByRole("button", { name: /Comment selection/ })).toBeNull();
+
+  // A comment on the whole file is still on screen, so it stays open.
+  fireEvent.keyDown(root, { key: "C", shiftKey: true });
+  expect(await screen.findByPlaceholderText("Comment on this file…")).toBeTruthy();
+  fireEvent.click(screen.getByRole("button", { name: "Source" }));
+  fireEvent.click(screen.getByRole("button", { name: "Image" }));
+  expect(screen.getByPlaceholderText("Comment on this file…")).toBeTruthy();
 });

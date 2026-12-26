@@ -419,7 +419,7 @@ export function PrDiffReview({ pr, initialPath, initialThread, nextPr, onOpenNex
               counterpart={counterpart}
               onOpenCounterpart={() => selectFile(counterpart ?? undefined)}
               rendered={markdown ? prefs.renderedMarkdown : null} onToggleRendered={() => setPref("renderedMarkdown", (value) => !value)}
-              svgMode={selectedFile && isSvgFilePath(selectedFile.path) && !unavailable ? svgMode : null} onSvgModeChange={setSvgMode}
+              svgMode={selectedFile && isSvgFilePath(selectedFile.path) && !unavailable ? svgMode : null} onSvgModeChange={(mode) => { setSvgMode(mode); if (mode === "image") { setSelectionAnchor(null); setTextSelection(null); setComposerTarget((open) => (open?.kind === "file" ? open : null)); } }}
             />
           ) : null}
           {search.open ? (
