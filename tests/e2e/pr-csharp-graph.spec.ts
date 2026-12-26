@@ -8,7 +8,7 @@ async function openPanel(page: Page, file?: string) {
   await expect(review).toBeFocused();
   if (file) await review.locator(`[data-diff-file="${file}"]`).click();
   await page.keyboard.press("Shift+u");
-  const panel = review.getByRole("complementary", { name: "C# dependencies" });
+  const panel = review.getByRole("complementary", { name: "C# / C++ dependencies" });
   await expect(panel).toBeFocused();
   return {
     review, panel, picker: panel.getByRole("combobox", { name: "Center type" }),
@@ -108,7 +108,7 @@ test("brings up the file of a type that is centered", async ({ page }) => {
 
 test("follows the open file", async ({ page }) => {
   const { review, panel, picker, node } = await openPanel(page);
-  await expect(panel.getByText("Select a C# file to see its dependencies.")).toBeVisible();
+  await expect(panel.getByText("Select a C# or C++ file to see its dependencies.")).toBeVisible();
   await page.keyboard.press("Control+p");
   await page.getByRole("combobox", { name: "File name" }).fill("PaymentService.cs");
   await page.keyboard.press("Enter");
@@ -119,7 +119,7 @@ test("follows the open file", async ({ page }) => {
   await expect(panel.getByText("Following · PaymentService.cs")).toBeVisible();
   await expect(panel.getByRole("button", { name: "Back to previous type" })).toBeDisabled();
   await review.locator('[data-diff-file="/mobile/checkout/cart.ts"]').click();
-  await expect(panel.getByText("Select a C# file to see its dependencies.")).toBeVisible();
+  await expect(panel.getByText("Select a C# or C++ file to see its dependencies.")).toBeVisible();
   await expect(panel.locator("[data-node]")).toHaveCount(0);
 });
 
@@ -177,4 +177,19 @@ test("resizes by drag and keyboard, and fills the window", async ({ page }) => {
   await expect.poll(width).toBeGreaterThan(1000);
   await page.keyboard.press("Escape");
   await expect.poll(width).toBeLessThan(800);
+});
+
+test("draws a C++ class with the members of its source file, and its project", async ({ page }) => {
+  const { review, panel, node, picker, current } = await openPanel(page, "/terminal/CardReader.cpp");
+  await expect(picker).toHaveValue("CardReader");
+  for (const type of ["Device", "ReaderConfig", "Log", "Checkout"]) await expect(node(type)).toBeVisible();
+  await expect(node("CardReader")).toHaveAttribute("data-status", "changed");
+  await node("UsbPort").click();
+  await expect(panel.getByRole("button", { name: /CardReader has UsbPort as port_/ })).toBeVisible();
+  await panel.getByRole("button", { name: /CardReader calls UsbPort/ }).press("Enter");
+  await expect(current).toHaveAttribute("data-diff-file", "/terminal/CardReader.cpp");
+  await expect(review).toBeFocused();
+  await panel.getByRole("button", { name: "DLLs" }).click();
+  await expect(node("/terminal/Terminal.vcxproj")).toHaveAttribute("data-center", "true");
+  await expect(panel.locator('[data-group="Native libraries"]')).toBeVisible();
 });

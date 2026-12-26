@@ -1062,13 +1062,13 @@ crates/azdo-client/                            — Tauri 非依存の独立 ADO 
   <li>検索結果は一致行ごとに数え、40行ずつ表示する。<kbd>↑</kbd> / <kbd>↓</kbd> はページをまたいで移動し、検索欄で <kbd>Enter</kbd> を繰り返すと次の一致行にジャンプする。</li>
 </ul>
 </details>
-<details class="topic"><summary><h6 id="csharp-dependencies">C# の依存関係（試作）</h6><span><kbd>Shift+U</kbd> で、表示中のファイルの型と直接つながる型だけを図にする。</span></summary>
+<details class="topic"><summary><h6 id="csharp-dependencies">C# / C++ の依存関係（試作）</h6><span><kbd>Shift+U</kbd> で、表示中のファイルの型と直接つながる型だけを図にする。</span></summary>
 <figure><figcaption>レイヤ（プロジェクト）を帯で示し、他を参照する側を上、参照される側を下に置く。中心の型から、つながる型へ矢印を引く。線の種類は UML のクラス図に合わせる。</figcaption></figure>
 <ul>
-  <li>Tools の C# dependencies で開く。最初は Nearby（表示中のファイルの周辺）を表示する。</li>
-  <li>ファイルを切り替えると図も切り替わる。C# の型がないファイルでは図を消す。</li>
+  <li>Tools の C# / C++ dependencies で開く。最初は Nearby（表示中のファイルの周辺）を表示する。</li>
+  <li>ファイルを切り替えると図も切り替わる。C# の型も C++ の型もないファイルでは図を消す。</li>
   <li>複数の型があるファイルでは、カーソル位置の型を中心にする。</li>
-  <li>レイヤの順はプロジェクト定義（csproj）の参照から決める。プロジェクトが 1 つしかない、または定義がない場合はフォルダを帯にする。</li>
+  <li>レイヤの順はプロジェクト定義（csproj、vcxproj）の参照から決める。プロジェクトが 1 つしかない、または定義がない場合はフォルダを帯にする。</li>
   <li>中心の型が使うインターフェースについては、その実装クラスも表示する。</li>
   <li>フィールドかプロパティ（record の引数を含む）に持つ型は、持つ側にひし形を付けた実線で結ぶ。型を選ぶと、図の下にメンバ名も表示する。</li>
   <li>引数、ローカル変数、戻り値、呼び出し、計算プロパティ、イベントなどで使うだけの型は、破線の矢印で結ぶ。</li>
@@ -1077,10 +1077,23 @@ crates/azdo-client/                            — Tauri 非依存の独立 ADO 
   <li>型の右の <code>+3</code> は、図に出していない関係先の数を示す。型を選ぶと、図の下に関係先の一覧を表示する。</li>
   <li>追加は緑、変更は黄、削除は赤で示す。</li>
   <li>Everything は読み込んだ型をすべて並べ、PR で増減した関係の線だけを引く。種類や色が違う線は、重ならないように間隔を空ける。関係を持たない未変更の型と、宣言が見つからない型は出さない。</li>
-  <li>DLLs に切り替えると、プロジェクト、NuGet、外部 DLL、ネイティブ DLL の参照を表示する。</li>
+  <li>DLLs に切り替えると、プロジェクト、NuGet、外部 DLL、ネイティブ DLL、ネイティブライブラリ（.lib）の参照を表示する。</li>
   <li>クラス図には .NET の標準型を出さない。名前の一覧と <code>Exception</code> などの接尾辞で判定し、リポジトリ内で宣言した同名の型は表示する。</li>
   <li><code>partial</code> で分けた宣言は、名前空間が同じなら 1 つの型にまとめる。</li>
   <li>型名から推定する。それ以外の同名の型は除外し、コンパイラによる名前解決は行わない。</li>
+</ul>
+<h6 id="cpp-dependencies">C++ の扱い</h6>
+<ul>
+  <li>対象の拡張子は <code>.cpp</code> <code>.cc</code> <code>.cxx</code> <code>.h</code> <code>.hh</code> <code>.hpp</code> <code>.hxx</code> <code>.inl</code> <code>.ipp</code> <code>.tpp</code> <code>.ixx</code> <code>.cppm</code> とする。</li>
+  <li>ソースファイルで定義したメンバ（<code>Reader::Open()</code> など）は、ヘッダーで宣言したクラスにまとめる。<code>.cpp</code> を開くと、そのクラスを中心にする。</li>
+  <li>どのクラスにも属さない関数の中で使う型は、図に出さない。</li>
+  <li>C# と C++ の型は 1 つの図に出す。両方に同じ名前の型があるときは除外する。</li>
+  <li>C# の型と線で結ぶ C++ のコードは、C++/CLI だけとする。</li>
+  <li>宣言が見つからない型は、前方宣言があるか、同じ名前のヘッダーを <code>#include "..."</code> で読み込んでいるときだけ表示する。</li>
+  <li><code>#if</code> の分岐は最初の側だけを読む。<code>#if 0</code> の中とマクロの定義は読まない。</li>
+  <li>PR で変更していないファイルのうち、変更したファイルと名前が同じヘッダーとソースファイルを先に読み込む。</li>
+  <li>vcxproj からは、プロジェクト参照、リンクする <code>.lib</code>、所属するソースファイルを読む。CMake などの定義は読まない。</li>
+  <li><code>.lib</code> や <code>DllImport</code> の DLL を作る vcxproj がリポジトリにあれば、そのプロジェクトと結ぶ。</li>
 </ul>
 <h6 id="csharp-dependencies-keys">図の操作</h6>
 <ul>
