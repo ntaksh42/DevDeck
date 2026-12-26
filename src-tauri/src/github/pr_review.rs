@@ -349,15 +349,11 @@ async fn fetch_review_threads(
             .get("path")
             .and_then(|v| v.as_str())
             .map(str::to_string);
-        let line = first
-            .get("line")
-            .and_then(|v| v.as_i64())
-            .or_else(|| first.get("originalLine").and_then(|v| v.as_i64()));
-        let start = node
-            .get("startLine")
-            .and_then(|v| v.as_i64())
-            .or_else(|| node.get("originalStartLine").and_then(|v| v.as_i64()))
-            .filter(|start| Some(*start) != line);
+        let at = |from: &serde_json::Value, key: &str| from.get(key).and_then(|v| v.as_i64());
+        let (start, line) = line_range(
+            (at(&node, "startLine"), at(first, "line")),
+            (at(&node, "originalStartLine"), at(first, "originalLine")),
+        );
         // A comment on a deleted line sits on the base (left) side.
         let (left_line, right_line) = match node.get("diffSide").and_then(|v| v.as_str()) {
             Some("LEFT") => (line, None),
@@ -482,10 +478,12 @@ fn commit_to_pr_commit(item: PrCommitItem) -> PrCommit {
 }
 
 mod file_diff;
+mod line_range;
 mod mutations;
 #[cfg(test)]
 mod tests;
 pub use file_diff::get_file_diff;
+use line_range::line_range;
 pub use mutations::{
     add_reviewer, delete_comment, edit_comment, post_comment, remove_reviewer,
     set_reviewer_required, set_thread_status, submit_vote, update_pull_request,
