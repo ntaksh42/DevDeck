@@ -15,6 +15,11 @@ export default defineConfig(async () => ({
     },
   },
 
+  // Vite does not follow `new Worker()` when it looks for dependencies at the
+  // start. It found shiki only when the first diff was opened, and reloaded
+  // every open page, also in the middle of a test.
+  optimizeDeps: { entries: ["index.html", "src/**/*.worker.ts"] },
+
   // Vite options tailored for Tauri development and only applied in `tauri dev` or `tauri build`
   //
   // 1. prevent Vite from obscuring rust errors
