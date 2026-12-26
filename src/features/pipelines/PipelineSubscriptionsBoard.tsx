@@ -1,8 +1,7 @@
-import { useQueries, type UseQueryResult } from "@tanstack/react-query";
 import { type KeyboardEvent, type ReactNode, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { usePublishAgentSubject } from "@/components/agent/agentSubject";
-import { commandErrorMessage, listPipelineRuns, type PipelineRunSummary } from "@/lib/azdoCommands";
+import type { PipelineRunSummary } from "@/lib/azdoCommands";
 import {
   type BoardSort,
   type BoardStatusFilter,
@@ -20,17 +19,14 @@ import { findBoardHeader } from "./pipelineBoard";
 import { PipelineBoardStatus, PipelineBoardToolbar } from "./PipelineBoardChrome";
 import { type BoardRowData, PipelineBoardRow } from "./PipelineBoardRow";
 import type { RunSelection } from "./PipelineRunsGrid";
-import { isInProgressStatus, pipelineRunVisual } from "./pipelineStatus";
 import {
-  pipelineSubscriptionHistoryQueryKey,
   subscriptionKey,
   type PipelineSubscription,
 } from "./pipelineSubscriptionsStorage";
 import { useElementWidth } from "@/lib/useElementWidth";
+import { usePipelineBoardRows } from "./usePipelineBoardRows";
 import { usePipelineManualOrder } from "./usePipelineManualOrder";
 
-const ACTIVE_REFRESH_INTERVAL_MS = 15_000;
-const IDLE_REFRESH_INTERVAL_MS = 60_000;
 // Panel widths at which the optional history cells / extra run columns fit.
 const SPARK_MIN_WIDTH = 560;
 const WIDE_COLUMNS_MIN_WIDTH = 900;
@@ -41,12 +37,6 @@ export type BoardTarget = {
   isTemp: boolean;
   latest: PipelineRunSummary | undefined;
 };
-
-function combineRunQueries(results: UseQueryResult<PipelineRunSummary[]>[]) {
-  return results.map(({ data, isFetching, isLoading, isError, error, dataUpdatedAt, refetch }) => ({
-    data, isFetching, isLoading, isError, error, dataUpdatedAt, refetch,
-  }));
-}
 
 export function PipelineSubscriptionsBoard({
   organizationId,
@@ -111,10 +101,6 @@ export function PipelineSubscriptionsBoard({
   const showSpark = width === 0 || width >= SPARK_MIN_WIDTH;
   const wideColumns = width >= WIDE_COLUMNS_MIN_WIDTH;
 
-  const branchCriterion = filters.branch.trim() || undefined;
-  const resultCriterion = filters.result || undefined;
-  const requestedForMe = filters.requestedForMe;
-
   const orgSubscriptions = useMemo(
     () => subscriptions.filter((sub) => sub.organizationId === organizationId),
     [subscriptions, organizationId],
@@ -140,67 +126,13 @@ export function PipelineSubscriptionsBoard({
     });
   }, [querySubs]);
 
-  // One runs query per pipeline. Collapsed pipelines keep polling so the
-  // header badge stays current, but only at the idle interval; the fast active
-  // interval is reserved for expanded (visible) pipelines with a live run, so
-  // watching many pipelines does not flood the API with short-interval polls.
-  const queries = useQueries({
-    combine: combineRunQueries,
-    queries: querySubs.map((sub) => {
-      const key = subscriptionKey(sub.organizationId, sub.projectId, sub.definitionId);
-      const isOpen = expanded.has(key);
-      const baseKey = pipelineSubscriptionHistoryQueryKey(organizationId, sub.projectId, sub.definitionId);
-      return {
-        queryKey:
-          branchCriterion || resultCriterion || requestedForMe
-            ? [...baseKey, branchCriterion ?? null, resultCriterion ?? null, requestedForMe]
-            : baseKey,
-        queryFn: () =>
-          listPipelineRuns({
-            organizationId,
-            projectId: sub.projectId,
-            definitionId: sub.definitionId,
-            branch: branchCriterion,
-            result: resultCriterion,
-            requestedForMe: requestedForMe || undefined,
-          }),
-        enabled: !!organizationId,
-        refetchInterval: (query: { state: { data?: PipelineRunSummary[] } }) => {
-          if (!isOpen) return IDLE_REFRESH_INTERVAL_MS;
-          const data = query.state.data;
-          return data?.some((run) => isInProgressStatus(run.status))
-            ? ACTIVE_REFRESH_INTERVAL_MS
-            : IDLE_REFRESH_INTERVAL_MS;
-        },
-      };
-    }),
+  const { rows: allRowsWithTemp, lastUpdated, refreshing, refresh, refreshHistory } = usePipelineBoardRows({
+    organizationId,
+    subs: querySubs,
+    temp,
+    expanded,
+    filters,
   });
-
-  // Pair each pipeline with its run query by original index, before any
-  // reordering, so the alignment between querySubs and queries never breaks.
-  const allRowsWithTemp = useMemo<BoardRowData[]>(
-    () =>
-      querySubs.map((sub, index) => {
-        const key = subscriptionKey(sub.organizationId, sub.projectId, sub.definitionId);
-        const query = queries[index];
-        const runs = query?.data ?? [];
-        const latest = runs[0];
-        const visual = pipelineRunVisual(latest?.status, latest?.result);
-        return {
-          sub,
-          key,
-          isTemp: sub === temp,
-          runs,
-          latest,
-          visual,
-          isRunning: latest != null && visual.tone === "active",
-          isFetching: !!query?.isFetching,
-          isLoading: !!query?.isLoading,
-          errorMessage: query?.isError ? commandErrorMessage(query.error) : null,
-        };
-      }),
-    [querySubs, queries, temp],
-  );
   const tempRow = allRowsWithTemp.find((row) => row.isTemp) ?? null;
   const allRows = useMemo(() => allRowsWithTemp.filter((row) => !row.isTemp), [allRowsWithTemp]);
 
@@ -267,10 +199,8 @@ export function PipelineSubscriptionsBoard({
     header.focus();
   }, [boardRows, rootEl]);
 
-  const lastUpdated = queries.reduce((latest, query) => Math.max(latest, query.dataUpdatedAt ?? 0), 0);
-  const refreshing = queries.some((query) => query.isFetching);
-
   function toggle(key: string) {
+    if (!expanded.has(key)) refreshHistory(key);
     setExpanded((prev) => {
       const next = new Set(prev);
       if (next.has(key)) next.delete(key);
@@ -337,7 +267,7 @@ export function PipelineSubscriptionsBoard({
   const primaryGridKey = useMemo(() => {
     const expandedRows = boardRows.filter(({ key }) => expanded.has(key));
     if (selectedBuildId != null) {
-      const withSelection = expandedRows.find(({ runs }) => runs.some((run) => run.buildId === selectedBuildId));
+      const withSelection = expandedRows.find(({ history }) => history.runs.some((run) => run.buildId === selectedBuildId));
       if (withSelection) return withSelection.key;
     }
     return expandedRows[0]?.key ?? null;
@@ -371,7 +301,7 @@ export function PipelineSubscriptionsBoard({
     <PipelineBoardToolbar
       sort={sort}
       onSortChange={changeSort}
-      onRefresh={() => queries.forEach((query) => void query.refetch())}
+      onRefresh={refresh}
       lastUpdated={lastUpdated}
       refreshing={refreshing}
     />

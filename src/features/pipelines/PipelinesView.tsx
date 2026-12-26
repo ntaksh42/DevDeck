@@ -1,13 +1,11 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { HeaderToolbarPortal } from "@/components/HeaderToolbarSlot";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useQuery } from "@tanstack/react-query";
 import { Check, Play, Plus } from "lucide-react";
 import {
   commandErrorMessage,
-  listPipelineApprovals,
   listPipelineDefinitions,
   listPipelineProjects,
-  updatePipelineApproval,
 } from "@/lib/azdoCommands";
 import { useActiveOrganizationId } from "@/lib/useActiveConnection";
 import { DockableWorkspace, type DockablePanelSpec } from "@/components/DockableWorkspace";
@@ -35,7 +33,8 @@ import {
   savePipelineSubscriptions,
   subscriptionKey,
 } from "./pipelineSubscriptionsStorage";
-import { useQueueRunForm } from "./useQueueRunForm";
+import { usePipelineApprovals } from "./usePipelineApprovals";
+import { usePipelineQueue } from "./usePipelineQueue";
 import { useRunRequest } from "./useRunRequest";
 
 export { toSourceBranchRef } from "./useQueueRunForm";
@@ -65,9 +64,6 @@ export function PipelinesView({ runRequest = null, onRunRequestHandled }: { runR
   const [watchToast, setWatchToast] = useState<string | null>(null);
   const [filters, setFilters] = useState<PipelineRunFilters>(NO_RUN_FILTERS);
   const [approvalsOpen, setApprovalsOpen] = useState(false);
-  const queueButtonRef = useRef<HTMLButtonElement | null>(null);
-  const queueOpenerRef = useRef<HTMLElement | null>(null);
-  const queueWasOpenRef = useRef(false);
   const previewToolbar = usePreviewToolbarSlot();
   const boardToolbar = usePreviewToolbarSlot();
   const projectsQuery = useQuery({
@@ -97,27 +93,15 @@ export function PipelinesView({ runRequest = null, onRunRequestHandled }: { runR
   });
   const definitionOptions = definitionsQuery.data ?? [];
 
-  const queryClient = useQueryClient();
-  const approvalsQuery = useQuery({
-    queryKey: ["pipelineApprovals", selectedOrganizationId, projectId],
-    queryFn: () =>
-      listPipelineApprovals({ organizationId: selectedOrganizationId, projectId }),
-    enabled: !!selectedOrganizationId && !!selectedProject,
-    staleTime: 30_000,
-    refetchInterval: 60_000,
+  const approvals = usePipelineApprovals({
+    organizationId: selectedOrganizationId,
+    subscriptions,
+    selectedProject,
   });
   usePublishAgentListScope(
-    approvalsQuery.data?.length ? approvalsAgentList(approvalsQuery.data, selectedProject?.name) : null,
+    approvals.approvals.length ? approvalsAgentList(approvals.approvals, selectedOrganizationId) : null,
   );
-  const approvalMutation = useMutation({
-    mutationFn: updatePipelineApproval,
-    // Pending until the list is fetched again, so a decided request cannot be decided twice.
-    onSuccess: (_data, approvalTarget) =>
-      queryClient.invalidateQueries({
-        queryKey: ["pipelineApprovals", approvalTarget.organizationId, approvalTarget.projectId],
-      }),
-  });
-  const approvalCount = approvalsQuery.data?.length ?? 0;
+  const approvalCount = approvals.approvals.length;
   // Close with the last request; left open, the list would pop up and take the
   // focus by itself when a poll brings the next one.
   useEffect(() => {
@@ -125,13 +109,10 @@ export function PipelinesView({ runRequest = null, onRunRequestHandled }: { runR
     setApprovalsOpen(false);
     if (document.activeElement === document.body) focusPipelineBoard();
   }, [approvalCount, approvalsOpen]);
-  // A failed approval belongs to the project it was made in.
+  // A failed approval belongs to the connection it was made with.
   useEffect(() => {
-    approvalMutation.reset();
-  }, [selectedOrganizationId, projectId]); // eslint-disable-line react-hooks/exhaustive-deps
-  const pendingApprovalId = approvalMutation.isPending
-    ? (approvalMutation.variables?.approvalId ?? null)
-    : null;
+    approvals.resetError();
+  }, [selectedOrganizationId]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const projectSelectOptions = useMemo(
     () => projectOptions.map((project) => ({ value: project.id, label: project.name })),
@@ -224,39 +205,8 @@ export function PipelinesView({ runRequest = null, onRunRequestHandled }: { runR
     }));
   }
 
-  const canQueue = !!targetSub;
-  const queueForm = useQueueRunForm({
-    organizationId: selectedOrganizationId,
-    projectId: targetSub?.projectId ?? "",
-    definitionId: targetSub?.definitionId ?? null,
-    canQueue,
-    definitionName: targetSub?.definitionName,
-  });
-  const { queueOpen, setQueueOpen, setQueueBranch, setQueueError, setQueueParams, setQueueParamValues, queueNotice, setQueueNotice } =
-    queueForm;
-
-  function openQueue() {
-    if (!canQueue) return;
-    const active = document.activeElement;
-    queueOpenerRef.current = active instanceof HTMLElement && active !== document.body ? active : null;
-    setQueueError(null);
-    setQueueOpen(true);
-  }
-
-  // When the queue popover closes (Esc, Cancel, or after queueing) focus would
-  // fall to <body>; hand it back to what opened it (the pipeline row for Q, or
-  // the Queue run button). A click elsewhere has already moved focus, so that
-  // case is left alone.
-  useEffect(() => {
-    if (!queueOpen && queueWasOpenRef.current) {
-      const active = document.activeElement;
-      if (!active || active === document.body) {
-        const opener = queueOpenerRef.current;
-        (opener?.isConnected ? opener : queueButtonRef.current)?.focus();
-      }
-    }
-    queueWasOpenRef.current = queueOpen;
-  }, [queueOpen]);
+  const queue = usePipelineQueue(selectedOrganizationId, targetSub);
+  const { queueNotice, setQueueNotice } = queue.form;
 
   useEffect(() => {
     setDetailTarget(null);
@@ -268,16 +218,6 @@ export function PipelinesView({ runRequest = null, onRunRequestHandled }: { runR
     setDetailTarget(run);
     setPreviewTab("run");
   }, onRunRequestHandled);
-
-  // Drafts belong to the pipeline they were opened for.
-  const targetKey = targetSub ? subscriptionKey(targetSub.organizationId, targetSub.projectId, targetSub.definitionId) : "";
-  useEffect(() => {
-    setQueueOpen(false);
-    setQueueError(null);
-    setQueueParams("");
-    setQueueParamValues({});
-    setQueueBranch(null);
-  }, [selectedOrganizationId, targetKey, setQueueOpen]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const targetLabel = targetSub?.definitionName ?? "";
   return (
@@ -339,17 +279,17 @@ export function PipelinesView({ runRequest = null, onRunRequestHandled }: { runR
               <span className="hidden xl:inline">{targetIsWatched ? "Watching" : "Watch"}</span>
             </button>
             <button
-              ref={queueButtonRef}
+              ref={queue.buttonRef}
               type="button"
               data-queue-trigger="true"
-              onClick={() => (queueOpen ? setQueueOpen(false) : openQueue())}
-              disabled={!canQueue}
-              aria-expanded={queueOpen}
+              onClick={() => (queue.isOpen ? queue.close() : queue.open())}
+              disabled={!targetSub}
+              aria-expanded={queue.isOpen}
               aria-haspopup="dialog"
               aria-label="Queue run"
               aria-description={targetLabel || undefined}
               aria-keyshortcuts="Q"
-              title={canQueue ? `Queue a new run of ${targetLabel} (Q)` : "Focus or pick a pipeline to queue a run"}
+              title={targetSub ? `Queue a new run of ${targetLabel} (Q)` : "Focus or pick a pipeline to queue a run"}
               className="flex h-7 min-w-0 items-center gap-1.5 rounded-md border border-border bg-card px-2 text-xs font-medium text-muted-foreground hover:bg-secondary hover:text-foreground disabled:cursor-not-allowed disabled:opacity-50"
             >
               <Play className="h-3.5 w-3.5" aria-hidden="true" />
@@ -363,33 +303,26 @@ export function PipelinesView({ runRequest = null, onRunRequestHandled }: { runR
           </div>
         </div>
 
-        {queueOpen && canQueue ? (
+        {queue.isOpen ? (
           <PipelineQueuePopover
-            form={queueForm}
-            definitionName={targetSub?.definitionName}
-            onClose={() => setQueueOpen(false)}
+            key={queue.form.opening}
+            form={queue.form}
+            definitionName={queue.name}
+            onClose={queue.close}
           />
         ) : null}
       </div>
       </HeaderToolbarPortal>
-      {projectId && (approvalCount > 0 || approvalMutation.isError) ? (
+      {approvalCount > 0 || approvals.error ? (
         <div className="shrink-0 px-2 pt-1">
           <PipelineApprovalsPanel
-            approvals={approvalsQuery.data ?? []}
-            pendingApprovalId={pendingApprovalId}
-            error={
-              approvalMutation.isError ? commandErrorMessage(approvalMutation.error) : null
-            }
+            approvals={approvals.approvals}
+            pendingKey={approvals.pendingKey}
+            error={approvals.error ? commandErrorMessage(approvals.error) : null}
             expanded={approvalsOpen}
             onExpandedChange={setApprovalsOpen}
-            onAct={(approvalId, status) =>
-              approvalMutation.mutate({
-                organizationId: selectedOrganizationId,
-                projectId,
-                approvalId,
-                status,
-              })
-            }
+            onDecide={approvals.decide}
+            selectedProjectId={projectId}
           />
         </div>
       ) : null}
@@ -422,7 +355,7 @@ export function PipelinesView({ runRequest = null, onRunRequestHandled }: { runR
                 approvalCount={approvalCount}
                 approvalsOpen={approvalsOpen}
                 toolbarSlot={boardToolbar.element}
-                holdTarget={queueOpen || previewTab === "definition"}
+                holdTarget={queue.isOpen || previewTab === "definition"}
                 onToggleApprovals={() => setApprovalsOpen((open) => !open)}
                 emptyContent={
                   <PipelineWatchSuggestions
@@ -445,7 +378,7 @@ export function PipelinesView({ runRequest = null, onRunRequestHandled }: { runR
                 onTargetChange={setTarget}
                 onFocusPipeline={() => setDetailTarget(null)}
                 onRemove={removePipeline}
-                onQueue={openQueue}
+                onQueue={queue.open}
                 onToggleWatch={handleToggleWatch}
                 onShowDefinition={() => setPreviewTab((tab) => (tab === "definition" ? "run" : "definition"))}
               />
@@ -478,6 +411,7 @@ export function PipelinesView({ runRequest = null, onRunRequestHandled }: { runR
                     organizationId={previewTarget?.organizationId ?? selectedOrganizationId}
                     projectId={previewTarget?.projectId ?? projectId}
                     buildId={previewTarget?.buildId ?? null}
+                    onQueueLike={queue.openLike}
                   />
                 )}
               </PreviewToolbarSlotProvider>

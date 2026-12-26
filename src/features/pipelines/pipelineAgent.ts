@@ -1,6 +1,7 @@
 import { listMarkdown, type AgentListScope } from "@/components/agent/agentListScope";
 import type { AgentSubject } from "@/components/agent/agentSubject";
-import type { PipelineApprovalSummary, PipelineRunSummary } from "@/lib/azdoCommands";
+import type { PipelineRunSummary } from "@/lib/azdoCommands";
+import type { ProjectApproval } from "./usePipelineApprovals";
 
 /** A pipeline run as the Agent panel's subject (the material adds the timeline and failed logs). */
 export function pipelineRunSubject(
@@ -18,17 +19,18 @@ export function pipelineRunSubject(
   };
 }
 
-/** The approvals waiting in the selected project, as an optional "Pending approvals" context. */
-export function approvalsAgentList(approvals: readonly PipelineApprovalSummary[], projectName: string | undefined): AgentListScope {
+/** The approvals waiting in the watched and selected projects, as an optional "Pending approvals" context. */
+export function approvalsAgentList(approvals: readonly ProjectApproval[], organizationId: string): AgentListScope {
   return {
-    id: `pipeline-approvals:${projectName ?? ""}`,
+    id: `pipeline-approvals:${organizationId}`,
     label: "Pending approvals",
     count: approvals.length,
     markdown: () =>
       listMarkdown({
-        title: `Pending pipeline approvals${projectName ? ` in ${projectName}` : ""}`,
-        headers: ["Status", "Instructions", "Approvers", "Min approvers", "Created"],
+        title: "Pending pipeline approvals",
+        headers: ["Project", "Status", "Instructions", "Approvers", "Min approvers", "Created"],
         rows: approvals.map((approval) => [
+          approval.projectName,
           approval.status,
           approval.instructions,
           approval.assignedApprovers.join(", "),

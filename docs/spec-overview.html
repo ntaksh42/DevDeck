@@ -381,9 +381,11 @@ crates/azdo-client/                            — Tauri 非依存の独立 ADO 
   <li>GitHub 接続は <code>NotSupported</code>。</li>
 </ul>
 </details>
-<details class="topic"><summary><h4 id="承認">承認</h4><span>自分宛ての保留中の承認を、アプリ内で承認・却下する。</span></summary>
+<details class="topic"><summary><h4 id="承認">承認</h4><span>自分宛ての保留中の承認を、確認を挟んで承認・却下する。</span></summary>
 <ul>
   <li>自分に割り当てられた保留中の承認 (manual approval) をアプリ内で承認/却下 (<code>list_pipeline_approvals</code> / <code>update_pipeline_approval</code>)。</li>
+  <li>対象は Watch 中の全プロジェクトと選択中プロジェクトで、選択中でないプロジェクトの承認待ちが含まれるときは各依頼の見出しにプロジェクト名を付ける。</li>
+  <li>Approve / Reject を押すと、その依頼の下に確認と任意のコメント欄を出す。初期フォーカスは Cancel で、<kbd>Esc</kbd> で元のボタンへ戻る。コメント欄の <kbd>Enter</kbd> でも確定する。送信に失敗したときは確認とコメントを残す。</li>
   <li>承認待ちはヘッダーではなくボード直上の1行の帯に件数と先頭の依頼を畳んで表示し、帯のボタン (Enter/Space) で一覧を開閉する。</li>
 </ul>
 </details>
@@ -406,7 +408,7 @@ crates/azdo-client/                            — Tauri 非依存の独立 ADO 
   <li>実行中 (最新実行が active) のパイプライン数は「N running」ピル (パルスドット) で示し、該当行を青の左アクセント + パルスドットで強調して、いま実行中のパイプラインが一目で分かる。</li>
   <li>実行中の購読は表示順のみ一覧の先頭に固定表示 (安定ソート。実行中同士・非実行中同士は元の購読順を維持し、localStorage の購読順自体は変更しない)。</li>
   <li>行の見出しボタンにフォーカスすると、選んでいた実行を解除し、その pipeline の最新実行をプレビューに出して Agent パネルの対象にする (実行グリッドで実行を選ぶとその実行が優先)。</li>
-  <li>承認待ちが選択中プロジェクトにあるときは、Agent パネルの <code>+ Pending approvals (N)</code> で承認待ちの表を足せる (承認は実行 ID を持たないため、実行の対象にはならない)。</li>
+  <li>承認待ちがあるときは、Agent パネルの <code>+ Pending approvals (N)</code> で承認待ちの表を足せる (承認は実行 ID を持たないため、実行の対象にはならない)。</li>
 </ul>
 </details>
 <details class="topic"><summary><h4 id="ボードのキー操作">ボードのキー操作</h4><span><kbd>Enter</kbd> 履歴、<kbd>Q</kbd> 実行、<kbd>W</kbd> Watch、<kbd>D</kbd> Run / Definition。</span></summary>
@@ -1147,7 +1149,7 @@ crates/azdo-client/                            — Tauri 非依存の独立 ADO 
   <li>既定では付かない。</li>
   <li>付いている間は送信時に <code>contextDocument</code> へ、選択項目の資料に続けて Markdown の表 (最大 200 行、超過は件数のみ) と有効なフィルタ / クエリの行を加える (対象なしでも一覧だけで送れ、<code>ask</code> の会話になる。 front-matter の <code>context</code> には <code>This list (N)</code> を足す)。</li>
   <li>付いた状態は一覧の <code>id</code> に紐づき、別の View の一覧には引き継がない。</li>
-  <li>公開元: My Reviews / My Pull Requests (フィルタ後の PR 一覧とテキスト / 列フィルタ)、 My Items / Work Item Views のグリッド表示 (表示中の WI。Views は WIQL も。ボード表示は対象外)、 Inbox (表示中の項目、Done / Snoozed の切替とテキストフィルタ)、Pipelines (<code>+ Pending approvals (N)</code>: 選択中プロジェクトの承認待ち)。</li>
+  <li>公開元: My Reviews / My Pull Requests (フィルタ後の PR 一覧とテキスト / 列フィルタ)、 My Items / Work Item Views のグリッド表示 (表示中の WI。Views は WIQL も。ボード表示は対象外)、 Inbox (表示中の項目、Done / Snoozed の切替とテキストフィルタ)、Pipelines (<code>+ Pending approvals (N)</code>: Watch 中の全プロジェクトと選択中プロジェクトの承認待ち)。</li>
 </ul>
 </details>
 <details class="topic"><summary><h5 id="会話の単位">会話の単位</h5><span>PR / WI は項目ごと、それ以外は依頼ごとに会話を分ける。</span></summary>
@@ -2745,7 +2747,7 @@ crates/azdo-client/                            — Tauri 非依存の独立 ADO 
 <h4 id="pipelines-1">Pipelines</h4>
 <p>Pipelines の見た目と操作 (<code>src/features/pipelines/</code>):</p>
 <details class="topic"><summary><h5 id="ボード見出し">ボード見出し</h5><span>実行中・失敗の件数を押して絞り込む。並び順も選べる。</span></summary>
-<p>「N running」(青)・「N failed」(赤、最新実行が失敗のパイプライン数)・「N approvals」 (琥珀、選択中プロジェクトの保留承認数) のピルを置く。</p>
+<p>「N running」(青)・「N failed」(赤、最新実行が失敗のパイプライン数)・「N approvals」 (琥珀、Watch 中の全プロジェクトと選択中プロジェクトの保留承認数) のピルを置く。</p>
 <ul>
   <li>いずれもボタンで、running / failed は押すとそのパイプラインだけに絞り込み (再押下で解除)、approvals は承認バナーを開閉する。</li>
   <li>並び順は既定「Status」(実行中 → 失敗 → その他、同順位は購読順)、<code>Name</code> / <code>Last run</code> / <code>Manual</code> に切り替えられる。</li>
@@ -2771,6 +2773,8 @@ crates/azdo-client/                            — Tauri 非依存の独立 ADO 
 <details class="topic"><summary><b>実行履歴フィルタ</b><span>ブランチ、結果、自分の実行で絞る。</span></summary>
 <ul>
   <li><strong>実行履歴フィルタ</strong> (ブランチ / 結果 / My runs) は他のグリッドと同じく折り畳み式の <kbd>Ctrl+F</kbd> でドックのタブ帯に入り (<code>PipelineFilterBar</code>)、畳んだ状態ではチップで残る。<kbd>Esc</kbd> で畳み、グリッドへフォーカスを戻す。</li>
+  <li>絞り込むのは展開した実行履歴だけで、行の状態、ミニ履歴、下端の件数は常に絞り込み前の最新の実行で出す。</li>
+  <li>絞り込み中は、条件に合う実行の件数を各行に <code>N matches</code> と出す (取得上限の 50 件に達したら <code>50+</code>)。</li>
 </ul>
 </details>
 <details class="topic"><summary><b>Watch が 0 件のとき</b><span>候補を出し、1 クリックで Watch できる。</span></summary>
@@ -2816,6 +2820,7 @@ crates/azdo-client/                            — Tauri 非依存の独立 ADO 
 <details class="topic"><summary><h6 id="再実行と取り消し">再実行と取り消し</h6><span><kbd>R</kbd> 再実行、<kbd>X</kbd> 取り消し。どちらも確認を挟む。</span></summary>
 <ul>
   <li>プレビュー内の <kbd>R</kbd> で Re-run、<kbd>X</kbd> で Cancel (どちらも確認バーを経由)。</li>
+  <li>Re-run は同じブランチで変数を既定値にして実行し、そのことを確認バーに書く。変数を変えるときは「Set variables…」で、その実行のパイプラインとブランチを入れた Queue run を開く (閉じると <code>⋯</code> へフォーカスを戻す)。</li>
   <li>失敗したステージの行には Retry ボタンを置き、行で <kbd>T</kbd> を押しても同じ確認バー (Timeline 直下) を開く。</li>
 </ul>
 </details>

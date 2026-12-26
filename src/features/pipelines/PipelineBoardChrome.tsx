@@ -135,7 +135,7 @@ export function PipelineBoardStatus({
               type="button"
               aria-pressed={approvalsOpen}
               onClick={onToggleApprovals}
-              title="Pending approvals assigned to you in the selected project — click to show or hide them"
+              title="Pending approvals assigned to you in the watched and selected projects — click to show or hide them"
               className={`${PILL_BASE} bg-warning/10 text-warning ${approvalsOpen ? "ring-2 ring-amber-500" : ""}`}
             >
               {approvalCount} {approvalCount === 1 ? "approval" : "approvals"}

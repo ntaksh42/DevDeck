@@ -113,6 +113,13 @@ export function savePipelineSubscriptions(subscriptions: PipelineSubscription[])
   window.dispatchEvent(new Event(PIPELINE_SUBSCRIPTIONS_CHANGED_EVENT));
 }
 
+/** The projects of an organization's watched pipelines, each once, in watch order. */
+export function watchedProjectIds(subscriptions: PipelineSubscription[], organizationId: string): string[] {
+  return [
+    ...new Set(subscriptions.filter((sub) => sub.organizationId === organizationId).map((sub) => sub.projectId)),
+  ];
+}
+
 export function isSubscribed(
   subscriptions: PipelineSubscription[],
   organizationId: string,
