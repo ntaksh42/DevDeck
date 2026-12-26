@@ -1502,9 +1502,10 @@ crates/azdo-client/                            — Tauri 非依存の独立 ADO 
   <li>WI の調査では作らない。</li>
 </ul>
 </details>
-<details class="topic"><summary><h6 id="note-の内容と設定の警告">Note の内容と設定の警告</h6><span>見る観点と、確信の低い指摘の書き方を Note で伝える。</span></summary>
+<details class="topic"><summary><h6 id="note-の内容と設定の警告">Note の内容と設定の警告</h6><span>自動実行は軽量サマリーを作り、手動依頼は詳細調査・レビューを行う。</span></summary>
 <ul>
-  <li>自動実行の Note には、PR は観点 (正しさ → セキュリティ → テスト → 整合 → 保守性)・差分内に限る指摘・確信の低い指摘は <code>unverified</code>、WI は事実と推測の分離・コード未確認の明記を含める。</li>
+  <li>同期後の自動実行 (<code>auto_agent/mod.rs</code>) は <code>RunMode::Summary</code> で起動し、PR・WI とも薄い HTML + インライン SVG の軽量サマリー (絵での要約 1 枚と AI が気になったこと 2〜5 点) を依頼する。Claude 実行時に <code>claude_model</code> が未設定なら既定モデルとして <code>sonnet</code> を使う。</li>
+  <li>手動の一括・個別依頼 (<code>auto_agent/queue.rs</code>) は <code>RunMode::DeepDive</code> で起動し、PR は観点 (正しさ → セキュリティ → テスト → 整合 → 保守性)・差分内に限る指摘・確信の低い指摘は <code>unverified</code>、WI は事実と推測の分離・コード未確認の明記を含めて詳細に調査する。</li>
   <li>設定画面は、自動実行が有効でワークスペースが空のとき警告を出す。</li>
 </ul>
 </details>
@@ -1707,6 +1708,18 @@ crates/azdo-client/                            — Tauri 非依存の独立 ADO 
   <li>自動実行の依頼文 (<code>auto_agent/context.rs</code>) も <code>AGENTS.md</code> の節を指す。</li>
   <li>以前置いていた skill <code>devdeck-result-html</code> は、 DevDeck 製の印がある場合に限り起動時に削除する (印が無いユーザーの <code>SKILL.md</code> は残す)。</li>
   <li>ガイドと自動実行の Note は、結果 HTML をこの書式で書くよう指示する。</li>
+</ul>
+</details>
+<details class="topic"><summary><h6 id="軽量サマリー-自動実行">軽量サマリー (自動実行)</h6><span>上端の状態帯・結論 1 文・インライン SVG 1 枚・AI が気になったこと 2〜5 点を並べる。</span></summary>
+<ul>
+  <li>PR と Work Item の両方で、同期後の自動実行 (<code>RunMode::Summary</code>) が使う。</li>
+  <li>上端の 5px 帯と状態チップ (琥珀: 要確認・判断あり / 赤: 要注意・問題懸念 / 灰: 気になる点なし) で、開いた瞬間に自分の対応要否を示す。</li>
+  <li>等幅の 1 行メタ情報、結論 1 文のタイトル、淡い地に置いたインライン SVG 1 枚 (変更前は点線枠・焦点は太線と <code>!</code> / <code>✓</code> 丸バッジ)、AI が気になったこと (2〜5 点の左線付きカード) で構成する。</li>
+  <li>色は意味で固定し (灰=中立・変更前、琥珀=要確認・判断、赤=問題・要対応、緑=改善・解決)、色だけでなく記号や文字も添える。</li>
+  <li>深い調査レポート・原因の断定・コード抜粋・PR 投稿コメント案 (<code>data-ado-comment</code>) は書かない。</li>
+  <li>資料の切り詰め・コード未確認・PR の範囲などがあるときだけ末尾に等幅で 1 行添える。</li>
+  <li>既存の <code>data-agent-note</code> 属性は上書き時に残す。</li>
+  <li>手動で依頼する詳細調査・詳細レビュー (<code>RunMode::DeepDive</code> / Agent パネルの依頼) では下の PR / WI の章立てを使う。</li>
 </ul>
 </details>
 <details class="topic"><summary><h6 id="pr-の結果">PR の結果</h6><span>変更の要約と図、重要な指摘、補足の順に書く。</span></summary>

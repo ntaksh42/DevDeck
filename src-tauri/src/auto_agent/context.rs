@@ -16,9 +16,67 @@ const MAX_BYTES: usize = 480_000;
 /// same words may appear inside a diff.
 pub(super) const TRUNCATED: &str = "[Context truncated: remaining metadata was omitted.]";
 
+/// Whether an automatic run writes a lightweight SVG summary or a full review /
+/// investigation report.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(super) enum RunMode {
+    Summary,
+    DeepDive,
+}
+
+/// Default model for automatic lightweight summaries when Claude is used and
+/// `claude_model` is unset.
+pub(super) const DEFAULT_SUMMARY_MODEL: &str = "sonnet";
+
+pub(super) fn summary_model(
+    settings: &crate::db::AppSettings,
+    agent: Option<crate::agent_notes::launch::AgentKind>,
+    mode: RunMode,
+) -> Option<String> {
+    if mode != RunMode::Summary {
+        return None;
+    }
+    let resolved = agent.unwrap_or_else(|| {
+        crate::agent_notes::launch::AgentKind::from_setting(settings.default_agent.as_deref())
+    });
+    if resolved != crate::agent_notes::launch::AgentKind::Claude {
+        return None;
+    }
+    let configured = settings
+        .claude_model
+        .as_deref()
+        .map(str::trim)
+        .filter(|m| !m.is_empty());
+    configured
+        .is_none()
+        .then(|| DEFAULT_SUMMARY_MODEL.to_string())
+}
+
 /// The review criteria and PR layout live in the user's
 /// `review-guide.md` (`review_guide`, an absolute path), so they can be tuned without a build.
-pub(super) fn note_body(target: NoteTarget, result_folder: &str, review_guide: &str) -> String {
+pub(super) fn note_body(
+    target: NoteTarget,
+    result_folder: &str,
+    review_guide: &str,
+    mode: RunMode,
+) -> String {
+    if mode == RunMode::Summary {
+        let (what, folder) = match target {
+            NoteTarget::PullRequest => ("この PR の軽量サマリー", "Review result folder"),
+            _ => ("この Work Item の軽量サマリー", "Work item result folder"),
+        };
+        return format!(
+            "DevDeck の自動実行です。{what}を薄い HTML + インライン SVG で作り、{folder} (`{result_folder}`) に保存してください。\n\
+             - 書式は `{result_folder}\\AGENTS.md` の「軽量サマリー (自動実行)」に従う。\n\
+             - 構成は (1) 絵での要約 (インライン SVG 1 枚) と (2) AI が気になったこと (2〜5 点の短い箇条書き) だけにする。深い調査・根拠・コード抜粋・投稿コメント案は書かない。\n\
+             - 事実と推測を分け、未確認の点は `unverified` と書く。気になる点がなければ 1 行で明記する。\n\
+             - 読み取り専用: コードやブランチは変更しない。\n\
+             - PR / WI へのコメントの提案 (`post`) は書かない。\n\
+             - 資料は `context_file` と手元のクローンから得る。\n\
+             - 資料が足りずに図を作れないときは、質問を返さない。理由を 1 行で返信し、\
+             front-matter に `resolved: 資料不足` を追記して Note を `_done/` へ移す。"
+        );
+    }
     let guide_line = format!(
         "レビューの観点・変更の種類 (機能追加 / バグ修正) に応じた図・章立ては、レビューの基準ファイル (`{review_guide}`) を最初に読んで従う。結果 HTML はガイドの「PR の見せ方」を優先し、全体判定を省いて PR の変更と重要な指摘を別々に図示する。確信が持てない指摘は `unverified` に分ける。"
     );
