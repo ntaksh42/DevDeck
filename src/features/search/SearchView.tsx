@@ -88,7 +88,12 @@ export function SearchView({ organizations }: { organizations: Organization[] })
     visibleItems.find((item) => item.key === selectedKey) ?? visibleItems[0] ?? null;
 
   const submitSearch = useCallback(
-    (rawText: string, nextScope: SearchScope = scope, nextFilters: SearchFilters = filters) => {
+    (
+      rawText: string,
+      nextScope: SearchScope = scope,
+      nextFilters: SearchFilters = filters,
+      nextOrganizationId: string = organizationId,
+    ) => {
       const trimmed = rawText.trim();
       const parsed = parsePaletteUrl(trimmed, organizations);
       if (parsed) {
@@ -112,7 +117,7 @@ export function SearchView({ organizations }: { organizations: Organization[] })
           recordSearchHistory(current, {
             query: trimmed,
             scope: nextScope,
-            organizationId,
+            organizationId: nextOrganizationId,
             ...nextFilters,
           }),
         );
@@ -173,7 +178,7 @@ export function SearchView({ organizations }: { organizations: Organization[] })
       toDate: entry.toDate,
     };
     setFilters(nextFilters);
-    submitSearch(entry.query, entry.scope, nextFilters);
+    submitSearch(entry.query, entry.scope, nextFilters, entry.organizationId);
     closeHistoryAndFocusInput();
   }
 
