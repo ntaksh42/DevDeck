@@ -1,8 +1,8 @@
-import { Inbox } from "lucide-react";
+import { Inbox, Search } from "lucide-react";
 import { NavButton } from "@/components/Nav";
 import type { View } from "./types";
 
-/** The view pinned above the reorderable sections: Inbox. */
+/** Views pinned above the reorderable sections: Inbox and Search. */
 export function SidebarPinnedNav({
   activeView,
   disabled,
@@ -24,6 +24,14 @@ export function SidebarPinnedNav({
         badge={inboxBadge}
         badgeTone="alert"
         onClick={() => onNavigate("inbox")}
+      />
+      <NavButton
+        active={activeView === "search"}
+        disabled={disabled}
+        icon={<Search className="h-4 w-4" aria-hidden="true" />}
+        label="Search"
+        shortcut="Ctrl+Shift+F"
+        onClick={() => onNavigate("search")}
       />
     </div>
   );

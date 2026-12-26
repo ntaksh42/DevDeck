@@ -235,3 +235,109 @@ async fn a_signed_number_is_searched_as_title_text() {
         .unwrap();
     assert!(hits.is_empty());
 }
+
+#[test]
+fn search_filters_validate_dates_and_statuses() {
+    let invalid_date = SearchAllInput {
+        from_date: Some("2026/01/01".into()),
+        ..Default::default()
+    };
+    assert!(NormalizedSearchFilters::from_input(&invalid_date).is_err());
+
+    let inverted = SearchAllInput {
+        from_date: Some("2026-06-10".into()),
+        to_date: Some("2026-06-01".into()),
+        ..Default::default()
+    };
+    assert!(NormalizedSearchFilters::from_input(&inverted).is_err());
+
+    let invalid_status = SearchAllInput {
+        pr_statuses: Some(vec!["draft".into()]),
+        ..Default::default()
+    };
+    assert!(NormalizedSearchFilters::from_input(&invalid_status).is_err());
+
+    let ok = SearchAllInput {
+        project_name: Some(" Platform ".into()),
+        pr_statuses: Some(vec!["Completed".into(), "completed".into()]),
+        from_date: Some("2026-01-01".into()),
+        to_date: Some("2026-01-31".into()),
+        ..Default::default()
+    };
+    let parsed = NormalizedSearchFilters::from_input(&ok).unwrap();
+    assert_eq!(parsed.project_name.as_deref(), Some("Platform"));
+    assert_eq!(parsed.pr_statuses, vec!["completed".to_string()]);
+    assert!(!parsed.is_pr_active_only());
+}
+
+#[tokio::test]
+async fn filtered_work_item_search_escapes_and_adds_clauses() {
+    let server = MockServer::start().await;
+    projects(&server).await;
+    Mock::given(method("POST"))
+        .and(path("/_apis/wit/wiql"))
+        .and(body_json(json!({
+            "query": "SELECT [System.Id] FROM WorkItems WHERE [System.Title] CONTAINS 'O''Brien' AND [System.TeamProject] = 'Other project' AND [System.State] = 'Active' AND [System.CreatedBy] CONTAINS 'Alice' AND [System.CreatedDate] >= '2026-01-01' AND [System.CreatedDate] <= '2026-01-31T23:59:59Z' ORDER BY [System.ChangedDate] DESC"
+        })))
+        .respond_with(ResponseTemplate::new(200).set_body_json(json!({"workItems":[]})))
+        .expect(1)
+        .mount(&server)
+        .await;
+    let (_file, _, org, work_items, _) = setup();
+    let filters = NormalizedSearchFilters {
+        project_name: Some("Other project".into()),
+        wi_state: Some("Active".into()),
+        created_by: Some("Alice".into()),
+        from_date: Some("2026-01-01".into()),
+        to_date: Some("2026-01-31".into()),
+        ..Default::default()
+    };
+    let hits = work_items
+        .search_with_filters_and_client(&client(&server).await, &org, "O'Brien", 20, &filters)
+        .await
+        .unwrap();
+    assert!(hits.is_empty());
+}
+
+#[tokio::test]
+async fn filtered_completed_pr_search_queries_project_status_and_author() {
+    let server = MockServer::start().await;
+    projects(&server).await;
+    Mock::given(method("GET"))
+        .and(path("/p2/_apis/git/pullrequests"))
+        .and(query_param("searchCriteria.status", "completed"))
+        .and(query_param("searchCriteria.minTime", "2026-01-01T00:00:00Z"))
+        .and(query_param("searchCriteria.queryTimeRangeType", "created"))
+        .respond_with(ResponseTemplate::new(200).set_body_json(json!({
+            "value": [{
+                "pullRequestId": 42,
+                "title": "Fix auth timeout",
+                "status": "completed",
+                "creationDate": "2026-01-15T10:00:00Z",
+                "closedDate": "2026-01-16T10:00:00Z",
+                "sourceRefName": "refs/heads/fix",
+                "targetRefName": "refs/heads/main",
+                "createdBy": { "displayName": "Alice" },
+                "repository": { "id": "r1", "name": "api", "project": { "id": "p2", "name": "Other project" } }
+            }]
+        })))
+        .expect(1)
+        .mount(&server)
+        .await;
+    let (_file, _, org, _, pull_requests) = setup();
+    let filters = NormalizedSearchFilters {
+        project_name: Some("Other project".into()),
+        pr_statuses: vec!["completed".into()],
+        created_by: Some("alice".into()),
+        from_date: Some("2026-01-01".into()),
+        ..Default::default()
+    };
+    let (hits, warnings) = pull_requests
+        .search_with_filters_and_client(&client(&server).await, &org, "auth", &filters)
+        .await
+        .unwrap();
+    assert!(warnings.is_empty());
+    assert_eq!(hits.len(), 1);
+    assert_eq!(hits[0].pull_request_id, 42);
+    assert_eq!(hits[0].status, "completed");
+}

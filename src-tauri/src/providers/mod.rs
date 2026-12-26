@@ -309,4 +309,8 @@ pub(crate) trait Provider: Send + Sync {
         &self,
         input: crate::search::SearchAllInput,
     ) -> Result<crate::search::SearchAllResult>;
+    async fn search_code(
+        &self,
+        input: crate::search_code::SearchCodeInput,
+    ) -> Result<crate::search_code::CodeSearchResults>;
 }

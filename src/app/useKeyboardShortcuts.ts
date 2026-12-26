@@ -153,6 +153,21 @@ export function useKeyboardShortcuts({
         return;
       }
 
+      if (
+        !event.defaultPrevented &&
+        matchesCombo(keybindings.openSearch, event) &&
+        !document.querySelector('[aria-modal="true"]') &&
+        organizationsLength > 0
+      ) {
+        event.preventDefault();
+        if (activeView === "search") {
+          focusFilterInput();
+        } else {
+          setView("search");
+        }
+        return;
+      }
+
       if (!event.defaultPrevented && matchesCombo(keybindings.focusFilter, event)) {
         // Always claim the focus-filter combo so the browser's native find bar
         // never opens. Focusing the filter input is best-effort; views without

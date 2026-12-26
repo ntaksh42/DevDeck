@@ -56,6 +56,15 @@ export function useCommandActions({
     {
       disabled: organizationsLength === 0,
       group: "Navigation",
+      id: "nav.search",
+      keywords: ["find", "search", "pull request", "work item", "wiki", "code"],
+      label: "Go to Search",
+      run: () => setView("search"),
+      shortcut: keys.openSearch,
+    },
+    {
+      disabled: organizationsLength === 0,
+      group: "Navigation",
       id: "nav.myReviews",
       keywords: ["pull request", "review"],
       label: "Go to My Reviews",

@@ -33,7 +33,7 @@ use crate::prs::{
     ReviewPullRequestSummary,
 };
 use crate::repos::{ListBranchesInput, ListRepositoriesInput, RepoBranch, RepositoryOption};
-use crate::search::{SearchAllInput, SearchAllResult};
+use crate::search_code::{CodeSearchResults, SearchCodeInput};
 use crate::secrets::SecretStore;
 use crate::wiki::{GetWikiPageInput, SearchWikiInput, WikiPageContent, WikiSearchResults};
 use crate::work_items::{
@@ -439,9 +439,18 @@ impl Provider for GithubProvider {
         Err(pipelines_unsupported())
     }
 
-    async fn search_all(&self, _input: SearchAllInput) -> Result<SearchAllResult> {
+    async fn search_all(
+        &self,
+        _input: crate::search::SearchAllInput,
+    ) -> Result<crate::search::SearchAllResult> {
         Err(AppError::NotSupported(
             "Palette search is available for Azure DevOps connections.".into(),
+        ))
+    }
+
+    async fn search_code(&self, _input: SearchCodeInput) -> Result<CodeSearchResults> {
+        Err(AppError::NotSupported(
+            "Code search is available for Azure DevOps connections.".into(),
         ))
     }
 }

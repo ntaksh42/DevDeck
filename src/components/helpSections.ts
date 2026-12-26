@@ -26,6 +26,7 @@ export function buildHelpGroups(keys: KeybindingMap): HelpShortcutGroup[] {
         ["Back / forward through views", "Alt+← / Alt+→"],
         ["Sync now · refresh current view", `${combo("syncNow")} · ${combo("refreshCurrentView")}`],
         ["Command palette", combo("commandPalette")],
+        ["Open Search view", combo("openSearch")],
         ["Focus grid · focus preview · views panel", `${combo("focusGrid")} · ${combo("focusPreview")} · ${combo("focusViewsPanel")}`],
         ["Next / previous visible pane (wraps around)", "Ctrl+Tab / Ctrl+Shift+Tab"],
         ["Grid → preview / back to grid", "Enter / → · Esc / ←"],
@@ -34,7 +35,7 @@ export function buildHelpGroups(keys: KeybindingMap): HelpShortcutGroup[] {
     {
       title: `Go to view (${gotoLeader} then …)`,
       items: [
-        ["Inbox · Cross-org summary", `${combo("gotoInbox")} · ${combo("gotoCrossOrgSummary")}`],
+        ["Inbox · Search · Cross-org summary", `${combo("gotoInbox")} · ${combo("gotoSearch")} · ${combo("gotoCrossOrgSummary")}`],
         ["My Reviews · My PRs", `${combo("gotoMyReviews")} · ${combo("gotoMyPullRequests")}`],
         ["My Items · Work Item Views", `${combo("gotoMyWorkItems")} · ${combo("gotoWorkItemViews")}`],
         ["Pipelines · Settings", `${combo("gotoPipelines")} · ${combo("gotoSettings")}`],

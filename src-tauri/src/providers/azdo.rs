@@ -36,6 +36,8 @@ use crate::repos::{
     ListBranchesInput, ListRepositoriesInput, RepoBranch, RepoService, RepositoryOption,
 };
 use crate::search::{self, SearchAllInput, SearchAllResult};
+use crate::search_code::{self, CodeSearchResults, SearchCodeInput};
+use crate::secrets::SecretStore;
 use crate::wiki::{
     GetWikiPageInput, SearchWikiInput, WikiPageContent, WikiSearchResults, WikiService,
 };
@@ -482,5 +484,9 @@ impl Provider for AzdoProvider {
 
     async fn search_all(&self, input: SearchAllInput) -> Result<SearchAllResult> {
         search::search_all(&self.db, &self.work_items, &self.pull_requests, input).await
+    }
+
+    async fn search_code(&self, input: SearchCodeInput) -> Result<CodeSearchResults> {
+        search_code::search_code(&self.db, &SecretStore, input).await
     }
 }
