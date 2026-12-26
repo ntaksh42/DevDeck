@@ -3272,6 +3272,7 @@ crates/azdo-client/                            — Tauri 非依存の独立 ADO 
   <li>初回は Settings で組織 <code>fake</code> を PAT 認証 (任意の文字列) で追加する。</li>
   <li>シナリオは <code>scenarios/&lt;name&gt;.mjs</code> で、<code>pnpm fake-ado:next</code> で次の段階 (新しいコメントや push) に進める。</li>
   <li><code>--scenario diff</code> は、行の多いファイル、長い行、リネーム、空のファイルなどを含む PR を 1 件返す。差分画面の確認に使う。</li>
+  <li><code>--scenario inbox-bulk</code> は、3 プロジェクト・4 リポジトリの PR と作業項目を多数返す。Inbox の未処理は 4 段階で 12 件から 88 件まで増え、途中で Resolve・完了・担当変更も起きる。段階を進めるたびに、DevDeck から書いたコメントへ相手の返信が付く。</li>
   <li>オプション: <code>--fresh</code> (データフォルダを消す。<code>DevDeck-fake</code> 配下のみ)、<code>--many-prs</code> (走査上限を超える数のレビュー PR)、<code>--reject-recent-mentions</code> (<code>@RecentMentions</code> を拒否)、<code>--server-only</code>。</li>
   <li>どちらの環境変数も未設定なら通常どおり <code>dev.azure.com</code> と本来のデータフォルダを使う。</li>
 </ul>
