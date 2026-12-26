@@ -453,16 +453,18 @@ test("a file keeps its height when the reader scrolls into it and out of it agai
   const section = (name: string) => pane.locator(`[data-diff-section="/kinds/${name}"]`);
   const file = (name: string) => page.locator(`[data-diff-file="/kinds/${name}"]`);
   const height = (name: string) => section(name).evaluate((el) => el.offsetHeight);
-  await file("a.ts").click();
-  await expect(section("comment.ts")).toContainText("Comments on the file");
-  for (const name of ["comment.ts", "guide.md", "logo.svg", "space.ts"]) {
-    await file("a.ts").click();
-    await expect(file("a.ts")).toHaveAttribute("aria-current", "true");
-    await expect(section(name).getByText("Loading…")).toHaveCount(0);
-    await expect(section(name).locator("[data-diff-line], h2, img").first()).toBeAttached();
-    const before = await height(name);
+  const names = ["a.ts", "comment.ts", "guide.md", "logo.svg", "space.ts"];
+  for (const [at, name] of names.entries()) {
+    if (at === 0) continue;
     await file(name).click();
     await expect(file(name)).toHaveAttribute("aria-current", "true");
-    expect(await height(name), name).toBe(before);
+    await expect(section(name).getByText("Loading…")).toHaveCount(0);
+    await expect(section(name).locator("[data-diff-line], h2, img").first()).toBeAttached();
+    if (name === "comment.ts") await expect(section(name)).toContainText("Comments on the file");
+    const inside = await height(name);
+    // The file next to it, so that this one stays drawn.
+    await file(names[at - 1]).click();
+    await expect(file(names[at - 1])).toHaveAttribute("aria-current", "true");
+    expect(await height(name), name).toBe(inside);
   }
 });
