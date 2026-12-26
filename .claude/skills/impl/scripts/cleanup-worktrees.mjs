@@ -5,10 +5,12 @@
 // A worktree is removed only when its branch has a PR merged into main that
 // contains the worktree's HEAD, and it has no uncommitted or untracked files.
 // Ignored files (node_modules, target, review/) are deleted with it.
+// A worktree that a process is using is kept: git forgets a worktree even when
+// deleting its directory fails halfway, so a rerun could not finish the job.
 // Run it from the main checkout; the worktree holding the cwd is always kept.
 // Exit codes: 0 done, 1 a check or removal failed, 2 usage or git error.
 import { execFileSync } from "node:child_process";
-import { existsSync } from "node:fs";
+import { existsSync, renameSync } from "node:fs";
 import { resolve, sep } from "node:path";
 
 const args = process.argv.slice(2);
@@ -52,6 +54,19 @@ function contains(commit, head) {
   }
 }
 
+// Windows refuses to rename a directory while a process has a file open in it
+// or uses it as its working directory.
+function inUse(path) {
+  const probe = `${path}.cleanup-probe`;
+  try {
+    renameSync(path, probe);
+  } catch {
+    return true;
+  }
+  renameSync(probe, path);
+  return false;
+}
+
 // Returns why the worktree must stay, or null when it is safe to remove.
 function reasonToKeep({ path, head, branch, locked }) {
   const cwd = process.cwd().toLowerCase() + sep;
@@ -59,13 +74,15 @@ function reasonToKeep({ path, head, branch, locked }) {
   if (locked) return "locked";
   if (!existsSync(path)) return "directory is missing";
   if (!branch) return "detached HEAD";
-  if (git("-C", path, "status", "--porcelain").trim()) return "uncommitted changes";
+  if (git("-C", path, "status", "--porcelain", "--untracked-files=normal").trim()) return "uncommitted changes";
   const prs = JSON.parse(run("gh", ["pr", "list", "--head", branch, "--base", "main",
     "--state", "merged", "--json", "headRefOid"]));
   if (prs.length === 0) return "no merged PR";
   if (!prs.some((pr) => pr.headRefOid === head || contains(pr.headRefOid, head))) {
     return "has commits outside the merged PR";
   }
+  // Last, because it touches the directory.
+  if (inUse(path)) return "in use by a process";
   return null;
 }
 
@@ -92,7 +109,7 @@ for (const worktree of linked) {
       console.log(`would remove ${label}`);
     } else {
       // Without --force, git refuses if the worktree became dirty meanwhile.
-      git("worktree", "remove", worktree.path);
+      git("-c", "core.longpaths=true", "worktree", "remove", worktree.path);
       console.log(`removed ${label}`);
     }
   } catch (error) {

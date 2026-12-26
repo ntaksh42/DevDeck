@@ -156,11 +156,13 @@ node .claude/skills/impl/scripts/cleanup-worktrees.mjs
 ```
 
 削除するのは、ブランチの PR が main にマージ済みで、その PR が worktree の HEAD を含み、未コミットと
-未追跡のファイルがない worktree だけである。`node_modules`、`target`、`review/` などの無視される
+未追跡のファイルがなく、どのプロセスも使っていない worktree だけである。`node_modules`、`target`、`review/` などの無視される
 ファイルは一緒に消えるので、報告に要る画像やログは先に別の場所へ移す。ローカルのブランチは残る。
 
-条件を満たさない worktree は `kept` と理由が出力される。`--force` や手作業で消さない。`failed` に
-なったときは出力のエラーを読む。自分が起動したサーバーがファイルを開いていれば、止めてもう一度実行する。
+条件を満たさない worktree は `kept` と理由が出力される。`--force` や手作業で消さない。今回の worktree が
+`in use by a process` のときは、自分が起動したサーバーを止めて、もう一度実行する。`failed` は出力の
+エラーを読んで報告する。削除の途中で失敗すると git の登録だけが消えてディレクトリが残るので、
+残ったパスも伝える。
 
 ## 報告
 
