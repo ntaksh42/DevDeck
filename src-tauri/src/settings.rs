@@ -165,7 +165,7 @@ impl SettingsService {
 
     pub fn update_normalized(&self, settings: AppSettings) -> Result<AppSettings> {
         let saved = self.db.update_app_settings(settings)?;
-        prepare_agent_notes(&saved, &notes_root(&self.db));
+        prepare_agent_notes(&self.db, &saved, &notes_root(&self.db));
         Ok(saved)
     }
 
@@ -231,18 +231,19 @@ impl SettingsService {
 /// `notes_root`, then places or refreshes the agent notes guide there and
 /// the PR review guide. Best effort: a folder that cannot take either must not block saving the rest of
 /// the settings or starting the app.
-pub(crate) fn prepare_agent_notes(settings: &AppSettings, notes_root: &Path) {
+pub(crate) fn prepare_agent_notes(db: &AppDatabase, settings: &AppSettings, notes_root: &Path) {
     for (folder, target) in [
         (&settings.work_item_result_folder_path, NoteTarget::WorkItem),
         (&settings.review_result_folder_path, NoteTarget::PullRequest),
     ] {
-        if let Some(folder) = folder {
-            if let Err(err) = migrate_legacy_notes(Path::new(folder), target, notes_root) {
-                tracing::warn!(%folder, error = %err, "could not move legacy agent notes");
-            }
-            if let Err(err) = ensure_guide(Path::new(folder), target, notes_root) {
-                tracing::warn!(%folder, error = %err, "could not place agent notes guide");
-            }
+        let Ok(path) = result_files::ensure_folder(db, folder.as_deref(), target) else {
+            continue;
+        };
+        if let Err(err) = migrate_legacy_notes(&path, target, notes_root) {
+            tracing::warn!(folder = %path.display(), error = %err, "could not move legacy agent notes");
+        }
+        if let Err(err) = ensure_guide(&path, target, notes_root) {
+            tracing::warn!(folder = %path.display(), error = %err, "could not place agent notes guide");
         }
     }
     prepare_review_guide(notes_root);
@@ -349,12 +350,12 @@ impl SettingsService {
         }
 
         let settings = self.db.get_app_settings()?;
-        let Some(folder_path) = settings.review_result_folder_path else {
-            return Ok(None);
-        };
-
-        let folder = PathBuf::from(folder_path);
+        let configured = settings.review_result_folder_path.as_deref();
+        let folder = result_files::resolve_folder(&self.db, configured, NoteTarget::PullRequest);
         if !folder.is_dir() {
+            if configured.is_none() {
+                return Ok(None);
+            }
             return Err(AppError::InvalidInput(format!(
                 "review result folder does not exist: {}",
                 folder.display()
@@ -386,13 +387,20 @@ impl SettingsService {
     /// that is not set or does not exist yields no ids rather than an error.
     pub fn result_item_ids(&self, input: ListResultItemIdsInput) -> Result<Vec<i64>> {
         let settings = self.db.get_app_settings()?;
-        let folder_path = match input.target {
-            ResultTarget::PullRequest => settings.review_result_folder_path,
-            ResultTarget::WorkItem => settings.work_item_result_folder_path,
+        let (configured, target) = match input.target {
+            ResultTarget::PullRequest => (
+                settings.review_result_folder_path.as_deref(),
+                NoteTarget::PullRequest,
+            ),
+            ResultTarget::WorkItem => (
+                settings.work_item_result_folder_path.as_deref(),
+                NoteTarget::WorkItem,
+            ),
         };
-        let Some(folder) = folder_path.map(PathBuf::from).filter(|path| path.is_dir()) else {
+        let folder = result_files::resolve_folder(&self.db, configured, target);
+        if !folder.is_dir() {
             return Ok(Vec::new());
-        };
+        }
         match input.target {
             ResultTarget::PullRequest => result_files::list_review_result_ids(&folder),
             ResultTarget::WorkItem => result_files::list_work_item_result_ids(&folder),
@@ -410,12 +418,12 @@ impl SettingsService {
         }
 
         let settings = self.db.get_app_settings()?;
-        let Some(folder_path) = settings.work_item_result_folder_path else {
-            return Ok(None);
-        };
-
-        let folder = PathBuf::from(folder_path);
+        let configured = settings.work_item_result_folder_path.as_deref();
+        let folder = result_files::resolve_folder(&self.db, configured, NoteTarget::WorkItem);
         if !folder.is_dir() {
+            if configured.is_none() {
+                return Ok(None);
+            }
             return Err(AppError::InvalidInput(format!(
                 "work item result folder does not exist: {}",
                 folder.display()

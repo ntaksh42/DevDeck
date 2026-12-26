@@ -353,7 +353,7 @@ impl AgentNoteService {
     /// Free-standing requests use the notes root itself.
     fn result_folder(&self, target: NoteTarget) -> Result<Option<PathBuf>> {
         let settings = self.db.get_app_settings()?;
-        let path = match target {
+        let configured = match target {
             NoteTarget::WorkItem => settings.work_item_result_folder_path,
             NoteTarget::PullRequest => settings.review_result_folder_path,
             NoteTarget::Ask => {
@@ -362,10 +362,8 @@ impl AgentNoteService {
                 return Ok(Some(root));
             }
         };
-        let Some(path) = path else {
-            return Ok(None);
-        };
-        let folder = PathBuf::from(path);
+        let folder =
+            crate::settings::result_files::ensure_folder(&self.db, configured.as_deref(), target)?;
         if !folder.is_dir() {
             return Err(AppError::InvalidInput(format!(
                 "result folder does not exist: {}",

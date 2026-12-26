@@ -1450,7 +1450,7 @@ crates/azdo-client/                            — Tauri 非依存の独立 ADO 
 <p><code>list_agent_notes</code> / <code>create_agent_note</code> (<code>draft</code> で <code>_draft/</code> へ) / <code>delete_agent_note</code> (<code>_trash/</code> へ移動) / <code>restore_agent_note</code> / <code>reply_agent_note</code> / <code>update_agent_note</code> (本文編集はエージェントの返信前のみ、<code>anchor</code> で引用の付け替え) / <code>set_agent_note_status</code> (ユーザーによる Resolve / Reopen、Resolve は <code>resolved: Resolved in DevDeck</code>) / <code>submit_agent_note_drafts</code> / <code>summarize_agent_notes</code> (項目ごとの open / needsYou / drafts / done 件数と最終更新) / <code>run_agent</code> (<code>agent</code> が <code>codex</code> なら設定 <code>codex_command</code>、それ以外は <code>agent_command</code>。未設定なら各既定コマンドをシェルで起動 (Windows ではコンソールウィンドウを出さずバックグラウンドで実行)。<code>model</code> か設定のモデルがあればモデル指定を末尾に足す)。</p>
 <ul>
   <li>/ <code>list_agent_asks</code> (依頼の会話一覧) / <code>post_agent_comment</code> (提案されたコメントを投稿。下記)。</li>
-  <li>入力は <code>target</code> (<code>work-item</code> / <code>pull-request</code> / <code>ask</code>) と <code>itemId</code> で、 <code>pull-request</code> は <code>agent-notes/pr-{id}/</code> を使う (前提は <code>review_result_folder_path</code> の設定)。</li>
+  <li>入力は <code>target</code> (<code>work-item</code> / <code>pull-request</code> / <code>ask</code>) と <code>itemId</code> で、 <code>pull-request</code> は <code>agent-notes/pr-{id}/</code> を使う (結果フォルダが未設定ならアプリデータ配下の既定フォルダを使う)。</li>
   <li><code>ask</code> は結果フォルダ不要で、ガイドは <code>agent-notes/AGENTS.md</code> に置く (内容は下記「ガイド」と同じ)。</li>
   <li><code>kind</code> は <code>fix</code> / <code>question</code> / <code>redo</code> / <code>investigate</code> / <code>summarize</code>。</li>
 </ul>
@@ -1485,9 +1485,9 @@ crates/azdo-client/                            — Tauri 非依存の独立 ADO 
   <li>履歴のある PR の追加 push 分も自動実行する。</li>
 </ul>
 </details>
-<details class="topic"><summary><h6 id="対象から外れる項目">対象から外れる項目</h6><span>結果フォルダが未設定の種類、手作業の結果がある項目、除外した項目。</span></summary>
+<details class="topic"><summary><h6 id="対象から外れる項目">対象から外れる項目</h6><span>手作業の結果がある項目、除外した項目。</span></summary>
 <ul>
-  <li>結果フォルダが未設定の種類は対象外。</li>
+  <li>結果フォルダが未設定の種類はアプリデータ配下 (<code>results/pull-requests</code> / <code>results/work-items</code>) を自動作成して使うため、未設定でも対象になる。</li>
   <li>設定したフォルダが存在しない・フォルダでないときは、候補を空にせず「自分の WI を一括調査」がエラーで知らせる。</li>
   <li>手で作った結果 HTML や notes フォルダのある項目は、履歴のある PR を除き、自動バッチでは起動しない。PR は My Reviews から依頼できる。結果 HTML のある WI は、依頼しても起動しない。</li>
   <li>アプリデータ内の <code>auto-agent/excluded.json</code> にある項目は、自動バッチでも一括調査でも起動しない。廃止した Agent Work で除外した項目の記録で、今は読むだけで画面からは変更できない。</li>
@@ -2381,11 +2381,11 @@ crates/azdo-client/                            — Tauri 非依存の独立 ADO 
     <tbody>
       <tr>
         <td><code>review_result_folder_path</code></td>
-        <td>レビュー結果 HTML を格納するフォルダ。My Reviews のプレビューが語頭の <code>PR&lt;番号&gt;</code> (ゼロ埋め可、<code>apr12</code> のように英字が前に付くものは除外) を含むファイルを照合。PR 番号はリポジトリをまたいで重複するため、ファイル名に PR のリポジトリ名も含むファイルがあればそれを優先する (無ければ番号だけで照合)。複数該当する場合は更新日時の新しいものを採用。</td>
+        <td>レビュー結果 HTML を格納する任意フォルダ (未設定時はアプリデータ配下の <code>results/pull-requests</code> を自動使用)。My Reviews のプレビューが語頭の <code>PR&lt;番号&gt;</code> (ゼロ埋め可、<code>apr12</code> のように英字が前に付くものは除外) を含むファイルを照合。PR 番号はリポジトリをまたいで重複するため、ファイル名に PR のリポジトリ名も含むファイルがあればそれを優先する (無ければ番号だけで照合)。複数該当する場合は更新日時の新しいものを採用。</td>
       </tr>
       <tr>
         <td><code>work_item_result_folder_path</code></td>
-        <td>作業項目の調査結果 HTML を格納するフォルダ。Work Item Views のプレビューが作業項目 ID の数字列 (先頭・区切り文字の後・<code>WIT</code>/<code>WI</code>/<code>WORKITEM</code> の後。<code>YYYY-MM-DD</code> の日付や <code>v2</code> のような語中の数字は除外) を含むファイルを照合。複数該当する場合は更新日時の新しいものを採用。</td>
+        <td>作業項目の調査結果 HTML を格納する任意フォルダ (未設定時はアプリデータ配下の <code>results/work-items</code> を自動使用)。Work Item Views のプレビューが作業項目 ID の数字列 (先頭・区切り文字の後・<code>WIT</code>/<code>WI</code>/<code>WORKITEM</code> の後。<code>YYYY-MM-DD</code> の日付や <code>v2</code> のような語中の数字は除外) を含むファイルを照合。複数該当する場合は更新日時の新しいものを採用。</td>
       </tr>
     </tbody>
   </table>
