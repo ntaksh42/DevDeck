@@ -34,7 +34,7 @@ export function useCodeSearch({ panel, setPanel, files, allFiles, corpus, onJump
     open(text = window.getSelection()?.toString().trim(), options?: TextSearchOptions) {
       // A new text is searched as typed, without the narrowing left from the last one.
       if (text && !text.includes("\n") && (options || text !== state.query)) {
-        state.search({ query: text, regex: false, lines: "all", glob: "", ...options });
+        state.search({ query: text, regex: false, changedOnly: false, lines: "all", glob: "", ...options });
       }
       setPanel((panelNow) => ({ kind: "search", seq: panelNow?.kind === "search" ? panelNow.seq + 1 : 1 }));
     },

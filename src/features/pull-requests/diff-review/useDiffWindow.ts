@@ -43,7 +43,7 @@ export function useDiffWindow(
   }, [lines, heights, layout]);
   const [viewport, setViewport] = useState({ top: 0, height: 800, jumpKey: "" });
   // Merely becoming the active file during manual scrolling must keep the current rows.
-  const pinned = heights && viewport.jumpKey !== "passive" && viewport.jumpKey !== jumpKey ? locateCursor() : null;
+  const pinned = heights && jumpKey !== "passive" && viewport.jumpKey !== jumpKey ? locateCursor() : null;
   const keepAll = !!heights && count <= KEEP_ALL_MAX && (hasComments || (!!rootRef.current && hasSelection(rootRef.current)));
   const scrolled = useMemo(() => computeRowWindow(count, viewport.top, viewport.height, null, heights, rowHeight), [count, viewport, heights, rowHeight]);
   const slice = useMemo(() => {

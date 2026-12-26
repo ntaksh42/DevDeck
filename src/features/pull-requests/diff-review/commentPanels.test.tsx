@@ -37,6 +37,13 @@ function setup(threads: PrThread[], current = true, onSetStatus?: (thread: PrThr
   return { ...props, panel, key: (key: string, options = {}) => fireEvent.keyDown(panel, { key, ...options }) };
 }
 
+it("compares a left-side comment against the latest base commit", async () => {
+  fetchDiff.mockResolvedValue({ targetContent: "old", targetUnavailableReason: null });
+  setup([{ ...thread, rightLine: null, leftLine: 1, origin: { ...origin, rightLine: null, leftLine: 1 } }]);
+  await waitFor(() => expect(fetchDiff).toHaveBeenCalledTimes(2));
+  expect(fetchDiff.mock.calls.map(([input]) => input.targetCommitId)).toEqual(["base", "base"]);
+});
+
 it("keeps active discussions first and drives them by keyboard and pointer", () => {
   const resolved = { ...thread, id: 2, isResolved: true, rightLine: null, leftLine: 3, origin: null,
     comments: [{ ...comment, author: null, content: null }] };
@@ -226,11 +233,11 @@ it("groups closed comments and toggles the entire line without losing other line
   expect(update.mock.calls[1][0](opened)).toEqual(new Set([5]));
 });
 
-it("preserves column anchors on the latest target and iteration metadata", async () => {
+it("maps comment columns to the correct side and uses latest iteration metadata", async () => {
   const client = new QueryClient();
   fetchDiff.mockResolvedValue(newer);
   const input = {
-    client, pr, range: { kind: "all" as const }, file, shown, latest: { ...latest, files: [file] }, diff,
+    client, pr, range: { kind: "all" as const }, file, shown, latest: { ...latest, files: [{ ...file, changeTrackingId: 43 }] }, diff,
     anchor: { leftLine: 1, leftLineEnd: 2, leftOffset: 2, leftOffsetEnd: 3 },
     content: "why", code: "a", label: "line 1",
   };
@@ -242,7 +249,7 @@ it("preserves column anchors on the latest target and iteration metadata", async
   expect(await anchorComment({ ...input, shown: { ...latest, compareTo: null } })).toMatchObject({ compareTo: 0 });
   expect(fetchDiff).not.toHaveBeenCalled();
   expect(await anchorComment(input)).toMatchObject({
-    rightLine: 2, rightLineEnd: 3, rightOffset: 2, rightOffsetEnd: 3, iterationId: 2, changeTrackingId: 42,
+    leftLine: 2, leftLineEnd: 3, leftOffset: 2, leftOffsetEnd: 3, iterationId: 2, changeTrackingId: 43,
   });
   expect(await anchorComment({ ...input, anchor: { rightLine: 1, rightLineEnd: 2, rightOffset: 1, rightOffsetEnd: 2 } }))
     .toMatchObject({ rightLine: 2, rightLineEnd: 3, rightOffset: 1, rightOffsetEnd: 2 });

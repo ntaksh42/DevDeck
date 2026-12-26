@@ -23,7 +23,7 @@ function originTarget(thread: FileThread, iterations: PrIteration[], latest: Pul
   const line = origin?.rightLine ?? origin?.leftLine ?? null;
   const iteration = iterations.find((candidate) => candidate.id === origin?.iterationId);
   const thenCommit = (onRight ? iteration?.targetCommitId : iteration?.baseCommitId) ?? null;
-  const nowCommit = latest?.targetCommitId ?? null;
+  const nowCommit = (onRight ? latest?.targetCommitId : latest?.baseCommitId) ?? null;
   const thenPath = origin?.filePath ?? thread.filePath;
   return { line, thenCommit, nowCommit, thenPath, known: line != null && !!thenCommit && !!nowCommit };
 }

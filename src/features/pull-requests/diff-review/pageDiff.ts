@@ -1,3 +1,4 @@
+import { zoomOf } from "./diffWindow";
 import { flushSync } from "react-dom";
 import { DIFF_JUMPED, type PendingDiffJump } from "./useDiffPosition";
 
@@ -49,7 +50,7 @@ function scrollPage(pane: HTMLElement, move: DiffPageMove): { path: string | nul
   if (move === "end") scrollTo();
   pane.dispatchEvent(new Event(DIFF_JUMPED));
 
-  const top = pane.scrollTop > 0 ? view.top + TOP_BAR : view.top;
+  const top = pane.scrollTop > 0 ? view.top + TOP_BAR * zoomOf(pane) : view.top;
   // Several files may share a page. Keep each line paired with its file,
   // measuring rows only in sections that intersect the viewport.
   const sections = [...pane.querySelectorAll<HTMLElement>("[data-diff-section]")];

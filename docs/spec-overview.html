@@ -139,6 +139,7 @@ crates/azdo-client/                            — Tauri 非依存の独立 ADO 
   <li>プレビューヘッダー (<code>PrReviewHeader</code>) は上から「PR タイトル → 状態 (Active/Draft/Completed/Abandoned) と問題点・Auto-complete のバッジを並べた行 (CI〔失敗時はチェック名併記〕・Conflicts・未解決コメント、該当時のみ) + <code>#ID · 作成者 · 経過</code> + <code>source → target</code> → Reviewers (2人以上時は承認数 + レビュアー) と Labels をまとめた 1 行のチップ列」の 3 段にコンパクトに並べる。</li>
   <li>完了・破棄済み PR では投票・マージ・Complete を無効化する。</li>
   <li>その直下のアクションバーは左に投票セレクト、右に <code>Complete</code> と <code>⋯</code> メニュー (マージ戦略ラジオ・Publish/Draft・Auto-complete・ブランチ削除・作業項目遷移・Abandon/Reactivate) を置く。</li>
+  <li>GitHub 接続では <code>⋯</code> に Abandon/Reactivate を表示し、Required/Optional の切り替えは Azure DevOps 接続で提供する。</li>
   <li>ヘッダーのコメントバッジは未解決スレッドが 1 件以上あるときだけクリック可能な「N unresolved」ボタンとして表示し、クリックで Diff 画面を開く (未解決の PR 全体コメントがあれば <code>PR comments</code> サイドパネルも同時に開く)。</li>
 </ul>
 </details>

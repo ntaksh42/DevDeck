@@ -210,6 +210,7 @@ export function ReviewTab({
           ) : null}
           <PrOverflowMenu
             isDraft={review.isDraft}
+            supportsAzureActions={!pr.organizationId.startsWith("github:")}
             isAbandoned={pr.status === "abandoned"}
             autoComplete={review.autoComplete}
             readOnly={readOnly}

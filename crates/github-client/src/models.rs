@@ -243,6 +243,10 @@ pub struct ReviewComment {
     #[serde(default)]
     pub original_line: Option<i64>,
     #[serde(default)]
+    pub start_line: Option<i64>,
+    #[serde(default)]
+    pub original_start_line: Option<i64>,
+    #[serde(default)]
     pub side: Option<String>,
     pub created_at: String,
     #[serde(default)]

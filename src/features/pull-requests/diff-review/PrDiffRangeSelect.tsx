@@ -65,7 +65,7 @@ export function PrDiffRangeSelect({
       ? iterations.filter((it) => it.id < range.iterationId)
       : [];
 
-  const commitAt = range.kind === "commit" ? commits.length - commits.findIndex((commit) => commit.commitId === range.commitId) : 0;
+  const commitIndex = range.kind === "commit" ? commits.findIndex((commit) => commit.commitId === range.commitId) : -1;
   const stepButton = (direction: 1 | -1) => {
     const next = stepCommit(commits, range, direction);
     return (
@@ -128,7 +128,7 @@ export function PrDiffRangeSelect({
       {commits.length > 1 ? (
         <span className="flex items-center gap-1 text-xs tabular-nums text-muted-foreground">
           {stepButton(-1)}
-          {range.kind === "commit" ? `${commitAt} / ${commits.length}` : null}
+          {commitIndex >= 0 ? `${commits.length - commitIndex} / ${commits.length}` : null}
           {stepButton(1)}
         </span>
       ) : null}
