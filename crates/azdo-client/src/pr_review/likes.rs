@@ -16,15 +16,9 @@ impl AdoClient {
         let path = format!(
             "{project_id}/_apis/git/repositories/{repository_id}/pullRequests/{pull_request_id}/threads/{thread_id}/comments/{comment_id}/likes"
         );
-        let _: serde_json::Value = self
-            .post_json(&path, &[("api-version", "7.1-preview")], &json!({}))
+        // Azure DevOps returns 204 No Content on like creation in some versions.
+        self.post_json_ignoring_body(&path, &[("api-version", "7.1-preview")], &json!({}))
             .await
-            .or_else(|err| match err {
-                // Azure DevOps returns 204 No Content on like creation in some versions.
-                crate::error::AdoError::Parse(_) => Ok(serde_json::Value::Null),
-                other => Err(other),
-            })?;
-        Ok(())
     }
 
     /// Removes the signed-in user's "like" from a pull request thread comment.
