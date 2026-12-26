@@ -759,7 +759,7 @@ crates/azdo-client/                            — Tauri 非依存の独立 ADO 
 <details class="topic"><summary><h6 id="道具のパネル">道具のパネル</h6><span>右側に My comments、Repeated changes、Line history などを 1 つ開く。</span></summary>
 <p>ファイルレビュー画面の右には道具のパネルを 1 つ開ける。「Tools」メニューには、見出しのボタンや View メニューと重ならない 10 項目を This line / Across files / My notes に分けて出し、<kbd>↑</kbd> / <kbd>↓</kbd> で選択、<kbd>Enter</kbd> で該当行へ移動、<kbd>Esc</kbd> で閉じる。</p>
 <ul>
-  <li><code>Tools</code> メニューの My comments: 自分が始めたスレッドを順に開き、書いた版と最新版の該当箇所を差分で見せる。<kbd>R</kbd> で解決・再開。書いた版が分からなければ「Position unknown」と出す。</li>
+  <li><code>Tools</code> メニューの My comments: 自分が始めたスレッドを順に開き、書いた版と最新版の該当箇所を差分で見せる。<kbd>R</kbd> で解決・再開。<kbd>Space</kbd> で複数選択するか <code>Select changed</code> で該当行が変わったスレッドを選び、<kbd>R</kbd> でまとめて解決できる（失敗分だけ選択に残す）。書いた版が分からなければ「Position unknown」と出す。</li>
   <li><kbd>X</kbd> Repeated changes: 3 行以上で同じ置き換えをまとめ、ほかの変更も混じる行を先に示す。「Dim in diff」で置き換えだけの行を薄くする。</li>
   <li><kbd>H</kbd> Line history: 行を書いたコミットと PR を、ファイルの過去の版 (最大 40 コミット、<code>list_file_commits</code>) と内容を比べてたどる。Azure DevOps のみ。</li>
   <li><kbd>B</kbd> でカーソル行に「Check later」の印と自分用メモを付け、<kbd>Shift+B</kbd> で一覧を開く。</li>
@@ -771,9 +771,9 @@ crates/azdo-client/                            — Tauri 非依存の独立 ADO 
   <li>ファイル一覧と差分の間のバーはドラッグ、またはフォーカスして <kbd>←</kbd> / <kbd>→</kbd> (<kbd>Shift</kbd> で大きく)、   <kbd>Home</kbd> / <kbd>End</kbd>、<kbd>Enter</kbd> / ダブルクリックで既定幅 (288px) に戻す (幅は 240px 以上、差分側に 640px を残す範囲)。</li>
   <li>一覧は差分ヘッダー左のボタンか <kbd>Ctrl+B</kbd> で隠せる。</li>
   <li>長いパスは先頭側を省略してファイル名を残す。</li>
-  <li><code>All files</code> / <code>Full file</code> / <code>Wrap lines</code> / <code>Fold comments</code> / <code>Whitespace</code> / <code>Zoom</code> はツールバーの <code>View</code> メニューにまとめ、既定と異なる項目があれば件数バッジを出す。</li>
+  <li><code>All files</code> / <code>Full file</code> / <code>Wrap lines</code> / <code>Fold comments</code> / <code>Whitespace</code> / <code>Zoom</code> / <code>Code size</code> / <code>Line height</code> はツールバーの <code>View</code> メニューにまとめ、既定と異なる項目があれば件数バッジを出す。</li>
   <li>差分領域は <kbd>Ctrl</kbd>+ホイール (タッチパッドのピンチを含む) および <kbd>Ctrl</kbd>+<kbd>=</kbd> / <kbd>-</kbd> / <kbd>0</kbd> (コメント入力欄のフォーカス中も有効。アプリ全体の UI scale には伝播させない) または <code>View</code> メニューから 50%〜200% (10% 刻み) に拡大縮小・リセットできる。</li>
-  <li>表示設定 (一覧の幅・表示、Split、Full file、Wrap、空白無視、コメントフィルタ、ズーム倍率) は   localStorage <code>prDiffReviewPrefs</code> に保存して次回も引き継ぐ。</li>
+  <li>表示設定 (一覧の幅・表示、Split、Full file、Wrap、空白無視、コメントフィルタ、ズーム倍率、コードの文字サイズ・行間) は   localStorage <code>prDiffReviewPrefs</code> に保存して次回も引き継ぐ。</li>
   <li>上端は、PR 名・表示設定・Viewed の進み・Submit review を 1 段にまとめ、入りきらない幅では折り返す。</li>
   <li>上端で塗りつぶすボタンは Submit review だけにし、表示設定 (Unified / Split、Show closed、View、Tools) は控えめな見た目にする。</li>
   <li>下端のキー案内は 1 行で、よく使う順に収まる分だけ出す。右端に「All keys」(<kbd>?</kbd>、ヘルプの「PR file review」を開く) と未解決コメント数を常に出す。</li>
@@ -856,6 +856,7 @@ crates/azdo-client/                            — Tauri 非依存の独立 ADO 
 <p>画像ファイルがバイナリ扱いになった場合は <code>get_pull_request_file_images</code> で取得し、Side by side / Overlay で比較表示する。</p>
 <ul>
   <li>画像は Side by side / Overlay / Differences (変わった画素を色で示す) で比べる。</li>
+  <li>テキスト扱いの SVG も既定で Image 比較にし、ファイルヘッダーの Image / Source で行差分へ切り替えられる。スクリプト・イベント属性・外部参照は描画前に除く。</li>
 </ul>
 </details>
 <h5 id="レビュー-コメントする">コメントする</h5>
@@ -888,6 +889,7 @@ crates/azdo-client/                            — Tauri 非依存の独立 ADO 
 <p>コメントは <kbd>Ctrl+Shift+Enter</kbd> /「Add to review」で送らずにためられ、<kbd>Shift+S</kbd> /「Submit review」で投票と一緒に順に送る。</p>
 <ul>
   <li>Submit review の画面で <kbd>A</kbd> (Approve) / <kbd>S</kbd> (Approve with suggestions) / <kbd>W</kbd> (Wait for author) / <kbd>X</kbd> (Reject) / <kbd>0</kbd> (No vote) を押すと、ためたコメントとその投票をすぐに送る。キーは PR 一覧の投票と同じ。</li>
+  <li>PR 一覧から差分を開いたとき、ほかに未投票の PR があれば Submit review の画面に次の PR の番号・タイトルと <code>Submit &amp; next</code> ボタンを出し、送信成功後に差分画面のまま開く。失敗時は今の PR に残る。</li>
   <li>途中で失敗したら、送れていない分だけが残る。</li>
   <li>自動レビューの投稿候補は diff には重ねず、Result タブから投稿する。</li>
   <li>ためたコメント・印は localStorage (<code>prDiffNotes:{org}:{repo}:{pr}</code>) に保存する。</li>

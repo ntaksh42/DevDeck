@@ -7,6 +7,7 @@ import { threadSide, type LineThreads } from "./threadPlacement";
 import type { ComposerTarget } from "./PrDiffLineComposer";
 import { UnavailableNotice } from "./PrDiffChrome";
 import { isImageFilePath, PrDiffImageView } from "./PrDiffImageView";
+import { isSvgFilePath, svgContentToDataUrl } from "./svgImageUrl";
 
 /** What the open file shows instead of its lines: loading, an error, an image or rendered Markdown. Null for code. */
 export function insteadOfLines(input: {
@@ -18,6 +19,7 @@ export function insteadOfLines(input: {
   error: unknown;
   fileUrl: string | null;
   rendered: boolean;
+  svgAsImage?: boolean;
   split: boolean;
   stats: DiffStats;
   markdown: {
@@ -38,6 +40,19 @@ export function insteadOfLines(input: {
   const unavailable = diff.targetUnavailableReason ?? diff.baseUnavailableReason;
   if (unavailable === "binary" && isImageFilePath(file.path)) return <PrDiffImageView pr={pr} file={file} changes={changes} fileUrl={fileUrl} />;
   if (unavailable) return <UnavailableNotice reason={unavailable} url={fileUrl} />;
+  if (input.svgAsImage && isSvgFilePath(file.path)) {
+    const baseDataUrl = svgContentToDataUrl(diff.baseContent);
+    const targetDataUrl = svgContentToDataUrl(diff.targetContent);
+    if (baseDataUrl || targetDataUrl) {
+      const { placed, renderThread, target, composer } = input.markdown;
+      return (
+        <>
+          <FileNotices file={file} diff={diff} stats={input.stats} composer={target?.kind === "file" ? composer : null} unplaced={placed.unplaced} renderThread={renderThread} />
+          <PrDiffImageView pr={pr} file={file} changes={changes} fileUrl={fileUrl} dataUrls={{ baseDataUrl, targetDataUrl }} />
+        </>
+      );
+    }
+  }
   if (input.rendered && isMarkdown(file.path)) {
     const { lines, placed, renderThread, target, composer, onOpen } = input.markdown;
     const annotations: MarkdownAnnotation[] = [];

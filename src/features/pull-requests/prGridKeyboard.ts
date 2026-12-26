@@ -155,7 +155,21 @@ export function prGridKeyboard(
     if (e.key === 'v' || e.key === 'V') {
       e.preventDefault();
       const pr = g.sortedPrs[g.selectedIndex];
-      if (pr) openPrDiffReview(pr);
+      if (pr) {
+        const queue = g.visibleSortedIndexes.map((index) => g.sortedPrs[index]).filter(Boolean);
+        openPrDiffReview(pr, undefined, {
+          queue,
+          onSelectPr: (next) => {
+            const index = g.sortedPrs.findIndex(
+              (item) =>
+                item.organizationId === next.organizationId &&
+                item.repositoryId === next.repositoryId &&
+                item.pullRequestId === next.pullRequestId,
+            );
+            if (index >= 0) g.setSelectedIndex(index);
+          },
+        });
+      }
       return;
     }
     if (e.key === 'i' || e.key === 'I') { e.preventDefault(); bulkReview.request(); return; }

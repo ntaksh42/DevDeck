@@ -5,6 +5,7 @@ import { afterEach, expect, it, vi } from "vitest";
 import { demoReviewPullRequests } from "@/lib/demo/prData";
 import { usePrReviewActions } from "../usePrReviewActions";
 import { SubmitReviewDialog } from "./SubmitReviewDialog";
+import { nextUnvotedPr } from "./openPrDiffReview";
 import { buildLineCommentAnchor, PrDiffLineComposer, type ComposerTarget } from "./PrDiffLineComposer";
 import { buildDiffLines } from "./diffModel";
 import type { PendingComment } from "./reviewNotes";
@@ -112,6 +113,42 @@ it.each([["a", 10], ["S", 5], ["w", -5], ["x", -10], ["0", 0]])("sends the comme
   expect(api.postPullRequestComment).toHaveBeenCalledTimes(2);
   expect(api.submitPullRequestVote).toHaveBeenCalledOnce();
   expect(api.submitPullRequestVote.mock.calls[0][0].vote).toBe(value);
+});
+
+it("shows Next PR and advances only when Submit & next succeeds", async () => {
+  const base = { ...demoReviewPullRequests()[0], myVote: 0 };
+  const voted = { ...base, pullRequestId: 201, myVote: 10 };
+  const next = { ...base, pullRequestId: 202, myVote: 0, title: "Next unvoted" };
+  expect(nextUnvotedPr(base, [base, voted, next])).toEqual(next);
+  expect(nextUnvotedPr(next, [base, voted, next])).toEqual(base);
+  expect(nextUnvotedPr(base, [base, voted])).toBeNull();
+
+  const onClose = vi.fn();
+  const onSubmitAndNext = vi.fn();
+  function Wrapper({ target }: { target: typeof next | null }) {
+    return (
+      <SubmitReviewDialog pr={pr} pending={[]} currentVote="No vote" actions={usePrReviewActions(pr)}
+        nextPr={target} onPosted={vi.fn()} onRemove={vi.fn()} onSubmitAndNext={onSubmitAndNext} onClose={onClose} />
+    );
+  }
+  const { rerender } = render(
+    <QueryClientProvider client={new QueryClient()}><Wrapper target={null} /></QueryClientProvider>,
+  );
+  expect(screen.queryByRole("button", { name: "Submit & next" })).toBeNull();
+
+  rerender(
+    <QueryClientProvider client={new QueryClient()}><Wrapper target={next} /></QueryClientProvider>,
+  );
+  expect(screen.getByText(/Next unvoted/)).toBeTruthy();
+  api.submitPullRequestVote.mockRejectedValueOnce(new Error("offline")).mockResolvedValueOnce({});
+  fireEvent.change(screen.getByRole("combobox"), { target: { value: "10" } });
+  fireEvent.click(screen.getByRole("button", { name: "Submit & next" }));
+  expect(await screen.findByRole("alert")).toBeTruthy();
+  expect(onSubmitAndNext).not.toHaveBeenCalled();
+
+  fireEvent.click(screen.getByRole("button", { name: "Submit & next" }));
+  await waitFor(() => expect(onSubmitAndNext).toHaveBeenCalledOnce());
+  expect(onClose).not.toHaveBeenCalled();
 });
 
 it("does not vote on a held key, a modifier or while sending, and keeps the vote for a retry", async () => {

@@ -27,9 +27,9 @@ const latest = { baseCommitId: "base", targetCommitId: "now", files: [], iterati
 
 beforeEach(() => { fetchDiff.mockReset(); });
 
-function setup(threads: PrThread[], current = true) {
+function setup(threads: PrThread[], current = true, onSetStatus?: (thread: PrThread, status: "active" | "fixed") => Promise<unknown>) {
   const props = { pr, threads, iterations: [iteration], latest: current ? latest : undefined,
-    onOpen: vi.fn(), onClose: vi.fn(), onToggleResolved: vi.fn() };
+    onOpen: vi.fn(), onClose: vi.fn(), onToggleResolved: vi.fn(), onSetStatus };
   render(<QueryClientProvider client={new QueryClient()}>
     <MyCommentsPanel {...props} />
   </QueryClientProvider>);
@@ -67,6 +67,44 @@ it("keeps active discussions first and drives them by keyboard and pointer", () 
   key("Escape");
   expect(onClose).toHaveBeenCalledOnce();
   expect(fetchDiff).not.toHaveBeenCalled();
+});
+
+it("selects multiple threads with Space, resolves them with R, and keeps only failed ones selected", async () => {
+  const second: PrThread = { ...thread, id: 2, rightLine: 2, comments: [{ ...comment, content: "second" }] };
+  const onSetStatus = vi.fn(async (target: PrThread) => {
+    if (target.id === 2) throw new Error("boom");
+  });
+  const { key, onToggleResolved } = setup([thread, second], true, onSetStatus);
+
+  key(" ");
+  expect(screen.getByRole("status").textContent).toContain("1 selected");
+  key("ArrowDown");
+  key(" ");
+  expect(screen.getByRole("status").textContent).toContain("2 selected");
+
+  key("R");
+  await waitFor(() => expect(screen.getByRole("status").textContent).toContain("Resolved 1; 1 failed (still selected)."));
+  expect(onToggleResolved).not.toHaveBeenCalled();
+  expect(onSetStatus).toHaveBeenCalledWith(thread, "fixed");
+  expect(onSetStatus).toHaveBeenCalledWith(second, "fixed");
+  expect(screen.getByRole("status").textContent).toContain("1 selected");
+  const checks = screen.getAllByRole("checkbox") as HTMLInputElement[];
+  expect(checks.map((c) => c.checked)).toEqual([false, true]);
+});
+
+it("selects only unresolved threads whose commented line changed", async () => {
+  const changed: PrThread = { ...thread, id: 10, origin: { ...origin, rightLine: 1 } };
+  const unchanged: PrThread = { ...thread, id: 11, origin: { ...origin, rightLine: 2 } };
+  const resolved: PrThread = { ...thread, id: 12, isResolved: true, origin: { ...origin, rightLine: 1 } };
+  fetchDiff.mockImplementation(async ({ targetCommitId }) => ({
+    targetContent: targetCommitId === "then" ? "a\nb\n" : "a-updated\nb\n",
+    targetUnavailableReason: null,
+  }));
+  setup([changed, unchanged, resolved]);
+  fireEvent.click(screen.getByRole("button", { name: "Select changed" }));
+  await waitFor(() => expect(screen.getByRole("status").textContent).toContain("Selected 1 changed thread."));
+  const checks = screen.getAllByRole("checkbox") as HTMLInputElement[];
+  expect(checks.map((c) => c.checked)).toEqual([true, false, false]);
 });
 
 it("excludes PR-wide, automated and other authors' comments", () => {
