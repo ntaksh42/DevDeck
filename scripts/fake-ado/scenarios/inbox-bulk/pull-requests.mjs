@@ -18,7 +18,7 @@ export const REVIEWS = [
     file: "/src/auth/middleware.ts",
     code: [" export function authenticate(req, res, next) {", "+  const token = verifyToken(req.headers.authorization);", "+  if (!token) return res.status(401).end();", "-  if (!check(req)) return res.status(403).end();", "   next();", " }"],
     threads: [
-      { on: true, talk: [[0, "suzuki", "{me} 期限切れと署名不正を、どちらも 401 で返して良いですか？"], [1, "ito", "クライアント側は 401 なら再ログインに回すので、分けなくて大丈夫です"]] },
+      { on: true, talk: [[0, "suzuki", "{me} 期限切れと署名不正を、どちらも 401 で返して良いですか？"], [1, "ito", "クライアント側は 401 なら再ログインに回すので、分けなくて大丈夫です。#5003 の監視も 401 は数えません"]] },
       { talk: [[0, "me", "権限確認の単体テストはどこにありますか"], [1, "suzuki", "`tests/auth/permission.test.ts` に追加しました。確認お願いします"]] },
     ] },
   { id: 1203, repo: "api", by: "grace", title: "Cache tenant settings for 60 seconds",

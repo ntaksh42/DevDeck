@@ -267,7 +267,11 @@ describe("InboxView", () => {
 
     expect(listener).toHaveBeenCalledTimes(1);
     const detail = (listener.mock.calls[0][0] as CustomEvent).detail;
-    expect(detail).toMatchObject({ pullRequestId: 42, repositoryId: "azdo-dashboard" });
+    expect(detail).toMatchObject({
+      pullRequestId: 42,
+      repositoryId: "azdo-dashboard",
+      thread: { filePath: "/src/app/dashboard.ts", line: 7 },
+    });
     window.removeEventListener(NAVIGATE_PULL_REQUEST_EVENT, listener);
   });
 
@@ -374,7 +378,7 @@ describe("InboxView", () => {
 
     const replyButtons = await screen.findAllByRole("button", { name: "Reply" });
     // Oldest first, as in a pull request thread.
-    fireEvent.click(replyButtons[replyButtons.length - 1]);
+    fireEvent.click(replyButtons[replyButtons.length - 2]);
 
     const input = (await screen.findByPlaceholderText("Reply…")) as HTMLTextAreaElement;
     expect(input.value).toBe("> LGTM — shipped this in the last sprint, no blockers.\n\n@Alice Johnson ");

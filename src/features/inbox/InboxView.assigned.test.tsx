@@ -29,10 +29,12 @@ describe("Inbox assignments", () => {
     fireEvent.click(rowFor(list, "#118"));
     expect(await preview().findByRole("region", { name: "Description" })).toBeTruthy();
     expect(preview().getByPlaceholderText("Comment…")).toBeTruthy();
-    // A comment is read from its conversation, so there the description is folded again.
+    expect(await preview().findByTitle("Description")).toBeTruthy();
+    // A comment is read from its conversation, so there only the first lines are shown.
     fireEvent.click(rowFor(list, "#123"));
     await screen.findByRole("heading", { name: /#123/ });
-    expect(preview().queryByRole("region", { name: "Description" })).toBeNull();
+    expect(await preview().findByRole("button", { name: /^Show full description/ })).toBeTruthy();
+    expect(preview().queryByTitle("Description")).toBeNull();
   });
 
   it("opens a requested review with its description and leads to the pull request", async () => {
@@ -44,7 +46,7 @@ describe("Inbox assignments", () => {
     expect(await preview().findByRole("region", { name: "Description" })).toBeTruthy();
     expect(preview().getByText(/review is requested/)).toBeTruthy();
     expect(preview().queryByText(/no longer on the pull request/)).toBeNull();
-    fireEvent.click(preview().getByRole("button", { name: /^Open pull request/ }));
+    fireEvent.click(screen.getByRole("button", { name: /^Open diff/ }));
     expect(opened).toHaveBeenCalledTimes(1);
     window.removeEventListener(NAVIGATE_PULL_REQUEST_EVENT, opened);
   });

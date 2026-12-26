@@ -147,6 +147,19 @@ export function threadJump(thread: PrThread): PendingDiffJump {
   };
 }
 
+/** The jump to a comment known from elsewhere: its thread, or its line when the thread is not shown. */
+export function linkedThreadJump({ id, filePath, line }: { id: number; filePath: string; line: number | null }): PendingDiffJump {
+  return {
+    kind: "find",
+    path: filePath,
+    find: (lines, byLine) => {
+      const thread = [...byLine].find(([, list]) => list.some((candidate) => candidate.id === id))?.[0];
+      const at = thread ?? (line == null ? -1 : lines.findIndex((row) => row.targetLine === line));
+      return at < 0 ? null : at;
+    },
+  };
+}
+
 /** Resolves a cross-file jump once the destination file's diff has loaded. */
 export function usePendingDiffJump({
   pendingJump,

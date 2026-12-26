@@ -14,6 +14,7 @@ mod mutations;
 mod pull_request_links;
 mod query_folders;
 mod relation_titles;
+mod summaries;
 mod sync;
 mod sync_capped;
 mod sync_local_edits;

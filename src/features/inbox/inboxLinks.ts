@@ -6,6 +6,7 @@ import {
   isPullRequestItem,
   isWorkItemItem,
   shortUrlLabel,
+  workItemIdOfUrl,
   type InboxEntry,
   type InboxLink,
   type InboxLinkOrigin,
@@ -70,6 +71,33 @@ export function richTextSources(html: string | null | undefined): string[] {
   return [doc.body.textContent, ...hrefs].filter((text): text is string => !!text);
 }
 
+/** The text of a rich-text (HTML) field, one line per block and without blank lines. */
+export function richText(html: string | null | undefined): string {
+  if (!html) return "";
+  const doc = new DOMParser().parseFromString(html, "text/html");
+  doc.querySelectorAll("style, script").forEach((element) => element.remove());
+  doc.querySelectorAll("li").forEach((item) => item.prepend("- "));
+  doc.querySelectorAll("td, th").forEach((cell) => cell.append(" "));
+  for (const element of doc.body.querySelectorAll(LINE_ELEMENTS)) {
+    if (element.matches("td, th")) continue;
+    element.before("\n");
+    element.after("\n");
+  }
+  return (doc.body.textContent ?? "")
+    .split("\n")
+    .map((line) => line.replace(/\s+/g, " ").trim())
+    .filter((line) => line && line !== "-")
+    .join("\n");
+}
+
+/** Links in the texts of `item`; the URL of a work item of its organization opens in DevDeck like `AB#123`. */
+function linksIn(item: InboxEntry, texts: (string | null | undefined)[], origin: InboxLinkOrigin): InboxLink[] {
+  return extractInboxLinks(texts, origin).map((link) => {
+    const id = link.kind === "external" ? workItemIdOfUrl(link.url, item.webUrl) : null;
+    return id ? workItemLink(id, origin, null, null) : link;
+  });
+}
+
 function workItemLink(id: number, origin: InboxLinkOrigin, title: string | null, detail: string | null): InboxLink {
   return { kind: "workItem", id, label: `#${id}`, origin, title, detail };
 }
@@ -92,6 +120,8 @@ export function pullRequestInboxLinks(
   review: PullRequestReview | null,
   thread: PrThread | null,
   linked: LinkedWorkItem[],
+  /** Work items the new comments name, `#123` included. */
+  references: number[] = [],
 ): InboxLink[] {
   const comments = thread
     ? thread.comments.filter((comment) => !comment.isSystem).map((comment) => comment.content)
@@ -100,8 +130,9 @@ export function pullRequestInboxLinks(
     item,
     mergeInboxLinks(
       linkedWorkItemLinks(linked),
-      extractInboxLinks([review?.description], "description"),
-      extractInboxLinks(comments, "comment"),
+      linksIn(item, [review?.description], "description"),
+      references.map((id) => workItemLink(id, "comment", null, null)),
+      linksIn(item, comments, "comment"),
     ),
   );
 }
@@ -112,7 +143,7 @@ export function pullRequestInboxLinks(
  * the mention itself, the other comments and the attachments.
  */
 export function workItemInboxLinks(item: InboxEntry, workItem: WorkItemPreview | null): InboxLink[] {
-  if (!workItem) return withoutSelf(item, extractInboxLinks([item.snippet], "comment"));
+  if (!workItem) return withoutSelf(item, linksIn(item, [item.snippet], "comment"));
   const relations = workItem.relations.map((relation) =>
     workItemLink(
       relation.id,
@@ -153,14 +184,23 @@ export function workItemInboxLinks(item: InboxEntry, workItem: WorkItemPreview |
     mergeInboxLinks(
       relations,
       pullRequests,
-      extractInboxLinks(
+      linksIn(
+        item,
         [...richTextSources(workItem.descriptionHtml), ...richTextSources(workItem.reproStepsHtml ?? null)],
         "description",
       ),
-      extractInboxLinks(commentSources.length > 0 ? commentSources : [item.snippet], "comment"),
+      linksIn(item, commentSources.length > 0 ? commentSources : [item.snippet], "comment"),
       attachments,
     ),
   );
+}
+
+/** Adds the title and state of the work items that were read for the comments. */
+export function withReferenceTitles(links: InboxLink[], byId: ReadonlyMap<number, LinkedWorkItem>): InboxLink[] {
+  return links.map((link) => {
+    const found = link.kind === "workItem" && !link.title ? byId.get(link.id) : undefined;
+    return found ? { ...link, title: found.title, detail: found.state } : link;
+  });
 }
 
 /** The entry's own pull request / work item (and its URL) is what the preview is about, not a related link. */
