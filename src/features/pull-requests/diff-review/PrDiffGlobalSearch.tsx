@@ -69,16 +69,19 @@ export function PrDiffGlobalSearch({
   const start = Math.floor(safeActive / PAGE_SIZE) * PAGE_SIZE;
   const page = useMemo(() => matches.slice(start, start + PAGE_SIZE), [matches, start]);
 
-  /** Folded files have no visible hits, so the arrows pass over them. */
+  /** Folded files have no visible hits, so the arrows and Enter pass over them. */
+  function isHidden(index: number) {
+    return [...folded].some((path) => {
+      const group = matches.perFile.get(path);
+      return group && index >= group.start && index < group.start + group.count;
+    });
+  }
+
   function neighbour(from: number, delta: 1 | -1) {
     let index = from;
     for (let step = 0; step < matches.length; step++) {
       index = (index + delta + matches.length) % matches.length;
-      const hidden = [...folded].some((path) => {
-        const group = matches.perFile.get(path);
-        return group && index >= group.start && index < group.start + group.count;
-      });
-      if (!hidden) break;
+      if (!isHidden(index)) break;
     }
     return index;
   }
@@ -102,7 +105,7 @@ export function PrDiffGlobalSearch({
   }
 
   function stepAndJump(delta: 1 | -1) {
-    activateHit(jumpedAt === safeActive || delta === -1 ? neighbour(safeActive, delta) : safeActive);
+    activateHit(jumpedAt === safeActive || delta === -1 || isHidden(safeActive) ? neighbour(safeActive, delta) : safeActive);
   }
 
   function fold(path: string) {

@@ -89,3 +89,11 @@ it("starts a long line shortly before the match", () => {
   expect(snippetStart("const a = 1;", 6)).toBe(0);
   expect(snippetStart(`${"x".repeat(80)}needle`, 80)).toBe(64);
 });
+
+it.each(["/src/a.ts", "src/a.ts"])("starts a glob with a leading slash at the root of %s", (path) => {
+  expect(matchesGlobs(path, "/src/*.ts")).toBe(true);
+  expect(matchesGlobs(path, "\\src\\*.ts")).toBe(true);
+  expect(matchesGlobs(path, "!/src/*.ts")).toBe(false);
+  expect(matchesGlobs(path, "/*.ts")).toBe(false);
+  expect(matchesGlobs(`lib/${path}`.replace("//", "/"), "/src/*.ts")).toBe(false);
+});

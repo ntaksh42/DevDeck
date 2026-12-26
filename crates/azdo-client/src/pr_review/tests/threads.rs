@@ -376,7 +376,9 @@ async fn a_like_answered_with_something_else_than_json_is_an_error() {
         ("<html>error</html>", false),
         ("{broken", false),
     ] {
-        let server = MockServer::start().await;
+        // `MockServer::start` hands the server to another test afterwards, whose
+        // request could then reuse a connection that ends with this test.
+        let server = MockServer::builder().start().await;
         Mock::given(method("POST"))
             .respond_with(ResponseTemplate::new(200).set_body_string(body))
             .mount(&server)

@@ -20,13 +20,13 @@ export function parseSearch(input: string): ParsedSearch {
 const isGlob = (term: string) => /[*?]/.test(term);
 const globs = new Map<string, RegExp>();
 
-/** `*` stays inside one folder, `**` crosses them. Without a `/` the glob is about the file name. */
+/** `*` stays inside one folder, `**` crosses them. Without a `/` the glob is about the file name, with a leading one it starts at the root. */
 function globMatches(path: string, glob: string): boolean {
   let pattern = globs.get(glob);
   if (!pattern) {
-    const body = glob.replace(/[.+^${}()|[\]\\]/g, "\\$&").replace(/\*\*\/?|\*|\?/g, (token) =>
+    const body = glob.replace(/^\//, "").replace(/[.+^${}()|[\]\\]/g, "\\$&").replace(/\*\*\/?|\*|\?/g, (token) =>
       token === "?" ? "[^/]" : token === "*" ? "[^/]*" : token === "**" ? ".*" : "(?:.*/)?");
-    pattern = new RegExp(`(?:^|/)${body}$`, "i");
+    pattern = new RegExp(`${glob.startsWith("/") ? "^/?" : "(?:^|/)"}${body}$`, "i");
     globs.set(glob, pattern);
   }
   return pattern.test(glob.includes("/") ? path : path.slice(path.lastIndexOf("/") + 1));
