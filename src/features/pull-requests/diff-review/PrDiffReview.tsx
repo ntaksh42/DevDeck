@@ -299,7 +299,7 @@ export function PrDiffReview({ pr, initialPath, nextPr, onOpenNext, onClose }: {
       <ReviewComposer
         pr={pr} file={selectedFile} diff={diff} lines={lines} target={composerTarget} actions={actions} comments={comments}
         mentionSearch={mentionSearch} imageTarget={imageTarget} onClose={closeComposer}
-        onSubmitted={() => { if (openTarget.current === composerTarget) closeComposer(); }}
+        onSubmitted={(movedOn) => { if (openTarget.current === composerTarget) { if (movedOn) setComposerTarget(null); else closeComposer(); } }}
       />
     ) : null;
 

@@ -128,7 +128,7 @@ export function PrDiffLineComposer({
   onAddToReview: (comment: WrittenComment) => Promise<void>;
   onClose: () => void;
   /** The comment was sent; another box may have been opened while it was on its way. */
-  onSubmitted: () => void;
+  onSubmitted: (movedOn?: boolean) => void;
 }) {
   const [append, setAppend] = useState({ seq: 0, text: "" });
 

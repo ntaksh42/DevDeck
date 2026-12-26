@@ -236,4 +236,31 @@ describe("CommentComposer after posting", () => {
     await waitFor(() => expect(onSubmitted).toHaveBeenCalled());
     expect(document.activeElement).toBe(row);
   });
+
+  it("reports movedOn=true so callers using setTimeout focus restoration do not steal focus back", async () => {
+    let finish!: () => void;
+    const onSubmitted = vi.fn((movedOn?: boolean) => {
+      if (!movedOn) window.setTimeout(() => screen.getByTestId("preview").focus(), 0);
+    });
+    render(
+      <>
+        <button type="button">row</button>
+        <div data-testid="preview" tabIndex={-1} />
+        <CommentComposer
+          placeholder="Reply…"
+          onSubmit={() => new Promise<void>((resolve) => (finish = resolve))}
+          onSubmitted={onSubmitted}
+        />
+      </>,
+    );
+    const textarea = screen.getByRole("textbox");
+    fireEvent.change(textarea, { target: { value: "done" } });
+    fireEvent.keyDown(textarea, { key: "Enter", ctrlKey: true });
+    const row = screen.getByRole("button", { name: "row" });
+    row.focus();
+    finish();
+    await waitFor(() => expect(onSubmitted).toHaveBeenCalledWith(true));
+    await new Promise((resolve) => window.setTimeout(resolve, 10));
+    expect(document.activeElement).toBe(row);
+  });
 });

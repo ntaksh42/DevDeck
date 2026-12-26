@@ -409,9 +409,9 @@ export function PrThreadCard({
                         setEditingId(null);
                         onReturnFocus();
                       }}
-                      onSubmitted={() => {
+                      onSubmitted={(movedOn) => {
                         setEditingId(null);
-                        onReturnFocus();
+                        if (!movedOn) onReturnFocus();
                       }}
                     />
                   </div>
@@ -451,9 +451,9 @@ export function PrThreadCard({
                   setReplying(false);
                   onReturnFocus();
                 }}
-                onSubmitted={() => {
+                onSubmitted={(movedOn) => {
                   setReplying(false);
-                  onReturnFocus();
+                  if (!movedOn) onReturnFocus();
                 }}
               />
             ) : (
