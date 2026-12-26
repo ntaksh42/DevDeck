@@ -67,6 +67,7 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - run: pnpm check:lines
+      - run: pnpm lint
       - run: pnpm tsc --noEmit
       - run: pnpm test:fake-ado
       - run: pnpm build
