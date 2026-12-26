@@ -252,21 +252,23 @@ export function shortUrlLabel(url: string): string {
 
 /** The id of the work item `url` shows, when it is in the organization of `webUrl`. */
 export function workItemIdOfUrl(url: string, webUrl: string | null): number | null {
-  const organizationOf = (value: string) => {
+  const parseLink = (value: string) => {
     try {
       const { host, pathname } = new URL(value);
       const name = host.toLowerCase();
       // On dev.azure.com the organization is the first part of the path; older links name it in the host.
       const legacy = /^([^.]+)\.visualstudio\.com$/.exec(name);
-      if (legacy) return `dev.azure.com/${legacy[1]}`;
-      return name === "dev.azure.com" ? `${name}/${pathname.split("/")[1]?.toLowerCase()}` : name;
+      const organization = legacy ? `dev.azure.com/${legacy[1]}`
+        : name === "dev.azure.com" ? `${name}/${pathname.split("/")[1]?.toLowerCase()}` : name;
+      return { organization, pathname };
     } catch {
       return null;
     }
   };
-  const id = Number(/\/_workitems\/edit\/(\d{1,9})(?![\d])/i.exec(url)?.[1]);
-  const organization = organizationOf(url);
-  return id && organization && webUrl && organization === organizationOf(webUrl) ? id : null;
+  const target = parseLink(url);
+  if (!target?.organization || !webUrl || target.organization !== parseLink(webUrl)?.organization) return null;
+  const id = Number(/\/_workitems\/edit\/(\d{1,9})(?![\d])/i.exec(target.pathname)?.[1]);
+  return id || null;
 }
 
 /**

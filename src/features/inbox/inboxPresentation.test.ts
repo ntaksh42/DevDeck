@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { InboxItem } from "@/lib/azdoCommands";
 import {
   extractInboxLinks,
+  workItemIdOfUrl,
   inboxKindLabel,
   inboxRowSubject,
   isThreadItem,
@@ -37,6 +38,15 @@ function item(overrides: Partial<InboxItem> = {}): InboxItem {
     ...overrides,
   };
 }
+
+it("identifies work items by path, ignoring query and fragment references", () => {
+  const project = "https://dev.azure.com/contoso/Platform";
+  const webUrl = project + "/_workitems/edit/123";
+  const wiki = project + "/_wiki/wikis/Guide";
+  expect(workItemIdOfUrl(wiki + "?page=/_workitems/edit/456", webUrl)).toBeNull();
+  expect(workItemIdOfUrl(wiki + "#/_workitems/edit/456", webUrl)).toBeNull();
+  expect(workItemIdOfUrl(webUrl + "?page=/_workitems/edit/456", webUrl)).toBe(123);
+});
 
 describe("extractInboxLinks", () => {
   it("finds work items, pull requests and urls in order without duplicates", () => {
