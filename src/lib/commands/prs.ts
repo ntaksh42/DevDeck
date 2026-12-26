@@ -21,21 +21,7 @@ export const pullRequestSummarySchema = z.object({
 
 export const pullRequestSummariesSchema = z.array(pullRequestSummarySchema);
 
-const pullRequestSearchResultSchema = z.object({
-  pullRequests: pullRequestSummariesSchema,
-  total: z.number(),
-  truncated: z.boolean(),
-  warnings: z.array(z.string()),
-  searchId: z.string().optional(),
-  continuationToken: z.string().nullable().optional(),
-  scannedCount: z.number().optional(),
-  searchComplete: z.boolean().optional(),
-  hasMore: z.boolean().optional(),
-  failedScopes: z.array(z.string()).optional(),
-});
-
 export type PullRequestSummary = z.infer<typeof pullRequestSummarySchema>;
-export type PullRequestSearchResult = z.infer<typeof pullRequestSearchResultSchema>;
 
 export const reviewPullRequestSummarySchema = z.object({
   organizationId: z.string(),
@@ -53,8 +39,8 @@ export const reviewPullRequestSummarySchema = z.object({
   myVoteLabel: z.string(),
   myIsRequired: z.boolean(),
   isDraft: z.boolean(),
-  // Only populated for PRs sourced from PR Search (which can query non-active
-  // statuses); My Reviews only ever returns active PRs. Lets the review panel
+  // Only populated for PRs looked up by number (which can be non-active)
+  //; My Reviews only ever returns active PRs. Lets the review panel
   // tell an abandoned PR apart from an active one (e.g. to offer Reactivate
   // instead of Abandon).
   status: z.string().optional(),
@@ -106,38 +92,6 @@ export type MyCreatedPullRequestSummary = z.infer<typeof myCreatedPullRequestSum
 
 export type ReviewPullRequestSummary = z.infer<typeof reviewPullRequestSummarySchema>;
 
-export type SearchPullRequestsInput = {
-  organizationId?: string;
-  query?: string;
-  /** Statuses to include. Empty/omitted defaults to active only. */
-  statuses?: ("active" | "completed" | "abandoned")[];
-  /** Projects to include. Empty/omitted means all projects. */
-  projectIds?: string[];
-  /** Repositories to include. Empty/omitted means all repositories. */
-  repositoryIds?: string[];
-  /** Target branches to include, e.g. ["main", "release"]. */
-  targetBranches?: string[];
-  /** Inclusive date window as "YYYY-MM-DD" (days on the user's calendar). */
-  fromDate?: string;
-  toDate?: string;
-  /** Minutes local time is ahead of UTC, so the window covers local days. */
-  utcOffsetMinutes?: number;
-  /** Which date the window applies to. Defaults to "created". */
-  dateBasis?: "created" | "closed";
-  excludeDrafts?: boolean;
-  /** Result ordering. Defaults to "created". */
-  sortBy?: "created" | "closed" | "title";
-  /** Opt into bounded live exploration rather than the legacy cached lookup. */
-  progressive?: boolean;
-  searchId?: string;
-  continuationToken?: string;
-  retryFailed?: boolean;
-  /** Identity IDs; `me` resolves to the current connection's signed-in user. */
-  authorId?: string;
-  reviewerId?: string;
-  excludeWords?: string;
-};
-
 export type ListMyReviewPullRequestsInput = {
   organizationId?: string;
 };
@@ -145,20 +99,6 @@ export type ListMyReviewPullRequestsInput = {
 export type ListMyCreatedPullRequestsInput = {
   organizationId?: string;
 };
-
-export async function searchPullRequests(
-  input: SearchPullRequestsInput,
-): Promise<PullRequestSearchResult> {
-  const result = await invokeCommand("search_pull_requests", { input });
-  return pullRequestSearchResultSchema.parse(result);
-}
-
-export async function stopPullRequestSearch(input: {
-  organizationId?: string;
-  searchId: string;
-}): Promise<void> {
-  await invokeCommand("stop_pull_request_search", { input });
-}
 
 export async function listMyReviewPullRequests(
   input: ListMyReviewPullRequestsInput,

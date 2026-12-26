@@ -10,27 +10,21 @@ import type { MyReviewsSelectRequest } from "@/features/pull-requests/MyReviewsG
 import type { WorkItemQueryView } from "@/features/work-items/workItemViewsStorage";
 import {
   PipelinesView,
-  WorkItemSearch,
   WorkItemViewsPanel,
   MyWorkItemsPanel,
   OrganizationSettings,
   SetupPanel,
-  PullRequestSearch,
   MyPullRequestsGrid,
   CrossOrgSummaryView,
   InboxView,
 } from "./lazyViews";
-import type { View, ExternalSearchRequest } from "./types";
+import type { View } from "./types";
 
 export interface AppContentProps extends Pick<UseQueryResult, "isLoading" | "isError" | "error" | "refetch"> {
   activeView: View;
   organizations: Organization[];
-  pullRequestSearchRequest: ExternalSearchRequest | null;
-  workItemSearchRequest: ExternalSearchRequest | null;
   myReviewsSelectRequest: MyReviewsSelectRequest | null;
   selectedWorkItemViewRequestId: string | null;
-  onPullRequestSearchHandled: () => void;
-  onWorkItemSearchHandled: () => void;
   onMyReviewsSelectHandled: () => void;
   onSelectedViewChange: (id: string | null) => void;
   onSelectedViewRequestHandled: () => void;
@@ -44,12 +38,8 @@ export const AppContent = memo(function AppContent({
   activeView,
   organizations,
   isLoading, isError, error, refetch,
-  pullRequestSearchRequest,
-  workItemSearchRequest,
   myReviewsSelectRequest,
   selectedWorkItemViewRequestId,
-  onPullRequestSearchHandled,
-  onWorkItemSearchHandled,
   onMyReviewsSelectHandled,
   onSelectedViewChange,
   onSelectedViewRequestHandled,
@@ -90,11 +80,6 @@ export const AppContent = memo(function AppContent({
             onRetry={() => void refetch()}
             onOpenSettings={onOpenSettings}
           />
-        ) : activeView === "pullRequestSearch" ? (
-          <PullRequestSearch
-            externalSearch={pullRequestSearchRequest}
-            onExternalSearchHandled={onPullRequestSearchHandled}
-          />
         ) : activeView === "myReviews" ? (
           <MyReviewsGrid
             selectRequest={myReviewsSelectRequest}
@@ -102,11 +87,6 @@ export const AppContent = memo(function AppContent({
           />
         ) : activeView === "myPullRequests" ? (
           <MyPullRequestsGrid />
-        ) : activeView === "workItems" ? (
-          <WorkItemSearch
-            externalSearch={workItemSearchRequest}
-            onExternalSearchHandled={onWorkItemSearchHandled}
-          />
         ) : activeView === "myWorkItems" ? (
           <MyWorkItemsPanel />
         ) : activeView === "workItemViews" ? (

@@ -21,7 +21,7 @@ export function workItemsSearchInvoke(
           },
         ]);
       }
-      if (command === "search_work_items") {
+      if (command === "list_my_work_items") {
         return Promise.resolve([
           {
             organizationId: "contoso",

@@ -1,4 +1,4 @@
-use std::collections::{HashMap, HashSet};
+use std::collections::HashMap;
 use std::sync::{Arc, Mutex as StdMutex};
 use std::time::{Duration, Instant};
 
@@ -48,22 +48,6 @@ impl ProjectDirectory {
     /// Lists the organization's projects, served from cache when fresh.
     pub async fn list(&self, client: &AdoClient, org_id: &str) -> Result<Vec<TeamProject>> {
         Ok(self.list_with_origin(client, org_id).await?.0)
-    }
-
-    /// Like `list`, but asks again when the cached list lacks one of `ids`:
-    /// that project was created since.
-    pub async fn list_including(
-        &self,
-        client: &AdoClient,
-        org_id: &str,
-        ids: &HashSet<String>,
-    ) -> Result<Vec<TeamProject>> {
-        let (projects, from_cache) = self.list_with_origin(client, org_id).await?;
-        let known: HashSet<&str> = projects.iter().map(|p| p.id.as_str()).collect();
-        if from_cache && ids.iter().any(|id| !known.contains(id.as_str())) {
-            return self.refresh(client, org_id).await;
-        }
-        Ok(projects)
     }
 
     /// Resolves one project by id. When a fresh cache does not contain the
@@ -205,29 +189,6 @@ mod tests {
         directory.list(&client, "org1").await.unwrap();
         let error = directory.project(&client, "org1", "missing").await;
         assert!(error.is_err());
-    }
-
-    #[tokio::test]
-    async fn a_list_is_asked_for_again_only_when_it_lacks_a_wanted_project() {
-        let server = MockServer::start().await;
-        Mock::given(method("GET"))
-            .and(path("/testorg/_apis/projects"))
-            .respond_with(ResponseTemplate::new(200).set_body_json(projects_body()))
-            .expect(2)
-            .mount(&server)
-            .await;
-
-        let directory = ProjectDirectory::new();
-        let client = test_client(&server).await;
-        let ids = |ids: &[&str]| ids.iter().map(|id| id.to_string()).collect();
-
-        for wanted in [ids(&["p1"]), ids(&[]), ids(&["p1", "p2"]), ids(&["new"])] {
-            let list = directory
-                .list_including(&client, "org1", &wanted)
-                .await
-                .unwrap();
-            assert_eq!(list.len(), 2);
-        }
     }
 
     #[tokio::test]

@@ -22,6 +22,7 @@ export function StagedStatusChip({
     <>
       {stagedEntries.length > 0 ? (
         <span
+          data-staged-changes
           className="flex shrink-0 items-center gap-1 rounded-full border border-warning/30 bg-warning/10 py-0.5 pl-2 pr-0.5 text-2xs"
           title={stagedEntries
             .map((entry) => `${entry.label}: ${entry.from} → ${entry.to}`)

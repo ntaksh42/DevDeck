@@ -30,7 +30,7 @@ use crate::project_info::ProjectInfoService;
 use crate::project_info::{ProjectInfoInput, ProjectTeams, ServiceConnectionInfo, ServiceHookInfo};
 use crate::prs::{
     ListMyCreatedPullRequestsInput, ListMyReviewPullRequestsInput, MyCreatedPullRequestsResult,
-    PullRequestSearchResult, PullRequestService, ReviewPullRequestSummary, SearchPullRequestsInput,
+    PullRequestService, ReviewPullRequestSummary,
 };
 use crate::repos::{
     ListBranchesInput, ListRepositoriesInput, RepoBranch, RepoService, RepositoryOption,
@@ -43,10 +43,10 @@ use crate::work_items::{
     AddWorkItemCommentInput, AssignWorkItemsInput, BulkWorkItemResult, DeleteWorkItemCommentInput,
     GetWorkItemPreviewInput, ListMyWorkItemsInput, ListWorkItemProjectsInput,
     ListWorkItemUpdatesInput, MentionCandidate, SearchWorkItemAssigneesInput,
-    SearchWorkItemMentionsInput, SearchWorkItemsInput, SetWorkItemsPriorityInput,
-    SetWorkItemsStateInput, SetWorkItemsTagsInput, UpdateWorkItemCommentInput,
-    WorkItemAssigneeCandidate, WorkItemComment, WorkItemPreview, WorkItemProjectOption,
-    WorkItemService, WorkItemSummary, WorkItemUpdateSummary,
+    SearchWorkItemMentionsInput, SetWorkItemsPriorityInput, SetWorkItemsStateInput,
+    SetWorkItemsTagsInput, UpdateWorkItemCommentInput, WorkItemAssigneeCandidate, WorkItemComment,
+    WorkItemPreview, WorkItemProjectOption, WorkItemService, WorkItemSummary,
+    WorkItemUpdateSummary,
 };
 
 use super::{Provider, ProviderCapabilities};
@@ -101,13 +101,6 @@ impl Provider for AzdoProvider {
         }
     }
 
-    async fn search_pull_requests(
-        &self,
-        input: SearchPullRequestsInput,
-    ) -> Result<PullRequestSearchResult> {
-        self.pull_requests.search(input).await
-    }
-
     async fn list_my_created_pull_requests(
         &self,
         input: ListMyCreatedPullRequestsInput,
@@ -123,11 +116,6 @@ impl Provider for AzdoProvider {
     ) -> Result<Vec<ReviewPullRequestSummary>> {
         let service = self.pull_requests.clone();
         run_blocking(move || service.list_my_reviews(input)).await
-    }
-
-    async fn search_work_items(&self, input: SearchWorkItemsInput) -> Result<Vec<WorkItemSummary>> {
-        let service = self.work_items.clone();
-        run_blocking(move || service.search(input)).await
     }
 
     async fn list_my_work_items(

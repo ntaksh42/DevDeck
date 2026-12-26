@@ -198,20 +198,11 @@ describe("App — Layout", () => {
     const main = within(await screen.findByRole("main"));
 
     expect(await main.findByRole("heading", { name: "Pull Requests My Reviews" })).toBeTruthy();
-    fireEvent.click(within(screen.getByRole("navigation", { name: "Primary navigation" })).getAllByRole("button", { name: "Search" })[0]);
-
-    expect(
-      await main.findByText("Run a search to load pull requests."),
-    ).toBeTruthy();
-    fireEvent.click(main.getByRole("button", { name: "Search" }));
-
-    expect(
-      (await screen.findAllByText("Add pull request search dashboard")).length,
-    ).toBeTruthy();
-    fireEvent.click(screen.getByRole("button", { name: "!42" }));
+    const grid = await main.findByRole("grid", { name: "My review pull requests" });
+    fireEvent.click((await within(grid).findAllByRole("button", { name: /^!\d+$/ }))[0]);
 
     expect(windowOpenSpy).toHaveBeenCalledWith(
-      "https://dev.azure.com/contoso/Platform/_git/azdo-dashboard/pullrequest/42",
+      "https://dev.azure.com/contoso/Platform/_git/api-gateway/pullrequest/101",
       "_blank",
       "noopener,noreferrer",
     );
@@ -281,22 +272,6 @@ describe("App — Layout", () => {
           totals: { workItems: 1, pullRequests: 1 },
         });
       }
-      if (command === "search_work_items") {
-        return Promise.resolve([
-          {
-            organizationId: "contoso",
-            projectId: "project-1",
-            projectName: "Platform",
-            id: 123,
-            title: "Fix save workflow",
-            workItemType: "Bug",
-            state: "Active",
-            assignedTo: "Test User",
-            changedDate: "2026-05-24T00:00:00Z",
-            webUrl: "https://dev.azure.com/contoso/project/_workitems/edit/123",
-          },
-        ]);
-      }
       return Promise.reject(new Error(`Unhandled command: ${command}`));
     });
 
@@ -321,8 +296,10 @@ describe("App — Layout", () => {
 
     await waitFor(() => expect(screen.queryByRole("dialog", { name: "Command palette" })).toBeNull());
     expect(invokeMock.mock.calls.some(([command]) => command === "search_work_items")).toBe(false);
-    const main = within(await screen.findByRole("main"));
-    expect((await main.findAllByText("Fix save workflow")).length).toBeGreaterThan(0);
+    const dialog = within(await screen.findByRole("dialog", { name: "Work item #123" }));
+    expect(dialog.getByRole("button", { name: "Close" })).toBeTruthy();
+    fireEvent.keyDown(dialog.getByRole("button", { name: "Close" }), { key: "Escape" });
+    await waitFor(() => expect(screen.queryByRole("dialog", { name: "Work item #123" })).toBeNull());
 
     // Re-opening the palette with an empty query lists the item under Recent.
     fireEvent.keyDown(window, { key: "k", ctrlKey: true });

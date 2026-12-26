@@ -145,8 +145,8 @@ Server state should go through TanStack Query. When a backend mutation changes
 data already shown on screen, update or invalidate the relevant query keys
 rather than relying on incidental rerenders.
 
-My Reviews and My Pull Requests work from locally synchronized active PR data;
-PR Search fetches active, completed, and abandoned PRs on demand. Do not add UI
+My Reviews and My Pull Requests work from locally synchronized active PR data.
+Do not add UI
 options that imply unsupported backend coverage, such as "all statuses" on a
 cache-backed screen, unless the service and cache layer are updated at the same
 time.
@@ -240,7 +240,7 @@ Tauri events the frontend subscribes to: `sync:updated` after each cache write.
 Read-only feature screens (My Reviews, My Work Items) render from
 the cache and react to `sync:updated`; they do not call the REST API directly.
 Use the `subscribeTauriEvent` helper in `src/lib/tauriEvents.ts` to subscribe and
-invalidate the relevant TanStack Query keys. Search/edit screens still issue
+invalidate the relevant TanStack Query keys. Code search and edit screens still issue
 on-demand commands that hit the API.
 
 ### REST Client

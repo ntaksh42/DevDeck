@@ -27,6 +27,7 @@ import { useActiveOrganizationId } from "@/lib/useActiveConnection";
 import { storedNumber, focusPrimaryGrid } from "@/lib/utils";
 import { HelpDialog } from "@/components/HelpDialog";
 import { OPEN_HELP_EVENT, type HelpSection } from "@/lib/helpEvents";
+import { WorkItemDialogHost } from "@/features/work-items/WorkItemDialogHost";
 import { WikiPreviewHost } from "@/features/wiki/WikiPreviewHost";
 import { CommandPalette } from "@/components/CommandPalette";
 import { ToastHost } from "@/components/ToastHost";
@@ -47,9 +48,7 @@ import { usePipelineInvestigation } from "@/features/pipelines/usePipelineInvest
 import { useAgentNoteWatcher } from "@/components/agent-notes/useAgentNoteSummaries";
 import { useInboxBadge } from "@/features/inbox/useInboxEntries";
 import {
-  NAVIGATE_WORK_ITEM_EVENT,
   NAVIGATE_PULL_REQUEST_EVENT,
-  type NavigateWorkItemDetail,
   type NavigatePullRequestDetail,
 } from "@/lib/crossLinks";
 import { useAppEvents } from "./app/useAppEvents";
@@ -73,7 +72,7 @@ import {
   SIDEBAR_WIDTH_STORAGE_KEY,
   SIDEBAR_COLLAPSED_STORAGE_KEY,
 } from "./app/types";
-import type { View, ExternalSearchRequest } from "./app/types";
+import type { View } from "./app/types";
 
 function AppShell() {
   const [view, setView] = useState<View>("myReviews");
@@ -108,10 +107,6 @@ function AppShell() {
     ),
   );
   const narrow = useNarrowSidebar({ sidebarRef, setSidebarCollapsed, setView });
-  const [pullRequestSearchRequest, setPullRequestSearchRequest] =
-    useState<ExternalSearchRequest | null>(null);
-  const [workItemSearchRequest, setWorkItemSearchRequest] =
-    useState<ExternalSearchRequest | null>(null);
   const [myReviewsSelectRequest, setMyReviewsSelectRequest] =
     useState<MyReviewsSelectRequest | null>(null);
   const [quickPipelines, setQuickPipelines] = useState<QuickPipeline[]>(() =>
@@ -174,11 +169,7 @@ function AppShell() {
     paletteSearchItems,
     paletteRecentItems,
     searchAllQueryIsFetching, paletteSearchStatus, paletteSearchError,
-  } = usePaletteSearch(commandPaletteOpen, organizations, {
-    setWorkItemSearchRequest,
-    setPullRequestSearchRequest,
-    setView: navigateFromPalette,
-  });
+  } = usePaletteSearch(commandPaletteOpen, organizations);
 
   // Keep the palette's pipeline actions in sync with edits made in Settings.
   useEffect(() => {
@@ -215,16 +206,6 @@ function AppShell() {
   // Cross-links from the preview panels: jump between a work item and its
   // linked pull requests by switching tabs and targeting the requested item.
   useEffect(() => {
-    function onNavigateWorkItem(event: Event) {
-      const detail = (event as CustomEvent<NavigateWorkItemDetail>).detail;
-      if (!detail) return;
-      setWorkItemSearchRequest({
-        query: String(detail.workItemId),
-        requestId: Date.now(),
-        organizationId: detail.organizationId,
-      });
-      setView("workItems");
-    }
     function onNavigatePullRequest(event: Event) {
       const detail = (event as CustomEvent<NavigatePullRequestDetail>).detail;
       if (!detail) return;
@@ -237,10 +218,8 @@ function AppShell() {
       });
       setView("myReviews");
     }
-    window.addEventListener(NAVIGATE_WORK_ITEM_EVENT, onNavigateWorkItem);
     window.addEventListener(NAVIGATE_PULL_REQUEST_EVENT, onNavigatePullRequest);
     return () => {
-      window.removeEventListener(NAVIGATE_WORK_ITEM_EVENT, onNavigateWorkItem);
       window.removeEventListener(NAVIGATE_PULL_REQUEST_EVENT, onNavigatePullRequest);
     };
   }, [badgeOrganizationId]);
@@ -363,8 +342,6 @@ function AppShell() {
     focusNavigation: narrow.focusNav,
   });
 
-  const onPullRequestSearchHandled = useCallback(() => setPullRequestSearchRequest(null), []);
-  const onWorkItemSearchHandled = useCallback(() => setWorkItemSearchRequest(null), []);
   const onMyReviewsSelectHandled = useCallback(() => setMyReviewsSelectRequest(null), []);
   const onSelectedViewRequestHandled = useCallback(() => setSelectedWorkItemViewRequestId(null), []);
   const onOpenSettings = useCallback(() => setView("settings"), []);
@@ -418,12 +395,8 @@ function AppShell() {
           isError={organizationsQuery.isError}
           error={organizationsQuery.error}
           refetch={organizationsQuery.refetch}
-          pullRequestSearchRequest={pullRequestSearchRequest}
-          workItemSearchRequest={workItemSearchRequest}
           myReviewsSelectRequest={myReviewsSelectRequest}
           selectedWorkItemViewRequestId={selectedWorkItemViewRequestId}
-          onPullRequestSearchHandled={onPullRequestSearchHandled}
-          onWorkItemSearchHandled={onWorkItemSearchHandled}
           onMyReviewsSelectHandled={onMyReviewsSelectHandled}
           onSelectedViewChange={setActiveWorkItemViewId}
           onSelectedViewRequestHandled={onSelectedViewRequestHandled}
@@ -439,6 +412,7 @@ function AppShell() {
       <ToastHost />
       <WikiPreviewHost />
       <PrDiffReviewHost />
+      <WorkItemDialogHost />
       {helpOpen && <HelpDialog section={helpSection} onClose={() => closeHelp()} />}
       {commandPaletteOpen && (
         <CommandPalette

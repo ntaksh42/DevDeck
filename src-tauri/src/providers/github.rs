@@ -30,7 +30,7 @@ use crate::pr_review::{
 use crate::project_info::{ProjectInfoInput, ProjectTeams, ServiceConnectionInfo, ServiceHookInfo};
 use crate::prs::{
     ListMyCreatedPullRequestsInput, ListMyReviewPullRequestsInput, MyCreatedPullRequestsResult,
-    PullRequestSearchResult, ReviewPullRequestSummary, SearchPullRequestsInput,
+    ReviewPullRequestSummary,
 };
 use crate::repos::{ListBranchesInput, ListRepositoriesInput, RepoBranch, RepositoryOption};
 use crate::search::{SearchAllInput, SearchAllResult};
@@ -40,10 +40,9 @@ use crate::work_items::{
     AddWorkItemCommentInput, AssignWorkItemsInput, BulkWorkItemResult, DeleteWorkItemCommentInput,
     GetWorkItemPreviewInput, ListMyWorkItemsInput, ListWorkItemProjectsInput,
     ListWorkItemUpdatesInput, MentionCandidate, SearchWorkItemAssigneesInput,
-    SearchWorkItemMentionsInput, SearchWorkItemsInput, SetWorkItemsPriorityInput,
-    SetWorkItemsStateInput, SetWorkItemsTagsInput, UpdateWorkItemCommentInput,
-    WorkItemAssigneeCandidate, WorkItemComment, WorkItemPreview, WorkItemProjectOption,
-    WorkItemSummary, WorkItemUpdateSummary,
+    SearchWorkItemMentionsInput, SetWorkItemsPriorityInput, SetWorkItemsStateInput,
+    SetWorkItemsTagsInput, UpdateWorkItemCommentInput, WorkItemAssigneeCandidate, WorkItemComment,
+    WorkItemPreview, WorkItemProjectOption, WorkItemSummary, WorkItemUpdateSummary,
 };
 
 use super::{Provider, ProviderCapabilities};
@@ -73,13 +72,6 @@ impl Provider for GithubProvider {
         }
     }
 
-    async fn search_pull_requests(
-        &self,
-        input: SearchPullRequestsInput,
-    ) -> Result<PullRequestSearchResult> {
-        github::prs::search_from_input(&self.org, &self.secrets, input).await
-    }
-
     async fn list_my_created_pull_requests(
         &self,
         _input: ListMyCreatedPullRequestsInput,
@@ -96,11 +88,6 @@ impl Provider for GithubProvider {
         _input: ListMyReviewPullRequestsInput,
     ) -> Result<Vec<ReviewPullRequestSummary>> {
         github::prs::list_my_reviews(&self.org, &self.secrets).await
-    }
-
-    async fn search_work_items(&self, input: SearchWorkItemsInput) -> Result<Vec<WorkItemSummary>> {
-        let query = input.query.unwrap_or_default();
-        github::work_items::search(&self.org, &self.secrets, &query).await
     }
 
     async fn list_my_work_items(
@@ -453,7 +440,9 @@ impl Provider for GithubProvider {
     }
 
     async fn search_all(&self, _input: SearchAllInput) -> Result<SearchAllResult> {
-        Err(AppError::NotSupported("Palette search is available for Azure DevOps connections. Use the GitHub PR/Issue search screens for this connection.".into()))
+        Err(AppError::NotSupported(
+            "Palette search is available for Azure DevOps connections.".into(),
+        ))
     }
 }
 

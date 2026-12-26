@@ -130,7 +130,6 @@ export function useKeyboardShortcuts({
   useEffect(() => {
     const isWorkItemView =
       activeView === "myWorkItems" ||
-      activeView === "workItems" ||
       activeView === "workItemViews";
 
     function onGlobalKeyDown(event: KeyboardEvent) {
@@ -237,7 +236,7 @@ export function useKeyboardShortcuts({
       }
 
       const prCommentKeys = !inEditableTarget &&
-        (activeView === "myReviews" || activeView === "myPullRequests" || activeView === "pullRequestSearch") &&
+        (activeView === "myReviews" || activeView === "myPullRequests") &&
         !document.querySelector('[aria-modal="true"]');
       if (prCommentKeys && (
         matchesCombo(keybindings.focusComment, event) ||

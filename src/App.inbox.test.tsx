@@ -179,13 +179,4 @@ describe("App — Inbox", () => {
     expect(await main.findByRole("heading", { name: "Inbox" })).toBeTruthy();
   });
 
-  it("moved Work Item Search to the g f key chain", async () => {
-    renderApp();
-    const main = within(await screen.findByRole("main"));
-    expect(await main.findByRole("heading", { name: "Pull Requests My Reviews" })).toBeTruthy();
-
-    fireEvent.keyDown(window, { key: "g" });
-    fireEvent.keyDown(window, { key: "f" });
-    expect(await main.findByRole("heading", { name: "Work Items Search" })).toBeTruthy();
-  });
 });

@@ -318,12 +318,6 @@ export const AppSidebar = forwardRef<AppSidebarHandle, AppSidebarProps>(function
           badge={badges.myPullRequestsBadge}
           onClick={() => onNavigate("myPullRequests")}
         />
-        <NavSubItem
-          active={activeView === "pullRequestSearch"}
-          disabled={organizationsLength === 0}
-          label="Search"
-          onClick={() => onNavigate("pullRequestSearch")}
-        />
       </NavSection>
     ),
     workItems: (
@@ -370,12 +364,6 @@ export const AppSidebar = forwardRef<AppSidebarHandle, AppSidebarProps>(function
             }}
           />
         </NavSubGroup>
-        <NavSubItem
-          active={activeView === "workItems"}
-          disabled={organizationsLength === 0}
-          label="Search"
-          onClick={() => onNavigate("workItems")}
-        />
       </NavSection>
     ),
     pipelines: (

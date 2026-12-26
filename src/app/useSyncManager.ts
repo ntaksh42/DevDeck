@@ -8,7 +8,6 @@ import type { View } from "./types";
 
 export function currentViewSyncScope(activeView: View): SyncScope {
   if (
-    activeView === "workItems" ||
     activeView === "myWorkItems" ||
     activeView === "workItemViews"
   ) {

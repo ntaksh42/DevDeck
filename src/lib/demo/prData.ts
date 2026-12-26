@@ -2,17 +2,14 @@ import type {
   MyCreatedPullRequestSummary,
   PrLabel,
   PullRequestReview,
-  PullRequestSearchResult,
   PullRequestSummary,
   ReviewPullRequestSummary,
-  SearchPullRequestsInput,
 } from "@/lib/azdoCommands";
 import {
   applyPullRequestScenario,
   applyReviewPullRequestScenario,
 } from "@/lib/azdoDemoHarness";
 import { demoReviewersFor, demoThreadsFor, demoVoteLabel } from "@/lib/demo/prReview";
-import { demoProgressivePrSearch, matchesDemoPrPeople } from "./prSearch";
 
 // In-memory vote store for browser demo mode. Votes cast via
 // submit_pull_request_vote persist for the session.
@@ -43,7 +40,7 @@ export function demoRemovePrLabel(prId: number, labelId: string): void {
   demoPrLabels.set(prId, labels.filter((label) => label.id !== labelId));
 }
 
-export function demoPullRequests(input?: SearchPullRequestsInput): PullRequestSearchResult {
+export function demoPullRequests(): PullRequestSummary[] {
   const now = new Date("2026-05-27T08:00:00Z");
   const ago = (ms: number) => new Date(now.getTime() - ms).toISOString();
   const hr = 3_600_000;
@@ -171,73 +168,7 @@ export function demoPullRequests(input?: SearchPullRequestsInput): PullRequestSe
     },
   ];
 
-  const query = input?.query?.trim().toLowerCase();
-  // Empty/omitted statuses default to active, mirroring the backend.
-  const statusFilter = new Set(
-    input?.statuses && input.statuses.length > 0 ? input.statuses : ["active"],
-  );
-  const projectFilter = new Set((input?.projectIds ?? []).filter(Boolean));
-  const repositoryFilter = new Set((input?.repositoryIds ?? []).filter(Boolean));
-  const targetBranches = new Set((input?.targetBranches ?? []).map((branch) => branch.trim().toLowerCase()).filter(Boolean));
-  const fromDate = input?.fromDate?.trim() || undefined;
-  const toDate = input?.toDate?.trim() || undefined;
-  // The close-date basis only applies when no active rows are in scope, since
-  // active PRs have no close date — mirroring the backend's cache path.
-  const useClosedBasis = !statusFilter.has("active") && input?.dateBasis === "closed";
-  const excludeDrafts = input?.excludeDrafts ?? false;
-  const sortBy = input?.sortBy ?? "created";
-
-  const inWindow = (iso: string | null) => {
-    if (!fromDate && !toDate) return true;
-    if (!iso) return false;
-    // Compare local calendar days, as the desktop backend does.
-    const date = new Date(iso);
-    if (!Number.isFinite(date.getTime())) return false;
-    const d = `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
-    if (fromDate && d < fromDate) return false;
-    if (toDate && d > toDate) return false;
-    return true;
-  };
-
-  const matched = applyPullRequestScenario(all).filter((pr) => {
-    if (projectFilter.size > 0 && !projectFilter.has(pr.projectId)) return false;
-    if (repositoryFilter.size > 0 && !repositoryFilter.has(pr.repositoryId)) return false;
-    if (!statusFilter.has(pr.status)) return false;
-    if (targetBranches.size > 0 && !targetBranches.has(pr.targetRefName.toLowerCase())) return false;
-    const closedBasis = input?.progressive ? input.dateBasis === "closed" && pr.status !== "active" : useClosedBasis;
-    if (!inWindow(closedBasis ? pr.closedDate : pr.creationDate)) return false;
-    if (excludeDrafts && pr.isDraft) return false;
-    if (input?.progressive && !matchesDemoPrPeople(input, pr)) return false;
-    if (query && !input?.progressive) {
-      const textMatch = [pr.title, pr.projectName, pr.repositoryName, pr.createdBy ?? "", pr.sourceRefName, pr.targetRefName].some(
-        (v) => v.toLowerCase().includes(query),
-      );
-      const idMatch = /^\d+$/.test(query) && String(pr.pullRequestId).startsWith(query);
-      if (!textMatch && !idMatch) return false;
-    }
-    return true;
-  });
-
-  if (input?.progressive) return demoProgressivePrSearch(input, matched);
-
-  const sorted = matched.slice().sort((a, b) => {
-    if (sortBy === "title") {
-      return a.title.toLowerCase().localeCompare(b.title.toLowerCase());
-    }
-    if (sortBy === "closed") {
-      const cmp = (b.closedDate ?? "").localeCompare(a.closedDate ?? "");
-      return cmp !== 0 ? cmp : b.creationDate.localeCompare(a.creationDate);
-    }
-    return b.creationDate.localeCompare(a.creationDate);
-  });
-
-  const limit = 100;
-  return {
-    pullRequests: sorted.slice(0, limit),
-    total: sorted.length,
-    truncated: sorted.length > limit,
-    warnings: [],
-  };
+  return applyPullRequestScenario(all);
 }
 
 export function demoMyCreatedPullRequests(): MyCreatedPullRequestSummary[] {

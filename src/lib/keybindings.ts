@@ -32,9 +32,7 @@ export type KeybindingId =
   | "gotoLeader"
   | "gotoMyReviews"
   | "gotoMyPullRequests"
-  | "gotoPullRequestSearch"
   | "gotoMyWorkItems"
-  | "gotoWorkItemSearch"
   | "gotoWorkItemViews"
   | "gotoPipelines"
   | "gotoInbox"
@@ -86,9 +84,7 @@ export const KEYBINDINGS: readonly Keybinding[] = [
   { id: "gotoLeader", label: "Go to view (leader key, then a letter below)", group: "Go to view", defaultCombo: "G", scope: "global", reserved: true },
   { id: "gotoMyReviews", label: "My Reviews", group: "Go to view", defaultCombo: "R", scope: "goto" },
   { id: "gotoMyPullRequests", label: "My Pull Requests", group: "Go to view", defaultCombo: "M", scope: "goto" },
-  { id: "gotoPullRequestSearch", label: "Pull Request Search", group: "Go to view", defaultCombo: "Q", scope: "goto" },
   { id: "gotoMyWorkItems", label: "My Work Items", group: "Go to view", defaultCombo: "W", scope: "goto" },
-  { id: "gotoWorkItemSearch", label: "Work Item Search", group: "Go to view", defaultCombo: "F", scope: "goto" },
   { id: "gotoWorkItemViews", label: "Work Item Views", group: "Go to view", defaultCombo: "V", scope: "goto" },
   { id: "gotoPipelines", label: "Pipelines", group: "Go to view", defaultCombo: "P", scope: "goto" },
   { id: "gotoInbox", label: "Inbox", group: "Go to view", defaultCombo: "I", scope: "goto" },

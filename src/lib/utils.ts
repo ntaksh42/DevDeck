@@ -139,9 +139,10 @@ export function revealExpandedComment(container: HTMLElement) {
   });
 }
 
-export function focusWorkItemCommentInput(): boolean {
-  if (revealCommentPanel("preview", focusWorkItemCommentInput)) return true;
-  const textarea = document.querySelector<HTMLTextAreaElement>(
+/** `root` limits the lookup to one preview; a docked one is revealed first otherwise. */
+export function focusWorkItemCommentInput(root?: ParentNode): boolean {
+  if (!root && revealCommentPanel("preview", () => focusWorkItemCommentInput())) return true;
+  const textarea = (root ?? document).querySelector<HTMLTextAreaElement>(
     "[data-work-item-comment-input='true']",
   );
   if (!textarea) return false;
