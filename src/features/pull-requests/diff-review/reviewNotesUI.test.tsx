@@ -9,6 +9,8 @@ const anchor = { side: "right" as const, line: 1, lineEnd: null, text: "first" }
 const mark: LaterMark = { kind: "later", id: "one", filePath, anchor, note: "check" };
 const pending: PendingComment = { kind: "pending", id: "two", filePath, anchor, comment: { filePath, content: "draft" } };
 
+const lines = buildDiffLines("first\nsecond", "first\nsecond");
+
 afterEach(() => {
   vi.restoreAllMocks();
   localStorage.clear();
@@ -23,7 +25,7 @@ it("keeps unsaved drafts editable when storage fills and retries on the next wri
   act(() => result.current.editPending(id, "updated"));
   expect(result.current.pending[0]?.comment.content).toBe("updated");
   writes.mockRestore();
-  act(() => { result.current.toggleLater(filePath, anchor); });
+  act(() => { result.current.toggleLater(filePath, anchor, lines); });
   expect(result.current.saveFailed).toBe(false);
   const reopened = renderHook(() => useReviewNotes("pr"));
   expect(reopened.result.current.pending[0].comment.content).toBe("updated");
@@ -35,10 +37,10 @@ it("edits only the requested notes and does not resurrect already sent comments"
   act(() => {
     result.current.addPending(pending);
     result.current.addPending(pending);
-    result.current.toggleLater(filePath, anchor);
-    result.current.toggleLater("/b", anchor);
-    result.current.toggleLater(filePath, { ...anchor, side: "left" });
-    result.current.toggleLater(filePath, { ...anchor, line: 2 });
+    result.current.toggleLater(filePath, anchor, lines);
+    result.current.toggleLater("/b", anchor, lines);
+    result.current.toggleLater(filePath, { ...anchor, side: "left" }, lines);
+    result.current.toggleLater(filePath, { ...anchor, line: 2, text: "second" }, lines);
   });
   const [one, two] = result.current.pending;
   const [first, second] = result.current.later;
@@ -51,7 +53,7 @@ it("edits only the requested notes and does not resurrect already sent comments"
   const background = renderHook(() => useReviewNotes("pr"));
   act(() => background.result.current.removePending(one.id));
   act(() => {
-    expect(result.current.toggleLater(filePath, anchor)).toBeNull();
+    expect(result.current.toggleLater(filePath, anchor, lines)).toBeNull();
     result.current.removeLater(second.id);
   });
   expect(result.current.pending.map(item => item.id)).toEqual([two.id]);
@@ -146,4 +148,16 @@ it("shows folded summaries without mounting editors", () => {
   expect(screen.getByText("check")).toBeTruthy();
   expect(screen.getByText("draft")).toBeTruthy();
   expect(screen.queryByRole("textbox")).toBeNull();
+});
+
+it("takes off a mark that moved with its line, and only that one", () => {
+  const { result } = renderHook(() => useReviewNotes("moved"));
+  const before = buildDiffLines("original", "original");
+  const after = buildDiffLines("original", "inserted\noriginal");
+  act(() => { result.current.toggleLater(filePath, anchorOf(before, 0, 0, "right")!, before); });
+  // The new first line has the mark's old number but is another line.
+  act(() => { result.current.toggleLater(filePath, anchorOf(after, 0, 0, "right")!, after); });
+  expect(result.current.later).toHaveLength(2);
+  act(() => { expect(result.current.toggleLater(filePath, anchorOf(after, 1, 1, "right")!, after)).toBeNull(); });
+  expect(result.current.later.map((item) => item.anchor.text)).toEqual(["inserted"]);
 });
