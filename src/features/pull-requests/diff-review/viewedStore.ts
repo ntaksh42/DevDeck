@@ -10,8 +10,9 @@
  * Marks from before that, and files without an id, go by the target commit.
  */
 
-import { useCallback, useState } from "react";
+import { useCallback, useRef, useState } from "react";
 import type { PrChangedFile } from "@/lib/azdoCommands";
+import { NOTICE_TOAST_MS, pushToast } from "@/lib/toast";
 
 const PREFIX = "prDiffViewed:";
 /** Older PRs are dropped once more than this many are remembered. */
@@ -62,17 +63,19 @@ function remember(key: string, present: boolean) {
   storage.setItem(ORDER_KEY, JSON.stringify(next.slice(-MAX_PRS)));
 }
 
-export function saveViewedMarks(pr: PrViewedKey, marks: ViewedMarks): void {
+export function saveViewedMarks(pr: PrViewedKey, marks: ViewedMarks): boolean {
   try {
     if (Object.keys(marks).length === 0) {
       window.localStorage.removeItem(storageKey(pr));
       remember(storageKey(pr), false);
-      return;
+      return true;
     }
     window.localStorage.setItem(storageKey(pr), JSON.stringify(marks));
     remember(storageKey(pr), true);
+    return true;
   } catch {
-    // Storage full or unavailable: viewed marks are a convenience only.
+    // Storage full or unavailable: viewed marks stay in memory for this session.
+    return false;
   }
 }
 
@@ -105,12 +108,20 @@ export function useViewedMarks(
   targetCommitId: string | null,
 ) {
   const [marks, setMarks] = useState(() => loadViewedMarks(pr));
+  const warnedRef = useRef(false);
   const checkViewed = useCallback((file: PrChangedFile) => isViewed(marks, file, targetCommitId), [marks, targetCommitId]);
   const viewedCount = allFiles.filter(checkViewed).length;
   function setViewed(targets: PrChangedFile[], viewed: boolean) {
     const next = targets.reduce((all, file) => withViewed(all, file, targetCommitId, viewed), marks);
     setMarks(next);
-    saveViewedMarks(pr, next);
+    if (!saveViewedMarks(pr, next) && !warnedRef.current) {
+      warnedRef.current = true;
+      pushToast(
+        "Viewed marks could not be saved; they apply only to this session.",
+        undefined,
+        NOTICE_TOAST_MS,
+      );
+    }
     return next;
   }
   const toggleViewed = (file: PrChangedFile) => {
