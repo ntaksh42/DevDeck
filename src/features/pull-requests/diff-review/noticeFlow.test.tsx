@@ -54,6 +54,10 @@ it("maps Markdown comments and skips stale block coordinates", () => {
     if (index === 9) expect(screen.queryByText(/draft/)).toBeNull();
     else expect(screen.getByText((index ? "right" : "left") + " 1-1 draft")).toBeTruthy();
   }
+  // The left side was picked, but an added line is only on the right.
+  view.rerender(insteadOfLines({ ...input, markdown: { ...markdown,
+    target: { kind: "lines", startIndex: 1, endIndex: 1, side: "left" } } }));
+  expect(screen.getByText("right 1-1 draft")).toBeTruthy();
   view.rerender(insteadOfLines({ ...input, markdown: { ...markdown, target: { kind: "file" } } }));
   expect(screen.getByText("draft")).toBeTruthy();
 });

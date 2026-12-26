@@ -3,7 +3,7 @@ import { commandErrorMessage, type PrChangedFile, type PrFileDiff, type PrThread
 import { ErrorState, LoadingState } from "@/components/StateDisplay";
 import { isLineEndingOnlyChange, type DiffLine, type DiffStats } from "./diffModel";
 import { isMarkdown, MarkdownDiffView, type MarkdownAnnotation, type MarkdownRange } from "./MarkdownDiffView";
-import { threadSide, type LineThreads } from "./threadPlacement";
+import { lineCommentSide, threadSide, type LineThreads } from "./threadPlacement";
 import type { ComposerTarget } from "./PrDiffLineComposer";
 import { UnavailableNotice } from "./PrDiffChrome";
 import { isImageFilePath, PrDiffImageView } from "./PrDiffImageView";
@@ -71,7 +71,7 @@ export function insteadOfLines(input: {
     }
     if (target?.kind === "lines") {
       const selected = lines.slice(Math.min(target.startIndex, target.endIndex), Math.max(target.startIndex, target.endIndex) + 1);
-      const side = selected.every((line) => line.targetLine == null) ? "left" : target.side ?? "right";
+      const side = lineCommentSide(selected, target.side ?? "right");
       const numbers = selected.map((line) => lineOnSide(line, side)).filter((number): number is number => number != null);
       const first = numbers[0];
       const last = numbers[numbers.length - 1];
