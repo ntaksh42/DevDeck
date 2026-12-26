@@ -1,7 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { useQueries, useQuery } from "@tanstack/react-query";
 import {
-  getUnreadNotificationsCount,
   listMyCreatedPullRequests,
   listMyReviewPullRequests,
   listMyWorkItems,
@@ -45,14 +44,6 @@ export function useSidebarBadges(badgeOrganizationId: string) {
     : null;
   const myWorkItemsBadge = myWorkItemsCountQuery.data?.length ?? null;
 
-  // The notifications badge is cross-org, so it stays enabled independent of
-  // the active connection (unlike the badges above).
-  const notificationsUnreadQuery = useQuery({
-    queryKey: ["notifications", "unreadCount"],
-    queryFn: getUnreadNotificationsCount,
-    staleTime: 30_000,
-  });
-  const notificationsBadge = notificationsUnreadQuery.data ?? null;
 
   // Pipelines: count pending manual approvals across watched projects for the active org.
   const [subscriptionsRevision, setSubscriptionsRevision] = useState(0);
@@ -97,7 +88,6 @@ export function useSidebarBadges(badgeOrganizationId: string) {
     myReviewsBadge,
     myPullRequestsBadge,
     myWorkItemsBadge,
-    notificationsBadge,
     pipelinesBadge,
     pipelinesBadgeTone,
   };

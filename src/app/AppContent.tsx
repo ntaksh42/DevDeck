@@ -18,7 +18,6 @@ import {
   PullRequestSearch,
   MyPullRequestsGrid,
   CrossOrgSummaryView,
-  NotificationsView,
   InboxView,
 } from "./lazyViews";
 import type { View, ExternalSearchRequest } from "./types";
@@ -37,9 +36,8 @@ export interface AppContentProps extends Pick<UseQueryResult, "isLoading" | "isE
   onSelectedViewRequestHandled: () => void;
   workItemNavViews: WorkItemQueryView[];
   setWorkItemNavViews: Dispatch<SetStateAction<WorkItemQueryView[]>>;
-  onOpenSettings: () => void;
-  onOpenPullRequest: (query: string, organizationId?: string) => void;
   onOpenView: (view: "pipelines" | "settings" | "myReviews" | "myWorkItems") => void;
+  onOpenSettings: () => void;
 }
 
 export const AppContent = memo(function AppContent({
@@ -58,7 +56,6 @@ export const AppContent = memo(function AppContent({
   workItemNavViews,
   setWorkItemNavViews,
   onOpenSettings,
-  onOpenPullRequest,
   onOpenView,
 }: AppContentProps) {
   // A run opened from another view (the Inbox); the Pipelines view shows it once mounted.
@@ -124,8 +121,6 @@ export const AppContent = memo(function AppContent({
           <PipelinesView runRequest={pipelineRunRequest} onRunRequestHandled={clearPipelineRunRequest} />
         ) : activeView === "inbox" ? (
           <InboxView />
-        ) : activeView === "notifications" ? (
-          <NotificationsView onOpenPullRequest={onOpenPullRequest} onOpenView={onOpenView} />
         ) : activeView === "crossOrgSummary" ? (
           <CrossOrgSummaryView onOpenView={onOpenView} />
         ) : organizations.length === 0 ? (

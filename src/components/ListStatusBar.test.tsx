@@ -65,9 +65,9 @@ describe("HelpDialog section", () => {
     expect(container.querySelector("[data-help-section='inbox']")?.className).not.toContain("text-primary");
   });
 
-  it("supports notifications section, filters shortcuts, and omits retired Code section", () => {
-    const { container } = render(<HelpDialog section="notifications" onClose={() => undefined} />);
-    expect(container.querySelector("[data-help-section='notifications']")?.className).toContain("text-primary");
+  it("supports inbox section, filters shortcuts, and omits retired Code section", () => {
+    const { container } = render(<HelpDialog section="inbox" onClose={() => undefined} />);
+    expect(container.querySelector("[data-help-section='inbox']")?.className).toContain("text-primary");
     expect(screen.queryByText(/^Code$/)).toBeNull();
     const filter = screen.getByLabelText("Filter keyboard shortcuts");
     fireEvent.change(filter, { target: { value: "snooze" } });

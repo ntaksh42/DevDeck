@@ -37,7 +37,6 @@ export type KeybindingId =
   | "gotoWorkItemSearch"
   | "gotoWorkItemViews"
   | "gotoPipelines"
-  | "gotoNotifications"
   | "gotoInbox"
   | "gotoCrossOrgSummary"
   | "gotoSettings";
@@ -92,7 +91,6 @@ export const KEYBINDINGS: readonly Keybinding[] = [
   { id: "gotoWorkItemSearch", label: "Work Item Search", group: "Go to view", defaultCombo: "F", scope: "goto" },
   { id: "gotoWorkItemViews", label: "Work Item Views", group: "Go to view", defaultCombo: "V", scope: "goto" },
   { id: "gotoPipelines", label: "Pipelines", group: "Go to view", defaultCombo: "P", scope: "goto" },
-  { id: "gotoNotifications", label: "Notifications", group: "Go to view", defaultCombo: "N", scope: "goto" },
   { id: "gotoInbox", label: "Inbox", group: "Go to view", defaultCombo: "I", scope: "goto" },
   { id: "gotoCrossOrgSummary", label: "Cross-organization summary", group: "Go to view", defaultCombo: "O", scope: "goto" },
   { id: "gotoSettings", label: "Settings", group: "Go to view", defaultCombo: "S", scope: "goto" },

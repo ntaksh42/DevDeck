@@ -14,8 +14,6 @@ import { ValidationModeSettings } from './ValidationModeSettings';
 import { ExperimentalSettings } from './ExperimentalSettings';
 import { ExperimentalUsageStats } from './ExperimentalUsageStats';
 import { ExperimentalDiagnostics } from './ExperimentalDiagnostics';
-import { DesktopNotificationSettings } from './DesktopNotificationSettings';
-import { NotificationRulesSettings } from './NotificationRulesSettings';
 import { ReviewResultFolderSettings } from './ReviewResultFolderSettings';
 import { WorkItemResultFolderSettings } from './WorkItemResultFolderSettings';
 import { AgentCommandSettings } from './AgentCommandSettings';
@@ -83,24 +81,6 @@ export const SETTINGS_GROUPS: SettingsGroup[] = [
         title: "Show window hotkey",
         keywords: "global hotkey keyboard shortcut bring to front",
         render: () => <ShowWindowHotkeySettings />,
-      },
-    ],
-  },
-  {
-    id: "notifications",
-    label: "Notifications",
-    entries: [
-      {
-        id: "desktop-notifications",
-        title: "Desktop notifications",
-        keywords: "toast alert review request vote reset reply assignment state change",
-        render: () => <DesktopNotificationSettings />,
-      },
-      {
-        id: "notification-rules",
-        title: "Notification rules",
-        keywords: "allow mute project repository filter condition",
-        render: () => <NotificationRulesSettings />,
       },
     ],
   },

@@ -20,7 +20,6 @@ mod local_edits;
 mod merge_readiness;
 mod migrate;
 mod migrate_early;
-mod notifications;
 mod organizations;
 mod pr_comment_seen;
 mod project_prune;
@@ -54,8 +53,6 @@ mod tests_migrations;
 #[cfg(test)]
 mod tests_misc;
 #[cfg(test)]
-mod tests_notifications;
-#[cfg(test)]
 mod tests_prs;
 #[cfg(test)]
 mod tests_reply_reminders;
@@ -73,7 +70,6 @@ pub use inbox_insight::{InboxInsight, InsightEvidence, PR_INSIGHT_KINDS, WI_INSI
 pub use inbox_pipelines::*;
 pub use inbox_refs::*;
 pub use migrate::migrate;
-pub use notifications::*;
 pub use organizations::*;
 pub use prs::*;
 pub use prs_closed::CachedPrKey;

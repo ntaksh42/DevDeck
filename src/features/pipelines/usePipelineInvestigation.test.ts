@@ -7,41 +7,39 @@ import {
   pipelineSubscriptionHistoryQueryKey,
   savePipelineSubscriptions,
 } from "./pipelineSubscriptionsStorage";
-import { detectPipelineTransition, usePipelineWatchNotifications } from "./usePipelineWatchNotifications";
+import { detectPipelineTransition, usePipelineInvestigation } from "./usePipelineInvestigation";
 
 const mocks = vi.hoisted(() => ({
   listPipelineRuns: vi.fn(),
+  startPipelineInvestigation: vi.fn().mockResolvedValue(undefined),
   reportWatchedPipelines: vi.fn().mockResolvedValue(0),
-  recordNotification: vi.fn().mockResolvedValue(undefined),
-  showPipelineWatchNotification: vi.fn().mockResolvedValue(undefined),
 }));
 
 vi.mock("@/lib/azdoCommands", () => mocks);
-vi.mock("@/lib/desktopNotifications", () => mocks);
 vi.mock("./pipelineAutoInvestigate", () => ({
-  isInvestigableFailure: vi.fn(),
-  startPipelineInvestigation: vi.fn(),
+  isInvestigableFailure: (event: string, run: {result: string}) => event === "finished" && run.result === "failed",
+  startPipelineInvestigation: mocks.startPipelineInvestigation,
 }));
 
 describe("detectPipelineTransition", () => {
-  it("never notifies on the first observation", () => {
+  it("never detects on the first observation", () => {
     expect(detectPipelineTransition(undefined, { buildId: 1, inProgress: true })).toBeNull();
     expect(detectPipelineTransition(undefined, { buildId: 1, inProgress: false })).toBeNull();
   });
 
-  it("notifies started when the same run flips to running", () => {
+  it("detects started when the same run flips to running", () => {
     expect(
       detectPipelineTransition({ buildId: 1, inProgress: false }, { buildId: 1, inProgress: true }),
     ).toBe("started");
   });
 
-  it("notifies finished when the same run completes", () => {
+  it("detects finished when the same run completes", () => {
     expect(
       detectPipelineTransition({ buildId: 1, inProgress: true }, { buildId: 1, inProgress: false }),
     ).toBe("finished");
   });
 
-  it("does not re-notify while the run keeps the same state", () => {
+  it("does not repeat while the run keeps the same state", () => {
     expect(
       detectPipelineTransition({ buildId: 1, inProgress: true }, { buildId: 1, inProgress: true }),
     ).toBeNull();
@@ -53,7 +51,7 @@ describe("detectPipelineTransition", () => {
     ).toBeNull();
   });
 
-  it("notifies started when a newer run is already running", () => {
+  it("detects started when a newer run is already running", () => {
     expect(
       detectPipelineTransition({ buildId: 1, inProgress: false }, { buildId: 2, inProgress: true }),
     ).toBe("started");
@@ -65,14 +63,14 @@ describe("detectPipelineTransition", () => {
     ).toBeNull();
   });
 
-  it("notifies finished when a newer run already completed between polls", () => {
+  it("detects finished when a newer run already completed between polls", () => {
     expect(
       detectPipelineTransition({ buildId: 1, inProgress: true }, { buildId: 2, inProgress: false }),
     ).toBe("finished");
   });
 });
 
-describe("usePipelineWatchNotifications", () => {
+describe("usePipelineInvestigation", () => {
   afterEach(() => {
     window.localStorage.removeItem("azdodeck:pipelineSubscriptions");
     vi.clearAllMocks();
@@ -95,7 +93,7 @@ describe("usePipelineWatchNotifications", () => {
     mocks.listPipelineRuns.mockResolvedValue([firstRun]);
 
     renderHook(
-      () => usePipelineWatchNotifications({ desktopNotificationsEnabled: true } as AppSettings),
+      () => usePipelineInvestigation({ autoAgentPipelinesEnabled: true } as AppSettings),
       {
         wrapper: ({ children }: { children: ReactNode }) =>
           createElement(QueryClientProvider, { client }, children),
@@ -108,21 +106,19 @@ describe("usePipelineWatchNotifications", () => {
     mocks.listPipelineRuns.mockResolvedValue([unwatchedRun]);
     act(() => savePipelineSubscriptions([sub]));
     await waitFor(() => expect(mocks.listPipelineRuns).toHaveBeenCalledTimes(2));
-    expect(mocks.showPipelineWatchNotification).not.toHaveBeenCalled();
-    expect(mocks.recordNotification).not.toHaveBeenCalled();
+    expect(mocks.startPipelineInvestigation).not.toHaveBeenCalled();
 
     act(() => {
-      client.setQueryData(key, [{ ...unwatchedRun, status: "completed", result: "succeeded" }]);
+      client.setQueryData(key, [{ ...unwatchedRun, status: "completed", result: "failed" }]);
     });
-    await waitFor(() => expect(mocks.showPipelineWatchNotification).toHaveBeenCalledWith(
-      expect.objectContaining({ transition: "finished" }),
-      expect.anything(),
+    await waitFor(() => expect(mocks.startPipelineInvestigation).toHaveBeenCalledWith(
+      expect.objectContaining({ result: "failed" }),
     ));
   });
 
   function renderWatch(client: QueryClient) {
     return renderHook(
-      () => usePipelineWatchNotifications({ desktopNotificationsEnabled: true } as AppSettings),
+      () => usePipelineInvestigation({ autoAgentPipelinesEnabled: true } as AppSettings),
       {
         wrapper: ({ children }: { children: ReactNode }) =>
           createElement(QueryClientProvider, { client }, children),
@@ -137,13 +133,13 @@ describe("usePipelineWatchNotifications", () => {
     definitionName: "CI",
   };
 
-  it("tells the Inbox about a failed run with notifications off, without notifying", async () => {
+  it("tells the Inbox about a failed run with auto-investigation off", async () => {
     const client = new QueryClient();
     savePipelineSubscriptions([watched]);
     const run = { buildId: 7, buildNumber: "7", status: "completed", result: "failed", sourceBranch: "refs/heads/main" };
     mocks.listPipelineRuns.mockResolvedValue([run]);
     renderHook(
-      () => usePipelineWatchNotifications({ desktopNotificationsEnabled: false } as AppSettings),
+      () => usePipelineInvestigation({ autoAgentPipelinesEnabled: false } as AppSettings),
       {
         wrapper: ({ children }: { children: ReactNode }) =>
           createElement(QueryClientProvider, { client }, children),
@@ -152,10 +148,10 @@ describe("usePipelineWatchNotifications", () => {
     await waitFor(() => expect(mocks.reportWatchedPipelines).toHaveBeenLastCalledWith([
       expect.objectContaining({ definitionId: 11, failedRun: expect.objectContaining({ buildId: 7 }) }),
     ]));
-    expect(mocks.showPipelineWatchNotification).not.toHaveBeenCalled();
+    expect(mocks.startPipelineInvestigation).not.toHaveBeenCalled();
   });
 
-  it("notifies about the first run of a pipeline that had none when it was watched", async () => {
+  it("investigates the first run of a pipeline that had none when it was watched", async () => {
     const client = new QueryClient();
     savePipelineSubscriptions([watched]);
     mocks.listPipelineRuns.mockResolvedValue([]);
@@ -164,12 +160,11 @@ describe("usePipelineWatchNotifications", () => {
     await waitFor(() => expect(client.getQueryData(key)).toEqual([]));
 
     act(() => {
-      client.setQueryData(key, [{ buildId: 1, status: "inProgress", result: null }]);
+      client.setQueryData(key, [{ buildId: 1, status: "completed", result: "failed" }]);
     });
 
-    await waitFor(() => expect(mocks.showPipelineWatchNotification).toHaveBeenCalledWith(
-      expect.objectContaining({ transition: "started" }),
-      expect.anything(),
+    await waitFor(() => expect(mocks.startPipelineInvestigation).toHaveBeenCalledWith(
+      expect.objectContaining({ result: "failed" }),
     ));
   });
 
@@ -183,9 +178,8 @@ describe("usePipelineWatchNotifications", () => {
       await act(() => vi.advanceTimersByTimeAsync(100));
       mocks.listPipelineRuns.mockResolvedValue([{ buildId: 1, status: "completed", result: "failed" }]);
       await act(() => vi.advanceTimersByTimeAsync(61_000));
-      expect(mocks.showPipelineWatchNotification).toHaveBeenCalledWith(
-        expect.objectContaining({ transition: "finished" }),
-        expect.anything(),
+      expect(mocks.startPipelineInvestigation).toHaveBeenCalledWith(
+        expect.objectContaining({ result: "failed" }),
       );
       unmount();
     } finally {

@@ -74,7 +74,6 @@ function baseInvoke(command: string): unknown {
   if (command === "trigger_sync") return undefined;
   if (command === "list_my_review_pull_requests") return [];
   if (command === "list_my_work_items") return [];
-  if (command === "get_unread_notifications_count") return 0;
   if (command === "get_action_inbox_counts") return { open: 2, snoozed: 0, done: 1 };
   if (command === "list_action_inbox_items") return [inboxItem];
   if (command === "get_pull_request_review") return review;
