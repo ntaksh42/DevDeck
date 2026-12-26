@@ -2,6 +2,7 @@ import { act, renderHook } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
 import { loadReviewPrefs, maxFileListWidth, useReviewPrefs, useWindowWidth } from "./reviewPrefs";
 import { isViewed, loadViewedMarks, saveViewedMarks, useViewedMarks, withViewed } from "./viewedStore";
+import { clearToasts, getSnapshot } from "@/lib/toast";
 
 const pr = { organizationId: "demo", repositoryId: "repo", pullRequestId: 1 };
 const key = "prDiffViewed:demo:repo:1";
@@ -53,9 +54,16 @@ it("repairs invalid settings and clamps saved widths", () => {
 });
 
 it("keeps preferences usable with storage disabled", () => {
+  clearToasts();
   vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => { throw new Error("quota"); });
-  saveViewedMarks(pr, { a: "sha" });
+  expect(saveViewedMarks(pr, { a: "sha" })).toBe(false);
   expect(loadViewedMarks(pr)).toEqual({});
+  const files = [{ path: "a", originalPath: null, changeType: "edit" }];
+  const viewed = renderHook(() => useViewedMarks(pr, files, "head"));
+  act(() => viewed.result.current.toggleViewed(files[0]));
+  act(() => viewed.result.current.toggleViewed(files[0]));
+  expect(getSnapshot().filter((toast) => /this session/i.test(toast.message))).toHaveLength(1);
+  clearToasts();
   const { result } = renderHook(useReviewPrefs);
   act(() => result.current[1]("split", current => !current));
   expect(result.current[0].split).toBe(false);

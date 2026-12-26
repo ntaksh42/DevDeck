@@ -2,6 +2,7 @@ import { Fragment, useEffect, useState, type ReactNode } from "react";
 import type { MentionSearch } from "./prMentionSearch";
 import { Check, ChevronDown, ChevronRight, ExternalLink, FileCode, ThumbsUp } from "lucide-react";
 import { openExternalUrl } from "@/lib/openExternal";
+import { NOTICE_TOAST_MS, pushToast } from "@/lib/toast";
 import { ThreadStatusDropdown } from "./PrThreadStatusDropdown";
 import { type PrThread, type PrThreadStatus } from "@/lib/azdoCommands";
 import { focusPrimaryPreview, formatDate, formatRelativeDate } from "@/lib/utils";
@@ -331,7 +332,20 @@ export function PrThreadCard({
           {threadUrl ? (
             <button
               type="button"
-              onClick={() => void openExternalUrl(threadUrl).catch(() => undefined)}
+              onClick={() =>
+                void openExternalUrl(threadUrl).catch(() => {
+                  const write = navigator.clipboard?.writeText(threadUrl);
+                  if (!write) {
+                    pushToast(`Could not open the thread link: ${threadUrl}`, undefined, NOTICE_TOAST_MS);
+                    onReturnFocus();
+                    return;
+                  }
+                  void write.then(
+                    () => pushToast("Could not open the thread link. Link copied to clipboard.", undefined, NOTICE_TOAST_MS),
+                    () => pushToast(`Could not open the thread link: ${threadUrl}`, undefined, NOTICE_TOAST_MS),
+                  ).finally(onReturnFocus);
+                })
+              }
               aria-label="Open thread in Azure DevOps"
               title="Open thread in Azure DevOps"
               className="shrink-0 rounded p-0.5 text-muted-foreground hover:bg-secondary hover:text-foreground focus:outline-none focus:ring-1 focus:ring-ring"
