@@ -13,27 +13,6 @@ export {
   DEFAULT_WORK_ITEM_STALE_THRESHOLD_DAYS,
 } from "@/lib/reviewSettings";
 
-// Notification kinds a rule can match. Values mirror the camelCase enum keys the
-// backend uses (PrNotificationKind / WorkItemNotificationKind).
-export const NOTIFICATION_RULE_TYPES = [
-  { value: "reviewRequested", label: "PR review requested" },
-  { value: "voteReset", label: "PR vote reset" },
-  { value: "commentReply", label: "PR comment reply" },
-  { value: "readyToMerge", label: "PR ready to merge" },
-  { value: "assigned", label: "Work item assigned" },
-  { value: "stateChanged", label: "Work item state changed" },
-] as const;
-
-const notificationRuleSchema = z.object({
-  types: z.array(z.string()).default([]),
-  projects: z.array(z.string()).default([]),
-  repositories: z.array(z.string()).default([]),
-  // When true, matching notifications are muted (suppressed) instead of allowed.
-  // Mute rules take precedence over allow rules.
-  mute: z.boolean().default(false),
-});
-
-export type NotificationRule = z.infer<typeof notificationRuleSchema>;
 
 // Exported so tests can enumerate the settings fields at runtime: because
 // `update_app_settings` is a full replace, `settingsInput()` has to carry
@@ -60,22 +39,11 @@ export const appSettingsSchema = z.object({
   autoAgentIntervalMinutes: z.number().int().default(15),
   autoAgentPipelinesEnabled: z.boolean().default(false),
   readOnlyValidationModeEnabled: z.boolean().default(false),
-  desktopNotificationsEnabled: z.boolean().default(false),
-  notificationContentPreviewEnabled: z.boolean().default(true),
-  notifyWorkItemAssignments: z.boolean().default(true),
-  notifyWorkItemStateChanges: z.boolean().default(true),
-  notifyPrReviewRequests: z.boolean().default(true),
-  notifyPrVoteResets: z.boolean().default(true),
-  notifyPrCommentReplies: z.boolean().default(true),
-  quietHoursEnabled: z.boolean().default(false),
-  quietHoursStart: z.string().default("22:00"),
-  quietHoursEnd: z.string().default("08:00"),
   reviewStaleThresholdDays: z.number().int().default(DEFAULT_REVIEW_STALE_THRESHOLD_DAYS),
   workItemStaleThresholdDays: z
     .number()
     .int()
     .default(DEFAULT_WORK_ITEM_STALE_THRESHOLD_DAYS),
-  notificationRules: z.array(notificationRuleSchema).default([]),
   // Master switch for the experimental section. Individual experimental flags
   // below only take effect while this is on; read them through
   // useExperimentalFlags so the master switch cannot be bypassed.
@@ -222,19 +190,8 @@ export type UpdateAppSettingsInput = {
   inboxInsightModel?: string | null;
   inboxInsightMaxPerSync?: number;
   readOnlyValidationModeEnabled?: boolean;
-  desktopNotificationsEnabled?: boolean;
-  notificationContentPreviewEnabled?: boolean;
-  notifyWorkItemAssignments?: boolean;
-  notifyWorkItemStateChanges?: boolean;
-  notifyPrReviewRequests?: boolean;
-  notifyPrVoteResets?: boolean;
-  notifyPrCommentReplies?: boolean;
-  quietHoursEnabled?: boolean;
-  quietHoursStart?: string;
-  quietHoursEnd?: string;
   reviewStaleThresholdDays?: number;
   workItemStaleThresholdDays?: number;
-  notificationRules?: NotificationRule[];
   experimentalFeaturesEnabled?: boolean;
   experimentalUsageStats?: boolean;
   experimentalRetryToasts?: boolean;

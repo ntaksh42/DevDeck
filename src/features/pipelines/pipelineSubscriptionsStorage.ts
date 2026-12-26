@@ -4,7 +4,7 @@ import { readStoredString, writeStoredJson } from "@/lib/storage";
 const PIPELINE_SUBSCRIPTIONS_STORAGE_KEY = "azdodeck:pipelineSubscriptions";
 
 // Dispatched on `window` after the watch list is saved so same-tab listeners
-// (the app-wide watch notifier) can react; the native `storage` event only
+// (the app-wide investigation hook) can react; the native `storage` event only
 // fires in other tabs.
 export const PIPELINE_SUBSCRIPTIONS_CHANGED_EVENT = "azdodeck:pipeline-subscriptions-changed";
 

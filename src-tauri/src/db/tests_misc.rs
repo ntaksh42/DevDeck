@@ -212,24 +212,8 @@ fn app_settings_can_be_saved_and_cleared() {
             auto_agent_interval_minutes: 99999,
             auto_agent_pipelines_enabled: true,
             read_only_validation_mode_enabled: true,
-            desktop_notifications_enabled: true,
-            notification_content_preview_enabled: false,
-            notify_work_item_assignments: true,
-            notify_work_item_state_changes: false,
-            notify_pr_review_requests: false,
-            notify_pr_vote_resets: true,
-            notify_pr_comment_replies: false,
-            quiet_hours_enabled: true,
-            quiet_hours_start: "23:30".to_string(),
-            quiet_hours_end: "06:15".to_string(),
             review_stale_threshold_days: 7,
             work_item_stale_threshold_days: 14,
-            notification_rules: vec![NotificationRule {
-                types: vec!["reviewRequested".to_string()],
-                projects: vec!["Platform".to_string()],
-                repositories: Vec::new(),
-                mute: false,
-            }],
             experimental_features_enabled: true,
             experimental_usage_stats: true,
             experimental_retry_toasts: false,
@@ -245,15 +229,12 @@ fn app_settings_can_be_saved_and_cleared() {
     );
     assert_eq!(saved.review_stale_threshold_days, 7);
     assert_eq!(saved.work_item_stale_threshold_days, 14);
-    assert_eq!(saved.notification_rules.len(), 1);
-    assert_eq!(saved.notification_rules[0].types, vec!["reviewRequested"]);
     assert!(saved.experimental_features_enabled);
     assert!(saved.experimental_usage_stats);
     assert!(!saved.experimental_retry_toasts);
     assert!(saved.experimental_diagnostics_export);
     assert!(saved.experimental_cross_org_summary);
     assert!(saved.experimental_auto_update_check);
-    assert_eq!(saved.notification_rules[0].projects, vec!["Platform"]);
     assert_eq!(saved.show_window_hotkey.as_deref(), Some("Ctrl+Alt+D"));
     assert!(saved.read_only_validation_mode_enabled);
     assert!(saved.inbox_insight_enabled);
@@ -263,16 +244,6 @@ fn app_settings_can_be_saved_and_cleared() {
     assert_eq!(saved.auto_agent_max_per_sync, 10);
     assert_eq!(saved.auto_agent_interval_minutes, 1440);
     assert!(saved.auto_agent_pipelines_enabled);
-    assert!(saved.desktop_notifications_enabled);
-    assert!(!saved.notification_content_preview_enabled);
-    assert!(saved.notify_work_item_assignments);
-    assert!(!saved.notify_work_item_state_changes);
-    assert!(!saved.notify_pr_review_requests);
-    assert!(saved.notify_pr_vote_resets);
-    assert!(!saved.notify_pr_comment_replies);
-    assert!(saved.quiet_hours_enabled);
-    assert_eq!(saved.quiet_hours_start, "23:30");
-    assert_eq!(saved.quiet_hours_end, "06:15");
 
     let cleared = update_app_settings(
         &conn,

@@ -3,16 +3,10 @@ import type { QueryClient } from "@tanstack/react-query";
 import { subscribeTauriEvent } from "@/lib/tauriEvents";
 
 /**
- * App-wide Tauri event subscriptions that keep notifications, Inbox, and
+ * App-wide Tauri event subscriptions that keep Inbox and
  * open previews current regardless of which view is active.
  */
 export function useAppEvents(queryClient: QueryClient): void {
-  useEffect(() => {
-    return subscribeTauriEvent("notifications:inbox-updated", () => {
-      void queryClient.invalidateQueries({ queryKey: ["notifications"] });
-    });
-  }, [queryClient]);
-
   useEffect(() => {
     return subscribeTauriEvent("action-inbox:updated", () => {
       const refetchType =

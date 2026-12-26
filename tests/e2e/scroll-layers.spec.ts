@@ -18,7 +18,6 @@ const VIEWS: Record<string, { keys: string[]; layout?: string }> = {
   "Work Item Views insights": { keys: ["g", "v"], layout: "insights" },
   "Work item search": { keys: ["g", "f"] },
   Pipelines: { keys: ["g", "p"] },
-  Notifications: { keys: ["g", "n"] },
   Settings: { keys: ["Control+,"] },
   Agent: { keys: ["Control+j"] },
   Help: { keys: ["?"] },

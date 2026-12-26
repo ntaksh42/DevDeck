@@ -2,7 +2,7 @@
 //! request that asks for their review.
 //!
 //! What is new is found by comparing the cached lists before and after a sync,
-//! as the notifications do, so what was already assigned when the organization
+//! so what was already assigned when the organization
 //! was added stays out. A row finishes by itself once there is nothing left to
 //! do about the assignment: the user voted, or it is closed or no longer theirs.
 

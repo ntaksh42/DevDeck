@@ -19,7 +19,6 @@ export function currentViewSyncScope(activeView: View): SyncScope {
   if (
     activeView === "settings" ||
     activeView === "inbox" ||
-    activeView === "notifications" ||
     activeView === "crossOrgSummary"
   ) {
     return "all";

@@ -222,9 +222,9 @@ fn rescanning_does_not_duplicate_items() {
 }
 
 #[test]
-fn inbox_does_not_depend_on_the_notification_cursor() {
+fn inbox_does_not_depend_on_the_activity_cursor() {
     let (_tf, db, org) = setup();
-    // The notification pass already consumed this comment.
+    // The activity pass already consumed this comment.
     db.set_pr_comment_seen("org1", "repo", 5, &[(1, 99)].into())
         .unwrap();
     seed_inbox_cursor(&db, 5);

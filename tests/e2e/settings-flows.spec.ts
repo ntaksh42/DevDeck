@@ -85,20 +85,12 @@ test("theme choice applies at once and survives a reload", async ({ page }) => {
   await expect.poll(isDark).toBe(false);
 });
 
-test("quiet hours enable their time fields only when switched on", async ({ page }) => {
+test("settings and sidebar omit retired notification controls", async ({ page }) => {
   await openSettings(page);
-  const quiet = page.getByRole("checkbox", { name: "Quiet hours" });
-  const from = page.getByRole("textbox", { name: "From" });
-  const to = page.getByRole("textbox", { name: "To" });
-  await expect(from).toBeDisabled();
-  await expect(to).toBeDisabled();
-  await quiet.focus();
-  await page.keyboard.press("Space");
-  await expect(quiet).toBeChecked();
-  await expect(from).toBeEnabled();
-  await expect(to).toBeEnabled();
-  await page.keyboard.press("Space");
-  await expect(from).toBeDisabled();
+  await expect(page.getByRole("navigation", { name: "Settings sections" })).toBeVisible();
+  await expect(page.getByRole("button", { name: /^Notifications/ })).toHaveCount(0);
+  await expect(page.getByRole("checkbox", { name: "Quiet hours" })).toHaveCount(0);
+  await expect(page.getByRole("heading", { name: /notification/i })).toHaveCount(0);
 });
 
 test("read-only validation mode turns off pipeline re-run and stage retry", async ({ page }) => {

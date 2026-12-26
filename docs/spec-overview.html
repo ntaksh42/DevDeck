@@ -87,11 +87,11 @@ crates/azdo-client/                            — Tauri 非依存の独立 ADO 
 <div class="key-cards">
   <dl><dt>PR</dt><dd><a href="#my-reviews">My Reviews</a> <kbd>G</kbd> <kbd>R</kbd></dd><dd><a href="#my-pull-requests">My Pull Requests</a> <kbd>G</kbd> <kbd>M</kbd></dd><dd><a href="#pull-request-search">PR Search</a> <kbd>G</kbd> <kbd>Q</kbd></dd></dl>
   <dl><dt>作業項目</dt><dd><a href="#my-work-items">My Work Items</a> <kbd>G</kbd> <kbd>W</kbd></dd><dd><a href="#work-item-views">Work Item Views</a> <kbd>G</kbd> <kbd>V</kbd></dd><dd><a href="#work-item-search">Work Item Search</a> <kbd>G</kbd> <kbd>F</kbd></dd></dl>
-  <dl><dt>自分宛て</dt><dd><a href="#inbox">Inbox</a> <kbd>G</kbd> <kbd>I</kbd></dd><dd><a href="#notifications">Notifications</a> <kbd>G</kbd> <kbd>N</kbd></dd></dl>
+  <dl><dt>自分宛て</dt><dd><a href="#inbox">Inbox</a> <kbd>G</kbd> <kbd>I</kbd></dd></dl>
   <dl><dt>実行と設定</dt><dd><a href="#pipelines">Pipelines</a> <kbd>G</kbd> <kbd>P</kbd></dd><dd><a href="#settings">Settings</a> <kbd>G</kbd> <kbd>S</kbd></dd></dl>
 </div>
 <details class="topic"><summary><b>サイドバーと共通の見た目</b><span>件数バッジ、選択中の表示、ナビの並べ替え。</span></summary>
-<p>サイドバーのナビには件数バッジを表示する: My Reviews (未投票=要レビューの件数)、 My Pull Requests (自分の active PR 件数)、My Items (割当件数)、ピン留めした Work Item View (最後に取得した件数)、 Pipelines (Watch 中プロジェクトの保留承認件数)、 Notifications (未読通知件数、99 超は「99+」)。</p>
+<p>サイドバーのナビには件数バッジを表示する: My Reviews (未投票=要レビューの件数)、 My Pull Requests (自分の active PR 件数)、My Items (割当件数)、ピン留めした Work Item View (最後に取得した件数)、 Pipelines (Watch 中プロジェクトの保留承認件数)。</p>
 <ul>
   <li>0/未取得時は非表示とし、緊急度が高い項目 (Inbox・保留承認のある Pipelines) は赤系のピル、それ以外は単色で表示する。</li>
   <li>ウィンドウ幅が 1024px 未満のときはヘッダー左端のトグルボタンからオーバーレイドロワーとして開閉できる (項目選択または <kbd>Escape</kbd> で閉じる)。</li>
@@ -155,7 +155,7 @@ crates/azdo-client/                            — Tauri 非依存の独立 ADO 
   <li>先頭には、未達の必須ブランチポリシーがあるときだけ <code>Merge requirements (N not met)</code> を出し、ポリシー名と状態 (<code>1 of 2 approvals</code>・<code>Running</code> など) を並べる (<code>list_pull_request_policies</code>。PR を開いたときに取得し、失敗はその場に 1 行で示す。Azure DevOps のみ)。</li>
   <li><code>Work Items (N)</code> は 1 件 1 行で種別・番号・タイトル・状態を出す (<code>get_work_item_summaries</code>)。</li>
   <li>Result タブでは結果を広く見せるため、<code>#ID タイトル</code> だけの 1 行に縮める。</li>
-  <li>Inbox、ノート、通知、コマンドパレット、PR 検索の閲覧履歴、作業項目の関連 PR からのジャンプでは Diff を自動表示する。番号だけの場合は <code>search_all</code> の <code>linkedPullRequest</code> で組織内の番号を指定し、完了・破棄済みも取得する。</li>
+  <li>Inbox、ノート、コマンドパレット、PR 検索の閲覧履歴、作業項目の関連 PR からのジャンプでは Diff を自動表示する。番号だけの場合は <code>search_all</code> の <code>linkedPullRequest</code> で組織内の番号を指定し、完了・破棄済みも取得する。</li>
   <li>Diff ヘッダーの PR 番号と作業項目の関連 PR 右端のボタンで、PR 全体をブラウザで開ける。</li>
   <li>変更ファイル一覧は Preview に置かず、状況の 1 行に件数と「Review files」ボタンを出す。</li>
   <li>同じ行の <code>N unresolved / M comments</code> ボタンで、コメント一覧と入力欄を開閉する。<kbd>M</kbd>・<kbd>Shift+M</kbd>・<kbd>F</kbd> は閉じていれば開く (閉じるのはボタン)。</li>
@@ -411,8 +411,8 @@ crates/azdo-client/                            — Tauri 非依存の独立 ADO 
   <li>Watch していないパイプラインを選ぶと、ボードの先頭に点線の一時行 (「Not watched · W to watch」) として出し、<kbd>W</kbd> で Watch に固定、<kbd>Delete</kbd> / ✕ で一時行を閉じる。</li>
 </ul>
 </details>
-<details class="topic"><summary><h4 id="watch-と通知">Watch と通知</h4><span>Watch したパイプラインの開始と終了を通知する。最大 100 件。</span></summary>
-<p>パイプラインを Watch (購読、localStorage、最大 100) すると実行履歴を常時追跡し、最新実行の開始/終了をデスクトップ通知 (<code>desktop_notifications_enabled</code> に従う)。</p>
+<details class="topic"><summary><h4 id="watch">Watch</h4><span>最大 100 件のパイプラインをボードに表示する。</span></summary>
+<p>購読リストは localStorage に保存する。失敗時の自動調査を有効にすると、他の画面でも実行状況を監視する。</p>
 </details>
 <details class="topic"><summary><h4 id="watched-pipelines-ボード">Watched pipelines ボード</h4><span>実行中を先頭に固定し、件数を下端に出す。</span></summary>
 <ul>
@@ -461,8 +461,8 @@ crates/azdo-client/                            — Tauri 非依存の独立 ADO 
 </details>
 
 <h3 id="settings">Settings</h3>
-<p>パネルを 7 カテゴリ (Accounts / Appearance &amp; keyboard / Notifications / Views &amp; workflow / Project / Data &amp; sync / Advanced) に分けて表示。</p>
-<div class="chips" role="group" aria-label="7 つのカテゴリ"><span>Accounts</span><span>Appearance &amp; keyboard</span><span>Notifications</span><span>Views &amp; workflow</span><span>Project</span><span>Data &amp; sync</span><span>Advanced</span></div>
+<p>パネルを 6 カテゴリ (Accounts / Appearance &amp; keyboard / Views &amp; workflow / Project / Data &amp; sync / Advanced) に分けて表示。</p>
+<div class="chips" role="group" aria-label="7 つのカテゴリ"><span>Accounts</span><span>Appearance &amp; keyboard</span><span>Views &amp; workflow</span><span>Project</span><span>Data &amp; sync</span><span>Advanced</span></div>
 <details class="topic"><summary><h4 id="ナビとフィルタ">ナビとフィルタ</h4><span>カテゴリのナビと絞り込みで、目的のパネルへ移る。</span></summary>
 <ul>
   <li>左側 (狭い幅では上部) に sticky なセクションナビとフィルタ入力を置く。</li>
@@ -472,57 +472,13 @@ crates/azdo-client/                            — Tauri 非依存の独立 ADO 
   <li>実験フラグで非表示のパネル (Usage stats / Diagnostics) はフィルタ・ナビの対象外。</li>
 </ul>
 </details>
-<details class="topic"><summary><h4 id="パネルの内容">パネルの内容</h4><span>接続、外観、通知、フォルダ、キー、色ルール、更新、実験機能を置く。</span></summary>
+<details class="topic"><summary><h4 id="パネルの内容">パネルの内容</h4><span>接続、外観、フォルダ、キー、色ルール、更新、実験機能を置く。</span></summary>
 <ul>
   <li>Connections 一覧は Add connection の直前 (先頭) に表示。</li>
-  <li>内容: 組織設定 (PAT / Azure CLI)、外観 (テーマ + ナビ枠の色 (サイドバーとヘッダー。White 既定 / Teal / Slate / Navy / Graphite。<code>&lt;html data-frame&gt;</code> で適用、localStorage <code>azdodeck:frameColor</code>、設定エクスポート対象) + 本文の書体 (Hyperlegible 既定 / BIZ UDPGothic / Yu Gothic UI / Meiryo UI / System。<code>&lt;html data-font&gt;</code> で <code>--font-ui</code> を切り替え、等幅の書体は変えない。localStorage <code>azdodeck:uiFont</code>、設定エクスポート対象) + UI scale)、通知設定、フォルダパス、グローバルホットキー、キーバインド上書き、行の条件付き色ルール (Work Item グリッドの行を条件で着色、先勝ち、localStorage 永続化)。</li>
+  <li>内容: 組織設定 (PAT / Azure CLI)、外観 (テーマ + ナビ枠の色 (サイドバーとヘッダー。White 既定 / Teal / Slate / Navy / Graphite。<code>&lt;html data-frame&gt;</code> で適用、localStorage <code>azdodeck:frameColor</code>、設定エクスポート対象) + 本文の書体 (Hyperlegible 既定 / BIZ UDPGothic / Yu Gothic UI / Meiryo UI / System。<code>&lt;html data-font&gt;</code> で <code>--font-ui</code> を切り替え、等幅の書体は変えない。localStorage <code>azdodeck:uiFont</code>、設定エクスポート対象) + UI scale)、フォルダパス、グローバルホットキー、キーバインド上書き、行の条件付き色ルール (Work Item グリッドの行を条件で着色、先勝ち、localStorage 永続化)。</li>
   <li>Software update パネル (opt-in: 手動で更新確認→適用、失敗時は安全にスキップ。<code>tauri-plugin-updater</code>、ブラウザでは無効)。</li>
   <li>Experimental パネル (マスタースイッチ + 個別フラグ。マスターが false の間は個別フラグの保存値を保持したまま無効化する)。</li>
   <li>Usage stats パネル (<code>experimental_usage_stats</code> が有効なときのみ表示。localStorage <code>azdodeck:experimental:usageStats</code> に投票数・解決スレッド数・状態変更数を集計、リセット可能、外部送信なし)。</li>
-</ul>
-</details>
-
-<h3 id="notifications">Notifications</h3>
-<p>通知履歴 (<code>notifications</code> テーブル) 専用ビュー。</p>
-<figure class="mock" aria-label="Notifications の配置">
-  <div><a class="w9" href="#表示位置とフィルタ"><i>1</i>種別・Unread only・組織</a></div>
-  <div><a class="w9" href="#一覧と詳細バー"><i>2</i>通知の一覧と、選択中の全文<small>未読・種別・題名・時刻</small></a></div>
-  <div><a class="w9" href="#キー操作と既読"><i>3</i>Mark all read</a></div>
-</figure>
-<details class="topic"><summary><h4 id="表示位置とフィルタ">表示位置とフィルタ</h4><span>サイドバーの最上位に固定し、種別・未読・組織で絞る。</span></summary>
-<ul>
-  <li>サイドバー最上位に固定表示 (ドラッグ並べ替え対象外)、未読件数バッジ付き。</li>
-  <li>フィルタは一覧の上のタブ帯 (Items) に置く: 種別のカテゴリの区切りボタン (All / PR / Work item / Pipeline / Sync、件数付き。件数は読み込み済みの行から数え、絞り込みは <code>kinds</code> でバックエンドが行う)、Unread only トグル、組織が2件以上のときのみ表示される単一選択の組織セレクト。</li>
-</ul>
-</details>
-<details class="topic"><summary><h4 id="一覧と詳細バー">一覧と詳細バー</h4><span>100 件ずつ読み込み、選んだ通知の全文を下に出す。</span></summary>
-<ul>
-  <li>一覧は <code>list_notifications</code> (<code>limit=100</code>、<code>beforeId</code> カーソルで「Load more」) を <code>useInfiniteQuery</code> で取得し、共有 <code>useGridVirtualizer</code> で仮想化。</li>
-  <li>行は未読ドット・種別アイコン・タイトル・相対時刻・種別ラベル+詳細+本文冒頭、webUrl があれば行内に外部ブラウザで開くボタン (クリック時も既読化)。</li>
-  <li>一覧の下に選択中通知の本文全文と主なキー操作を表示する詳細バーを置く。</li>
-  <li>一覧の下端には他の一覧と同じ共通ステータスバー (<code>N items · N unread</code> と <kbd>?</kbd>) を置く。</li>
-</ul>
-</details>
-<details class="topic"><summary><h4 id="キー操作と既読">キー操作と既読</h4><span><kbd>Enter</kbd> で対象へ移って既読にする。<kbd>R</kbd> は既読にするだけ。</span></summary>
-<ul>
-  <li>キーボード: <kbd>↑↓</kbd>/<code>J K</code>/<kbd>Home</kbd>/<kbd>End</kbd>/<kbd>PageUp</kbd>/<kbd>PageDown</kbd> で行移動、<kbd>Enter</kbd> でジャンプ (種別ごとに PR Search (Diff を自動表示) / Work Item Search / Pipelines / Settings のいずれかへ遷移、または <code>webUrl</code> を外部ブラウザで開く。対象を特定できない場合は何もしない) と同時に既読化、<kbd>Ctrl+Enter</kbd> は <code>webUrl</code> を外部ブラウザで開いて既読化、<kbd>R</kbd> で選択行を既読化 (バックエンドに未読へ戻す手段が無いため、未読の行を既読にするだけの片方向操作)。</li>
-  <li>ステータスバー左の「Mark all read」で全既読。</li>
-  <li>既読操作は <code>mark_notifications_read</code> / <code>mark_all_notifications_read</code> を呼び関連クエリを invalidate。</li>
-  <li><kbd>G</kbd> チェーンは <kbd>N</kbd>。</li>
-</ul>
-</details>
-<details class="topic"><summary><h4 id="agent-パネルとの連携">Agent パネルとの連携</h4><span>選んだ PR / WI の通知を、そのまま Agent に渡せる。</span></summary>
-<ul>
-  <li>選択行の PR / WI 通知は Agent パネルの対象になる (ペイロードに PR / WI の ID・リポジトリ・プロジェクト名が入る種別のみ。プロジェクト ID は通知に無いため名前で代用する。タイトルは本文が「タイトル + 改行 + リポジトリ / 組織」形式のときだけ付く)。</li>
-  <li>ドックが無いため Agent パネルは右端のドロワーで、閉じた状態で始まり、<kbd>Ctrl+J</kbd> で開閉する。</li>
-  <li>本文にタイトル行が無い通知は、通知タイトルの「種別: 」より後ろを Agent の対象のタイトルにする。</li>
-</ul>
-</details>
-<details class="topic"><summary><h4 id="更新と記録">更新と記録</h4><span>画面を閉じていても未読数を更新し、パイプラインの通知も同じ履歴に残す。</span></summary>
-<ul>
-  <li><code>notifications:inbox-updated</code> イベント (App 直下で購読) を受けて一覧・未読バッジの両方を invalidate するため、ビューを開いていなくてもバッジは最新化される。</li>
-  <li>パイプライン監視の開始/終了通知 (<code>usePipelineWatchNotifications</code>) とパイプライン手動実行のキュー投入 (App の <code>runQuickPipeline</code>) は、デスクトップ通知トーストと同じタイミングで <code>record_notification</code> を呼び、同じ履歴に記録する (kind: <code>pipelineWatchStarted</code> / <code>pipelineWatchFinished</code> / <code>pipelineRunQueued</code>)。</li>
-  <li>失敗したパイプラインの自動調査を起動したときも <code>pipelineInvestigationStarted</code> を記録する。</li>
 </ul>
 </details>
 
@@ -1190,7 +1146,7 @@ crates/azdo-client/                            — Tauri 非依存の独立 ADO 
 </ul>
 </details>
 <details class="topic"><summary><h4 id="スヌーズ">スヌーズ</h4><span>PR / WI を期限まで先送りする。新しい動きがあれば早めに戻る。</span></summary>
-<p>PR / 作業項目の通知を一定期間繰り延べ。</p>
+<p>PR / 作業項目を一覧から一時的に隠す。</p>
 <ul>
   <li>プリセットは当日夕方、翌朝、3日後、翌週月曜、1か月後。</li>
   <li>カスタム日時は現在より後のみ受け付け (過去は UI で確定不可、<code>snooze_item</code> も <code>InvalidInput</code> で拒否)。</li>
@@ -1198,7 +1154,7 @@ crates/azdo-client/                            — Tauri 非依存の独立 ADO 
   <li>スヌーズ中の作業項目はこれら3画面の結果から隠れ、ステータスバーの <code>Snoozed N</code> ボタン (N は有効なスヌーズ件数) で一覧・解除できる (My Items 外の項目のタイトルは表示中の結果から補完)。</li>
   <li>新たなアクティビティまたは期限で復帰 (Work Item は同期時に ChangedDate を照合する。My Items 外のスヌーズ項目は ID を指定してまとめて取得し、スヌーズ後に更新されていれば期限前に復帰させる)。</li>
   <li>ボード表示と保存済みビューの件数（ピン留めのバッジを含む）にも、一覧と同じスヌーズ除外を適用する。</li>
-  <li>ただし PR のコメント活動による早期復帰は <code>pr_comment_seen</code> カーソルに依存し、同カーソルはコメント返信通知の処理時（<code>notify_pr_comment_replies</code> が有効。<code>desktop_notifications_enabled</code> には依存しない）のみ進むため、同トグルがオフの間はコメント活動では早期復帰せず期限で復帰する。</li>
+  <li>レビュー対象 PR は、Inbox 用のスレッド取得時にコメント位置を更新し、新しいコメントがあれば期限前に復帰する。</li>
 </ul>
 </details>
 <h4 id="agent-パネル-どの-view-からもエージェントに依頼">Agent パネル (どの View からもエージェントに依頼)</h4>
@@ -1221,7 +1177,7 @@ crates/azdo-client/                            — Tauri 非依存の独立 ADO 
   <li><code>DockableWorkspace</code> を持つ View (Inbox / My Reviews / My Pull Requests / PR Search / Work Items / Pipelines) ではドックのパネル (id <code>agent</code>、<code>useAgentDock</code>) として加わり、タブのドラッグで左右上下の分割・タブ化・リサイズが自由にできる。</li>
   <li>閉じたときの位置 (隣のパネルと方向、幅 / 高さ) を <code>{レイアウトのキー}:agent-dock</code> に保存し、次に開くとそこへ戻す (初回は一番右のパネルの右、幅 360px)。</li>
   <li>ドックのレイアウト保存にはパネルが含まれるが、閉じている状態で復元すると未知のパネルとして外れる。</li>
-  <li>ドックの無い View (Notifications / Settings など) では右端に幅 360px のドロワーとして出す。</li>
+  <li>ドックの無い View (Settings など) では右端に幅 360px のドロワーとして出す。</li>
   <li>どの View でも閉じた状態で始まり、一覧とプレビューに幅を譲る (開閉状態はアプリ全体で 1 つで、View を移っても保つ)。</li>
   <li><kbd>Ctrl+J</kbd> で開くと入力欄にフォーカスし、 <kbd>Esc</kbd> で閉じて開く前のフォーカス (グリッドの行など) に戻す。</li>
 </ul>
@@ -1229,7 +1185,7 @@ crates/azdo-client/                            — Tauri 非依存の独立 ADO 
 <details class="topic"><summary><h5 id="対象-文脈">対象 (文脈)</h5><span>選択中の PR、WI、パイプライン実行、Wiki を自動で対象にする。</span></summary>
 <p>各 View が選択中のものを <code>usePublishAgentSubject</code> で公開し、パネルはそれを自動で対象にする。</p>
 <ul>
-  <li>PR (My Reviews / My Pull Requests / PR Search / Inbox の PR 項目 / Notifications の PR 通知)、 WI (My Items / Views / Search / Inbox の WI 項目 / Notifications の WI 通知)、パイプライン実行 (Pipelines の実行詳細、詳細を開く前は Watched pipelines で最後にフォーカスした行の最新実行)、 Wiki ページ (Wiki プレビューの「Ask agent」)。</li>
+  <li>PR (My Reviews / My Pull Requests / PR Search / Inbox の PR 項目)、 WI (My Items / Views / Search / Inbox の WI 項目)、パイプライン実行 (Pipelines の実行詳細、詳細を開く前は Watched pipelines で最後にフォーカスした行の最新実行)、 Wiki ページ (Wiki プレビューの「Ask agent」)。</li>
   <li>対象は入力欄の placeholder (<code>Ask about !45 …</code> / 対象なしは <code>Ask the agent…</code>) にも出す。</li>
   <li>Inbox の PR メンション / 返信は対象スレッド (<code>threadId</code>) も渡し、資料ではそのスレッドを先頭に置いて印を付ける。</li>
   <li><code>usePublishAgentSubject</code> に <code>undefined</code> を渡すと同じ View 内の別の公開元に任せる (Pipelines は実行詳細を開くと詳細パネルが、閉じると一覧が公開する)。</li>
@@ -1396,11 +1352,6 @@ crates/azdo-client/                            — Tauri 非依存の独立 ADO 
   <li>入力欄は他のコメント欄と同じく普段は 1 行に畳まれ、フォーカスで広がる。</li>
   <li><kbd>Ctrl+Enter</kbd> で送信し、空のまま <kbd>Esc</kbd> で畳むと、会話一覧なら選択中の行、会話なら本文の領域へ戻る。</li>
   <li>Inbox の <kbd>Q</kbd>、Result パネルの <code>a</code> (と Bot ボタン) は、このパネルをその項目を対象に開く。</li>
-</ul>
-</details>
-<details class="topic"><summary><b>通知</b><span>依頼への返信をデスクトップ通知で知らせる。</span></summary>
-<ul>
-  <li><strong>通知</strong>: <code>useAgentNoteWatcher</code> は <code>ask</code> の要約も監視し、依頼への返信をデスクトップ通知する (クリックでパネルを開く)。</li>
 </ul>
 </details>
 <details class="topic"><summary><h4 id="ai-の結果がある行の印">AI の結果がある行の印</h4><span>結果 HTML がある行の題名に ✦ を付ける。</span></summary>
@@ -1622,7 +1573,7 @@ crates/azdo-client/                            — Tauri 非依存の独立 ADO 
 </details>
 <details class="topic"><summary><h5 id="失敗したパイプラインの自動調査">失敗したパイプラインの自動調査</h5><span>Watch 中の失敗を調べ、flaky / code / infra などの結論を出す。既定はオフ。</span></summary>
 <p class="meta">設定 <code>auto_agent_pipelines_enabled</code>、既定オフ。Read-only 検証モードでは起動しない</p>
-<p>アプリ全体で Watch 中のパイプラインを監視するフック (<code>usePipelineWatchNotifications</code>。デスクトップ通知とこの設定のどちらかがオンの間だけポーリングする) が、最新実行の終了を検知し、結果が <code>failed</code> (canceled / partiallySucceeded は対象外) なら依頼を作る。</p>
+<p>アプリ全体で Watch 中のパイプラインを監視するフック (<code>usePipelineInvestigation</code>。この設定がオンかつ読み取り専用モードがオフの間だけポーリングする) が、最新実行の終了を検知し、結果が <code>failed</code> (canceled / partiallySucceeded は対象外) なら依頼を作る。</p>
 <ul>
   <li>資料は Agent パネルと同じパイプライン実行の資料 (タイムラインと失敗ステップのログ末尾) に、失敗テストと直近の実行との比較 (<code>list_flaky_tests</code> のバッジと説明、エラーの 1 行目) を足したもの。</li>
   <li>依頼文はエージェントに先頭行 <code>Verdict: flaky | code | infra | unknown</code> で結論を出させ、ログやテストのエラーを根拠に挙げさせる (コード変更・再実行・コメント提案はさせない)。</li>
@@ -1630,7 +1581,6 @@ crates/azdo-client/                            — Tauri 非依存の独立 ADO 
   <li>新規依頼は全体で 1 時間に 5 件まで受け付ける。</li>
   <li>PR・WI の自動実行と同じ順番待ちに入り、既定のエージェントで <code>kind: investigate</code> の <code>ask</code> を実行する。</li>
   <li>回答は Agent パネルの会話で読む。調査の失敗は画面に出ず、アプリデータ内の <code>auto-agent/</code> の履歴とログにだけ残る。自動では再試行しない。もう一度調べるときは Pipelines の実行から Agent パネルで依頼する。</li>
-  <li>受付時は通知履歴に <code>pipelineInvestigationStarted</code> を記録し、返信は既存の「Agent replied on your request」通知で知らせる。</li>
 </ul>
 </details>
 <details class="topic"><summary><h5 id="旧保存先からの移行">旧保存先からの移行</h5><span>旧フォルダのメモを、起動時と設定保存時に新しい場所へ移す。</span></summary>
@@ -1680,10 +1630,10 @@ crates/azdo-client/                            — Tauri 非依存の独立 ADO 
   <li>結果 HTML 内の <code>http(s)</code> リンクは既定のブラウザで開く。</li>
 </ul>
 </details>
-<details class="topic"><summary><h5 id="グリッドと通知">グリッドと通知</h5><span>行に未対応メモの数を出し、返信と完了を通知する。</span></summary>
+<details class="topic"><summary><h5 id="grid-notes">グリッドのメモ</h5><span>行に未対応メモの数を出す。</span></summary>
 <p>My Reviews / My Work Items の行のタイトル横に open メモ数のバッジ (Needs you があれば赤、未読のエージェント返信があれば太字)。</p>
 <ul>
-  <li>App 直下の <code>useAgentNoteWatcher</code> が <code>summarize_agent_notes</code> を 5 秒ごとに取得し、変化した項目のメモ一覧を即時再取得、エージェントの返信・完了をデスクトップ通知する (<code>desktop_notifications_enabled</code> に従い、初回取得は基準のみ)。</li>
+  <li>App 直下の <code>useAgentNoteWatcher</code> が <code>summarize_agent_notes</code> を 5 秒ごとに取得し、変化した項目のメモ一覧を即時再取得する。</li>
   <li><code>summarize_agent_notes</code> は項目フォルダのファイル名・サイズ・更新日時が前回と同じなら、メモを読まずに前回の集計を返す。</li>
   <li>メモ一覧自体の定期再取得は 60 秒 (保険)。</li>
 </ul>
@@ -2065,7 +2015,7 @@ crates/azdo-client/                            — Tauri 非依存の独立 ADO 
   <li><b>同期ループ</b>約 5 分ごと</li>
   <li><b>SQLite</b>キャッシュに保存</li>
   <li><b><code>sync:updated</code></b>画面へ知らせる</li>
-  <li><b>画面と通知</b>一覧・バッジを更新</li>
+  <li><b>画面</b>一覧・バッジを更新</li>
 </ol>
 
 <h3 id="sqlite-キャッシュ">SQLite キャッシュ</h3>
@@ -2079,9 +2029,9 @@ crates/azdo-client/                            — Tauri 非依存の独立 ADO 
   <li>移行: <code>src-tauri/src/db.rs</code> の <code>migrate()</code> が <code>PRAGMA user_version</code> を使用。 <strong>現行スキーマバージョン: 39</strong> (v39 で My Work Items の項目に紐づく PR の ID <code>work_item_pull_requests</code> を追加、v38 でレビュー対象 PR のソースブランチ先端のコミット <code>review_pull_requests.source_commit_id</code> を追加、v37 で Inbox の項目をスレッドごとに区別、v36 で PR 通知のコメント位置をスレッドごとに記録し、スヌーズ判定用の更新番号を保持、v35 で Work Item View の前回結果 <code>work_item_view_results</code> を追加、v34 で Home の提案の緊急度 <code>bot_suggestions.urgency</code> を追加、v33 で Home の worker が答える会話 (<code>home_dispatches.note_target</code> / <code>note_id</code>) を追加、v32 で Home Bot 用に <code>bot_runs</code> / <code>bot_suggestions</code> / <code>home_chat_messages</code> / <code>home_dispatches</code> を追加、v31 で Inbox の「返信が来なければ再通知」用に <code>reply_reminders</code> を追加、v30 で Inbox の会話単位の一意インデックスを <code>pr_group_mention</code> / <code>wi_reply</code> を含む種別で作り直し、v29 で自作 PR のマージ可能判定・通知済み状態を保存する <code>pr_merge_readiness</code> を追加、v28 で My Pull Requests 用に <code>pr_reviewer_counts</code> (PR ごとの承認数・レビュアー総数) を追加、v27 で Inbox を会話ごとに 1 行にし、<code>action_inbox_items.hit_count</code> と会話単位の一意インデックスを追加、v26 で Inbox 項目ごとの Claude の判断メモ <code>action_inbox_insights</code> を追加、v25 で Inbox 項目にコメント位置 <code>action_inbox_items.file_path</code> / <code>line</code> を追加、v24 で Inbox 用の <code>action_inbox_items</code> / <code>action_inbox_cursor</code> を追加、v23 で Commits ビュー廃止に伴い <code>commits</code> / <code>commits_fts</code> / <code>commit_prs</code> と commit 同期の <code>sync_state</code> 行を削除、v22 でコミットの committer 名/メール/日時 <code>commits.committer_*</code> を追加、v21 でフォロー中の作業項目 <code>followed_work_items</code> を追加、v19 で通知履歴用の <code>notifications</code> テーブルを追加、 v20 で <code>pull_requests.created_by_id</code> を追加)。</li>
 </ul>
 </details>
-<details class="topic"><summary><b>主なテーブル</b><span>PR、作業項目、検索索引、通知、Inbox など。</span></summary>
+<details class="topic"><summary><b>主なテーブル</b><span>PR、作業項目、検索索引、Inbox など。</span></summary>
 <ul>
-  <li>主なテーブル: 組織、アクティブ/レビュー対象 PR、作業項目、My Work Items スナップショットと紐づく PR (<code>work_item_pull_requests</code>)、各種 FTS インデックス、同期状態、スヌーズ、フォロー中の作業項目 (<code>followed_work_items</code>)、PR コメント既読、メンション/割当先履歴、通知履歴 (<code>notifications</code>)、Inbox (<code>action_inbox_items</code> / <code>action_inbox_cursor</code> / <code>action_inbox_insights</code>)、廃止した Home の表 (今は読み書きしない。<code>bot_runs</code> / <code>bot_suggestions</code> / <code>home_chat_messages</code> / <code>home_dispatches</code>)、アプリ設定。</li>
+  <li>主なテーブル: 組織、アクティブ/レビュー対象 PR、作業項目、My Work Items スナップショットと紐づく PR (<code>work_item_pull_requests</code>)、各種 FTS インデックス、同期状態、スヌーズ、フォロー中の作業項目 (<code>followed_work_items</code>)、PR コメント既読、メンション/割当先履歴、旧通知履歴 (<code>notifications</code>、互換性のため保持)、Inbox (<code>action_inbox_items</code> / <code>action_inbox_cursor</code> / <code>action_inbox_insights</code>)、廃止した Home の表 (今は読み書きしない。<code>bot_runs</code> / <code>bot_suggestions</code> / <code>home_chat_messages</code> / <code>home_dispatches</code>)、アプリ設定。</li>
 </ul>
 </details>
 <details class="topic"><summary><b>ジャーナル</b><span>WAL と外部キーを使う。</span></summary>
@@ -2118,7 +2068,7 @@ crates/azdo-client/                            — Tauri 非依存の独立 ADO 
   <li>スコープ: <code>All</code> / <code>Hot</code> (MyReviews + MyWorkItems の高速更新) / <code>MyReviews</code> / <code>MyWorkItems</code>。
     <ul>
       <li>コミットは同期しない (Commits ビューは API 負荷削減のため廃止)。</li>
-      <li>Ctrl+R (現在のビューを更新) は Work Item 系のビューで <code>MyWorkItems</code>、PR と作業項目を両方扱うビュー (Inbox・Notifications・Cross-organization summary) と Settings で <code>All</code>、それ以外で <code>MyReviews</code> を同期する。</li>
+      <li>Ctrl+R (現在のビューを更新) は Work Item 系のビューで <code>MyWorkItems</code>、PR と作業項目を両方扱うビュー (Inbox・Cross-organization summary) と Settings で <code>All</code>、それ以外で <code>MyReviews</code> を同期する。</li>
     </ul>
   </li>
 </ul>
@@ -2140,7 +2090,7 @@ crates/azdo-client/                            — Tauri 非依存の独立 ADO 
   <li>並列実行: 1 パス内で全組織を並列処理し、各組織の PR / 作業項目同期も並列に走らせる。
     <ul>
       <li>プロジェクト一覧 (<code>_apis/projects</code>) は組織ごとに 1 回だけ取得して両種別で共有する。</li>
-      <li>PR コメント通知のスレッド取得も同じ共有セマフォを通る。</li>
+      <li>PR コメントのスレッド取得も同じ共有セマフォを通る。</li>
       <li>同時実行中の Azure DevOps リクエスト総数は共有セマフォ (<code>SyncBudget</code>, 既定 6) で上限を設け、ファンアウトが広がっても 429 圧力を一定に保つ (429 は <code>Retry-After</code> で吸収)。</li>
       <li>クライアントのエンドポイント単位スロットル (8 件) より小さくし、同期中も画面からのオンデマンド取得に枠を残す。</li>
     </ul>
@@ -2152,7 +2102,7 @@ crates/azdo-client/                            — Tauri 非依存の独立 ADO 
   <li>My Reviews の対象: <code>searchCriteria.reviewerId</code> は直接指名されたレビュアーにしか一致しないため、自分が所属するグループ/チーム (vssps <code>identities</code> の <code>queryMembership=Expanded</code> で取得し 1 時間キャッシュ) 宛てのレビュー依頼は、active PR 一覧のレビュアーとグループ ID を突き合わせて補完する (投票は 0。投票済みなら直接レビュアーとして取得済み。この補完が有効な間は共有キャッシュの短絡を使わず live で取得する)。
     <ul>
       <li>所属グループを取れなかった場合は同期を失敗させず、Sync health の警告に記録し、以前取得できたグループ一覧が残っていれば (TTL 切れでも) それで続行する。</li>
-      <li>前回値も無ければ、直接レビューに含まれない既存のレビュー行をそのまま残す (ただし active PR 一覧を上限未満で取得できたプロジェクトでは、その一覧に無い行は完了/破棄済みとして消す) (グループ宛てレビューが 1 パスだけ消えて、次のパスで新規レビュー依頼として再通知されるのを防ぐ)。</li>
+      <li>前回値も無ければ、直接レビューに含まれない既存のレビュー行をそのまま残す (ただし active PR 一覧を上限未満で取得できたプロジェクトでは、その一覧に無い行は完了/破棄済みとして消す) (グループ宛てレビューが 1 パスだけ消えて、次のパスで新規レビュー依頼として再検出されるのを防ぐ)。</li>
       <li>active PR 一覧が上限 (<code>PROJECT_PR_SYNC_TOP</code>) に達したプロジェクトでは一覧が欠けるため、グループ ID ごとに <code>searchCriteria.reviewerId</code> で取得してレビュー対象を補完する (<code>prs/group_reviews_capped.rs</code>。1 件でも失敗したプロジェクトは前回の行を保持して警告に記録する)。</li>
       <li><code>reviewerId</code> / <code>creatorId</code> の <code>$skip</code> ページングは、サーバーが <code>$top</code> より少なく返しても打ち切らず、空ページまで進める (<code>$skip</code> は実際に返った件数ぶん進め、重複は除く)。</li>
       <li>レビューキャッシュはプロジェクト単位で置換し、取得に失敗したプロジェクトだけ前回の行を保持する (1 プロジェクトの失敗で一覧全体が古いままにならない)。</li>
@@ -2226,75 +2176,8 @@ crates/azdo-client/                            — Tauri 非依存の独立 ADO 
 </details>
 <details class="topic"><summary><b>イベント</b><span>同期の完了と Inbox の変化を画面へ知らせる。</span></summary>
 <ul>
-  <li>イベント: 同期完了で <code>sync:updated</code> (org_id + 完了スコープ)。通知イベントは PR / 作業項目向けに別途 emit。 Inbox に項目が増えた / 自動で Done になった場合は <code>action-inbox:updated</code> (空ペイロード) を emit する。</li>
+  <li>イベント: 同期完了で <code>sync:updated</code> (org_id + 完了スコープ)。 Inbox に項目が増えた / 自動で Done になった場合は <code>action-inbox:updated</code> (空ペイロード) を emit する。</li>
   <li>画面は <code>sync:updated</code> のスコープごとに、開いているプレビューや Work Item View も取得し直す。1 回の同期で同じスコープを 2 回知らせない (同期の最後のイベントは、まだ知らせていないスコープだけを持つ。空なら同期状態の表示だけを更新する)。</li>
-</ul>
-</details>
-<details class="topic"><summary><b>通知履歴</b><span>デスクトップ通知がオフでも記録する。</span></summary>
-<ul>
-  <li>通知履歴: ルール/スヌーズ/種別トグルを通過した通知 (PR・作業項目・同期失敗) は <code>notifications</code> テーブルに記録してから既存イベントを emit し、続けて <code>notifications:inbox-updated</code> (空ペイロード) を emit する。
-    <ul>
-      <li>記録は <code>desktop_notifications_enabled</code> に関係なく行い、DB エラーは同期を止めず警告ログのみ。</li>
-      <li><code>list_notifications</code> / <code>get_unread_notifications_count</code> / <code>mark_notifications_read</code> / <code>mark_all_notifications_read</code> / <code>record_notification</code> の各コマンドで参照・既読管理する。</li>
-    </ul>
-  </li>
-</ul>
-</details>
-<details class="topic"><summary><b>デスクトップ通知</b><span>初回同期では出さず、4 件以上は 1 件にまとめる。</span></summary>
-<ul>
-  <li>デスクトップ通知: 設定が有効な場合のみ。
-    <ul>
-      <li>組織の初回同期 (そのスコープで一度も同期が完了していない状態) では過去分を通知しない。</li>
-      <li>同期済みであれば、レビュー待ち/担当が 0 件の状態からの最初の依頼・アサインも通知する (スナップショットの空/非空では判定しない)。</li>
-      <li>スヌーズ対象は通知から除外。</li>
-      <li>コメント返信は <code>pr_comment_seen</code> でスレッドごとに追跡する。</li>
-      <li>v36 への更新後、既存の PR を初めて取得したときは従来の判定で新着を通知し、同時にスレッドごとの位置を記録する。</li>
-      <li>通知が 4 件以上のときは 1 件の要約通知にまとめ、本文は先頭 3 件 + 「+N more」とする。</li>
-      <li>要約通知のクリックは DevDeck ウィンドウを前面化し (<code>core:window:allow-show</code> / <code>allow-unminimize</code> / <code>allow-set-focus</code>)、PR は My Reviews、作業項目は My Work Items へ遷移する (ブラウザプレビューなど遷移手段が無い場合のみ先頭項目の URL を開く)。</li>
-      <li>Quiet hours が有効な間は通知の送出 (<code>desktopNotifications.ts</code>) のみ抑止し、フロントのローカル時刻で判定する。</li>
-      <li>同期・キャッシュ更新・<code>sync:updated</code> は継続するため、アプリ内バッジ・ビューは最新のまま。</li>
-    </ul>
-  </li>
-</ul>
-</details>
-<details class="topic"><summary><b>マージ可能の通知</b><span>自分の PR が条件を満たしたら、1 回だけ知らせる。</span></summary>
-<ul>
-  <li><strong>自作 PR のマージ可能通知</strong> (Azure DevOps): PR 同期で自分が作成した active PR ごとに最新 PR 詳細とページングした policy evaluations を取得する (共有同期セマフォを使用)。
-    <ul>
-      <li>Draft ではなく <code>mergeStatus=succeeded</code>、必須レビュアー全員が承認 (vote 5 または 10)、有効・必須・未削除ポリシーがすべて <code>approved</code> / <code>notApplicable</code> の場合に <code>readyToMerge=true</code>。</li>
-      <li>必須ポリシーには CI を含み、取得失敗・不明状態は Ready としない。</li>
-      <li>初回に Ready と判定した時も通知対象とし、組織・リポジトリ・PR ごとの通知済みフラグと通知履歴 (<code>prReadyToMerge</code>) を同一トランザクションで保存する。</li>
-      <li>再起動や Ready 再到達でも一度通知した PR は再通知しない。</li>
-      <li>ミュート・allow 条件 (<code>readyToMerge</code>)・スヌーズに従い、 Quiet hours / デスクトップ通知無効中は履歴とバッジのみ更新する。</li>
-      <li>専用の種別トグルは設けず、通知ルールでミュートできる。</li>
-      <li>通知履歴の Enter / クリックは対象 PR を開く。</li>
-      <li>Ready 通知だけの要約は My Pull Requests、レビュー通知との混在要約は Notifications を開く。</li>
-    </ul>
-  </li>
-</ul>
-</details>
-<details class="topic"><summary><b>通知ルール</b><span>種別・プロジェクト・リポジトリで絞る。ミュートが優先。</span></summary>
-<ul>
-  <li>通知ルール (<code>notification_rules</code>): 種別/プロジェクト/リポジトリ条件で通知を絞り込む。
-    <ul>
-      <li><code>mute</code> ルールは一致する通知を抑止し allow ルールより優先するため、特定のプロジェクト/リポジトリを個別にミュートできる（allow ルールが無ければミュート以外は通知）。</li>
-      <li>プロジェクト/リポジトリ名は UI 上で候補選択ではなくカンマ区切りの自由入力であり、 Azure DevOps 側もこれらの名前を大文字小文字を区別せずに扱うため、照合は <code>eq_ignore_ascii_case</code> で行う（PR 検索のターゲットブランチ照合と同様）。</li>
-      <li>種別 (<code>types</code>) はチェックボックス由来の固定値なので完全一致で照合する。</li>
-    </ul>
-  </li>
-</ul>
-</details>
-<details class="topic"><summary><b>パイプラインの通知</b><span>Watch 中の最新実行を 30 秒ごとに確かめる。</span></summary>
-<ul>
-  <li>Watch 中パイプラインの開始/終了通知はバックエンド同期を介さず、フロント常駐フック (<code>usePipelineWatchNotifications</code>、App 直下にマウント) が購読 (localStorage) を 30 秒間隔 (ウィンドウが隠れている間も止めず、60 秒間隔) でポーリングして最新実行の状態遷移を検出する。
-    <ul>
-      <li>アクティブビューに依存せず動作し、初回観測では通知しない。</li>
-      <li><code>desktop_notifications_enabled</code> が無効の間はポーリング自体を停止。</li>
-      <li>デスクトップトーストと同じタイミングで <code>record_notification</code> (kind: <code>pipelineWatchStarted</code> / <code>pipelineWatchFinished</code>) を呼び通知履歴にも残す。</li>
-      <li>パイプラインの手動実行キュー投入 (App の <code>runQuickPipeline</code>、クイックパイプライン/コマンドパレット経由) も同様にトースト送出時 <code>record_notification</code> (kind: <code>pipelineRunQueued</code>) を呼ぶ。</li>
-      <li>いずれも記録失敗はトーストを妨げずコンソールへログするのみ。</li>
-    </ul>
-  </li>
 </ul>
 </details>
 
@@ -2551,52 +2434,6 @@ crates/azdo-client/                            — Tauri 非依存の独立 ADO 
   </table>
 </div>
 </details>
-<details class="topic"><summary><b>通知</b><span>種類ごとのオン・オフと、静かにする時間帯。</span></summary>
-<div class="table-wrap">
-  <table>
-    <thead>
-      <tr>
-        <th>設定</th>
-        <th>内容</th>
-      </tr>
-    </thead>
-    <tbody>
-      <tr>
-        <td><code>desktop_notifications_enabled</code></td>
-        <td>デスクトップ通知の総合トグル。既定 false。</td>
-      </tr>
-      <tr>
-        <td><code>notification_content_preview_enabled</code></td>
-        <td>通知に本文プレビューを含めるか。既定 true。</td>
-      </tr>
-      <tr>
-        <td><code>notify_work_item_assignments</code></td>
-        <td>作業項目の新規割当を通知。</td>
-      </tr>
-      <tr>
-        <td><code>notify_work_item_state_changes</code></td>
-        <td>作業項目の状態変化を通知。</td>
-      </tr>
-      <tr>
-        <td><code>notify_pr_review_requests</code></td>
-        <td>PR レビュー依頼を通知。</td>
-      </tr>
-      <tr>
-        <td><code>notify_pr_vote_resets</code></td>
-        <td>自分の PR 投票リセットを通知。</td>
-      </tr>
-      <tr>
-        <td><code>notify_pr_comment_replies</code></td>
-        <td>自分の PR コメントへの返信を通知。</td>
-      </tr>
-      <tr>
-        <td><code>quiet_hours_enabled</code> / <code>quiet_hours_start</code> / <code>quiet_hours_end</code></td>
-        <td>Quiet hours。有効時、ローカル時刻 <code>[start, end)</code> の間はデスクトップ通知を抑止 (アプリ内バッジ・キャッシュは更新を継続)。<code>start &gt; end</code> (例 22:00–08:00) は日跨ぎ。既定 22:00–08:00、無効。</td>
-      </tr>
-    </tbody>
-  </table>
-</div>
-</details>
 <details class="topic"><summary><b>stale とみなす日数</b><span>PR は既定 3 日、作業項目は 7 日。</span></summary>
 <div class="table-wrap">
   <table>
@@ -2614,24 +2451,6 @@ crates/azdo-client/                            — Tauri 非依存の独立 ADO 
       <tr>
         <td><code>work_item_stale_threshold_days</code></td>
         <td>作業項目を stale 扱いする日数 (候補 2/3/5/7、既定 7)。</td>
-      </tr>
-    </tbody>
-  </table>
-</div>
-</details>
-<details class="topic"><summary><b>通知ルール</b><span>種別・プロジェクト・リポジトリで絞る。</span></summary>
-<div class="table-wrap">
-  <table>
-    <thead>
-      <tr>
-        <th>設定</th>
-        <th>内容</th>
-      </tr>
-    </thead>
-    <tbody>
-      <tr>
-        <td><code>notification_rules</code></td>
-        <td>通知フィルタルール配列。types / projects / repositories でフィルタし、<code>mute</code> が true なら一致時に抑制、false なら一致時のみ通知する。</td>
       </tr>
     </tbody>
   </table>
@@ -2785,11 +2604,11 @@ crates/azdo-client/                            — Tauri 非依存の独立 ADO 
 <div class="key-cards">
   <dl><dt>PR</dt><dd><kbd>R</kbd> My Reviews</dd><dd><kbd>M</kbd> My Pull Requests</dd><dd><kbd>Q</kbd> PR Search</dd></dl>
   <dl><dt>作業項目</dt><dd><kbd>W</kbd> My Work Items</dd><dd><kbd>F</kbd> Work Item Search</dd><dd><kbd>V</kbd> Work Item Views</dd></dl>
-  <dl><dt>自分宛て</dt><dd><kbd>I</kbd> Inbox</dd><dd><kbd>N</kbd> Notifications</dd></dl>
+  <dl><dt>自分宛て</dt><dd><kbd>I</kbd> Inbox</dd></dl>
   <dl><dt>その他</dt><dd><kbd>P</kbd> Pipelines</dd><dd><kbd>O</kbd> Cross-org summary</dd><dd><kbd>S</kbd> Settings</dd></dl>
 </div>
 <details class="topic"><summary><b>詳細</b><span><kbd>G</kbd> のあとにもう 1 つ押す。移動先の一覧にフォーカスする。</span></summary>
-<p><kbd>R</kbd> My Reviews / <kbd>M</kbd> My Pull Requests / <kbd>Q</kbd> PR Search / <kbd>W</kbd> My Work Items / <kbd>F</kbd> Work Item Search / <kbd>V</kbd> Work Item Views / <kbd>P</kbd> Pipelines / <kbd>N</kbd> Notifications / <kbd>I</kbd> Inbox / <kbd>O</kbd> Cross-org summary / <kbd>S</kbd> Settings。</p>
+<p><kbd>R</kbd> My Reviews / <kbd>M</kbd> My Pull Requests / <kbd>Q</kbd> PR Search / <kbd>W</kbd> My Work Items / <kbd>F</kbd> Work Item Search / <kbd>V</kbd> Work Item Views / <kbd>P</kbd> Pipelines / <kbd>I</kbd> Inbox / <kbd>O</kbd> Cross-org summary / <kbd>S</kbd> Settings。</p>
 <ul>
   <li>移動後はコマンドパレットと同じく、遅延読み込みの完了を待って移動先の一覧 (選択行、無ければ一覧領域。 Pipelines は Watched pipelines の見出し) にフォーカスする。</li>
   <li>Work Item Search は以前 <kbd>I</kbd> だったが、Inbox の追加で <kbd>F</kbd> (Find) へ移した。</li>
@@ -2830,7 +2649,7 @@ crates/azdo-client/                            — Tauri 非依存の独立 ADO 
 </details>
 <details class="topic"><summary><b>コマンドパレット</b><span>すべての画面への移動を並べる。</span></summary>
 <ul>
-  <li>コマンドパレットには全 View への移動 (Inbox / My Pull Requests / Notifications を含む) を並べる。</li>
+  <li>コマンドパレットには全 View への移動 (Inbox / My Pull Requests を含む) を並べる。</li>
 </ul>
 </details>
 
@@ -3093,7 +2912,7 @@ crates/azdo-client/                            — Tauri 非依存の独立 ADO 
   <li>検索欄は残り幅に合わせて縮み、PR Search の条件チップは収まらない分を隠す (Filters ダイアログで確認・変更できる)。</li>
   <li>検証エラー・「Press Enter to search」以外の一時的な通知 (Queue run の受付など) はドックの上に 1 行で出す。</li>
   <li>パンくずの最後の区切り (長いビュー名) は 16rem で切り詰める。</li>
-  <li>一覧を絞り込む件数付きの切り替え (Inbox の All / Mentions / Replies / Assigned / Waiting、 Notifications のカテゴリ) は、どの View でも一覧のタブ帯に、つながった区切りボタン (<code>segmentedFilter.ts</code>) で置く。</li>
+  <li>一覧を絞り込む件数付きの切り替え (Inbox の All / Mentions / Replies / Assigned / Waiting) は、どの View でも一覧のタブ帯に、つながった区切りボタン (<code>segmentedFilter.ts</code>) で置く。</li>
   <li>Pipelines の承認待ちの琥珀色の帯はヘッダー行の右端に 1 行で置き、開くと下に重ねて表示する。</li>
   <li>一覧ペインの名前は PR Search が「Pull requests」(Work Item Search の「Work items」と対)。</li>
   <li>プレビューが空のときは、選択を促す中央の文言 (<code>PreviewEmptyState</code>) だけを出し、「No PR selected」のような見出し行は出さない。</li>
@@ -3147,17 +2966,6 @@ crates/azdo-client/                            — Tauri 非依存の独立 ADO 
   <li>Inbox: All / Mentions / Replies / Assigned / Waiting は件数付きで一覧のタブ帯に置き、一覧から <kbd>Shift+Tab</kbd> で届く。説明文は <kbd>?</kbd> のキー一覧に移した。Claude の判断メモがある項目は、行の Claude 列に判定 (Fix first / Reply / No action) を出す (表示のみ)。</li>
 </ul>
 </details>
-<details class="topic"><summary><b>Notifications</b><span>Today と Earlier に分け、種別をアイコンで示す。</span></summary>
-<ul>
-  <li>Notifications: 一覧を「Today」「Earlier」の見出しで区切り、行にカテゴリごとのアイコン (PR / Work item / Pipeline / Sync・失敗) を付ける。
-    <ul>
-      <li>一覧の下に選択中通知の本文全文と主なキー操作を表示する詳細バーを置く。</li>
-      <li>カテゴリボタンは <kbd>←</kbd> / <kbd>→</kbd> / <kbd>Home</kbd> / <kbd>End</kbd> で移動、<kbd>Enter</kbd> / <kbd>Space</kbd> で選択、 <kbd>↓</kbd> / <kbd>Esc</kbd> で一覧へ戻る。</li>
-      <li>行移動は見出しを飛ばす。</li>
-    </ul>
-  </li>
-</ul>
-</details>
 <details class="topic"><summary><b>Settings</b><span>名前と操作を 2 列に並べる。</span></summary>
 <ul>
   <li>Settings: 各設定は「名前と説明 (左 240px) | 操作 (右)」の 2 列の行で表示し、本文幅は 900px に抑える。 Accounts の接続追加フォームは、接続が 1 件以上あるときは「+ Add connection…」ボタンの裏に隠し、開くと最初の入力欄にフォーカス、<kbd>Esc</kbd> / Cancel で閉じてボタンへ戻る。接続が 0 件なら常に表示する。</li>
@@ -3177,7 +2985,7 @@ crates/azdo-client/                            — Tauri 非依存の独立 ADO 
 <details class="topic"><summary><h4 id="tab-停止">Tab 停止</h4><span>一覧は 1 回の <kbd>Tab</kbd> で通り抜ける。</span></summary>
 <ul>
   <li>一覧は 1 つの Tab 停止にまとめる。</li>
-  <li>行内の ID リンク・チェックボックス・Notifications の「Open in Azure DevOps」は Tab 順から外し、同じ操作はキー (<kbd>Ctrl+Enter</kbd>、<kbd>Shift+↑↓</kbd> の範囲選択) で行う。</li>
+  <li>行内の ID リンク・チェックボックスは Tab 順から外し、同じ操作はキー (<kbd>Ctrl+Enter</kbd>、<kbd>Shift+↑↓</kbd> の範囲選択) で行う。</li>
 </ul>
 </details>
 <details class="topic"><summary><h4 id="リサイズハンドルと移動メニュー">リサイズハンドルと移動メニュー</h4><span>入れ子のペインでも、境界ごとに幅と高さを変えられる。</span></summary>
@@ -3207,7 +3015,7 @@ crates/azdo-client/                            — Tauri 非依存の独立 ADO 
 <p>列ヘッダのフィルタアイコンから開くチェックボックス式の列フィルタは、対象グリッド (My Reviews / PR Search / 作業項目) で共通の仕様とする。先頭に検索ボックス、続いて <code>(All)</code> (フィルタ解除=全表示) と <code>Uncheck all</code> (全チェックを外し、明示的な空選択にして任意の値だけを選び直せる状態) を並べ、その下に値ごとのチェックボックスを表示する。内部状態では「キー無し=(All)」「空集合=全チェックを外した状態 (該当行なし)」を区別する。</p>
 </details>
 <details class="topic"><summary><h4 id="検索フォームの絞り込み">検索フォームの絞り込み</h4><span>複数選択でそろえる。何も選ばなければ絞り込まない。</span></summary>
-<p>検索フォーム側の絞り込み (PR Search のステータス/プロジェクト/リポジトリ、Work Item Search の状態/種別/プロジェクト、Notifications の種別) も、単一選択の <code>&lt;select&gt;</code> ではなく共通の複数選択コンポーネント <code>MultiSelectFilter</code> (<code>src/components/MultiSelectFilter.tsx</code>) を使う。</p>
+<p>検索フォーム側の絞り込み (PR Search のステータス/プロジェクト/リポジトリ、Work Item Search の状態/種別/プロジェクト) も、単一選択の <code>&lt;select&gt;</code> ではなく共通の複数選択コンポーネント <code>MultiSelectFilter</code> (<code>src/components/MultiSelectFilter.tsx</code>) を使う。</p>
 <ul>
   <li>選択は値の配列で、空配列は「絞り込みなし (=全件)」を意味する (PR ステータスのみ空=既定の active)。</li>
   <li>トリガーボタンは現在の選択を要約表示し、 Enter/Space/↓ で開き、↑↓ で項目移動、Enter/Space でトグル、Escape で閉じてトリガーへフォーカスを返す。</li>
@@ -3468,7 +3276,6 @@ crates/azdo-client/                            — Tauri 非依存の独立 ADO 
   <li><strong>対象外として確定した領域 (issues #538, #540)</strong>: Test Plans (テストケース管理・実行)、Artifacts (パッケージフィード)、Wiki の編集、Azure DevOps 標準の通知購読 (個人/チーム) の閲覧・編集連携は実装しない。
     <ul>
       <li>DevDeck は PR / Work Item / Commit / Pipeline / Code を横断する個人ダッシュボードで、これらは別プロダクト相当の大型機能になるため。</li>
-      <li>通知は DevDeck 独自のローカルルール (§5) だけで管理し、ADO 側の購読設定とは意図的に非連動とする。</li>
       <li>Wiki は検索 + 読み取りプレビュー (<code>wiki:</code> パレット検索) まで。</li>
     </ul>
   </li>

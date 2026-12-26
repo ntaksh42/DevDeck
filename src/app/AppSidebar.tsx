@@ -10,7 +10,6 @@ import {
   useState,
 } from "react";
 import {
-  Bell,
   BookOpen,
   GitBranch,
   GitPullRequest,
@@ -453,15 +452,6 @@ export const AppSidebar = forwardRef<AppSidebarHandle, AppSidebarProps>(function
               onClick={() => onNavigate("crossOrgSummary")}
             />
           ) : null}
-          <NavButton
-            active={activeView === "notifications"}
-            disabled={organizationsLength === 0}
-            icon={<Bell className="h-4 w-4" aria-hidden="true" />}
-            label="Notifications"
-            badge={badges.notificationsBadge}
-            badgeTone="info"
-            onClick={() => onNavigate("notifications")}
-          />
           <NavButton
             active={false}
             icon={<BookOpen className="h-4 w-4" aria-hidden="true" />}

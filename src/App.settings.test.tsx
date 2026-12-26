@@ -119,19 +119,8 @@ describe("App — Settings", () => {
           autoAgentIntervalMinutes: 15,
           autoAgentPipelinesEnabled: false,
           readOnlyValidationModeEnabled: false,
-          desktopNotificationsEnabled: false,
-          notificationContentPreviewEnabled: true,
-          notifyWorkItemAssignments: true,
-          notifyWorkItemStateChanges: true,
-          notifyPrReviewRequests: true,
-          notifyPrVoteResets: true,
-          notifyPrCommentReplies: true,
-          quietHoursEnabled: false,
-          quietHoursStart: "22:00",
-          quietHoursEnd: "08:00",
           reviewStaleThresholdDays: 3,
           workItemStaleThresholdDays: 7,
-          notificationRules: [],
           experimentalFeaturesEnabled: false,
           experimentalUsageStats: false,
           experimentalRetryToasts: false,
@@ -223,19 +212,8 @@ describe("App — Settings", () => {
           autoAgentIntervalMinutes: 15,
           autoAgentPipelinesEnabled: false,
           readOnlyValidationModeEnabled: false,
-          desktopNotificationsEnabled: false,
-          notificationContentPreviewEnabled: true,
-          notifyWorkItemAssignments: true,
-          notifyWorkItemStateChanges: true,
-          notifyPrReviewRequests: true,
-          notifyPrVoteResets: true,
-          notifyPrCommentReplies: true,
-          quietHoursEnabled: false,
-          quietHoursStart: "22:00",
-          quietHoursEnd: "08:00",
           reviewStaleThresholdDays: 3,
           workItemStaleThresholdDays: 7,
-          notificationRules: [],
           experimentalFeaturesEnabled: false,
           experimentalUsageStats: false,
           experimentalRetryToasts: false,
@@ -246,108 +224,6 @@ describe("App — Settings", () => {
       });
     });
     expect(await screen.findByText("Show window hotkey saved.")).toBeTruthy();
-  });
-
-  it("saves desktop notification settings", async () => {
-    invokeMock.mockImplementation((command: string, args?: unknown) => {
-      if (command === "list_organizations") {
-        return Promise.resolve([organization]);
-      }
-      if (command === "get_active_organization") {
-        return Promise.resolve(organization);
-      }
-      if (command === "get_app_settings") {
-        return Promise.resolve({
-          reviewResultFolderPath: null,
-          showWindowHotkey: null,
-          agentCommand: null,
-          codexCommand: null,
-          defaultAgent: null,
-          agentAutoPostEnabled: false,
-          claudeModel: null,
-          codexModel: null,
-          claudeModelChoices: null,
-          codexModelChoices: null,
-          agentWorkspacePath: null,
-          inboxInsightEnabled: false,
-          inboxInsightModel: null,
-          inboxInsightMaxPerSync: 3,
-          autoAgentEnabled: false,
-          autoAgentMaxPerSync: 10,
-          autoAgentIntervalMinutes: 15,
-          autoAgentPipelinesEnabled: false,
-          desktopNotificationsEnabled: false,
-          notificationContentPreviewEnabled: true,
-          notifyWorkItemAssignments: true,
-          notifyWorkItemStateChanges: true,
-        });
-      }
-      if (command === "update_app_settings") {
-        return Promise.resolve((args as { input: unknown }).input);
-      }
-      if (command === "list_my_review_pull_requests") {
-        return Promise.resolve([]);
-      }
-      return Promise.reject(new Error(`Unhandled command: ${command}`));
-    });
-
-    renderApp();
-
-    await screen.findByText("No pull requests assigned to you.");
-    fireEvent.click(await screen.findByRole("button", { name: "Settings" }));
-    expect(await screen.findByRole("heading", { name: "Desktop notifications" })).toBeTruthy();
-
-    fireEvent.click(screen.getByLabelText("Enable desktop notifications"));
-    fireEvent.click(screen.getByLabelText("State changes"));
-    fireEvent.click(screen.getByLabelText("Show title in notification"));
-    fireEvent.click(screen.getAllByRole("button", { name: "Save" })[1]);
-
-    await waitFor(() => {
-      expect(invokeMock).toHaveBeenCalledWith("update_app_settings", {
-        input: {
-          reviewResultFolderPath: null,
-          workItemResultFolderPath: null,
-          showWindowHotkey: null,
-          agentCommand: null,
-          codexCommand: null,
-          defaultAgent: null,
-          agentAutoPostEnabled: false,
-          claudeModel: null,
-          codexModel: null,
-          claudeModelChoices: null,
-          codexModelChoices: null,
-          agentWorkspacePath: null,
-          inboxInsightEnabled: false,
-          inboxInsightModel: null,
-          inboxInsightMaxPerSync: 3,
-          autoAgentEnabled: false,
-          autoAgentMaxPerSync: 10,
-          autoAgentIntervalMinutes: 15,
-          autoAgentPipelinesEnabled: false,
-          readOnlyValidationModeEnabled: false,
-          desktopNotificationsEnabled: true,
-          notificationContentPreviewEnabled: false,
-          notifyWorkItemAssignments: true,
-          notifyWorkItemStateChanges: false,
-          notifyPrReviewRequests: true,
-          notifyPrVoteResets: true,
-          notifyPrCommentReplies: true,
-          quietHoursEnabled: false,
-          quietHoursStart: "22:00",
-          quietHoursEnd: "08:00",
-          reviewStaleThresholdDays: 3,
-          workItemStaleThresholdDays: 7,
-          notificationRules: [],
-          experimentalFeaturesEnabled: false,
-          experimentalUsageStats: false,
-          experimentalRetryToasts: false,
-          experimentalDiagnosticsExport: false,
-          experimentalCrossOrgSummary: false,
-          experimentalAutoUpdateCheck: false,
-        },
-      });
-    });
-    expect(await screen.findByText("Desktop notification settings saved.")).toBeTruthy();
   });
 
   it("saves read-only validation mode", async () => {
@@ -379,10 +255,6 @@ describe("App — Settings", () => {
           autoAgentIntervalMinutes: 15,
           autoAgentPipelinesEnabled: false,
           readOnlyValidationModeEnabled: false,
-          desktopNotificationsEnabled: false,
-          notificationContentPreviewEnabled: true,
-          notifyWorkItemAssignments: true,
-          notifyWorkItemStateChanges: true,
         });
       }
       if (command === "update_app_settings") {
@@ -426,19 +298,8 @@ describe("App — Settings", () => {
           autoAgentIntervalMinutes: 15,
           autoAgentPipelinesEnabled: false,
           readOnlyValidationModeEnabled: true,
-          desktopNotificationsEnabled: false,
-          notificationContentPreviewEnabled: true,
-          notifyWorkItemAssignments: true,
-          notifyWorkItemStateChanges: true,
-          notifyPrReviewRequests: true,
-          notifyPrVoteResets: true,
-          notifyPrCommentReplies: true,
-          quietHoursEnabled: false,
-          quietHoursStart: "22:00",
-          quietHoursEnd: "08:00",
           reviewStaleThresholdDays: 3,
           workItemStaleThresholdDays: 7,
-          notificationRules: [],
           experimentalFeaturesEnabled: false,
           experimentalUsageStats: false,
           experimentalRetryToasts: false,

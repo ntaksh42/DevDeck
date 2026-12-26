@@ -94,7 +94,7 @@ export function usePublishAgentSubject(subject: AgentSubject | null | undefined)
   }, [key, title, mode]); // eslint-disable-line react-hooks/exhaustive-deps
 }
 
-/** Short label for chips and notifications. */
+/** Short label for chips. */
 export function subjectLabel(subject: AgentSubject): string {
   switch (subject.kind) {
     case "pull-request":

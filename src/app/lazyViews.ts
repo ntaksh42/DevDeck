@@ -46,8 +46,3 @@ export const InboxView = lazy(() =>
     default: m.InboxView,
   })),
 );
-export const NotificationsView = lazy(() =>
-  import("@/features/notifications/NotificationsView").then((m) => ({
-    default: m.NotificationsView,
-  })),
-);
