@@ -149,6 +149,17 @@ describe("navigation", () => {
     expect(testCounterpart(files, "/test/OrderServiceTests.cs")?.path).toBe("/src/OrderService.cs");
     expect(testCounterpart(files, "/src/la.ts")).toBeNull();
   });
+  it.each(["Foo.Tests.cs", "Foo.Test.cs", "Foo.Spec.cs", "Foo_Test.cs", "Foo-E2E.cs", "FooTests.cs"])("pairs %s with the file it tests", (name) => {
+    const files = [file("/src/Foo.cs"), file(`/test/${name}`)];
+    expect(testCounterpart(files, "/src/Foo.cs")?.path).toBe(`/test/${name}`);
+    expect(testCounterpart(files, `/test/${name}`)?.path).toBe("/src/Foo.cs");
+  });
+  it("does not take a project or settings file for the test of code", () => {
+    const files = [file("/src/Order.cs"), file("/test/Order.Tests.csproj"), file("/test/OrderTests.cs"), file("/src/Order.csproj")];
+    expect(testCounterpart(files, "/src/Order.cs")?.path).toBe("/test/OrderTests.cs");
+    expect(testCounterpart(files, "/src/Order.csproj")?.path).toBe("/test/Order.Tests.csproj");
+    expect(testCounterpart([file("/AppSettings.cs"), file("/appsettings.Test.json")], "/AppSettings.cs")).toBeNull();
+  });
   it("steps through commits oldest first", () => {
     const commits = ["c3", "c2", "c1"].map((commitId) => ({ commitId, shortCommitId: commitId, comment: "", authorName: null, authorDate: null, webUrl: null }));
     expect(stepCommit(commits, { kind: "all" }, 1)).toEqual({ kind: "commit", commitId: "c1" });
