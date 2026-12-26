@@ -42,7 +42,7 @@
     "react-dom": "^19.1.0",
     "shiki": "^4.6.1",
     "tailwindcss-animate": "^1.0.7",
-    "zod": "^4.4.3"
+    "zod": "^4.6.6"
   },
   "devDependencies": {
     "@playwright/test": "^1.60.0",
