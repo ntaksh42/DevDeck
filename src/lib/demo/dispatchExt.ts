@@ -103,7 +103,7 @@ export function dispatchExt(command: string, args: unknown): unknown {
         (args as { input: Parameters<typeof demoTogglePrCommentLike>[0] }).input,
       );
     case "get_work_item_summaries":
-      return demoWorkItemSummaries((args as { input?: { ids?: number[] } } | undefined)?.input?.ids ?? []);
+      return demoWorkItemSummaries((args as { input?: { ids?: number[]; extraFields?: string[] } } | undefined)?.input);
     case "create_work_item_branch":
       return demoCreateWorkItemBranch(
         (args as { input: { repositoryId: string; branchName: string; linkOnly?: boolean } }).input,

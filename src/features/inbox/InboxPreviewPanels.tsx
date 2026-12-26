@@ -27,6 +27,8 @@ export type ConversationProps = {
   loading: boolean;
   busy: boolean;
   readOnly: boolean;
+  /** The work items a comment names, under it. */
+  referencesOf: (commentId: number) => ReactNode;
   mentionSearch: MentionSearch;
   resolveImageSource: (url: string) => Promise<string | null>;
   draft?: ReplySeed;
@@ -64,10 +66,9 @@ export function StoredPanel({ item, tab, note, notes, error }: Pick<Conversation
   );
 }
 
-/** A pull request that asks for the user's review: there is no comment to answer, so it leads to the review. */
-export function ReviewRequestPanel({ review, loading, error, onOpen }: Pick<ConversationProps, "loading" | "error"> & {
+/** A pull request that asks for the user's review: there is no comment to answer, so it says what is asked; Open diff above leads to it. */
+export function ReviewRequestPanel({ review, loading, error }: Pick<ConversationProps, "loading" | "error"> & {
   review: PullRequestReview | null;
-  onOpen: () => void;
 }) {
   const me = review?.reviewers.find((reviewer) => reviewer.isMe);
   const request = me && me.vote !== 0
@@ -80,9 +81,6 @@ export function ReviewRequestPanel({ review, loading, error, onOpen }: Pick<Conv
           {loading ? "Loading the pull request…" : request}
           {review && !review.description ? <span className="text-muted-foreground"> The pull request has no description.</span> : null}
         </span>
-        <button type="button" className={ACTION_BUTTON} onClick={onOpen}>
-          Open pull request <Kbd>Shift+Enter</Kbd>
-        </button>
       </div>
       <ReplyArea error={error} />
     </>
@@ -93,7 +91,7 @@ const READ_ONLY = <p className="text-2xs text-muted-foreground">Read-only valida
 
 export function ThreadPanel({
   item, tab, thread, loading, busy, readOnly, mentionSearch, resolveImageSource, onReply, onReplyAndResolve,
-  onLeave, draft, error, notes,
+  referencesOf, onLeave, draft, error, notes,
 }: ConversationProps & {
   thread: PrThread | null;
   onReply: (content: string) => Promise<void>;
@@ -114,6 +112,7 @@ export function ThreadPanel({
     author: comment.author,
     date: comment.publishedDate,
     isNew: fresh.has(comment.id) && !comment.isMine,
+    after: referencesOf(comment.id),
     body: (
       <MarkdownView
         text={comment.content ?? ""}
@@ -187,7 +186,7 @@ export function workItemReplyDraft(comment: WorkItemComment): {
 
 /** A work item's discussion, oldest comment first as in a pull request thread. */
 export function WorkItemPanel({
-  item, tab, workItem, loading, busy, readOnly, mentionSearch, resolveImageSource, onComment, onLeave, draft, error, notes,
+  item, tab, workItem, loading, busy, readOnly, mentionSearch, resolveImageSource, referencesOf, onComment, onLeave, draft, error, notes,
 }: ConversationProps & {
   workItem: WorkItemPreview | null;
   onComment: (markdown: string) => Promise<void>;
@@ -222,6 +221,7 @@ export function WorkItemPanel({
     author: comment.createdBy,
     date: comment.createdDate,
     isNew: fresh.has(comment.id),
+    after: referencesOf(comment.id),
     action: readOnly ? undefined : (
       <button
         type="button"

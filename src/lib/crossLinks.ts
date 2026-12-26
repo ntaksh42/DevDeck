@@ -20,6 +20,8 @@ export type NavigatePullRequestDetail = {
   organizationId?: string;
   repositoryId?: string | null;
   pullRequestId: number;
+  /** The comment to show in the diff, by its line should the thread not be on it any more. */
+  thread?: { id: number; filePath: string; line: number | null };
 };
 
 export type NavigatePipelineRunDetail = {

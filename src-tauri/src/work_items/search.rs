@@ -33,13 +33,32 @@ impl WorkItemService {
         }
         let organization = self.resolve_organization(input.organization_id.as_deref())?;
         let client = client_for_organization(&organization, &self.secrets)?;
+        self.summaries_with_client(&client, &organization, input)
+            .await
+    }
+
+    pub(super) async fn summaries_with_client(
+        &self,
+        client: &AdoClient,
+        organization: &Organization,
+        input: GetWorkItemSummariesInput,
+    ) -> Result<Vec<WorkItemSummary>> {
+        let extra_fields = sanitize_extra_query_fields(input.extra_fields.as_deref());
+        let fields = WORK_ITEM_FIELDS.iter().map(|s| s.to_string());
         let work_items = client
             .get_visible_work_items_batch_org(
                 input.ids.clone(),
-                WORK_ITEM_FIELDS.iter().map(|s| s.to_string()).collect(),
+                fields.chain(extra_fields.iter().cloned()).collect(),
             )
             .await?;
-        let mut items = self.org_summaries(&client, &organization, work_items).await;
+        let mut extra: HashMap<i64, Vec<WorkItemCustomField>> = work_items
+            .iter()
+            .map(|wi| (wi.id, extra_work_item_fields(wi, &extra_fields)))
+            .collect();
+        let mut items = self.org_summaries(client, organization, work_items).await;
+        for item in &mut items {
+            item.extra_fields = extra.remove(&item.id).unwrap_or_default();
+        }
         items.sort_by_key(|item| input.ids.iter().position(|id| *id == item.id));
         Ok(items)
     }

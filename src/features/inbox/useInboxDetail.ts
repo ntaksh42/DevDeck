@@ -23,15 +23,19 @@ import { pushToast } from "@/lib/toast";
 import { invalidateWorkItemMutationCaches, workItemQueryKeys } from "@/features/work-items/queryKeys";
 import { loadWorkItemPreview } from "@/features/work-items/loadWorkItemPreview";
 import { useLinkedWorkItemSummaries } from "@/features/pull-requests/useLinkedWorkItemSummaries";
+import { useInboxReferences, type InboxReferences } from "./useInboxReferences";
 import { isPipelineItem, isPullRequestItem, isWorkItemItem, type InboxEntry, type InboxLink } from "./inboxPresentation";
 import {
   pullRequestInboxLinks,
   pullRequestWorkItemIds,
+  withReferenceTitles,
   workItemInboxLinks,
   type LinkedWorkItem,
 } from "./inboxLinks";
 
 export type InboxDetail = {
+  /** The work items the new comments name. */
+  references: InboxReferences;
   review: PullRequestReview | null;
   thread: PrThread | null;
   workItem: WorkItemPreview | null;
@@ -136,10 +140,15 @@ export function useInboxDetail(item: InboxEntry | null): InboxDetail {
     return linkedIds.map((id, index) => ({ id, title: looked[index]?.[0] ?? null, state: looked[index]?.[1] ?? null }));
   }, [linkedIds, linkedSignature]);
 
+  const references = useInboxReferences(item, thread, workItem);
+  const { byComment, byId: referencesById } = references;
   const links: InboxLink[] = useMemo(() => {
     if (!item) return [];
-    return isPr ? pullRequestInboxLinks(item, review, thread, linked) : workItemInboxLinks(item, workItem);
-  }, [item, isPr, review, thread, workItem, linked]);
+    const found = isPr
+      ? pullRequestInboxLinks(item, review, thread, linked, [...byComment.values()].flat())
+      : workItemInboxLinks(item, workItem);
+    return withReferenceTitles(found, referencesById);
+  }, [item, isPr, review, thread, workItem, linked, byComment, referencesById]);
 
   /** Refreshes the pull request a write went to, which may no longer be the open one. */
   function invalidateReview(target: PrLocatorInput) {
@@ -273,6 +282,7 @@ export function useInboxDetail(item: InboxEntry | null): InboxDetail {
     thread,
     workItem,
     run,
+    references,
     links,
     isLoading:
       (isPr && reviewQuery.isLoading) || (isWorkItem && workItemQuery.isLoading) || (isPipeline && runQuery.isLoading),

@@ -25,6 +25,7 @@ import {
   type InboxPaneRequest,
   type InboxTab,
 } from "./inboxPresentation";
+import { InboxReferenceCards } from "./InboxReferenceCards";
 import { InboxRelatedLinks } from "./InboxRelatedLinks";
 import type { InboxDetail } from "./useInboxDetail";
 
@@ -145,7 +146,7 @@ export function InboxPreview({
       {!detail.isLoading ? (
         <>
           <InboxRelatedLinks itemId={item.id} links={detail.links} stacked={wide} onOpen={onOpenLink} />
-          <InboxDescriptionToggle review={review} workItem={workItem} expanded={contextExpanded} onToggle={onToggleContext} />
+          <InboxDescriptionToggle review={review} expanded={contextExpanded} onToggle={onToggleContext} />
         </>
       ) : null}
     </>
@@ -158,6 +159,9 @@ export function InboxPreview({
     readOnly,
     mentionSearch,
     resolveImageSource,
+    referencesOf: (commentId: number) => (
+      <InboxReferenceCards commentId={commentId} references={detail.references} links={detail.links} onOpen={onOpenLink} />
+    ),
     draft,
     onLeave,
     error: detail.error ? <p role="alert" className="pb-1 text-xs text-destructive">{detail.error}</p> : null,
@@ -181,6 +185,11 @@ export function InboxPreview({
           )}
         </h2>
         <div className="flex shrink-0 items-center gap-1.5">
+          {isPullRequestItem(item) ? (
+            <button type="button" className={ACTION_BUTTON} onClick={onOpenDiff} title="Open diff (Shift+Enter)">
+              Open diff {wide ? <Kbd>Shift+Enter</Kbd> : null}
+            </button>
+          ) : null}
           {tab === "open" ? (
             <>
               <button type="button" className={ACTION_BUTTON} onClick={onDone}>
@@ -223,9 +232,9 @@ export function InboxPreview({
         <div style={{ zoom }} className={wide ? "grid grid-cols-[minmax(0,1fr)_11rem] gap-4 p-3" : "flex flex-col gap-2 p-3"}>
           {wide ? null : <div className="relative flex flex-wrap items-baseline gap-x-4 gap-y-1 text-xs text-muted-foreground">{about}</div>}
           <div className="flex min-w-0 flex-col gap-2">
-            {contextExpanded ? <InboxDescription {...contextProps} resolveImageSource={resolveImageSource} /> : null}
+            <InboxDescription {...contextProps} expanded={contextExpanded} onToggle={onToggleContext} resolveImageSource={resolveImageSource} />
             <div className="divide-y divide-border rounded border border-border">
-              <InboxContextCode item={item} thread={thread} onOpenDiff={onOpenDiff} />
+              <InboxContextCode item={item} thread={thread} />
               {isThreadItem(item) ? (
                 <ThreadPanel key={item.id} {...conversation} thread={thread} onReply={onReply} onReplyAndResolve={onReplyAndResolve} />
               ) : isWorkItemItem(item) ? (
@@ -233,7 +242,7 @@ export function InboxPreview({
               ) : isPipelineItem(item) ? (
                 <InboxPipelinePanel key={`${item.id}:${item.commentId}`} item={item} run={run} loading={detail.isLoading} error={conversation.error} onOpen={onOpenDiff} />
               ) : item.kind === "pr_review_request" ? (
-                <ReviewRequestPanel error={conversation.error} loading={detail.isLoading} review={review} onOpen={onOpenDiff} />
+                <ReviewRequestPanel error={conversation.error} loading={detail.isLoading} review={review} />
               ) : (
                 <StoredPanel key={item.id} item={item} tab={tab} error={conversation.error} notes={conversation.notes} />
               )}

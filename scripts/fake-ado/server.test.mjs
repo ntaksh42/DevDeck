@@ -154,3 +154,15 @@ test('a work item keeps the assignee and fields you set, and leaves your queries
   assert.equal((await read()).fields['System.AssignedTo'], undefined);
   assert.ok(!(await mine()).includes(5001));
 });
+
+test('a work item named in a comment is linked on this server', async (t) => {
+  const bulk = await import('./scenarios/inbox-bulk.mjs');
+  const server = await startFakeAdo({ scenario: bulk, org: 'links-test', port: 0, options: {}, log: () => {} });
+  t.after(() => { server.closeAllConnections(); return new Promise((resolve) => server.close(resolve)); });
+  const root = `http://127.0.0.1:${server.address().port}`;
+  await fetch(`${root}/_fake/next`, { method: 'POST' });
+  const { comments } = await (await fetch(`${root}/links-test/Platform/_apis/wit/workItems/5003/comments`)).json();
+  // A pull request is also read by its number alone.
+  assert.equal((await (await fetch(`${root}/links-test/_apis/git/pullrequests/1202`)).json()).pullRequestId, 1202);
+  assert.match(comments[0].renderedText, new RegExp(`href="${root}/links-test/_workitems/edit/5001"[^>]*>#5001<`));
+});
