@@ -416,4 +416,59 @@ describe("SearchView", () => {
       pullRequestId: 98,
     });
   });
+
+  it("keeps the history entry organization when re-running history from another org", async () => {
+    const twoOrgs = [
+      ...ORGANIZATIONS,
+      {
+        ...ORGANIZATIONS[0]!,
+        id: "fabrikam",
+        name: "fabrikam",
+        displayName: "Fabrikam",
+        baseUrl: "https://dev.azure.com/fabrikam",
+      },
+    ];
+    window.localStorage.setItem(
+      SEARCH_HISTORY_STORAGE_KEY,
+      JSON.stringify([
+        {
+          id: "contoso|pullRequests|dashboard||active||||",
+          query: "dashboard",
+          scope: "pullRequests",
+          organizationId: "contoso",
+          projectName: "",
+          prStatuses: ["active"],
+          wiState: "",
+          createdBy: "",
+          fromDate: "",
+          toDate: "",
+          usedAt: "2026-05-01T00:00:00Z",
+        },
+      ]),
+    );
+
+    const client = new QueryClient({
+      defaultOptions: { queries: { retry: false } },
+    });
+    render(
+      <QueryClientProvider client={client}>
+        <SearchView organizations={twoOrgs} />
+      </QueryClientProvider>,
+    );
+
+    fireEvent.change(screen.getByRole("combobox", { name: "Organization" }), {
+      target: { value: "fabrikam" },
+    });
+
+    const input = screen.getByRole("searchbox");
+    fireEvent.focus(input);
+    const menu = await screen.findByRole("menu", { name: "Recent searches" });
+    fireEvent.click(within(menu).getByRole("menuitem"));
+
+    await waitFor(() => {
+      const stored = JSON.parse(window.localStorage.getItem(SEARCH_HISTORY_STORAGE_KEY) ?? "[]");
+      expect(stored).toHaveLength(1);
+      expect(stored[0].organizationId).toBe("contoso");
+    });
+  });
 });
