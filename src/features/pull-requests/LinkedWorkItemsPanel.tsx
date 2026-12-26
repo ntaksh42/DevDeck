@@ -171,11 +171,12 @@ export function LinkedWorkItemsPanel({ pr }: { pr: ReviewPullRequestSummary }) {
 }
 
 function LinkedCount({ pr, onEmptyChange }: { pr: ReviewPullRequestSummary; onEmptyChange?: (empty: boolean) => void }) {
-  const { ids, loading, error } = useLinkedWorkItemIds(pr);
+  const { ids, loading, settled, error } = useLinkedWorkItemIds(pr);
   const empty = ids.length === 0 && !error;
   useEffect(() => {
-    if (!loading) onEmptyChange?.(empty);
-  }, [loading, empty, onEmptyChange]);
+    // Not "empty" before the AB# mentions are in, or the pane folds and reopens.
+    if (!empty || settled) onEmptyChange?.(empty);
+  }, [settled, empty, onEmptyChange]);
   return loading ? null : <span className="tabular-nums">({ids.length})</span>;
 }
 

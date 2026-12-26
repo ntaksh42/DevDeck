@@ -15,6 +15,8 @@ import { usePrReviewQuery } from "./usePrReviewQuery";
 export function useLinkedWorkItemIds(pr: ReviewPullRequestSummary): {
   ids: number[];
   loading: boolean;
+  /** Also false only once the `AB#` mention sources have answered. */
+  settled: boolean;
   error: string | null;
 } {
   const fetchSettled = <T,>(fetch: (locator: ReturnType<typeof prLocator>) => Promise<T>) =>
@@ -48,6 +50,7 @@ export function useLinkedWorkItemIds(pr: ReviewPullRequestSummary): {
   return {
     ids,
     loading: linksQuery.isPending,
+    settled: !linksQuery.isPending && !reviewQuery.isPending && !commitsQuery.isPending,
     error: linksQuery.isError && ids.length === 0 ? commandErrorMessage(linksQuery.error) : null,
   };
 }

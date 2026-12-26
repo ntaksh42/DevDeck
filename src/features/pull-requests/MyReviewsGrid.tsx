@@ -332,11 +332,13 @@ export function MyReviewsGrid({
                     />
                   ),
                 }
-              : panel.id === 'result' && emptyFolded.includes('result')
+              : panel.id === 'result'
                 ? {
                     ...panel,
-                    headerActions: (
-                      <button type="button" onClick={() => { fold.open('result'); g.focusRow(g.selectedIndex); }} title="Show the Result pane (r)" className="h-4 rounded px-1 text-2xs text-muted-foreground hover:bg-secondary hover:text-foreground focus:outline-none focus:ring-1 focus:ring-ring">
+                    // Folded, its controls must not stay in the tab order.
+                    content: <div className="h-full" inert={emptyFolded.includes('result')}>{panel.content}</div>,
+                    headerActions: !emptyFolded.includes('result') ? panel.headerActions : (
+                      <button type="button" onClick={() => { fold.open('result'); g.focusRow(g.selectedIndex); if (!g.rowRefs.current[g.selectedIndex]) g.containerRef.current?.focus(); }} title="Show the Result pane (r)" className="h-4 rounded px-1 text-2xs text-muted-foreground hover:bg-secondary hover:text-foreground focus:outline-none focus:ring-1 focus:ring-ring">
                         Show
                       </button>
                     ),

@@ -33,7 +33,8 @@ export type HeaderSlotStore = ReturnType<typeof createHeaderSlotStore>;
 /** Of `ids`, those whose folding would give their height to another group. */
 function foldableWhenEmpty(api: DockviewApi, ids: string[], folded: string[]): string[] {
   const viewOf = (id: string) => api.getPanel(id)?.api.group.element.closest(".dv-view");
-  const shrunk = new Set([...ids, ...folded].map(viewOf));
+  const alone = [...ids, ...folded].filter((id) => api.getPanel(id)?.api.group.panels.length === 1);
+  const shrunk = new Set(alone.map(viewOf));
   return ids.filter((id) => {
     const group = api.getPanel(id)?.api.group;
     const view = viewOf(id);
