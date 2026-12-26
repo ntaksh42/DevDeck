@@ -163,3 +163,66 @@ async fn both_sides_of_a_file_are_loaded_in_parallel() {
     assert_eq!(diff.target_content.as_deref(), Some("new"));
     assert!(elapsed < Duration::from_millis(550), "took {elapsed:?}");
 }
+
+#[tokio::test]
+async fn threads_take_both_ends_of_a_range_from_one_revision() {
+    use wiremock::{matchers::path, Mock, MockServer, ResponseTemplate};
+
+    let node = |id: i64, lines: [Option<i64>; 4]| {
+        let [start, line, original_start, original_line] = lines;
+        json!({
+            "isResolved": false, "diffSide": "RIGHT",
+            "startLine": start, "originalStartLine": original_start,
+            "comments": { "nodes": [{ "databaseId": id, "line": line, "originalLine": original_line }] }
+        })
+    };
+    let server = MockServer::start().await;
+    Mock::given(path("/graphql"))
+        .respond_with(ResponseTemplate::new(200).set_body_json(json!({
+            "data": { "repository": { "pullRequest": { "reviewThreads": {
+                "pageInfo": { "hasNextPage": false, "endCursor": null },
+                "nodes": [
+                    node(1, [None, Some(10), Some(20), Some(25)]),
+                    node(2, [Some(8), Some(10), Some(20), Some(25)]),
+                    node(3, [Some(8), None, Some(20), Some(25)]),
+                    node(4, [Some(10), Some(10), None, Some(25)]),
+                ]
+            } } } }
+        })))
+        .mount(&server)
+        .await;
+    let client = GitHubClient::with_base_url("test", &format!("{}/", server.uri())).unwrap();
+
+    let threads = fetch_review_threads(&client, "o", "r", 1, "me")
+        .await
+        .unwrap();
+    let ranges: Vec<_> = threads
+        .iter()
+        .map(|thread| (thread.right_line, thread.right_line_end))
+        .collect();
+    assert_eq!(
+        ranges,
+        [
+            (Some(10), None),
+            (Some(8), Some(10)),
+            (Some(20), Some(25)),
+            (Some(10), None),
+        ]
+    );
+}
+
+#[test]
+fn a_posted_comment_takes_both_ends_of_its_range_from_one_revision() {
+    let thread = |side: &str| {
+        let comment = serde_json::from_value(json!({
+            "id": 1, "created_at": "2026-10-01T00:00:00Z", "side": side,
+            "line": 10, "original_start_line": 20, "original_line": 25
+        }))
+        .unwrap();
+        mutations::review_comment_thread(comment, "me")
+    };
+    let right = thread("RIGHT");
+    assert_eq!((right.right_line, right.right_line_end), (Some(10), None));
+    let left = thread("LEFT");
+    assert_eq!((left.left_line, left.left_line_end), (Some(10), None));
+}

@@ -52,12 +52,11 @@ pub async fn post_comment(
     Ok(issue_comment_thread(comment, &me))
 }
 
-fn review_comment_thread(comment: ReviewComment, me: &str) -> PrThread {
-    let line = comment.line.or(comment.original_line);
-    let start = comment
-        .start_line
-        .or(comment.original_start_line)
-        .filter(|start| Some(*start) != line);
+pub(super) fn review_comment_thread(comment: ReviewComment, me: &str) -> PrThread {
+    let (start, line) = line_range(
+        (comment.start_line, comment.line),
+        (comment.original_start_line, comment.original_line),
+    );
     let (left_line, left_line_end, right_line, right_line_end) =
         if comment.side.as_deref() == Some("LEFT") {
             (start.or(line), line.filter(|_| start.is_some()), None, None)
