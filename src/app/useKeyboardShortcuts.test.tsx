@@ -1,10 +1,11 @@
 import { fireEvent, renderHook } from "@testing-library/react";
 import { expect, it, vi } from "vitest";
 import { defaultKeybindingMap } from "@/lib/keybindings";
+import { loadUiScale, resetUiScale } from "@/lib/uiScale";
 import { useKeyboardShortcuts } from "./useKeyboardShortcuts";
 
-it("uses the current sidebar actions after the window became narrow", () => {
-  const shared = {
+function sharedProps() {
+  return {
     activeView: "myReviews" as const,
     organizationsLength: 1,
     syncPending: false,
@@ -18,6 +19,10 @@ it("uses the current sidebar actions after the window became narrow", () => {
     setView: vi.fn(),
     refreshCurrentView: vi.fn(),
   };
+}
+
+it("uses the current sidebar actions after the window became narrow", () => {
+  const shared = sharedProps();
   const wide = { setSidebarCollapsed: vi.fn(), focusNavigation: vi.fn() };
   const narrow = { setSidebarCollapsed: vi.fn(), focusNavigation: vi.fn() };
   const { rerender } = renderHook((props: typeof wide) => useKeyboardShortcuts({ ...shared, ...props }), {
@@ -32,4 +37,20 @@ it("uses the current sidebar actions after the window became narrow", () => {
   expect(narrow.focusNavigation).toHaveBeenCalledTimes(1);
   expect(wide.setSidebarCollapsed).not.toHaveBeenCalled();
   expect(wide.focusNavigation).not.toHaveBeenCalled();
+});
+
+it("zooms the app with the + key of a Japanese layout, unless Ctrl+; is customized", () => {
+  resetUiScale();
+  const sidebar = { setSidebarCollapsed: vi.fn(), focusNavigation: vi.fn() };
+  const props = { ...sharedProps(), ...sidebar };
+  const { rerender } = renderHook((p: typeof props) => useKeyboardShortcuts(p), { initialProps: props });
+
+  fireEvent.keyDown(window, { key: ";", keyCode: 186, ctrlKey: true });
+  expect(loadUiScale()).toBe(100);
+  fireEvent.keyDown(window, { key: ";", keyCode: 187, ctrlKey: true });
+  expect(loadUiScale()).toBe(110);
+
+  rerender({ ...props, keybindings: { ...props.keybindings, uiScaleReset: "Ctrl+;" } });
+  fireEvent.keyDown(window, { key: ";", keyCode: 187, ctrlKey: true });
+  expect(loadUiScale()).toBe(100);
 });
