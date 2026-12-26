@@ -13,6 +13,7 @@ mod home_bot;
 mod inbox_comment_cursor;
 mod inbox_insight;
 mod inbox_item_identity;
+mod inbox_pipelines;
 mod inbox_refs;
 mod inbox_threads;
 mod local_edits;
@@ -45,6 +46,8 @@ mod tests_action_inbox;
 #[cfg(test)]
 mod tests_cache_retention;
 #[cfg(test)]
+mod tests_inbox_pipelines;
+#[cfg(test)]
 mod tests_inbox_threads;
 #[cfg(test)]
 mod tests_migrations;
@@ -67,6 +70,7 @@ mod tests_work_items;
 
 pub use action_inbox::*;
 pub use inbox_insight::{InboxInsight, InsightEvidence, PR_INSIGHT_KINDS, WI_INSIGHT_KINDS};
+pub use inbox_pipelines::*;
 pub use inbox_refs::*;
 pub use migrate::migrate;
 pub use notifications::*;

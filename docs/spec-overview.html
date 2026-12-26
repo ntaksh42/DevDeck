@@ -545,7 +545,7 @@ crates/azdo-client/                            — Tauri 非依存の独立 ADO 
 <div class="chips" role="group" aria-label="その場でできること"><span>返信</span><span>Resolve</span><span>Done</span><span>Snooze</span></div>
 <p>詳しくは <a href="spec-inbox.html">Inbox の仕様</a>。</p>
 <details class="topic"><summary><b>詳細</b><span>自分宛てのコメントを集め、その場で返信・解決・先送りする。</span></summary>
-<p>自分に向けられたコメント (PR / WI のメンション・返信、自作 PR へのコメント) と、新しくアサインされた WI・レビューを求められた PR を 1 か所で見て、左の一覧で選んだ項目のコードと会話を右に出し、その場で返信・Resolve・Done・Snooze するビュー (サイドバー最上位に固定、<kbd>G</kbd> → <kbd>I</kbd>)。<strong>詳細な仕様 (検出・状態・種類・会話・キー操作・関連リンク・Claude の判断メモ・コマンド) は <a href="spec-inbox.html"><code>docs/spec-inbox.html</code></a> に分けた。Inbox を変えるときはそちらを更新する。</strong></p>
+<p>自分に向けられたコメント (PR / WI のメンション・返信、自作 PR へのコメント) と、新しくアサインされた WI・レビューを求められた PR、Watch 中のパイプラインの失敗を 1 か所で見て、左の一覧で選んだ項目のコードと会話を右に出し、その場で返信・Resolve・Done・Snooze するビュー (サイドバー最上位に固定、<kbd>G</kbd> → <kbd>I</kbd>)。<strong>詳細な仕様 (検出・状態・種類・会話・キー操作・関連リンク・Claude の判断メモ・コマンド) は <a href="spec-inbox.html"><code>docs/spec-inbox.html</code></a> に分けた。Inbox を変えるときはそちらを更新する。</strong></p>
 </details>
 
 <h3 id="一覧とプレビューの表示">一覧とプレビューの表示</h3>
@@ -1621,7 +1621,7 @@ crates/azdo-client/                            — Tauri 非依存の独立 ADO 
 </details>
 <details class="topic"><summary><h5 id="失敗したパイプラインの自動調査">失敗したパイプラインの自動調査</h5><span>Watch 中の失敗を調べ、flaky / code / infra などの結論を出す。既定はオフ。</span></summary>
 <p class="meta">設定 <code>auto_agent_pipelines_enabled</code>、既定オフ。Read-only 検証モードでは起動しない</p>
-<p>アプリ全体で Watch 中のパイプラインを監視するフック (<code>usePipelineWatchNotifications</code>。デスクトップ通知とこの設定のどちらかがオンの間だけポーリングする) が、最新実行の終了を検知し、結果が <code>failed</code> (canceled / partiallySucceeded は対象外) なら依頼を作る。</p>
+<p>アプリ全体で Watch 中のパイプラインを監視するフック (<code>usePipelineWatchNotifications</code>。デスクトップ通知とこの設定のどちらかがオンの間は 30 秒ごと、どちらもオフなら Inbox のために 5 分ごとに取得する) が、最新実行の終了を検知し、結果が <code>failed</code> (canceled / partiallySucceeded は対象外) なら依頼を作る。</p>
 <ul>
   <li>資料は Agent パネルと同じパイプライン実行の資料 (タイムラインと失敗ステップのログ末尾) に、失敗テストと直近の実行との比較 (<code>list_flaky_tests</code> のバッジと説明、エラーの 1 行目) を足したもの。</li>
   <li>依頼文はエージェントに先頭行 <code>Verdict: flaky | code | infra | unknown</code> で結論を出させ、ログやテストのエラーを根拠に挙げさせる (コード変更・再実行・コメント提案はさせない)。</li>
@@ -2276,7 +2276,7 @@ crates/azdo-client/                            — Tauri 非依存の独立 ADO 
   <li>Watch 中パイプラインの開始/終了通知はバックエンド同期を介さず、フロント常駐フック (<code>usePipelineWatchNotifications</code>、App 直下にマウント) が購読 (localStorage) を 30 秒間隔 (ウィンドウが隠れている間も止めず、60 秒間隔) でポーリングして最新実行の状態遷移を検出する。
     <ul>
       <li>アクティブビューに依存せず動作し、初回観測では通知しない。</li>
-      <li><code>desktop_notifications_enabled</code> が無効の間はポーリング自体を停止。</li>
+      <li><code>desktop_notifications_enabled</code> が無効の間は通知しない。自動調査もオフなら、Inbox の失敗の行のために 5 分ごとに取得するだけにする。</li>
       <li>デスクトップトーストと同じタイミングで <code>record_notification</code> (kind: <code>pipelineWatchStarted</code> / <code>pipelineWatchFinished</code>) を呼び通知履歴にも残す。</li>
       <li>パイプラインの手動実行キュー投入 (App の <code>runQuickPipeline</code>、クイックパイプライン/コマンドパレット経由) も同様にトースト送出時 <code>record_notification</code> (kind: <code>pipelineRunQueued</code>) を呼ぶ。</li>
       <li>いずれも記録失敗はトーストを妨げずコンソールへログするのみ。</li>

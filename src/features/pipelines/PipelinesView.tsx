@@ -36,6 +36,7 @@ import {
   subscriptionKey,
 } from "./pipelineSubscriptionsStorage";
 import { useQueueRunForm } from "./useQueueRunForm";
+import { useRunRequest } from "./useRunRequest";
 
 export { toSourceBranchRef } from "./useQueueRunForm";
 
@@ -44,7 +45,8 @@ const MIN_PIPELINE_PREVIEW_WIDTH = 320;
 const MAX_PIPELINE_PREVIEW_WIDTH = 8192;
 const PIPELINE_PREVIEW_WIDTH_STORAGE_KEY = "azdodeck:layout:pipelinePreviewWidth";
 
-export function PipelinesView() {
+/** `runRequest`: a run to show, opened from another view. */
+export function PipelinesView({ runRequest = null, onRunRequestHandled }: { runRequest?: RunSelection | null; onRunRequestHandled?: () => void }) {
   const selectedOrganizationId = useActiveOrganizationId();
   const [projectId, setProjectId] = useState("");
   // Run shown in the detail panel, chosen from a pipeline's run history
@@ -262,6 +264,11 @@ export function PipelinesView() {
     setQueueNotice(null);
   }, [selectedOrganizationId]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  useRunRequest(runRequest, (run) => {
+    setDetailTarget(run);
+    setPreviewTab("run");
+  }, onRunRequestHandled);
+
   // Drafts belong to the pipeline they were opened for.
   const targetKey = targetSub ? subscriptionKey(targetSub.organizationId, targetSub.projectId, targetSub.definitionId) : "";
   useEffect(() => {
@@ -409,6 +416,7 @@ export function PipelinesView() {
                 subscriptions={subscriptions}
                 tempSubscription={tempSub}
                 focusRequest={focusRequest}
+                shownKey={detailTarget && subscriptionKey(detailTarget.organizationId, detailTarget.projectId, detailTarget.definitionId)}
                 selectedBuildId={detailTarget?.buildId ?? null}
                 filters={filters}
                 approvalCount={approvalCount}

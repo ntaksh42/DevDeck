@@ -11,6 +11,7 @@ import { detectPipelineTransition, usePipelineWatchNotifications } from "./usePi
 
 const mocks = vi.hoisted(() => ({
   listPipelineRuns: vi.fn(),
+  reportWatchedPipelines: vi.fn().mockResolvedValue(0),
   recordNotification: vi.fn().mockResolvedValue(undefined),
   showPipelineWatchNotification: vi.fn().mockResolvedValue(undefined),
 }));
@@ -135,6 +136,24 @@ describe("usePipelineWatchNotifications", () => {
     projectName: "Project",
     definitionName: "CI",
   };
+
+  it("tells the Inbox about a failed run with notifications off, without notifying", async () => {
+    const client = new QueryClient();
+    savePipelineSubscriptions([watched]);
+    const run = { buildId: 7, buildNumber: "7", status: "completed", result: "failed", sourceBranch: "refs/heads/main" };
+    mocks.listPipelineRuns.mockResolvedValue([run]);
+    renderHook(
+      () => usePipelineWatchNotifications({ desktopNotificationsEnabled: false } as AppSettings),
+      {
+        wrapper: ({ children }: { children: ReactNode }) =>
+          createElement(QueryClientProvider, { client }, children),
+      },
+    );
+    await waitFor(() => expect(mocks.reportWatchedPipelines).toHaveBeenLastCalledWith([
+      expect.objectContaining({ definitionId: 11, failedRun: expect.objectContaining({ buildId: 7 }) }),
+    ]));
+    expect(mocks.showPipelineWatchNotification).not.toHaveBeenCalled();
+  });
 
   it("notifies about the first run of a pipeline that had none when it was watched", async () => {
     const client = new QueryClient();
