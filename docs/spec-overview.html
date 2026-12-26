@@ -155,7 +155,7 @@ crates/azdo-client/                            — Tauri 非依存の独立 ADO 
   <li>先頭には、未達の必須ブランチポリシーがあるときだけ <code>Merge requirements (N not met)</code> を出し、ポリシー名と状態 (<code>1 of 2 approvals</code>・<code>Running</code> など) を並べる (<code>list_pull_request_policies</code>。PR を開いたときに取得し、失敗はその場に 1 行で示す。Azure DevOps のみ)。</li>
   <li><code>Work Items (N)</code> は 1 件 1 行で種別・番号・タイトル・状態を出す (<code>get_work_item_summaries</code>)。</li>
   <li>Result タブでは結果を広く見せるため、<code>#ID タイトル</code> だけの 1 行に縮める。</li>
-  <li>Inbox、ノート、通知、コマンドパレット、PR 検索の閲覧履歴、作業項目の関連 PR からのジャンプでは Diff を自動表示する。番号だけの場合は <code>search_all</code> の <code>linkedPullRequest</code> で組織内の番号を指定し、完了・破棄済みも取得する。</li>
+  <li>Inbox、ノート、通知、コマンドパレット、作業項目の関連 PR からのジャンプでは Diff を自動表示する。番号だけの場合は <code>search_all</code> の <code>linkedPullRequest</code> で組織内の番号を指定し、完了・破棄済みも取得する。</li>
   <li>Diff ヘッダーの PR 番号と作業項目の関連 PR 右端のボタンで、PR 全体をブラウザで開ける。</li>
   <li>変更ファイル一覧は Preview に置かず、状況の 1 行に件数と「Review files」ボタンを出す。</li>
   <li>同じ行の <code>N unresolved / M comments</code> ボタンで、コメント一覧と入力欄を開閉する。<kbd>M</kbd>・<kbd>Shift+M</kbd>・<kbd>F</kbd> は閉じていれば開く (閉じるのはボタン)。</li>
@@ -334,8 +334,8 @@ crates/azdo-client/                            — Tauri 非依存の独立 ADO 
 <ul>
   <li>中身は作業項目グリッドと同じプレビューで、編集・コメント・複製ができる。</li>
   <li><kbd>Tab</kbd> はダイアログ内を巡回し、<kbd>Esc</kbd> または ✕ で閉じて開いた要素へフォーカスを戻す。</li>
-  <li>ヘッダーの Result で、調査結果とエージェントへのコメントに切り替える。</li>
   <li>背景のクリックでは閉じない。</li>
+  <li>未送信のコメントや未適用の変更があるときは、閉じる前に確認する。</li>
   <li>ダイアログ内の PR リンクは diff レビューを上に重ねて開き、閉じるとダイアログに戻る。</li>
   <li>プル リクエストは diff レビュー画面で開く。どちらもアクティブな接続は切り替えない。</li>
 </ul>
@@ -626,7 +626,7 @@ crates/azdo-client/                            — Tauri 非依存の独立 ADO 
   <li>タイトル検索は全プロジェクトの Active PR を <code>$skip</code> / <code>$top</code> で空ページまで取得し、タイトルを大文字小文字を区別せず照合する (7.1 安定版 API にタイトル条件がないため)。</li>
   <li>プロジェクト取得は最大 4 並列、完全に取得できた一覧だけ組織単位で 30 秒間メモリに保持し、入力ごとの全件取得を避ける。</li>
   <li>一部失敗した一覧は再利用しない。</li>
-  <li>プロジェクト一覧は、PR 検索画面と共通で組織ごとに 5 分間使い回す。</li>
+  <li>プロジェクト一覧は組織ごとに 5 分間使い回す。</li>
 </ul>
 </details>
 <details class="topic"><summary><h5 id="結果の表示">結果の表示</h5><span>種別ごとに最大 5 件。ID が一致した種別を先に出す。</span></summary>
@@ -648,10 +648,10 @@ crates/azdo-client/                            — Tauri 非依存の独立 ADO 
 <ul>
   <li>画面に組織・全アクセス可能プロジェクト・Active PR の範囲を明示する。</li>
   <li>ブラウザ版は固定デモデータのみであり、その旨を常時表示する。</li>
-  <li>GitHub 接続のパレット検索は未対応と明示し、専用の PR / Issue 検索画面を案内する。</li>
+  <li>GitHub 接続のパレット検索は未対応と明示する。</li>
   <li>パレットの通常検索・最近開いた項目は現在の組織に限定し、組織の読み込み中は通常検索しない。</li>
   <li>組織の切り替え時に以前の組織の検索結果を表示しない。</li>
-  <li>URL 貼り付けによる別組織への直接移動は引き続き利用でき、接続の切り替えに失敗した場合は検索画面へ進まない。</li>
+  <li>URL 貼り付けによる別組織への直接移動は引き続き利用でき、接続の切り替えに失敗した場合は移動しない。</li>
 </ul>
 </details>
 <details class="topic"><summary><h5 id="失敗時と再利用">失敗時と再利用</h5><span>失敗と 0 件を区別する。同じ入力の結果は 15 秒使い回す。</span></summary>
@@ -2178,7 +2178,7 @@ crates/azdo-client/                            — Tauri 非依存の独立 ADO 
   <li>通知ルール (<code>notification_rules</code>): 種別/プロジェクト/リポジトリ条件で通知を絞り込む。
     <ul>
       <li><code>mute</code> ルールは一致する通知を抑止し allow ルールより優先するため、特定のプロジェクト/リポジトリを個別にミュートできる（allow ルールが無ければミュート以外は通知）。</li>
-      <li>プロジェクト/リポジトリ名は UI 上で候補選択ではなくカンマ区切りの自由入力であり、 Azure DevOps 側もこれらの名前を大文字小文字を区別せずに扱うため、照合は <code>eq_ignore_ascii_case</code> で行う（PR 検索のターゲットブランチ照合と同様）。</li>
+      <li>プロジェクト/リポジトリ名は UI 上で候補選択ではなくカンマ区切りの自由入力であり、 Azure DevOps 側もこれらの名前を大文字小文字を区別せずに扱うため、照合は <code>eq_ignore_ascii_case</code> で行う。</li>
       <li>種別 (<code>types</code>) はチェックボックス由来の固定値なので完全一致で照合する。</li>
     </ul>
   </li>
@@ -2652,7 +2652,7 @@ crates/azdo-client/                            — Tauri 非依存の独立 ADO 
       </tr>
       <tr>
         <td><kbd>Escape</kbd> (検索/フィルタ入力内)</td>
-        <td>フォーカスを外して結果グリッドの選択行へ移す (結果がまだ無い検索画面ではグリッド領域へ。ドックの畳み式フィルタは開いた候補リストの有無に関わらず 1 回で畳み、値はチップとして残る。それ以外のライブフィルタは文字列もクリア、検索クエリは保持)</td>
+        <td>フォーカスを外して結果グリッドの選択行へ移す (結果がまだ無い画面ではグリッド領域へ。ドックの畳み式フィルタは開いた候補リストの有無に関わらず 1 回で畳み、値はチップとして残る。それ以外のライブフィルタは文字列もクリア、検索クエリは保持)</td>
       </tr>
       <tr>
         <td><kbd>Ctrl+\</kbd></td>
@@ -2706,7 +2706,7 @@ crates/azdo-client/                            — Tauri 非依存の独立 ADO 
 <ul>
   <li>Columns メニューは表示中の列を表示順に先頭へ並べ、<code>Alt+↑/↓</code> (または各行の ↑↓ ボタン) で列順を入れ替えられる (My Reviews / My Pull Requests / Work Items グリッド)。
     <ul>
-      <li>グリッドのヘッダーのソートボタンを別の列のヘッダーへドラッグ＆ドロップしても同じく入れ替えられる (ドロップ先の位置へ入り、ドラッグではソートしない。リサイズハンドルは別操作。PR 検索はラベルをドラッグ。キーボードの代替は上記メニュー)。</li>
+      <li>グリッドのヘッダーのソートボタンを別の列のヘッダーへドラッグ＆ドロップしても同じく入れ替えられる (ドロップ先の位置へ入り、ドラッグではソートしない。リサイズハンドルは別操作。キーボードの代替は上記メニュー)。</li>
       <li>列順は表示列と同じ保存先に残り、再表示した列は正規順で次に表示中の列の手前へ入る。</li>
     </ul>
   </li>
@@ -2778,7 +2778,7 @@ crates/azdo-client/                            — Tauri 非依存の独立 ADO 
 </details>
 <details class="topic"><summary><h4 id="選択状態の持ち方と一括操作のキー">選択状態の持ち方と一括操作のキー</h4><span><kbd>S</kbd> 状態、<kbd>A</kbd> 割当、<kbd>P</kbd> 優先度、<kbd>Ctrl+S</kbd> 適用。</span></summary>
 <ul>
-  <li>My Reviews は既存の <code>selectedKeys</code> (ファイル重複検知と共有)、作業項目グリッドは既存のチェックボックス選択 (一括操作と共有。選択ロジックは <code>src/features/work-items/wiRowSelection.ts</code>) を選択状態として使い、My Pull Requests / PR 検索は共通フック <code>src/lib/useRangeSelection.ts</code> を使う。</li>
+  <li>My Reviews は既存の <code>selectedKeys</code> (ファイル重複検知と共有)、作業項目グリッドは既存のチェックボックス選択 (一括操作と共有。選択ロジックは <code>src/features/work-items/wiRowSelection.ts</code>) を選択状態として使い、My Pull Requests は自分の選択状態を使う。</li>
   <li>作業項目グリッドでは <kbd>S</kbd> 状態 / <kbd>A</kbd> 割当 / <kbd>P</kbd> 優先度 / <kbd>F</kbd> フィールド循環、<kbd>Ctrl+S</kbd> で適用、<kbd>M</kbd> でコメント。</li>
 </ul>
 </details>
@@ -3190,22 +3190,6 @@ crates/azdo-client/                            — Tauri 非依存の独立 ADO 
       <li>これらは rem 指定でルートの文字サイズ段階 (15/16/17px) に追従する。</li>
       <li><code>index.css</code> の <code>:focus-visible</code> フォールバックが、自前のフォーカス表示 (<code>focus:ring-*</code>) を持たないコントロールにもテーマ色のリングを出す。</li>
       <li>OS の「視覚効果を減らす」設定 (<code>prefers-reduced-motion</code>) ではトランジションと pulse/ping を止める (スピナーは処理中表示のため回し続ける)。</li>
-    </ul>
-  </li>
-</ul>
-</details>
-<details class="topic"><summary><b>PR 検索の取得と期間</b><span>検索のたびに取得し、期間は当日の終わりまで含める。</span></summary>
-<ul>
-  <li>PR 検索画面は Azure DevOps の active/completed/abandoned を検索時にライブ取得し、作成者・レビュアー・ブランチ・期間・リポジトリの条件をAPI側へ渡す。
-    <ul>
-      <li>バックグラウンド同期のキャッシュや同期範囲は変更しない。</li>
-      <li><code>progressive</code> 未指定の旧呼出元は active を同期キャッシュ、それ以外をライブ取得する従来経路を使う。</li>
-      <li>active は完了日を持たないため、Closed 指定の期間でも作成日を使用することを条件欄に表示する。</li>
-      <li>期間の下限/上限は <code>YYYY-MM-DD</code> を UTC の 00:00:00 / 23:59:59.9999999 に展開した RFC3339 で表す。</li>
-      <li>上限は最終秒を丸ごと含める必要がある (Azure DevOps の日時は秒未満の精度を持つため、 23:59:59 ちょうどを上限にすると当日 23:59:59.xxx 作成分が漏れる)。</li>
-      <li>精度は Azure DevOps 自身の .NET 日時と同じ 100ns (tick) 単位に揃える。</li>
-      <li>メモリ内の絞り込み (<code>within_window</code>) は文字列比較ではなく RFC3339 をパースした瞬時値で比較する (<kbd>Z</kbd> と <code>+00:00</code> の表記差で順序が狂うため)。</li>
-      <li>旧経路のドラフト除外用に active キャッシュ (<code>pull_requests.is_draft</code>) が draft 状態を保持する。</li>
     </ul>
   </li>
 </ul>

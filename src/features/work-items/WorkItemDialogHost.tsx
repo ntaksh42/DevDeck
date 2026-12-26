@@ -17,7 +17,7 @@ import { OPEN_LINKED_DIFF, OPEN_PR_DIFF_REVIEW_EVENT } from "@/features/pull-req
 import { PreviewToolbarSlotProvider, usePreviewToolbarSlot } from "@/components/PreviewToolbarSlot";
 import { MemoWorkItemPreviewPanel } from "./MemoWorkItemPreviewPanel";
 import { PreviewInDialogContext } from "./previewInDialog";
-import { WorkItemResultSection } from "./WorkItemResultSection";
+import { ConfirmDialog, useConfirm } from "@/components/ConfirmDialog";
 import { CreateWorkItemDialog, type CreateWorkItemDraft } from "./CreateWorkItemDialog";
 import type { WorkItemDuplicateDraft } from "./workItemChanges";
 import { loadWorkItemPreview } from "./loadWorkItemPreview";
@@ -59,7 +59,8 @@ export function WorkItemDialogHost() {
     const opener = target?.returnFocus;
     window.setTimeout(() => {
       if (opener && opener !== document.body && document.contains(opener)) opener.focus();
-      else focusPrimaryGrid();
+      // A diff review that replaced the opener has focus already.
+      else if (!document.activeElement?.closest('[role="dialog"]')) focusPrimaryGrid();
     }, 0);
   }, [target]);
 
@@ -77,14 +78,15 @@ function WorkItemDialog({ target, onClose }: { target: Target; onClose: () => vo
   const [covered, setCovered] = useState(false);
   useFocusTrap(dialogRef);
   useEffect(() => {
-    const onDiff = () => setCovered(true);
+    // Over a diff there is nothing to stay open for: the requested one is below.
+    const onDiff = () => (target.overDiff ? onClose() : setCovered(true));
     window.addEventListener(OPEN_LINKED_DIFF, onDiff);
     window.addEventListener(OPEN_PR_DIFF_REVIEW_EVENT, onDiff);
     return () => {
       window.removeEventListener(OPEN_LINKED_DIFF, onDiff);
       window.removeEventListener(OPEN_PR_DIFF_REVIEW_EVENT, onDiff);
     };
-  }, []);
+  }, [target.overDiff, onClose]);
   useEffect(() => dialogRef.current?.focus(), []);
 
   const summaryQuery = useQuery({
@@ -147,7 +149,6 @@ function WorkItemDialog({ target, onClose }: { target: Target; onClose: () => vo
       assignedTo: draft.assignedTo ?? undefined,
     }), []);
   const toolbar = usePreviewToolbarSlot();
-  const [showResult, setShowResult] = useState(false);
   // Hands the shortcuts to the preview once it is there to take them.
   const loaded = !!previewQuery.data;
   useEffect(() => {
@@ -163,6 +164,22 @@ function WorkItemDialog({ target, onClose }: { target: Target; onClose: () => vo
     return () => cancelAnimationFrame(frame);
   }, [loaded]);
   const error = summaryQuery.error ?? previewQuery.error;
+  const { confirm, dialogProps } = useConfirm();
+  // Closing unmounts the preview, taking unsent comments and staged edits with it.
+  function requestClose() {
+    const dialog = dialogRef.current;
+    const unsaved =
+      !!dialog?.querySelector("[data-staged-changes]") ||
+      Array.from(dialog?.querySelectorAll("textarea") ?? []).some((field) => field.value.trim() !== "");
+    if (!unsaved) return onClose();
+    confirm({
+      title: "Discard unsaved changes?",
+      message: `Work item #${target.workItemId} has a comment or field change that was not saved.`,
+      confirmLabel: "Discard",
+      destructive: true,
+      onConfirm: onClose,
+    });
+  }
 
   return (
     <div
@@ -179,9 +196,13 @@ function WorkItemDialog({ target, onClose }: { target: Target; onClose: () => vo
         onKeyDown={(event) => {
           // Keep keys away from the view behind; pickers and editors take Esc first.
           event.stopPropagation();
+          // The app's handler never sees these, so the webview's own would run.
+          if ((event.ctrlKey || event.metaKey) && ["f", "g", "p"].includes(event.key.toLowerCase())) {
+            event.preventDefault();
+          }
           if (event.key === "Escape" && !event.defaultPrevented) {
             event.preventDefault();
-            onClose();
+            requestClose();
           }
         }}
         className="flex h-[85vh] w-full max-w-4xl flex-col rounded-md border border-border bg-card shadow-lg outline-none"
@@ -193,17 +214,8 @@ function WorkItemDialog({ target, onClose }: { target: Target; onClose: () => vo
           {toolbar.slot}
           <button
             type="button"
-            aria-pressed={showResult}
-            disabled={!item}
-            onClick={() => setShowResult((value) => !value)}
-            className="inline-flex h-7 shrink-0 items-center rounded-md border border-border bg-card px-2.5 text-xs font-medium hover:bg-secondary focus:outline-none focus:ring-2 focus:ring-ring aria-pressed:bg-secondary disabled:opacity-50"
-          >
-            Result
-          </button>
-          <button
-            type="button"
             className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-md border border-border bg-card text-muted-foreground hover:bg-secondary hover:text-foreground focus:outline-none focus:ring-2 focus:ring-ring"
-            onClick={onClose}
+            onClick={requestClose}
             aria-label="Close"
           >
             <X className="h-3.5 w-3.5" aria-hidden="true" />
@@ -214,14 +226,7 @@ function WorkItemDialog({ target, onClose }: { target: Target; onClose: () => vo
         ) : !item ? (
           <p role="status" className="p-4 text-sm text-muted-foreground">Loading…</p>
         ) : (
-          <>
-          {showResult ? (
-            <div className="min-h-0 flex-1">
-              <WorkItemResultSection workItemId={item.id} />
-            </div>
-          ) : null}
-          {/* Stays mounted under the result, so drafts survive the toggle. */}
-          <div className={showResult ? "hidden" : "flex min-h-0 flex-1 flex-col"}>
+          <div className="flex min-h-0 flex-1 flex-col">
             <PreviewInDialogContext.Provider value>
             <PreviewToolbarSlotProvider value={toolbar.element}>
               <MemoWorkItemPreviewPanel
@@ -237,9 +242,9 @@ function WorkItemDialog({ target, onClose }: { target: Target; onClose: () => vo
             </PreviewToolbarSlotProvider>
             </PreviewInDialogContext.Provider>
           </div>
-          </>
         )}
       </div>
+      {dialogProps ? <ConfirmDialog {...dialogProps} /> : null}
       {duplicateDraft ? (
         <CreateWorkItemDialog
           organizationId={item?.organizationId}

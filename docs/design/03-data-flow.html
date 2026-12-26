@@ -48,23 +48,18 @@
     participant Cmd as azdoCommands.ts&lt;br/&gt;(フロント境界)
     participant Tauri as Tauri IPC
     participant Lib as lib.rs&lt;br/&gt;(コマンド層)
-    participant Svc as PullRequestService&lt;br/&gt;(ドメインサービス)
-    participant DB as SQLite キャッシュ
+    participant Svc as PrReviewService&lt;br/&gt;(ドメインサービス)
     participant Client as azdo-client
     participant ADO as Azure DevOps REST
 
-    UI-&gt;&gt;Cmd: searchPullRequests(条件)
-    Cmd-&gt;&gt;Tauri: invoke("search_pull_requests", 条件)
-    Tauri-&gt;&gt;Lib: search_pull_requests(入力)
-    Lib-&gt;&gt;Svc: service.search(入力)
-    Svc-&gt;&gt;DB: キャッシュを参照
-    alt 新しく取得が必要
-        Svc-&gt;&gt;Client: get_json(...)
-        Client-&gt;&gt;ADO: HTTPS リクエスト
-        ADO--&gt;&gt;Client: JSON 応答
-        Client--&gt;&gt;Svc: 変換済みデータ
-        Svc-&gt;&gt;DB: 結果を保存（キャッシュ更新）
-    end
+    UI-&gt;&gt;Cmd: getPullRequestReview(PR の指定)
+    Cmd-&gt;&gt;Tauri: invoke("get_pull_request_review", 入力)
+    Tauri-&gt;&gt;Lib: get_pull_request_review(入力)
+    Lib-&gt;&gt;Svc: service.get_review(入力)
+    Svc-&gt;&gt;Client: get_json(...)
+    Client-&gt;&gt;ADO: HTTPS リクエスト
+    ADO--&gt;&gt;Client: JSON 応答
+    Client--&gt;&gt;Svc: 変換済みデータ
     Svc--&gt;&gt;Lib: 結果
     Lib--&gt;&gt;Tauri: 結果(JSON)
     Tauri--&gt;&gt;Cmd: 結果(JSON)
@@ -74,7 +69,7 @@
 <p>ポイント:</p>
 <ul>
   <li>画面は <strong>直接クラウドを呼ばない</strong>。必ず「フロント境界 → IPC → コマンド層 → サービス → 通信係」の順。</li>
-  <li>サービスは <strong>まず SQLite キャッシュ</strong> を見て、必要に応じて Azure DevOps に取りに行きます。</li>
+  <li>PR の詳細は、開いたときに Azure DevOps から取得します。同期する一覧の画面は <strong>SQLite キャッシュ</strong> から表示します。</li>
   <li>返り値は <strong>Zod で検証</strong> されてから画面に渡るので、壊れたデータが表示されにくい。</li>
 </ul>
 

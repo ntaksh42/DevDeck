@@ -48,3 +48,28 @@ test("Tab moves through a dialog opened on top of the work item dialog", async (
   await page.keyboard.press("Tab");
   expect(new Set([first, second, await focused()]).size).toBe(3);
 });
+
+test("asks before closing a dialog with an unsent comment", async ({ page }) => {
+  await page.goto("/");
+  await page.getByRole("grid", { name: "My review pull requests" }).waitFor();
+  await page.keyboard.press("Control+k");
+  await page.getByPlaceholder("Type a command or search…").fill("wi:123");
+  await page.getByText("#123 Validate onboarding with PAT credentials").waitFor();
+  await page.keyboard.press("Enter");
+  const dialog = page.getByRole("dialog", { name: "Work item #123" });
+  await expect(dialog.locator("[data-primary-preview='true']")).toBeFocused();
+  await page.keyboard.press("m");
+  const comment = dialog.getByRole("textbox", { name: "Comment" });
+  await comment.fill("draft");
+  await dialog.getByRole("button", { name: "Close", exact: true }).press("Enter");
+
+  const confirm = page.getByRole("alertdialog", { name: "Discard unsaved changes?" });
+  await expect(confirm).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(confirm).toBeHidden();
+  await expect(comment).toHaveValue("draft");
+
+  await dialog.getByRole("button", { name: "Close", exact: true }).press("Enter");
+  await confirm.getByRole("button", { name: "Discard" }).press("Enter");
+  await expect(dialog).toBeHidden();
+});

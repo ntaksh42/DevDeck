@@ -10,5 +10,9 @@ pub async fn search_all(
     input: SearchAllInput,
     state: State<'_, AppState>,
 ) -> Result<SearchAllResult> {
-    state.provider().await?.search_all(input).await
+    state
+        .provider_for_organization(input.organization_id.as_deref())
+        .await?
+        .search_all(input)
+        .await
 }
