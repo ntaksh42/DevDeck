@@ -35,6 +35,11 @@ All notable changes to DevDeck (formerly AzDoDeck) are documented here.
 - A work item preview opens without waiting for the titles of its related items; they appear a moment later.
 
 ### Fixed
+- Mentioning someone after picking a person with the same name no longer notifies the first one. The person picked second shows their account name too (#969).
+- The Inbox lists a failed run again when its retried stage fails, or when its pipeline is watched again (#967).
+- Checking one value in a column filter no longer shows every row when the filter holds values that left the list (#968).
+- Related links in the Inbox no longer run into the next line or into full-width punctuation (#970, #971).
+- Inbox snippets keep text with `<` in it, such as `count < 3` (#972).
 - In a pull request's files, a reply box that was cancelled no longer opens again when its comment scrolls out of view and back.
 - With Wrap lines on, the files of a pull request mark the leading spaces that changed, and lines indented with tabs are no longer indented twice.
 - Holding an arrow key in a pull request's diff scrolls evenly: the drawn rows are kept and only the cursor's rows are drawn again. Rows further down and syntax colors are drawn in smaller parts while scrolling. With long lines wrapped, the text no longer jumps after scrolling up to lines not drawn before.

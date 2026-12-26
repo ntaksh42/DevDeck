@@ -15,9 +15,10 @@ import { useDebouncedValue } from "@/lib/useDebouncedValue";
 import { workItemQueryKeys } from "./queryKeys";
 import {
   activeMentionAt,
-  addSelectedMention,
+  mentionLabel,
   mentionTokenDeletionStart,
   rankMentionCandidates,
+  selectMention,
   sortSelfLast,
   type SelectedMention,
 } from "./workItemMentions";
@@ -133,7 +134,7 @@ export function useWorkItemMentionPicker({
     const mention = activeMentionAt(
       text,
       cursor,
-      selectedMentions.map((selected) => selected.displayName),
+      selectedMentions.map(mentionLabel),
     );
     setMentionStart(mention?.start ?? null);
     setMentionQuery(mention?.query ?? "");
@@ -150,11 +151,14 @@ export function useWorkItemMentionPicker({
     const textarea = textareaRef.current;
     const cursor = textarea?.selectionStart ?? value.length;
     const start = mentionStart ?? cursor;
-    const replacement = `@${candidate.displayName} `;
-    const next = `${value.slice(0, start)}${replacement}${value.slice(cursor)}`;
+    const before = value.slice(0, start);
+    const after = value.slice(cursor);
+    const selected = selectMention(selectedMentions, candidate);
+    const replacement = `@${selected.label} `;
+    const next = `${before}${replacement}${after}`;
     const nextCursor = start + replacement.length;
     setValue(next);
-    setSelectedMentions((current) => addSelectedMention(current, candidate));
+    setSelectedMentions(selected.mentions);
     onMentionApplied?.(candidate);
     setMentionQuery("");
     setMentionStart(null);
@@ -195,7 +199,7 @@ export function useWorkItemMentionPicker({
       const start = mentionTokenDeletionStart(
         value,
         cursor,
-        selectedMentions.map((mention) => mention.displayName),
+        selectedMentions.map(mentionLabel),
       );
       if (start !== null) {
         event.preventDefault();

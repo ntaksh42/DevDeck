@@ -84,7 +84,7 @@ pub(crate) use pr_comment_seen::{PrCommentCursor, ThreadCommentCursors};
 pub(crate) use project_prune::{PULL_REQUEST_TABLES, WORK_ITEM_TABLES};
 pub(crate) use work_items_query::*;
 
-pub(crate) const SCHEMA_VERSION: i64 = 39;
+pub(crate) const SCHEMA_VERSION: i64 = 40;
 
 // ── AppDatabase ───────────────────────────────────────────────────────────────
 

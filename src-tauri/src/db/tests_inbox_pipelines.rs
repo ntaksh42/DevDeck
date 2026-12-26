@@ -89,3 +89,27 @@ fn a_pipeline_no_longer_watched_leaves_and_an_unknown_organization_is_skipped() 
     gone.organization_id = "removed".into();
     assert_eq!(db.report_watched_pipelines(&[gone]).unwrap(), 0);
 }
+
+#[test]
+fn the_same_run_comes_back_only_when_the_app_finished_the_row() {
+    let (_tf, db) = setup();
+    let failed = [pipeline(1, false, Some(100))];
+    // A retried stage: the run before it counts while it runs, then it fails again.
+    let retrying = [pipeline(1, true, None)];
+    // No longer watched, then watched again.
+    let unwatched: [WatchedPipeline; 0] = [];
+    db.report_watched_pipelines(&failed).unwrap();
+    for settled in [&retrying[..], &unwatched[..]] {
+        assert_eq!(db.report_watched_pipelines(settled).unwrap(), 1);
+        assert!(open(&db).is_empty());
+        assert_eq!(db.report_watched_pipelines(&failed).unwrap(), 1);
+        assert_eq!(open(&db)[0].hit_count, 1);
+        assert_eq!(db.report_watched_pipelines(&failed).unwrap(), 0);
+    }
+
+    db.set_inbox_item_state(&[open(&db)[0].id], "done", None)
+        .unwrap();
+    db.report_watched_pipelines(&retrying).unwrap();
+    assert_eq!(db.report_watched_pipelines(&failed).unwrap(), 0);
+    assert!(open(&db).is_empty());
+}

@@ -301,7 +301,8 @@ fn set_inbox_item_state(
         .collect::<Vec<_>>()
         .join(", ");
     let sql = format!(
-        "UPDATE action_inbox_items SET state = ?1, snoozed_until = ?2, done_at = ?3 \
+        "UPDATE action_inbox_items SET state = ?1, snoozed_until = ?2, done_at = ?3, \
+             auto_done = 0 \
          WHERE id IN ({placeholders})"
     );
     let mut values: Vec<rusqlite::types::Value> = vec![

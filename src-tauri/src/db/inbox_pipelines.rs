@@ -115,7 +115,8 @@ fn finish_settled(
             .unwrap_or(&true)
         {
             finished += tx.execute(
-                "UPDATE action_inbox_items SET state = 'done', snoozed_until = NULL, done_at = ?2 \
+                "UPDATE action_inbox_items SET state = 'done', snoozed_until = NULL, done_at = ?2, \
+                     auto_done = 1 \
                  WHERE id = ?1",
                 params![id, format_time(now)],
             )?;
@@ -125,33 +126,46 @@ fn finish_settled(
     Ok(finished)
 }
 
-/// A newer failed run updates the pipeline's row and brings it back; the run
-/// already listed changes nothing, so Done stays done.
+/// Inbox: whether a Done row was finished by the app rather than by the user.
+pub(super) fn migrate_v40(conn: &Connection) -> Result<()> {
+    if !super::table_column_exists(conn, "action_inbox_items", "auto_done")? {
+        conn.execute_batch(
+            "ALTER TABLE action_inbox_items ADD COLUMN auto_done INTEGER NOT NULL DEFAULT 0;",
+        )?;
+    }
+    conn.execute_batch("PRAGMA user_version = 40;")?;
+    Ok(())
+}
+
+/// A newer failed run updates the pipeline's row and brings it back. The run
+/// already listed does so only when the app finished the row: a retried stage
+/// fails under the same build id, and a pipeline can be watched again. A row
+/// the user marked Done stays done.
 pub(super) fn upsert_pipeline_failure(
     conn: &Connection,
     item: &NewInboxItem,
     detected_at: &str,
 ) -> Result<usize> {
-    let existing: Option<(i64, i64)> = conn
+    let existing: Option<(i64, i64, bool)> = conn
         .query_row(
-            "SELECT id, comment_id FROM action_inbox_items \
+            "SELECT id, comment_id, state = 'done' AND auto_done FROM action_inbox_items \
              WHERE org_id = ?1 AND kind = ?2 AND subject_id = ?3 \
              ORDER BY comment_id DESC LIMIT 1",
             params![item.organization_id, item.kind, item.subject_id],
-            |row| Ok((row.get(0)?, row.get(1)?)),
+            |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?)),
         )
         .optional()?;
-    let Some((id, build_id)) = existing else {
+    let Some((id, build_id, auto_done)) = existing else {
         return insert_row(conn, item, detected_at);
     };
-    if item.comment_id <= build_id {
+    if item.comment_id < build_id || (item.comment_id == build_id && !auto_done) {
         return Ok(0);
     }
     Ok(conn.execute(
         "UPDATE action_inbox_items SET comment_id = ?2, title = ?3, author = ?4, snippet = ?5, \
              web_url = ?6, detected_at = ?7, \
              hit_count = CASE WHEN state = 'done' THEN 1 ELSE hit_count + 1 END, \
-             state = 'open', snoozed_until = NULL, done_at = NULL \
+             state = 'open', snoozed_until = NULL, done_at = NULL, auto_done = 0 \
          WHERE id = ?1",
         params![
             id,

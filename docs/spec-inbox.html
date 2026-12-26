@@ -48,7 +48,8 @@
   <li>実行中と canceled の実行は結果とみなさず、その前の実行で判断する。partiallySucceeded は失敗とみなさない。</li>
   <li>どのブランチの実行も対象にする。</li>
   <li>終了から 7 日を過ぎた失敗は、新しく見つけても出さない。</li>
-  <li>新しい実行がまた失敗したら、行を最新の実行で更新して Open に戻し、件数を 1 増やす。同じ実行は Done の後に出し直さない。</li>
+  <li>新しい実行がまた失敗したら、行を最新の実行で更新して Open に戻し、件数を 1 増やす。自分で Done にした後は、同じ実行を出し直さない。</li>
+  <li>自動で Done にした行 (<code>auto_done</code>) は、同じ実行がステージの再試行でまた失敗したときと、Watch し直したときに Open へ戻す。</li>
   <li>次の実行が成功するか、Watch を外すと自動で Done にする。</li>
   <li>Watch の一覧は画面側 (localStorage) にあるので、検出は同期ではなく <code>usePipelineInvestigation</code> の取得結果を使い、<code>report_watched_pipelines</code> で一覧全体の状態を渡す。結果か一覧が変わったときだけ送る。</li>
   <li>取得の間隔は、自動調査が有効なら 30 秒 (隠れている間は 60 秒)、無効なら 5 分。</li>
