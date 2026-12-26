@@ -21,6 +21,8 @@ async function openLargeReview(page: Page) {
   await review.locator('[data-diff-file="/src/file20.ts"]').click();
   await review.focus();
   const pane = page.locator("[data-diff-scroll]");
+  // Only this file is so long: the others have the same first lines, and the keys would go to the one shown before.
+  await expect.poll(() => pane.evaluate((el) => el.scrollHeight)).toBeGreaterThan(20_000);
   await expect(pane).toContainText("new 5");
   return { review, pane };
 }

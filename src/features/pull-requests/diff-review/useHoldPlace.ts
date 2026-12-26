@@ -1,6 +1,6 @@
 import { useEffect, type RefObject } from "react";
 import { indexBelow, zoomOf } from "./diffWindow";
-import { DIFF_JUMPED } from "./useDiffPosition";
+import { DIFF_JUMPED, DIFF_ROWS_HELD } from "./useDiffPosition";
 
 /** The first file section that reaches below `edge`. */
 export function sectionBelow(pane: HTMLElement, edge: number): HTMLElement | undefined {
@@ -9,12 +9,16 @@ export function sectionBelow(pane: HTMLElement, edge: number): HTMLElement | und
 }
 
 /** What the reader sees at the top of the pane: a file that starts there, else a line of the file scrolled into. */
-function topOfView(pane: HTMLElement): HTMLElement | undefined {
+function topOfView(pane: HTMLElement, up = false): HTMLElement | undefined {
   const edge = pane.getBoundingClientRect().top;
   const section = sectionBelow(pane, edge + 1);
   if (section && section.getBoundingClientRect().top >= edge - 1) return section;
   const lines = (section ?? pane).querySelectorAll<HTMLElement>("[data-diff-line]");
-  return lines[indexBelow(lines, edge + 1)] ?? section;
+  const line = lines[indexBelow(lines, edge + 1)];
+  if (line || !section || !up) return line ?? section;
+  // Scrolled up into a file still loading: it grows once its lines arrive, and what is read below it has to stay.
+  const next = section.nextElementSibling as HTMLElement | null;
+  return next && next.getBoundingClientRect().top < pane.getBoundingClientRect().bottom ? next : section;
 }
 
 /**
@@ -28,11 +32,13 @@ export function useHoldPlace(scrollRef: RefObject<HTMLElement | null>, pageRef: 
     const page = pageRef.current;
     if (!pane || !page || typeof ResizeObserver === "undefined") return;
     let held: { el: HTMLElement; top: number; scrollTop: number } | null = null;
-    const note = (el = topOfView(pane)) => {
+    let up = false;
+    const note = (el = topOfView(pane, up)) => {
       held = el ? { el, top: el.getBoundingClientRect().top, scrollTop: pane.scrollTop } : null;
     };
     // Not the top of the view: a file there that is still to be drawn would push the place jumped to out of it.
     const jumped = (event: Event) => note((event as CustomEvent<HTMLElement | null>).detail ?? undefined);
+    const rowsHeld = (event: Event) => { if (held) held.scrollTop += (event as CustomEvent<number>).detail; };
     // The view can have been scrolled since, with that event still to come: only what goes beyond the scrolling is made up for.
     const hold = () => {
       if (held?.el.isConnected) {
@@ -46,10 +52,15 @@ export function useHoldPlace(scrollRef: RefObject<HTMLElement | null>, pageRef: 
         held.scrollTop = pane.scrollTop;
         // Without scrolling the place stays as noted: what is left below a pixel would add up over many files.
         if (scrolledBy === 0) return;
+        up = scrolledBy < 0;
       }
       note();
     };
-    const scrolled = () => { if (pane.scrollTop !== held?.scrollTop) note(); };
+    const scrolled = () => {
+      if (pane.scrollTop === held?.scrollTop) return;
+      up = !!held && pane.scrollTop < held.scrollTop;
+      note();
+    };
     pane.style.overflowAnchor = "none";
     note();
     // Lines drawn between two frames are made up for at once: the next scroll
@@ -60,12 +71,14 @@ export function useHoldPlace(scrollRef: RefObject<HTMLElement | null>, pageRef: 
     resized.observe(page);
     pane.addEventListener("scroll", scrolled, { passive: true });
     pane.addEventListener(DIFF_JUMPED, jumped);
+    pane.addEventListener(DIFF_ROWS_HELD, rowsHeld);
     return () => {
       pane.style.overflowAnchor = "";
       drawn.disconnect();
       resized.disconnect();
       pane.removeEventListener("scroll", scrolled);
       pane.removeEventListener(DIFF_JUMPED, jumped);
+      pane.removeEventListener(DIFF_ROWS_HELD, rowsHeld);
     };
   }, [scrollRef, pageRef]);
 }

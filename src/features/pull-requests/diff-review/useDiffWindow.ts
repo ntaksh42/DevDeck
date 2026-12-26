@@ -1,11 +1,30 @@
 import { startTransition, useEffect, useLayoutEffect, useMemo, useRef, useState, type RefObject } from "react";
 import { flushSync } from "react-dom";
 import { computeRowWindow, hasSelection, holdsRow, indexBelow, KEEP_ALL_MAX, REFILL_ROWS, RowHeights, URGENT_ROWS, VIRTUALIZE_THRESHOLD, zoomOf } from "./diffWindow";
-import { DIFF_JUMPED } from "./useDiffPosition";
+import { DIFF_ROWS_HELD } from "./useDiffPosition";
 
 // Measured heights by file, so one drawn again (J / K, or scrolled back to on
 // the page of all files) takes exactly the space it had.
 const cache = new WeakMap<object, { layout: string; heights: RowHeights }>();
+
+/** The row at the top of the view, and how far into it the view starts. */
+type Place = { row: number; within: number; scrollTop: number };
+// Where each file was left. The same `scrollTop` is another row once more rows above it were measured.
+const places = new WeakMap<RowHeights, Place>();
+
+/** How far below the start of the rows the view starts; negative while it starts above them. */
+const topIn = (pane: HTMLElement, root: HTMLElement) =>
+  (pane.getBoundingClientRect().top - root.getBoundingClientRect().top) / zoomOf(pane);
+
+function notePlace(heights: RowHeights, pane: HTMLElement, root: HTMLElement): void {
+  // The page of all files has one place for all of them, which `useHoldPlace` keeps.
+  if (root.closest("[data-diff-section]")) return;
+  const top = topIn(pane, root);
+  // Still at the comments above the rows: `scrollTop` alone is the place.
+  if (top < 0) return void places.delete(heights);
+  const row = heights.rowAt(top);
+  places.set(heights, { row, within: top - heights.top(row), scrollTop: pane.scrollTop });
+}
 
 /** The keys of the rows somebody is writing in. */
 function editedRows(root: HTMLElement | null): string[] {
@@ -68,6 +87,8 @@ export function useDiffWindow(
   const atEnd = useRef(false);
   /** The line being read and its place in the file, which neither scrolling nor other files growing changes. */
   const anchor = useRef<{ row: HTMLElement; top: number } | null>(null);
+  /** Where a file shown again was left, until the rows there are drawn. */
+  const reopened = useRef<Place | null>(null);
   /** Turns the browser's own scroll anchoring on again: both making up for the same rows moves the text twice. */
   const release = useRef<(() => void) | null>(null);
   /** The width the lines were last wrapped for. */
@@ -111,6 +132,19 @@ export function useDiffWindow(
     atEnd.current = false;
   }, [container, heights, slice.start, slice.end, count, pinned]);
 
+  // A file drawn on the page of all files can be entered at its end: without
+  // this its first rows are painted, and an empty space where the reader is.
+  const passive = jumpKey === "passive";
+  useLayoutEffect(() => {
+    const pane = container?.current;
+    const root = rootRef.current;
+    if (!passive || !heights || !pane || !root) return;
+    const top = Math.max(0, topIn(pane, root));
+    const height = pane.clientHeight || 800;
+    const { start, end } = current.current;
+    if (heights.rowAt(top) < start || heights.rowAt(top + height) >= end) setViewport({ top, height, jumpKey: "passive" });
+  }, [container, heights, passive]);
+
   // Rows drawn for the first time above the view are rarely as tall as estimated.
   // The browser's own scroll anchoring misses that while the reader is scrolling.
   useLayoutEffect(() => {
@@ -122,9 +156,17 @@ export function useDiffWindow(
     if (pane && root && held?.row.isConnected) {
       const moved = (held.row.getBoundingClientRect().top - root.getBoundingClientRect().top - held.top) / zoomOf(pane);
       if (Math.abs(moved) >= 1) {
+        const from = pane.scrollTop;
         pane.scrollTop += moved;
-        held.row.dispatchEvent(new Event(DIFF_JUMPED, { bubbles: true }));
+        held.row.dispatchEvent(new CustomEvent(DIFF_ROWS_HELD, { bubbles: true, detail: pane.scrollTop - from }));
       }
+    }
+    const back = reopened.current;
+    reopened.current = null;
+    if (pane && root && shownFor.current) {
+      const moved = back ? shownFor.current.top(back.row) + back.within - topIn(pane, root) : 0;
+      if (Math.abs(moved) >= 1) pane.scrollTop += moved;
+      notePlace(shownFor.current, pane, root);
     }
     release.current?.();
   }, [container, viewport]);
@@ -140,7 +182,7 @@ export function useDiffWindow(
       anchor.current = null;
       release.current?.();
     };
-    const update = (force: boolean, scrolling: boolean) => {
+    const update = (force: boolean, scrolling: boolean, left?: Place) => {
       const zoom = zoomOf(pane);
       const view = pane.getBoundingClientRect();
       const top = Math.max(0, view.top - root.getBoundingClientRect().top) / zoom;
@@ -156,12 +198,18 @@ export function useDiffWindow(
       // What was noted for rows still being drawn is out of date after a jump.
       forget();
       atEnd.current = !force && pane.scrollTop + height >= pane.scrollHeight - 1;
-      const next = { top, height, jumpKey };
+      reopened.current = left ?? null;
+      const next = { top: left ? heights.top(left.row) + left.within : top, height, jumpKey };
       const rows = force ? [] : root.querySelectorAll<HTMLElement>(":scope > [data-window-row]");
       const row = rows[indexBelow(rows, view.top)];
       const rowTop = row?.getBoundingClientRect().top ?? Infinity;
       // A jump, or a file outside the view: the browser keeps the place by itself.
-      if (!row || rowTop >= view.bottom) return setViewport(next);
+      if (!row || rowTop >= view.bottom) {
+        const file = root.getBoundingClientRect();
+        // Dragging the scroll bar would otherwise show a blank frame at every step.
+        const inView = file.top < view.bottom && file.bottom > view.top;
+        return scrolling && inView ? flushSync(() => setViewport(next)) : setViewport(next);
+      }
       if (!atEnd.current) {
         anchor.current = { row, top: rowTop - root.getBoundingClientRect().top };
         // Before the rows change: the browser notes its own place as soon as they do.
@@ -183,8 +231,14 @@ export function useDiffWindow(
     // key moves within the rows already drawn: those only follow the scrolling.
     const first = shownFor.current !== heights;
     shownFor.current = heights;
-    update(first || follow.current, false);
-    const scroll = () => update(false, true);
+    const left = first ? places.get(heights) : undefined;
+    // Not after a jump to another place.
+    const back = left && left.scrollTop > 0 && Math.abs(left.scrollTop - pane.scrollTop) < 1 && !root.closest("[data-diff-section]");
+    update(first || follow.current, false, back ? left : undefined);
+    const scroll = () => {
+      update(false, true);
+      notePlace(heights, pane, root);
+    };
     // Lines wrapped anew: the browser and `useHoldWidth` keep the place, and what was noted is out of date.
     width.current ??= pane.clientWidth;
     const resize = () => {

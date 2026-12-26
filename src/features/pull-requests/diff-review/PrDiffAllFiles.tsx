@@ -48,9 +48,12 @@ type Shared = {
   extras: (path: string, lines: DiffLine[]) => Pick<FileViewProps, "dimmed">;
 };
 
-/** Files are drawn this close to the visible part, and taken out again beyond the second distance. */
-const DRAW_MARGIN = 1500;
-const DROP_MARGIN = 4000;
+/**
+ * Files are drawn this close to the visible part, and taken out again beyond the second distance.
+ * In percent of the pane's height: Page Down on a 4K screen goes further than on a small one.
+ */
+const DRAW_MARGIN = 200;
+const DROP_MARGIN = 500;
 
 /**
  * Whether the element is near the visible part of the scroll area. Once it has
@@ -66,7 +69,7 @@ function useNear(ref: RefObject<HTMLElement | null>, scrollRef: RefObject<HTMLEl
     const watch = (margin: number, onChange: (inside: boolean) => void) => {
       const observer = new IntersectionObserver((entries) => onChange(entries[entries.length - 1].isIntersecting), {
         root: scrollRef.current,
-        rootMargin: `${margin}px 0px`,
+        rootMargin: `${margin}% 0px`,
       });
       observer.observe(el);
       return observer;
