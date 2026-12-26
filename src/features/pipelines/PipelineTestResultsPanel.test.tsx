@@ -60,6 +60,21 @@ describe("PipelineTestResultsPanel", () => {
     expect(screen.getByText("Showing the first 2 of 3 failed tests.")).toBeTruthy();
   });
 
+  it.each([
+    [59_949, "59.9 s"],
+    [59_999, "1m 0s"],
+    [119_499, "1m 59s"],
+    [119_800, "2m 0s"],
+  ] as const)("formats %i ms without showing 60 seconds", async (durationMs, label) => {
+    listPipelineTestResults.mockResolvedValue({
+      ...failing,
+      failedTests: [{ ...failing.failedTests[0]!, durationMs }],
+    });
+    renderPanel();
+    expect(await screen.findByText("adds numbers")).toBeTruthy();
+    expect(screen.getByText(label)).toBeTruthy();
+  });
+
   it("renders nothing when the build published no tests", async () => {
     listPipelineTestResults.mockResolvedValue({
       total: 0, passed: 0, failed: 0, other: 0, failedTests: [], truncated: false,
