@@ -40,7 +40,7 @@ import { PrDiffRangeSelect, diffRangeKey, sinceToggle, stepCommit, type DiffRang
 import { PrDiffSearchBar, usePrDiffSearch, useRevealHit } from "./PrDiffSearchBar";
 import { cursorAfterGapAction, nearestExpandedGapToFold, nearestGapToExpand, stepGapExpansion, type GapAction } from "./PrDiffGapBar";
 import { PrDiffStickyScope } from "./PrDiffStickyScope";
-import { FileNotices, insteadOfLines, NewPushNotice } from "./FileNotices";
+import { FileNotices, getSvgDataUrls, insteadOfLines, NewPushNotice } from "./FileNotices";
 import { isMarkdown } from "./MarkdownDiffView"; import { isSvgFilePath } from "./svgImageUrl";
 import type { ComposerTarget } from "./PrDiffLineComposer";
 import { ReviewComposer } from "./ReviewComposer";
@@ -90,7 +90,7 @@ export function PrDiffReview({ pr, initialPath, nextPr, onOpenNext, onClose }: {
   const diff = diffQuery.data;
   const { lines, coloring, language, stats, computing } = useDiffModel(diff, ignoreWhitespace);
   const { repeated, dimRepeats, setDimRepeats, lineMarks } = useCrossFile(corpus, panel?.kind === "repeated");
-  const { dimmed } = useMemo(() => lineMarks(selectedFile?.path ?? "", lines), [lineMarks, selectedFile?.path, lines]);
+  const { dimmed } = useMemo(() => lineMarks(selectedFile?.path ?? "", lines), [lineMarks, selectedFile?.path, lines]); const svgImageShown = useMemo(() => Boolean(getSvgDataUrls(selectedFile, diff, svgMode === "image")), [selectedFile, diff, svgMode]);
   const { renderThread: drawThread, mentionSearch, imageTarget, requestReply, toggleThreadStatus, setThreadStatus } =
     usePrDiffThreadRenderer(pr, actions, reviewQuery.data?.participants, backToReview, prefs.foldComments);
   const comments = useReviewComments({ pr, range, shown: changes, latest, actions, mentionSearch, drawThread, backToReview, folded: prefs.foldComments });
@@ -221,7 +221,7 @@ export function PrDiffReview({ pr, initialPath, nextPr, onOpenNext, onClose }: {
     const found = symbolsToLookUp(kind, active?.text ?? "", cursor, onePage ? fileSection(diffScrollRef.current, selectedFile?.path) : diffScrollRef.current);
     if (found) setPanel({ kind, ...found, path: selectedFile?.path });
   };
-  const openComposer = () => {
+  const openComposer = () => { if (svgImageShown) return;
     if (textSelection) setComposerTarget({ kind: "lines", ...textSelection });
     else if (cursor != null) setComposerTarget({ kind: "lines", startIndex: selectionAnchor ?? cursor, endIndex: cursor, side: split ? side : "right" });
   };
@@ -266,8 +266,8 @@ export function PrDiffReview({ pr, initialPath, nextPr, onOpenNext, onClose }: {
     cursor, lineCount: lines.length, starts, moveCursor: (index) => moveCursor(index), extendSelection,
     openComposer, copyLink: link.copy, pageDiff: (move) => pageDiff(diffScrollRef.current, move, selectedFile?.path, moveCursor, (jump) => { if (!composerTarget) jumpTo(jump); }),
     openFileComposer: () => { if (selectedFile) setComposerTarget({ kind: "file" }); },
-    replyToThread: () => { if (cursorThread) requestReply(cursorThread); },
-    toggleResolveThread: () => { if (cursorThread) toggleThreadStatus(cursorThread); },
+    replyToThread: () => { if (!svgImageShown && cursorThread) requestReply(cursorThread); },
+    toggleResolveThread: () => { if (!svgImageShown && cursorThread) toggleThreadStatus(cursorThread); },
     expandGapNearCursor: () => stepGap(nearestGapToExpand(lines, segments, expandedGaps, cursor)),
     collapseGaps: () => stepGap(nearestExpandedGapToFold(lines, segments, expandedGaps, cursor)),
     openSearch: () => search.openBar(window.getSelection()?.toString().trim()),

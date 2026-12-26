@@ -9,6 +9,14 @@ import { UnavailableNotice } from "./PrDiffChrome";
 import { isImageFilePath, PrDiffImageView } from "./PrDiffImageView";
 import { isSvgFilePath, svgContentToDataUrl } from "./svgImageUrl";
 
+export function getSvgDataUrls(file: PrChangedFile | null, diff: PrFileDiff | undefined, svgAsImage?: boolean) {
+  if (!svgAsImage || !file || !diff || !isSvgFilePath(file.path)) return null;
+  if (diff.targetUnavailableReason ?? diff.baseUnavailableReason) return null;
+  const baseDataUrl = svgContentToDataUrl(diff.baseContent);
+  const targetDataUrl = svgContentToDataUrl(diff.targetContent);
+  return baseDataUrl || targetDataUrl ? { baseDataUrl, targetDataUrl } : null;
+}
+
 /** What the open file shows instead of its lines: loading, an error, an image or rendered Markdown. Null for code. */
 export function insteadOfLines(input: {
   pr: ReviewPullRequestSummary;
