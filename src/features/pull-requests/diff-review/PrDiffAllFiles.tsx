@@ -218,6 +218,7 @@ export function PrDiffAllFiles({
   onToggleViewed,
   onSelect,
   onVisibleFile,
+  onFoldLive,
   gapsOf,
   ...rest
 }: Shared & {
@@ -230,6 +231,8 @@ export function PrDiffAllFiles({
   onSelect: (file: PrChangedFile) => void;
   /** The reader scrolled to another file. */
   onVisibleFile: (path: string) => void;
+  /** The live file was folded, which hides its comment box. */
+  onFoldLive: () => void;
   /** The unchanged lines opened in a file; the review keeps them, so they stay open when the cursor moves in or out. */
   gapsOf: (path: string) => RevealedLines;
 }) {
@@ -241,7 +244,6 @@ export function PrDiffAllFiles({
   const shared = { ...rest, ...handlers, openedClosed };
   // Viewed and generated files start folded; opening one by hand wins over that.
   const [folded, setFolded] = useState<ReadonlyMap<string, boolean>>(new Map());
-  const fold = useCallback((path: string, closed: boolean) => setFolded((current) => new Map(current).set(path, closed)), []);
   // Explicit navigation reveals the destination. Scrolling past a folded file leaves it alone.
   useImperativeHandle(revealRef, () => (path: string) => {
     setFolded(current => current.get(path) ? new Map(current).set(path, false) : current);
@@ -249,8 +251,12 @@ export function PrDiffAllFiles({
   const { scrollRef } = shared;
   const pageRef = useRef<HTMLDivElement>(null);
   useHoldPlace(scrollRef, pageRef);
-  const latest = useRef({ live: live?.path, onVisibleFile });
-  latest.current = { live: live?.path, onVisibleFile };
+  const latest = useRef({ live: live?.path, onVisibleFile, onFoldLive });
+  latest.current = { live: live?.path, onVisibleFile, onFoldLive };
+  const fold = useCallback((path: string, closed: boolean) => {
+    setFolded((current) => new Map(current).set(path, closed));
+    if (closed && path === latest.current.live) latest.current.onFoldLive();
+  }, []);
 
   useEffect(() => {
     const el = scrollRef.current;
