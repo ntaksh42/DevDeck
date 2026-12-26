@@ -107,10 +107,11 @@ export function usePrDiffData(pr: ReviewPullRequestSummary, range: DiffRange) {
   const sincePaths = useMemo(() => new Set((since?.files ?? []).map((file) => file.path)), [since]);
   const isNew = useCallback((file: PrChangedFile) => sincePaths.has(file.path), [sincePaths]);
 
+  const changes = range.kind === "all" ? held.shown : range.kind === "since" ? since : rangeQuery.data;
   const source = range.kind === "all" ? latestQuery : range.kind === "since" ? sinceQuery : rangeQuery;
   return {
-    changes: range.kind === "all" ? held.shown : range.kind === "since" ? since : rangeQuery.data,
-    changesError: source.isError ? source.error : null,
+    changes,
+    changesError: !changes && source.isError ? source.error : null,
     latest,
     /** All changes, at the version being read. */
     whole: held.shown,
