@@ -185,7 +185,7 @@ pub(super) fn format_time(value: DateTime<Utc>) -> String {
     value.to_rfc3339_opts(SecondsFormat::Secs, true)
 }
 
-fn insert_inbox_items(
+pub(super) fn insert_inbox_items(
     conn: &Connection,
     items: &[NewInboxItem],
     now: DateTime<Utc>,

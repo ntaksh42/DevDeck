@@ -262,6 +262,9 @@ export function dispatchExt(command: string, args: unknown): unknown {
       if (!input) throw new Error("missing input");
       return demoSetInboxItemState(input);
     }
+    case "report_watched_pipelines":
+      // The demo's failed run is part of the seeded Inbox.
+      return 0;
     case "generate_action_inbox_insight":
       return null;
     case "set_reply_reminder": {

@@ -3,6 +3,7 @@ import { useQueries } from "@tanstack/react-query";
 import { type AppSettings, listPipelineRuns } from "@/lib/azdoCommands";
 import { isInProgressStatus } from "./pipelineStatus";
 import { isInvestigableFailure, startPipelineInvestigation } from "./pipelineAutoInvestigate";
+import { useWatchedPipelineInbox } from "./watchedPipelineInbox";
 import {
   loadPipelineSubscriptions,
   pipelineSubscriptionHistoryQueryKey,
@@ -16,6 +17,8 @@ import {
 // watching many pipelines does not flood the API.
 const WATCH_POLL_INTERVAL_MS = 30_000;
 const HIDDEN_WATCH_POLL_INTERVAL_MS = 60_000;
+/** With automatic investigation off only the Inbox reads the runs, and it can wait. */
+const INBOX_POLL_INTERVAL_MS = 5 * 60_000;
 /** Baseline of a pipeline without runs: any run is newer than it. */
 const NO_RUN: WatchedRunState = { buildId: 0, inProgress: false };
 
@@ -83,12 +86,15 @@ export function usePipelineInvestigation(settings: AppSettings | null): void {
           projectId: sub.projectId,
           definitionId: sub.definitionId,
         }),
-      enabled,
+      enabled: settings !== null,
       refetchInterval: () =>
+        !enabled ? INBOX_POLL_INTERVAL_MS :
         document.visibilityState === "hidden" ? HIDDEN_WATCH_POLL_INTERVAL_MS : WATCH_POLL_INTERVAL_MS,
       refetchIntervalInBackground: true,
     })),
   });
+
+  useWatchedPipelineInbox(subscriptions, queries.map((query) => query.data), settings !== null);
 
   const settingsRef = useRef(settings);
   settingsRef.current = settings;

@@ -1,5 +1,5 @@
 import { memo, useCallback, type RefObject } from "react";
-import { Check, GitPullRequest, ListChecks } from "lucide-react";
+import { Check, GitPullRequest, ListChecks, Workflow } from "lucide-react";
 import { formatDate, formatRelativeDate } from "@/lib/utils";
 import { gridRowStateClass } from "@/lib/gridRowState";
 import { InboxSnippet } from "./InboxSnippet";
@@ -11,6 +11,7 @@ import {
   inboxKindClass,
   inboxTypeLabel,
   isAssignmentItem,
+  isPipelineItem,
   isWorkItemItem,
   type InboxEntry,
   type InboxTab,
@@ -71,9 +72,10 @@ export const InboxRow = memo(function InboxRow({
   const timeLabel = tab === "snoozed" ? formatSnoozeUntil(item.snoozedUntil) : formatRelativeDate(time ?? item.detectedAt).replace(/ ago$/, "");
 
   const place = item.repositoryName || item.projectName;
-  const comment = item.snippet ?? item.title;
   const isWorkItem = isWorkItemItem(item);
-  const TypeIcon = isWorkItem ? ListChecks : GitPullRequest;
+  const isPipeline = isPipelineItem(item);
+  const comment = isPipeline ? `${item.title} ${item.snippet ?? ""}` : (item.snippet ?? item.title);
+  const TypeIcon = isPipeline ? Workflow : isWorkItem ? ListChecks : GitPullRequest;
 
   return (
     <div
@@ -92,7 +94,7 @@ export const InboxRow = memo(function InboxRow({
           <Check className="h-3.5 w-3.5 shrink-0 text-primary" aria-label="Marked" />
         ) : (
           <TypeIcon
-            className={`h-3.5 w-3.5 shrink-0 ${isWorkItem ? "text-emerald-700 dark:text-emerald-300" : "text-sky-700 dark:text-sky-300"}`}
+            className={`h-3.5 w-3.5 shrink-0 ${isPipeline ? "text-violet-700 dark:text-violet-300" : isWorkItem ? "text-emerald-700 dark:text-emerald-300" : "text-sky-700 dark:text-sky-300"}`}
             aria-hidden="true"
           />
         )}
@@ -109,15 +111,19 @@ export const InboxRow = memo(function InboxRow({
         {item.hitCount > 1 ? (
           <span
             className="shrink-0 text-2xs tabular-nums text-muted-foreground"
-            title={`${item.hitCount} comments waiting in this conversation`}
+            title={isPipeline ? `${item.hitCount} failed runs waiting` : `${item.hitCount} comments waiting in this conversation`}
           >
             {item.hitCount}{tab === "open" ? " new" : ""}
           </span>
         ) : null}
       </span>
       <span className="truncate text-muted-foreground" title={[place, item.title].filter(Boolean).join(" · ")}>
-        <span className="tabular-nums">{isWorkItem ? "#" : "!"}{item.subjectId}</span>{" "}
-        <span className={layout === "wide" ? "" : "sr-only"}>{item.title}</span>
+        {isPipeline ? place : (
+          <>
+            <span className="tabular-nums">{isWorkItem ? "#" : "!"}{item.subjectId}</span>{" "}
+            <span className={layout === "wide" ? "" : "sr-only"}>{item.title}</span>
+          </>
+        )}
       </span>
       {layout === "narrow" ? null : <span className="flex min-w-0"><InsightStatus item={item} /></span>}
       <span className="truncate text-right tabular-nums text-muted-foreground" title={formatDate(time ?? item.detectedAt)}>

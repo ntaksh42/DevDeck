@@ -1,8 +1,9 @@
-import { memo, Suspense, type Dispatch, type SetStateAction } from "react";
+import { memo, Suspense, useCallback, useEffect, useState, type Dispatch, type SetStateAction } from "react";
 import type { UseQueryResult } from "@tanstack/react-query";
 import { commandErrorMessage, type Organization } from "@/lib/azdoCommands";
 import { AppErrorBoundary } from "@/components/AppErrorBoundary";
 import { LoadingState, ErrorState } from "@/components/StateDisplay";
+import { NAVIGATE_PIPELINE_RUN_EVENT, type NavigatePipelineRunDetail } from "@/lib/crossLinks";
 import { handlePaneFocusKey } from "@/lib/paneFocus";
 import { MyReviewsGrid } from "@/features/pull-requests/MyReviewsGrid";
 import type { MyReviewsSelectRequest } from "@/features/pull-requests/MyReviewsGrid";
@@ -57,6 +58,17 @@ export const AppContent = memo(function AppContent({
   onOpenSettings,
   onOpenView,
 }: AppContentProps) {
+  // A run opened from another view (the Inbox); the Pipelines view shows it once mounted.
+  const [pipelineRunRequest, setPipelineRunRequest] = useState<NavigatePipelineRunDetail | null>(null);
+  const clearPipelineRunRequest = useCallback(() => setPipelineRunRequest(null), []);
+  useEffect(() => {
+    const onNavigate = (event: Event) => {
+      setPipelineRunRequest((event as CustomEvent<NavigatePipelineRunDetail>).detail);
+      onOpenView("pipelines");
+    };
+    window.addEventListener(NAVIGATE_PIPELINE_RUN_EVENT, onNavigate);
+    return () => window.removeEventListener(NAVIGATE_PIPELINE_RUN_EVENT, onNavigate);
+  }, [onOpenView]);
   return (
     <section
       data-focus-pane="view"
@@ -106,7 +118,7 @@ export const AppContent = memo(function AppContent({
             setViews={setWorkItemNavViews}
           />
         ) : activeView === "pipelines" ? (
-          <PipelinesView />
+          <PipelinesView runRequest={pipelineRunRequest} onRunRequestHandled={clearPipelineRunRequest} />
         ) : activeView === "inbox" ? (
           <InboxView />
         ) : activeView === "crossOrgSummary" ? (

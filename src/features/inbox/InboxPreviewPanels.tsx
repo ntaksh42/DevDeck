@@ -39,7 +39,7 @@ export type ConversationProps = {
 };
 
 /** The reply box, kept at the bottom of the view while the conversation is on screen. */
-function ReplyArea({ error, children }: { error: ReactNode; children?: ReactNode }) {
+export function ReplyArea({ error, children }: { error: ReactNode; children?: ReactNode }) {
   return (
     <div className="sticky bottom-0 z-10 rounded-b bg-card px-3 py-2 empty:hidden">
       {error}

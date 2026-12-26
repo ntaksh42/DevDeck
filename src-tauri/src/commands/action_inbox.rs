@@ -2,7 +2,9 @@ use serde::Deserialize;
 use tauri::{AppHandle, Emitter, State};
 
 use crate::app_state::{run_blocking, AppState};
-use crate::db::{InboxCounts, InboxItem, InboxListState, ReplyReminder, ReplyReminderInput};
+use crate::db::{
+    InboxCounts, InboxItem, InboxListState, ReplyReminder, ReplyReminderInput, WatchedPipeline,
+};
 use crate::error::{AppError, Result};
 
 const DEFAULT_LIST_LIMIT: u32 = 200;
@@ -80,6 +82,25 @@ pub async fn set_action_inbox_item_state(
         db.set_inbox_item_state(&input.ids, &input.state, input.snoozed_until.as_deref())
     })
     .await?;
+    if changed > 0 {
+        if let Err(e) = app.emit("action-inbox:updated", serde_json::json!({})) {
+            tracing::warn!(error = ?e, "failed to emit action inbox update");
+        }
+    }
+    Ok(changed)
+}
+
+/// Lists failed runs of the watched pipelines in the Inbox and finishes the rows
+/// of those that passed or are no longer watched. `pipelines` is the whole watch list.
+#[tauri::command]
+#[tracing::instrument(skip(pipelines, state, app))]
+pub async fn report_watched_pipelines(
+    pipelines: Vec<WatchedPipeline>,
+    state: State<'_, AppState>,
+    app: AppHandle,
+) -> Result<usize> {
+    let db = state.db.clone();
+    let changed = run_blocking(move || db.report_watched_pipelines(&pipelines)).await?;
     if changed > 0 {
         if let Err(e) = app.emit("action-inbox:updated", serde_json::json!({})) {
             tracing::warn!(error = ?e, "failed to emit action inbox update");

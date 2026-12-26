@@ -11,6 +11,7 @@ use rusqlite::{params, Connection, OptionalExtension};
 use crate::error::Result;
 
 use super::action_inbox::format_time;
+use super::inbox_pipelines::{upsert_pipeline_failure, PIPELINE_FAILED_KIND};
 use super::{AppDatabase, NewInboxItem};
 
 /// Kinds raised by a comment. They are kept one row per conversation; other
@@ -56,6 +57,8 @@ pub(super) fn insert_inbox_items(
             upsert_conversation_item(conn, item, &detected_at)?
         } else if ASSIGNMENT_KINDS.contains(&item.kind.as_str()) {
             insert_or_reopen_assignment(conn, item, &detected_at)?
+        } else if item.kind == PIPELINE_FAILED_KIND {
+            upsert_pipeline_failure(conn, item, &detected_at)?
         } else {
             insert_row(conn, item, &detected_at)?
         };
@@ -63,7 +66,11 @@ pub(super) fn insert_inbox_items(
     Ok(changed)
 }
 
-fn insert_row(conn: &Connection, item: &NewInboxItem, detected_at: &str) -> Result<usize> {
+pub(super) fn insert_row(
+    conn: &Connection,
+    item: &NewInboxItem,
+    detected_at: &str,
+) -> Result<usize> {
     let mut stmt = conn.prepare_cached(
         "INSERT OR IGNORE INTO action_inbox_items( \
              org_id, kind, subject_id, project_id, project_name, repository_id, \

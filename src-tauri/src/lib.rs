@@ -392,6 +392,7 @@ pub fn run() {
             commands::action_inbox::get_action_inbox_counts,
             commands::action_inbox::set_action_inbox_item_state,
             commands::action_inbox::generate_action_inbox_insight,
+            commands::action_inbox::report_watched_pipelines,
             commands::action_inbox::set_reply_reminder,
             commands::action_inbox::list_reply_reminders,
             commands::action_inbox::clear_reply_reminder

@@ -18,12 +18,12 @@ const KIND_GROUPS: Record<string, InboxGroup> = {
   wi_waiting: "waiting",
 };
 
-/** Kinds that are no longer created (still in the Done list) only show under All. */
+/** Failed pipelines, and kinds no longer created (still in the Done list), only show under All. */
 export function matchesInboxGroup(item: Pick<InboxItem, "kind">, group: InboxGroup): boolean {
   return group === "all" || KIND_GROUPS[item.kind] === group;
 }
 
-/** A row of the Inbox: a comment addressed to the user or a new assignment, stored by the sync. */
+/** A row of the Inbox: a comment addressed to the user, a new assignment or a failed run of a watched pipeline. */
 export type InboxEntry = InboxItem;
 
 /** How Q opens the Agent panel for an entry: on its pull request (with the thread) or work item. */
@@ -48,6 +48,9 @@ export function agentRequestOf(entry: InboxEntry): OpenAgentPanelDetail {
     };
   }
   if (isWorkItemItem(entry)) return { subject: { kind: "work-item", ...base } };
+  if (isPipelineItem(entry)) {
+    return { subject: { kind: "pipeline-run", ...base, id: entry.commentId, title: `${entry.title} ${entry.snippet ?? ""}` } };
+  }
   return { subject: null };
 }
 
@@ -69,6 +72,7 @@ const KIND_LABELS: Record<string, string> = {
   wi_reply: "WI reply",
   wi_waiting: "Waiting",
   wi_assigned: "Assigned",
+  pipeline_failed: "Failed",
 };
 
 const KIND_CLASSES: Record<string, string> = {
@@ -82,6 +86,7 @@ const KIND_CLASSES: Record<string, string> = {
   pr_waiting: "text-rose-700 dark:text-rose-300",
   wi_waiting: "text-rose-700 dark:text-rose-300",
   wi_assigned: "text-emerald-700 dark:text-emerald-300",
+  pipeline_failed: "text-destructive",
 };
 
 export function inboxKindLabel(kind: string): string {
@@ -116,9 +121,14 @@ export function isWorkItemItem(item: Pick<InboxItem, "kind">): boolean {
   return item.kind.startsWith("wi_");
 }
 
+/** A watched pipeline whose newest finished run failed: `subjectId` is the pipeline, `commentId` the run. */
+export function isPipelineItem(item: Pick<InboxItem, "kind">): boolean {
+  return item.kind === "pipeline_failed";
+}
+
 /** The Type column: what the item is about. */
 export function inboxTypeLabel(item: Pick<InboxItem, "kind">): string {
-  return isWorkItemItem(item) ? "WIT" : "PR";
+  return isPipelineItem(item) ? "Pipeline" : isWorkItemItem(item) ? "WIT" : "PR";
 }
 
 /** `!42 api-gateway` / `#3120 Platform` — what the item is about, in one token. */
@@ -148,7 +158,7 @@ export function matchesInboxFilter(item: InboxItem, query: string): boolean {
   const needle = query.trim().toLowerCase();
   if (!needle) return true;
   // The id as the row shows it: `!42` for a pull request, `#42` for a work item.
-  const id = `${isPullRequestItem(item) ? "!" : "#"}${item.subjectId}`;
+  const id = isPipelineItem(item) ? "" : `${isPullRequestItem(item) ? "!" : "#"}${item.subjectId}`;
   return [item.title, item.author, item.snippet, item.repositoryName, item.projectName, id]
     .some((value) => value?.toLowerCase().includes(needle));
 }

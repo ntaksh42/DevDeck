@@ -53,6 +53,7 @@ export function PipelineSubscriptionsBoard({
   subscriptions,
   tempSubscription = null,
   focusRequest = null,
+  shownKey = null,
   selectedBuildId,
   filters = NO_RUN_FILTERS,
   approvalCount = 0,
@@ -75,6 +76,8 @@ export function PipelineSubscriptionsBoard({
   tempSubscription?: PipelineSubscription | null;
   /** Moves focus to this row's header; a new nonce repeats the request. */
   focusRequest?: { key: string; nonce: number } | null;
+  /** The pipeline of the run in the preview: the target until a row has had focus. */
+  shownKey?: string | null;
   selectedBuildId: number | null;
   filters?: PipelineRunFilters;
   approvalCount?: number;
@@ -231,7 +234,7 @@ export function PipelineSubscriptionsBoard({
   const defaultRow = watchedRows.find(isRunningRow) ?? watchedRows.find((row) => row.latest) ?? boardRows[0];
   const targetKeyRef = useRef<string | null>(null);
   const heldRow = holdTarget ? allRowsWithTemp.find(({ key }) => key === targetKeyRef.current) : undefined;
-  const targetRow = boardRows.find(({ key }) => key === activeKey) ?? heldRow ?? defaultRow;
+  const targetRow = boardRows.find(({ key }) => key === activeKey) ?? heldRow ?? boardRows.find(({ key }) => key === shownKey) ?? defaultRow;
   // The tab stop must be a row on screen, which a held target may not be.
   const rovingKey = (targetRow && boardRows.includes(targetRow) ? targetRow : defaultRow)?.key;
   useEffect(() => {

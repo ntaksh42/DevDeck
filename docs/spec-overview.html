@@ -412,7 +412,7 @@ crates/azdo-client/                            — Tauri 非依存の独立 ADO 
 </ul>
 </details>
 <details class="topic"><summary><h4 id="watch">Watch</h4><span>最大 100 件のパイプラインをボードに表示する。</span></summary>
-<p>購読リストは localStorage に保存する。失敗時の自動調査を有効にすると、他の画面でも実行状況を監視する。</p>
+<p>購読リストは localStorage に保存する。他の画面でも Inbox 用に 5 分ごとに確認する。失敗時の自動調査が有効な間は通常 30 秒、非表示時は 60 秒ごとに確認する。</p>
 </details>
 <details class="topic"><summary><h4 id="watched-pipelines-ボード">Watched pipelines ボード</h4><span>実行中を先頭に固定し、件数を下端に出す。</span></summary>
 <ul>
@@ -501,7 +501,7 @@ crates/azdo-client/                            — Tauri 非依存の独立 ADO 
 <div class="chips" role="group" aria-label="その場でできること"><span>返信</span><span>Resolve</span><span>Done</span><span>Snooze</span></div>
 <p>詳しくは <a href="spec-inbox.html">Inbox の仕様</a>。</p>
 <details class="topic"><summary><b>詳細</b><span>自分宛てのコメントを集め、その場で返信・解決・先送りする。</span></summary>
-<p>自分に向けられたコメント (PR / WI のメンション・返信、自作 PR へのコメント) と、新しくアサインされた WI・レビューを求められた PR を 1 か所で見て、左の一覧で選んだ項目のコードと会話を右に出し、その場で返信・Resolve・Done・Snooze するビュー (サイドバー最上位に固定、<kbd>G</kbd> → <kbd>I</kbd>)。<strong>詳細な仕様 (検出・状態・種類・会話・キー操作・関連リンク・Claude の判断メモ・コマンド) は <a href="spec-inbox.html"><code>docs/spec-inbox.html</code></a> に分けた。Inbox を変えるときはそちらを更新する。</strong></p>
+<p>自分に向けられたコメント (PR / WI のメンション・返信、自作 PR へのコメント) と、新しくアサインされた WI・レビューを求められた PR、Watch 中のパイプラインの失敗を 1 か所で見て、左の一覧で選んだ項目のコードと会話を右に出し、その場で返信・Resolve・Done・Snooze するビュー (サイドバー最上位に固定、<kbd>G</kbd> → <kbd>I</kbd>)。<strong>詳細な仕様 (検出・状態・種類・会話・キー操作・関連リンク・Claude の判断メモ・コマンド) は <a href="spec-inbox.html"><code>docs/spec-inbox.html</code></a> に分けた。Inbox を変えるときはそちらを更新する。</strong></p>
 </details>
 
 <h3 id="一覧とプレビューの表示">一覧とプレビューの表示</h3>

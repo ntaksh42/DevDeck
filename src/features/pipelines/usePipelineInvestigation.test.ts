@@ -12,6 +12,7 @@ import { detectPipelineTransition, usePipelineInvestigation } from "./usePipelin
 const mocks = vi.hoisted(() => ({
   listPipelineRuns: vi.fn(),
   startPipelineInvestigation: vi.fn().mockResolvedValue(undefined),
+  reportWatchedPipelines: vi.fn().mockResolvedValue(0),
 }));
 
 vi.mock("@/lib/azdoCommands", () => mocks);
@@ -131,6 +132,24 @@ describe("usePipelineInvestigation", () => {
     projectName: "Project",
     definitionName: "CI",
   };
+
+  it("tells the Inbox about a failed run with auto-investigation off", async () => {
+    const client = new QueryClient();
+    savePipelineSubscriptions([watched]);
+    const run = { buildId: 7, buildNumber: "7", status: "completed", result: "failed", sourceBranch: "refs/heads/main" };
+    mocks.listPipelineRuns.mockResolvedValue([run]);
+    renderHook(
+      () => usePipelineInvestigation({ autoAgentPipelinesEnabled: false } as AppSettings),
+      {
+        wrapper: ({ children }: { children: ReactNode }) =>
+          createElement(QueryClientProvider, { client }, children),
+      },
+    );
+    await waitFor(() => expect(mocks.reportWatchedPipelines).toHaveBeenLastCalledWith([
+      expect.objectContaining({ definitionId: 11, failedRun: expect.objectContaining({ buildId: 7 }) }),
+    ]));
+    expect(mocks.startPipelineInvestigation).not.toHaveBeenCalled();
+  });
 
   it("investigates the first run of a pipeline that had none when it was watched", async () => {
     const client = new QueryClient();

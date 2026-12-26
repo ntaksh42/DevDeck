@@ -3,12 +3,14 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   addWorkItemComment,
   commandErrorMessage,
+  getPipelineRun,
   getPullRequestReview,
   listPullRequestWorkItems,
   postPullRequestComment,
   prLocator,
   setPullRequestThreadStatus,
   type PrLocatorInput,
+  type PipelineRunDetail,
   type PrThread,
   type PullRequestReview,
   type WorkItemPreview,
@@ -18,7 +20,7 @@ import { pushToast } from "@/lib/toast";
 import { workItemQueryKeys } from "@/features/work-items/queryKeys";
 import { loadWorkItemPreview } from "@/features/work-items/loadWorkItemPreview";
 import { useLinkedWorkItemSummaries } from "@/features/pull-requests/useLinkedWorkItemSummaries";
-import { isPullRequestItem, isWorkItemItem, type InboxEntry, type InboxLink } from "./inboxPresentation";
+import { isPipelineItem, isPullRequestItem, isWorkItemItem, type InboxEntry, type InboxLink } from "./inboxPresentation";
 import {
   pullRequestInboxLinks,
   pullRequestWorkItemIds,
@@ -30,6 +32,8 @@ export type InboxDetail = {
   review: PullRequestReview | null;
   thread: PrThread | null;
   workItem: WorkItemPreview | null;
+  /** The failed run of a pipeline item. */
+  run: PipelineRunDetail | null;
   links: InboxLink[];
   isLoading: boolean;
   error: string | null;
@@ -48,6 +52,7 @@ export function useInboxDetail(item: InboxEntry | null): InboxDetail {
   const queryClient = useQueryClient();
   const isPr = !!item && isPullRequestItem(item);
   const isWorkItem = !!item && isWorkItemItem(item);
+  const isPipeline = !!item && isPipelineItem(item);
   const locator = item
     ? prLocator({
         organizationId: item.organizationId,
@@ -86,6 +91,22 @@ export function useInboxDetail(item: InboxEntry | null): InboxDetail {
     staleTime: 30_000,
   });
   const workItem = isWorkItem ? (workItemQuery.data ?? null) : null;
+
+  // Same cache as the Pipelines view.
+  const runQuery = useQuery({
+    queryKey: ["pipelineRun", item?.organizationId, item?.projectId, item?.commentId],
+    queryFn: async (context) => {
+      await whenSettled({ list: "inbox", id: item?.id }, context);
+      return getPipelineRun({
+        organizationId: item?.organizationId,
+        projectId: item?.projectId ?? "",
+        buildId: item?.commentId ?? 0,
+      });
+    },
+    enabled: isPipeline,
+    staleTime: 60_000,
+  });
+  const run = isPipeline ? (runQuery.data ?? null) : null;
 
   // Work items on the PR's Development section (same cache as the PR's linked-items tab).
   const prWorkItemsQuery = useQuery({
@@ -193,14 +214,18 @@ export function useInboxDetail(item: InboxEntry | null): InboxDetail {
       : null
     : isWorkItem && workItemQuery.isError
       ? workItemQuery.error
-      : null;
+      : isPipeline && runQuery.isError
+        ? runQuery.error
+        : null;
 
   return {
     review,
     thread,
     workItem,
+    run,
     links,
-    isLoading: (isPr && reviewQuery.isLoading) || (isWorkItem && workItemQuery.isLoading),
+    isLoading:
+      (isPr && reviewQuery.isLoading) || (isWorkItem && workItemQuery.isLoading) || (isPipeline && runQuery.isLoading),
     error: loadError
       ? commandErrorMessage(loadError)
       : mutationError

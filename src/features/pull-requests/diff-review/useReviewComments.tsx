@@ -124,7 +124,7 @@ export function useReviewComments(input: {
     toggleLater(path: string, lines: DiffLine[], line: number, side: DiffSide) {
       const anchor = anchorOf(lines, line, line, side);
       if (!anchor) return;
-      setNewMark(notes.toggleLater(path, anchor));
+      setNewMark(notes.toggleLater(path, anchor, lines));
     },
     renderThread,
   };

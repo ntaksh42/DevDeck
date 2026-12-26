@@ -73,13 +73,16 @@ export function useReviewNotes(prKey: string) {
       })),
     removePending: (id: string) => change((all) => ({ ...all, pending: all.pending.filter((note) => note.id !== id) })),
     /** Marks the line and gives the mark's id, or takes the mark off when it already has one. */
-    toggleLater: (filePath: string, anchor: NoteAnchor): string | null => {
-      const isHere = (note: LaterMark) =>
-        note.filePath === filePath && note.anchor.side === anchor.side && note.anchor.line === anchor.line;
-      const id = notes.later.some(isHere) ? null : newId();
+    toggleLater: (filePath: string, anchor: NoteAnchor, lines: DiffLine[]): string | null => {
+      // A push moves lines, so a mark is found where it is drawn, not by its saved number.
+      const here = locateNote(lines, anchor);
+      const marked = notes.later.find(
+        (note) => note.filePath === filePath && note.anchor.side === anchor.side && locateNote(lines, note.anchor) === here,
+      );
+      const id = marked ? null : newId();
       change((all) => ({
         ...all,
-        later: id ? [...all.later, { kind: "later", id, filePath, anchor, note: "" }] : all.later.filter((note) => !isHere(note)),
+        later: id ? [...all.later, { kind: "later", id, filePath, anchor, note: "" }] : all.later.filter((note) => note.id !== marked?.id),
       }));
       return id;
     },
