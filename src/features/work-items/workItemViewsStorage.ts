@@ -37,7 +37,7 @@ function serializeWorkItemQueryView(view: WorkItemQueryView): StoredWorkItemQuer
   return view.limit === LEGACY_DEFAULT_VIEW_LIMIT ? { ...view, limitExplicit: true } : view;
 }
 
-const MAX_VIEW_EXTRA_COLUMNS = 20;
+export const MAX_VIEW_EXTRA_COLUMNS = 20;
 
 export function normalizeViewExtraColumns(value: unknown): string[] {
   if (!Array.isArray(value)) return [];

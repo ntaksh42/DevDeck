@@ -326,6 +326,8 @@ crates/azdo-client/                            — Tauri 非依存の独立 ADO 
 <details class="topic"><summary><h4 id="insights-レイアウト">Insights レイアウト</h4><span>表示中の結果だけを、棒グラフと件数表で集計する。新しい API は使わない。</span></summary>
 <ul>
   <li><strong>Insights レイアウト</strong> (<code>WorkItemInsights</code>、レイアウトはビューごとに localStorage <code>azdodeck:workItemViewLayout:{viewId}</code> へ保存): 開いているビューの取得済み結果 (テキストフィルタ適用後) だけを画面内で集計する。</li>
+  <li>表示名が同じでアカウントが違う担当者は、<code>表示名 (アカウント)</code> に分けて集計する。</li>
+  <li>日付列を追加すると追加列の上限 20 を超える場合は追加せず、外す列数を表示する。</li>
   <li>新しい API・DB は使わない。</li>
   <li>軸は Assignee / State / Type / Project / Tags と、ビューの Extra columns に追加済みの任意フィールド (利用者独自の「不具合ランク」などのカスタムフィールドを含む。<code>Fields</code> メニューから追加でき、追加するとグリッドの列にもなる)。</li>
   <li>値が空の項目は「(empty)」に集計し、Assignee では「Unassigned / empty」を赤で示す。</li>
@@ -799,7 +801,7 @@ crates/azdo-client/                            — Tauri 非依存の独立 ADO 
   <li>絞り込み欄は空白区切りの全語一致、<code>!語</code> / <code>-語</code> の除外、<code>*.ts</code> のような glob、<code>\</code> 区切り、改名前のパスを受け付ける。一致した文字を強調し、文字の飛び飛び一致はそのままの一致が無いときだけ使う。</li>
   <li><code>Filters</code> には未解決コメント、前回レビュー後の変更、テストを隠す、生成物を隠す、並べ替え (フォルダ順 / 変更行数 / コメント数)、フラット表示もある。条件は PR ごとにこの PC に保存する。</li>
   <li>絞り込み中はフォルダを開いて表示し、開いているファイルが外れたときは一覧の下にその旨を出す。0 件のときは効いている条件、解除ボタン、コード内検索ボタンを出す。</li>
-  <li><kbd>Alt+U</kbd> で未 Viewed、<kbd>Alt+N</kbd> で New の絞り込みを切り替える。</li>
+  <li><kbd>Alt+U</kbd> で未 Viewed、<kbd>Alt+N</kbd> で New の絞り込みを切り替える。比較元がない・比較を取得できないときは New を適用せず、理由をファイル一覧の下に表示する。</li>
 </ul>
 </details>
 <details class="topic"><summary><h6 id="比較範囲">比較範囲</h6><span>全体、Update 間、単一コミット、前回レビュー以降から選ぶ。</span></summary>

@@ -94,7 +94,7 @@ export function filterFiles(files: PrChangedFile[], filter: FileFilter, threads:
     if (filter.kinds.size > 0 && !filter.kinds.has(changeLetter(file.changeType).letter)) return [];
     if (filter.withComments && !commented.has(file.path)) return [];
     if (filter.unresolvedOnly && !unresolved.has(file.path)) return [];
-    if (filter.newOnly && !since?.has(file.path)) return [];
+    if (filter.newOnly && since && !since.has(file.path)) return [];
     if (filter.hideTests && TEST_PATH.test(file.path)) return [];
     if (filter.hideGenerated && isGenerated(file.path)) return [];
     return [{ file, match }];
