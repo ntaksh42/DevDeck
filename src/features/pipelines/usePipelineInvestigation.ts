@@ -25,9 +25,9 @@ const NO_RUN: WatchedRunState = { buildId: 0, inProgress: false };
 export type WatchedRunState = { buildId: number; inProgress: boolean };
 
 // Compares the latest run we have already reacted to (`prev`) with the latest
-// run we just observed (`next`) for one subscription. Returns the transition to
-// notify on, or null when there is nothing new. The first observation has no
-// `prev`, so it only establishes a baseline and never notifies.
+// run we just observed (`next`) for one subscription. Returns the transition
+// or null when there is nothing new. The first observation has no
+// `prev`, so it only establishes a baseline without starting an investigation.
 export function detectPipelineTransition(
   prev: WatchedRunState | undefined,
   next: WatchedRunState,

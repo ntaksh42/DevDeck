@@ -1573,7 +1573,7 @@ crates/azdo-client/                            — Tauri 非依存の独立 ADO 
 </details>
 <details class="topic"><summary><h5 id="失敗したパイプラインの自動調査">失敗したパイプラインの自動調査</h5><span>Watch 中の失敗を調べ、flaky / code / infra などの結論を出す。既定はオフ。</span></summary>
 <p class="meta">設定 <code>auto_agent_pipelines_enabled</code>、既定オフ。Read-only 検証モードでは起動しない</p>
-<p>アプリ全体で Watch 中のパイプラインを監視するフック (<code>usePipelineInvestigation</code>。この設定がオンかつ読み取り専用モードがオフの間だけポーリングする) が、最新実行の終了を検知し、結果が <code>failed</code> (canceled / partiallySucceeded は対象外) なら依頼を作る。</p>
+<p>アプリ全体で Watch 中のパイプラインを監視するフック (<code>usePipelineInvestigation</code>。自動調査が有効なら通常 30 秒ごと、無効なら Inbox 用に 5 分ごとに取得する) が、最新実行の終了を検知し、結果が <code>failed</code> (canceled / partiallySucceeded は対象外) なら依頼を作る。</p>
 <ul>
   <li>資料は Agent パネルと同じパイプライン実行の資料 (タイムラインと失敗ステップのログ末尾) に、失敗テストと直近の実行との比較 (<code>list_flaky_tests</code> のバッジと説明、エラーの 1 行目) を足したもの。</li>
   <li>依頼文はエージェントに先頭行 <code>Verdict: flaky | code | infra | unknown</code> で結論を出させ、ログやテストのエラーを根拠に挙げさせる (コード変更・再実行・コメント提案はさせない)。</li>
