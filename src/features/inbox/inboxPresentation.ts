@@ -269,18 +269,26 @@ export function workItemIdOfUrl(url: string, webUrl: string | null): number | nu
   return id && organization && webUrl && organization === organizationOf(webUrl) ? id : null;
 }
 
+export type InboxLinkSource = string | { href: string };
+
 /**
  * Links found in texts, in order of appearance and without duplicates:
  * `AB#123` (work item), `!45` (pull request) and http(s) URLs.
  */
 export function extractInboxLinks(
-  texts: (string | null | undefined)[],
+  texts: (InboxLinkSource | null | undefined)[],
   origin: InboxLinkOrigin = "comment",
 ): InboxLink[] {
   const links: InboxLink[] = [];
   const seen = new Set<string>();
   for (const text of texts) {
     if (!text) continue;
+    if (typeof text !== "string") {
+      const url = text.href;
+      if (!seen.has(url)) links.push({ kind: "external", url, label: shortUrlLabel(url), origin });
+      seen.add(url);
+      continue;
+    }
     const source = encodeMarkdownTargets(text);
     for (const match of source.matchAll(LINK_PATTERN)) {
       const raw = match[0];

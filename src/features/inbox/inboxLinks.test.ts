@@ -58,13 +58,19 @@ describe("mergeInboxLinks", () => {
 describe("richTextSources", () => {
   it("returns the visible text and the anchor targets, decoded", () => {
     const sources = richTextSources('<p>see <a href="https://x.test/a?b=1&amp;c=2">here</a></p>');
-    expect(sources).toContain("https://x.test/a?b=1&c=2");
+    expect(sources).toContainEqual({ href: "https://x.test/a?b=1&c=2" });
     expect(richTextSources(null)).toEqual([]);
   });
 });
 
 describe("links in rich text and Japanese text", () => {
-  const urls = (texts: string[]) => extractInboxLinks(texts).map((link) => (link.kind === "external" ? link.url : link.label));
+  const urls = (texts: ReturnType<typeof richTextSources>) => extractInboxLinks(texts).map((link) => (link.kind === "external" ? link.url : link.label));
+
+  it("keeps punctuation in explicit targets while trimming prose", () => {
+    const url = "https://example.org/Hello!";
+    expect(urls(richTextSources(`<a href="${url}">${url}</a> https://x.test/a!`))).toEqual([url, "https://x.test/a"]);
+    expect(urls(richTextSources(`<a href="${url}">here</a>`))).toEqual([url]);
+  });
 
   it("does not join neighbouring lines", () => {
     expect(urls(richTextSources("<div>See AB#12</div><div>34 items</div>"))).toEqual(["AB#12"]);

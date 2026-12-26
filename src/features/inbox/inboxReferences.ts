@@ -23,6 +23,11 @@ function idsInMarkdown(text: string, webUrl: string | null): number[] {
 function idsInHtml(html: string, webUrl: string | null): number[] {
   const found: number[] = [];
   for (const source of richTextSources(html)) {
+    if (typeof source !== "string") {
+      const id = workItemIdOfUrl(source.href, webUrl);
+      if (id) found.push(id);
+      continue;
+    }
     for (const [url] of source.matchAll(URL_PATTERN)) {
       const id = workItemIdOfUrl(url, webUrl);
       if (id) found.push(id);
