@@ -26,7 +26,7 @@ function globMatches(path: string, glob: string): boolean {
   if (!pattern) {
     const body = glob.replace(/^\//, "").replace(/[.+^${}()|[\]\\]/g, "\\$&").replace(/\*\*\/?|\*|\?/g, (token) =>
       token === "?" ? "[^/]" : token === "*" ? "[^/]*" : token === "**" ? ".*" : "(?:.*/)?");
-    pattern = new RegExp(`${glob.startsWith("/") ? "^/?" : "(?:^|/)"}${body}$`, "i");
+    pattern = new RegExp(`${glob.startsWith("/") ? "^/?" : "(?:^|/)"}${body}$`, "iu");
     globs.set(glob, pattern);
   }
   return pattern.test(glob.includes("/") ? path : path.slice(path.lastIndexOf("/") + 1));
