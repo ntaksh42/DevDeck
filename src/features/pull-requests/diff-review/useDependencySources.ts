@@ -61,7 +61,7 @@ export function useDependencySources(pr: ReviewPullRequestSummary, changes: Pull
     const result = new Map<string, DiffLine[]>();
     if (corpus.done) {
       for (const [path, rows] of corpus.lines) {
-        if (isCpp(path) || /\.(cs|csproj|vcxproj|props)$|\/packages\.config$/i.test(path)) result.set(path, rows);
+        if (isCpp(path) || /\.(cs|csproj|vcxproj|props)$|(?:^|\/)packages\.config$/i.test(path)) result.set(path, rows);
       }
       for (const [path, rows] of sources.data?.files ?? []) result.set(path, rows);
     }

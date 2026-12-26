@@ -44,7 +44,7 @@ export function CsharpGraphPanel({ pr, changes, corpus, origin, onClose, onOpen,
     if (dll) return type.kind.startsWith("NuGet") ? "NuGet" : type.kind === "native DLL" ? "Native DLLs" : type.kind === "native library" ? "Native libraries" : type.kind === "assembly" ? "Assemblies" : "Projects";
     if (type.kind === "unresolved") return "Not found in the repository";
     const project = projects.owners.get(type.path);
-    return (project && projects.types.get(project)?.label?.replace(/\.(?:dll|lib|exe)$/i, "")) || type.path.split("/").slice(1, -1).join("/") || "/";
+    return (project && projects.types.get(project)?.label?.replace(/\.(?:dll|lib|exe)$/i, "")) || type.path.replace(/^\//, "").split("/").slice(0, -1).join("/") || "/";
   }, [dll, projects]);
   const graph = useMemo(() => assemblies ?? csharpGraph(sources.lines), [assemblies, sources.lines]);
   /** The projects as layers: those that reference others first. */
