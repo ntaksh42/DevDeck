@@ -34,7 +34,7 @@ import { ReviewQuickOpen } from "./ReviewQuickOpen";
 import { myVoteLabel, PrDiffHeader, PrDiffShortcutBar } from "./PrDiffChrome";
 import { PrDiffToolbar } from "./PrDiffToolbar";
 import { PrDiffFileHeader } from "./PrDiffFileHeader";
-import { clampFileListWidth, maxFileListWidth, useReviewPrefs, useWindowWidth } from "./reviewPrefs"; import { useDiffZoom } from "./useDiffZoom";
+import { clampFileListWidth, maxFileListWidth, useReviewPrefs, useWindowWidth } from "./reviewPrefs"; import { useDiffZoom } from "./useDiffZoom"; import { lineOnSide } from "./splitPairs";
 import { PrDiffRangeSelect, diffRangeKey, sinceToggle, stepCommit, type DiffRange } from "./PrDiffRangeSelect";
 import { PrDiffSearchBar, usePrDiffSearch, useRevealHit } from "./PrDiffSearchBar";
 import { cursorAfterGapAction, nearestExpandedGapToFold, nearestGapToExpand, stepGapExpansion, type GapAction } from "./PrDiffGapBar";
@@ -138,8 +138,8 @@ export function PrDiffReview({ pr, initialPath, onClose }: { pr: ReviewPullReque
     onArrive: (jump, line) => {
       if (jump.kind !== "find" || !jump.keepSelection) { setSelectionAnchor(null); setTextSelection(null); }
       if (jump.kind === "find" && line == null) window.setTimeout(() => showFileTop(diffScrollRef.current, jump.path), 0);
+      if ("side" in jump && jump.side) setSide(jump.side);
       if (jump.kind !== "line" || line == null) return;
-      if (jump.side) setSide(jump.side);
       if (jump.comment) setComposerTarget({ kind: "lines", startIndex: line, endIndex: line, side: jump.side });
     },
   });
@@ -207,7 +207,7 @@ export function PrDiffReview({ pr, initialPath, onClose }: { pr: ReviewPullReque
   const search = usePrDiffSearch(lines, selectedFile?.path ?? null, (index) => moveCursor(index, { align: "center" }), backToReview);
   useRevealHit(diffScrollRef, search.activeHit, cursor);
   const { moveChange, moveThread, nextActiveComment } = buildDiffSteppers({
-    files, allFiles, selectedFile, starts, cursor, threadsByLine: placed.byLine, threads,
+    files, allFiles, selectedFile, starts, cursor, lines, side: prefs.split ? side : null, threadsByLine: placed.byLine, threads,
     shownThread: (thread) => isThreadShown(thread, fileFilter.comments),
     onJumpInFile: (index) => moveCursor(index, { align: "center" }),
     onJumpOtherFile: jumpTo,
@@ -278,7 +278,7 @@ export function PrDiffReview({ pr, initialPath, onClose }: { pr: ReviewPullReque
     toggleWhitespace: () => setPref("ignoreWhitespace", (value) => (value === false ? true : value === true ? "all" : false)),
     toggleFullFile: () => setPref("fullFile", (value) => !value),
     toggleSplit: () => setPref("split", (value) => !value),
-    setSide: split ? setSide : undefined,
+    setSide: split ? (to) => { setSide(to); const at = lineOnSide(lines, cursor ?? -1, to); if (at !== cursor && selectionAnchor == null && !textSelection) moveCursor(at); } : undefined,
     toggleFileList: () => setPref("fileListHidden", (value) => !value),
     moveChange, moveThread,
     focusFilter: () => {
