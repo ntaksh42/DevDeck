@@ -125,7 +125,7 @@ export function PrDiffReview({ pr, initialPath, initialThread, nextPr, onOpenNex
   // Ahead of usePendingDiffJump, whose arrival may open a comment box.
   useLayoutEffect(() => {
     setPanel((open) => (open?.kind === "callers" || open?.kind === "definition" ? null : open));
-    setComposerTarget(null);
+    setComposerTarget(null); markdownTrigger.current = null;
     setSelectionAnchor(null);
     setTextSelection(null);
     setSide("right");
@@ -141,7 +141,7 @@ export function PrDiffReview({ pr, initialPath, initialThread, nextPr, onOpenNex
       if (jump.kind === "find" && line == null) window.setTimeout(() => showFileTop(diffScrollRef.current, jump.path), 0);
       if ("side" in jump && jump.side) setSide(jump.side);
       if (jump.kind !== "line" || line == null) return;
-      if (jump.comment) setComposerTarget({ kind: "lines", startIndex: line, endIndex: line, side: jump.side });
+      if (jump.comment) { markdownTrigger.current = jump.from?.trigger ?? null; setComposerTarget({ kind: "lines", startIndex: jump.from?.startIndex ?? line, endIndex: line, side: jump.side }); }
     },
   });
   useEffect(() => rootRef.current?.focus(), []);
@@ -264,7 +264,7 @@ export function PrDiffReview({ pr, initialPath, initialThread, nextPr, onOpenNex
   const onKeyDown = usePrDiffKeyboard({
     files, selectedFile, isViewed: checkViewed, selectFile, toggleViewed, markViewedAndNext,
     cursor, lineCount: lines.length, starts, moveCursor: (index) => moveCursor(index), extendSelection,
-    openComposer, copyLink: link.copy, pageDiff: (move) => pageDiff(diffScrollRef.current, move, selectedFile?.path, moveCursor, (jump) => { if (!composerTarget) jumpTo(jump); }),
+    openComposer, copyLink: link.copy, pageDiff: (move) => pageDiff(diffScrollRef.current, move, selectedFile?.path, moveCursor, (jump) => { if (!composerTarget) jumpTo(jump); }, (path) => { if (!composerTarget) setSelectedPath(path); }),
     openFileComposer: () => { if (selectedFile) setComposerTarget({ kind: "file" }); },
     replyToThread: () => { if (!(svgDataUrls != null) && cursorThread) requestReply(cursorThread); },
     toggleResolveThread: () => { if (!(svgDataUrls != null) && cursorThread) toggleThreadStatus(cursorThread); },
@@ -446,13 +446,13 @@ export function PrDiffReview({ pr, initialPath, initialThread, nextPr, onOpenNex
                 {onePage && changes && files.length > 0 ? (
                   <PrDiffAllFiles revealRef={revealFile}
                     pr={pr} changes={changes} latest={latest} threads={threads} notes={comments.visible} commentFilter={fileFilter.comments} openedClosed={openedClosed}
-                    ignoreWhitespace={ignoreWhitespace} split={prefs.split} wrap={prefs.wrapLines} splitRatio={prefs.splitRatio} codeFontSize={prefs.codeFontSize} codeLineHeight={prefs.codeLineHeight} scrollRef={diffScrollRef}
+                    ignoreWhitespace={ignoreWhitespace} renderedMarkdown={prefs.renderedMarkdown} svgAsImage={svgMode === "image"} split={prefs.split} wrap={prefs.wrapLines} splitRatio={prefs.splitRatio} codeFontSize={prefs.codeFontSize} codeLineHeight={prefs.codeLineHeight} scrollRef={diffScrollRef}
                     renderThread={comments.renderThread} extras={lineMarks}
                     files={pageFiles} stats={corpus.stats} isViewed={checkViewed} onToggleViewed={toggleViewed} onSelect={selectFile}
                     onVisibleFile={(path) => { if (!composerTarget) setSelectedPath(path); }} onFoldLive={() => { if (!composerTarget) return; setComposerTarget(null); setSelectionAnchor(null); setTextSelection(null); }}
                     gapsOf={(path) => gapsAt(keyOf(path))} onGaps={(path, change) => setGapsAt(keyOf(path), change)}
-                    live={selectedFile ? { path: selectedFile.path, notices, view: instead ? null : view } : null}
-                    onActivate={(path, line, at, comment) => jumpTo({ kind: "line", path, line, align: "nearest", side: at, comment })}
+                    live={selectedFile ? { path: selectedFile.path, loading: !diffQuery.error && (!diff || computing), notices, view: instead ? null : view } : null}
+                    onActivate={(path, line, at, comment, from) => jumpTo({ kind: "line", path, line, from, align: "nearest", side: at, comment })}
                     onCallers={(path, name) => { setSelectedPath(path); window.setTimeout(() => setPanel({ kind: "callers", name, names: [name] }), 0); }}
                   />
                 ) : (

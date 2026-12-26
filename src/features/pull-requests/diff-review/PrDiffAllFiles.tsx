@@ -2,7 +2,7 @@ import { zoomOf } from "./diffWindow";
 import { memo, useCallback, useEffect, useImperativeHandle, useMemo, useRef, useState, type ReactNode, type RefObject } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { ChevronDown, ChevronRight } from "lucide-react";
-import { commandErrorMessage, type PrChangedFile, type PrThread, type PullRequestChanges, type ReviewPullRequestSummary } from "@/lib/azdoCommands";
+import { type PrChangedFile, type PrThread, type PullRequestChanges, type ReviewPullRequestSummary } from "@/lib/azdoCommands";
 import { useLatestRef } from "@/lib/useLatestRef";
 import { useStableHandlers } from "@/lib/useStableHandlers";
 import { buildSegments, type DiffLine, type DiffStats, type WhitespaceMode } from "./diffModel";
@@ -10,7 +10,9 @@ import { hasSelection } from "./diffWindow";
 import { fileDiffQuery } from "./fileDiffQuery";
 import { changeLetter, isGenerated } from "./fileTree";
 import type { CommentFilter } from "./fileFilter";
-import { UnavailableNotice } from "./PrDiffChrome";
+import { FileNotices, getSvgDataUrls, insteadOfLines } from "./FileNotices";
+import { fileWebUrl } from "./openPrDiffReview";
+import type { CommentStart } from "./useDiffPosition";
 import { PrDiffFileView } from "./PrDiffFileView";
 import { stepGapExpansion, type RevealedLines } from "./PrDiffGapBar";
 import { TailTruncate } from "./PrDiffToolbar";
@@ -22,7 +24,7 @@ import { sectionBelow, useHoldPlace } from "./useHoldPlace";
 
 type FileViewProps = Parameters<typeof PrDiffFileView>[0];
 /** The file with the cursor: everything above its lines, and the lines with their full set of handlers. */
-export type LiveFile = { path: string; notices: ReactNode; view: FileViewProps | null };
+export type LiveFile = { path: string; loading: boolean; notices: ReactNode; view: FileViewProps | null };
 export type RenderFileThread = (thread: PrThread, lines: DiffLine[], notes: ReadonlyMap<number, ReviewNote>) => ReactNode;
 
 type Shared = {
@@ -34,6 +36,9 @@ type Shared = {
   commentFilter: CommentFilter;
   openedClosed: OpenedClosed;
   ignoreWhitespace: WhitespaceMode;
+  /** Markdown as it reads and SVG as a picture, in every file and not only the live one. */
+  renderedMarkdown: boolean;
+  svgAsImage: boolean;
   split: boolean;
   wrap: boolean;
   splitRatio: number;
@@ -41,9 +46,11 @@ type Shared = {
   codeLineHeight?: number;
   scrollRef: RefObject<HTMLDivElement | null>;
   renderThread: RenderFileThread;
-  /** Moves the cursor to a line of another file; `comment` opens the comment box on it. */
-  onActivate: (path: string, line: number, side: DiffSide, comment: boolean) => void;
+  /** Moves the cursor to a line of another file; `comment` opens the comment box on it, or on the lines since `from`. */
+  onActivate: (path: string, line: number, side: DiffSide, comment: boolean, from?: CommentStart) => void;
   onCallers: (path: string, name: string) => void;
+  /** Makes a file the live one without scrolling. */
+  onVisibleFile: (path: string) => void;
   onGaps: (path: string, change: (gaps: RevealedLines) => RevealedLines) => void;
   extras: (path: string, lines: DiffLine[]) => Pick<FileViewProps, "dimmed">;
 };
@@ -107,24 +114,28 @@ const FileBody = memo(function FileBody({ file, live, height, gaps, ...shared }:
   const restoreLeft = useCallback((el: HTMLDivElement | null) => { if (el) el.scrollLeft = left.current; }, []);
   const query = useQuery({ ...fileDiffQuery(pr, changes, file), enabled: near });
   // The live file is compared and colored by the review itself.
-  const { lines, coloring, language, computing } = useDiffModel(live || !near ? undefined : query.data, ignoreWhitespace, true);
+  const { lines, stats, coloring, language, computing } = useDiffModel(live || !near ? undefined : query.data, ignoreWhitespace, true);
   const { placed, highlights, noteById, closed } = useFileThreads({
     pr, file, diff: query.data, lines, shown: changes, latest, threads: shared.threads, notes: shared.notes, filter: shared.commentFilter, openedClosed: shared.openedClosed,
   });
   const segments = useMemo(() => buildSegments(lines, { keep: new Set(placed.byLine.keys()) }), [lines, placed]);
-  const unavailable = query.data?.targetUnavailableReason ?? query.data?.baseUnavailableReason;
   const draw = useCallback((thread: PrThread) => renderThread(thread, lines, noteById), [renderThread, lines, noteById]);
 
-  let notices: ReactNode = null;
-  if (live) notices = live.notices;
-  else if (query.isError) notices = <p className="p-3 text-sm text-destructive">{commandErrorMessage(query.error)}</p>;
-  else if (unavailable) notices = <UnavailableNotice reason={unavailable} url={null} />;
-  else if (placed.unplaced.length > 0) {
-    notices = <div className="space-y-1.5 border-b border-border p-3">{placed.unplaced.map((thread) => <div key={thread.id} className="max-w-3xl">{draw(thread)}</div>)}</div>;
-  }
-  const loading = !live && !unavailable && !query.isError && (!query.data || computing);
+  const loading = live ? live.loading : !query.isError && (!query.data || computing);
+  const svgDataUrls = useMemo(() => getSvgDataUrls(file, query.data, shared.svgAsImage), [file, query.data, shared.svgAsImage]);
+  // Drawn as in the live file: with anything more or less above its lines, a
+  // file would change its height, and the page jerk, each time the reader scrolls into it or out of it.
+  const fileUrl = fileWebUrl(pr.webUrl, file.path);
+  const instead = live || loading ? null : insteadOfLines({
+    pr, changes, file, diff: query.data, computing, error: query.error, fileUrl, stats, svgDataUrls, passive: true,
+    rendered: shared.renderedMarkdown, split: shared.split,
+    markdown: { lines, cursor: null, placed, renderThread: draw, target: null, composer: null,
+      onOpen: ({ startIndex, endIndex, side = "right" }, trigger) => onActivate(file.path, endIndex, side, true, { startIndex, trigger }) },
+  });
+  const notices = loading ? null : live ? live.notices
+    : instead ?? <FileNotices file={file} diff={query.data} stats={stats} composer={null} unplaced={placed.unplaced} renderThread={draw} />;
   const passive: FileViewProps | null =
-    loading || unavailable || lines.length === 0
+    loading || instead || lines.length === 0
       ? null
       : {
           lines,
@@ -154,7 +165,8 @@ const FileBody = memo(function FileBody({ file, live, height, gaps, ...shared }:
   if (!near) return <div ref={ref} style={{ height: seen.height ?? height }} aria-hidden="true" />;
   return (
     <div ref={ref}>
-      {notices}
+      {/* A picture or rendered Markdown has no lines to click on; what can be clicked in it does its own thing. */}
+      <div onClick={instead ? (event) => { if (!hasSelection(event.currentTarget) && !(event.target as Element).closest("a,button,input,label")) shared.onVisibleFile(file.path); } : undefined}>{notices}</div>
       {loading ? <p className="p-3 text-sm text-muted-foreground" style={{ minHeight: height }}>Loading…</p> : null}
       {/* The same element with and without the cursor, so a click does not rebuild the lines under it. */}
       <div ref={restoreLeft} onScroll={(event) => { left.current = event.currentTarget.scrollLeft; }} className={view?.split || view?.wrap ? "" : "overflow-x-auto"}>{view ? <PrDiffFileView {...view} /> : null}</div>
@@ -217,7 +229,6 @@ export function PrDiffAllFiles({
   isViewed,
   onToggleViewed,
   onSelect,
-  onVisibleFile,
   onFoldLive,
   gapsOf,
   ...rest
@@ -229,15 +240,13 @@ export function PrDiffAllFiles({
   isViewed: (file: PrChangedFile) => boolean;
   onToggleViewed: (file: PrChangedFile) => void;
   onSelect: (file: PrChangedFile) => void;
-  /** The reader scrolled to another file. */
-  onVisibleFile: (path: string) => void;
   /** The live file was folded, which hides its comment box. */
   onFoldLive: () => void;
   /** The unchanged lines opened in a file; the review keeps them, so they stay open when the cursor moves in or out. */
   gapsOf: (path: string) => RevealedLines;
 }) {
-  const { onActivate, onCallers, onGaps } = rest;
-  const handlers = useStableHandlers({ onActivate, onCallers, onGaps });
+  const { onActivate, onCallers, onGaps, onVisibleFile } = rest;
+  const handlers = useStableHandlers({ onActivate, onCallers, onGaps, onVisibleFile });
   const onHeader = useStableHandlers({ onSelect, onToggleViewed });
   const [opened, setOpened] = rest.openedClosed;
   const openedClosed = useMemo<OpenedClosed>(() => [opened, setOpened], [opened, setOpened]);

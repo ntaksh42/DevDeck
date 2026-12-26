@@ -28,11 +28,13 @@ export function PrDiffImageView({
   changes,
   fileUrl,
   dataUrls,
+  passive,
 }: {
   pr: ReviewPullRequestSummary;
   file: PrChangedFile;
   changes: PullRequestChanges;
   fileUrl: string | null;
+  passive?: boolean;
   /** Pre-computed safe URLs (e.g. sanitized textual SVGs); skips the image fetch IPC. */
   dataUrls?: { baseDataUrl: string | null; targetDataUrl: string | null };
 }) {
@@ -74,6 +76,7 @@ export function PrDiffImageView({
       <UnavailableNotice
         reason={targetUnavailableReason ?? baseUnavailableReason ?? "binary"}
         url={fileUrl}
+        passive={passive}
       />
     );
   }
