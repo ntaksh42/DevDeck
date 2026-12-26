@@ -48,6 +48,8 @@ export function useQueueRunForm({
 }: UseQueueRunFormParams) {
   const queryClient = useQueryClient();
   const [queueOpen, setQueueOpenState] = useState(false);
+  // Counts openings, so opening the form again while it is open also starts it afresh.
+  const [opening, setOpening] = useState(0);
   const [branchOverride, setQueueBranch] = useState<string | null>(null);
   const [queueParams, setQueueParams] = useState("");
   const [queueParamValues, setQueueParamValues] = useState<Record<string, string>>({});
@@ -56,19 +58,24 @@ export function useQueueRunForm({
   // The branch / variable values last queued for this pipeline, read each time
   // the form opens. Held in a ref so loading them does not re-render the form.
   const recentRef = useRef<QueueRecent | null>(null);
+  // A branch to start from instead of the last one queued, for this opening only.
+  const startBranchRef = useRef<string | null>(null);
   const formRevision = useRef(0);
   const noticeTimer = useRef<number | undefined>(undefined);
   useEffect(() => () => window.clearTimeout(noticeTimer.current), []);
-  const setQueueOpen = useCallback((open: boolean) => {
+  const setQueueOpen = useCallback((open: boolean, startBranch: string | null = null) => {
     formRevision.current += 1;
+    startBranchRef.current = startBranch;
     setQueueOpenState(open);
+    if (open) setOpening((count) => count + 1);
   }, []);
 
   useEffect(() => {
     if (!queueOpen || definitionId == null) return;
     recentRef.current = loadQueueRecent(organizationId, projectId, definitionId);
-    if (recentRef.current) setQueueBranch(recentRef.current.branch);
-  }, [queueOpen, organizationId, projectId, definitionId]);
+    const branch = startBranchRef.current ?? recentRef.current?.branch;
+    if (branch) setQueueBranch(branch);
+  }, [queueOpen, opening, organizationId, projectId, definitionId]);
 
   // The definition detail (same query PipelineDefinitionPanel uses, so the
   // cache is shared) carries the repository the pipeline builds from. Only a
@@ -104,7 +111,7 @@ export function useQueueRunForm({
       defaults[variable.name] = recentRef.current?.variables[variable.name] ?? queueParamDefault(variable);
     }
     setQueueParamValues(defaults);
-  }, [queueOpen, overridableVariables]);
+  }, [queueOpen, opening, overridableVariables]);
 
   const queueBranchesQuery = useQuery({
     queryKey: ["pipelineQueueBranches", organizationId, projectId, queueRepository?.id],
@@ -211,6 +218,7 @@ export function useQueueRunForm({
 
   return {
     queueOpen,
+    opening,
     setQueueOpen,
     queueBranch,
     setQueueBranch,

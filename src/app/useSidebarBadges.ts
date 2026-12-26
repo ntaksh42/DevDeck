@@ -9,6 +9,7 @@ import {
 import type { NavBadgeTone } from "@/components/Nav";
 import {
   loadPipelineSubscriptions,
+  watchedProjectIds,
   PIPELINE_SUBSCRIPTIONS_CHANGED_EVENT,
 } from "@/features/pipelines/pipelineSubscriptionsStorage";
 
@@ -58,14 +59,7 @@ export function useSidebarBadges(badgeOrganizationId: string) {
   }, []);
   const watchedProjects = useMemo(() => {
     if (!badgeOrganizationId) return [];
-    const seen = new Set<string>();
-    const ids: string[] = [];
-    for (const sub of loadPipelineSubscriptions()) {
-      if (sub.organizationId !== badgeOrganizationId || seen.has(sub.projectId)) continue;
-      seen.add(sub.projectId);
-      ids.push(sub.projectId);
-    }
-    return ids;
+    return watchedProjectIds(loadPipelineSubscriptions(), badgeOrganizationId);
     // subscriptionsRevision triggers reload after watch/unwatch updates localStorage.
   }, [badgeOrganizationId, subscriptionsRevision]);
   const approvalQueries = useQueries({

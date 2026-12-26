@@ -9,6 +9,9 @@ import { PipelineRunsGrid, type RunSelection } from "./PipelineRunsGrid";
 import { shortBranch, type RunVisual } from "./pipelineStatus";
 import type { PipelineSubscription } from "./pipelineSubscriptionsStorage";
 
+/** The backend returns at most this many runs of a pipeline (`RUN_LIST_TOP`). */
+const RUN_LIST_LIMIT = 50;
+
 export type BoardRowData = {
   sub: PipelineSubscription;
   key: string;
@@ -19,8 +22,9 @@ export type BoardRowData = {
   visual: RunVisual;
   isRunning: boolean;
   isFetching: boolean;
-  isLoading: boolean;
   errorMessage?: string | null;
+  /** The runs listed when expanded: `runs`, or those matching the run filters. */
+  history: { runs: PipelineRunSummary[]; isFiltered: boolean; isLoading: boolean; errorMessage: string | null };
 };
 
 /** One pipeline on the Watched pipelines board: a header button and, when expanded, its runs. */
@@ -53,7 +57,7 @@ export function PipelineBoardRow({
   onRemove: () => void;
   onSelectRun: (selection: RunSelection) => void;
 }) {
-  const { sub, key, runs, latest, visual, isRunning, isTemp } = row;
+  const { sub, key, runs, latest, visual, isRunning, isTemp, history } = row;
   return (
     <div
       className={`border-b border-border last:border-b-0 ${isTemp ? "bg-muted/40 p-1" : ""}`}
@@ -126,6 +130,11 @@ export function PipelineBoardRow({
             </span>
           ) : null}
         </button>
+        {history.isFiltered && !history.isLoading && !history.errorMessage ? (
+          <span className="shrink-0 text-xs tabular-nums text-muted-foreground" title="Runs that match the filter">
+            {history.runs.length}{history.runs.length >= RUN_LIST_LIMIT ? "+" : ""} {history.runs.length === 1 ? "match" : "matches"}
+          </span>
+        ) : null}
         {row.isFetching ? (
           <Loader2 className="h-3.5 w-3.5 shrink-0 animate-spin text-muted-foreground" aria-hidden="true" />
         ) : null}
@@ -173,18 +182,18 @@ export function PipelineBoardRow({
       </div>
 
       {isOpen ? (
-        row.isLoading ? (
+        history.isLoading ? (
           <div className="px-3 py-2 text-center text-xs text-muted-foreground">Loading runs…</div>
-        ) : row.errorMessage && runs.length === 0 ? (
+        ) : history.errorMessage && history.runs.length === 0 ? (
           <div role="alert" className="px-3 py-2 text-center text-xs text-destructive">
-            {row.errorMessage}
+            {history.errorMessage}
           </div>
-        ) : runs.length === 0 ? (
-          <div className="px-3 py-2 text-center text-xs text-muted-foreground">No runs yet.</div>
+        ) : history.runs.length === 0 ? (
+          <div className="px-3 py-2 text-center text-xs text-muted-foreground">{history.isFiltered ? "No runs match the filter." : "No runs yet."}</div>
         ) : (
           <PipelineRunsGrid
             label={`${sub.definitionName} runs`}
-            runs={runs}
+            runs={history.runs}
             definitionId={sub.definitionId}
             selectedBuildId={selectedBuildId}
             isPrimary={isPrimary}

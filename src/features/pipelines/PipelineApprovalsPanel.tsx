@@ -1,20 +1,27 @@
 import { useEffect, useRef, useState } from "react";
-import { Check, ChevronDown, ChevronRight, Loader2, X } from "lucide-react";
-import { type PipelineApprovalSummary } from "@/lib/azdoCommands";
-import { formatRelativeDate } from "@/lib/utils";
+import { ChevronDown, ChevronRight } from "lucide-react";
+import { isImeComposing } from "@/lib/utils";
+import { PipelineApprovalItem } from "./PipelineApprovalItem";
+import type { ApprovalDecision, ProjectApproval } from "./usePipelineApprovals";
+
+const CONTROLS = "button:not(:disabled), input";
 
 export function PipelineApprovalsPanel({
   approvals,
-  pendingApprovalId,
+  pendingKey,
   error,
-  onAct,
+  onDecide,
+  selectedProjectId,
   expanded: expandedProp,
   onExpandedChange,
 }: {
-  approvals: PipelineApprovalSummary[];
-  pendingApprovalId: string | null;
+  approvals: ProjectApproval[];
+  /** `key` of the approval being decided. */
+  pendingKey: string | null;
   error: string | null;
-  onAct: (approvalId: string, status: "approved" | "rejected") => void;
+  onDecide: (decision: ApprovalDecision, onDecided: () => void) => void;
+  /** Approvals of any other project are shown with its name. */
+  selectedProjectId?: string;
   /** Controlled open state (the board's approvals pill toggles it); uncontrolled when omitted. */
   expanded?: boolean;
   onExpandedChange?: (expanded: boolean) => void;
@@ -22,6 +29,9 @@ export function PipelineApprovalsPanel({
   // Folded to a one-line banner (count + first request) until expanded.
   const [ownExpanded, setOwnExpanded] = useState(false);
   const [dismissedError, setDismissedError] = useState<string | null>(null);
+  // The decision waiting for confirmation; gone with its request.
+  const [ask, setAsk] = useState<{ key: string; status: ApprovalDecision["status"]; comment: string } | null>(null);
+  const asking = approvals.some(({ key }) => key === ask?.key) ? ask : null;
   const expanded = expandedProp ?? ownExpanded;
   const visibleError = error && error !== dismissedError ? error : null;
   const popoverVisible = expanded || Boolean(visibleError);
@@ -36,18 +46,24 @@ export function PipelineApprovalsPanel({
   };
 
   useEffect(() => {
-    if (!expanded) return;
+    if (!expanded) {
+      // A decision being sent may still fail; its comment is needed then.
+      if (pendingKey === null) setAsk(null);
+      return;
+    }
     const popover = popoverRef.current;
     const firstButton = popover?.querySelector<HTMLElement>("button:not(:disabled)");
     (firstButton ?? popover)?.focus();
-  }, [expanded]);
+  }, [expanded]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Deciding a request disables and then removes the pressed button; move on
   // to the next request instead of leaving the focus on <body>.
   useEffect(() => {
-    if (!expanded || pendingApprovalId !== null || document.activeElement !== document.body) return;
-    popoverRef.current?.querySelector<HTMLElement>("button:not(:disabled)")?.focus();
-  }, [approvals, expanded, pendingApprovalId]);
+    if (!expanded || pendingKey !== null || document.activeElement !== document.body) return;
+    const popover = popoverRef.current;
+    const button = "button:not(:disabled)";
+    (popover?.querySelector<HTMLElement>(`[role="alertdialog"] ${button}`) ?? popover?.querySelector<HTMLElement>(button))?.focus();
+  }, [approvals, expanded, pendingKey]);
 
   useEffect(() => {
     if (!popoverVisible) return;
@@ -65,26 +81,27 @@ export function PipelineApprovalsPanel({
       }
     }
     function onKeyDown(event: KeyboardEvent) {
+      if (isImeComposing(event)) return;
       if (event.key === "Escape") {
         event.preventDefault();
         event.stopPropagation();
-        dismiss(true);
+        if (!asking) dismiss(true);
+        else if (pendingKey === null) setAsk(null);
         return;
       }
       if (!popoverRef.current?.contains(event.target as Node)) return;
       if (event.key === "ArrowDown" || event.key === "ArrowUp" || event.key === "ArrowLeft" || event.key === "ArrowRight") {
-        event.preventDefault();
         event.stopPropagation();
-        const buttons = Array.from(popoverRef.current.querySelectorAll<HTMLElement>("button:not(:disabled)"));
+        // Left / Right move the caret in the comment.
+        if (event.target instanceof HTMLInputElement && (event.key === "ArrowLeft" || event.key === "ArrowRight")) return;
+        event.preventDefault();
+        const buttons = Array.from(popoverRef.current.querySelectorAll<HTMLElement>(CONTROLS));
         if (buttons.length === 0) return;
         const current = buttons.indexOf(document.activeElement as HTMLElement);
         const delta = event.key === "ArrowDown" || event.key === "ArrowRight" ? 1 : -1;
         const next = current < 0 ? 0 : (current + delta + buttons.length) % buttons.length;
         buttons[next]?.focus();
         return;
-      }
-      if (event.key === "Enter") {
-        event.stopPropagation();
       }
     }
     document.addEventListener("mousedown", onPointerDown);
@@ -93,8 +110,9 @@ export function PipelineApprovalsPanel({
       document.removeEventListener("mousedown", onPointerDown);
       document.removeEventListener("keydown", onKeyDown, true);
     };
-  }, [expanded, onExpandedChange, popoverVisible, visibleError]);
+  }, [asking, pendingKey, expanded, onExpandedChange, popoverVisible, visibleError]);
 
+  const showProject = approvals.some(({ projectId }) => projectId !== selectedProjectId);
   const first =
     approvals[0]?.pipelineName ||
     approvals[0]?.instructions?.trim() ||
@@ -129,6 +147,9 @@ export function PipelineApprovalsPanel({
         <div
           ref={popoverRef}
           tabIndex={-1}
+          onKeyDown={(event) => {
+            if (event.key === "Enter") event.stopPropagation();
+          }}
           className="absolute right-0 top-full z-40 mt-1 max-h-80 w-[min(28rem,calc(100vw-2rem))] overflow-y-auto rounded-md border border-border bg-popover text-popover-foreground shadow-lg outline-none"
         >
           {visibleError ? (
@@ -138,58 +159,21 @@ export function PipelineApprovalsPanel({
           ) : null}
           {expanded ? (
             <ul className="divide-y divide-border">
-              {approvals.map((approval) => {
-                const busy = pendingApprovalId === approval.id;
-                const heading = [approval.pipelineName, approval.runName].filter(Boolean).join(" · ");
-                return (
-                  <li
-                    key={approval.id}
-                    className="flex items-center gap-3 px-3 py-2 text-xs"
-                  >
-                    <div className="min-w-0 flex-1">
-                      {heading ? (
-                        <p className="truncate font-semibold text-foreground" title={heading}>
-                          {heading}
-                        </p>
-                      ) : null}
-                      <p className="truncate text-foreground">
-                        {approval.instructions?.trim() || "Approval required to continue"}
-                      </p>
-                      <p className="truncate text-2xs text-muted-foreground">
-                        {approval.assignedApprovers.join(", ") || "Assigned to you"}
-                        {approval.minRequiredApprovers > 1
-                          ? ` · ${approval.minRequiredApprovers} approvers required`
-                          : ""}
-                        {approval.createdOn ? ` · ${formatRelativeDate(approval.createdOn)}` : ""}
-                      </p>
-                    </div>
-                    <div className="flex shrink-0 items-center gap-1.5">
-                      <button
-                        type="button"
-                        disabled={pendingApprovalId !== null}
-                        onClick={() => onAct(approval.id, "approved")}
-                        className="inline-flex h-7 items-center gap-1 rounded-md border border-success/40 bg-success/15 px-2 text-xs font-medium text-success hover:bg-success/25 disabled:cursor-not-allowed disabled:opacity-60"
-                      >
-                        {busy ? (
-                          <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
-                        ) : (
-                          <Check className="h-3.5 w-3.5" aria-hidden="true" />
-                        )}
-                        Approve
-                      </button>
-                      <button
-                        type="button"
-                        disabled={pendingApprovalId !== null}
-                        onClick={() => onAct(approval.id, "rejected")}
-                        className="inline-flex h-7 items-center gap-1 rounded-md border border-border bg-card px-2 text-xs font-medium text-foreground hover:bg-secondary disabled:cursor-not-allowed disabled:opacity-60"
-                      >
-                        <X className="h-3.5 w-3.5" aria-hidden="true" />
-                        Reject
-                      </button>
-                    </div>
-                  </li>
-                );
-              })}
+              {approvals.map((approval) => (
+                <PipelineApprovalItem
+                  key={approval.key}
+                  approval={approval}
+                  showProject={showProject}
+                  busy={pendingKey === approval.key}
+                  disabled={pendingKey !== null}
+                  asking={asking?.key === approval.key ? asking.status : null}
+                  onAsk={(status) => setAsk(status && { key: approval.key, status, comment: "" })}
+                  comment={asking?.key === approval.key ? asking.comment : ""}
+                  onCommentChange={(comment) => setAsk((current) => current && { ...current, comment })}
+                  // Stays open until it is decided, so a failure does not lose the comment.
+                  onDecide={(status, comment) => onDecide({ approval, status, comment }, () => setAsk(null))}
+                />
+              ))}
             </ul>
           ) : null}
         </div>
