@@ -51,8 +51,6 @@ All notable changes to DevDeck (formerly AzDoDeck) are documented here.
 - Typing in the command palette and in dialogs keeps up on 4K screens and over remote desktop; the app behind them is dimmed but no longer blurred.
 - `Alt+O` returns from the Overview to the place left in the diff, and switching to All files stays on the line being read.
 - In long files, a comment being written keeps its caret and the keyboard focus while you scroll elsewhere.
-
-### Fixed
 - Go to definition (`F12`) in the pull request diff looks up the name you clicked or selected instead of the first one on the line, and finds properties, fields, constants, enum members, expression-bodied and interface methods. On the default branch it reads the files Code Search knows to declare the name first.
 
 ## [0.2.30] — 2026-10-17
