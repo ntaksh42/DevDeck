@@ -97,7 +97,7 @@ export function startFakeAdo({ scenario, org, port, options, log = console.log }
       const value = matching.slice(skip, skip + top);
       return { count: value.length, value };
     }],
-    ["GET", /^\/[^/]+\/_apis\/git\/repositories\/[^/]+\/pullrequests\/(\d+)$/, (m) => {
+    ["GET", /^\/(?:[^/]+\/)?_apis\/git\/(?:repositories\/[^/]+\/)?pullrequests\/(\d+)$/, (m) => {
       const pr = state.prs.find((p) => p.pullRequestId === Number(m[1]));
       return pr ? withoutThreads(pr) : null;
     }],
