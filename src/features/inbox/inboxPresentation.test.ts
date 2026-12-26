@@ -62,6 +62,27 @@ describe("extractInboxLinks", () => {
   it("does not treat a path segment as a pull request mention", () => {
     expect(extractInboxLinks(["https://dev.azure.com/o/p/_git/r/pullrequest/9!x"])).toHaveLength(1);
   });
+
+  it("keeps balanced parentheses in urls while trimming surrounding sentence parens", () => {
+    const links = extractInboxLinks([
+      "https://en.wikipedia.org/wiki/Function_(mathematics)",
+      "https://dev.azure.com/o/p/_wiki/wikis/p.wiki/12/Release-(v2)",
+      "[spec](https://example.com/a_(b)/c)",
+      "(https://example.com/plain)",
+      "(see https://example.com/nested_(a_(b)))",
+      "(https://example.com/after) trailing",
+      "[full](https://example.com/doc（v1）)",
+    ]);
+    expect(links.map((link) => (link.kind === "external" ? link.url : link.label))).toEqual([
+      "https://en.wikipedia.org/wiki/Function_(mathematics)",
+      "https://dev.azure.com/o/p/_wiki/wikis/p.wiki/12/Release-(v2)",
+      "https://example.com/a_(b)/c",
+      "https://example.com/plain",
+      "https://example.com/nested_(a_(b))",
+      "https://example.com/after",
+      "https://example.com/doc%EF%BC%88v1%EF%BC%89",
+    ]);
+  });
 });
 
 describe("inboxRowSubject", () => {
