@@ -222,3 +222,46 @@ describe("review follow-ups", () => {
     expect(md).toContain("| Proj\\\\_x |");
   });
 });
+
+describe("insights regressions", () => {
+  const assignee = { kind: "builtin", id: "assignedTo" } as const;
+  const tags = { kind: "builtin", id: "tags" } as const;
+
+  it("keeps assignees with the same display name apart", () => {
+    const table = buildInsightsTable(
+      [
+        item(1, { assignedTo: "Aki", assignedToUniqueName: "0@example.org" }),
+        item(2, { assignedTo: "Aki", assignedToUniqueName: "1@example.org" }),
+        item(3, { assignedTo: "Ben", assignedToUniqueName: "ben@example.org" }),
+      ],
+      assignee,
+      state,
+    );
+    expect(table.rows.map((row) => row.key)).toEqual(["Aki (0@example.org)", "Aki (1@example.org)", "Ben"]);
+  });
+
+  it("separates a tag called All from the total", () => {
+    const created = [{ referenceName: "System.CreatedDate", value: "2026-01-06T00:00:00Z" }];
+    const trend = buildTrend(
+      [item(1, { tags: "All", extraFields: created }), item(2, { tags: "Team", extraFields: created })],
+      tags,
+      { weeks: 1, now: Date.parse("2026-01-07T00:00:00Z") },
+    );
+    expect(trend.series.map((s) => [s.key, !!s.total, s.opened[0]])).toEqual([
+      ["All", true, 2],
+      ["All", false, 1],
+      ["Team", false, 1],
+    ]);
+  });
+
+  it("keeps a multi-line value on one Markdown row", () => {
+    const field = { kind: "field", referenceName: "Custom.Note" } as const;
+    const table = buildInsightsTable(
+      [item(1, { extraFields: [{ referenceName: "Custom.Note", value: "one\r\ntwo" }] })],
+      field,
+      state,
+    );
+    expect(insightsToMarkdown(table, "Note", "State").split("\n")).toHaveLength(3);
+  });
+});
+

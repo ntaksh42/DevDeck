@@ -120,6 +120,13 @@ export function usePrDiffData(pr: ReviewPullRequestSummary, range: DiffRange) {
     commits: commitsQuery.data ?? [],
     reviewQuery,
     sincePaths,
+    /** Undefined when there is nothing to compare with; empty while the comparison loads. */
+    comparedPaths: previousCommit && !sinceQuery.isError ? sincePaths : undefined,
+    newUnavailable: !previousCommit
+      ? "there is no earlier reviewed version to compare with"
+      : sinceQuery.isError
+        ? "the changes since your last review could not be loaded"
+        : null,
     /** Changed since the last review. */
     isNew,
     previousCommit,
@@ -203,7 +210,7 @@ export function useSelectedFiles(
   selectedPath: string | null,
   filter: FileFilter,
   isViewed: (file: PrChangedFile) => boolean,
-  since: ReadonlySet<string>,
+  since: ReadonlySet<string> | undefined,
   stats: ReadonlyMap<string, DiffStats>,
 ) {
   const keptPath = filter.status !== "All" && isSorted(filter) ? selectedPath : null;

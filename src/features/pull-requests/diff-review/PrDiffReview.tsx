@@ -82,7 +82,7 @@ export function PrDiffReview({ pr, initialPath, onClose }: { pr: ReviewPullReque
   const targetCommit = changes?.targetCommitId ?? null;
   const { checkViewed, viewedCount, setViewed, toggleViewed } = useViewedMarks(pr, changes?.files ?? [], targetCommit);
   const corpus = useDiffCorpus(pr, changes, ignoreWhitespace);
-  const { allFiles, tree, files, selected: selectedFile, next } = useSelectedFiles(changes, threads, selectedPath, fileFilter, checkViewed, sincePaths, corpus.stats);
+  const { allFiles, tree, files, selected: selectedFile, next } = useSelectedFiles(changes, threads, selectedPath, fileFilter, checkViewed, data.comparedPaths, corpus.stats);
   const { collapsedFolders, toggleFolder } = useCollapsedFolders(selectedFile?.path,
     isFileFilterActive(fileFilter) ? filterConditions(fileFilter).join() : "");
   const recent = useRecentFiles(selectedFile?.path);
@@ -384,7 +384,7 @@ export function PrDiffReview({ pr, initialPath, onClose }: { pr: ReviewPullReque
           onSearchCode={codeSearch.open}
           searchHits={codeSearch.perFile}
           onFilterLeave={backToReview}
-          hasPreviousReview={!!previousCommit}
+          hasPreviousReview={!!previousCommit} newUnavailable={data.newUnavailable}
           tree={tree} onGeneral={general.show} generalOpen={general.open} generalCount={reviewQuery.data ? general.items.length : undefined}
           selectedPath={general.open ? null : selectedFile?.path ?? null}
           isViewed={checkViewed}

@@ -59,6 +59,7 @@ impl WorkItemService {
                 work_item_type: row.work_item_type,
                 state: row.state,
                 assigned_to: row.assigned_to,
+                assigned_to_unique_name: None,
                 changed_date: None,
                 web_url: row.web_url,
                 tags: None,

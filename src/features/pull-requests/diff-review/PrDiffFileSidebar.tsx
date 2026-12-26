@@ -41,6 +41,8 @@ type SidebarProps = Omit<ComponentProps<typeof PrDiffFileList>, "rows" | "query"
   onFilterLeave: () => void;
   onSearchCode: (query: string) => void;
   hasPreviousReview: boolean;
+  /** Why the New filter cannot be applied, or null when it can. */
+  newUnavailable: string | null;
 };
 
 const SidebarPane = memo(function SidebarPane({
@@ -57,6 +59,7 @@ const SidebarPane = memo(function SidebarPane({
   onFilterLeave,
   onSearchCode,
   hasPreviousReview,
+  newUnavailable,
   onGeneral, generalOpen, generalCount,
   ...list
 }: SidebarProps) {
@@ -119,7 +122,9 @@ const SidebarPane = memo(function SidebarPane({
         {outside ? (
           <p className="border-t border-border px-2.5 py-1.5 text-2xs text-muted-foreground">The open file {outside} is outside the filter.</p>
         ) : null}
-        {hasPreviousReview ? (
+        {fileFilter.newOnly && newUnavailable ? (
+          <p role="status" className="border-t border-border px-2.5 py-1.5 text-2xs text-muted-foreground">New is not applied: {newUnavailable}.</p>
+        ) : hasPreviousReview ? (
           <p className="border-t border-border px-2.5 py-1.5 text-2xs text-muted-foreground">New = changed since your last review</p>
         ) : null}
       </section>
