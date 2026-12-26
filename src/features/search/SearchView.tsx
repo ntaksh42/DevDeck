@@ -276,7 +276,16 @@ export function SearchView({ organizations }: { organizations: Organization[] })
         counts={counts}
         organizations={organizations}
         organizationId={organizationId}
-        onOrganizationChange={(id) => setSelectedOrgId(id)}
+        onOrganizationChange={(id) => {
+          if (id === organizationId) return;
+          setSelectedOrgId(id);
+          setFilters((current) =>
+            current.projectName ? { ...current, projectName: "" } : current,
+          );
+          setSubmittedFilters((current) =>
+            current.projectName ? { ...current, projectName: "" } : current,
+          );
+        }}
         projects={projects}
         filters={filters}
         onFiltersChange={setFilters}

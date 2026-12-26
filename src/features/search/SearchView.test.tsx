@@ -313,4 +313,112 @@ describe("SearchView", () => {
       expect(within(listbox).getByText(/Cached only PR/)).toBeTruthy();
     });
   });
+
+  it("clears draft and submitted project filters when switching organizations", async () => {
+    const twoOrgs = [
+      ...ORGANIZATIONS,
+      {
+        ...ORGANIZATIONS[0]!,
+        id: "fabrikam",
+        name: "fabrikam",
+        displayName: "Fabrikam",
+        baseUrl: "https://dev.azure.com/fabrikam",
+      },
+    ];
+    mockInvoke.mockImplementation(
+      async (
+        command: string,
+        args?: { organizationId?: string; input?: { organizationId?: string; kind?: string; projectName?: string } },
+      ) => {
+        const orgId = args?.organizationId ?? args?.input?.organizationId;
+        if (command === "list_work_item_projects") {
+          return orgId === "fabrikam"
+            ? [{ projectId: "pf1", projectName: "Retail" }]
+            : [{ projectId: "p1", projectName: "Platform" }];
+        }
+        if (command === "search_local_index") {
+          return { pullRequests: [], workItems: [], elapsedMs: 0 };
+        }
+        if (command === "search_all" && args?.input?.kind === "pullRequests") {
+          const matchesFabrikam =
+            orgId === "fabrikam" && (!args.input.projectName || args.input.projectName === "Retail");
+          return {
+            workItems: [],
+            pullRequests: matchesFabrikam
+              ? [
+                  {
+                    organizationId: "fabrikam",
+                    projectId: "pf1",
+                    projectName: "Retail",
+                    repositoryId: "rf1",
+                    repositoryName: "shop",
+                    pullRequestId: 7,
+                    title: "Fabrikam dashboard",
+                    status: "active",
+                    createdBy: "Carol",
+                    creationDate: "2026-05-03T00:00:00Z",
+                    closedDate: null,
+                    sourceRefName: "feat/dashboard",
+                    targetRefName: "main",
+                    webUrl: null,
+                    isDraft: false,
+                  },
+                ]
+              : [],
+            totals: { workItems: 0, pullRequests: matchesFabrikam ? 1 : 0 },
+            warnings: [],
+          };
+        }
+        if (command === "search_all") {
+          return { workItems: [], pullRequests: [], totals: { workItems: 0, pullRequests: 0 }, warnings: [] };
+        }
+        if (command === "search_wiki" || command === "search_code") {
+          return { count: 0, results: [], notice: null };
+        }
+        return null;
+      },
+    );
+
+    const client = new QueryClient({
+      defaultOptions: { queries: { retry: false } },
+    });
+    render(
+      <QueryClientProvider client={client}>
+        <SearchView organizations={twoOrgs} />
+      </QueryClientProvider>,
+    );
+
+    const projectSelect = screen.getByRole("combobox", { name: "Project" });
+    await waitFor(() => expect(within(projectSelect).getByRole("option", { name: "Platform" })).toBeTruthy());
+    fireEvent.change(projectSelect, { target: { value: "Platform" } });
+
+    fireEvent.change(screen.getByRole("searchbox"), { target: { value: "dashboard" } });
+    fireEvent.click(screen.getByRole("button", { name: "Search" }));
+
+    await waitFor(() => {
+      const prCall = mockInvoke.mock.calls.find(
+        ([cmd, args]) =>
+          cmd === "search_all" &&
+          args?.input?.kind === "pullRequests" &&
+          args?.input?.organizationId === "contoso",
+      );
+      expect(prCall?.[1]?.input?.projectName).toBe("Platform");
+    });
+
+    fireEvent.change(screen.getByRole("combobox", { name: "Organization" }), {
+      target: { value: "fabrikam" },
+    });
+
+    const listbox = await screen.findByRole("listbox", { name: "Search result rows" });
+    expect(await within(listbox).findByText(/Fabrikam dashboard/)).toBeTruthy();
+
+    const fabrikamPrCall = mockInvoke.mock.calls.find(
+      ([cmd, args]) =>
+        cmd === "search_all" &&
+        args?.input?.kind === "pullRequests" &&
+        args?.input?.organizationId === "fabrikam",
+    );
+    expect(fabrikamPrCall?.[1]?.input?.projectName).toBeUndefined();
+    expect((projectSelect as HTMLSelectElement).value).toBe("");
+  });
 });
