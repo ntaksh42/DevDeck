@@ -39,6 +39,7 @@ scripts/*
 !scripts/check-file-lines.mjs
 .claude/*
 !.claude/skills/
+!.claude/hooks/
 .claude/skills/*
 !.claude/skills/close-rejected-issues/
 !.claude/skills/bug-hunt/
