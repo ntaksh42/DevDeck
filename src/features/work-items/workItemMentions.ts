@@ -4,6 +4,7 @@ import type {
   WorkItemAssigneeCandidate,
   WorkItemPreview,
 } from "@/lib/azdoCommands";
+import { mapOutsideCode } from "./mapOutsideCode";
 
 /**
  * Pure logic for the @mention experience in the comment composer: deriving
@@ -370,7 +371,7 @@ export function selectMention(
   };
 }
 
-/** Replaces each "@Name" once, reading the longest name that fits: "@Tom Smith" is never "@Tom". */
+/** Replaces each "@Name" once outside code, reading the longest name that fits: "@Tom Smith" is never "@Tom". */
 function replaceMentions(
   text: string,
   mentions: SelectedMention[],
@@ -386,7 +387,9 @@ function replaceMentions(
   // matches inside "@Tomato", while punctuation and CJK text ("@田中さん",
   // "@Alice,") still terminate the mention.
   const pattern = new RegExp(`@(${labels.join("|")})(?=$|[^A-Za-z0-9_])`, "g");
-  return text.replace(pattern, (token, label: string) => replace(byLabel.get(label)!, token));
+  return mapOutsideCode(text, (segment) =>
+    segment.replace(pattern, (token, label: string) => replace(byLabel.get(label)!, token)),
+  );
 }
 
 /** The mentions whose "@Name" is still in the text, in the order they were picked. */
