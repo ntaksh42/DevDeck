@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, screen, waitFor } from "@testing-library/react";
+import { cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { organization, renderApp } from "./test/appTestHelpers";
 
@@ -94,7 +94,7 @@ describe("App — Settings", () => {
       target: { value: "D:\\azdo-review-results" },
     });
     expect((folderPathInput as HTMLInputElement).value).toBe("D:\\azdo-review-results");
-    fireEvent.click(screen.getAllByRole("button", { name: "Save" })[2]);
+    fireEvent.click(within(folderPathInput.closest("form")!).getByRole("button", { name: "Save" }));
 
     await waitFor(() => {
       expect(invokeMock).toHaveBeenCalledWith("update_app_settings", {
@@ -187,7 +187,7 @@ describe("App — Settings", () => {
       altKey: true,
     });
     expect((hotkeyInput as HTMLInputElement).value).toBe("Ctrl+Alt+D");
-    fireEvent.click(screen.getAllByRole("button", { name: "Save" })[0]);
+    fireEvent.click(within(hotkeyInput.closest("form")!).getByRole("button", { name: "Save" }));
 
     await waitFor(() => {
       expect(invokeMock).toHaveBeenCalledWith("update_app_settings", {
@@ -273,7 +273,7 @@ describe("App — Settings", () => {
     expect(await screen.findByRole("heading", { name: "Validation mode" })).toBeTruthy();
 
     fireEvent.click(screen.getByLabelText("Read-only validation mode"));
-    fireEvent.click(screen.getAllByRole("button", { name: "Save" })[5]);
+    fireEvent.click(within(screen.getByLabelText("Read-only validation mode").closest("form")!).getByRole("button", { name: "Save" }));
 
     await waitFor(() => {
       expect(invokeMock).toHaveBeenCalledWith("update_app_settings", {
@@ -367,7 +367,7 @@ describe("App — Settings", () => {
     fireEvent.click(screen.getByLabelText("Enable experimental features"));
     fireEvent.click(screen.getByLabelText("Local usage stats"));
     fireEvent.click(screen.getByLabelText("Automatic update check"));
-    fireEvent.click(screen.getAllByRole("button", { name: "Save" })[6]);
+    fireEvent.click(within(screen.getByLabelText("Enable experimental features").closest("form")!).getByRole("button", { name: "Save" }));
 
     await waitFor(() => {
       expect(invokeMock).toHaveBeenCalledWith("update_app_settings", {
@@ -410,7 +410,7 @@ describe("App — Settings", () => {
     });
 
     fireEvent.click(screen.getByLabelText("Enable experimental features"));
-    fireEvent.click(screen.getAllByRole("button", { name: "Save" })[6]);
+    fireEvent.click(within(screen.getByLabelText("Enable experimental features").closest("form")!).getByRole("button", { name: "Save" }));
 
     await waitFor(() => {
       expect(invokeMock).toHaveBeenCalledWith("update_app_settings", {
@@ -434,7 +434,7 @@ describe("App — Settings", () => {
     await openSettings();
 
     fireEvent.click(screen.getByLabelText("Read-only validation mode"));
-    fireEvent.click(screen.getAllByRole("button", { name: "Save" })[5]);
+    fireEvent.click(within(screen.getByLabelText("Read-only validation mode").closest("form")!).getByRole("button", { name: "Save" }));
 
     await waitFor(() => {
       expect(invokeMock).toHaveBeenCalledWith("update_app_settings", {
