@@ -34,8 +34,14 @@ export function useCopyDiffLink({
       const start = picked[0]?.targetLine;
       const end = picked[picked.length - 1]?.targetLine;
       if (start != null && end != null) {
-        // Columns only hold when neither end of the selection was a removed line.
-        const exact = textSelection && lines[from].kind !== "del" && lines[to].kind !== "del";
+        // Columns only hold on the right side when neither end of the selection was a removed line.
+        const exact =
+          textSelection &&
+          textSelection.side !== "left" &&
+          lines[from] &&
+          lines[to] &&
+          lines[from].kind !== "del" &&
+          lines[to].kind !== "del";
         url = linesWebUrl(fileUrl, start, end, exact ? textSelection : undefined);
         copied = start === end ? `Link to line ${start} copied` : `Link to lines ${start}-${end} copied`;
       }
