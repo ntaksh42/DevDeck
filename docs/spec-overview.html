@@ -402,20 +402,32 @@ crates/azdo-client/                            — Tauri 非依存の独立 ADO 
 <details class="topic"><summary><h4 id="watch">Watch</h4><span>最大 100 件のパイプラインをボードに表示する。</span></summary>
 <p>購読リストは localStorage に保存する。他の画面でも Inbox 用に 5 分ごとに確認する。失敗時の自動調査が有効な間は通常 30 秒、非表示時は 60 秒ごとに確認する。</p>
 </details>
+<details class="topic"><summary><h4 id="判定ブランチ">判定ブランチ</h4><span>行の状態を、選んだブランチの最新の実行で決める。</span></summary>
+<ul>
+  <li>Watch ごとに任意でブランチを 1 つ指定する (<kbd>B</kbd>、または行のブランチのアイコン)。未指定なら全ブランチの最新の実行で決める。</li>
+  <li>指定した行にはブランチ名の札を出す。状態、ミニ履歴、下端の件数、プレビューに最初に出す実行が、そのブランチのものになる。</li>
+  <li>Inbox に出す失敗と、失敗時の自動調査も同じブランチで判定する。ブランチを変えると、前のブランチの失敗は Inbox で Done になる。</li>
+  <li>行を展開した実行履歴には、全ブランチの実行を出す。</li>
+  <li>入力欄は Azure Repos のブランチを候補に出し、候補にない名前も入力できる。<kbd>Ctrl+Enter</kbd> で保存、<kbd>Esc</kbd> で取り消し、閉じると行へフォーカスを戻す。</li>
+  <li>Watch と同じ localStorage の項目に <code>branch</code> として保存する。</li>
+</ul>
+</details>
 <details class="topic"><summary><h4 id="watched-pipelines-ボード">Watched pipelines ボード</h4><span>実行中を先頭に固定し、件数を下端に出す。</span></summary>
 <ul>
   <li>Watched pipelines ボードにペイン内の見出し行は無い。</li>
   <li>ペインのタブ名は「Watched pipelines」で、Sort セレクトと更新時刻つきの更新ボタンはドックのタブ帯の右側 (フィルタの右) に置く (ボードが <code>toolbarSlot</code> へ portal で描画する)。</li>
-  <li>件数は下端の共通ステータスバーに <code>N items · ● N running · N failed · N approvals</code> (既存のピルの色とフィルタ/トグル動作はそのまま) として出し、右端の <kbd>?</kbd> が Help の Pipelines の節を開く (ステータスバーの上には常にキー操作のヒント行を出す。run を選択中は実行の操作、それ以外は <kbd>Q</kbd> / <kbd>W</kbd> / <kbd>D</kbd> / <kbd>Alt+↑↓</kbd>)。</li>
+  <li>件数は下端の共通ステータスバーに <code>N items · ● N running · N failed · N approvals</code> (既存のピルの色とフィルタ/トグル動作はそのまま) として出し、右端の <kbd>?</kbd> が Help の Pipelines の節を開く (ステータスバーの上には常にキー操作のヒント行を出す。run を選択中は実行の操作、それ以外は <kbd>Q</kbd> / <kbd>W</kbd> / <kbd>D</kbd> / <kbd>B</kbd> / <kbd>Alt+↑↓</kbd>)。</li>
+  <li>実行中の行には、今のステージ名と何番目かを <code>Deploy 2/3</code> と出す (<code>get_pipeline_run_progress</code>。Timeline だけを取得する)。次のステージの開始待ちなら <code>Waiting: Deploy</code> と出し、ステージを定義していないパイプラインでは出さない。</li>
+  <li>実行の一覧とステージの更新間隔は、実行中の行が 30 秒 (展開中の一覧は 15 秒)、それ以外は 60 秒とする。</li>
   <li>実行中 (最新実行が active) のパイプライン数は「N running」ピル (パルスドット) で示し、該当行を青の左アクセント + パルスドットで強調して、いま実行中のパイプラインが一目で分かる。</li>
   <li>実行中の購読は表示順のみ一覧の先頭に固定表示 (安定ソート。実行中同士・非実行中同士は元の購読順を維持し、localStorage の購読順自体は変更しない)。</li>
   <li>行の見出しボタンにフォーカスすると、選んでいた実行を解除し、その pipeline の最新実行をプレビューに出して Agent パネルの対象にする (実行グリッドで実行を選ぶとその実行が優先)。</li>
   <li>承認待ちがあるときは、Agent パネルの <code>+ Pending approvals (N)</code> で承認待ちの表を足せる (承認は実行 ID を持たないため、実行の対象にはならない)。</li>
 </ul>
 </details>
-<details class="topic"><summary><h4 id="ボードのキー操作">ボードのキー操作</h4><span><kbd>Enter</kbd> 履歴、<kbd>Q</kbd> 実行、<kbd>W</kbd> Watch、<kbd>D</kbd> Run / Definition。</span></summary>
+<details class="topic"><summary><h4 id="ボードのキー操作">ボードのキー操作</h4><span><kbd>Enter</kbd> 履歴、<kbd>Q</kbd> 実行、<kbd>W</kbd> Watch、<kbd>D</kbd> Run / Definition、<kbd>B</kbd> 判定ブランチ。</span></summary>
 <ul>
-  <li>見出しボタンは 1 つの Tab 停止 (roving) で、<kbd>↑↓</kbd>/<code>J K</code>/<kbd>Home</kbd>/<kbd>End</kbd> で見出し間を移動、<kbd>Enter</kbd>/<kbd>Space</kbd> で実行履歴を開閉、<kbd>Delete</kbd> で Watch を外す (行の ✕ は Tab 順から外す)、<kbd>Q</kbd> でその pipeline の Queue run を開く (閉じると行へフォーカスを戻す)、<kbd>W</kbd> で Watch / 解除、<kbd>D</kbd> でプレビューの Run / Definition タブを切り替える。</li>
+  <li>見出しボタンは 1 つの Tab 停止 (roving) で、<kbd>↑↓</kbd>/<code>J K</code>/<kbd>Home</kbd>/<kbd>End</kbd> で見出し間を移動、<kbd>Enter</kbd>/<kbd>Space</kbd> で実行履歴を開閉、<kbd>Delete</kbd> で Watch を外す (行の ✕ は Tab 順から外す)、<kbd>Q</kbd> でその pipeline の Queue run を開く (閉じると行へフォーカスを戻す)、<kbd>W</kbd> で Watch / 解除、<kbd>D</kbd> でプレビューの Run / Definition タブを切り替える、<kbd>B</kbd> で判定ブランチの入力欄を行の下に開く。</li>
   <li>Watch の解除や一時行を閉じた後は、隣の行へフォーカスを移す。</li>
 </ul>
 </details>

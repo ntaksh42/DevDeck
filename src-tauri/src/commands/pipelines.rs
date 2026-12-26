@@ -8,9 +8,9 @@ use crate::pipelines::{
     ListPipelineArtifactsInput, ListPipelineDefinitionsInput, ListPipelineProjectsInput,
     ListPipelineRunsInput, ListPipelineTestResultsInput, PipelineApprovalSummary, PipelineArtifact,
     PipelineDefinitionDetail, PipelineDefinitionOption, PipelineLogTail, PipelineProjectOption,
-    PipelineRunDetail, PipelineRunSummary, PipelineTestResults, QueuePipelineRunInput,
-    RerunPipelineRunInput, RetryPipelineStageInput, UpdatePipelineApprovalInput,
-    UpdatePipelineDefinitionInput,
+    PipelineRunDetail, PipelineRunProgress, PipelineRunSummary, PipelineTestResults,
+    QueuePipelineRunInput, RerunPipelineRunInput, RetryPipelineStageInput,
+    UpdatePipelineApprovalInput, UpdatePipelineDefinitionInput,
 };
 
 #[tauri::command]
@@ -51,6 +51,19 @@ pub async fn get_pipeline_run(
     state: State<'_, AppState>,
 ) -> Result<PipelineRunDetail> {
     state.provider().await?.get_pipeline_run(input).await
+}
+
+#[tauri::command]
+#[tracing::instrument(skip(state))]
+pub async fn get_pipeline_run_progress(
+    input: GetPipelineRunInput,
+    state: State<'_, AppState>,
+) -> Result<Option<PipelineRunProgress>> {
+    state
+        .provider()
+        .await?
+        .get_pipeline_run_progress(input)
+        .await
 }
 
 #[tauri::command]

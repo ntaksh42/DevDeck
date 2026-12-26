@@ -168,6 +168,32 @@ describe("usePipelineInvestigation", () => {
     ));
   });
 
+  it("follows the branch a pipeline is watched on, and does not take a change of branch for a new run", async () => {
+    savePipelineSubscriptions([watched]);
+    mocks.listPipelineRuns.mockImplementation(async ({ branch }: { branch?: string }) =>
+      branch === "main" ? [{ buildId: 9, status: "completed", result: "failed" }] : [{ buildId: 5, status: "completed", result: "succeeded" }]);
+    const client = new QueryClient();
+    renderWatch(client);
+    const key = pipelineSubscriptionHistoryQueryKey("org", "project", 11);
+    await waitFor(() => expect(client.getQueryData(key)).toBeTruthy());
+
+    mocks.startPipelineInvestigation.mockClear();
+    act(() => savePipelineSubscriptions([{ ...watched, branch: "main" }]));
+    const mainKey = [...key, "branch", "main"];
+    await waitFor(() => expect(client.getQueryData(mainKey)).toBeTruthy());
+    expect(mocks.startPipelineInvestigation).not.toHaveBeenCalled();
+
+    act(() => client.setQueryData(mainKey, [{ buildId: 10, status: "completed", result: "failed" }]));
+    await waitFor(() => expect(mocks.startPipelineInvestigation).toHaveBeenCalledTimes(1));
+
+    // Back to every branch: a run that failed meanwhile is newer than the cached ones, but not news.
+    mocks.listPipelineRuns.mockResolvedValue([{ buildId: 12, status: "completed", result: "failed" }]);
+    act(() => savePipelineSubscriptions([watched]));
+    await waitFor(() => expect(client.getQueryData(key)).toMatchObject([{ buildId: 12 }]));
+    await act(async () => {});
+    expect(mocks.startPipelineInvestigation).toHaveBeenCalledTimes(1);
+  });
+
   it("keeps polling while the window is hidden", async () => {
     vi.useFakeTimers();
     const visibility = vi.spyOn(document, "visibilityState", "get").mockReturnValue("hidden");

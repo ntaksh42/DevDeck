@@ -14,9 +14,9 @@ use crate::pipelines::{
     ListPipelineArtifactsInput, ListPipelineDefinitionsInput, ListPipelineProjectsInput,
     ListPipelineRunsInput, ListPipelineTestResultsInput, PipelineApprovalSummary, PipelineArtifact,
     PipelineDefinitionDetail, PipelineDefinitionOption, PipelineLogTail, PipelineProjectOption,
-    PipelineRunDetail, PipelineRunSummary, PipelineTestResults, QueuePipelineRunInput,
-    RerunPipelineRunInput, RetryPipelineStageInput, UpdatePipelineApprovalInput,
-    UpdatePipelineDefinitionInput,
+    PipelineRunDetail, PipelineRunProgress, PipelineRunSummary, PipelineTestResults,
+    QueuePipelineRunInput, RerunPipelineRunInput, RetryPipelineStageInput,
+    UpdatePipelineApprovalInput, UpdatePipelineDefinitionInput,
 };
 use crate::pr_review::{
     AddPullRequestLabelInput, AddPullRequestReviewerInput, DeletePullRequestCommentInput,
@@ -358,6 +358,13 @@ impl Provider for GithubProvider {
     }
 
     async fn get_pipeline_run(&self, _input: GetPipelineRunInput) -> Result<PipelineRunDetail> {
+        Err(pipelines_unsupported())
+    }
+
+    async fn get_pipeline_run_progress(
+        &self,
+        _input: GetPipelineRunInput,
+    ) -> Result<Option<PipelineRunProgress>> {
         Err(pipelines_unsupported())
     }
 

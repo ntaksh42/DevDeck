@@ -1,3 +1,4 @@
+import { listPipelineRuns } from "@/lib/azdoCommands";
 import { isTauriRuntime } from "@/lib/runtime";
 import { readStoredString, writeStoredJson } from "@/lib/storage";
 
@@ -33,6 +34,8 @@ export type PipelineSubscription = {
   projectName: string;
   definitionId: number;
   definitionName: string;
+  /** The branch whose newest run decides the pipeline's state; unset for the newest run of any. */
+  branch?: string;
 };
 
 export function subscriptionKey(
@@ -49,6 +52,16 @@ export function pipelineSubscriptionHistoryQueryKey(
   definitionId: number,
 ) {
   return ["pipelineSubscriptionHistory", organizationId, projectId, definitionId] as const;
+}
+
+/** The runs that decide a watched pipeline's state, newest first: the board, the Inbox and investigations share them. */
+export function latestRunsQuery(sub: PipelineSubscription) {
+  const { organizationId, projectId, definitionId, branch } = sub;
+  const history = pipelineSubscriptionHistoryQueryKey(organizationId, projectId, definitionId);
+  return {
+    queryKey: branch ? [...history, "branch", branch] : history,
+    queryFn: () => listPipelineRuns({ organizationId, projectId, definitionId, ...(branch ? { branch } : {}) }),
+  };
 }
 
 function keyOf(sub: PipelineSubscription): string {
@@ -76,6 +89,7 @@ function normalizeSubscription(value: unknown): PipelineSubscription | null {
     projectName: sub.projectName,
     definitionId,
     definitionName: sub.definitionName,
+    ...(typeof sub.branch === "string" && sub.branch.trim() ? { branch: sub.branch.trim() } : {}),
   };
 }
 
@@ -149,6 +163,20 @@ export function addSubscription(
     return { status: "limit", subscriptions };
   }
   return { status: "added", subscriptions: [...subscriptions, candidate] };
+}
+
+/** Sets the branch that decides a watched pipeline's state; `undefined` for every branch. */
+export function setSubscriptionBranch(
+  subscriptions: PipelineSubscription[],
+  target: PipelineSubscription,
+  branch: string | undefined,
+): PipelineSubscription[] {
+  const key = keyOf(target);
+  return subscriptions.map((sub) => {
+    if (keyOf(sub) !== key) return sub;
+    const { branch: _previous, ...rest } = sub;
+    return branch ? { ...rest, branch } : rest;
+  });
 }
 
 export function removeSubscription(

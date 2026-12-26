@@ -34,6 +34,7 @@ import {
   demoPipelineProjects,
   demoPipelineLogTail,
   demoPipelineRunDetail,
+  demoPipelineRunProgress,
   demoPipelineTestResults,
   demoFlakyTests,
   demoPipelineRuns,
@@ -130,6 +131,10 @@ export function dispatchExt(command: string, args: unknown): unknown {
     case "get_pipeline_run": {
       const input = (args as { input?: { buildId?: number } } | undefined)?.input;
       return demoPipelineRunDetail(input?.buildId ?? 1001);
+    }
+    case "get_pipeline_run_progress": {
+      const input = (args as { input?: { buildId?: number } } | undefined)?.input;
+      return demoPipelineRunProgress(input?.buildId ?? 1003);
     }
     case "list_pipeline_artifacts": {
       const input = (args as { input?: { buildId?: number } } | undefined)?.input;

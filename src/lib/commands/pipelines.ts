@@ -208,6 +208,24 @@ export async function getPipelineRun(input: {
   return pipelineRunDetailSchema.parse(result);
 }
 
+const pipelineRunProgressSchema = z.object({
+  stage: z.string(),
+  position: z.number(),
+  total: z.number(),
+  waiting: z.boolean(),
+});
+export type PipelineRunProgress = z.infer<typeof pipelineRunProgressSchema>;
+
+/** The stage a running run is in; null when its pipeline declares no stages or none is left. */
+export async function getPipelineRunProgress(input: {
+  organizationId?: string;
+  projectId: string;
+  buildId: number;
+}): Promise<PipelineRunProgress | null> {
+  const result = await invokeCommand("get_pipeline_run_progress", { input });
+  return pipelineRunProgressSchema.nullable().parse(result);
+}
+
 export async function listPipelineArtifacts(input: {
   organizationId?: string;
   projectId: string;
