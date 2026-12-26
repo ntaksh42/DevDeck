@@ -13,9 +13,10 @@ export type SortDirection = "asc" | "desc";
 export function isImeComposing(event: {
   key: string;
   isComposing?: boolean;
-  nativeEvent?: { isComposing?: boolean };
+  keyCode?: number;
+  nativeEvent?: { isComposing?: boolean; keyCode?: number };
 }): boolean {
-  return Boolean(event.nativeEvent?.isComposing ?? event.isComposing) || event.key === "Process";
+  return Boolean(event.nativeEvent?.isComposing ?? event.isComposing) || event.key === "Process" || (event.nativeEvent?.keyCode ?? event.keyCode) === 229;
 }
 
 export function clamp(value: number, min: number, max: number): number {

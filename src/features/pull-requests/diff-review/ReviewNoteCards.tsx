@@ -1,3 +1,4 @@
+import { isImeComposing } from "@/lib/utils";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Bookmark, ChevronDown, ChevronRight, Clock } from "lucide-react";
 import { MarkdownView } from "@/lib/markdown";
@@ -123,7 +124,7 @@ export function LaterCard({
           onBlur={onLeave}
           onKeyDown={(event) => {
             event.stopPropagation();
-            if (event.nativeEvent.isComposing || (event.key !== "Enter" && event.key !== "Escape")) return;
+            if (isImeComposing(event) || (event.key !== "Enter" && event.key !== "Escape")) return;
             event.preventDefault();
             onReturnFocus();
           }}

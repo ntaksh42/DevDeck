@@ -1,4 +1,4 @@
-use azdo_client::{AdoError, GitChangeEntry, GitFilePosition, GitThread, NewThreadIteration};
+use azdo_client::{AdoError, GitChangeEntry, GitThread, NewThreadIteration};
 
 use crate::error::{AppError, Result};
 
@@ -94,16 +94,18 @@ pub(super) fn validate_merge_strategy(strategy: &str) -> Result<()> {
 }
 
 pub(super) fn text_side(item: azdo_client::GitItemContent) -> (Option<String>, Option<String>) {
-    if item
+    match item
         .content_metadata
         .and_then(|metadata| metadata.is_binary)
-        != Some(true)
     {
-        if let Some(text) = item.content {
-            return (Some(text), None);
-        }
+        Some(true) => (None, Some("binary".to_string())),
+        Some(false) => (Some(item.content.unwrap_or_default()), None),
+        None => item
+            .content
+            .map_or((None, Some("binary".to_string())), |text| {
+                (Some(text), None)
+            }),
     }
-    (None, Some("binary".to_string()))
 }
 
 pub(super) async fn fetch_side(
@@ -137,22 +139,23 @@ fn thread_origin(thread: &GitThread) -> Option<PrThreadOrigin> {
     let version = thread.pull_request_thread_context.as_ref()?;
     let tracked = version.tracking_criteria.as_ref();
     let shown = thread.thread_context.as_ref();
-    let moved = |line: Option<&GitFilePosition>, now: Option<&GitFilePosition>| {
-        line.or(now).map(|position| position.line)
+    let original_right = tracked.and_then(|t| t.orig_right_file_start.as_ref());
+    let original_left = tracked.and_then(|t| t.orig_left_file_start.as_ref());
+    let (right, left) = if original_right.is_some() || original_left.is_some() {
+        (original_right, original_left)
+    } else {
+        (
+            shown.and_then(|s| s.right_file_start.as_ref()),
+            shown.and_then(|s| s.left_file_start.as_ref()),
+        )
     };
     Some(PrThreadOrigin {
         iteration_id: version.iteration_context?.second_comparing_iteration,
         file_path: tracked
             .and_then(|t| t.orig_file_path.clone())
             .or_else(|| shown.and_then(|s| s.file_path.clone())),
-        right_line: moved(
-            tracked.and_then(|t| t.orig_right_file_start.as_ref()),
-            shown.and_then(|s| s.right_file_start.as_ref()),
-        ),
-        left_line: moved(
-            tracked.and_then(|t| t.orig_left_file_start.as_ref()),
-            shown.and_then(|s| s.left_file_start.as_ref()),
-        ),
+        right_line: right.map(|position| position.line),
+        left_line: left.map(|position| position.line),
     })
 }
 
@@ -208,8 +211,9 @@ pub(super) fn map_threads(threads: Vec<GitThread>, me: Option<&str>) -> Vec<PrTh
                     .filter(|comment| !comment.is_deleted)
                     .map(|comment| {
                         let author = comment.author;
-                        let is_mine =
-                            me.is_some() && author.as_ref().and_then(|a| a.id.as_deref()) == me;
+                        let is_mine = me
+                            .zip(author.as_ref().and_then(|a| a.id.as_deref()))
+                            .is_some_and(|(me, id)| me.eq_ignore_ascii_case(id));
                         let likes_count = comment.users_liked.len();
                         let is_liked_by_me = me.is_some_and(|me_id| {
                             comment.users_liked.iter().any(|u| {

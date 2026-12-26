@@ -21,6 +21,8 @@ export function fileDiffQueryKey(
     file?.path,
     changes?.baseCommitId,
     changes?.targetCommitId,
+    file?.changeType,
+    file?.originalPath,
   ] as const;
 }
 

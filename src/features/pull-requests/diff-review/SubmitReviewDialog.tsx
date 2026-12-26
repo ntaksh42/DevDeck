@@ -1,3 +1,4 @@
+import { isImeComposing } from "@/lib/utils";
 import { useRef, useState } from "react";
 import { commandErrorMessage, prLocator, type ReviewPullRequestSummary, type SubmitPullRequestVoteInput } from "@/lib/azdoCommands";
 import { useFocusTrap } from "@/lib/useFocusTrap";
@@ -39,13 +40,15 @@ export function SubmitReviewDialog({
 }) {
   const dialogRef = useRef<HTMLDivElement>(null);
   const [vote, setVote] = useState(KEEP);
+  const submitting = useRef(false);
   const [sending, setSending] = useState(false);
   const [error, setError] = useState<string | null>(null);
   useFocusTrap(dialogRef);
   const nothing = pending.length === 0 && vote === KEEP;
 
   async function submit(vote: string, advance = false) {
-    if (sending || (pending.length === 0 && vote === KEEP)) return;
+    if (submitting.current || (pending.length === 0 && vote === KEEP)) return;
+    submitting.current = true;
     // The focused control is about to be disabled; the keys have to keep reaching the dialog.
     dialogRef.current?.focus();
     setSending(true);
@@ -67,6 +70,7 @@ export function SubmitReviewDialog({
         ? "The comments listed above were not sent."
         : posted > 0 ? "The comments were sent, the vote was not." : "The vote was not sent.";
       setError(`${commandErrorMessage(failure)} ${detail}`);
+      submitting.current = false;
       setSending(false);
     }
   }
@@ -81,7 +85,7 @@ export function SubmitReviewDialog({
         tabIndex={-1}
         onKeyDown={(event) => {
           event.stopPropagation();
-          if (event.nativeEvent.isComposing) return;
+          if (isImeComposing(event)) return;
           if (event.key === "Escape" && !sending) {
             event.preventDefault();
             onClose();

@@ -1,3 +1,4 @@
+import { lineCommentSide } from "./threadPlacement";
 import { useState } from "react";
 import { Code2 } from "lucide-react";
 import type { ReviewPullRequestSummary } from "@/lib/azdoCommands";
@@ -39,8 +40,7 @@ export function buildLineCommentAnchor(
   const slice = lines.slice(lo, hi + 1);
   const first = slice[0];
   // If every selected line is a deletion, anchor on the left (base) side.
-  const allDeleted = slice.every((line) => line.kind === "del");
-  const onLeft = allDeleted || (side === "left" && slice.some((line) => line.kind !== "add"));
+  const onLeft = lineCommentSide(slice, side ?? "right") === "left";
   // Columns belong to the line they were picked on: without that line on this side, take whole lines.
   const endsOnSide = [slice[0], slice[slice.length - 1]].every((line) => line && line.kind !== (onLeft ? "add" : "del"));
   const hasColumns = offStart != null && offEnd != null && endsOnSide && (lo !== hi || offEnd > offStart);
@@ -58,6 +58,7 @@ export function buildLineCommentAnchor(
   };
 
   if (onLeft) {
+    const allDeleted = slice.every((line) => line.kind === "del");
     const baseLines = slice.map((line) => line.baseLine).filter((n): n is number => n != null);
     const start = baseLines[0];
     const end = baseLines[baseLines.length - 1];

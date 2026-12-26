@@ -1,3 +1,4 @@
+import { isImeComposing } from "@/lib/utils";
 import { useRef, type KeyboardEvent, type RefObject } from "react";
 import { ListFilter, Search, X } from "lucide-react";
 import { CHANGE_KINDS, EMPTY_FILE_FILTER, COMMENT_FILTERS, type CommentFilter, type FileFilter, type FileSort } from "./fileFilter";
@@ -50,7 +51,7 @@ export function PrDiffFilterBar({
     dialog.querySelector<HTMLButtonElement>('[aria-pressed="true"]')?.focus();
   }
   function onKeyDown(event: KeyboardEvent<HTMLInputElement>) {
-    if (event.nativeEvent.isComposing) return;
+    if (isImeComposing(event)) return;
     if (event.key === "Escape") {
       event.preventDefault();
       event.stopPropagation();

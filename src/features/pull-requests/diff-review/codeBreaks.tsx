@@ -31,5 +31,5 @@ export function withBreaks(text: string, start: number, breaks: number[]): React
 /** How many characters of a line's first word must stay together on its first row. */
 export function firstWordLength(text: string): number {
   const word = /^[\p{L}\p{N}_$]+/u.exec(text)?.[0].length ?? 0;
-  return word > 0 && word <= 20 ? word : Math.min(1, text.length);
+  return word > 0 && word <= 20 ? word : (text.codePointAt(0) ?? 0) > 0xffff ? 2 : Math.min(1, text.length);
 }

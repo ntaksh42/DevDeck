@@ -66,8 +66,13 @@ export async function highlightLines(content: string | null, language: string | 
   try {
     const langKey = language as keyof typeof grammars;
     if (!sharedHighlighter) {
-      loadedLanguages.add(language);
-      sharedHighlighter = loadHighlighter(langKey);
+      sharedHighlighter = loadHighlighter(langKey).then((highlighter) => {
+        loadedLanguages.add(language);
+        return highlighter;
+      }).catch((error: unknown) => {
+        sharedHighlighter = undefined;
+        throw error;
+      });
     }
     const highlighter = await sharedHighlighter;
     if (!loadedLanguages.has(language)) {

@@ -113,22 +113,23 @@ export function matchFile(file: { path: string; originalPath?: string | null }, 
 
 export type TextSearchOptions = { caseSensitive: boolean; wholeWord: boolean; regex: boolean };
 
-/** Whether a repeated group holds something that itself repeats, at any depth: `((a+))+`. */
+/** Whether a repeated group has variable-length terms or alternatives, at any depth: `((a+))+`. */
 function repeatsRepeat(source: string): boolean {
-  const tokens = source.matchAll(/\\.|\[(?:\\.|[^\]\\])*\]|\((?:\?(?:[:=!]|<[=!]|<\w+>))?|\)|[*+]|\{\d+(?:,\d*)?\}|[^]/g);
+  const tokens = source.matchAll(/\\.|\[(?:\\.|[^\]\\])*\]|\((?:\?(?:[:=!]|<[=!]|<\w+>))?|\)|[*+?|]|\{\d+(?:,\d*)?\}|[^]/g);
   /** For each open group, whether it holds a repeat; the last entry is the innermost one. */
   const open = [false];
   let closed = false;
   for (const [token] of tokens) {
-    // `{2}` always takes the same length, so it cannot be split in many ways.
-    const repeat = /^(?:[*+]|\{\d+,\d*\})$/.test(token);
-    if (repeat && closed) return true;
+    const count = /^\{(\d+)(?:,(\d*))?\}$/.exec(token);
+    const repeat = token === "*" || token === "+";
+    const max = count?.[2] === "" ? Infinity : Number(count?.[2] ?? count?.[1]);
+    if ((repeat || max > 2) && closed) return true;
     closed = false;
     if (token.startsWith("(")) open.push(false);
     else if (token === ")" && open.length > 1) {
       closed = open.pop()!;
       if (closed) open[open.length - 1] = true;
-    } else if (repeat) open[open.length - 1] = true;
+    } else if (repeat || token === "?" || token === "|" || (count != null && count[2] != null)) open[open.length - 1] = true;
   }
   return false;
 }

@@ -1,3 +1,4 @@
+import { zoomOf } from "./diffWindow";
 import { memo, useCallback, useEffect, useImperativeHandle, useMemo, useRef, useState, type ReactNode, type RefObject } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { ChevronDown, ChevronRight } from "lucide-react";
@@ -271,9 +272,13 @@ export function PrDiffAllFiles({
     const onPointerMove = (event: PointerEvent) => { if (event.buttons === 0) dragging = false; };
     const onScroll = () => {
       if (!dragging && performance.now() - lastInput > HAND_SCROLL_MS) return;
-      const top = el.getBoundingClientRect().top + 40;
+      const top = el.getBoundingClientRect().top + 40 * zoomOf(el);
       const path = sectionBelow(el, top)?.dataset.diffSection;
-      if (path && path !== latest.current.live) latest.current.onVisibleFile(path);
+      if (!path || path === latest.current.live) return;
+      const current = latest.current.live;
+      const activeSection = Array.from(el.querySelectorAll<HTMLElement>("[data-diff-section]"))
+        .find((section) => section.dataset.diffSection === current);
+      if (!activeSection?.querySelector("textarea,[contenteditable=true]")) latest.current.onVisibleFile(path);
     };
     el.addEventListener("wheel", hand, { passive: true });
     el.addEventListener("pointerdown", onPointerDown, { passive: true });

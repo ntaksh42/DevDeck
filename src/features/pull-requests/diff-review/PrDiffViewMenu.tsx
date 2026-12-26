@@ -1,3 +1,4 @@
+import { handlePreviewZoomKey } from "@/lib/usePreviewZoom";
 import { useEffect, useRef, useState, type KeyboardEvent } from "react";
 import { Check, ChevronDown, SlidersHorizontal, ZoomIn, ZoomOut } from "lucide-react";
 import type { WhitespaceMode } from "./diffModel";
@@ -83,6 +84,11 @@ export function PrDiffViewMenu({
       return;
     }
     event.stopPropagation();
+    if (handlePreviewZoomKey(event, {
+      zoomIn: () => setPref("zoom", stepDiffZoom(prefs.zoom, 1)),
+      zoomOut: () => setPref("zoom", stepDiffZoom(prefs.zoom, -1)),
+      resetZoom: () => setPref("zoom", DEFAULT_DIFF_ZOOM),
+    })) return;
     const list = items(event.currentTarget);
     const at = list.indexOf(document.activeElement as HTMLButtonElement);
     const target = { ArrowDown: at + 1, ArrowUp: at - 1, Home: 0, End: list.length - 1 }[event.key];

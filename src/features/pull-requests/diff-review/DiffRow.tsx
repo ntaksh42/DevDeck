@@ -8,7 +8,7 @@ import type { DiffColoring } from "./PrDiffFileView";
 import { PrDiffGapBar, type GapAction } from "./PrDiffGapBar";
 import type { SearchHit, SearchScope } from "./PrDiffSearchBar";
 import type { DisplayItem } from "./splitItems";
-import { threadSide, type DiffSide, type LineThreads, type SideHighlights } from "./threadPlacement";
+import { lineCommentSide, threadSide, type DiffSide, type LineThreads, type SideHighlights } from "./threadPlacement";
 import type { ClosedComments } from "./useFileThreads";
 
 const NO_RANGES: [number, number][] = [];
@@ -75,7 +75,9 @@ export const DiffRow = memo(function DiffRow({ item, shared, cursor, leftMark, r
 }): ReactNode {
   const { lines, indexOf, digits, split, wraps, splitRatio, coloring, oneSided, dimmed, searchMatches, searchScope, threadHighlights,
     threadsByLine, closed, renderThread, composerLine, composing, onPickLine, onCallers } = shared;
-  const composerSide = composing?.side ?? "right";
+  const composerSide = composing
+    ? lineCommentSide(lines.slice(composing.startIndex, composing.endIndex + 1), composing.side ?? "right")
+    : "right";
   const gutter = { width: digits };
   const buttonGutter = { width: `calc(${digits} + 1rem)` };
   const codeClass = `diff-code pr-3 [tab-size:4] ${wraps ? "min-w-0 flex-1 whitespace-pre-wrap [overflow-wrap:anywhere]" : split ? "inline-block min-w-full whitespace-pre [transform:translateX(calc(-1*var(--diff-x,0px)))]" : "min-w-0 flex-1 whitespace-pre"}`;
@@ -86,7 +88,7 @@ export const DiffRow = memo(function DiffRow({ item, shared, cursor, leftMark, r
     const { startIndex, endIndex, startOffset, endOffset } = composing;
     const kind = lines[index].kind;
     // Same rule as the anchor: a selection of removed lines only is on the old file, whichever view.
-    const left = composerSide === "left" || lines.slice(startIndex, endIndex + 1).every((line) => line.kind === "del");
+    const left = composerSide === "left";
     if (index < startIndex || index > endIndex || kind === (left ? "add" : "del")) return [];
     if (split && kind === "context" && mirror === left) return [];
     const all = (split && !mirror ? oldText(lines[index]) : lines[index].text).length;

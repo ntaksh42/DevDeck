@@ -47,12 +47,18 @@ function runNext(): void {
     runNext();
   };
   shared.onmessage = ({ data }: MessageEvent<Colors>) => finish(data);
-  shared.onerror = () => {
+  const fail = () => {
     shared?.terminate();
     shared = null;
     finish(null);
   };
-  shared.postMessage(running.job);
+  shared.onerror = fail;
+  shared.onmessageerror = fail;
+  try {
+    shared.postMessage(running.job);
+  } catch {
+    fail();
+  }
 }
 
 /** Colors a file; returns how to give up on it. */
@@ -76,7 +82,12 @@ function highlight(job: ColorJob, background: boolean, done: (colors: Colors) =>
     done(data);
   };
   worker.onerror = () => worker.terminate();
-  worker.postMessage(job);
+  worker.onmessageerror = () => worker.terminate();
+  try {
+    worker.postMessage(job);
+  } catch {
+    worker.terminate();
+  }
   return () => {
     worker.onmessage = null;
     worker.terminate();
