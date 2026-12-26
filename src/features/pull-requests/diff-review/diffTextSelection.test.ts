@@ -1,6 +1,6 @@
-import { afterEach, expect, it } from "vitest";
+import { afterEach, expect, it, test } from "vitest";
 import type { PrThread } from "@/lib/azdoCommands";
-import { readCodeSelection, threadHighlightRanges } from "./diffTextSelection";
+import { readCodeSelection, threadHighlightRanges, trimDoubleClickSpace } from "./diffTextSelection";
 
 afterEach(() => {
   window.getSelection()?.removeAllRanges();
@@ -85,4 +85,22 @@ it("ignores ranges containing only markup", () => {
   range.selectNodeContents(document.body);
   window.getSelection()!.addRange(range);
   expect(readCodeSelection(document.body)).toBeNull();
+});
+
+// CI runs on Linux, where a double-click takes no space: only this test guards the trim there.
+test.each([
+  ["a forward", 0, 7],
+  ["a backward", 7, 0],
+])("a double-click drops the trailing space of %s selection", (_, anchor, focus) => {
+  const text = document.body.appendChild(document.createTextNode("import x"));
+  const selection = window.getSelection()!;
+  selection.removeAllRanges();
+  selection.setBaseAndExtent(text, anchor, text, focus);
+  // jsdom has no Selection.modify.
+  const modify = () => selection.extend(text, selection.focusOffset - 1);
+  Object.assign(selection, { modify });
+  trimDoubleClickSpace(2);
+  expect(selection.toString()).toBe("import");
+  Reflect.deleteProperty(selection, "modify");
+  text.remove();
 });
