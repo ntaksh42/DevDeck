@@ -1,4 +1,7 @@
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act, fireEvent, render, renderHook, screen } from "@testing-library/react";
+import type { ReactNode } from "react";
+const wrapper = ({ children }: { children: ReactNode }) => <QueryClientProvider client={new QueryClient()}>{children}</QueryClientProvider>;
 import { expect, it, vi } from "vitest";
 import type { PrThread } from "@/lib/azdoCommands";
 import { demoReviewPullRequests } from "@/lib/demo/prData";
@@ -28,7 +31,7 @@ it("routes every action by PR, thread and comment and restores review focus", as
   const actions = { statusMutation: mutation(), commentMutation: mutation(), likeMutation: mutation(),
     editMutation: mutation(), deleteMutation: mutation() };
   const { result, rerender } = renderHook((url: string | null) => usePrDiffThreadRenderer({ ...pr, webUrl: url },
-    actions as unknown as Parameters<typeof usePrDiffThreadRenderer>[1]), { initialProps: "https://example.org/_git/repo" as string | null });
+    actions as unknown as Parameters<typeof usePrDiffThreadRenderer>[1]), { initialProps: "https://example.org/_git/repo" as string | null, wrapper });
   const card = () => result.current.renderThread(active).props;
   expect(result.current.imageTarget?.pr).toMatchObject({ pullRequestId: pr.pullRequestId });
   for (const seq of [1, 2]) {
@@ -63,7 +66,7 @@ it("does not reopen a cancelled reply when the card is drawn again", () => {
   const pr = demoReviewPullRequests()[0];
   const mutation = () => ({ isPending: false, mutate: vi.fn(), mutateAsync: vi.fn() });
   const actions = { statusMutation: mutation(), commentMutation: mutation(), likeMutation: mutation(), editMutation: mutation(), deleteMutation: mutation() };
-  const { result } = renderHook(() => usePrDiffThreadRenderer(pr, actions as unknown as Parameters<typeof usePrDiffThreadRenderer>[1]));
+  const { result } = renderHook(() => usePrDiffThreadRenderer(pr, actions as unknown as Parameters<typeof usePrDiffThreadRenderer>[1]), { wrapper });
   act(() => result.current.requestReply(active));
   const view = render(<>{result.current.renderThread(active)}</>);
   expect(screen.getByRole("textbox")).toBeTruthy();

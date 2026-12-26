@@ -882,6 +882,7 @@ crates/azdo-client/                            — Tauri 非依存の独立 ADO 
   <li>書きかけの文は行ごとに localStorage (<code>azdodeck:commentDrafts:v1</code>、最大 100 件) に残り、Esc やファイル移動の後に同じ行で開くと戻る (スレッドへの返信も同じ)。</li>
   <li>ヘッダーの「Comment file」または <kbd>Shift+C</kbd> でファイル単位コメントを作成できる。</li>
   <li>コメント欄を開くと投稿ボタンまで見える位置へスクロールする。</li>
+  <li>差分内のスレッドの <code>⋯</code> メニューから「Create work item」を選ぶと、コメント本文・箇所・行リンクを入れたフォームをその場で開く。作成後は <code>AB#番号</code> をスレッドに返信し、返信だけ失敗したときは作成済み番号を示して返信のみ再試行する（読み取り専用検証モードでは理由を示して無効化）。</li>
 </ul>
 </details>
 <details class="topic"><summary><h6 id="ためてまとめて送る">ためてまとめて送る</h6><span>送らずにため、投票と一緒に送る。失敗した分だけ残る。</span></summary>

@@ -12,6 +12,7 @@ import type { CommentImageTarget } from "@/lib/commands/commentImages";
 import { PrCodeSnippet } from "./PrCodeSnippet";
 import { CommentComposer } from "./CommentComposer";
 import { splitSuggestions } from "./suggestions";
+import { CreateWorkItemFromThread, ThreadMoreMenu, type ThreadWorkItemTarget } from "./CreateWorkItemFromThread";
 import { markdownMentionsToEditable } from "@/features/work-items/mentionEditDraft";
 
 function editDraftProps(
@@ -102,6 +103,7 @@ export function PrThreadCard({
   onReturnFocus = focusPrimaryPreview,
   draftKey,
   renderSuggestion,
+  workItemTarget,
 }: {
   thread: PrThread;
   busy: boolean;
@@ -141,12 +143,15 @@ export function PrThreadCard({
   draftKey?: string;
   /** Draws a ```suggestion block; without it the block shows as code. */
   renderSuggestion?: (code: string | null) => ReactNode;
+  /** When set, shows `⋯` → Create work item to turn the thread into a follow-up work item. */
+  workItemTarget?: ThreadWorkItemTarget;
 }) {
   const mentionDisplayNames = useMentionIdentityNames(
     organizationId,
     thread.comments.map((comment) => comment.content),
   );
   const [replying, setReplying] = useState(false);
+  const [creatingWorkItem, setCreatingWorkItem] = useState(false);
   const [editingId, setEditingId] = useState<number | null>(null);
   const [collapsed, setCollapsed] = useState(thread.isResolved || folded);
   // A card being written in stays open, or folding would drop the text.
@@ -357,6 +362,7 @@ export function PrThreadCard({
             onSetResolved={onToggleStatus}
             onSelectStatus={onSetStatus}
           />
+          {workItemTarget ? <ThreadMoreMenu readOnly={workItemTarget.readOnly} onCreateWorkItem={() => { setCollapsed(false); setCreatingWorkItem(true); }} onClosed={onReturnFocus} /> : null}
         </div>
       </div>
       {collapsed ? null : (
@@ -471,6 +477,7 @@ export function PrThreadCard({
           ) : null}
         </>
       )}
+      {creatingWorkItem && workItemTarget ? <CreateWorkItemFromThread target={workItemTarget} thread={thread} baseUrl={baseUrl} onReply={onReply} onDone={() => { setCreatingWorkItem(false); onReturnFocus(); }} /> : null}
       {dialogProps ? <ConfirmDialog {...dialogProps} /> : null}
     </div>
   );
