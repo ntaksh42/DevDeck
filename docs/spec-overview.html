@@ -840,7 +840,7 @@ crates/azdo-client/                            — Tauri 非依存の独立 ADO 
   <li>変更の前後 3 行を残して長い未変更区間は「Show N unchanged lines」に畳む。</li>
 </ul>
 </details>
-<details class="topic"><summary><h6 id="行の表示">行の表示</h6><span>配色、文字の大きさ、変更した語の塗り方を Azure DevOps に合わせる。</span></summary>
+<details class="topic"><summary><h6 id="行の表示">行の表示</h6><span>行の地の色、文字の大きさ、変更した語の塗り方を Azure DevOps に合わせる。構文の色は VS Code に合わせる。</span></summary>
 <ul>
   <li>行番号の幅はファイルの最大行番号の桁数に合わせる。</li>
   <li>折り返した続きの行はその行のインデント + 2 文字下げて表示する。</li>
@@ -853,7 +853,7 @@ crates/azdo-client/                            — Tauri 非依存の独立 ADO 
   <li>Split で折り返さないときは、下端の横スクロールバーで左右を同時に動かす。バーには <kbd>Tab</kbd> で移り、<kbd>←</kbd> / <kbd>→</kbd>、<kbd>Home</kbd> / <kbd>End</kbd> で動かす。コードの上では <kbd>Shift</kbd> + ホイールも使える。</li>
   <li>はみ出す行が無いファイルでは、バーは <kbd>Tab</kbd> の移動先にならない。</li>
   <li>変更した語は、続けて変わった行のまとまりを 1 つの文章として文字単位で比べて決める (<code>intraline.ts</code>)。変更と変更の間に残った文字が 3 文字未満なら、そこも変更とみなす。</li>
-  <li>構文の色は Azure DevOps の画面から読み取った値を使う (<code>azureTheme.ts</code>)。関数名と変数名には色を付けない。</li>
+  <li>構文の色は VS Code の Light+ / Dark+ テーマを使い、関数名、変数名、型、制御構文を別の色にする。diff の地の上で読みにくい色だけ置き換える (<code>codeColors.ts</code>)。</li>
   <li>行に付いたコメントのカードは、薄い灰色の地にしてコードと区別する。返信欄は白地にする。</li>
 </ul>
 </details>

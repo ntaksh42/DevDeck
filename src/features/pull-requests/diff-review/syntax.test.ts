@@ -18,22 +18,26 @@ describe("syntax", () => {
   it("preserves multiline comments, source text and both palettes across cuts", async () => {
     const lines = (await highlightLines("/* a\r\nb */ x < y", "typescript"))!;
     expect(lines[1].map(t => t.text).join("")).toBe("b */ x < y");
-    expect(lines[0][0].style).toEqual({ "--diff-light": "#007200", "--diff-dark": "#6A9955" });
+    expect(lines[0][0].style).toEqual({ "--diff-light": "#008000", "--diff-dark": "#6A9955" });
     expect(markRanges(lines[1], [[1, 2]])[1].style).toEqual(lines[0][0].style);
   });
 
-  it("colors code as the Azure DevOps web diff does", async () => {
-    const colorOf = async (code: string, language: string, word: string) =>
-      (await highlightLines(code, language))![0].find((token) => token.text.includes(word))?.style?.["--diff-light"].toLowerCase();
-    expect(await colorOf("a.value.trim()", "typescript", "trim")).toBe("#000000");
-    expect(await colorOf("const a: Foo = 1;", "typescript", "Foo")).toBe("#008080");
-    expect(await colorOf("if (x) return 1;", "typescript", "return")).toBe("#0000ff");
-    expect(await colorOf("public class Foo : Bar { }", "csharp", "Foo")).toBe("#000000");
+  it("colors code as VS Code does", async () => {
+    const colorOf = async (code: string, language: string, word: string, side: "light" | "dark" = "light") =>
+      (await highlightLines(code, language))![0].find((token) => token.text.includes(word))?.style?.[`--diff-${side}`].toLowerCase();
+    expect(await colorOf("a.value.trim()", "typescript", "trim")).toBe("#795e26");
+    expect(await colorOf("a.value.trim()", "typescript", "value")).toBe("#001080");
+    expect(await colorOf("const a: Foo = 1;", "typescript", "Foo")).toBe("#267f99");
+    expect(await colorOf("if (x) return 1;", "typescript", "return")).toBe("#af00db");
+    expect(await colorOf("public class Foo : Bar { }", "csharp", "Foo")).toBe("#267f99");
     expect(await colorOf("public class Foo { }", "csharp", "class")).toBe("#0000ff");
-    expect(await colorOf('{"a": "x"}', "json", "a")).toBe("#a31515");
-    expect(await colorOf('{"a": "x"}', "json", "x")).toBe("#0451a5");
-    expect(await colorOf("a: 1", "yaml", "a")).toBe("#008080");
-    expect(await colorOf("# Title", "markdown", "Title")).toBe("#0000ff");
+    expect(await colorOf("void Draw(const Scene& s);", "cpp", "Scene")).toBe("#267f99");
+    expect(await colorOf("a.value.trim()", "typescript", "trim", "dark")).toBe("#dcdcaa");
+  });
+
+  it("replaces the theme colors that are too faint to read on the diff", async () => {
+    const [tag] = (await highlightLines("<a/>", "xml"))![0];
+    expect(tag.style?.["--diff-dark"].toLowerCase()).toBe("#9a9a9a");
   });
 
   it("cuts tokens at changed ranges", () => {
