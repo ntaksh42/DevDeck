@@ -113,23 +113,30 @@ export function matchFile(file: { path: string; originalPath?: string | null }, 
 
 export type TextSearchOptions = { caseSensitive: boolean; wholeWord: boolean; regex: boolean };
 
-/** Whether a repeated group has variable-length terms or alternatives, at any depth: `((a+))+`. */
+/**
+ * Whether a repeated group has variable-length terms or alternatives, at any depth: `((a+))+`.
+ * Up to twice is fine, `(a+){2}` is only `a+a+`, but not again around that: each level doubles the repeats.
+ * Short terms such as `a?` or `\d{1,2}` have few ways to match, so they may be doubled once more.
+ */
 function repeatsRepeat(source: string): boolean {
   const tokens = source.matchAll(/\\.|\[(?:\\.|[^\]\\])*\]|\((?:\?(?:[:=!]|<[=!]|<\w+>))?|\)|[*+?|]|\{\d+(?:,\d*)?\}|[^]/g);
-  /** For each open group, whether it holds a repeat; the last entry is the innermost one. */
-  const open = [false];
-  let closed = false;
+  /** For each open group, 1 for short terms and 2 for long ones, plus 1 for every count around them; the last entry is the innermost one. */
+  const open = [0];
+  let closed = 0;
+  const mark = (level: number) => { open[open.length - 1] = Math.max(open[open.length - 1], level); };
   for (const [token] of tokens) {
     const count = /^\{(\d+)(?:,(\d*))?\}$/.exec(token);
     const repeat = token === "*" || token === "+";
     const max = count?.[2] === "" ? Infinity : Number(count?.[2] ?? count?.[1]);
-    if ((repeat || max > 2) && closed) return true;
-    closed = false;
-    if (token.startsWith("(")) open.push(false);
+    if (closed && (repeat || max > 2 || (max === 2 && closed === 3))) return true;
+    if (closed && max === 2) mark(closed + 1);
+    closed = 0;
+    if (token.startsWith("(")) open.push(0);
     else if (token === ")" && open.length > 1) {
       closed = open.pop()!;
-      if (closed) open[open.length - 1] = true;
-    } else if (repeat || token === "?" || token === "|" || (count != null && count[2] != null)) open[open.length - 1] = true;
+      mark(closed);
+    } else if (repeat || (count?.[2] != null && max > 9)) mark(2);
+    else if (token === "?" || token === "|" || count?.[2] != null) mark(1);
   }
   return false;
 }

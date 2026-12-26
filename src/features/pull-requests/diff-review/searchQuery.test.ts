@@ -71,6 +71,15 @@ describe("findInText", () => {
     expect(findInText("a", "(\\w*\\s*){2,}x", { ...options, regex: true })).toBeNull();
     expect(findInText("ab", "(ab)+", { ...options, regex: true })).not.toBeNull();
   });
+  it("refuses counts nested around a repeat, which multiply, but not a single one", () => {
+    for (const pattern of ["((a+){2}){2}b", "(((a+){2}){2}){2}b", "((a+){1,2}){2}b", "((x|(a+){2}y?)z?){2}", "(((a|ab){2}){0,2}){2}c", "((a{1,99}){2}){2}b"]) {
+      expect(findInText("a", pattern, { ...options, regex: true }), pattern).toBeNull();
+    }
+    expect(spans("a1 b22 c", "(\\w\\d+ ?){2}", { regex: true })).toEqual(["a1 b22 "]);
+    expect(spans("1.2.3 ff00", "(\\d+\\.){2}\\d+|((?:f){2}){2}", { regex: true })).toEqual(["1.2.3"]);
+    expect(spans("at 10:20:30 11:22:33", "((\\d{1,2}:){2}\\d{2} ?){2}", { regex: true })).toEqual(["10:20:30 11:22:33"]);
+    expect(findInText("ababab", "((ab){2}){2}", { ...options, regex: true })).not.toBeNull();
+  });
   it("returns null for a pattern that does not compile", () => {
     expect(findInText("a", "(", { ...options, regex: true })).toBeNull();
   });
