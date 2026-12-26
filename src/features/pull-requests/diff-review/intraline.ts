@@ -84,16 +84,15 @@ function markBlock(lines: DiffLine[], removed: number[], added: number[], result
   // The lengths alone can tell that there are too many edits.
   const small = maxEdits > 0 && length <= MAX_BLOCK_CHARS && Math.abs(before.length - after.length) <= maxEdits;
   const parts = small ? diffChars(before, after, { maxEditLength: maxEdits }) : undefined;
-  if (small) {
-    const edits = parts ? parts.reduce((sum, part) => sum + (part.added || part.removed ? part.value.length : 0), 0) : maxEdits;
-    budget.left = Math.max(0, budget.left - edits ** 2);
-  }
   if (parts) {
+    const edits = parts.reduce((sum, part) => sum + (part.added || part.removed ? part.value.length : 0), 0);
+    budget.left -= edits ** 2;
     const ranges = changedRanges(parts);
     toLines(lines, removed, ranges.before, result);
     toLines(lines, added, ranges.after, result);
     return;
   }
+  if (small) budget.left = WORD_RESERVE;
   if (budget.left === 0) return;
   const indexOf = new Map([...removed, ...added].map((index) => [lines[index], index]));
   for (const { left, right } of pairSplitRows([...removed, ...added].map((index) => lines[index]))) {
