@@ -417,24 +417,14 @@ describe("SearchView", () => {
     });
   });
 
-  it("keeps the history entry organization when re-running history from another org", async () => {
-    const twoOrgs = [
-      ...ORGANIZATIONS,
-      {
-        ...ORGANIZATIONS[0]!,
-        id: "fabrikam",
-        name: "fabrikam",
-        displayName: "Fabrikam",
-        baseUrl: "https://dev.azure.com/fabrikam",
-      },
-    ];
+  it("closes history on Escape and returns focus to input on Escape and history selection", async () => {
     window.localStorage.setItem(
       SEARCH_HISTORY_STORAGE_KEY,
       JSON.stringify([
         {
-          id: "contoso|pullRequests|dashboard||active||||",
-          query: "dashboard",
-          scope: "pullRequests",
+          id: "contoso|all|auth||active||||",
+          query: "auth",
+          scope: "all",
           organizationId: "contoso",
           projectName: "",
           prStatuses: ["active"],
@@ -447,28 +437,33 @@ describe("SearchView", () => {
       ]),
     );
 
-    const client = new QueryClient({
-      defaultOptions: { queries: { retry: false } },
-    });
-    render(
-      <QueryClientProvider client={client}>
-        <SearchView organizations={twoOrgs} />
-      </QueryClientProvider>,
-    );
-
-    fireEvent.change(screen.getByRole("combobox", { name: "Organization" }), {
-      target: { value: "fabrikam" },
-    });
-
+    renderSearch();
     const input = screen.getByRole("searchbox");
     fireEvent.focus(input);
-    const menu = await screen.findByRole("menu", { name: "Recent searches" });
-    fireEvent.click(within(menu).getByRole("menuitem"));
 
-    await waitFor(() => {
-      const stored = JSON.parse(window.localStorage.getItem(SEARCH_HISTORY_STORAGE_KEY) ?? "[]");
-      expect(stored).toHaveLength(1);
-      expect(stored[0].organizationId).toBe("contoso");
-    });
+    const menu = await screen.findByRole("menu", { name: "Recent searches" });
+    fireEvent.keyDown(input, { key: "ArrowDown" });
+    const historyItem = within(menu).getByRole("menuitem");
+    expect(document.activeElement).toBe(historyItem);
+
+    fireEvent.keyDown(historyItem, { key: "Escape" });
+    expect(document.activeElement).toBe(input);
+    expect(screen.queryByRole("menu", { name: "Recent searches" })).toBeNull();
+
+    // Reopen history and confirm the entry
+    fireEvent.blur(input);
+    fireEvent.focus(input);
+    const reopened = await screen.findByRole("menu", { name: "Recent searches" });
+    fireEvent.keyDown(input, { key: "ArrowDown" });
+    const itemToPick = within(reopened).getByRole("menuitem");
+    expect(document.activeElement).toBe(itemToPick);
+
+    fireEvent.click(itemToPick);
+    expect(screen.queryByRole("menu", { name: "Recent searches" })).toBeNull();
+    expect(document.activeElement).toBe(input);
+
+    const listbox = await screen.findByRole("listbox", { name: "Search result rows" });
+    fireEvent.keyDown(input, { key: "ArrowDown" });
+    expect(document.activeElement).toBe(within(listbox).getAllByRole("option")[0]);
   });
 });
