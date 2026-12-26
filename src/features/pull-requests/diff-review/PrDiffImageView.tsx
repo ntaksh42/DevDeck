@@ -27,11 +27,14 @@ export function PrDiffImageView({
   file,
   changes,
   fileUrl,
+  dataUrls,
 }: {
   pr: ReviewPullRequestSummary;
   file: PrChangedFile;
   changes: PullRequestChanges;
   fileUrl: string | null;
+  /** Pre-computed safe URLs (e.g. sanitized textual SVGs); skips the image fetch IPC. */
+  dataUrls?: { baseDataUrl: string | null; targetDataUrl: string | null };
 }) {
   const [mode, setMode] = useState<"sideBySide" | "onion" | "difference">("sideBySide");
   const [opacity, setOpacity] = useState(50);
@@ -55,14 +58,17 @@ export function PrDiffImageView({
         baseCommitId: changes.baseCommitId,
         targetCommitId: changes.targetCommitId,
       }),
+    enabled: !dataUrls,
     staleTime: Infinity,
     retry: false,
   });
 
-  if (imagesQuery.isError) return <ErrorState message={commandErrorMessage(imagesQuery.error)} />;
-  if (!imagesQuery.data) return <LoadingState />;
+  if (!dataUrls && imagesQuery.isError) return <ErrorState message={commandErrorMessage(imagesQuery.error)} />;
+  if (!dataUrls && !imagesQuery.data) return <LoadingState />;
 
-  const { baseDataUrl, targetDataUrl, baseUnavailableReason, targetUnavailableReason } = imagesQuery.data;
+  const { baseDataUrl, targetDataUrl, baseUnavailableReason, targetUnavailableReason } = dataUrls
+    ? { ...dataUrls, baseUnavailableReason: null, targetUnavailableReason: null }
+    : imagesQuery.data!;
   if (!baseDataUrl && !targetDataUrl) {
     return (
       <UnavailableNotice
