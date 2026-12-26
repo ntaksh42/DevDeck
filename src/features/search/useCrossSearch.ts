@@ -50,6 +50,7 @@ export function useCrossSearch({
   );
   const queryReady = !!organizationId && !pastedUrl && canRunSearch(cleanQuery, submittedFilters);
   const localQueryText = (debouncedDraft || submittedQuery).trim().replace(/^#(?=\d+$)/, "");
+  const remoteMatchesCurrent = localQueryText === cleanQuery;
   const localReady =
     !!organizationId &&
     !parsePaletteUrl(localQueryText, organizations) &&
@@ -165,10 +166,12 @@ export function useCrossSearch({
         data: pr,
       });
     };
-    for (const pr of prQuery.data?.pullRequests ?? []) pushPr(pr, false);
+    if (remoteMatchesCurrent) {
+      for (const pr of prQuery.data?.pullRequests ?? []) pushPr(pr, false);
+    }
     for (const pr of localQuery.data?.pullRequests ?? []) pushPr(pr, true);
     return merged;
-  }, [localQuery.data, prQuery.data]);
+  }, [localQuery.data, prQuery.data, remoteMatchesCurrent]);
 
   const wiItems = useMemo<SearchResultItem[]>(() => {
     const merged: SearchResultItem[] = [];
@@ -192,39 +195,45 @@ export function useCrossSearch({
         data: wi,
       });
     };
-    for (const wi of wiQuery.data?.workItems ?? []) pushWi(wi, false);
+    if (remoteMatchesCurrent) {
+      for (const wi of wiQuery.data?.workItems ?? []) pushWi(wi, false);
+    }
     for (const wi of localQuery.data?.workItems ?? []) pushWi(wi, true);
     return merged;
-  }, [localQuery.data, wiQuery.data]);
+  }, [localQuery.data, remoteMatchesCurrent, wiQuery.data]);
 
   const wikiItems = useMemo<SearchResultItem[]>(
     () =>
-      (wikiQuery.data?.results ?? []).map((hit) => ({
-        kind: "wiki",
-        key: `wiki:${hit.projectId}:${hit.wikiId}:${hit.pagePath}`,
-        title: hit.pagePath,
-        subtitle: `${hit.projectName} / ${hit.wikiName}`,
-        badge: "Wiki",
-        date: null,
-        webUrl: hit.webUrl,
-        data: hit,
-      })),
-    [wikiQuery.data],
+      remoteMatchesCurrent
+        ? (wikiQuery.data?.results ?? []).map((hit) => ({
+            kind: "wiki",
+            key: `wiki:${hit.projectId}:${hit.wikiId}:${hit.pagePath}`,
+            title: hit.pagePath,
+            subtitle: `${hit.projectName} / ${hit.wikiName}`,
+            badge: "Wiki",
+            date: null,
+            webUrl: hit.webUrl,
+            data: hit,
+          }))
+        : [],
+    [remoteMatchesCurrent, wikiQuery.data],
   );
 
   const codeItems = useMemo<SearchResultItem[]>(
     () =>
-      (codeQuery.data?.results ?? []).map((hit) => ({
-        kind: "code",
-        key: `code:${hit.projectName}:${hit.repositoryName}:${hit.path}`,
-        title: hit.fileName,
-        subtitle: `${hit.projectName} / ${hit.repositoryName}${hit.path}`,
-        badge: "Code",
-        date: null,
-        webUrl: hit.webUrl,
-        data: hit,
-      })),
-    [codeQuery.data],
+      remoteMatchesCurrent
+        ? (codeQuery.data?.results ?? []).map((hit) => ({
+            kind: "code",
+            key: `code:${hit.projectName}:${hit.repositoryName}:${hit.path}`,
+            title: hit.fileName,
+            subtitle: `${hit.projectName} / ${hit.repositoryName}${hit.path}`,
+            badge: "Code",
+            date: null,
+            webUrl: hit.webUrl,
+            data: hit,
+          }))
+        : [],
+    [codeQuery.data, remoteMatchesCurrent],
   );
 
   const counts: Record<SearchScope, number> = {
@@ -244,6 +253,7 @@ export function useCrossSearch({
   }, [codeItems, prItems, scope, wiItems, wikiItems]);
 
   const warnings = useMemo(() => {
+    if (!remoteMatchesCurrent) return [];
     const list: string[] = [];
     if (scope === "all" || scope === "pullRequests") list.push(...(prQuery.data?.warnings ?? []));
     if (scope === "all" || scope === "workItems") list.push(...(wiQuery.data?.warnings ?? []));
@@ -254,10 +264,11 @@ export function useCrossSearch({
     if (scope === "all" && prQuery.isError) list.push(`Pull Requests: ${commandErrorMessage(prQuery.error)}`);
     if (scope === "all" && wiQuery.isError) list.push(`Work Items: ${commandErrorMessage(wiQuery.error)}`);
     return [...new Set(list)];
-  }, [codeQuery, prQuery, scope, wiQuery, wikiQuery]);
+  }, [codeQuery, prQuery, remoteMatchesCurrent, scope, wiQuery, wikiQuery]);
 
-  const singleError =
-    scope === "pullRequests" && prQuery.isError
+  const singleError = !remoteMatchesCurrent
+    ? null
+    : scope === "pullRequests" && prQuery.isError
       ? commandErrorMessage(prQuery.error)
       : scope === "workItems" && wiQuery.isError
         ? commandErrorMessage(wiQuery.error)
@@ -268,10 +279,11 @@ export function useCrossSearch({
             : null;
 
   const isFetching =
-    ((scope === "all" || scope === "pullRequests") && prQuery.isFetching) ||
-    ((scope === "all" || scope === "workItems") && wiQuery.isFetching) ||
-    ((scope === "all" || scope === "wiki") && wikiQuery.isFetching) ||
-    ((scope === "all" || scope === "code") && codeQuery.isFetching);
+    remoteMatchesCurrent &&
+    (((scope === "all" || scope === "pullRequests") && prQuery.isFetching) ||
+      ((scope === "all" || scope === "workItems") && wiQuery.isFetching) ||
+      ((scope === "all" || scope === "wiki") && wikiQuery.isFetching) ||
+      ((scope === "all" || scope === "code") && codeQuery.isFetching));
 
   function retryActive() {
     if (scope === "all" || scope === "pullRequests") void prQuery.refetch();
@@ -287,7 +299,7 @@ export function useCrossSearch({
     warnings,
     singleError,
     isFetching,
-    hasSearched: queryReady || localReady,
+    hasSearched: remoteMatchesCurrent ? queryReady || localReady : localReady,
     retryActive,
   };
 }

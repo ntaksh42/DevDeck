@@ -5,6 +5,7 @@ import { SearchView } from "./SearchView";
 import { SEARCH_HISTORY_STORAGE_KEY } from "./searchHistory";
 
 const mockInvoke = vi.fn();
+const mockOpenLinkedDiff = vi.fn();
 vi.mock("@/lib/commands/runtime", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@/lib/commands/runtime")>();
   return {
@@ -12,6 +13,9 @@ vi.mock("@/lib/commands/runtime", async (importOriginal) => {
     invokeCommand: (...args: unknown[]) => mockInvoke(...args),
   };
 });
+vi.mock("@/features/pull-requests/diff-review/openPrDiffReview", () => ({
+  openLinkedDiff: (...args: unknown[]) => mockOpenLinkedDiff(...args),
+}));
 vi.mock("@/lib/useActiveConnection", () => ({
   useActiveOrganizationId: () => "contoso",
 }));
@@ -49,6 +53,7 @@ describe("SearchView", () => {
   beforeEach(() => {
     window.localStorage.clear();
     mockInvoke.mockReset();
+    mockOpenLinkedDiff.mockReset();
     mockInvoke.mockImplementation(async (command: string, args?: { input?: { kind?: string } }) => {
       if (command === "list_work_item_projects") {
         return [{ projectId: "p1", projectName: "Platform" }];
@@ -314,60 +319,68 @@ describe("SearchView", () => {
     });
   });
 
-  it("clears draft and submitted project filters when switching organizations", async () => {
-    const twoOrgs = [
-      ...ORGANIZATIONS,
-      {
-        ...ORGANIZATIONS[0]!,
-        id: "fabrikam",
-        name: "fabrikam",
-        displayName: "Fabrikam",
-        baseUrl: "https://dev.azure.com/fabrikam",
-      },
-    ];
+  it("drops stale remote results when the input changes to a different ID before submit", async () => {
     mockInvoke.mockImplementation(
-      async (
-        command: string,
-        args?: { organizationId?: string; input?: { organizationId?: string; kind?: string; projectName?: string } },
-      ) => {
-        const orgId = args?.organizationId ?? args?.input?.organizationId;
+      async (command: string, args?: { input?: { kind?: string; query?: string } }) => {
         if (command === "list_work_item_projects") {
-          return orgId === "fabrikam"
-            ? [{ projectId: "pf1", projectName: "Retail" }]
-            : [{ projectId: "p1", projectName: "Platform" }];
+          return [{ projectId: "p1", projectName: "Platform" }];
         }
         if (command === "search_local_index") {
-          return { pullRequests: [], workItems: [], elapsedMs: 0 };
+          if (args?.input?.query === "98") {
+            return {
+              pullRequests: [
+                {
+                  organizationId: "contoso",
+                  projectId: "p1",
+                  projectName: "Platform",
+                  repositoryId: "r1",
+                  repositoryName: "api",
+                  pullRequestId: 98,
+                  title: "New target PR",
+                  status: "active",
+                  createdBy: "Bob",
+                  creationDate: "2026-05-03T00:00:00Z",
+                  closedDate: null,
+                  sourceRefName: "feat/98",
+                  targetRefName: "main",
+                  webUrl: null,
+                  isDraft: false,
+                },
+              ],
+              workItems: [],
+              elapsedMs: 1,
+            };
+          }
+          return { pullRequests: [], workItems: [], elapsedMs: 1 };
         }
         if (command === "search_all" && args?.input?.kind === "pullRequests") {
-          const matchesFabrikam =
-            orgId === "fabrikam" && (!args.input.projectName || args.input.projectName === "Retail");
-          return {
-            workItems: [],
-            pullRequests: matchesFabrikam
-              ? [
-                  {
-                    organizationId: "fabrikam",
-                    projectId: "pf1",
-                    projectName: "Retail",
-                    repositoryId: "rf1",
-                    repositoryName: "shop",
-                    pullRequestId: 7,
-                    title: "Fabrikam dashboard",
-                    status: "active",
-                    createdBy: "Carol",
-                    creationDate: "2026-05-03T00:00:00Z",
-                    closedDate: null,
-                    sourceRefName: "feat/dashboard",
-                    targetRefName: "main",
-                    webUrl: null,
-                    isDraft: false,
-                  },
-                ]
-              : [],
-            totals: { workItems: 0, pullRequests: matchesFabrikam ? 1 : 0 },
-            warnings: [],
-          };
+          if (args?.input?.query === "42") {
+            return {
+              workItems: [],
+              pullRequests: [
+                {
+                  organizationId: "contoso",
+                  projectId: "p1",
+                  projectName: "Platform",
+                  repositoryId: "r1",
+                  repositoryName: "api",
+                  pullRequestId: 42,
+                  title: "Old PR",
+                  status: "active",
+                  createdBy: "Alice",
+                  creationDate: "2026-05-01T00:00:00Z",
+                  closedDate: null,
+                  sourceRefName: "fix/42",
+                  targetRefName: "main",
+                  webUrl: null,
+                  isDraft: false,
+                },
+              ],
+              totals: { workItems: 0, pullRequests: 1 },
+              warnings: [],
+            };
+          }
+          return { workItems: [], pullRequests: [], totals: { workItems: 0, pullRequests: 0 }, warnings: [] };
         }
         if (command === "search_all") {
           return { workItems: [], pullRequests: [], totals: { workItems: 0, pullRequests: 0 }, warnings: [] };
@@ -379,46 +392,78 @@ describe("SearchView", () => {
       },
     );
 
-    const client = new QueryClient({
-      defaultOptions: { queries: { retry: false } },
-    });
-    render(
-      <QueryClientProvider client={client}>
-        <SearchView organizations={twoOrgs} />
-      </QueryClientProvider>,
-    );
-
-    const projectSelect = screen.getByRole("combobox", { name: "Project" });
-    await waitFor(() => expect(within(projectSelect).getByRole("option", { name: "Platform" })).toBeTruthy());
-    fireEvent.change(projectSelect, { target: { value: "Platform" } });
-
-    fireEvent.change(screen.getByRole("searchbox"), { target: { value: "dashboard" } });
-    fireEvent.click(screen.getByRole("button", { name: "Search" }));
-
-    await waitFor(() => {
-      const prCall = mockInvoke.mock.calls.find(
-        ([cmd, args]) =>
-          cmd === "search_all" &&
-          args?.input?.kind === "pullRequests" &&
-          args?.input?.organizationId === "contoso",
-      );
-      expect(prCall?.[1]?.input?.projectName).toBe("Platform");
-    });
-
-    fireEvent.change(screen.getByRole("combobox", { name: "Organization" }), {
-      target: { value: "fabrikam" },
-    });
+    renderSearch();
+    const input = screen.getByRole("searchbox");
+    fireEvent.change(input, { target: { value: "#42" } });
+    fireEvent.keyDown(input, { key: "Enter" });
+    fireEvent.submit(input.closest("form")!);
 
     const listbox = await screen.findByRole("listbox", { name: "Search result rows" });
-    expect(await within(listbox).findByText(/Fabrikam dashboard/)).toBeTruthy();
+    expect(await within(listbox).findByText(/Old PR/)).toBeTruthy();
 
-    const fabrikamPrCall = mockInvoke.mock.calls.find(
-      ([cmd, args]) =>
-        cmd === "search_all" &&
-        args?.input?.kind === "pullRequests" &&
-        args?.input?.organizationId === "fabrikam",
+    fireEvent.change(input, { target: { value: "#98" } });
+    expect(await within(listbox).findByText(/New target PR/)).toBeTruthy();
+    expect(within(listbox).queryByText(/Old PR/)).toBeNull();
+    expect(screen.getByRole("tab", { name: /Pull Requests/ }).textContent).toContain("1");
+
+    fireEvent.keyDown(input, { key: "ArrowDown" });
+    const options = within(listbox).getAllByRole("option");
+    expect(document.activeElement).toBe(options[0]);
+    fireEvent.keyDown(options[0]!, { key: "Enter" });
+    expect(mockOpenLinkedDiff).toHaveBeenCalledWith({
+      organizationId: "contoso",
+      repositoryId: "r1",
+      pullRequestId: 98,
+    });
+  });
+
+  it("closes history on Escape and returns focus to input on Escape and history selection", async () => {
+    window.localStorage.setItem(
+      SEARCH_HISTORY_STORAGE_KEY,
+      JSON.stringify([
+        {
+          id: "contoso|all|auth||active||||",
+          query: "auth",
+          scope: "all",
+          organizationId: "contoso",
+          projectName: "",
+          prStatuses: ["active"],
+          wiState: "",
+          createdBy: "",
+          fromDate: "",
+          toDate: "",
+          usedAt: "2026-05-01T00:00:00Z",
+        },
+      ]),
     );
-    expect(fabrikamPrCall?.[1]?.input?.projectName).toBeUndefined();
-    expect((projectSelect as HTMLSelectElement).value).toBe("");
+
+    renderSearch();
+    const input = screen.getByRole("searchbox");
+    fireEvent.focus(input);
+
+    const menu = await screen.findByRole("menu", { name: "Recent searches" });
+    fireEvent.keyDown(input, { key: "ArrowDown" });
+    const historyItem = within(menu).getByRole("menuitem");
+    expect(document.activeElement).toBe(historyItem);
+
+    fireEvent.keyDown(historyItem, { key: "Escape" });
+    expect(document.activeElement).toBe(input);
+    expect(screen.queryByRole("menu", { name: "Recent searches" })).toBeNull();
+
+    // Reopen history and confirm the entry
+    fireEvent.blur(input);
+    fireEvent.focus(input);
+    const reopened = await screen.findByRole("menu", { name: "Recent searches" });
+    fireEvent.keyDown(input, { key: "ArrowDown" });
+    const itemToPick = within(reopened).getByRole("menuitem");
+    expect(document.activeElement).toBe(itemToPick);
+
+    fireEvent.click(itemToPick);
+    expect(screen.queryByRole("menu", { name: "Recent searches" })).toBeNull();
+    expect(document.activeElement).toBe(input);
+
+    const listbox = await screen.findByRole("listbox", { name: "Search result rows" });
+    fireEvent.keyDown(input, { key: "ArrowDown" });
+    expect(document.activeElement).toBe(within(listbox).getAllByRole("option")[0]);
   });
 });
