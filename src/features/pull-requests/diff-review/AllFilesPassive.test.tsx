@@ -38,7 +38,7 @@ function setup(threads: ComponentProps<typeof PrDiffAllFiles>["threads"] = []) {
   const changes = { files, baseCommitId: "before", targetCommitId: "after", iterationId: null, compareTo: null };
   const props: ComponentProps<typeof PrDiffAllFiles> = {
     files, changes, latest: changes, live: null, stats: new Map(), pr: demoReviewPullRequests()[0],
-    isViewed: () => false, onToggleViewed: vi.fn(), onSelect: vi.fn(), onVisibleFile: vi.fn(),
+    isViewed: () => false, onToggleViewed: vi.fn(), onSelect: vi.fn(), onVisibleFile: vi.fn(), onFoldLive: vi.fn(),
     notes: [], threads, commentFilter: "all", openedClosed: [new Set(), vi.fn()],
     ignoreWhitespace: false, split: false, wrap: false, splitRatio: 0.5,
     scrollRef: { current: null }, revealRef: { current: null }, renderThread: () => "discussion",

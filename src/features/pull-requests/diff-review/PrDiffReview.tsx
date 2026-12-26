@@ -449,7 +449,7 @@ export function PrDiffReview({ pr, initialPath, initialThread, nextPr, onOpenNex
                     ignoreWhitespace={ignoreWhitespace} split={prefs.split} wrap={prefs.wrapLines} splitRatio={prefs.splitRatio} codeFontSize={prefs.codeFontSize} codeLineHeight={prefs.codeLineHeight} scrollRef={diffScrollRef}
                     renderThread={comments.renderThread} extras={lineMarks}
                     files={pageFiles} stats={corpus.stats} isViewed={checkViewed} onToggleViewed={toggleViewed} onSelect={selectFile}
-                    onVisibleFile={(path) => { if (!composerTarget) setSelectedPath(path); }}
+                    onVisibleFile={(path) => { if (!composerTarget) setSelectedPath(path); }} onFoldLive={() => { if (!composerTarget) return; setComposerTarget(null); setSelectionAnchor(null); setTextSelection(null); }}
                     gapsOf={(path) => gapsAt(keyOf(path))} onGaps={(path, change) => setGapsAt(keyOf(path), change)}
                     live={selectedFile ? { path: selectedFile.path, notices, view: instead ? null : view } : null}
                     onActivate={(path, line, at, comment) => jumpTo({ kind: "line", path, line, align: "nearest", side: at, comment })}
