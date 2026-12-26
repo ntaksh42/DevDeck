@@ -3,6 +3,7 @@ import type { MentionSearch } from "@/features/pull-requests/prMentionSearch";
 import { useElementWidth } from "@/lib/useElementWidth";
 import { focusInboxReply } from "./inboxListKeyHandler";
 import { InboxContextCode, InboxContextFacts, InboxDescription, InboxDescriptionToggle } from "./InboxContext";
+import { InboxPipelinePanel } from "./InboxPipelinePanel";
 import { InboxInsightPanel } from "./InboxInsightPanel";
 import {
   ACTION_BUTTON,
@@ -14,6 +15,7 @@ import {
   type ReplySeed,
 } from "./InboxPreviewPanels";
 import {
+  isPipelineItem,
   isPullRequestItem,
   isThreadItem,
   isWorkItemItem,
@@ -98,7 +100,7 @@ export function InboxPreview({
     setScroller(element);
   }, [previewRef]);
   const wide = useElementWidth(scroller) >= SIDE_COLUMN_FROM * zoom;
-  const { review, thread, workItem } = detail;
+  const { review, thread, workItem, run } = detail;
   const editable =
     !!item && !readOnly && !detail.isLoading && ((isThreadItem(item) && !!thread) || (isWorkItemItem(item) && !!workItem));
   useEffect(() => {
@@ -117,7 +119,7 @@ export function InboxPreview({
 
   const currentTitle = isPullRequestItem(item) ? review?.title : workItem?.title;
   const canChangeThread = isThreadItem(item) && !!thread && !readOnly;
-  const contextProps = { item, review, thread, workItem };
+  const contextProps = { item, review, thread, workItem, run };
   const about = (
     <>
       <InboxContextFacts {...contextProps} stacked={wide} />
@@ -150,8 +152,14 @@ export function InboxPreview({
       {/* As tall as the list's column header, so one line runs across both panes. */}
       <div className="flex min-h-8 shrink-0 items-center gap-3 border-b border-border px-3">
         <h2 className="min-w-0 flex-1 truncate text-sm font-semibold" title={currentTitle || item.title}>
-          <span className="font-normal tabular-nums text-muted-foreground">{isWorkItemItem(item) ? "#" : "!"}{item.subjectId}</span>{" "}
-          {currentTitle || item.title}
+          {isPipelineItem(item) ? (
+            <>{item.title} <span className="font-normal tabular-nums text-muted-foreground">{item.snippet}</span></>
+          ) : (
+            <>
+              <span className="font-normal tabular-nums text-muted-foreground">{isWorkItemItem(item) ? "#" : "!"}{item.subjectId}</span>{" "}
+              {currentTitle || item.title}
+            </>
+          )}
         </h2>
         <div className="flex shrink-0 items-center gap-1.5">
           {tab === "open" ? (
@@ -203,6 +211,8 @@ export function InboxPreview({
                 <ThreadPanel key={item.id} {...conversation} thread={thread} onReply={onReply} onReplyAndResolve={onReplyAndResolve} />
               ) : isWorkItemItem(item) ? (
                 <WorkItemPanel key={item.id} {...conversation} workItem={workItem} onComment={onComment} />
+              ) : isPipelineItem(item) ? (
+                <InboxPipelinePanel key={`${item.id}:${item.commentId}`} item={item} run={run} loading={detail.isLoading} error={conversation.error} onOpen={onOpenDiff} />
               ) : item.kind === "pr_review_request" ? (
                 <ReviewRequestPanel error={conversation.error} loading={detail.isLoading} review={review} onOpen={onOpenDiff} />
               ) : (

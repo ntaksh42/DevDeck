@@ -1,6 +1,7 @@
 /// Appends ` AND {column} IN (?, ?, ...)` for a non-empty value list, binding
 /// each value. A `None`/empty list is a no-op so callers can pass an absent
 /// filter unconditionally.
+#[cfg(test)]
 pub(crate) fn push_in_clause(
     sql: &mut String,
     bind: &mut Vec<Box<dyn rusqlite::ToSql>>,

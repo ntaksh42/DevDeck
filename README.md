@@ -1,6 +1,6 @@
 # DevDeck
 
-A Windows desktop dashboard for Azure DevOps (with initial GitHub support). Manage pull requests, work items, inbox notifications, pipelines, and agent reviews across every project in your organization from a single keyboard-first window.
+A Windows desktop dashboard for Azure DevOps (with initial GitHub support). Manage pull requests, work items, inbox items, pipelines, and agent reviews across every project in your organization from a single keyboard-first window.
 
 > **Status**: Pre-release (v0.x). Core features work; installers are unsigned and signed auto-updates are opt-in (disabled until signing keys are configured).
 
@@ -13,10 +13,10 @@ A Windows desktop dashboard for Azure DevOps (with initial GitHub support). Mana
 | **My Reviews** | PRs assigned to you for review with vote status, merge-conflict badges, stale highlighting, local done/archive triage, and a local review-result preview panel |
 | **My Work Items / Views** | Items assigned to you plus saved WIQL views with counts, pinning, per-view sort, and preview |
 | **Work Item editing** | Stage state / assignee / priority / field changes and apply them in one request; comments with @mentions; field presets |
-| **Inbox & Notifications** | Action inbox for PR mentions/replies/reviews, snooze, reminders, and notification history |
+| **Inbox** | Action inbox for PR mentions/replies/reviews, snooze, and reminders |
 | **Pipelines** | Browse runs, inspect logs/approvals, and manage watched pipelines |
 | **Command palette** | `Ctrl+K` runs commands and searches work items, active PRs, inbox items, and wiki pages across organizations |
-| **Background sync** | Active PRs and work items are cached locally and refreshed in the background, with optional desktop notifications |
+| **Background sync** | Active PRs and work items are cached locally and refreshed in the background |
 | **Authentication** | Personal Access Token (PAT) or Azure CLI — credentials stored in Windows Credential Manager |
 | **Keyboard shortcuts** | `G` then a letter to switch views; `↑↓ J/K Home End PageUp/Down` in grids; `C` to copy URL; `?` for the full list |
 
@@ -55,7 +55,7 @@ Your PAT is stored in **Windows Credential Manager** — never written to disk i
 
 ## Using the app
 
-Switch views with a `G` key chain: press `G`, then `I` (Inbox), `R` (My Reviews), `W` (My Work Items), `V` (Work Item Views), `P` (Pipelines), `N` (Notifications), `O` (Cross-org summary), or `S` (Settings). Press `?` or `F1` for the full in-app shortcut list.
+Switch views with a `G` key chain: press `G`, then `I` (Inbox), `R` (My Reviews), `W` (My Work Items), `V` (Work Item Views), `P` (Pipelines), `O` (Cross-org summary), or `S` (Settings). Press `?` or `F1` for the full in-app shortcut list.
 
 ### My Reviews (`G` `R`)
 

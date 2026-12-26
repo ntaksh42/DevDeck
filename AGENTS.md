@@ -236,9 +236,8 @@ raw Azure DevOps facts, and change it or its mappings (`prs/sync_fetch.rs`,
 
 `sync/` runs a Tokio loop (`SyncRunner`) that periodically refreshes active
 PRs, review PRs, and work items into the SQLite cache, then emits
-Tauri events the frontend subscribes to: `sync:updated` after each cache write,
-plus `notifications:pull-requests` / `notifications:work-items` for desktop
-notifications. Read-only feature screens (My Reviews, My Work Items) render from
+Tauri events the frontend subscribes to: `sync:updated` after each cache write.
+Read-only feature screens (My Reviews, My Work Items) render from
 the cache and react to `sync:updated`; they do not call the REST API directly.
 Use the `subscribeTauriEvent` helper in `src/lib/tauriEvents.ts` to subscribe and
 invalidate the relevant TanStack Query keys. Code search and edit screens still issue

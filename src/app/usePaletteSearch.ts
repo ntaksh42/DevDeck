@@ -215,10 +215,12 @@ export function usePaletteSearch(
         const detail = [showOrg ? item.organizationId : null, item.repositoryName, item.author]
           .filter(Boolean)
           .join(" · ");
+        // "CI" alone does not say what happened to it.
+        const title = item.kind === "pipeline_failed" ? `${item.title} failed` : item.title;
         inboxItems.push({
           id: `inbox-done:${item.id}`,
           group: "Inbox",
-          label: `Done — ${item.title}`,
+          label: `Done — ${title}`,
           detail,
           run: () => changeInboxItem(item.id, "done"),
         });
@@ -226,7 +228,7 @@ export function usePaletteSearch(
           inboxItems.push({
             id: `inbox-snooze:${item.id}`,
             group: "Inbox",
-            label: `Snooze until tomorrow — ${item.title}`,
+            label: `Snooze until tomorrow — ${title}`,
             detail,
             run: () => changeInboxItem(item.id, "snoozed", presetToIso(tomorrow)),
           });

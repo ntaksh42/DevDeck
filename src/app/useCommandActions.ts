@@ -100,14 +100,6 @@ export function useCommandActions({
     },
     {
       group: "Navigation",
-      id: "nav.notifications",
-      keywords: ["history", "unread"],
-      label: "Go to Notifications",
-      run: () => setView("notifications"),
-      shortcut: gotoHint("gotoNotifications"),
-    },
-    {
-      group: "Navigation",
       id: "nav.settings",
       keywords: ["option", "preferences"],
       label: "Go to Settings",

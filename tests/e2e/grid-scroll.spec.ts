@@ -110,10 +110,6 @@ test.describe("fast wheel from the bottom with a focused row", () => {
     await expectExactWheelFromBottom(page, '[aria-label="My review pull requests"] [role="row"][aria-selected]');
   });
 
-  test("Notifications", async ({ page }) => {
-    await page.locator("nav").getByRole("button", { name: /^Notifications/ }).click();
-    await expectExactWheelFromBottom(page, '[aria-label="Notifications"] [role="row"]');
-  });
 
   test("Inbox", async ({ page }) => {
     await page.locator("nav").getByRole("button", { name: /^Inbox/ }).click();

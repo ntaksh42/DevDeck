@@ -23,9 +23,10 @@
 <ul>
   <li>対象は自分に向けられたコメントだけで、レビュー対象 PR のコメントのうち<strong>自分へのメンション</strong> (<code>pr_mention</code>)、<strong>所属するグループ/チームへのメンション</strong> (<code>pr_group_mention</code>、表示は <code>Team</code>。所属グループは My Reviews と同じ 1 時間キャッシュ)、<strong>自分が参加したスレッドへの返信</strong> (<code>pr_reply</code>)、自分が作成した PR (キャッシュ済みの active PR、最新 60 件) への他者のコメント (自分が参加していないスレッドは最初のコメントだけを数え、他の人同士のやり取りでは件数を増やさない)、WI の<strong>メンション</strong> (<code>wi_mention</code>) と WI の<strong>返信</strong> (<code>wi_reply</code>、表示は <code>WI reply</code>。自分がコメントした後の他者のコメント、または DevDeck でフォロー中の WI への他者のコメント)。</li>
   <li>コメントのほかに、新しい割り当て (<code>wi_assigned</code> / <code>pr_review_request</code>) も並べる (<a href="#新しい割り当て">新しい割り当て</a>)。</li>
+  <li>Watch 中のパイプラインの失敗 (<code>pipeline_failed</code>) も並べる (<a href="#失敗したパイプライン">失敗したパイプライン</a>)。</li>
   <li>Returned・承認待ち・エージェントの返信待ちは My Reviews / Pipelines / Agent パネルで扱い、Inbox には出さない。</li>
   <li>以前のバージョンが保存した <code>pr_returned</code> の Open 行は次の同期で Done にし、Done の一覧では 30 日の保持期間が過ぎるまで元の種別名で表示する。</li>
-  <li>検出は PR 同期 (最新 100 件のレビュー対象 PR) のスレッド取得に相乗りし、通知設定に関係なく動く (通知用の <code>pr_comment_seen</code> とは別の <code>action_inbox_cursor</code> を持つ。PR を初めて観測したときは、既存コメントのうち自分 / 所属グループへのメンションで、スレッドが未解決かつその後に自分が返信していないものだけを項目にし、それ以外は基準の記録だけ。途中からレビュアーに追加された PR でも待っている依頼を落とさないため。WI は初回観測では基準の記録だけ)。</li>
+  <li>検出は PR 同期 (最新 100 件のレビュー対象 PR) のスレッド取得に相乗りする (スヌーズ判定用の <code>pr_comment_seen</code> とは別の <code>action_inbox_cursor</code> を持つ。PR を初めて観測したときは、既存コメントのうち自分 / 所属グループへのメンションで、スレッドが未解決かつその後に自分が返信していないものだけを項目にし、それ以外は基準の記録だけ。途中からレビュアーに追加された PR でも待っている依頼を落とさないため。WI は初回観測では基準の記録だけ)。</li>
 </ul>
 
 <h3 id="新しい割り当て">新しい割り当て</h3>
@@ -38,8 +39,20 @@
   <li>自分で自分にアサインした WI (最後の変更者が自分) は出さない。</li>
   <li>WI の Author は最後の変更者 (<code>System.ChangedBy</code>)。新しい項目があるときだけ 1 回のまとめた要求で読み、読めなければ <code>—</code> と出す。</li>
   <li>PR の Author は PR の作成者。</li>
-  <li>通知の設定に関係なく動く。</li>
   <li>Done にした後で外れ、もう一度割り当てられると Open に戻す。</li>
+</ul>
+
+<h3 id="失敗したパイプライン">失敗したパイプライン</h3>
+<ul>
+  <li>Watch 中のパイプラインごとに 1 行で、結果の出た最新の実行が <code>failed</code> のときに出す。Watch していないパイプラインは出さない。</li>
+  <li>実行中と canceled の実行は結果とみなさず、その前の実行で判断する。partiallySucceeded は失敗とみなさない。</li>
+  <li>どのブランチの実行も対象にする。</li>
+  <li>終了から 7 日を過ぎた失敗は、新しく見つけても出さない。</li>
+  <li>新しい実行がまた失敗したら、行を最新の実行で更新して Open に戻し、件数を 1 増やす。自分で Done にした後は、同じ実行を出し直さない。</li>
+  <li>自動で Done にした行 (<code>auto_done</code>) は、同じ実行がステージの再試行でまた失敗したときと、Watch し直したときに Open へ戻す。</li>
+  <li>次の実行が成功するか、Watch を外すと自動で Done にする。</li>
+  <li>Watch の一覧は画面側 (localStorage) にあるので、検出は同期ではなく <code>usePipelineInvestigation</code> の取得結果を使い、<code>report_watched_pipelines</code> で一覧全体の状態を渡す。結果か一覧が変わったときだけ送る。</li>
+  <li>取得の間隔は、自動調査が有効なら 30 秒 (隠れている間は 60 秒)、無効なら 5 分。</li>
 </ul>
 
 <h3 id="状態と会話の単位">状態と会話の単位</h3>
@@ -61,7 +74,7 @@
   <li>Replies は通常の返信 (<code>pr_reply</code> / <code>wi_reply</code>)。</li>
   <li>Assigned は新しい割り当て (<code>wi_assigned</code> / <code>pr_review_request</code>)。</li>
   <li>Waiting は返信リマインダーの期限が過ぎた会話 (<code>pr_waiting</code> / <code>wi_waiting</code>)。該当する行があるか、選んでいる間だけ出す。</li>
-  <li>Done に残る旧種別は All だけに出す。</li>
+  <li>失敗したパイプラインと、Done に残る旧種別は All だけに出す。失敗だけを見るときは Type の <code>Pipeline</code> で絞る。</li>
   <li>会話の種別で分類するので、メンション後に通常の返信が来ても Mentions に残る。</li>
   <li>Open / Done / Snoozed・組織・テキスト・列の条件と組み合わせ、表示だけを絞る (非表示の項目の状態を変更せず、チェックも外すので一括 Done / Snooze に含めない)。</li>
   <li>サイドバーと Done / Snoozed の件数は絞らない状態全体の件数、一覧下端は表示中の件数。</li>
@@ -128,6 +141,7 @@
   <li>スレッドの読み込みは My Reviews と同じ <code>prReview</code> クエリキャッシュを共有する。</li>
   <li>レビュー依頼にはコメントが無いので、枠には依頼の状態 (必須かどうか、投票済みならその投票) と Open pull request (<kbd>Shift+Enter</kbd>) だけを出す。</li>
   <li>アサインされた WI は、ほかの WI と同じくコメントとコメント欄を出す。</li>
+  <li>失敗したパイプラインは、最初に失敗したステップの位置 (<code>Build › Publish › Push to registry</code>) と、そのログのエラー行 (無ければ末尾) を 20 行まで出す。Open run (<kbd>Shift+Enter</kbd>) でその実行を Pipelines で開く。</li>
   <li>コメントの下に Claude の判断メモ (設定でオンのときだけ)、その下に返信欄を置く。</li>
 </ul>
 
@@ -136,6 +150,7 @@
   <li>会話のパネルの幅が 620px 以上なら枠の右の列に、狭ければ枠の上に 1 行で出す。</li>
   <li>PR 項目は、リポジトリ、ブランチ、作成者 (右の列だけ)、Draft / Auto-complete、自分の投票、未投票の必須レビュアー数、ほかに未解決のスレッドがあればその件数。</li>
   <li>WI 項目は、プロジェクト、種類、状態、担当者、優先度と、親 WI (クリックで DevDeck 内で開く)。Reason と最終更新は状態のツールチップに出す。</li>
+  <li>パイプライン項目は、プロジェクト、ブランチ、結果、終了時刻、所要時間、依頼した人 (右の列だけ)。</li>
   <li>その後に関連リンク (後述) と説明の開閉ボタンを置く。</li>
   <li>説明は畳んでおき、<kbd>D</kbd> か <code>Description</code> で会話の枠の上に展開する (PR は Markdown を整形、WI はサニタイズ済み)。</li>
   <li>新しい割り当ては、説明を最初から開いておく。</li>
@@ -194,12 +209,12 @@
   <li>同期・返信 / Resolve・フィルタ等で行が入れ替わっても一覧が持っていたフォーカスを復帰し、入力中のフォーカスは奪わない。</li>
   <li>サイドバーのバッジと Inbox の Open 件数 (一覧が Open のときのステータスバー <code>N items</code>) はどちらも保存済みの Open 件数で、組織セレクトが未指定のときは一致する。</li>
   <li>行は 1 行 28px で、種別 (Type)、書いた人、コメント本文、PR / WI の番号 (Item)、Claude の判定、時刻 (<code>12m</code> のように短く) の列を並べる。</li>
-  <li>Type は <code>PR</code> か <code>WIT</code> で、アイコンの色も分ける。印を付けた行はアイコンの代わりに ✓ を出す。</li>
-  <li>Inbox は自分宛てのコメントと割り当てだけを扱うので、Pipeline の実行は並ばない (Pipelines と Notifications で扱う)。</li>
+  <li>Type は <code>PR</code> / <code>WIT</code> / <code>Pipeline</code> で、アイコンの色も分ける。印を付けた行はアイコンの代わりに ✓ を出す。</li>
+  <li>パイプラインの行は、<code>Failed</code> の後にパイプライン名、ブランチ、実行番号を出し、Item にはプロジェクトを出す。</li>
   <li>一覧の幅が 500px 未満なら判定の列を省き、760px 以上なら番号の後ろに題名も出す。</li>
   <li>本文の先頭の <code>@you</code> はリンク色の太字にする。</li>
   <li>待っているコメントが 2 件以上なら本文の後ろに <code>2 new</code> と出す (Done / Snoozed では件数だけ)。</li>
-  <li>メンションと返信の別は読み上げだけにし、Team・Assigned・Review・Waiting・旧種別は本文の前に文字で出す。</li>
+  <li>メンションと返信の別は読み上げだけにし、Team・Assigned・Review・Failed・Waiting・旧種別は本文の前に文字で出す。</li>
   <li>割り当ての行は、コメントの代わりに題名を出す。</li>
   <li>題名とリポジトリ / プロジェクトの名前は Item のツールチップに <code>repo · タイトル</code> で出す。</li>
   <li>ダブルクリックは対象を DevDeck 内で開く。</li>
@@ -217,8 +232,8 @@
 
 <h2 id="コマンドとイベント">コマンドとイベント</h2>
 <ul>
-  <li>コマンド: <code>list_action_inbox_items</code> (<code>state</code> = <code>open</code> / <code>snoozed</code> / <code>done</code>、<code>organizationId</code>、<code>limit</code>) / <code>get_action_inbox_counts</code> / <code>set_action_inbox_item_state</code> (<code>ids</code>、<code>state</code>、<code>snoozedUntil</code>)。</li>
-  <li>状態が変わると <code>action-inbox:updated</code> を emit し、App 直下で購読してバッジと一覧を invalidate する (通知履歴の <code>notifications:inbox-updated</code> とは別)。</li>
+  <li>コマンド: <code>list_action_inbox_items</code> (<code>state</code> = <code>open</code> / <code>snoozed</code> / <code>done</code>、<code>organizationId</code>、<code>limit</code>) / <code>get_action_inbox_counts</code> / <code>set_action_inbox_item_state</code> (<code>ids</code>、<code>state</code>、<code>snoozedUntil</code>) / <code>report_watched_pipelines</code> (<code>pipelines</code> = Watch 中の全パイプラインと、その最新の結果)。</li>
+  <li>状態が変わると <code>action-inbox:updated</code> を emit し、App 直下で購読してバッジと一覧を invalidate する。</li>
 </ul>
 
 <h2 id="wipr-の検出範囲">WI・PR の検出範囲</h2>
@@ -286,7 +301,7 @@
 <h3 id="設定">設定</h3>
 <p>一覧で項目を選んで <kbd>W</kbd> (会話の <code>⋯</code> の「Remind if no reply…」も同じ)。</p>
 <ul>
-  <li>レビュー依頼 (<code>pr_review_request</code>) には返信を待つコメントが無いので設定できない。</li>
+  <li>レビュー依頼 (<code>pr_review_request</code>) と失敗したパイプラインには返信を待つコメントが無いので設定できない。</li>
   <li>既存のスヌーズと同じ共通 <code>SnoozeMenu</code> が「Remind if no reply by」の見出しで開き (<kbd>1</kbd>-<kbd>9</kbd> でプリセット、カスタム日時、<kbd>Esc</kbd> で閉じる)、補足に判定範囲 (<code>Cleared when someone comments on this conversation (seen at the next sync). Nothing is posted.</code>) を出す。</li>
   <li>確定するとトーストで期限を知らせる。</li>
   <li>閉じると一覧の行へフォーカスが戻る。</li>
@@ -317,8 +332,6 @@
   <li>Waiting 行の後に同じ会話のコメント行が検出されたら、その Waiting 行は自動で Done にする。</li>
 </ul>
 
-<h3 id="通知">通知</h3>
-<p>期限切れを出した同期は <code>action-inbox:updated</code> に加えて <code>inbox:reply-reminders-due</code> (<code>organizationId</code> / <code>organizationName</code> / <code>items</code>) を emit する。フロントは既存のデスクトップ通知と同じ設定 (<code>desktop_notifications_enabled</code>、静音時間、本文プレビュー設定) に従ってトーストを出し、クリックで Inbox を開く (<code>showReplyReminderNotificationEvent</code>)。</p>
 
 <h3 id="コマンド">コマンド</h3>
 <p><code>set_reply_reminder</code> (<code>organizationId</code>、<code>kind</code> = <code>pr</code> / <code>wi</code>、<code>subjectId</code>、<code>projectId</code>、<code>projectName</code>、<code>repositoryId</code>、<code>repositoryName</code>、<code>threadId</code>、<code>title</code>、<code>webUrl</code>、<code>dueAt</code>。期限は未来のみ) / <code>list_reply_reminders</code> (待機中のもの) / <code>clear_reply_reminder</code> (<code>id</code>)。ブラウザデモは同じ 3 つをメモリ上で持ち、期限切れの Waiting 行は作らない。</p>

@@ -13,7 +13,6 @@
     "codexModel": null,
     "codexModelChoices": null,
     "defaultAgent": null,
-    "desktopNotificationsEnabled": false,
     "experimentalAutoUpdateCheck": false,
     "experimentalCrossOrgSummary": false,
     "experimentalDiagnosticsExport": false,
@@ -23,16 +22,6 @@
     "inboxInsightEnabled": false,
     "inboxInsightMaxPerSync": 3,
     "inboxInsightModel": null,
-    "notificationContentPreviewEnabled": true,
-    "notificationRules": [],
-    "notifyPrCommentReplies": true,
-    "notifyPrReviewRequests": true,
-    "notifyPrVoteResets": true,
-    "notifyWorkItemAssignments": true,
-    "notifyWorkItemStateChanges": true,
-    "quietHoursEnabled": false,
-    "quietHoursEnd": "08:00",
-    "quietHoursStart": "22:00",
     "readOnlyValidationModeEnabled": false,
     "reviewResultFolderPath": null,
     "reviewStaleThresholdDays": 3,
@@ -45,6 +34,7 @@
     "items": [
       {
         "assignedTo": null,
+        "assignedToUniqueName": null,
         "changedDate": "2026-10-01T12:00:00Z",
         "depth": 1,
         "extraFields": [
@@ -119,6 +109,7 @@
   "run_work_item_query": [
     {
       "assignedTo": null,
+      "assignedToUniqueName": null,
       "changedDate": "2026-10-01T12:00:00Z",
       "depth": 1,
       "extraFields": [

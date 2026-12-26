@@ -4,7 +4,7 @@ use tokio::task::JoinSet;
 use crate::db::{
     AppDatabase, CachedPr, CachedReviewPr, Organization, PrCommentCursor, ThreadCommentCursors,
 };
-use crate::sync::{PrNotificationItem, PrNotificationKind, SyncBudget};
+use crate::sync::SyncBudget;
 
 // Threads are only fetched for the most recently created review PRs each sync.
 pub(crate) const PR_COMMENT_SCAN_LIMIT: usize = 100;
@@ -14,11 +14,6 @@ pub(crate) const AUTHORED_PR_SCAN_LIMIT: usize = 60;
 // Concurrent thread fetches, mirroring CI_FETCH_CONCURRENCY so the comment scan
 // does not serialize up to 50 network round-trips and block the sync loop.
 const PR_COMMENT_FETCH_CONCURRENCY: usize = 6;
-
-pub(crate) struct CommentHit {
-    pub author: Option<String>,
-    pub snippet: Option<String>,
-}
 
 /// The few fields a comment scan needs from a cached PR, whichever cache it
 /// came from (review PRs or the user's own PRs).
@@ -62,7 +57,7 @@ impl From<CachedPr> for PrScanTarget {
 }
 
 /// A PR together with its fetched comment threads. One fetch feeds both the
-/// notification pass and the Inbox pass so the API is hit once per sync.
+/// snooze check and the Inbox pass so the API is hit once per sync.
 pub(crate) struct ScannedPr {
     pub pr: PrScanTarget,
     /// The user wrote this PR (as opposed to being asked to review it). Any new
@@ -71,43 +66,8 @@ pub(crate) struct ScannedPr {
     pub threads: Vec<GitThread>,
 }
 
-// Azure DevOps stores mentions in comment content as `@<GUID>`. Matching the
-// authenticated user's id substring (case-insensitive) catches it without
-// depending on the exact bracket form.
-fn mentions_user(content: &str, me: &str) -> bool {
-    if me.is_empty() {
-        return false;
-    }
-    content
-        .to_ascii_lowercase()
-        .contains(&me.to_ascii_lowercase())
-}
-
-fn truncate_snippet(value: &str, max: usize) -> String {
-    let trimmed = value.trim();
-    if trimmed.chars().count() <= max {
-        return trimmed.to_string();
-    }
-    let mut out: String = trimmed.chars().take(max.saturating_sub(1)).collect();
-    out.push('…');
-    out
-}
-
-/// Pure detection of comment replies/mentions for a single PR.
-///
-/// Returns notifications and an updated cursor per thread. An unseen PR only
-/// establishes a baseline. The first scan after upgrade uses the old threshold
-/// while recording per-thread cursors for subsequent scans.
-pub(crate) fn pr_comment_notification_items(
-    threads: &[GitThread],
-    me: Option<&str>,
-    cursor: &PrCommentCursor,
-) -> (Vec<CommentHit>, Option<ThreadCommentCursors>) {
-    let Some(me) = me else {
-        return (Vec::new(), None);
-    };
+fn comment_positions(threads: &[GitThread], cursor: &PrCommentCursor) -> ThreadCommentCursors {
     let mut next = cursor.recorded_threads().cloned().unwrap_or_default();
-    let mut hits = Vec::new();
     for thread in threads {
         if thread.is_deleted {
             continue;
@@ -115,10 +75,6 @@ pub(crate) fn pr_comment_notification_items(
         let Some(comments) = thread.comments.as_ref() else {
             continue;
         };
-        let threshold = cursor.position(thread.id);
-        let i_am_in_thread = comments
-            .iter()
-            .any(|c| c.author.as_ref().and_then(|a| a.id.as_deref()) == Some(me));
         for comment in comments {
             if comment.is_deleted {
                 continue;
@@ -126,27 +82,9 @@ pub(crate) fn pr_comment_notification_items(
             next.entry(thread.id)
                 .and_modify(|id| *id = (*id).max(comment.id))
                 .or_insert(comment.id);
-            if threshold.is_none_or(|threshold| comment.id <= threshold) {
-                continue;
-            }
-            let author_id = comment.author.as_ref().and_then(|a| a.id.as_deref());
-            if author_id == Some(me) {
-                continue;
-            }
-            if comment.comment_type.as_deref() == Some("system") {
-                continue;
-            }
-            let content = comment.content.as_deref().unwrap_or("");
-            let mentions_me = mentions_user(content, me);
-            if i_am_in_thread || mentions_me {
-                hits.push(CommentHit {
-                    author: comment.author.as_ref().and_then(|a| a.display_name.clone()),
-                    snippet: Some(truncate_snippet(content, 90)),
-                });
-            }
         }
     }
-    (hits, Some(next))
+    next
 }
 
 /// The PRs whose threads one sync scanned, and a warning when a scan cap left
@@ -186,7 +124,7 @@ fn scan_targets(
     let reviews = match db.list_review_pull_requests(&org.id) {
         Ok(reviews) => reviews,
         Err(e) => {
-            tracing::warn!(org = %org.name, error = ?e, "pr-notify: failed to list review PRs");
+            tracing::warn!(org = %org.name, error = ?e, "pr-scan: failed to list review PRs");
             return (Vec::new(), None);
         }
     };
@@ -257,7 +195,7 @@ pub(crate) async fn fetch_pr_threads(
             {
                 Ok(threads) => Some(threads),
                 Err(e) => {
-                    tracing::warn!(org = %org_name, pr = pull_request_id, error = ?e, "pr-notify: failed to fetch threads");
+                    tracing::warn!(org = %org_name, pr = pull_request_id, error = ?e, "pr-scan: failed to fetch threads");
                     None
                 }
             };
@@ -284,53 +222,33 @@ pub(crate) async fn fetch_pr_threads(
     PrThreadScan { prs, warning }
 }
 
-/// Detects new reply/mention comments in the fetched threads, advances the
-/// per-PR seen cursor, and returns notification items. Serial, in PR order, so
-/// DB access stays single-threaded and notifications keep a stable order.
-pub(crate) fn pr_comment_notifications_from(
+pub(crate) fn update_comment_activity(
     db: &AppDatabase,
     org: &Organization,
     scanned: &[ScannedPr],
-) -> Vec<PrNotificationItem> {
-    let me = org.authenticated_user_id.clone();
-    let mut items = Vec::new();
-    // Replies to the user's own PRs are an Inbox feature; notifications keep
-    // covering review PRs only.
+) -> usize {
+    let mut changed = 0;
     for ScannedPr { pr, threads, .. } in scanned.iter().filter(|scanned| !scanned.authored) {
         let last_seen = match db.get_pr_comment_seen(&org.id, &pr.repository_id, pr.pull_request_id)
         {
             Ok(seen) => seen,
             Err(error) => {
-                tracing::warn!(org = %org.name, pr = pr.pull_request_id, %error, "pr-notify: failed to read seen cursor");
+                tracing::warn!(org = %org.name, pr = pr.pull_request_id, %error, "pr-scan: failed to read seen cursor");
                 continue;
             }
         };
-        let (hits, next) = pr_comment_notification_items(threads, me.as_deref(), &last_seen);
-        for hit in hits {
-            items.push(PrNotificationItem {
-                kind: PrNotificationKind::CommentReply,
-                pull_request_id: pr.pull_request_id,
-                repository_id: pr.repository_id.clone(),
-                title: pr.title.clone(),
-                repository_name: pr.repository_name.clone(),
-                project_name: pr.project_name.clone(),
-                web_url: pr.web_url.clone(),
-                comment_author: hit.author,
-                snippet: hit.snippet,
-            });
-        }
-        if let Some(next) = next
-            .as_ref()
-            .filter(|next| Some(*next) != last_seen.recorded_threads())
-        {
+        let next = comment_positions(threads, &last_seen);
+        if Some(&next) != last_seen.recorded_threads() {
             if let Err(e) =
-                db.set_pr_comment_seen(&org.id, &pr.repository_id, pr.pull_request_id, next)
+                db.set_pr_comment_seen(&org.id, &pr.repository_id, pr.pull_request_id, &next)
             {
-                tracing::warn!(org = %org.name, pr = pr.pull_request_id, error = ?e, "pr-notify: failed to update seen cursor");
+                tracing::warn!(org = %org.name, pr = pr.pull_request_id, error = ?e, "pr-scan: failed to update seen cursor");
+            } else {
+                changed += 1;
             }
         }
     }
-    items
+    changed
 }
 
 async fn join_comment_task(

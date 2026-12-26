@@ -181,7 +181,6 @@ pub fn run() {
     tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_fs::init())
-        .plugin(tauri_plugin_notification::init())
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_updater::Builder::new().build())
         .plugin(tauri_plugin_process::init())
@@ -233,7 +232,7 @@ pub fn run() {
             // Move notes older versions kept in the result folders and refresh
             // the agent notes guide so existing result folders pick up format
             // changes without re-saving Settings.
-            settings::prepare_agent_notes(&settings, &agent_notes::notes_root(&db));
+            settings::prepare_agent_notes(&db, &settings, &agent_notes::notes_root(&db));
             let (sync_tx, sync_rx) = SyncRunner::channel();
             app.manage(AppState {
                 db: db.clone(),
@@ -386,15 +385,11 @@ pub fn run() {
             commands::pipelines::list_pipeline_approvals,
             commands::pipelines::update_pipeline_approval,
             commands::sync::trigger_sync,
-            commands::notifications::list_notifications,
-            commands::notifications::get_unread_notifications_count,
-            commands::notifications::mark_notifications_read,
-            commands::notifications::mark_all_notifications_read,
-            commands::notifications::record_notification,
             commands::action_inbox::list_action_inbox_items,
             commands::action_inbox::get_action_inbox_counts,
             commands::action_inbox::set_action_inbox_item_state,
             commands::action_inbox::generate_action_inbox_insight,
+            commands::action_inbox::report_watched_pipelines,
             commands::action_inbox::set_reply_reminder,
             commands::action_inbox::list_reply_reminders,
             commands::action_inbox::clear_reply_reminder

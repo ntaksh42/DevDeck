@@ -182,6 +182,23 @@ function buildSeed(): InboxItem[] {
       webUrl: "https://dev.azure.com/contoso/Platform/_git/api-gateway/pullrequest/101",
       detectedAt: minsAgo(400),
     },
+    {
+      ...base,
+      id: 8,
+      kind: "pipeline_failed",
+      subjectId: 1,
+      projectId: "demo-project",
+      projectName: "Demo Project",
+      repositoryId: "",
+      repositoryName: "",
+      threadId: 0,
+      commentId: 1002,
+      title: "CI",
+      author: "Demo User",
+      snippet: "feature/login · #20260613.4",
+      webUrl: "https://dev.azure.com/contoso/Demo%20Project/_build/results?buildId=1002",
+      detectedAt: minsAgo(430),
+    },
   ];
   return seed;
 }

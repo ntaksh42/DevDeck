@@ -40,10 +40,17 @@ export function mentionNamesFromHtml(html: string | null | undefined): Map<strin
   return names;
 }
 
-function addMention(mentions: SelectedMention[], id: string, displayName: string) {
+/**
+ * The editable text of a mention. A second person with the same name stays as
+ * `@<id>`, which saves as a working mention; `@Name` would mean the first one.
+ */
+function addMention(mentions: SelectedMention[], id: string, displayName: string): string {
+  const namesake = mentions.find((mention) => mention.displayName === displayName);
+  if (namesake && namesake.id.toLowerCase() !== id.toLowerCase()) return `@<${id}>`;
   if (!mentions.some((mention) => mention.id.toLowerCase() === id.toLowerCase())) {
     mentions.push({ id, displayName, uniqueName: null });
   }
+  return `@${displayName}`;
 }
 
 /**
@@ -71,8 +78,7 @@ export function markdownMentionsToEditable(
           : segment.replace(/@<([^<>\s]+)>/g, (token, id: string) => {
               const name = names.get(id) ?? names.get(id.toLowerCase());
               if (!name) return token;
-              addMention(mentions, id, name);
-              return `@${name}`;
+              return addMention(mentions, id, name);
             }),
       )
       .join("`");
@@ -118,8 +124,7 @@ function inlineMarkdown(node: Node, mentions: SelectedMention[]): string {
       const id = mentionIdFromAttribute(node.getAttribute("data-vss-mention"));
       const name = mentionNameFromText(node.textContent);
       if (id && name) {
-        addMention(mentions, id, name);
-        return `@${name}`;
+        return addMention(mentions, id, name);
       }
       const href = node.getAttribute("href") ?? "";
       const text = children();

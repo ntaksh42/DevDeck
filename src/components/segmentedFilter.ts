@@ -1,6 +1,5 @@
 /**
- * Joined, counted filter buttons in a list pane's tab band (Inbox comments,
- * Notifications' categories): one look for "narrow this list" across views.
+ * Joined, counted filter buttons in a list pane's tab band.
  */
 export const SEGMENT_GROUP = "flex shrink-0 items-center overflow-hidden rounded border border-border";
 

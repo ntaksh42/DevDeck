@@ -8,7 +8,6 @@ use tokio::time::{interval_at, Instant, MissedTickBehavior};
 
 use crate::db::AppSettings;
 
-use super::notifications::sync_failed_notification_record;
 use super::org::sync_org;
 use super::*;
 
@@ -34,12 +33,6 @@ impl SyncRunner {
         // regardless, but their outcome still feeds the backoff so the timer
         // recovers as soon as connectivity returns.
         let mut consecutive_failures: u32 = 0;
-        // Suppress repeat notifications within a single failure streak.
-        let mut failure_notified = false;
-        // Consecutive passes in which any part failed, even if another part
-        // succeeded. Drives the notification only; backoff still needs a pass
-        // with no success so a healthy part keeps its normal cadence.
-        let mut failing_streak: u32 = 0;
         loop {
             let mut waiters = Vec::new();
             tokio::select! {
@@ -72,32 +65,6 @@ impl SyncRunner {
                 );
                 interval.set_missed_tick_behavior(MissedTickBehavior::Delay);
             }
-            if outcome.failed {
-                failing_streak = failing_streak.saturating_add(1);
-                if failing_streak >= FAILURE_NOTIFY_THRESHOLD && !failure_notified {
-                    failure_notified = true;
-                    let event = SyncFailedEvent {
-                        consecutive_failures: failing_streak,
-                        retry_in_secs: backoff_secs(consecutive_failures),
-                        last_error: self.latest_sync_error(),
-                    };
-                    let record = sync_failed_notification_record(&event);
-                    if let Err(e) = self.db.insert_notifications(&[record]) {
-                        tracing::warn!(error = ?e, "sync: failed to record sync-failed notification");
-                    } else if let Err(e) =
-                        handle.emit("notifications:inbox-updated", serde_json::json!({}))
-                    {
-                        tracing::warn!(error = ?e, "sync: failed to emit notification inbox update");
-                    }
-                    if let Err(e) = handle.emit("notifications:sync-failed", event) {
-                        tracing::warn!(error = ?e, "sync: failed to emit sync-failed event");
-                    }
-                }
-            } else if outcome.succeeded {
-                // A pass with no failure at all re-arms the notification.
-                failing_streak = 0;
-                failure_notified = false;
-            }
             if matches!(scope, SyncScope::All) {
                 if let Err(e) = handle.emit(
                     "sync:updated",
@@ -115,33 +82,6 @@ impl SyncRunner {
         }
     }
 
-    /// Reads a persisted sync error so the failure notification can carry a
-    /// human-readable reason.
-    ///
-    /// `list_sync_states()` is ordered by `(org_id, scope)`, not by time, so
-    /// taking the first failing row reported whichever scope sorted first
-    /// alphabetically — often a stale error from an unrelated scope rather than
-    /// the one currently failing. There is no per-row error timestamp to sort
-    /// on (`last_synced_at` only advances on success), so pick the scope with
-    /// the most consecutive failures, which is the one the notification is
-    /// actually about. On a tie the first row in `(org_id, scope)` order wins,
-    /// keeping the choice deterministic.
-    fn latest_sync_error(&self) -> Option<String> {
-        self.db
-            .list_sync_states()
-            .ok()?
-            .into_iter()
-            .filter(|state| state.error_count > 0 && state.last_error.is_some())
-            .reduce(|best, state| {
-                if state.error_count > best.error_count {
-                    state
-                } else {
-                    best
-                }
-            })
-            .and_then(|state| state.last_error)
-    }
-
     async fn sync_once(
         &self,
         handle: &AppHandle,
@@ -151,7 +91,7 @@ impl SyncRunner {
         let settings = Arc::new(match self.db.get_app_settings() {
             Ok(settings) => settings,
             Err(e) => {
-                tracing::warn!(error = ?e, "sync: failed to load notification settings");
+                tracing::warn!(error = ?e, "sync: failed to load settings");
                 AppSettings::default()
             }
         });

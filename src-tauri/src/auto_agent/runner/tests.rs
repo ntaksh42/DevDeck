@@ -55,6 +55,7 @@ fn material(folder: &Path, base: Option<&str>, head: &str, complete: bool) -> Ma
         has_content: true,
         agent: None,
         focus: None,
+        mode: RunMode::Summary,
     }
 }
 
@@ -274,9 +275,11 @@ async fn human_reply_on_automatic_note_pauses_automation_without_archiving() {
         updated_at: String::new(),
         provider_kind: "azdo".into(),
     };
-    assert!(!process_item(&db, &settings, &org, &item, None, None)
-        .await
-        .unwrap());
+    assert!(
+        !process_item(&db, &settings, &org, &item, None, None, RunMode::Summary)
+            .await
+            .unwrap()
+    );
     let notes = service
         .list(ListAgentNotesInput {
             target: item.target(),

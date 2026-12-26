@@ -37,7 +37,7 @@ export function buildHelpGroups(keys: KeybindingMap): HelpShortcutGroup[] {
         ["Inbox · Cross-org summary", `${combo("gotoInbox")} · ${combo("gotoCrossOrgSummary")}`],
         ["My Reviews · My PRs", `${combo("gotoMyReviews")} · ${combo("gotoMyPullRequests")}`],
         ["My Items · Work Item Views", `${combo("gotoMyWorkItems")} · ${combo("gotoWorkItemViews")}`],
-        ["Pipelines · Notifications · Settings", `${combo("gotoPipelines")} · ${combo("gotoNotifications")} · ${combo("gotoSettings")}`],
+        ["Pipelines · Settings", `${combo("gotoPipelines")} · ${combo("gotoSettings")}`],
       ],
     },
     {
@@ -119,16 +119,6 @@ export function buildHelpGroups(keys: KeybindingMap): HelpShortcutGroup[] {
         ["Scroll conversation · toggle description · related link", "Space · D · 1–9"],
         ["Reply · reply with Claude draft · ask agent", `${combo("focusComment")} / M · Shift+R · Q`],
         ["Post reply · post & resolve", "Ctrl+Enter · Ctrl+Shift+Enter"],
-      ],
-    },
-    {
-      id: "notifications",
-      title: "Notifications",
-      items: [
-        ["Move row", "J/K ↑ ↓ · PgUp/PgDn"],
-        ["Open / jump to item (marks read)", "Enter"],
-        ["Open in Azure DevOps (marks read)", "Ctrl+Enter"],
-        ["Mark selected read", "R"],
       ],
     },
     {

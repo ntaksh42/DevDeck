@@ -63,7 +63,7 @@ it("skips the previous view's list while the destination is still loading", asyn
   previous.dataset.primaryGrid = "true";
   previous.tabIndex = -1;
   document.body.append(previous);
-  act(() => result.current("notifications"));
+  act(() => result.current("myWorkItems"));
   await act(async () => { await new Promise((resolve) => setTimeout(resolve, 10)); });
   expect(document.activeElement).not.toBe(previous);
   previous.remove();

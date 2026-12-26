@@ -10,7 +10,6 @@ export { SetupPanel } from './SetupPanel';
 export { ReviewResultFolderSettings } from './ReviewResultFolderSettings';
 export { WorkItemResultFolderSettings } from './WorkItemResultFolderSettings';
 export { ReviewStaleThresholdSettings, WorkItemStaleThresholdSettings } from './StaleThresholdSettings';
-export { NotificationRulesSettings } from './NotificationRulesSettings';
 export { ShowWindowHotkeySettings } from './ShowWindowHotkeySettings';
 
 const FOCUSABLE =

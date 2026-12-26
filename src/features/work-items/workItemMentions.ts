@@ -294,7 +294,14 @@ export type SelectedMention = {
   id: string;
   displayName: string;
   uniqueName: string | null;
+  /** What follows "@" in the text, when the display name alone would mean someone else. */
+  label?: string;
 };
+
+/** The text after "@" that stands for this mention. */
+export function mentionLabel(mention: SelectedMention): string {
+  return mention.label ?? mention.displayName;
+}
 
 export function activeMentionAt(
   text: string,
@@ -343,17 +350,53 @@ export function mentionTokenDeletionStart(
   return start;
 }
 
-export function addSelectedMention(
+/**
+ * Adds a picked person and gives the text to insert after "@". Someone with the
+ * name of a person picked before shows their unique name too, so each "@Name"
+ * stands for one person, even when the earlier one was cut to be pasted later.
+ */
+export function selectMention(
   mentions: SelectedMention[],
   candidate: MentionCandidate,
-): SelectedMention[] {
-  if (mentions.some((mention) => mention.id === candidate.id)) {
-    return mentions;
+): { mentions: SelectedMention[]; label: string } {
+  const known = mentions.find((mention) => mention.id === candidate.id);
+  if (known) return { mentions, label: mentionLabel(known) };
+  const { id, displayName, uniqueName } = candidate;
+  const taken = mentions.some((mention) => mentionLabel(mention) === displayName);
+  const label = taken ? `${displayName} (${uniqueName ?? id.slice(0, 8)})` : displayName;
+  return {
+    mentions: [...mentions, { id, displayName, uniqueName, ...(taken ? { label } : {}) }],
+    label,
+  };
+}
+
+/** Replaces each "@Name" once, reading the longest name that fits: "@Tom Smith" is never "@Tom". */
+function replaceMentions(
+  text: string,
+  mentions: SelectedMention[],
+  replace: (mention: SelectedMention, token: string) => string,
+): string {
+  if (mentions.length === 0) return text;
+  const byLabel = new Map<string, SelectedMention>();
+  for (const mention of mentions) {
+    if (!byLabel.has(mentionLabel(mention))) byLabel.set(mentionLabel(mention), mention);
   }
-  return [
-    ...mentions,
-    { id: candidate.id, displayName: candidate.displayName, uniqueName: candidate.uniqueName },
-  ];
+  const labels = [...byLabel.keys()].sort((a, b) => b.length - a.length).map(escapeRegExp);
+  // Boundary: the next char must not extend a Latin word, so "@Tom" never
+  // matches inside "@Tomato", while punctuation and CJK text ("@田中さん",
+  // "@Alice,") still terminate the mention.
+  const pattern = new RegExp(`@(${labels.join("|")})(?=$|[^A-Za-z0-9_])`, "g");
+  return text.replace(pattern, (token, label: string) => replace(byLabel.get(label)!, token));
+}
+
+/** The mentions whose "@Name" is still in the text, in the order they were picked. */
+export function mentionsInText(text: string, mentions: SelectedMention[]): SelectedMention[] {
+  const found = new Set<SelectedMention>();
+  replaceMentions(text, mentions, (mention, token) => {
+    found.add(mention);
+    return token;
+  });
+  return mentions.filter((mention) => found.has(mention));
 }
 
 // Azure DevOps only resolves @<id> markdown mentions for storage-key GUIDs;
@@ -392,25 +435,9 @@ export function renderAzureMentionMarkdown(
   text: string,
   mentions: SelectedMention[],
 ): string {
-  let markdown = text;
-  const sorted = [...mentions].sort(
-    (a, b) => b.displayName.length - a.displayName.length,
+  return replaceMentions(text, mentions, (mention, token) =>
+    isMentionResolvableId(mention.id) ? `@<${mention.id}>` : token,
   );
-  for (const mention of sorted) {
-    if (!isMentionResolvableId(mention.id)) continue;
-    markdown = markdown.replace(
-      mentionTokenPattern(mention.displayName),
-      `@<${mention.id}>`,
-    );
-  }
-  return markdown;
-}
-
-// Boundary: the next char must not extend a Latin word, so "@Tom" never
-// matches inside "@Tomato", while punctuation and CJK text ("@田中さん",
-// "@Alice,") still terminate the mention.
-export function mentionTokenPattern(displayName: string): RegExp {
-  return new RegExp(`@${escapeRegExp(displayName)}(?=$|[^A-Za-z0-9_])`, "g");
 }
 
 function escapeRegExp(value: string): string {

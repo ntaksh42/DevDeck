@@ -15,6 +15,7 @@ export const workItemSummarySchema = z.object({
   workItemType: z.string().nullable(),
   state: z.string().nullable(),
   assignedTo: z.string().nullable(),
+  assignedToUniqueName: z.string().nullable().optional(),
   changedDate: z.string().nullable(),
   webUrl: z.string().nullable(),
   tags: z.string().nullable().default(null),

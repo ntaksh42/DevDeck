@@ -6,37 +6,6 @@ use crate::error::Result;
 use super::settings_kv::*;
 use super::AppDatabase;
 
-/// A single notification-routing rule. An empty list in a field means "any":
-/// e.g. empty `types` matches every notification kind. A notification is
-/// delivered when there are no rules at all, or when it matches at least one
-/// rule. `repositories` only applies to pull-request notifications; a rule with
-/// a non-empty `repositories` never matches a work-item notification.
-#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq, Default)]
-#[serde(rename_all = "camelCase")]
-pub struct NotificationRule {
-    #[serde(default)]
-    pub types: Vec<String>,
-    #[serde(default)]
-    pub projects: Vec<String>,
-    #[serde(default)]
-    pub repositories: Vec<String>,
-    /// When true this rule mutes (suppresses) matching notifications instead of
-    /// allowing them. Mute rules take precedence over allow rules, so a noisy
-    /// repository/project can be silenced without having to allow-list every
-    /// other scope.
-    #[serde(default)]
-    pub mute: bool,
-}
-
-impl NotificationRule {
-    /// A rule with no conditions at all would match every notification; treat it
-    /// as a blank row so it can be dropped rather than silently disabling all
-    /// other rules (or, for a mute rule, silencing everything).
-    pub fn is_empty(&self) -> bool {
-        self.types.is_empty() && self.projects.is_empty() && self.repositories.is_empty()
-    }
-}
-
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
 #[serde(rename_all = "camelCase")]
 pub struct AppSettings {
@@ -85,24 +54,8 @@ pub struct AppSettings {
     /// starts it). Off by default.
     pub auto_agent_pipelines_enabled: bool,
     pub read_only_validation_mode_enabled: bool,
-    pub desktop_notifications_enabled: bool,
-    pub notification_content_preview_enabled: bool,
-    pub notify_work_item_assignments: bool,
-    pub notify_work_item_state_changes: bool,
-    pub notify_pr_review_requests: bool,
-    pub notify_pr_vote_resets: bool,
-    pub notify_pr_comment_replies: bool,
-    /// When enabled, desktop notifications are suppressed during the local-time
-    /// window [quiet_hours_start, quiet_hours_end). The in-app cache still
-    /// refreshes, so badges and views stay current.
-    pub quiet_hours_enabled: bool,
-    /// Local wall-clock window bounds as "HH:MM". A window whose start is later
-    /// than its end (e.g. 22:00-08:00) wraps across midnight.
-    pub quiet_hours_start: String,
-    pub quiet_hours_end: String,
     pub review_stale_threshold_days: i64,
     pub work_item_stale_threshold_days: i64,
-    pub notification_rules: Vec<NotificationRule>,
     /// Master switch for the experimental section. Every `experimental_*` flag
     /// below is only in effect while this is true, so turning this off disables
     /// all experiments at once without losing the individual choices.
@@ -123,8 +76,6 @@ pub const DEFAULT_REVIEW_STALE_THRESHOLD_DAYS: i64 = 3;
 pub const REVIEW_STALE_THRESHOLD_DAY_OPTIONS: [i64; 4] = [2, 3, 5, 7];
 pub const DEFAULT_WORK_ITEM_STALE_THRESHOLD_DAYS: i64 = 7;
 pub const WORK_ITEM_STALE_THRESHOLD_DAY_OPTIONS: [i64; 3] = [7, 14, 30];
-pub const DEFAULT_QUIET_HOURS_START: &str = "22:00";
-pub const DEFAULT_QUIET_HOURS_END: &str = "08:00";
 
 impl Default for AppSettings {
     fn default() -> Self {
@@ -149,19 +100,8 @@ impl Default for AppSettings {
             auto_agent_interval_minutes: DEFAULT_AUTO_AGENT_INTERVAL_MINUTES,
             auto_agent_pipelines_enabled: false,
             read_only_validation_mode_enabled: false,
-            desktop_notifications_enabled: false,
-            notification_content_preview_enabled: true,
-            notify_work_item_assignments: true,
-            notify_work_item_state_changes: true,
-            notify_pr_review_requests: true,
-            notify_pr_vote_resets: true,
-            notify_pr_comment_replies: true,
-            quiet_hours_enabled: false,
-            quiet_hours_start: DEFAULT_QUIET_HOURS_START.to_string(),
-            quiet_hours_end: DEFAULT_QUIET_HOURS_END.to_string(),
             review_stale_threshold_days: DEFAULT_REVIEW_STALE_THRESHOLD_DAYS,
             work_item_stale_threshold_days: DEFAULT_WORK_ITEM_STALE_THRESHOLD_DAYS,
-            notification_rules: Vec::new(),
             experimental_features_enabled: false,
             experimental_usage_stats: false,
             experimental_retry_toasts: false,
@@ -236,35 +176,8 @@ pub(crate) fn get_app_settings(conn: &Connection) -> Result<AppSettings> {
             "read_only_validation_mode_enabled",
             false,
         )?,
-        desktop_notifications_enabled: get_bool_setting(
-            conn,
-            "desktop_notifications_enabled",
-            false,
-        )?,
-        notification_content_preview_enabled: get_bool_setting(
-            conn,
-            "notification_content_preview_enabled",
-            true,
-        )?,
-        notify_work_item_assignments: get_bool_setting(conn, "notify_work_item_assignments", true)?,
-        notify_work_item_state_changes: get_bool_setting(
-            conn,
-            "notify_work_item_state_changes",
-            true,
-        )?,
-        notify_pr_review_requests: get_bool_setting(conn, "notify_pr_review_requests", true)?,
-        notify_pr_vote_resets: get_bool_setting(conn, "notify_pr_vote_resets", true)?,
-        notify_pr_comment_replies: get_bool_setting(conn, "notify_pr_comment_replies", true)?,
-        quiet_hours_enabled: get_bool_setting(conn, "quiet_hours_enabled", false)?,
-        quiet_hours_start: get_setting(conn, "quiet_hours_start")?
-            .filter(|raw| is_valid_hh_mm(raw))
-            .unwrap_or_else(|| DEFAULT_QUIET_HOURS_START.to_string()),
-        quiet_hours_end: get_setting(conn, "quiet_hours_end")?
-            .filter(|raw| is_valid_hh_mm(raw))
-            .unwrap_or_else(|| DEFAULT_QUIET_HOURS_END.to_string()),
         review_stale_threshold_days: get_review_stale_threshold_days(conn)?,
         work_item_stale_threshold_days: get_work_item_stale_threshold_days(conn)?,
-        notification_rules: get_notification_rules(conn)?,
         experimental_features_enabled: get_bool_setting(
             conn,
             "experimental_features_enabled",
@@ -374,44 +287,6 @@ pub(crate) fn update_app_settings(conn: &Connection, settings: AppSettings) -> R
         "read_only_validation_mode_enabled",
         settings.read_only_validation_mode_enabled,
     )?;
-    set_bool_setting(
-        conn,
-        "desktop_notifications_enabled",
-        settings.desktop_notifications_enabled,
-    )?;
-    set_bool_setting(
-        conn,
-        "notification_content_preview_enabled",
-        settings.notification_content_preview_enabled,
-    )?;
-    set_bool_setting(
-        conn,
-        "notify_work_item_assignments",
-        settings.notify_work_item_assignments,
-    )?;
-    set_bool_setting(
-        conn,
-        "notify_work_item_state_changes",
-        settings.notify_work_item_state_changes,
-    )?;
-    set_bool_setting(
-        conn,
-        "notify_pr_review_requests",
-        settings.notify_pr_review_requests,
-    )?;
-    set_bool_setting(
-        conn,
-        "notify_pr_vote_resets",
-        settings.notify_pr_vote_resets,
-    )?;
-    set_bool_setting(
-        conn,
-        "notify_pr_comment_replies",
-        settings.notify_pr_comment_replies,
-    )?;
-    set_bool_setting(conn, "quiet_hours_enabled", settings.quiet_hours_enabled)?;
-    set_setting(conn, "quiet_hours_start", Some(&settings.quiet_hours_start))?;
-    set_setting(conn, "quiet_hours_end", Some(&settings.quiet_hours_end))?;
     let stale_days =
         if REVIEW_STALE_THRESHOLD_DAY_OPTIONS.contains(&settings.review_stale_threshold_days) {
             settings.review_stale_threshold_days
@@ -435,10 +310,6 @@ pub(crate) fn update_app_settings(conn: &Connection, settings: AppSettings) -> R
         "work_item_stale_threshold_days",
         Some(&work_item_stale_days.to_string()),
     )?;
-    let rules_json = serde_json::to_string(&settings.notification_rules).map_err(|e| {
-        crate::error::AppError::InvalidInput(format!("failed to encode notification rules: {e}"))
-    })?;
-    set_setting(conn, "notification_rules", Some(&rules_json))?;
     set_bool_setting(
         conn,
         "experimental_features_enabled",

@@ -10,7 +10,6 @@ const VIEW_TITLES: Record<View, string> = {
   myWorkItems: "My Work Items",
   workItemViews: "Work Item Views",
   pipelines: "Pipelines",
-  notifications: "Notifications",
   inbox: "Inbox",
   crossOrgSummary: "Cross-organization summary",
   settings: "Settings",
@@ -18,7 +17,7 @@ const VIEW_TITLES: Record<View, string> = {
 
 // Breadcrumb path for views nested under a nav section, so the header names
 // both the section and the active screen (e.g. "Work Items › Search") instead
-// of just one or the other. Top-level views (Pipelines, Notifications,
+// of just one or the other. Top-level views (Pipelines,
 // Settings, ...) are left out and keep a single-segment title.
 const VIEW_BREADCRUMBS: Partial<Record<View, readonly [string, string]>> = {
   myReviews: ["Pull Requests", "My Reviews"],
@@ -33,7 +32,6 @@ const VIEW_DESCRIPTIONS: Record<View, string> = {
   myWorkItems: "Work items assigned to you",
   workItemViews: "Saved WIQL views with counts, grid results, and preview",
   pipelines: "Azure DevOps build runs by project",
-  notifications: "History of review requests, work item updates, and pipeline alerts",
   inbox: "Mentions and replies that need your response",
   crossOrgSummary: "Reviews and work items totalled across every connection",
   settings: "Local Azure DevOps organization setup",

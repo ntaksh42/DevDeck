@@ -5,11 +5,12 @@ import { focusPrimaryGrid, focusPrimaryPreview, isImeComposing, revealExpandedCo
 import { type MentionCandidate } from "@/lib/azdoCommands";
 import {
   activeMentionAt,
-  addSelectedMention,
   isMentionResolvableId,
+  mentionLabel,
+  mentionsInText,
   mentionTokenDeletionStart,
-  mentionTokenPattern,
   renderAzureMentionMarkdown,
+  selectMention,
   type SelectedMention,
 } from "@/features/work-items/workItemMentions";
 import {
@@ -129,11 +130,7 @@ export function CommentComposer({
     try {
       await handler(content);
       mentionSearch?.recordPosted?.(
-        selectedMentions.filter(
-          (selected) =>
-            isMentionResolvableId(selected.id) &&
-            mentionTokenPattern(selected.displayName).test(trimmed),
-        ),
+        mentionsInText(trimmed, selectedMentions).filter((selected) => isMentionResolvableId(selected.id)),
       );
       setText("");
       setMention(null);
@@ -162,7 +159,7 @@ export function CommentComposer({
       activeMentionAt(
         value,
         caret,
-        selectedMentions.map((selected) => selected.displayName),
+        selectedMentions.map(mentionLabel),
       ),
     );
   }
@@ -203,9 +200,10 @@ export function CommentComposer({
     const caret = textareaRef.current?.selectionStart ?? text.length;
     const before = text.slice(0, mention.start);
     const after = text.slice(caret);
-    const inserted = `@${candidate.displayName} `;
+    const selected = selectMention(selectedMentions, candidate);
+    const inserted = `@${selected.label} `;
     setText(before + inserted + after);
-    setSelectedMentions((current) => addSelectedMention(current, candidate));
+    setSelectedMentions(selected.mentions);
     setMention(null);
     setCandidates([]);
     const pos = before.length + inserted.length;
@@ -228,7 +226,7 @@ export function CommentComposer({
       const start = mentionTokenDeletionStart(
         text,
         cursor,
-        selectedMentions.map((selected) => selected.displayName),
+        selectedMentions.map(mentionLabel),
       );
       if (start !== null) {
         event.preventDefault();

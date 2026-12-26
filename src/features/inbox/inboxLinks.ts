@@ -1,6 +1,7 @@
 import type { PrThread, PullRequestReview, WorkItemPreview } from "@/lib/azdoCommands";
 import { extractWorkItemMentions } from "@/lib/crossLinks";
 import {
+  encodeFullWidthPunctuation,
   extractInboxLinks,
   isPullRequestItem,
   isWorkItemItem,
@@ -46,11 +47,26 @@ export function mergeInboxLinks(...groups: InboxLink[][]): InboxLink[] {
     .map(({ link }) => link);
 }
 
+const LINE_ELEMENTS =
+  "br, p, div, li, ul, ol, dl, dt, dd, h1, h2, h3, h4, h5, h6, hr, blockquote, pre, table, tr, td, th";
+
 /** The text of a rich-text (HTML) field plus the targets of its anchors, so link URLs are found, not just the visible words. */
 export function richTextSources(html: string | null | undefined): string[] {
   if (!html) return [];
   const doc = new DOMParser().parseFromString(html, "text/html");
-  const hrefs = Array.from(doc.querySelectorAll("a[href]"), (anchor) => anchor.getAttribute("href"));
+  const hrefs = Array.from(doc.querySelectorAll("a[href]"), (anchor) => {
+    const href = encodeFullWidthPunctuation(anchor.getAttribute("href") ?? "");
+    // A URL shown as its own text is the same link; its target is the exact spelling.
+    if (/^https?:\/\//i.test(href) && /^https?:\/\/\S+$/i.test(anchor.textContent?.trim() ?? "")) {
+      anchor.textContent = ` ${href} `;
+    }
+    return href;
+  });
+  // textContent joins neighbouring lines and cells without a break.
+  for (const element of doc.body.querySelectorAll(LINE_ELEMENTS)) {
+    element.before("\n");
+    element.after("\n");
+  }
   return [doc.body.textContent, ...hrefs].filter((text): text is string => !!text);
 }
 

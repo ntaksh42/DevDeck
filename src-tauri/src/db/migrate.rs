@@ -441,5 +441,8 @@ pub fn migrate(conn: &Connection) -> Result<()> {
         // My Work Items: linked pull requests, for the state mark on each row.
         super::work_item_pull_requests::migrate_v39(conn)?;
     }
+    if current < 40 {
+        super::inbox_pipelines::migrate_v40(conn)?;
+    }
     Ok(())
 }

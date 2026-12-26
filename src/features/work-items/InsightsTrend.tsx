@@ -1,5 +1,5 @@
 import type { WorkItemSummary } from "@/lib/azdoCommands";
-import { normalizeViewExtraColumns } from "./workItemViewsStorage";
+import { MAX_VIEW_EXTRA_COLUMNS, normalizeViewExtraColumns } from "./workItemViewsStorage";
 import { RESOLVED_FIELDS, TREND_FIELDS, sum, type Trend, type TrendSeries } from "./computeWorkItemInsights";
 
 const W = 220;
@@ -34,7 +34,8 @@ function Chart({
   const opened = sum(series.opened);
   const resolved = sum(series.resolved);
   const net = opened - resolved;
-  const title = series.key === "All" ? "All" : `${rowLabel}: ${series.key}`;
+  const title = series.total ? "All" : `${rowLabel}: ${series.key}`;
+  const name = !series.total && series.key === "All" ? title : series.key;
   return (
     <button
       type="button"
@@ -44,8 +45,8 @@ function Chart({
       className="flex min-w-0 flex-col gap-1.5 rounded-md border border-border p-3 text-left hover:bg-secondary/50 focus:outline-none focus:ring-2 focus:ring-ring disabled:cursor-default disabled:hover:bg-transparent"
     >
       <span className="flex items-center justify-between gap-2 text-sm">
-        <span className="truncate font-medium" title={series.key}>
-          {series.key}
+        <span className="truncate font-medium" title={name}>
+          {name}
         </span>
         <span
           className={`shrink-0 tabular-nums ${net > 0 ? "text-destructive" : net < 0 ? "text-success" : "text-muted-foreground"}`}
@@ -90,6 +91,10 @@ export function InsightsTrend({
   const have = new Set(extraColumns.map((c) => c.toLowerCase()));
   const missing = TREND_FIELDS.filter((f) => !have.has(f.toLowerCase()));
   const missingResolved = RESOLVED_FIELDS.filter((f) => !have.has(f.toLowerCase()));
+  // Adding past the limit would silently drop some of the date columns.
+  const overBy = (added: string[]) => extraColumns.length + added.length - MAX_VIEW_EXTRA_COLUMNS;
+  const limitNote = (added: string[]) =>
+    `Remove ${overBy(added)} ${overBy(added) === 1 ? "column" : "columns"} in Fields to add the date columns (limit ${MAX_VIEW_EXTRA_COLUMNS}).`;
   const max = Math.max(1, ...trend.series.flatMap((s) => [...s.opened, ...s.resolved]));
   return (
     <section className="rounded-md border border-border bg-card p-4" aria-label="Weekly trend">
@@ -117,20 +122,24 @@ export function InsightsTrend({
       {missing.length > 0 && !trend.hasCreated ? (
         <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
           The trend needs the created and resolved dates.
-          <button
-            type="button"
-            onClick={() => onExtraColumnsChange(normalizeViewExtraColumns([...extraColumns, ...missing]))}
-            className="h-7 rounded border border-primary px-2 text-primary hover:bg-secondary focus:outline-none focus:ring-1 focus:ring-ring"
-          >
-            Add date columns
-          </button>
+          {overBy(missing) > 0 ? (
+            <span role="status">{limitNote(missing)}</span>
+          ) : (
+            <button
+              type="button"
+              onClick={() => onExtraColumnsChange(normalizeViewExtraColumns([...extraColumns, ...missing]))}
+              className="h-7 rounded border border-primary px-2 text-primary hover:bg-secondary focus:outline-none focus:ring-1 focus:ring-ring"
+            >
+              Add date columns
+            </button>
+          )}
         </div>
       ) : (
         <>
           <div className="grid grid-cols-[repeat(auto-fill,minmax(14rem,1fr))] gap-2">
             {trend.series.map((series) => (
               <Chart
-                key={series.key}
+                key={series.total ? "total" : `value:${series.key}`}
                 series={series}
                 weekStarts={trend.weekStarts}
                 max={max}
@@ -143,15 +152,19 @@ export function InsightsTrend({
             missingResolved.length > 0 ? (
               <p className="mt-2 flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
                 The resolved date columns are not loaded.
-                <button
-                  type="button"
-                  onClick={() =>
-                    onExtraColumnsChange(normalizeViewExtraColumns([...extraColumns, ...missingResolved]))
-                  }
-                  className="h-7 rounded border border-primary px-2 text-primary hover:bg-secondary focus:outline-none focus:ring-1 focus:ring-ring"
-                >
-                  Add resolved date columns
-                </button>
+                {overBy(missingResolved) > 0 ? (
+                  <span role="status">{limitNote(missingResolved)}</span>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() =>
+                      onExtraColumnsChange(normalizeViewExtraColumns([...extraColumns, ...missingResolved]))
+                    }
+                    className="h-7 rounded border border-primary px-2 text-primary hover:bg-secondary focus:outline-none focus:ring-1 focus:ring-ring"
+                  >
+                    Add resolved date columns
+                  </button>
+                )}
               </p>
             ) : (
               <p className="mt-2 text-xs text-muted-foreground">

@@ -127,20 +127,6 @@ test("Work Item preview columns and iframe body follow pane focus", async ({ pag
   await expect(side).toBeFocused();
 });
 
-test("Notifications and the Agent drawer support arrows without a dock", async ({ page }) => {
-  await start(page, "n");
-  await openAgent(page);
-  const row = page.getByRole("grid", { name: "Notifications" }).getByRole("row", { selected: true }).first();
-  const agent = page.getByLabel("Agent conversations");
-  await row.focus();
-  await page.keyboard.press("ArrowRight");
-  await expect(agent).toBeFocused();
-  await page.keyboard.press("ArrowLeft");
-  await expect(row).toBeFocused();
-  await page.keyboard.press("Control+g");
-  await expect(row).toBeFocused();
-});
-
 test("Pipelines skips the read-only Preview while tree arrows stay local", async ({ page }) => {
   await start(page, "p");
   await openAgent(page);

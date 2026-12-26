@@ -6,7 +6,6 @@ export type View =
   | "myWorkItems"
   | "workItemViews"
   | "pipelines"
-  | "notifications"
   | "inbox"
   | "crossOrgSummary"
   | "settings";
@@ -30,7 +29,6 @@ export const GOTO_BINDING_VIEWS = {
   gotoMyWorkItems: "myWorkItems",
   gotoWorkItemViews: "workItemViews",
   gotoPipelines: "pipelines",
-  gotoNotifications: "notifications",
   gotoInbox: "inbox",
   gotoCrossOrgSummary: "crossOrgSummary",
   gotoSettings: "settings",

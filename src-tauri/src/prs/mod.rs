@@ -2,7 +2,6 @@ mod group_reviews;
 mod group_reviews_capped;
 mod inbox;
 mod inbox_hits;
-mod notifications;
 mod palette;
 mod search;
 mod service;
@@ -11,6 +10,7 @@ mod sync_ci;
 mod sync_fetch;
 mod sync_local_edits;
 mod sync_verify;
+mod thread_scan;
 mod types;
 mod util;
 
@@ -35,9 +35,9 @@ mod tests_local_edits;
 
 pub(crate) use group_reviews::member_group_ids;
 pub(crate) use inbox::*;
-pub(crate) use notifications::*;
 pub use service::*;
 pub(crate) use sync::*;
 pub(crate) use sync_fetch::*;
+pub(crate) use thread_scan::*;
 pub use types::*;
 pub(crate) use util::*;

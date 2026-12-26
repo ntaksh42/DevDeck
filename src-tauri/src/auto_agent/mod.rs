@@ -241,10 +241,6 @@ pub(crate) fn start(
     });
 }
 
-fn folder_path(path: &Option<String>) -> Option<&Path> {
-    path.as_deref().map(Path::new)
-}
-
 /// The items one batch may start: PRs an earlier attempt tracks (they follow
 /// pushes), plus the initial candidates. Anything handled outside automatic
 /// tracking (a notes folder or a result HTML made by hand) is left
@@ -286,22 +282,20 @@ async fn run_batch(
     assignments: &Assignments,
     periodic_due: bool,
 ) -> Result<()> {
-    let prs = if settings.review_result_folder_path.is_some() {
-        db.list_review_pull_requests(&org.id)?
-    } else {
-        Vec::new()
-    };
-    let work_items = if settings.work_item_result_folder_path.is_some() {
-        db.list_my_work_items(&org.id)?
-    } else {
-        Vec::new()
-    };
+    let prs = db.list_review_pull_requests(&org.id)?;
+    let work_items = db.list_my_work_items(&org.id)?;
     let root = agent_notes::notes_root(db);
-    let handled = handled_check(
-        &root,
-        folder_path(&settings.review_result_folder_path),
-        folder_path(&settings.work_item_result_folder_path),
+    let review_dir = crate::settings::result_files::resolve_folder(
+        db,
+        settings.review_result_folder_path.as_deref(),
+        NoteTarget::PullRequest,
     );
+    let wi_dir = crate::settings::result_files::resolve_folder(
+        db,
+        settings.work_item_result_folder_path.as_deref(),
+        NoteTarget::WorkItem,
+    );
+    let handled = handled_check(&root, Some(&review_dir), Some(&wi_dir));
     let mut items = batch_items(db, org, prs, work_items, handled);
     // Excluded items are never started automatically.
     let excluded = work::excluded_keys(db);
@@ -333,7 +327,17 @@ async fn run_batch(
         if !db.get_app_settings()?.auto_agent_enabled {
             break;
         }
-        match runner::process_item(db, settings, org, &item, None, None).await {
+        match runner::process_item(
+            db,
+            settings,
+            org,
+            &item,
+            None,
+            None,
+            context::RunMode::Summary,
+        )
+        .await
+        {
             Ok(true) => attempted += 1,
             Ok(false) => (),
             Err(error) => {

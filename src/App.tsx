@@ -12,7 +12,6 @@ import {
   getAppSettings,
   getProviderCapabilities,
   listOrganizations,
-  recordNotification,
   rerunPipelineRun,
   commandErrorMessage,
 } from "@/lib/azdoCommands";
@@ -21,7 +20,7 @@ import {
   type QuickPipeline,
 } from "@/features/pipelines/quickPipelinesStorage";
 import { QUICK_PIPELINES_CHANGED_EVENT } from "@/features/pipelines/quickPipelinesEvents";
-import { sendPipelineRunNotification } from "@/lib/desktopNotifications";
+import { pushToast } from "@/lib/toast";
 import { readStoredJson, writeStoredJson, writeStoredString } from "@/lib/storage";
 import { applyTheme, loadThemePreference, THEME_CHANGED_EVENT, watchSystemTheme } from "@/lib/theme";
 import { useActiveOrganizationId } from "@/lib/useActiveConnection";
@@ -45,7 +44,7 @@ import {
   pushView,
   type ViewHistory,
 } from "@/features/navigation/viewHistory";
-import { usePipelineWatchNotifications } from "@/features/pipelines/usePipelineWatchNotifications";
+import { usePipelineInvestigation } from "@/features/pipelines/usePipelineInvestigation";
 import { useAgentNoteWatcher } from "@/components/agent-notes/useAgentNoteSummaries";
 import { useInboxBadge } from "@/features/inbox/useInboxEntries";
 import {
@@ -61,7 +60,6 @@ import { useKeybindings } from "./app/useKeybindings";
 import { usePaletteSearch } from "./app/usePaletteSearch";
 import { usePaletteNavigation } from "./app/usePaletteNavigation";
 import { useCommandActions } from "./app/useCommandActions";
-import { useNotificationEvents } from "./app/useNotificationEvents";
 import { useSyncManager } from "./app/useSyncManager";
 import { useKeyboardShortcuts } from "./app/useKeyboardShortcuts";
 import { useSidebarBadges } from "./app/useSidebarBadges";
@@ -140,10 +138,8 @@ function AppShell() {
   });
   const capabilities = capabilitiesQuery.data?.capabilities ?? null;
 
-  // Watch every subscribed pipeline app-wide so start/finish notifications fire
-  // regardless of the active view.
-  usePipelineWatchNotifications(appSettingsQuery.data ?? null);
-  useAgentNoteWatcher(appSettingsQuery.data ?? null);
+  usePipelineInvestigation(appSettingsQuery.data ?? null);
+  useAgentNoteWatcher();
 
   // Sidebar count badges follow the active connection, matching the grids.
   const badgeOrganizationId = useActiveOrganizationId();
@@ -165,7 +161,6 @@ function AppShell() {
     activeView,
   );
 
-  useNotificationEvents(appSettingsQuery.data, (target) => setView(target));
 
   const navigateFromPalette = usePaletteNavigation(setView, activeView);
 
@@ -308,33 +303,9 @@ function AppShell() {
         sourceBranch: pipeline.sourceBranch,
       });
       const detail = run.buildNumber ? `Build ${run.buildNumber} queued.` : "A new run was queued.";
-      void sendPipelineRunNotification({
-        ok: true,
-        pipelineName: pipeline.name,
-        detail,
-        webUrl: run.webUrl,
-      });
-      recordNotification({
-        organizationId: pipeline.organizationId,
-        kind: "pipelineRunQueued",
-        title: `Pipeline queued: ${pipeline.name}`,
-        body: detail,
-        payload: {
-          definitionName: pipeline.definitionName,
-          projectName: pipeline.projectName,
-          buildNumber: run.buildNumber,
-          sourceBranch: run.sourceBranch,
-          webUrl: run.webUrl,
-        },
-      })
-        .then(() => queryClient.invalidateQueries({ queryKey: ["notifications"] }))
-        .catch((error) => console.error("Failed to record pipeline notification", error));
+      pushToast(`${pipeline.name}: ${detail}`, undefined, 4000);
     } catch (error) {
-      void sendPipelineRunNotification({
-        ok: false,
-        pipelineName: pipeline.name,
-        detail: commandErrorMessage(error),
-      });
+      pushToast(commandErrorMessage(error));
     }
   }
 
@@ -374,9 +345,6 @@ function AppShell() {
   const onMyReviewsSelectHandled = useCallback(() => setMyReviewsSelectRequest(null), []);
   const onSelectedViewRequestHandled = useCallback(() => setSelectedWorkItemViewRequestId(null), []);
   const onOpenSettings = useCallback(() => setView("settings"), []);
-  const openNotifiedPullRequest = useCallback((query: string, organizationId?: string): void => {
-    openLinkedDiff({ organizationId: organizationId ?? badgeOrganizationId, pullRequestId: Number(query) });
-  }, [badgeOrganizationId]);
   return (
     <div className="h-screen overflow-hidden bg-background text-foreground">
       <AppSidebar
@@ -434,7 +402,6 @@ function AppShell() {
           onSelectedViewRequestHandled={onSelectedViewRequestHandled}
           workItemNavViews={workItemNavViews} setWorkItemNavViews={setWorkItemNavViews}
           onOpenSettings={onOpenSettings}
-          onOpenPullRequest={openNotifiedPullRequest}
           onOpenView={setView}
         />
         </div>

@@ -1,7 +1,6 @@
 //! Feeds the Inbox from the review-PR comment threads fetched during sync.
 //!
-//! Detection (see `inbox_hits`) keeps its own seen cursor, so the Inbox works
-//! whether or not desktop notifications are enabled.
+//! Detection (see `inbox_hits`) keeps its own seen cursor, independent of snooze activity.
 
 use std::collections::{HashMap, HashSet};
 
@@ -10,7 +9,7 @@ use azdo_client::GitThread;
 use crate::db::{AppDatabase, NewInboxItem, Organization};
 
 use super::inbox_hits::inbox_comment_hits;
-use super::notifications::ScannedPr;
+use super::thread_scan::ScannedPr;
 
 pub(crate) const KIND_PR_MENTION: &str = "pr_mention";
 pub(crate) const KIND_PR_REPLY: &str = "pr_reply";

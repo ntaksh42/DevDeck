@@ -13,7 +13,6 @@ export * from "./commands/projectInfo";
 export * from "./commands/pipelines";
 export * from "./commands/search";
 export * from "./commands/snooze";
-export * from "./commands/notifications";
 export * from "./commands/actionInbox";
 export * from "./commands/agentNotes";
 export * from "./commands/autoQueue";

@@ -287,6 +287,7 @@ fn item_to_summary(
         work_item_type: Some("Issue".to_string()),
         state: Some(item.state),
         assigned_to,
+        assigned_to_unique_name: None,
         changed_date: item.updated_at,
         web_url: Some(item.html_url),
         // GitHub issue search results do not carry labels; the grid Tags column

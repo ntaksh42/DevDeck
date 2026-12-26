@@ -1,7 +1,8 @@
 import type { ReactNode } from "react";
-import type { PrThread, PullRequestReview, WorkItemPreview } from "@/lib/azdoCommands";
+import type { PipelineRunDetail, PrThread, PullRequestReview, WorkItemPreview } from "@/lib/azdoCommands";
 import { navigateToWorkItem } from "@/lib/crossLinks";
-import { formatRelativeDate } from "@/lib/utils";
+import { formatDuration, pipelineRunVisual } from "@/features/pipelines/pipelineStatus";
+import { formatDate, formatRelativeDate } from "@/lib/utils";
 import { MarkdownView } from "@/lib/markdown";
 import { useMentionIdentityNames } from "@/lib/useMentionIdentityNames";
 import { RichHtmlFrame } from "@/features/work-items/RichHtmlFrame";
@@ -30,6 +31,8 @@ type ContextProps = {
   review: PullRequestReview | null;
   thread: PrThread | null;
   workItem: WorkItemPreview | null;
+  /** The failed run of a pipeline item. */
+  run?: PipelineRunDetail | null;
 };
 
 /** `label` names the value in the side column; the one-line form shows it only when `inline` asks for it. */
@@ -91,13 +94,23 @@ function workItemFacts(item: InboxEntry, workItem: WorkItemPreview): Fact[] {
   return facts;
 }
 
+function pipelineFacts({ run }: PipelineRunDetail): Fact[] {
+  const facts: Fact[] = [];
+  if (run.sourceBranch) facts.push({ label: "Branch", value: shortRefName(run.sourceBranch) });
+  facts.push({ label: "Result", value: pipelineRunVisual(run.status, run.result).label });
+  if (run.finishTime) facts.push({ label: "Finished", value: formatRelativeDate(run.finishTime), title: formatDate(run.finishTime) });
+  if (run.startTime && run.finishTime) facts.push({ label: "Duration", value: formatDuration(run.startTime, run.finishTime) });
+  if (run.requestedFor) facts.push({ label: "Requested by", value: run.requestedFor, inline: "hidden" });
+  return facts;
+}
+
 /** Where the PR or work item stands: named values in the side column, or one line above a narrow conversation. */
-export function InboxContextFacts({ item, review, thread, workItem, stacked }: ContextProps & { stacked: boolean }) {
+export function InboxContextFacts({ item, review, thread, workItem, run, stacked }: ContextProps & { stacked: boolean }) {
   const facts: Fact[] = [
     item.repositoryName
       ? { label: "Repository", value: stacked ? `${item.projectName} / ${item.repositoryName}` : item.repositoryName, title: item.projectName }
       : { label: "Project", value: item.projectName },
-    ...(review ? pullRequestFacts(review, thread) : workItem ? workItemFacts(item, workItem) : []),
+    ...(review ? pullRequestFacts(review, thread) : workItem ? workItemFacts(item, workItem) : run ? pipelineFacts(run) : []),
   ];
   if (stacked) {
     return (
