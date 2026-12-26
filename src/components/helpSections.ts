@@ -71,7 +71,7 @@ export function buildHelpGroups(keys: KeybindingMap): HelpShortcutGroup[] {
         ["Toggle PR Overview", "Alt+O"],
         ["Next / prev change · comment · go to file", "N / P · Shift+N/P · Ctrl+P"],
         ["Find a comment", "Ctrl+M"],
-        ["Line cursor · select range · copy link", "↑/↓ · Shift+↑↓ · L / Shift+L"],
+        ["Line cursor · split side · select range · copy link", "↑/↓ · ←/→ · Shift+↑↓ · L / Shift+L"],
         ["Scroll by page · to top / bottom", "PgDn / PgUp · Space / Shift+Space · Home / End"],
         ["Comment on line / file · reply · resolve", "C / Shift+C · R / Shift+R"],
         ["Fold comments · split · full file · whitespace", "Z · D · F · W"],

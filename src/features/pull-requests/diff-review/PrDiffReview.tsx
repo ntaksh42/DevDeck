@@ -27,7 +27,7 @@ import { PrDiffFileView } from "./PrDiffFileView";
 import { PrDiffAllFiles } from "./PrDiffAllFiles";
 import type { DiffSide } from "./threadPlacement";
 import { pickLineThread, usePrDiffThreadRenderer } from "./PrDiffThread";
-import { nextUnviewedFile, usePrDiffKeyboard } from "./usePrDiffKeyboard";
+import { nextUnviewedFile, usePrDiffKeyboard } from "./usePrDiffKeyboard"; import { splitLineStep } from "./splitCursor";
 import { activeCommentCounter, filterConditions, isFileFilterActive, isThreadShown } from "./fileFilter";
 import { useCodeSearch } from "./useCodeSearch";
 import { useFileListFilter, useRecentFiles } from "./useFileSearch";
@@ -279,9 +279,9 @@ export function PrDiffReview({ pr, initialPath, nextPr, onOpenNext, onClose }: {
     toggleFullFile: () => setPref("fullFile", (value) => !value),
     toggleSplit: () => setPref("split", (value) => !value),
     setSide: split ? (to) => { setSide(to); const at = lineOnSide(lines, cursor ?? -1, to); if (at !== cursor && selectionAnchor == null && !textSelection) moveCursor(at); } : undefined,
+    lineStep: split ? (direction) => splitLineStep({ lines, cursor, side, setSide }, direction) : undefined,
     toggleFileList: () => setPref("fileListHidden", (value) => !value),
-    moveChange, moveThread,
-    focusFilter: () => {
+    moveChange, moveThread, focusFilter: () => {
       if (!prefs.fileListHidden) { filterInputRef.current?.focus(); filterInputRef.current?.select(); return; }
       setPref("fileListHidden", false);
       window.setTimeout(() => { filterInputRef.current?.focus(); filterInputRef.current?.select(); }, 0);

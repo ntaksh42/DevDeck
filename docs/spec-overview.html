@@ -877,7 +877,7 @@ crates/azdo-client/                            — Tauri 非依存の独立 ADO 
 </details>
 <h5 id="レビュー-コメントする">コメントする</h5>
 <ol class="flow">
-  <li><b>行を選ぶ</b><kbd>↑</kbd> <kbd>↓</kbd><br>範囲は <kbd>Shift+↑</kbd> <kbd>↓</kbd></li>
+  <li><b>行を選ぶ</b><kbd>↑</kbd> <kbd>↓</kbd> <kbd>←</kbd> <kbd>→</kbd><br>範囲は <kbd>Shift+↑</kbd> <kbd>↓</kbd></li>
   <li><b>書く</b><kbd>C</kbd><br>ファイル全体は <kbd>Shift+C</kbd></li>
   <li><b>ためる</b><kbd>Ctrl+Shift+Enter</kbd></li>
   <li><b>投票と一緒に送る</b><kbd>Shift+S</kbd> → <kbd>A</kbd> など</li>
@@ -887,6 +887,8 @@ crates/azdo-client/                            — Tauri 非依存の独立 ADO 
 <ul>
   <li>既存の行スレッドは該当行の直下に   <code>PrThreadCard</code> で表示し (返信・6 状態〔Active / Pending / Resolved / Won't fix / By design / Closed〕の切替・編集・削除・いいね〔<code>toggle_pull_request_comment_like</code>〕可)、行が diff に無いスレッドとファイル単位スレッドはファイル先頭にまとめる。</li>
   <li>行コメントは行番号の <code>+</code> か <kbd>C</kbd> で作成し、追加行は <code>rightLine</code>、削除行は <code>leftLine</code> で投稿する (<code>post_pull_request_comment</code>)。</li>
+  <li>Split の <kbd>↑</kbd> <kbd>↓</kbd> は画面の段を 1 つずつ、今いる側のまま進む。その側が空の段では反対側の行に移る。</li>
+  <li><kbd>Shift+↑</kbd> <kbd>↓</kbd> の範囲選択は、Split でも行の並び順に 1 行ずつ伸びる。</li>
   <li>変更のない行は、Split では選んだ側 (左の行番号側をクリック / <kbd>←</kbd> で変更前、右側 / <kbd>→</kbd> で変更後) に投稿し、スレッドとコンポーザーもその側に表示する。</li>
   <li>Split の変更行では、<kbd>←</kbd> / <kbd>→</kbd> で同じ段の反対側の行へカーソルを移す。反対側が空なら、同じ変更の中で最も近い段の行へ移す。</li>
   <li>Split の <kbd>N</kbd> / <kbd>P</kbd> は、カーソルがある側 (変更前・変更後) の行へ移る。その側に行がない変更では、もう一方の側へ移る。</li>

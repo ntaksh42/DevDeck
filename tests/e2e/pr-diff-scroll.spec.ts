@@ -46,7 +46,8 @@ for (const split of [true, false]) {
     await expect(pane.locator('[data-diff-line="4200"]')).toBeInViewport();
     expect(await pane.locator("[data-diff-line]").count()).toBeLessThan(500);
     await page.keyboard.press("ArrowDown");
-    await expect(pane.locator('[data-diff-line="1"]')).toBeInViewport();
+    // In Split the first row holds the removed line and line 1, so the next row is line 2.
+    await expect(pane.locator(`[data-diff-line="${split ? 2 : 1}"]`)).toBeInViewport();
   });
 }
 

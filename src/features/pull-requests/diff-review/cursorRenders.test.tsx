@@ -48,6 +48,7 @@ it("extends the selection from the line the cursor is on after moving", async ()
   const at = Number(dialog.querySelector("[data-diff-cursor]")!.getAttribute("data-diff-line"));
   // The handlers of rows drawn before the moves must use the current cursor.
   fireEvent.mouseDown(dialog.querySelector(`[data-diff-line="${at - 2}"]`)!, { shiftKey: true });
-  const marked = [...dialog.querySelectorAll("[data-diff-line]")].filter((row) => row.className.includes("bg-primary/15"));
-  expect(marked.map((row) => Number(row.getAttribute("data-diff-line")))).toEqual(expect.arrayContaining([at - 2, at - 1, at]));
+  // An unchanged line is marked on the half in use, which may be the mirrored one.
+  const marked = [...dialog.querySelectorAll("[data-diff-line], [data-diff-line-mirror]")].filter((row) => row.className.includes("bg-primary/15"));
+  expect(marked.map((row) => Number(row.getAttribute("data-diff-line") ?? row.getAttribute("data-diff-line-mirror")))).toEqual(expect.arrayContaining([at - 2, at - 1, at]));
 });
