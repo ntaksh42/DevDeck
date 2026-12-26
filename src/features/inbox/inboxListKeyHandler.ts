@@ -1,7 +1,7 @@
 import type { KeyboardEvent } from "react";
 import { isEditableTarget, revealPane } from "@/lib/utils";
 import { openAgentPanel } from "@/components/agent/agentSubject";
-import { agentRequestOf, isThreadItem, type InboxEntry, type InboxLink, type InboxTab } from "./inboxPresentation";
+import { agentRequestOf, isThreadItem, isWorkItemItem, type InboxEntry, type InboxLink, type InboxPaneRequest, type InboxTab } from "./inboxPresentation";
 import type { useInboxChecked } from "./useInboxChecked";
 import type { useInboxStateChanges } from "./useInboxStateChanges";
 import type { useInboxDetail } from "./useInboxDetail";
@@ -18,7 +18,7 @@ export function inboxListKeyHandler({
   filterBar, moveSelectionTo, openInBrowser, openInApp, toggleThreadStatus,
   changeMarkedOrSelected, setContextExpanded, scrollPreview, openSnoozeMenu, openReminderMenu,
   canGenerateInsight, generateInsight, applyReplyDraft, openLink,
-  focusPreview, requestReply,
+  focusPreview, requestInPane,
 }: {
   selected: InboxEntry | null;
   entries: InboxEntry[];
@@ -44,7 +44,7 @@ export function inboxListKeyHandler({
   applyReplyDraft: (text: string) => void;
   openLink: (link: InboxLink) => void;
   focusPreview: () => void;
-  requestReply: () => void;
+  requestInPane: (target: InboxPaneRequest["target"]) => void;
 }) {
   return function handleListKeyDown(event: KeyboardEvent) {
     if (isEditableTarget(event.target)) return;
@@ -55,7 +55,7 @@ export function inboxListKeyHandler({
         openInBrowser(selected);
       } else if (event.key.toLowerCase() === "m" && !event.shiftKey && selected) {
         event.preventDefault();
-        requestReply();
+        requestInPane("reply");
       }
       return;
     }
@@ -152,7 +152,12 @@ export function inboxListKeyHandler({
       }
     } else if (lower === "m" && !event.shiftKey) {
       event.preventDefault();
-      requestReply();
+      requestInPane("reply");
+    } else if (lower === "a") {
+      if (isWorkItemItem(selected) && !readOnly) {
+        event.preventDefault();
+        requestInPane("assignee");
+      }
     } else if (lower === "q") {
       event.preventDefault();
       openAgentPanel(agentRequestOf(selected));

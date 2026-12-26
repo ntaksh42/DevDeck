@@ -513,7 +513,7 @@ crates/azdo-client/                            — Tauri 非依存の独立 ADO 
 </details>
 
 <h3 id="inbox">Inbox</h3>
-<div class="chips" role="group" aria-label="その場でできること"><span>返信</span><span>Resolve</span><span>Done</span><span>Snooze</span></div>
+<div class="chips" role="group" aria-label="その場でできること"><span>返信</span><span>Resolve</span><span>担当の変更</span><span>Done</span><span>Snooze</span></div>
 <p>詳しくは <a href="spec-inbox.html">Inbox の仕様</a>。</p>
 <details class="topic"><summary><b>詳細</b><span>自分宛てのコメントを集め、その場で返信・解決・先送りする。</span></summary>
 <p>自分に向けられたコメント (PR / WI のメンション・返信、自作 PR へのコメント) と、新しくアサインされた WI・レビューを求められた PR、Watch 中のパイプラインの失敗を 1 か所で見て、左の一覧で選んだ項目のコードと会話を右に出し、その場で返信・Resolve・Done・Snooze するビュー (サイドバー最上位に固定、<kbd>G</kbd> → <kbd>I</kbd>)。<strong>詳細な仕様 (検出・状態・種類・会話・キー操作・関連リンク・Claude の判断メモ・コマンド) は <a href="spec-inbox.html"><code>docs/spec-inbox.html</code></a> に分けた。Inbox を変えるときはそちらを更新する。</strong></p>
@@ -3273,6 +3273,7 @@ crates/azdo-client/                            — Tauri 非依存の独立 ADO 
   <li>シナリオは <code>scenarios/&lt;name&gt;.mjs</code> で、<code>pnpm fake-ado:next</code> で次の段階 (新しいコメントや push) に進める。</li>
   <li><code>--scenario diff</code> は、行の多いファイル、長い行、リネーム、空のファイルなどを含む PR を 1 件返す。差分画面の確認に使う。</li>
   <li><code>--scenario inbox-bulk</code> は、3 プロジェクト・4 リポジトリの PR と作業項目を多数返す。Inbox の未処理は 4 段階で 12 件から 88 件まで増え、途中で Resolve・完了・担当変更も起きる。段階を進めるたびに、DevDeck から書いたコメントへ相手の返信が付く。</li>
+  <li>作業項目の担当・状態・優先度などの変更とリンクの追加・削除を受け付け、サーバーを止めるまで覚えておく。担当を選ぶ欄の検索には、シナリオの登場人物が出る。</li>
   <li>オプション: <code>--fresh</code> (データフォルダを消す。<code>DevDeck-fake</code> 配下のみ)、<code>--many-prs</code> (走査上限を超える数のレビュー PR)、<code>--reject-recent-mentions</code> (<code>@RecentMentions</code> を拒否)、<code>--server-only</code>。</li>
   <li>どちらの環境変数も未設定なら通常どおり <code>dev.azure.com</code> と本来のデータフォルダを使う。</li>
 </ul>

@@ -340,7 +340,7 @@ export function wiqlIds(state, query, project) {
   }
   if (q.includes("ever @me")) return ids((item) => item.comments.some((comment) => comment.createdBy.id === ME.id));
   if (q.includes("[system.assignedto] = @me")) {
-    return ids((item) => item.fields["System.AssignedTo"].id === ME.id && item.fields["System.State"] !== "Closed");
+    return ids((item) => item.fields["System.AssignedTo"]?.id === ME.id && item.fields["System.State"] !== "Closed");
   }
   return ids(() => true);
 }

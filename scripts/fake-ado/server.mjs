@@ -8,6 +8,7 @@
 //   GET  /_fake/state  the current stage
 
 import http from "node:http";
+import { applyWorkItemPatch, findPeople } from "./work-item-updates.mjs";
 
 const json = (res, status, body) => {
   res.writeHead(status, { "content-type": "application/json; charset=utf-8" });
@@ -29,7 +30,7 @@ function readBody(req) {
 }
 
 const withoutThreads = ({ threads, ...pr }) => pr;
-const withoutComments = ({ comments, ...item }) => item;
+const withoutComments = ({ comments, updates, ...item }) => ({ rev: 1, ...item });
 
 /**
  * Starts the server for `scenario` (a module exporting createState / advance /
@@ -43,6 +44,8 @@ export function startFakeAdo({ scenario, org, port, options, log = console.log }
   // A path segment is an id or a name, already in lower case.
   const isNamed = (thing, segment) => [thing.id, thing.name].some((value) => value.toLowerCase() === decodeURIComponent(segment));
   const list = (value = []) => ({ count: value.length, value });
+  const itemOf = (id) => state.workItems.find((w) => w.id === Number(id));
+  const users = PEOPLE.filter((person) => person.uniqueName);
   let commentSeq = 900_000;
   // Above the ids a scenario added after your last post, too.
   const nextCommentId = (comments) => (commentSeq = Math.max(commentSeq, ...comments.map((comment) => comment.id)) + 1);
@@ -67,8 +70,17 @@ export function startFakeAdo({ scenario, org, port, options, log = console.log }
       if (url.searchParams.get("descriptors")) {
         return { count: 1, value: [{ id: TEAM.id, displayName: TEAM.displayName, descriptor: TEAM.descriptor }] };
       }
-      return { count: 0, value: [] };
+      return list(findPeople(users, url.searchParams.get("filterValue")));
     }],
+    // The people an assignee or a mention is picked from.
+    ["POST", /^\/_apis\/identitypicker\/identities$/, (_m, _url, body) => ({
+      results: [{
+        queryToken: body.query ?? "",
+        identities: findPeople(users, body.query).map(({ id, displayName, uniqueName }) => ({
+          entityId: `vss.ds.v1.ims.user.${id}`, entityType: "User", localId: id, displayName, mail: uniqueName, signInAddress: uniqueName, active: true,
+        })),
+      }],
+    })],
     ["GET", /^\/([^/]+)\/_apis\/git\/repositories$/, (m) => list(REPOS.filter((repo) => isNamed(repo.project, m[1])))],
     ["GET", /^\/([^/]+)\/_apis\/git\/(?:repositories\/([^/]+)\/)?pullrequests$/, (m, url) => {
       const reviewer = url.searchParams.get("searchCriteria.reviewerId");
@@ -171,8 +183,18 @@ export function startFakeAdo({ scenario, org, port, options, log = console.log }
       return { count: value.length, value };
     }],
     ["GET", /^\/[^/]+\/_apis\/wit\/workitems\/(\d+)$/, (m) => {
-      const item = state.workItems.find((w) => w.id === Number(m[1]));
+      const item = itemOf(m[1]);
       return item ? withoutComments(item) : null;
+    }],
+    ["PATCH", /^\/[^/]+\/_apis\/wit\/workitems\/(\d+)$/, (m, _url, body) => {
+      const item = itemOf(m[1]);
+      if (!item) return null;
+      const refused = applyWorkItemPatch(item, body, { me: ME, users });
+      return refused ?? withoutComments(item);
+    }],
+    ["GET", /^\/[^/]+\/_apis\/wit\/workitems\/(\d+)\/updates$/, (m, url) => {
+      const skip = Number(url.searchParams.get("$skip") ?? 0);
+      return list((itemOf(m[1])?.updates ?? []).slice(skip, skip + Number(url.searchParams.get("$top") ?? 200)));
     }],
     ["GET", /^(?:\/[^/]+)*\/_apis\/wit\/workitemtypes\/[^/]+\/states$/, () => ({ count: 4, value: ["New", "Active", "Resolved", "Closed"].map((name) => ({ name })) })],
     ["GET", /^\/[^/]+\/_apis\/wit\/workitems\/(\d+)\/comments$/, (m) => {

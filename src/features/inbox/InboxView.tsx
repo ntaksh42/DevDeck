@@ -36,7 +36,7 @@ import {
   inboxAgentSubject,
   isAssignmentItem,
   isThreadItem,
-  type InboxEntry, type InboxGroup, type InboxLink, type InboxTab,
+  type InboxEntry, type InboxGroup, type InboxLink, type InboxPaneRequest, type InboxTab,
 } from "./inboxPresentation";
 import { openInboxEntryInApp as openInApp, openInboxEntryInBrowser as openInBrowser, openInboxLink } from "./inboxNavigation";
 import { useInboxDetail } from "./useInboxDetail";
@@ -65,7 +65,7 @@ export function InboxView() {
   const [timeMenu, setTimeMenu] = useState<{ kind: "snooze" | "reminder"; entryId: number; rect: DOMRect; itemOnly?: boolean } | null>(null);
   const [activateRequest, setActivateRequest] = useState<{ id: string; key: number }>();
   const [scroller, setScroller] = useState<HTMLDivElement | null>(null);
-  const [replyRequested, setReplyRequested] = useState(false);
+  const [paneRequest, setPaneRequest] = useState<InboxPaneRequest | null>(null);
   // D: the description / work item body in the preview's Context, folded per item.
   const [contextExpanded, setContextExpanded] = useState(false);
   // Shift+R: Claude's reply draft put into the reply box, per item.
@@ -119,7 +119,7 @@ export function InboxView() {
     setContextExpanded(!!selected && isAssignmentItem(selected));
     setDraft(undefined);
     setTimeMenu(null);
-    setReplyRequested(false);
+    setPaneRequest(null);
   }, [selected?.id]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const mentionSearch = useMemo(
@@ -181,11 +181,11 @@ export function InboxView() {
     preview?.scrollBy({ top: direction * Math.max(preview.clientHeight * 0.9, 40) });
   }
 
-  function requestReply() {
+  function requestInPane(target: InboxPaneRequest["target"]) {
+    setPaneRequest({ target, from: document.activeElement });
     showConversation();
-    setReplyRequested(true);
   }
-  const clearReplyRequest = useCallback(() => setReplyRequested(false), []);
+  const clearPaneRequest = useCallback(() => setPaneRequest(null), []);
 
   // Notes can be asked for on any open comment item (beyond the few each sync
   // writes, or again after a failure) while summaries are on and none is running.
@@ -296,7 +296,7 @@ export function InboxView() {
     filterBar, moveSelectionTo, openInBrowser, openInApp, toggleThreadStatus,
     changeMarkedOrSelected, setContextExpanded, scrollPreview, openSnoozeMenu, openReminderMenu,
     canGenerateInsight, generateInsight, applyReplyDraft, openLink,
-    requestReply,
+    requestInPane,
     focusPreview: () => {
       showConversation();
       // Bringing the panel to the front mounts it, or moves focus, first.
@@ -446,8 +446,8 @@ export function InboxView() {
           draft={draft}
           onUseDraft={applyReplyDraft}
           onGenerateInsight={canGenerateInsight(selected) ? () => generateInsight(selected) : undefined}
-          replyRequested={replyRequested}
-          onReplyRequestHandled={clearReplyRequest}
+          paneRequest={paneRequest}
+          onPaneRequestHandled={clearPaneRequest}
         />
       ),
     },
