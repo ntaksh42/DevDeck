@@ -463,7 +463,7 @@ export function demoPrReviewDetail(prId: number): PullRequestReview {
   const myVote = demoPrVotes.get(prId) ?? summary?.myVote ?? 0;
   return {
     pullRequestId: prId,
-    title: summary?.title ?? `Demo pull request #${prId}`,
+    title: summary?.title ?? (prId === 42 ? "Add pull request search dashboard" : undefined) ?? `Demo pull request #${prId}`,
     description:
       "## Summary\nImproves the dashboard loading flow. Implements AB#123 and partially addresses AB#187.\n\n- configurable refresh interval\n- removes the legacy loader",
     // Backend strips refs/heads/ in get_review; mirror that here.

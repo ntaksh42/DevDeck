@@ -187,11 +187,22 @@ async fn sync_org_prs(
     let inbox_update = crate::prs::update_action_inbox(db, org, &scanned, &groups);
     super::inbox::record_inbox_health(db, org, "inbox_prs", scan_warning.as_deref());
     let state_update = super::inbox::retire_condition_items(db, org);
+    let review_update = super::inbox_assignments::update_review_requests(
+        db,
+        org,
+        previous_reviews
+            .as_deref()
+            .ok()
+            .filter(|_| baseline_established),
+        &current_reviews,
+        &pr_sync.complete_project_ids,
+    );
     let closed_update =
         crate::prs::finish_inbox_items_of_closed_prs(db, org, &pr_sync.complete_project_ids);
     super::reply_reminders::reconcile(db, handle, org, ReplyReminderKind::PullRequest);
     if inbox_update.changed()
         || state_update.changed()
+        || review_update.changed()
         || closed_update.changed()
         || pr_sync.finished_inbox_items > 0
     {
@@ -344,8 +355,20 @@ async fn sync_org_work_items(
             super::inbox::record_inbox_health(db, org, "inbox_wi", scan_warning.as_deref());
             let closed_update =
                 super::wi_mentions::finish_closed_work_item_mentions(db, client, org, budget).await;
+            let assigned_update = super::inbox_assignments::update_assigned_work_items(
+                db,
+                client,
+                org,
+                budget,
+                previous_my_work_items
+                    .as_deref()
+                    .ok()
+                    .filter(|_| baseline_established),
+                &current_my_work_items,
+            )
+            .await;
             super::reply_reminders::reconcile(db, handle, org, ReplyReminderKind::WorkItem);
-            if inbox_update.changed() || closed_update.changed() {
+            if inbox_update.changed() || closed_update.changed() || assigned_update.changed() {
                 if let Err(e) = handle.emit("action-inbox:updated", serde_json::json!({})) {
                     tracing::warn!(org = %org.name, error = ?e, "sync: failed to emit action inbox update");
                 }

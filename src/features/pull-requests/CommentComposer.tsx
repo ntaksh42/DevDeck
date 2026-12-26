@@ -13,6 +13,7 @@ import {
   type SelectedMention,
 } from "@/features/work-items/workItemMentions";
 import {
+  INBOX_REPLY_HEIGHT_STORAGE_KEY,
   PULL_REQUEST_COMMENT_HEIGHT_STORAGE_KEY,
   usePersistedTextareaHeight,
 } from "@/lib/usePersistedTextareaHeight";
@@ -40,6 +41,7 @@ export function CommentComposer({
   onAltSubmit,
   altSubmitHint,
   onCancel,
+  onEscape,
   escapeToGrid,
   onSubmitted,
   mentionSearch,
@@ -49,6 +51,7 @@ export function CommentComposer({
   draftKey,
   append,
   altSubmitLabel,
+  shortcutButtons = false,
 }: {
   placeholder: string;
   destination?: { scope: "Reply to thread" | "Comment on PR"; detail: string };
@@ -66,6 +69,8 @@ export function CommentComposer({
   /** Hint for `onAltSubmit`, appended to the shortcut line. */
   altSubmitHint?: string;
   onCancel?: () => void;
+  /** Esc in a box that always stays open: leaves it, keeping the text. */
+  onEscape?: () => void;
   escapeToGrid?: boolean;
   onSubmitted?: () => void;
   mentionSearch?: MentionSearch;
@@ -79,6 +84,8 @@ export function CommentComposer({
   append?: { seq: number; text: string };
   /** Shows `onAltSubmit` as a button too. */
   altSubmitLabel?: string;
+  /** The Inbox reply box: two lines, then the buttons with their keys on them. */
+  shortcutButtons?: boolean;
 }) {
   const [draft] = useState(() => (draftKey ? loadCommentDraft(draftKey) : null));
   const [text, setText] = useState(draft?.text ?? initialValue);
@@ -92,7 +99,7 @@ export function CommentComposer({
   const [focused, setFocused] = useState(false);
   const compact = !!destination && !focused;
   const textareaRef = usePersistedTextareaHeight(
-    PULL_REQUEST_COMMENT_HEIGHT_STORAGE_KEY,
+    shortcutButtons ? INBOX_REPLY_HEIGHT_STORAGE_KEY : PULL_REQUEST_COMMENT_HEIGHT_STORAGE_KEY,
   );
 
   const [mention, setMention] = useState<{ start: number; query: string } | null>(null);
@@ -266,6 +273,10 @@ export function CommentComposer({
       if (escapeToGrid && text.trim() && focusPrimaryGrid()) return;
       onCancel();
       if (escapeToGrid) focusPrimaryGrid();
+    } else if (event.key === "Escape" && onEscape) {
+      event.preventDefault();
+      event.stopPropagation();
+      onEscape();
     } else if (event.key === "Escape" && collapsible) {
       event.stopPropagation();
       // A draft stays open (and kept); focus still leaves the box for its owner.
@@ -357,12 +368,12 @@ export function CommentComposer({
           refreshMention(target.value, target.selectionStart ?? target.value.length);
         }}
         onKeyDown={handleKeyDown}
-        rows={compact ? 1 : 4}
-        className={compact ? "!h-7 !min-h-0 !resize-none" : "min-h-24"}
+        rows={compact ? 1 : shortcutButtons ? 2 : 4}
+        className={compact ? "!h-7 !min-h-0 !resize-none" : shortcutButtons ? "min-h-[3.25rem]" : "min-h-24"}
         placeholder={placeholder}
         aria-describedby={destination ? destinationId : undefined}
         aria-label={placeholder}
-        hint={`Ctrl+Enter to ${submitLabel === "Save" ? "save" : "post"}${altSubmitHint && !altSubmitLabel ? ` · ${altSubmitHint}` : ""} · Esc to ${escapeToGrid ? "return to list" : "cancel"}`}
+        hint={shortcutButtons ? "Esc to return to list" : `Ctrl+Enter to ${submitLabel === "Save" ? "save" : "post"}${altSubmitHint && !altSubmitLabel ? ` · ${altSubmitHint}` : ""} · Esc to ${escapeToGrid || onEscape ? "return to list" : "cancel"}`}
         overlay={
           showMentions ? (
             <MentionPickerDropdown
@@ -375,6 +386,7 @@ export function CommentComposer({
           ) : null
         }
         submitLabel={submitLabel}
+        submitShortcut={shortcutButtons ? "Ctrl+Enter" : undefined}
         submitDisabled={!text.trim()}
         pending={submitting || busy}
         onSubmit={() => void submit()}
@@ -385,9 +397,12 @@ export function CommentComposer({
               disabled={!text.trim() || submitting || busy}
               onClick={() => void submit(onAltSubmit)}
               title={altSubmitHint}
-              className={commentSecondaryButtonClass}
+              className={shortcutButtons
+                ? "inline-flex shrink-0 items-center gap-1 rounded border border-border bg-card px-2 py-1 text-xs font-medium hover:bg-secondary disabled:cursor-not-allowed disabled:opacity-50"
+                : commentSecondaryButtonClass}
             >
               {altSubmitLabel}
+              {shortcutButtons ? <kbd aria-hidden="true" className="rounded border border-border bg-muted px-1 font-mono text-2xs">Ctrl+Shift+Enter</kbd> : null}
             </button>
           ) : undefined
         }

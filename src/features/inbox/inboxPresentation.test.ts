@@ -3,11 +3,10 @@ import type { InboxItem } from "@/lib/azdoCommands";
 import {
   extractInboxLinks,
   inboxKindLabel,
-  inboxLocationLabel,
   inboxRowSubject,
   isThreadItem,
   matchesInboxFilter,
-  matchesInboxPriority,
+  matchesInboxGroup,
   shortRefName,
 } from "./inboxPresentation";
 
@@ -108,20 +107,11 @@ describe("inbox presentation helpers", () => {
   });
 });
 
-describe("inboxLocationLabel", () => {
-  it("names the file and line of a code comment", () => {
-    expect(inboxLocationLabel({ filePath: "/src/app/dashboard.ts", line: 7 })).toBe("dashboard.ts:7");
-    expect(inboxLocationLabel({ filePath: "/README.md", line: null })).toBe("README.md");
-    expect(inboxLocationLabel({ filePath: null, line: null })).toBeNull();
-  });
-});
-
 describe("team mentions and work item replies", () => {
-  it("files them under Other and keeps team mentions answerable in their thread", () => {
-    for (const kind of ["pr_group_mention", "wi_reply"]) {
-      expect(matchesInboxPriority({ kind }, "priority")).toBe(false);
-      expect(matchesInboxPriority({ kind }, "other")).toBe(true);
-    }
+  it("files them with other mentions and replies and keeps team mentions answerable in their thread", () => {
+    expect(matchesInboxGroup({ kind: "pr_group_mention" }, "mentions")).toBe(true);
+    expect(matchesInboxGroup({ kind: "wi_reply" }, "replies")).toBe(true);
+    expect(matchesInboxGroup({ kind: "wi_reply" }, "mentions")).toBe(false);
     expect(inboxKindLabel("pr_group_mention")).toBe("Team");
     expect(inboxKindLabel("wi_reply")).toBe("WI reply");
     expect(isThreadItem({ kind: "pr_group_mention" })).toBe(true);
@@ -129,12 +119,19 @@ describe("team mentions and work item replies", () => {
 });
 
 describe("Waiting rows (an overdue reply reminder)", () => {
-  it("are labelled Waiting, count as Priority and keep their PR thread", () => {
+  it("are labelled Waiting, have their own group and keep their PR thread", () => {
     expect(inboxKindLabel("pr_waiting")).toBe("Waiting");
     expect(inboxKindLabel("wi_waiting")).toBe("Waiting");
-    expect(matchesInboxPriority(item({ kind: "pr_waiting" }), "priority")).toBe(true);
-    expect(matchesInboxPriority(item({ kind: "wi_waiting" }), "other")).toBe(false);
+    expect(matchesInboxGroup(item({ kind: "pr_waiting" }), "waiting")).toBe(true);
+    expect(matchesInboxGroup(item({ kind: "wi_waiting" }), "mentions")).toBe(false);
     expect(isThreadItem({ kind: "pr_waiting" })).toBe(true);
     expect(isThreadItem({ kind: "wi_waiting" })).toBe(false);
   });
+});
+
+it("lists kinds of older versions under All only", () => {
+  expect(matchesInboxGroup({ kind: "pr_returned" }, "all")).toBe(true);
+  for (const group of ["mentions", "replies", "waiting"] as const) {
+    expect(matchesInboxGroup({ kind: "pr_returned" }, group)).toBe(false);
+  }
 });

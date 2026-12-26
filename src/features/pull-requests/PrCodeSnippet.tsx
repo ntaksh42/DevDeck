@@ -11,6 +11,8 @@ import { fileDiffQuery } from "./diff-review/fileDiffQuery";
 export const SNIPPET_CONTEXT_LINES = 5;
 /** The same in a compact snippet, until it is expanded. */
 const COMPACT_CONTEXT_LINES = 2;
+/** The same in a standalone snippet. */
+const STANDALONE_CONTEXT_LINES = 3;
 
 /** The lines around `line` (1-based), clamped to the file. */
 export function snippetLines(
@@ -52,6 +54,8 @@ export type PrCodeSnippetProps = {
   showHeader?: boolean;
   /** Starts with fewer lines and a button for the rest. */
   compact?: boolean;
+  /** Not directly above its comments: larger text, and no line leading down to them. */
+  standalone?: boolean;
 };
 
 /**
@@ -69,6 +73,7 @@ export function PrCodeSnippet({
   onNewSide,
   showHeader = true,
   compact = false,
+  standalone = false,
 }: PrCodeSnippetProps) {
   const [expanded, setExpanded] = useState(false);
   const locator: PrLocatorInput = {
@@ -119,7 +124,7 @@ export function PrCodeSnippet({
     const diff = diffQuery.data;
     const content = onNewSide ? diff.targetContent : diff.baseContent;
     const reason = onNewSide ? diff.targetUnavailableReason : diff.baseUnavailableReason;
-    const allLines = snippetLines(content ?? "", line);
+    const allLines = snippetLines(content ?? "", line, standalone ? STANDALONE_CONTEXT_LINES : undefined);
     const compactLines = snippetLines(content ?? "", line, COMPACT_CONTEXT_LINES);
     // A line past the end of the file (pushed over since) leaves no compact lines.
     const moreLines = compactLines.length > 0 ? allLines.length - compactLines.length : 0;
@@ -129,7 +134,7 @@ export function PrCodeSnippet({
     ) : (
       <>
       <div className="overflow-x-auto py-0.5">
-        <table className="w-full border-collapse font-mono text-2xs leading-4" aria-label={`Code around line ${line}`}>
+        <table className={`w-full border-collapse font-mono ${standalone ? "text-xs leading-5" : "text-2xs leading-4"}`} aria-label={`Code around line ${line}`}>
           <tbody>
             {shownLines.map((row) => (
               <tr
@@ -138,7 +143,7 @@ export function PrCodeSnippet({
                 className={row.number === line ? "bg-warning/10" : undefined}
               >
                 <td className="relative w-10 min-w-10 select-none pr-2 text-right align-top text-muted-foreground tabular-nums">
-                  {row.number >= line && (
+                  {!standalone && row.number >= line && (
                     <span
                       aria-hidden="true"
                       className={`pointer-events-none absolute -bottom-px left-1 w-1.5 border-l-2 border-primary/70 ${row.number === line ? "top-2 border-t-2" : "top-0"}`}

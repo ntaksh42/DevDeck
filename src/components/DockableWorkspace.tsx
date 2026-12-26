@@ -16,7 +16,7 @@ import "dockview-react/dist/styles/dockview.css";
 import { readStoredJson, writeStoredJson } from "@/lib/storage";
 import { useIsDarkMode } from "@/lib/useIsDarkMode";
 import { COLLAPSED_GROUP_HEIGHT, createHeaderSlotStore, useCollapsedGroups } from "./dockableWorkspaceSlots";
-import { balanceListAndPreview, minRowWidth } from "./dockableWorkspaceLayout";
+import { balanceListAndPreview, listShareBeside, minRowWidth } from "./dockableWorkspaceLayout";
 import { PanelContent, type PanelContentParams } from "./DockablePanelContent";
 import { createHeaderActions } from "./DockableHeaderActions";
 import { applyGroupConstraints } from "./dockableGroupConstraints";
@@ -41,6 +41,8 @@ export interface DockablePanelSpec {
   initialWidth?: number;
   initialHeight?: number;
   minWidth?: number;
+  /** Anchor panel only: its share of the list + preview row by default, instead of `DEFAULT_LIST_SHARE`. */
+  listShare?: number;
   maxWidth?: number;
   minHeight?: number;
   maxHeight?: number;
@@ -127,9 +129,7 @@ export function DockableWorkspace({
               minHeight: panel.minHeight,
               maxHeight: panel.maxHeight,
               defaultHeight: panel.initialHeight ?? panel.minHeight!,
-              splitsWithList:
-                panel.position?.direction === "right" &&
-                panel.position.relativeTo === panels.find((candidate) => !candidate.position)?.id,
+              listShare: listShareBeside(panel, panels),
               title: panel.title,
             },
           ]),

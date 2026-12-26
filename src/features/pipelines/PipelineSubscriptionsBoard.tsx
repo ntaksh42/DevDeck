@@ -26,7 +26,7 @@ import {
   subscriptionKey,
   type PipelineSubscription,
 } from "./pipelineSubscriptionsStorage";
-import { useElementWidth } from "./useElementWidth";
+import { useElementWidth } from "@/lib/useElementWidth";
 import { usePipelineManualOrder } from "./usePipelineManualOrder";
 
 const ACTIVE_REFRESH_INTERVAL_MS = 15_000;

@@ -4,7 +4,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { InboxView } from "./InboxView";
 
 // Shared by the InboxView test files. The view reads the browser demo's seeded
-// Inbox: four stored items (PR / WI mentions and a reply).
+// Inbox: four comments (PR / WI mentions and a reply) and two new assignments.
 
 export function renderView() {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
@@ -23,7 +23,7 @@ export function storedRows(list: HTMLElement): HTMLElement[] {
 export async function openList() {
   const list = await screen.findByRole("listbox", { name: "Inbox items" });
   await waitFor(() => {
-    expect(storedRows(list)).toHaveLength(4);
+    expect(storedRows(list)).toHaveLength(6);
   });
   return list;
 }

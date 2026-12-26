@@ -545,7 +545,7 @@ crates/azdo-client/                            — Tauri 非依存の独立 ADO 
 <div class="chips" role="group" aria-label="その場でできること"><span>返信</span><span>Resolve</span><span>Done</span><span>Snooze</span></div>
 <p>詳しくは <a href="spec-inbox.html">Inbox の仕様</a>。</p>
 <details class="topic"><summary><b>詳細</b><span>自分宛てのコメントを集め、その場で返信・解決・先送りする。</span></summary>
-<p>自分に向けられたコメント (PR / WI のメンション・返信、自作 PR へのコメント) を 1 か所で見て、選択行と同じ色で通知本文を示し、その場で返信・Resolve・Done・Snooze するビュー (サイドバー最上位に固定、<kbd>G</kbd> → <kbd>I</kbd>)。<strong>詳細な仕様 (検出・状態・重要度・プレビュー・キー操作・関連リンク・Claude の判断メモ・コマンド) は <a href="spec-inbox.html"><code>docs/spec-inbox.html</code></a> に分けた。Inbox を変えるときはそちらを更新する。</strong></p>
+<p>自分に向けられたコメント (PR / WI のメンション・返信、自作 PR へのコメント) と、新しくアサインされた WI・レビューを求められた PR を 1 か所で見て、左の一覧で選んだ項目のコードと会話を右に出し、その場で返信・Resolve・Done・Snooze するビュー (サイドバー最上位に固定、<kbd>G</kbd> → <kbd>I</kbd>)。<strong>詳細な仕様 (検出・状態・種類・会話・キー操作・関連リンク・Claude の判断メモ・コマンド) は <a href="spec-inbox.html"><code>docs/spec-inbox.html</code></a> に分けた。Inbox を変えるときはそちらを更新する。</strong></p>
 </details>
 
 <h3 id="一覧とプレビューの表示">一覧とプレビューの表示</h3>
@@ -2444,7 +2444,7 @@ crates/azdo-client/                            — Tauri 非依存の独立 ADO 
     <tbody>
       <tr>
         <td><code>inbox_insight_enabled</code></td>
-        <td>同期の後、新しい Inbox のコメント項目について Claude Code (<code>claude -p</code>) に判定・理由・根拠 (クローンがあれば読み取り専用でコードを確認)・返信案を書かせ、プレビュー先頭に出す。コメント本文がモデルに送られるため既定はオフ。Settings → Agent command のチェックボックス。</td>
+        <td>同期の後、新しい Inbox のコメント項目について Claude Code (<code>claude -p</code>) に判定・理由・根拠 (クローンがあれば読み取り専用でコードを確認)・返信案を書かせ、会話と返信欄の間に出す。コメント本文がモデルに送られるため既定はオフ。Settings → Agent command のチェックボックス。</td>
       </tr>
       <tr>
         <td><code>inbox_insight_max_per_sync</code></td>
@@ -2948,7 +2948,7 @@ crates/azdo-client/                            — Tauri 非依存の独立 ADO 
 </details>
 <details class="topic"><summary><b>Inbox</b><span>開く操作はアイコン、コピーと質問は <code>⋯</code>。</span></summary>
 <ul>
-  <li>Inbox: Open in DevDeck / Open in Azure DevOps はツールチップとアクセシブル名にショートカットを含むアイコンボタンで、ズームの左に置く。<code>⋯</code> は Copy URL (<kbd>C</kbd>) と Ask the agent (<kbd>Q</kbd>)。</li>
+  <li>Inbox: Open in DevDeck / Open in Azure DevOps はツールチップとアクセシブル名にショートカットを含むアイコンボタンで、ズームの左に置く。<code>⋯</code> は Open thread in Azure DevOps、Copy URL (<kbd>C</kbd>)、Ask the agent (<kbd>Q</kbd>)、Remind if no reply… (<kbd>W</kbd>)。</li>
 </ul>
 </details>
 <details class="topic"><summary><b>Pipelines と共通の表示</b><span>再実行・取り消しのほか、ズーム、2 列表示、列幅、見出しの決まり。</span></summary>
@@ -2962,18 +2962,17 @@ crates/azdo-client/                            — Tauri 非依存の独立 ADO 
       <li>倍率表示ボタンをクリックすると 100% にリセットする。</li>
       <li>ボタンのほか各プレビューパネル上で <kbd>Ctrl+=</kbd>/<kbd>Ctrl+-</kbd>/<kbd>Ctrl+0</kbd> (Cmd 系も可) でも拡大・縮小・リセットでき、テキスト入力欄にフォーカスがあっても効く。</li>
       <li>プレビューと Diff の拡大は、日本語配列の <kbd>+</kbd> キーを Shift なしで押しても効く。</li>
-      <li>PR・作業項目・Inbox・Pipelines のプレビューでは、セクション見出しの左に青い線を引き、下に細い区切り線を引く。</li>
-      <li>Inbox・Pipelines は本文の表示幅が 720px 以上なら 2 列にし、狭い場合は 1 列で表示する (PR の Conversation はコメントを Diff 側へ集約したため 1 列サマリー表示)。</li>
-      <li>作業項目・Inbox・Pipelines のプレビューでは、2 列の境界線をドラッグして幅を調整できる。</li>
+      <li>PR・作業項目・Pipelines のプレビューでは、セクション見出しの左に青い線を引き、下に細い区切り線を引く。</li>
+      <li>Pipelines は本文の表示幅が 720px 以上なら 2 列にし、狭い場合は 1 列で表示する (PR の Conversation はコメントを Diff 側へ集約したため 1 列サマリー表示)。</li>
+      <li>作業項目・Pipelines のプレビューでは、2 列の境界線をドラッグして幅を調整できる。</li>
       <li>Tab で境界線に移り、左右キーで 16px ずつ、Home / End で左列を最小幅 / 最大幅に調整する。</li>
       <li>ダブルクリックか境界線にフォーカスした状態で Esc を押すと、左 36%・右 64% に戻る。</li>
-      <li>列幅の比率は画面ごとに <code>azdodeck:preview:{workItems|pullRequests|inbox|pipelines}:leftRatio:v1</code> に保存する。</li>
+      <li>列幅の比率は画面ごとに <code>azdodeck:preview:{workItems|pullRequests|pipelines}:leftRatio:v1</code> に保存する。</li>
       <li>表示幅に合わせて左右に必要な幅を確保し、画面を広げると保存した比率に戻す。</li>
-      <li>Inbox のスレッドと作業項目は左に調査結果・説明・関連リンク、右に会話や該当コードを置く。</li>
-      <li>スレッドの返信欄は右下に表示する。</li>
+      <li>Inbox はパネルの幅が 620px 以上なら、会話の枠の右に項目の情報を固定幅の列で置く。</li>
       <li>PR と Inbox のコード抜粋は 2 列表示で長い行を折り返す。</li>
       <li>プレビューの見出しは <code>text-sm font-semibold</code> で表示し、すべて大文字にはしない。</li>
-      <li>プレビュー先頭の題名 (PR / 作業項目 / Inbox) は <code>text-base font-semibold</code>。</li>
+      <li>プレビュー先頭の題名 (PR / 作業項目) は <code>text-base font-semibold</code>。</li>
       <li>作業項目プレビューの優先度は 1=赤・2=橙・3=黄・4=灰の色ドットを値の前に表示する (<code>workItemPriorityDotClass</code>)。</li>
       <li>行を1件選択中は、ステータスバーに主要な行ショートカットのコンパクトな凡例を表示する (My Reviews / 作業項目グリッド)。</li>
       <li>Pipelines の監視パイプライン実行行でも <code>↑ ↓ / J K / Home / End</code> で移動、<kbd>Enter</kbd> で実行プレビュー、<kbd>Ctrl+Enter</kbd> でブラウザを開く。</li>
@@ -3081,7 +3080,7 @@ crates/azdo-client/                            — Tauri 非依存の独立 ADO 
   <li>検索欄は残り幅に合わせて縮み、PR Search の条件チップは収まらない分を隠す (Filters ダイアログで確認・変更できる)。</li>
   <li>検証エラー・「Press Enter to search」以外の一時的な通知 (Queue run の受付など) はドックの上に 1 行で出す。</li>
   <li>パンくずの最後の区切り (長いビュー名) は 16rem で切り詰める。</li>
-  <li>一覧を絞り込む件数付きの切り替え (Inbox の Priority / Other / All、 Notifications のカテゴリ) は、どの View でも一覧のタブ帯に、つながった区切りボタン (<code>segmentedFilter.ts</code>) で置く。</li>
+  <li>一覧を絞り込む件数付きの切り替え (Inbox の All / Mentions / Replies / Assigned / Waiting、 Notifications のカテゴリ) は、どの View でも一覧のタブ帯に、つながった区切りボタン (<code>segmentedFilter.ts</code>) で置く。</li>
   <li>Pipelines の承認待ちの琥珀色の帯はヘッダー行の右端に 1 行で置き、開くと下に重ねて表示する。</li>
   <li>一覧ペインの名前は PR Search が「Pull requests」(Work Item Search の「Work items」と対)。</li>
   <li>プレビューが空のときは、選択を促す中央の文言 (<code>PreviewEmptyState</code>) だけを出し、「No PR selected」のような見出し行は出さない。</li>
@@ -3132,7 +3131,7 @@ crates/azdo-client/                            — Tauri 非依存の独立 ADO 
 </details>
 <details class="topic"><summary><b>Inbox</b><span>件数付きの切り替えと、Claude の判定を出す。</span></summary>
 <ul>
-  <li>Inbox: Priority / Other / All は件数付きで一覧ペインのタブ帯の右端 (一覧の直前) に置き、一覧から <kbd>Shift+Tab</kbd> (パネル移動ボタンの次) で届く。説明文は <kbd>?</kbd> のキー一覧に移した。Claude の判断メモがある項目は、行に判定 (Fix first / Reply / No action) のラベルを出す (表示のみ)。</li>
+  <li>Inbox: All / Mentions / Replies / Assigned / Waiting は件数付きで一覧のタブ帯に置き、一覧から <kbd>Shift+Tab</kbd> で届く。説明文は <kbd>?</kbd> のキー一覧に移した。Claude の判断メモがある項目は、行の Claude 列に判定 (Fix first / Reply / No action) を出す (表示のみ)。</li>
 </ul>
 </details>
 <details class="topic"><summary><b>Notifications</b><span>Today と Earlier に分け、種別をアイコンで示す。</span></summary>
@@ -3157,6 +3156,7 @@ crates/azdo-client/                            — Tauri 非依存の独立 ADO 
   <li>区切り線のドラッグまたはキーボード操作で変更した比率は画面ごと (保存済み Work Item View はビューごと) に localStorage へ保存し、画面切り替えやウィンドウサイズ変更後も同じ比率で再計算する。</li>
   <li>プレビューの既存最小幅を守りつつ Grid に 480px 以上を残し、区切り線のダブルクリックまたは Escape で 60% / 40% に戻す。</li>
   <li>ドックで新しく組んだ既定レイアウトは、一覧とプレビューの幅を 50% / 50% に配分する (<code>balanceListAndPreview</code>)。</li>
+  <li>Inbox だけは一覧 42% / 会話 58% にする (<code>listShare</code>)。</li>
   <li>Agent の列が初めて入るときも、その列が一覧から幅を取るため同じ配分に組み直す (保存済みのレイアウトは変えない)。</li>
   <li>各グリッドの Title 列は残り幅を取る可変列で、最小幅は 240px (My Reviews / My Pull Requests / PR Search / Work Items)。</li>
 </ul>

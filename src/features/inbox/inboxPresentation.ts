@@ -2,15 +2,28 @@ import type { InboxItem } from "@/lib/azdoCommands";
 import type { AgentSubject, OpenAgentPanelDetail } from "@/components/agent/agentSubject";
 
 export type InboxTab = "open" | "snoozed" | "done";
-export type InboxPriority = "all" | "priority" | "other";
+/** The list's quick filter. */
+export type InboxGroup = "all" | "mentions" | "replies" | "assigned" | "waiting";
 
-export function matchesInboxPriority(item: Pick<InboxItem, "kind">, priority: InboxPriority): boolean {
-  // A reminder the user set themselves counts as priority.
-  const mention = ["pr_mention", "wi_mention", "pr_waiting", "wi_waiting"].includes(item.kind);
-  return priority === "all" || (priority === "priority" ? mention : !mention);
+const KIND_GROUPS: Record<string, InboxGroup> = {
+  pr_mention: "mentions",
+  pr_group_mention: "mentions",
+  wi_mention: "mentions",
+  pr_reply: "replies",
+  wi_reply: "replies",
+  pr_review_request: "assigned",
+  wi_assigned: "assigned",
+  // A reminder the user set: nobody has answered yet.
+  pr_waiting: "waiting",
+  wi_waiting: "waiting",
+};
+
+/** Kinds that are no longer created (still in the Done list) only show under All. */
+export function matchesInboxGroup(item: Pick<InboxItem, "kind">, group: InboxGroup): boolean {
+  return group === "all" || KIND_GROUPS[item.kind] === group;
 }
 
-/** A row of the Inbox: a comment addressed to the user, stored by the sync. */
+/** A row of the Inbox: a comment addressed to the user or a new assignment, stored by the sync. */
 export type InboxEntry = InboxItem;
 
 /** How Q opens the Agent panel for an entry: on its pull request (with the thread) or work item. */
@@ -43,8 +56,8 @@ export function inboxAgentSubject(entry: InboxEntry): AgentSubject | null {
   return agentRequestOf(entry).subject ?? null;
 }
 
-// Review / Returned / Assigned are no longer created, but their finished rows
-// stay in the Done list for up to 30 days.
+// Returned is no longer created, but its finished rows stay in the Done list
+// for up to 30 days.
 const KIND_LABELS: Record<string, string> = {
   pr_mention: "Mention",
   pr_group_mention: "Team",
@@ -89,8 +102,23 @@ export function isThreadItem(item: Pick<InboxItem, "kind">): boolean {
   return ["pr_mention", "pr_group_mention", "pr_reply", "pr_waiting"].includes(item.kind);
 }
 
+/** A work item newly assigned to the user, or a pull request that asks for their review. */
+export function isAssignmentItem(item: Pick<InboxItem, "kind">): boolean {
+  return KIND_GROUPS[item.kind] === "assigned";
+}
+
+/** Whether there are comments someone could answer: a review request is about the whole pull request. */
+export function hasConversation(item: Pick<InboxItem, "kind">): boolean {
+  return isThreadItem(item) || isWorkItemItem(item);
+}
+
 export function isWorkItemItem(item: Pick<InboxItem, "kind">): boolean {
   return item.kind.startsWith("wi_");
+}
+
+/** The Type column: what the item is about. */
+export function inboxTypeLabel(item: Pick<InboxItem, "kind">): string {
+  return isWorkItemItem(item) ? "WIT" : "PR";
 }
 
 /** `!42 api-gateway` / `#3120 Platform` — what the item is about, in one token. */
@@ -207,11 +235,4 @@ export function formatSnoozeUntil(iso: string | null): string {
   const date = new Date(iso);
   if (!Number.isFinite(date.getTime())) return "—";
   return snoozeFormatter.format(date);
-}
-
-/** `dashboard.ts:7` for a comment on a line of code; null for PR-wide threads and other kinds. */
-export function inboxLocationLabel(item: Pick<InboxEntry, "filePath" | "line">): string | null {
-  if (!item.filePath) return null;
-  const name = item.filePath.split("/").filter(Boolean).pop() ?? item.filePath;
-  return item.line ? `${name}:${item.line}` : name;
 }

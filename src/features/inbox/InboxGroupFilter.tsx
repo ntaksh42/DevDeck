@@ -1,25 +1,29 @@
 import { useRef } from "react";
 import { nextSegmentIndex, SEGMENT_GROUP, segmentClass } from "@/components/segmentedFilter";
-import type { InboxPriority } from "./inboxPresentation";
+import type { InboxGroup } from "./inboxPresentation";
 
 const OPTIONS = [
-  { value: "priority", label: "Priority" },
-  { value: "other", label: "Other" },
   { value: "all", label: "All" },
+  { value: "mentions", label: "Mentions" },
+  { value: "replies", label: "Replies" },
+  { value: "assigned", label: "Assigned" },
+  { value: "waiting", label: "Waiting" },
 ] as const;
 
-/** Priority / Other / All with their counts, in the list pane's dock tab strip. */
-export function InboxPriorityFilter({ value, counts, onChange, onFocusList }: {
-  value: InboxPriority;
-  counts: Record<InboxPriority, number>;
-  onChange: (value: InboxPriority) => void;
+/** What kind of item to list, with counts, in the pane's dock tab strip. */
+export function InboxGroupFilter({ value, counts, onChange, onFocusList }: {
+  value: InboxGroup;
+  counts: Record<InboxGroup, number>;
+  onChange: (value: InboxGroup) => void;
   onFocusList: () => void;
 }) {
   const buttons = useRef<(HTMLButtonElement | null)[]>([]);
+  // Reminders are rare: their button takes the narrow strip's room only when there is one to show.
+  const options = OPTIONS.filter((option) => option.value !== "waiting" || counts.waiting > 0 || value === "waiting");
 
   return (
-    <div role="radiogroup" aria-label="Inbox priority" className={SEGMENT_GROUP}>
-      {OPTIONS.map((option, index) => (
+    <div role="radiogroup" aria-label="Inbox comments" className={SEGMENT_GROUP}>
+      {options.map((option, index) => (
         <button
           key={option.value}
           ref={(element) => { buttons.current[index] = element; }}
@@ -37,11 +41,11 @@ export function InboxPriorityFilter({ value, counts, onChange, onFocusList }: {
               onFocusList();
               return;
             }
-            const next = nextSegmentIndex(event.key, index, OPTIONS.length);
+            const next = nextSegmentIndex(event.key, index, options.length);
             if (next === null) return;
             event.preventDefault();
             event.stopPropagation();
-            onChange(OPTIONS[next].value);
+            onChange(options[next].value);
             buttons.current[next]?.focus();
           }}
           className={segmentClass(value === option.value)}

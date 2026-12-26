@@ -206,7 +206,7 @@ describe("App — Layout", () => {
     fireEvent.click(main.getByRole("button", { name: "Search" }));
 
     expect(
-      await screen.findByText("Add pull request search dashboard"),
+      (await screen.findAllByText("Add pull request search dashboard")).length,
     ).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "!42" }));
 
