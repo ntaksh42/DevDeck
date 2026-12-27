@@ -198,8 +198,7 @@ export function useKeyboardShortcuts({
 
       // Escape and F1 keep their fixed behavior regardless of overrides.
       if (
-        (event.key === "F1" ||
-          (!event.ctrlKey && !event.metaKey && matchesCombo(keybindings.help, event))) &&
+        (event.key === "F1" || matchesCombo(keybindings.help, event)) &&
         !isEditableTarget(event.target)
       ) {
         event.preventDefault();
