@@ -233,7 +233,8 @@ export function PrDiffAllFiles({
   gapsOf,
   ...rest
 }: Shared & {
-  revealRef: RefObject<((path: string) => void) | null>;
+  /** Opens the file; `leave` folds the viewed files left open again, for a move that scrolls to the file anyway. */
+  revealRef: RefObject<((path: string, leave?: boolean) => void) | null>;
   files: PrChangedFile[];
   live: LiveFile | null;
   stats: ReadonlyMap<string, DiffStats>;
@@ -253,9 +254,26 @@ export function PrDiffAllFiles({
   const shared = { ...rest, ...handlers, openedClosed };
   // Viewed and generated files start folded; opening one by hand wins over that.
   const [folded, setFolded] = useState<ReadonlyMap<string, boolean>>(new Map());
+  const startsFolded = (file: PrChangedFile) => isViewed(file) || isGenerated(file.path);
+  // Files that stay open though viewed or generated: the ones navigated to, and
+  // the one marked as viewed while it was read. Merely scrolling into a file or
+  // out of it must not open or fold it, or the page jumps by the file's height.
+  const [entered, setEntered] = useState<ReadonlySet<string>>(() => new Set(live ? [live.path] : []));
+  const liveFile = files.find((file) => file.path === live?.path);
+  const reading = liveFile && !startsFolded(liveFile) ? liveFile.path : null;
+  const [lastReading, setLastReading] = useState(reading);
+  // While rendering, not in an effect: folded even for a moment, the file would lose its rows and the page its place.
+  if (reading !== lastReading) {
+    setLastReading(reading);
+    if (lastReading && !reading && lastReading === live?.path) setEntered((current) => new Set(current).add(lastReading));
+  }
+  // Left again and still to be reviewed: marking it as viewed later folds it like any other.
+  const left = files.filter((file) => entered.has(file.path) && file.path !== live?.path && !startsFolded(file));
+  if (left.length) setEntered((current) => new Set([...current].filter((path) => !left.some((file) => file.path === path))));
   // Explicit navigation reveals the destination. Scrolling past a folded file leaves it alone.
-  useImperativeHandle(revealRef, () => (path: string) => {
+  useImperativeHandle(revealRef, () => (path: string, leave = false) => {
     setFolded(current => current.get(path) ? new Map(current).set(path, false) : current);
+    setEntered((current) => (leave ? new Set([path]) : current.has(path) ? current : new Set(current).add(path)));
   }, []);
   const { scrollRef } = shared;
   const pageRef = useRef<HTMLDivElement>(null);
@@ -319,7 +337,7 @@ export function PrDiffAllFiles({
       {files.map((file) => {
         const viewed = isViewed(file);
         const isLive = live?.path === file.path;
-        const closed = folded.get(file.path) ?? (!isLive && (viewed || isGenerated(file.path)));
+        const closed = folded.get(file.path) ?? (startsFolded(file) && !entered.has(file.path));
         const counts = stats.get(file.path);
         return (
           <section key={file.path} data-diff-section={file.path} aria-label={file.path} className="border-b border-border">

@@ -1,5 +1,6 @@
 import { useEffect, type RefObject } from "react";
 import { indexBelow, zoomOf } from "./diffWindow";
+import { holdPane, watchPane } from "./paneSlack";
 import { DIFF_JUMPED, DIFF_ROWS_HELD } from "./useDiffPosition";
 
 /** The first file section that reaches below `edge`. */
@@ -14,7 +15,10 @@ function topOfView(pane: HTMLElement, up = false): HTMLElement | undefined {
   const section = sectionBelow(pane, edge + 1);
   if (section && section.getBoundingClientRect().top >= edge - 1) return section;
   const lines = (section ?? pane).querySelectorAll<HTMLElement>("[data-diff-line]");
-  const line = lines[indexBelow(lines, edge + 1)];
+  const at = indexBelow(lines, edge + 1);
+  const line = lines[at];
+  // A comment is at the top: from the line above it, or writing more in it would push the page up.
+  if (at > 0 && line && line.getBoundingClientRect().top > edge + 1) return lines[at - 1];
   if (line || !section || !up) return line ?? section;
   // Scrolled up into a file still loading: it grows once its lines arrive, and what is read below it has to stay.
   const next = section.nextElementSibling as HTMLElement | null;
@@ -22,19 +26,25 @@ function topOfView(pane: HTMLElement, up = false): HTMLElement | undefined {
 }
 
 /**
- * Keeps the page of all files where it is when a file above the view is drawn
- * and takes more space than was kept for it. Replaces the browser's own scroll
- * anchoring, which makes up for only some of several files drawn at once.
+ * Keeps the text where it is when something above the view gets taller or
+ * shorter: a file drawn on the page of all files, a comment, lines wrapped
+ * anew. Replaces the browser's own scroll anchoring, which makes up for only
+ * some of several files drawn at once, and for drawn rows a second time.
+ * A file on the page of all files leaves this to the page.
  */
-export function useHoldPlace(scrollRef: RefObject<HTMLElement | null>, pageRef: RefObject<HTMLElement | null>) {
+export function useHoldPlace(scrollRef: RefObject<HTMLElement | null> | undefined, pageRef: RefObject<HTMLElement | null>) {
   useEffect(() => {
-    const pane = scrollRef.current;
+    const pane = scrollRef?.current;
     const page = pageRef.current;
-    if (!pane || !page || typeof ResizeObserver === "undefined") return;
+    if (!pane || !page || page.closest("[data-diff-section]") || typeof ResizeObserver === "undefined") return;
+    const allFiles = !!page.querySelector("[data-diff-section]");
+    // From the pane's own edge: a bar opening above it moves both.
+    const topOf = (el: HTMLElement) => el.getBoundingClientRect().top - pane.getBoundingClientRect().top;
     let held: { el: HTMLElement; top: number; scrollTop: number } | null = null;
     let up = false;
     const note = (el = topOfView(pane, up)) => {
-      held = el ? { el, top: el.getBoundingClientRect().top, scrollTop: pane.scrollTop } : null;
+      // At its start a file shows what is added there.
+      held = el && (allFiles || pane.scrollTop > 0) ? { el, top: topOf(el), scrollTop: pane.scrollTop } : null;
     };
     // Not the top of the view: a file there that is still to be drawn would push the place jumped to out of it.
     const jumped = (event: Event) => note((event as CustomEvent<HTMLElement | null>).detail ?? undefined);
@@ -47,8 +57,8 @@ export function useHoldPlace(scrollRef: RefObject<HTMLElement | null>, pageRef: 
         const pulled = scrolledBy < 0 && pane.scrollTop >= pane.scrollHeight - pane.clientHeight - 1;
         const zoom = zoomOf(pane);
         if (!pulled) held.top -= scrolledBy * zoom;
-        const moved = (held.el.getBoundingClientRect().top - held.top) / zoom;
-        if (Math.abs(moved) >= 1) pane.scrollTop += moved;
+        const moved = (topOf(held.el) - held.top) / zoom;
+        if (Math.abs(moved) >= 1 && holdPane(pane, moved) == null) return note();
         held.scrollTop = pane.scrollTop;
         // Without scrolling the place stays as noted: what is left below a pixel would add up over many files.
         if (scrolledBy === 0) return;
@@ -62,17 +72,24 @@ export function useHoldPlace(scrollRef: RefObject<HTMLElement | null>, pageRef: 
       note();
     };
     pane.style.overflowAnchor = "none";
+    const unwatch = watchPane(pane);
     note();
     // Lines drawn between two frames are made up for at once: the next scroll
     // event would note the place they pushed the view to.
-    const drawn = new MutationObserver(hold);
-    drawn.observe(page, { childList: true, subtree: true, attributes: true, attributeFilter: ["style"] });
     const resized = new ResizeObserver(hold);
-    resized.observe(page);
+    // Comments on the whole file stand above its lines, beside `page`.
+    const watchAll = () => { for (const part of allFiles ? [page] : pane.children) resized.observe(part); };
+    const drawn = new MutationObserver((changes) => {
+      if (changes.some(({ type, target }) => type === "childList" && target === pane)) watchAll();
+      hold();
+    });
+    drawn.observe(allFiles ? page : pane, { childList: true, subtree: true, attributes: true, attributeFilter: ["style"] });
+    watchAll();
     pane.addEventListener("scroll", scrolled, { passive: true });
     pane.addEventListener(DIFF_JUMPED, jumped);
     pane.addEventListener(DIFF_ROWS_HELD, rowsHeld);
     return () => {
+      unwatch();
       pane.style.overflowAnchor = "";
       drawn.disconnect();
       resized.disconnect();
@@ -81,49 +98,4 @@ export function useHoldPlace(scrollRef: RefObject<HTMLElement | null>, pageRef: 
       pane.removeEventListener(DIFF_ROWS_HELD, rowsHeld);
     };
   }, [scrollRef, pageRef]);
-}
-
-/**
- * Keeps the line at the top of a single file there when the pane gets wider or
- * narrower and the lines above it wrap anew. The page of all files has
- * `useHoldPlace` for this.
- */
-export function useHoldWidth(scrollRef: RefObject<HTMLElement | null> | undefined, fileRef: RefObject<HTMLElement | null>) {
-  useEffect(() => {
-    const pane = scrollRef?.current;
-    const file = fileRef.current;
-    if (!pane || !file || file.closest("[data-diff-section]") || typeof ResizeObserver === "undefined") return;
-    let width = pane.clientWidth;
-    let held: { el: HTMLElement; top: number } | null = null;
-    // From the pane's own edge: a bar opening above it moves both.
-    const topOf = (el: HTMLElement) => (el.getBoundingClientRect().top - pane.getBoundingClientRect().top) / zoomOf(pane);
-    const note = () => {
-      // Kept while it is in place, or the fractions of a pixel would add up while the width is dragged.
-      if (held?.el.isConnected && Math.abs(topOf(held.el) - held.top) < 1) return;
-      const el = pane.scrollTop > 0 ? topOfView(pane) : undefined;
-      held = el ? { el, top: topOf(el) } : null;
-    };
-    const observer = new ResizeObserver(() => {
-      if (pane.clientWidth !== width && held?.el.isConnected) {
-        const moved = topOf(held.el) - held.top;
-        if (Math.abs(moved) >= 1) pane.scrollTop += moved;
-      }
-      width = pane.clientWidth;
-      note();
-    });
-    // Once the lines have wrapped anew, only the observer may note their place.
-    const onScroll = () => { if (pane.clientWidth === width) note(); };
-    // The drawn rows of this file being made up for is no jump; that is sent from inside the pane.
-    const onJump = (event: Event) => { if (event.target === pane) note(); };
-    note();
-    observer.observe(pane);
-    observer.observe(file);
-    pane.addEventListener("scroll", onScroll, { passive: true });
-    pane.addEventListener(DIFF_JUMPED, onJump);
-    return () => {
-      observer.disconnect();
-      pane.removeEventListener("scroll", onScroll);
-      pane.removeEventListener(DIFF_JUMPED, onJump);
-    };
-  }, [scrollRef, fileRef]);
 }
