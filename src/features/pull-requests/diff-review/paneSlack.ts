@@ -160,16 +160,19 @@ function start(pane: HTMLElement): Pane {
     wait(state.moving ? LOST_MS : IDLE_MS);
     state.moving = true;
   };
+  let lastTop = pane.scrollTop;
   const onScroll = () => {
-    if (!state.still && !state.pressed && tops.swings(pane.scrollTop)) keepStill(pane, state);
+    const previousTop = lastTop;
+    lastTop = pane.scrollTop;
+    if (!state.still && !state.pressed && tops.swings(lastTop)) keepStill(pane, state);
     state.moving = true;
     wait("onscrollend" in pane ? LOST_MS : IDLE_MS);
     if (!state.slack) return;
     if (state.slack > 0) return trimSlack(pane, state);
-    if (pane.scrollTop > 0) return;
+    if (lastTop > 0) return;
     // Lines above are still out of reach. The view has come to a stop here, so `scrollTop` can be set.
-    // The scroll bar at its start means the first line.
-    if (!state.pressed) return settlePane(pane);
+    // A jump from beyond the viewport, like dragging the thumb to the start, has no visible rows to preserve.
+    if (!state.pressed && previousTop <= pane.clientHeight) return settlePane(pane);
     resetPane(pane);
     pane.dispatchEvent(new CustomEvent(DIFF_JUMPED));
   };
