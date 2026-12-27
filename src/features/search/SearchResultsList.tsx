@@ -61,12 +61,13 @@ export function SearchResultsList({
   }
 
   function onRowKeyDown(event: React.KeyboardEvent, item: SearchResultItem, index: number) {
-    if (event.key === "ArrowDown" || event.key === "j" || event.key === "J") {
+    const letter = event.ctrlKey || event.metaKey || event.altKey ? "" : event.key.toLowerCase();
+    if (event.key === "ArrowDown" || letter === "j") {
       event.preventDefault();
       moveSelection(index + 1);
       return;
     }
-    if (event.key === "ArrowUp" || event.key === "k" || event.key === "K") {
+    if (event.key === "ArrowUp" || letter === "k") {
       event.preventDefault();
       if (index === 0) onReturnToInput();
       else moveSelection(index - 1);
