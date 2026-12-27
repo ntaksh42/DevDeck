@@ -11,6 +11,7 @@ import {
 import { PreviewBand } from "@/components/PreviewBand";
 import { isEditableTarget, isImeComposing } from "@/lib/utils";
 import { openExternalUrl } from "@/lib/openExternal";
+import { useLatestRef } from "@/lib/useLatestRef";
 import { type LogSeverity, logLineSeverity } from "./pipelineLogSeverity";
 
 const LOG_SEVERITY_CLASS: Record<"error" | "warning", string> = {
@@ -76,6 +77,8 @@ export function PipelineLogViewer({
   const searchRef = useRef<HTMLInputElement | null>(null);
   /** The first line in view and its distance from the top edge. */
   const held = useRef<{ no: number; top: number } | null>(null);
+  /** Where `settle` scrolled to, until its scroll event has come. */
+  const settledAt = useRef<number | null>(null);
 
   const classified = useMemo(
     () => lines.map((line, index) => ({ line, no: firstLine + index, severity: logLineSeverity(line) as LogSeverity })),
@@ -106,10 +109,12 @@ export function PipelineLogViewer({
   }
 
   // Follow the tail: stay pinned to the bottom while `follow` is on. Otherwise
-  // keep the lines being read in place, though the tail drops lines above them.
-  useLayoutEffect(() => {
+  // keep the lines being read in place, though the tail drops lines above them
+  // or they wrap anew.
+  function settle() {
     const el = scrollRef.current;
     if (!el) return;
+    const from = el.scrollTop;
     if (follow) el.scrollTop = el.scrollHeight;
     else if (held.current) {
       const { no, top } = held.current;
@@ -118,22 +123,37 @@ export function PipelineLogViewer({
       // No longer in the tail: the oldest line left is the closest one.
       else if (no < firstLine) el.scrollTop = 0;
     }
+    if (el.scrollTop !== from) settledAt.current = el.scrollTop;
     notePlace(el);
-  }, [shown, follow, firstLine]);
-
+  }
+  const latestSettle = useLatestRef(settle);
+  useLayoutEffect(() => latestSettle.current(), [shown, follow, firstLine, wrap, latestSettle]);
   useEffect(() => {
-    if (currentNo < 0) return;
+    const el = scrollRef.current;
+    if (!el || typeof ResizeObserver === "undefined") return;
+    const observer = new ResizeObserver(() => latestSettle.current());
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [latestSettle]);
+
+  // Only when the reader searches or steps: a match that leaves the tail makes
+  // the next one current, which must not take the view away from what is read.
+  const latestMatch = useLatestRef(currentNo);
+  useEffect(() => {
+    if (latestMatch.current < 0) return;
     scrollRef.current
-      ?.querySelector<HTMLElement>(`[data-line-no="${currentNo}"]`)
+      ?.querySelector<HTMLElement>(`[data-line-no="${latestMatch.current}"]`)
       ?.scrollIntoView?.({ block: "nearest" });
-    // By its number: the same line further up in the tail is no new match.
-  }, [currentNo, query]);
+  }, [matchNo, query, errorsOnly, latestMatch]);
 
   function onScroll() {
     const el = scrollRef.current;
     if (!el) return;
     notePlace(el);
-    setFollow(el.scrollHeight - el.scrollTop - el.clientHeight < FOLLOW_THRESHOLD_PX);
+    const own = settledAt.current === el.scrollTop;
+    settledAt.current = null;
+    // Only the reader's scrolling turns Follow on or off.
+    if (!own) setFollow(el.scrollHeight - el.scrollTop - el.clientHeight < FOLLOW_THRESHOLD_PX);
   }
 
   function openSearch() {
