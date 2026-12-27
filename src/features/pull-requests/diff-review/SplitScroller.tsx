@@ -11,14 +11,22 @@ const NO_NEWLINE_COLUMNS = 24;
 const CLOSED_COLUMNS = 8;
 const KEY_STEP = 40;
 
-/** The most columns a text takes: a tab goes to the next multiple of four; Japanese and symbols from its fonts take two. */
-export function textColumns(text: string): number {
-  let columns = 0;
-  for (const char of text) {
-    if (char === "\t") columns += 4 - (columns % 4);
-    else columns += char > "\u2000" ? 2 : 1;
-  }
-  return columns;
+// Keep the ASCII fast path for large files. Fallback fonts can give two
+// characters in the same Unicode block very different advances.
+function columnCounter(font: string) {
+  const context = font && typeof CanvasRenderingContext2D !== "undefined"
+    ? document.createElement("canvas").getContext("2d") : null;
+  if (context) context.font = font;
+  const unit = context?.measureText("0").width || 1;
+  return (text: string) => {
+    if (!/[^ -~]/.test(text)) return text.length;
+    let columns = 0;
+    for (const [index, part] of text.split("\t").entries()) {
+      if (index) columns += 4 - (columns % 4);
+      columns += context && /[^ -~]/.test(part) ? context.measureText(part).width / unit : part.length;
+    }
+    return columns;
+  };
 }
 
 /**
@@ -37,13 +45,28 @@ export function SplitScroller({ rootRef, lines, ratio, digits, closed, activeHit
   caretMoveSeq?: number;
 }) {
   const ref = useRef<HTMLDivElement>(null);
-  const columns = useMemo(
-    () => lines.reduce((most, line, index) => {
+  const [font, setFont] = useState("");
+  useLayoutEffect(() => {
+    const bar = ref.current;
+    if (!bar || !lines.some(line => /[^\t -~]/.test(line.text) ||
+      (line.baseText && /[^\t -~]/.test(line.baseText)))) return;
+    const measure = () => {
+      const style = getComputedStyle(bar);
+      setFont(style.fontSize + " " + style.fontFamily);
+    };
+    measure();
+    if (typeof ResizeObserver === "undefined") return;
+    const observer = new ResizeObserver(measure);
+    observer.observe(bar.firstElementChild!);
+    return () => observer.disconnect();
+  }, [lines]);
+  const columns = useMemo(() => {
+    const textColumns = columnCounter(font);
+    return lines.reduce((most, line, index) => {
       const after = (line.noNewline ? NO_NEWLINE_COLUMNS : 0) + (closed?.byLine.has(index) ? CLOSED_COLUMNS : 0);
       return Math.max(most, Math.max(textColumns(line.text), line.baseText ? textColumns(line.baseText) : 0) + after);
-    }, 0),
-    [lines, closed],
-  );
+    }, 0);
+  }, [lines, closed, font]);
   /** Whether a line is too long; if not, the bar is no Tab stop. */
   const [overflows, setOverflows] = useState(false);
   const follow = () => rootRef.current?.style.setProperty("--diff-x", `${ref.current?.scrollLeft ?? 0}px`);
