@@ -26,11 +26,21 @@ export function pageDiff(
   /** Moves to a file without scrolling. */
   enter: (path: string) => void,
 ): void {
+  const last = pane && move === "end" ? undrawnLastFile(pane) : null;
   const to = pane && scrollPage(pane, move);
+  // Its lines, and with them the end of the page, are there only once it is drawn: the review goes on to it then.
+  if (last) return jumpTo({ kind: "find", path: last, find: (lines) => (lines.length ? lines.length - 1 : null) });
   if (!to) return;
   if (to.line == null) { if (to.path !== openPath) enter(to.path); }
   else if (to.path && to.path !== openPath) jumpTo({ kind: "line", path: to.path, line: to.line, align: "nearest" });
   else moveCursor(to.line);
+}
+
+/** The last file of the page that shows all files, when it is open but its lines are still to be loaded or drawn. */
+function undrawnLastFile(pane: HTMLElement): string | null {
+  const section = [...pane.querySelectorAll<HTMLElement>("[data-diff-section]")].pop();
+  const waiting = section?.querySelector("[data-diff-undrawn]") && !section.querySelector("[data-diff-line]");
+  return waiting ? section?.dataset.diffSection ?? null : null;
 }
 
 /**

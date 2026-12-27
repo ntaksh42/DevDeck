@@ -162,12 +162,12 @@ const FileBody = memo(function FileBody({ file, live, height, gaps, ...shared }:
           ...shared.extras(file.path, lines),
         };
   const view = live ? live.view : passive;
-  if (!near) return <div ref={ref} style={{ height: seen.height ?? height }} aria-hidden="true" />;
+  if (!near) return <div ref={ref} data-diff-undrawn style={{ height: seen.height ?? height }} aria-hidden="true" />;
   return (
     <div ref={ref}>
       {/* A picture or rendered Markdown has no lines to click on; what can be clicked in it does its own thing. */}
       <div onClick={instead ? (event) => { if (!hasSelection(event.currentTarget) && !(event.target as Element).closest("a,button,input,label")) shared.onVisibleFile(file.path); } : undefined}>{notices}</div>
-      {loading ? <p className="p-3 text-sm text-muted-foreground" style={{ minHeight: height }}>Loading…</p> : null}
+      {loading ? <p data-diff-undrawn className="p-3 text-sm text-muted-foreground" style={{ minHeight: height }}>Loading…</p> : null}
       {/* The same element with and without the cursor, so a click does not rebuild the lines under it. */}
       <div ref={restoreLeft} onScroll={(event) => { left.current = event.currentTarget.scrollLeft; }} className={view?.split || view?.wrap ? "" : "overflow-x-auto"}>{view ? <PrDiffFileView {...view} /> : null}</div>
     </div>
