@@ -165,9 +165,27 @@ test("the buttons of a comment stay inside its card in a narrow split view", asy
   await page.locator('[data-diff-file="/src/app/dashboard.ts"]').click();
   const reply = page.locator('[data-diff-scroll] [data-thread-reply="true"]').first();
   await expect(reply).toBeVisible();
-  const overflow = await reply.evaluate((el) => {
-    const card = el.closest(".rounded-md.border")!;
-    return Math.max(...[...card.querySelectorAll("button")].map((button) => button.getBoundingClientRect().right)) - card.getBoundingClientRect().right;
-  });
-  expect(overflow).toBeLessThanOrEqual(0);
+
+  for (const width of [960, 1280, 1440]) {
+    await page.setViewportSize({ width, height: 900 });
+    const layout = await reply.evaluate((el) => {
+      const card = el.closest(".rounded-md.border")!;
+      const cardRect = card.getBoundingClientRect();
+      const buttons = [...card.querySelectorAll("button")];
+      const overflow = Math.max(...buttons.map((button) => button.getBoundingClientRect().right)) - cardRect.right;
+      const likeRect = card.querySelector('button[aria-label="Like comment"], button[aria-label="Unlike comment"]')!.getBoundingClientRect();
+      const activeRect = card.querySelector('button[aria-haspopup="listbox"]')!.getBoundingClientRect();
+      const replyRect = el.getBoundingClientRect();
+      const bodyRect = [...card.querySelectorAll("div")].find((d) => d.className.includes("pl-[26px]") && d.textContent?.includes("Could you add"))!.getBoundingClientRect();
+      // Header controls stay aligned with the author row (not wrapped onto their own row).
+      const headerControlDrift = Math.abs((activeRect.top + activeRect.height / 2) - (likeRect.top + likeRect.height / 2));
+      // Reply sits either on the header row or cleanly below the comment body — never between them.
+      const replyInHeader = replyRect.bottom <= bodyRect.top + 4;
+      const replyBelowBody = replyRect.top >= bodyRect.bottom - 2;
+      return { overflow, headerControlDrift, replyInHeader, replyBelowBody };
+    });
+    expect(layout.overflow).toBeLessThanOrEqual(0);
+    expect(layout.headerControlDrift).toBeLessThanOrEqual(6);
+    expect(layout.replyInHeader || layout.replyBelowBody).toBe(true);
+  }
 });
