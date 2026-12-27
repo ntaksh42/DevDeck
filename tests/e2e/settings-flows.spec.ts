@@ -24,6 +24,22 @@ test("disabled summary is absent from help and G O keeps Pipelines open", async 
   await expect(heading).toBeVisible();
 });
 
+test("opens help with the saved Ctrl shortcut and with F1", async ({ page }) => {
+  await openSettings(page);
+  const help = page.getByRole("button", { name: /Shortcut for Show keyboard shortcuts/ });
+  await help.press("Enter");
+  await page.keyboard.press("Control+y");
+  await expect(help).toHaveText("Ctrl+Y");
+  await page.getByRole("button", { name: "Save shortcuts" }).press("Enter");
+  for (const key of ["Control+y", "F1"]) {
+    await page.keyboard.press(key);
+    const filter = page.getByPlaceholder("Filter shortcuts…");
+    await expect(filter).toBeFocused();
+    await page.keyboard.press("Escape");
+    await expect(filter).toBeHidden();
+  }
+});
+
 test("rebinds a go-to-view key with the keyboard, refuses conflicts and keeps it after a reload", async ({ page }) => {
   await openSettings(page);
   const pipelines = page.getByRole("button", { name: "Shortcut for Pipelines (Enter to rebind)" });
