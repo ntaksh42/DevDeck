@@ -9,6 +9,7 @@ import { richFieldHtml } from "./workItemHtml";
 import { PreviewInDialogContext } from "./previewInDialog";
 import { focusPrimaryGrid, formatRelativeDate, isEditableTarget } from "@/lib/utils";
 import { readStoredJson, writeStoredJson } from "@/lib/storage";
+import { useScrollToStart } from "@/lib/useScrollToStart";
 import type { CustomPreviewField, PreviewFieldKey } from "./previewFieldsStorage";
 import { WorkItemPreviewTitleRow } from "./WorkItemPreviewTitleRow";
 import { WorkItemAttachmentsSection, WorkItemPullRequestsSection } from "./WorkItemPreviewLinkedSections";
@@ -118,6 +119,7 @@ export function WorkItemPreviewDetails({
   const [lightboxSrc, setLightboxSrc] = useState<string | null>(null);
   const columns = usePreviewColumns("workItems");
   const outerRef = useRef<HTMLDivElement>(null);
+  useScrollToStart(outerRef, `${preview.organizationId}:${preview.projectId}:${preview.id}`);
   // Comments (and the composer) either sit in a column beside the details or
   // follow them below. Until the user picks one with the header toggle, wide
   // panels go beside and narrow ones below.

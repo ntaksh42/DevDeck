@@ -59,7 +59,7 @@ function panel(buildId = 7) {
 beforeEach(() => {
   client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   mocks.getPipelineRun.mockImplementation(async (input: { buildId: number }) => detail(input.buildId));
-  mocks.getPipelineRunLogTail.mockResolvedValue({ lines: ["compiling"], truncated: false });
+  mocks.getPipelineRunLogTail.mockResolvedValue({ lines: ["compiling"], firstLine: 1, truncated: false });
   mocks.listPipelineArtifacts.mockResolvedValue([]);
   mocks.listPipelineTestResults.mockResolvedValue({
     total: 0, passed: 0, failed: 0, other: 0, failedTests: [], truncated: false,

@@ -155,7 +155,11 @@ impl AdoClient {
         let truncated = all.len() > max_lines;
         let start = all.len().saturating_sub(max_lines);
         let lines = all[start..].iter().map(|s| s.to_string()).collect();
-        Ok(BuildLogTail { lines, truncated })
+        Ok(BuildLogTail {
+            lines,
+            first_line: start + 1,
+            truncated,
+        })
     }
 
     pub async fn queue_build(

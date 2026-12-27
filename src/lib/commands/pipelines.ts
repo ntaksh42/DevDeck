@@ -78,6 +78,8 @@ export type PipelineRunDetail = z.infer<typeof pipelineRunDetailSchema>;
 
 const pipelineLogTailSchema = z.object({
   lines: z.array(z.string()),
+  /** The number the first of `lines` has in the whole log, from 1. */
+  firstLine: z.number().int().positive(),
   truncated: z.boolean(),
 });
 export type PipelineLogTail = z.infer<typeof pipelineLogTailSchema>;

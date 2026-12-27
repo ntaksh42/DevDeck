@@ -224,6 +224,8 @@ pub struct BuildListCriteria {
 #[derive(Debug, Clone)]
 pub struct BuildLogTail {
     pub lines: Vec<String>,
+    /// The number the first of `lines` has in the whole log, from 1.
+    pub first_line: usize,
     pub truncated: bool,
 }
 
