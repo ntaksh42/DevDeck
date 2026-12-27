@@ -211,3 +211,98 @@ test("each long file is shown again where the reader left it", async ({ page }) 
     expect(Math.abs(now.top - left[file].top)).toBeLessThanOrEqual(1.5);
   }
 });
+
+test("reversing direction keeps the overlapping split rows mounted", async ({ page }) => {
+  const { pane } = await openBigDiff(page, {
+    files: [20_000], longEvery: 3, viewport: FOUR_K,
+    prefs: { split: true, wrapLines: true, allFiles: false },
+  });
+  await expectSteady(pane, { to: [0.5], settle: 5 });
+  const drift = await pane.evaluate(async (el) => {
+    const view = el.getBoundingClientRect();
+    const step = Math.floor(el.clientHeight * 0.72);
+    let worst = 0;
+    // Reverse before a deferred render can finish. Each step leaves part
+    // of the previous screen visible, even when a new batch of rows arrives.
+    for (let i = 0; i < 70; i++) {
+      const up = i % 14 < 7;
+      const y = view.top + view.height * (up ? 0.1 : 0.88);
+      const row = document.elementFromPoint(view.left + 220, y)?.closest("[data-window-row]");
+      if (!row) throw Error(`Blank frame at step ${i}`);
+      const top = row.getBoundingClientRect().top;
+      const delta = up ? -step : step;
+      el.scrollTop += delta;
+      await new Promise(requestAnimationFrame);
+      if (!row.isConnected) throw Error(`Visible row removed at step ${i}`);
+      worst = Math.max(worst, Math.abs(row.getBoundingClientRect().top - top + delta));
+    }
+    return worst;
+  });
+  expect(drift).toBeLessThanOrEqual(1);
+});
+
+test("split rows keep moving up the file during a continuous scroll through unmeasured lines", async ({ page }) => {
+  const { pane } = await openBigDiff(page, {
+    files: [20_000], longEvery: 3, viewport: FOUR_K,
+    prefs: { split: true, wrapLines: true, allFiles: false },
+  });
+  await pane.evaluate((el) => { el.scrollTop = el.scrollHeight / 2; });
+  const firstRow = pane.locator("[data-window-row]").first();
+  await expect.poll(async () => Number(await firstRow.getAttribute("data-window-row"))).toBeGreaterThan(5000);
+  const result = await pane.evaluate(async (el) => {
+    const frame = () => new Promise(requestAnimationFrame);
+    for (let i = 0; i < 5; i++) await frame();
+    const at = () => {
+      const view = el.getBoundingClientRect();
+      const row = document.elementFromPoint(view.left + 150, view.top + 60)?.closest<HTMLElement>("[data-window-row]");
+      if (!row) throw Error("Missing visible row");
+      return row;
+    };
+
+    let previous = at();
+    let top = previous.getBoundingClientRect().top;
+    let travel = 0;
+    let reverse = 0;
+    // A continuous gesture has its own trajectory, independent of scrollTop corrections.
+    el.scrollBy({ top: -4800, behavior: "smooth" });
+    const until = performance.now() + 2000;
+    while (performance.now() < until) {
+      await frame();
+      if (!previous.isConnected) throw Error("Visible row removed during scrolling");
+      const moved = previous.getBoundingClientRect().top - top;
+      travel += moved;
+      reverse = Math.max(reverse, -moved);
+      previous = at();
+      top = previous.getBoundingClientRect().top;
+    }
+    await new Promise((resolve) => setTimeout(resolve, 350));
+    return { reverse, travel, drift: previous.getBoundingClientRect().top - top };
+  });
+  expect(result.reverse).toBe(0);
+  expect(result.travel).toBe(4800);
+  expect(result.drift).toBe(0);
+
+  // Simulate a long gap between scroll events without ending the gesture.
+  // A timer used to write scrollTop here, cancelling the remaining motion.
+  const paused = await pane.evaluate(async (el) => {
+    const hold = (event: Event) => event.stopImmediatePropagation();
+    el.addEventListener("scrollend", hold, true);
+    el.scrollTop -= 1400;
+    const requested = el.scrollTop;
+    await new Promise((resolve) => setTimeout(resolve, 500));
+    const during = el.scrollTop;
+    const view = el.getBoundingClientRect();
+    const row = document.elementFromPoint(view.left + 150, view.top + 60)!;
+    const top = row.getBoundingClientRect().top;
+    el.removeEventListener("scrollend", hold, true);
+    el.dispatchEvent(new Event("scrollend"));
+    return { requested, during, after: el.scrollTop, drift: row.getBoundingClientRect().top - top };
+  });
+  expect(paused.during).toBe(paused.requested);
+  expect(paused.after).not.toBe(paused.during);
+  expect(paused.drift).toBe(0);
+
+  await watchScroll(pane, { by: -600, times: 4 });
+  await pane.evaluate((el) => { el.scrollTop = 0; });
+  await expect(pane.locator('[data-window-row="0"]')).toBeInViewport();
+});

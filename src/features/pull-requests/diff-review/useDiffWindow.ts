@@ -97,8 +97,8 @@ export function useDiffWindow(
   const release = useRef<(() => void) | null>(null);
   /** The width the lines were last wrapped for. */
   const width = useRef<number | null>(null);
-  /** Set while rows are being drawn between two frames. */
-  const drawing = useRef(false);
+  /** Rows a pending transition would keep if it finished now. */
+  const drawing = useRef<typeof slice | null>(null);
   /** The file and layout the view was last read for. */
   const shownFor = useRef<RowHeights | undefined>(undefined);
   const watched = useRef<{ observer: ResizeObserver | null; rows: Set<HTMLElement> } | null>(null);
@@ -149,17 +149,71 @@ export function useDiffWindow(
     if (heights.rowAt(top) < start || heights.rowAt(top + height) >= end) setViewport({ top, height, jumpKey: "passive" });
   }, [container, heights, passive]);
 
+  // Writing scrollTop cancels an in-flight smooth scroll. In a single file we
+  // can instead offset the rows until the gesture ends. topIn still measures
+  // from the shifted root, so the next window uses the actual visible rows.
+  const offsetRows = useRef<((delta: number) => void) | null>(null);
+  useLayoutEffect(() => {
+    const pane = container?.current;
+    const root = rootRef.current;
+    if (!heights || !pane || !root || root.closest("[data-diff-section]")) return;
+    let offset = 0;
+    let scrolling = false;
+    const hasScrollEnd = "onscrollend" in pane;
+    let timer = 0;
+    const settle = () => {
+      scrolling = false;
+      if (!offset) return;
+      const anchorStyle = pane.style.overflowAnchor;
+      pane.style.overflowAnchor = "none";
+      // Home or dragging to the start must still reach the first line.
+      const top = pane.scrollTop === 0 ? 0 : pane.scrollTop + offset;
+      root.style.marginTop = "";
+      offset = 0;
+      pane.scrollTop = top;
+      pane.style.overflowAnchor = anchorStyle;
+      notePlace(heights, pane, root);
+    };
+    const onScroll = () => {
+      scrolling = true;
+      if (pane.scrollTop === 0) return settle();
+      // A slow frame can outlast the timer while the compositor is still
+      // scrolling. Only use the timeout on engines without scrollend.
+      if (!hasScrollEnd) {
+        window.clearTimeout(timer);
+        timer = window.setTimeout(settle, 180);
+      }
+    };
+    offsetRows.current = (delta) => {
+      offset += delta;
+      root.style.marginTop = offset ? `${-offset}px` : "";
+      // A deferred React render can finish after the last scroll event.
+      if (!scrolling) settle();
+    };
+    pane.addEventListener("scroll", onScroll, { passive: true });
+    pane.addEventListener("scrollend", settle);
+    return () => {
+      pane.removeEventListener("scroll", onScroll);
+      pane.removeEventListener("scrollend", settle);
+      window.clearTimeout(timer);
+      root.style.marginTop = "";
+      offsetRows.current = null;
+    };
+  }, [container, heights]);
+
   // Rows drawn for the first time above the view are rarely as tall as estimated.
   // The browser's own scroll anchoring misses that while the reader is scrolling.
   useLayoutEffect(() => {
-    drawing.current = false;
+    drawing.current = null;
     const pane = container?.current;
     const held = anchor.current;
     anchor.current = null;
     const root = rootRef.current;
     if (pane && root && held?.row.isConnected) {
       const moved = (held.row.getBoundingClientRect().top - root.getBoundingClientRect().top - held.top) / zoomOf(pane);
-      if (Math.abs(moved) >= 1) {
+      if (Math.abs(moved) >= 1 && offsetRows.current) {
+        offsetRows.current(moved);
+      } else if (Math.abs(moved) >= 1) {
         const from = pane.scrollTop;
         pane.scrollTop += moved;
         held.row.dispatchEvent(new CustomEvent(DIFF_ROWS_HELD, { bubbles: true, detail: pane.scrollTop - from }));
@@ -181,7 +235,7 @@ export function useDiffWindow(
     const pane = container?.current;
     const root = rootRef.current;
     if (!heights || !pane || !root) return;
-    drawing.current = false;
+    drawing.current = null;
     const forget = () => {
       anchor.current = null;
       release.current?.();
@@ -191,14 +245,15 @@ export function useDiffWindow(
       const view = pane.getBoundingClientRect();
       const top = Math.max(0, view.top - root.getBoundingClientRect().top) / zoom;
       const height = pane.clientHeight || 800;
-      const { start, end } = current.current;
       const first = heights.rowAt(top);
       const last = heights.rowAt(top + height);
-      const buffered = (rows: number) => (start === 0 || first >= start + rows) && (end === count || last < end - rows);
-      // Keep the existing DOM while both edges still have a buffer.
-      if (!force && buffered(REFILL_ROWS)) return;
-      const urgent = !buffered(URGENT_ROWS);
-      if (!force && !urgent && drawing.current) return;
+      const buffered = ({ start, end }: typeof slice, rows: number) =>
+        (start === 0 || first >= start + rows) && (end === count || last < end - rows);
+      // A reversal can leave the current rows in view but take them outside
+      // the pending window. Supersede it before it unmounts those rows.
+      const pending = drawing.current;
+      const urgent = !buffered(current.current, URGENT_ROWS) || (pending && !buffered(pending, URGENT_ROWS));
+      if (!force && !urgent && (pending || buffered(current.current, REFILL_ROWS))) return;
       // What was noted for rows still being drawn is out of date after a jump.
       forget();
       atEnd.current = !force && pane.scrollTop + height >= pane.scrollHeight - 1;
@@ -228,7 +283,7 @@ export function useDiffWindow(
       // Rows about to be needed are drawn before the next scroll step. Others are
       // drawn in small parts, so the frames in between are not held up.
       if (urgent) return scrolling ? flushSync(() => setViewport(next)) : setViewport(next);
-      drawing.current = true;
+      drawing.current = computeRowWindow(count, top, height, null, heights);
       startTransition(() => setViewport(next));
     };
     // Parent layout effects have now scrolled to the requested line. A held arrow
