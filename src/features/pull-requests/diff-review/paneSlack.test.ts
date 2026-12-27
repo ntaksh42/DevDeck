@@ -43,14 +43,42 @@ it("leaves scrollTop alone until the scrolling is over, then catches up once", (
   expect(held.mock.calls).toEqual([[20]]);
 });
 
-it("catches up before the start of the page is out of reach, and goes there when asked to", () => {
+it("leaves scrollTop alone from the turn of the wheel on, before the first scroll event", () => {
+  pane.scrollTop = 5000;
+  pane.dispatchEvent(new WheelEvent("wheel", { deltaY: 100 }));
+  expect(holdPane(pane, 30)).toBe(0);
+  expect([pane.scrollTop, spacer.style.marginTop]).toEqual([5000, "-30px"]);
+  vi.advanceTimersByTime(300);
+  expect([pane.scrollTop, spacer.style.marginTop]).toEqual([5030, ""]);
+});
+
+it("catches up for lines out of reach above only once the view stops at the start", () => {
   scrollTo(5000);
   holdPane(pane, 2000);
-  scrollTo(2400);
-  expect([pane.scrollTop, spacer.style.marginTop]).toEqual([4400, ""]);
+  scrollTo(100);
+  expect([pane.scrollTop, spacer.style.marginTop]).toEqual([100, "-2000px"]);
+  scrollTo(0);
+  expect([pane.scrollTop, spacer.style.marginTop]).toEqual([2000, ""]);
+});
+
+it("goes to the first line when the scroll bar is dragged to its start", () => {
+  pane.dispatchEvent(new MouseEvent("pointerdown"));
+  scrollTo(5000);
   holdPane(pane, 2000);
   scrollTo(0);
   expect([pane.scrollTop, spacer.style.marginTop]).toEqual([0, ""]);
+});
+
+it("never shows the space above the first line, and leaves scrollTop alone meanwhile", () => {
+  const held = vi.fn();
+  pane.addEventListener(DIFF_ROWS_HELD, (event) => held((event as CustomEvent<number>).detail));
+  scrollTo(5000);
+  holdPane(pane, -300);
+  scrollTo(200);
+  expect([pane.scrollTop, spacer.style.marginTop]).toEqual([200, "200px"]);
+  scrollTo(0);
+  expect([pane.scrollTop, spacer.style.marginTop]).toEqual([0, ""]);
+  expect(held.mock.calls).toEqual([[-100], [-200]]);
 });
 
 it("waits for a held scroll bar to be let go", () => {
