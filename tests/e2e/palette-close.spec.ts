@@ -23,3 +23,24 @@ test("Enter on the palette close button returns to the current view without runn
   await expect(grid).toBeVisible();
   await expect(page.getByRole("heading", { name: "Pull Requests My Reviews" })).toBeVisible();
 });
+
+test("the palette above help owns Tab and Escape until closed", async ({ page }) => {
+  await page.goto("/");
+  const grid = page.getByRole("grid", { name: "My review pull requests" });
+  await grid.focus();
+  await page.keyboard.press("F1");
+  const filter = page.getByPlaceholder("Filter shortcuts…");
+  await expect(filter).toBeFocused();
+  await page.keyboard.press("Control+k");
+  const palette = page.getByRole("dialog", { name: "Command palette" });
+  await expect(palette.getByRole("combobox")).toBeFocused();
+  await page.keyboard.press("Tab");
+  await expect(palette.getByRole("button", { name: "Close command palette" })).toBeFocused();
+  await page.keyboard.press("Shift+Tab");
+  await expect(palette.getByRole("combobox")).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(palette).toBeHidden();
+  await expect(filter).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(grid).toBeFocused();
+});
