@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Keyboard, Search, X } from "lucide-react";
-import { resolveKeybindings } from "@/lib/keybindings";
+import { matchesCombo, resolveKeybindings } from "@/lib/keybindings";
 import type { HelpSection } from "@/lib/helpEvents";
 import { useFocusTrap } from "@/lib/useFocusTrap";
 import { buildHelpGroups } from "./helpSections";
@@ -37,8 +37,9 @@ export function HelpDialog({ onClose, section: targetSection, crossOrgSummaryEna
     return () => document.removeEventListener("keydown", onKeyDown, true);
   }, [onClose, query]);
 
+  const keys = useMemo(resolveKeybindings, []);
   const groups = useMemo(() => {
-    const all = buildHelpGroups(resolveKeybindings(), crossOrgSummaryEnabled);
+    const all = buildHelpGroups(keys, crossOrgSummaryEnabled);
     const needle = query.trim().toLowerCase();
     if (!needle) return all;
     return all
@@ -51,7 +52,7 @@ export function HelpDialog({ onClose, section: targetSection, crossOrgSummaryEna
         return items.length > 0 ? { ...group, items } : null;
       })
       .filter((group): group is NonNullable<typeof group> => group !== null);
-  }, [query, crossOrgSummaryEnabled]);
+  }, [query, keys, crossOrgSummaryEnabled]);
 
   return (
     <div
@@ -64,6 +65,13 @@ export function HelpDialog({ onClose, section: targetSection, crossOrgSummaryEna
       <div
         ref={dialogRef}
         role="dialog"
+        onKeyDown={(event) => {
+          if (event.defaultPrevented || !matchesCombo(keys.focusFilter, event)) return;
+          event.preventDefault();
+          event.stopPropagation();
+          filterInputRef.current?.focus();
+          filterInputRef.current?.select();
+        }}
         aria-modal="true"
         aria-labelledby="help-title"
         className="relative flex max-h-[85vh] w-full max-w-4xl flex-col rounded-lg border border-border bg-popover p-5 shadow-xl"
