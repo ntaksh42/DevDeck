@@ -7,7 +7,7 @@ export interface HelpShortcutGroup {
   items: ReadonlyArray<readonly [label: string, keys: string]>;
 }
 
-export function buildHelpGroups(keys: KeybindingMap): HelpShortcutGroup[] {
+export function buildHelpGroups(keys: KeybindingMap, crossOrgSummaryEnabled: boolean): HelpShortcutGroup[] {
   const combo = (id: KeybindingId) => keys[id] || "—";
   const gotoLeader = combo("gotoLeader");
   return [
@@ -35,7 +35,9 @@ export function buildHelpGroups(keys: KeybindingMap): HelpShortcutGroup[] {
     {
       title: `Go to view (${gotoLeader} then …)`,
       items: [
-        ["Inbox · Search · Cross-org summary", `${combo("gotoInbox")} · ${combo("gotoSearch")} · ${combo("gotoCrossOrgSummary")}`],
+        crossOrgSummaryEnabled
+          ? ["Inbox · Search · Cross-org summary", `${combo("gotoInbox")} · ${combo("gotoSearch")} · ${combo("gotoCrossOrgSummary")}`]
+          : ["Inbox · Search", `${combo("gotoInbox")} · ${combo("gotoSearch")}`],
         ["My Reviews · My PRs", `${combo("gotoMyReviews")} · ${combo("gotoMyPullRequests")}`],
         ["My Items · Work Item Views", `${combo("gotoMyWorkItems")} · ${combo("gotoWorkItemViews")}`],
         ["Pipelines · Settings", `${combo("gotoPipelines")} · ${combo("gotoSettings")}`],

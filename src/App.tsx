@@ -328,6 +328,7 @@ function AppShell() {
     syncPending: syncMutation.isPending,
     syncAll: () => syncMutation.mutate({ scope: "all", force: true }),
     keybindings,
+    crossOrgSummaryEnabled,
     navigateHistory,
     openCommandPalette,
     openHelp,
@@ -413,7 +414,7 @@ function AppShell() {
       <WikiPreviewHost />
       <PrDiffReviewHost />
       <WorkItemDialogHost />
-      {helpOpen && <HelpDialog section={helpSection} onClose={() => closeHelp()} />}
+      {helpOpen && <HelpDialog crossOrgSummaryEnabled={crossOrgSummaryEnabled} section={helpSection} onClose={() => closeHelp()} />}
       {commandPaletteOpen && (
         <CommandPalette
           actions={commandActions}
