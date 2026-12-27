@@ -94,14 +94,27 @@ export function PipelineLogViewer({
   // Follow the tail: stay pinned to the bottom while `follow` is on.
   useLayoutEffect(() => {
     const el = scrollRef.current;
-    if (el && follow) el.scrollTop = el.scrollHeight;
-  }, [shown, follow]);
+    if (!el || !follow) return;
+    const pin = () => { el.scrollTop = el.scrollHeight; };
+    pin();
+    if (typeof ResizeObserver === "undefined") return;
+    let width = el.clientWidth;
+    let height = el.clientHeight;
+    const observer = new ResizeObserver(() => {
+      if (width === el.clientWidth && height === el.clientHeight) return;
+      width = el.clientWidth;
+      height = el.clientHeight;
+      pin();
+    });
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [shown, follow, wrap]);
 
   useEffect(() => {
     if (currentLine < 0) return;
     scrollRef.current
-      ?.querySelector<HTMLElement>(`[data-line="${currentLine}"]`)
-      ?.scrollIntoView?.({ block: "nearest" });
+      ?.querySelector<HTMLElement>(`[data-line="${currentLine}"] mark`)
+      ?.scrollIntoView?.({ block: "nearest", inline: "nearest" });
   }, [currentLine, query]);
 
   function onScroll() {
