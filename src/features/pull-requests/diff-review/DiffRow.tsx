@@ -1,6 +1,7 @@
 import { memo, type ReactNode } from "react";
 import type { PrThread } from "@/lib/azdoCommands";
 import { ClosedCommentMark } from "./ClosedCommentMark";
+import { lineSelectionRanges, normalizeSelectionRange } from "./diffCaret";
 import { DiffCaret, DiffCodeText, hangingIndent, indentScale, leadOf } from "./DiffCodeText";
 import { oldText, type DiffLine } from "./diffModel";
 import { LineEndMarks } from "./LineEndMarks";
@@ -56,18 +57,12 @@ export type DiffRowShared = {
   onCallers: (name: string) => void;
 };
 
-/** Lines selected upwards start below their end. */
-function downwards(range: NonNullable<DiffRowShared["composing"]>) {
-  if (range.startIndex <= range.endIndex) return range;
-  return { ...range, startIndex: range.endIndex, endIndex: range.startIndex, startOffset: range.endOffset, endOffset: range.startOffset };
-}
-
 /**
  * One row of the diff. Memoized: moving the cursor redraws only the rows it
  * leaves and enters, so everything about the cursor comes in as this row's own
  * props, never through `shared`.
  */
-export const DiffRow = memo(function DiffRow({ item, shared, cursor, leftMark, rightMark, leftCaret, rightCaret, activeHit, composer }: {
+export const DiffRow = memo(function DiffRow({ item, shared, cursor, leftMark, rightMark, leftCaret, rightCaret, leftSelected, rightSelected, activeHit, composer }: {
   item: DisplayItem;
   shared: DiffRowShared;
   /** The cursor's line when it is on this row. */
@@ -78,13 +73,16 @@ export const DiffRow = memo(function DiffRow({ item, shared, cursor, leftMark, r
   /** 0-based column of the caret on the left (or only) and right half, when on this row. */
   leftCaret: number | null;
   rightCaret: number | null;
+  /** 0-based column ranges selected with Shift+Arrow on the left (or only) and right half. */
+  leftSelected?: [number, number][];
+  rightSelected?: [number, number][];
   activeHit: SearchHit | null;
   /** The comment box, on the row it is open under. */
   composer: ReactNode;
 }): ReactNode {
   const { lines, indexOf, digits, split, wraps, splitRatio, coloring, oneSided, dimmed, searchMatches, searchScope, threadHighlights,
     threadsByLine, closed, renderThread, composerLine, onPickLine, onCallers } = shared;
-  const composing = shared.composing ? downwards(shared.composing) : null;
+  const composing = shared.composing ? normalizeSelectionRange(shared.composing) : null;
   const composerSide = composing
     ? lineCommentSide(lines.slice(composing.startIndex, composing.endIndex + 1), composing.side ?? "right")
     : "right";
@@ -94,17 +92,7 @@ export const DiffRow = memo(function DiffRow({ item, shared, cursor, leftMark, r
 
   /** The columns of line `index` that the open comment box was started on. */
   function composingRange(index: number, mirror: boolean): [number, number][] {
-    if (composing?.startOffset == null || composing.endOffset == null) return [];
-    const { startIndex, endIndex, startOffset, endOffset } = composing;
-    const kind = lines[index].kind;
-    // Same rule as the anchor: a selection of removed lines only is on the old file, whichever view.
-    const left = composerSide === "left";
-    if (index < startIndex || index > endIndex || kind === (left ? "add" : "del")) return [];
-    if (split && kind === "context" && mirror === left) return [];
-    const all = (split && !mirror ? oldText(lines[index]) : lines[index].text).length;
-    // Same again: an end on the other side has no column here, so whole lines are meant.
-    if ([startIndex, endIndex].some((end) => lines[end].kind === (left ? "add" : "del"))) return [[0, all]];
-    return [[index === startIndex ? startOffset - 1 : 0, index === endIndex ? endOffset - 1 : all]];
+    return lineSelectionRanges(lines, composing, index, split, mirror);
   }
   const rowBg = (line: DiffLine) => {
     const index = indexOf.get(line) ?? -1;
@@ -140,7 +128,7 @@ export const DiffRow = memo(function DiffRow({ item, shared, cursor, leftMark, r
   }
 
   /** The line's text as colored pieces; see DiffCodeText. */
-  function pieces(line: DiffLine, index: number, mirror: boolean, text: string, indentWidth?: string, caret: number | null = null) {
+  function pieces(line: DiffLine, index: number, mirror: boolean, text: string, indentWidth?: string, caret: number | null = null, rangeSelected?: [number, number][]) {
     const old = line.kind === "del" || text !== line.text;
     const tokens = old ? coloring.base : coloring.target;
     const number = old ? line.baseLine : line.targetLine;
@@ -163,6 +151,7 @@ export const DiffRow = memo(function DiffRow({ item, shared, cursor, leftMark, r
         intraline={coloring.intraline.get(index)}
         commentRanges={comments.length ? comments : NO_RANGES}
         selected={selected.length ? selected : NO_RANGES}
+        rangeSelected={rangeSelected}
         hits={hits}
         activeHit={active}
         glueLead={wraps}
@@ -173,7 +162,7 @@ export const DiffRow = memo(function DiffRow({ item, shared, cursor, leftMark, r
     );
   }
 
-  function code(line: DiffLine, mirror = false, caret: number | null = null) {
+  function code(line: DiffLine, mirror = false, caret: number | null = null, rangeSelected?: [number, number][]) {
     // The left half shows the old file, also where only ignored whitespace differs.
     const text = split && !mirror ? oldText(line) : line.text;
     const indent = wraps ? hangingIndent(text, indentScale(coloring.indentUnit)) : null;
@@ -184,7 +173,7 @@ export const DiffRow = memo(function DiffRow({ item, shared, cursor, leftMark, r
         className={`relative ${codeClass}`}
         style={indent ? { paddingLeft: indent.paddingLeft, textIndent: indent.textIndent } : undefined}
       >
-        {text ? pieces(line, index, mirror, text, indent?.first, caret) : caret != null ? <><DiffCaret atStart />{" "}</> : " "}
+        {text ? pieces(line, index, mirror, text, indent?.first, caret, rangeSelected) : caret != null ? <><DiffCaret atStart />{" "}</> : " "}
         <LineEndMarks line={line} />
         <ClosedCommentMark closed={closed} index={index} half={split && line.kind === "context" ? (mirror ? "right" : "left") : null} />
       </span>
@@ -229,7 +218,7 @@ export const DiffRow = memo(function DiffRow({ item, shared, cursor, leftMark, r
         >
           {number(line, line.baseLine, index, false)}
           {number(line, line.targetLine, index, true)}
-          {code(line, false, leftCaret)}
+          {code(line, false, leftCaret, leftSelected)}
         </div>
         {threadsByLine.has(index) || composerLine === index ? (
           <div className="font-sans" style={{ paddingLeft: `calc(${digits} * 2 + 2.5rem)` }}>
@@ -263,7 +252,7 @@ export const DiffRow = memo(function DiffRow({ item, shared, cursor, leftMark, r
         onMouseDown={(event) => onPickLine(index, false, event.shiftKey, at)}
       >
         {number(line, value, index, true, at)}
-        {code(line, false, at === "left" ? leftCaret : rightCaret)}
+        {code(line, false, at === "left" ? leftCaret : rightCaret, at === "left" ? leftSelected : rightSelected)}
       </div>
     );
   }
@@ -297,7 +286,7 @@ export const DiffRow = memo(function DiffRow({ item, shared, cursor, leftMark, r
               onMouseDown={(event) => leftIndex != null && onPickLine(leftIndex, false, event.shiftKey, "right")}
             >
               {number(left, left.targetLine, leftIndex ?? 0, true, "right")}
-              {code(left, true, rightCaret)}
+              {code(left, true, rightCaret, rightSelected)}
             </div>
           ) : (
             half(right, "right")

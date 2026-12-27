@@ -75,24 +75,28 @@ it("maps shifted shortcuts to review actions and forwards caret, side and direct
     markViewedAndNext: vi.fn(), extendSelection: vi.fn(), copyLink: vi.fn(), openFileComposer: vi.fn(),
     replyToThread: vi.fn(), toggleResolveThread: vi.fn(), expandGapNearCursor: vi.fn(), collapseGaps: vi.fn(),
     openSearch: vi.fn(), openGlobalSearch: vi.fn(), setSide: vi.fn(), moveCaret: vi.fn(), moveCaretEdge: vi.fn(),
-    stepLine: vi.fn(), moveChange: vi.fn(), submitReview: vi.fn(),
+    copySelection: vi.fn(() => true), stepLine: vi.fn(), moveChange: vi.fn(), submitReview: vi.fn(),
     toggleClosedAtCursor: vi.fn(), toolKey: vi.fn(() => true),
   };
   const a = setup(callbacks);
-  for (const key of ["V", "R", "E", "N", "P", "ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "C", "L", "S"]) {
+  for (const key of ["V", "R", "E", "N", "P", "ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "Home", "End", "C", "L", "S"]) {
     expect(a.key(key, { shiftKey: true })).toBe(false);
   }
   for (const key of ["r", "e", "n", "p", "l", "ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "Home", "End", "Enter", "y"]) {
     expect(a.key(key)).toBe(false);
   }
+  expect(a.key("ArrowLeft", { altKey: true })).toBe(false);
+  expect(a.key("ArrowRight", { altKey: true })).toBe(false);
+  expect(a.key("c", { ctrlKey: true })).toBe(false);
   a.key("f", { ctrlKey: true });
   a.key("F", { metaKey: true, shiftKey: true });
   expect(callbacks.markViewedAndNext).toHaveBeenCalledWith(files[1]);
   expect(callbacks.extendSelection.mock.calls.flat()).toEqual([1, 3]);
   expect(callbacks.stepLine.mock.calls.flat()).toEqual([1, 3]);
   expect(callbacks.setSide.mock.calls.flat()).toEqual(["left", "right"]);
-  expect(callbacks.moveCaret.mock.calls.flat()).toEqual([-1, 1]);
-  expect(callbacks.moveCaretEdge.mock.calls.flat()).toEqual(["start", "end"]);
+  expect(callbacks.moveCaret.mock.calls).toEqual([[-1, true], [1, true], [-1, false], [1, false]]);
+  expect(callbacks.moveCaretEdge.mock.calls).toEqual([["start", true], ["end", true], ["start", false], ["end", false]]);
+  expect(callbacks.copySelection).toHaveBeenCalledOnce();
   expect(callbacks.moveChange.mock.calls.flat()).toEqual([1, -1]);
   expect(a.moveThread.mock.calls.flat()).toEqual([1, -1]);
   expect(callbacks.copyLink.mock.calls.flat()).toEqual([true, false]);

@@ -1,8 +1,10 @@
-import { useCallback, useRef, useState } from "react";
+import { useCallback, useMemo, useRef, useState } from "react";
 import { oldText, type DiffLine } from "./diffModel";
-import { codeCaret } from "./diffTextSelection";
+import { codeCaret, type CodeTextSelection } from "./diffTextSelection";
 import { zoomOf } from "./diffWindow";
-import type { DiffSide } from "./threadPlacement";
+import { lineCommentSide, type DiffSide } from "./threadPlacement";
+
+export type CaretAnchor = { line: number; col: number };
 
 /** Text of `line` shown on the active side of the diff. */
 export function activeLineText(line: DiffLine | undefined, split: boolean, side: DiffSide): string {
@@ -36,6 +38,65 @@ export function stepCaretOffset(text: string, offset: number, direction: 1 | -1)
   return Math.max(0, at - step);
 }
 
+/** Normalizes start/end indices so `startIndex <= endIndex`. */
+export function normalizeSelectionRange<T extends { startIndex: number; endIndex: number; startOffset?: number; endOffset?: number }>(range: T): T {
+  if (range.startIndex <= range.endIndex) return range;
+  return {
+    ...range,
+    startIndex: range.endIndex,
+    endIndex: range.startIndex,
+    startOffset: range.endOffset,
+    endOffset: range.startOffset,
+  };
+}
+
+/** 0-based column ranges on line `index` for a keyboard or composer selection. */
+export function lineSelectionRanges(
+  lines: DiffLine[],
+  selection: { startIndex: number; endIndex: number; startOffset?: number; endOffset?: number; side?: DiffSide } | null | undefined,
+  index: number,
+  split: boolean,
+  mirror: boolean,
+  fallbackSide: DiffSide = "right",
+): [number, number][] {
+  if (!selection || selection.startOffset == null || selection.endOffset == null) return [];
+  const norm = normalizeSelectionRange({
+    ...selection,
+    startOffset: selection.startOffset,
+    endOffset: selection.endOffset,
+  });
+  const { startIndex, endIndex, startOffset, endOffset } = norm;
+  if (index < startIndex || index > endIndex) return [];
+  const side = lineCommentSide(lines.slice(startIndex, endIndex + 1), selection.side ?? fallbackSide);
+  const left = side === "left";
+  const kind = lines[index]?.kind;
+  if (!kind || kind === (left ? "add" : "del")) return [];
+  if (split && kind === "context" && mirror === left) return [];
+  const all = (split && !mirror ? oldText(lines[index]) : lines[index].text).length;
+  if ([startIndex, endIndex].some((end) => lines[end]?.kind === (left ? "add" : "del"))) {
+    return all > 0 ? [[0, all]] : [];
+  }
+  const from = index === startIndex ? startOffset - 1 : 0;
+  const to = index === endIndex ? endOffset - 1 : all;
+  return to > from ? [[from, to]] : [];
+}
+
+/** Extracts plain text for a line-and-column selection. */
+export function readSelectionText(lines: DiffLine[], selection: CodeTextSelection, split: boolean): string {
+  const norm = normalizeSelectionRange(selection);
+  const onLeft = lineCommentSide(lines.slice(norm.startIndex, norm.endIndex + 1), selection.side ?? "right") === "left";
+  const parts: string[] = [];
+  for (let i = norm.startIndex; i <= norm.endIndex; i += 1) {
+    const line = lines[i];
+    if (!line || line.kind === (onLeft ? "add" : "del")) continue;
+    const text = split && onLeft ? oldText(line) : line.text;
+    const from = i === norm.startIndex ? norm.startOffset - 1 : 0;
+    const to = i === norm.endIndex ? norm.endOffset - 1 : text.length;
+    parts.push(text.slice(Math.max(0, from), Math.min(text.length, to)));
+  }
+  return parts.join("\n");
+}
+
 /** Scrolls an unwrapped unified diff pane horizontally so `[data-diff-caret]` stays in view. */
 export function revealCaretHorizontally(root: HTMLElement | null, atStart: boolean): void {
   const caret = root?.querySelector<HTMLElement>('[data-diff-caret="true"]');
@@ -56,37 +117,65 @@ export function revealCaretHorizontally(root: HTMLElement | null, atStart: boole
   }
 }
 
-/** Tracks the column caret on the active diff line and preserves goal column across vertical moves. */
+/** Tracks the column caret and Shift-selection anchor on the active diff line. */
 export function useDiffCaret(lines: DiffLine[], cursor: number | null, split: boolean, side: DiffSide) {
   const [col, setCol] = useState(0);
+  const [anchor, setAnchor] = useState<CaretAnchor | null>(null);
   const [moveSeq, setMoveSeq] = useState(0);
   const preferredRef = useRef<number | null>(null);
   const pickedLineRef = useRef<number | null>(null);
   const text = activeLineText(cursor == null ? undefined : lines[cursor], split, side);
   const caretCol = cursor == null ? null : clampCaretOffset(text, col);
 
-  const move = useCallback((direction: 1 | -1) => {
+  const selection = useMemo<CodeTextSelection | null>(() => {
+    if (cursor == null || anchor == null || caretCol == null) return null;
+    const anchorText = activeLineText(lines[anchor.line], split, side);
+    const aCol = clampCaretOffset(anchorText, anchor.col);
+    if (anchor.line === cursor && aCol === caretCol) return null;
+    const forward = anchor.line < cursor || (anchor.line === cursor && aCol <= caretCol);
+    const [startIndex, startCol, endIndex, endCol] = forward
+      ? [anchor.line, aCol, cursor, caretCol]
+      : [cursor, caretCol, anchor.line, aCol];
+    const selSide = lineCommentSide(lines.slice(startIndex, endIndex + 1), split ? side : "right");
+    return {
+      startIndex,
+      endIndex,
+      startOffset: startCol + 1,
+      endOffset: endCol + 1,
+      ...(selSide === "left" ? { side: "left" as const } : {}),
+    };
+  }, [cursor, anchor, caretCol, lines, split, side]);
+
+  const move = useCallback((direction: 1 | -1, extend = false, seedAnchor?: CaretAnchor) => {
     if (cursor == null) return;
-    const next = stepCaretOffset(text, clampCaretOffset(text, col), direction);
+    const cur = clampCaretOffset(text, col);
+    const next = stepCaretOffset(text, cur, direction);
+    if (extend) setAnchor((prev) => prev ?? seedAnchor ?? { line: cursor, col: cur });
+    else setAnchor(null);
     preferredRef.current = next;
     setCol(next);
     setMoveSeq((n) => n + 1);
   }, [cursor, text, col]);
 
-  const moveEdge = useCallback((edge: "start" | "end") => {
+  const moveEdge = useCallback((edge: "start" | "end", extend = false, seedAnchor?: CaretAnchor) => {
     if (cursor == null) return;
+    const cur = clampCaretOffset(text, col);
     const next = edge === "start" ? 0 : text.length;
+    if (extend) setAnchor((prev) => prev ?? seedAnchor ?? { line: cursor, col: cur });
+    else setAnchor(null);
     preferredRef.current = next;
     setCol(next);
     setMoveSeq((n) => n + 1);
-  }, [cursor, text]);
+  }, [cursor, text, col]);
 
   const setAt = useCallback((offset: number) => {
+    setAnchor(null);
     preferredRef.current = offset;
     setCol(offset);
   }, []);
 
-  const keepForLine = useCallback((nextLineIndex: number, nextSide: DiffSide = side) => {
+  const keepForLine = useCallback((nextLineIndex: number, nextSide: DiffSide = side, keepAnchor = false) => {
+    if (!keepAnchor) setAnchor(null);
     const nextText = activeLineText(lines[nextLineIndex], split, nextSide);
     const goal = preferredRef.current ?? clampCaretOffset(text, col);
     preferredRef.current = goal;
@@ -95,12 +184,16 @@ export function useDiffCaret(lines: DiffLine[], cursor: number | null, split: bo
   }, [lines, split, side, text, col]);
 
   const reset = useCallback(() => {
+    setAnchor(null);
     preferredRef.current = null;
     setCol(0);
   }, []);
 
+  const clearAnchor = useCallback(() => setAnchor(null), []);
+
   const markPicked = useCallback((index: number, currentCursor: number | null) => {
     pickedLineRef.current = index;
+    setAnchor(null);
     if (index !== currentCursor) reset();
   }, [reset]);
 
@@ -112,5 +205,18 @@ export function useDiffCaret(lines: DiffLine[], cursor: number | null, split: bo
     pickedLineRef.current = null;
   }, [setAt]);
 
-  return { caretCol, moveSeq, move, moveEdge, setAt, keepForLine, reset, markPicked, syncFromClick };
+  return {
+    caretCol,
+    hasAnchor: anchor != null,
+    selection,
+    moveSeq,
+    move,
+    moveEdge,
+    setAt,
+    keepForLine,
+    reset,
+    clearAnchor,
+    markPicked,
+    syncFromClick,
+  };
 }
