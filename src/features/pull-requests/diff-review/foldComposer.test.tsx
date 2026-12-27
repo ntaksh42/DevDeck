@@ -44,3 +44,15 @@ it("keeps the selected lines when the file is folded without a comment box", asy
   fireEvent.click(section.getByLabelText("Show " + path));
   expect(title()).toBe(before);
 });
+
+it("opens the folded file before a key acts on a comment in it", async () => {
+  const path = "/src/app/dashboard.ts";
+  const { press, review } = await openReview(path);
+  press("a");
+  press("N", { shiftKey: true });
+  const section = within(review.getByRole("region", { name: path }));
+  fireEvent.click(section.getByLabelText("Fold " + path));
+  expect(section.getByLabelText("Show " + path)).toBeTruthy();
+  press("R", { shiftKey: true });
+  expect(section.getByLabelText("Fold " + path)).toBeTruthy();
+});

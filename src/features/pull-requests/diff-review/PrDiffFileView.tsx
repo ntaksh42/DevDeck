@@ -7,7 +7,7 @@ import { useStableHandlers } from "@/lib/useStableHandlers";
 import { oneSidedChanges, type DiffLine, type DiffSegment } from "./diffModel";
 import { buildDisplayItems, type DisplayItem } from "./splitItems";
 import { useDiffWindow } from "./useDiffWindow";
-import { useHoldWidth } from "./useHoldPlace";
+import { useHoldPlace } from "./useHoldPlace";
 import type { GapAction, RevealedLines } from "./PrDiffGapBar";
 import type { Token } from "./syntax";
 import { SplitDivider } from "./SplitDivider";
@@ -167,7 +167,7 @@ export function PrDiffFileView({
     threadsByLine.size > 0 || composerLine != null,
     rowHeight,
   );
-  useHoldWidth(scrollContainerRef, rootRef);
+  useHoldPlace(scrollContainerRef, rootRef);
   // Rows without the cursor, a selection or the like are the same elements again,
   // so a held arrow key does not go through every drawn row.
   const plainRows = useMemo(() => ({ displayItems, shared, virtual, rows: new Map<number, ReactNode>() }), [displayItems, shared, virtual]).rows;
@@ -223,7 +223,8 @@ export function PrDiffFileView({
     codeFontSize !== DEFAULT_CODE_FONT_SIZE || codeLineHeight !== DEFAULT_CODE_LINE_HEIGHT
       ? {
           ...(codeFontSize !== DEFAULT_CODE_FONT_SIZE ? { fontSize: `${codeFontSize}px` } : {}),
-          ...(codeLineHeight !== DEFAULT_CODE_LINE_HEIGHT ? { lineHeight: String(codeLineHeight) } : {}),
+          // Whole pixels, as tall as the rows not drawn yet are taken to be.
+          lineHeight: String(rowHeight / codeFontSize),
         }
       : undefined;
 

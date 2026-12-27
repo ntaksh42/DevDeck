@@ -1,5 +1,6 @@
 import { zoomOf } from "./diffWindow";
 import { flushSync } from "react-dom";
+import { settlePane } from "./paneSlack";
 import { DIFF_JUMPED, type PendingDiffJump } from "./useDiffPosition";
 
 export type DiffPageMove = "pageDown" | "pageUp" | "start" | "end";
@@ -41,6 +42,7 @@ export function pageDiff(
 function scrollPage(pane: HTMLElement, move: DiffPageMove): { path: string | null; line: number } | { path: string; line: null } | null {
   const view = pane.getBoundingClientRect();
   const cursorTop = pane.querySelector("[data-diff-cursor]")?.getBoundingClientRect().top ?? -Infinity;
+  settlePane(pane);
   const before = pane.scrollTop;
   const page = Math.max(pane.clientHeight / 2, pane.clientHeight - 2 * TOP_BAR);
   const scrollTo = () => {

@@ -3,6 +3,7 @@ import type { PrChangedFile, PrThread } from "@/lib/azdoCommands";
 import type { DiffLine, DiffSegment } from "./diffModel";
 import { stepGapExpansion, type RevealedLines } from "./PrDiffGapBar";
 import { zoomOf } from "./diffWindow";
+import { resetPane, settlePane } from "./paneSlack";
 import { isThreadShown } from "./fileFilter";
 import { fileIndex } from "./fileTree";
 import type { DiffSide, LineThreads } from "./threadPlacement";
@@ -47,6 +48,7 @@ export function scrollDiffLineIntoView(
 ): void {
   const row = rows.querySelector<HTMLElement>(`[data-diff-line="${line}"]`);
   if (!row) return;
+  settlePane(container);
   if (align === "center" && container.clientHeight > 0) {
     const paneRect = container.getBoundingClientRect();
     const rowRect = row.getBoundingClientRect();
@@ -65,6 +67,7 @@ export function fileSection(container: HTMLElement | null, path: string | undefi
 /** Scrolls to the start of a file, where its heading and what is on no line (a comment on the whole file) stand. */
 export function showFileTop(container: HTMLElement | null, path: string): void {
   const section = fileSection(container, path);
+  if (container) settlePane(container);
   if (section) section.scrollIntoView?.({ block: "start" });
   else container?.scrollTo?.({ top: 0 });
   container?.dispatchEvent(new CustomEvent(DIFF_JUMPED, { detail: section }));
@@ -92,6 +95,7 @@ export function useDiffPosition(
   // A file switch can unmount the rows before the browser delivers its scroll event.
   function rememberScroll() {
     const el = scrollRef.current;
+    if (el) settlePane(el);
     if (key && el && livePath == null) offsets.current.set(key, { top: el.scrollTop, left: el.scrollLeft });
   }
 
@@ -111,7 +115,12 @@ export function useDiffPosition(
       return;
     }
     const saved = key && offsets.current.get(key);
-    if (changed) el.scrollTo?.(saved || { top: 0, left: 0 });
+    if (changed) {
+      resetPane(el);
+      el.scrollTo?.(saved || { top: 0, left: 0 });
+      // React can use the rows of the last file again: their place there says nothing about this one.
+      el.dispatchEvent(new CustomEvent(DIFF_JUMPED));
+    }
     // A reader can scroll away from the selected line without moving it.
     if (cursor != null && !(changed && saved)) {
       scrollDiffLineIntoView(el, cursor, align);

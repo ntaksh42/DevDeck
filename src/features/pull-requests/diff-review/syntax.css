@@ -43,3 +43,8 @@
 [data-select-side="right"] :is([data-diff-side="left"], [data-diff-extras], button) {
   user-select: none;
 }
+
+/* The view went back and forth by itself: nothing may scroll it until the next input (paneSlack.ts). */
+[data-diff-scroll][data-diff-still] {
+  overflow-anchor: none !important;
+}
