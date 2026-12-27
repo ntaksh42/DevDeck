@@ -104,6 +104,10 @@ test("scrolls both sides of the split view sideways together, by keyboard and to
   await page.keyboard.press("Home");
   await expect.poll(shifts).toEqual([0, 0]);
   await page.getByRole("dialog", { name: /Review files/ }).focus();
+  await page.keyboard.press("End");
+  await expect.poll(async () => (await shifts())[0]).toBeLessThan(0);
+  await page.keyboard.press("Home");
+  await expect.poll(shifts).toEqual([0, 0]);
   await page.keyboard.press("Control+f");
   await page.keyboard.type("needle");
   await expect(pane.locator("mark[aria-current]").first()).toBeInViewport();
