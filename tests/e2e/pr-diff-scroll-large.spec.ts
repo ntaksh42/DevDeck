@@ -309,10 +309,10 @@ test("split rows keep moving up the file during a continuous scroll through unme
   await expect(pane.locator('[data-window-row="0"]')).toBeInViewport();
 });
 
-test("End on the page of all files reaches the last line although the last files are still to be loaded", async ({ page }) => {
+test("Ctrl+End on the page of all files reaches the last line although the last files are still to be loaded", async ({ page }) => {
   const files = [150, 900, 40, 1500, 150, 900, 40, 1500];
   const { pane } = await openBigDiff(page, { files, longEvery: 4, delay: 200, prefs: { split: true, wrapLines: true, allFiles: true } });
-  await page.keyboard.press("End");
+  await page.keyboard.press("Control+End");
   const last = pane.locator(`[data-diff-section="${bigFile(files.length - 1)}"]`);
   await expect(last.locator("[data-diff-cursor]").first()).toBeInViewport();
   await page.waitForTimeout(1000);

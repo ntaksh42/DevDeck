@@ -49,7 +49,7 @@ import { ReviewToolsMenu } from "./ReviewToolsMenu";
 import { askAgentAbout, ReviewAgentPanel } from "./ReviewAgentPanel";
 import { SubmitReviewDialog } from "./SubmitReviewDialog";
 import { reviewTools, toolForKey } from "./reviewTools";
-import { keepSelectionOnSide, readCodeSelection, trimDoubleClickSpace, type CodeTextSelection } from "./diffTextSelection"; import { activeLineText, useDiffCaret } from "./diffCaret";
+import { keepSelectionOnSide, readCodeSelection, trimDoubleClickSpace, type CodeTextSelection } from "./diffTextSelection"; import { activeLineText, useDiffCaret } from "./diffCaret"; import { arrowStep } from "./arrowStep";
 export function PrDiffReview({ pr, initialPath, initialThread, nextPr, onOpenNext, onClose }: { pr: ReviewPullRequestSummary; initialPath?: string; initialThread?: LinkedDiff["thread"]; nextPr?: ReviewPullRequestSummary | null; onOpenNext?: () => void; onClose: () => void }) {
   const rootRef = useRef<HTMLDivElement>(null);
   const diffScrollRef = useRef<HTMLDivElement>(null);
@@ -283,6 +283,8 @@ export function PrDiffReview({ pr, initialPath, initialThread, nextPr, onOpenNex
     toggleSplit: () => setPref("split", (value) => !value),
     setSide: split ? (to) => { setSide(to); const at = lineOnSide(lines, cursor ?? -1, to); if (at !== cursor && selectionAnchor == null && !textSelection) moveCursor(at, { keepCol: true, nextSide: to }); else if (cursor != null) caret.keepForLine(cursor, to); } : undefined,
     lineStep: split ? (direction) => splitLineStep({ lines, cursor, side, setSide }, direction) : undefined,
+    stepAway: (direction, next) => arrowStep({
+      pane: diffScrollRef.current, onePage, files, file: selectedFile, lines: instead ? [] : lines, segments: instead ? [] : segments, gapsAt, cursor, side: prefs.split ? side : null, waiting: pendingJump != null || (!diffQuery.error && (!diff || computing)), writing: composerTarget != null, stepLine: (index) => moveCursor(index, { keepCol: true }), jumpTo }, direction, next),
     toggleFileList: () => setPref("fileListHidden", (value) => !value),
     moveChange, moveThread, focusFilter: () => {
       if (!prefs.fileListHidden) { filterInputRef.current?.focus(); filterInputRef.current?.select(); return; }

@@ -772,13 +772,16 @@ crates/azdo-client/                            — Tauri 非依存の独立 ADO 
 <p><kbd>A</kbd>「All files」で全ファイルを 1 画面に続けて表示する。</p>
 <ul>
   <li>キーはカーソルのあるファイルに働き、別のファイルの行をクリックするか、手でスクロールすると対象が移る。</li>
+  <li><kbd>↑</kbd> <kbd>↓</kbd> は、ファイルの表示中の端の行から隣のファイルの行へ続く (<code>arrowStep.ts</code>)。</li>
+  <li>隣のファイルへ続くとき、端の先にある折りたたまれた未変更行は開かず、畳んだファイルは飛ばす。開くには <kbd>E</kbd> かクリックを使う。</li>
+  <li>コメントを書いている間は、<kbd>↑</kbd> <kbd>↓</kbd> で隣のファイルへ移らない。</li>
   <li>コメントを入力している間は、スクロールしても対象のファイルを変えない。</li>
   <li>カーソルのあるファイルを畳むと、開いているコメント入力欄も閉じる。書きかけの文は下書きに残る。</li>
   <li>Viewed と生成物は畳んで始まる。</li>
   <li>畳んだファイルの中へカーソルを移すか、コメントを書き始めると、そのファイルを開く。</li>
   <li>スクロールで入ったり出たりしただけでは、ファイルを開閉しない。読みながら Viewed にしたファイルは、<kbd>J</kbd> / <kbd>K</kbd> や一覧で別のファイルへ移ったときに畳む。</li>
   <li>展開した未変更行は、別のファイルへ移っても展開したままにする。</li>
-  <li><kbd>End</kbd> は、最後のファイルがまだ読み込まれていなくても、読み込みを待って最後の行まで移動する (<code>pageDiff.ts</code>)。</li>
+  <li><kbd>Ctrl+End</kbd> は、最後のファイルがまだ読み込まれていなくても、読み込みを待って最後の行まで移動する (<code>pageDiff.ts</code>)。</li>
   <li>Full file は効かない。</li>
 </ul>
 </details>
@@ -898,6 +901,7 @@ crates/azdo-client/                            — Tauri 非依存の独立 ADO 
 <ul>
   <li>既存の行スレッドは該当行の直下に   <code>PrThreadCard</code> で表示し (返信・6 状態〔Active / Pending / Resolved / Won't fix / By design / Closed〕の切替・編集・削除・いいね〔<code>toggle_pull_request_comment_like</code>〕可)、行が diff に無いスレッドとファイル単位スレッドはファイル先頭にまとめる。</li>
   <li>行コメントは行番号の <code>+</code> か <kbd>C</kbd> で作成し、追加行は <code>rightLine</code>、削除行は <code>leftLine</code> で投稿する (<code>post_pull_request_comment</code>)。</li>
+  <li>スクロールしてカーソルが画面の外にあるとき、<kbd>↓</kbd> は見えている最初の行、<kbd>↑</kbd> は見えている最後の行へカーソルを移す。画面は動かさない。</li>
   <li>Split の <kbd>↑</kbd> <kbd>↓</kbd> は画面の段を 1 つずつ、今いる側のまま進む。その側が空の段では反対側の行に移る。</li>
   <li>コード行には文字単位のキャレットを表示し、<kbd>←</kbd> / <kbd>→</kbd> で行内を 1 文字ずつ移動 (行頭・行末で止まる)、<kbd>Home</kbd> / <kbd>End</kbd> で行頭・行末へ移動、コード内クリックでその文字位置へ移る (<kbd>↑</kbd> / <kbd>↓</kbd> では列位置をできるだけ保つ。定義・呼び出し元検索 <kbd>F12</kbd> / <kbd>Shift+F12</kbd> はキャレット位置のシンボルを参照)。</li>
   <li><kbd>Shift+↑</kbd> <kbd>↓</kbd> の範囲選択は、Split でも行の並び順に 1 行ずつ伸びる。</li>

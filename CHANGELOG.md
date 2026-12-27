@@ -13,6 +13,7 @@ All notable changes to DevDeck (formerly AzDoDeck) are documented here.
 - Inbox shows every related link above the conversation — linked work items / pull requests with titles and states, plus links from the description, all comments and attachments — so a reply needs no trip to the browser.
 
 ### Changed
+- In a pull request's files, `↑` / `↓` go on into the next file in All files, and after scrolling away they start from the lines in view instead of going back to the cursor.
 - **File review shortcuts.** `D` switches between Unified and Split (was `S`), and `Ctrl+B` alone hides the file list (was also `\`). `]`, `M` and `U` are gone: `Shift+V` goes to the next unviewed file, and My comments and Show new changes are in the Tools menu.
 - Work item previews place pull requests, comments and links beside the details, and do so from a 720px wide panel (was 880px). A saved section layout is kept.
 - **Legibility.** Small text in lists and previews is 12px or larger (was 11px), secondary grey text is darker, pane tab strips are 28px tall (was 20px), and every text color measures 4.5:1 or more against its background in both themes.
@@ -36,7 +37,7 @@ All notable changes to DevDeck (formerly AzDoDeck) are documented here.
 
 ### Fixed
 - Previews of work items, pull requests and search results start at the top when another item is selected; they opened where the last one was scrolled to.
-- End in All files goes to the last line of the last file even while files are still loading; it stopped some files short.
+- `Ctrl+End` in All files goes to the last line of the last file even while files are still loading; it stopped some files short.
 - Scrolling away from a comment box in a preview is no longer undone when pictures, code or new comments load, and a new agent reply no longer pulls the chat down while older messages are read.
 - Mentioning someone after picking a person with the same name no longer notifies the first one. The person picked second shows their account name too (#969).
 - The Inbox lists a failed run again when its retried stage fails, or when its pipeline is watched again (#967).

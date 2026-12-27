@@ -8,6 +8,11 @@ export type DiffPageMove = "pageDown" | "pageUp" | "start" | "end";
 /** Room for the scope bar or a file's heading, which lie over the top lines. */
 const TOP_BAR = 32;
 
+/** Where the lines in view start: below that bar once the page is scrolled. */
+export function viewTop(pane: HTMLElement): number {
+  return pane.getBoundingClientRect().top + (pane.scrollTop > 0 ? TOP_BAR * zoomOf(pane) : 0);
+}
+
 /** The move a key asks for. Space belongs to a focused button or link, as in the browser. */
 export function diffPageMove(key: string, shift: boolean, ctrlOrMeta = false): DiffPageMove | null {
   if (ctrlOrMeta) {
@@ -69,7 +74,7 @@ function scrollPage(pane: HTMLElement, move: DiffPageMove): { path: string | nul
   if (move === "end") scrollTo();
   pane.dispatchEvent(new Event(DIFF_JUMPED));
 
-  const top = pane.scrollTop > 0 ? view.top + TOP_BAR * zoomOf(pane) : view.top;
+  const top = viewTop(pane);
   // Several files may share a page. Keep each line paired with its file,
   // measuring rows only in sections that intersect the viewport.
   const sections = [...pane.querySelectorAll<HTMLElement>("[data-diff-section]")];
