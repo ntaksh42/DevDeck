@@ -146,10 +146,21 @@ test('moves the cursor across the split view, and N / P stay on that half', asyn
   await page.keyboard.press('v');
   const review = page.getByRole('dialog', { name: /Review files of pull request/ });
   const cursor = review.locator('[data-diff-scroll] [data-diff-cursor="true"]');
+  const caret = review.locator('[data-diff-scroll] [data-diff-caret="true"]');
   const file = review.getByRole('list', { name: 'Changed files' }).locator('[aria-current="true"]');
   await expect(cursor).toHaveAttribute('data-diff-side', 'left');
-  const first = await cursor.getAttribute('data-diff-line');
+  await expect(caret).toHaveCount(1);
+  const startX = (await caret.boundingBox())!.x;
   await page.keyboard.press('ArrowRight');
+  await page.keyboard.press('ArrowRight');
+  expect((await caret.boundingBox())!.x).toBeGreaterThan(startX);
+  await page.keyboard.press('Home');
+  expect((await caret.boundingBox())!.x).toBeCloseTo(startX, 1);
+  await page.keyboard.press('End');
+  expect((await caret.boundingBox())!.x).toBeGreaterThan(startX);
+  await page.keyboard.press('Home');
+  const first = await cursor.getAttribute('data-diff-line');
+  await page.keyboard.press('Shift+ArrowRight');
   await expect(cursor).toHaveAttribute('data-diff-side', 'right');
   const across = await cursor.getAttribute('data-diff-line');
   expect(across).not.toBe(first);
@@ -164,18 +175,18 @@ test('moves the cursor across the split view, and N / P stay on that half', asyn
   await expect(cursor).toHaveAttribute('data-diff-side', 'right');
   await page.keyboard.press('p');
   await expect(cursor).toHaveAttribute('data-diff-line', across!);
-  await page.keyboard.press('ArrowLeft');
+  await page.keyboard.press('Shift+ArrowLeft');
   await expect(cursor).toHaveAttribute('data-diff-line', first!);
   // The left half is kept in the next file.
   await page.keyboard.press('n');
   await page.keyboard.press('n');
   await expect(file).toContainText('dashboard.ts');
   await expect(cursor).toHaveAttribute('data-diff-side', 'left');
-  // ← / → keep a selection of several lines.
+  // Shift+← / Shift+→ keep a selection of several lines.
   await page.keyboard.press('n');
   await page.keyboard.press('Shift+ArrowDown');
   const end = await cursor.getAttribute('data-diff-line');
-  await page.keyboard.press('ArrowLeft');
+  await page.keyboard.press('Shift+ArrowLeft');
   await expect(cursor).toHaveAttribute('data-diff-line', end!);
 });
 

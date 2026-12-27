@@ -399,15 +399,15 @@ for (const allFiles of [false, true]) {
     await expect(cursor).toBeInViewport({ ratio: 1 });
     await page.keyboard.press("Shift+Space");
     expect(await top()).toBeLessThan(paged);
-    await page.keyboard.press("End");
+    await page.keyboard.press("Control+End");
     await expect.poll(() => pane.evaluate((el) => el.scrollHeight - el.clientHeight - el.scrollTop)).toBeLessThan(2);
-    await page.keyboard.press("Home");
+    await page.keyboard.press("Control+Home");
     expect(await top()).toBe(0);
     await expect(cursor).toBeInViewport({ ratio: 1 });
   });
 }
 
-test("End moves the cursor to the last line when several files share the final page", async ({ page }) => {
+test("Ctrl+End moves the cursor to the last line when several files share the final page", async ({ page }) => {
   await page.setViewportSize({ width: 1200, height: 900 });
   await page.addInitScript(() => {
     localStorage.setItem("prDiffReviewPrefs", JSON.stringify({ version: 3, fullFile: true, allFiles: true }));
@@ -417,7 +417,7 @@ test("End moves the cursor to the last line when several files share the final p
   await page.keyboard.press("v");
   const pane = page.locator("[data-diff-scroll]");
   await expect(pane.locator("[data-diff-cursor]").first()).toBeInViewport();
-  await page.keyboard.press("End");
+  await page.keyboard.press("Control+End");
   const files = pane.locator("[data-diff-section]");
   await expect(files.nth(-2)).toBeInViewport();
   const last = files.last().locator("[data-diff-line]").last();

@@ -66,6 +66,33 @@ function splitTokens(tokens: Token[], at: number): [Token[], Token[]] {
   return [head, tail];
 }
 
+/** Zero-width inline text caret placed at a character boundary in a code line. */
+export function DiffCaret({ atStart = false }: { atStart?: boolean }) {
+  return (
+    <span
+      aria-hidden="true"
+      data-diff-caret="true"
+      className={`pointer-events-none relative inline-block h-[1lh] w-0 select-none align-top indent-0 before:absolute before:inset-y-0 before:w-[2px] before:bg-primary ${
+        atStart ? "before:left-0" : "before:-left-px"
+      }`}
+    />
+  );
+}
+
+function textWithBreaksAndCaret(text: string, start: number, breaks: number[], caret: number | null): ReactNode {
+  if (caret == null || caret < start || caret >= start + text.length) {
+    return withBreaks(text, start, breaks);
+  }
+  const rel = caret - start;
+  return (
+    <>
+      {rel > 0 ? withBreaks(text.slice(0, rel), start, breaks) : null}
+      <DiffCaret key="caret" atStart={caret === 0} />
+      {withBreaks(text.slice(rel), caret, breaks)}
+    </>
+  );
+}
+
 /**
  * One line's code: syntax colors, then the in-line change, commented columns,
  * the columns being commented on and search hits on top. Falls back to plain
@@ -81,6 +108,7 @@ export const DiffCodeText = memo(function DiffCodeText({
   activeHit,
   glueLead,
   indentWidth,
+  caret = null,
   onCallers,
 }: {
   line: DiffLine;
@@ -93,6 +121,7 @@ export const DiffCodeText = memo(function DiffCodeText({
   /** Wrapped text: draw the indent with CSS (see hangingIndent). */
   glueLead: boolean;
   indentWidth?: string;
+  caret?: number | null;
   onCallers: (name: string) => void;
 }): ReactNode {
   const plain = line.text.length > PLAIN_LINE_CHARS;
@@ -113,10 +142,12 @@ export const DiffCodeText = memo(function DiffCodeText({
   let nextName = 0;
   const breaks = glueLead && !plain ? codeBreaks(line.text) : [];
   let offset = 0;
+  let caretEnabled = true;
   /** Function names answer Ctrl+Click. Called once per piece, in text order. */
   function link(text: string) {
     const start = offset;
     offset += text.length;
+    const activeCaret = caretEnabled ? caret : null;
     const parts: ReactNode[] = [];
     let pos = start;
     while (nextName < names.length && names[nextName].index + names[nextName][0].length <= start) nextName += 1;
@@ -125,7 +156,7 @@ export const DiffCodeText = memo(function DiffCodeText({
       const from = Math.max(start, match.index);
       const to = Math.min(offset, match.index + match[0].length);
       if (from >= to) continue;
-      parts.push(<Fragment key={`t${pos}`}>{withBreaks(line.text.slice(pos, from), pos, breaks)}</Fragment>);
+      parts.push(<Fragment key={`t${pos}`}>{textWithBreaksAndCaret(line.text.slice(pos, from), pos, breaks, activeCaret)}</Fragment>);
       parts.push(
         <span
           key={from}
@@ -134,12 +165,12 @@ export const DiffCodeText = memo(function DiffCodeText({
             if (event.ctrlKey || event.metaKey) onCallers(match[0]);
           }}
         >
-          {line.text.slice(from, to)}
+          {textWithBreaksAndCaret(line.text.slice(from, to), from, [], activeCaret)}
         </span>,
       );
       pos = to;
     }
-    const rest = withBreaks(line.text.slice(pos, offset), pos, breaks);
+    const rest = textWithBreaksAndCaret(line.text.slice(pos, offset), pos, breaks, activeCaret);
     return parts.length ? [...parts, <Fragment key="rest">{rest}</Fragment>] : rest;
   }
   const draw = (pieces: Token[], base: number) =>
@@ -149,7 +180,14 @@ export const DiffCodeText = memo(function DiffCodeText({
 
   const lead = leadOf(line.text).length;
   // Hits inside the indent need its real width to show.
-  if (!glueLead || hits?.some((hit) => hit.start < lead)) return draw(shown, 0);
+  if (!glueLead || hits?.some((hit) => hit.start < lead)) {
+    return (
+      <>
+        {draw(shown, 0)}
+        {caret === line.text.length ? <DiffCaret key="caret-end" atStart={line.text.length === 0} /> : null}
+      </>
+    );
+  }
   // The leading spaces (zero width) and the first character cannot be split:
   // otherwise a long first word wraps past the spaces and leaves the first row empty.
   const [spaces, rest] = splitTokens(shown, lead);
@@ -158,6 +196,12 @@ export const DiffCodeText = memo(function DiffCodeText({
   // Counted in the text, not in the pieces, so the rows stay put when the syntax colors arrive.
   const word = firstWordLength(line.text.slice(lead));
   const [first, tail] = splitTokens(rest, hits?.some((hit) => hit.start < lead + word) ? 0 : word);
+  caretEnabled = false;
+  const leadNodes = lead > 0 ? (
+    <span className="text-[0px] [tab-size:0]">{spaces.map((piece, at) => <span key={at} className={piece.cls}>{link(piece.text)}</span>)}</span>
+  ) : null;
+  caretEnabled = caret != null && caret > lead;
+  const firstNodes = first.map((piece, at) => <span key={at} className={piece.cls} style={piece.style}>{link(piece.text)}</span>);
   return (
     <>
       <span className="whitespace-pre">
@@ -168,12 +212,12 @@ export const DiffCodeText = memo(function DiffCodeText({
             {spaces.map((piece, at) => <span key={at} className={`min-w-0 ${piece.cls}`} style={{ flex: leadOf(piece.text).columns }} />)}
           </span>
         )}
-        {lead > 0 ? (
-          <span className="text-[0px] [tab-size:0]">{spaces.map((piece, at) => <span key={at} className={piece.cls}>{link(piece.text)}</span>)}</span>
-        ) : null}
-        {first.map((piece, at) => <span key={at} className={piece.cls} style={piece.style}>{link(piece.text)}</span>)}
+        {leadNodes}
+        {caret != null && caret <= lead ? <DiffCaret key="caret-lead" atStart={caret === 0} /> : null}
+        {firstNodes}
       </span>
       {draw(tail, lead + first.reduce((sum, piece) => sum + piece.text.length, 0))}
+      {caret != null && caret > lead && caret === line.text.length ? <DiffCaret key="caret-end" /> : null}
     </>
   );
 });
