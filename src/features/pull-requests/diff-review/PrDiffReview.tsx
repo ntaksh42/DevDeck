@@ -49,7 +49,7 @@ import { ReviewToolsMenu } from "./ReviewToolsMenu";
 import { askAgentAbout, ReviewAgentPanel } from "./ReviewAgentPanel";
 import { SubmitReviewDialog } from "./SubmitReviewDialog";
 import { reviewTools, toolForKey } from "./reviewTools";
-import { keepSelectionOnSide, readCodeSelection, trimDoubleClickSpace, type CodeTextSelection } from "./diffTextSelection";
+import { keepSelectionOnSide, readCodeSelection, trimDoubleClickSpace, type CodeTextSelection } from "./diffTextSelection"; import { activeLineText, useDiffCaret } from "./diffCaret";
 export function PrDiffReview({ pr, initialPath, initialThread, nextPr, onOpenNext, onClose }: { pr: ReviewPullRequestSummary; initialPath?: string; initialThread?: LinkedDiff["thread"]; nextPr?: ReviewPullRequestSummary | null; onOpenNext?: () => void; onClose: () => void }) {
   const rootRef = useRef<HTMLDivElement>(null);
   const diffScrollRef = useRef<HTMLDivElement>(null);
@@ -121,6 +121,8 @@ export function PrDiffReview({ pr, initialPath, initialThread, nextPr, onOpenNex
   const selectionRange = cursor != null && selectionAnchor != null && selectionAnchor !== cursor
     ? { start: Math.min(selectionAnchor, cursor), end: Math.max(selectionAnchor, cursor) } : null;
   const split = prefs.split && selectedFile != null && !["A", "D"].includes(changeLetter(selectedFile.changeType).letter);
+  const caret = useDiffCaret(lines, cursor, split, side);
+  const { reset: resetCaret } = caret;
 
   // Ahead of usePendingDiffJump, whose arrival may open a comment box.
   useLayoutEffect(() => {
@@ -128,8 +130,8 @@ export function PrDiffReview({ pr, initialPath, initialThread, nextPr, onOpenNex
     setComposerTarget(null); markdownTrigger.current = null;
     setSelectionAnchor(null);
     setTextSelection(null);
-    setSide("right");
-  }, [selectedFile?.path, ignoreWhitespace, range, targetCommit, changes?.baseCommitId]);
+    setSide("right"); resetCaret();
+  }, [selectedFile?.path, ignoreWhitespace, range, targetCommit, changes?.baseCommitId, resetCaret]);
   usePendingDiffJump({
     pendingJump,
     setPendingJump,
@@ -182,19 +184,20 @@ export function PrDiffReview({ pr, initialPath, initialThread, nextPr, onOpenNex
     if (next !== cursor && next! < lines.length) setCursor(next);
   };
   const stepGap = (at: { id: number; totalRows: number; action: GapAction } | null) => { if (at) { revealSelected(); setCursor(cursor); onGapAction(at.id, at.totalRows, at.action); } };
-  function moveCursor(index: number, options?: { keepAnchor?: boolean; align?: DiffScrollAlign }) {
+  function moveCursor(index: number, options?: { keepAnchor?: boolean; align?: DiffScrollAlign; keepCol?: boolean; nextSide?: DiffSide }) {
     if (index < 0 || index >= lines.length) return;
     const gap = segments.find((segment) => segment.kind === "gap" && segment.rows.includes(lines[index]));
     if (gap?.kind === "gap") onGapAction(gap.id, gap.rows.length, "all");
     if (!options?.keepAnchor) setSelectionAnchor(null);
     setTextSelection(null);
+    if (options?.keepCol) caret.keepForLine(index, options.nextSide); else caret.reset();
     revealSelected();
     setCursor(index, options?.align ?? "nearest");
   }
   function extendSelection(index: number) {
     if (index < 0 || index >= lines.length) return;
     if (selectionAnchor == null) setSelectionAnchor(cursor ?? index);
-    moveCursor(index, { keepAnchor: true });
+    moveCursor(index, { keepAnchor: true, keepCol: true });
   }
   function closeComposer() {
     setComposerTarget(null);
@@ -218,7 +221,7 @@ export function PrDiffReview({ pr, initialPath, initialThread, nextPr, onOpenNex
   const closePanel = () => { setPanel(null); backToReview(); };
   const escape = useLayeredEscape(general.open ? general.exit : composerTarget ? closeComposer : panel ? closePanel : search.open ? search.closeBar : null, onClose);
   const openSymbols = (kind: "callers" | "definition") => {
-    const found = symbolsToLookUp(kind, active?.text ?? "", cursor, onePage ? fileSection(diffScrollRef.current, selectedFile?.path) : diffScrollRef.current);
+    const found = symbolsToLookUp(kind, activeLineText(active ?? undefined, split, side), cursor, onePage ? fileSection(diffScrollRef.current, selectedFile?.path) : diffScrollRef.current, caret.caretCol);
     if (found) setPanel({ kind, ...found, path: selectedFile?.path });
   };
   const openComposer = () => { if ((svgDataUrls != null)) return; revealSelected();
@@ -263,7 +266,7 @@ export function PrDiffReview({ pr, initialPath, initialThread, nextPr, onOpenNex
   const cursorThread = cursor != null ? pickLineThread(placed.byLine.get(cursor)) : null;
   const onKeyDown = usePrDiffKeyboard({
     files, selectedFile, isViewed: checkViewed, selectFile, toggleViewed, markViewedAndNext,
-    cursor, lineCount: lines.length, starts, moveCursor: (index) => moveCursor(index), extendSelection,
+    cursor, lineCount: lines.length, starts, moveCursor: (index) => moveCursor(index), stepLine: (index) => moveCursor(index, { keepCol: true }), extendSelection, moveCaret: caret.move, moveCaretEdge: caret.moveEdge,
     openComposer, copyLink: link.copy, pageDiff: (move) => pageDiff(diffScrollRef.current, move, selectedFile?.path, moveCursor, (jump) => { if (!composerTarget) jumpTo(jump); }, (path) => { if (!composerTarget) setSelectedPath(path); }),
     openFileComposer: () => { if (!selectedFile) return; revealSelected(); setComposerTarget({ kind: "file" }); },
     replyToThread: () => { if ((svgDataUrls != null) || !cursorThread) return; revealSelected(); requestReply(cursorThread); },
@@ -278,7 +281,7 @@ export function PrDiffReview({ pr, initialPath, initialThread, nextPr, onOpenNex
     toggleWhitespace: () => setPref("ignoreWhitespace", (value) => (value === false ? true : value === true ? "all" : false)),
     toggleFullFile: () => setPref("fullFile", (value) => !value),
     toggleSplit: () => setPref("split", (value) => !value),
-    setSide: split ? (to) => { setSide(to); const at = lineOnSide(lines, cursor ?? -1, to); if (at !== cursor && selectionAnchor == null && !textSelection) moveCursor(at); } : undefined,
+    setSide: split ? (to) => { setSide(to); const at = lineOnSide(lines, cursor ?? -1, to); if (at !== cursor && selectionAnchor == null && !textSelection) moveCursor(at, { keepCol: true, nextSide: to }); else if (cursor != null) caret.keepForLine(cursor, to); } : undefined,
     lineStep: split ? (direction) => splitLineStep({ lines, cursor, side, setSide }, direction) : undefined,
     toggleFileList: () => setPref("fileListHidden", (value) => !value),
     moveChange, moveThread, focusFilter: () => {
@@ -304,11 +307,9 @@ export function PrDiffReview({ pr, initialPath, initialThread, nextPr, onOpenNex
     ) : null;
 
   const onPickLine = (index: number, comment: boolean, extend?: boolean, picked: DiffSide = "right") => {
-    setSide(picked);
+    caret.markPicked(index, cursor); setSide(picked);
     const anchor = extend ? (selectionAnchor ?? cursor ?? index) : null;
-    setSelectionAnchor(anchor);
-    setTextSelection(null);
-    setCursor(index);
+    setSelectionAnchor(anchor); setTextSelection(null); setCursor(index);
     if (comment) setComposerTarget({ kind: "lines", startIndex: anchor ?? index, endIndex: index, side: picked });
   };
 
@@ -321,12 +322,9 @@ export function PrDiffReview({ pr, initialPath, initialThread, nextPr, onOpenNex
   const fileComposer = composerTarget?.kind === "file" ? composerElement : null;
   const notices = instead ?? <FileNotices file={selectedFile} diff={diff} stats={stats} unplaced={placed.unplaced} renderThread={renderThread} composer={fileComposer} />;
   const view: Parameters<typeof PrDiffFileView>[0] = {
-    lines, segments, expandedGaps, cursor, jumpSeq, selectionRange, side, split, language, onPickLine, renderThread,
+    lines, segments, expandedGaps, cursor, caretCol: caret.caretCol, caretMoveSeq: caret.moveSeq, jumpSeq, selectionRange, side, split, language, onPickLine, renderThread,
     composerLine, coloring, dimmed, onGapAction,
-    searchMatches: search.byLine,
-    activeSearchHit: search.activeHit,
-    searchScope: search.scope,
-    threadHighlights: highlights,
+    searchMatches: search.byLine, activeSearchHit: search.activeHit, searchScope: search.scope, threadHighlights: highlights,
     composing: composerTarget?.kind === "lines" ? composerTarget : null,
     onCallers: (name) => setPanel({ kind: "callers", name, names: [...new Set([name, ...symbols(active?.text ?? "").map(([found]) => found)])] }),
     threadsByLine: placed.byLine, closed,
@@ -442,7 +440,7 @@ export function PrDiffReview({ pr, initialPath, initialThread, nextPr, onOpenNex
               {showsCode ? (
                 <PrDiffStickyScope lines={lines} language={language} scrollContainerRef={diffScrollRef} onJump={(index) => moveCursor(index, { align: "center" })} />
               ) : null}
-              <div ref={diffScrollRef} data-diff-scroll style={prefs.zoom === 1 ? undefined : { zoom: prefs.zoom }} onMouseDownCapture={keepSelectionOnSide} onMouseUp={(event) => { trimDoubleClickSpace(event.detail); setTextSelection(readCodeSelection(onePage ? fileSection(diffScrollRef.current, selectedFile?.path) : diffScrollRef.current)); }} className="min-h-0 min-w-0 flex-1 overflow-auto [container-type:inline-size]">
+              <div ref={diffScrollRef} data-diff-scroll style={prefs.zoom === 1 ? undefined : { zoom: prefs.zoom }} onMouseDownCapture={keepSelectionOnSide} onMouseUp={(event) => { trimDoubleClickSpace(event.detail); const scope = onePage ? fileSection(diffScrollRef.current, selectedFile?.path) : diffScrollRef.current; const sel = readCodeSelection(scope); setTextSelection(sel); caret.syncFromClick(scope, sel != null, cursor); }} className="min-h-0 min-w-0 flex-1 overflow-auto [container-type:inline-size]">
                 <div data-diff-slack aria-hidden="true" />{onePage && changes && files.length > 0 ? (
                   <PrDiffAllFiles revealRef={revealFile}
                     pr={pr} changes={changes} latest={latest} threads={threads} notes={comments.visible} commentFilter={fileFilter.comments} openedClosed={openedClosed}

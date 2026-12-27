@@ -55,7 +55,7 @@ for (const { name, viewport } of SCREENS) {
   test(`the cursor stays on screen from one end of a long file to the other on ${name}`, async ({ page }) => {
     const { pane } = await openBigDiff(page, { files: [20_000], viewport, longEvery: 7, prefs: { split: false, wrapLines: true } });
     const cursor = pane.locator('[data-diff-cursor="true"]').last();
-    await page.keyboard.press("End");
+    await page.keyboard.press("Control+End");
     await expect(cursor).toContainText("0:19999");
     await expect(cursor).toBeInViewport({ ratio: 0.98 });
     await expect.poll(() => pane.evaluate((el) => el.scrollHeight - el.clientHeight - el.scrollTop)).toBeLessThan(2);
@@ -71,7 +71,7 @@ for (const { name, viewport } of SCREENS) {
       await expect(cursor).toContainText(`0:${from - i * 40}`);
       await expect(cursor).toBeInViewport({ ratio: 0.98 });
     }
-    await page.keyboard.press("Home");
+    await page.keyboard.press("Control+Home");
     await expect(cursor).toBeInViewport({ ratio: 0.98 });
     expect(await pane.evaluate((el) => el.scrollTop)).toBe(0);
   });

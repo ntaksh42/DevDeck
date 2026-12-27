@@ -26,7 +26,7 @@ export function textColumns(text: string): number {
  * Both halves move together, by the CSS variable `--diff-x` on `rootRef`. Tab
  * to it and use ← / →; Shift + wheel and a sideways wheel work over the code.
  */
-export function SplitScroller({ rootRef, lines, ratio, digits, closed, activeHit }: {
+export function SplitScroller({ rootRef, lines, ratio, digits, closed, activeHit, caretMoveSeq }: {
   rootRef: RefObject<HTMLDivElement | null>;
   lines: DiffLine[];
   ratio: number;
@@ -34,6 +34,7 @@ export function SplitScroller({ rootRef, lines, ratio, digits, closed, activeHit
   digits: string;
   closed?: ClosedComments;
   activeHit: SearchHit | null;
+  caretMoveSeq?: number;
 }) {
   const ref = useRef<HTMLDivElement>(null);
   const columns = useMemo(
@@ -115,6 +116,27 @@ export function SplitScroller({ rootRef, lines, ratio, digits, closed, activeHit
     const view = cell.getBoundingClientRect();
     if (hit.left < view.left || hit.right > view.right) bar.scrollLeft += (hit.left - view.left - view.width / 3) / zoomOf(bar);
   });
+
+  const revealedCaret = useRef(caretMoveSeq);
+  useLayoutEffect(() => {
+    if (caretMoveSeq == null || caretMoveSeq === revealedCaret.current) return;
+    revealedCaret.current = caretMoveSeq;
+    const bar = ref.current;
+    const caret = rootRef.current?.querySelector<HTMLElement>('[data-diff-caret="true"]');
+    const cell = caret?.closest<HTMLElement>("[data-diff-clip]");
+    if (!bar || !caret || !cell) return;
+    const rect = caret.getBoundingClientRect();
+    const view = cell.getBoundingClientRect();
+    if (view.width <= 0) return;
+    const pad = 24;
+    if (rect.left < view.left + 2 && bar.scrollLeft > 0) {
+      bar.scrollLeft = Math.max(0, bar.scrollLeft - (view.left - rect.left + pad) / zoomOf(bar));
+      rootRef.current?.style.setProperty("--diff-x", `${bar.scrollLeft}px`);
+    } else if (rect.right > view.right - 2) {
+      bar.scrollLeft += (rect.right - view.right + pad) / zoomOf(bar);
+      rootRef.current?.style.setProperty("--diff-x", `${bar.scrollLeft}px`);
+    }
+  }, [caretMoveSeq, rootRef]);
 
   const narrow = `(100% * ${Math.min(ratio, 1 - ratio)} - ${digits} - 2rem)`;
   return (

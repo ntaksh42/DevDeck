@@ -9,10 +9,14 @@ export type DiffPageMove = "pageDown" | "pageUp" | "start" | "end";
 const TOP_BAR = 32;
 
 /** The move a key asks for. Space belongs to a focused button or link, as in the browser. */
-export function diffPageMove(key: string, shift: boolean): DiffPageMove | null {
+export function diffPageMove(key: string, shift: boolean, ctrlOrMeta = false): DiffPageMove | null {
+  if (ctrlOrMeta) {
+    if (shift) return null;
+    return key === "Home" ? "start" : key === "End" ? "end" : null;
+  }
   if (key === " ") return shift ? "pageUp" : "pageDown";
   if (shift) return null;
-  const moves: Record<string, DiffPageMove> = { PageDown: "pageDown", PageUp: "pageUp", Home: "start", End: "end" };
+  const moves: Record<string, DiffPageMove> = { PageDown: "pageDown", PageUp: "pageUp" };
   return moves[key] ?? null;
 }
 

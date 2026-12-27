@@ -888,7 +888,7 @@ crates/azdo-client/                            — Tauri 非依存の独立 ADO 
 </details>
 <h5 id="レビュー-コメントする">コメントする</h5>
 <ol class="flow">
-  <li><b>行を選ぶ</b><kbd>↑</kbd> <kbd>↓</kbd> <kbd>←</kbd> <kbd>→</kbd><br>範囲は <kbd>Shift+↑</kbd> <kbd>↓</kbd></li>
+  <li><b>位置を選ぶ</b><kbd>↑</kbd> <kbd>↓</kbd> <kbd>←</kbd> <kbd>→</kbd><br>左右は <kbd>Shift+←</kbd> <kbd>→</kbd> · 範囲は <kbd>Shift+↑</kbd> <kbd>↓</kbd></li>
   <li><b>書く</b><kbd>C</kbd><br>ファイル全体は <kbd>Shift+C</kbd></li>
   <li><b>ためる</b><kbd>Ctrl+Shift+Enter</kbd></li>
   <li><b>投票と一緒に送る</b><kbd>Shift+S</kbd> → <kbd>A</kbd> など</li>
@@ -899,9 +899,10 @@ crates/azdo-client/                            — Tauri 非依存の独立 ADO 
   <li>既存の行スレッドは該当行の直下に   <code>PrThreadCard</code> で表示し (返信・6 状態〔Active / Pending / Resolved / Won't fix / By design / Closed〕の切替・編集・削除・いいね〔<code>toggle_pull_request_comment_like</code>〕可)、行が diff に無いスレッドとファイル単位スレッドはファイル先頭にまとめる。</li>
   <li>行コメントは行番号の <code>+</code> か <kbd>C</kbd> で作成し、追加行は <code>rightLine</code>、削除行は <code>leftLine</code> で投稿する (<code>post_pull_request_comment</code>)。</li>
   <li>Split の <kbd>↑</kbd> <kbd>↓</kbd> は画面の段を 1 つずつ、今いる側のまま進む。その側が空の段では反対側の行に移る。</li>
+  <li>コード行には文字単位のキャレットを表示し、<kbd>←</kbd> / <kbd>→</kbd> で行内を 1 文字ずつ移動 (行頭・行末で止まる)、<kbd>Home</kbd> / <kbd>End</kbd> で行頭・行末へ移動、コード内クリックでその文字位置へ移る (<kbd>↑</kbd> / <kbd>↓</kbd> では列位置をできるだけ保つ。定義・呼び出し元検索 <kbd>F12</kbd> / <kbd>Shift+F12</kbd> はキャレット位置のシンボルを参照)。</li>
   <li><kbd>Shift+↑</kbd> <kbd>↓</kbd> の範囲選択は、Split でも行の並び順に 1 行ずつ伸びる。</li>
-  <li>変更のない行は、Split では選んだ側 (左の行番号側をクリック / <kbd>←</kbd> で変更前、右側 / <kbd>→</kbd> で変更後) に投稿し、スレッドとコンポーザーもその側に表示する。</li>
-  <li>Split の変更行では、<kbd>←</kbd> / <kbd>→</kbd> で同じ段の反対側の行へカーソルを移す。反対側が空なら、同じ変更の中で最も近い段の行へ移す。</li>
+  <li>変更のない行は、Split では選んだ側 (左の行番号側をクリック / <kbd>Shift+←</kbd> で変更前、右側 / <kbd>Shift+→</kbd> で変更後) に投稿し、スレッドとコンポーザーもその側に表示する。</li>
+  <li>Split の変更行では、<kbd>Shift+←</kbd> / <kbd>Shift+→</kbd> で同じ段の反対側の行へカーソルを移す。反対側が空なら、同じ変更の中で最も近い段の行へ移す。</li>
   <li>Split の <kbd>N</kbd> / <kbd>P</kbd> は、カーソルがある側 (変更前・変更後) の行へ移る。その側に行がない変更では、もう一方の側へ移る。</li>
   <li>Unified では <code>rightLine</code>。</li>
   <li><kbd>Shift+クリック</kbd> または <kbd>Shift+↑</kbd>/<kbd>↓</kbd> で複数行を選んで範囲コメント (<code>rightLineEnd</code> / <code>leftLineEnd</code>) も投稿でき、入力中は選んだ列の範囲を黄色で示し続ける。</li>
@@ -2685,8 +2686,8 @@ crates/azdo-client/                            — Tauri 非依存の独立 ADO 
 <details class="topic"><summary><h4 id="ファイルレビュー画面のキー">ファイルレビュー画面のキー</h4><span>ファイル、変更箇所、コメントをキーだけで行き来する。</span></summary>
 <ul>
   <li>My Reviews の <kbd>V</kbd> で選択中 PR のファイルレビュー画面を開く。</li>
-  <li>画面内では <kbd>J</kbd> / <kbd>K</kbd> でファイル移動、<kbd>V</kbd> で Viewed 切替、<kbd>Shift+V</kbd> で Viewed にして次の未 Viewed ファイルへ移動、<kbd>N</kbd> / <kbd>P</kbd> で次・前の変更箇所 (ファイルの端を超えると次・前のファイルへ移動)、<kbd>↑</kbd> / <kbd>↓</kbd> で行カーソル (<kbd>Shift+↑</kbd> / <kbd>↓</kbd> で複数行選択)、<kbd>C</kbd> でカーソル行(範囲)にコメント、<kbd>Shift+C</kbd> でファイル単位コメント、<kbd>R</kbd> でカーソル行の既存スレッドへ返信 (畳まれていれば展開して入力欄を開く)、<kbd>Shift+R</kbd> でカーソル行スレッドの解決・再開切替、<kbd>E</kbd> でカーソル付近の未変更区間を 20 行展開、<kbd>Shift+E</kbd> で展開済み区間を再収納、 <kbd>Ctrl+F</kbd> で開いているファイル内のテキスト検索、<kbd>Ctrl+Shift+F</kbd> で PR 内の全変更ファイル横断検索、<kbd>D</kbd> で Unified / Split 切替、<kbd>Ctrl+B</kbd> でファイル一覧の表示切替、<kbd>F</kbd> でファイル全体表示 (未変更行を畳まずに全行を出す。<code>View</code> メニューの「Full file」と同じ)、<kbd>W</kbd> で空白の扱いを切替、<kbd>X</kbd> / <kbd>H</kbd> / <kbd>B</kbd> / <kbd>Shift+B</kbd> / <kbd>I</kbd> / <kbd>T</kbd> / <kbd>G</kbd> / <kbd>A</kbd> / <kbd>,</kbd> / <kbd>.</kbd> / <kbd>F12</kbd> / <kbd>Shift+S</kbd> は §3 のファイルレビュー画面の道具、<kbd>O</kbd> で Azure DevOps のそのファイルを開く。</li>
-  <li><kbd>PageDown</kbd> / <kbd>PageUp</kbd> または <kbd>Space</kbd> / <kbd>Shift+Space</kbd> で差分を 1 画面ぶん送り、<kbd>Home</kbd> / <kbd>End</kbd> で先頭・末尾へ移る。行カーソルも表示範囲に合わせて移る。All files 表示ではファイルをまたぐ。</li>
+  <li>画面内では <kbd>J</kbd> / <kbd>K</kbd> でファイル移動、<kbd>V</kbd> で Viewed 切替、<kbd>Shift+V</kbd> で Viewed にして次の未 Viewed ファイルへ移動、<kbd>N</kbd> / <kbd>P</kbd> で次・前の変更箇所 (ファイルの端を超えると次・前のファイルへ移動)、<kbd>↑</kbd> / <kbd>↓</kbd> で行移動、<kbd>←</kbd> / <kbd>→</kbd> で文字キャレット移動、<kbd>Home</kbd> / <kbd>End</kbd> で行頭・行末 (<kbd>Shift+←</kbd> / <kbd>→</kbd> で Split の左右移動、<kbd>Shift+↑</kbd> / <kbd>↓</kbd> で複数行選択)、<kbd>C</kbd> でカーソル行(範囲)にコメント、<kbd>Shift+C</kbd> でファイル単位コメント、<kbd>R</kbd> でカーソル行の既存スレッドへ返信 (畳まれていれば展開して入力欄を開く)、<kbd>Shift+R</kbd> でカーソル行スレッドの解決・再開切替、<kbd>E</kbd> でカーソル付近の未変更区間を 20 行展開、<kbd>Shift+E</kbd> で展開済み区間を再収納、 <kbd>Ctrl+F</kbd> で開いているファイル内のテキスト検索、<kbd>Ctrl+Shift+F</kbd> で PR 内の全変更ファイル横断検索、<kbd>D</kbd> で Unified / Split 切替、<kbd>Ctrl+B</kbd> でファイル一覧の表示切替、<kbd>F</kbd> でファイル全体表示 (未変更行を畳まずに全行を出す。<code>View</code> メニューの「Full file」と同じ)、<kbd>W</kbd> で空白の扱いを切替、<kbd>X</kbd> / <kbd>H</kbd> / <kbd>B</kbd> / <kbd>Shift+B</kbd> / <kbd>I</kbd> / <kbd>T</kbd> / <kbd>G</kbd> / <kbd>A</kbd> / <kbd>,</kbd> / <kbd>.</kbd> / <kbd>F12</kbd> / <kbd>Shift+S</kbd> は §3 のファイルレビュー画面の道具、<kbd>O</kbd> で Azure DevOps のそのファイルを開く。</li>
+  <li><kbd>PageDown</kbd> / <kbd>PageUp</kbd> または <kbd>Space</kbd> / <kbd>Shift+Space</kbd> で差分を 1 画面ぶん送り、<kbd>Ctrl+Home</kbd> / <kbd>Ctrl+End</kbd> で先頭・末尾へ移る。行カーソルも表示範囲に合わせて移る。All files 表示ではファイルをまたぐ。</li>
   <li><kbd>Shift+N</kbd> / <kbd>Shift+P</kbd> で次・前のコメントスレッドへ (ファイル内に無ければ一覧順で次・前のスレッドがあるファイルへ。開いているファイルが絞り込みで一覧から外れても、元の位置から数える)。</li>
   <li><kbd>/</kbd> でファイル絞り込み欄へ移り、<kbd>↑</kbd> / <kbd>↓</kbd> で一致を選んで <kbd>Enter</kbd> で開く。<kbd>Esc</kbd> は文字を消し、空なら画面へ戻る。</li>
   <li><kbd>Ctrl+P</kbd> の「Go to file」は一致の強調、フォルダ、コメント数、+/−、Viewed を出す。<kbd>PageUp</kbd> / <kbd>PageDown</kbd> / <kbd>Home</kbd> / <kbd>End</kbd> で移動し、<kbd>Ctrl+Enter</kbd> は閉じずに開く。空欄では最近開いた順、次に未 Viewed を並べる。</li>
