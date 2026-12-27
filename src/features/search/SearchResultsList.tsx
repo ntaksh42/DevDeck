@@ -1,5 +1,6 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useLayoutEffect, useRef } from "react";
 import { BookOpen, Code2, GitPullRequest, ListChecks, Loader2 } from "lucide-react";
+import { useLatestRef } from "@/lib/useLatestRef";
 import { formatDate } from "@/lib/utils";
 import type { SearchResultItem } from "./searchTypes";
 
@@ -12,6 +13,7 @@ function KindIcon({ kind }: { kind: SearchResultItem["kind"] }) {
 
 export function SearchResultsList({
   items,
+  searchKey,
   selectedKey,
   onSelect,
   onOpen,
@@ -26,6 +28,8 @@ export function SearchResultsList({
   onReturnToInput,
 }: {
   items: SearchResultItem[];
+  /** Identifies the search and tab shown; the list starts at the top when it changes. */
+  searchKey: string;
   selectedKey: string | null;
   onSelect: (key: string) => void;
   onOpen: (item: SearchResultItem) => void;
@@ -39,8 +43,19 @@ export function SearchResultsList({
   focusListRef: React.MutableRefObject<(() => void) | null>;
   onReturnToInput: () => void;
 }) {
+  const scrollRef = useRef<HTMLDivElement>(null);
   const rowRefs = useRef(new Map<string, HTMLButtonElement>());
   const selectedIndex = Math.max(0, items.findIndex((item) => item.key === selectedKey));
+
+  // Not when `selectedKey` changes: slower results are listed above the cached
+  // ones, and a new first result must not pull a reader back to the top.
+  const latestSelectedKey = useLatestRef(selectedKey);
+  useLayoutEffect(() => {
+    if (scrollRef.current) scrollRef.current.scrollTop = 0;
+    // A result picked in the tab before can still be selected further down.
+    const selected = latestSelectedKey.current;
+    if (selected) rowRefs.current.get(selected)?.scrollIntoView?.({ block: "nearest" });
+  }, [searchKey, latestSelectedKey]);
 
   useEffect(() => {
     focusListRef.current = () => {
@@ -111,6 +126,7 @@ export function SearchResultsList({
 
   return (
     <div
+      ref={scrollRef}
       data-primary-grid="true"
       className="flex min-h-0 flex-1 flex-col overflow-y-auto border-r border-border bg-background"
       style={{ "--surface": "var(--background)" } as React.CSSProperties}
