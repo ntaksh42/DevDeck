@@ -54,3 +54,19 @@ it("zooms the app with the + key of a Japanese layout, unless Ctrl+; is customiz
   fireEvent.keyDown(window, { key: ";", keyCode: 187, ctrlKey: true });
   expect(loadUiScale()).toBe(100);
 });
+
+it("only navigates to the cross-org summary when enabled", () => {
+  const props = { ...sharedProps(), setSidebarCollapsed: vi.fn(), focusNavigation: vi.fn() };
+  const { rerender } = renderHook((enabled) => useKeyboardShortcuts({ ...props, crossOrgSummaryEnabled: enabled }), {
+    initialProps: false,
+  });
+  const go = () => {
+    fireEvent.keyDown(window, { key: "g" });
+    fireEvent.keyDown(window, { key: "o" });
+  };
+  go();
+  expect(props.setView).not.toHaveBeenCalled();
+  rerender(true);
+  go();
+  expect(props.setView).toHaveBeenCalledWith("crossOrgSummary");
+});
