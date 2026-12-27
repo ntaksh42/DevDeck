@@ -164,9 +164,13 @@ export function AgentResultPanel({
     setFrame({ doc, index: buildTextIndex(doc), blocks: listBlocks(doc) });
   }
 
-  function reveal(id: string) {
+  function highlight(id: string) {
     setActiveId(id);
     setChangeRange(null);
+  }
+
+  function reveal(id: string) {
+    highlight(id);
     const range = anchors.find((a) => a.note.id === id)?.range;
     range?.startContainer.parentElement?.scrollIntoView({ block: "center", behavior: "smooth" });
   }
@@ -375,6 +379,7 @@ export function AgentResultPanel({
           </div>
         ) : preview ? (
           <ResultFrame
+            itemKey={`${target}:${itemId}`}
             html={preview.html}
             title={frameTitle}
             frameRef={frameRef}
@@ -385,6 +390,7 @@ export function AgentResultPanel({
             pendingRange={changeRange}
             onComment={startComment}
             onRevealNote={reveal}
+            onHoverNote={highlight}
             onOpenNote={openNote}
             commentPoster={commentPoster}
           />

@@ -203,7 +203,7 @@ export function WorkItemsGrid({
             extraColumnLabel={extraColumnLabel}
           />
           <WiGridBody
-            sortKey={state.sort.key}
+            sort={state.sort}
             scroller={state.scrollerAttached}
             showBlockingLoading={g.showBlockingLoading}
             searched={searched}

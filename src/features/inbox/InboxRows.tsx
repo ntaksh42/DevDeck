@@ -1,17 +1,21 @@
 import { useVirtualRowWindow } from "@/lib/useGridVirtualizer";
+import { useHoldRows } from "@/lib/useHoldRows";
 import type { InboxLayout } from "./inboxColumns";
 import { INBOX_ROW_HEIGHT, InboxRow, type InboxRowHandlers } from "./InboxRow";
 import type { InboxEntry, InboxTab } from "./inboxPresentation";
 
 const OVERSCAN = 8;
+const entryKey = (entry: InboxEntry) => String(entry.id);
 
 /** The virtualized rows. Scrolling re-renders this component only. */
 export function InboxRows({
-  scroller, entries, tab, layout, selectedIndex, checkedIds, minuteTick, ...handlers
+  scroller, entries, tab, viewKey, layout, selectedIndex, checkedIds, minuteTick, ...handlers
 }: InboxRowHandlers & {
   scroller: HTMLElement | null;
   entries: InboxEntry[];
   tab: InboxTab;
+  /** The sort order and what else the reader chose for the list. */
+  viewKey: string;
   layout: InboxLayout;
   selectedIndex: number;
   checkedIds: ReadonlySet<number>;
@@ -22,6 +26,7 @@ export function InboxRows({
     rowHeight: INBOX_ROW_HEIGHT,
     overscan: OVERSCAN,
   });
+  useHoldRows(scroller, { rows: entries, keyOf: entryKey, rowHeight: INBOX_ROW_HEIGHT, viewKey });
   return (
     <div style={{ minHeight: totalHeight }}>
       {topPadding > 0 ? <div style={{ height: topPadding }} /> : null}
