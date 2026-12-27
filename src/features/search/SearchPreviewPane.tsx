@@ -1,4 +1,6 @@
+import { useRef } from "react";
 import { Copy, ExternalLink, Maximize2 } from "lucide-react";
+import { useTopOnNewItem } from "@/lib/scrollPlace";
 import { formatDate } from "@/lib/utils";
 import type { SearchResultItem } from "./searchTypes";
 
@@ -13,8 +15,11 @@ export function SearchPreviewPane({
   onOpenExternal: (item: SearchResultItem) => void;
   onCopyUrl: (item: SearchResultItem) => void;
 }) {
+  const scrollRef = useRef<HTMLDivElement>(null);
+  useTopOnNewItem(item?.key ?? "", scrollRef);
   return (
     <div
+      ref={scrollRef}
       data-primary-preview="true"
       className="hidden min-h-0 flex-1 flex-col overflow-y-auto bg-card p-4 md:flex"
       style={{ "--surface": "var(--card)" } as React.CSSProperties}

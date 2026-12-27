@@ -35,6 +35,8 @@ All notable changes to DevDeck (formerly AzDoDeck) are documented here.
 - A work item preview opens without waiting for the titles of its related items; they appear a moment later.
 
 ### Fixed
+- Previews of work items, pull requests and search results start at the top when another item is selected; they opened where the last one was scrolled to.
+- Scrolling away from a comment box in a preview is no longer undone when pictures, code or new comments load, and a new agent reply no longer pulls the chat down while older messages are read.
 - Mentioning someone after picking a person with the same name no longer notifies the first one. The person picked second shows their account name too (#969).
 - The Inbox lists a failed run again when its retried stage fails, or when its pipeline is watched again (#967).
 - Checking one value in a column filter no longer shows every row when the filter holds values that left the list (#968).

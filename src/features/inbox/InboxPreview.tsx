@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState, type KeyboardEvent, type RefObject } from "react";
 import type { MentionSearch } from "@/features/pull-requests/prMentionSearch";
+import { useTopOnNewItem } from "@/lib/scrollPlace";
 import { useElementWidth } from "@/lib/useElementWidth";
 import { focusInboxReply } from "./inboxListKeyHandler";
 import { InboxAssignee, type AssigneePickerState } from "./InboxAssignee";
@@ -104,6 +105,7 @@ export function InboxPreview({
   }, [previewRef]);
   const [assigneePicker, setAssigneePicker] = useState<AssigneePickerState | null>(null);
   const itemId = item?.id;
+  useTopOnNewItem(String(itemId), previewRef);
   useEffect(() => setAssigneePicker(null), [itemId]);
   const wide = useElementWidth(scroller) >= SIDE_COLUMN_FROM * zoom;
   const { review, thread, workItem, run } = detail;

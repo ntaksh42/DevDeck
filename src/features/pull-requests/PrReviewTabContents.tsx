@@ -1,4 +1,4 @@
-import { useCallback, useMemo } from "react";
+import { useCallback, useMemo, useRef } from "react";
 import { createPrMentionSearch } from "./prMentionSearch";
 import { useQuery } from "@tanstack/react-query";
 import { Check, Loader2, Pencil, X } from "lucide-react";
@@ -8,6 +8,7 @@ import {
   type PullRequestReview,
   type ReviewPullRequestSummary,
 } from "@/lib/azdoCommands";
+import { useTopOnNewItem } from "@/lib/scrollPlace";
 import { focusPrimaryPreview, isImeComposing } from "@/lib/utils";
 import { fetchWorkItemImageCached } from "@/lib/workItemImageCache";
 import { MarkdownView } from "@/lib/markdown";
@@ -81,6 +82,9 @@ export function ReviewTab({
     runPrAction,
     confirmDialogProps,
   } = usePrReviewActions(pr);
+
+  const scrollRef = useRef<HTMLDivElement>(null);
+  useTopOnNewItem(reviewTriageKey(pr), scrollRef);
 
   const imageTarget = pr.webUrl?.includes("/_git/") ? {
     organizationId: pr.organizationId,
@@ -232,6 +236,7 @@ export function ReviewTab({
       ) : null}
 
       <div
+        ref={scrollRef}
         className="min-h-0 flex-1 overflow-y-auto outline-none"
         data-primary-preview="true"
         aria-keyshortcuts="Control+P"

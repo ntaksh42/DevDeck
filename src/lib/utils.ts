@@ -1,4 +1,5 @@
 import type { KeyboardEvent } from "react";
+import { keepInView } from "@/lib/scrollPlace";
 import { readStoredString } from "@/lib/storage";
 
 export type SortDirection = "asc" | "desc";
@@ -138,13 +139,7 @@ export function revealExpandedComment(container: HTMLElement) {
     reveal();
     // Code snippets of the threads above can still be loading and push the box out of view.
     const content = container.closest("[data-primary-preview]")?.firstElementChild;
-    if (!content || typeof ResizeObserver === "undefined") return;
-    const observer = new ResizeObserver(() => {
-      if (container.contains(document.activeElement)) reveal();
-      else observer.disconnect();
-    });
-    observer.observe(content);
-    container.addEventListener("focusout", () => observer.disconnect(), { once: true });
+    if (content) keepInView(content, () => container.contains(document.activeElement), reveal);
   });
 }
 
@@ -194,13 +189,7 @@ function focusThreadReply(thread: HTMLElement) {
   target.focus({ preventScroll: true });
   const reveal = () => target.scrollIntoView({ block: "center", inline: "nearest" });
   reveal();
-  if (!thread.parentElement || typeof ResizeObserver === "undefined") return;
-  const observer = new ResizeObserver(() => {
-    if (document.activeElement !== target) observer.disconnect();
-    else reveal();
-  });
-  observer.observe(thread.parentElement);
-  target.addEventListener("blur", () => observer.disconnect(), { once: true });
+  if (thread.parentElement) keepInView(thread.parentElement, () => document.activeElement === target, reveal);
 }
 
 export function focusNextPullRequestThreadReply(): boolean {

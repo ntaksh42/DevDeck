@@ -531,6 +531,14 @@ crates/azdo-client/                            — Tauri 非依存の独立 ADO 
   <li>Work Item プレビューでは Area / Iteration の末尾を強調し、未適用の編集は項目ごとに元の値と適用後の値を横に並べる。履歴は更新単位で時刻と更新者をまとめ、変更前後の列をそろえる。</li>
 </ul>
 </details>
+<details class="topic"><summary><b>プレビューのスクロール位置</b><span>別の項目は先頭から表示し、読んでいる途中では動かさない。</span></summary>
+<ul>
+  <li>作業項目・PR・Inbox・Search のプレビューは、別の項目を選ぶと先頭から表示する (<code>useTopOnNewItem</code>、<code>src/lib/scrollPlace.ts</code>)。</li>
+  <li>同じ項目のデータが更新されたときは、スクロール位置を変えない。</li>
+  <li>コメント欄や返信ボタンへ移った後に画像やコード片が読み込まれても、フォーカス中の欄が見える位置を保つ (<code>keepInView</code>)。</li>
+  <li>利用者がホイール、スクロールバー、キーでスクロールするか、フォーカスを移した時点で、この追従をやめる。</li>
+</ul>
+</details>
 <details class="topic"><summary><b>PR 一覧の題名と投票</b><span>題名を先に、状態ラベルを右端にそろえる。</span></summary>
 <ul>
   <li>PR 一覧 (My Reviews・My Pull Requests) のタイトル列は、タイトルを先に置き、Returned・Updated・Draft・Conflicts のラベルをセルの右端にそろえる。
@@ -1265,6 +1273,7 @@ crates/azdo-client/                            — Tauri 非依存の独立 ADO 
 <ul>
   <li>行で <kbd>Enter</kbd> (またはクリック) を押すと、その会話をパネルの全高に開く (<code>AgentChat</code>)。</li>
   <li>上端に戻るボタン (←)・1 行目・状態ピル、その下に「対象 · 種類 · …」と操作 (Show in result / Re-attach / Resolve / Delete / Post comment) を置き、本文を最新が下になる向きに並べて末尾までスクロールした状態で開く。</li>
+  <li>会話の末尾を見ている間だけ、新しい返信に合わせて末尾までスクロールする。上の発言を読んでいる間は動かさず、自分が返信したときは末尾を表示する。</li>
   <li>自分の発言 (依頼と返信) は右寄せの吹き出し (引用は吹き出し内に最大 2 行)、エージェントの返信は左にアバター・名前 (紫)・時刻を置いて本文を全幅で出す。</li>
   <li>Done は末尾に「✓ 解決内容」を出す。</li>
 </ul>
