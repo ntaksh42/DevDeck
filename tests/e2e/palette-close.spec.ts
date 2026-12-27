@@ -44,3 +44,23 @@ test("the palette above help owns Tab and Escape until closed", async ({ page })
   await page.keyboard.press("Escape");
   await expect(grid).toBeFocused();
 });
+
+test("Ctrl+F in help filters shortcuts without changing My Reviews", async ({ page }) => {
+  await page.goto("/");
+  const grid = page.getByRole("grid", { name: "My review pull requests" });
+  await grid.focus();
+  const rows = grid.getByRole("row");
+  await expect(rows.first()).toBeVisible();
+  const count = await rows.count();
+  await page.keyboard.press("F1");
+  const filter = page.getByPlaceholder("Filter shortcuts…");
+  await expect(filter).toBeFocused();
+  await page.keyboard.press("Control+f");
+  await page.keyboard.type("xyz");
+  await expect(filter).toHaveValue("xyz");
+  await page.keyboard.press("Escape");
+  await expect(filter).toHaveValue("");
+  await page.keyboard.press("Escape");
+  await expect(grid).toBeFocused();
+  await expect(rows).toHaveCount(count);
+});
