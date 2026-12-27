@@ -61,6 +61,14 @@ it("catches up for lines out of reach above only once the view stops at the star
   expect([pane.scrollTop, spacer.style.marginTop]).toEqual([2000, ""]);
 });
 
+it("discards pending height corrections when jumping straight to zero from over a screen away", () => {
+  scrollTo(250_000);
+  holdPane(pane, 4320);
+  scrollTo(0);
+  vi.advanceTimersByTime(2500);
+  expect([pane.scrollTop, spacer.style.marginTop]).toEqual([0, ""]);
+});
+
 it("goes to the first line when the scroll bar is dragged to its start", () => {
   pane.dispatchEvent(new MouseEvent("pointerdown"));
   scrollTo(5000);
