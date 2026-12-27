@@ -1,3 +1,4 @@
+import { useFocusTrap } from "@/lib/useFocusTrap";
 import { Loader2, Search, X } from "lucide-react";
 import {
   type KeyboardEvent as ReactKeyboardEvent,
@@ -77,6 +78,8 @@ export function CommandPalette({
   // different row once they land; the picked row is followed by its id.
   const pickedRowIdRef = useRef<string | null>(null);
   const [usage, setUsage] = useState<Record<string, number>>(() => loadCommandUsage());
+  const dialogRef = useRef<HTMLDivElement>(null);
+  useFocusTrap(dialogRef);
   const inputRef = useRef<HTMLInputElement | null>(null);
   const rowRefs = useRef<(HTMLButtonElement | null)[]>([]);
 
@@ -199,19 +202,6 @@ export function CommandPalette({
     // Enter/Escape/arrows during IME composition drive the IME, not the palette.
     event.stopPropagation();
     if (event.nativeEvent.isComposing) return;
-    if (event.key === "Tab") {
-      const controls = Array.from(event.currentTarget.querySelectorAll<HTMLElement>("input, button"));
-      const first = controls[0];
-      const last = controls[controls.length - 1];
-      if (event.shiftKey && document.activeElement === first) {
-        event.preventDefault();
-        last?.focus();
-      } else if (!event.shiftKey && document.activeElement === last) {
-        event.preventDefault();
-        first?.focus();
-      }
-      return;
-    }
     if (event.key === "Escape") {
       event.preventDefault();
       onClose();
@@ -242,6 +232,7 @@ export function CommandPalette({
       }}
     >
       <div
+        ref={dialogRef}
         role="dialog"
         aria-modal="true"
         aria-label="Command palette"

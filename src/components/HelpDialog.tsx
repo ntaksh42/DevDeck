@@ -22,7 +22,7 @@ export function HelpDialog({ onClose, section: targetSection }: { onClose: () =>
 
   useEffect(() => {
     function onKeyDown(event: KeyboardEvent) {
-      if (event.key === "Escape") {
+      if (event.key === "Escape" && event.target instanceof Node && dialogRef.current?.contains(event.target)) {
         event.preventDefault();
         event.stopPropagation();
         if (query.trim()) setQuery("");
