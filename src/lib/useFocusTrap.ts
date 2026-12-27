@@ -53,7 +53,7 @@ export function useFocusTrap(
       if (!(active instanceof HTMLElement) || !container.contains(active)) {
         event.preventDefault();
         (event.shiftKey ? last : first).focus();
-      } else if (event.shiftKey && active === first) {
+      } else if (event.shiftKey && (active === first || active === container)) {
         event.preventDefault();
         last.focus();
       } else if (!event.shiftKey && active === last) {

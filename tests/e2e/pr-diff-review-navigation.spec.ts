@@ -178,3 +178,22 @@ test('moves the cursor across the split view, and N / P stay on that half', asyn
   await page.keyboard.press('ArrowLeft');
   await expect(cursor).toHaveAttribute('data-diff-line', end!);
 });
+
+test('Shift+Tab from the review root keeps focus and selection inside the review', async ({ page }) => {
+  await page.goto('/');
+  const grid = page.getByRole('grid', { name: 'My review pull requests' });
+  const row = grid.getByRole('row', { selected: true });
+  await row.focus();
+  await expect(row.getByText('!101', { exact: true })).toBeVisible();
+  await page.keyboard.press('v');
+  const review = page.getByRole('dialog', { name: /Review files of pull request/ });
+  await expect(review).toBeFocused();
+  await page.keyboard.press('Shift+Tab');
+  await expect(review.locator(':focus')).toHaveCount(1);
+  await page.keyboard.press('j');
+  await page.keyboard.press('Escape');
+  await page.keyboard.press('Escape');
+  await expect(review).toBeHidden();
+  await expect(row).toBeFocused();
+  await expect(row.getByText('!101', { exact: true })).toBeVisible();
+});
