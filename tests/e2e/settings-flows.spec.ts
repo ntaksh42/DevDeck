@@ -8,6 +8,22 @@ async function openSettings(page: Page) {
   await expect(page.getByRole("heading", { name: "Settings", level: 1 })).toBeVisible();
 }
 
+test("disabled summary is absent from help and G O keeps Pipelines open", async ({ page }) => {
+  await page.goto("/");
+  await page.getByRole("grid", { name: "My review pull requests" }).waitFor();
+  await page.keyboard.press("g");
+  await page.keyboard.press("p");
+  const heading = page.getByRole("heading", { name: "Pipelines", level: 1 });
+  await expect(heading).toBeVisible();
+  await page.keyboard.press("F1");
+  await expect(page.getByPlaceholder("Filter shortcuts…")).toBeFocused();
+  await expect(page.getByRole("dialog")).not.toContainText("Cross-org summary");
+  await page.keyboard.press("Escape");
+  await page.keyboard.press("g");
+  await page.keyboard.press("o");
+  await expect(heading).toBeVisible();
+});
+
 test("opens help with the saved Ctrl shortcut and with F1", async ({ page }) => {
   await openSettings(page);
   const help = page.getByRole("button", { name: /Shortcut for Show keyboard shortcuts/ });

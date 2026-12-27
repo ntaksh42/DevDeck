@@ -2571,10 +2571,10 @@ crates/azdo-client/                            — Tauri 非依存の独立 ADO 
   <dl><dt>PR</dt><dd><kbd>R</kbd> My Reviews</dd><dd><kbd>M</kbd> My Pull Requests</dd></dl>
   <dl><dt>作業項目</dt><dd><kbd>W</kbd> My Work Items</dd><dd><kbd>V</kbd> Work Item Views</dd></dl>
   <dl><dt>自分宛て</dt><dd><kbd>I</kbd> Inbox</dd></dl>
-  <dl><dt>その他</dt><dd><kbd>P</kbd> Pipelines</dd><dd><kbd>O</kbd> Cross-org summary</dd><dd><kbd>S</kbd> Settings</dd></dl>
+  <dl><dt>その他</dt><dd><kbd>P</kbd> Pipelines</dd><dd><kbd>O</kbd> Cross-org summary（有効時のみ）</dd><dd><kbd>S</kbd> Settings</dd></dl>
 </div>
-<details class="topic"><summary><b>詳細</b><span><kbd>G</kbd> のあとにもう 1 つ押す。移動先の一覧にフォーカスする。</span></summary>
-<p><kbd>R</kbd> My Reviews / <kbd>M</kbd> My Pull Requests / <kbd>W</kbd> My Work Items / <kbd>V</kbd> Work Item Views / <kbd>P</kbd> Pipelines / <kbd>I</kbd> Inbox / <kbd>O</kbd> Cross-org summary / <kbd>S</kbd> Settings。</p>
+<details class="topic"><summary><b>詳細</b><span><kbd>G</kbd> のあとにもう 1 つ押す。移動先の一覧にフォーカスする。組織横断サマリーが無効なら、ヘルプに移動キーを表示しない。</span></summary>
+<p><kbd>R</kbd> My Reviews / <kbd>M</kbd> My Pull Requests / <kbd>W</kbd> My Work Items / <kbd>V</kbd> Work Item Views / <kbd>P</kbd> Pipelines / <kbd>I</kbd> Inbox / <kbd>O</kbd> Cross-org summary（実験機能が無効のときは現在の画面に留まる） / <kbd>S</kbd> Settings。</p>
 <ul>
   <li>移動後はコマンドパレットと同じく、遅延読み込みの完了を待って移動先の一覧 (選択行、無ければ一覧領域。 Pipelines は Watched pipelines の見出し) にフォーカスする。</li>
   <li>Settings で上書き済みのキー割当はそのまま残る (移動キーに <kbd>M</kbd> を割り当て済みなら、My Pull Requests は未割り当てになる)。</li>

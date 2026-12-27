@@ -5,7 +5,11 @@ import type { HelpSection } from "@/lib/helpEvents";
 import { useFocusTrap } from "@/lib/useFocusTrap";
 import { buildHelpGroups } from "./helpSections";
 
-export function HelpDialog({ onClose, section: targetSection }: { onClose: () => void; section?: HelpSection }) {
+export function HelpDialog({ onClose, section: targetSection, crossOrgSummaryEnabled = false }: {
+  onClose: () => void;
+  section?: HelpSection;
+  crossOrgSummaryEnabled?: boolean;
+}) {
   const filterInputRef = useRef<HTMLInputElement>(null);
   const dialogRef = useRef<HTMLDivElement>(null);
   const [query, setQuery] = useState("");
@@ -34,7 +38,7 @@ export function HelpDialog({ onClose, section: targetSection }: { onClose: () =>
   }, [onClose, query]);
 
   const groups = useMemo(() => {
-    const all = buildHelpGroups(resolveKeybindings());
+    const all = buildHelpGroups(resolveKeybindings(), crossOrgSummaryEnabled);
     const needle = query.trim().toLowerCase();
     if (!needle) return all;
     return all
@@ -47,7 +51,7 @@ export function HelpDialog({ onClose, section: targetSection }: { onClose: () =>
         return items.length > 0 ? { ...group, items } : null;
       })
       .filter((group): group is NonNullable<typeof group> => group !== null);
-  }, [query]);
+  }, [query, crossOrgSummaryEnabled]);
 
   return (
     <div
