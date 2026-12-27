@@ -1,7 +1,7 @@
 import { act, renderHook } from "@testing-library/react";
 import { expect, it } from "vitest";
 import type { DiffLine } from "./diffModel";
-import { activeLineText, clampCaretOffset, stepCaretOffset, useDiffCaret } from "./diffCaret";
+import { activeLineText, clampCaretOffset, lineSelectionRanges, readSelectionText, stepCaretOffset, useDiffCaret } from "./diffCaret";
 
 const line = (kind: DiffLine["kind"], text: string, baseText?: string): DiffLine =>
   ({ kind, text, baseLine: kind === "add" ? null : 1, targetLine: kind === "del" ? null : 1, ...(baseText ? { baseText } : {}) });
@@ -51,4 +51,40 @@ it("tracks caret column, clamps across shorter lines and restores preferred colu
 
   act(() => result.current.reset());
   expect(result.current.caretCol).toBe(0);
+});
+
+it("extends a character range with Shift, collapses when returned and extracts selected text", () => {
+  const lines = [
+    line("context", "const alpha = 1;"),
+    line("add", "const beta = 2;"),
+  ];
+  const { result, rerender } = renderHook(
+    ({ cursor }: { cursor: number | null }) => useDiffCaret(lines, cursor, true, "right"),
+    { initialProps: { cursor: 0 } },
+  );
+  act(() => result.current.move(1));
+  act(() => result.current.move(1));
+  act(() => result.current.moveEdge("end", true));
+  expect(result.current.selection).toEqual({
+    startIndex: 0,
+    endIndex: 0,
+    startOffset: 3,
+    endOffset: lines[0].text.length + 1,
+  });
+  expect(readSelectionText(lines, result.current.selection!, true)).toBe("nst alpha = 1;");
+  expect(lineSelectionRanges(lines, result.current.selection, 0, true, true)).toEqual([[2, lines[0].text.length]]);
+  expect(lineSelectionRanges(lines, result.current.selection, 0, true, false)).toEqual([]);
+
+  act(() => result.current.keepForLine(1, "right", true));
+  rerender({ cursor: 1 });
+  expect(result.current.selection).toEqual({
+    startIndex: 0,
+    endIndex: 1,
+    startOffset: 3,
+    endOffset: lines[1].text.length + 1,
+  });
+  expect(readSelectionText(lines, result.current.selection!, true)).toBe("nst alpha = 1;\nconst beta = 2;");
+
+  act(() => result.current.move(-1, false));
+  expect(result.current.selection).toBeNull();
 });

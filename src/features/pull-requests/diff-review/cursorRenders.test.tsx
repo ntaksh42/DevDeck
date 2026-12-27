@@ -53,7 +53,7 @@ it("extends the selection from the line the cursor is on after moving", async ()
   expect(marked.map((row) => Number(row.getAttribute("data-diff-line") ?? row.getAttribute("data-diff-line-mirror")))).toEqual(expect.arrayContaining([at - 2, at - 1, at]));
 });
 
-it("moves the caret within the cursor row without redrawing other rows and switches split side with Shift+Arrow", async () => {
+it("moves and selects with the caret within the cursor row without redrawing other rows and switches split side with Alt+Arrow", async () => {
   const { dialog, press } = await openReview();
   await settle();
   const cursorEl = () => dialog.querySelector("[data-diff-cursor]");
@@ -65,8 +65,13 @@ it("moves the caret within the cursor row without redrawing other rows and switc
   expect(cursorEl()?.getAttribute("data-diff-side")).toBe(initialSide);
   expect(new Set(drawn.lines).size).toBeLessThanOrEqual(2);
   expect(drawn.lists).toBe(0);
+  press("ArrowRight", { shiftKey: true });
+  press("ArrowRight", { shiftKey: true });
+  expect(dialog.querySelectorAll(".diff-range-selected").length).toBeGreaterThan(0);
+  expect(new Set(drawn.lines).size).toBeLessThanOrEqual(2);
   press("End");
+  expect(dialog.querySelectorAll(".diff-range-selected")).toHaveLength(0);
   press("Home");
-  press(initialSide === "left" ? "ArrowRight" : "ArrowLeft", { shiftKey: true });
+  press(initialSide === "left" ? "ArrowRight" : "ArrowLeft", { altKey: true });
   expect(cursorEl()?.getAttribute("data-diff-side")).not.toBe(initialSide);
 });

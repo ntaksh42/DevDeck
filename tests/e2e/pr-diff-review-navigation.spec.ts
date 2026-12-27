@@ -154,13 +154,17 @@ test('moves the cursor across the split view, and N / P stay on that half', asyn
   await page.keyboard.press('ArrowRight');
   await page.keyboard.press('ArrowRight');
   expect((await caret.boundingBox())!.x).toBeGreaterThan(startX);
+  await page.keyboard.press('Shift+ArrowRight');
+  await page.keyboard.press('Shift+ArrowRight');
+  await expect(review.locator('[data-diff-scroll] .diff-range-selected')).toHaveCount(1);
   await page.keyboard.press('Home');
+  await expect(review.locator('[data-diff-scroll] .diff-range-selected')).toHaveCount(0);
   expect((await caret.boundingBox())!.x).toBeCloseTo(startX, 1);
   await page.keyboard.press('End');
   expect((await caret.boundingBox())!.x).toBeGreaterThan(startX);
   await page.keyboard.press('Home');
   const first = await cursor.getAttribute('data-diff-line');
-  await page.keyboard.press('Shift+ArrowRight');
+  await page.keyboard.press('Alt+ArrowRight');
   await expect(cursor).toHaveAttribute('data-diff-side', 'right');
   const across = await cursor.getAttribute('data-diff-line');
   expect(across).not.toBe(first);
@@ -175,18 +179,18 @@ test('moves the cursor across the split view, and N / P stay on that half', asyn
   await expect(cursor).toHaveAttribute('data-diff-side', 'right');
   await page.keyboard.press('p');
   await expect(cursor).toHaveAttribute('data-diff-line', across!);
-  await page.keyboard.press('Shift+ArrowLeft');
+  await page.keyboard.press('Alt+ArrowLeft');
   await expect(cursor).toHaveAttribute('data-diff-line', first!);
   // The left half is kept in the next file.
   await page.keyboard.press('n');
   await page.keyboard.press('n');
   await expect(file).toContainText('dashboard.ts');
   await expect(cursor).toHaveAttribute('data-diff-side', 'left');
-  // Shift+← / Shift+→ keep a selection of several lines.
+  // Alt+← / Alt+→ keep a selection of several lines.
   await page.keyboard.press('n');
   await page.keyboard.press('Shift+ArrowDown');
   const end = await cursor.getAttribute('data-diff-line');
-  await page.keyboard.press('Shift+ArrowLeft');
+  await page.keyboard.press('Alt+ArrowLeft');
   await expect(cursor).toHaveAttribute('data-diff-line', end!);
 });
 

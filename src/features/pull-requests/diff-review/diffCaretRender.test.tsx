@@ -23,3 +23,21 @@ it.each([false, true])("places a single caret without changing textContent (wrap
     unmount();
   }
 });
+
+it("highlights rangeSelected columns with diff-range-selected", () => {
+  const { container } = render(
+    <DiffCodeText
+      line={line}
+      tokens={undefined}
+      commentRanges={[]}
+      selected={[]}
+      rangeSelected={[[2, 5]]}
+      glueLead={false}
+      caret={5}
+      onCallers={vi.fn()}
+    />,
+  );
+  const highlighted = container.querySelectorAll(".diff-range-selected");
+  expect([...highlighted].map((el) => el.textContent).join("")).toBe("log");
+  expect(container.textContent).toBe(line.text);
+});

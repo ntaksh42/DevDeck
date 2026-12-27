@@ -104,6 +104,7 @@ export const DiffCodeText = memo(function DiffCodeText({
   intraline = [],
   commentRanges,
   selected,
+  rangeSelected,
   hits: allHits,
   activeHit,
   glueLead,
@@ -116,6 +117,7 @@ export const DiffCodeText = memo(function DiffCodeText({
   intraline?: [number, number][];
   commentRanges: [number, number][];
   selected: [number, number][];
+  rangeSelected?: [number, number][];
   hits?: SearchHit[];
   activeHit?: SearchHit | null;
   /** Wrapped text: draw the indent with CSS (see hangingIndent). */
@@ -136,6 +138,7 @@ export const DiffCodeText = memo(function DiffCodeText({
     shown = markRanges(shown, ranges).map((piece) => ({ ...piece, cls: piece.changed ? `${piece.cls} ${cls}` : piece.cls }));
   };
   decorate(commentRanges, "rounded-xs bg-primary/10 underline decoration-primary/70 decoration-2 underline-offset-2");
+  if (rangeSelected?.length) decorate(rangeSelected, "diff-range-selected");
   decorate(selected, "diff-selected");
 
   const names = plain ? [] : symbols(line.text);
