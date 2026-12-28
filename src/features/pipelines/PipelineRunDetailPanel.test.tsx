@@ -84,6 +84,7 @@ beforeEach(() => {
   getPipelineRun.mockResolvedValue(detail("completed", "failed"));
   getPipelineRunLogTail.mockImplementation(async (input: { logId: number }) => ({
     lines: input.logId === 4 ? ["##[error]unauthorized", "0 errors in lint"] : ["ok"],
+    firstLine: 1,
     truncated: false,
   }));
   rerunPipelineRun.mockResolvedValue({});
@@ -113,7 +114,7 @@ describe("PipelineRunDetailPanel", () => {
   it("does not paint prose like '0 errors' as an error line", async () => {
     renderPanel();
     const prose = await screen.findByText("0 errors in lint");
-    expect(prose.closest("div[data-line]")?.className).not.toContain("text-red-400");
+    expect(prose.closest("div[data-line-no]")?.className).not.toContain("text-red-400");
   });
 
   it("expands and collapses with the arrow keys", async () => {

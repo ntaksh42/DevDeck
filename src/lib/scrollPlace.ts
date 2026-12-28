@@ -1,19 +1,3 @@
-import { useLayoutEffect, useRef, type RefObject } from "react";
-
-/**
- * Starts at the top when a pane shows another item. React keeps the pane's
- * element, and with it the place the item before was scrolled to. New data for
- * the same `itemKey` leaves the reader where they are.
- */
-export function useTopOnNewItem(itemKey: string, ...panes: RefObject<HTMLElement | null>[]): void {
-  const shown = useRef(itemKey);
-  useLayoutEffect(() => {
-    if (shown.current === itemKey) return;
-    shown.current = itemKey;
-    for (const pane of panes) if (pane.current) pane.current.scrollTop = 0;
-  });
-}
-
 /** Keys that scroll the page unless they are typed into a text box. */
 const SCROLL_KEYS = new Set(["PageUp", "PageDown", "Home", "End", "ArrowUp", "ArrowDown"]);
 

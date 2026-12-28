@@ -61,10 +61,10 @@ Code scrolls only when the reader asked for it: a key, a click, or a jump. Data
 that arrives later must not move what they are reading.
 
 - A pane that shows one item after another starts at the top with
-  `useTopOnNewItem` from `src/lib/scrollPlace.ts`, since React keeps the element
+  `useScrollToStart` from `src/lib/useScrollToStart.ts`, since React keeps the element
   and its scroll position.
-- To keep a focused box in view while content loads, use `keepInView` from the
-  same file. It ends when the reader scrolls; do not call `scrollIntoView` from
+- To keep a focused box in view while content loads, use `keepInView` from
+  `src/lib/scrollPlace.ts`. It ends when the reader scrolls; do not call `scrollIntoView` from
   a `ResizeObserver` of your own.
 - In the pull request diff, make up for changed heights only through `holdPane`
   in `paneSlack.ts`.

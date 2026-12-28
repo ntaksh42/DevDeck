@@ -289,6 +289,8 @@ pub struct PipelineTestResults {
 #[serde(rename_all = "camelCase")]
 pub struct PipelineLogTail {
     pub lines: Vec<String>,
+    /// The number the first of `lines` has in the whole log, from 1.
+    pub first_line: usize,
     pub truncated: bool,
 }
 
