@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { keepListPlace, listPlace } from "@/lib/listPlaces";
 import { clamp } from "@/lib/utils";
 
 /**
@@ -13,9 +14,20 @@ import { clamp } from "@/lib/utils";
  * `selectedIdRef` holds the id being followed. Set it together with
  * `setSelectedIndex` for an explicit pick, so an update landing in the same
  * render follows the new pick. It is null once the list unmounts.
+ *
+ * `list` names the list among all lists of the app: its item is selected again
+ * when the reader comes back from another view.
  */
-export function useFollowedSelection(items: readonly { id: number }[]) {
-  const [index, setSelectedIndex] = useState(0);
+export function useFollowedSelection(list: string, items: readonly { id: number }[]) {
+  // The item to come back to, until the items have loaded.
+  const wantedRef = useRef(listPlace(list).selected);
+  const wantedIndex = () => {
+    const wanted = wantedRef.current;
+    if (!wanted) return -1;
+    const found = items.findIndex((item) => String(item.id) === wanted.key);
+    return found >= 0 ? found : wanted.index;
+  };
+  const [index, setSelectedIndex] = useState(() => Math.max(wantedIndex(), 0));
   const [followedItems, setFollowedItems] = useState(items);
   const selectedIdRef = useRef<number | null>(null);
   const lastIndex = Math.max(items.length - 1, 0);
@@ -23,9 +35,9 @@ export function useFollowedSelection(items: readonly { id: number }[]) {
   if (followedItems !== items) {
     setFollowedItems(items);
     const kept = selectedIdRef.current === null
-      ? -1
+      ? wantedIndex()
       : items.findIndex((item) => item.id === selectedIdRef.current);
-    setSelectedIndex((value) => (kept >= 0 ? kept : clamp(value, 0, lastIndex)));
+    setSelectedIndex((value) => clamp(kept >= 0 ? kept : value, 0, lastIndex));
   }
 
   const selectedIndex = clamp(index, 0, lastIndex);
@@ -36,6 +48,11 @@ export function useFollowedSelection(items: readonly { id: number }[]) {
       selectedIdRef.current = null;
     };
   }, [selectedId]);
+  useEffect(() => {
+    if (selectedId === null) return;
+    wantedRef.current = undefined;
+    keepListPlace(list, { selected: { key: String(selectedId), index: selectedIndex } });
+  }, [list, selectedId, selectedIndex]);
 
   return { selectedIndex, setSelectedIndex, selectedIdRef };
 }

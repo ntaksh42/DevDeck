@@ -40,6 +40,7 @@ describe("My Reviews focused selection", () => {
       const rowRefs = useRef<(HTMLDivElement | null)[]>([]);
       const [returnedKeys, setReturnedKeys] = useState(new Set<string>());
       return useMyReviewsSelectionState({
+        list: "list",
         sortedPrs: rows, visibleSortedIndexes: visible, prFlatIndexes: visible,
         scrollRowIntoView: () => {}, containerRef, rowRefs, returnedKeys, setReturnedKeys, setUpdatedKeys: () => {},
         resultKeysSignature: rows.map((pr) => pr.pullRequestId).join("|"),
@@ -75,7 +76,7 @@ describe("Work Items focused selection", () => {
   function setup() {
     return renderHook(({ rows }: { rows: WorkItemSummary[] }) => {
       const state = useWiGridState({ extraColumns: [], initialSort: { key: "id", direction: "asc" } });
-      const logic = useWiGridLogic({ results: rows, loading: false, extraColumns: [], autoFocus: false }, state);
+      const logic = useWiGridLogic({ list: "list", results: rows, loading: false, extraColumns: [], autoFocus: false }, state);
       return { ...state, ...logic };
     }, { initialProps: { rows: items }, wrapper });
   }

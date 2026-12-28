@@ -46,7 +46,7 @@ function renderBoard(initial: WorkItemSummary[], autoFocus = false) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   const board = (results: WorkItemSummary[]) => (
     <QueryClientProvider client={client}>
-      <WorkItemBoard organizationId="org" projectId="proj" results={results} autoFocus={autoFocus} />
+      <WorkItemBoard list="list" organizationId="org" projectId="proj" results={results} autoFocus={autoFocus} />
     </QueryClientProvider>
   );
   const view = render(board(initial));

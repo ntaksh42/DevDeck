@@ -1,4 +1,5 @@
-import { useEffect, useLayoutEffect, useRef } from "react";
+import { useLayoutEffect, useRef } from "react";
+import { keepListPlace, listPlace } from "./listPlaces";
 
 /** How many rows the first rows in view moved by, or 0 when they did not move together. */
 export function rowsMoved(before: readonly string[], after: readonly string[], first: number, count: number): number {
@@ -15,31 +16,56 @@ export function rowsMoved(before: readonly string[], after: readonly string[], f
 }
 
 /**
- * Keeps the rows in view in place when a sync adds or removes rows above them.
- * At the top of the list nothing is held, so new rows show there.
+ * Keeps the rows in view in place when a sync adds or removes rows above them,
+ * and shows them again when the reader comes back from another view. At the top
+ * of the list nothing is held, so new rows show there.
  *
  * `viewKey` is what the reader chose, such as the sort order and folded groups:
- * rows that move because of that are not followed.
+ * rows that move because of that are not followed. `list` names the list among
+ * all lists of the app.
  */
 export function useHoldRows<Row>(
   scroller: HTMLElement | null,
-  { rows, keyOf, rowHeight, viewKey }: { rows: readonly Row[]; keyOf: (row: Row) => string; rowHeight: number; viewKey: string },
+  { list, rows, keyOf, rowHeight, viewKey }: {
+    list: string; rows: readonly Row[]; keyOf: (row: Row) => string; rowHeight: number; viewKey: string;
+  },
 ): void {
-  const shown = useRef({ scroller, rows, viewKey });
+  const shown = useRef({ scroller, rows, viewKey, list, keyOf });
   const lastTop = useRef(0);
-  useEffect(() => {
+  // The scroll area whose place was put back. Before that there is no place to keep either.
+  const placed = useRef<HTMLElement | null>(null);
+  useLayoutEffect(() => {
     if (!scroller) return;
     const note = () => { lastTop.current = scroller.scrollTop; };
     note();
     scroller.addEventListener("scroll", note, { passive: true });
-    return () => scroller.removeEventListener("scroll", note);
-  }, [scroller]);
+    return () => {
+      scroller.removeEventListener("scroll", note);
+      if (placed.current !== scroller) return;
+      placed.current = null;
+      const { rows, list, keyOf } = shown.current;
+      const top = lastTop.current;
+      const row = rows[Math.floor(top / rowHeight)];
+      keepListPlace(list, { scrolled: top >= rowHeight && row !== undefined ? { key: keyOf(row), offset: top % rowHeight, top } : undefined });
+    };
+  }, [scroller, rowHeight]);
 
   // Before the paint, or the rows show at another place for a frame first.
   useLayoutEffect(() => {
     const before = shown.current;
-    shown.current = { scroller, rows, viewKey };
-    if (!scroller || before.rows === rows || before.scroller !== scroller || before.viewKey !== viewKey) return;
+    shown.current = { scroller, rows, viewKey, list, keyOf };
+    if (!scroller) return;
+    if (placed.current !== scroller) {
+      if (!rows.length) return;
+      placed.current = scroller;
+      const { scrolled } = listPlace(list);
+      if (!scrolled) return;
+      const index = rows.findIndex((row) => keyOf(row) === scrolled.key);
+      scroller.scrollTop = index < 0 ? scrolled.top : index * rowHeight + scrolled.offset;
+      lastTop.current = scroller.scrollTop;
+      return;
+    }
+    if (before.rows === rows || before.scroller !== scroller || before.viewKey !== viewKey) return;
     // A list that got shorter can have been scrolled up by the browser already.
     const clamped = scroller.scrollTop >= scroller.scrollHeight - scroller.clientHeight - 1;
     const top = clamped ? Math.max(scroller.scrollTop, lastTop.current) : scroller.scrollTop;

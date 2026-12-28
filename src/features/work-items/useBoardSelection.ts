@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import type { WorkItemSummary } from '@/lib/azdoCommands';
+import { keepListPlace, listPlace } from '@/lib/listPlaces';
 import { type BoardColumn, workItemKey } from './BoardColumn';
 
 /** `key` is null while an empty column (or nothing yet) is selected. */
@@ -34,13 +35,19 @@ function resolveSelection(columns: BoardColumn[], selection: BoardSelection): Bo
   return { column, card, key: items[card] ? workItemKey(items[card]) : null };
 }
 
-export function useBoardSelection(columns: BoardColumn[]) {
-  const [selection, setSelection] = useState(NOTHING_SELECTED);
+/** `list` names the board among all lists: its card is selected again when the reader comes back. */
+export function useBoardSelection(list: string, columns: BoardColumn[]) {
+  const [selection, setSelection] = useState<BoardSelection>(() => {
+    const kept = listPlace(list).selected;
+    return kept ? { column: -1, card: kept.index, key: kept.key } : NOTHING_SELECTED;
+  });
   const selected = useMemo(() => resolveSelection(columns, selection), [columns, selection]);
   // From here on follow the card the selection fell back to.
   useEffect(() => {
-    if (selected.key !== null) setSelection(selected);
-  }, [selected]);
+    if (selected.key === null) return;
+    setSelection(selected);
+    keepListPlace(list, { selected: { key: selected.key, index: selected.card } });
+  }, [list, selected]);
 
   const select = useCallback((column: number, card: number, key: string | null) => {
     setSelection((current) =>

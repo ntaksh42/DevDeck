@@ -131,3 +131,39 @@ test("the pointer resting on the WIQL completions does not take the arrow keys' 
     expect(await selected()).toBe(from + step);
   }
 });
+
+test("cards a sync adds do not move the ones being read on the board", async ({ page }) => {
+  await open(page, "large-data", (command, result) => {
+    const rows = result as Record<string, unknown>[];
+    if (command !== "run_work_item_query" || !Array.isArray(rows)) return result;
+    const first = rows.find((row) => row.state === "Active")!;
+    const added = Array.from({ length: 3 * (window as unknown as { __synced: number }).__synced }, (_, index) =>
+      ({ ...first, id: 900_000 + index, title: `Newer ${index}` }));
+    return [...added, ...rows];
+  });
+  await page.keyboard.press("g");
+  await page.keyboard.press("v");
+  await page.getByRole("button", { name: "Board", exact: true }).click();
+  const column = page.locator('[data-board-column="Active"] [role="listbox"]');
+  await expect(column.locator('[role="option"]').first()).toBeVisible();
+  await column.evaluate((pane) => { pane.scrollTop = 1500; });
+  await page.waitForTimeout(300);
+  const place = () => column.evaluate((pane) => {
+    const first = [...pane.querySelectorAll<HTMLElement>('[role="option"]')].find((card) => card.getBoundingClientRect().top > pane.getBoundingClientRect().top)!;
+    return { text: first.innerText, top: Math.round(first.getBoundingClientRect().top) };
+  });
+  const before = await place();
+  const height = await column.evaluate((pane) => pane.scrollHeight);
+  await sync(page);
+  await expect.poll(() => column.evaluate((pane) => pane.scrollHeight)).toBeGreaterThan(height);
+  expect(await place()).toEqual(before);
+
+  // Also after a visit to another view.
+  await page.keyboard.press("g");
+  await page.keyboard.press("i");
+  await expect(column).toHaveCount(0);
+  await page.keyboard.press("g");
+  await page.keyboard.press("v");
+  await expect(column.locator('[role="option"]').first()).toBeVisible();
+  await expect.poll(place).toEqual(before);
+});

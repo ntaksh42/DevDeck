@@ -273,6 +273,7 @@ export function useMyReviewsGrid({
   });
 
   useHoldRows(scrollerEl, {
+    list: triageScope,
     rows: reviewRows, keyOf: reviewRowKey, rowHeight: PR_GRID_ROW_HEIGHT,
     viewKey: JSON.stringify([sort, groupBy, groupOrder[groupBy], [...collapsedGroups]]),
   });
@@ -299,6 +300,7 @@ export function useMyReviewsGrid({
 
   // ── Selection sub-hook ─────────────────────────────────────────────────────
   const selection = useMyReviewsSelectionState({
+    list: triageScope,
     sortedPrs,
     visibleSortedIndexes,
     prFlatIndexes,

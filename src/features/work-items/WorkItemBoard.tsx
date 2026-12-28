@@ -38,6 +38,7 @@ import {
 } from './BoardColumn';
 import { useBoardMoves } from './useBoardMoves';
 import { useBoardSelection } from './useBoardSelection';
+import { useLatestRef } from '@/lib/useLatestRef';
 
 const NO_COLUMNS: BoardColumn[] = [];
 
@@ -45,12 +46,15 @@ export type { BoardColumn };
 export { buildColumns };
 
 export function WorkItemBoard({
+  list,
   organizationId,
   projectId,
   results,
   loading = false,
   autoFocus = false,
 }: {
+  /** Names the board among all lists of the app. */
+  list: string;
   organizationId: string;
   projectId: string;
   results: WorkItemSummary[];
@@ -139,9 +143,18 @@ export function WorkItemBoard({
   );
 
   const { selected, selectedItem, select } = useBoardSelection(
+    list,
     isBoardLoading ? NO_COLUMNS : columns,
   );
   const showsBoard = columns.length > 0 && !isBoardLoading;
+
+  // Back on the board, the selected card can be in a column off to the side.
+  const selectedColumn = useLatestRef(selected.column);
+  useEffect(() => {
+    if (!showsBoard) return;
+    const column = containerRef.current?.querySelectorAll('[data-board-column]')[selectedColumn.current];
+    column?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
+  }, [showsBoard, selectedColumn]);
 
   const didAutoFocusRef = useRef(false);
   useEffect(() => {
@@ -384,6 +397,7 @@ export function WorkItemBoard({
           {columns.map((column, columnIndex) => (
             <BoardColumnView
               key={column.state}
+              list={`${list}:${column.state}`}
               column={column}
               columnIndex={columnIndex}
               selectedKey={columnIndex === selected.column ? selected.key : null}

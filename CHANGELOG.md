@@ -37,7 +37,9 @@ All notable changes to DevDeck (formerly AzDoDeck) are documented here.
 - A work item preview opens without waiting for the titles of its related items; they appear a moment later.
 
 ### Fixed
-- Rows that a sync adds or removes no longer move the ones being read in My Reviews, My Pull Requests, work item lists and the Inbox. At the top of a list the new rows still show.
+- Coming back to My Reviews, My Pull Requests, a work item list or board, or the Inbox from another view shows the row that was selected at the place it was; they started at the first row again.
+- Moving through a preview with `Tab` no longer puts the focus under a section heading or the Inbox reply box.
+- Rows that a sync adds or removes no longer move the ones being read in My Reviews, My Pull Requests, work item lists and boards, and the Inbox. At the top of a list the new rows still show.
 - A newer agent result keeps the paragraph being read instead of going back to the top, and a note's pin that passes under the pointer no longer scrolls the result.
 - Scrolling All files with the middle button or by touch moves on to the file shown, so that keys such as `V` act on it.
 - In the WIQL editor the pointer resting on the completions no longer takes the selection from the arrow keys.

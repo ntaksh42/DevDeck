@@ -37,6 +37,8 @@ import type { WiGridState } from './useWiGridState';
 export interface WiGridLogicProps {
   results: WorkItemSummary[];
   loading: boolean;
+  /** Names the list among all lists of the app. */
+  list: string;
   triageScope?: string;
   extraColumns: string[];
   extraColumnLabel?: (referenceName: string) => string;
@@ -148,7 +150,7 @@ export function useWiGridLogic(
   }, [sorted, columnFilters, state.staleOnly, staleThresholdDays]);
 
   const { selectedIndex, setSelectedIndex, selectedRow: selectedItem } =
-    useKeyedGridSelection(displayed, workItemSummaryKey);
+    useKeyedGridSelection(props.list, displayed, workItemSummaryKey);
   const customPreviewFieldRefs = useMemo(
     () => customPreviewFields.map((field) => field.referenceName),
     [customPreviewFields],

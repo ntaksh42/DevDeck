@@ -537,6 +537,15 @@ crates/azdo-client/                            — Tauri 非依存の独立 ADO 
   <li>同じ項目のデータが更新されたときは、スクロール位置を変えない。</li>
   <li>コメント欄や返信ボタンへ移った後に画像やコード片が読み込まれても、フォーカス中の欄が見える位置を保つ (<code>keepInView</code>)。</li>
   <li>利用者がホイール、スクロールバー、キーでスクロールするか、フォーカスを移した時点で、この追従をやめる。</li>
+  <li><kbd>Tab</kbd> で移った先は、固定されたセクション見出しや Inbox の返信欄に隠れない位置に表示する (<code>src/index.css</code> の <code>--covered-above</code> / <code>--covered-below</code>)。</li>
+</ul>
+</details>
+<details class="topic"><summary><b>一覧へ戻ったときの位置</b><span>別の画面から戻ると、同じ行を選び、同じ場所を表示する。</span></summary>
+<ul>
+  <li>対象は My Reviews、My Pull Requests、My Items、Work Item Views の一覧とボード、Inbox。</li>
+  <li>選んでいた行が無くなったときは、同じ順番にある行を選ぶ。</li>
+  <li>先頭を表示していた一覧は、戻ったときも先頭を表示する。</li>
+  <li>位置はアプリを閉じるまで覚え、端末には保存しない (<code>src/lib/listPlaces.ts</code>)。</li>
 </ul>
 </details>
 <details class="topic"><summary><b>PR 一覧の題名と投票</b><span>題名を先に、状態ラベルを右端にそろえる。</span></summary>

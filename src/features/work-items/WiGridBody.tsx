@@ -17,6 +17,7 @@ import {
 } from './workItemsGridHelpers';
 
 export function WiGridBody({
+  list,
   scroller,
   showBlockingLoading,
   searched,
@@ -41,6 +42,7 @@ export function WiGridBody({
   onCtrlToggleSelect,
   onClearSelection,
 }: {
+  list: string;
   /** The scroll container: its viewport picks the rows to render. */
   scroller: HTMLDivElement | null;
   showBlockingLoading: boolean;
@@ -82,7 +84,7 @@ export function WiGridBody({
     overscan: WI_GRID_OVERSCAN,
   });
   useHoldRows(scroller, {
-    rows: displayed, keyOf: workItemSummaryKey, rowHeight: WI_GRID_ROW_HEIGHT, viewKey: `${sort.key}:${sort.direction}`,
+    list, rows: displayed, keyOf: workItemSummaryKey, rowHeight: WI_GRID_ROW_HEIGHT, viewKey: `${sort.key}:${sort.direction}`,
   });
   const virtualRows = displayed.slice(firstVirtualRow, lastRow);
 

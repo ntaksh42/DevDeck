@@ -9,11 +9,12 @@ const entryKey = (entry: InboxEntry) => String(entry.id);
 
 /** The virtualized rows. Scrolling re-renders this component only. */
 export function InboxRows({
-  scroller, entries, tab, viewKey, layout, selectedIndex, checkedIds, minuteTick, ...handlers
+  scroller, entries, tab, list, viewKey, layout, selectedIndex, checkedIds, minuteTick, ...handlers
 }: InboxRowHandlers & {
   scroller: HTMLElement | null;
   entries: InboxEntry[];
   tab: InboxTab;
+  list: string;
   /** The sort order and what else the reader chose for the list. */
   viewKey: string;
   layout: InboxLayout;
@@ -26,7 +27,7 @@ export function InboxRows({
     rowHeight: INBOX_ROW_HEIGHT,
     overscan: OVERSCAN,
   });
-  useHoldRows(scroller, { rows: entries, keyOf: entryKey, rowHeight: INBOX_ROW_HEIGHT, viewKey });
+  useHoldRows(scroller, { list, rows: entries, keyOf: entryKey, rowHeight: INBOX_ROW_HEIGHT, viewKey });
   return (
     <div style={{ minHeight: totalHeight }}>
       {topPadding > 0 ? <div style={{ height: topPadding }} /> : null}
