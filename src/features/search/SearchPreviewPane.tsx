@@ -1,6 +1,6 @@
 import { useRef } from "react";
 import { Copy, ExternalLink, Maximize2 } from "lucide-react";
-import { useTopOnNewItem } from "@/lib/scrollPlace";
+import { useScrollToStart } from "@/lib/useScrollToStart";
 import { formatDate } from "@/lib/utils";
 import type { SearchResultItem } from "./searchTypes";
 
@@ -16,7 +16,7 @@ export function SearchPreviewPane({
   onCopyUrl: (item: SearchResultItem) => void;
 }) {
   const scrollRef = useRef<HTMLDivElement>(null);
-  useTopOnNewItem(item?.key ?? "", scrollRef);
+  useScrollToStart(scrollRef, item?.key ?? null);
   return (
     <div
       ref={scrollRef}

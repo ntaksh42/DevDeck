@@ -8,8 +8,8 @@ import type {
 import { richFieldHtml } from "./workItemHtml";
 import { PreviewInDialogContext } from "./previewInDialog";
 import { focusPrimaryGrid, formatRelativeDate, isEditableTarget } from "@/lib/utils";
-import { useTopOnNewItem } from "@/lib/scrollPlace";
 import { readStoredJson, writeStoredJson } from "@/lib/storage";
+import { useScrollToStart } from "@/lib/useScrollToStart";
 import type { CustomPreviewField, PreviewFieldKey } from "./previewFieldsStorage";
 import { WorkItemPreviewTitleRow } from "./WorkItemPreviewTitleRow";
 import { WorkItemAttachmentsSection, WorkItemPullRequestsSection } from "./WorkItemPreviewLinkedSections";
@@ -116,11 +116,10 @@ export function WorkItemPreviewDetails({
 }) {
   const inDialog = useContext(PreviewInDialogContext);
   const rootRef = useRef<HTMLDivElement>(null);
-  const sideRef = useRef<HTMLDivElement>(null);
-  useTopOnNewItem(`${preview.organizationId}:${preview.id}`, rootRef, sideRef);
   const [lightboxSrc, setLightboxSrc] = useState<string | null>(null);
   const columns = usePreviewColumns("workItems");
   const outerRef = useRef<HTMLDivElement>(null);
+  useScrollToStart(outerRef, `${preview.organizationId}:${preview.projectId}:${preview.id}`);
   // Comments (and the composer) either sit in a column beside the details or
   // follow them below. Until the user picks one with the header toggle, wide
   // panels go beside and narrow ones below.
@@ -463,7 +462,6 @@ export function WorkItemPreviewDetails({
             <div className="flex min-h-0 flex-col bg-card text-[13px]">
               <div data-focus-frame className="flex min-h-0 flex-1 flex-col">
                 <div
-                  ref={sideRef}
                   data-focus-pane="work-item-side"
                   data-pane-editable={commentsInSide && composer ? "true" : undefined}
                   data-pane-focus-target="true"

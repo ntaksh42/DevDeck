@@ -466,6 +466,7 @@ function PipelineRunDetail({
                     defaultWrap={columns.split}
                     title={selectedNode?.name ?? "Log"}
                     lines={logQuery.data.lines}
+                    firstLine={logQuery.data.firstLine}
                     truncated={logQuery.data.truncated}
                     webUrl={run.webUrl}
                   />

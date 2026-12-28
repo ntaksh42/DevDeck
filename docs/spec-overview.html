@@ -533,7 +533,7 @@ crates/azdo-client/                            — Tauri 非依存の独立 ADO 
 </details>
 <details class="topic"><summary><b>プレビューのスクロール位置</b><span>別の項目は先頭から表示し、読んでいる途中では動かさない。</span></summary>
 <ul>
-  <li>作業項目・PR・Inbox・Search のプレビューは、別の項目を選ぶと先頭から表示する (<code>useTopOnNewItem</code>、<code>src/lib/scrollPlace.ts</code>)。</li>
+  <li>作業項目・PR・Inbox・Search のプレビューは、別の項目を選ぶと先頭から表示する (<code>src/lib/useScrollToStart.ts</code>)。</li>
   <li>同じ項目のデータが更新されたときは、スクロール位置を変えない。</li>
   <li>コメント欄や返信ボタンへ移った後に画像やコード片が読み込まれても、フォーカス中の欄が見える位置を保つ (<code>keepInView</code>)。</li>
   <li>利用者がホイール、スクロールバー、キーでスクロールするか、フォーカスを移した時点で、この追従をやめる。</li>
@@ -2910,6 +2910,9 @@ crates/azdo-client/                            — Tauri 非依存の独立 ADO 
 <p class="meta"><code>PipelineLogViewer</code></p>
 <p>行番号、検索 (<kbd>/</kbd>、<kbd>Enter</kbd> / <kbd>Shift+Enter</kbd> で次/前、<kbd>Esc</kbd> で閉じてログへ戻る)、折り返し (<kbd>W</kbd>、既定では 2 列表示でオン、1 列表示でオフ)、末尾追従 (Follow。上へスクロールすると自動で止まる)、Copy、Errors/warnings only。</p>
 <ul>
+  <li>ログは枠の中だけでスクロールし、プレビュー全体の高さを伸ばさない。</li>
+  <li>行番号はログ全体での番号を表示する。<code>get_pipeline_run_log_tail</code> が末尾の行と一緒に先頭行の番号 (<code>firstLine</code>) を返す。</li>
+  <li>Follow がオフの間は、更新で末尾が進んでも読んでいる行を動かさない。その行が取得範囲から外れたら、残っている最も古い行を表示する。</li>
   <li>高さは <code>max-h</code> 固定ではなく残り高さを使う (最小 18rem)。</li>
   <li>重大度は <code>##[error]</code> / <code>##[warning]</code> を優先し、単語は <code>error:</code> <code>error CS1002:</code> <code>npm ERR!</code> のようにコロンが付く形だけを対象にする ("0 errors" は強調しない)。</li>
 </ul>
