@@ -73,3 +73,12 @@ it("compares files read in the background off the main thread well below the siz
   void prepareInWorker({ baseContent: "a", targetContent: "b" }, false);
   expect(jobs).toHaveLength(1);
 });
+
+it("keeps the lines on screen when the background read of the same file finishes later", async () => {
+  const source = { baseContent: "a\n".repeat(3000), targetContent: "b\n".repeat(3000) };
+  const background = prepareInWorker(source, false);
+  const shown = preparedNow(source, false);
+  jobs[0].onmessage!({ data: prepareDiff(source, false) });
+  expect(await background).toBe(shown);
+  expect(preparedNow(source, false)).toBe(shown);
+});

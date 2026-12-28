@@ -199,3 +199,18 @@ fn keeps_only_complete_files_of_fixed_commits() {
     pushed.target_commit_id = Some("c".repeat(40));
     assert!(Entry::new(&org, &pushed).unwrap().read(&db).is_none());
 }
+
+#[test]
+fn a_sync_that_is_writing_does_not_delay_a_cached_file() {
+    let (db, org, _dir) = db();
+    sync(&db, &[1]);
+    let entry = entry(&org, 1, "/a.ts");
+    entry.store(&db, &file("x")).unwrap();
+    let writer = db.open().unwrap();
+    writer
+        .execute_batch("UPDATE pr_diff_cache SET accessed = 0; BEGIN IMMEDIATE;")
+        .unwrap();
+    let started = std::time::Instant::now();
+    assert!(entry.read(&db).is_some());
+    assert!(started.elapsed() < Duration::from_secs(1));
+}

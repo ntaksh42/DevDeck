@@ -110,6 +110,32 @@ test("opening 3000 files only draws the visible part of the file tree and keeps 
   await expect(page.locator('[data-diff-file="/src/f02998.ts"][aria-current]')).toBeInViewport();
 });
 
+test("keys keep working after the focused file row scrolls out of a long tree", async ({ page }) => {
+  await openReview(page, 600, 50);
+  await page.locator('[data-diff-file="/src/f00001.ts"]').click();
+  await expect(page.locator('[data-diff-file="/src/f00001.ts"][aria-current]')).toBeVisible();
+  await page.locator('[data-diff-file="/src/f00001.ts"]').focus();
+  await page.getByRole("list", { name: "Changed files" }).evaluate((list) => { list.parentElement!.scrollTop = 9000; });
+  await expect(page.locator('[data-diff-file="/src/f00001.ts"]')).toHaveCount(0);
+  await page.keyboard.press("j");
+  await expect(page.locator('[data-diff-file="/src/f00002.ts"][aria-current]')).toBeInViewport();
+});
+
+test("clearing a filter keeps the place in the file tree when the list becomes long again", async ({ page }) => {
+  await openReview(page, 600, 50);
+  const filter = page.getByLabel("Filter files by path");
+  const list = page.getByRole("list", { name: "Changed files" });
+  await filter.fill("zzz");
+  await expect(list).toHaveCount(0);
+  await filter.fill("f000");
+  await expect(page.locator('[data-diff-file="/src/f00099.ts"]')).toBeAttached();
+  await list.evaluate((el) => { el.parentElement!.scrollTop = 1500; });
+  await filter.fill("");
+  await expect.poll(() => list.evaluate((el) => el.parentElement!.scrollHeight)).toBeGreaterThan(10_000);
+  await page.waitForTimeout(300);
+  expect(await list.evaluate((el) => el.parentElement!.scrollTop)).toBeGreaterThan(1000);
+});
+
 test("reopening a file after switching layouts in another file restores the line in either direction", async ({ page }) => {
   const pane = await openReview(page, 2, 804, true);
   const cursor = pane.locator("[data-diff-cursor]").last();

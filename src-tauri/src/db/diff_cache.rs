@@ -178,6 +178,8 @@ impl Entry {
             params![self.id, AGE], |row| Ok((row.get(0)?, row.get(1)?))
         ).ok()?;
         let bytes = unpack(&encrypted, &self.id, MAX_SOURCE)?;
+        // Not worth waiting for: a sync write may hold the lock for seconds.
+        conn.busy_timeout(Duration::ZERO).ok()?;
         let _ = conn.execute("UPDATE pr_diff_cache SET accessed=unixepoch() WHERE id=?1 AND accessed < unixepoch() - 60", [&self.id]);
         let file = serde_json::from_slice(&bytes).ok()?;
         let cached_plan = plan.and_then(|data| {

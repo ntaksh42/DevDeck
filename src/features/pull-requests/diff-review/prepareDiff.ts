@@ -16,7 +16,10 @@ const MAX_INLINE_PLAN_CHARS = 2_000_000;
 
 const cache = new WeakMap<DiffSource, Map<string, PreparedDiff>>();
 
+/** Keeps the first result: the lines on screen must not be replaced by an equal copy. */
 function remember(source: DiffSource, mode: WhitespaceMode, prepared: PreparedDiff): PreparedDiff {
+  const known = cache.get(source)?.get(String(mode));
+  if (known) return known;
   const byMode = cache.get(source) ?? new Map<string, PreparedDiff>();
   byMode.set(String(mode), prepared);
   cache.set(source, byMode);

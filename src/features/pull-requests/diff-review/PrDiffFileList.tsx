@@ -1,4 +1,4 @@
-import { memo, useCallback, useLayoutEffect, useMemo, useState, type ReactNode } from "react";
+import { memo, useCallback, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useLatestRef } from "@/lib/useLatestRef";
 import { scrollGridRowIntoView, useVirtualRowWindow } from "@/lib/useGridVirtualizer";
 import { Check, ChevronDown, ChevronRight, File, Folder, FolderOpen, MessageSquare, Minus } from "lucide-react";
@@ -74,28 +74,42 @@ export function PrDiffFileList({
   const last = virtual ? range.lastRow : shown.length;
   // Folding a different folder must not pull the list back to the selection.
   const selectedShown = shown.some(row => row.kind === "file" && row.file.path === selectedPath);
-  const latest = useLatestRef(shown);
+  const latest = useLatestRef({ shown, virtual });
   const reveal = useCallback((path: string, selector: string) => {
     if (!scroller) return;
-    if (!virtual) {
+    const { shown: rows, virtual: windowed } = latest.current;
+    if (!windowed) {
       scroller.querySelector<HTMLElement>(selector)?.scrollIntoView?.({ block: "nearest" });
       return;
     }
-    const index = latest.current.findIndex(row => row.kind === "file" && row.file.path === path);
-    if (index >= 0) scrollGridRowIntoView(scroller, index, ROW_HEIGHT, latest.current.length);
-  }, [scroller, virtual, latest]);
+    const index = rows.findIndex(row => row.kind === "file" && row.file.path === path);
+    if (index >= 0) scrollGridRowIntoView(scroller, index, ROW_HEIGHT, rows.length);
+  }, [scroller, latest]);
   const hidden = virtual && range.width === 0;
+  // Once per selection: `hidden` is also true for a moment when the list grows past the limit.
+  const revealed = useRef<string | null>(null);
   useLayoutEffect(() => {
-    if (!hidden && selectedPath && selectedShown) reveal(selectedPath, '[aria-current="true"]');
-  }, [selectedPath, selectedShown, hidden, reveal]);
+    if (!selectedPath || !selectedShown) revealed.current = null;
+    else if (!hidden && scroller && revealed.current !== selectedPath) {
+      revealed.current = selectedPath;
+      reveal(selectedPath, '[aria-current="true"]');
+    }
+  }, [selectedPath, selectedShown, hidden, scroller, reveal]);
   useLayoutEffect(() => {
     if (!hidden && candidatePath) reveal(candidatePath, '[data-candidate="true"]');
   }, [candidatePath, hidden, reveal]);
+  // Scrolling away removes the row that has focus, and the review only hears keys pressed inside it.
+  const focused = useRef<Element | null>(null);
+  useLayoutEffect(() => {
+    if (!focused.current || focused.current.isConnected) return;
+    focused.current = null;
+    if (document.activeElement === document.body) scroller?.closest<HTMLElement>('[role="dialog"]')?.focus();
+  });
   const handlers = useStableHandlers({ onSelect, onToggleViewed });
   const byFolder = useMemo(() => filesByFolder(rows), [rows]);
 
   return (
-    <ul ref={listRef} aria-label="Changed files" className="py-1 text-sm"
+    <ul ref={listRef} onFocus={(event) => { focused.current = event.target; }} aria-label="Changed files" className="py-1 text-sm"
       style={virtual ? { minHeight: range.totalHeight, overflowAnchor: "none" } : undefined}>
       {first > 0 && <li aria-hidden="true" style={{ height: first * ROW_HEIGHT }} />}
       {shown.slice(first, last).map((row) => {
