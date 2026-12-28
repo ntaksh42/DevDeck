@@ -11,14 +11,37 @@ const NO_NEWLINE_COLUMNS = 24;
 const CLOSED_COLUMNS = 8;
 const KEY_STEP = 40;
 
-/** The most columns a text takes: a tab goes to the next multiple of four; Japanese and symbols from its fonts take two. */
-export function textColumns(text: string): number {
-  let columns = 0;
-  for (const char of text) {
-    if (char === "\t") columns += 4 - (columns % 4);
-    else columns += char > "\u2000" ? 2 : 1;
-  }
-  return columns;
+// Keep the ASCII fast path for large files. Fallback fonts can give two
+// characters in the same Unicode block very different advances.
+function columnCounter(font: string, large: boolean) {
+  const context = font && typeof CanvasRenderingContext2D !== "undefined"
+    ? document.createElement("canvas").getContext("2d") : null;
+  if (context) context.font = font;
+  const unit = context?.measureText("0").width || 1;
+  // Canvas shapes the entire argument on every call. For long files, reuse
+  // the font's advances instead of shaping thousands of offscreen lines.
+  const widths = new Map<string, number>();
+  const advance = (char: string) => {
+    if (!context || (char >= " " && char <= "~")) return 1;
+    const known = widths.get(char);
+    if (known != null) return known;
+    const width = context.measureText(char).width / unit;
+    widths.set(char, width);
+    return width;
+  };
+  return (text: string) => {
+    if (!/[^ -~]/.test(text)) return text.length;
+    let columns = 0;
+    if (large && context) {
+      for (const char of text) columns += char === "\t" ? 4 - (columns % 4) : advance(char);
+      return columns;
+    }
+    for (const [index, part] of text.split("\t").entries()) {
+      if (index) columns += 4 - (columns % 4);
+      columns += context && /[^ -~]/.test(part) ? context.measureText(part).width / unit : part.length;
+    }
+    return columns;
+  };
 }
 
 /**
@@ -26,7 +49,7 @@ export function textColumns(text: string): number {
  * Both halves move together, by the CSS variable `--diff-x` on `rootRef`. Tab
  * to it and use ← / →; Shift + wheel and a sideways wheel work over the code.
  */
-export function SplitScroller({ rootRef, lines, ratio, digits, closed, activeHit }: {
+export function SplitScroller({ rootRef, lines, ratio, digits, closed, activeHit, caretMoveSeq }: {
   rootRef: RefObject<HTMLDivElement | null>;
   lines: DiffLine[];
   ratio: number;
@@ -34,15 +57,31 @@ export function SplitScroller({ rootRef, lines, ratio, digits, closed, activeHit
   digits: string;
   closed?: ClosedComments;
   activeHit: SearchHit | null;
+  caretMoveSeq?: number;
 }) {
   const ref = useRef<HTMLDivElement>(null);
-  const columns = useMemo(
-    () => lines.reduce((most, line, index) => {
+  const [font, setFont] = useState("");
+  useLayoutEffect(() => {
+    const bar = ref.current;
+    if (!bar || !lines.some(line => /[^\t -~]/.test(line.text) ||
+      (line.baseText && /[^\t -~]/.test(line.baseText)))) return;
+    const measure = () => {
+      const style = getComputedStyle(bar);
+      setFont(style.fontSize + " " + style.fontFamily);
+    };
+    measure();
+    if (typeof ResizeObserver === "undefined") return;
+    const observer = new ResizeObserver(measure);
+    observer.observe(bar.firstElementChild!);
+    return () => observer.disconnect();
+  }, [lines]);
+  const columns = useMemo(() => {
+    const textColumns = columnCounter(font, lines.length > 1000);
+    return lines.reduce((most, line, index) => {
       const after = (line.noNewline ? NO_NEWLINE_COLUMNS : 0) + (closed?.byLine.has(index) ? CLOSED_COLUMNS : 0);
       return Math.max(most, Math.max(textColumns(line.text), line.baseText ? textColumns(line.baseText) : 0) + after);
-    }, 0),
-    [lines, closed],
-  );
+    }, 0);
+  }, [lines, closed, font]);
   /** Whether a line is too long; if not, the bar is no Tab stop. */
   const [overflows, setOverflows] = useState(false);
   const follow = () => rootRef.current?.style.setProperty("--diff-x", `${ref.current?.scrollLeft ?? 0}px`);
@@ -115,6 +154,27 @@ export function SplitScroller({ rootRef, lines, ratio, digits, closed, activeHit
     const view = cell.getBoundingClientRect();
     if (hit.left < view.left || hit.right > view.right) bar.scrollLeft += (hit.left - view.left - view.width / 3) / zoomOf(bar);
   });
+
+  const revealedCaret = useRef(caretMoveSeq);
+  useLayoutEffect(() => {
+    if (caretMoveSeq == null || caretMoveSeq === revealedCaret.current) return;
+    revealedCaret.current = caretMoveSeq;
+    const bar = ref.current;
+    const caret = rootRef.current?.querySelector<HTMLElement>('[data-diff-caret="true"]');
+    const cell = caret?.closest<HTMLElement>("[data-diff-clip]");
+    if (!bar || !caret || !cell) return;
+    const rect = caret.getBoundingClientRect();
+    const view = cell.getBoundingClientRect();
+    if (view.width <= 0) return;
+    const pad = 24;
+    if (rect.left < view.left + 2 && bar.scrollLeft > 0) {
+      bar.scrollLeft = Math.max(0, bar.scrollLeft - (view.left - rect.left + pad) / zoomOf(bar));
+      rootRef.current?.style.setProperty("--diff-x", `${bar.scrollLeft}px`);
+    } else if (rect.right > view.right - 2) {
+      bar.scrollLeft += (rect.right - view.right + pad) / zoomOf(bar);
+      rootRef.current?.style.setProperty("--diff-x", `${bar.scrollLeft}px`);
+    }
+  }, [caretMoveSeq, rootRef]);
 
   const narrow = `(100% * ${Math.min(ratio, 1 - ratio)} - ${digits} - 2rem)`;
   return (

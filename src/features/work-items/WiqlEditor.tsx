@@ -5,7 +5,7 @@ import { isImeComposing } from '@/lib/utils';
 
 // The overlay and the textarea must resolve to the exact same text metrics, or
 // the highlighted tokens drift away from the characters the user is typing.
-const WIQL_TEXT_CLASSES = "px-3 py-2 font-mono text-xs leading-5 tracking-normal whitespace-pre-wrap break-words";
+const WIQL_TEXT_CLASSES = "px-3 py-2 font-mono text-xs leading-5 tracking-normal whitespace-pre-wrap break-words [scrollbar-gutter:stable]";
 
 const TOKEN_CLASSES: Record<string, string> = {
   keyword: "font-semibold text-info",
@@ -226,7 +226,7 @@ export function WiqlEditor({
           aria-activedescendant={activeOptionId}
           aria-autocomplete="list"
           aria-describedby="view-wiql-hint"
-          className={`relative w-full resize-y rounded-md border border-input bg-transparent text-transparent caret-foreground outline-none focus:ring-2 focus:ring-ring ${WIQL_TEXT_CLASSES} ${
+          className={`relative block w-full resize-y rounded-md border border-input bg-transparent text-transparent caret-foreground outline-none focus:ring-2 focus:ring-ring ${WIQL_TEXT_CLASSES} ${
             expanded ? "min-h-[320px]" : "min-h-[120px]"
           }`}
         />

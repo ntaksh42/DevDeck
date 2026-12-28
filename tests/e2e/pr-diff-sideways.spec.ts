@@ -4,7 +4,7 @@ import { expect, test, type Page } from "@playwright/test";
 test.use({ launchOptions: { ignoreDefaultArgs: ["--hide-scrollbars"] } });
 
 /** Every edited file: 400 lines, the last with a match far to the right. The added file has long lines too. */
-async function openLongFiles(page: Page, prefs: object) {
+async function openLongFiles(page: Page, prefs: object, glyph = " word") {
   await page.addInitScript((prefs) => localStorage.setItem("prDiffReviewPrefs", JSON.stringify(prefs)), { version: 3, ...prefs });
   await page.route("**/demo/prReview.ts*", async (route) => {
     const response = await route.fetch();
@@ -12,7 +12,7 @@ async function openLongFiles(page: Page, prefs: object) {
       .replace(/const files = \[/, `const files = [{path: "/bulk/a.ts", changeType: "edit", originalPath: null}, {path: "/bulk/b.ts", changeType: "add", originalPath: null},`)
       .replace(/function demoPrFileDiff\(input\)\s*\{/, `$&
         if (input?.filePath.startsWith("/bulk/")) {
-          const text = (word) => Array.from({length: 400}, (_, i) => "line " + i + (i % 9 ? "" : " " + word) + (i === 399 ? " word".repeat(100) + " needle" : "")).join("\\n");
+          const text = (word) => Array.from({length: 400}, (_, i) => "line " + i + (i % 9 ? "" : " " + word) + (i === 399 ? ${JSON.stringify(glyph)}.repeat(${glyph === " word" ? 100 : 400}) + " needle" : "")).join("\\n");
           return {filePath: input.filePath, baseContent: input.filePath.endsWith("b.ts") ? "" : text("old"), targetContent: text("new"), baseUnavailableReason: null, targetUnavailableReason: null};
         }`);
     await route.fulfill({ response, body });
@@ -104,6 +104,10 @@ test("scrolls both sides of the split view sideways together, by keyboard and to
   await page.keyboard.press("Home");
   await expect.poll(shifts).toEqual([0, 0]);
   await page.getByRole("dialog", { name: /Review files/ }).focus();
+  await page.keyboard.press("End");
+  await expect.poll(async () => (await shifts())[0]).toBeLessThan(0);
+  await page.keyboard.press("Home");
+  await expect.poll(shifts).toEqual([0, 0]);
   await page.keyboard.press("Control+f");
   await page.keyboard.type("needle");
   await expect(pane.locator("mark[aria-current]").first()).toBeInViewport();
@@ -189,3 +193,21 @@ test("the buttons of a comment stay inside its card in a narrow split view", asy
     expect(layout.replyInHeader || layout.replyBelowBody).toBe(true);
   }
 });
+
+for (const glyph of ["→", "\u1100"]) {
+  test("split End reveals the actual last word after " + glyph, async ({ page }) => {
+    const pane = await openLongFiles(page, { split: true, fullFile: true }, glyph);
+    await page.keyboard.press("Control+End");
+    const bar = pane.getByRole("group", { name: "Scroll code sideways" });
+    await bar.focus();
+    await bar.press("End");
+    await expect.poll(() => pane.locator("[data-diff-clip] .diff-code").evaluateAll(nodes =>
+      nodes.filter(node => node.textContent?.includes("needle")).filter(node => {
+        const range = document.createRange();
+        range.selectNodeContents(node);
+        const end = range.getBoundingClientRect().right;
+        const box = node.closest("[data-diff-clip]")!.getBoundingClientRect();
+        return end > box.left && end <= box.right + 1;
+      }).length)).toBe(2);
+  });
+}

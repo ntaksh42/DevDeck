@@ -25,6 +25,7 @@ impl AppDatabase {
             "pull_requests",
             "review_pull_requests",
             "pr_reviewer_counts",
+            "pr_diff_cache",
         ] {
             tx.execute(
                 &format!(

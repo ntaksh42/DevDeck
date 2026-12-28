@@ -58,7 +58,7 @@ export function PrDiffQuickOpen({
   useEffect(() => setActive(0), [query]);
   useEffect(() => {
     listRef.current?.querySelector<HTMLElement>(`[data-index="${active}"]`)?.scrollIntoView?.({ block: "nearest" });
-  }, [active]);
+  }, [active, query]);
 
   function pick(item: QuickOpenItem, keepOpen: boolean) {
     if (item.kind === "file") onPick(item.file, item.line, keepOpen);

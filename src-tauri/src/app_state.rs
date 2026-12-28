@@ -86,7 +86,7 @@ impl AppState {
         Ok(self.provider_for(org))
     }
 
-    fn provider_for(&self, org: Organization) -> Arc<dyn Provider> {
+    pub(crate) fn provider_for(&self, org: Organization) -> Arc<dyn Provider> {
         match org.provider_kind.as_str() {
             "github" => Arc::new(GithubProvider::new(org, SecretStore)),
             _ => Arc::new(AzdoProvider::new(

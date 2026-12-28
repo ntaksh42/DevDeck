@@ -70,25 +70,33 @@ it("respects IME, editable targets, modifier chords and auto-repeat", () => {
   expect(a.openQuickOpen.mock.calls).toEqual([[""], [">"]]);
 });
 
-it("maps shifted shortcuts to review actions and forwards the chosen side and direction", () => {
+it("maps shifted shortcuts to review actions and forwards caret, side and direction", () => {
   const callbacks = {
     markViewedAndNext: vi.fn(), extendSelection: vi.fn(), copyLink: vi.fn(), openFileComposer: vi.fn(),
     replyToThread: vi.fn(), toggleResolveThread: vi.fn(), expandGapNearCursor: vi.fn(), collapseGaps: vi.fn(),
-    openSearch: vi.fn(), openGlobalSearch: vi.fn(), setSide: vi.fn(), moveChange: vi.fn(), submitReview: vi.fn(),
+    openSearch: vi.fn(), openGlobalSearch: vi.fn(), setSide: vi.fn(), moveCaret: vi.fn(), moveCaretEdge: vi.fn(),
+    copySelection: vi.fn(() => true), stepLine: vi.fn(), moveChange: vi.fn(), submitReview: vi.fn(),
     toggleClosedAtCursor: vi.fn(), toolKey: vi.fn(() => true),
   };
   const a = setup(callbacks);
-  for (const key of ["V", "R", "E", "N", "P", "ArrowUp", "ArrowDown", "C", "L", "S"]) {
+  for (const key of ["V", "R", "E", "N", "P", "ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "Home", "End", "C", "L", "S"]) {
     expect(a.key(key, { shiftKey: true })).toBe(false);
   }
-  for (const key of ["r", "e", "n", "p", "l", "ArrowLeft", "ArrowRight", "Enter", "y"]) {
+  for (const key of ["r", "e", "n", "p", "l", "ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "Home", "End", "Enter", "y"]) {
     expect(a.key(key)).toBe(false);
   }
+  expect(a.key("ArrowLeft", { altKey: true })).toBe(false);
+  expect(a.key("ArrowRight", { altKey: true })).toBe(false);
+  expect(a.key("c", { ctrlKey: true })).toBe(false);
   a.key("f", { ctrlKey: true });
   a.key("F", { metaKey: true, shiftKey: true });
   expect(callbacks.markViewedAndNext).toHaveBeenCalledWith(files[1]);
   expect(callbacks.extendSelection.mock.calls.flat()).toEqual([1, 3]);
+  expect(callbacks.stepLine.mock.calls.flat()).toEqual([1, 3]);
   expect(callbacks.setSide.mock.calls.flat()).toEqual(["left", "right"]);
+  expect(callbacks.moveCaret.mock.calls).toEqual([[-1, true], [1, true], [-1, false], [1, false]]);
+  expect(callbacks.moveCaretEdge.mock.calls).toEqual([["start", true], ["end", true], ["start", false], ["end", false]]);
+  expect(callbacks.copySelection).toHaveBeenCalledOnce();
   expect(callbacks.moveChange.mock.calls.flat()).toEqual([1, -1]);
   expect(a.moveThread.mock.calls.flat()).toEqual([1, -1]);
   expect(callbacks.copyLink.mock.calls.flat()).toEqual([true, false]);
@@ -140,16 +148,26 @@ it("dispatches menu shortcuts and consumes unavailable commands without running 
   expect(disabled).not.toHaveBeenCalled();
 });
 
-it("scrolls the diff by page keys, except where a control or a text box needs them", () => {
+it("scrolls the diff by page keys and Ctrl+Home/End, except where a control or a text box needs them", () => {
   const pageDiff = vi.fn();
   const a = setup({ pageDiff });
-  for (const [key, shiftKey] of [["PageDown", false], ["PageUp", false], [" ", false], [" ", true], ["Home", false], ["End", false]] as const) {
-    expect(a.key(key, { shiftKey })).toBe(false);
+  for (const [key, shiftKey, ctrlKey] of [
+    ["PageDown", false, false],
+    ["PageUp", false, false],
+    [" ", false, false],
+    [" ", true, false],
+    ["Home", false, true],
+    ["End", false, true],
+  ] as const) {
+    expect(a.key(key, { shiftKey, ctrlKey })).toBe(false);
   }
   expect(pageDiff.mock.calls.flat()).toEqual(["pageDown", "pageUp", "pageDown", "pageUp", "start", "end"]);
   for (const target of [screen.getByRole("textbox"), screen.getByRole("button")]) {
-    for (const key of [" ", "Home", "End"]) expect(a.key(key, {}, target)).toBe(true);
+    for (const [key, ctrlKey] of [[" ", false], ["Home", true], ["End", true]] as const) {
+      expect(a.key(key, { ctrlKey }, target)).toBe(true);
+    }
   }
-  expect(a.key("End", { ctrlKey: true })).toBe(true);
+  expect(a.key("Home")).toBe(true);
+  expect(a.key("End")).toBe(true);
   expect(pageDiff).toHaveBeenCalledTimes(6);
 });

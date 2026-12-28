@@ -85,8 +85,9 @@ $env:PATH += ";$env:USERPROFILE\.cargo\bin"
 | Lint TypeScript | `pnpm lint` | Frontend changed |
 | Type-check TypeScript | `pnpm tsc --noEmit` | Frontend or types changed |
 | Run affected TypeScript tests | `pnpm test --run --changed origin/main` | React behavior changed |
+| Test the fake Azure DevOps server | `pnpm test:fake-ado` | `scripts/fake-ado/` changed |
 | Run one TypeScript test file | `pnpm test --run src/path/to/file.test.ts` | |
-| Run affected Playwright specs | `pnpm test:e2e <spec names>` | Browser workflow changed |
+| Run affected Playwright specs | `pnpm exec playwright test -c playwright.worktree.config.ts <spec names>` | Browser workflow changed |
 | Build browser app | `pnpm build` | |
 | Check Rust formatting | `cargo fmt --all --check` | Rust changed |
 | Lint Rust strictly | `cargo clippy --workspace --all-targets -- -D warnings` | Rust changed |
@@ -103,8 +104,20 @@ The full suites run in CI on every pull request; do not repeat them locally.
   that open the screens you touched.
 - Run a full suite locally only to reproduce a CI failure that the single spec
   does not reproduce.
+- `pnpm test:e2e` and the screenshot driver reuse any server on port 1420, which
+  may belong to another worktree and lack your change. Use
+  `playwright.worktree.config.ts` for specs. For screenshots, start
+  `pnpm dev --host 127.0.0.1 --port <free port>` and pass that URL to
+  `node .claude/skills/run-azdo-dashboard/driver.mjs custom <url> review/screen.png`.
+- Lint, type-check and unit tests can run at the same time. Run the `cargo`
+  commands one by one, because they share a lock on `target`, and run Playwright
+  last, because its specs time out under CPU load.
+- Remove worktrees whose pull request is merged, including those left over from
+  earlier tasks. Keep any with uncommitted or untracked files, commits outside
+  the merged pull request, or a process using them. Do not use `--force`.
+- Review changes against `REVIEW.md` before opening a pull request.
 - Merge with `gh pr merge --auto --merge`; GitHub merges once the `CI` check
-  passes, so there is no need to wait for it.
+  passes. Watch the run in the background and fix failures before reporting.
 
 ## Runtime Boundaries
 

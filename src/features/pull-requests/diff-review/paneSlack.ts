@@ -1,4 +1,4 @@
-import { DIFF_ROWS_HELD } from "./useDiffPosition";
+import { DIFF_JUMPED, DIFF_ROWS_HELD } from "./useDiffPosition";
 
 /** This long after `scrollend` without a scroll event the scrolling is over: it also comes between two turns of the wheel. */
 const IDLE_MS = 200;
@@ -90,6 +90,17 @@ export function settlePane(pane: HTMLElement): void {
   pane.dispatchEvent(new CustomEvent(DIFF_ROWS_HELD, { detail: by }));
 }
 
+/** Scrolled up into the space itself: it gets smaller with every step, so that the page ends at its first line. */
+function trimSlack(pane: HTMLElement, state: Pane): void {
+  const by = Math.max(0, pane.scrollTop) - state.slack;
+  if (by >= 0) return;
+  state.slack += by;
+  const spacer = spacerOf(pane);
+  if (spacer) spacer.style.marginTop = state.slack ? `${state.slack}px` : "";
+  // The lines stay where they are although the view was scrolled.
+  pane.dispatchEvent(new CustomEvent(DIFF_ROWS_HELD, { detail: by }));
+}
+
 /** Another file is shown: what the last one left is no longer of use. */
 export function resetPane(pane: HTMLElement): void {
   const state = panes.get(pane);
@@ -143,15 +154,27 @@ function start(pane: HTMLElement): Pane {
     state.still = false;
     pane.toggleAttribute("data-diff-still", false);
   };
+  // The browser moves the view as soon as the wheel turns; the first scroll event only comes with the next frame.
+  const onWheel = (event: WheelEvent) => {
+    if (event.ctrlKey) return;
+    wait(state.moving ? LOST_MS : IDLE_MS);
+    state.moving = true;
+  };
+  let lastTop = pane.scrollTop;
   const onScroll = () => {
-    if (!state.still && !state.pressed && tops.swings(pane.scrollTop)) keepStill(pane, state);
+    const previousTop = lastTop;
+    lastTop = pane.scrollTop;
+    if (!state.still && !state.pressed && tops.swings(lastTop)) keepStill(pane, state);
     state.moving = true;
     wait("onscrollend" in pane ? LOST_MS : IDLE_MS);
     if (!state.slack) return;
-    // The start of the page is near, and part of it is out of reach or a gap until this is settled.
-    const atStart = pane.scrollTop <= 0;
-    if (pane.scrollTop < Math.abs(state.slack) + pane.clientHeight) settlePane(pane);
-    if (atStart) pane.scrollTop = 0;
+    if (state.slack > 0) return trimSlack(pane, state);
+    if (lastTop > 0) return;
+    // Lines above are still out of reach. The view has come to a stop here, so `scrollTop` can be set.
+    // A jump from beyond the viewport, like dragging the thumb to the start, has no visible rows to preserve.
+    if (!state.pressed && previousTop <= pane.clientHeight) return settlePane(pane);
+    resetPane(pane);
+    pane.dispatchEvent(new CustomEvent(DIFF_JUMPED));
   };
   const onDown = (event: PointerEvent) => { state.pressed = event.target === pane; };
   const release = () => {
@@ -168,6 +191,7 @@ function start(pane: HTMLElement): Pane {
   // Before the listeners that draw rows, which have to know that the pane is moving.
   pane.addEventListener("scroll", onScroll, { passive: true, capture: true });
   pane.addEventListener("scrollend", onEnd);
+  pane.addEventListener("wheel", onWheel, { passive: true });
   pane.addEventListener("pointerdown", onDown, { passive: true });
   for (const type of INPUTS) window.addEventListener(type, onInput, { passive: true, capture: true });
   window.addEventListener("pointerup", release);
@@ -180,6 +204,7 @@ function start(pane: HTMLElement): Pane {
       for (const type of INPUTS) window.removeEventListener(type, onInput, { capture: true });
       pane.removeEventListener("scroll", onScroll, { capture: true });
       pane.removeEventListener("scrollend", onEnd);
+      pane.removeEventListener("wheel", onWheel);
       pane.removeEventListener("pointerdown", onDown);
       window.removeEventListener("pointerup", release);
       window.removeEventListener("pointermove", onMove);

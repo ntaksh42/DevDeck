@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
 import { desktopHarness } from './harness.mjs';
 
-export async function withConnectedDesktop(t, run) {
-  const app = await desktopHarness(t);
+export async function withConnectedDesktop(t, run, scenario) {
+  const app = await desktopHarness(t, scenario);
   const { browser, org } = app;
   try {
     const organization = browser.$('input[placeholder="contoso"]');

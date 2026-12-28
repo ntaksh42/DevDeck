@@ -167,6 +167,7 @@ export function SearchView({ organizations }: { organizations: Organization[] })
 
   function applyHistory(entry: SearchHistoryEntry) {
     setDraftQuery(entry.query);
+    setSelectedKey(null);
     setSelectedOrgId(entry.organizationId);
     setScope(entry.scope);
     const nextFilters: SearchFilters = {
@@ -212,6 +213,8 @@ export function SearchView({ organizations }: { organizations: Organization[] })
             }}
             onChange={(event) => {
               setDraftQuery(event.target.value);
+              // Other text is another search: start on its first result.
+              setSelectedKey(null);
               if (event.target.value.trim() !== "") setHistoryOpen(false);
             }}
             onKeyDown={(event) => {
@@ -329,6 +332,7 @@ export function SearchView({ organizations }: { organizations: Organization[] })
       <div className="flex min-h-0 flex-1 overflow-hidden">
         <SearchResultsList
           items={visibleItems}
+          searchKey={JSON.stringify([organizationId, scope, debouncedDraft || submittedQuery, submittedFilters])}
           selectedKey={selectedItem?.key ?? null}
           onSelect={setSelectedKey}
           onOpen={openItem}

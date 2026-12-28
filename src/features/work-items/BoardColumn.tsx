@@ -1,11 +1,11 @@
 import {
   type DragEvent,
   memo,
-  useEffect,
   useLayoutEffect,
-  useRef,
   useState,
+  useRef,
 } from 'react';
+import { useVirtualRowWindow } from '@/lib/useGridVirtualizer';
 import { type WorkItemSummary } from '@/lib/azdoCommands';
 import { openExternalUrl } from '@/lib/openExternal';
 import { splitWorkItemTags } from './workItemsGridHelpers';
@@ -79,8 +79,8 @@ export function revealBoardCard(scroller: HTMLElement, index: number) {
   else if (bottom > scroller.scrollTop + scroller.clientHeight) {
     scroller.scrollTop = bottom - scroller.clientHeight;
   }
-  // Render the new window now instead of waiting for the browser's own event.
-  scroller.dispatchEvent(new Event('scroll'));
+  // focusSelectedCard runs in an effect. Flush the window after React commits.
+  queueMicrotask(() => scroller.dispatchEvent(new Event('scroll')));
 }
 
 // Memoized so a key press renders the cards that change, not the whole board.
@@ -264,36 +264,16 @@ export function BoardColumnView({
   onDragLeaveColumn: () => void;
   onDropColumn: (columnIndex: number, event: DragEvent<HTMLDivElement>) => void;
 }) {
-  const scrollRef = useRef<HTMLDivElement | null>(null);
-  const [viewport, setViewport] = useState({ height: 0, scrollTop: 0 });
-
-  useEffect(() => {
-    const scroller = scrollRef.current;
-    if (!scroller) return;
-    function update() {
-      setViewport({ height: scroller!.clientHeight, scrollTop: scroller!.scrollTop });
-    }
-    update();
-    scroller.addEventListener('scroll', update, { passive: true });
-    const observer =
-      typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(update);
-    observer?.observe(scroller);
-    return () => {
-      scroller.removeEventListener('scroll', update);
-      observer?.disconnect();
-    };
-  }, []);
-
-  const virtualize = column.items.length > BOARD_VIRTUALIZE_THRESHOLD;
-  const firstRow = virtualize
-    ? Math.max(0, Math.floor(viewport.scrollTop / BOARD_ROW_STRIDE) - BOARD_OVERSCAN)
-    : 0;
-  const visibleCount = virtualize
-    ? Math.ceil(Math.max(viewport.height, BOARD_ROW_STRIDE) / BOARD_ROW_STRIDE) + BOARD_OVERSCAN * 2
-    : column.items.length;
-  const lastRow = virtualize
-    ? Math.min(column.items.length, firstRow + visibleCount)
-    : column.items.length;
+  const [scroller, setScroller] = useState<HTMLDivElement | null>(null);
+  const count = column.items.length;
+  const virtualize = count > BOARD_VIRTUALIZE_THRESHOLD;
+  const range = useVirtualRowWindow(virtualize ? scroller : null, {
+    rowCount: count, rowHeight: BOARD_ROW_STRIDE, overscan: BOARD_OVERSCAN,
+  });
+  // Filtering can remove the entire old window before the browser clamps scrollTop.
+  const firstRow = virtualize ? Math.min(range.firstRow,
+    Math.max(0, count - range.visibleRowCount - BOARD_OVERSCAN)) : 0;
+  const lastRow = virtualize ? range.lastRow : count;
   const rows = column.items.slice(firstRow, lastRow);
   const topPad = virtualize ? firstRow * BOARD_ROW_STRIDE : 0;
   const bottomPad = virtualize ? Math.max(0, column.items.length - lastRow) * BOARD_ROW_STRIDE : 0;
@@ -313,7 +293,7 @@ export function BoardColumnView({
         </span>
       </div>
       <div
-        ref={scrollRef}
+        ref={setScroller}
         role="listbox"
         aria-label={`${column.state} (${column.items.length})`}
         onDragOver={(event) => onDragOverColumn(columnIndex, event)}

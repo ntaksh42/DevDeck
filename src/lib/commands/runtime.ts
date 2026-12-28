@@ -68,6 +68,10 @@ export const prFileDiffSchema = z.object({
   targetContent: z.string().nullable(),
   baseUnavailableReason: z.string().nullable(),
   targetUnavailableReason: z.string().nullable(),
+  /** Set when the desktop app keeps the file on disk; names it for `savePullRequestDiffPlan`. */
+  cacheId: z.string().optional(),
+  /** The comparison saved with it, see `computeDiff.ts`. */
+  cachedPlan: z.string().optional(),
 });
 
 export type PrFileDiff = z.infer<typeof prFileDiffSchema>;

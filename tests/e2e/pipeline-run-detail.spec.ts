@@ -275,3 +275,40 @@ test("an approval is confirmed with the keyboard before it is sent", async ({ pa
   await expect(banner).toContainText("(1)");
   await expect(page.getByRole("button", { name: "Approve" })).toBeFocused();
 });
+
+async function longLog(page: Page) {
+  await page.route("**/demo/dispatchExt.ts*", async route => {
+    const response = await route.fetch();
+    const body = (await response.text()).replace(/return demoPipelineLogTail\(.*;/,
+      'return {truncated:false, firstLine:1, lines:Array.from({length:200},(_,i)=>" abc".repeat(120)+(i===10?"needle":""))};');
+    await route.fulfill({ response, body });
+  });
+  await openPipelines(page);
+  const { preview } = await openFailedCiRun(page);
+  const log = preview.getByLabel("Log output");
+  await expect(log.locator("[data-line-no]")).toHaveCount(200);
+  await log.evaluate(el => { el.style.flex = "none"; el.style.height = "320px"; });
+  const wrap = preview.getByRole("button", {name:"Wrap", exact:true});
+  if (await wrap.getAttribute("aria-pressed") === "true") await wrap.click();
+  await log.focus();
+  await log.evaluate(el => { el.scrollTop = el.scrollHeight; });
+  await expect(preview.getByRole("button", {name:"Follow"})).toHaveAttribute("aria-pressed","true");
+  return log;
+}
+
+test("log follows the tail across wrap and resize", async ({page}) => {
+  const log = await longLog(page);
+  const gap = () => log.evaluate(el => el.scrollHeight - el.clientHeight - el.scrollTop);
+  await log.press("w");
+  await expect.poll(gap).toBeLessThan(2);
+  await log.evaluate(el => { el.style.height = "230px"; });
+  await expect.poll(gap).toBeLessThan(2);
+});
+
+test("log search reveals the match horizontally", async ({page}) => {
+  const log = await longLog(page);
+  await log.press("/");
+  await expect(page.locator("input:focus")).toBeVisible();
+  await page.locator("input:focus").fill("needle");
+  await expect(log.locator("mark")).toBeInViewport({ratio:0.95});
+});

@@ -18,8 +18,16 @@ export type PrDiffKeyboardOptions = {
   /** Indexes where each run of changed lines starts. */
   starts: number[];
   moveCursor: (index: number) => void;
+  /** ↑ / ↓: step line by line, keeping the column caret where possible. */
+  stepLine?: (index: number) => void;
+  /** ← / → (Shift to select): move the column caret left or right by one character. */
+  moveCaret?: (direction: 1 | -1, extend?: boolean) => void;
+  /** Home / End (Shift to select): move the column caret to the start or end of the line. */
+  moveCaretEdge?: (edge: "start" | "end", extend?: boolean) => void;
+  /** Ctrl+C / Cmd+C: copy keyboard-selected text when no native DOM selection is active. */
+  copySelection?: () => boolean;
   extendSelection?: (index: number) => void;
-  /** Page Down / Page Up / Space / Home / End: scroll the diff and take the cursor along. */
+  /** Page Down / Page Up / Space / Ctrl+Home / Ctrl+End: scroll the diff and take the cursor along. */
   pageDiff?: (move: DiffPageMove) => void;
   openComposer: () => void;
   /** L: copy the link to the selected lines; Shift+L: to the file. */
@@ -44,7 +52,7 @@ export type PrDiffKeyboardOptions = {
   toggleWhitespace: () => void;
   toggleFullFile: () => void;
   toggleSplit: () => void;
-  /** ← / → in the split view: the half of the row the cursor and comments are on. */
+  /** Alt+← / Alt+→ in the split view: the half of the row the cursor and comments are on. */
   setSide?: (side: "left" | "right") => void;
   /** ↑ / ↓ where rows are not the lines in order (split view). */
   lineStep?: (direction: 1 | -1) => number | undefined;
@@ -88,6 +96,23 @@ export function usePrDiffKeyboard(options: PrDiffKeyboardOptions) {
       options.close();
       return;
     }
+    if (event.altKey && !event.ctrlKey && !event.metaKey && !event.shiftKey &&
+        (event.key === "ArrowLeft" || event.key === "ArrowRight") && !isEditableTarget(event.target)) {
+      event.stopPropagation();
+      if (options.setSide) {
+        event.preventDefault();
+        options.setSide(event.key === "ArrowLeft" ? "left" : "right");
+      }
+      return;
+    }
+    if ((event.ctrlKey || event.metaKey) && !event.altKey && !event.shiftKey &&
+        event.key.toLowerCase() === "c" && !isEditableTarget(event.target) && !window.getSelection()?.toString()) {
+      if (options.copySelection?.()) {
+        event.preventDefault();
+        event.stopPropagation();
+        return;
+      }
+    }
     if ((event.ctrlKey || event.metaKey) && !event.altKey && !event.shiftKey && ["p", "m"].includes(event.key.toLowerCase())) {
       // Go to file, or with Ctrl+M to a comment. Stops the browser's print dialog as well.
       event.preventDefault();
@@ -128,9 +153,7 @@ export function usePrDiffKeyboard(options: PrDiffKeyboardOptions) {
       else options.stepCodeHit!(event.shiftKey ? -1 : 1);
       return;
     }
-    if (event.ctrlKey || event.metaKey || event.altKey) return;
-
-    const page = options.pageDiff ? diffPageMove(event.key, event.shiftKey) : null;
+    const page = !event.altKey && options.pageDiff ? diffPageMove(event.key, event.shiftKey, event.ctrlKey || event.metaKey) : null;
     if (page) {
       event.stopPropagation();
       const target = event.target as HTMLElement;
@@ -142,6 +165,7 @@ export function usePrDiffKeyboard(options: PrDiffKeyboardOptions) {
       options.pageDiff!(page);
       return;
     }
+    if (event.ctrlKey || event.metaKey || event.altKey) return;
 
     const { files, selectedFile, cursor } = options;
     const index = fileIndex(files, selectedFile);
@@ -215,18 +239,25 @@ export function usePrDiffKeyboard(options: PrDiffKeyboardOptions) {
         const next = Math.min(options.lineCount - 1, (cursor ?? -1) + 1);
         // A selection is a run of lines, so it grows line by line in the split view too.
         if (event.shiftKey && options.extendSelection) options.extendSelection(next);
-        else options.moveCursor(options.lineStep?.(1) ?? next);
+        else (options.stepLine ?? options.moveCursor)(options.lineStep?.(1) ?? next);
         break;
       }
       case "ArrowUp": {
         const prev = Math.max(0, (cursor ?? 1) - 1);
         if (event.shiftKey && options.extendSelection) options.extendSelection(prev);
-        else options.moveCursor(options.lineStep?.(-1) ?? prev);
+        else (options.stepLine ?? options.moveCursor)(options.lineStep?.(-1) ?? prev);
         break;
       }
       case "ArrowLeft":
-      case "ArrowRight":
-        if (options.setSide) options.setSide(event.key === "ArrowLeft" ? "left" : "right");
+      case "ArrowRight": {
+        const dir = event.key === "ArrowLeft" ? -1 : 1;
+        if (options.moveCaret) options.moveCaret(dir, event.shiftKey);
+        else handled = false;
+        break;
+      }
+      case "Home":
+      case "End":
+        if (options.moveCaretEdge) options.moveCaretEdge(event.key === "Home" ? "start" : "end", event.shiftKey);
         else handled = false;
         break;
       case "c":

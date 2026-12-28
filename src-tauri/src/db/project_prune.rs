@@ -37,6 +37,7 @@ impl AppDatabase {
                 params![org_id, ids],
             )?;
         }
+        super::diff_cache::prune_closed(&tx, org_id)?;
         tx.commit()?;
         Ok(())
     }

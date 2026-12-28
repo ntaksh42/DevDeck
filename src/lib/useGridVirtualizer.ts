@@ -67,6 +67,7 @@ export function useVirtualRowWindow(
 ): {
   /** Visible width of the scroller. */
   width: number;
+  visibleRowCount: number;
   firstRow: number;
   lastRow: number;
   topPadding: number;
@@ -136,6 +137,7 @@ export function useVirtualRowWindow(
   const lastRow = Math.min(rowCount, firstRow + visibleRowCount + overscan * 2);
   return {
     width: viewport.width,
+    visibleRowCount,
     firstRow,
     lastRow,
     topPadding: firstRow * rowHeight,

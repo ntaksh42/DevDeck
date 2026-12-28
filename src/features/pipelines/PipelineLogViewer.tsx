@@ -131,7 +131,14 @@ export function PipelineLogViewer({
   useEffect(() => {
     const el = scrollRef.current;
     if (!el || typeof ResizeObserver === "undefined") return;
-    const observer = new ResizeObserver(() => latestSettle.current());
+    let width = el.clientWidth;
+    let height = el.clientHeight;
+    const observer = new ResizeObserver(() => {
+      if (width === el.clientWidth && height === el.clientHeight) return;
+      width = el.clientWidth;
+      height = el.clientHeight;
+      latestSettle.current();
+    });
     observer.observe(el);
     return () => observer.disconnect();
   }, [latestSettle]);
@@ -142,8 +149,8 @@ export function PipelineLogViewer({
   useEffect(() => {
     if (latestMatch.current < 0) return;
     scrollRef.current
-      ?.querySelector<HTMLElement>(`[data-line-no="${latestMatch.current}"]`)
-      ?.scrollIntoView?.({ block: "nearest" });
+      ?.querySelector<HTMLElement>(`[data-line-no="${latestMatch.current}"] mark`)
+      ?.scrollIntoView?.({ block: "nearest", inline: "nearest" });
   }, [matchNo, query, errorsOnly, latestMatch]);
 
   function onScroll() {
@@ -330,7 +337,7 @@ export function PipelineLogViewer({
                     <div
                       key={no}
                       data-line-no={no}
-                      className={`flex gap-2 px-2 ${severity ? LOG_SEVERITY_CLASS[severity] : ""} ${
+                      className={`flex gap-2 px-2 ${wrap ? "" : "min-w-max"} ${severity ? LOG_SEVERITY_CLASS[severity] : ""} ${
                         index === currentLine ? "outline outline-1 outline-orange-400" : ""
                       }`}
                     >

@@ -242,6 +242,8 @@ export async function demoInvoke(command: string, args?: unknown): Promise<unkno
       const input = (args as { input?: GetPullRequestFileDiffInput } | undefined)?.input;
       return demoPrFileDiff(input);
     }
+    case "save_pull_request_diff_plan":
+      return false; // The browser keeps no files.
     case "upload_comment_image":
       return "https://dev.azure.com/demo/_apis/wit/attachments/demo-image";
     case "post_pull_request_comment": {

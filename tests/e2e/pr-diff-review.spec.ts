@@ -365,7 +365,7 @@ test('comments on either side of an unchanged line in the split view', async ({ 
   const before = review.locator('[data-diff-side="left"]').filter({ hasText: 'const logger' });
   const box = review.getByPlaceholder('Write a comment…');
 
-  // ← / → pick the side of an unchanged line from the keyboard.
+  // Alt+← / Alt+→ pick the side of an unchanged line from the keyboard.
   // Click the line number, away from the code text.
   await before.click({ position: { x: 8, y: 6 } });
   await page.keyboard.press('c');
@@ -374,7 +374,7 @@ test('comments on either side of an unchanged line in the split view', async ({ 
   await page.keyboard.press('Control+Enter');
   await expect(review.getByRole('region', { name: 'Diff', exact: true }).getByText('On the old file')).toBeVisible();
   await expect(review).toBeFocused();
-  await page.keyboard.press('ArrowRight');
+  await page.keyboard.press('Alt+ArrowRight');
   await page.keyboard.press('c');
   await expect(review.getByText('New comment on line 4', { exact: true })).toBeVisible();
   await box.fill('On the new file');

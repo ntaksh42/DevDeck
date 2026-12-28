@@ -1,7 +1,9 @@
 import type { ClosedComments } from "./useFileThreads";
 import { DiffRow, type DiffRowShared } from "./DiffRow";
 import type { SearchHit, SearchScope } from "./PrDiffSearchBar";
-import { useMemo, type ReactNode, type RefObject } from "react";
+import { useLayoutEffect, useMemo, useRef, type ReactNode, type RefObject } from "react";
+import { lineSelectionRanges, revealCaretHorizontally } from "./diffCaret";
+import type { CodeTextSelection } from "./diffTextSelection";
 import type { PrThread } from "@/lib/azdoCommands";
 import { useStableHandlers } from "@/lib/useStableHandlers";
 import { oneSidedChanges, type DiffLine, type DiffSegment } from "./diffModel";
@@ -57,6 +59,9 @@ export function PrDiffFileView({
   expandedGaps,
   onGapAction,
   cursor,
+  caretCol = null,
+  caretMoveSeq,
+  keyboardSelection = null,
   jumpSeq,
   selectionRange,
   searchMatches,
@@ -88,6 +93,9 @@ export function PrDiffFileView({
   expandedGaps: RevealedLines;
   onGapAction: (id: number, totalRows: number, action: GapAction) => void;
   cursor: number | null;
+  caretCol?: number | null;
+  caretMoveSeq?: number;
+  keyboardSelection?: CodeTextSelection | null;
   jumpSeq?: number;
   selectionRange?: { start: number; end: number } | null;
   searchMatches?: ReadonlyMap<number, SearchHit[]>;
@@ -149,6 +157,16 @@ export function PrDiffFileView({
     }
     return "";
   };
+  const lineCaret = (index: number | null, half?: DiffSide) => {
+    if (index == null || cursor !== index || caretCol == null) return null;
+    if (half && lines[index]?.kind === "context" && half !== side) return null;
+    return caretCol;
+  };
+  const lineRanges = (index: number | null, mirror: boolean) => {
+    if (index == null || !keyboardSelection) return undefined;
+    const ranges = lineSelectionRanges(lines, keyboardSelection, index, split, mirror, side);
+    return ranges.length ? ranges : undefined;
+  };
 
   // Flatten visible items so very long diffs (> VIRTUALIZE_THRESHOLD) only render the visible window.
   const displayItems = useMemo(
@@ -168,6 +186,12 @@ export function PrDiffFileView({
     rowHeight,
   );
   useHoldPlace(scrollContainerRef, rootRef);
+  const revealedCaret = useRef(caretMoveSeq);
+  useLayoutEffect(() => {
+    if (caretMoveSeq == null || caretMoveSeq === revealedCaret.current) return;
+    revealedCaret.current = caretMoveSeq;
+    if (!split && !wraps) revealCaretHorizontally(rootRef.current, caretCol === 0);
+  }, [caretMoveSeq, caretCol, split, wraps, rootRef]);
   // Rows without the cursor, a selection or the like are the same elements again,
   // so a held arrow key does not go through every drawn row.
   const plainRows = useMemo(() => ({ displayItems, shared, virtual, rows: new Map<number, ReactNode>() }), [displayItems, shared, virtual]).rows;
@@ -176,7 +200,8 @@ export function PrDiffFileView({
     const [left, right] = linesOf(item, indexOf);
     const inWindow = index >= slice.start && index < slice.end;
     const isPlain = inWindow && ![left, right].some((line) => line != null && (line === cursor || line === composerLine || line === activeSearchHit?.line
-      || (selectionRange && line >= selectionRange.start && line <= selectionRange.end)));
+      || (selectionRange && line >= selectionRange.start && line <= selectionRange.end)
+      || (keyboardSelection && line >= keyboardSelection.startIndex && line <= keyboardSelection.endIndex)));
     const known = isPlain ? plainRows.get(index) : undefined;
     if (known) return known;
     const drawn = newRow(index, item, left, right, inWindow);
@@ -194,6 +219,10 @@ export function PrDiffFileView({
         cursor={holds(cursor) ? cursor : null}
         leftMark={lineHighlight(left, item.kind === "split" ? "left" : undefined)}
         rightMark={lineHighlight(right, "right")}
+        leftCaret={lineCaret(left, item.kind === "split" ? "left" : undefined)}
+        rightCaret={lineCaret(right, "right")}
+        leftSelected={lineRanges(left, false)}
+        rightSelected={lineRanges(right, item.kind === "split" && right === left)}
         activeHit={activeSearchHit && holds(activeSearchHit.line) ? activeSearchHit : null}
         composer={holds(composerLine) ? composer : null}
       />
@@ -232,7 +261,7 @@ export function PrDiffFileView({
     <div ref={rootRef} style={codeStyle} className={`relative py-0.5 font-code text-code ${wraps || split ? "" : "w-max min-w-full"} ${split && !wraps ? SIDEWAYS_ROOM : ""}`}>
       {split && onSplitRatio ? <SplitDivider ratio={splitRatio} onChange={onSplitRatio} /> : null}
       {rows}
-      {split && !wraps ? <SplitScroller rootRef={rootRef} lines={lines} ratio={splitRatio} digits={digits} closed={closed} activeHit={activeSearchHit ?? null} /> : null}
+      {split && !wraps ? <SplitScroller rootRef={rootRef} lines={lines} ratio={splitRatio} digits={digits} closed={closed} activeHit={activeSearchHit ?? null} caretMoveSeq={caretMoveSeq} /> : null}
     </div>
   );
 }

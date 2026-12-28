@@ -244,7 +244,8 @@ export function PrDiffGlobalSearch({
                   tabIndex={-1}
                   data-global-hit={index}
                   onClick={() => { inputRef.current?.focus(); activateHit(index); }}
-                  className={`flex w-full items-baseline gap-1.5 px-2.5 py-1 text-left font-code text-xs ${
+                  // The scroll margin keeps the hit clear of the sticky file name above it.
+                  className={`flex w-full scroll-mt-7 items-baseline gap-1.5 px-2.5 py-1 text-left font-code text-xs ${
                     index === safeActive
                       ? "bg-primary/15 shadow-[inset_3px_0_0_hsl(var(--primary))]"
                       : "hover:bg-accent"
