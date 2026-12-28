@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import { useMemo, type ReactNode } from "react";
 import { commandErrorMessage, type PrChangedFile, type PrFileDiff, type PrThread, type PullRequestChanges, type ReviewPullRequestSummary } from "@/lib/azdoCommands";
 import { ErrorState, LoadingState } from "@/components/StateDisplay";
 import { isLineEndingOnlyChange, type DiffLine, type DiffStats } from "./diffModel";
@@ -119,13 +119,15 @@ export function FileNotices({
   unplaced: PrThread[];
   renderThread: (thread: PrThread) => ReactNode;
 }) {
+  // Reads both versions in full: not again for every key pressed in the review.
+  const onlyLineEndings = useMemo(() => !!diff && isLineEndingOnlyChange(diff.baseContent, diff.targetContent), [diff]);
   const unchanged = stats.added === 0 && stats.removed === 0;
   return (
     <>
       {file?.originalPath && diff && diff.baseContent === diff.targetContent ? (
         <p className="border-b border-border bg-info/10 px-3 py-1 text-xs text-info">Renamed without content changes.</p>
       ) : null}
-      {diff && isLineEndingOnlyChange(diff.baseContent, diff.targetContent) ? (
+      {onlyLineEndings ? (
         <p className="border-b border-border bg-warning/10 px-3 py-1 text-xs text-warning">Only line endings changed in this file.</p>
       ) : diff && !diff.baseContent && !diff.targetContent && diff.baseContent !== diff.targetContent ? (
         <p className="border-b border-border bg-info/10 px-3 py-1 text-xs text-info">This file is empty.</p>

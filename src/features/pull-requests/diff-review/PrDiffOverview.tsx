@@ -11,6 +11,23 @@ const TONE: Record<string, string> = {
   del: "bg-destructive",
 };
 
+/**
+ * Marks further apart than this share of the strip are drawn on their own. Closer ones touch
+ * anyway, being 3px tall or more, and laying out thousands of them stops the window for seconds.
+ */
+const MARK_SLOTS = 600;
+
+/** The blocks of a lane, those too close to tell apart joined into one. */
+export function joinCloseBlocks(blocks: Block[], total: number): Block[] {
+  const joined: Block[] = [];
+  for (const block of blocks) {
+    const last = joined[joined.length - 1];
+    if (last && block.start - last.start - last.length < total / MARK_SLOTS) last.length = block.start + block.length - last.start;
+    else joined.push({ ...block });
+  }
+  return joined;
+}
+
 /** Row of each line on screen: the split view puts a removed and an added line on one row. */
 export function overviewRows(lines: DiffLine[], split: boolean): { rowOf: number[]; total: number } {
   if (!split) return { rowOf: lines.map((_, index) => index), total: lines.length };
@@ -120,7 +137,7 @@ export function PrDiffOverview({
     const at = (row: number) => (spots ? `${row}px` : `${(row / total) * 100}%`);
     return (["del", "add"] as const).map((lane) => (
       <div key={lane} data-lane={lane} className={`absolute inset-y-0 w-2 ${lane === "del" ? "left-0.5" : "right-0.5"}`}>
-        {lanes[lane].map((block) => (
+        {(spots ? lanes[lane] : joinCloseBlocks(lanes[lane], total)).map((block) => (
           <span
             key={block.start}
             className={`absolute inset-x-0 min-h-[3px] opacity-80 ${TONE[block.tone]}`}

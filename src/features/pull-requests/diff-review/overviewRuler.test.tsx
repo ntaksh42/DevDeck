@@ -1,6 +1,6 @@
 import { act, fireEvent, render } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
-import { PrDiffOverview } from "./PrDiffOverview";
+import { joinCloseBlocks, PrDiffOverview } from "./PrDiffOverview";
 import type { DiffLine } from "./diffModel";
 
 const lines: DiffLine[] = Array.from({ length: 20 }, (_, i) => ({
@@ -77,4 +77,16 @@ it("renders no strip for an empty file and supports an unmounted pane", () => {
   ruler.getBoundingClientRect = () => new DOMRect(0, 0, 20, 100);
   fireEvent.click(ruler, { clientY: 0 });
   expect(input.onJump).toHaveBeenCalledWith(0);
+});
+
+it("joins the marks of a long file that would touch, and keeps those apart", () => {
+  const scattered = Array.from({ length: 12_500 }, (_, i) => ({ start: i * 4, length: 1, tone: "add" }));
+  expect(joinCloseBlocks(scattered, 50_000)).toEqual([{ start: 0, length: 49_997, tone: "add" }]);
+  const apart = [{ start: 0, length: 5, tone: "add" }, { start: 300, length: 1, tone: "add" }];
+  expect(joinCloseBlocks(apart, 50_000)).toEqual(apart);
+  expect(joinCloseBlocks([{ start: 0, length: 5, tone: "add" }, { start: 20, length: 1, tone: "add" }], 50_000))
+    .toEqual([{ start: 0, length: 21, tone: "add" }]);
+  // Every mark of a short file is drawn as it is.
+  const short = [{ start: 0, length: 1, tone: "add" }, { start: 2, length: 1, tone: "add" }];
+  expect(joinCloseBlocks(short, 500)).toEqual(short);
 });

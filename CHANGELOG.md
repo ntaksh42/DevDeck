@@ -37,6 +37,7 @@ All notable changes to DevDeck (formerly AzDoDeck) are documented here.
 - A work item preview opens without waiting for the titles of its related items; they appear a moment later.
 
 ### Fixed
+- Opening a long file changed in thousands of places no longer stops the window for seconds, and a long file whose repeated lines were reordered opens; it kept loading without end.
 - In the file review, keys keep working after opening another file from a comment box, and after hiding the file list while it has the focus.
 - `Ctrl+F`, `Ctrl+P` and other keys that move the focus no longer act on the view behind an open dialog or the Overview of a file review.
 - Coming back to My Reviews, My Pull Requests, a work item list or board, or the Inbox from another view shows the row that was selected at the place it was; they started at the first row again.
