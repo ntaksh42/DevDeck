@@ -6,15 +6,18 @@ import { focusPrimaryGrid } from '@/lib/utils';
 import { workItemUnreadKey } from './workItemUnreadTracking';
 import { WorkItemGridRow } from './WorkItemGridRow';
 import { useVirtualRowWindow } from '@/lib/useGridVirtualizer';
+import { useHoldRows } from '@/lib/useHoldRows';
 import {
   WI_GRID_OVERSCAN,
   WI_GRID_ROW_HEIGHT,
   workItemSummaryKey,
   type WiSortKey,
   type WiSortColumn,
+  type WiSortState,
 } from './workItemsGridHelpers';
 
 export function WiGridBody({
+  list,
   scroller,
   showBlockingLoading,
   searched,
@@ -27,7 +30,7 @@ export function WiGridBody({
   checkedIds,
   unreadKeys,
   wiColTemplate,
-  sortKey,
+  sort,
   visibleColumns,
   extraColumns,
   staleThresholdDays,
@@ -39,6 +42,7 @@ export function WiGridBody({
   onCtrlToggleSelect,
   onClearSelection,
 }: {
+  list: string;
   /** The scroll container: its viewport picks the rows to render. */
   scroller: HTMLDivElement | null;
   showBlockingLoading: boolean;
@@ -53,7 +57,7 @@ export function WiGridBody({
   checkedIds: Set<string>;
   unreadKeys: Set<string>;
   wiColTemplate: string;
-  sortKey: WiSortColumn;
+  sort: WiSortState;
   visibleColumns: WiSortKey[];
   extraColumns: string[];
   staleThresholdDays: number;
@@ -78,6 +82,9 @@ export function WiGridBody({
     rowCount: displayed.length,
     rowHeight: WI_GRID_ROW_HEIGHT,
     overscan: WI_GRID_OVERSCAN,
+  });
+  useHoldRows(scroller, {
+    list, rows: displayed, keyOf: workItemSummaryKey, rowHeight: WI_GRID_ROW_HEIGHT, viewKey: `${sort.key}:${sort.direction}`,
   });
   const virtualRows = displayed.slice(firstVirtualRow, lastRow);
 
@@ -153,7 +160,7 @@ export function WiGridBody({
           checked={checkedIds.has(workItemSummaryKey(item))}
           unread={unreadKeys.has(workItemUnreadKey(item.organizationId, item.id))}
           columnTemplate={wiColTemplate}
-          sortKey={sortKey}
+          sortKey={sort.key}
           visibleColumns={visibleColumns}
           extraColumns={extraColumns}
           staleThresholdDays={staleThresholdDays}

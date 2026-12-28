@@ -248,7 +248,8 @@ export function WiqlEditor({
                 aria-selected={index === activeIndex}
                 tabIndex={-1}
                 onMouseDown={(event) => event.preventDefault()}
-                onMouseEnter={() => setActiveCompletionIndex(index)}
+                // Not mouseenter: scrolling with the arrow keys moves rows under a resting pointer.
+                onMouseMove={() => setActiveCompletionIndex(index)}
                 onClick={() => onApplyCompletion(completion)}
                 className={`flex w-full items-center gap-2 rounded px-2 py-1 text-left text-2xs ${
                   index === activeIndex

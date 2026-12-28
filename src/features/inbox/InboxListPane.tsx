@@ -137,6 +137,8 @@ export function InboxListPane({
                   scroller={scroller}
                   entries={entries}
                   tab={tab}
+                  list={`inbox:${tab}:${group}`}
+                  viewKey={`${tab}:${header.sort.key}:${header.sort.direction}`}
                   layout={layout}
                   selectedIndex={selectedIndex}
                   checkedIds={checkedIds}

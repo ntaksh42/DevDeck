@@ -39,6 +39,12 @@ All notable changes to DevDeck (formerly AzDoDeck) are documented here.
 ### Fixed
 - In the file review, keys keep working after opening another file from a comment box, and after hiding the file list while it has the focus.
 - `Ctrl+F`, `Ctrl+P` and other keys that move the focus no longer act on the view behind an open dialog or the Overview of a file review.
+- Coming back to My Reviews, My Pull Requests, a work item list or board, or the Inbox from another view shows the row that was selected at the place it was; they started at the first row again.
+- Moving through a preview with `Tab` no longer puts the focus under a section heading or the Inbox reply box.
+- Rows that a sync adds or removes no longer move the ones being read in My Reviews, My Pull Requests, work item lists and boards, and the Inbox. At the top of a list the new rows still show.
+- A newer agent result keeps the paragraph being read instead of going back to the top, and a note's pin that passes under the pointer no longer scrolls the result.
+- Scrolling All files with the middle button or by touch moves on to the file shown, so that keys such as `V` act on it.
+- In the WIQL editor the pointer resting on the completions no longer takes the selection from the arrow keys.
 - Previews of work items, pull requests and search results start at the top when another item is selected; they opened where the last one was scrolled to.
 - `Ctrl+End` in All files goes to the last line of the last file even while files are still loading; it stopped some files short.
 - Scrolling away from a comment box in a preview is no longer undone when pictures, code or new comments load, and a new agent reply no longer pulls the chat down while older messages are read.

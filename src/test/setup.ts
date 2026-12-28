@@ -1,6 +1,7 @@
 import { cleanup, configure } from "@testing-library/react";
 import { afterEach, beforeEach } from "vitest";
 import { closeAgentPanel } from "@/components/agent/agentPanelStore";
+import { forgetListPlaces } from "@/lib/listPlaces";
 
 // The App integration tests render the whole application and chain several
 // asynchronous queries. They run in parallel across vitest workers, so under
@@ -18,8 +19,11 @@ if (typeof globalThis.ResizeObserver === "undefined") {
   };
 }
 
-// The Agent panel store is app-wide; each test starts with it closed.
-beforeEach(() => closeAgentPanel());
+// These stores are app-wide; each test starts with the panel closed and every list at its top.
+beforeEach(() => {
+  closeAgentPanel();
+  forgetListPlaces();
+});
 
 // Vitest does not expose globals, so Testing Library cannot register its own
 // automatic cleanup. Unmount after every test so a query that resolves after a

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { Check } from "lucide-react";
 import type { PrThread, PullRequestReview, WorkItemComment, WorkItemPreview } from "@/lib/azdoCommands";
 import type { MentionSearch } from "@/features/pull-requests/prMentionSearch";
@@ -42,8 +42,23 @@ export type ConversationProps = {
 
 /** The reply box, kept at the bottom of the view while the conversation is on screen. */
 export function ReplyArea({ error, children }: { error: ReactNode; children?: ReactNode }) {
+  const ref = useRef<HTMLDivElement>(null);
+  // What is focused above scrolls clear of this box (see `--covered-below` in index.css).
+  useLayoutEffect(() => {
+    const box = ref.current;
+    const conversation = box?.parentElement;
+    if (!box || !conversation) return;
+    const tell = () => conversation.style.setProperty("--covered-below", `${box.offsetHeight}px`);
+    tell();
+    const observer = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(tell);
+    observer?.observe(box);
+    return () => {
+      observer?.disconnect();
+      conversation.style.removeProperty("--covered-below");
+    };
+  }, []);
   return (
-    <div className="sticky bottom-0 z-10 rounded-b bg-card px-3 py-2 empty:hidden">
+    <div ref={ref} data-reply-area className="sticky bottom-0 z-10 rounded-b bg-card px-3 py-2 empty:hidden">
       {error}
       {children}
     </div>

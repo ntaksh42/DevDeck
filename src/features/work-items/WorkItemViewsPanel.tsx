@@ -435,7 +435,7 @@ export function WorkItemViewsPanel({
               />
             </div>
           ) : layout === "board" ? (
-            <WorkItemBoard key={`board-${selectedView.id}`} organizationId={selectedOrganizationId} projectId={selectedViewProjectId} results={filteredResults} loading={selectedQueryInitialLoading} autoFocus={focusResultOnMount} />
+            <WorkItemBoard key={`board-${selectedView.id}`} list={`board:${selectedView.id}`} organizationId={selectedOrganizationId} projectId={selectedViewProjectId} results={filteredResults} loading={selectedQueryInitialLoading} autoFocus={focusResultOnMount} />
           ) : (
             <WorkItemsGrid
               key={selectedView.id}

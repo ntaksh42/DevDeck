@@ -110,8 +110,9 @@ export function WorkItemsGrid({
     state.setItemOverrides(new Map());
   }, [filterResetKey]);
   const extraColumnLabel = useExtraColumnLabel(fieldColumnsSource?.organizationId);
+  const list = storageKeyScope ?? triageScope ?? "workItems";
   const g = useWiGridLogic(
-    { results, loading, triageScope, extraColumns, extraColumnLabel, activeExternalFilterCount, onClearExternalFilters, autoFocus },
+    { list, results, loading, triageScope, extraColumns, extraColumnLabel, activeExternalFilterCount, onClearExternalFilters, autoFocus },
     state,
   );
   useDropOverridesOnRefetch(dataUpdatedAt, state.setItemOverrides);
@@ -203,7 +204,7 @@ export function WorkItemsGrid({
             extraColumnLabel={extraColumnLabel}
           />
           <WiGridBody
-            sortKey={state.sort.key}
+            list={list} sort={state.sort}
             scroller={state.scrollerAttached}
             showBlockingLoading={g.showBlockingLoading}
             searched={searched}

@@ -29,7 +29,7 @@ const results = [item(1, "10"), item(2, "2"), item(3, null), item(4, "2")];
 
 function Grid() {
   const state = useWiGridState({ extraColumns });
-  const logic = useWiGridLogic({ results, loading: false, extraColumns, autoFocus: false }, state);
+  const logic = useWiGridLogic({ list: "list", results, loading: false, extraColumns, autoFocus: false }, state);
   return <>
     <WiGridHeader
       displayed={logic.displayed} checkedIds={state.checkedIds}

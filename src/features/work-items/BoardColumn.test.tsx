@@ -8,7 +8,7 @@ it("paints distant cards synchronously and clamps the window when results shrink
     ({ id, title: "Card " + id, extraFields: [], tags: "" } as unknown as WorkItemSummary));
   const noop = vi.fn();
   const column = (count: number) => (
-    <BoardColumnView column={{ state: "New", items: items.slice(0, count) }} columnIndex={0}
+    <BoardColumnView list="list" column={{ state: "New", items: items.slice(0, count) }} columnIndex={0}
       selectedKey={null} draggingKey={null} dropActive={false} registerCard={noop}
       onSelectCard={noop} onDragStartCard={noop} onDragEndCard={noop}
       onDragOverColumn={noop} onDragLeaveColumn={noop} onDropColumn={noop} />

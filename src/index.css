@@ -454,3 +454,19 @@ select:not([multiple]):not([size]) {
     animation: none;
   }
 }
+
+/* Section headings and the Inbox reply box stay on screen over the preview.
+   Without the margin the browser counts a control under them as in view, and
+   moving the focus to it with Tab shows nothing. */
+[data-section-header] ~ * {
+  --covered-above: 1.75rem;
+}
+
+[data-reply-area] {
+  --covered-below: 0px;
+}
+
+:where([data-primary-preview], [data-focus-pane="work-item-side"])
+  :where(a, button, input, select, textarea, summary, [tabindex]) {
+  scroll-margin-block: var(--covered-above, 0px) var(--covered-below, 0px);
+}

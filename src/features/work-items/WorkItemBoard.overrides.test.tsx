@@ -37,7 +37,7 @@ describe("WorkItemBoard", () => {
     const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
     const board = (results: WorkItemSummary[]) => (
       <QueryClientProvider client={client}>
-        <WorkItemBoard organizationId="org" projectId="proj" results={results} />
+        <WorkItemBoard list="list" organizationId="org" projectId="proj" results={results} />
       </QueryClientProvider>
     );
     const { rerender } = render(board([item("New")]));
@@ -56,7 +56,7 @@ describe("WorkItemBoard", () => {
     const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
     render(
       <QueryClientProvider client={client}>
-        <WorkItemBoard organizationId="org" projectId="proj" results={[item("Resolved")]} />
+        <WorkItemBoard list="list" organizationId="org" projectId="proj" results={[item("Resolved")]} />
       </QueryClientProvider>,
     );
     await screen.findByRole("listbox", { name: "Resolved (1)" });
