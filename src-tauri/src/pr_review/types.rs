@@ -395,7 +395,7 @@ pub struct PrChangedFile {
     pub change_tracking_id: Option<i64>,
 }
 
-#[derive(Debug, Serialize)]
+#[derive(Debug, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct PrFileDiff {
     pub file_path: String,

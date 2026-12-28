@@ -130,6 +130,7 @@ impl AppDatabase {
             )?;
         }
         upsert_pull_requests(&tx, prs)?;
+        super::diff_cache::prune_closed(&tx, org_id)?;
         tx.commit()?;
         Ok(())
     }
@@ -171,6 +172,7 @@ impl AppDatabase {
         let tx = conn.unchecked_transaction()?;
         delete_review_rows_absent_from(&tx, org_id, None, prs)?;
         upsert_review_pull_requests(&tx, prs)?;
+        super::diff_cache::prune_closed(&tx, org_id)?;
         tx.commit()?;
         Ok(())
     }
@@ -193,6 +195,7 @@ impl AppDatabase {
             }
         }
         upsert_review_pull_requests(&tx, prs)?;
+        super::diff_cache::prune_closed(&tx, org_id)?;
         tx.commit()?;
         Ok(())
     }

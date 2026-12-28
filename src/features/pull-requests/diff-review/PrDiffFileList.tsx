@@ -1,4 +1,6 @@
-import { memo, useEffect, useMemo, useRef, type ReactNode } from "react";
+import { memo, useCallback, useLayoutEffect, useMemo, useState, type ReactNode } from "react";
+import { useLatestRef } from "@/lib/useLatestRef";
+import { scrollGridRowIntoView, useVirtualRowWindow } from "@/lib/useGridVirtualizer";
 import { Check, ChevronDown, ChevronRight, File, Folder, FolderOpen, MessageSquare, Minus } from "lucide-react";
 import type { PrChangedFile } from "@/lib/azdoCommands";
 import { useStableHandlers } from "@/lib/useStableHandlers";
@@ -8,6 +10,7 @@ import { matchFile, parseSearch, type ParsedSearch } from "./searchQuery";
 
 const FOCUS = "focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring";
 const INDENT = 14;
+const ROW_HEIGHT = 26;
 /** Marks after the name; an edited file has none, as in the web UI. */
 const CHANGE_MARK: Record<string, { mark: string; tone: string }> = {
   A: { mark: "+", tone: "border-success/40 text-success" },
@@ -57,24 +60,45 @@ export function PrDiffFileList({
   /** Matches of the open PR search per file. */
   searchHits?: ReadonlyMap<string, { count: number }>;
 }) {
-  const listRef = useRef<HTMLUListElement>(null);
-  const shown = openRows(rows, collapsedFolders);
-  // Closing something else must not pull the list back to the open file.
-  const selectedShown = shown.some((row) => row.kind === "file" && row.file.path === selectedPath);
-  useEffect(() => {
-    if (!selectedShown) return;
-    listRef.current?.querySelector<HTMLElement>('[aria-current="true"]')?.scrollIntoView?.({ block: "nearest" });
-  }, [selectedPath, selectedShown]);
-  useEffect(() => {
-    if (candidatePath) listRef.current?.querySelector<HTMLElement>('[data-candidate="true"]')?.scrollIntoView?.({ block: "nearest" });
-  }, [candidatePath]);
   const parsed = useMemo(() => parseSearch(query), [query]);
+  const shown = useMemo(() => openRows(rows, collapsedFolders), [rows, collapsedFolders]);
+  // A match on the previous name adds a second line to a renamed file.
+  const virtual = shown.length > 200 && !(parsed.terms.length && shown.some(row =>
+    row.kind === "file" && row.file.originalPath && matchFile(row.file, parsed)?.viaOriginal));
+  const [scroller, setScroller] = useState<HTMLElement | null>(null);
+  const listRef = useCallback((list: HTMLUListElement | null) => setScroller(list?.parentElement ?? null), []);
+  const range = useVirtualRowWindow(virtual ? scroller : null, {
+    rowCount: shown.length, rowHeight: ROW_HEIGHT, overscan: 16,
+  });
+  const first = virtual ? Math.min(range.firstRow, Math.max(0, shown.length - range.visibleRowCount - 16)) : 0;
+  const last = virtual ? range.lastRow : shown.length;
+  // Folding a different folder must not pull the list back to the selection.
+  const selectedShown = shown.some(row => row.kind === "file" && row.file.path === selectedPath);
+  const latest = useLatestRef(shown);
+  const reveal = useCallback((path: string, selector: string) => {
+    if (!scroller) return;
+    if (!virtual) {
+      scroller.querySelector<HTMLElement>(selector)?.scrollIntoView?.({ block: "nearest" });
+      return;
+    }
+    const index = latest.current.findIndex(row => row.kind === "file" && row.file.path === path);
+    if (index >= 0) scrollGridRowIntoView(scroller, index, ROW_HEIGHT, latest.current.length);
+  }, [scroller, virtual, latest]);
+  const hidden = virtual && range.width === 0;
+  useLayoutEffect(() => {
+    if (!hidden && selectedPath && selectedShown) reveal(selectedPath, '[aria-current="true"]');
+  }, [selectedPath, selectedShown, hidden, reveal]);
+  useLayoutEffect(() => {
+    if (!hidden && candidatePath) reveal(candidatePath, '[data-candidate="true"]');
+  }, [candidatePath, hidden, reveal]);
   const handlers = useStableHandlers({ onSelect, onToggleViewed });
   const byFolder = useMemo(() => filesByFolder(rows), [rows]);
 
   return (
-    <ul ref={listRef} aria-label="Changed files" className="py-1 text-sm">
-      {shown.map((row) => {
+    <ul ref={listRef} aria-label="Changed files" className="py-1 text-sm"
+      style={virtual ? { minHeight: range.totalHeight, overflowAnchor: "none" } : undefined}>
+      {first > 0 && <li aria-hidden="true" style={{ height: first * ROW_HEIGHT }} />}
+      {shown.slice(first, last).map((row) => {
         if (row.kind === "folder") {
           return (
             <FolderRow
@@ -109,6 +133,7 @@ export function PrDiffFileList({
           />
         );
       })}
+      {last < shown.length && <li aria-hidden="true" style={{ height: (shown.length - last) * ROW_HEIGHT }} />}
     </ul>
   );
 }

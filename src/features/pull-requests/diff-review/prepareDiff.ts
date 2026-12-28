@@ -1,29 +1,18 @@
-import type { PrFileDiff } from "@/lib/azdoCommands";
-import {
-  buildDiffLines,
-  diffStats,
-  indentUnit,
-  intralineChanges,
-  type DiffLine,
-  type WhitespaceMode,
-} from "./diffModel";
+import { savePullRequestDiffPlan } from "@/lib/azdoCommands";
+import { fromPlan, prepareDiff, type DiffSource, type PreparedDiff } from "./computeDiff";
+import type { DiffLine, WhitespaceMode } from "./diffModel";
 
-export type DiffSource = Pick<PrFileDiff, "baseContent" | "targetContent">;
+export { prepareDiff, type DiffSource, type PreparedDiff } from "./computeDiff";
 
-/** Everything the view derives from a file's two versions, syntax colors aside. */
-export function prepareDiff(source: DiffSource, ignoreWhitespace: WhitespaceMode) {
-  const lines = buildDiffLines(source.baseContent, source.targetContent, { ignoreWhitespace });
-  return {
-    lines,
-    stats: diffStats(lines),
-    intraline: intralineChanges(lines),
-    indentUnit: indentUnit(lines),
-  };
-}
-export type PreparedDiff = ReturnType<typeof prepareDiff>;
-
-/** Above this many characters comparing takes long enough to freeze typing and scrolling. */
-const MAX_INLINE_CHARS = 60_000;
+/**
+ * Above this many characters comparing can freeze typing and scrolling: the
+ * time grows with the square of the changed lines, over a second at 60,000.
+ */
+const MAX_INLINE_CHARS = 20_000;
+/** For files read in the background: up to 150 follow each other, so their pauses add up. */
+const MAX_BACKGROUND_INLINE_CHARS = 4_000;
+/** Rebuilding a saved comparison takes time with the length of the file only. */
+const MAX_INLINE_PLAN_CHARS = 2_000_000;
 
 const cache = new WeakMap<DiffSource, Map<string, PreparedDiff>>();
 
@@ -35,12 +24,14 @@ function remember(source: DiffSource, mode: WhitespaceMode, prepared: PreparedDi
 }
 
 /** The result when it is known or quick to get; null when it must be computed in a worker. */
-export function preparedNow(source: DiffSource, mode: WhitespaceMode): PreparedDiff | null {
+export function preparedNow(source: DiffSource, mode: WhitespaceMode, limit = MAX_INLINE_CHARS): PreparedDiff | null {
   const known = cache.get(source)?.get(String(mode));
   if (known) return known;
   const size = (source.baseContent?.length ?? 0) + (source.targetContent?.length ?? 0);
+  const saved = size <= MAX_INLINE_PLAN_CHARS ? fromPlan(source, mode) : null;
+  if (saved) return remember(source, mode, saved);
   // Additions and deletions still need line numbers and their indent step.
-  if (size > MAX_INLINE_CHARS && typeof Worker !== "undefined") return null;
+  if (size > limit && typeof Worker !== "undefined") return null;
   return remember(source, mode, prepareDiff(source, mode));
 }
 
@@ -51,7 +42,7 @@ const running = new WeakMap<DiffSource, Map<string, Promise<PreparedDiff>>>();
  * read share one run; `signal` only stops waiting for it.
  */
 export function prepareInWorker(source: DiffSource, mode: WhitespaceMode, signal?: AbortSignal): Promise<PreparedDiff> {
-  const ready = preparedNow(source, mode);
+  const ready = preparedNow(source, mode, MAX_BACKGROUND_INLINE_CHARS);
   if (ready) return Promise.resolve(ready);
   const runs = running.get(source) ?? new Map<string, Promise<PreparedDiff>>();
   running.set(source, runs);
@@ -75,8 +66,12 @@ function startWorker(source: DiffSource, mode: WhitespaceMode): Promise<Prepared
       fallback(); // Workers blocked: slow is better than nothing.
       return;
     }
-    worker.onmessage = ({ data }: MessageEvent<PreparedDiff>) => {
+    worker.onmessage = ({ data }: MessageEvent<PreparedDiff & { plan?: string }>) => {
       worker.terminate();
+      const { plan } = data;
+      delete data.plan;
+      // Only saves time later: the diff on screen does not depend on it.
+      if (source.cacheId && plan) void savePullRequestDiffPlan(source.cacheId, plan).catch(() => {});
       resolve(remember(source, mode, data));
     };
     const recover = () => {
@@ -85,7 +80,8 @@ function startWorker(source: DiffSource, mode: WhitespaceMode): Promise<Prepared
     };
     worker.onerror = recover;
     try {
-      worker.postMessage({ baseContent: source.baseContent, targetContent: source.targetContent, mode });
+      const { baseContent, targetContent, cacheId, cachedPlan } = source;
+      worker.postMessage({ baseContent, targetContent, cacheId, cachedPlan, mode });
     } catch {
       recover();
     }

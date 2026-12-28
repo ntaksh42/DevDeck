@@ -9,6 +9,7 @@ use crate::error::Result;
 
 mod action_inbox;
 mod authored_reviews;
+pub(crate) mod diff_cache;
 mod home_bot;
 mod inbox_comment_cursor;
 mod inbox_insight;
@@ -86,7 +87,7 @@ pub(crate) use pr_comment_seen::{PrCommentCursor, ThreadCommentCursors};
 pub(crate) use project_prune::{PULL_REQUEST_TABLES, WORK_ITEM_TABLES};
 pub(crate) use work_items_query::*;
 
-pub(crate) const SCHEMA_VERSION: i64 = 42;
+pub(crate) const SCHEMA_VERSION: i64 = 43;
 
 // ── AppDatabase ───────────────────────────────────────────────────────────────
 
@@ -126,6 +127,7 @@ impl AppDatabase {
         }
         let conn = self.open()?;
         migrate(&conn)?;
+        let _ = diff_cache::expire(&conn);
         Ok(())
     }
 

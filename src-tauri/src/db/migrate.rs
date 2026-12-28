@@ -467,5 +467,8 @@ pub fn migrate(conn: &Connection) -> Result<()> {
     if current < 42 {
         super::search_fts::migrate_v42(conn)?;
     }
+    if current < 43 {
+        super::diff_cache::migrate_v43(conn)?;
+    }
     Ok(())
 }
