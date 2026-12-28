@@ -13,6 +13,7 @@ All notable changes to DevDeck (formerly AzDoDeck) are documented here.
 - Inbox shows every related link above the conversation — linked work items / pull requests with titles and states, plus links from the description, all comments and attachments — so a reply needs no trip to the browser.
 
 ### Changed
+- In a pull request's files, `↑` / `↓` go on into the next file in All files, and after scrolling away they start from the lines in view instead of going back to the cursor.
 - **Large pull requests.** Opening the files of a pull request with hundreds of changed files no longer leaves the window unresponsive. Files and finished comparisons of active pull requests are kept on disk (Windows only; encrypted for your Windows account, up to 1 GB and 7 days), so opening a review again after a restart does not download them. They are removed when the pull request is completed or abandoned.
 - **File review shortcuts.** `D` switches between Unified and Split (was `S`), and `Ctrl+B` alone hides the file list (was also `\`). `]`, `M` and `U` are gone: `Shift+V` goes to the next unviewed file, and My comments and Show new changes are in the Tools menu.
 - Work item previews place pull requests, comments and links beside the details, and do so from a 720px wide panel (was 880px). A saved section layout is kept.
@@ -36,6 +37,9 @@ All notable changes to DevDeck (formerly AzDoDeck) are documented here.
 - A work item preview opens without waiting for the titles of its related items; they appear a moment later.
 
 ### Fixed
+- Previews of work items, pull requests and search results start at the top when another item is selected; they opened where the last one was scrolled to.
+- `Ctrl+End` in All files goes to the last line of the last file even while files are still loading; it stopped some files short.
+- Scrolling away from a comment box in a preview is no longer undone when pictures, code or new comments load, and a new agent reply no longer pulls the chat down while older messages are read.
 - Mentioning someone after picking a person with the same name no longer notifies the first one. The person picked second shows their account name too (#969).
 - The Inbox lists a failed run again when its retried stage fails, or when its pipeline is watched again (#967).
 - Checking one value in a column filter no longer shows every row when the filter holds values that left the list (#968).

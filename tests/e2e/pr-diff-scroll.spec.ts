@@ -49,8 +49,9 @@ for (const split of [true, false]) {
     await expect(pane.locator('[data-diff-line="4200"]')).toBeInViewport();
     expect(await pane.locator("[data-diff-line]").count()).toBeLessThan(500);
     await page.keyboard.press("ArrowDown");
-    // In Split the first row holds the removed line and line 1, so the next row is line 2.
-    await expect(pane.locator(`[data-diff-line="${split ? 2 : 1}"]`)).toBeInViewport();
+    // The cursor was left at the top of the file: it comes to the lines in view, not the view back to it.
+    await expect(pane.locator("[data-diff-cursor]").last()).toBeInViewport();
+    await expect(pane.locator('[data-diff-line="4200"]')).toBeInViewport();
   });
 }
 

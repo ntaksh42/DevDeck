@@ -55,6 +55,22 @@ on large screens at 100% display scaling. Inside a tinted panel such as
 `bg-muted/30`, set `--surface` on the panel, as `BoardColumn` does. Add new views
 to `tests/e2e/scroll-layers.spec.ts`.
 
+## Scrolling
+
+Code scrolls only when the reader asked for it: a key, a click, or a jump. Data
+that arrives later must not move what they are reading.
+
+- A pane that shows one item after another starts at the top with
+  `useScrollToStart` from `src/lib/useScrollToStart.ts`, since React keeps the element
+  and its scroll position.
+- To keep a focused box in view while content loads, use `keepInView` from
+  `src/lib/scrollPlace.ts`. It ends when the reader scrolls; do not call `scrollIntoView` from
+  a `ResizeObserver` of your own.
+- In the pull request diff, make up for changed heights only through `holdPane`
+  in `paneSlack.ts`.
+- Add such behavior to `tests/e2e/preview-scroll.spec.ts`, or to the
+  `pr-diff-scroll-*` specs for the diff.
+
 ## Rich Text
 
 When rendering Azure DevOps rich text, sanitize and normalize the HTML before

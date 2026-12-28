@@ -531,6 +531,14 @@ crates/azdo-client/                            — Tauri 非依存の独立 ADO 
   <li>Work Item プレビューでは Area / Iteration の末尾を強調し、未適用の編集は項目ごとに元の値と適用後の値を横に並べる。履歴は更新単位で時刻と更新者をまとめ、変更前後の列をそろえる。</li>
 </ul>
 </details>
+<details class="topic"><summary><b>プレビューのスクロール位置</b><span>別の項目は先頭から表示し、読んでいる途中では動かさない。</span></summary>
+<ul>
+  <li>作業項目・PR・Inbox・Search のプレビューは、別の項目を選ぶと先頭から表示する (<code>src/lib/useScrollToStart.ts</code>)。</li>
+  <li>同じ項目のデータが更新されたときは、スクロール位置を変えない。</li>
+  <li>コメント欄や返信ボタンへ移った後に画像やコード片が読み込まれても、フォーカス中の欄が見える位置を保つ (<code>keepInView</code>)。</li>
+  <li>利用者がホイール、スクロールバー、キーでスクロールするか、フォーカスを移した時点で、この追従をやめる。</li>
+</ul>
+</details>
 <details class="topic"><summary><b>PR 一覧の題名と投票</b><span>題名を先に、状態ラベルを右端にそろえる。</span></summary>
 <ul>
   <li>PR 一覧 (My Reviews・My Pull Requests) のタイトル列は、タイトルを先に置き、Returned・Updated・Draft・Conflicts のラベルをセルの右端にそろえる。
@@ -765,12 +773,16 @@ crates/azdo-client/                            — Tauri 非依存の独立 ADO 
 <p><kbd>A</kbd>「All files」で全ファイルを 1 画面に続けて表示する。</p>
 <ul>
   <li>キーはカーソルのあるファイルに働き、別のファイルの行をクリックするか、手でスクロールすると対象が移る。</li>
+  <li><kbd>↑</kbd> <kbd>↓</kbd> は、ファイルの表示中の端の行から隣のファイルの行へ続く (<code>arrowStep.ts</code>)。</li>
+  <li>隣のファイルへ続くとき、端の先にある折りたたまれた未変更行は開かず、畳んだファイルは飛ばす。開くには <kbd>E</kbd> かクリックを使う。</li>
+  <li>コメントを書いている間は、<kbd>↑</kbd> <kbd>↓</kbd> で隣のファイルへ移らない。</li>
   <li>コメントを入力している間は、スクロールしても対象のファイルを変えない。</li>
   <li>カーソルのあるファイルを畳むと、開いているコメント入力欄も閉じる。書きかけの文は下書きに残る。</li>
   <li>Viewed と生成物は畳んで始まる。</li>
   <li>畳んだファイルの中へカーソルを移すか、コメントを書き始めると、そのファイルを開く。</li>
   <li>スクロールで入ったり出たりしただけでは、ファイルを開閉しない。読みながら Viewed にしたファイルは、<kbd>J</kbd> / <kbd>K</kbd> や一覧で別のファイルへ移ったときに畳む。</li>
   <li>展開した未変更行は、別のファイルへ移っても展開したままにする。</li>
+  <li><kbd>Ctrl+End</kbd> は、最後のファイルがまだ読み込まれていなくても、読み込みを待って最後の行まで移動する (<code>pageDiff.ts</code>)。</li>
   <li>Full file は効かない。</li>
 </ul>
 </details>
@@ -892,6 +904,7 @@ crates/azdo-client/                            — Tauri 非依存の独立 ADO 
 <ul>
   <li>既存の行スレッドは該当行の直下に   <code>PrThreadCard</code> で表示し (返信・6 状態〔Active / Pending / Resolved / Won't fix / By design / Closed〕の切替・編集・削除・いいね〔<code>toggle_pull_request_comment_like</code>〕可)、行が diff に無いスレッドとファイル単位スレッドはファイル先頭にまとめる。</li>
   <li>行コメントは行番号の <code>+</code> か <kbd>C</kbd> で作成し、追加行は <code>rightLine</code>、削除行は <code>leftLine</code> で投稿する (<code>post_pull_request_comment</code>)。</li>
+  <li>スクロールしてカーソルが画面の外にあるとき、<kbd>↓</kbd> は見えている最初の行、<kbd>↑</kbd> は見えている最後の行へカーソルを移す。画面は動かさない。</li>
   <li>Split の <kbd>↑</kbd> <kbd>↓</kbd> は画面の段を 1 つずつ、今いる側のまま進む。その側が空の段では反対側の行に移る。</li>
   <li>コード行には文字単位のキャレットを表示し、<kbd>←</kbd> / <kbd>→</kbd> で行内を 1 文字ずつ移動 (行頭・行末で止まる)、<kbd>Home</kbd> / <kbd>End</kbd> で行頭・行末へ移動、コード内クリックでその文字位置へ移る (<kbd>↑</kbd> / <kbd>↓</kbd> では列位置をできるだけ保つ。定義・呼び出し元検索 <kbd>F12</kbd> / <kbd>Shift+F12</kbd> はキャレット位置のシンボルを参照)。</li>
   <li><kbd>Shift+←</kbd> / <kbd>Shift+→</kbd> / <kbd>Shift+Home</kbd> / <kbd>Shift+End</kbd> で文字幅・行跨ぎの範囲選択ができ、<kbd>Ctrl+C</kbd> で選択文字のコピー、<kbd>C</kbd> で列範囲付きコメント、<kbd>Ctrl+F</kbd> で選択文字の検索ができる。</li>
@@ -1273,6 +1286,7 @@ crates/azdo-client/                            — Tauri 非依存の独立 ADO 
 <ul>
   <li>行で <kbd>Enter</kbd> (またはクリック) を押すと、その会話をパネルの全高に開く (<code>AgentChat</code>)。</li>
   <li>上端に戻るボタン (←)・1 行目・状態ピル、その下に「対象 · 種類 · …」と操作 (Show in result / Re-attach / Resolve / Delete / Post comment) を置き、本文を最新が下になる向きに並べて末尾までスクロールした状態で開く。</li>
+  <li>会話の末尾を見ている間だけ、新しい返信に合わせて末尾までスクロールする。上の発言を読んでいる間は動かさず、自分が返信したときは末尾を表示する。</li>
   <li>自分の発言 (依頼と返信) は右寄せの吹き出し (引用は吹き出し内に最大 2 行)、エージェントの返信は左にアバター・名前 (紫)・時刻を置いて本文を全幅で出す。</li>
   <li>Done は末尾に「✓ 解決内容」を出す。</li>
 </ul>
@@ -2727,7 +2741,6 @@ crates/azdo-client/                            — Tauri 非依存の独立 ADO 
 <ul>
   <li>作業項目プレビューはタイトルと属性を上部にまとめる。</li>
   <li>横並びでは左右の列を別々にスクロールできる。</li>
-  <li>別の項目を選ぶと、どの列も先頭から表示する (<code>useScrollToStart.ts</code>。PR のプレビューも同じ)。</li>
   <li>既定では左列に詳細・Pull Requests・Links、右列に Comments と新規コメント欄を置く。</li>
   <li>右列の初期幅は 64% とし、狭いときは左列の幅を確保する。</li>
   <li>コメントは投稿者名と本文の左端を揃え、時刻を投稿者名の隣に表示する。</li>

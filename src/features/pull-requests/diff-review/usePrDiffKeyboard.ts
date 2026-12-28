@@ -56,6 +56,8 @@ export type PrDiffKeyboardOptions = {
   setSide?: (side: "left" | "right") => void;
   /** ↑ / ↓ where rows are not the lines in order (split view). */
   lineStep?: (direction: 1 | -1) => number | undefined;
+  /** ↑ / ↓ from a cursor out of view, or on into the next file; false when the key goes to `next` as usual. */
+  stepAway?: (direction: 1 | -1, next: number) => boolean;
   toggleFileList: () => void;
   /** Shift+N / Shift+P: the next or previous comment thread, across files. */
   moveThread: (direction: 1 | -1) => void;
@@ -169,6 +171,10 @@ export function usePrDiffKeyboard(options: PrDiffKeyboardOptions) {
 
     const { files, selectedFile, cursor } = options;
     const index = fileIndex(files, selectedFile);
+    const step = (direction: 1 | -1, line: number) => {
+      const next = options.lineStep?.(direction) ?? line;
+      if (!options.stepAway?.(direction, next)) (options.stepLine ?? options.moveCursor)(next);
+    };
     let handled = true;
     switch (event.key) {
       case "j":
@@ -239,13 +245,13 @@ export function usePrDiffKeyboard(options: PrDiffKeyboardOptions) {
         const next = Math.min(options.lineCount - 1, (cursor ?? -1) + 1);
         // A selection is a run of lines, so it grows line by line in the split view too.
         if (event.shiftKey && options.extendSelection) options.extendSelection(next);
-        else (options.stepLine ?? options.moveCursor)(options.lineStep?.(1) ?? next);
+        else step(1, next);
         break;
       }
       case "ArrowUp": {
         const prev = Math.max(0, (cursor ?? 1) - 1);
         if (event.shiftKey && options.extendSelection) options.extendSelection(prev);
-        else (options.stepLine ?? options.moveCursor)(options.lineStep?.(-1) ?? prev);
+        else step(-1, prev);
         break;
       }
       case "ArrowLeft":

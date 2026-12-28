@@ -6,6 +6,9 @@ import { AgentStatus, conversationMeta } from "./AgentConversationList";
 import { pendingProposals } from "./agentProposals";
 import type { Conversation } from "./useAgentPanelData";
 
+/** This close to the end, the reader is at the newest message. */
+const FOLLOW_PX = 40;
+
 /**
  * One conversation over the panel's whole height, like a chat: a header with
  * the way back to the list, then the messages, newest at the bottom. The
@@ -26,10 +29,16 @@ export const AgentChat = forwardRef<
   const { note } = conversation;
   const pending = new Set(pendingProposals(note).map((p) => p.index));
   const bottom = useRef<HTMLDivElement>(null);
-  // Open at the newest message, and follow new replies down.
+  // Open at the newest message, and follow new replies down. A reader who went
+  // up to older messages stays there, unless the new reply is their own.
+  const atEnd = useRef(true);
+  const shown = useRef(conversation.key);
+  const ownReply = note.replies[note.replies.length - 1]?.author === "user";
   useEffect(() => {
-    bottom.current?.scrollIntoView?.({ block: "end" });
-  }, [conversation.key, note.replies.length]);
+    if (shown.current !== conversation.key) atEnd.current = true;
+    shown.current = conversation.key;
+    if (atEnd.current || ownReply) bottom.current?.scrollIntoView?.({ block: "end" });
+  }, [conversation.key, note.replies.length, ownReply]);
 
   return (
     <>
@@ -73,6 +82,7 @@ export const AgentChat = forwardRef<
         data-agent-chat={note.id}
         data-pane-focus-target="true"
         onKeyDown={onKeyDown}
+        onScroll={({ currentTarget: el }) => { atEnd.current = el.scrollHeight - el.scrollTop - el.clientHeight < FOLLOW_PX; }}
         className="min-h-0 flex-1 space-y-2.5 overflow-y-auto px-2 py-2 outline-none focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-ring"
       >
         <AgentMessage author="user" when={note.createdAt} text={note.body} quote={note.quote} />

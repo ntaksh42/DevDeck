@@ -154,7 +154,7 @@ export type PendingDiffJump =
   | { kind: "thread" | "change"; path: string; edge: "first" | "last"; side?: DiffSide }
   | { kind: "line"; path: string; line: number; align?: DiffScrollAlign; side?: DiffSide; comment?: boolean; from?: CommentStart }
   /** A place known by what is on it, looked up once the file's lines are there. */
-  | { kind: "find"; path: string; find: (lines: DiffLine[], threads: LineThreads) => number | null; keepSelection?: boolean };
+  | { kind: "find"; path: string; find: (lines: DiffLine[], threads: LineThreads) => number | null; align?: DiffScrollAlign; side?: DiffSide; keepSelection?: boolean };
 
 /** The jump to a comment thread, on whatever line it sits by then. */
 export function threadJump(thread: PrThread): PendingDiffJump {
@@ -216,8 +216,8 @@ export function usePendingDiffJump({
     if (pendingJump.kind === "line" || pendingJump.kind === "find") {
       if (pendingJump.kind === "line") {
         line = pendingJump.line;
-        align = pendingJump.align ?? "center";
       } else line = pendingJump.find(lines, threadsByLine);
+      align = pendingJump.align ?? "center";
       const gap = segments.find((segment) => segment.kind === "gap" && segment.rows.includes(lines[line!]));
       if (gap?.kind === "gap") setExpandedGaps((prev) => stepGapExpansion(prev, gap.id, gap.rows.length, "all"));
     } else {
