@@ -1,7 +1,7 @@
 import { useMemo, useState, type ReactNode, type MouseEvent } from "react";
 import { MessageSquarePlus } from "lucide-react";
+import { matchLines } from "./matchLines";
 import type { DiffSide } from "./threadPlacement";
-import { diffArrays } from "diff";
 import { MarkdownView } from "@/lib/markdown";
 
 export type MarkdownRange = { side: DiffSide; first: number; last: number };
@@ -42,23 +42,15 @@ export function markdownRows(before: string | null, after: string | null): Markd
   const rows: MarkdownRow[] = [];
   const oldBlocks = markdownBlocks(before);
   const newBlocks = markdownBlocks(after);
-  const parts = diffArrays(oldBlocks, newBlocks, { comparator: (a, b) => a.text === b.text });
+  const matches = matchLines(oldBlocks.map((block) => block.text), newBlocks.map((block) => block.text));
   let oldAt = 0;
   let newAt = 0;
-  for (let i = 0; i < parts.length; i += 1) {
-    const part = parts[i];
-    if (!part.added && !part.removed) {
-      for (const _ of part.value) rows.push({ before: oldBlocks[oldAt++], after: newBlocks[newAt++] });
-      continue;
+  // Between two matches, what was removed stands beside what was added.
+  for (const [oldEnd, newEnd] of [...matches, [oldBlocks.length, newBlocks.length]]) {
+    while (oldAt < oldEnd || newAt < newEnd) {
+      rows.push({ before: oldAt < oldEnd ? oldBlocks[oldAt++] : null, after: newAt < newEnd ? newBlocks[newAt++] : null });
     }
-    const next = parts[i + 1];
-    const replaced = part.removed && next?.added;
-    const old = part.removed ? part.value : [];
-    const current = replaced ? next.value : part.added ? part.value : [];
-    if (replaced) i += 1;
-    for (let at = 0; at < Math.max(old.length, current.length); at += 1) {
-      rows.push({ before: at < old.length ? oldBlocks[oldAt++] : null, after: at < current.length ? newBlocks[newAt++] : null });
-    }
+    if (oldAt < oldBlocks.length && newAt < newBlocks.length) rows.push({ before: oldBlocks[oldAt++], after: newBlocks[newAt++] });
   }
   return rows;
 }

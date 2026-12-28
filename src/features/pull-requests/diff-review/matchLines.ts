@@ -1,10 +1,17 @@
 import { diffArrays } from "diff";
+import { matchRoughly } from "./matchRoughly";
+
+/** Up to this many lines are always compared in full; the time grows with the square of the lines that differ. */
+const MAX_FULL = 4000;
+/** Longer files are compared in full while no more lines than this differ. */
+const MAX_EDITS = 1000;
 
 /**
  * Index pairs of the lines two files have in common, in order, as many as
  * possible. Lines the other file does not have are set aside first: they can
  * match nothing, and the comparison takes time that grows with the square of
- * the lines that differ, so a rewritten file would take minutes.
+ * the lines that differ, so a rewritten file would take minutes. A long file
+ * whose lines mostly moved is matched roughly for the same reason.
  */
 export function matchLines(old: string[], current: string[]): [number, number][] {
   const shared = Math.min(old.length, current.length);
@@ -29,7 +36,12 @@ export function matchLines(old: string[], current: string[]): [number, number][]
   for (let at = 0; at < start; at += 1) pairs.push([at, at]);
   let left = 0;
   let right = 0;
-  for (const part of diffArrays(oldPlaces.map((at) => ids.get(old[at])!), newPlaces.map((at) => ids.get(current[at])!))) {
+  const oldIds = oldPlaces.map((at) => ids.get(old[at])!);
+  const newIds = newPlaces.map((at) => ids.get(current[at])!);
+  const maxEditLength = oldIds.length + newIds.length > MAX_FULL ? MAX_EDITS : Infinity;
+  const parts = diffArrays(oldIds, newIds, { maxEditLength });
+  if (!parts) for (const [from, to] of matchRoughly(oldIds, newIds)) pairs.push([oldPlaces[from], newPlaces[to]]);
+  for (const part of parts ?? []) {
     const count = part.value.length;
     if (part.removed) left += count;
     else if (part.added) right += count;
