@@ -2,6 +2,7 @@ export * from "./commands/runtime";
 export * from "./commands/orgs";
 export * from "./commands/prs";
 export * from "./commands/prReview";
+export * from "./commands/diffCache";
 export * from "./commands/workItems";
 export * from "./commands/workItemsMutations";
 export * from "./commands/workItemFollows";

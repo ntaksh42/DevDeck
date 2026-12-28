@@ -1,3 +1,4 @@
+import { useRef, type RefObject } from "react";
 import { changeStarts, type DiffLine } from "./diffModel";
 import { anchorOf, locateNote } from "./reviewNotes";
 import type { ReviewPrefs } from "./reviewPrefs";
@@ -28,6 +29,22 @@ function lineBeingRead(pane: HTMLElement, path: string, cursor: number | null): 
     if (!read || distance < read.distance) read = { line, distance };
   }
   return read?.line ?? cursor;
+}
+
+/** A pixel offset in Split can land halfway through the same file in Unified.
+ * Keep only a line index, under the same revision and whitespace key as the cursor. */
+export function useFileReturn(scroll: RefObject<HTMLElement | null>, split: boolean) {
+  const places = useRef(new Map<string, { split: boolean; line: number }>());
+  function remember(key: string | null, path: string | undefined, cursor: number | null) {
+    if (!key || !path || !scroll.current) return;
+    const line = lineBeingRead(scroll.current, path, cursor);
+    if (line != null) places.current.set(key, { split, line });
+  }
+  function restore(key: string, path: string): PendingDiffJump | null {
+    const saved = places.current.get(key);
+    return saved && saved.split !== split ? { kind: "line", path, line: saved.line } : null;
+  }
+  return { remember, restore };
 }
 
 /**

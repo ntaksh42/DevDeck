@@ -163,6 +163,19 @@ describe("viewed marks", () => {
 });
 
 describe("pairSplitRows", () => {
+  it("pairs long rewrites in order before comparing every word of every pair", () => {
+    // 100 × 101 pairs are below the cell limit, but together exceed a million characters.
+    const values = Array.from({ length: 100 }, (_, i) => "const value" + i + " = " + "item + ".repeat(10));
+    const before = values.map(value => value + "old").join("\n");
+    const after = ["header", ...values.map(value => value + "updated")].join("\n");
+    const rows = pairSplitRows(buildDiffLines(before, after));
+    expect(rows).toHaveLength(101);
+    expect(rows[0].left?.baseLine).toBe(1);
+    expect(rows[0].right?.text).toBe("header");
+    expect(rows[100].left).toBeNull();
+    expect(rows[100].right?.targetLine).toBe(101);
+  });
+
   it("zips removed and added runs and keeps context on both sides", () => {
     const lines = buildDiffLines("a\nb\nc\nd\n", "a\nB\nC\nX\nd\n");
     const rows = pairSplitRows(lines);

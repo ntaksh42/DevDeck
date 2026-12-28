@@ -66,7 +66,7 @@ function lineKeys(lines: string[], ignoreWhitespace: WhitespaceMode, markLast: b
 export function buildDiffLines(
   base: string | null,
   target: string | null,
-  options: { ignoreWhitespace?: WhitespaceMode } = {},
+  options: { ignoreWhitespace?: WhitespaceMode; /** Known common lines, instead of looking for them. */ matches?: Iterable<[number, number]> } = {},
 ): DiffLine[] {
   const old = normalizeNewlines(base ?? "");
   const current = normalizeNewlines(target ?? "");
@@ -83,7 +83,7 @@ export function buildDiffLines(
     while (left < oldEnd) out.push({ kind: "del", baseLine: left + 1, targetLine: null, text: oldLines[left++] });
     while (right < newEnd) out.push({ kind: "add", baseLine: null, targetLine: right + 1, text: newLines[right++] });
   };
-  for (const [oldAt, newAt] of matchLines(
+  for (const [oldAt, newAt] of options.matches ?? matchLines(
     lineKeys(oldLines, mode, endsDiffer && endsWithoutNewline(old)),
     lineKeys(newLines, mode, endsDiffer && endsWithoutNewline(current)),
   )) {

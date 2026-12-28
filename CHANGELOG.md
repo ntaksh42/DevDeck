@@ -14,6 +14,7 @@ All notable changes to DevDeck (formerly AzDoDeck) are documented here.
 
 ### Changed
 - In a pull request's files, `↑` / `↓` go on into the next file in All files, and after scrolling away they start from the lines in view instead of going back to the cursor.
+- **Large pull requests.** Opening the files of a pull request with hundreds of changed files no longer leaves the window unresponsive. Files and finished comparisons of active pull requests are kept on disk (Windows only; encrypted for your Windows account, up to 1 GB and 7 days), so opening a review again after a restart does not download them. They are removed when the pull request is completed or abandoned.
 - **File review shortcuts.** `D` switches between Unified and Split (was `S`), and `Ctrl+B` alone hides the file list (was also `\`). `]`, `M` and `U` are gone: `Shift+V` goes to the next unviewed file, and My comments and Show new changes are in the Tools menu.
 - Work item previews place pull requests, comments and links beside the details, and do so from a 720px wide panel (was 880px). A saved section layout is kept.
 - **Legibility.** Small text in lists and previews is 12px or larger (was 11px), secondary grey text is darker, pane tab strips are 28px tall (was 20px), and every text color measures 4.5:1 or more against its background in both themes.
@@ -61,6 +62,8 @@ All notable changes to DevDeck (formerly AzDoDeck) are documented here.
 - `Alt+O` returns from the Overview to the place left in the diff, and switching to All files stays on the line being read.
 - In long files, a comment being written keeps its caret and the keyboard focus while you scroll elsewhere.
 - Go to definition (`F12`) in the pull request diff looks up the name you clicked or selected instead of the first one on the line, and finds properties, fields, constants, enum members, expression-bodied and interface methods. On the default branch it reads the files Code Search knows to declare the name first.
+- The selected result stays in view when going up through Search in PR, typing in Go to file after scrolling, and switching tabs in Search (#1159, #1160, #1161).
+- In a long WIQL query, the caret and the selection line up with the text again (#1162).
 
 ## [0.2.30] — 2026-10-17
 

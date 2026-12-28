@@ -737,6 +737,7 @@ crates/azdo-client/                            — Tauri 非依存の独立 ADO 
   <li>Overview を閉じると、開く前のスクロール位置と書きかけのコメント欄に戻る。</li>
   <li>Overview と PR プレビューのコメントは 40 件ずつ描画する。末尾に近づくか「Show more comments」を押すと、次の 40 件を足す (<code>StepList.tsx</code>)。</li>
   <li>左にファイルのツリー、右に選択ファイルの unified / split diff (初期値は Split と Full file) を置く。</li>
+  <li>ファイルツリーが 200 行を超えるときは、表示範囲とその前後だけを描画する。検索で変更前の名前も表示する場合は、行の高さが変わるため全行を描画する。</li>
   <li>Split で行をドラッグすると、始めた側だけを選択する。コピーに反対側の行やコメントは入らない。</li>
   <li>フォルダは入れ子にし、行には自分の名前だけを出す。フルパスはツールチップに出す。</li>
   <li>直下にファイルがなく、子フォルダが 1 つだけのフォルダは、子と合わせて <code>src/app</code> のように 1 行にする (<code>fileTree.ts</code> の <code>buildFileTree</code>)。</li>
@@ -829,7 +830,9 @@ crates/azdo-client/                            — Tauri 非依存の独立 ADO 
 </figure>
 <details class="topic"><summary><h6 id="unified-と-split">Unified と Split</h6><span>1 列か左右 2 列で見る。左右の境目は動かせる。</span></summary>
 <ul>
-  <li>差分は Unified (1 列) と Split (左に変更前・右に変更後。削除と追加の連続は、単語の一致が半分以上ある行どうしを同じ段に並べ、残りは上から順に組にする (<code>splitPairs.ts</code>)。短い側は斜線の空セル。コメントや入力欄が片側だけにある行は、反対側も斜線で埋める) を切り替えられ、追加・削除だけのファイルは Split でも 1 列で表示する。</li>
+  <li>Unified (1 列) と Split (左に変更前、右に変更後) を切り替えられる。追加・削除だけのファイルは Split でも 1 列で表示する。</li>
+  <li>Split では、削除と追加が続く区間ごとに、単語の一致が半分以上ある行どうしを同じ段に並べ、残りは上から順に組にする。短い側の空セルと、片側だけにあるコメントや入力欄の反対側は斜線で埋める。</li>
+  <li>行の組み合わせが 4 万通りを超えるか、全組み合わせで比較する文字数の合計が 100 万を超える区間では、単語の比較を省き、上から順に組にする (<code>splitPairs.ts</code>)。</li>
   <li>Split の左右の境目はドラッグ、またはフォーカスして <kbd>←</kbd> / <kbd>→</kbd> (<kbd>Shift</kbd> で大きく) で 30〜70% の範囲で動かせ (狭い側が 1 文字ずつ折り返さないため)、<kbd>Enter</kbd> / ダブルクリックで半々に戻す (比率も保存)。</li>
   <li>片側が空の行は斜線にし、文字は添えない。</li>
   <li>折り返しは、空白のほか、開き括弧・ドット・カンマの後ろで行う。</li>
@@ -1055,7 +1058,7 @@ crates/azdo-client/                            — Tauri 非依存の独立 ADO 
 <h5 id="レビュー-取得-計算-保存">取得・計算・保存</h5>
 <ol class="flow">
   <li><b>取得</b>選んだファイルと次のファイル。残りは裏で 3 件ずつ</li>
-  <li><b>差分を計算</b>6 万文字を超えたら Web Worker</li>
+  <li><b>差分を計算</b>開いたファイルは 2 万文字、裏で読むファイルは 4 千文字を超えたら Web Worker</li>
   <li><b>先に表示</b>200 行を超えたら表示範囲の前後を描画し、行の高さを実測</li>
   <li><b>色付け</b>Web Worker で後から</li>
 </ol>
@@ -1064,7 +1067,9 @@ crates/azdo-client/                            — Tauri 非依存の独立 ADO 
   <li>Azure DevOps で取得できたテキストはサイズで除外しない。GitHub では <a href="https://docs.github.com/en/rest/repos/contents#get-repository-content">Contents API の raw 形式</a>で本文を取得する。</li>
   <li>変更のまとまりが 2 万文字か編集距離 768 を超えるときは、行ごとに単語で比べる。それでも 768 を超える行は、行の文字をすべて変更した語として塗る。</li>
   <li>文字で比べる計算量にはファイル単位の上限があり、使い切った後のまとまりは行ごとに単語で比べる。</li>
-  <li>差分はクライアント側で <code>diff</code> パッケージにより計算し (CRLF は LF に正規化、改行コードだけの変更はその旨を表示。片側だけ末尾に改行が無い行には「No newline at end」と添える)、追加・削除を含め、両側の合計が 6 万文字を超えるファイルは Web Worker で計算する (<code>prepareDiff.ts</code>)。</li>
+  <li>差分はクライアント側で <code>diff</code> パッケージにより計算し (CRLF は LF に正規化、改行コードだけの変更はその旨を表示。片側だけ末尾に改行が無い行には「No newline at end」と添える)、追加・削除を含め、両側の合計が 2 万文字を超えるファイルは Web Worker で計算する (<code>prepareDiff.ts</code>)。</li>
+  <li>裏で読むファイルは件数が多く、画面が止まる時間が積み重なるため、4 千文字を超えたら Web Worker で計算する。</li>
+  <li>Web Worker の計算結果は、行の対応と変更箇所の位置だけを端末に保存する (<code>computeDiff.ts</code>)。次に開いたときは、保存した結果とファイル内容から差分を組み立てる。</li>
   <li>行の対応は、相手側に無い行を先に除いてから比べる (<code>matchLines.ts</code>)。ほぼ全行を書き換えたファイルでも計算時間が延びにくい。</li>
   <li>2 万文字を超える行には構文の色を付けない。</li>
   <li>内容が空のファイルには「This file is empty.」と表示する。</li>
@@ -1076,6 +1081,7 @@ crates/azdo-client/                            — Tauri 非依存の独立 ADO 
 <details class="topic"><summary><h6 id="位置の復元と描画">位置の復元と描画</h6><span>行の高さを実測し、カーソルやスクロール位置を覚える。</span></summary>
 <ul>
   <li>同じレビュー内では比較範囲・コミット・空白設定・ファイルごとにカーソル、スクロール位置、展開区間を復元する。</li>
+  <li>別ファイルで Split と Unified を切り替えてから元のファイルに戻ると、切り替え前に読んでいた行を表示する。</li>
   <li>全文表示 (<kbd>F</kbd>)・Split (<kbd>D</kbd>)・折り返し・空白の扱い (<kbd>W</kbd>)・All files (<kbd>A</kbd>) を切り替えても、カーソル行を画面に残す (<code>keepPlace.ts</code>)。</li>
   <li>カーソル行が画面外のときに切り替えると、画面中央の行へカーソルを移して残す。</li>
   <li><kbd>E</kbd> / <kbd>Shift+E</kbd> で未変更行を展開・折りたたみしたあとも、カーソル行を画面に残す。</li>
@@ -1106,7 +1112,7 @@ crates/azdo-client/                            — Tauri 非依存の独立 ADO 
 </details>
 <details class="topic"><summary><h6 id="内容の取得と-viewed-の保存">内容の取得と Viewed の保存</h6><span>Viewed は端末に保存し、中身が変わったファイルだけ未 Viewed に戻す。</span></summary>
 <ul>
-  <li>ファイル内容は <code>get_pull_request_file_diff</code> を選択時に取得し (コミット ID がキーなので staleTime 無期限)、次のファイルを先読みする。</li>
+  <li>ファイル内容は <code>get_pull_request_file_diff</code> で選択時に取得し (コミット ID がキーなので staleTime 無期限。端末に保存済みなら API を呼ばない)、次のファイルを先読みする。</li>
   <li>バックグラウンドで同時に最大3件ずつ取得し（自動で150ファイルまで、検索パネルから追加可能）、ファイル一覧の変更行数順の並べ替え、「Go to file」の +/- 件数、PR 内検索、Repeated changes に使う。</li>
   <li>変更ファイル一覧・PR 詳細のクエリはプレビューとキーを共有する。</li>
   <li>Viewed は Azure DevOps の REST API に公開された読み書き手段が無いため、localStorage (<code>prDiffViewed:{org}:{repo}:{pr}</code>、パス → 見た内容の blob ID、最大 200 PR) に保存し、push で中身が変わったファイルだけが未 Viewed に戻る (ID が無い場合は target コミットで判定する)。</li>
@@ -2011,14 +2017,14 @@ crates/azdo-client/                            — Tauri 非依存の独立 ADO 
   <li>アクセス: <code>AppDatabase</code> がパスラッパとして呼び出しごとに接続を開く (<code>rusqlite</code>)。</li>
 </ul>
 </details>
-<details class="topic"><summary><b>スキーマの移行</b><span>現行は版 40。各版で足したテーブルと列の履歴。</span></summary>
+<details class="topic"><summary><b>スキーマの移行</b><span>現行は版 43。各版で足したテーブルと列の履歴。</span></summary>
 <ul>
-  <li>移行: <code>src-tauri/src/db.rs</code> の <code>migrate()</code> が <code>PRAGMA user_version</code> を使用。 <strong>現行スキーマバージョン: 42</strong> (v42 で高速ローカル検索用の trigram FTS5 仮想テーブル <code>pull_requests_search_fts</code> / <code>work_items_search_fts</code> と同期トリガーを追加、v41 で通知履歴テーブル、通知設定 11 項目、PR の通知済みフラグを削除、v40 で Inbox の行を自動で Done にしたかどうか <code>action_inbox_items.auto_done</code> を追加、v39 で My Work Items の項目に紐づく PR の ID <code>work_item_pull_requests</code> を追加、v38 でレビュー対象 PR のソースブランチ先端のコミット <code>review_pull_requests.source_commit_id</code> を追加、v37 で Inbox の項目をスレッドごとに区別、v36 で PR 通知のコメント位置をスレッドごとに記録し、スヌーズ判定用の更新番号を保持、v35 で Work Item View の前回結果 <code>work_item_view_results</code> を追加、v34 で Home の提案の緊急度 <code>bot_suggestions.urgency</code> を追加、v33 で Home の worker が答える会話 (<code>home_dispatches.note_target</code> / <code>note_id</code>) を追加、v32 で Home Bot 用に <code>bot_runs</code> / <code>bot_suggestions</code> / <code>home_chat_messages</code> / <code>home_dispatches</code> を追加、v31 で Inbox の「返信が来なければ再通知」用に <code>reply_reminders</code> を追加、v30 で Inbox の会話単位の一意インデックスを <code>pr_group_mention</code> / <code>wi_reply</code> を含む種別で作り直し、v29 で自作 PR のマージ可能判定・通知済み状態を保存する <code>pr_merge_readiness</code> を追加、v28 で My Pull Requests 用に <code>pr_reviewer_counts</code> (PR ごとの承認数・レビュアー総数) を追加、v27 で Inbox を会話ごとに 1 行にし、<code>action_inbox_items.hit_count</code> と会話単位の一意インデックスを追加、v26 で Inbox 項目ごとの Claude の判断メモ <code>action_inbox_insights</code> を追加、v25 で Inbox 項目にコメント位置 <code>action_inbox_items.file_path</code> / <code>line</code> を追加、v24 で Inbox 用の <code>action_inbox_items</code> / <code>action_inbox_cursor</code> を追加、v23 で Commits ビュー廃止に伴い <code>commits</code> / <code>commits_fts</code> / <code>commit_prs</code> と commit 同期の <code>sync_state</code> 行を削除、v22 でコミットの committer 名/メール/日時 <code>commits.committer_*</code> を追加、v21 でフォロー中の作業項目 <code>followed_work_items</code> を追加、v19 で通知履歴用の <code>notifications</code> テーブルを追加、 v20 で <code>pull_requests.created_by_id</code> を追加)。</li>
+  <li>移行: <code>src-tauri/src/db.rs</code> の <code>migrate()</code> が <code>PRAGMA user_version</code> を使用。 <strong>現行スキーマバージョン: 43</strong> (v43 で PR のファイル内容と差分の計算結果を保存する <code>pr_diff_cache</code> と、その合計サイズ <code>pr_diff_budget</code> を追加、v42 で高速ローカル検索用の trigram FTS5 仮想テーブル <code>pull_requests_search_fts</code> / <code>work_items_search_fts</code> と同期トリガーを追加、v41 で通知履歴テーブル、通知設定 11 項目、PR の通知済みフラグを削除、v40 で Inbox の行を自動で Done にしたかどうか <code>action_inbox_items.auto_done</code> を追加、v39 で My Work Items の項目に紐づく PR の ID <code>work_item_pull_requests</code> を追加、v38 でレビュー対象 PR のソースブランチ先端のコミット <code>review_pull_requests.source_commit_id</code> を追加、v37 で Inbox の項目をスレッドごとに区別、v36 で PR 通知のコメント位置をスレッドごとに記録し、スヌーズ判定用の更新番号を保持、v35 で Work Item View の前回結果 <code>work_item_view_results</code> を追加、v34 で Home の提案の緊急度 <code>bot_suggestions.urgency</code> を追加、v33 で Home の worker が答える会話 (<code>home_dispatches.note_target</code> / <code>note_id</code>) を追加、v32 で Home Bot 用に <code>bot_runs</code> / <code>bot_suggestions</code> / <code>home_chat_messages</code> / <code>home_dispatches</code> を追加、v31 で Inbox の「返信が来なければ再通知」用に <code>reply_reminders</code> を追加、v30 で Inbox の会話単位の一意インデックスを <code>pr_group_mention</code> / <code>wi_reply</code> を含む種別で作り直し、v29 で自作 PR のマージ可能判定・通知済み状態を保存する <code>pr_merge_readiness</code> を追加、v28 で My Pull Requests 用に <code>pr_reviewer_counts</code> (PR ごとの承認数・レビュアー総数) を追加、v27 で Inbox を会話ごとに 1 行にし、<code>action_inbox_items.hit_count</code> と会話単位の一意インデックスを追加、v26 で Inbox 項目ごとの Claude の判断メモ <code>action_inbox_insights</code> を追加、v25 で Inbox 項目にコメント位置 <code>action_inbox_items.file_path</code> / <code>line</code> を追加、v24 で Inbox 用の <code>action_inbox_items</code> / <code>action_inbox_cursor</code> を追加、v23 で Commits ビュー廃止に伴い <code>commits</code> / <code>commits_fts</code> / <code>commit_prs</code> と commit 同期の <code>sync_state</code> 行を削除、v22 でコミットの committer 名/メール/日時 <code>commits.committer_*</code> を追加、v21 でフォロー中の作業項目 <code>followed_work_items</code> を追加、v19 で通知履歴用の <code>notifications</code> テーブルを追加、 v20 で <code>pull_requests.created_by_id</code> を追加)。</li>
 </ul>
 </details>
 <details class="topic"><summary><b>主なテーブル</b><span>PR、作業項目、検索索引、Inbox など。</span></summary>
 <ul>
-  <li>主なテーブル: 組織、アクティブ/レビュー対象 PR、作業項目、My Work Items スナップショットと紐づく PR (<code>work_item_pull_requests</code>)、各種 FTS インデックス、同期状態、スヌーズ、フォロー中の作業項目 (<code>followed_work_items</code>)、PR コメント既読、メンション/割当先履歴、Inbox (<code>action_inbox_items</code> / <code>action_inbox_cursor</code> / <code>action_inbox_insights</code>)、廃止した Home の表 (今は読み書きしない。<code>bot_runs</code> / <code>bot_suggestions</code> / <code>home_chat_messages</code> / <code>home_dispatches</code>)、アプリ設定。</li>
+  <li>主なテーブル: 組織、アクティブ/レビュー対象 PR、作業項目、My Work Items スナップショットと紐づく PR (<code>work_item_pull_requests</code>)、各種 FTS インデックス、同期状態、スヌーズ、フォロー中の作業項目 (<code>followed_work_items</code>)、PR コメント既読、メンション/割当先履歴、Inbox (<code>action_inbox_items</code> / <code>action_inbox_cursor</code> / <code>action_inbox_insights</code>)、PR のファイル内容と差分 (<code>pr_diff_cache</code>)、廃止した Home の表 (今は読み書きしない。<code>bot_runs</code> / <code>bot_suggestions</code> / <code>home_chat_messages</code> / <code>home_dispatches</code>)、アプリ設定。</li>
 </ul>
 </details>
 <details class="topic"><summary><b>ジャーナル</b><span>WAL と外部キーを使う。</span></summary>
@@ -2219,7 +2225,19 @@ crates/azdo-client/                            — Tauri 非依存の独立 ADO 
 <ul>
   <li>差分はコミットの組で内容が決まるため、取得した後は取り直さない (<code>fileDiffQuery</code>)。</li>
   <li>行コメントに添えるコード (<code>PrCodeSnippet</code>) と差分画面は同じキャッシュを読む。</li>
-  <li>どこにも表示しなくなってから 30 分で捨てる。その間に差分画面を開き直しても、ファイルは再取得しない。</li>
+  <li>どこにも表示しなくなってから 30 分でメモリから捨てる。その間に差分画面を開き直しても、ファイルは再取得しない。</li>
+</ul>
+</details>
+<details class="topic"><summary><b>差分の端末への保存</b><span>Active な PR のファイル内容と差分の計算結果を、最大 7 日、合計 1 GB まで残す。</span></summary>
+<ul>
+  <li>アプリを再起動しても、保存済みのファイルは API を呼ばずに表示する (<code>db/diff_cache.rs</code>)。</li>
+  <li>接続、サインインしたユーザー、PR、ファイル、比較する 2 つのコミット ID の組ごとに保存する。push でコミットが変わると別の項目になる。</li>
+  <li>圧縮してから、Windows の DPAPI で現在のユーザーだけが復号できるように暗号化して <code>azdodeck.sqlite3</code> に保存する。Windows 以外では保存しない。</li>
+  <li>マージまたは Abandon された PR のファイルは、アプリから閉じた時点か、同期で一覧から外れた時点で削除する。削除後に取得が終わったファイルは保存しない。</li>
+  <li>合計が 1 GB を超えたら、最後に読んだ時刻が古いものから削除する。</li>
+  <li>接続を削除または登録し直すと、その接続のファイルをすべて削除する。</li>
+  <li>GitHub の PR と、同期した一覧にない PR は保存しない。内容の一部を取得できなかったファイルと 16 MB を超えるファイルも保存しない。</li>
+  <li>差分の計算結果は <code>save_pull_request_diff_plan</code> で、同じファイルの行に追加する。</li>
 </ul>
 </details>
 <details class="topic"><summary><b>Azure CLI の起動</b><span>Windows では <code>cmd</code> 経由で <code>az</code> を起動する。</span></summary>
@@ -3299,6 +3317,7 @@ crates/azdo-client/                            — Tauri 非依存の独立 ADO 
   <li>初回は Settings で組織 <code>fake</code> を PAT 認証 (任意の文字列) で追加する。</li>
   <li>シナリオは <code>scenarios/&lt;name&gt;.mjs</code> で、<code>pnpm fake-ado:next</code> で次の段階 (新しいコメントや push) に進める。</li>
   <li><code>--scenario diff</code> は、行の多いファイル、長い行、リネーム、空のファイルなどを含む PR を 1 件返す。差分画面の確認に使う。</li>
+  <li><code>--scenario huge</code> は、1 件の PR で 600 ファイル (1 ファイルは変更前後の合計で約 5 万文字) を書き換える。大きな PR を開いたときに操作が止まらないかの確認に使う。</li>
   <li><code>--scenario inbox-bulk</code> は、3 プロジェクト・4 リポジトリの PR と作業項目を多数返す。Inbox の未処理は 4 段階で 12 件から 88 件まで増え、途中で Resolve・完了・担当変更も起きる。段階を進めるたびに、DevDeck から書いたコメントへ相手の返信が付く。</li>
   <li>作業項目の担当・状態・優先度などの変更とリンクの追加・削除を受け付け、サーバーを止めるまで覚えておく。担当を選ぶ欄の検索には、シナリオの登場人物が出る。</li>
   <li>オプション: <code>--fresh</code> (データフォルダを消す。<code>DevDeck-fake</code> 配下のみ)、<code>--many-prs</code> (走査上限を超える数のレビュー PR)、<code>--reject-recent-mentions</code> (<code>@RecentMentions</code> を拒否)、<code>--server-only</code>。</li>
@@ -3310,7 +3329,7 @@ crates/azdo-client/                            — Tauri 非依存の独立 ADO 
 <details class="topic"><summary><b>Windows Desktop E2E</b><span>偽の Azure DevOps につないで実アプリを試す。</span></summary>
 <ul>
   <li>
-    <p>Windows Desktop E2E: <code>pnpm test:e2e:desktop</code> (<code>tests/desktop/</code>)。WebDriver で実アプリを起動し、偽 Azure DevOps への接続追加、同期、My Reviews・My Pull Requests・担当 Work Items の表示、PR コメントの新規投稿と再読み込み後の再取得を4件の独立したテストで検証する。実行ごとに SQLite・共有キャッシュ・組織名を分け、終了時にテスト用資格情報を削除する。事前ビルドとドライバーの準備は <a href="desktop-e2e.html"><code>desktop-e2e.html</code></a> を参照。</p>
+    <p>Windows Desktop E2E: <code>pnpm test:e2e:desktop</code> (<code>tests/desktop/</code>)。WebDriver で実アプリを起動し、偽 Azure DevOps への接続追加、同期、My Reviews・My Pull Requests・担当 Work Items の表示、PR コメントの新規投稿と再読み込み後の再取得を独立したテストで検証する。ファイルの多い PR で操作が止まらないことと、再起動後に差分を端末から読み、PR がマージされたら削除することも確かめる。実行ごとに SQLite・共有キャッシュ・組織名を分け、終了時にテスト用資格情報を削除する。事前ビルドとドライバーの準備は <a href="desktop-e2e.html"><code>desktop-e2e.html</code></a> を参照。</p>
   </li>
 </ul>
 </details>

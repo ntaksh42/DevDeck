@@ -43,7 +43,6 @@ scripts/*
 .claude/skills/*
 !.claude/skills/close-rejected-issues/
 !.claude/skills/bug-hunt/
-!.claude/skills/impl/
 !.claude/skills/release-azdo-dashboard/
 entity_id
 local_id

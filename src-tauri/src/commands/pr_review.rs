@@ -5,12 +5,12 @@ use crate::error::Result;
 use crate::pr_review::{
     AddPullRequestLabelInput, AddPullRequestReviewerInput, DeletePullRequestCommentInput,
     EditPullRequestCommentInput, GetPullRequestFileDiffInput, ListPullRequestChangesForRangeInput,
-    PostPullRequestCommentInput, PrCommit, PrDetailsResult, PrFileDiff, PrFileImages, PrIteration,
-    PrLabel, PrLocator, PrReviewer, PrStatusResult, PrThread, PullRequestChanges,
-    PullRequestReview, RemovePullRequestLabelInput, RemovePullRequestReviewerInput,
-    SearchPullRequestMentionsInput, SetPullRequestReviewerRequiredInput,
-    SetPullRequestThreadStatusInput, SubmitPullRequestVoteInput, TogglePullRequestCommentLikeInput,
-    UpdatePullRequestDetailsInput, UpdatePullRequestInput,
+    PostPullRequestCommentInput, PrCommit, PrDetailsResult, PrFileImages, PrIteration, PrLabel,
+    PrLocator, PrReviewer, PrStatusResult, PrThread, PullRequestChanges, PullRequestReview,
+    RemovePullRequestLabelInput, RemovePullRequestReviewerInput, SearchPullRequestMentionsInput,
+    SetPullRequestReviewerRequiredInput, SetPullRequestThreadStatusInput,
+    SubmitPullRequestVoteInput, TogglePullRequestCommentLikeInput, UpdatePullRequestDetailsInput,
+    UpdatePullRequestInput,
 };
 use crate::sync::{SyncScope, SyncUpdatedEvent};
 use crate::work_items::MentionCandidate;
@@ -182,19 +182,6 @@ pub async fn list_pull_request_policies(
         .provider_for_organization(input.organization_id.as_deref())
         .await?
         .list_pull_request_policies(input)
-        .await
-}
-
-#[tauri::command]
-#[tracing::instrument(skip(state))]
-pub async fn get_pull_request_file_diff(
-    input: GetPullRequestFileDiffInput,
-    state: State<'_, AppState>,
-) -> Result<PrFileDiff> {
-    state
-        .provider_for_organization(input.pr.organization_id.as_deref())
-        .await?
-        .get_pull_request_file_diff(input)
         .await
 }
 

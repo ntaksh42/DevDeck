@@ -9,7 +9,7 @@ import { useCrossFile } from "./useCrossFile";
 import { symbols } from "./callers";
 import { symbolsToLookUp } from "./symbolAtCaret";
 import { fileWebUrl, type LinkedDiff } from "./openPrDiffReview";
-import { jumpBack, MOVES_LINES } from "./keepPlace"; import { pageDiff } from "./pageDiff";
+import { jumpBack, MOVES_LINES, useFileReturn } from "./keepPlace"; import { pageDiff } from "./pageDiff";
 import { useCopyDiffLink } from "./useCopyDiffLink";
 import { useLayeredEscape, useRevealComposer } from "./useLayeredEscape";
 import { PrDiffOverview } from "./PrDiffOverview";
@@ -155,14 +155,16 @@ export function PrDiffReview({ pr, initialPath, initialThread, nextPr, onOpenNex
   const revealFile = useRef<((path: string, leave?: boolean) => void) | null>(null);
   const revealSelected = () => { if (selectedFile) revealFile.current?.(selectedFile.path); };
   const general = useGeneralComments(threads, backToReview);
+  const fileReturn = useFileReturn(diffScrollRef, prefs.split);
   const openPath = (path: string, leave = false) => {
     general.close(); rememberScroll();
+    if (!onePage) fileReturn.remember(positionKey, selectedFile?.path, cursor);
     revealFile.current?.(path, leave);
     setSelectedPath(path);
   };
   const selectFile = (file: PrChangedFile | undefined) => {
     if (!file) return;
-    setPendingJump(null);
+    setPendingJump(onePage || file.path === selectedFile?.path ? null : fileReturn.restore(keyOf(file.path), file.path));
     if (!onePage) return openPath(file.path);
     flushSync(() => openPath(file.path, true)); // Scrolled in the same paint: folding the file left moves the page too.
     showFileTop(diffScrollRef.current, file.path);
@@ -284,8 +286,7 @@ export function PrDiffReview({ pr, initialPath, initialThread, nextPr, onOpenNex
     toggleFullFile: () => setPref("fullFile", (value) => !value), toggleSplit: () => setPref("split", (value) => !value),
     setSide: split ? (to) => { setSide(to); const at = lineOnSide(lines, cursor ?? -1, to); if (at !== cursor && selectionAnchor == null && !activeSelection) moveCursor(at, { keepCol: true, nextSide: to }); else if (cursor != null) caret.keepForLine(cursor, to, selectionAnchor != null || activeSelection != null); } : undefined,
     lineStep: split ? (direction) => splitLineStep({ lines, cursor, side, setSide }, direction) : undefined,
-    stepAway: (direction, next) => arrowStep({
-      pane: diffScrollRef.current, onePage, files, file: selectedFile, lines: instead ? [] : lines, segments: instead ? [] : segments, gapsAt, cursor, side: prefs.split ? side : null, waiting: pendingJump != null || (!diffQuery.error && (!diff || computing)), writing: composerTarget != null, stepLine: (index) => moveCursor(index, { keepCol: true }), jumpTo }, direction, next),
+    stepAway: (direction, next) => arrowStep({ pane: diffScrollRef.current, onePage, files, file: selectedFile, lines: instead ? [] : lines, segments: instead ? [] : segments, gapsAt, cursor, side: prefs.split ? side : null, waiting: pendingJump != null || (!diffQuery.error && (!diff || computing)), writing: composerTarget != null, stepLine: (index) => moveCursor(index, { keepCol: true }), jumpTo }, direction, next),
     toggleFileList: () => setPref("fileListHidden", (value) => !value),
     moveChange, moveThread, focusFilter: () => {
       if (!prefs.fileListHidden) { filterInputRef.current?.focus(); filterInputRef.current?.select(); return; }
