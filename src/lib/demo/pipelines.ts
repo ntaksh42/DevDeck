@@ -318,13 +318,14 @@ export function demoPipelineLogTail(logId: number) {
         "2026-06-13T10:02:14.6000000Z 0 errors reported by lint (not a failure line)",
         "2026-06-13T10:02:14.7000000Z Finishing: Push to registry",
       ],
+      firstLine: 1,
       truncated: false,
     };
   }
   if (logId >= 11 && logId <= 16) {
-    return { lines: ["Starting step", "Step completed successfully"], truncated: false };
+    return { lines: ["Starting step", "Step completed successfully"], firstLine: 1, truncated: false };
   }
-  return { lines: ["[command] npm run build", "ERROR: build failed (exit 1)"], truncated: false };
+  return { lines: ["[command] npm run build", "ERROR: build failed (exit 1)"], firstLine: 1, truncated: false };
 }
 
 // Definitions are cached per session so edits made through

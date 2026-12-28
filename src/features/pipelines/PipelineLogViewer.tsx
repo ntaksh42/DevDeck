@@ -11,6 +11,7 @@ import {
 import { PreviewBand } from "@/components/PreviewBand";
 import { isEditableTarget, isImeComposing } from "@/lib/utils";
 import { openExternalUrl } from "@/lib/openExternal";
+import { useLatestRef } from "@/lib/useLatestRef";
 import { type LogSeverity, logLineSeverity } from "./pipelineLogSeverity";
 
 const LOG_SEVERITY_CLASS: Record<"error" | "warning", string> = {
@@ -51,12 +52,15 @@ export function PipelineLogViewer({
   title,
   defaultWrap = false,
   lines,
+  firstLine,
   truncated,
   webUrl,
 }: {
   title: string;
   defaultWrap?: boolean;
   lines: string[];
+  /** The number of the first of `lines` in the whole log: the tail moves on while the job runs. */
+  firstLine: number;
   truncated: boolean;
   webUrl: string;
 }) {
@@ -66,15 +70,21 @@ export function PipelineLogViewer({
   const [follow, setFollow] = useState(true);
   const [searchOpen, setSearchOpen] = useState(false);
   const [query, setQuery] = useState("");
-  const [matchCursor, setMatchCursor] = useState(0);
+  /** The line of the current match, by its number: its place in the tail changes. */
+  const [matchNo, setMatchNo] = useState(0);
   const [copied, setCopied] = useState(false);
   const scrollRef = useRef<HTMLDivElement | null>(null);
   const searchRef = useRef<HTMLInputElement | null>(null);
+  /** The first line in view and its distance from the top edge. */
+  const held = useRef<{ no: number; top: number } | null>(null);
+  /** Where `settle` scrolled to, until its scroll event has come. */
+  const settledAt = useRef<number | null>(null);
 
   const classified = useMemo(
-    () => lines.map((line, index) => ({ line, no: index + 1, severity: logLineSeverity(line) as LogSeverity })),
-    [lines],
+    () => lines.map((line, index) => ({ line, no: firstLine + index, severity: logLineSeverity(line) as LogSeverity })),
+    [lines, firstLine],
   );
+  const numberWidth = `${String(firstLine + lines.length).length}ch`;
   const issues = useMemo(() => classified.filter((l) => l.severity !== null), [classified]);
   const issueCount = issues.length;
   const shown = errorsOnly ? issues : classified;
@@ -88,39 +98,69 @@ export function PipelineLogViewer({
     });
     return found;
   }, [shown, query]);
-  const cursor = matches.length === 0 ? -1 : Math.min(matchCursor, matches.length - 1);
+  const atMatch = matches.findIndex((index) => shown[index].no >= matchNo);
+  const cursor = atMatch < 0 ? matches.length - 1 : atMatch;
   const currentLine = cursor >= 0 ? matches[cursor] : -1;
+  const currentNo = cursor >= 0 ? shown[currentLine].no : -1;
 
-  // Follow the tail: stay pinned to the bottom while `follow` is on.
-  useLayoutEffect(() => {
+  function notePlace(el: HTMLElement) {
+    const row = [...el.querySelectorAll<HTMLElement>("[data-line-no]")].find((line) => line.offsetTop + line.offsetHeight > el.scrollTop);
+    held.current = row ? { no: Number(row.dataset.lineNo), top: row.offsetTop - el.scrollTop } : null;
+  }
+
+  // Follow the tail: stay pinned to the bottom while `follow` is on. Otherwise
+  // keep the lines being read in place, though the tail drops lines above them
+  // or they wrap anew.
+  function settle() {
     const el = scrollRef.current;
-    if (!el || !follow) return;
-    const pin = () => { el.scrollTop = el.scrollHeight; };
-    pin();
-    if (typeof ResizeObserver === "undefined") return;
+    if (!el) return;
+    const from = el.scrollTop;
+    if (follow) el.scrollTop = el.scrollHeight;
+    else if (held.current) {
+      const { no, top } = held.current;
+      const row = el.querySelector<HTMLElement>(`[data-line-no="${no}"]`);
+      if (row) el.scrollTop = row.offsetTop - top;
+      // No longer in the tail: the oldest line left is the closest one.
+      else if (no < firstLine) el.scrollTop = 0;
+    }
+    if (el.scrollTop !== from) settledAt.current = el.scrollTop;
+    notePlace(el);
+  }
+  const latestSettle = useLatestRef(settle);
+  useLayoutEffect(() => latestSettle.current(), [shown, follow, firstLine, wrap, latestSettle]);
+  useEffect(() => {
+    const el = scrollRef.current;
+    if (!el || typeof ResizeObserver === "undefined") return;
     let width = el.clientWidth;
     let height = el.clientHeight;
     const observer = new ResizeObserver(() => {
       if (width === el.clientWidth && height === el.clientHeight) return;
       width = el.clientWidth;
       height = el.clientHeight;
-      pin();
+      latestSettle.current();
     });
     observer.observe(el);
     return () => observer.disconnect();
-  }, [shown, follow, wrap]);
+  }, [latestSettle]);
 
+  // Only when the reader searches or steps: a match that leaves the tail makes
+  // the next one current, which must not take the view away from what is read.
+  const latestMatch = useLatestRef(currentNo);
   useEffect(() => {
-    if (currentLine < 0) return;
+    if (latestMatch.current < 0) return;
     scrollRef.current
-      ?.querySelector<HTMLElement>(`[data-line="${currentLine}"] mark`)
+      ?.querySelector<HTMLElement>(`[data-line-no="${latestMatch.current}"] mark`)
       ?.scrollIntoView?.({ block: "nearest", inline: "nearest" });
-  }, [currentLine, query]);
+  }, [matchNo, query, errorsOnly, latestMatch]);
 
   function onScroll() {
     const el = scrollRef.current;
     if (!el) return;
-    setFollow(el.scrollHeight - el.scrollTop - el.clientHeight < FOLLOW_THRESHOLD_PX);
+    notePlace(el);
+    const own = settledAt.current === el.scrollTop;
+    settledAt.current = null;
+    // Only the reader's scrolling turns Follow on or off.
+    if (!own) setFollow(el.scrollHeight - el.scrollTop - el.clientHeight < FOLLOW_THRESHOLD_PX);
   }
 
   function openSearch() {
@@ -140,7 +180,7 @@ export function PipelineLogViewer({
   function step(delta: 1 | -1) {
     if (matches.length === 0) return;
     setFollow(false);
-    setMatchCursor((cursor + delta + matches.length) % matches.length);
+    setMatchNo(shown[matches[(cursor + delta + matches.length) % matches.length]].no);
   }
 
   function handleKeyDown(event: ReactKeyboardEvent) {
@@ -219,7 +259,7 @@ export function PipelineLogViewer({
               value={query}
               onChange={(event) => {
                 setQuery(event.target.value);
-                setMatchCursor(0);
+                setMatchNo(0);
               }}
               onKeyDown={(event) => {
                 if (isImeComposing(event)) return;
@@ -264,13 +304,14 @@ export function PipelineLogViewer({
         ) : null}
       </div>
 
-      <div className="flex min-h-0 flex-1 px-3">
+      {/* The lines lie outside the layout: they scroll in the room there is instead of stretching the whole preview. */}
+      <div className="relative mx-3 min-h-0 flex-1">
         <div
           ref={scrollRef}
           tabIndex={0}
           onScroll={onScroll}
           aria-label="Log output"
-          className="min-h-0 flex-1 overflow-auto rounded bg-zinc-950 py-1 font-mono text-2xs leading-relaxed text-zinc-100 outline-none focus:ring-2 focus:ring-ring"
+          className="absolute inset-0 overflow-auto rounded bg-zinc-950 py-1 [overflow-anchor:none] font-mono text-2xs leading-relaxed text-zinc-100 outline-none focus:ring-2 focus:ring-ring"
         >
           {shown.length === 0 ? (
             <div className="px-2">{errorsOnly ? "(no error or warning lines)" : "(empty log)"}</div>
@@ -294,13 +335,13 @@ export function PipelineLogViewer({
                   const index = windowStart + offset;
                   return (
                     <div
-                      key={index}
-                      data-line={index}
-                      className={`flex gap-2 px-2 ${severity ? LOG_SEVERITY_CLASS[severity] : ""} ${
+                      key={no}
+                      data-line-no={no}
+                      className={`flex gap-2 px-2 ${wrap ? "" : "min-w-max"} ${severity ? LOG_SEVERITY_CLASS[severity] : ""} ${
                         index === currentLine ? "outline outline-1 outline-orange-400" : ""
                       }`}
                     >
-                      <span className="w-8 shrink-0 select-none text-right text-zinc-400">{no}</span>
+                      <span className="min-w-8 shrink-0 select-none text-right text-zinc-400" style={{ width: numberWidth }}>{no}</span>
                       <span className={wrap ? "min-w-0 whitespace-pre-wrap [overflow-wrap:anywhere]" : "whitespace-pre"}>
                         {highlight(line, query, index === currentLine)}
                       </span>

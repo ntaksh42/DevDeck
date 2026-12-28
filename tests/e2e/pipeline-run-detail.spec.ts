@@ -280,13 +280,13 @@ async function longLog(page: Page) {
   await page.route("**/demo/dispatchExt.ts*", async route => {
     const response = await route.fetch();
     const body = (await response.text()).replace(/return demoPipelineLogTail\(.*;/,
-      'return {truncated:false, lines:Array.from({length:200},(_,i)=>" abc".repeat(120)+(i===10?"needle":""))};');
+      'return {truncated:false, firstLine:1, lines:Array.from({length:200},(_,i)=>" abc".repeat(120)+(i===10?"needle":""))};');
     await route.fulfill({ response, body });
   });
   await openPipelines(page);
   const { preview } = await openFailedCiRun(page);
   const log = preview.getByLabel("Log output");
-  await expect(log.locator("[data-line]")).toHaveCount(200);
+  await expect(log.locator("[data-line-no]")).toHaveCount(200);
   await log.evaluate(el => { el.style.flex = "none"; el.style.height = "320px"; });
   const wrap = preview.getByRole("button", {name:"Wrap", exact:true});
   if (await wrap.getAttribute("aria-pressed") === "true") await wrap.click();

@@ -244,6 +244,7 @@ impl PipelineService {
             .await?;
         Ok(PipelineLogTail {
             lines: tail.lines,
+            first_line: tail.first_line,
             truncated: tail.truncated,
         })
     }

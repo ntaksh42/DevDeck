@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import {
   commandErrorMessage,
@@ -14,6 +14,7 @@ import {
 import { focusPrimaryGrid, isEditableTarget } from "@/lib/utils";
 import { handlePreviewZoomKey, type usePreviewZoom } from "@/lib/usePreviewZoom";
 import { useLatestRef } from "@/lib/useLatestRef";
+import { useScrollToStart } from "@/lib/useScrollToStart";
 import { PreviewEmptyState, SELECT_EMPTY_HINT } from "@/components/StateDisplay";
 import { ConfirmDialog, useConfirm } from "@/components/ConfirmDialog";
 import { PrReviewHeader } from "./PrReviewHeader";
@@ -51,6 +52,8 @@ export function PrReviewPane({
   const selectedKey = selectedPr
     ? `${selectedPr.organizationId}:${selectedPr.repositoryId}:${selectedPr.pullRequestId}`
     : null;
+  const bodyRef = useRef<HTMLDivElement>(null);
+  useScrollToStart(bodyRef, selectedKey);
   const currentSelection = useLatestRef(selectedPr);
   useEffect(() => setReviewerError(null), [selectedKey]);
   function isSelected(target: PrLocatorInput): boolean {
@@ -169,7 +172,7 @@ export function PrReviewPane({
           {paneError}
         </div>
       ) : null}
-      <div className="flex min-h-0 flex-1 flex-col overflow-auto" style={{ zoom }}>
+      <div ref={bodyRef} className="flex min-h-0 flex-1 flex-col overflow-auto" style={{ zoom }}>
         {!selectedPr ? noPrSelected : compactHeader ? children : (
             <ReviewTab
               pr={selectedPr}

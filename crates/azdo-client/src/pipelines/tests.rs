@@ -344,7 +344,7 @@ async fn get_build_log_tail_returns_last_lines() {
         .await
         .unwrap();
     assert_eq!(tail.lines, vec!["c".to_string(), "d".to_string()]);
-    assert!(tail.truncated);
+    assert_eq!((tail.first_line, tail.truncated), (3, true));
 }
 
 #[tokio::test]
