@@ -2635,7 +2635,7 @@ crates/azdo-client/                            — Tauri 非依存の独立 ADO 
 <h3 id="フォーカスの戻り先">フォーカスの戻り先</h3>
 <details class="topic"><summary><b>ダイアログ</b><span>中に閉じ込め、閉じたら開いた場所へ戻す。</span></summary>
 <ul>
-  <li>モーダルダイアログ (確認ダイアログ・New Work Item など) は <code>useFocusTrap</code> (<code>src/lib/useFocusTrap.ts</code>) で <kbd>Tab</kbd> / <kbd>Shift+Tab</kbd> を中に閉じ込め、閉じると開いた要素へ戻す。確認ダイアログの初期フォーカスは Cancel。</li>
+  <li>モーダルダイアログ (確認ダイアログ・New Work Item など) は <code>useFocusTrap</code> (<code>src/lib/useFocusTrap.ts</code>) で <kbd>Tab</kbd> / <kbd>Shift+Tab</kbd> を中に閉じ込め、閉じると開いた要素へ戻す。確認ダイアログの初期フォーカスは Cancel。 開いている間は、フォーカスを移すキー (<kbd>Ctrl+F</kbd>、<kbd>Ctrl+P</kbd> など) と <kbd>Alt+←</kbd> / <kbd>Alt+→</kbd> を背後の画面に効かせない。</li>
 </ul>
 </details>
 <details class="topic"><summary><b>列の並べ替え</b><span>Columns メニューかドラッグで列順を変える。</span></summary>
@@ -3326,7 +3326,7 @@ crates/azdo-client/                            — Tauri 非依存の独立 ADO 
   </table>
 </div>
 <details class="topic"><summary><b>CI</b><span>push と PR のたびに、静的検査・テスト・ビルドを行う。</span></summary>
-<p>CI (<code>.github/workflows/ci.yml</code>) は push / PR ごとに、Rust の fmt・clippy・test、TypeScript の行数チェック・型チェック・単体テスト・<code>pnpm build</code>、Playwright の <code>pnpm test:e2e</code> を実行する。<code>scripts/check-file-lines.mjs</code> は、すでに 500 行を超えていたテストファイルを現在の行数で許可する。許可したファイルも、その行数より増やせない。</p>
+<p>CI (<code>.github/workflows/ci.yml</code>) は push / PR ごとに、Rust の fmt・clippy・test、TypeScript の行数チェック・型チェック・単体テスト・<code>pnpm build</code>、Playwright の <code>pnpm test:e2e</code> を実行する。再試行で成功したテストは、実行結果のページに表示する。<code>scripts/check-file-lines.mjs</code> は、すでに 500 行を超えていたテストファイルを現在の行数で許可する。許可したファイルも、その行数より増やせない。</p>
 </details>
 <details class="topic"><summary><b>偽の Azure DevOps で動かす</b><span><code>pnpm tauri:fake</code> で、本物につながず試す。</span></summary>
 <p>デスクトップ版を偽の Azure DevOps で動かす: <code>pnpm tauri:fake</code> (<code>scripts/fake-ado/</code>)。</p>

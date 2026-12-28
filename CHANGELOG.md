@@ -37,6 +37,8 @@ All notable changes to DevDeck (formerly AzDoDeck) are documented here.
 - A work item preview opens without waiting for the titles of its related items; they appear a moment later.
 
 ### Fixed
+- In the file review, keys keep working after opening another file from a comment box, and after hiding the file list while it has the focus.
+- `Ctrl+F`, `Ctrl+P` and other keys that move the focus no longer act on the view behind an open dialog or the Overview of a file review.
 - Coming back to My Reviews, My Pull Requests, a work item list or board, or the Inbox from another view shows the row that was selected at the place it was; they started at the first row again.
 - Moving through a preview with `Tab` no longer puts the focus under a section heading or the Inbox reply box.
 - Rows that a sync adds or removes no longer move the ones being read in My Reviews, My Pull Requests, work item lists and boards, and the Inbox. At the top of a list the new rows still show.

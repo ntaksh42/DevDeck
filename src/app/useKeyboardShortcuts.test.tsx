@@ -70,3 +70,21 @@ it("only navigates to the cross-org summary when enabled", () => {
   go();
   expect(props.setView).toHaveBeenCalledWith("crossOrgSummary");
 });
+
+it("moves neither the focus nor the view behind a modal dialog", () => {
+  const props = { ...sharedProps(), setSidebarCollapsed: vi.fn(), focusNavigation: vi.fn() };
+  renderHook(() => useKeyboardShortcuts(props));
+  const dialog = document.body.appendChild(document.createElement("div"));
+  dialog.setAttribute("aria-modal", "true");
+  try {
+    fireEvent.keyDown(dialog, { key: "n", ctrlKey: true });
+    expect(props.focusNavigation).not.toHaveBeenCalled();
+    // Still kept from the browser: its history, the print dialog and the find bar.
+    expect(fireEvent.keyDown(dialog, { key: "ArrowLeft", altKey: true })).toBe(false);
+    expect(fireEvent.keyDown(dialog, { key: "p", ctrlKey: true })).toBe(false);
+    expect(fireEvent.keyDown(dialog, { key: "f", ctrlKey: true })).toBe(false);
+    expect(props.navigateHistory).not.toHaveBeenCalled();
+  } finally {
+    dialog.remove();
+  }
+});

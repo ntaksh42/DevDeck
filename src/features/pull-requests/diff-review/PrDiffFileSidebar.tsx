@@ -1,5 +1,5 @@
 import { PanelsTopLeft } from "lucide-react";
-import { memo, useEffect, useState, type ComponentProps, type RefObject } from "react";
+import { memo, useEffect, useLayoutEffect, useRef, useState, type ComponentProps, type RefObject } from "react";
 import { useStableHandlers } from "@/lib/useStableHandlers";
 import { EMPTY_FILE_FILTER, filterConditions, type FileFilter } from "./fileFilter";
 import { orderedFiles } from "./fileTree";
@@ -64,6 +64,12 @@ const SidebarPane = memo(function SidebarPane({
   ...list
 }: SidebarProps) {
   const { tree, ...rest } = list;
+  const paneRef = useRef<HTMLElement>(null);
+  // Hiding the list with the focus in it, or on its splitter, would leave the keys without a target.
+  useLayoutEffect(() => {
+    const focus = document.activeElement;
+    if (hidden && (focus === document.body || paneRef.current?.contains(focus))) onFilterLeave();
+  }, [hidden, onFilterLeave]);
   const files = orderedFiles(tree);
   const [picked, setPicked] = useState<string | null>(null);
   useEffect(() => setPicked(null), [fileFilter.query]);
@@ -81,6 +87,7 @@ const SidebarPane = memo(function SidebarPane({
   return (
     <>
       <section
+        ref={paneRef}
         aria-label="Changed files"
         style={{ width }}
         className={`${hidden ? "hidden" : "flex"} shrink-0 flex-col overflow-hidden rounded-lg border border-border bg-card shadow-pane`}

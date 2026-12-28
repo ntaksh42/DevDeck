@@ -136,6 +136,8 @@ export function useKeyboardShortcuts({
       activeView === "workItemViews";
 
     function onGlobalKeyDown(event: KeyboardEvent) {
+      // A modal dialog owns the keyboard: no key may move the focus or go back and forth behind it.
+      const behindModal = !!document.querySelector('[aria-modal="true"]');
       // Alt+Left / Alt+Right: browser-like back/forward through visited views.
       if (
         event.altKey &&
@@ -146,7 +148,7 @@ export function useKeyboardShortcuts({
         !isEditableTarget(event.target)
       ) {
         event.preventDefault();
-        navigateHistory(event.key === "ArrowLeft" ? "back" : "forward");
+        if (!behindModal) navigateHistory(event.key === "ArrowLeft" ? "back" : "forward");
         return;
       }
 
@@ -159,7 +161,7 @@ export function useKeyboardShortcuts({
       if (
         !event.defaultPrevented &&
         matchesCombo(keybindings.openSearch, event) &&
-        !document.querySelector('[aria-modal="true"]') &&
+        !behindModal &&
         organizationsLength > 0
       ) {
         event.preventDefault();
@@ -177,7 +179,7 @@ export function useKeyboardShortcuts({
         // a filter simply swallow the shortcut instead of behaving
         // inconsistently.
         event.preventDefault();
-        focusFilterInput(selectedFindText());
+        if (!behindModal) focusFilterInput(selectedFindText());
         return;
       }
 
@@ -224,27 +226,27 @@ export function useKeyboardShortcuts({
       // Focus-move shortcuts are now Ctrl-based, so their letters overlap text
       // editing keys. Skip them while a text input/editor is focused; Escape
       // already returns focus from an editor back to the grid.
-      const inEditableTarget = isEditableTarget(event.target);
+      const keepsFocus = behindModal || isEditableTarget(event.target);
 
-      if (!inEditableTarget && matchesCombo(keybindings.focusNavigation, event)) {
+      if (!keepsFocus && matchesCombo(keybindings.focusNavigation, event)) {
         event.preventDefault();
         sidebarActionsRef.current.focusNavigation();
         return;
       }
 
-      if (!inEditableTarget && matchesCombo(keybindings.focusGrid, event)) {
+      if (!keepsFocus && matchesCombo(keybindings.focusGrid, event)) {
         event.preventDefault();
         focusPrimaryGrid();
         return;
       }
 
-      if (!inEditableTarget && matchesCombo(keybindings.focusPreview, event)) {
+      if (!keepsFocus && matchesCombo(keybindings.focusPreview, event)) {
         event.preventDefault();
         focusPrimaryPreview();
         return;
       }
 
-      if (!inEditableTarget && matchesCombo(keybindings.focusViewsPanel, event)) {
+      if (!keepsFocus && matchesCombo(keybindings.focusViewsPanel, event)) {
         if (activeView === "workItemViews") {
           event.preventDefault();
           focusViewsPanel();
@@ -252,9 +254,8 @@ export function useKeyboardShortcuts({
         return;
       }
 
-      const prCommentKeys = !inEditableTarget &&
-        (activeView === "myReviews" || activeView === "myPullRequests") &&
-        !document.querySelector('[aria-modal="true"]');
+      const prCommentKeys = !keepsFocus &&
+        (activeView === "myReviews" || activeView === "myPullRequests");
       if (prCommentKeys && (
         matchesCombo(keybindings.focusComment, event) ||
         (event.key.toLowerCase() === "m" && !event.ctrlKey && !event.metaKey && !event.altKey && !event.shiftKey)
@@ -282,7 +283,7 @@ export function useKeyboardShortcuts({
         return;
       }
 
-      if (!inEditableTarget && matchesCombo(keybindings.focusComment, event)) {
+      if (!keepsFocus && matchesCombo(keybindings.focusComment, event)) {
         if (isWorkItemView) {
           event.preventDefault();
           focusWorkItemCommentInput();

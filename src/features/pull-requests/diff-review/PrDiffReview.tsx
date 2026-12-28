@@ -67,7 +67,7 @@ export function PrDiffReview({ pr, initialPath, initialThread, nextPr, onOpenNex
   const [selectionAnchor, setSelectionAnchor] = useState<number | null>(null);
   const [textSelection, setTextSelection] = useState<CodeTextSelection | null>(null);
   const [composerTarget, setComposerTarget] = useState<ComposerTarget | null>(null);
-  const openTarget = useRef(composerTarget); openTarget.current = composerTarget;
+  const openTarget = useRef(composerTarget); openTarget.current = composerTarget; const composerPath = useRef<string | undefined>(undefined);
   const [fileFilter, setFileFilter] = useFileListFilter(pr, prefs.comments, (value) => setPref("comments", value));
   const [panel, setPanel] = useState<ReviewPanel | null>(null);
   const [submitting, setSubmitting] = useState(false);
@@ -128,7 +128,7 @@ export function PrDiffReview({ pr, initialPath, initialThread, nextPr, onOpenNex
   // Ahead of usePendingDiffJump, whose arrival may open a comment box.
   useLayoutEffect(() => {
     setPanel((open) => (open?.kind === "callers" || open?.kind === "definition" ? null : open));
-    setComposerTarget(null); markdownTrigger.current = null;
+    setComposerTarget(null); markdownTrigger.current = null; composerPath.current = selectedFile?.path;
     setSelectionAnchor(null);
     setTextSelection(null);
     setSide("right"); resetCaret();
@@ -301,8 +301,8 @@ export function PrDiffReview({ pr, initialPath, initialThread, nextPr, onOpenNex
 
   const activeComments = useMemo(() => activeCommentCounter(threads), [threads]);
   const unavailable = diff?.targetUnavailableReason ?? diff?.baseUnavailableReason ?? null;
-  const composerElement =
-    composerTarget && selectedFile && diff ? (
+  const composerElement = // Not for the file just moved to: a box drawn there before the target is cleared takes the focus.
+    composerTarget && selectedFile && selectedFile.path === composerPath.current && diff ? (
       <ReviewComposer
         pr={pr} file={selectedFile} diff={diff} lines={lines} target={composerTarget} actions={actions} comments={comments}
         mentionSearch={mentionSearch} imageTarget={imageTarget} onClose={closeComposer}
