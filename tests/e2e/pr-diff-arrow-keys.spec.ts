@@ -9,7 +9,11 @@ for (const split of [false, true]) {
     const { pane } = await openBigDiff(page, { files: [60, 400, 60], delay: [0, 600, 0], prefs: { split, allFiles: true } });
     await expect(cursorIn(pane, 0)).toContainText("0:20");
     // Lines 0 to 16 and 24 to 59 of the file are folded.
-    for (let i = 0; i < 12 && !(await cursorIn(pane, 1).count()); i += 1) await page.keyboard.press("ArrowDown");
+    // The cursor waits at the last one until the next file has loaded.
+    await expect(async () => {
+      if (!(await cursorIn(pane, 1).count())) await page.keyboard.press("ArrowDown");
+      expect(await cursorIn(pane, 1).count()).toBeGreaterThan(0);
+    }).toPass({ intervals: [50], timeout: 20_000 });
     await expect(cursorIn(pane, 1)).toContainText("1:17");
     await expect(cursorIn(pane, 1)).toBeInViewport({ ratio: 0.98 });
     await page.keyboard.press("ArrowDown");
