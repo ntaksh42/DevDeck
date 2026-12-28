@@ -1,6 +1,7 @@
 pub mod action_inbox;
 pub mod agent_notes;
 pub mod auto_queue;
+pub mod diff_cache;
 pub mod orgs;
 pub mod pipelines;
 pub mod pr_review;

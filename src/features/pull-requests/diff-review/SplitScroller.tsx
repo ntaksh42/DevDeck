@@ -13,14 +13,29 @@ const KEY_STEP = 40;
 
 // Keep the ASCII fast path for large files. Fallback fonts can give two
 // characters in the same Unicode block very different advances.
-function columnCounter(font: string) {
+function columnCounter(font: string, large: boolean) {
   const context = font && typeof CanvasRenderingContext2D !== "undefined"
     ? document.createElement("canvas").getContext("2d") : null;
   if (context) context.font = font;
   const unit = context?.measureText("0").width || 1;
+  // Canvas shapes the entire argument on every call. For long files, reuse
+  // the font's advances instead of shaping thousands of offscreen lines.
+  const widths = new Map<string, number>();
+  const advance = (char: string) => {
+    if (!context || (char >= " " && char <= "~")) return 1;
+    const known = widths.get(char);
+    if (known != null) return known;
+    const width = context.measureText(char).width / unit;
+    widths.set(char, width);
+    return width;
+  };
   return (text: string) => {
     if (!/[^ -~]/.test(text)) return text.length;
     let columns = 0;
+    if (large && context) {
+      for (const char of text) columns += char === "\t" ? 4 - (columns % 4) : advance(char);
+      return columns;
+    }
     for (const [index, part] of text.split("\t").entries()) {
       if (index) columns += 4 - (columns % 4);
       columns += context && /[^ -~]/.test(part) ? context.measureText(part).width / unit : part.length;
@@ -61,7 +76,7 @@ export function SplitScroller({ rootRef, lines, ratio, digits, closed, activeHit
     return () => observer.disconnect();
   }, [lines]);
   const columns = useMemo(() => {
-    const textColumns = columnCounter(font);
+    const textColumns = columnCounter(font, lines.length > 1000);
     return lines.reduce((most, line, index) => {
       const after = (line.noNewline ? NO_NEWLINE_COLUMNS : 0) + (closed?.byLine.has(index) ? CLOSED_COLUMNS : 0);
       return Math.max(most, Math.max(textColumns(line.text), line.baseText ? textColumns(line.baseText) : 0) + after);

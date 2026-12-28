@@ -6,7 +6,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { remote } from 'webdriverio';
 import { startFakeAdo } from '../../scripts/fake-ado/server.mjs';
-import * as scenario from '../../scripts/fake-ado/scenarios/inbox.mjs';
+import * as inbox from '../../scripts/fake-ado/scenarios/inbox.mjs';
 
 const root = fileURLToPath(new URL('../../', import.meta.url));
 
@@ -19,7 +19,7 @@ async function freePort() {
   return port;
 }
 
-export async function desktopHarness(t) {
+export async function desktopHarness(t, scenario = inbox) {
   if (process.platform !== 'win32') throw new Error('Desktop E2E currently supports Windows only.');
   const application = path.resolve(process.env.DEVDECK_E2E_APP ?? path.join(
     process.env.CARGO_TARGET_DIR ?? path.join(root, 'target'), 'debug', 'azdo-dashboard.exe',
@@ -104,12 +104,21 @@ export async function desktopHarness(t) {
     if (Date.now() > deadline) throw new Error(`tauri-driver startup timeout: ${logs.join('')}`);
     await new Promise((resolve) => setTimeout(resolve, 100));
   }
-  browser = await remote({
-    hostname: '127.0.0.1', port, logLevel: 'error',
-    connectionRetryCount: 0, connectionRetryTimeout: 60_000,
-    capabilities: { 'tauri:options': { application } },
-    waitforTimeout: 30_000,
-  });
-  await browser.setTimeout({ script: 15_000 });
-  return { browser, org, artifacts, fail: () => { failed = true; } };
+  const launch = async () => {
+    browser = await remote({
+      hostname: '127.0.0.1', port, logLevel: 'error',
+      connectionRetryCount: 0, connectionRetryTimeout: 60_000,
+      capabilities: { 'tauri:options': { application } },
+      waitforTimeout: 30_000,
+    });
+    await browser.setTimeout({ script: 15_000 });
+    return browser;
+  };
+  /** Closes the app and starts it again with the same data folder. */
+  const restart = async () => {
+    await browser.deleteSession();
+    return await launch();
+  };
+  await launch();
+  return { browser, org, artifacts, restart, fail: () => { failed = true; } };
 }

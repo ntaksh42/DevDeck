@@ -7,6 +7,9 @@ export type SplitRow = { left: DiffLine | null; right: DiffLine | null };
 const MIN_ALIKE = 0.5;
 /** Bigger change blocks keep the plain top-to-bottom pairing, which costs nothing. */
 const MAX_CELLS = 40_000;
+// Each cell walks the words of both lines. A 200 × 200 block of generated
+// code can still visit hundreds of millions of words under the cell limit.
+const MAX_COMPARED_CHARS = 1_000_000;
 
 const words = (text: string) => text.match(/[\p{L}\p{N}_$]+|[^\s\p{L}\p{N}_$]/gu) ?? [];
 
@@ -29,7 +32,9 @@ export function lineSimilarity(a: string[], b: string[]): number {
 function alikePairs(removed: DiffLine[], added: DiffLine[]): [number, number][] {
   const n = removed.length;
   const m = added.length;
-  if (n === 0 || m === 0 || n * m > MAX_CELLS) return [];
+  if (n === 0 || m === 0 || n * m === 1 || n * m > MAX_CELLS) return [];
+  const chars = (lines: DiffLine[]) => lines.reduce((sum, line) => sum + line.text.length, 0);
+  if (chars(removed) * m + chars(added) * n > MAX_COMPARED_CHARS) return [];
   const left = removed.map((line) => words(line.text));
   const right = added.map((line) => words(line.text));
   const width = m + 1;
