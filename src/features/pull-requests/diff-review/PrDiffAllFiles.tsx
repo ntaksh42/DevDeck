@@ -292,22 +292,27 @@ export function PrDiffAllFiles({
     // and the last file can be too short to ever reach the top.
     let lastInput = -Infinity;
     let dragging = false;
-    const hand = () => { lastInput = performance.now(); };
+    // The middle button and a finger keep the page gliding until the next input, however long that takes.
+    let gliding = false;
+    const endGlide = () => { gliding = false; };
+    const hand = () => { lastInput = performance.now(); gliding = false; };
     // Page keys choose their own cursor file, which may be below the top file.
     const onKey = () => {
       dragging = false;
+      gliding = false;
       lastInput = -Infinity;
     };
     // A press on the area itself, not on a line in it, is on its scroll bar.
     const onPointerDown = (event: PointerEvent) => {
       dragging = event.target === el;
+      gliding = event.button === 1 || event.pointerType === "touch";
       lastInput = -Infinity;
     };
     // Browsers do not always report the release of a scroll bar; the next move or key tells as well.
     const onPointerUp = () => { dragging = false; };
     const onPointerMove = (event: PointerEvent) => { if (event.buttons === 0) dragging = false; };
     const onScroll = () => {
-      if (!dragging && performance.now() - lastInput > HAND_SCROLL_MS) return;
+      if (!dragging && !gliding && performance.now() - lastInput > HAND_SCROLL_MS) return;
       const top = el.getBoundingClientRect().top + 40 * zoomOf(el);
       const path = sectionBelow(el, top)?.dataset.diffSection;
       if (!path || path === latest.current.live) return;
@@ -317,6 +322,8 @@ export function PrDiffAllFiles({
       if (!activeSection?.querySelector("textarea,[contenteditable=true]")) latest.current.onVisibleFile(path);
     };
     el.addEventListener("wheel", hand, { passive: true });
+    // Also a press elsewhere, such as on a file in the list, which jumps there.
+    window.addEventListener("pointerdown", endGlide, { passive: true, capture: true });
     el.addEventListener("pointerdown", onPointerDown, { passive: true });
     window.addEventListener("pointerup", onPointerUp);
     window.addEventListener("pointermove", onPointerMove, { passive: true });
@@ -324,6 +331,7 @@ export function PrDiffAllFiles({
     el.addEventListener("scroll", onScroll, { passive: true });
     return () => {
       el.removeEventListener("wheel", hand);
+      window.removeEventListener("pointerdown", endGlide, true);
       el.removeEventListener("pointerdown", onPointerDown);
       window.removeEventListener("pointerup", onPointerUp);
       window.removeEventListener("pointermove", onPointerMove);

@@ -26,6 +26,7 @@ describe("ResultFrame", () => {
     const noop = () => {};
     render(
       <ResultFrame
+        itemKey="pr:1"
         html="<p>next result</p>"
         title="Result"
         frameRef={frameRef}
@@ -36,6 +37,7 @@ describe("ResultFrame", () => {
         pendingRange={null}
         onComment={noop}
         onRevealNote={noop}
+        onHoverNote={noop}
         onOpenNote={noop}
       />,
     );
@@ -55,6 +57,7 @@ describe("ResultFrame", () => {
     const frameRef = createRef<HTMLIFrameElement>();
     const noop = () => {};
     const props = {
+      itemKey: "pr:1",
       html: "<p>result</p>",
       title: "Result",
       frameRef,
@@ -64,6 +67,7 @@ describe("ResultFrame", () => {
       pendingRange: null,
       onComment: noop,
       onRevealNote: noop,
+      onHoverNote: noop,
       onOpenNote: noop,
     };
     const { container, rerender } = render(<ResultFrame {...props} frame={null} />);
@@ -103,6 +107,7 @@ describe("ResultFrame", () => {
     const noop = () => {};
     render(
       <ResultFrame
+        itemKey="pr:1"
         html=""
         title="Result"
         frameRef={frameRef}
@@ -113,6 +118,7 @@ describe("ResultFrame", () => {
         pendingRange={null}
         onComment={noop}
         onRevealNote={noop}
+        onHoverNote={noop}
         onOpenNote={noop}
       />,
     );

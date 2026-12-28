@@ -6,6 +6,7 @@ import {
   useRef,
 } from 'react';
 import { useVirtualRowWindow } from '@/lib/useGridVirtualizer';
+import { useHoldRows } from '@/lib/useHoldRows';
 import { type WorkItemSummary } from '@/lib/azdoCommands';
 import { openExternalUrl } from '@/lib/openExternal';
 import { splitWorkItemTags } from './workItemsGridHelpers';
@@ -238,6 +239,7 @@ export function BoardJumpBar({
 }
 
 export function BoardColumnView({
+  list,
   column,
   columnIndex,
   selectedKey,
@@ -251,6 +253,8 @@ export function BoardColumnView({
   onDragLeaveColumn,
   onDropColumn,
 }: {
+  /** Names the column among all lists of the app. */
+  list: string;
   column: BoardColumn;
   columnIndex: number;
   selectedKey: string | null;
@@ -270,6 +274,7 @@ export function BoardColumnView({
   const range = useVirtualRowWindow(virtualize ? scroller : null, {
     rowCount: count, rowHeight: BOARD_ROW_STRIDE, overscan: BOARD_OVERSCAN,
   });
+  useHoldRows(scroller, { list, rows: column.items, keyOf: workItemKey, rowHeight: BOARD_ROW_STRIDE, viewKey: '' });
   // Filtering can remove the entire old window before the browser clamps scrollTop.
   const firstRow = virtualize ? Math.min(range.firstRow,
     Math.max(0, count - range.visibleRowCount - BOARD_OVERSCAN)) : 0;

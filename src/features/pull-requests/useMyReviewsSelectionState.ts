@@ -17,6 +17,7 @@ import type { MyReviewsSelectRequest } from './myReviewsTypes';
 const NO_PRS: ReviewPullRequestSummary[] = [];
 
 type SelectionStateInput = {
+  list: string;
   sortedPrs: ReviewPullRequestSummary[];
   visibleSortedIndexes: number[];
   prFlatIndexes: number[];
@@ -35,6 +36,7 @@ type SelectionStateInput = {
 };
 
 export function useMyReviewsSelectionState({
+  list,
   sortedPrs,
   visibleSortedIndexes,
   prFlatIndexes,
@@ -51,7 +53,7 @@ export function useMyReviewsSelectionState({
   onClearForSelectRequest,
 }: SelectionStateInput) {
   const { visiblePositions, selectedIndex, setSelectedIndex, selectedRow: selectedPr } =
-    useKeyedGridSelection(sortedPrs, reviewTriageKey, visibleSortedIndexes);
+    useKeyedGridSelection(list, sortedPrs, reviewTriageKey, visibleSortedIndexes);
   const [selectedKeys, setSelectedKeys] = useState<Set<string>>(new Set());
   const [selectionAnchor, setSelectionAnchor] = useState<string | null>(null);
   const [overlapPopupOpen, setOverlapPopupOpen] = useState(false);

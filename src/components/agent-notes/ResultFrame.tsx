@@ -5,6 +5,7 @@ import { useLatestRef } from "@/lib/useLatestRef";
 import { focusPrimaryGrid } from "@/lib/utils";
 import { bindFramePaneFocus } from "@/lib/paneFocus";
 import { openExternalUrl } from "@/lib/openExternal";
+import { useResultPlace } from "./useResultPlace";
 import { anchorFromRange, blockSpanRange, collapseWhitespace } from "./resultAnchoring";
 import { handleResultLinkClick, prepareResultLinks, RESULT_COMMENT_CSS, type CommentPoster } from "./resultComment";
 import { PIN_CLASS, type CommentRequest, type FrameState, type NoteAnchor, type NoteTone } from "./types";
@@ -42,6 +43,8 @@ function isCurrentDoc(frame: FrameState | null, win: Window): frame is FrameStat
 }
 
 type Props = {
+  /** Whose result it is: a newer result of the same item keeps the place being read. */
+  itemKey: string;
   html: string;
   title: string;
   frameRef: RefObject<HTMLIFrameElement | null>;
@@ -52,14 +55,16 @@ type Props = {
   pendingRange: Range | null;
   onComment: (request: CommentRequest) => void;
   onRevealNote: (id: string) => void;
+  /** Marks a note without scrolling: a pin also comes under the pointer when the page is scrolled. */
+  onHoverNote: (id: string) => void;
   onOpenNote: (id: string) => void;
   /** Posts a finding link's comment to the pull request. Without it, such links just open. */
   commentPoster?: CommentPoster;
 };
 
 export function ResultFrame({
-  html, title, frameRef, frame, onFrameLoad, anchors, activeId, pendingRange,
-  onComment, onRevealNote, onOpenNote, commentPoster,
+  itemKey, html, title, frameRef, frame, onFrameLoad, anchors, activeId, pendingRange,
+  onComment, onRevealNote, onHoverNote, onOpenNote, commentPoster,
 }: Props) {
   const commentPosterRef = useLatestRef(commentPoster);
   const wrapRef = useRef<HTMLDivElement>(null);
@@ -70,6 +75,8 @@ export function ResultFrame({
   const [selection, setSelection] = useState<{ range: Range; top: number; left: number } | null>(null);
   const anchorsRef = useLatestRef(anchors);
   const lastScrollRef = useRef<number | null>(null);
+
+  const restorePlace = useResultPlace(frameRef, itemKey, html);
 
   const blocks = frame?.blocks ?? [];
   const safeIdx = Math.min(blockIdx, Math.max(0, blocks.length - 1));
@@ -182,6 +189,7 @@ export function ResultFrame({
       });
     });
     if (doc) prepareResultLinks(doc, commentPosterRef.current);
+    if (doc) restorePlace(doc);
     onFrameLoad();
   }
 
@@ -293,7 +301,7 @@ export function ResultFrame({
               tabIndex={-1}
               title={`Note ${m.num}${m.tone === "needs" ? " — needs you" : m.tone === "draft" ? " — draft" : ""}`}
               onMouseDown={(e) => e.preventDefault()}
-              onMouseEnter={() => onRevealNote(m.id)}
+              onMouseEnter={() => onHoverNote(m.id)}
               onClick={() => onOpenNote(m.id)}
               style={{ top: m.pinTop }}
               className={`pointer-events-auto absolute left-1 h-4 w-4 rounded-full text-3xs font-bold leading-4 shadow ${

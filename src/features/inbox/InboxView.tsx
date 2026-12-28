@@ -100,7 +100,7 @@ export function InboxView() {
   // A sync can add rows above the selected one; the same conversation stays
   // selected. moveSelectionTo records its target in selectedIdRef too, so an
   // explicit pick in the same update (undo's reselect) is the one followed.
-  const { selectedIndex: index, setSelectedIndex, selectedIdRef } = useFollowedSelection(entries);
+  const { selectedIndex: index, setSelectedIndex, selectedIdRef } = useFollowedSelection(`inbox:${tab}:${group}`, entries);
   const selected: InboxEntry | null = entries[index] ?? null;
 
   const detail = useInboxDetail(selected);

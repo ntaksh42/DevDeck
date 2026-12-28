@@ -66,6 +66,13 @@ that arrives later must not move what they are reading.
 - To keep a focused box in view while content loads, use `keepInView` from
   `src/lib/scrollPlace.ts`. It ends when the reader scrolls; do not call `scrollIntoView` from
   a `ResizeObserver` of your own.
+- A list whose rows a sync can add or remove keeps the rows in view with
+  `useHoldRows` from `src/lib/useHoldRows.ts`. The hook also shows them again when
+  the reader comes back from another view, so its `list` must be unique in the app.
+- A bar that stays on screen over a preview sets `--covered-above` or
+  `--covered-below` (`src/index.css`), so that Tab does not move the focus under it.
+- Select an option under the pointer on `mousemove`, not `mouseenter`: scrolling
+  moves elements under a pointer that rests.
 - In the pull request diff, make up for changed heights only through `holdPane`
   in `paneSlack.ts`.
 - Add such behavior to `tests/e2e/preview-scroll.spec.ts`, or to the

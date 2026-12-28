@@ -1,7 +1,7 @@
 import { CREATED_GROUPS, compareCreatedGroups, createdGroupOf } from './myPullRequestsGrouping';
 import { isAuthoredRow } from './toReviewSummary';
 import type { ReviewPullRequestSummary } from '@/lib/azdoCommands';
-import { reviewSectionOf, sectionPreview } from './myReviewsHelpers';
+import { reviewSectionOf, reviewTriageKey, sectionPreview } from './myReviewsHelpers';
 import {
   REVIEW_SECTION_LABELS,
   REVIEW_SECTION_ORDER,
@@ -39,6 +39,11 @@ export function compareReviewGroups(
     REVIEW_SECTION_ORDER.indexOf(reviewSectionOf(a)) -
     REVIEW_SECTION_ORDER.indexOf(reviewSectionOf(b))
   );
+}
+
+/** Names a row of the grid across refreshes. */
+export function reviewRowKey(row: ReviewRow): string {
+  return row.kind === 'header' ? `group:${row.key}` : reviewTriageKey(row.pr);
 }
 
 /**

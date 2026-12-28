@@ -1,16 +1,20 @@
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { keepListPlace, listPlace } from "./listPlaces";
 import { useLatestRef } from "./useLatestRef";
 
 // Keep the focused item across refreshes; only fall back to its previous
 // position when its key is no longer visible (including collapsed sections).
+// `list` names the list among all lists of the app: its row is selected again
+// when the reader comes back from another view.
 export function useKeyedGridSelection<T>(
+  list: string,
   rows: T[],
   keyOf: (row: T) => string,
   visibleIndexes?: number[],
 ) {
-  const [selection, setSelection] = useState<{ key: string | null; index: number }>({
-    key: null,
-    index: 0,
+  const [selection, setSelection] = useState<{ key: string | null; index: number; waiting?: boolean }>(() => {
+    const kept = listPlace(list).selected;
+    return kept ? { ...kept, waiting: true } : { key: null, index: 0 };
   });
   const visiblePositions = useMemo(() => {
     if (!visibleIndexes) return undefined;
@@ -36,9 +40,15 @@ export function useKeyedGridSelection<T>(
 
   // Reconcile before children render, so previews and action handlers never
   // receive an intermediate selection based on the old row number.
-  if (key !== selection.key || selectedIndex !== selection.index) {
+  // A row to come back to waits for the rows to load.
+  const waiting = selection.waiting && rows.length === 0;
+  if (!waiting && (key !== selection.key || selectedIndex !== selection.index)) {
     setSelection({ key, index: selectedIndex });
   }
+
+  useEffect(() => {
+    if (key !== null) keepListPlace(list, { selected: { key, index: selectedIndex } });
+  }, [list, key, selectedIndex]);
 
   const depsRef = useLatestRef({ rows, keyOf });
   const setSelectedIndex = useCallback((index: number) => {

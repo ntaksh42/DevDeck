@@ -14,6 +14,7 @@ import { useGridColumns } from '@/lib/useGridColumns';
 import { useColumnVisibility } from '@/lib/useColumnVisibility';
 import { useSnoozedCount } from '@/lib/useSnoozedCount';
 import { useGridVirtualizer } from '@/lib/useGridVirtualizer';
+import { useHoldRows } from '@/lib/useHoldRows';
 import * as created from './myPullRequestsTypes';
 import { toReviewSummary } from './toReviewSummary';
 const EMPTY_PRS: ReviewPullRequestSummary[] = [];
@@ -52,7 +53,7 @@ import {
   type SortKey,
   type SortState,
 } from './myReviewsTypes';
-import { buildReviewRows, compareReviewGroups, reviewGroupKeyOf } from './myReviewsGrouping';
+import { buildReviewRows, compareReviewGroups, reviewGroupKeyOf, reviewRowKey } from './myReviewsGrouping';
 import { useReviewGroupReorder } from './useReviewGroupReorder';
 import { useMyReviewsSelectionState } from './useMyReviewsSelectionState';
 
@@ -271,6 +272,11 @@ export function useMyReviewsGrid({
     overscan: PR_GRID_OVERSCAN,
   });
 
+  useHoldRows(scrollerEl, {
+    list: triageScope,
+    rows: reviewRows, keyOf: reviewRowKey, rowHeight: PR_GRID_ROW_HEIGHT,
+    viewKey: JSON.stringify([sort, groupBy, groupOrder[groupBy], [...collapsedGroups]]),
+  });
   const virtualRows = reviewRows.slice(firstVirtualRow, lastVirtualRow);
   const { groupReorderProps, hasGroupReorderFocus } = useReviewGroupReorder({
     allPrs, groupBy, setGroupOrder, reviewRows, scrollerEl, scrollRowIntoView,
@@ -294,6 +300,7 @@ export function useMyReviewsGrid({
 
   // ── Selection sub-hook ─────────────────────────────────────────────────────
   const selection = useMyReviewsSelectionState({
+    list: triageScope,
     sortedPrs,
     visibleSortedIndexes,
     prFlatIndexes,
