@@ -37,6 +37,8 @@ All notable changes to DevDeck (formerly AzDoDeck) are documented here.
 - A work item preview opens without waiting for the titles of its related items; they appear a moment later.
 
 ### Fixed
+- In the file review, keys keep working after opening another file from a comment box, and after hiding the file list while it has the focus.
+- `Ctrl+F`, `Ctrl+P` and other keys that move the focus no longer act on the view behind an open dialog or the Overview of a file review.
 - Previews of work items, pull requests and search results start at the top when another item is selected; they opened where the last one was scrolled to.
 - `Ctrl+End` in All files goes to the last line of the last file even while files are still loading; it stopped some files short.
 - Scrolling away from a comment box in a preview is no longer undone when pictures, code or new comments load, and a new agent reply no longer pulls the chat down while older messages are read.

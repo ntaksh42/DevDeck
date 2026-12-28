@@ -119,6 +119,13 @@ jobs:
             playwright-report/
             test-results/
           retention-days: 7
+      # Tests that only passed on a retry: the first attempt's video and the retry's trace.
+      - if: success() && hashFiles('test-results/*-retry*/**') != ''
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-flaky-${{ matrix.shard }}
+          path: test-results/
+          retention-days: 7
 
   # The one check branch protection requires: job names above can change freely.
   ci:
