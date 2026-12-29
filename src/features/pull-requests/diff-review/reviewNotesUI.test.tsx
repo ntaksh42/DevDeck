@@ -111,7 +111,7 @@ it("folds a private mark, respects composition, and returns focus on completion"
 });
 
 it("edits and deletes a pending comment without posting", async () => {
-  const props = { note: pending, folded: false, onEdit: vi.fn(), onDelete: vi.fn(), onReturnFocus: vi.fn() };
+  const props = { note: pending, organizationId: "org", folded: false, onEdit: vi.fn(), onDelete: vi.fn(), onReturnFocus: vi.fn() };
   render(<PendingCard {...props} />);
   fireEvent.click(screen.getByText("Edit"));
   const editor = screen.getByPlaceholderText("Edit pending comment…");
@@ -142,7 +142,7 @@ it("keeps unplaced and file-level comments accessible", () => {
 it("shows folded summaries without mounting editors", () => {
   render(<>
     <LaterCard mark={mark} folded autoFocus={false} onChange={vi.fn()} onReturnFocus={vi.fn()} onDone={vi.fn()} onLeave={vi.fn()} />
-    <PendingCard note={pending} folded onEdit={vi.fn()} onDelete={vi.fn()} onReturnFocus={vi.fn()} />
+    <PendingCard note={pending} organizationId="org" folded onEdit={vi.fn()} onDelete={vi.fn()} onReturnFocus={vi.fn()} />
   </>);
   expect(screen.getAllByLabelText("Expand note")).toHaveLength(2);
   expect(screen.getByText("check")).toBeTruthy();

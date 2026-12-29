@@ -89,6 +89,7 @@ export function useReviewComments(input: {
         return (
           <PendingCard
             note={note}
+            organizationId={pr.organizationId}
             folded={folded}
             mentionSearch={mentionSearch}
             onEdit={(content) => handlers.current.notes.editPending(note.id, content)}

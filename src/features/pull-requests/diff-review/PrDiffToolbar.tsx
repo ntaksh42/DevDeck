@@ -57,12 +57,13 @@ export function PrDiffToolbar({
         <button
           type="button"
           aria-pressed={closedShown}
+          title="Show or hide closed comments (Q)"
           onClick={() => setPref("comments", closedShown ? "active" : "all")}
           className={`inline-flex h-7 shrink-0 items-center gap-1.5 rounded-md px-2 text-sm hover:bg-accent ${closedShown ? "text-foreground" : "text-muted-foreground"}`}
         >
           {closedShown ? <Eye className="h-3.5 w-3.5" aria-hidden="true" /> : <EyeOff className="h-3.5 w-3.5" aria-hidden="true" />}
           <span>Show closed · {closedCount}</span>
-          <kbd className={kbd}>Q</kbd>
+          <kbd className={`${kbd} max-xl:sr-only`}>Q</kbd>
         </button>
       ) : null}
       <PrDiffViewMenu prefs={prefs} setPref={setPref} />

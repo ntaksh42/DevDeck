@@ -2,6 +2,7 @@ import { useMemo, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import type { PrIteration, PrThread, PullRequestChanges, ReviewPullRequestSummary } from "@/lib/azdoCommands";
 import { MarkdownView } from "@/lib/markdown";
+import { useAttachmentImages } from "@/lib/useAttachmentImages";
 import { buildDiffLines, type DiffLine } from "./diffModel";
 import { DiffSnippet } from "./DiffSnippet";
 import { fileAtCommitQuery } from "./fileDiffQuery";
@@ -103,6 +104,7 @@ export function MyCommentsPanel({
   onClose: () => void;
 }) {
   const queryClient = useQueryClient();
+  const resolveImage = useAttachmentImages(pr.organizationId);
   const mine = useMemo(() => myThreads(threads), [threads]);
   const [selectedIds, setSelectedIds] = useState<ReadonlySet<number>>(() => new Set());
   const [busy, setBusy] = useState(false);
@@ -254,7 +256,7 @@ export function MyCommentsPanel({
             {thread.comments.filter((comment) => !comment.isSystem).map((comment) => (
               <div key={comment.id}>
                 <span className="font-medium">{comment.author ?? "Unknown"}</span>
-                <MarkdownView text={comment.content ?? ""} baseUrl={pr.webUrl} />
+                <MarkdownView text={comment.content ?? ""} baseUrl={pr.webUrl} resolveImageSource={resolveImage} />
               </div>
             ))}
             <button type="button" onClick={() => onToggleResolved(thread)} className="h-7 rounded-md border border-input bg-field px-2 hover:bg-accent">

@@ -2,7 +2,8 @@ import { useMemo, type ReactNode } from "react";
 import { commandErrorMessage, type PrChangedFile, type PrFileDiff, type PrThread, type PullRequestChanges, type ReviewPullRequestSummary } from "@/lib/azdoCommands";
 import { ErrorState, LoadingState } from "@/components/StateDisplay";
 import { isLineEndingOnlyChange, type DiffLine, type DiffStats } from "./diffModel";
-import { isMarkdown, MarkdownDiffView, type MarkdownAnnotation, type MarkdownRange } from "./MarkdownDiffView";
+import { MarkdownFileDiff } from "./MarkdownFileDiff";
+import { isMarkdown, type MarkdownAnnotation, type MarkdownRange } from "./MarkdownDiffView";
 import { lineCommentSide, threadSide, type LineThreads } from "./threadPlacement";
 import type { ComposerTarget } from "./PrDiffLineComposer";
 import { UnavailableNotice } from "./PrDiffChrome";
@@ -90,7 +91,7 @@ export function insteadOfLines(input: {
     return (
       <>
         <FileNotices file={file} diff={diff} stats={input.stats} composer={target?.kind === "file" ? composer : null} unplaced={placed.unplaced} renderThread={renderThread} />
-        <MarkdownDiffView key={file.path} before={diff.baseContent} after={diff.targetContent} split={input.split} review={{ annotations, onComment }}
+        <MarkdownFileDiff key={`${file.path}:${changes.baseCommitId}:${changes.targetCommitId}`} pr={pr} file={file} changes={changes} before={diff.baseContent} after={diff.targetContent} split={input.split} review={{ annotations, onComment }}
           cursor={line == null ? null : { side, line, index: input.markdown.cursor! }} />
       </>
     );

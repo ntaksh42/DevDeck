@@ -101,7 +101,7 @@ export function PrDiffRangeSelect({
             onChange({ kind: "commit", commitId: picked.slice(7) });
           }
         }}
-        className="h-7 max-w-44 max-xl:w-36 rounded-md border border-input bg-field px-2 text-xs text-foreground focus:outline-none focus:ring-2 focus:ring-ring"
+        className="h-7 max-w-44 max-xl:w-[6.5rem] rounded-md border border-input bg-field px-2 text-xs text-foreground focus:outline-none focus:ring-2 focus:ring-ring"
       >
         <option value="all">All changes</option>
         {previousCommit ? <option value="since">Since your last review</option> : null}
