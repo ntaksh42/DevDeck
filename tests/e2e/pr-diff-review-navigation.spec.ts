@@ -38,7 +38,7 @@ test('centers the target change vertically when jumping with N and P', async ({ 
   expect(metricsOnP.diff).toBeLessThanOrEqual(3);
 });
 
-test('supports folder auto-expand, Shift+V, R/Shift+R thread keys, E/Shift+E gap fold, sticky scope, and Ctrl+Shift+F PR search', async ({ page }) => {
+test('supports folder auto-expand, Alt+v, R/Alt+r thread keys, E/Alt+e gap fold, sticky scope, and Ctrl+Shift+F PR search', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 320 });
   await page.goto('/');
   await page.getByRole('grid', { name: 'My review pull requests' }).getByRole('row', { selected: true }).focus();
@@ -57,16 +57,16 @@ test('supports folder auto-expand, Shift+V, R/Shift+R thread keys, E/Shift+E gap
   await expect(folderBtn).toHaveAttribute('aria-expanded', 'true');
   await expect(files.locator('[aria-current="true"]')).toContainText('dashboard.ts');
 
-  // 2) Turn off Full file (F) so unchanged lines fold, then E expands and Shift+E folds them back.
+  // 2) Turn off Full file (F) so unchanged lines fold, then E expands and Alt+e folds them back.
   await page.keyboard.press('f');
   await expect(review.getByRole('button', { name: /Show .* unchanged/ }).first()).toBeVisible();
   await page.keyboard.press('e');
   await expect(review.getByRole('button', { name: /Fold .* unchanged/ }).first()).toBeVisible();
-  await page.keyboard.press('Shift+E');
+  await page.keyboard.press('Alt+e');
   await expect(review.getByRole('button', { name: /Show .* unchanged/ }).first()).toBeVisible();
 
-  // 3) Shift+N jumps to a comment thread; R opens its reply box (even if collapsed), and Shift+R toggles resolution.
-  await page.keyboard.press('Shift+N');
+  // 3) Alt+n jumps to a comment thread; R opens its reply box (even if collapsed), and Alt+r toggles resolution.
+  await page.keyboard.press('Alt+n');
   await page.keyboard.press('r');
   const replyInput = review.getByPlaceholder('Reply…');
   await expect(replyInput).toBeFocused();
@@ -77,7 +77,7 @@ test('supports folder auto-expand, Shift+V, R/Shift+R thread keys, E/Shift+E gap
 
   const unresolvedFooter = review.locator('footer');
   const beforeFooter = await unresolvedFooter.textContent();
-  await page.keyboard.press('Shift+R');
+  await page.keyboard.press('Alt+r');
   await expect(unresolvedFooter).not.toHaveText(beforeFooter ?? '');
 
   // 4) Sticky scope header appears while scrolled inside a declaration, and clicking it jumps there.
@@ -97,9 +97,9 @@ test('supports folder auto-expand, Shift+V, R/Shift+R thread keys, E/Shift+E gap
   await expect(stickyScope).toContainText('export const widgets');
   await stickyScope.getByRole('button').click();
 
-  // 5) Shift+V marks current file Viewed and automatically moves to the next unviewed file.
+  // 5) Alt+v marks current file Viewed and automatically moves to the next unviewed file.
   await review.focus();
-  await page.keyboard.press('Shift+V');
+  await page.keyboard.press('Alt+v');
   await expect(review.getByRole('checkbox', { name: 'Viewed: /src/app/dashboard.ts' })).toHaveAttribute('aria-checked', 'true');
   await expect(files.locator('[aria-current="true"]')).toContainText('feature-');
 

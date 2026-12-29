@@ -13,6 +13,7 @@ const segment = (on: boolean) =>
 export function PrDiffToolbar({
   prefs,
   setPref,
+  asUnified = false,
   since,
   rangeSlot,
   closedCount,
@@ -23,6 +24,8 @@ export function PrDiffToolbar({
 }: {
   prefs: ReviewPrefs;
   setPref: <K extends keyof ReviewPrefs>(key: K, value: ReviewPrefs[K]) => void;
+  /** Split is chosen, but the diff is too narrow for it. */
+  asUnified?: boolean;
   since: { available: boolean; pressed: boolean; count: number; toggle: () => void };
   rangeSlot?: ReactNode;
   /** Closed (resolved) threads in the pull request. */
@@ -45,7 +48,7 @@ export function PrDiffToolbar({
         <button type="button" aria-pressed={!prefs.split} className={segment(!prefs.split)} onClick={() => setPref("split", false)}>
           Unified
         </button>
-        <button type="button" aria-pressed={prefs.split} className={segment(prefs.split)} onClick={() => setPref("split", true)}>
+        <button type="button" aria-pressed={prefs.split} title={asUnified ? "Shown as Unified while the diff is narrow. Choose Split to keep two halves." : undefined} className={segment(prefs.split)} onClick={() => setPref("split", true)}>
           Split
         </button>
       </div>

@@ -42,7 +42,7 @@ test('keeps unsent text, adds a suggestion after it, and sends pending comments 
   await expect(review.getByRole('button', { name: 'Submit review (1)' })).toBeVisible();
 
   await expect(review).toBeFocused();
-  await page.keyboard.press('Shift+S');
+  await page.keyboard.press('Alt+s');
   const dialog = page.getByRole('dialog', { name: 'Submit review' });
   await expect(dialog.getByRole('radio', { name: 'Keep as is' })).toBeFocused();
   // A click on the text must not hand the vote keys to the diff underneath.
@@ -159,7 +159,7 @@ test('marks a line to check later and finds it again after reopening', async ({ 
   await page.keyboard.press('Enter');
   await expect(review).toBeFocused();
   review = await openReview(page);
-  await page.keyboard.press('Shift+B');
+  await page.keyboard.press('Alt+b');
   const later = review.getByRole('complementary', { name: 'Check later' });
   await expect(later.getByText('ask about the order')).toBeVisible();
   await page.keyboard.press('Enter');
@@ -468,7 +468,7 @@ test('keeps wrapped rows in place when the syntax colors arrive', async ({ page 
   let release = () => {};
   const held = new Promise<void>((resolve) => { release = resolve; });
   await page.route(/syntax\.worker/, async (route) => { await held; await route.continue(); });
-  await page.setViewportSize({ width: 1100, height: 800 });
+  await page.setViewportSize({ width: 1180, height: 800 });
   const review = await openReview(page);
   await goTo(page, 'receipt.ts');
   const rows = review.locator('[data-diff-side="right"]');

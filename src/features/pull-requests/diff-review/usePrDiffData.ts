@@ -131,6 +131,8 @@ export function usePrDiffData(pr: ReviewPullRequestSummary, range: DiffRange) {
     /** Changed since the last review. */
     isNew,
     previousCommit,
+    /** There is nothing to show for the changes since the last review. */
+    sinceIsEmpty: sinceQuery.isError || latestQuery.isError || since?.files.length === 0,
   };
 }
 
@@ -182,11 +184,13 @@ function listFiles(
 }
 
 /** Which of them is open, and the one after it. */
-function pickFile(list: ReturnType<typeof listFiles>, selectedPath: string | null) {
+function pickFile(list: ReturnType<typeof listFiles>, selectedPath: string | null, isViewed: (file: PrChangedFile) => boolean) {
   const { allFiles, files } = list;
   // An older range may omit the selected path. Show its first file without
   // overwriting the selection to restore when the reader switches back.
-  const selected = allFiles.find(file => file.path === selectedPath) ?? files[0] ?? null;
+  // Opened without a file, the review goes on at the first one still to be read.
+  const selected = allFiles.find(file => file.path === selectedPath)
+    ?? (selectedPath == null ? files.find((file) => !isViewed(file)) : undefined) ?? files[0] ?? null;
   const index = selected ? files.indexOf(selected) : -1;
   return {
     ...list,
@@ -197,7 +201,7 @@ function pickFile(list: ReturnType<typeof listFiles>, selectedPath: string | nul
 
 /** The files to list after the filters, and which one is open. */
 export function selectFiles(...[changes, threads, selectedPath, filter, isViewed, facts]: Parameters<typeof listFiles>) {
-  return pickFile(listFiles(changes, threads, selectedPath, filter, isViewed, facts), selectedPath);
+  return pickFile(listFiles(changes, threads, selectedPath, filter, isViewed, facts), selectedPath, isViewed);
 }
 
 /**
@@ -219,5 +223,5 @@ export function useSelectedFiles(
     () => listFiles(changes, threads, keptPath, filter, isViewed, { since, stats }),
     [changes, threads, keptPath, filter, isViewed, since, stats],
   );
-  return useMemo(() => pickFile(listed, selectedPath), [listed, selectedPath]);
+  return useMemo(() => pickFile(listed, selectedPath, isViewed), [listed, selectedPath, isViewed]);
 }

@@ -29,7 +29,7 @@ export function PrDiffNextFile({
   const viewed = isViewed(file);
   const kbd = "rounded-sm border border-border bg-muted px-1 font-mono text-2xs text-muted-foreground";
   const label = next ? "Next file" : canFinish ? "Finish review" : "Mark viewed";
-  const title = `${next ? `Mark viewed and open ${next.path}` : canFinish ? "Mark viewed and open Submit review" : "Mark this file viewed"} (Shift+V)`;
+  const title = `${next ? `Mark viewed and open ${next.path}` : canFinish ? "Mark viewed and open Submit review" : "Mark this file viewed"} (Alt+V)`;
   return (
     <div className="inline-flex h-7 shrink-0 overflow-hidden whitespace-nowrap rounded-md border border-input text-xs">
       <label className="flex items-center gap-1.5 bg-field px-2 hover:bg-accent" title="Toggle viewed (V)">
@@ -45,7 +45,7 @@ export function PrDiffNextFile({
           className="inline-flex items-center gap-1 border-l border-input bg-primary/10 px-2 text-link hover:bg-primary/20 focus-visible:-outline-offset-2 aria-disabled:opacity-60"
         >
           {label}{next || canFinish ? " →" : ""}
-          {tight ? null : <kbd className={`hidden xl:inline ${kbd}`}>Shift+V</kbd>}
+          {tight ? null : <kbd className={`hidden xl:inline ${kbd}`}>Alt+V</kbd>}
         </button>
       ) : null}
     </div>

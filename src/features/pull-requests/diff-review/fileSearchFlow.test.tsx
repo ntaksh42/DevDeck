@@ -102,14 +102,14 @@ it("filters by new, unresolved, tests and generated files, sorts and flattens", 
   expect(view.review.getByRole("button", { name: "Remove New filter" })).toBeTruthy();
 });
 
-it("toggles the unviewed and new filters with Alt+U and Alt+N", async () => {
+it("toggles the unviewed and new filters with Alt+U and Alt+W", async () => {
   const view = await openReview();
   view.press("v");
   view.press("u", { altKey: true });
   expect(listed(view)).toEqual(["dashboard.ts", "feature-101.ts"]);
   view.press("u", { altKey: true });
   expect(listed(view)).toHaveLength(3);
-  view.press("n", { altKey: true });
+  view.press("w", { altKey: true });
   expect(view.review.getByRole("button", { name: "Remove New filter" })).toBeTruthy();
 });
 
@@ -348,7 +348,7 @@ it("finds a comment with Ctrl+M and goes to its line", async () => {
 it.each([false, true])("shows a comment on the whole file at the top (all files: %s)", async (allFiles) => {
   localStorage.setItem("prDiffReviewPrefs", JSON.stringify({ version: 2, comments: "all", allFiles }));
   const view = await openReview();
-  view.press("C", { shiftKey: true });
+  view.press("c", { altKey: true });
   const box = await view.review.findByPlaceholderText("Comment on this file…");
   // The demo data keeps the comment of the case before.
   const text = `About the file (${allFiles})`;

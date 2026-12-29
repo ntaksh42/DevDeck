@@ -7,7 +7,7 @@ async function openPanel(page: Page, file?: string) {
   const review = page.getByRole("dialog", { name: /Review files of pull request 98/ });
   await expect(review).toBeFocused();
   if (file) await review.locator(`[data-diff-file="${file}"]`).click();
-  await page.keyboard.press("Shift+u");
+  await page.keyboard.press("Alt+g");
   const panel = review.getByRole("complementary", { name: "C# / C++ dependencies" });
   await expect(panel).toBeFocused();
   return {

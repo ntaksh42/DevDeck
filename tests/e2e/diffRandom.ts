@@ -12,11 +12,11 @@ export function randomFrom(seed: number) {
 }
 
 // Actions are plain words without spaces, so a failed run can be given back as one line.
-const MOVES = ["ArrowDown", "ArrowDown", "ArrowUp", "n", "p", "Shift+N", "Shift+P", "PageDown", "PageUp", "Space", "Control+Home", "Control+End",
+const MOVES = ["ArrowDown", "ArrowDown", "ArrowUp", "n", "p", "Alt+n", "Alt+p", "PageDown", "PageUp", "Space", "Control+Home", "Control+End",
   "j", "k", "Shift+ArrowDown", "Shift+ArrowUp", "ArrowRight", "Shift+ArrowRight", "Alt+ArrowLeft", "Alt+ArrowRight", "Home", "End"];
-const VIEWS = ["d", "f", "w", "a", "z", "q", "g", "e", "Shift+E", "Control+b", "Control+=", "Control+0", "size:900x600", "size:1280x720"];
-const COMMENTS = ["c", "c", "Shift+C", "r", "Shift+R", "v", "Shift+V", "b"];
-const PANELS = ["h", "x", "Shift+B", "Shift+M", "F12", "Shift+F12", "Alt+o", "/", "Control+p", "Control+m", "Control+f", "Control+Shift+F", "Shift+S", "Escape"];
+const VIEWS = ["d", "f", "w", "a", "z", "q", "g", "e", "Alt+e", "Control+b", "Control+=", "Control+0", "size:900x600", "size:1280x720"];
+const COMMENTS = ["c", "c", "Alt+c", "r", "Alt+r", "v", "Alt+v", "b"];
+const PANELS = ["h", "x", "Alt+b", "Alt+m", "F12", "Shift+F12", "Alt+o", "/", "Control+p", "Control+m", "Control+f", "Control+Shift+F", "Alt+s", "Escape"];
 const GROUPS = [MOVES, MOVES, VIEWS, COMMENTS, PANELS];
 
 export type Place = "text" | "submit" | "diff" | "other";

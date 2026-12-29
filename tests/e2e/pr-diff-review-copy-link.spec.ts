@@ -15,7 +15,7 @@ test('copies the link to the cursor line and to the file', async ({ page, contex
   await expect(review.getByRole('status').filter({ hasText: /^Link to line \d+ copied$/ })).toBeVisible();
   expect(await page.evaluate(() => navigator.clipboard.readText())).toMatch(/_a=files&path=.+&line=\d+&lineEnd=\d+/);
 
-  await page.keyboard.press('Shift+L');
+  await page.keyboard.press('Alt+l');
   await expect(review.getByText('File link copied')).toBeVisible();
   expect(await page.evaluate(() => navigator.clipboard.readText())).not.toContain('&line=');
 });

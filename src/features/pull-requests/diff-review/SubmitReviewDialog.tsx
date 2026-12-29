@@ -121,7 +121,7 @@ export function SubmitReviewDialog({
           } else if (!event.ctrlKey && !event.metaKey && !event.altKey) {
             const inVotes = (event.target as HTMLElement).matches("[role=radio],[role=dialog]");
             const step = !inVotes ? 0 : event.key === "ArrowDown" ? 1 : event.key === "ArrowUp" ? -1 : 0;
-            // Shift may still be down from Shift+S, and turns 0 into another character.
+            // Shift turns 0 into another character.
             const letter = event.code === "Digit0" ? "0" : event.key.toUpperCase();
             const picked = step
               ? CHOICES[(CHOICES.findIndex((choice) => choice.value === vote) + step + CHOICES.length) % CHOICES.length]

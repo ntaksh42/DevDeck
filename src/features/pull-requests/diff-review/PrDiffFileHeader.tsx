@@ -119,7 +119,7 @@ export function PrDiffFileHeader({
         !!counterpart && !!onOpenCounterpart && { label: "Switch between code and test", keys: "T", run: onOpenCounterpart },
         !!onOpenSearch && { label: "Find in file", keys: "Ctrl+F", run: onOpenSearch },
         !!onOpenGlobalSearch && { label: "Search in PR", keys: "Ctrl+Shift+F", run: onOpenGlobalSearch },
-        !!onCommentFile && { label: "Comment file", keys: "Shift+C", run: onCommentFile },
+        !!onCommentFile && { label: "Comment file", keys: "Alt+C", run: onCommentFile },
         !!fileUrl && { label: "Copy link", keys: "L", run: () => link.copy(false) },
         !!fileUrl && { label: "Open in Azure DevOps", keys: "O", run: () => void openExternalUrl(fileUrl) },
       ]
@@ -230,7 +230,7 @@ export function PrDiffFileHeader({
         <button
           type="button"
           onClick={onCommentFile}
-          title="Add a comment on this file (Shift+C)"
+          title="Add a comment on this file (Alt+C)"
           className="inline-flex h-7 shrink-0 items-center gap-1 whitespace-nowrap rounded-md border border-input bg-field px-2 text-xs hover:bg-accent"
         >
           <MessageSquarePlus className="h-3.5 w-3.5" aria-hidden="true" />
@@ -248,7 +248,7 @@ export function PrDiffFileHeader({
         <button
           type="button"
           onClick={(event) => link.copy(event.shiftKey)}
-          title="Copy link to the selected lines (L) · to the file (Shift+L)"
+          title="Copy link to the selected lines (L) · to the file (Alt+L)"
           aria-label="Copy link"
           className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-md text-muted-foreground hover:bg-accent hover:text-foreground"
         >

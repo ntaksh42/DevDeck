@@ -100,7 +100,7 @@ it("ignores C while an SVG is shown in Image mode and allows commenting in Sourc
   expect(screen.queryByRole("button", { name: /Comment selection/ })).toBeNull();
 
   // A comment on the whole file is still on screen, so it stays open.
-  fireEvent.keyDown(root, { key: "C", shiftKey: true });
+  fireEvent.keyDown(root, { key: "c", altKey: true });
   expect(await screen.findByPlaceholderText("Comment on this file…")).toBeTruthy();
   fireEvent.click(screen.getByRole("button", { name: "Source" }));
   fireEvent.click(screen.getByRole("button", { name: "Image" }));

@@ -35,7 +35,7 @@ import { ReviewQuickOpen } from "./ReviewQuickOpen";
 import { myVoteLabel, PrDiffHeader, PrDiffShortcutBar } from "./PrDiffChrome";
 import { PrDiffToolbar } from "./PrDiffToolbar"; import { PrDiffVotes } from "./PrDiffVotes";
 import { PrDiffFileHeader } from "./PrDiffFileHeader";
-import { clampFileListWidth, maxFileListWidth, useReviewPrefs, useWindowWidth } from "./reviewPrefs"; import { useDiffZoom } from "./useDiffZoom"; import { lineOnSide } from "./splitPairs";
+import { clampFileListWidth, maxFileListWidth, useReviewPrefs, useWindowWidth } from "./reviewPrefs"; import { useDiffZoom } from "./useDiffZoom"; import { useAutoUnified } from "./useAutoUnified"; import { openingRange, useOpeningFallback } from "./openingRange"; import { lineOnSide } from "./splitPairs";
 import { PrDiffRangeSelect, diffRangeKey, sinceToggle, stepCommit, type DiffRange } from "./PrDiffRangeSelect";
 import { PrDiffSearchBar, usePrDiffSearch, useRevealHit } from "./PrDiffSearchBar";
 import { cursorAfterGapAction, nearestExpandedGapToFold, nearestGapToExpand, stepGapExpansion, type GapAction } from "./PrDiffGapBar";
@@ -57,8 +57,9 @@ export function PrDiffReview({ pr, initialPath, initialThread, nextPr, onOpenNex
   const filterInputRef = useRef<HTMLInputElement>(null);
   const backToReview = useCallback(() => void window.setTimeout(() => rootRef.current?.focus(), 0), []);
   const [selectedPath, setSelectedPath] = useState<string | null>(initialPath ?? null); const [svgMode, setSvgMode] = useState<"image" | "source">("image");
-  const [range, setRange] = useState<DiffRange>({ kind: "all" });
-  const [prefs, savePref] = useReviewPrefs(); const diffZoom = useDiffZoom(diffScrollRef, prefs.zoom, savePref);
+  const [range, setRange] = useState(() => openingRange(pr, !!(initialPath || initialThread)));
+  const [savedPrefs, saveToDisk] = useReviewPrefs();
+  const { prefs, savePref, asUnified } = useAutoUnified(diffScrollRef, savedPrefs, saveToDisk, () => keepPlace()); const diffZoom = useDiffZoom(diffScrollRef, prefs.zoom, savePref);
   const setPref: typeof savePref = (key, value) => { if (MOVES_LINES.has(key)) keepPlace(); savePref(key, value); };
   const { ignoreWhitespace, allFiles: onePage } = prefs;
   const listMax = maxFileListWidth(useWindowWidth());
@@ -149,9 +150,10 @@ export function PrDiffReview({ pr, initialPath, initialThread, nextPr, onOpenNex
   });
   useEffect(() => rootRef.current?.focus(), []);
   useFocusTrap(rootRef);
+  useOpeningFallback(range, changes, data.sinceIsEmpty, setRange);
   useEffect(() => {
-    if (files.length && (!selectedPath || (range.kind === "all" && !allFiles.some(file => file.path === selectedPath)))) setSelectedPath(files[0].path);
-  }, [files, selectedPath, allFiles, range.kind]);
+    if (selectedFile && (!selectedPath || (range.kind === "all" && !allFiles.some(file => file.path === selectedPath)))) setSelectedPath(selectedFile.path);
+  }, [selectedFile, selectedPath, allFiles, range.kind]);
   const revealFile = useRef<((path: string, leave?: boolean) => void) | null>(null);
   const revealSelected = () => { if (selectedFile) revealFile.current?.(selectedFile.path); };
   const general = useGeneralComments(threads, backToReview);
@@ -177,7 +179,7 @@ export function PrDiffReview({ pr, initialPath, initialThread, nextPr, onOpenNex
     setPendingJump(jump);
     openPath(jump.path);
   };
-  const canFinish = range.kind === "all" && allFiles.every((file) => file.path === selectedFile?.path || checkViewed(file));
+  const canFinish = (range.kind === "all" || range.kind === "since") && allFiles.every((file) => file.path === selectedFile?.path || checkViewed(file));
   const markViewedAndNext = (file: PrChangedFile) => {
     const following = nextUnviewedFile(files, file, checkViewed);
     setViewed([file], true);
@@ -193,13 +195,13 @@ export function PrDiffReview({ pr, initialPath, initialThread, nextPr, onOpenNex
     if (index < 0 || index >= lines.length) return;
     const place = options?.place;
     const sameLine = place != null && index === cursor;
-    const gap = sameLine ? null : segments.find((segment) => segment.kind === "gap" && segment.rows.includes(lines[index]));
+    const gap = sameLine && expandedGaps.has(index) ? null : segments.find((segment) => segment.kind === "gap" && segment.rows.includes(lines[index]));
     if (gap?.kind === "gap") onGapAction(gap.id, gap.rows.length, "all");
     if (!options?.keepAnchor) setSelectionAnchor(null);
     setTextSelection(null);
     if (place) caret.place(place.col, place.anchor, place.goal); else if (options?.keepCol) caret.keepForLine(index, options.nextSide); else caret.reset();
     revealSelected();
-    if (!sameLine || (diffScrollRef.current && lineFromView(diffScrollRef.current, selectedFile?.path, 1, null))) setCursor(index, options?.align ?? "nearest");
+    if (!sameLine || gap || (diffScrollRef.current && lineFromView(diffScrollRef.current, selectedFile?.path, 1, null))) setCursor(index, options?.align ?? "nearest");
   }
   const openScope = () => (onePage ? fileSection(diffScrollRef.current, selectedFile?.path) : diffScrollRef.current);
   const caretMoves = useCaretMoves({ lines, cursor, split, side, setSide, caret, textSelection, selectedRows: selectionAnchor,
@@ -292,7 +294,7 @@ export function PrDiffReview({ pr, initialPath, initialThread, nextPr, onOpenNex
     },
     openQuickOpen: setQuickOpen,
     submitReview: () => setSubmitting(true),
-    toolKey: (key, shift) => toolForKey(tools, key, shift),
+    toolKey: (key, alt) => toolForKey(tools, key, alt),
     close: escape.press, toggleClosedAtCursor: () => { if (cursor != null) closed.toggle(cursor); },
   });
 
@@ -360,7 +362,7 @@ export function PrDiffReview({ pr, initialPath, initialThread, nextPr, onOpenNex
         pendingCount={pending.length} hasOverlay={Boolean(composerTarget || panel || search.open)} onSubmitReview={() => setSubmitting(true)} onClose={onClose}
       >
         <PrDiffToolbar
-          prefs={prefs} setPref={setPref}
+          prefs={prefs} setPref={setPref} asUnified={asUnified}
           rangeSlot={<PrDiffRangeSelect range={range} iterations={iterations} commits={commits} previousCommit={previousCommit} onChange={setRange} />}
           since={sinceToggle(range, previousCommit, sincePaths.size, setRange)}
           closedCount={threads.filter((thread) => thread.filePath && isThreadShown(thread, "resolved")).length}

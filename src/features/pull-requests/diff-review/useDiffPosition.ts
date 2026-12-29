@@ -247,7 +247,7 @@ export function usePendingDiffJump({
 /** An unresolved comment of the pull request itself; private notes have negative ids. */
 const isActiveComment = (thread: PrThread) => thread.id > 0 && isThreadShown(thread, "active");
 
-/** Builds the handlers that step through changes (N/P), threads (Shift+N/Shift+P) and active comments across files. */
+/** Builds the handlers that step through changes (N/P), threads (Alt+N/Alt+P) and active comments across files. */
 export function buildDiffSteppers({
   files,
   selectedFile,
@@ -278,6 +278,9 @@ export function buildDiffSteppers({
   onJumpOtherFile: (jump: PendingDiffJump) => void;
 }) {
   const index = fileIndex(files, selectedFile);
+  // Alt+N / Alt+P stop at the active comments only, unless the filter shows just the closed ones.
+  const onlyClosed = !threads.some((thread) => isActiveComment(thread) && shownThread(thread));
+  const stopsAt = (thread: PrThread) => shownThread(thread) && (onlyClosed || isActiveComment(thread));
   return {
     moveChange: (direction: 1 | -1) => {
       const half = side && halfOf(lines[cursor ?? -1], side);
@@ -291,9 +294,9 @@ export function buildDiffSteppers({
       else onJumpOtherFile({ kind: "change", path: target.file.path, edge: target.edge, ...(half ? { side: half } : {}) });
     },
     moveThread: (direction: 1 | -1) => {
-      const target = nextThreadTarget([...threadsByLine.keys()], cursor, direction, files, index, (file) =>
+      const target = nextThreadTarget([...threadsByLine].filter(([, on]) => on.some(stopsAt)).map(([line]) => line), cursor, direction, files, index, (file) =>
         threads.some(
-          (t) => t.filePath === file.path && (t.rightLine != null || t.leftLine != null) && shownThread(t),
+          (t) => t.filePath === file.path && (t.rightLine != null || t.leftLine != null) && stopsAt(t),
         ),
       );
       if (!target) return;

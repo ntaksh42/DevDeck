@@ -155,7 +155,7 @@ it("goes back to all changes for a comment on a file the shown commit does not h
   await waitFor(() => expect(range().value).toMatch(/^commit:/));
   await waitFor(() => expect(dialog.querySelector("[data-diff-line]")).toBeTruthy());
   const missing = !dialog.querySelector('[data-diff-file="/mobile/checkout/cart.ts"]');
-  press("b", { shiftKey: true });
+  press("b", { altKey: true });
   fireEvent.keyDown(review.getByRole("complementary", { name: "Check later" }), { key: "Enter" });
   await waitFor(() => expect(active(dialog)).toBe("/mobile/checkout/cart.ts"));
   expect(range().value === "all").toBe(missing);

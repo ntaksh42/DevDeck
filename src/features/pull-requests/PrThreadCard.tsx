@@ -353,7 +353,7 @@ export function PrThreadCard({
               <button
                 type="button"
                 disabled={busy}
-                title="Resolve thread (Shift+R)"
+                title="Resolve thread (Alt+R)"
                 // The button goes away with the open state, so hand the focus back first.
                 onClick={() => { onToggleStatus(); onReturnFocus(); }}
                 className={HEADER_BUTTON}
@@ -466,7 +466,7 @@ export function PrThreadCard({
                       type="button"
                       disabled={busy}
                       onClick={onToggleStatus}
-                      title={showFilePath ? undefined : `${resolved ? "Reactivate" : "Resolve"} thread (Shift+R)`}
+                      title={showFilePath ? undefined : `${resolved ? "Reactivate" : "Resolve"} thread (Alt+R)`}
                       className={`inline-flex h-7 shrink-0 items-center gap-1 rounded border px-2 text-xs font-medium focus:outline-none focus:ring-2 focus:ring-ring disabled:opacity-50 ${resolved
                         ? "border-border bg-field text-muted-foreground hover:text-foreground"
                         : showFilePath
