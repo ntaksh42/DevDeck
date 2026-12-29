@@ -28,6 +28,8 @@ export function reviewTools(input: {
   showNewPush: () => void;
   toggleClosed: () => void;
   togglePrComments?: () => void;
+  /** Null without reviewers to show. */
+  toggleVotes?: (() => void) | null;
   stepCommit: (direction: 1 | -1) => void;
 }): KeyedTool[] {
   const { counts, canMark, counterpart } = input;
@@ -49,6 +51,7 @@ export function reviewTools(input: {
     { label: "Fold comments to one line", keys: "Z", key: "z", run: input.toggleFoldComments },
     { label: "Show or hide closed comments", keys: "Q", key: "q", run: input.toggleClosed },
     { group: "My notes", label: "PR comments", keys: "Shift+M", key: "m", shift: true, run: () => input.togglePrComments?.() },
+    { label: "Reviewer votes", keys: "Y", key: "y", disabled: !input.toggleVotes, run: () => input.toggleVotes?.() },
     { label: "Previous commit", keys: ",", key: ",", disabled: !input.canStep, run: () => input.stepCommit(-1) },
     { label: "Next commit", keys: ".", key: ".", disabled: !input.canStep, run: () => input.stepCommit(1) },
   ];

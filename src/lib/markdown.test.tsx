@@ -85,6 +85,25 @@ describe("renderMarkdownHtml", () => {
     expect(html).not.toContain(".png)");
   });
 
+  it.each([
+    ["image.png =500x300", "image.png", "500", "aspect-ratio: 500 / 300"],
+    ["image.png =500x", "image.png", "500", null],
+    ["image.png =x300", "image.png", null, "height: 300px; object-fit: contain"],
+    ['image.png "title" =500x', "image.png", "500", null],
+    ["my image.png =500x", "my%20image.png", "500", null],
+  ])("keeps the display size out of the image URL: %s", (written, file, width, style) => {
+    const base = "https://dev.azure.com/org/proj/_apis/git/repositories/repo/pullRequests/1/attachments/";
+    const root = document.createElement("div");
+    root.innerHTML = renderMarkdownHtml(`![shot](${base}${written})`);
+    const image = root.querySelector("img")!;
+    expect(image.getAttribute("src")).toBe(base + file);
+    expect([image.getAttribute("width"), image.getAttribute("style")]).toEqual([width, style]);
+  });
+
+  it("reads a size after a relative path", () => {
+    expect(renderMarkdownHtml("![shot](images/a.png =300x)")).toContain('src="images/a.png"');
+  });
+
   it("leaves the same image syntax inside a code span untouched", () => {
     const html = renderMarkdownHtml("`![x](https://a b.png)`");
     expect(html).toContain("<code>![x](https://a b.png)</code>");

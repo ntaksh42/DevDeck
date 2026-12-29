@@ -822,6 +822,7 @@ crates/azdo-client/                            — Tauri 非依存の独立 ADO 
   <li>ファイル一覧の <code>Filters</code> で確認状態 (All / Unviewed / Viewed)、変更種別、コメント有無を組み合わせる。<kbd>Esc</kbd> で閉じる。</li>
   <li>ファイルヘッダーの「Viewed &amp; next」(<kbd>Shift+V</kbd>) で確認済みにして絞り込み内の次の未確認ファイルへ進む。最後は「Mark viewed」となる。All files 表示ではボタンを出さない。</li>
   <li>自分の投票は「Submit review · Approve」のようにボタンに出し、変更は Submit review の画面から送る。</li>
+  <li>PR 名の右に、レビュアーの投票を結果ごとのアイコンと人数で出す。クリックするか <kbd>Y</kbd> を押すと、全員の名前・Required・投票の一覧を開く (必須レビュアーが先)。<kbd>Esc</kbd> か <kbd>Y</kbd> で閉じて差分に戻る。</li>
   <li>ファイルヘッダーの幅が足りないときは、検索・コメント・リンクなどのボタンを <code>⋯</code> メニューに移し、ファイル名を残す。</li>
   <li>All files 表示では、ファイル名と増減行数を各ファイルの見出しだけに出す。</li>
 </ul>
@@ -890,6 +891,7 @@ crates/azdo-client/                            — Tauri 非依存の独立 ADO 
 <ul>
   <li><kbd>T</kbd> で実装とそのテスト (名前が対応する変更ファイル) を行き来する。</li>
   <li><kbd>G</kbd> で Markdown を整形後の見た目で比べる。</li>
+  <li>整形後の表示では、<code>./images/a.png</code> のようなリポジトリ内の画像も表示する。変更前の画像はベースのコミット、変更後の画像は PR のコミットから読む (<code>get_pull_request_file_images</code>、Azure DevOps のみ)。</li>
   <li>文章を選択して Comment を押すと、選択範囲を含む Markdown ブロックの元の行にコメントできる。</li>
   <li>Tab でブロックのコメントボタンに移動し、Enter でも入力欄を開ける。</li>
   <li>入力欄とスレッドは対象のブロックの下に表示する。</li>

@@ -71,6 +71,7 @@ export function buildHelpGroups(keys: KeybindingMap, crossOrgSummaryEnabled: boo
         ["Check line later · list · ask agent · history", "B · Shift+B · I · H"],
         ["Next / prev file · viewed · viewed and next", "J / K · V · Shift+V"],
         ["Toggle PR Overview", "Alt+O"],
+        ["Who voted what", "Y"],
         ["Next / prev change · comment · go to file", "N / P · Shift+N/P · Ctrl+P"],
         ["Find a comment", "Ctrl+M"],
         ["Cursor · line start/end · split side · select range", "↑↓←→ · Home / End · Alt+←→ · Shift+↑↓←→"],

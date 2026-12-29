@@ -2,6 +2,7 @@ import { isImeComposing } from "@/lib/utils";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Bookmark, ChevronDown, ChevronRight, Clock } from "lucide-react";
 import { MarkdownView } from "@/lib/markdown";
+import { useAttachmentImages } from "@/lib/useAttachmentImages";
 import { CommentComposer } from "../CommentComposer";
 import type { MentionSearch } from "../prMentionSearch";
 import { PlaceLabel, ReviewSidePanel } from "./ReviewSidePanel";
@@ -45,6 +46,7 @@ function NoteCard({ icon, title, summary, folded, children }: {
 /** A comment kept until the review is sent. */
 export function PendingCard({
   note,
+  organizationId,
   folded,
   mentionSearch,
   onEdit,
@@ -52,12 +54,14 @@ export function PendingCard({
   onReturnFocus,
 }: {
   note: PendingComment;
+  organizationId: string;
   folded: boolean;
   mentionSearch?: MentionSearch;
   onEdit: (content: string) => void;
   onDelete: () => void;
   onReturnFocus: () => void;
 }) {
+  const resolveImage = useAttachmentImages(organizationId);
   const [editing, setEditing] = useState(false);
   const done = () => {
     setEditing(false);
@@ -78,7 +82,7 @@ export function PendingCard({
         />
       ) : (
         <>
-          <MarkdownView text={note.comment.content} className="text-sm" />
+          <MarkdownView text={note.comment.content} className="text-sm" resolveImageSource={resolveImage} />
           <div className="mt-1 flex gap-1.5">
             <button type="button" className={button} onClick={() => setEditing(true)}>Edit</button>
             <button type="button" className={button} onClick={() => { onDelete(); onReturnFocus(); }}>Delete</button>

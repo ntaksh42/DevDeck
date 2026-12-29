@@ -91,6 +91,7 @@ export function PrDiffHeader({
   hasOverlay = false,
   onSubmitReview,
   onClose,
+  votes,
   children,
 }: {
   pr: ReviewPullRequestSummary;
@@ -101,6 +102,8 @@ export function PrDiffHeader({
   hasOverlay?: boolean;
   onSubmitReview?: () => void;
   onClose: () => void;
+  /** What the reviewers voted (PrDiffVotes). */
+  votes?: ReactNode;
   /** The view settings and progress (PrDiffToolbar). */
   children?: ReactNode;
 }) {
@@ -126,6 +129,7 @@ export function PrDiffHeader({
         </button>
       ) : <span className="font-mono">{formatPrNumber(pr.pullRequestId)}</span>}
       <h1 className="min-w-0 flex-1 basis-24 truncate font-semibold" title={pr.title}>{pr.title}</h1>
+      {votes}
       {children}
       {onSubmitReview ? (
         <button

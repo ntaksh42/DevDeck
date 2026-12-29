@@ -1,4 +1,6 @@
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { fireEvent, render, screen } from "@testing-library/react";
+import type { ReactNode } from "react";
 import { expect, it, vi } from "vitest";
 import type { PrThread, PullRequestReview } from "@/lib/azdoCommands";
 import { demoReviewPullRequests } from "@/lib/demo/prData";
@@ -38,8 +40,11 @@ const markdown = {
 const input = { pr, changes, file, diff, computing: false, error: null, fileUrl: "https://example.org",
   rendered: true, split: true, stats: { added: 1, removed: 1 }, markdown };
 
+const client = new QueryClient();
+const wrapper = ({ children }: { children: ReactNode }) => <QueryClientProvider client={client}>{children}</QueryClientProvider>;
+
 it("maps Markdown comments and skips stale block coordinates", () => {
-  const view = render(insteadOfLines(input));
+  const view = render(insteadOfLines(input), { wrapper });
   expect(screen.getByText("left 1-2 thread1")).toBeTruthy();
   expect(screen.getByText("right 1-2 thread2")).toBeTruthy();
   expect(screen.getByText("thread3")).toBeTruthy();
