@@ -111,7 +111,7 @@ export function PrDiffHeader({
     ? "Press Esc to close the open panel/bar, then press Esc twice to leave the review"
     : "Press Esc twice to leave the review";
   return (
-    <header className="flex min-h-11 shrink-0 flex-wrap items-center gap-x-2 gap-y-1 border-b border-border bg-card px-3 py-1 text-sm">
+    <header className="flex min-h-11 shrink-0 flex-wrap items-center gap-x-2 gap-y-1 max-xl:gap-x-1 border-b border-border bg-card px-3 py-1 text-sm">
       <button
         type="button"
         onClick={onClose}
