@@ -3,6 +3,16 @@ import { indexBelow, zoomOf } from "./diffWindow";
 import { holdPane, watchPane } from "./paneSlack";
 import { DIFF_JUMPED, DIFF_ROWS_HELD } from "./useDiffPosition";
 
+/** Strips SplitScroller's horizontal offset so sideways scrolling does not trigger vertical height corrections. */
+const withoutDiffX = (style: string | null) =>
+  (style ?? "").replace(/--diff-x\s*:[^;]*;?/g, "").trim();
+
+const isOwnStyleMutation = (pane: HTMLElement, change: MutationRecord): boolean => {
+  if (change.type !== "attributes" || change.attributeName !== "style") return false;
+  const target = change.target as Element;
+  if (target === pane || target.hasAttribute?.("data-diff-slack")) return true;
+  return withoutDiffX(change.oldValue) === withoutDiffX(target.getAttribute("style"));
+};
 /** The first file section that reaches below `edge`. */
 export function sectionBelow(pane: HTMLElement, edge: number): HTMLElement | undefined {
   const sections = pane.querySelectorAll<HTMLElement>("[data-diff-section]");
@@ -56,8 +66,14 @@ export function useHoldPlace(scrollRef: RefObject<HTMLElement | null> | undefine
         // At the end of a page that got shorter, the browser itself pulled the view up: that is no scrolling.
         const pulled = scrolledBy < 0 && pane.scrollTop >= pane.scrollHeight - pane.clientHeight - 1;
         const zoom = zoomOf(pane);
-        if (!pulled) held.top -= scrolledBy * zoom;
-        const moved = (topOf(held.el) - held.top) / zoom;
+        let moved: number;
+        if (pulled) {
+          // A shrink below the view lowers scrollTop without moving the content above it; only growth beyond that is real drift.
+          moved = Math.max(0, (topOf(held.el) - held.top) / zoom + scrolledBy);
+        } else {
+          held.top -= scrolledBy * zoom;
+          moved = (topOf(held.el) - held.top) / zoom;
+        }
         if (Math.abs(moved) >= 1 && holdPane(pane, moved) == null) return note();
         held.scrollTop = pane.scrollTop;
         // Without scrolling the place stays as noted: what is left below a pixel would add up over many files.
@@ -81,9 +97,16 @@ export function useHoldPlace(scrollRef: RefObject<HTMLElement | null> | undefine
     const watchAll = () => { for (const part of allFiles ? [page] : pane.children) resized.observe(part); };
     const drawn = new MutationObserver((changes) => {
       if (changes.some(({ type, target }) => type === "childList" && target === pane)) watchAll();
+      if (changes.every((change) => isOwnStyleMutation(pane, change))) return;
       hold();
     });
-    drawn.observe(allFiles ? page : pane, { childList: true, subtree: true, attributes: true, attributeFilter: ["style"] });
+    drawn.observe(allFiles ? page : pane, {
+      childList: true,
+      subtree: true,
+      attributes: true,
+      attributeFilter: ["style"],
+      attributeOldValue: true,
+    });
     watchAll();
     pane.addEventListener("scroll", scrolled, { passive: true });
     pane.addEventListener(DIFF_JUMPED, jumped);
