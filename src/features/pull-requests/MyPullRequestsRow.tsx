@@ -2,6 +2,7 @@ import { type ReactNode, Fragment, forwardRef } from "react";
 import { CheckCircle2, ChevronDown, ChevronUp, CircleDashed, Loader, XCircle } from "lucide-react";
 import { type MyCreatedPullRequestSummary } from "@/lib/azdoCommands";
 import { AgentNotesBadge } from "@/components/agent-notes/AgentNotesBadge";
+import { UnsentCommentsBadge } from "./UnsentCommentsBadge";
 import type { ColumnDragProps } from "@/lib/columnDrag";
 import { formatDate, formatRelativeDate } from "@/lib/utils";
 import { formatPrNumber } from "@/lib/prNumber";
@@ -69,6 +70,7 @@ export function renderCell(key: SortKey, pr: MyCreatedPullRequestSummary): React
                 Conflicts
               </span>
             ) : null}
+            <UnsentCommentsBadge pr={pr} />
             <AgentNotesBadge target="pull-request" itemId={pr.pullRequestId} />
           </span>
         </div>

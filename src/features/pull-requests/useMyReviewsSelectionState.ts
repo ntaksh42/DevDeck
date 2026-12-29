@@ -88,6 +88,18 @@ export function useMyReviewsSelectionState({
     window.setTimeout(() => focusRow(prIndex), 0);
   }
 
+  // Called from the file review, which holds this from before later refreshes.
+  const followRef = useLatestRef((pr: ReviewPullRequestSummary) => {
+    const key = reviewTriageKey(pr);
+    const index = sortedPrs.findIndex((row) => reviewTriageKey(row) === key);
+    if (index < 0) return;
+    // Votes in the list go to the marked rows, which are not the one just read.
+    clearMultiSelection();
+    setSelectedIndex(index);
+    scrollPrIntoView(index);
+  });
+  const followPr = useCallback((pr: ReviewPullRequestSummary) => followRef.current(pr), [followRef]);
+
   function moveSelectionBy(delta: number) {
     const position = visiblePositions?.get(selectedIndex) ?? 0;
     selectVisiblePosition(position + delta);
@@ -283,6 +295,7 @@ export function useMyReviewsSelectionState({
   return {
     selectedIndex,
     setSelectedIndex,
+    followPr,
     selectedKeys,
     selectionAnchor,
     overlapPopupOpen,

@@ -32,6 +32,7 @@ export function SubmitReviewDialog({
   onPosted,
   onRemove,
   onSubmitAndNext,
+  onSent,
   onClose,
 }: {
   pr: ReviewPullRequestSummary;
@@ -43,6 +44,8 @@ export function SubmitReviewDialog({
   onPosted: (note: PendingComment) => void;
   onRemove: (note: PendingComment) => void;
   onSubmitAndNext?: () => void;
+  /** Everything was sent; `vote` is null when only comments were, `moveOn` false when the reader chose to stay. */
+  onSent?: (vote: number | null, moveOn: boolean) => void;
   onClose: () => void;
 }) {
   const dialogRef = useRef<HTMLDivElement>(null);
@@ -85,7 +88,8 @@ export function SubmitReviewDialog({
       if (vote !== KEEP) {
         await actions.voteMutation.mutateAsync({ ...prLocator(pr), vote: Number(vote) as SubmitPullRequestVoteInput["vote"] });
       }
-      if (advance && onSubmitAndNext) onSubmitAndNext();
+      onSent?.(vote === KEEP ? null : Number(vote), advance);
+      if (advance && canAdvance) onSubmitAndNext?.();
       else onClose();
     } catch (failure) {
       const detail = posted < pending.length
@@ -117,7 +121,7 @@ export function SubmitReviewDialog({
             if (!modified && (event.target as HTMLElement).closest("button:not([role=radio])")) return;
             event.preventDefault();
             // An Enter still held down from before must not send.
-            if (!event.repeat) void submit(vote, canAdvance && !modified);
+            if (!event.repeat) void submit(vote, !modified);
           } else if (!event.ctrlKey && !event.metaKey && !event.altKey) {
             const inVotes = (event.target as HTMLElement).matches("[role=radio],[role=dialog]");
             const step = !inVotes ? 0 : event.key === "ArrowDown" ? 1 : event.key === "ArrowUp" ? -1 : 0;
@@ -188,7 +192,7 @@ export function SubmitReviewDialog({
             Cancel <Kbd>Esc</Kbd>
           </button>
           <span className="flex-1" />
-          <button type="button" disabled={sending || nothing} aria-keyshortcuts={canAdvance ? "Shift+Enter" : "Enter"} onClick={() => void submit(vote)} className={`flex h-7 items-center gap-1.5 rounded-md px-2.5 font-medium disabled:opacity-50 ${canAdvance ? "border border-input bg-field hover:bg-accent" : "bg-primary text-primary-foreground"}`}>
+          <button type="button" disabled={sending || nothing} aria-keyshortcuts={canAdvance ? "Shift+Enter" : "Enter"} onClick={() => void submit(vote, !canAdvance)} className={`flex h-7 items-center gap-1.5 rounded-md px-2.5 font-medium disabled:opacity-50 ${canAdvance ? "border border-input bg-field hover:bg-accent" : "bg-primary text-primary-foreground"}`}>
             {sending ? "Sending…" : "Submit"} <Kbd>{canAdvance ? "Shift+Enter" : "Enter"}</Kbd>
           </button>
           {canAdvance ? (

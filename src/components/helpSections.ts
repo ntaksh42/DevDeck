@@ -68,6 +68,7 @@ export function buildHelpGroups(keys: KeybindingMap, crossOrgSummaryEnabled: boo
         ["Add to review · submit review", "Ctrl+Shift+Enter · Alt+S"],
         ["In Submit review: Approve / Suggestions / Wait / Reject / None", "A / S / W / X / 0"],
         ["In Submit review: send and next PR · send only", "Enter · Shift+Enter"],
+        ["Next / previous pull request of the list", "Alt+J / Alt+K"],
         ["C# / C++ dependencies", "Alt+G"],
         ["Check line later · list · ask agent · history", "B · Alt+B · I · H"],
         ["Next / prev file · viewed · viewed and next", "J / K · V · Alt+V"],

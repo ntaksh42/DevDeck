@@ -2,9 +2,13 @@ import { useQuery } from "@tanstack/react-query";
 import { useFocusTrap } from "@/lib/useFocusTrap";
 import { commandErrorMessage } from "@/lib/azdoCommands";
 import { resolveLinkedPr } from "./resolveLinkedPr";
-import { lazy, Suspense, useEffect, useRef, useState } from "react";
-import { focusPrimaryGrid } from "@/lib/utils";
-import { nextUnvotedPr, OPEN_LINKED_DIFF, type LinkedDiff, OPEN_PR_DIFF_REVIEW_EVENT, type OpenPrDiffReviewDetail } from "./openPrDiffReview";
+import { lazy, Suspense, useEffect, useRef, useState, type KeyboardEvent } from "react";
+import type { ReviewPullRequestSummary } from "@/lib/azdoCommands";
+import { NOTICE_TOAST_MS, pushToast } from "@/lib/toast";
+import { focusPrimaryGrid, isEditableTarget } from "@/lib/utils";
+import { isAuthoredRow } from "../toReviewSummary";
+import { AllReviewedDialog } from "./AllReviewedDialog";
+import { neighbourPr, nextUnvotedPr, samePr, OPEN_LINKED_DIFF, type LinkedDiff, OPEN_PR_DIFF_REVIEW_EVENT, type OpenPrDiffReviewDetail } from "./openPrDiffReview";
 
 const PrDiffReview = lazy(() => import("./PrDiffReview").then((module) => ({ default: module.PrDiffReview })));
 
@@ -12,6 +16,9 @@ const PrDiffReview = lazy(() => import("./PrDiffReview").then((module) => ({ def
 export function PrDiffReviewHost() {
   const [open, setOpen] = useState<OpenPrDiffReviewDetail | { target: LinkedDiff; returnFocus: HTMLElement | null } | null>(null);
   const moved = useRef(false);
+  // Sent on without a vote: Submit & next does not come back to these.
+  const passed = useRef<ReviewPullRequestSummary[]>([]);
+  const [finished, setFinished] = useState(false);
   const target = open && "target" in open ? open.target : null;
   const linked = useQuery({
     queryKey: ["linkedDiff", target?.organizationId, target?.repositoryId, target?.pullRequestId],
@@ -26,12 +33,15 @@ export function PrDiffReviewHost() {
       const detail = (event as CustomEvent<OpenPrDiffReviewDetail>).detail;
       if (detail?.pr) {
         moved.current = false;
+        passed.current = [];
+        setFinished(false);
         setOpen(detail);
       }
     }
     function onLinked(event: Event) {
       const target = (event as CustomEvent<LinkedDiff>).detail;
       moved.current = false;
+      setFinished(false);
       setOpen({ target, returnFocus: document.activeElement instanceof HTMLElement ? document.activeElement : null });
     }
     window.addEventListener(OPEN_LINKED_DIFF, onLinked);
@@ -48,6 +58,7 @@ export function PrDiffReviewHost() {
     const opener = open?.returnFocus;
     const advanced = moved.current;
     moved.current = false;
+    setFinished(false);
     setOpen(null);
     window.setTimeout(() => {
       if (!advanced && opener && opener !== document.body && document.contains(opener)) opener.focus();
@@ -59,35 +70,58 @@ export function PrDiffReviewHost() {
   const pending = <LoadingDiff error={linked.error} onClose={close} />;
   if (!pr) return pending;
   const queue = "queue" in open ? open.queue : undefined;
-  const nextPr = "pr" in open ? nextUnvotedPr(pr, queue) : null;
-  const openNext =
-    nextPr && "pr" in open
-      ? () => {
-          moved.current = true;
-          open.onSelectPr?.(nextPr);
-          const remaining = open.queue?.filter(
-            (item) =>
-              !(
-                item.organizationId === pr.organizationId &&
-                item.repositoryId === pr.repositoryId &&
-                item.pullRequestId === pr.pullRequestId
-              ),
-          );
-          setOpen({ ...open, pr: nextPr, filePath: undefined, queue: remaining });
-        }
-      : undefined;
+  const nextPr = nextUnvotedPr(pr, queue?.filter((item) => samePr(item, pr) || !passed.current.some((done) => samePr(done, item))));
+
+  function show(next: ReviewPullRequestSummary) {
+    if (!open || !("pr" in open)) return;
+    moved.current = true;
+    open.onSelectPr?.(next);
+    setOpen((now) => (now && "pr" in now ? { ...now, pr: next, filePath: undefined } : now));
+  }
+
+  function onSent(vote: number | null, moveOn: boolean) {
+    if (!pr || !queue) return;
+    if (vote == null) {
+      if (moveOn) passed.current.push(pr);
+      return;
+    }
+    // The list the review was opened from is a copy, so the vote is noted here too.
+    setOpen((now) => (now && "queue" in now ? { ...now, queue: now.queue?.map((item) => (samePr(item, pr) ? { ...item, myVote: vote } : item)) } : now));
+    // Own pull requests carry no vote, so their list is never finished.
+    if (moveOn && vote !== 0 && !isAuthoredRow(pr) && queue.every((item) => item.myVote || samePr(item, pr))) setFinished(true);
+  }
+
+  /** Alt+J / Alt+K, unless something is being written or a dialog or menu is open. */
+  function onKeyDownCapture(event: KeyboardEvent) {
+    const direction = { j: 1, k: -1 }[event.key.toLowerCase()] as 1 | -1 | undefined;
+    if (!direction || !pr || !event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+    const target = event.target as HTMLElement;
+    if (isEditableTarget(target) || !target.closest("[role=dialog],[role=alertdialog],[role=menu]")?.matches("[data-diff-review]")) return;
+    event.preventDefault();
+    event.stopPropagation();
+    if (event.repeat) return;
+    const next = queue ? neighbourPr(pr, queue, direction) : null;
+    if (next) show(next);
+    else pushToast(!queue ? "Open the files with V in a pull request list to go on to the next one." : direction > 0 ? "This is the last pull request in the list." : "This is the first pull request in the list.", undefined, NOTICE_TOAST_MS);
+  }
+
   return (
+    <div className="contents" onKeyDownCapture={onKeyDownCapture}>
     <Suspense fallback={pending}>
       <PrDiffReview
         key={`${pr.organizationId}:${pr.repositoryId}:${pr.pullRequestId}`}
         pr={pr}
         initialPath={"filePath" in open ? open.filePath : target?.thread?.filePath}
         initialThread={target?.thread}
+        linked={!!target}
         nextPr={nextPr}
-        onOpenNext={openNext}
+        onOpenNext={nextPr ? () => show(nextPr) : undefined}
+        onSent={onSent}
         onClose={close}
       />
     </Suspense>
+    {finished && queue ? <AllReviewedDialog queue={queue} onBack={close} onStay={() => { setFinished(false); window.setTimeout(() => document.querySelector<HTMLElement>("[data-diff-review]")?.focus(), 0); }} /> : null}
+    </div>
   );
 }
 

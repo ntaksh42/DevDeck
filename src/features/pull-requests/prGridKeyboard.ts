@@ -159,15 +159,7 @@ export function prGridKeyboard(
         const queue = g.visibleSortedIndexes.map((index) => g.sortedPrs[index]).filter(Boolean);
         openPrDiffReview(pr, undefined, {
           queue,
-          onSelectPr: (next) => {
-            const index = g.sortedPrs.findIndex(
-              (item) =>
-                item.organizationId === next.organizationId &&
-                item.repositoryId === next.repositoryId &&
-                item.pullRequestId === next.pullRequestId,
-            );
-            if (index >= 0) g.setSelectedIndex(index);
-          },
+          onSelectPr: g.followPr,
         });
       }
       return;
