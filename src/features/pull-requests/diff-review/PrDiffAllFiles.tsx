@@ -56,11 +56,11 @@ type Shared = {
 };
 
 /**
- * Draw upcoming files before they enter the view. Keep a wider margin for
- * files already drawn so turning back does not immediately redraw them.
+ * Files are drawn this close to the visible part, and taken out again beyond the second distance.
+ * In percent of the pane's height: Page Down on a 4K screen goes further than on a small one.
  */
-const DRAW_MARGIN = 125;
-const DROP_MARGIN = 300;
+const DRAW_MARGIN = 200;
+const DROP_MARGIN = 500;
 
 /**
  * Whether the element is near the visible part of the scroll area. Once it has

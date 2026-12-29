@@ -125,10 +125,10 @@ export function useDiffWindow(
     for (const row of own.rows) if (!rows.has(row)) own.observer?.unobserve(row);
     for (const row of rows) {
       if (own.rows.has(row)) continue;
-      // The observer supplies the unzoomed size after layout. An immediate
-      // read here forces layout in the middle of mounting other files.
-      if (own.observer) own.observer.observe(row, { box: "border-box" });
-      else measureRow(heights, row);
+      // Measure a new row before restoring a saved position. Subsequent
+      // measurements use the size already calculated by layout.
+      measureRow(heights, row);
+      own.observer?.observe(row, { box: "border-box" });
     }
     own.rows = rows;
     // A scrollbar jump to the end can replace estimates with much taller rows.
