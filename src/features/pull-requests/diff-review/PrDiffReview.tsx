@@ -262,7 +262,7 @@ export function PrDiffReview({ pr, initialPath, initialThread, linked, nextPr, o
     toggleAllFiles: () => setPref("allFiles", (value) => !value),
     toggleFoldComments: () => setPref("foldComments", (value) => !value),
     toggleClosed: () => setPref("comments", (value) => (value === "all" || value === "resolved" ? "active" : "all")), togglePrComments: () => setPanel((current) => (current?.kind === "prComments" ? null : { kind: "prComments" })),
-    showNewPush, toggleVotes: reviewQuery.data?.reviewers.length ? () => setVotesOpen((open) => !open) : null,
+    showNewPush, toggleVotes: reviewQuery.data ? () => setVotesOpen((open) => !open) : null,
     stepCommit: (direction) => setRange((now) => stepCommit(commits, now, direction) ?? now),
   });
 
@@ -357,7 +357,7 @@ export function PrDiffReview({ pr, initialPath, initialThread, linked, nextPr, o
       className="fixed inset-0 z-40 flex flex-col bg-background text-foreground outline-none"
     >
       <PrDiffHeader
-        pr={pr} review={reviewQuery.data} votes={<PrDiffVotes reviewers={reviewQuery.data?.reviewers ?? []} open={votesOpen} onOpenChange={setVotesOpen} onReturnFocus={backToReview} />}
+        pr={pr} review={reviewQuery.data} votes={<PrDiffVotes pr={pr} reviewers={reviewQuery.data?.reviewers} open={votesOpen} onOpenChange={setVotesOpen} onReturnFocus={backToReview} />}
         pendingCount={pending.length} hasOverlay={Boolean(composerTarget || panel || search.open)} onSubmitReview={() => setSubmitting(true)} onClose={onClose}
       >
         <PrDiffToolbar

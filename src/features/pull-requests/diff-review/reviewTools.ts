@@ -51,7 +51,7 @@ export function reviewTools(input: {
     { label: "Fold comments to one line", keys: "Z", key: "z", run: input.toggleFoldComments },
     { label: "Show or hide closed comments", keys: "Q", key: "q", run: input.toggleClosed },
     { group: "My notes", label: "PR comments", keys: "Alt+M", key: "m", alt: true, run: () => input.togglePrComments?.() },
-    { label: "Reviewer votes", keys: "Y", key: "y", disabled: !input.toggleVotes, run: () => input.toggleVotes?.() },
+    { label: "Reviewers and votes", keys: "Y", key: "y", disabled: !input.toggleVotes, run: () => input.toggleVotes?.() },
     { label: "Previous commit", keys: ",", key: ",", disabled: !input.canStep, run: () => input.stepCommit(-1) },
     { label: "Next commit", keys: ".", key: ".", disabled: !input.canStep, run: () => input.stepCommit(1) },
   ];

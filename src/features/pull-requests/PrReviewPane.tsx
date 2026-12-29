@@ -1,24 +1,15 @@
-import { useEffect, useRef, useState, type ReactNode } from "react";
-import { useMutation, useQueryClient } from "@tanstack/react-query";
-import {
-  commandErrorMessage,
-  prLocator,
-  addPullRequestLabel,
-  addPullRequestReviewer,
-  removePullRequestLabel,
-  removePullRequestReviewer,
-  setPullRequestReviewerRequired,
-  type PrLocatorInput,
-  type ReviewPullRequestSummary,
-} from "@/lib/azdoCommands";
+import { useRef, type ReactNode } from "react";
+import { commandErrorMessage, type ReviewPullRequestSummary } from "@/lib/azdoCommands";
 import { focusPrimaryGrid, isEditableTarget } from "@/lib/utils";
 import { handlePreviewZoomKey, type usePreviewZoom } from "@/lib/usePreviewZoom";
-import { useLatestRef } from "@/lib/useLatestRef";
 import { useScrollToStart } from "@/lib/useScrollToStart";
 import { PreviewEmptyState, SELECT_EMPTY_HINT } from "@/components/StateDisplay";
-import { ConfirmDialog, useConfirm } from "@/components/ConfirmDialog";
+import { ConfirmDialog } from "@/components/ConfirmDialog";
 import { PrReviewHeader } from "./PrReviewHeader";
 import { ReviewTab } from "./PrReviewTabContents";
+import { reviewTriageKey } from "./myReviewsHelpers";
+import { openReviewerAdder } from "./PrReviewerAdder";
+import { usePrReviewerActions } from "./usePrReviewerActions";
 import { usePrReviewQuery } from "./usePrReviewQuery";
 
 export const noPrSelected = <PreviewEmptyState message="Select a pull request." hint={SELECT_EMPTY_HINT} />;
@@ -41,74 +32,16 @@ export function PrReviewPane({
 }) {
   const { zoom, zoomIn, zoomOut, resetZoom } = zoomState;
   const compactHeader = children !== undefined;
-  const queryClient = useQueryClient();
   const reviewQuery = usePrReviewQuery(selectedPr);
   const review = reviewQuery.data ?? null;
 
-  // Reviewer management lives in the header now, but the mutations belong
-  // here (alongside the review query) so the header can stay presentational.
-  const [reviewerError, setReviewerError] = useState<string | null>(null);
-  // A reviewer / label failure belongs to the PR it happened on.
-  const selectedKey = selectedPr
-    ? `${selectedPr.organizationId}:${selectedPr.repositoryId}:${selectedPr.pullRequestId}`
-    : null;
+  const reviewers = usePrReviewerActions(selectedPr);
+  const selectedKey = selectedPr ? reviewTriageKey(selectedPr) : null;
   const bodyRef = useRef<HTMLDivElement>(null);
   useScrollToStart(bodyRef, selectedKey);
-  const currentSelection = useLatestRef(selectedPr);
-  useEffect(() => setReviewerError(null), [selectedKey]);
-  function isSelected(target: PrLocatorInput): boolean {
-    const selected = currentSelection.current;
-    return !!selected
-      && selected.organizationId === target.organizationId
-      && selected.repositoryId === target.repositoryId
-      && selected.pullRequestId === target.pullRequestId;
-  }
-  function onReviewerChange(_data: unknown, target: PrLocatorInput) {
-    if (isSelected(target)) setReviewerError(null);
-    void queryClient.invalidateQueries({
-      queryKey: ["prReview", target.organizationId, target.repositoryId, target.pullRequestId],
-    });
-    void queryClient.invalidateQueries({ queryKey: ["myReviews", target.organizationId] });
-    void queryClient.invalidateQueries({ queryKey: ["myCreatedPullRequests", target.organizationId] });
-  }
-  function onReviewerError(error: unknown, target: PrLocatorInput) {
-    if (isSelected(target)) setReviewerError(commandErrorMessage(error));
-  }
-  const reviewerRequiredMutation = useMutation({
-    mutationFn: setPullRequestReviewerRequired,
-    onSuccess: onReviewerChange,
-    onError: onReviewerError,
-  });
-  const removeReviewerMutation = useMutation({
-    mutationFn: removePullRequestReviewer,
-    onSuccess: onReviewerChange,
-    onError: onReviewerError,
-  });
-  const addReviewerMutation = useMutation({
-    mutationFn: addPullRequestReviewer,
-    onSuccess: onReviewerChange,
-    onError: onReviewerError,
-  });
-  const addLabelMutation = useMutation({
-    mutationFn: addPullRequestLabel,
-    onSuccess: onReviewerChange,
-    onError: onReviewerError,
-  });
-  const removeLabelMutation = useMutation({
-    mutationFn: removePullRequestLabel,
-    onSuccess: onReviewerChange,
-    onError: onReviewerError,
-  });
-  const reviewerActionsBusy =
-    reviewerRequiredMutation.isPending ||
-    removeReviewerMutation.isPending ||
-    addReviewerMutation.isPending ||
-    addLabelMutation.isPending ||
-    removeLabelMutation.isPending;
   // A failed refresh keeps what is on screen, with whatever is being written in it.
-  const paneError = reviewerError
+  const paneError = reviewers.error
     ?? (reviewQuery.isRefetchError ? `Could not refresh: ${commandErrorMessage(reviewQuery.error)}` : null);
-  const { confirm: confirmRemoval, dialogProps: removalDialogProps } = useConfirm();
 
   // Esc / ← step back to the grid from anywhere in the preview that is not a
   // text field (composer Esc is handled locally and stops propagation first).
@@ -118,7 +51,10 @@ export function PrReviewPane({
     // a comment editor has focus, same as a browser's own zoom keys.
     if (handlePreviewZoomKey(event, { zoomIn, zoomOut, resetZoom })) return;
     if (isEditableTarget(event.target) || event.ctrlKey || event.metaKey || event.altKey) return;
-    if (event.key === "Escape" || event.key === "ArrowLeft") {
+    if (event.key === "+") {
+      event.preventDefault();
+      openReviewerAdder();
+    } else if (event.key === "Escape" || event.key === "ArrowLeft") {
       event.preventDefault();
       focusPrimaryGrid();
     }
@@ -133,38 +69,12 @@ export function PrReviewPane({
       <PrReviewHeader
         selectedPr={selectedPr}
         review={review}
-        reviewerActionsBusy={reviewerActionsBusy}
-        onToggleReviewerRequired={(reviewer) => {
-          if (!selectedPr || !reviewer.id) return;
-          reviewerRequiredMutation.mutate({
-            ...prLocator(selectedPr),
-            reviewerId: reviewer.id,
-            isRequired: !reviewer.isRequired,
-          });
-        }}
-        onAddReviewer={(request) => {
-          if (selectedPr) addReviewerMutation.mutate({ ...prLocator(selectedPr), ...request });
-        }}
-        onAddLabel={(name) => {
-          if (selectedPr) addLabelMutation.mutate({ ...prLocator(selectedPr), name });
-        }}
-        onRemoveLabel={(label) => {
-          if (selectedPr) {
-            removeLabelMutation.mutate({ ...prLocator(selectedPr), labelId: label.id });
-          }
-        }}
-        onRemoveReviewer={(reviewer) => {
-          if (!selectedPr || !reviewer.id) return;
-          const reviewerId = reviewer.id;
-          confirmRemoval({
-            title: "Remove reviewer",
-            message: `Remove ${reviewer.displayName} as a reviewer?`,
-            confirmLabel: "Remove",
-            destructive: true,
-            onConfirm: () =>
-              removeReviewerMutation.mutate({ ...prLocator(selectedPr), reviewerId }),
-          });
-        }}
+        reviewerActionsBusy={reviewers.busy}
+        onToggleReviewerRequired={reviewers.toggleRequired}
+        onAddReviewer={reviewers.addReviewer}
+        onAddLabel={reviewers.addLabel}
+        onRemoveLabel={reviewers.removeLabel}
+        onRemoveReviewer={reviewers.removeReviewer}
         compact={compactHeader}
       />
       {paneError ? (
@@ -182,7 +92,7 @@ export function PrReviewPane({
             />
           )}
       </div>
-      {removalDialogProps ? <ConfirmDialog {...removalDialogProps} /> : null}
+      {reviewers.removalDialogProps ? <ConfirmDialog {...reviewers.removalDialogProps} /> : null}
     </aside>
   );
 }

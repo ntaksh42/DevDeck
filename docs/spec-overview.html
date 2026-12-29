@@ -831,6 +831,7 @@ crates/azdo-client/                            — Tauri 非依存の独立 ADO 
   <li>Unified で長い行があるファイルでも、コメントと入力欄は見えている幅に収め、横にスクロールしても画面に残す。</li>
   <li>自分の投票は「Submit review · Approve」のようにボタンに出し、変更は Submit review の画面から送る。</li>
   <li>PR 名の右に、レビュアーの投票を結果ごとのアイコンと人数で出す。クリックするか <kbd>Y</kbd> を押すと、全員の名前・Required・投票の一覧を開く (必須レビュアーが先)。<kbd>Esc</kbd> か <kbd>Y</kbd> で閉じて差分に戻る。</li>
+  <li>投票の一覧では <kbd>↑</kbd> / <kbd>↓</kbd> でレビュアーを選び、<kbd>+</kbd> で追加、<kbd>Q</kbd> で必須 / 任意の切り替え、<kbd>Del</kbd> で削除 (確認あり) ができる。GitHub 接続では必須 / 任意の切り替えを出さない。</li>
   <li>ファイルヘッダーの幅が足りないときは、検索・コメント・リンクなどのボタンを <code>⋯</code> メニューに移し、ファイル名を残す。</li>
   <li>All files 表示では、ファイル名と増減行数を各ファイルの見出しだけに出す。</li>
 </ul>
@@ -1931,7 +1932,8 @@ crates/azdo-client/                            — Tauri 非依存の独立 ADO 
 <details class="topic"><summary><h4 id="pr-レビュアー管理">PR レビュアー管理</h4><span>追加、削除、必須 / 任意の切り替えができる。</span></summary>
 <p>レビューパネルから既存レビュアーの必須/任意切替・削除に加え、レビュアーの追加ができる。</p>
 <ul>
-  <li>「Add」は @メンションと同じディレクトリ検索 (<code>search_pull_request_mentions</code>、 2 文字以上、既存レビュアーは除外) の候補を <kbd>↑↓</kbd> で選び Enter で追加 (「Required」で必須指定、Esc で閉じて「Add」へフォーカスを戻す)、「Add me」はサインイン中のユーザーを即追加する (自分が既にレビュアーなら出さない)。</li>
+  <li>PR 一覧とプレビューで <kbd>+</kbd> を押すと、選択中の PR の「Add」が開く。Result タブを見ているときは Conversation タブへ移って開く。</li>
+  <li>「Add」は @メンションと同じディレクトリ検索 (<code>search_pull_request_mentions</code>、 2 文字以上、既存レビュアーは除外) の候補を <kbd>↑↓</kbd> で選び Enter で追加 (「Required」で必須指定、Esc で閉じて開く前の場所へフォーカスを戻す)、「Add me」はサインイン中のユーザーを即追加する (自分が既にレビュアーなら出さない)。</li>
   <li>追加は <code>add_pull_request_reviewer</code> (レビュアー endpoint の upsert を投票 0 で呼ぶ。<code>reviewerId</code> 省略で本人)。</li>
   <li>GitHub 接続ではレビュー依頼 (<code>requested_reviewers</code>) として扱い、必須フラグは無視する。</li>
   <li>(<code>add_pull_request_reviewer</code> / <code>set_pull_request_reviewer_required</code> / <code>remove_pull_request_reviewer</code>)。</li>

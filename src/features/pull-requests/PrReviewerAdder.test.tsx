@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 
 const searchPullRequestMentions = vi.fn();
@@ -8,7 +8,7 @@ vi.mock("@/lib/azdoCommands", async (importOriginal) => ({
   searchPullRequestMentions: (...args: unknown[]) => searchPullRequestMentions(...args),
 }));
 
-import { PrReviewerAdder } from "./PrReviewerAdder";
+import { openReviewerAdder, PrReviewerAdder } from "./PrReviewerAdder";
 
 const people = [
   { id: "u1", displayName: "Ada Lovelace", uniqueName: "ada@contoso.com" },
@@ -103,4 +103,23 @@ describe("PrReviewerAdder", () => {
     });
     expect(searchPullRequestMentions).not.toHaveBeenCalled();
   });
+});
+
+it("opens from the list with + and gives the focus back to it", async () => {
+  render(<button>Row</button>);
+  const { container } = render(
+    <QueryClientProvider client={new QueryClient()}>
+      <div data-review-preview><PrReviewerAdder organizationId="contoso" existingReviewerIds={new Set()} canAddMe={false} busy={false} onAdd={vi.fn()} /></div>
+    </QueryClientProvider>,
+  );
+  screen.getByText("Row").focus();
+  act(() => { expect(openReviewerAdder()).toBe(true); });
+  const box = screen.getByLabelText("Search people to add as a reviewer");
+  expect(document.activeElement).toBe(box);
+  // A second + comes back to the box instead of closing it.
+  container.querySelector<HTMLElement>("[data-add-reviewer]")!.focus();
+  act(() => { openReviewerAdder(); });
+  expect(document.activeElement).toBe(box);
+  fireEvent.keyDown(box, { key: "Escape" });
+  await vi.waitFor(() => expect(document.activeElement).toBe(screen.getByText("Row")));
 });
