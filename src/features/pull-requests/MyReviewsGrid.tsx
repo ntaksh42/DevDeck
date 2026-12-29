@@ -221,39 +221,47 @@ export function MyReviewsGrid({
                   <LoadingState />
                 ) : g.query.isLoadingError ? (
                   <ErrorState message={commandErrorMessage(g.query.error)} onRetry={() => void g.query.refetch()} />
-                ) : g.sortedPrs.length === 0 ? (
-                  <div className="flex min-h-24 flex-col items-center justify-center gap-2 text-sm text-muted-foreground">
-                    <span>{g.allPrs.length === 0 ? (authored ? 'You have no active pull requests in this organization.' : 'No pull requests assigned to you.') : 'No results match the current filter.'}</span>
-                    {g.isFiltered ? (
-                      <button type="button" onClick={g.clearAllFilters} className="rounded border border-border px-2 py-0.5 text-xs hover:bg-secondary">
-                        Clear filters
-                      </button>
-                    ) : null}
-                  </div>
                 ) : (
-                  <MyReviewsRows
-                    authored={authored}
-                    list={g.triageScope}
-                    scroller={g.scrollerEl}
-                    rows={g.reviewRows}
-                    viewKey={g.holdViewKey}
-                    groupBy={g.groupBy}
-                    collapsedGroups={g.collapsedGroups}
-                    toggleSection={g.toggleSection}
-                    groupReorderProps={g.groupReorderProps}
-                    columnTemplate={g.COLS}
-                    selectedIndex={g.selectedIndex}
-                    selectedKeys={g.selectedKeys}
-                    returnedKeys={g.returnedKeys}
-                    updatedKeys={g.updatedKeys}
-                    shownColumns={g.shownColumns}
-                    staleThresholdDays={g.staleThresholdDays}
-                    rowRefs={g.rowRefs}
-                    setSelectedIndex={g.setSelectedIndex}
-                    extendSelectionToIndex={g.extendSelectionToIndex}
-                    toggleSelectionAt={g.toggleSelectionAt}
-                    clearMultiSelection={g.clearMultiSelection}
-                  />
+                  <div
+                    role="grid"
+                    aria-label={authored ? 'My pull requests' : 'My review pull requests'}
+                    data-primary-grid="true"
+                    tabIndex={-1}
+                  >
+                    {g.sortedPrs.length === 0 ? (
+                      <div className="flex min-h-24 flex-col items-center justify-center gap-2 text-sm text-muted-foreground">
+                        <span>{g.allPrs.length === 0 ? (authored ? 'You have no active pull requests in this organization.' : 'No pull requests assigned to you.') : 'No results match the current filter.'}</span>
+                        {g.isFiltered ? (
+                          <button type="button" onClick={g.clearAllFilters} className="rounded border border-border px-2 py-0.5 text-xs hover:bg-secondary">
+                            Clear filters
+                          </button>
+                        ) : null}
+                      </div>
+                    ) : (
+                      <MyReviewsRows
+                        list={g.triageScope}
+                        scroller={g.scrollerEl}
+                        rows={g.reviewRows}
+                        viewKey={g.holdViewKey}
+                        groupBy={g.groupBy}
+                        collapsedGroups={g.collapsedGroups}
+                        toggleSection={g.toggleSection}
+                        groupReorderProps={g.groupReorderProps}
+                        columnTemplate={g.COLS}
+                        selectedIndex={g.selectedIndex}
+                        selectedKeys={g.selectedKeys}
+                        returnedKeys={g.returnedKeys}
+                        updatedKeys={g.updatedKeys}
+                        shownColumns={g.shownColumns}
+                        staleThresholdDays={g.staleThresholdDays}
+                        rowRefs={g.rowRefs}
+                        setSelectedIndex={g.setSelectedIndex}
+                        extendSelectionToIndex={g.extendSelectionToIndex}
+                        toggleSelectionAt={g.toggleSelectionAt}
+                        clearMultiSelection={g.clearMultiSelection}
+                      />
+                    )}
+                  </div>
                 )}
               </div>
             </div>

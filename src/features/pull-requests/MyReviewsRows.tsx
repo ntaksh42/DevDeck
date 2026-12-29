@@ -18,7 +18,6 @@ import { ReviewSectionHeader } from './ReviewSectionHeader';
 
 /** The virtualized PR rows. Scrolling re-renders this component only. */
 export function MyReviewsRows({
-  authored,
   list,
   scroller,
   rows,
@@ -40,7 +39,6 @@ export function MyReviewsRows({
   toggleSelectionAt,
   clearMultiSelection,
 }: {
-  authored: boolean;
   list: string;
   scroller: HTMLDivElement | null;
   rows: ReviewRow[];
@@ -77,13 +75,7 @@ export function MyReviewsRows({
   const virtualRows = rows.slice(firstRow, lastRow);
 
   return (
-    <div
-      role="grid"
-      aria-label={authored ? 'My pull requests' : 'My review pull requests'}
-      data-primary-grid="true"
-      tabIndex={-1}
-      style={{ minHeight: totalHeight }}
-    >
+    <div style={{ minHeight: totalHeight }}>
       {topPadding > 0 ? <div style={{ height: topPadding }} /> : null}
       {virtualRows.map((row: ReviewRow) => {
         if (row.kind === 'header') {
