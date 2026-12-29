@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from "react";
+import { useMemo, useRef, useState, useSyncExternalStore } from "react";
 import type { PrThread } from "@/lib/azdoCommands";
 import type { AnchoredComment } from "./commentVersions";
 import { oldText, type DiffLine } from "./diffModel";
@@ -26,6 +26,7 @@ export type ReviewNote = PendingComment | LaterMark;
 type Stored = { pending: PendingComment[]; later: LaterMark[] };
 const EMPTY: Stored = { pending: [], later: [] };
 const PREFIX = "prDiffNotes:";
+const NOTES_SAVED = "devdeck:review-notes-saved";
 
 function load(prKey: string): Stored {
   try {
@@ -42,10 +43,43 @@ function save(prKey: string, notes: Stored): boolean {
   try {
     if (notes.pending.length + notes.later.length === 0) window.localStorage.removeItem(PREFIX + prKey);
     else window.localStorage.setItem(PREFIX + prKey, JSON.stringify(notes));
+    window.dispatchEvent(new Event(NOTES_SAVED));
     return true;
   } catch {
     return false;
   }
+}
+
+const counted = new Map<string, { raw: string; count: number }>();
+
+/** How many comments wait to be sent with this pull request's review. */
+export function pendingCommentCount(prKey: string): number {
+  let raw: string | null = null;
+  try {
+    raw = window.localStorage.getItem(PREFIX + prKey);
+  } catch {
+    // No storage: nothing was kept.
+  }
+  if (!raw) return 0;
+  // Every row asks on every render; the text is read again only when it changed.
+  const known = counted.get(prKey);
+  if (known?.raw === raw) return known.count;
+  const count = load(prKey).pending.length;
+  counted.set(prKey, { raw, count });
+  return count;
+}
+
+function onNotesSaved(listener: () => void) {
+  window.addEventListener(NOTES_SAVED, listener);
+  window.addEventListener("storage", listener);
+  return () => {
+    window.removeEventListener(NOTES_SAVED, listener);
+    window.removeEventListener("storage", listener);
+  };
+}
+
+export function usePendingCommentCount(prKey: string): number {
+  return useSyncExternalStore(onNotesSaved, () => pendingCommentCount(prKey));
 }
 
 const newId = () => `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;

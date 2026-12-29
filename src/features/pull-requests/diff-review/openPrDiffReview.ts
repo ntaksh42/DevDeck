@@ -14,7 +14,7 @@ export type OpenPrDiffReviewDetail = {
   pr: ReviewPullRequestSummary;
   /** Opens on this file instead of the first one. */
   filePath?: string;
-  /** Ordered list the PR was opened from, used by Submit & next. */
+  /** Ordered list the PR was opened from, used by Submit & next and Alt+J / Alt+K. */
   queue?: ReviewPullRequestSummary[];
   /** Keeps the originating grid aligned with the PR shown when the diff closes. */
   onSelectPr?: (pr: ReviewPullRequestSummary) => void;
@@ -22,7 +22,7 @@ export type OpenPrDiffReviewDetail = {
   returnFocus: HTMLElement | null;
 };
 
-const samePr = (a: ReviewPullRequestSummary, b: ReviewPullRequestSummary) =>
+export const samePr = (a: ReviewPullRequestSummary, b: ReviewPullRequestSummary) =>
   a.organizationId === b.organizationId &&
   a.repositoryId === b.repositoryId &&
   a.pullRequestId === b.pullRequestId;
@@ -40,6 +40,16 @@ export function nextUnvotedPr(
     if (!candidate.myVote) return candidate;
   }
   return null;
+}
+
+/** The PR before or after `current` in `queue`, voted on or not; null at the ends. */
+export function neighbourPr(
+  current: ReviewPullRequestSummary,
+  queue: ReviewPullRequestSummary[],
+  direction: 1 | -1,
+): ReviewPullRequestSummary | null {
+  const at = queue.findIndex((candidate) => samePr(candidate, current));
+  return at < 0 ? null : (queue[at + direction] ?? null);
 }
 
 /**

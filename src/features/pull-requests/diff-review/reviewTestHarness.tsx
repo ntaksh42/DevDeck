@@ -4,10 +4,13 @@ import { afterEach, beforeEach, expect, vi } from "vitest";
 import { demoReviewPullRequests } from "@/lib/demo/prData";
 import { openPrDiffReview } from "./openPrDiffReview";
 import { PrDiffReviewHost } from "./PrDiffReviewHost";
+import { forgetPlaces } from "./reviewPlace";
 import { viewedSent } from "./viewedSync";
 
 beforeEach(() => {
   localStorage.clear();
+  // Here, as the review of the last test closes only after its afterEach.
+  forgetPlaces();
   HTMLElement.prototype.scrollIntoView = vi.fn();
   HTMLElement.prototype.scrollTo = vi.fn();
 });

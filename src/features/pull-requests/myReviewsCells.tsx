@@ -10,6 +10,7 @@ import {
 } from 'lucide-react';
 import type { ReviewPullRequestSummary } from '@/lib/azdoCommands';
 import { AgentNotesBadge } from '@/components/agent-notes/AgentNotesBadge';
+import { UnsentCommentsBadge } from './UnsentCommentsBadge';
 import { formatDate, formatRelativeDate } from '@/lib/utils';
 import { openExternalUrl } from '@/lib/openExternal';
 import { formatPrNumber } from '@/lib/prNumber';
@@ -167,6 +168,7 @@ export function renderPrCell(
                 Conflicts
               </span>
             ) : null}
+            <UnsentCommentsBadge pr={pr} />
             <AgentNotesBadge target="pull-request" itemId={pr.pullRequestId} />
           </span>
         </div>

@@ -81,6 +81,7 @@ const SHORTCUTS: { keys: string[]; label: string }[] = [
   { keys: ["Ctrl+M"], label: "Find comment" },
   { keys: ["/"], label: "Filter" },
   { keys: ["Ctrl+Shift+F"], label: "Search PR" },
+  { keys: ["Alt+J", "Alt+K"], label: "Next / previous PR" },
 ];
 
 /** The one row above the files; it wraps when the window is too narrow for everything. */
