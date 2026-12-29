@@ -74,7 +74,7 @@ export function UnavailableNotice({ reason, url, passive = false }: { reason: st
 const SHORTCUTS: { keys: string[]; label: string }[] = [
   { keys: ["J", "K"], label: "File" },
   { keys: ["N", "P"], label: "Change" },
-  { keys: ["V", "Shift+V"], label: "Viewed" },
+  { keys: ["V", "Alt+V"], label: "Viewed" },
   { keys: ["C"], label: "Comment" },
   { keys: ["R"], label: "Reply" },
   { keys: ["Ctrl+P"], label: "Go to file" },
@@ -135,7 +135,7 @@ export function PrDiffHeader({
         <button
           type="button"
           onClick={onSubmitReview}
-          title="Your vote · send it with the pending comments (Shift+S)"
+          title="Your vote · send it with the pending comments (Alt+S)"
           className="h-7 shrink-0 rounded-md bg-primary px-3 text-sm font-medium text-primary-foreground hover:bg-primary/90"
         >
           Submit review{pendingCount > 0 ? ` (${pendingCount})` : ""}
@@ -174,7 +174,7 @@ export function PrDiffShortcutBar({ unresolved, onNextUnresolved }: { unresolved
         type="button"
         disabled={unresolved === 0}
         onClick={onNextUnresolved}
-        title="Go to the next active comment (Shift+N / Shift+P step through all comments)"
+        title="Go to the next active comment (Alt+N / Alt+P)"
         className="inline-flex h-6 shrink-0 items-center rounded border border-input bg-field px-2 text-link hover:bg-accent disabled:border-transparent disabled:bg-transparent disabled:text-muted-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring"
       >
         {unresolved} active {unresolved === 1 ? "comment" : "comments"}{unresolved > 0 ? " →" : ""}

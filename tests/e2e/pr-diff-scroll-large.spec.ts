@@ -162,6 +162,60 @@ test("a slow file scrolled down into shows its start when it arrives, not its en
   await expect(slow.getByText("new 1:20", { exact: true })).toBeInViewport();
 });
 
+test("a file loading under the pane's top does not displace the next visible file during wheel scrolling", async ({ page }) => {
+  const { pane } = await openBigDiff(page, { files: [200, 200, 200], viewport: LAPTOP, prefs: { split: true, allFiles: true } });
+  const next = pane.locator(`[data-diff-section="${bigFile(1)}"]`);
+  const line = next.locator("[data-diff-line]").first();
+  await expect(line).toBeAttached();
+  await next.evaluate((section) => {
+    const waiting = document.createElement("section");
+    waiting.dataset.diffSection = "/waiting.cs";
+    const placeholder = document.createElement("div");
+    placeholder.dataset.diffUndrawn = "";
+    placeholder.style.height = "280px";
+    waiting.append(placeholder);
+    section.before(waiting);
+    const pane = section.closest("[data-diff-scroll]")!;
+    pane.scrollTop += waiting.getBoundingClientRect().top - pane.getBoundingClientRect().top + 40;
+  });
+  await pane.hover();
+  const beforeWheel = await pane.evaluate((el) => el.scrollTop);
+  await page.mouse.wheel(0, 80);
+  await expect.poll(() => pane.evaluate((el) => el.scrollTop)).toBeGreaterThan(beforeWheel);
+  await expect(line).toBeInViewport();
+  const before = (await line.boundingBox())!.y;
+  await pane.locator('[data-diff-section="/waiting.cs"]').evaluate((section) => {
+    const lines = document.createElement("div");
+    lines.style.height = "1100px";
+    section.replaceChildren(lines);
+  });
+  await expect.poll(async () => Math.abs((await line.boundingBox())!.y - before)).toBeLessThanOrEqual(1.5);
+});
+
+test("a jump to the start wins over file growth in the same frame", async ({ page }) => {
+  const { pane } = await openBigDiff(page, { files: [2000, 2000], viewport: LAPTOP, prefs: { split: true, allFiles: true } });
+  const second = pane.locator(`[data-diff-section="${bigFile(1)}"]`);
+  await second.evaluate((section) => {
+    const pane = section.closest("[data-diff-scroll]")!;
+    pane.scrollTop += section.getBoundingClientRect().top - pane.getBoundingClientRect().top + 120;
+  });
+  const line = second.locator("[data-diff-line]").first();
+  await expect(line).toBeAttached();
+  await expect.poll(() => pane.evaluate((el) => el.scrollTop > el.clientHeight)).toBe(true);
+  await pane.evaluate(async (el) => {
+    // Let the old position settle. The mutation observer can run before scroll
+    // when the next operation jumps to the start and changes the estimated height.
+    el.dispatchEvent(new Event("scrollend"));
+    await new Promise((resolve) => setTimeout(resolve, 280));
+    el.scrollTop = 0;
+    const arrived = document.createElement("div");
+    arrived.style.height = "1400px";
+    el.querySelector("[data-diff-section]")!.append(arrived);
+  });
+  await expect(pane.locator(`[data-diff-section="${bigFile(0)}"]`).getByText("new 0:20", { exact: true })).toBeInViewport();
+  expect(await pane.evaluate((el) => el.scrollTop)).toBe(0);
+});
+
 test("a file left at the comments above its lines is shown there again", async ({ page }) => {
   const { review, pane } = await openBigDiff(page, { files: [2000, 2000], viewport: LAPTOP, prefs: { split: true } });
   // Stands for a long comment on the whole file.

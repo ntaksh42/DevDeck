@@ -1,10 +1,7 @@
 import type { ReactNode } from "react";
-import { Eye, EyeOff } from "lucide-react";
 import { ToggleButton } from "./PrDiffChrome";
 import { PrDiffViewMenu } from "./PrDiffViewMenu";
 import type { ReviewPrefs } from "./reviewPrefs";
-
-const kbd = "rounded-sm border border-border bg-muted px-1 font-mono text-2xs text-muted-foreground";
 
 /** View settings stay neutral: the filled Submit review is the header's one main action. */
 const segment = (on: boolean) =>
@@ -16,6 +13,7 @@ const segment = (on: boolean) =>
 export function PrDiffToolbar({
   prefs,
   setPref,
+  asUnified = false,
   since,
   rangeSlot,
   closedCount,
@@ -26,6 +24,8 @@ export function PrDiffToolbar({
 }: {
   prefs: ReviewPrefs;
   setPref: <K extends keyof ReviewPrefs>(key: K, value: ReviewPrefs[K]) => void;
+  /** Split is chosen, but the diff is too narrow for it. */
+  asUnified?: boolean;
   since: { available: boolean; pressed: boolean; count: number; toggle: () => void };
   rangeSlot?: ReactNode;
   /** Closed (resolved) threads in the pull request. */
@@ -35,7 +35,6 @@ export function PrDiffToolbar({
   actionError: string | null;
   toolsSlot?: ReactNode;
 }) {
-  const closedShown = prefs.comments === "all" || prefs.comments === "resolved";
   const percent = fileCount ? Math.round((viewedCount / fileCount) * 100) : 0;
   return (
     <>
@@ -49,24 +48,11 @@ export function PrDiffToolbar({
         <button type="button" aria-pressed={!prefs.split} className={segment(!prefs.split)} onClick={() => setPref("split", false)}>
           Unified
         </button>
-        <button type="button" aria-pressed={prefs.split} className={segment(prefs.split)} onClick={() => setPref("split", true)}>
+        <button type="button" aria-pressed={prefs.split} title={asUnified ? "Shown as Unified while the diff is narrow. Choose Split to keep two halves." : undefined} className={segment(prefs.split)} onClick={() => setPref("split", true)}>
           Split
         </button>
       </div>
-      {closedCount > 0 ? (
-        <button
-          type="button"
-          aria-pressed={closedShown}
-          title="Show or hide closed comments (Q)"
-          onClick={() => setPref("comments", closedShown ? "active" : "all")}
-          className={`inline-flex h-7 shrink-0 items-center gap-1.5 rounded-md px-2 text-sm hover:bg-accent ${closedShown ? "text-foreground" : "text-muted-foreground"}`}
-        >
-          {closedShown ? <Eye className="h-3.5 w-3.5" aria-hidden="true" /> : <EyeOff className="h-3.5 w-3.5" aria-hidden="true" />}
-          <span>Show closed · {closedCount}</span>
-          <kbd className={`${kbd} max-xl:sr-only`}>Q</kbd>
-        </button>
-      ) : null}
-      <PrDiffViewMenu prefs={prefs} setPref={setPref} />
+      <PrDiffViewMenu prefs={prefs} setPref={setPref} closedCount={closedCount} />
       {toolsSlot}
       <div className="flex shrink-0 items-center gap-2 whitespace-nowrap">
         <span className="text-muted-foreground" title={`${viewedCount} of ${fileCount} files viewed`}>

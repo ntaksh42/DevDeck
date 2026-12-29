@@ -96,7 +96,7 @@ function useVisibleLines(scrollRef: RefObject<HTMLDivElement | null>, lines: Dif
  * and a box over the part on screen. A diff that fits on screen has its marks
  * beside the lines themselves instead of stretched over the strip. It also marks comment threads and the
  * cursor. Click it to jump there. It is a mouse shortcut for what N / P /
- * Shift+N already do from the keyboard, so it is hidden from assistive tech.
+ * Alt+N already do from the keyboard, so it is hidden from assistive tech.
  */
 export function PrDiffOverview({
   lines,

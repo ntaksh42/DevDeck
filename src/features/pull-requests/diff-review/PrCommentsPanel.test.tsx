@@ -78,7 +78,7 @@ it("shows description, linked work items, and filters PR-wide comments with keyb
   expect(onClose).toHaveBeenCalledOnce();
 });
 
-it("closes on Shift+M instead of focusing the comment composer, and ignores Shift+F", () => {
+it("closes on Alt+M instead of focusing the comment composer, and ignores Shift+F", () => {
   const onClose = vi.fn();
   const review = { description: "PR summary body", reviewers: [], threads: [] } as unknown as PullRequestReview;
   const actions = { commentMutation: { mutateAsync: vi.fn() } } as unknown as ReturnType<typeof usePrReviewActions>;
@@ -102,7 +102,7 @@ it("closes on Shift+M instead of focusing the comment composer, and ignores Shif
   fireEvent.keyDown(panel, { key: "F", shiftKey: true });
   expect(document.activeElement).toBe(panel);
 
-  fireEvent.keyDown(panel, { key: "M", shiftKey: true });
+  fireEvent.keyDown(panel, { key: "m", altKey: true });
   expect(onClose).toHaveBeenCalledOnce();
   expect(screen.queryByRole("textbox")).toBeNull();
 });

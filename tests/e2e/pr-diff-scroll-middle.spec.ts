@@ -6,10 +6,10 @@ test("scrolling with the middle button moves on to the file at the top, and a cl
   const current = review.locator('[data-diff-file][aria-current="true"]');
   await expect(current).toHaveAttribute("data-diff-file", bigFile(0));
   await expect(pane.locator(`[data-diff-section="${bigFile(1)}"] [data-diff-line]`).first()).toBeAttached();
-  // The browser glides on by itself after the press, longer than after a turn of the wheel.
-  await pane.hover();
-  await page.mouse.click(700, 300, { button: "middle" });
-  await page.mouse.move(700, 400);
+  // Exercise the app's glide handling without starting the native autoscroll
+  // overlay, which can consume the next click before it reaches the app.
+  await pane.dispatchEvent("pointerdown", { button: 1, pointerType: "mouse" });
+  await pane.dispatchEvent("pointerup", { button: 1, pointerType: "mouse" });
   await page.waitForTimeout(600);
   await pane.evaluate((el, path) => {
     const section = [...el.querySelectorAll<HTMLElement>("[data-diff-section]")].find((candidate) => candidate.dataset.diffSection === path)!;

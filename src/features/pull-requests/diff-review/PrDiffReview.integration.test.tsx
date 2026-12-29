@@ -143,7 +143,7 @@ it("returns to the review from line and file comments and keeps search separate"
   const editor = review.getByPlaceholderText("Write a comment…");
   fireEvent.keyDown(editor, { key: "Escape" });
   await waitFor(() => expect(editor.isConnected).toBe(false));
-  press("c", { shiftKey: true });
+  press("c", { altKey: true });
   const fileBox = review.getByPlaceholderText("Comment on this file…");
   fireEvent.keyDown(fileBox, { key: "Escape" });
   await waitFor(() => expect(fileBox.isConnected).toBe(false));
@@ -169,12 +169,12 @@ it("opens line history from both sides and returns from the review panels", asyn
   }
   press("b");
   for (const [key, name] of [["x", "Repeated changes"], ["b", "Check later"]]) {
-    press(key, { shiftKey: key === "b" });
+    press(key, { altKey: key === "b" });
     expect(review.getByRole("listbox", { name })).toBeTruthy();
     press("Escape");
     expect(review.queryByRole("listbox", { name })).toBeNull();
   }
-  press("s", { shiftKey: true });
+  press("s", { altKey: true });
   expect(review.getByRole("dialog")).toBeTruthy();
   fireEvent.keyDown(review.getByRole("dialog"), { key: "Escape" });
   expect(review.queryByRole("dialog")).toBeNull();
@@ -291,7 +291,7 @@ it("navigates a passive section and returns through search and viewed controls",
   await waitFor(() => expect(dialog.querySelector("[data-diff-file][aria-current=true]")?.getAttribute("data-diff-file")).toBe(path));
   press("a");
   await waitFor(() => expect(dialog.querySelector("[data-diff-line]")).toBeTruthy());
-  press("v", { shiftKey: true });
+  press("v", { altKey: true });
   await waitFor(() => expect(dialog.querySelector("[data-diff-file][aria-current=true]")?.getAttribute("data-diff-file")).not.toBe(path));
   expect(review.getByLabelText("Viewed: " + path).getAttribute("aria-checked")).toBe("true");
 });
@@ -302,9 +302,9 @@ it("expands context, replies to a thread and resolves it on the demo PR", async 
   expect(review.getAllByRole("button", { name: /Show .* unchanged/ }).length).toBeGreaterThan(0);
   press("e");
   expect(review.getAllByRole("button", { name: /Fold .* unchanged/ }).length).toBeGreaterThan(0);
-  press("e", { shiftKey: true });
+  press("e", { altKey: true });
   fireEvent.click(review.getAllByRole("button", { name: /Show .* unchanged/ })[0]);
-  press("n", { shiftKey: true });
+  press("n", { altKey: true });
   press("r");
   const reply = await review.findByPlaceholderText("Reply…");
   fireEvent.change(reply, { target: { value: "Demo reply" } });
@@ -312,7 +312,7 @@ it("expands context, replies to a thread and resolves it on the demo PR", async 
   await review.findByText("Demo reply");
   const footer = dialog.querySelector("footer")!;
   const before = footer.textContent;
-  press("r", { shiftKey: true });
+  press("r", { altKey: true });
   await waitFor(() => expect(footer.textContent).not.toBe(before));
   fireEvent.click(within(footer).getByTitle(/Go to the next active/));
   press("Enter");
@@ -327,7 +327,7 @@ it("updates the file list width and opens the next unviewed file from the header
   expect(resize.getAttribute("aria-valuenow")).not.toBe(width);
   const bar = review.getByRole("region", { name: "Diff" });
   fireEvent.click(within(bar).getByLabelText(/Viewed/));
-  fireEvent.click(within(bar).getByTitle(/Open .*Shift\+V/));
+  fireEvent.click(within(bar).getByTitle(/open .*Alt\+V/));
   await waitFor(() => expect(dialog.querySelector("[data-diff-file][aria-current=true]")?.textContent).toContain("dashboard.ts"));
   await waitFor(() => expect(dialog.querySelector("[data-diff-line]")).toBeTruthy());
   fireEvent.click(review.getByTitle(/Add a comment on this file/));
@@ -372,12 +372,12 @@ it("selects columns, adds a pending comment and removes it before submission", a
   fireEvent.click(within(submit).getByText("Remove"));
   expect(review.queryByText(/Pending · only you see it/)).toBeNull();
   fireEvent.keyDown(submit, { key: "Escape" });
-  press("c", { shiftKey: true });
+  press("c", { altKey: true });
   const fileBox = review.getByPlaceholderText("Comment on this file…");
   fireEvent.change(fileBox, { target: { value: "Pending demo file comment" } });
   fireEvent.keyDown(fileBox, { key: "Enter", ctrlKey: true, shiftKey: true });
   await review.findByText(/Submit review \(1\)/);
-  press("s", { shiftKey: true });
+  press("s", { altKey: true });
   fireEvent.click(review.getByText("Submit"));
   await waitFor(() => expect(review.queryByRole("dialog")).toBeNull());
   expect(review.queryByText(/Submit review \(1\)/)).toBeNull();
@@ -393,7 +393,7 @@ it("visits and clears a private bookmark and opens the current file externally",
     open.mockRestore();
   }
   press("b");
-  press("b", { shiftKey: true });
+  press("b", { altKey: true });
   const later = review.getByRole("complementary", { name: "Check later" });
   fireEvent.keyDown(later, { key: "Enter" });
   fireEvent.keyDown(later, { key: "Delete" });

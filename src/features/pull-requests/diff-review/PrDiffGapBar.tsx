@@ -130,7 +130,7 @@ export function nearestGapToExpand(
   return best ? { id: best.id, totalRows: best.totalRows, action: best.action } : null;
 }
 
-/** Finds the closest partially or fully expanded gap to `cursor` so Shift+E can re-fold it. */
+/** Finds the closest partially or fully expanded gap to `cursor` so Alt+E can re-fold it. */
 export function nearestExpandedGapToFold(
   lines: DiffLine[],
   segments: DiffSegment[],
@@ -174,7 +174,7 @@ export function PrDiffGapBar({
           type="button"
           onClick={() => onGapAction(chunk.id, chunk.totalRows, "fold")}
           className="text-link hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring"
-          title="Fold these unchanged lines back (Shift+E)"
+          title="Fold these unchanged lines back (Alt+E)"
         >
           ▴ Fold {chunk.totalRows} unchanged {chunk.totalRows === 1 ? "line" : "lines"}
         </button>
@@ -227,7 +227,7 @@ export function PrDiffGapBar({
         <button
           type="button"
           aria-label={`Fold expanded lines`}
-          title="Collapse revealed unchanged lines (Shift+E)"
+          title="Collapse revealed unchanged lines (Alt+E)"
           className={stepChip}
           onClick={() => onGapAction(chunk.id, chunk.totalRows, "fold")}
         >

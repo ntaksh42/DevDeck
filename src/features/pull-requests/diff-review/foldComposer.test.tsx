@@ -2,7 +2,7 @@ import { fireEvent, within } from "@testing-library/react";
 import { expect, it } from "vitest";
 import { openReview } from "./reviewTestHarness";
 
-it.each([["line", {}], ["file", { shiftKey: true }]])("closes the %s comment box when its file is folded in All files", async (_kind, modifiers) => {
+it.each([["line", {}], ["file", { altKey: true }]])("closes the %s comment box when its file is folded in All files", async (_kind, modifiers) => {
   const path = "/src/app/dashboard.ts";
   const { dialog, press, review } = await openReview(path);
   press("a");
@@ -22,7 +22,7 @@ it("keeps the comment box when another file is folded", async () => {
   const path = "/src/app/dashboard.ts";
   const { dialog, press, review } = await openReview(path);
   press("a");
-  press("c", { shiftKey: true });
+  press("c", { altKey: true });
   const other = [...dialog.querySelectorAll<HTMLElement>("[data-diff-section]")].find((item) => item.dataset.diffSection !== path)!;
   fireEvent.click(within(other).getByLabelText(/^(Fold|Show) /));
   expect(review.getByPlaceholderText(/comment on this file/i)).toBeTruthy();
@@ -49,10 +49,10 @@ it("opens the folded file before a key acts on a comment in it", async () => {
   const path = "/src/app/dashboard.ts";
   const { press, review } = await openReview(path);
   press("a");
-  press("N", { shiftKey: true });
+  press("n", { altKey: true });
   const section = within(review.getByRole("region", { name: path }));
   fireEvent.click(section.getByLabelText("Fold " + path));
   expect(section.getByLabelText("Show " + path)).toBeTruthy();
-  press("R", { shiftKey: true });
+  press("r", { altKey: true });
   expect(section.getByLabelText("Fold " + path)).toBeTruthy();
 });

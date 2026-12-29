@@ -38,7 +38,7 @@ it("expands a folded match and jumps to the widget declaration from its sticky h
 
 it("steps to a comment in another file and restores the hidden filter", async () => {
   const { press, dialog } = await openReview();
-  press("n", { shiftKey: true });
+  press("n", { altKey: true });
   await waitFor(() => expect(dialog.querySelector("[data-diff-file][aria-current=true]")?.textContent).toContain("dashboard.ts"));
   press("b", { ctrlKey: true });
   press("/");
@@ -73,8 +73,8 @@ it("ignores a held Escape and handles empty selection shortcuts without a curren
   press("ArrowUp", { shiftKey: true });
   press("ArrowDown", { shiftKey: true });
   press("r");
-  press("r", { shiftKey: true });
-  press("e", { shiftKey: true });
+  press("r", { altKey: true });
+  press("e", { altKey: true });
   press("f", { ctrlKey: true, shiftKey: true });
   press("f", { ctrlKey: true, shiftKey: true });
   expect(review.getByLabelText("Search across changed files")).toBeTruthy();

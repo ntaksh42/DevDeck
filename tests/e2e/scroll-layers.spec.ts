@@ -8,7 +8,7 @@ import { expect, test, type Page } from "@playwright/test";
 const VIEWS: Record<string, { keys: string[]; layout?: string }> = {
   "My Reviews": { keys: [] },
   "PR diff": { keys: ["v"] },
-  "PR C# / C++ dependencies": { keys: ["v", "Shift+u"] },
+  "PR C# / C++ dependencies": { keys: ["v", "Alt+g"] },
   "My Pull Requests": { keys: ["g", "m"] },
   "Search": { keys: ["g", "f"] },
   Inbox: { keys: ["g", "i"] },

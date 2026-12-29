@@ -85,7 +85,7 @@ export function PrDiffFilterBar({
             type="search"
             aria-label="Filter files by path"
             placeholder="Filter files  /"
-            title="Words all match; !word excludes; *.ts is a glob. ↑↓ pick, Enter open. Alt+U unviewed, Alt+N new"
+            title="Words all match; !word excludes; *.ts is a glob. ↑↓ pick, Enter open. Alt+U unviewed, Alt+W new"
             value={filter.query}
             onChange={(event) => onChange({ ...filter, query: event.target.value })}
             onKeyDown={onKeyDown}

@@ -79,7 +79,7 @@ export function PrStatusLine({
         {files.length > 0 || since.length > 0 ? (
           <button
             type="button"
-            onClick={() => openPrDiffReview(pr, since[0]?.path)}
+            onClick={() => openPrDiffReview(pr)}
             title="Review the changed files (V in My Reviews)"
             className={BUTTON}
           >

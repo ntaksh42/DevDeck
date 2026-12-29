@@ -47,8 +47,11 @@ export function activeViewOptionCount(prefs: ReviewPrefs): number {
 export function PrDiffViewMenu({
   prefs,
   setPref,
+  closedCount = 0,
 }: {
   prefs: ReviewPrefs;
+  /** Closed (resolved) threads in the pull request. */
+  closedCount?: number;
   setPref: <K extends keyof ReviewPrefs>(key: K, value: ReviewPrefs[K]) => void;
 }) {
   const [open, setOpen] = useState(false);
@@ -204,8 +207,9 @@ export function PrDiffViewMenu({
             <kbd className={kbd}>Z</kbd>
           </button>
           <div className="my-1 border-t border-border" />
-          <div className="px-2 pb-1 text-2xs font-semibold uppercase tracking-wide text-muted-foreground">
-            Comments
+          <div className="flex items-center px-2 pb-1 text-2xs font-semibold uppercase tracking-wide text-muted-foreground" title="Show or hide closed comments (Q)">
+            <span>Comments{closedCount > 0 ? ` · ${closedCount} closed` : ""}</span>
+            <kbd className={kbd}>Q</kbd>
           </div>
           {COMMENT_FILTERS.map((option) => {
             const checked = prefs.comments === option.value;

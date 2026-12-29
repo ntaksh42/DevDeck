@@ -15,7 +15,7 @@ test('copies the link to the cursor line and to the file', async ({ page, contex
   await expect(review.getByRole('status').filter({ hasText: /^Link to line \d+ copied$/ })).toBeVisible();
   expect(await page.evaluate(() => navigator.clipboard.readText())).toMatch(/_a=files&path=.+&line=\d+&lineEnd=\d+/);
 
-  await page.keyboard.press('Shift+L');
+  await page.keyboard.press('Alt+l');
   await expect(review.getByText('File link copied')).toBeVisible();
   expect(await page.evaluate(() => navigator.clipboard.readText())).not.toContain('&line=');
 });
@@ -28,12 +28,14 @@ test('links a selected range, and only the file for a removed line', async ({ pa
   const review = page.getByRole('dialog', { name: /Review files of pull request/ });
   const copied = () => page.evaluate(() => navigator.clipboard.readText());
 
-  // config.ts line 1 is unchanged; select it and the line below.
+  // config.ts line 1 is unchanged; select it and the line below, from the start of one to the start of the third.
   await review.locator('[data-diff-side="right"]').first().click();
+  await page.keyboard.press('Home');
+  await page.keyboard.press('Shift+ArrowDown');
   await page.keyboard.press('Shift+ArrowDown');
   await page.keyboard.press('l');
   await expect(review.getByText('Link to lines 1-2 copied')).toBeVisible();
-  expect(await copied()).toContain('&line=1&lineEnd=3&lineStartColumn=1&lineEndColumn=1');
+  expect(await copied()).toMatch(/&line=1&lineEnd=2&lineStartColumn=1&lineEndColumn=[1-9]\d+/);
 
   // Line 6 of the old side was replaced.
   await review.locator('[data-diff-side="left"]').nth(5).click();

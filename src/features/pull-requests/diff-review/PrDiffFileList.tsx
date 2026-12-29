@@ -40,6 +40,7 @@ export function PrDiffFileList({
   narrowed = query !== "",
   candidatePath,
   searchHits,
+  stats,
 }: {
   rows: FileTreeRow[];
   selectedPath: string | null;
@@ -59,6 +60,8 @@ export function PrDiffFileList({
   candidatePath?: string | null;
   /** Matches of the open PR search per file. */
   searchHits?: ReadonlyMap<string, { count: number }>;
+  /** Added and removed lines of the files read so far. */
+  stats?: ReadonlyMap<string, { added: number; removed: number }>;
 }) {
   const parsed = useMemo(() => parseSearch(query), [query]);
   const shown = useMemo(() => openRows(rows, collapsedFolders), [rows, collapsedFolders]);
@@ -74,16 +77,21 @@ export function PrDiffFileList({
   const last = virtual ? range.lastRow : shown.length;
   // Folding a different folder must not pull the list back to the selection.
   const selectedShown = shown.some(row => row.kind === "file" && row.file.path === selectedPath);
-  const latest = useLatestRef({ shown, virtual });
+  const latest = useLatestRef({ shown, virtual, viewport: range.viewport });
   const reveal = useCallback((path: string, selector: string) => {
     if (!scroller) return;
-    const { shown: rows, virtual: windowed } = latest.current;
+    const { shown: rows, virtual: windowed, viewport } = latest.current;
     if (!windowed) {
       scroller.querySelector<HTMLElement>(selector)?.scrollIntoView?.({ block: "nearest" });
       return;
     }
     const index = rows.findIndex(row => row.kind === "file" && row.file.path === path);
-    if (index >= 0) scrollGridRowIntoView(scroller, index, ROW_HEIGHT, rows.length);
+    if (index < 0) return;
+    const top = index * ROW_HEIGHT;
+    // The viewport is rounded down to a row. Leave one row at both edges
+    // for rounding and list padding; only read live geometry near an edge.
+    if (top >= viewport.scrollTop + ROW_HEIGHT && top + 2 * ROW_HEIGHT <= viewport.scrollTop + viewport.height) return;
+    scrollGridRowIntoView(scroller, index, ROW_HEIGHT, rows.length);
   }, [scroller, latest]);
   const hidden = virtual && range.width === 0;
   // Once per selection: `hidden` is also true for a moment when the list grows past the limit.
@@ -143,6 +151,8 @@ export function PrDiffFileList({
             query={parsed}
             hits={searchHits?.get(file.path)?.count}
             comments={commentCount(file)}
+            added={stats?.get(file.path)?.added}
+            removed={stats?.get(file.path)?.removed}
             {...handlers}
           />
         );
@@ -153,7 +163,7 @@ export function PrDiffFileList({
 }
 
 /** Memoized: stepping to another file redraws only the row left and the row entered. */
-const FileRow = memo(function FileRow({ file, name, depth, selected, candidate, viewed, isNew, query, hits, comments, onSelect, onToggleViewed }: {
+const FileRow = memo(function FileRow({ file, name, depth, selected, candidate, viewed, isNew, query, hits, comments, added, removed, onSelect, onToggleViewed }: {
   file: PrChangedFile;
   name: string;
   depth: number;
@@ -164,6 +174,9 @@ const FileRow = memo(function FileRow({ file, name, depth, selected, candidate, 
   query: ParsedSearch;
   hits: number | undefined;
   comments: number;
+  /** Not set until the file has been read. */
+  added: number | undefined;
+  removed: number | undefined;
   onSelect: (file: PrChangedFile) => void;
   onToggleViewed: (file: PrChangedFile) => void;
 }) {
@@ -214,6 +227,12 @@ const FileRow = memo(function FileRow({ file, name, depth, selected, candidate, 
           </span>
         ) : null}
         {comments > 0 ? <CommentCount count={comments} /> : null}
+        {added || removed ? (
+          <span role="img" aria-label={`${added ?? 0} added, ${removed ?? 0} removed`} className="flex shrink-0 gap-1 text-2xs tabular-nums">
+            {added ? <span className="text-success">+{added}</span> : null}
+            {removed ? <span className="text-destructive">−{removed}</span> : null}
+          </span>
+        ) : null}
       </button>
     </li>
   );

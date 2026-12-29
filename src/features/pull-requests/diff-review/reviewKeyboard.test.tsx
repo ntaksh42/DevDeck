@@ -32,7 +32,7 @@ it("routes commands within the review and preserves native activation of control
   window.addEventListener(OPEN_HELP_EVENT, help, { once: true });
   const a = setup();
   for (const key of ["j", "J", "k", "K", "v", "V", "c", "C", "d", "D", "o", "O", "w", "W", "f", "F", "/", "?", "Escape"]) {
-    expect(a.key(key, { shiftKey: /^[A-Z]$/.test(key) })).toBe(false);
+    expect(a.key(key, {})).toBe(false);
   }
   expect(a.selectFile.mock.calls.flat()).toEqual([files[2], files[2], files[0], files[0]]);
   for (const fn of [a.toggleViewed, a.openComposer, a.toggleSplit, a.openInBrowser, a.toggleWhitespace, a.toggleFullFile]) {
@@ -70,7 +70,7 @@ it("respects IME, editable targets, modifier chords and auto-repeat", () => {
   expect(a.openQuickOpen.mock.calls).toEqual([[""], [">"]]);
 });
 
-it("maps shifted shortcuts to review actions and forwards caret, side and direction", () => {
+it("maps Alt shortcuts to the wider actions, leaves Shift + a letter alone and forwards caret, side and direction", () => {
   const callbacks = {
     markViewedAndNext: vi.fn(), extendSelection: vi.fn(), copyLink: vi.fn(), openFileComposer: vi.fn(),
     replyToThread: vi.fn(), toggleResolveThread: vi.fn(), expandGapNearCursor: vi.fn(), collapseGaps: vi.fn(),
@@ -79,9 +79,11 @@ it("maps shifted shortcuts to review actions and forwards caret, side and direct
     toggleClosedAtCursor: vi.fn(), toolKey: vi.fn(() => true),
   };
   const a = setup(callbacks);
-  for (const key of ["V", "R", "E", "N", "P", "ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "Home", "End", "C", "L", "S"]) {
-    expect(a.key(key, { shiftKey: true })).toBe(false);
-  }
+  for (const key of ["V", "R", "E", "N", "P", "C", "L", "S"]) expect(a.key(key, { shiftKey: true })).toBe(true);
+  for (const fn of [...Object.values(callbacks), a.moveThread, a.toggleViewed]) expect(fn).not.toHaveBeenCalled();
+  for (const key of ["v", "r", "e", "n", "p", "c", "l", "s"]) expect(a.key(key, { altKey: true })).toBe(false);
+  for (const key of ["v", "c", "s"]) expect(a.key(key, { altKey: true }, screen.getByRole("textbox"))).toBe(true);
+  for (const key of ["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "Home", "End"]) expect(a.key(key, { shiftKey: true })).toBe(false);
   for (const key of ["r", "e", "n", "p", "l", "ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "Home", "End", "Enter", "y"]) {
     expect(a.key(key)).toBe(false);
   }
@@ -91,7 +93,7 @@ it("maps shifted shortcuts to review actions and forwards caret, side and direct
   a.key("f", { ctrlKey: true });
   a.key("F", { metaKey: true, shiftKey: true });
   expect(callbacks.markViewedAndNext).toHaveBeenCalledWith(files[1]);
-  expect(callbacks.extendSelection.mock.calls.flat()).toEqual([1, 3]);
+  expect(callbacks.extendSelection.mock.calls.flat()).toEqual([-1, 1]);
   expect(callbacks.stepLine.mock.calls.flat()).toEqual([1, 3]);
   expect(callbacks.setSide.mock.calls.flat()).toEqual(["left", "right"]);
   expect(callbacks.moveCaret.mock.calls).toEqual([[-1, true], [1, true], [-1, false], [1, false]]);
@@ -110,7 +112,7 @@ it("uses local change navigation without cross-file handlers", () => {
   expect(a.moveCursor.mock.calls.flat()).toEqual([4, 0, 3, 1]);
   for (const key of ["r", "e", "l", "Enter"]) {
     a.key(key);
-    a.key(key, { shiftKey: true });
+    a.key(key, { altKey: true });
   }
 });
 

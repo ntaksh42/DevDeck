@@ -53,8 +53,8 @@ test('jumps and filters in the file review by keyboard', async ({ page }) => {
   const current = files.locator('[aria-current="true"]');
   await expect(current).toContainText('config.ts');
 
-  // Shift+N goes to the next comment thread, here in the next file.
-  await page.keyboard.press('Shift+N');
+  // Alt+n goes to the next comment thread, here in the next file.
+  await page.keyboard.press('Alt+n');
   await expect(current).toContainText('dashboard.ts');
   await expect(review.getByRole('region', { name: 'Diff', exact: true }).getByText('This constant should be configurable.')).toBeVisible();
 
@@ -206,9 +206,9 @@ test('supports iteration compare, in-file search, folder collapse, file comments
 
   await expect(selectedFile).toContainText('config.ts');
 
-  // Shift+C opens a file-level comment composer.
+  // Alt+c opens a file-level comment composer.
   await review.focus();
-  await page.keyboard.press('Shift+C');
+  await page.keyboard.press('Alt+c');
   const fileBox = review.getByPlaceholder('Comment on this file…');
   await expect(fileBox).toBeFocused();
   await fileBox.fill('File-level feedback');
@@ -411,7 +411,7 @@ test('Esc cancels an open comment box before it leaves, and the box opens fully 
   await expect(review).toBeFocused();
 
   // Closing a reply box with Esc keeps focus in the review.
-  await page.keyboard.press('Shift+N');
+  await page.keyboard.press('Alt+n');
   await review.getByRole('button', { name: 'Reply', exact: true }).first().click();
   await page.keyboard.press('Escape');
   await expect(review).toBeFocused();

@@ -81,14 +81,24 @@ export function lineSelectionRanges(
   return to > from ? [[from, to]] : [];
 }
 
+/** The columns selected on line `index` of the one-column view, where a selection runs over removed and added lines alike. */
+export function plainSelectionRanges(lines: DiffLine[], selection: CodeTextSelection, index: number): [number, number][] {
+  if (index < selection.startIndex || index > selection.endIndex) return [];
+  const from = index === selection.startIndex ? selection.startOffset - 1 : 0;
+  const to = index === selection.endIndex ? selection.endOffset - 1 : lines[index].text.length;
+  return to > from ? [[from, to]] : [];
+}
+
 /** Extracts plain text for a line-and-column selection. */
 export function readSelectionText(lines: DiffLine[], selection: CodeTextSelection, split: boolean): string {
   const norm = normalizeSelectionRange(selection);
   const onLeft = lineCommentSide(lines.slice(norm.startIndex, norm.endIndex + 1), selection.side ?? "right") === "left";
+  // One column shows both files: what is copied is what is marked.
+  const skip = !split ? null : onLeft ? "add" : "del";
   const parts: string[] = [];
   for (let i = norm.startIndex; i <= norm.endIndex; i += 1) {
     const line = lines[i];
-    if (!line || line.kind === (onLeft ? "add" : "del")) continue;
+    if (!line || line.kind === skip) continue;
     const text = split && onLeft ? oldText(line) : line.text;
     const from = i === norm.startIndex ? norm.startOffset - 1 : 0;
     const to = i === norm.endIndex ? norm.endOffset - 1 : text.length;
@@ -146,27 +156,14 @@ export function useDiffCaret(lines: DiffLine[], cursor: number | null, split: bo
     };
   }, [cursor, anchor, caretCol, lines, split, side]);
 
-  const move = useCallback((direction: 1 | -1, extend = false, seedAnchor?: CaretAnchor) => {
-    if (cursor == null) return;
-    const cur = clampCaretOffset(text, col);
-    const next = stepCaretOffset(text, cur, direction);
-    if (extend) setAnchor((prev) => prev ?? seedAnchor ?? { line: cursor, col: cur });
-    else setAnchor(null);
-    preferredRef.current = next;
-    setCol(next);
+  /** Puts the caret in the line the cursor is on, or moves to with this. */
+  const place = useCallback((nextCol: number, nextAnchor: CaretAnchor | null, goal = nextCol) => {
+    setAnchor(nextAnchor);
+    preferredRef.current = goal;
+    setCol(nextCol);
     setMoveSeq((n) => n + 1);
-  }, [cursor, text, col]);
-
-  const moveEdge = useCallback((edge: "start" | "end", extend = false, seedAnchor?: CaretAnchor) => {
-    if (cursor == null) return;
-    const cur = clampCaretOffset(text, col);
-    const next = edge === "start" ? 0 : text.length;
-    if (extend) setAnchor((prev) => prev ?? seedAnchor ?? { line: cursor, col: cur });
-    else setAnchor(null);
-    preferredRef.current = next;
-    setCol(next);
-    setMoveSeq((n) => n + 1);
-  }, [cursor, text, col]);
+  }, []);
+  const goalCol = useCallback(() => preferredRef.current ?? clampCaretOffset(text, col), [text, col]);
 
   const setAt = useCallback((offset: number) => {
     setAnchor(null);
@@ -207,11 +204,11 @@ export function useDiffCaret(lines: DiffLine[], cursor: number | null, split: bo
 
   return {
     caretCol,
-    hasAnchor: anchor != null,
+    anchor,
     selection,
     moveSeq,
-    move,
-    moveEdge,
+    place,
+    goalCol,
     setAt,
     keepForLine,
     reset,

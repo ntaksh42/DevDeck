@@ -140,7 +140,7 @@ export function LaterCard({
   );
 }
 
-/** The lines marked to come back to (Shift+B). */
+/** The lines marked to come back to (Alt+B). */
 export function LaterPanel({
   marks,
   onOpen,
