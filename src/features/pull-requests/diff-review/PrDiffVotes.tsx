@@ -76,7 +76,7 @@ export function PrDiffVotes({ reviewers, open, onOpenChange, onReturnFocus }: {
             </span>
           );
         })}
-        <ChevronDown className="h-3.5 w-3.5 opacity-70" aria-hidden="true" />
+        <ChevronDown className="h-3.5 w-3.5 opacity-70 max-xl:hidden" aria-hidden="true" />
       </button>
       {shown ? (
         <div
