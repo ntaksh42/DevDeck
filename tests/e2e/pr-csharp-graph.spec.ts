@@ -125,22 +125,27 @@ test("follows the open file", async ({ page }) => {
 
 test("moves types and zooms, then puts everything back", async ({ page }) => {
   const { panel, node } = await openPanel(page, PAYMENT);
-  await expect(panel.getByText(/unchanged files loaded/)).toBeVisible();
+  await expect(panel.getByText(/\b[1-9]\d* unchanged files loaded/)).toBeVisible();
   await panel.getByRole("button", { name: "Everything", exact: true }).click();
   const card = node("CardGateway");
-  const x = async () => (await card.boundingBox())!.x;
+  // Selecting a type also changes the footer and can resize the diagram.
+  // Follow the type's position in the diagram, independent of that scaling.
+  const x = () => card.evaluate((el) => Number.parseFloat(el.style.left));
+  await card.hover();
+  const before = await x();
   const box = (await card.boundingBox())!;
   await page.mouse.move(box.x + 20, box.y + 10);
   await page.mouse.down();
   await page.mouse.move(box.x + 60, box.y + 30, { steps: 4 });
   await page.mouse.up();
-  await expect.poll(x).toBeGreaterThan(box.x + 30);
+  await expect.poll(x).toBeGreaterThan(before + 30);
   await panel.getByTitle("Show everything").click();
-  await expect.poll(x).toBeCloseTo(box.x, 0);
+  await expect.poll(x).toBeCloseTo(before, 0);
   await card.press("Shift+ArrowRight");
-  await expect.poll(x).toBeGreaterThan(box.x + 3);
+  await expect.poll(x).toBeCloseTo(before + 10, 0);
+  const width = (await card.boundingBox())!.width;
   await panel.getByRole("button", { name: "Zoom in" }).click();
-  await expect.poll(async () => (await card.boundingBox())!.width).toBeGreaterThan(box.width);
+  await expect.poll(async () => (await card.boundingBox())!.width).toBeGreaterThan(width);
 });
 
 test("shows everything with changed links only, and DLL references", async ({ page }) => {
