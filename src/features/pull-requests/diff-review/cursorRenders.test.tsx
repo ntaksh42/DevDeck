@@ -1,14 +1,28 @@
 import { fireEvent, waitFor } from "@testing-library/react";
+import { useEffect } from "react";
 import { expect, it, vi } from "vitest";
 import { openReview } from "./reviewTestHarness";
 
-const drawn = vi.hoisted(() => ({ lines: [] as unknown[], lists: 0 }));
+const drawn = vi.hoisted(() => ({ lines: [] as unknown[], lists: 0, corpusDone: false }));
 // Every drawn half of a row holds one of these, and it is not memoized itself.
 vi.mock("./LineEndMarks", () => ({ LineEndMarks: ({ line }: { line: unknown }) => { drawn.lines.push(line); return null; } }));
 vi.mock("./PrDiffFileList", () => ({ PrDiffFileList: () => { drawn.lists += 1; return null; } }));
+vi.mock("./useDiffCorpus", async (original) => {
+  const { useDiffCorpus } = await original<typeof import("./useDiffCorpus")>();
+  return {
+    useDiffCorpus(...args: Parameters<typeof useDiffCorpus>) {
+      const corpus = useDiffCorpus(...args);
+      useEffect(() => {
+        drawn.corpusDone = corpus.done;
+      }, [corpus.done]);
+      return corpus;
+    },
+  };
+});
 
 /** Resolves once the background reads and the syntax colors no longer draw anything. */
 async function settle() {
+  await waitFor(() => expect(drawn.corpusDone).toBe(true), { timeout: 10_000 });
   let before = -1;
   await waitFor(() => {
     const now = drawn.lines.length + drawn.lists;
