@@ -43,8 +43,9 @@ export function CommentTemplatesSettings() {
               onChange={(event) => update(template.id, { text: event.target.value })}
               aria-label={`Text of /${template.name}`}
               placeholder="Text to insert"
-              rows={Math.min(6, template.text.split("\n").length)}
-              className={`${FIELD} min-h-8 min-w-0 flex-1 resize-y py-1.5`}
+              rows={1}
+              // As tall as the text, up to a limit.
+              className={`${FIELD} max-h-40 min-h-8 min-w-0 flex-1 resize-none py-1.5 [field-sizing:content]`}
             />
             <button
               type="button"
