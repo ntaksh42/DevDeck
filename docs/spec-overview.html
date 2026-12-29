@@ -909,7 +909,7 @@ crates/azdo-client/                            — Tauri 非依存の独立 ADO 
   <li><b>位置を選ぶ</b><kbd>↑</kbd> <kbd>↓</kbd> <kbd>←</kbd> <kbd>→</kbd><br>左右は <kbd>Alt+←</kbd> <kbd>→</kbd> · 範囲は <kbd>Shift+↑</kbd> <kbd>↓</kbd> <kbd>←</kbd> <kbd>→</kbd></li>
   <li><b>書く</b><kbd>C</kbd><br>ファイル全体は <kbd>Shift+C</kbd></li>
   <li><b>ためる</b><kbd>Ctrl+Shift+Enter</kbd></li>
-  <li><b>投票と一緒に送る</b><kbd>Shift+S</kbd> → <kbd>A</kbd> など</li>
+  <li><b>投票と一緒に送る</b><kbd>Shift+S</kbd> → <kbd>A</kbd> など → <kbd>Enter</kbd></li>
 </ol>
 <div class="chips" role="group" aria-label="スレッドの 6 状態"><span>Active</span><span>Pending</span><span>Resolved</span><span>Won't fix</span><span>By design</span><span>Closed</span></div>
 <details class="topic"><summary><h6 id="スレッドとコメントの投稿">スレッドとコメントの投稿</h6><span>行、範囲、文字列、ファイル単位で書ける。書きかけは残る。</span></summary>
@@ -947,7 +947,9 @@ crates/azdo-client/                            — Tauri 非依存の独立 ADO 
 <details class="topic"><summary><h6 id="ためてまとめて送る">ためてまとめて送る</h6><span>送らずにため、投票と一緒に送る。失敗した分だけ残る。</span></summary>
 <p>コメントは <kbd>Ctrl+Shift+Enter</kbd> /「Add to review」で送らずにためられ、<kbd>Shift+S</kbd> /「Submit review」で投票と一緒に順に送る。</p>
 <ul>
-  <li>Submit review の画面で <kbd>A</kbd> (Approve) / <kbd>S</kbd> (Approve with suggestions) / <kbd>W</kbd> (Wait for author) / <kbd>X</kbd> (Reject) / <kbd>0</kbd> (No vote) を押すと、ためたコメントとその投票をすぐに送る。キーは PR 一覧の投票と同じ。</li>
+  <li>Submit review の画面で <kbd>A</kbd> (Approve) / <kbd>S</kbd> (Approve with suggestions) / <kbd>W</kbd> (Wait for author) / <kbd>X</kbd> (Reject) / <kbd>0</kbd> (No vote) か <kbd>↑</kbd> / <kbd>↓</kbd> で投票を選ぶ。選んだだけでは送らない。文字は PR 一覧の投票と同じで、<kbd>Shift</kbd> を押したままでも選べる。</li>
+  <li><kbd>Enter</kbd> で、ためたコメントと選んだ投票を送り、次の未投票の PR を開く。<kbd>Shift+Enter</kbd> は送るだけで今の PR に残る。次の PR がなければ <kbd>Enter</kbd> も送るだけになる。</li>
+  <li>最初は <code>Keep as is</code> (投票を変えない) を選んでおり、そのまま送るとコメントだけを送る。</li>
   <li>PR 一覧から差分を開いたとき、ほかに未投票の PR があれば Submit review の画面に次の PR の番号・タイトルと <code>Submit &amp; next</code> ボタンを出し、送信成功後に差分画面のまま開く。失敗時は今の PR に残る。</li>
   <li>途中で失敗したら、送れていない分だけが残る。</li>
   <li>自動レビューの投稿候補は diff には重ねず、Result タブから投稿する。</li>
