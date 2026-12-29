@@ -1,4 +1,4 @@
-import { act, renderHook } from "@testing-library/react";
+import { act, renderHook, waitFor } from "@testing-library/react";
 import { beforeEach, expect, it, vi } from "vitest";
 import { demoReviewPullRequests } from "@/lib/demo/prData";
 import { openingRange, useOpeningFallback } from "./openingRange";
@@ -77,4 +77,19 @@ it("shows Split as Unified while the diff is narrow, unless it is chosen there",
   resize(0);
   expect(result.current.prefs.split).toBe(false);
   vi.unstubAllGlobals();
+});
+
+it("waits a moment for the marks in Azure DevOps, but keeps the file once a key is pressed", async () => {
+  const first = await openReview();
+  const [file, following] = [...first.dialog.querySelectorAll("[data-diff-file]")].map((row) => row.getAttribute("data-diff-file"));
+  first.press("v");
+  expect(openFile(first.dialog)).toBe(file);
+  await waitFor(() => expect(Object.keys(localStorage).some((key) => key.startsWith("demoViewedFiles:"))).toBe(true));
+  first.press("Escape");
+  first.press("Escape");
+  document.body.innerHTML = "";
+  // Another PC: only Azure DevOps knows the mark.
+  for (const key of Object.keys(localStorage)) if (key.startsWith("prDiffViewed")) localStorage.removeItem(key);
+  const again = await openReview();
+  await waitFor(() => expect(openFile(again.dialog)).toBe(following));
 });

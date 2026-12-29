@@ -9,6 +9,7 @@ use crate::client::AdoClient;
 mod commits;
 mod pr_ops;
 mod threads;
+mod viewed;
 
 async fn test_client(server: &MockServer) -> AdoClient {
     let base_url = Url::parse(&format!("{}/", server.uri())).unwrap();

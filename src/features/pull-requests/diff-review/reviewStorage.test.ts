@@ -1,11 +1,15 @@
+import { createElement, type ReactNode } from "react";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act, renderHook } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
 import { loadReviewPrefs, maxFileListWidth, useReviewPrefs, useWindowWidth } from "./reviewPrefs";
 import { isViewed, loadViewedMarks, saveViewedMarks, useViewedMarks, withViewed } from "./viewedStore";
 import { clearToasts, getSnapshot } from "@/lib/toast";
 
-const pr = { organizationId: "demo", repositoryId: "repo", pullRequestId: 1 };
-const key = "prDiffViewed:demo:repo:1";
+const pr = { organizationId: "github:demo", projectId: "project", repositoryId: "repo", pullRequestId: 1 };
+const key = "prDiffViewed:github:demo:repo:1";
+
+const wrapper = ({ children }: { children: ReactNode }) => createElement(QueryClientProvider, { client: new QueryClient() }, children);
 
 afterEach(() => {
   vi.restoreAllMocks();
@@ -59,7 +63,7 @@ it("keeps preferences usable with storage disabled", () => {
   expect(saveViewedMarks(pr, { a: "sha" })).toBe(false);
   expect(loadViewedMarks(pr)).toEqual({});
   const files = [{ path: "a", originalPath: null, changeType: "edit" }];
-  const viewed = renderHook(() => useViewedMarks(pr, files, "head"));
+  const viewed = renderHook(() => useViewedMarks(pr, files, "head"), { wrapper });
   act(() => viewed.result.current.toggleViewed(files[0]));
   act(() => viewed.result.current.toggleViewed(files[0]));
   expect(getSnapshot().filter((toast) => /this session/i.test(toast.message))).toHaveLength(1);
@@ -84,7 +88,7 @@ it("keeps the diff readable without shrinking the list below its minimum", () =>
 
 it("toggles a group of files and falls back to path marks without revision data", () => {
   const files = ["a", "b"].map(path => ({ path, originalPath: null, changeType: "edit" }));
-  const { result } = renderHook(() => useViewedMarks(pr, files, null));
+  const { result } = renderHook(() => useViewedMarks(pr, files, null), { wrapper });
   act(() => { result.current.setViewed(files, true); });
   expect(result.current.viewedCount).toBe(2);
   expect(loadViewedMarks(pr)).toEqual({ a: "", b: "" });

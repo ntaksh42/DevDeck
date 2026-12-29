@@ -4,6 +4,7 @@ import { afterEach, beforeEach, expect, vi } from "vitest";
 import { demoReviewPullRequests } from "@/lib/demo/prData";
 import { openPrDiffReview } from "./openPrDiffReview";
 import { PrDiffReviewHost } from "./PrDiffReviewHost";
+import { viewedSent } from "./viewedSync";
 
 beforeEach(() => {
   localStorage.clear();
@@ -11,7 +12,9 @@ beforeEach(() => {
   HTMLElement.prototype.scrollTo = vi.fn();
 });
 
-afterEach(() => {
+afterEach(async () => {
+  // A mark still on its way would show in the next test.
+  await viewedSent();
   Reflect.deleteProperty(HTMLElement.prototype, "scrollIntoView");
   Reflect.deleteProperty(HTMLElement.prototype, "scrollTo");
 });

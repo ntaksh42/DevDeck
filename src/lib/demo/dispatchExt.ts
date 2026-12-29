@@ -13,6 +13,7 @@ import type {
   AgentNoteTarget,
   UpdateAgentNoteInput,
 } from "@/lib/azdoCommands";
+import { demoSetFilesViewed, demoViewedFiles } from "./viewedFiles";
 import { demoApplySuggestion, demoFileCommits } from "./prDiffShowcase";
 import { demoLinkedPullRequestStatus } from "@/lib/demo/linkedPullRequests";
 import { demoAddPrLabel, demoRemovePrLabel } from "@/lib/demo/prData";
@@ -84,6 +85,10 @@ export function dispatchExt(command: string, args: unknown): unknown {
           (args as { input?: { pullRequestId?: number } } | undefined)?.input?.pullRequestId ?? 0,
         ).slice(0, 1),
       };
+    case "list_pull_request_viewed_files":
+      return demoViewedFiles((args as { input: Parameters<typeof demoViewedFiles>[0] }).input);
+    case "set_pull_request_files_viewed":
+      return demoSetFilesViewed((args as { input: Parameters<typeof demoSetFilesViewed>[0] }).input);
     case "list_file_commits":
       return demoFileCommits();
     case "apply_pull_request_suggestion":

@@ -46,6 +46,25 @@ pub(crate) async fn list_file_commits(
     state.pr_review.list_file_commits(input).await
 }
 
+#[tauri::command]
+#[tracing::instrument(skip(state))]
+pub(crate) async fn list_pull_request_viewed_files(
+    input: PrLocator,
+    state: State<'_, AppState>,
+) -> Result<Vec<crate::pr_review::PrViewedFile>> {
+    state.pr_review.list_viewed_files(input).await
+}
+
+#[tauri::command]
+#[tracing::instrument(skip(state))]
+pub(crate) async fn set_pull_request_files_viewed(
+    input: crate::pr_review::SetPullRequestFilesViewedInput,
+    state: State<'_, AppState>,
+) -> Result<()> {
+    ensure_write_enabled(&state).await?;
+    state.pr_review.set_files_viewed(input).await
+}
+
 /// Commits a comment's suggestion to the source branch; returns the commit id.
 #[tauri::command]
 pub(crate) async fn apply_pull_request_suggestion(
