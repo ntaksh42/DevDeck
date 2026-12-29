@@ -77,16 +77,21 @@ export function PrDiffFileList({
   const last = virtual ? range.lastRow : shown.length;
   // Folding a different folder must not pull the list back to the selection.
   const selectedShown = shown.some(row => row.kind === "file" && row.file.path === selectedPath);
-  const latest = useLatestRef({ shown, virtual });
+  const latest = useLatestRef({ shown, virtual, viewport: range.viewport });
   const reveal = useCallback((path: string, selector: string) => {
     if (!scroller) return;
-    const { shown: rows, virtual: windowed } = latest.current;
+    const { shown: rows, virtual: windowed, viewport } = latest.current;
     if (!windowed) {
       scroller.querySelector<HTMLElement>(selector)?.scrollIntoView?.({ block: "nearest" });
       return;
     }
     const index = rows.findIndex(row => row.kind === "file" && row.file.path === path);
-    if (index >= 0) scrollGridRowIntoView(scroller, index, ROW_HEIGHT, rows.length);
+    if (index < 0) return;
+    const top = index * ROW_HEIGHT;
+    // The viewport is rounded down to a row. Leave one row at both edges
+    // for rounding and list padding; only read live geometry near an edge.
+    if (top >= viewport.scrollTop + ROW_HEIGHT && top + 2 * ROW_HEIGHT <= viewport.scrollTop + viewport.height) return;
+    scrollGridRowIntoView(scroller, index, ROW_HEIGHT, rows.length);
   }, [scroller, latest]);
   const hidden = virtual && range.width === 0;
   // Once per selection: `hidden` is also true for a moment when the list grows past the limit.

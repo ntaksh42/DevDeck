@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { startTransition, useEffect, useMemo, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import type { PrChangedFile, PullRequestChanges, ReviewPullRequestSummary } from "@/lib/azdoCommands";
 import type { DiffLine, DiffStats, WhitespaceMode } from "./diffModel";
@@ -66,7 +66,9 @@ export function useDiffCorpus(
       timer = window.setTimeout(() => {
         timer = undefined;
         // Cleanup cancels this timer, and publish ignores late completions.
-        setLoaded({ key, files: new Map(files), done, failed, remaining: all.length - end, loadMore });
+        const next = { key, files: new Map(files), done, failed, remaining: all.length - end, loadMore };
+        // Counts and search results can wait while the reader scrolls.
+        startTransition(() => setLoaded(next));
       }, done ? 0 : 150);
     };
     async function read(queue: PrChangedFile[]) {
