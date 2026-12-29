@@ -132,18 +132,26 @@ it("reveals the full composer on the next frame", () => {
   expect(editor.scrollIntoView).toHaveBeenCalledWith({ block: "nearest" });
 });
 
-it("marks the last file viewed and hides navigation when everything is read", () => {
+it("goes on to the next unviewed file and ends the review after the last one", () => {
   const files = ["a", "b"].map(path => ({ path, originalPath: null, changeType: "edit" }));
-  const props = { files, file: files[0], onNext: vi.fn() };
-  const { rerender } = render(<PrDiffNextFile {...props} isViewed={() => false} />);
-  fireEvent.click(screen.getByText(/Viewed & next/));
+  const props = { files, file: files[0], canFinish: false, onNext: vi.fn(), onToggle: vi.fn() };
+  const { rerender } = render(<PrDiffNextFile {...props} waiting isViewed={() => false} />);
+  const next = () => screen.queryByRole("button");
+  fireEvent.click(next()!);
+  expect(props.onNext).not.toHaveBeenCalled();
+  rerender(<PrDiffNextFile {...props} isViewed={() => false} />);
+  expect(next()!.textContent).toContain("Next file");
+  fireEvent.click(next()!);
   expect(props.onNext).toHaveBeenCalledOnce();
-  rerender(<PrDiffNextFile {...props} tight isViewed={f => f.path === "a"} />);
-  expect(screen.getByText(/Next unviewed/)).toBeTruthy();
+  fireEvent.click(screen.getByRole("checkbox"));
+  expect(props.onToggle).toHaveBeenCalledOnce();
+  rerender(<PrDiffNextFile {...props} tight canFinish isViewed={f => f.path === "b"} />);
+  expect(next()!.textContent).toBe("Finish review →");
+  // Files outside the filter are still to be read.
   rerender(<PrDiffNextFile {...props} isViewed={f => f.path === "b"} />);
-  expect(screen.getByText(/Mark viewed/)).toBeTruthy();
+  expect(next()!.textContent).toContain("Mark viewed");
   rerender(<PrDiffNextFile {...props} isViewed={() => true} />);
-  expect(screen.queryByRole("button")).toBeNull();
+  expect(next()).toBeNull();
 });
 
 it("marks only the applicable side, keeping visual annotations out of copied text", () => {

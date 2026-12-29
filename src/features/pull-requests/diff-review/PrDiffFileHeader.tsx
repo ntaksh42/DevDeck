@@ -87,7 +87,7 @@ export function PrDiffFileHeader({
   file: PrChangedFile;
   stats: { added: number; removed: number } | null;
   viewed: boolean;
-  nextAction: Omit<React.ComponentProps<typeof PrDiffNextFile>, "file" | "tight"> | null;
+  nextAction: Omit<React.ComponentProps<typeof PrDiffNextFile>, "file" | "tight" | "onToggle"> | null;
   onToggleViewed: () => void;
   fileUrl: string | null;
   link: { message: string | null; copy: (wholeFile: boolean) => void };
@@ -237,14 +237,12 @@ export function PrDiffFileHeader({
           <span className="hidden xl:inline">Comment file</span>
         </button>
       ) : null}
-      <label
-        className="flex shrink-0 items-center gap-1.5 whitespace-nowrap"
-        title="Toggle viewed (V) · Mark viewed and open next unviewed (Shift+V)"
-      >
-        <input type="checkbox" checked={viewed} onChange={onToggleViewed} />
-        Viewed {tight ? null : <kbd className={kbd}>V</kbd>}
-      </label>
-      {nextAction && <PrDiffNextFile file={file} tight={tight} {...nextAction} />}
+      {nextAction ? <PrDiffNextFile file={file} tight={tight} onToggle={onToggleViewed} {...nextAction} /> : (
+        <label className="flex shrink-0 items-center gap-1.5 whitespace-nowrap" title="Toggle viewed (V)">
+          <input type="checkbox" checked={viewed} onChange={onToggleViewed} />
+          Viewed {tight ? null : <kbd className={kbd}>V</kbd>}
+        </label>
+      )}
       <span role="status" className="shrink-0 whitespace-nowrap text-xs text-muted-foreground">{link.message}</span>
       {fileUrl && !compact ? (
         <button

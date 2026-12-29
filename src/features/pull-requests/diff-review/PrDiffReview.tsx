@@ -177,9 +177,11 @@ export function PrDiffReview({ pr, initialPath, initialThread, nextPr, onOpenNex
     setPendingJump(jump);
     openPath(jump.path);
   };
+  const canFinish = range.kind === "all" && allFiles.every((file) => file.path === selectedFile?.path || checkViewed(file));
   const markViewedAndNext = (file: PrChangedFile) => {
+    const following = nextUnviewedFile(files, file, checkViewed);
     setViewed([file], true);
-    selectFile(nextUnviewedFile(files, file, checkViewed));
+    if (following) selectFile(following); else if (canFinish) setSubmitting(true);
   };
   const onGapAction = (id: number, total: number, action: GapAction) => {
     setExpandedGaps((prev) => stepGapExpansion(prev, id, total, action));
@@ -377,7 +379,7 @@ export function PrDiffReview({ pr, initialPath, initialThread, nextPr, onOpenNex
           listedCount={files.length} totalCount={allFiles.length}
           onFilterSubmit={(path) => { selectFile(files.find((file) => file.path === path)); backToReview(); }}
           onSearchCode={codeSearch.open}
-          searchHits={codeSearch.perFile}
+          searchHits={codeSearch.perFile} stats={corpus.stats}
           onFilterLeave={backToReview}
           hasPreviousReview={!!previousCommit} newUnavailable={data.newUnavailable}
           tree={tree} onGeneral={general.show} generalOpen={general.open} generalCount={reviewQuery.data ? general.items.length : undefined}
@@ -399,8 +401,9 @@ export function PrDiffReview({ pr, initialPath, initialThread, nextPr, onOpenNex
               stats={diff && !unavailable && !computing ? stats : null}
               viewed={checkViewed(selectedFile)}
               onToggleViewed={() => toggleViewed(selectedFile)}
-              nextAction={!onePage && diff && !computing ? {
-                files, isViewed: checkViewed, onNext: () => { markViewedAndNext(selectedFile); backToReview(); },
+              nextAction={!onePage ? {
+                files, isViewed: checkViewed, canFinish, waiting: !diffQuery.error && (!diff || computing),
+                onNext: () => { markViewedAndNext(selectedFile); if (!canFinish) backToReview(); },
               } : null}
               fileUrl={fileUrl} link={link}
               listHidden={prefs.fileListHidden}

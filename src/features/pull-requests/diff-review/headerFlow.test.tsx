@@ -52,7 +52,7 @@ it("preserves file actions at narrow widths and keeps the line position visible"
     onCommentFile={undefined} onCommentSelection={undefined} rendered={null} />);
   expect(screen.queryByLabelText("More file actions")).toBeNull();
   expect(screen.getByLabelText("Show file list")).toBeTruthy();
-  view.rerender(<PrDiffFileHeader {...props} file={{ ...file, originalPath: null }} nextAction={{ files: [file], isViewed: () => false, onNext: vi.fn() }} />);
+  view.rerender(<PrDiffFileHeader {...props} file={{ ...file, originalPath: null }} nextAction={{ files: [file], isViewed: () => false, canFinish: false, onNext: vi.fn() }} />);
   expect(view.container.querySelector("[data-change-label]")?.getAttribute("data-change-label")).toBe("1 / 2 · L8");
 });
 
@@ -66,11 +66,11 @@ it("toggles layout and closed threads even with zero files", () => {
   expect(screen.getByText("Unavailable")).toBeTruthy();
   fireEvent.click(screen.getByText("Split"));
   fireEvent.click(screen.getByText("Unified"));
-  for (const count of [1, 2]) {
-    view.rerender(toolbar(count));
-    fireEvent.click(screen.getByText(/Show closed/));
-  }
-  expect(setPref.mock.calls).toEqual([["split", true], ["split", false], ["comments", "all"], ["comments", "active"]]);
+  expect(setPref.mock.calls).toEqual([["split", true], ["split", false]]);
+  // The closed comments are counted in the View menu, where they are shown and hidden.
+  view.rerender(toolbar(2));
+  fireEvent.click(screen.getByText("View"));
+  expect(screen.getByText("Comments · 2 closed")).toBeTruthy();
   view.rerender(<TailTruncate text="/file" />);
   expect(screen.getByTitle("/file")).toBeTruthy();
 });

@@ -815,12 +815,17 @@ crates/azdo-client/                            — Tauri 非依存の独立 ADO 
   <li>差分領域は <kbd>Ctrl</kbd>+ホイール (タッチパッドのピンチを含む) および <kbd>Ctrl</kbd>+<kbd>=</kbd> / <kbd>-</kbd> / <kbd>0</kbd> (コメント入力欄のフォーカス中も有効。アプリ全体の UI scale には伝播させない) または <code>View</code> メニューから 50%〜200% (10% 刻み) に拡大縮小・リセットできる。</li>
   <li>表示設定 (一覧の幅・表示、Split、Full file、Wrap、空白無視、コメントフィルタ、ズーム倍率、コードの文字サイズ・行間) は   localStorage <code>prDiffReviewPrefs</code> に保存して次回も引き継ぐ。</li>
   <li>上端は、PR 名・表示設定・Viewed の進み・Submit review を 1 段にまとめ、入りきらない幅では折り返す。</li>
-  <li>上端で塗りつぶすボタンは Submit review だけにし、表示設定 (Unified / Split、Show closed、View、Tools) は控えめな見た目にする。</li>
+  <li>上端で塗りつぶすボタンは Submit review だけにし、表示設定 (Unified / Split、View、Tools) は控えめな見た目にする。</li>
   <li>下端のキー案内は 1 行で、よく使う順に収まる分だけ出す。右端に「All keys」(<kbd>?</kbd>、ヘルプの「PR file review」を開く) と未解決コメント数を常に出す。</li>
   <li>未解決コメント数はボタンで、押すと次の未解決コメントへ移る。最後まで進むと最初へ戻る。</li>
   <li>開いているファイルの未解決コメントがフィルターで隠れているときは、次のファイルより先にそのコメントへ移る。</li>
   <li>ファイル一覧の <code>Filters</code> で確認状態 (All / Unviewed / Viewed)、変更種別、コメント有無を組み合わせる。<kbd>Esc</kbd> で閉じる。</li>
-  <li>ファイルヘッダーの「Viewed &amp; next」(<kbd>Shift+V</kbd>) で確認済みにして絞り込み内の次の未確認ファイルへ進む。最後は「Mark viewed」となる。All files 表示ではボタンを出さない。</li>
+  <li>ファイルヘッダーでは、Viewed のチェックと次へ進むボタンを 1 つにまとめる。「Next file」(<kbd>Shift+V</kbd>) は確認済みにして、絞り込み内の次の未確認ファイルへ進む。</li>
+  <li>最後の未確認ファイルでは「Finish review」になり、確認済みにして Submit review を開く。絞り込みの外に未確認ファイルが残るとき、または一部の変更だけを見ているときは「Mark viewed」になる。</li>
+  <li>All files 表示では Viewed のチェックだけを出す。</li>
+  <li>ファイル一覧の各行の右端に、増減した行数を出す。差分を読み込み終えたファイルから順に表示する。</li>
+  <li>前後のコミットへ移る <code>‹</code> <code>›</code> は、コミットを 1 つ選んでいるときだけ出す (<kbd>,</kbd> / <kbd>.</kbd> はいつでも使える)。</li>
+  <li>Unified で長い行があるファイルでも、コメントと入力欄は見えている幅に収め、横にスクロールしても画面に残す。</li>
   <li>自分の投票は「Submit review · Approve」のようにボタンに出し、変更は Submit review の画面から送る。</li>
   <li>PR 名の右に、レビュアーの投票を結果ごとのアイコンと人数で出す。クリックするか <kbd>Y</kbd> を押すと、全員の名前・Required・投票の一覧を開く (必須レビュアーが先)。<kbd>Esc</kbd> か <kbd>Y</kbd> で閉じて差分に戻る。</li>
   <li>ファイルヘッダーの幅が足りないときは、検索・コメント・リンクなどのボタンを <code>⋯</code> メニューに移し、ファイル名を残す。</li>
@@ -964,7 +969,7 @@ crates/azdo-client/                            — Tauri 非依存の独立 ADO 
 </details>
 <details class="topic"><summary><h6 id="閉じたコメントの表示切り替え">閉じたコメントの表示切り替え</h6><span><kbd>Q</kbd> で隠す。隠した行には件数の印が残る。</span></summary>
 <ul>
-  <li>ツールバーの「Show closed · n」(<kbd>Q</kbd>) は、コメントフィルタの All と Active を切り替える。</li>
+  <li><kbd>Q</kbd> は、コメントフィルタの All と Active を切り替える。閉じたコメントの件数は View メニューの Comments に出す。</li>
   <li>Active のときは、解決済みスレッドがある行の末尾に件数の印を出す。</li>
   <li>印のクリック、またはカーソル行での <kbd>Enter</kbd> で、その行の解決済みスレッドを開閉する。</li>
   <li>diff の返信がない Active なコメントは、Reply と Resolve を投稿者の行に置く。</li>

@@ -125,7 +125,7 @@ export function PrDiffRangeSelect({
           </optgroup>
         ) : null}
       </select>
-      {commits.length > 1 ? (
+      {commits.length > 1 && range.kind === "commit" ? (
         <span className="flex items-center gap-1 text-xs tabular-nums text-muted-foreground">
           {stepButton(-1)}
           {commitIndex >= 0 ? `${commits.length - commitIndex} / ${commits.length}` : null}

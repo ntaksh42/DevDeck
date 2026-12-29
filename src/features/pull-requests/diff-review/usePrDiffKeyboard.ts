@@ -12,7 +12,7 @@ export type PrDiffKeyboardOptions = {
   isViewed: (file: PrChangedFile) => boolean;
   selectFile: (file: PrChangedFile | undefined) => void;
   toggleViewed: (file: PrChangedFile) => void;
-  /** Shift+V: mark the current file viewed and step to the next unviewed file. */
+  /** Shift+V: mark the current file viewed and step to the next unviewed file, or finish the review. */
   markViewedAndNext?: (file: PrChangedFile) => void;
   cursor: number | null;
   lineCount: number;
