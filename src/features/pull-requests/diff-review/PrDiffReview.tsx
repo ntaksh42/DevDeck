@@ -33,7 +33,7 @@ import { useCodeSearch } from "./useCodeSearch";
 import { useFileListFilter, useRecentFiles } from "./useFileSearch";
 import { ReviewQuickOpen } from "./ReviewQuickOpen";
 import { myVoteLabel, PrDiffHeader, PrDiffShortcutBar } from "./PrDiffChrome";
-import { PrDiffToolbar } from "./PrDiffToolbar";
+import { PrDiffToolbar } from "./PrDiffToolbar"; import { PrDiffVotes } from "./PrDiffVotes";
 import { PrDiffFileHeader } from "./PrDiffFileHeader";
 import { clampFileListWidth, maxFileListWidth, useReviewPrefs, useWindowWidth } from "./reviewPrefs"; import { useDiffZoom } from "./useDiffZoom"; import { lineOnSide } from "./splitPairs";
 import { PrDiffRangeSelect, diffRangeKey, sinceToggle, stepCommit, type DiffRange } from "./PrDiffRangeSelect";
@@ -70,7 +70,7 @@ export function PrDiffReview({ pr, initialPath, initialThread, nextPr, onOpenNex
   const openTarget = useRef(composerTarget); openTarget.current = composerTarget; const composerPath = useRef<string | undefined>(undefined);
   const [fileFilter, setFileFilter] = useFileListFilter(pr, prefs.comments, (value) => setPref("comments", value));
   const [panel, setPanel] = useState<ReviewPanel | null>(null);
-  const [submitting, setSubmitting] = useState(false);
+  const [submitting, setSubmitting] = useState(false); const [votesOpen, setVotesOpen] = useState(false);
   const [quickOpen, setQuickOpen] = useState<string | null>(null); // The text it opens with.
   const [pendingJump, setPendingJump] = useState<PendingDiffJump | null>(initialThread ? linkedThreadJump(initialThread) : null);
   const openedClosed = useState<ReadonlySet<number>>(() => new Set(initialThread && [initialThread.id]));
@@ -256,7 +256,7 @@ export function PrDiffReview({ pr, initialPath, initialThread, nextPr, onOpenNex
     toggleAllFiles: () => setPref("allFiles", (value) => !value),
     toggleFoldComments: () => setPref("foldComments", (value) => !value),
     toggleClosed: () => setPref("comments", (value) => (value === "all" || value === "resolved" ? "active" : "all")), togglePrComments: () => setPanel((current) => (current?.kind === "prComments" ? null : { kind: "prComments" })),
-    showNewPush,
+    showNewPush, toggleVotes: reviewQuery.data?.reviewers.length ? () => setVotesOpen((open) => !open) : null,
     stepCommit: (direction) => changeRange(stepCommit(commits, range, direction)),
   });
 
@@ -359,7 +359,7 @@ export function PrDiffReview({ pr, initialPath, initialThread, nextPr, onOpenNex
       className="fixed inset-0 z-40 flex flex-col bg-background text-foreground outline-none"
     >
       <PrDiffHeader
-        pr={pr} review={reviewQuery.data}
+        pr={pr} review={reviewQuery.data} votes={<PrDiffVotes reviewers={reviewQuery.data?.reviewers ?? []} open={votesOpen} onOpenChange={setVotesOpen} onReturnFocus={backToReview} />}
         pendingCount={pending.length} hasOverlay={Boolean(composerTarget || panel || search.open)} onSubmitReview={() => setSubmitting(true)} onClose={onClose}
       >
         <PrDiffToolbar

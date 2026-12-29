@@ -72,6 +72,9 @@ export function useHoldRows<Row>(
     if (top < rowHeight) return;
     const count = Math.ceil(scroller.clientHeight / rowHeight);
     const moved = rowsMoved(before.rows.map(keyOf), rows.map(keyOf), Math.floor(top / rowHeight), count);
-    if (moved) scroller.scrollTop = top + moved * rowHeight;
+    if (moved) {
+      scroller.scrollTop = top + moved * rowHeight;
+      lastTop.current = scroller.scrollTop;
+    }
   });
 }

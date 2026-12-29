@@ -5,6 +5,7 @@ All notable changes to DevDeck (formerly AzDoDeck) are documented here.
 ## [Unreleased]
 
 ### Added
+- The header of a pull request's files shows how many reviewers approved, wait or have not voted; `Y` lists who voted what.
 - **C# / C++ dependencies (experimental).** Tools > C# / C++ dependencies (Shift+U) in a pull request's files draws the types around the open file layer by layer, with UML lines for members, uses, inheritance and implementations, and marks what the pull request adds and removes. Everything shows all changed links, DLLs the project and package references. C++ classes are joined with the members defined in their source files, and Visual Studio C++ projects (`.vcxproj`) are read like C# ones.
 - Work item previews show each linked pull request's state, CI, approvals, open comments and your own vote, including merged pull requests. Rows in Work Item Views mark the state in front of the title: `CI ✕`, `Conflict` and `Waiting` are spelled out, other states are an icon, and the number of open comments follows. Each mark can be turned off under Columns.
 - Bug previews show Repro steps and System info in their own sections, even when the Description is filled in.
@@ -13,6 +14,7 @@ All notable changes to DevDeck (formerly AzDoDeck) are documented here.
 - Inbox shows every related link above the conversation — linked work items / pull requests with titles and states, plus links from the description, all comments and attachments — so a reply needs no trip to the browser.
 
 ### Changed
+- **Submit review.** `A` / `S` / `W` / `X` / `0` now choose the vote instead of sending it at once. `Enter` sends the comments and the vote and opens the next pull request; `Shift+Enter` only sends.
 - In a pull request's files, `↑` / `↓` go on into the next file in All files, and after scrolling away they start from the lines in view instead of going back to the cursor.
 - **Large pull requests.** Opening the files of a pull request with hundreds of changed files no longer leaves the window unresponsive. Files and finished comparisons of active pull requests are kept on disk (Windows only; encrypted for your Windows account, up to 1 GB and 7 days), so opening a review again after a restart does not download them. They are removed when the pull request is completed or abandoned.
 - **File review shortcuts.** `D` switches between Unified and Split (was `S`), and `Ctrl+B` alone hides the file list (was also `\`). `]`, `M` and `U` are gone: `Shift+V` goes to the next unviewed file, and My comments and Show new changes are in the Tools menu.
@@ -37,6 +39,7 @@ All notable changes to DevDeck (formerly AzDoDeck) are documented here.
 - A work item preview opens without waiting for the titles of its related items; they appear a moment later.
 
 ### Fixed
+- Images with a display size (`=500x300`) load in comments and descriptions. Images also load in rendered Markdown files, My comments and pending comments of a file review.
 - Opening a long file changed in thousands of places no longer stops the window for seconds, and a long file whose repeated lines were reordered opens; it kept loading without end.
 - In the file review, keys keep working after opening another file from a comment box, and after hiding the file list while it has the focus.
 - `Ctrl+F`, `Ctrl+P` and other keys that move the focus no longer act on the view behind an open dialog or the Overview of a file review.

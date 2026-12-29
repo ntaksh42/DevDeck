@@ -50,6 +50,10 @@ function escapeMentionText(value: string): string {
 // already handles), and encodes the space so the image renders. It runs as a
 // real marked token, so it never fires inside code spans or fenced code
 // blocks.
+//
+// The web UI also writes a display size after the URL: "![name](url =500x300)",
+// with either side optional. It is no part of the URL.
+const IMAGE_SIZE = /\s+=(?:(\d+)x(\d*)|x(\d+))$/i;
 const azdoImageExtension: TokenizerAndRendererExtension = {
   name: "azdoImage",
   level: "inline",
@@ -77,19 +81,23 @@ const azdoImageExtension: TokenizerAndRendererExtension = {
       }
     }
     if (destinationEnd < 0) return undefined;
-    const dest = src.slice(destinationStart, destinationEnd).trim();
+    let dest = src.slice(destinationStart, destinationEnd).trim();
+    const size = IMAGE_SIZE.exec(dest);
+    if (size) dest = dest.slice(0, size.index).replace(/\s+("[^"]*"|'[^']*')$/, "").replace(/^<(.*)>$/, "$1");
     // No raw space means the standard parser already handles this correctly.
-    if (!dest.includes(" ")) return undefined;
+    if (!size && !dest.includes(" ")) return undefined;
     // "<url>" and 'url "title"' forms are handled correctly by the standard parser.
     if (dest.startsWith("<")) return undefined;
     if (/^\S+\s+("[^"]*"|'[^']*')$/.test(dest)) return undefined;
     // Only treat http(s) or root-relative (protocol-relative "//" excluded) as an image.
-    if (!/^(https?:\/\/|\/(?!\/))/i.test(dest)) return undefined;
+    if (!size && !/^(https?:\/\/|\/(?!\/))/i.test(dest)) return undefined;
     return {
       type: "azdoImage",
       raw: src.slice(0, destinationEnd + 1),
       text: prefix[1],
       href: dest.replace(/ /g, "%20"),
+      width: size?.[1],
+      height: size?.[2] || size?.[3],
     };
   },
   renderer(token) {
@@ -100,7 +108,11 @@ const azdoImageExtension: TokenizerAndRendererExtension = {
       .replace(/&/g, "&amp;")
       .replace(/</g, "&lt;")
       .replace(/"/g, "&quot;");
-    return `<img src="${href}" alt="${alt}">`;
+    const { width, height } = token as { width?: string; height?: string };
+    // A height attribute loses to the app's `img { height: auto }`; the ratio also holds when a narrow pane shrinks the image.
+    const style = height ? ` style="${width ? `aspect-ratio: ${width} / ${height}` : `height: ${height}px; object-fit: contain`}"` : "";
+    const size = `${width ? ` width="${width}"` : ""}${style}`;
+    return `<img src="${href}" alt="${alt}"${size}>`;
   },
 };
 
@@ -182,18 +194,22 @@ const MARKDOWN_CLASSES = [
  * Renders sanitized markdown. Links open in the external browser instead of
  * navigating the app webview. When `resolveImageSource` is provided,
  * authenticated Azure DevOps attachment images are hydrated to data URLs so
- * they display instead of failing as unauthenticated fetches.
+ * they display instead of failing as unauthenticated fetches. Other images go
+ * through `resolveFileImage`, which returns null for those it does not know.
  */
 export function MarkdownView({
   text,
   className,
   resolveImageSource,
+  resolveFileImage,
   baseUrl,
   mentionDisplayNames,
 }: {
   text: string;
   className?: string;
   resolveImageSource?: (url: string) => Promise<string | null>;
+  /** Images the text names by their place in the repository, such as `./images/a.png`. */
+  resolveFileImage?: (src: string) => Promise<string | null> | null;
   baseUrl?: string | null;
   /** Names for `@<guid>` mentions, keyed by lower-case id. */
   mentionDisplayNames?: ReadonlyMap<string, string>;
@@ -210,7 +226,7 @@ export function MarkdownView({
 
   useEffect(() => {
     const root = containerRef.current;
-    if (!root || !resolveImageSource) return;
+    if (!root || (!resolveImageSource && !resolveFileImage)) return;
     let cancelled = false;
     // Images whose fetch is still in flight. If the effect re-runs before they
     // settle, their result is discarded, so the hydrated marker must be cleared
@@ -222,7 +238,8 @@ export function MarkdownView({
         continue;
       }
       const attachmentUrl = toAzdoAttachmentUrl(rawSrc, baseUrl);
-      if (!attachmentUrl) continue;
+      const loading = attachmentUrl ? resolveImageSource?.(attachmentUrl) : resolveFileImage?.(rawSrc);
+      if (!loading) continue;
       image.dataset.azdoImageHydrated = "true";
       const showError = () => {
         if (cancelled || !image.isConnected) return;
@@ -232,7 +249,7 @@ export function MarkdownView({
         image.replaceWith(fallback);
       };
       pending.add(image);
-      void resolveImageSource(attachmentUrl)
+      void loading
         .finally(() => pending.delete(image))
         .then((dataUrl) => {
           if (cancelled || !image.isConnected) return;
@@ -251,7 +268,7 @@ export function MarkdownView({
       cancelled = true;
       for (const image of pending) delete image.dataset.azdoImageHydrated;
     };
-  }, [html, resolveImageSource, baseUrl]);
+  }, [html, resolveImageSource, resolveFileImage, baseUrl]);
 
   return (
     <div

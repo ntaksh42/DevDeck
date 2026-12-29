@@ -7,6 +7,8 @@ function focusableWithin(container: HTMLElement): HTMLElement[] {
   return Array.from(container.querySelectorAll<HTMLElement>(FOCUSABLE)).filter(
     (element) =>
       !element.hasAttribute("disabled") &&
+      // Tab skips these, such as the unchecked options of a radio group.
+      element.tabIndex >= 0 &&
       element.getAttribute("aria-hidden") !== "true" &&
       !(element instanceof HTMLInputElement && element.type === "hidden"),
   );

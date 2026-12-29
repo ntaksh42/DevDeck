@@ -59,6 +59,12 @@ const REMOVED = "border-l-2 border-destructive bg-destructive/10";
 const ADDED = "border-l-2 border-success bg-success/10";
 
 export type MarkdownAnnotation = MarkdownRange & { id: string; content: ReactNode };
+/** Where the images of the text come from. */
+export type MarkdownImages = {
+  baseUrl: string | null;
+  attachment: (url: string) => Promise<string | null>;
+  file: Record<DiffSide, (src: string) => Promise<string | null> | null>;
+};
 export type MarkdownReview = {
   annotations: MarkdownAnnotation[];
   onComment: (range: MarkdownRange, trigger: HTMLButtonElement) => void;
@@ -83,11 +89,12 @@ function readSelection(root: HTMLElement): MarkdownRange | null {
 /** The line under the cursor: its number on that side and its index in the diff. */
 export type MarkdownCursor = { side: DiffSide; line: number; index: number };
 
-export function MarkdownDiffView({ before, after, split, review, cursor }: {
+export function MarkdownDiffView({ before, after, split, review, images, cursor }: {
   before: string | null;
   after: string | null;
   split: boolean;
   review: MarkdownReview;
+  images?: MarkdownImages;
   cursor?: MarkdownCursor | null;
 }) {
   const rows = useMemo(() => markdownRows(before, after), [before, after]);
@@ -148,7 +155,7 @@ export function MarkdownDiffView({ before, after, split, review, cursor }: {
         <div data-diff-line={current ? cursor?.index : undefined} aria-current={current || undefined} className={`group relative py-0.5 pl-4 pr-10 ${tone} ${current ? "outline outline-2 -outline-offset-2 outline-ring" : ""}`}>
           {label ? <span className="sr-only">{label}</span> : null}
           <div data-markdown-side={side} data-first={source.first} data-last={source.last} className="overflow-x-auto">
-            <MarkdownView text={source.text} className="text-sm" />
+            <MarkdownView text={source.text} className="text-sm" baseUrl={images?.baseUrl} resolveImageSource={images?.attachment} resolveFileImage={images?.file[side]} />
           </div>
           <button
             type="button"
