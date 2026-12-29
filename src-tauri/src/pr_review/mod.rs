@@ -14,8 +14,10 @@ mod reply;
 mod service;
 mod suggestions;
 mod types;
+mod viewed;
 
 #[cfg(test)]
 mod tests;
 
 pub use types::*;
+pub use viewed::{PrViewedFile, SetPullRequestFilesViewedInput};

@@ -1144,13 +1144,19 @@ crates/azdo-client/                            — Tauri 非依存の独立 ADO 
   <li>All files では、表示範囲から差分の表示領域の高さの 5 倍以上離れたファイルの行を外して高さだけを残し、2 倍まで近づいたら描き直す。コメント、フォーカス、選択中のコードがあるファイルは外さない。</li>
 </ul>
 </details>
-<details class="topic"><summary><h6 id="内容の取得と-viewed-の保存">内容の取得と Viewed の保存</h6><span>Viewed は端末に保存し、中身が変わったファイルだけ未 Viewed に戻す。</span></summary>
+<details class="topic"><summary><h6 id="内容の取得と-viewed-の保存">内容の取得と Viewed の保存</h6><span>Viewed は Azure DevOps の Web 画面と同期し、中身が変わったファイルだけ未 Viewed に戻す。</span></summary>
 <ul>
   <li>ファイル内容は <code>get_pull_request_file_diff</code> で選択時に取得し (コミット ID がキーなので staleTime 無期限。端末に保存済みなら API を呼ばない)、次のファイルを先読みする。</li>
   <li>バックグラウンドで同時に最大3件ずつ取得し（自動で150ファイルまで、検索パネルから追加可能）、ファイル一覧の変更行数順の並べ替え、「Go to file」の +/- 件数、PR 内検索、Repeated changes に使う。</li>
   <li>バックグラウンドで集計した件数や検索用のデータは、スクロールなどの操作を優先してから画面に反映する。</li>
   <li>変更ファイル一覧・PR 詳細のクエリはプレビューとキーを共有する。</li>
-  <li>Viewed は Azure DevOps の REST API に公開された読み書き手段が無いため、localStorage (<code>prDiffViewed:{org}:{repo}:{pr}</code>、パス → 見た内容の blob ID、最大 200 PR) に保存し、push で中身が変わったファイルだけが未 Viewed に戻る (ID が無い場合は target コミットで判定する)。</li>
+  <li>Viewed は localStorage (<code>prDiffViewed:{org}:{repo}:{pr}</code>、パス → 見た内容の blob ID、最大 200 PR) に保存し、push で中身が変わったファイルだけが未 Viewed に戻る (ID が無い場合は target コミットで判定する)。</li>
+  <li>Azure DevOps の PR では、Web 画面の Viewed と同期する (<code>viewedSync.ts</code>)。GitHub の PR は端末にだけ保存する。</li>
+  <li>差分画面を開いたときに 1 回だけ読み (<code>list_pull_request_viewed_files</code>)、Web 画面で付け外しした印に合わせる。読むと Azure DevOps の最終訪問日時も更新される。</li>
+  <li>印を変えるとすぐに送る (<code>set_pull_request_files_viewed</code>)。送信中に続けて変えた分は、次の 1 回にまとめる。</li>
+  <li>送れなかった変更は <code>prDiffViewedSync:{org}:{repo}:{pr}</code> に残し、通知を出して、次に同じ PR を開いたときに送り直す。</li>
+  <li>同期する前に端末で付けた印は、最初の同期で Azure DevOps にも付ける。</li>
+  <li>読み書きには、Web 画面が使う非公開の API (<code>Contribution/HierarchyQuery</code>) を使う。使えないときは端末の印だけで動く。</li>
 </ul>
 </details>
 <details class="topic"><summary><h4 id="作業項目のフォロー">作業項目のフォロー</h4><span>この PC の中だけのウォッチリスト。My Work Items に ★ 付きで並ぶ。</span></summary>

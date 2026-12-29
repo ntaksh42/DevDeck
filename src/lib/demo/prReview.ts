@@ -168,7 +168,7 @@ export function demoPrFilesFor(pullRequestId: number): PrChangedFile[] {
     files.push({ path: "/src/app/config.ts", changeType: "edit", originalPath: null });
   }
   if (pullRequestId === SHOWCASE_PR) files.push(...showcaseFiles());
-  return files;
+  return files.map((file) => ({ contentId: `blob${file.path}`, ...file }));
 }
 
 export const DEMO_DIFF_BASE = `import { fetchData } from "./api";

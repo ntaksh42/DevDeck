@@ -35,7 +35,7 @@ pub use policy::{PolicyConfiguration, PolicyType};
 pub use pr_review::{
     GitChangeEntry, GitChangeItem, GitCommitRefId, GitContentMetadata, GitFilePosition,
     GitItemContent, GitIteration, GitPullRequestDetail, GitThread, GitThreadComment,
-    GitThreadContext, NewThreadContext, NewThreadIteration,
+    GitThreadContext, NewThreadContext, NewThreadIteration, ViewedFile,
 };
 pub use pr_status::{summarize_pr_ci, PrCiState, PrCiSummary, PrStatusCheck, PrStatusContext};
 pub use project_info::{

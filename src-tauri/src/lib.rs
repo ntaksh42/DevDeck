@@ -308,6 +308,8 @@ pub fn run() {
             commands::pr_review::list_pr_dependency_paths,
             commands::pr_review::list_pull_request_commits,
             commands::pr_review::list_file_commits,
+            commands::pr_review::list_pull_request_viewed_files,
+            commands::pr_review::set_pull_request_files_viewed,
             commands::pr_review::apply_pull_request_suggestion,
             commands::pr_review::list_pull_request_work_items,
             commands::pr_review::post_pull_request_comment,

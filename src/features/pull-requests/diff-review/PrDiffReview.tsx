@@ -80,7 +80,7 @@ export function PrDiffReview({ pr, initialPath, initialThread, nextPr, onOpenNex
   const { changes, latest, reviewQuery, sincePaths, previousCommit, iterations, commits } = data;
   const threads = useMemo(() => reviewQuery.data?.threads ?? [], [reviewQuery.data]);
   const targetCommit = changes?.targetCommitId ?? null;
-  const { checkViewed, viewedCount, setViewed, toggleViewed } = useViewedMarks(pr, changes?.files ?? [], targetCommit);
+  const { checkViewed, viewedCount, setViewed, toggleViewed, settling } = useViewedMarks(pr, changes?.files ?? [], targetCommit, data.whole);
   const corpus = useDiffCorpus(pr, changes, ignoreWhitespace);
   const { allFiles, tree, files, selected: selectedFile, next } = useSelectedFiles(changes, threads, selectedPath, fileFilter, checkViewed, data.comparedPaths, corpus.stats);
   const { collapsedFolders, toggleFolder } = useCollapsedFolders(selectedFile?.path,
@@ -148,12 +148,12 @@ export function PrDiffReview({ pr, initialPath, initialThread, nextPr, onOpenNex
       if (jump.comment) { markdownTrigger.current = jump.from?.trigger ?? null; setComposerTarget({ kind: "lines", startIndex: jump.from?.startIndex ?? line, endIndex: line, side: jump.side }); }
     },
   });
-  useEffect(() => rootRef.current?.focus(), []);
-  useFocusTrap(rootRef);
+  useEffect(() => rootRef.current?.focus(), []); useFocusTrap(rootRef);
   useOpeningFallback(range, changes, data.sinceIsEmpty, setRange);
   useEffect(() => {
-    if (selectedFile && (!selectedPath || (range.kind === "all" && !allFiles.some(file => file.path === selectedPath)))) setSelectedPath(selectedFile.path);
-  }, [selectedFile, selectedPath, allFiles, range.kind]);
+    if (selectedFile && (selectedPath ? range.kind === "all" && !allFiles.some(file => file.path === selectedPath) : !settling)) setSelectedPath(selectedFile.path);
+  }, [selectedFile, selectedPath, allFiles, range.kind, settling]);
+  const holdOpenFile = () => { if (!selectedPath && selectedFile) setSelectedPath(selectedFile.path); }; // The first key or click ends the wait for the marks.
   const revealFile = useRef<((path: string, leave?: boolean) => void) | null>(null);
   const revealSelected = () => { if (selectedFile) revealFile.current?.(selectedFile.path); };
   const general = useGeneralComments(threads, backToReview);
@@ -341,8 +341,8 @@ export function PrDiffReview({ pr, initialPath, initialThread, nextPr, onOpenNex
   return (
     <div
       ref={rootRef}
-      role="dialog"
-      data-diff-review
+      role="dialog" data-diff-review
+      onKeyDownCapture={holdOpenFile} onPointerDownCapture={holdOpenFile}
       aria-modal="true"
       aria-label={`Review files of pull request ${pr.pullRequestId}`}
       tabIndex={-1}
