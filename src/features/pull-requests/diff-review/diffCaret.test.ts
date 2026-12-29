@@ -36,9 +36,7 @@ it("tracks caret column, clamps across shorter lines and restores preferred colu
     { initialProps: { cursor: 0 } },
   );
   expect(result.current.caretCol).toBe(0);
-  act(() => result.current.moveEdge("end"));
-  expect(result.current.caretCol).toBe(lines[0].text.length);
-  act(() => result.current.move(-1));
+  act(() => result.current.place(lines[0].text.length - 1, null));
   expect(result.current.caretCol).toBe(lines[0].text.length - 1);
 
   act(() => result.current.keepForLine(1));
@@ -62,9 +60,7 @@ it("extends a character range with Shift, collapses when returned and extracts s
     ({ cursor }: { cursor: number | null }) => useDiffCaret(lines, cursor, true, "right"),
     { initialProps: { cursor: 0 } },
   );
-  act(() => result.current.move(1));
-  act(() => result.current.move(1));
-  act(() => result.current.moveEdge("end", true));
+  act(() => result.current.place(lines[0].text.length, { line: 0, col: 2 }));
   expect(result.current.selection).toEqual({
     startIndex: 0,
     endIndex: 0,
@@ -85,6 +81,6 @@ it("extends a character range with Shift, collapses when returned and extracts s
   });
   expect(readSelectionText(lines, result.current.selection!, true)).toBe("nst alpha = 1;\nconst beta = 2;");
 
-  act(() => result.current.move(-1, false));
+  act(() => result.current.place(3, null));
   expect(result.current.selection).toBeNull();
 });

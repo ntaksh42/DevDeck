@@ -3,10 +3,14 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { organization, renderApp } from "./test/appTestHelpers";
 
 // The PR preview header repeats the selected PR's title, so title lookups are
-// scoped to the grid.
-async function findReviewGridText(text: string) {
-  const grid = await screen.findByRole("grid", { name: "My review pull requests" });
-  return within(grid).findByText(text);
+// scoped to the grid. An empty grid shows until the connection is known and is
+// then replaced, so look the grid up again on every try.
+function reviewGrid() {
+  return within(screen.getByRole("grid", { name: "My review pull requests" }));
+}
+
+function findReviewGridText(text: string) {
+  return waitFor(() => reviewGrid().getByText(text));
 }
 
 const invokeMock = vi.fn();
@@ -198,8 +202,7 @@ describe("App — Layout", () => {
     const main = within(await screen.findByRole("main"));
 
     expect(await main.findByRole("heading", { name: "Pull Requests My Reviews" })).toBeTruthy();
-    const grid = await main.findByRole("grid", { name: "My review pull requests" });
-    fireEvent.click((await within(grid).findAllByRole("button", { name: /^!\d+$/ }))[0]);
+    fireEvent.click(await waitFor(() => reviewGrid().getAllByRole("button", { name: /^!\d+$/ })[0]));
 
     expect(windowOpenSpy).toHaveBeenCalledWith(
       "https://dev.azure.com/contoso/Platform/_git/api-gateway/pullrequest/101",

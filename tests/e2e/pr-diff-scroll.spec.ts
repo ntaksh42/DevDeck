@@ -169,7 +169,7 @@ for (const cursorShown of [true, false]) {
     await expect(line).toBeInViewport();
     const text = (await line.innerText()).match(/(line|edited) \d+/)![0];
     if (!cursorShown) expect(Number(text.split(" ")[1])).toBeGreaterThan(520);
-    for (const key of ["f", ...(cursorShown ? ["e", "Shift+E"] : []), "f", "d", "d", "w", "w", "w"]) {
+    for (const key of ["f", ...(cursorShown ? ["e", "Alt+e"] : []), "f", "d", "d", "w", "w", "w"]) {
       await page.keyboard.press(key);
       await expect(line, key).toContainText(text);
       await expect(line, key).toBeInViewport();
@@ -178,7 +178,7 @@ for (const cursorShown of [true, false]) {
     // Folding the lines around the cursor leaves it on the line next to them.
     await page.keyboard.press("f");
     await expect(line).toContainText(text);
-    await page.keyboard.press("Shift+E");
+    await page.keyboard.press("Alt+e");
     await expect(line).not.toContainText(text);
     await expect(line).toBeInViewport();
   });
@@ -307,7 +307,8 @@ for (const [split, spacing] of [[true, 0], [false, 0], [false, 0.6], [false, 0.9
     });
     const top = () => row.evaluate((el) => (el.isConnected ? el.getBoundingClientRect().top : NaN));
     const before = await top();
-    for (const width of [1250, 1100, 1300, 1400]) {
+    // Narrower than this Split turns into Unified, which pr-diff-layout.spec.ts covers.
+    for (const width of [1250, split ? 1180 : 1100, 1300, 1400]) {
       await page.setViewportSize({ width, height: 800 });
       await page.waitForTimeout(250);
       expect(Math.abs((await top()) - before), String(width)).toBeLessThanOrEqual(1);

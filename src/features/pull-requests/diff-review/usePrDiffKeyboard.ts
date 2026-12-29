@@ -2,6 +2,7 @@ import type { KeyboardEvent } from "react";
 import type { PrChangedFile } from "@/lib/azdoCommands";
 import { fileIndex, stepIndex } from "./fileTree";
 import { diffPageMove, type DiffPageMove } from "./pageDiff";
+import type { CaretUnit } from "./caretMoves";
 import { requestHelp } from "@/lib/helpEvents";
 import { isEditableTarget, isImeComposing } from "@/lib/utils";
 
@@ -11,7 +12,7 @@ export type PrDiffKeyboardOptions = {
   isViewed: (file: PrChangedFile) => boolean;
   selectFile: (file: PrChangedFile | undefined) => void;
   toggleViewed: (file: PrChangedFile) => void;
-  /** Shift+V: mark the current file viewed and step to the next unviewed file. */
+  /** Alt+V: mark the current file viewed and step to the next unviewed file, or finish the review. */
   markViewedAndNext?: (file: PrChangedFile) => void;
   cursor: number | null;
   lineCount: number;
@@ -20,24 +21,29 @@ export type PrDiffKeyboardOptions = {
   moveCursor: (index: number) => void;
   /** ↑ / ↓: step line by line, keeping the column caret where possible. */
   stepLine?: (index: number) => void;
-  /** ← / → (Shift to select): move the column caret left or right by one character. */
-  moveCaret?: (direction: 1 | -1, extend?: boolean) => void;
+  /** ← / → (Shift to select): move the column caret by one character, or with Ctrl by one word. */
+  moveCaret?: (direction: 1 | -1, extend?: boolean, unit?: CaretUnit) => void;
   /** Home / End (Shift to select): move the column caret to the start or end of the line. */
   moveCaretEdge?: (edge: "start" | "end", extend?: boolean) => void;
   /** Ctrl+C / Cmd+C: copy keyboard-selected text when no native DOM selection is active. */
   copySelection?: () => boolean;
-  extendSelection?: (index: number) => void;
+  /** Shift+↑ / ↓: select one line further. */
+  extendSelection?: (direction: 1 | -1) => void;
+  /** Shift+Page Down / Page Up and Ctrl+Shift+Home / End: select that far. */
+  extendPage?: (move: DiffPageMove) => void;
+  /** Where ↑ / ↓ start from; the cursor without this. */
+  lineFrom?: (direction: 1 | -1) => number | null;
   /** Page Down / Page Up / Space / Ctrl+Home / Ctrl+End: scroll the diff and take the cursor along. */
   pageDiff?: (move: DiffPageMove) => void;
   openComposer: () => void;
-  /** L: copy the link to the selected lines; Shift+L: to the file. */
+  /** L: copy the link to the selected lines; Alt+L: to the file. */
   copyLink?: (wholeFile: boolean) => void;
   openFileComposer?: () => void;
   /** R: open the reply box on the thread at the cursor line. */
   replyToThread?: () => void;
-  /** Shift+R: resolve or reactivate the thread at the cursor line. */
+  /** Alt+R: resolve or reactivate the thread at the cursor line. */
   toggleResolveThread?: () => void;
-  /** E / Shift+E: expand +20 context lines near the cursor, or fold expanded gaps. */
+  /** E / Alt+E: expand +20 context lines near the cursor, or fold expanded gaps. */
   expandGapNearCursor?: () => void;
   collapseGaps?: () => void;
   openSearch?: () => void;
@@ -45,7 +51,7 @@ export type PrDiffKeyboardOptions = {
   openGlobalSearch?: () => void;
   /** F4 / Shift+F4: the next or previous hit of the PR search, from the code. */
   stepCodeHit?: (delta: 1 | -1) => void;
-  /** Alt+U / Alt+N: the unviewed and new-since-review filters. */
+  /** Alt+U / Alt+W: the unviewed and new-since-review filters. */
   toggleUnviewed?: () => void;
   toggleNew?: () => void;
   openInBrowser: () => void;
@@ -59,17 +65,17 @@ export type PrDiffKeyboardOptions = {
   /** ↑ / ↓ from a cursor out of view, or on into the next file; false when the key goes to `next` as usual. */
   stepAway?: (direction: 1 | -1, next: number) => boolean;
   toggleFileList: () => void;
-  /** Shift+N / Shift+P: the next or previous comment thread, across files. */
+  /** Alt+N / Alt+P: the next or previous comment thread, across files. */
   moveThread: (direction: 1 | -1) => void;
   /** N / P: the next or previous change block, stepping into adjacent files. */
   moveChange?: (direction: 1 | -1) => void;
   focusFilter: () => void;
   /** Opens Go to file with this text; `>` lists the comments. */
   openQuickOpen: (query: string) => void;
-  /** Shift+S: send the comments kept for this review. */
+  /** Alt+S: send the comments kept for this review. */
   submitReview?: () => void;
   /** Keys of the review tools; true when it was one of them. */
-  toolKey?: (key: string, shift: boolean) => boolean;
+  toolKey?: (key: string, alt: boolean) => boolean;
   close: () => void;
   /** Enter: open or close the hidden closed threads on the cursor line. */
   toggleClosedAtCursor?: () => void;
@@ -145,9 +151,9 @@ export function usePrDiffKeyboard(options: PrDiffKeyboardOptions) {
       if (!event.repeat) options.toggleFileList();
       return;
     }
-    // Alt+U / Alt+N also work from the filter box, where its hint offers them.
+    // Alt+U / Alt+W also work from the filter box, where its hint offers them.
     if (isEditableTarget(event.target) && !(event.altKey && (event.target as HTMLInputElement).type === "search")) return;
-    const alt = event.altKey && !event.ctrlKey && !event.metaKey ? { u: options.toggleUnviewed, n: options.toggleNew }[event.key.toLowerCase()] : undefined;
+    const alt = event.altKey && !event.ctrlKey && !event.metaKey ? { u: options.toggleUnviewed, w: options.toggleNew }[event.key.toLowerCase()] : undefined;
     if (alt || (event.key === "F4" && !event.ctrlKey && !event.altKey && options.stepCodeHit)) {
       event.preventDefault();
       event.stopPropagation();
@@ -155,7 +161,9 @@ export function usePrDiffKeyboard(options: PrDiffKeyboardOptions) {
       else options.stepCodeHit!(event.shiftKey ? -1 : 1);
       return;
     }
-    const page = !event.altKey && options.pageDiff ? diffPageMove(event.key, event.shiftKey, event.ctrlKey || event.metaKey) : null;
+    const ctrl = event.ctrlKey || event.metaKey;
+    const extend = !event.altKey && event.shiftKey && event.key !== " " && options.extendPage ? diffPageMove(event.key, false, ctrl) : null;
+    const page = extend ?? (!event.altKey && options.pageDiff ? diffPageMove(event.key, event.shiftKey, ctrl) : null);
     if (page) {
       event.stopPropagation();
       const target = event.target as HTMLElement;
@@ -164,12 +172,42 @@ export function usePrDiffKeyboard(options: PrDiffKeyboardOptions) {
       const inDiff = target === event.currentTarget || !!target.closest("[data-diff-scroll],[data-diff-file]");
       if (!inDiff || (event.key === " " && target.closest("button,a,summary,[role=button]"))) return;
       event.preventDefault();
-      options.pageDiff!(page);
+      if (extend) options.extendPage!(extend);
+      else options.pageDiff!(page);
+      return;
+    }
+    if (event.ctrlKey && !event.metaKey && !event.altKey && options.moveCaret && (event.key === "ArrowLeft" || event.key === "ArrowRight")) {
+      event.preventDefault();
+      event.stopPropagation();
+      options.moveCaret(event.key === "ArrowLeft" ? -1 : 1, event.shiftKey, "word");
+      return;
+    }
+    const { files, selectedFile, cursor } = options;
+    if (event.altKey && !event.ctrlKey && !event.metaKey && !event.shiftKey && !isEditableTarget(event.target)) {
+      // Alt + a letter is the wider form of the plain key: across files, or for the whole file.
+      const letter = event.key.toLowerCase();
+      const run: Record<string, (() => void) | undefined> = {
+        v: () => { if (selectedFile) options.markViewedAndNext?.(selectedFile); },
+        n: () => options.moveThread(1),
+        p: () => options.moveThread(-1),
+        c: options.openFileComposer,
+        r: options.toggleResolveThread,
+        s: options.submitReview,
+        l: () => options.copyLink?.(true),
+        e: options.collapseGaps,
+      };
+      if (run[letter]) run[letter]();
+      else if (!options.toolKey?.(letter, true)) return;
+      event.preventDefault();
+      event.stopPropagation();
       return;
     }
     if (event.ctrlKey || event.metaKey || event.altKey) return;
+    if (event.shiftKey && /^[a-z]$/i.test(event.key)) {
+      event.stopPropagation();
+      return;
+    }
 
-    const { files, selectedFile, cursor } = options;
     const index = fileIndex(files, selectedFile);
     const step = (direction: 1 | -1, line: number) => {
       const next = options.lineStep?.(direction) ?? line;
@@ -187,27 +225,18 @@ export function usePrDiffKeyboard(options: PrDiffKeyboardOptions) {
         break;
       case "v":
       case "V":
-        if (selectedFile) {
-          if (event.shiftKey && options.markViewedAndNext) options.markViewedAndNext(selectedFile);
-          else options.toggleViewed(selectedFile);
-        }
+        if (selectedFile) options.toggleViewed(selectedFile);
         break;
       case "r":
       case "R":
-        if (event.shiftKey) options.toggleResolveThread?.();
-        else options.replyToThread?.();
+        options.replyToThread?.();
         break;
       case "e":
       case "E":
-        if (event.shiftKey) options.collapseGaps?.();
-        else options.expandGapNearCursor?.();
+        options.expandGapNearCursor?.();
         break;
       case "n":
       case "N": {
-        if (event.shiftKey) {
-          options.moveThread(1);
-          break;
-        }
         if (options.moveChange) {
           options.moveChange(1);
           break;
@@ -218,10 +247,6 @@ export function usePrDiffKeyboard(options: PrDiffKeyboardOptions) {
       }
       case "p":
       case "P": {
-        if (event.shiftKey) {
-          options.moveThread(-1);
-          break;
-        }
         if (options.moveChange) {
           options.moveChange(-1);
           break;
@@ -242,16 +267,15 @@ export function usePrDiffKeyboard(options: PrDiffKeyboardOptions) {
         options.focusFilter();
         break;
       case "ArrowDown": {
-        const next = Math.min(options.lineCount - 1, (cursor ?? -1) + 1);
-        // A selection is a run of lines, so it grows line by line in the split view too.
-        if (event.shiftKey && options.extendSelection) options.extendSelection(next);
-        else step(1, next);
+        const from = options.lineFrom ? options.lineFrom(1) : cursor;
+        if (event.shiftKey && options.extendSelection) options.extendSelection(1);
+        else step(1, Math.min(options.lineCount - 1, (from ?? -1) + 1));
         break;
       }
       case "ArrowUp": {
-        const prev = Math.max(0, (cursor ?? 1) - 1);
-        if (event.shiftKey && options.extendSelection) options.extendSelection(prev);
-        else step(-1, prev);
+        const from = options.lineFrom ? options.lineFrom(-1) : cursor;
+        if (event.shiftKey && options.extendSelection) options.extendSelection(-1);
+        else step(-1, Math.max(0, (from ?? 1) - 1));
         break;
       }
       case "ArrowLeft":
@@ -268,12 +292,11 @@ export function usePrDiffKeyboard(options: PrDiffKeyboardOptions) {
         break;
       case "c":
       case "C":
-        if (event.shiftKey && options.openFileComposer) options.openFileComposer();
-        else options.openComposer();
+        options.openComposer();
         break;
       case "l":
       case "L":
-        options.copyLink?.(event.shiftKey);
+        options.copyLink?.(false);
         break;
       case "o":
       case "O":
@@ -282,10 +305,6 @@ export function usePrDiffKeyboard(options: PrDiffKeyboardOptions) {
       case "d":
       case "D":
         options.toggleSplit();
-        break;
-      case "s":
-      case "S":
-        if (event.shiftKey) options.submitReview?.();
         break;
       case "f":
       case "F":
@@ -296,7 +315,7 @@ export function usePrDiffKeyboard(options: PrDiffKeyboardOptions) {
         options.toggleWhitespace();
         break;
       default:
-        handled = options.toolKey?.(event.key.toLowerCase(), event.shiftKey) ?? false;
+        handled = options.toolKey?.(event.key.toLowerCase(), false) ?? false;
     }
     if (handled) event.preventDefault();
     // Unhandled letters stop here too, so the app's single-key shortcuts do
@@ -317,7 +336,7 @@ export function nextUnviewedFile(
 }
 
 /**
- * Where Shift+N / Shift+P go: the next thread line in this file after the
+ * Where Alt+N / Alt+P go: the next thread line in this file after the
  * cursor, or else the first (last) thread of the next (previous) file that has
  * one. `fileHasThreads` tells which files qualify, in list order.
  */

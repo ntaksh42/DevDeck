@@ -83,8 +83,14 @@ export function PrCommentsPanel({
   }
 
   function onKeyDown(event: KeyboardEvent<HTMLElement>) {
-    if (event.altKey && isEditableTarget(event.target) && ["u", "n"].includes(event.key.toLowerCase())) {
+    if (event.altKey && isEditableTarget(event.target) && ["u", "w"].includes(event.key.toLowerCase())) {
       event.stopPropagation();
+      return;
+    }
+    if (event.altKey && !event.ctrlKey && !event.metaKey && !event.shiftKey && event.key.toLowerCase() === "m" && !isEditableTarget(event.target)) {
+      event.preventDefault();
+      event.stopPropagation();
+      onClose();
       return;
     }
     if (event.ctrlKey || event.metaKey || event.altKey) return;
@@ -97,13 +103,7 @@ export function PrCommentsPanel({
     }
     if (isEditableTarget(event.target)) return;
     const lower = event.key.toLowerCase();
-    if (event.shiftKey) {
-      if (lower === "m") {
-        event.preventDefault();
-        onClose();
-      }
-      return;
-    }
+    if (event.shiftKey) return;
     if (lower === "f") {
       event.preventDefault();
       filterRef.current?.focus();

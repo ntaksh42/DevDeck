@@ -221,7 +221,8 @@ export const DiffRow = memo(function DiffRow({ item, shared, cursor, leftMark, r
           {code(line, false, leftCaret, leftSelected)}
         </div>
         {threadsByLine.has(index) || composerLine === index ? (
-          <div className="font-sans" style={{ paddingLeft: `calc(${digits} * 2 + 2.5rem)` }}>
+          // As wide as the pane, not as the longest line, and in view while the code scrolls sideways.
+          <div className="sticky left-0 max-w-[calc(100cqi-1rem)] font-sans" style={{ paddingLeft: `calc(${digits} * 2 + 2.5rem)` }}>
             {below}
           </div>
         ) : null}

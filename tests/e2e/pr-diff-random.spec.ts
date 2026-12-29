@@ -73,7 +73,8 @@ for (const seed of seeds) {
 
 // Failures the random runs found, kept as their shortest actions.
 const FIXED = [
-  { name: "opening another file from a comment box keeps the focus", seed: 13, actions: "Shift+C type:line file:0.41" },
+  { name: "selecting from a line that is folded away shows it", seed: 3, actions: "file:0.7 Shift+ArrowUp" },
+  { name: "opening another file from a comment box keeps the focus", seed: 13, actions: "Alt+c type:line file:0.41" },
   { name: "going to the next file beside an open comment box keeps the focus", seed: 1, actions: "c line:0.28 j" },
   { name: "hiding the file list from a focused file keeps the focus", seed: 1, actions: "file:0.36 Control+b" },
   { name: "keys in the overview stay out of the views behind the review", seed: 1, actions: "Alt+o Control+f Control+p Control+g Control+n Alt+ArrowLeft" },

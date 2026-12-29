@@ -40,6 +40,7 @@ export function PrDiffFileList({
   narrowed = query !== "",
   candidatePath,
   searchHits,
+  stats,
 }: {
   rows: FileTreeRow[];
   selectedPath: string | null;
@@ -59,6 +60,8 @@ export function PrDiffFileList({
   candidatePath?: string | null;
   /** Matches of the open PR search per file. */
   searchHits?: ReadonlyMap<string, { count: number }>;
+  /** Added and removed lines of the files read so far. */
+  stats?: ReadonlyMap<string, { added: number; removed: number }>;
 }) {
   const parsed = useMemo(() => parseSearch(query), [query]);
   const shown = useMemo(() => openRows(rows, collapsedFolders), [rows, collapsedFolders]);
@@ -148,6 +151,8 @@ export function PrDiffFileList({
             query={parsed}
             hits={searchHits?.get(file.path)?.count}
             comments={commentCount(file)}
+            added={stats?.get(file.path)?.added}
+            removed={stats?.get(file.path)?.removed}
             {...handlers}
           />
         );
@@ -158,7 +163,7 @@ export function PrDiffFileList({
 }
 
 /** Memoized: stepping to another file redraws only the row left and the row entered. */
-const FileRow = memo(function FileRow({ file, name, depth, selected, candidate, viewed, isNew, query, hits, comments, onSelect, onToggleViewed }: {
+const FileRow = memo(function FileRow({ file, name, depth, selected, candidate, viewed, isNew, query, hits, comments, added, removed, onSelect, onToggleViewed }: {
   file: PrChangedFile;
   name: string;
   depth: number;
@@ -169,6 +174,9 @@ const FileRow = memo(function FileRow({ file, name, depth, selected, candidate, 
   query: ParsedSearch;
   hits: number | undefined;
   comments: number;
+  /** Not set until the file has been read. */
+  added: number | undefined;
+  removed: number | undefined;
   onSelect: (file: PrChangedFile) => void;
   onToggleViewed: (file: PrChangedFile) => void;
 }) {
@@ -219,6 +227,12 @@ const FileRow = memo(function FileRow({ file, name, depth, selected, candidate, 
           </span>
         ) : null}
         {comments > 0 ? <CommentCount count={comments} /> : null}
+        {added || removed ? (
+          <span role="img" aria-label={`${added ?? 0} added, ${removed ?? 0} removed`} className="flex shrink-0 gap-1 text-2xs tabular-nums">
+            {added ? <span className="text-success">+{added}</span> : null}
+            {removed ? <span className="text-destructive">−{removed}</span> : null}
+          </span>
+        ) : null}
       </button>
     </li>
   );

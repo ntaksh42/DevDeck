@@ -42,7 +42,7 @@ test('keeps unsent text, adds a suggestion after it, and sends pending comments 
   await expect(review.getByRole('button', { name: 'Submit review (1)' })).toBeVisible();
 
   await expect(review).toBeFocused();
-  await page.keyboard.press('Shift+S');
+  await page.keyboard.press('Alt+s');
   const dialog = page.getByRole('dialog', { name: 'Submit review' });
   await expect(dialog.getByRole('radio', { name: 'Keep as is' })).toBeFocused();
   // A click on the text must not hand the vote keys to the diff underneath.
@@ -159,7 +159,7 @@ test('marks a line to check later and finds it again after reopening', async ({ 
   await page.keyboard.press('Enter');
   await expect(review).toBeFocused();
   review = await openReview(page);
-  await page.keyboard.press('Shift+B');
+  await page.keyboard.press('Alt+b');
   const later = review.getByRole('complementary', { name: 'Check later' });
   await expect(later.getByText('ask about the order')).toBeVisible();
   await page.keyboard.press('Enter');
@@ -212,7 +212,8 @@ test('shows the files as nested folders, and finds a comment with Ctrl+M', async
   const files = review.getByRole('list', { name: 'Changed files' });
   const names = files.locator('[data-diff-file], button[aria-expanded]');
   // Folders come first at every level, and each shows only its own name.
-  expect((await names.allTextContents()).slice(0, 4)).toEqual(['mobile', 'checkout', 'tests', 'cart.test.ts']);
+  // A file's line counts follow once it has been read.
+  expect((await names.allTextContents()).slice(0, 4).map((name) => name.replace(/(\+\d+)?(−\d+)?$/, ''))).toEqual(['mobile', 'checkout', 'tests', 'cart.test.ts']);
   await expect(files.getByRole('button', { name: 'package-lock.json' })).toBeVisible();
 
   // A file shows how many active comments it has, not the comments.
@@ -363,7 +364,7 @@ test('shows code moved to another file as plain removed and added lines', async 
 test('marks a file viewed and opens the next one from the file header', async ({ page }) => {
   const review = await openReview(page);
   await goTo(page, 'cart.ts');
-  await review.getByRole('button', { name: /Viewed & next/ }).click();
+  await review.getByRole('button', { name: /Next file/ }).click();
   await expect(review.locator('[data-diff-file][aria-current="true"]')).toHaveAttribute('data-diff-file', /money\.ts$/);
   await expect(review.getByRole('checkbox', { name: 'Viewed: /mobile/checkout/cart.ts' })).toHaveAttribute('aria-checked', 'true');
   // Back on the review, so Enter cannot mark the next file unread.
@@ -405,7 +406,7 @@ test('filters by review status and advances through unviewed files with the keyb
   await page.keyboard.press('Space');
   await page.keyboard.press('Escape');
   await expect(filters).toBeFocused();
-  await review.getByRole('button', { name: /Viewed & next/ }).focus();
+  await review.getByRole('button', { name: /Next file/ }).focus();
   await page.keyboard.press('Enter');
   await expect(review).toBeFocused();
   await expect(review.locator('[data-diff-file][aria-current="true"]')).toHaveAttribute('data-diff-file', /money\.ts$/);
@@ -467,7 +468,7 @@ test('keeps wrapped rows in place when the syntax colors arrive', async ({ page 
   let release = () => {};
   const held = new Promise<void>((resolve) => { release = resolve; });
   await page.route(/syntax\.worker/, async (route) => { await held; await route.continue(); });
-  await page.setViewportSize({ width: 1100, height: 800 });
+  await page.setViewportSize({ width: 1180, height: 800 });
   const review = await openReview(page);
   await goTo(page, 'receipt.ts');
   const rows = review.locator('[data-diff-side="right"]');
