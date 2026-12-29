@@ -213,15 +213,15 @@ export function useMyReviewsSelectionState({
       restoreSignature: `${resultKeysSignature}#${selectedIndex}`,
       restoreFocus: () => {
         if (hasGroupReorderFocus?.()) return true;
-        scrollPrIntoView(selectedIndex);
         const node = rowRefs.current[selectedIndex];
-        // Rows are stored by absolute index and the array is never shortened,
-        // so a shrinking list leaves detached nodes behind. Focusing one is a
-        // silent no-op that would still report success, stranding focus on
-        // <body> with no retry.
-        if (!node?.isConnected) return false;
-        node.focus({ preventScroll: true });
-        return true;
+        // A row still mounted in the window keeps the scroll position alone when
+        // a sync refreshes the list while the reader has scrolled slightly.
+        if (node?.isConnected) {
+          if (document.activeElement !== node) node.focus({ preventScroll: true });
+          return true;
+        }
+        scrollPrIntoView(selectedIndex);
+        return false;
       },
     });
 

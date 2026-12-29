@@ -60,3 +60,26 @@ it("goes back to the rows that were in view when the list is shown again", () =>
   second.unmount();
   expect(visit(list(0, 100)).scroller.scrollTop).toBe(0);
 });
+
+it("updates lastTop after correcting scrollTop across consecutive updates", () => {
+  const scroller = document.createElement("div");
+  let scrollHeight = 3000;
+  Object.defineProperties(scroller, {
+    clientHeight: { value: 300 },
+    scrollHeight: { get: () => scrollHeight },
+  });
+  scroller.scrollTop = 310;
+  const { rerender } = renderHook(
+    ({ rows }) => useHoldRows(scroller, { list: "consecutive", rows, keyOf: (row) => row, rowHeight: 30, viewKey: "date" }),
+    { initialProps: { rows: list(0, 100) } },
+  );
+  // First sync prepends 2 rows without a scroll event firing afterwards.
+  rerender({ rows: ["a", "b", ...list(0, 100)] });
+  expect(scroller.scrollTop).toBe(370);
+  // Second sync shrinks the list down to its end, clamping scrollTop.
+  scrollHeight = 600;
+  scroller.scrollTop = 300;
+  rerender({ rows: ["x", "y", "a", "b", ...list(0, 16)] });
+  // Base top must be the adjusted 370 (+2 rows = 430), not the stale 310 (+2 = 370).
+  expect(scroller.scrollTop).toBe(430);
+});

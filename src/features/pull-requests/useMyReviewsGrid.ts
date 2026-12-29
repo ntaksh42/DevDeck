@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   commandErrorMessage,
@@ -13,8 +13,7 @@ import { matchesAllSearchTerms, splitSearchTerms } from '@/lib/utils';
 import { useGridColumns } from '@/lib/useGridColumns';
 import { useColumnVisibility } from '@/lib/useColumnVisibility';
 import { useSnoozedCount } from '@/lib/useSnoozedCount';
-import { useGridVirtualizer } from '@/lib/useGridVirtualizer';
-import { useHoldRows } from '@/lib/useHoldRows';
+import { scrollGridRowIntoView } from '@/lib/useGridVirtualizer';
 import * as created from './myPullRequestsTypes';
 import { toReviewSummary } from './toReviewSummary';
 const EMPTY_PRS: ReviewPullRequestSummary[] = [];
@@ -43,7 +42,6 @@ import {
   PR_GRID_COLUMN_MIN_WIDTHS,
   PR_GRID_COLUMN_WIDTHS_STORAGE_KEY,
   PR_GRID_KEYS,
-  PR_GRID_OVERSCAN,
   PR_GRID_REQUIRED_COLUMNS,
   PR_GRID_ROW_HEIGHT,
   type FilterableColumn,
@@ -53,7 +51,7 @@ import {
   type SortKey,
   type SortState,
 } from './myReviewsTypes';
-import { buildReviewRows, compareReviewGroups, reviewGroupKeyOf, reviewRowKey } from './myReviewsGrouping';
+import { buildReviewRows, compareReviewGroups, reviewGroupKeyOf } from './myReviewsGrouping';
 import { useReviewGroupReorder } from './useReviewGroupReorder';
 import { useMyReviewsSelectionState } from './useMyReviewsSelectionState';
 
@@ -257,27 +255,19 @@ export function useMyReviewsGrid({
     [sortedPrs, groupBy, collapsedGroups],
   );
 
-  // Virtualizer — must come after reviewRows is computed.
-  const {
-    scrollerRef, scrollerEl,
-    firstRow: firstVirtualRow,
-    lastRow: lastVirtualRow,
-    topPadding: virtualTopPadding,
-    bottomPadding: virtualBottomPadding,
-    totalHeight: virtualTotalHeight,
-    scrollRowIntoView,
-  } = useGridVirtualizer({
-    rowCount: reviewRows.length,
-    rowHeight: PR_GRID_ROW_HEIGHT,
-    overscan: PR_GRID_OVERSCAN,
-  });
-
-  useHoldRows(scrollerEl, {
-    list: triageScope,
-    rows: reviewRows, keyOf: reviewRowKey, rowHeight: PR_GRID_ROW_HEIGHT,
-    viewKey: JSON.stringify([sort, groupBy, groupOrder[groupBy], [...collapsedGroups]]),
-  });
-  const virtualRows = reviewRows.slice(firstVirtualRow, lastVirtualRow);
+  // The virtual row window lives inside MyReviewsRows so scrolling does not
+  // re-render the header, status bar, preview, and dock panels.
+  const [scrollerEl, setScrollerEl] = useState<HTMLDivElement | null>(null);
+  const scrollRowIntoView = useCallback(
+    (index: number) => {
+      if (scrollerEl) scrollGridRowIntoView(scrollerEl, index, PR_GRID_ROW_HEIGHT, reviewRows.length);
+    },
+    [scrollerEl, reviewRows.length],
+  );
+  const holdViewKey = useMemo(
+    () => JSON.stringify([sort, groupBy, groupOrder[groupBy], [...collapsedGroups]]),
+    [sort, groupBy, groupOrder, collapsedGroups],
+  );
   const { groupReorderProps, hasGroupReorderFocus } = useReviewGroupReorder({
     allPrs, groupBy, setGroupOrder, reviewRows, scrollerEl, scrollRowIntoView,
   });
@@ -434,8 +424,8 @@ export function useMyReviewsGrid({
     // queries
     query, queryClient, staleThresholdDays, snoozeMutation,
     // grid layout
-    COLS, gridMinWidth, columnResizeProps, autoColumnWidths, resetColumnWidths, gridRef, scrollerRef,
-    virtualTopPadding, virtualBottomPadding, virtualTotalHeight, virtualRows,
+    COLS, gridMinWidth, columnResizeProps, autoColumnWidths, resetColumnWidths, gridRef,
+    scrollerRef: setScrollerEl, scrollerEl, holdViewKey,
     maximized, setMaximized,
     columnMenuRect, setColumnMenuRect,
     // filter / sort state

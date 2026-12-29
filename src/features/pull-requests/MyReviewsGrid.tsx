@@ -17,8 +17,7 @@ import { usePrReviewPanels } from './usePrReviewPanels';
 import { useEmptyPaneFold } from './useEmptyPaneFold';
 import { myReviewsAgentList } from './prAgentList';
 import { focusLinkedWorkItems, LINKED_WORK_ITEMS_PANEL_ID, LinkedWorkItemsToggle } from './LinkedWorkItemsPanel';
-import { ReviewSectionHeader } from './ReviewSectionHeader';
-import { MemoReviewPrRow } from './MemoReviewPrRow';
+import { MyReviewsRows } from './MyReviewsRows';
 import { ReviewFilterBar } from './ReviewFilterBar';
 import { ReviewStatusBar } from './ReviewStatusBar';
 import { OverlapPopup } from './OverlapPopup';
@@ -34,7 +33,7 @@ import {
 } from './myReviewsTypes';
 import { useMyReviewsGrid } from './useMyReviewsGrid';
 import { useBulkReviewRequest } from './useBulkReviewRequest';
-import type { MyReviewsGridProps, GridSection } from './myReviewsTypes';
+import type { MyReviewsGridProps } from './myReviewsTypes';
 
 // Re-export for callers that imported from this path.
 export { reviewAgeDays } from './myReviewsHelpers';
@@ -232,46 +231,29 @@ export function MyReviewsGrid({
                     ) : null}
                   </div>
                 ) : (
-                  <div role="grid" aria-label={authored ? 'My pull requests' : 'My review pull requests'} data-primary-grid="true" tabIndex={-1} style={{ minHeight: g.virtualTotalHeight }}>
-                    {g.virtualTopPadding > 0 ? <div style={{ height: g.virtualTopPadding }} /> : null}
-                    {g.virtualRows.map((row) => {
-                      if (row.kind === 'header') {
-                        const collapsed = g.collapsedGroups.has(row.key);
-                        return (
-                          <ReviewSectionHeader
-                            key={`header:${row.key}`}
-                            label={row.label}
-                            count={row.count}
-                            collapsed={collapsed}
-                            preview={row.preview}
-                            section={g.groupBy === 'status' ? (row.key as GridSection) : undefined}
-                            onToggle={() => g.toggleSection(row.key)}
-                            {...g.groupReorderProps(row.key)}
-                          />
-                        );
-                      }
-                      return (
-                        <MemoReviewPrRow
-                          key={`${row.pr.organizationId}-${row.pr.repositoryId}-${row.pr.pullRequestId}`}
-                          prIndex={row.prIndex}
-                          columnTemplate={g.COLS}
-                          pr={row.pr}
-                          focused={row.prIndex === g.selectedIndex}
-                          selected={g.selectedKeys.size ? g.selectedKeys.has(reviewTriageKey(row.pr)) : row.prIndex === g.selectedIndex}
-                          returned={g.returnedKeys.has(reviewTriageKey(row.pr))}
-                          updated={g.updatedKeys.has(reviewTriageKey(row.pr))}
-                          visibleColumns={g.shownColumns}
-                          staleThresholdDays={g.staleThresholdDays}
-                          rowRefs={g.rowRefs}
-                          setSelectedIndex={g.setSelectedIndex}
-                          extendSelectionToIndex={g.extendSelectionToIndex}
-                          toggleSelectionAt={g.toggleSelectionAt}
-                          clearMultiSelection={g.clearMultiSelection}
-                        />
-                      );
-                    })}
-                    {g.virtualBottomPadding > 0 ? <div style={{ height: g.virtualBottomPadding }} /> : null}
-                  </div>
+                  <MyReviewsRows
+                    authored={authored}
+                    list={g.triageScope}
+                    scroller={g.scrollerEl}
+                    rows={g.reviewRows}
+                    viewKey={g.holdViewKey}
+                    groupBy={g.groupBy}
+                    collapsedGroups={g.collapsedGroups}
+                    toggleSection={g.toggleSection}
+                    groupReorderProps={g.groupReorderProps}
+                    columnTemplate={g.COLS}
+                    selectedIndex={g.selectedIndex}
+                    selectedKeys={g.selectedKeys}
+                    returnedKeys={g.returnedKeys}
+                    updatedKeys={g.updatedKeys}
+                    shownColumns={g.shownColumns}
+                    staleThresholdDays={g.staleThresholdDays}
+                    rowRefs={g.rowRefs}
+                    setSelectedIndex={g.setSelectedIndex}
+                    extendSelectionToIndex={g.extendSelectionToIndex}
+                    toggleSelectionAt={g.toggleSelectionAt}
+                    clearMultiSelection={g.clearMultiSelection}
+                  />
                 )}
               </div>
             </div>
