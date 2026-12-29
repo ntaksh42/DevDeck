@@ -44,11 +44,13 @@ test('keeps unsent text, adds a suggestion after it, and sends pending comments 
   await expect(review).toBeFocused();
   await page.keyboard.press('Shift+S');
   const dialog = page.getByRole('dialog', { name: 'Submit review' });
-  await expect(dialog.getByRole('combobox', { name: 'Vote' })).toBeFocused();
+  await expect(dialog.getByRole('radio', { name: 'Keep as is' })).toBeFocused();
   // A click on the text must not hand the vote keys to the diff underneath.
   await dialog.getByRole('heading').click();
   await expect(dialog).toBeFocused();
   await page.keyboard.press('w');
+  await expect(dialog.getByRole('radio', { name: 'Wait for author' })).toBeFocused();
+  await page.keyboard.press('Shift+Enter');
   await expect(dialog).toBeHidden();
   await expect(review.getByText(/Pending · only you see it/)).toBeHidden();
   await expect(review.getByRole('region', { name: 'Diff', exact: true }).getByText('Use debug here')).toBeVisible();
