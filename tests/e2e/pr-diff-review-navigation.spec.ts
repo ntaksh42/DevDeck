@@ -189,9 +189,10 @@ test('moves the cursor across the split view, and N / P stay on that half', asyn
   // Alt+← / Alt+→ keep a selection of several lines.
   await page.keyboard.press('n');
   await page.keyboard.press('Shift+ArrowDown');
-  const end = await cursor.getAttribute('data-diff-line');
+  // An unchanged line shows the cursor on both halves.
+  const end = await cursor.first().getAttribute('data-diff-line');
   await page.keyboard.press('Alt+ArrowLeft');
-  await expect(cursor).toHaveAttribute('data-diff-line', end!);
+  await expect(cursor.first()).toHaveAttribute('data-diff-line', end!);
 });
 
 test('Shift+Tab from the review root keeps focus and selection inside the review', async ({ page }) => {

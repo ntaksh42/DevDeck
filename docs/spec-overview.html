@@ -918,14 +918,22 @@ crates/azdo-client/                            — Tauri 非依存の独立 ADO 
   <li>行コメントは行番号の <code>+</code> か <kbd>C</kbd> で作成し、追加行は <code>rightLine</code>、削除行は <code>leftLine</code> で投稿する (<code>post_pull_request_comment</code>)。</li>
   <li>スクロールしてカーソルが画面の外にあるとき、<kbd>↓</kbd> は見えている最初の行、<kbd>↑</kbd> は見えている最後の行へカーソルを移す。画面は動かさない。</li>
   <li>Split の <kbd>↑</kbd> <kbd>↓</kbd> は画面の段を 1 つずつ、今いる側のまま進む。その側が空の段では反対側の行に移る。</li>
-  <li>コード行には文字単位のキャレットを表示し、<kbd>←</kbd> / <kbd>→</kbd> で行内を 1 文字ずつ移動 (行頭・行末で止まる)、<kbd>Home</kbd> / <kbd>End</kbd> で行頭・行末へ移動、コード内クリックでその文字位置へ移る (<kbd>↑</kbd> / <kbd>↓</kbd> では列位置をできるだけ保つ。定義・呼び出し元検索 <kbd>F12</kbd> / <kbd>Shift+F12</kbd> はキャレット位置のシンボルを参照)。</li>
-  <li><kbd>Shift+←</kbd> / <kbd>Shift+→</kbd> / <kbd>Shift+Home</kbd> / <kbd>Shift+End</kbd> で文字幅・行跨ぎの範囲選択ができ、<kbd>Ctrl+C</kbd> で選択文字のコピー、<kbd>C</kbd> で列範囲付きコメント、<kbd>Ctrl+F</kbd> で選択文字の検索ができる。</li>
-  <li><kbd>Shift+↑</kbd> <kbd>↓</kbd> の範囲選択は、Split でも行の並び順に 1 行ずつ伸びる。</li>
+  <li>コード行には文字単位のキャレットを表示し、キーの動きは VS Code に合わせる (<code>caretMoves.ts</code>、<code>useCaretMoves.ts</code>)。</li>
+  <li><kbd>←</kbd> / <kbd>→</kbd> は 1 文字ずつ動き、行頭・行末では前後の行へ続く。Split では同じ側の行だけを通る。</li>
+  <li><kbd>Ctrl+→</kbd> は単語の終わり、<kbd>Ctrl+←</kbd> は単語の始まりへ移る。記号の区切りは VS Code の既定に従い、日本語は単語ごと (<code>Intl.Segmenter</code>) に区切る。</li>
+  <li><kbd>Home</kbd> は最初の空白でない文字へ、もう一度押すと行頭へ移る。<kbd>End</kbd> は行末へ移る。</li>
+  <li>コード内のクリックでその文字位置へ移る。<kbd>↑</kbd> / <kbd>↓</kbd> では列位置をできるだけ保つ。</li>
+  <li>定義・呼び出し元検索 <kbd>F12</kbd> / <kbd>Shift+F12</kbd> はキャレット位置のシンボルを参照する。</li>
+  <li>上の移動キーに <kbd>Shift</kbd> を足すと、キャレットの位置から文字単位で選択する。<kbd>Shift+PageDown</kbd> / <kbd>PageUp</kbd> は 1 画面ぶん、<kbd>Ctrl+Shift+Home</kbd> / <kbd>End</kbd> はファイルの先頭・末尾まで選択する。</li>
+  <li>選択中に <kbd>←</kbd> / <kbd>→</kbd> を押すと、選択の始まり / 終わりへ移って選択を解く。</li>
+  <li>マウスで選んだ範囲はキーボードで伸ばせる。コード内の <kbd>Shift+クリック</kbd> はキャレットの位置からそこまでを選ぶ。</li>
+  <li><kbd>Ctrl+C</kbd> で選択文字のコピー、<kbd>C</kbd> で列範囲付きコメント、<kbd>Ctrl+F</kbd> で選択文字の検索ができる。Unified のコピーは削除行と追加行の両方を含む。</li>
+  <li>選択が行の先頭で終わるとき、その行はコメント・リンク・エージェントへの引用に含めない。</li>
   <li>変更のない行は、Split では選んだ側 (左の行番号側をクリック / <kbd>Alt+←</kbd> で変更前、右側 / <kbd>Alt+→</kbd> で変更後) に投稿し、スレッドとコンポーザーもその側に表示する。</li>
   <li>Split の変更行では、<kbd>Alt+←</kbd> / <kbd>Alt+→</kbd> で同じ段の反対側の行へカーソルを移す。反対側が空なら、同じ変更の中で最も近い段の行へ移す。</li>
   <li>Split の <kbd>N</kbd> / <kbd>P</kbd> は、カーソルがある側 (変更前・変更後) の行へ移る。その側に行がない変更では、もう一方の側へ移る。</li>
   <li>Unified では <code>rightLine</code>。</li>
-  <li><kbd>Shift+クリック</kbd> または <kbd>Shift+↑</kbd>/<kbd>↓</kbd> で複数行を選んで範囲コメント (<code>rightLineEnd</code> / <code>leftLineEnd</code>) も投稿でき、入力中は選んだ列の範囲を黄色で示し続ける。</li>
+  <li>行番号側の <kbd>Shift+クリック</kbd> (行単位) または <kbd>Shift+↑</kbd>/<kbd>↓</kbd> で複数行を選んで範囲コメント (<code>rightLineEnd</code> / <code>leftLineEnd</code>) も投稿でき、入力中は選んだ列の範囲を黄色で示し続ける。</li>
   <li>列を選ばずに複数行へコメントするときは、最終行の末尾までを列オフセットで送る。</li>
   <li>コード内のテキストをドラッグ選択してから <kbd>C</kbd> または「Comment selection」を押すと列オフセット (<code>rightOffset</code> / <code>rightOffsetEnd</code>、<code>leftOffset</code> / <code>leftOffsetEnd</code>) 付きで投稿できる (既存スレッドの列範囲は差分上にハイライト表示)。</li>
   <li>コンポーザーの「Insert suggestion」で選択行の <code>```suggestion</code> ブロックを、書いた文の後に追記できる。</li>

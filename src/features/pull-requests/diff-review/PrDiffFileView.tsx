@@ -2,7 +2,7 @@ import type { ClosedComments } from "./useFileThreads";
 import { DiffRow, type DiffRowShared } from "./DiffRow";
 import type { SearchHit, SearchScope } from "./PrDiffSearchBar";
 import { useLayoutEffect, useMemo, useRef, type ReactNode, type RefObject } from "react";
-import { lineSelectionRanges, revealCaretHorizontally } from "./diffCaret";
+import { lineSelectionRanges, plainSelectionRanges, revealCaretHorizontally } from "./diffCaret";
 import type { CodeTextSelection } from "./diffTextSelection";
 import type { PrThread } from "@/lib/azdoCommands";
 import { useStableHandlers } from "@/lib/useStableHandlers";
@@ -164,7 +164,7 @@ export function PrDiffFileView({
   };
   const lineRanges = (index: number | null, mirror: boolean) => {
     if (index == null || !keyboardSelection) return undefined;
-    const ranges = lineSelectionRanges(lines, keyboardSelection, index, split, mirror, side);
+    const ranges = split ? lineSelectionRanges(lines, keyboardSelection, index, split, mirror, side) : plainSelectionRanges(lines, keyboardSelection, index);
     return ranges.length ? ranges : undefined;
   };
 

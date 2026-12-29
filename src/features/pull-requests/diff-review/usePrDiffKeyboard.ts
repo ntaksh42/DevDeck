@@ -2,6 +2,7 @@ import type { KeyboardEvent } from "react";
 import type { PrChangedFile } from "@/lib/azdoCommands";
 import { fileIndex, stepIndex } from "./fileTree";
 import { diffPageMove, type DiffPageMove } from "./pageDiff";
+import type { CaretUnit } from "./caretMoves";
 import { requestHelp } from "@/lib/helpEvents";
 import { isEditableTarget, isImeComposing } from "@/lib/utils";
 
@@ -20,13 +21,18 @@ export type PrDiffKeyboardOptions = {
   moveCursor: (index: number) => void;
   /** ↑ / ↓: step line by line, keeping the column caret where possible. */
   stepLine?: (index: number) => void;
-  /** ← / → (Shift to select): move the column caret left or right by one character. */
-  moveCaret?: (direction: 1 | -1, extend?: boolean) => void;
+  /** ← / → (Shift to select): move the column caret by one character, or with Ctrl by one word. */
+  moveCaret?: (direction: 1 | -1, extend?: boolean, unit?: CaretUnit) => void;
   /** Home / End (Shift to select): move the column caret to the start or end of the line. */
   moveCaretEdge?: (edge: "start" | "end", extend?: boolean) => void;
   /** Ctrl+C / Cmd+C: copy keyboard-selected text when no native DOM selection is active. */
   copySelection?: () => boolean;
-  extendSelection?: (index: number) => void;
+  /** Shift+↑ / ↓: select one line further. */
+  extendSelection?: (direction: 1 | -1) => void;
+  /** Shift+Page Down / Page Up and Ctrl+Shift+Home / End: select that far. */
+  extendPage?: (move: DiffPageMove) => void;
+  /** Where ↑ / ↓ start from; the cursor without this. */
+  lineFrom?: (direction: 1 | -1) => number | null;
   /** Page Down / Page Up / Space / Ctrl+Home / Ctrl+End: scroll the diff and take the cursor along. */
   pageDiff?: (move: DiffPageMove) => void;
   openComposer: () => void;
@@ -155,7 +161,9 @@ export function usePrDiffKeyboard(options: PrDiffKeyboardOptions) {
       else options.stepCodeHit!(event.shiftKey ? -1 : 1);
       return;
     }
-    const page = !event.altKey && options.pageDiff ? diffPageMove(event.key, event.shiftKey, event.ctrlKey || event.metaKey) : null;
+    const ctrl = event.ctrlKey || event.metaKey;
+    const extend = !event.altKey && event.shiftKey && event.key !== " " && options.extendPage ? diffPageMove(event.key, false, ctrl) : null;
+    const page = extend ?? (!event.altKey && options.pageDiff ? diffPageMove(event.key, event.shiftKey, ctrl) : null);
     if (page) {
       event.stopPropagation();
       const target = event.target as HTMLElement;
@@ -164,7 +172,14 @@ export function usePrDiffKeyboard(options: PrDiffKeyboardOptions) {
       const inDiff = target === event.currentTarget || !!target.closest("[data-diff-scroll],[data-diff-file]");
       if (!inDiff || (event.key === " " && target.closest("button,a,summary,[role=button]"))) return;
       event.preventDefault();
-      options.pageDiff!(page);
+      if (extend) options.extendPage!(extend);
+      else options.pageDiff!(page);
+      return;
+    }
+    if (event.ctrlKey && !event.metaKey && !event.altKey && options.moveCaret && (event.key === "ArrowLeft" || event.key === "ArrowRight")) {
+      event.preventDefault();
+      event.stopPropagation();
+      options.moveCaret(event.key === "ArrowLeft" ? -1 : 1, event.shiftKey, "word");
       return;
     }
     if (event.ctrlKey || event.metaKey || event.altKey) return;
@@ -242,16 +257,15 @@ export function usePrDiffKeyboard(options: PrDiffKeyboardOptions) {
         options.focusFilter();
         break;
       case "ArrowDown": {
-        const next = Math.min(options.lineCount - 1, (cursor ?? -1) + 1);
-        // A selection is a run of lines, so it grows line by line in the split view too.
-        if (event.shiftKey && options.extendSelection) options.extendSelection(next);
-        else step(1, next);
+        const from = options.lineFrom ? options.lineFrom(1) : cursor;
+        if (event.shiftKey && options.extendSelection) options.extendSelection(1);
+        else step(1, Math.min(options.lineCount - 1, (from ?? -1) + 1));
         break;
       }
       case "ArrowUp": {
-        const prev = Math.max(0, (cursor ?? 1) - 1);
-        if (event.shiftKey && options.extendSelection) options.extendSelection(prev);
-        else step(-1, prev);
+        const from = options.lineFrom ? options.lineFrom(-1) : cursor;
+        if (event.shiftKey && options.extendSelection) options.extendSelection(-1);
+        else step(-1, Math.max(0, (from ?? 1) - 1));
         break;
       }
       case "ArrowLeft":

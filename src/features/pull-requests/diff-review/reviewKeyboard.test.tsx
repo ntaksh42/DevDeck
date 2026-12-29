@@ -91,7 +91,7 @@ it("maps shifted shortcuts to review actions and forwards caret, side and direct
   a.key("f", { ctrlKey: true });
   a.key("F", { metaKey: true, shiftKey: true });
   expect(callbacks.markViewedAndNext).toHaveBeenCalledWith(files[1]);
-  expect(callbacks.extendSelection.mock.calls.flat()).toEqual([1, 3]);
+  expect(callbacks.extendSelection.mock.calls.flat()).toEqual([-1, 1]);
   expect(callbacks.stepLine.mock.calls.flat()).toEqual([1, 3]);
   expect(callbacks.setSide.mock.calls.flat()).toEqual(["left", "right"]);
   expect(callbacks.moveCaret.mock.calls).toEqual([[-1, true], [1, true], [-1, false], [1, false]]);

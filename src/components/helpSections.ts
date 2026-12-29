@@ -75,6 +75,7 @@ export function buildHelpGroups(keys: KeybindingMap, crossOrgSummaryEnabled: boo
         ["Next / prev change · comment · go to file", "N / P · Shift+N/P · Ctrl+P"],
         ["Find a comment", "Ctrl+M"],
         ["Cursor · line start/end · split side · select range", "↑↓←→ · Home / End · Alt+←→ · Shift+↑↓←→"],
+        ["Next / prev word · select by word · select to file start / end", "Ctrl+←→ · Ctrl+Shift+←→ · Ctrl+Shift+Home / End"],
         ["Copy link · scroll by page · to top / bottom", "L / Shift+L · PgDn / PgUp / Space · Ctrl+Home / End"],
         ["Comment on line / file · reply · resolve", "C / Shift+C · R / Shift+R"],
         ["Fold comments · split · full file · whitespace", "Z · D · F · W"],
