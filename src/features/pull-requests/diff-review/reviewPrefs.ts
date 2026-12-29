@@ -27,6 +27,8 @@ export type ReviewPrefs = {
   codeFontSize: number;
   /** Unitless line-height ratio of code lines inside the diff view. */
   codeLineHeight: number;
+  /** The keys explained at the bottom. */
+  keyHints: boolean;
 };
 
 export const DEFAULT_FILE_LIST_WIDTH = 288;
@@ -86,6 +88,7 @@ const DEFAULTS: ReviewPrefs = {
   zoom: DEFAULT_DIFF_ZOOM,
   codeFontSize: DEFAULT_CODE_FONT_SIZE,
   codeLineHeight: DEFAULT_CODE_LINE_HEIGHT,
+  keyHints: true,
 };
 
 /** Space the diff always keeps beside the file list. */
@@ -138,6 +141,7 @@ export function loadReviewPrefs(): ReviewPrefs {
       zoom: clampDiffZoom(Number(prefs.zoom) || DEFAULT_DIFF_ZOOM),
       codeFontSize: clampCodeFontSize(Number(prefs.codeFontSize) || DEFAULT_CODE_FONT_SIZE),
       codeLineHeight: clampCodeLineHeight(Number(prefs.codeLineHeight) || DEFAULT_CODE_LINE_HEIGHT),
+      keyHints: prefs.keyHints !== false,
     };
   } catch {
     return DEFAULTS;

@@ -5,6 +5,9 @@ All notable changes to DevDeck (formerly AzDoDeck) are documented here.
 ## [Unreleased]
 
 ### Added
+- **Comment templates.** Typing `/` in a pull request comment offers saved texts such as `/test`. Edit them in Settings > Comment templates.
+- The keys at the bottom of a pull request's files follow what you are doing (writing a comment, filtering files, finding text). View > Key hints hides them.
+- Submit review names the files you have not marked Viewed.
 - Reviewers can be added with `+` in the pull request lists and the preview. In a pull request's files, the list of votes (`Y`) also adds (`+`) and removes (`Del`) reviewers and makes them required or optional (`Q`).
 - In a pull request's files, `Alt+J` / `Alt+K` go to the next or previous pull request of the list without voting. Coming back shows the file and line you left.
 - Pull request lists mark pull requests with comments you added to a review but did not send (`2 unsent`), and a message tells when every pull request in My Reviews has your vote.

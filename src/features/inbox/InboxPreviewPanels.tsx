@@ -291,6 +291,7 @@ export function WorkItemPanel({
               busy={busy}
               mentionSearch={mentionSearch}
               imageTarget={{ organizationId: item.organizationId, projectId: item.projectId }}
+              templates={false}
               onSubmit={onComment}
               onSubmitted={() => setReplyTo(null)}
               onEscape={onLeave}

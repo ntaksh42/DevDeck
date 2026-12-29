@@ -94,6 +94,7 @@ export function AgentComposerFooter({
           submitLabel={submitLabel}
           busy={busy}
           collapsible
+          templates={false}
           onCollapse={onCollapse}
           onSubmit={onSubmit}
         />

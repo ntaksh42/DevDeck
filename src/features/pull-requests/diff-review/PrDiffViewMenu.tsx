@@ -41,7 +41,7 @@ export function activeViewOptionCount(prefs: ReviewPrefs): number {
 
 /**
  * Display-option popover for the diff toolbar (All files, Full file, Wrap lines,
- * Fold comments, Whitespace). Keeps the toolbar on one calm row while preserving keyboard access:
+ * Fold comments, Key hints, Whitespace). Keeps the toolbar on one calm row while preserving keyboard access:
  * ArrowUp/ArrowDown/Home/End move, Enter/Space toggle, Esc/Tab return focus to View.
  */
 export function PrDiffViewMenu({
@@ -205,6 +205,18 @@ export function PrDiffViewMenu({
             <CheckMark checked={prefs.foldComments} />
             <span>Fold comments</span>
             <kbd className={kbd}>Z</kbd>
+          </button>
+          <button
+            type="button"
+            role="menuitemcheckbox"
+            aria-checked={prefs.keyHints}
+            tabIndex={-1}
+            title="Show the most used keys at the bottom"
+            onClick={() => setPref("keyHints", !prefs.keyHints)}
+            className={rowClass}
+          >
+            <CheckMark checked={prefs.keyHints} />
+            <span>Key hints</span>
           </button>
           <div className="my-1 border-t border-border" />
           <div className="flex items-center px-2 pb-1 text-2xs font-semibold uppercase tracking-wide text-muted-foreground" title="Show or hide closed comments (Q)">

@@ -83,6 +83,7 @@ export function PrDiffFilterBar({
           <input
             ref={inputRef}
             type="search"
+            data-key-hints="filter"
             aria-label="Filter files by path"
             placeholder="Filter files  /"
             title="Words all match; !word excludes; *.ts is a glob. ↑↓ pick, Enter open. Alt+U unviewed, Alt+W new"

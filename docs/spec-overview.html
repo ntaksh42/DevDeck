@@ -816,10 +816,12 @@ crates/azdo-client/                            — Tauri 非依存の独立 ADO 
   <li>長いパスは先頭側を省略してファイル名を残す。</li>
   <li><code>All files</code> / <code>Full file</code> / <code>Wrap lines</code> / <code>Fold comments</code> / <code>Whitespace</code> / <code>Zoom</code> / <code>Code size</code> / <code>Line height</code> はツールバーの <code>View</code> メニューにまとめ、既定と異なる項目があれば件数バッジを出す。</li>
   <li>差分領域は <kbd>Ctrl</kbd>+ホイール (タッチパッドのピンチを含む) および <kbd>Ctrl</kbd>+<kbd>=</kbd> / <kbd>-</kbd> / <kbd>0</kbd> (コメント入力欄のフォーカス中も有効。アプリ全体の UI scale には伝播させない) または <code>View</code> メニューから 50%〜200% (10% 刻み) に拡大縮小・リセットできる。</li>
-  <li>表示設定 (一覧の幅・表示、Split、Full file、Wrap、空白無視、コメントフィルタ、ズーム倍率、コードの文字サイズ・行間) は   localStorage <code>prDiffReviewPrefs</code> に保存して次回も引き継ぐ。</li>
+  <li>表示設定 (一覧の幅・表示、Split、Full file、Wrap、空白無視、コメントフィルタ、ズーム倍率、コードの文字サイズ・行間、キー案内の表示) は   localStorage <code>prDiffReviewPrefs</code> に保存して次回も引き継ぐ。</li>
   <li>上端は、PR 名・表示設定・Viewed の進み・Submit review を 1 段にまとめ、入りきらない幅では折り返す。</li>
   <li>上端で塗りつぶすボタンは Submit review だけにし、表示設定 (Unified / Split、View、Tools) は控えめな見た目にする。</li>
-  <li>下端のキー案内は 1 行で、よく使う順に収まる分だけ出す。右端に「All keys」(<kbd>?</kbd>、ヘルプの「PR file review」を開く) と未解決コメント数を常に出す。</li>
+  <li>下端のキー案内は 1 行で、よく使う順に収まる分だけ出す。コメントの入力中、ファイルの絞り込み中、ファイル内検索中は、その入力欄で使えるキーに変わる。</li>
+  <li>View メニューの「Key hints」でキー案内だけを隠せる (既定は表示、次回も引き継ぐ)。隠しても行の高さは変えない。</li>
+  <li>下端の右端に「All keys」(<kbd>?</kbd>、ヘルプの「PR file review」を開く) と未解決コメント数を常に出す。</li>
   <li>未解決コメント数はボタンで、押すと次の未解決コメントへ移る。最後まで進むと最初へ戻る。</li>
   <li>開いているファイルの未解決コメントがフィルターで隠れているときは、次のファイルより先にそのコメントへ移る。</li>
   <li>ファイル一覧の <code>Filters</code> で確認状態 (All / Unviewed / Viewed)、変更種別、コメント有無を組み合わせる。<kbd>Esc</kbd> で閉じる。</li>
@@ -953,12 +955,21 @@ crates/azdo-client/                            — Tauri 非依存の独立 ADO 
   <li>差分内のスレッドの <code>⋯</code> メニューから「Create work item」を選ぶと、コメント本文・箇所・行リンクを入れたフォームをその場で開く。作成後は <code>AB#番号</code> をスレッドに返信し、返信だけ失敗したときは作成済み番号を示して返信のみ再試行する（読み取り専用検証モードでは理由を示して無効化）。</li>
 </ul>
 </details>
+<details class="topic"><summary><h6 id="コメントの定型文">コメントの定型文</h6><span>/ で選んで本文に入れる。文は設定で編集する。</span></summary>
+<p>PR のコメント・返信・編集の入力欄で、行頭か空白の後に <kbd>/</kbd> を打つと定型文の一覧を出す (<code>useCommentTemplates</code>)。</p>
+<ul>
+  <li>続けて名前を打つと絞り込み、<kbd>↑</kbd> / <kbd>↓</kbd> で選び、<kbd>Enter</kbd> か <kbd>Tab</kbd> で <code>/名前</code> を本文に置き換える。<kbd>Esc</kbd> で一覧だけを閉じる。</li>
+  <li>定型文は設定の「Comment templates」で追加・編集・削除する。最初は <code>/test</code> / <code>/naming</code> / <code>/later</code> の 3 件が入っている。localStorage <code>azdodeck:commentTemplates:v1</code> に保存し、設定の書き出し・読み込みの対象にする。</li>
+  <li>Agent への依頼欄と Work Item のコメント欄には出さない。</li>
+</ul>
+</details>
 <details class="topic"><summary><h6 id="ためてまとめて送る">ためてまとめて送る</h6><span>送らずにため、投票と一緒に送る。失敗した分だけ残る。</span></summary>
 <p>コメントは <kbd>Ctrl+Shift+Enter</kbd> /「Add to review」で送らずにためられ、<kbd>Alt+S</kbd> /「Submit review」で投票と一緒に順に送る。</p>
 <ul>
   <li>Submit review の画面で <kbd>A</kbd> (Approve) / <kbd>S</kbd> (Approve with suggestions) / <kbd>W</kbd> (Wait for author) / <kbd>X</kbd> (Reject) / <kbd>0</kbd> (No vote) か <kbd>↑</kbd> / <kbd>↓</kbd> で投票を選ぶ。選んだだけでは送らない。文字は PR 一覧の投票と同じで、<kbd>Shift</kbd> を押したままでも選べる。</li>
   <li><kbd>Enter</kbd> で、ためたコメントと選んだ投票を送り、次の未投票の PR を開く。<kbd>Shift+Enter</kbd> は送るだけで今の PR に残る。次の PR がなければ <kbd>Enter</kbd> も送るだけになる。</li>
   <li>最初は <code>Keep as is</code> (投票を変えない) を選んでおり、そのまま送るとコメントだけを送る。</li>
+  <li>Viewed にしていないファイルがあると、Submit review の画面に件数とファイル名 (3 件まで) を出す。送信は止めない。対象は表示中の範囲のファイルで、上端の Viewed の件数と同じ。</li>
   <li>PR 一覧から差分を開いたとき、ほかに未投票の PR があれば Submit review の画面に次の PR の番号・タイトルと <code>Submit &amp; next</code> ボタンを出し、送信成功後に差分画面のまま開く。失敗時は今の PR に残る。</li>
   <li>My Reviews の一覧から開き、一覧のすべての PR に投票し終えたときは、<kbd>Enter</kbd> で送った後に「All reviewed」を出す。Back to list で一覧へ戻り、<kbd>Esc</kbd> で差分に残る。作成者待ちと、送っていないコメントが残る PR の件数も示す。</li>
   <li>送っていないコメントがある PR は、My Reviews と My Pull Requests のタイトル列に「N unsent」と出す (この PC に保存した分だけ)。</li>

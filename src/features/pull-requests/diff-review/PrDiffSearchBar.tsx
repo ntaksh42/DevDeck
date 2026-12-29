@@ -201,6 +201,7 @@ export function PrDiffSearchBar({
       <input
         ref={inputRef}
         type="text"
+        data-key-hints="find"
         value={query}
         placeholder="Find in file…"
         aria-label="Find in file"

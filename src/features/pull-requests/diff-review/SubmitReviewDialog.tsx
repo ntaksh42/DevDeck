@@ -8,6 +8,8 @@ import { PlaceLabel } from "./ReviewSidePanel";
 import type { PendingComment } from "./reviewNotes";
 
 const KEEP = "keep";
+/** How many of the files not viewed are named. */
+const UNVIEWED_NAMES = 3;
 /** The same letters as in the pull request grids. */
 const VOTE_KEYS: [string, number][] = [["A", 10], ["S", 5], ["W", -5], ["X", -10], ["0", 0]];
 const CHOICES = [
@@ -29,6 +31,8 @@ export function SubmitReviewDialog({
   currentVote,
   actions,
   nextPr,
+  unviewed = [],
+  fileCount = 0,
   onPosted,
   onRemove,
   onSubmitAndNext,
@@ -41,6 +45,9 @@ export function SubmitReviewDialog({
   currentVote: string;
   actions: ReturnType<typeof usePrReviewActions>;
   nextPr?: ReviewPullRequestSummary | null;
+  /** The files not marked Viewed, of the `fileCount` shown. They are only mentioned. */
+  unviewed?: string[];
+  fileCount?: number;
   onPosted: (note: PendingComment) => void;
   onRemove: (note: PendingComment) => void;
   onSubmitAndNext?: () => void;
@@ -156,6 +163,13 @@ export function SubmitReviewDialog({
             </li>
           ))}
         </ul>
+        {unviewed.length > 0 ? (
+          <p className="border-t border-border px-4 py-2 text-xs text-warning [overflow-wrap:anywhere]" title={unviewed.join("\n")}>
+            {unviewed.length} of {fileCount} {fileCount === 1 ? "file is" : "files are"} not viewed:{" "}
+            {unviewed.slice(0, UNVIEWED_NAMES).map((path) => path.split("/").pop()).join(", ")}
+            {unviewed.length > UNVIEWED_NAMES ? ` and ${unviewed.length - UNVIEWED_NAMES} more` : ""}
+          </p>
+        ) : null}
         {error ? <p role="alert" className="border-t border-border px-4 py-2 text-destructive">{error}</p> : null}
         <div role="radiogroup" aria-label="Vote" className="border-t border-border p-1.5">
           {CHOICES.map((choice) => {
