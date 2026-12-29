@@ -37,7 +37,7 @@ function setup(initial = notes) {
   render(<QueryClientProvider client={new QueryClient()}><Review /></QueryClientProvider>);
   const dialog = screen.getByRole("dialog");
   const key = (key: string, opts = {}) => fireEvent.keyDown(dialog, { key, ...opts });
-  const vote = () => fireEvent.change(screen.getByRole("combobox"), { target: { value: "10" } });
+  const vote = () => fireEvent.click(screen.getByRole("radio", { name: "Approve" }));
   return { onClose, key, vote };
 }
 
@@ -88,9 +88,10 @@ it("ignores repeat submission and cancellation while sending", async () => {
   api.postPullRequestComment.mockReturnValue(new Promise<void>(resolve => { finish = resolve; }));
   const { key, onClose } = setup();
   fireEvent.click(screen.getAllByText("Remove")[0]);
-  expect(document.activeElement).toBe(screen.getByRole("dialog"));
+  expect(document.activeElement).toBe(screen.getByText("Remove"));
   key("Escape", { isComposing: true });
-  key("Enter");
+  key("Enter", { isComposing: true });
+  key("Enter", { repeat: true });
   key("q");
   expect(api.postPullRequestComment).not.toHaveBeenCalled();
   fireEvent.click(screen.getByText("Submit"));
@@ -104,11 +105,16 @@ it("ignores repeat submission and cancellation while sending", async () => {
   expect(api.submitPullRequestVote).not.toHaveBeenCalled();
 });
 
-it.each([["a", 10], ["S", 5], ["w", -5], ["x", -10], ["0", 0]])("sends the comments and the vote on %s", async (letter, value) => {
+it.each([["a", 10], ["S", 5], ["w", -5], ["x", -10], ["0", 0]])("chooses the vote on %s and sends it with the comments on Enter", async (letter, value) => {
   api.postPullRequestComment.mockResolvedValue({});
   api.submitPullRequestVote.mockResolvedValue({});
   const { key, onClose } = setup();
   key(letter);
+  const chosen = screen.getByRole("radio", { checked: true });
+  expect(document.activeElement).toBe(chosen);
+  expect(api.postPullRequestComment).not.toHaveBeenCalled();
+  expect(api.submitPullRequestVote).not.toHaveBeenCalled();
+  fireEvent.keyDown(chosen, { key: "Enter" });
   await waitFor(() => expect(onClose).toHaveBeenCalledOnce());
   expect(api.postPullRequestComment).toHaveBeenCalledTimes(2);
   expect(api.submitPullRequestVote).toHaveBeenCalledOnce();
@@ -141,7 +147,7 @@ it("shows Next PR and advances only when Submit & next succeeds", async () => {
   );
   expect(screen.getByText(/Next unvoted/)).toBeTruthy();
   api.submitPullRequestVote.mockRejectedValueOnce(new Error("offline")).mockResolvedValueOnce({});
-  fireEvent.change(screen.getByRole("combobox"), { target: { value: "10" } });
+  fireEvent.click(screen.getByRole("radio", { name: "Approve" }));
   fireEvent.click(screen.getByRole("button", { name: "Submit & next" }));
   expect(await screen.findByRole("alert")).toBeTruthy();
   expect(onSubmitAndNext).not.toHaveBeenCalled();
@@ -151,15 +157,76 @@ it("shows Next PR and advances only when Submit & next succeeds", async () => {
   expect(onClose).not.toHaveBeenCalled();
 });
 
-it("does not vote on a held key, a modifier or while sending, and keeps the vote for a retry", async () => {
+it.each([
+  ["radio", "Approve", {}, true],
+  ["radio", "Approve", { shiftKey: true }, false],
+  ["button", "Submit & next", { shiftKey: true }, false],
+])("sends from the %s %s with %o, moving on: %s", async (role, name, modifiers, movesOn) => {
+  api.submitPullRequestVote.mockResolvedValue({});
+  const onClose = vi.fn();
+  const onSubmitAndNext = vi.fn();
+  function Review() {
+    return <SubmitReviewDialog pr={pr} pending={[]} currentVote="No vote" actions={usePrReviewActions(pr)}
+      nextPr={{ ...pr, pullRequestId: 202 }} onPosted={vi.fn()} onRemove={vi.fn()} onSubmitAndNext={onSubmitAndNext} onClose={onClose} />;
+  }
+  render(<QueryClientProvider client={new QueryClient()}><Review /></QueryClientProvider>);
+  fireEvent.keyDown(screen.getByRole("dialog"), { key: "a" });
+  fireEvent.keyDown(screen.getByRole(role, { name }), { key: "Enter", ...modifiers });
+  await waitFor(() => expect(movesOn ? onSubmitAndNext : onClose).toHaveBeenCalledOnce());
+  expect(movesOn ? onClose : onSubmitAndNext).not.toHaveBeenCalled();
+  expect(api.submitPullRequestVote.mock.calls[0][0].vote).toBe(10);
+});
+
+it("chooses with the arrows and while Shift is still down, and leaves Enter to Cancel", () => {
+  const { key } = setup();
+  const checked = () => screen.getByRole("radio", { checked: true }).textContent;
+  expect(document.activeElement).toBe(screen.getByRole("radio", { name: /^Keep as is/ }));
+  key("ArrowDown");
+  expect(checked()).toContain("Approve");
+  key("ArrowUp");
+  key("ArrowUp");
+  expect(checked()).toContain("No vote");
+  key("X", { shiftKey: true });
+  expect(checked()).toContain("Reject");
+  key(")", { shiftKey: true, code: "Digit0" });
+  expect(checked()).toContain("No vote");
+  fireEvent.keyDown(screen.getByRole("button", { name: "Cancel" }), { key: "Enter" });
+  expect(api.postPullRequestComment).not.toHaveBeenCalled();
+});
+
+it("keeps the vote on arrows from Remove, and sends on Shift+Enter there without removing", async () => {
+  api.postPullRequestComment.mockResolvedValue({});
+  const { onClose } = setup();
+  const remove = screen.getAllByText("Remove")[0];
+  remove.focus();
+  fireEvent.keyDown(remove, { key: "ArrowDown" });
+  expect(document.activeElement).toBe(remove);
+  expect(screen.getByRole("radio", { checked: true }).textContent).toContain("Keep as is");
+  // Not prevented, so the browser presses Remove itself.
+  expect(fireEvent.keyDown(remove, { key: "Enter" })).toBe(true);
+  expect(fireEvent.keyDown(remove, { key: "Enter", shiftKey: true })).toBe(false);
+  await waitFor(() => expect(onClose).toHaveBeenCalledOnce());
+  expect(api.postPullRequestComment).toHaveBeenCalledTimes(2);
+});
+
+it("moves to the vote after the last Remove, and wraps Shift+Tab from the chosen vote", () => {
+  const { key } = setup([notes[0]]);
+  fireEvent.click(screen.getByText("Remove"));
+  expect(document.activeElement).toBe(screen.getByRole("radio", { checked: true }));
+  key("a");
+  fireEvent.keyDown(document.activeElement!, { key: "Tab", shiftKey: true });
+  expect(document.activeElement).toBe(screen.getByRole("button", { name: "Submit" }));
+});
+
+it("ignores a held key, a modifier and keys while sending, and keeps the vote for a retry", async () => {
   api.submitPullRequestVote.mockRejectedValueOnce(new Error("offline")).mockResolvedValueOnce({});
   const { key, onClose } = setup([]);
   key("S", { shiftKey: true, repeat: true });
   key("s", { repeat: true });
   key("a", { ctrlKey: true });
-  expect(api.submitPullRequestVote).not.toHaveBeenCalled();
-  screen.getByRole("combobox").focus();
+  expect(screen.getByRole("radio", { checked: true }).textContent).toContain("Keep as is");
   key("a");
+  key("Enter");
   key("x");
   await screen.findByRole("alert");
   expect(document.activeElement).toBe(screen.getByRole("dialog"));

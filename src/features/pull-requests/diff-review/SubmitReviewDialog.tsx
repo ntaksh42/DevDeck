@@ -9,8 +9,15 @@ import type { PendingComment } from "./reviewNotes";
 
 const KEEP = "keep";
 /** The same letters as in the pull request grids. */
-const VOTE_KEYS: Record<string, number> = { a: 10, s: 5, w: -5, x: -10, "0": 0 };
-const keyOfVote = (vote: number) => Object.keys(VOTE_KEYS).find((key) => VOTE_KEYS[key] === vote)?.toUpperCase();
+const VOTE_KEYS: [string, number][] = [["A", 10], ["S", 5], ["W", -5], ["X", -10], ["0", 0]];
+const CHOICES = [
+  { value: KEEP, key: "", label: "Keep as is" },
+  ...VOTE_KEYS.map(([key, vote]) => ({ value: String(vote), key, label: VOTES.find((option) => option.vote === vote)!.label })),
+];
+
+function Kbd({ children }: { children: string }) {
+  return <kbd aria-hidden="true" className="rounded-sm border border-border bg-muted px-1 font-mono text-2xs font-normal text-foreground">{children}</kbd>;
+}
 
 /**
  * Sends the pending comments one by one, then the vote. Each comment leaves
@@ -44,7 +51,22 @@ export function SubmitReviewDialog({
   const [sending, setSending] = useState(false);
   const [error, setError] = useState<string | null>(null);
   useFocusTrap(dialogRef);
+  const canAdvance = Boolean(nextPr && onSubmitAndNext);
   const nothing = pending.length === 0 && vote === KEEP;
+
+  /** Moves the focus along, so that Enter sends instead of pressing the button focused before. */
+  function choose(value: string) {
+    setVote(value);
+    dialogRef.current?.querySelector<HTMLElement>(`[data-vote="${value}"]`)?.focus();
+  }
+
+  /** Leaves the focus on another Remove, so that pressing Enter again does not send the review. */
+  function remove(note: PendingComment, button: HTMLElement) {
+    const row = button.closest("li");
+    const near = (row?.nextElementSibling ?? row?.previousElementSibling)?.querySelector("button");
+    (near ?? dialogRef.current?.querySelector<HTMLElement>("[role=radio][aria-checked=true]"))?.focus();
+    onRemove(note);
+  }
 
   async function submit(vote: string, advance = false) {
     if (submitting.current || (pending.length === 0 && vote === KEEP)) return;
@@ -89,18 +111,26 @@ export function SubmitReviewDialog({
           if (event.key === "Escape" && !sending) {
             event.preventDefault();
             onClose();
-          } else if (event.key === "Enter" && (event.ctrlKey || event.metaKey)) {
+          } else if (event.key === "Enter") {
+            // A focused button keeps its plain Enter; Shift+Enter sends from anywhere.
+            const modified = event.shiftKey || event.ctrlKey || event.metaKey;
+            if (!modified && (event.target as HTMLElement).closest("button:not([role=radio])")) return;
             event.preventDefault();
-            void submit(vote);
-          } else if (!event.ctrlKey && !event.metaKey && !event.altKey && !event.shiftKey) {
-            const picked = VOTE_KEYS[event.key.toLowerCase()];
-            if (picked === undefined) return;
-            // Also keeps the letter from the select, which would jump to an option.
+            // An Enter still held down from before must not send.
+            if (!event.repeat) void submit(vote, canAdvance && !modified);
+          } else if (!event.ctrlKey && !event.metaKey && !event.altKey) {
+            const inVotes = (event.target as HTMLElement).matches("[role=radio],[role=dialog]");
+            const step = !inVotes ? 0 : event.key === "ArrowDown" ? 1 : event.key === "ArrowUp" ? -1 : 0;
+            // Shift may still be down from Shift+S, and turns 0 into another character.
+            const letter = event.code === "Digit0" ? "0" : event.key.toUpperCase();
+            const picked = step
+              ? CHOICES[(CHOICES.findIndex((choice) => choice.value === vote) + step + CHOICES.length) % CHOICES.length]
+              : CHOICES.find((choice) => choice.key === letter);
+            if (!picked) return;
             event.preventDefault();
-            // A key still held down from opening the dialog must not vote.
-            if (event.repeat || sending) return;
-            setVote(String(picked));
-            void submit(String(picked));
+            // The S still held down from opening the dialog must not choose a vote.
+            if (sending || (event.repeat && !step)) return;
+            choose(picked.value);
           }
         }}
         className="flex max-h-[70vh] w-[min(36rem,90vw)] flex-col rounded-lg border border-border bg-card text-sm shadow-lg outline-none"
@@ -116,42 +146,54 @@ export function SubmitReviewDialog({
                 <span className="text-xs text-muted-foreground"><PlaceLabel path={note.filePath} line={note.anchor?.line} /></span>
                 <p className="line-clamp-3 whitespace-pre-wrap [overflow-wrap:anywhere]">{note.comment.content}</p>
               </div>
-              <button type="button" disabled={sending} onClick={() => { onRemove(note); dialogRef.current?.focus(); }} className="shrink-0 rounded px-1.5 py-0.5 text-xs text-muted-foreground hover:bg-accent hover:text-destructive disabled:opacity-50">
+              <button type="button" disabled={sending} onClick={(event) => remove(note, event.currentTarget)} className="shrink-0 rounded px-1.5 py-0.5 text-xs text-muted-foreground hover:bg-accent hover:text-destructive disabled:opacity-50">
                 Remove
               </button>
             </li>
           ))}
         </ul>
         {error ? <p role="alert" className="border-t border-border px-4 py-2 text-destructive">{error}</p> : null}
+        <div role="radiogroup" aria-label="Vote" className="border-t border-border p-1.5">
+          {CHOICES.map((choice) => {
+            const checked = choice.value === vote;
+            return (
+              <button
+                key={choice.value}
+                type="button"
+                role="radio"
+                aria-checked={checked}
+                aria-keyshortcuts={choice.key || undefined}
+                data-vote={choice.value}
+                tabIndex={checked ? 0 : -1}
+                autoFocus={choice.value === KEEP}
+                disabled={sending}
+                onClick={() => choose(choice.value)}
+                className={`flex h-7 w-full items-center gap-2.5 rounded border px-2.5 text-left outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:opacity-50 ${checked ? "border-primary bg-primary/10 font-semibold" : "border-transparent hover:bg-accent"}`}
+              >
+                <span aria-hidden="true" className={`h-3.5 w-3.5 shrink-0 rounded-full ${checked ? "border-4 border-primary" : "border border-input"}`} />
+                <span className="w-5 shrink-0 text-center">{choice.key ? <Kbd>{choice.key}</Kbd> : null}</span>
+                {choice.label}
+                {choice.value === KEEP ? <span className="ml-auto text-xs font-normal text-muted-foreground">Current: {currentVote}</span> : null}
+              </button>
+            );
+          })}
+        </div>
         {nextPr ? (
-          <p className="truncate border-t border-border px-4 pt-2 text-xs text-muted-foreground" title={`Next: !${nextPr.pullRequestId} ${nextPr.title}`}>
+          <p className="truncate border-t border-border px-4 py-2 text-xs text-muted-foreground" title={`Next: !${nextPr.pullRequestId} ${nextPr.title}`}>
             Next: <span className="font-medium text-foreground">!{nextPr.pullRequestId}</span> {nextPr.title}
           </p>
         ) : null}
-        <p className="flex flex-wrap items-center gap-x-3 gap-y-1 border-t border-border px-4 pt-2.5 text-xs text-muted-foreground">
-          <span>{pending.length > 0 ? "Vote and send all now:" : "Vote now:"}</span>
-          {VOTES.map((option) => (
-            <span key={option.vote} className="whitespace-nowrap">
-              <kbd className="rounded-sm border border-border bg-muted px-1 font-mono text-2xs text-foreground">{keyOfVote(option.vote)}</kbd> {option.label}
-            </span>
-          ))}
-        </p>
-        <div className="flex items-center gap-2 px-4 py-2.5">
-          <label className="flex items-center gap-1.5">
-            Vote
-            <select autoFocus value={vote} disabled={sending} onChange={(event) => setVote(event.target.value)} className="h-7 rounded-md border border-input bg-field px-1.5">
-              <option value={KEEP}>Keep as is ({currentVote})</option>
-              {VOTES.map((option) => <option key={option.vote} value={option.vote}>{option.label}</option>)}
-            </select>
-          </label>
-          <span className="flex-1" />
-          <button type="button" disabled={sending} onClick={onClose} className="h-7 rounded-md border border-input bg-field px-2.5 hover:bg-accent disabled:opacity-50">Cancel</button>
-          <button type="button" disabled={sending || nothing} title="Ctrl+Enter" onClick={() => void submit(vote)} className={`h-7 rounded-md px-2.5 font-medium disabled:opacity-50 ${nextPr && onSubmitAndNext ? "border border-input bg-field hover:bg-accent" : "bg-primary text-primary-foreground"}`}>
-            {sending ? "Sending…" : "Submit"}
+        <div className="flex items-center gap-2 border-t border-border px-4 py-2.5">
+          <button type="button" disabled={sending} aria-keyshortcuts="Escape" onClick={onClose} className="flex h-7 items-center gap-1.5 rounded-md border border-input bg-field px-2.5 hover:bg-accent disabled:opacity-50">
+            Cancel <Kbd>Esc</Kbd>
           </button>
-          {nextPr && onSubmitAndNext ? (
-            <button type="button" disabled={sending || nothing} onClick={() => void submit(vote, true)} className="h-7 rounded-md bg-primary px-2.5 font-medium text-primary-foreground disabled:opacity-50">
-              {sending ? "Sending…" : "Submit & next"}
+          <span className="flex-1" />
+          <button type="button" disabled={sending || nothing} aria-keyshortcuts={canAdvance ? "Shift+Enter" : "Enter"} onClick={() => void submit(vote)} className={`flex h-7 items-center gap-1.5 rounded-md px-2.5 font-medium disabled:opacity-50 ${canAdvance ? "border border-input bg-field hover:bg-accent" : "bg-primary text-primary-foreground"}`}>
+            {sending ? "Sending…" : "Submit"} <Kbd>{canAdvance ? "Shift+Enter" : "Enter"}</Kbd>
+          </button>
+          {canAdvance ? (
+            <button type="button" disabled={sending || nothing} aria-keyshortcuts="Enter" onClick={() => void submit(vote, true)} className="flex h-7 items-center gap-1.5 rounded-md bg-primary px-2.5 font-medium text-primary-foreground disabled:opacity-50">
+              {sending ? "Sending…" : "Submit & next"} <Kbd>Enter</Kbd>
             </button>
           ) : null}
         </div>
