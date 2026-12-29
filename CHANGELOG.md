@@ -5,6 +5,7 @@ All notable changes to DevDeck (formerly AzDoDeck) are documented here.
 ## [Unreleased]
 
 ### Added
+- Reviewers can be added with `+` in the pull request lists and the preview. In a pull request's files, the list of votes (`Y`) also adds (`+`) and removes (`Del`) reviewers and makes them required or optional (`Q`).
 - In a pull request's files, `Alt+J` / `Alt+K` go to the next or previous pull request of the list without voting. Coming back shows the file and line you left.
 - Pull request lists mark pull requests with comments you added to a review but did not send (`2 unsent`), and a message tells when every pull request in My Reviews has your vote.
 - The header of a pull request's files shows how many reviewers approved, wait or have not voted; `Y` lists who voted what.
