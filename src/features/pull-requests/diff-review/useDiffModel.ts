@@ -133,11 +133,11 @@ export function useDiffModel(diff: PrFileDiff | undefined, ignoreWhitespace: Whi
   useEffect(() => {
     if (!diff || !waiting) return;
     const controller = new AbortController();
-    prepareInWorker(diff, ignoreWhitespace, controller.signal).then(refresh, () => {
+    prepareInWorker(diff, ignoreWhitespace, controller.signal, background).then(refresh, () => {
       if (!controller.signal.aborted) setFailed(diff);
     });
     return () => controller.abort();
-  }, [diff, ignoreWhitespace, waiting]);
+  }, [diff, ignoreWhitespace, waiting, background]);
 
   useEffect(() => {
     if (!diff || !language || colored.has(diff)) return;
