@@ -50,17 +50,22 @@ function setup(threads: ComponentProps<typeof PrDiffAllFiles>["threads"] = [], p
 
 /** The two distances a file is watched at, moved by hand. */
 function stubObservers() {
-  const notify = new Map<string, (inside: boolean) => void>();
+  const observers = new Map<number, (inside: boolean) => void>();
   vi.stubGlobal("IntersectionObserver", class {
     constructor(cb: (entries: { isIntersecting: boolean }[]) => void, { rootMargin }: { rootMargin: string }) {
-      notify.set(rootMargin, (inside) => cb([{ isIntersecting: inside }]));
+      observers.set(parseFloat(rootMargin), (inside) => cb([{ isIntersecting: inside }]));
     }
     observe() {}
     disconnect() {}
   });
+  const notify = (index: number, inside: boolean) => {
+    const distances = [...observers.keys()].sort((a, b) => a - b);
+    expect(distances).toHaveLength(2);
+    observers.get(distances[index])!(inside);
+  };
   return {
-    near: (inside: boolean) => notify.get("200% 0px")!(inside),
-    withinDrop: (inside: boolean) => notify.get("500% 0px")!(inside),
+    near: (inside: boolean) => notify(0, inside),
+    withinDrop: (inside: boolean) => notify(1, inside),
   };
 }
 

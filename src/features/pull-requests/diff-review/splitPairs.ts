@@ -7,23 +7,35 @@ export type SplitRow = { left: DiffLine | null; right: DiffLine | null };
 const MIN_ALIKE = 0.5;
 /** Bigger change blocks keep the plain top-to-bottom pairing, which costs nothing. */
 const MAX_CELLS = 40_000;
-// Each cell walks the words of both lines. A 200 × 200 block of generated
-// code can still visit hundreds of millions of words under the cell limit.
+// Each cell compares word occurrences. Long generated lines can still make a
+// block expensive under the cell limit.
 const MAX_COMPARED_CHARS = 1_000_000;
 
-const words = (text: string) => text.match(/[\p{L}\p{N}_$]+|[^\s\p{L}\p{N}_$]/gu) ?? [];
+function sortedWordIds(text: string, ids: Map<string, number>): number[] {
+  const words = text.match(/[\p{L}\p{N}_$]+|[^\s\p{L}\p{N}_$]/gu) ?? [];
+  return words.map((word) => {
+    const known = ids.get(word);
+    if (known != null) return known;
+    const id = ids.size;
+    ids.set(word, id);
+    return id;
+  }).sort((a, b) => a - b);
+}
 
 /** Share of words two lines have in common (Dice), 0 to 1. */
-export function lineSimilarity(a: string[], b: string[]): number {
+function lineSimilarity(a: number[], b: number[]): number {
   if (a.length === 0 || b.length === 0) return 0;
-  const left = new Map<string, number>();
-  for (const word of a) left.set(word, (left.get(word) ?? 0) + 1);
+  // Each token occurrence matches at most once, without allocating a count
+  // table for every pair in the block.
+  let i = 0;
+  let j = 0;
   let shared = 0;
-  for (const word of b) {
-    const count = left.get(word) ?? 0;
-    if (count === 0) continue;
-    shared += 1;
-    left.set(word, count - 1);
+  while (i < a.length && j < b.length) {
+    const left = a[i];
+    const right = b[j];
+    if (left === right) shared += 1;
+    if (left <= right) i += 1;
+    if (right <= left) j += 1;
   }
   return (2 * shared) / (a.length + b.length);
 }
@@ -35,8 +47,9 @@ function alikePairs(removed: DiffLine[], added: DiffLine[]): [number, number][] 
   if (n === 0 || m === 0 || n * m === 1 || n * m > MAX_CELLS) return [];
   const chars = (lines: DiffLine[]) => lines.reduce((sum, line) => sum + line.text.length, 0);
   if (chars(removed) * m + chars(added) * n > MAX_COMPARED_CHARS) return [];
-  const left = removed.map((line) => words(line.text));
-  const right = added.map((line) => words(line.text));
+  const ids = new Map<string, number>();
+  const left = removed.map((line) => sortedWordIds(line.text, ids));
+  const right = added.map((line) => sortedWordIds(line.text, ids));
   const width = m + 1;
   const gain = new Float64Array(n * m);
   const best = new Float64Array((n + 1) * width);

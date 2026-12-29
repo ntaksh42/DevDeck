@@ -33,8 +33,7 @@ function editedRows(root: HTMLElement | null): string[] {
   return [...new Set(rows.filter((key) => key != null))];
 }
 
-function measureRow(heights: RowHeights, row: HTMLElement): void {
-  const height = row.getBoundingClientRect().height / zoomOf(row);
+function measureRow(heights: RowHeights, row: HTMLElement, height = row.getBoundingClientRect().height / zoomOf(row)): void {
   if (height > 0) heights.measure(Number(row.dataset.windowRow), [height]);
 }
 
@@ -105,7 +104,7 @@ export function useDiffWindow(
   useLayoutEffect(() => {
     if (!heights) return;
     const measure = (entries: ResizeObserverEntry[]) => {
-      for (const { target } of entries) measureRow(heights, target as HTMLElement);
+      for (const { target, borderBoxSize } of entries) measureRow(heights, target as HTMLElement, borderBoxSize?.[0]?.blockSize);
     };
     const own = { observer: typeof ResizeObserver === "undefined" ? null : new ResizeObserver(measure), rows: new Set<HTMLElement>() };
     watched.current = own;
@@ -126,8 +125,10 @@ export function useDiffWindow(
     for (const row of own.rows) if (!rows.has(row)) own.observer?.unobserve(row);
     for (const row of rows) {
       if (own.rows.has(row)) continue;
-      measureRow(heights, row);
-      own.observer?.observe(row);
+      // The observer supplies the unzoomed size after layout. An immediate
+      // read here forces layout in the middle of mounting other files.
+      if (own.observer) own.observer.observe(row, { box: "border-box" });
+      else measureRow(heights, row);
     }
     own.rows = rows;
     // A scrollbar jump to the end can replace estimates with much taller rows.
