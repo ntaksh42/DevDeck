@@ -78,7 +78,7 @@ export function useDiffCorpus(
             failed = true;
             continue;
           }
-          const { lines, stats } = await prepareInWorker(diff, ignoreWhitespace, signal);
+          const { lines, stats } = await prepareInWorker(diff, ignoreWhitespace, signal, true);
           files.set(file.path, { lines, stats });
           publish(false);
         } catch {

@@ -184,6 +184,27 @@ fn another_connection_never_sees_or_receives_the_files() {
 }
 
 #[test]
+fn reconnecting_the_same_account_clears_cached_rows() {
+    let (db, org, _dir) = db();
+    sync(&db, &[1]);
+    let before = entry(&org, 1, "/a.ts");
+    before.store(&db, &file("x")).unwrap();
+    // Same account, URL, and provider: only updated_at changes on upsert.
+    let mut refreshed = connect(&db, "me");
+    while refreshed.updated_at == org.updated_at {
+        std::thread::sleep(Duration::from_millis(2));
+        refreshed = connect(&db, "me");
+    }
+    let rows: i64 = db
+        .open()
+        .unwrap()
+        .query_row("SELECT count(*) FROM pr_diff_cache", [], |row| row.get(0))
+        .unwrap();
+    assert_eq!(rows, 0);
+    assert_eq!(budget(&db), (0, 0));
+}
+
+#[test]
 fn keeps_only_complete_files_of_fixed_commits() {
     let (db, org, _dir) = db();
     sync(&db, &[1]);

@@ -42,14 +42,21 @@ const running = new WeakMap<DiffSource, Map<string, Promise<PreparedDiff>>>();
 
 /**
  * Computes a large diff off the main thread. The open file and the background
- * read share one run; `signal` only stops waiting for it.
+ * read share one run; `signal` only stops waiting for it. Background jobs
+ * reuse a single worker so large PRs do not spawn and destroy one per file.
  */
-export function prepareInWorker(source: DiffSource, mode: WhitespaceMode, signal?: AbortSignal): Promise<PreparedDiff> {
+export function prepareInWorker(
+  source: DiffSource,
+  mode: WhitespaceMode,
+  signal?: AbortSignal,
+  background = false,
+): Promise<PreparedDiff> {
   const ready = preparedNow(source, mode, MAX_BACKGROUND_INLINE_CHARS);
   if (ready) return Promise.resolve(ready);
   const runs = running.get(source) ?? new Map<string, Promise<PreparedDiff>>();
   running.set(source, runs);
-  const run = runs.get(String(mode)) ?? startWorker(source, mode).finally(() => runs.delete(String(mode)));
+  const start = background ? startSharedWorker : startWorker;
+  const run = runs.get(String(mode)) ?? start(source, mode).finally(() => runs.delete(String(mode)));
   runs.set(String(mode), run);
   return new Promise((resolve, reject) => {
     const stop = () => reject(new DOMException("Aborted", "AbortError"));
@@ -59,32 +66,110 @@ export function prepareInWorker(source: DiffSource, mode: WhitespaceMode, signal
   });
 }
 
+function createDiffWorker(): Worker | null {
+  try {
+    return new Worker(new URL("./diff.worker.ts", import.meta.url), { type: "module" });
+  } catch {
+    return null; // Workers blocked: slow is better than nothing.
+  }
+}
+
+function postDiff(worker: Worker, source: DiffSource, mode: WhitespaceMode): void {
+  const { baseContent, targetContent, cacheId, cachedPlan } = source;
+  worker.postMessage({ baseContent, targetContent, cacheId, cachedPlan, mode });
+}
+
+function finishWorkerResult(
+  source: DiffSource,
+  mode: WhitespaceMode,
+  data: PreparedDiff & { plan?: string },
+): PreparedDiff {
+  const { plan } = data;
+  delete data.plan;
+  // Only saves time later: the diff on screen does not depend on it.
+  if (source.cacheId && plan) void savePullRequestDiffPlan(source.cacheId, plan).catch(() => {});
+  return remember(source, mode, data);
+}
+
+type WorkerJob = {
+  source: DiffSource;
+  mode: WhitespaceMode;
+  resolve: (prepared: PreparedDiff) => void;
+  fallback: () => void;
+};
+
+let sharedWorker: Worker | null = null;
+let activeJob: WorkerJob | null = null;
+const pendingJobs: WorkerJob[] = [];
+
+function runNextShared(): void {
+  if (activeJob) return;
+  const job = pendingJobs.shift();
+  if (!job) return;
+  sharedWorker ??= createDiffWorker();
+  if (!sharedWorker) {
+    job.fallback();
+    while (pendingJobs.length > 0) pendingJobs.shift()!.fallback();
+    return;
+  }
+  const worker = sharedWorker;
+  activeJob = job;
+  const settle = (done: () => void) => {
+    if (activeJob !== job) return;
+    activeJob = null;
+    done();
+    runNextShared();
+  };
+  worker.onmessage = ({ data }: MessageEvent<PreparedDiff & { plan?: string }>) => {
+    settle(() => job.resolve(finishWorkerResult(job.source, job.mode, data)));
+  };
+  const crash = () => {
+    if (activeJob !== job) return;
+    if (sharedWorker === worker) sharedWorker = null;
+    worker.terminate();
+    settle(job.fallback);
+  };
+  worker.onerror = crash;
+  worker.onmessageerror = crash;
+  try {
+    postDiff(worker, job.source, job.mode);
+  } catch {
+    crash();
+  }
+}
+
+function startSharedWorker(source: DiffSource, mode: WhitespaceMode): Promise<PreparedDiff> {
+  return new Promise((resolve) => {
+    pendingJobs.push({
+      source,
+      mode,
+      resolve,
+      fallback: () => resolve(remember(source, mode, prepareDiff(source, mode))),
+    });
+    runNextShared();
+  });
+}
+
 function startWorker(source: DiffSource, mode: WhitespaceMode): Promise<PreparedDiff> {
   return new Promise((resolve) => {
     const fallback = () => resolve(remember(source, mode, prepareDiff(source, mode)));
-    let worker: Worker;
-    try {
-      worker = new Worker(new URL("./diff.worker.ts", import.meta.url), { type: "module" });
-    } catch {
-      fallback(); // Workers blocked: slow is better than nothing.
+    const worker = createDiffWorker();
+    if (!worker) {
+      fallback();
       return;
     }
     worker.onmessage = ({ data }: MessageEvent<PreparedDiff & { plan?: string }>) => {
       worker.terminate();
-      const { plan } = data;
-      delete data.plan;
-      // Only saves time later: the diff on screen does not depend on it.
-      if (source.cacheId && plan) void savePullRequestDiffPlan(source.cacheId, plan).catch(() => {});
-      resolve(remember(source, mode, data));
+      resolve(finishWorkerResult(source, mode, data));
     };
     const recover = () => {
       worker.terminate();
       fallback();
     };
     worker.onerror = recover;
+    worker.onmessageerror = recover;
     try {
-      const { baseContent, targetContent, cacheId, cachedPlan } = source;
-      worker.postMessage({ baseContent, targetContent, cacheId, cachedPlan, mode });
+      postDiff(worker, source, mode);
     } catch {
       recover();
     }
