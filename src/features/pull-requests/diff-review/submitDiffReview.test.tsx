@@ -297,3 +297,20 @@ it("uses a right-side single-line draft and a fallback label for unnumbered rows
   expect(buildLineCommentAnchor([row], 0, 0).label).toBe("line ");
   expect(buildLineCommentAnchor([{ ...row, baseLine: 7 }], 0, 0).label).toBe("line 7");
 });
+
+it("names the files not viewed without stopping the vote", async () => {
+  api.submitPullRequestVote.mockResolvedValue({});
+  function Review({ unviewed }: { unviewed: string[] }) {
+    return <SubmitReviewDialog pr={pr} pending={[]} currentVote="No vote" actions={usePrReviewActions(pr)}
+      unviewed={unviewed} fileCount={5} onPosted={vi.fn()} onRemove={vi.fn()} onClose={vi.fn()} />;
+  }
+  const client = new QueryClient();
+  const at = (unviewed: string[]) => <QueryClientProvider client={client}><Review unviewed={unviewed} /></QueryClientProvider>;
+  const { rerender } = render(at(["/src/a.ts", "/src/b.ts", "/c.ts", "/d.ts"]));
+  expect(screen.getByText("4 of 5 files are not viewed: a.ts, b.ts, c.ts and 1 more")).toBeTruthy();
+  fireEvent.keyDown(screen.getByRole("dialog"), { key: "A" });
+  fireEvent.keyDown(screen.getByRole("dialog"), { key: "Enter", shiftKey: true });
+  await waitFor(() => expect(api.submitPullRequestVote).toHaveBeenCalledOnce());
+  rerender(at([]));
+  expect(screen.queryByText(/not viewed/)).toBeNull();
+});

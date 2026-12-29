@@ -16,6 +16,7 @@ import { ExperimentalUsageStats } from './ExperimentalUsageStats';
 import { ExperimentalDiagnostics } from './ExperimentalDiagnostics';
 import { ReviewResultFolderSettings } from './ReviewResultFolderSettings';
 import { WorkItemResultFolderSettings } from './WorkItemResultFolderSettings';
+import { CommentTemplatesSettings } from './CommentTemplatesSettings';
 import { AgentCommandSettings } from './AgentCommandSettings';
 import { ReviewStaleThresholdSettings, WorkItemStaleThresholdSettings } from './StaleThresholdSettings';
 import { ShowWindowHotkeySettings } from './ShowWindowHotkeySettings';
@@ -117,6 +118,12 @@ export const SETTINGS_GROUPS: SettingsGroup[] = [
         title: "My Reviews",
         keywords: "stale threshold days pull request highlight",
         render: () => <ReviewStaleThresholdSettings />,
+      },
+      {
+        id: "comment-templates",
+        title: "Comment templates",
+        keywords: "pull request review reply snippet canned text slash",
+        render: () => <CommentTemplatesSettings />,
       },
       {
         id: "work-item-stale-threshold",

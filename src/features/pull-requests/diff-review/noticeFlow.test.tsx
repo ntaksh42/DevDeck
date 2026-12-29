@@ -5,7 +5,8 @@ import { expect, it, vi } from "vitest";
 import type { PrThread, PullRequestReview } from "@/lib/azdoCommands";
 import { demoReviewPullRequests } from "@/lib/demo/prData";
 import { FileNotices, insteadOfLines, NewPushNotice } from "./FileNotices";
-import { myVoteLabel, PrDiffHeader, PrDiffShortcutBar, ToggleButton } from "./PrDiffChrome";
+import { myVoteLabel, PrDiffHeader, ToggleButton } from "./PrDiffChrome";
+import { PrDiffShortcutBar } from "./PrDiffShortcutBar";
 import { buildDiffLines } from "./diffModel";
 import type { MarkdownReview } from "./MarkdownDiffView";
 
@@ -113,7 +114,7 @@ it("shows pending count, vote fallback, overlay guidance and shortcut actions", 
   const header = (count: number) => <>
     <PrDiffHeader pr={pr} review={undefined} onClose={action} hasOverlay={count > 0}
       pendingCount={count || undefined} onSubmitReview={count === 2 ? undefined : action} />
-    <PrDiffShortcutBar unresolved={count} onNextUnresolved={action} />
+    <PrDiffShortcutBar showHints unresolved={count} onNextUnresolved={action} />
     <ToggleButton pressed={!!count} onClick={action}>toggle</ToggleButton>
   </>;
   const view = render(header(1));

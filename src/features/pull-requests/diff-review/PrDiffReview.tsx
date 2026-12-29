@@ -32,7 +32,7 @@ import { activeCommentCounter, filterConditions, isFileFilterActive, isThreadSho
 import { useCodeSearch } from "./useCodeSearch";
 import { useFileListFilter, useRecentFiles } from "./useFileSearch";
 import { ReviewQuickOpen } from "./ReviewQuickOpen";
-import { myVoteLabel, PrDiffHeader, PrDiffShortcutBar } from "./PrDiffChrome";
+import { myVoteLabel, PrDiffHeader } from "./PrDiffChrome"; import { PrDiffShortcutBar } from "./PrDiffShortcutBar";
 import { PrDiffToolbar } from "./PrDiffToolbar"; import { PrDiffVotes } from "./PrDiffVotes";
 import { PrDiffFileHeader } from "./PrDiffFileHeader";
 import { clampFileListWidth, maxFileListWidth, useReviewPrefs, useWindowWidth } from "./reviewPrefs"; import { useDiffZoom } from "./useDiffZoom"; import { useAutoUnified } from "./useAutoUnified"; import { openingRange, useOpeningFallback } from "./openingRange"; import { lineOnSide } from "./splitPairs";
@@ -473,7 +473,7 @@ export function PrDiffReview({ pr, initialPath, initialThread, linked, nextPr, o
         <ReviewAgentPanel />
       </div>
       {escape.hint}
-      {general.open ? <footer className="px-3 py-1 text-xs text-muted-foreground">Alt+O / Esc · Back to diff</footer> : <PrDiffShortcutBar unresolved={unresolvedCount}
+      {general.open ? <footer className="px-3 py-1 text-xs text-muted-foreground">Alt+O / Esc · Back to diff</footer> : <PrDiffShortcutBar showHints={prefs.keyHints} unresolved={unresolvedCount}
         onNextUnresolved={() => { if (!["all", "active"].includes(prefs.comments)) setPref("comments", "all"); nextActiveComment(); backToReview(); }}
       />}
       {quickOpen != null ? (
@@ -489,6 +489,7 @@ export function PrDiffReview({ pr, initialPath, initialThread, linked, nextPr, o
       {submitting ? (
         <SubmitReviewDialog
           pr={pr} pending={pending} currentVote={myVoteLabel(pr, reviewQuery.data)} actions={actions} nextPr={nextPr} onSubmitAndNext={onOpenNext} onSent={onSent}
+          unviewed={settling ? undefined : allFiles.filter((file) => !checkViewed(file)).map((file) => file.path)} fileCount={allFiles.length}
           onPosted={(note) => comments.notes.removePending(note.id)}
           onRemove={(note) => comments.notes.removePending(note.id)}
           onClose={() => { setSubmitting(false); backToReview(); }}

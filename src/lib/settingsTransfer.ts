@@ -13,6 +13,7 @@ const ALLOWED_PREFIXES = [
   "azdodeck:view:",
   "azdodeck:keybindings:",
   "azdodeck:rowColorRules:",
+  "azdodeck:commentTemplates:",
   "azdodeck:workItemViews",
   "azdodeck:workItemQueryViews",
   "azdodeck:workItemViewLayout:",
@@ -35,6 +36,7 @@ const SECRET_PATTERN = /pat|token|secret|password|credential|azure-cli/i;
 export type SettingsCategory =
   | "keybindings"
   | "colorRules"
+  | "comments"
   | "workItems"
   | "pipelines"
   | "appearance"
@@ -43,6 +45,7 @@ export type SettingsCategory =
 export const SETTINGS_CATEGORY_LABELS: Record<SettingsCategory, string> = {
   keybindings: "Key bindings",
   colorRules: "Row color rules",
+  comments: "Comment templates",
   workItems: "Work item views & presets",
   pipelines: "Pipelines",
   appearance: "Appearance",
@@ -52,6 +55,7 @@ export const SETTINGS_CATEGORY_LABELS: Record<SettingsCategory, string> = {
 export function settingsCategory(key: string): SettingsCategory {
   if (key.startsWith("azdodeck:keybindings:")) return "keybindings";
   if (key.startsWith("azdodeck:rowColorRules:")) return "colorRules";
+  if (key.startsWith("azdodeck:commentTemplates:")) return "comments";
   if (
     key.startsWith("azdodeck:workItem") ||
     key.startsWith("azdodeck:wiPreview:")
@@ -76,7 +80,7 @@ export function settingsCategory(key: string): SettingsCategory {
 }
 
 const JSON_KEY_PATTERN =
-  /(?:keybindings|rowColorRules|workItemViews|workItemQueryViews|workItemTemplates|fieldPresets|previewFields|previewCustomFields|quickPipelines|pipelineSubscriptions|dockview|prDiffReviewPrefs)/;
+  /(?:keybindings|rowColorRules|commentTemplates|workItemViews|workItemQueryViews|workItemTemplates|fieldPresets|previewFields|previewCustomFields|quickPipelines|pipelineSubscriptions|dockview|prDiffReviewPrefs)/;
 
 /** Rejects corrupt values per setting kind so valid entries survive alongside bad ones. */
 export function isValidTransferValue(key: string, value: string): boolean {

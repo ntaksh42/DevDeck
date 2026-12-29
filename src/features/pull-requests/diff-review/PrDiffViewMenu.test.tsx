@@ -17,6 +17,7 @@ const DEFAULT_PREFS: ReviewPrefs = {
   renderedMarkdown: false,
   zoom: 1,
   codeFontSize: 12,
+  keyHints: true,
   codeLineHeight: 1.33,
 };
 

@@ -21,6 +21,7 @@ import {
 import { MentionPickerDropdown } from "@/features/work-items/MentionPickerDropdown";
 import { loadCommentDraft, saveCommentDraft } from "./commentDrafts";
 import { mergeMentionCandidates, type MentionSearch } from "./prMentionSearch";
+import { useCommentTemplates } from "./useCommentTemplates";
 
 const NO_MENTIONS: SelectedMention[] = [];
 
@@ -53,6 +54,7 @@ export function CommentComposer({
   append,
   altSubmitLabel,
   shortcutButtons = false,
+  templates = true,
 }: {
   placeholder: string;
   destination?: { scope: "Reply to thread" | "Comment on PR"; detail: string };
@@ -87,6 +89,8 @@ export function CommentComposer({
   altSubmitLabel?: string;
   /** The Inbox reply box: two lines, then the buttons with their keys on them. */
   shortcutButtons?: boolean;
+  /** Typing `/` offers the texts saved in Settings, which are for pull requests. */
+  templates?: boolean;
 }) {
   const [draft] = useState(() => (draftKey ? loadCommentDraft(draftKey) : null));
   const [text, setText] = useState(draft?.text ?? initialValue);
@@ -134,6 +138,7 @@ export function CommentComposer({
       );
       setText("");
       setMention(null);
+      template.close();
       setSelectedMentions([]);
       // The box may unmount before the effect above sees the empty text.
       if (draftKey) saveCommentDraft(draftKey, null);
@@ -163,6 +168,8 @@ export function CommentComposer({
       ),
     );
   }
+
+  const template = useCommentTemplates({ enabled: templates, text, setText, textareaRef });
 
   const mentionQuery = mention?.query;
   useEffect(() => {
@@ -261,6 +268,7 @@ export function CommentComposer({
         return;
       }
     }
+    if (!showMentions && template.handleKey(event)) return;
     if ((event.ctrlKey || event.metaKey) && event.key === "Enter") {
       event.preventDefault();
       void submit(event.shiftKey && onAltSubmit ? onAltSubmit : onSubmit);
@@ -328,6 +336,13 @@ export function CommentComposer({
   return (
     <div
       ref={rootRef}
+      data-composer-keys={JSON.stringify([
+        { keys: ["Ctrl+Enter"], label: submitLabel === "Comment" ? "Post now" : submitLabel },
+        ...(onAltSubmit && altSubmitLabel ? [{ keys: ["Ctrl+Shift+Enter"], label: altSubmitLabel }] : []),
+        ...(mentionSearch ? [{ keys: ["@"], label: "Mention" }] : []),
+        ...(templates ? [{ keys: ["/"], label: "Template" }] : []),
+        { keys: ["Esc"], label: draftKey ? "Close, keep the draft" : onCancel ? "Cancel" : "Leave the box" },
+      ])}
       // A click on a disabled button (or padding) lands focus here instead of on
       // <body>, so the box does not fold; hand it straight back to the textarea.
       tabIndex={-1}
@@ -340,6 +355,7 @@ export function CommentComposer({
       onBlur={(event) => {
         if (event.currentTarget.contains(event.relatedTarget as Node | null)) return;
         setFocused(false);
+        template.close();
         if (collapsible && !text.trim()) setExpanded(false);
       }}
     >
@@ -354,10 +370,12 @@ export function CommentComposer({
         onImagePaste={(value) => {
           setText(value);
           setMention(null);
+          template.close();
         }}
         onChange={(event) => {
           setText(event.target.value);
           refreshMention(event.target.value, event.target.selectionStart ?? event.target.value.length);
+          template.refresh(event.target);
         }}
         onKeyUp={(event) => {
           // Releasing the Esc that closed the list must not open it again.
@@ -365,6 +383,7 @@ export function CommentComposer({
           const target = event.currentTarget;
           refreshMention(target.value, target.selectionStart ?? target.value.length);
         }}
+        onSelect={(event) => template.refresh(event.currentTarget)}
         onKeyDown={handleKeyDown}
         rows={compact ? 1 : shortcutButtons ? 2 : 4}
         className={compact ? "!h-7 !min-h-0 !resize-none" : shortcutButtons ? "min-h-[3.25rem]" : "min-h-24"}
@@ -381,7 +400,7 @@ export function CommentComposer({
               errorMessage={null}
               onSelect={insertMention}
             />
-          ) : null
+          ) : template.overlay
         }
         submitLabel={submitLabel}
         submitShortcut={shortcutButtons ? "Ctrl+Enter" : undefined}
