@@ -143,7 +143,6 @@ it("steps locally, crosses files and wraps only through active review threads", 
   const waiting = buildDiffSteppers({ ...input, cursor: 2, waiting: true });
   waiting.moveChange(1);
   waiting.moveThread(1);
-  waiting.nextActiveComment();
   expect(input.onJumpOtherFile).not.toHaveBeenCalled();
   const end = buildDiffSteppers({ ...input, cursor: 2 });
   end.moveChange(1);

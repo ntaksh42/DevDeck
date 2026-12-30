@@ -331,7 +331,6 @@ export function buildDiffSteppers({
     },
     /** The next active comment, from the first one again after the last. */
     nextActiveComment: () => {
-      if (waiting) return;
       const find = (_lines: DiffLine[], placed: LineThreads) =>
         [...placed].filter(([, on]) => on.some(isActiveComment)).map(([line]) => line).sort((a, b) => a - b)[0] ?? null;
       const here = [...threadsByLine].filter(([, on]) => on.some(isActiveComment)).map(([line]) => line);

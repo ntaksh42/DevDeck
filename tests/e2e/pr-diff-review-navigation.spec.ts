@@ -66,17 +66,6 @@ test('N and P leave the page in place while the next change is in view', async (
   expect(kept).toBeGreaterThan(0);
 });
 
-test('Alt+N pressed again while a file loads does not pass over its comment, and stops at active ones only', async ({ page }) => {
-  const { review, pane } = await openBigDiff(page, {
-    files: [30, 90, 90], delay: [0, 600, 0], viewport: { width: 1440, height: 600 },
-    comments: [{ file: 1, line: 10, resolved: true }, { file: 1, line: 70 }, { file: 2, line: 25 }],
-  });
-  await page.keyboard.press('Alt+n');
-  await expect(review.locator('[data-diff-file][aria-current="true"]')).toContainText('f01.ts');
-  await page.keyboard.press('Alt+n');
-  await expect(pane.locator('[data-diff-cursor="true"]').last()).toContainText('1:70');
-});
-
 test('supports folder auto-expand, Alt+v, R/Alt+r thread keys, E/Alt+e gap fold, sticky scope, and Ctrl+Shift+F PR search', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 320 });
   await page.goto('/');

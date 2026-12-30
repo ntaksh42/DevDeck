@@ -13,14 +13,12 @@ export type DiffFixture = {
   uiScale?: number;
   /** The file with a comment on the whole of it, which stands above its lines. */
   commentOn?: number;
-  /** Comments on lines: the file, the line counted from 0, whether it is resolved, and the number of paragraphs. */
-  comments?: { file: number; line: number; resolved?: boolean; paragraphs?: number }[];
 };
 
 export const bigFile = (index: number) => `/big/f${String(index).padStart(2, "0")}.ts`;
 
 /** Opens a review with files made up for the test, on the first of them. */
-export async function openBigDiff(page: Page, { files, longEvery = 0, delay = 0, prefs = {}, viewport, uiScale, commentOn, comments = [] }: DiffFixture) {
+export async function openBigDiff(page: Page, { files, longEvery = 0, delay = 0, prefs = {}, viewport, uiScale, commentOn }: DiffFixture) {
   if (viewport) await page.setViewportSize(viewport);
   await page.addInitScript(([prefs, uiScale]) => {
     localStorage.setItem("prDiffReviewPrefs", JSON.stringify(prefs));
@@ -44,13 +42,9 @@ export async function openBigDiff(page: Page, { files, longEvery = 0, delay = 0,
           return delay ? new Promise((resolve) => setTimeout(() => resolve(diff), delay)) : diff;
         }`)
       .replace(/const threads(?:: PrThread\[\])? = \[/, commentOn == null ? "$&" : `$&{id: 900, status: "active", isResolved: false, filePath: "${bigFile(commentOn)}", rightLine: null, rightLineEnd: null, leftLine: null, leftLineEnd: null,
-        comments: [{id: 1, parentCommentId: 0, content: "On the file", author: "Riley Reviewer", publishedDate: "2026-05-22T09:00:00Z", isSystem: false, isMine: false, likesCount: 0, isLikedByMe: false}]},`)
-      .replace(/const threads(?:: PrThread\[\])? = \[/, `$&${comments.map(({ file, line, resolved = false, paragraphs = 1 }, index) => `${JSON.stringify({
-        id: 910 + index, status: resolved ? "fixed" : "active", isResolved: resolved, filePath: bigFile(file), rightLine: line + 1, rightLineEnd: line + 1, leftLine: null, leftLineEnd: null,
-        comments: [{ id: 1, parentCommentId: 0, content: Array.from({ length: paragraphs }, () => `Comment on ${file}:${line}`).join("\n\n"), author: "Riley Reviewer", publishedDate: "2026-05-22T09:00:00Z", isSystem: false, isMine: false, likesCount: 0, isLikedByMe: false }],
-      })},`).join("")}`);
+        comments: [{id: 1, parentCommentId: 0, content: "On the file", author: "Riley Reviewer", publishedDate: "2026-05-22T09:00:00Z", isSystem: false, isMine: false, likesCount: 0, isLikedByMe: false}]},`);
     // A renamed demo function would leave the small demo files, and the tests would pass on those.
-    expect(body.match(/\/big\/f00\.ts/g)).toHaveLength((commentOn === 0 ? 3 : 2) + comments.filter(({ file }) => file === 0).length);
+    expect(body.match(/\/big\/f00\.ts/g)).toHaveLength(commentOn === 0 ? 3 : 2);
     await route.fulfill({ response, body });
   });
   await page.goto("/");
