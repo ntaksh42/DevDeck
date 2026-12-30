@@ -76,8 +76,8 @@ export function PrDiffReview({ pr, initialPath, initialThread, linked, nextPr, o
   const [quickOpen, setQuickOpen] = useState<string | null>(null); // The text it opens with.
   const [pendingJump, setPendingJump] = useState<PendingDiffJump | null>(initialThread ? linkedThreadJump(initialThread) : back?.jump ?? null);
   const openedClosed = useState<ReadonlySet<number>>(() => new Set(initialThread && [initialThread.id]));
-  const actions = usePrReviewActions(pr, true);
   const data = usePrDiffData(pr, range);
+  const actions = usePrReviewActions(pr, data.whole?.targetCommitId ?? undefined);
   const { changes, latest, reviewQuery, sincePaths, previousCommit, iterations, commits } = data;
   const threads = useMemo(() => reviewQuery.data?.threads ?? [], [reviewQuery.data]);
   const targetCommit = changes?.targetCommitId ?? null;
@@ -119,7 +119,7 @@ export function PrDiffReview({ pr, initialPath, initialThread, linked, nextPr, o
   const keepPlace = () => { const back = jumpBack(diffScrollRef.current, selectedFile?.path, lines, cursor); setPendingJump((waiting) => (lines.length ? back : waiting ?? back)); };
   // A file marked Viewed is done with: the next visit starts at the first one that is not.
   useRememberPlace(pr, !selectedFile ? undefined : checkViewed(selectedFile) && viewedCount < allFiles.length ? null : () => ({ range, path: selectedFile.path, jump: pendingJump ?? jumpBack(diffScrollRef.current, selectedFile.path, lines, cursor) }));
-  const showNewPush = () => { keepPlace(); data.showNewPush(); };
+  const showNewPush = () => { keepPlace(); data.showNewPush(); if (range.kind === "commit" || range.kind === "iteration") setRange({ kind: "all" }); };
   const current = Math.max(1, starts.filter((start) => start <= (cursor ?? -1)).length);
   const active = cursor == null ? null : lines[cursor];
   const lineNumber = active?.targetLine ?? active?.baseLine;

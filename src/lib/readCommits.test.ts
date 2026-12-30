@@ -39,3 +39,11 @@ it("keeps only the newest entries once over the limit", () => {
   expect(stored.k0).toBeUndefined();
   expect(stored.latest.commit).toBe("c");
 });
+
+it("is not taken back by a vote from a list that is behind", () => {
+  markRead("behind", "c1");
+  markRead("behind", "c2", "c1");
+  expect(commitReadBefore("behind", "c1")).toBe("c1");
+  markRead("behind", "c1");
+  expect(commitReadBefore("behind", "c3")).toBe("c2");
+});

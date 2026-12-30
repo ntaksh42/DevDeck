@@ -8,7 +8,8 @@ import { readStoredJson, storageKey, writeStoredJson } from "@/lib/storage";
 export const READ_COMMITS_STORAGE_KEY = storageKey("azdodeck:readCommits", 1);
 export const READ_COMMITS_LIMIT = 2000;
 
-type ReadCommit = { commit: string; readAt: string };
+/** `behind`: the older commit the list still showed when the files were read at `commit`. */
+type ReadCommit = { commit: string; readAt: string; behind?: string };
 type ReadCommitStore = Record<string, ReadCommit>;
 
 function load(): ReadCommitStore {
@@ -21,6 +22,7 @@ function load(): ReadCommitStore {
         const entry = value as Partial<ReadCommit> | null;
         if (typeof entry?.commit !== "string" || typeof entry.readAt !== "string") continue;
         result[key] = { commit: entry.commit, readAt: entry.readAt };
+        if (typeof entry.behind === "string") result[key].behind = entry.behind;
       }
       return result;
     },
@@ -49,20 +51,31 @@ const replacedCommits = new Map<string, { from: string; to: string }>();
  */
 export function commitReadBefore(key: string, commit: string | null | undefined): string | null {
   if (!commit) return null;
-  const read = load()[key]?.commit;
-  if (read && read !== commit) return read;
+  const entry = load()[key];
+  const isRead = entry && (entry.commit === commit || entry.behind === commit);
+  if (entry && !isRead) return entry.commit;
   const replaced = replacedCommits.get(key);
-  return replaced?.to === commit ? replaced.from : null;
+  return replaced && replaced.to === entry?.commit ? replaced.from : null;
 }
 
-/** Records that the changes up to `commit` were read. Keeps only the newest entries. */
-export function markRead(key: string, commit: string | null | undefined, now: Date = new Date()): void {
+/**
+ * Records that the changes up to `commit` were read. `listed` is the commit the
+ * list shows, which a sync can still have to catch up. Keeps only the newest entries.
+ */
+export function markRead(
+  key: string,
+  commit: string | null | undefined,
+  listed: string | null | undefined = commit,
+  now: Date = new Date(),
+): void {
   if (!commit) return;
   const store = load();
-  const previous = store[key]?.commit;
-  if (previous === commit) return;
+  const entry = store[key];
+  const previous = entry?.commit;
+  // A vote from a list that is behind must not take back what the files showed.
+  if (previous === commit || (entry?.behind && entry.behind === commit)) return;
   if (previous) replacedCommits.set(key, { from: previous, to: commit });
-  store[key] = { commit, readAt: now.toISOString() };
+  store[key] = { commit, readAt: now.toISOString(), ...(listed && listed !== commit ? { behind: listed } : {}) };
   const keys = Object.keys(store);
   if (keys.length > READ_COMMITS_LIMIT) {
     keys

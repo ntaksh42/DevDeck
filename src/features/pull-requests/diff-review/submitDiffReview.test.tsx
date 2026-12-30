@@ -318,7 +318,7 @@ it("names the files not viewed without stopping the vote", async () => {
 it("tells about a newer push and shows it with U, but not from a held key", () => {
   const onShow = vi.fn();
   function Review() {
-    return <SubmitReviewDialog pr={pr} pending={[]} currentVote="No vote" actions={usePrReviewActions(pr, true)}
+    return <SubmitReviewDialog pr={pr} pending={[]} currentVote="No vote" actions={usePrReviewActions(pr)}
       newPush={{ files: 2, onShow }} onPosted={vi.fn()} onRemove={vi.fn()} onClose={vi.fn()} />;
   }
   render(<QueryClientProvider client={new QueryClient()}><Review /></QueryClientProvider>);

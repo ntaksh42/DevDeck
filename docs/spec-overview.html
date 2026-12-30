@@ -778,7 +778,7 @@ crates/azdo-client/                            — Tauri 非依存の独立 ADO 
   <li>ツールバーで比較範囲 (All changes / 各 Update〔iteration〕/ 任意の Update 間 / 単一コミット / 前回レビュー以降) を切り替えられる (<code>list_pull_request_iterations</code>、<code>list_pull_request_changes_for_range</code>、<code>list_pull_request_changes_since</code>)。</li>
   <li><kbd>,</kbd> / <kbd>.</kbd> で前後のコミットへ移る。</li>
   <li>前回レビューのコミットがある PR では「Since your last review」で、前回読んだコミットから最新までの差分に切り替えられる。</li>
-  <li>読んだコミットは、差分を開いて変更を表示したときと、投票したとき (取り消しを除く) に進める。一覧で PR を選んだだけでは進めない (<code>src/lib/readCommits.ts</code>)。</li>
+  <li>読んだコミットは、差分を開いて変更を表示したときと、投票したとき (取り消しと、コマンドパレットからの投票を除く) に進める。単一コミットや過去の Update の表示では進めない。一覧で PR を選んだだけでは進めない (<code>src/lib/readCommits.ts</code>)。</li>
   <li>投票するか、どれかのファイルを Viewed にした PR に新しい push があるときは、最初から「Since your last review」で開く。変わったファイルがないとき、またはファイルやコメントへのリンクから開くときは All changes にする (<code>openingRange.ts</code>)。</li>
 </ul>
 </details>

@@ -99,12 +99,15 @@ export function usePrDiffData(pr: ReviewPullRequestSummary, range: DiffRange) {
     retry: false,
   });
 
-  // Kept from opening on: showing the files marks them as read below.
-  const [previousCommit] = useState(() => commitReadBefore(reviewTriageKey(pr), pr.sourceCommitId));
+  // Kept while the files are open, as showing them marks them as read below. The
+  // version shown can be newer than the one in the list, so it is looked up again.
   const shownCommit = held.shown?.targetCommitId;
-  useEffect(() => {
-    if (!isAuthoredRow(pr)) markRead(reviewTriageKey(pr), shownCommit);
-  }, [pr, shownCommit]);
+  const [compared, setCompared] = useState(() => ({ to: pr.sourceCommitId, from: commitReadBefore(reviewTriageKey(pr), pr.sourceCommitId) }));
+  if (shownCommit && shownCommit !== compared.to) {
+    const kept = compared.from !== shownCommit ? compared.from : null;
+    setCompared({ to: shownCommit, from: kept ?? commitReadBefore(reviewTriageKey(pr), shownCommit) });
+  }
+  const previousCommit = compared.from;
   const sinceQuery = useQuery({
     queryKey: ["pullRequestChangesSince", ...key, previousCommit, held.shown?.targetCommitId ?? pr.sourceCommitId],
     queryFn: () => listPullRequestChangesSince({ ...prLocator(pr), previousCommitId: previousCommit ?? "" }),
@@ -128,6 +131,11 @@ export function usePrDiffData(pr: ReviewPullRequestSummary, range: DiffRange) {
   const isNew = useCallback((file: PrChangedFile) => sincePaths.has(file.path), [sincePaths]);
 
   const changes = range.kind === "all" ? held.shown : range.kind === "since" ? since : rangeQuery.data;
+  // One commit or an older update is only a part of what there is to read.
+  const readCommit = changes && (range.kind === "all" || range.kind === "since") ? shownCommit : null;
+  useEffect(() => {
+    if (!isAuthoredRow(pr)) markRead(reviewTriageKey(pr), readCommit, pr.sourceCommitId);
+  }, [pr, readCommit]);
   const source = range.kind === "all" ? latestQuery : range.kind === "since" ? sinceQuery : rangeQuery;
   return {
     changes,
@@ -153,7 +161,7 @@ export function usePrDiffData(pr: ReviewPullRequestSummary, range: DiffRange) {
     isNew,
     previousCommit,
     /** There is nothing to show for the changes since the last review. */
-    sinceIsEmpty: sinceQuery.isError || latestQuery.isError || since?.files.length === 0,
+    sinceIsEmpty: (!!held.shown && !previousCommit) || sinceQuery.isError || latestQuery.isError || since?.files.length === 0,
   };
 }
 

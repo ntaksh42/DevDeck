@@ -66,7 +66,7 @@ describe("PrActionBar", () => {
   it("says so when Shift+Enter finds no failed run, and leaves a focused button alone", () => {
     const { pane } = renderBar();
     fireEvent.keyDown(pane, { key: "Enter", shiftKey: true });
-    expect(vi.mocked(pushToast)).toHaveBeenLastCalledWith("No failed run is listed under Merge requirements.", undefined, 5000);
+    expect(vi.mocked(pushToast)).toHaveBeenLastCalledWith("This pull request has no failed build to open.", undefined, 5000);
     expect(fireEvent.keyDown(screen.getByRole("button", { name: "Approve" }), { key: "Enter", shiftKey: true })).toBe(true);
   });
 

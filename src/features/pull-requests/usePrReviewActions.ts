@@ -22,8 +22,8 @@ import { reviewTriageKey } from "./myReviewsHelpers";
 import { recordOwnVote } from "./reviewReturnTracking";
 import { markRead } from "@/lib/readCommits";
 
-/** `inFiles`: the open files record which version was read, so a vote there does not. */
-export function usePrReviewActions(pr: ReviewPullRequestSummary, inFiles = false) {
+/** `readCommit`: the version voted on, when it is not the one in the list. */
+export function usePrReviewActions(pr: ReviewPullRequestSummary, readCommit = pr.sourceCommitId) {
   const queryClient = useQueryClient();
   const experimental = useExperimentalFlags();
   const [actionError, setActionError] = useState<string | null>(null);
@@ -77,12 +77,12 @@ export function usePrReviewActions(pr: ReviewPullRequestSummary, inFiles = false
   const voteMutation = useMutation({
     mutationFn: submitPullRequestVote,
     // Another pull request can be selected by the time the vote is saved.
-    onMutate: () => ({ votedCommit: inFiles ? null : pr.sourceCommitId }),
-    onSuccess: (_data, variables, { votedCommit }) => {
+    onMutate: () => ({ votedCommit: readCommit, listedCommit: pr.sourceCommitId }),
+    onSuccess: (_data, variables, { votedCommit, listedCommit }) => {
       if (variables.organizationId) {
         const targetKey = reviewTriageKey({ ...variables, organizationId: variables.organizationId });
         recordOwnVote(targetKey, variables.vote);
-        if (variables.vote !== 0) markRead(targetKey, votedCommit);
+        if (variables.vote !== 0) markRead(targetKey, votedCommit, listedCommit);
         if (targetKey === currentKey.current) setActionError(null);
       }
       invalidateReview(variables);

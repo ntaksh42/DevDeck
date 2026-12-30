@@ -54,6 +54,21 @@ describe("PrMergeRequirements", () => {
     expect(opened.mock.calls[0][0].detail).toEqual({ organizationId: "contoso", projectId: "p", definitionId: 1, buildId: 1002 });
   });
 
+  it("keeps the key working while the section is collapsed, and tells while loading", async () => {
+    localStorage.clear();
+    const opened = vi.fn();
+    window.addEventListener(NAVIGATE_PIPELINE_RUN_EVENT, opened);
+    mount();
+    const key = () => document.querySelector<HTMLButtonElement>('[data-pr-action="open-run"]')!;
+    expect(key().title).toContain("still loading");
+    fireEvent.click(await screen.findByRole("button", { name: /Merge requirements/ }));
+    expect(screen.queryByText("PR build")).toBeNull();
+    key().click();
+    window.removeEventListener(NAVIGATE_PIPELINE_RUN_EVENT, opened);
+    localStorage.clear();
+    expect(opened).toHaveBeenCalledOnce();
+  });
+
   it("offers a run only for a build that failed and has one", () => {
     const run = { buildId: 5, buildDefinitionId: 2 };
     expect(failedRun(policy(run))).toEqual({ buildId: 5, definitionId: 2 });
