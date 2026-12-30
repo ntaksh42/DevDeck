@@ -26,8 +26,10 @@ async function expectColumns(left: Locator, right: Locator) {
 test("Inbox moves the facts beside or above the conversation and preserves the reply draft", async ({ page }) => {
   await openView(page, "i");
   const card = page.getByRole("region", { name: "Context" });
+  const mainColumn = page.getByRole("region", { name: "Description" }).locator("..");
   const branch = page.getByText(/dashboard-loading/);
-  await expectColumns(card, page.getByRole("complementary", { name: "Details" }));
+  await expectColumns(mainColumn, page.getByRole("complementary", { name: "Details" }));
+  await page.getByRole("button", { name: /^Reply to / }).click();
   const draft = page.getByPlaceholder(/^Reply to /);
   await draft.fill("Keep this text");
   await page.setViewportSize({ width: 1000, height: 860 });
@@ -35,7 +37,7 @@ test("Inbox moves the facts beside or above the conversation and preserves the r
   await expect.poll(async () => (await branch.boundingBox())!.y < (await card.boundingBox())!.y).toBe(true);
   await expect(draft).toHaveValue("Keep this text");
   await page.setViewportSize(wide);
-  await expectColumns(card, page.getByRole("complementary", { name: "Details" }));
+  await expectColumns(mainColumn, page.getByRole("complementary", { name: "Details" }));
   await expect(draft).toHaveValue("Keep this text");
 });
 

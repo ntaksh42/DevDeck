@@ -21,7 +21,7 @@ test("Inbox uses row focus and Ctrl+G returns from the preview to the selected r
   expect(await row.evaluate((el) => getComputedStyle(el).boxShadow)).toBe(focusedShadow);
 
   await page.keyboard.press("j");
-  await expect(list.getByRole("option").filter({ hasText: "!189 " })).toBeFocused();
+  await expect(list.getByRole("option").filter({ hasText: "#118 " })).toBeFocused();
   await page.keyboard.press("k");
   await expect(row).toBeFocused();
 });
@@ -105,7 +105,7 @@ test("Space scrolls a long Inbox conversation and the row keeps the keyboard", a
   await expect.poll(() => item.evaluate((el) => el.scrollTop)).toBeGreaterThan(200);
   await expect(row).toBeFocused();
   // The reply box stays at the bottom of the view.
-  await expect(page.getByPlaceholder("Comment…")).toBeInViewport();
+  await expect(page.getByRole("button", { name: "Comment…" })).toBeInViewport();
 });
 
 // Focusing an input that sticks out of the tab strip scrolled the whole list sideways.

@@ -1,4 +1,4 @@
-import { type KeyboardEvent as ReactKeyboardEvent, useEffect, useId, useRef, useState } from "react";
+import { type KeyboardEvent as ReactKeyboardEvent, type ReactNode, useEffect, useId, useRef, useState } from "react";
 import type { CommentImageTarget } from "@/lib/commands/commentImages";
 import { CommentField, commentSecondaryButtonClass } from "@/components/CommentField";
 import { focusPrimaryGrid, focusPrimaryPreview, isImeComposing, revealExpandedComment } from "@/lib/utils";
@@ -41,6 +41,8 @@ export function CommentComposer({
   busy = false,
   onSubmit,
   onAltSubmit,
+  onSecondarySubmit,
+  secondarySubmitLabel,
   altSubmitHint,
   onCancel,
   onEscape,
@@ -54,6 +56,9 @@ export function CommentComposer({
   append,
   altSubmitLabel,
   shortcutButtons = false,
+  compactShortcut = false,
+  idleHint,
+  headerContent,
   templates = true,
 }: {
   placeholder: string;
@@ -69,6 +74,9 @@ export function CommentComposer({
   onSubmit: (content: string) => Promise<void>;
   /** A second way to post, on Ctrl+Shift+Enter (e.g. reply and resolve). */
   onAltSubmit?: (content: string) => Promise<void>;
+  /** A quiet third way to post (e.g. reply without marking an Inbox item Done). */
+  onSecondarySubmit?: (content: string) => Promise<void>;
+  secondarySubmitLabel?: string;
   /** Hint for `onAltSubmit`, appended to the shortcut line. */
   altSubmitHint?: string;
   onCancel?: () => void;
@@ -87,17 +95,23 @@ export function CommentComposer({
   append?: { seq: number; text: string };
   /** Shows `onAltSubmit` as a button too. */
   altSubmitLabel?: string;
-  /** The Inbox reply box: two lines, then the buttons with their keys on them. */
+  /** The Inbox reply box: compact lines, then the buttons with their keys on them. */
   shortcutButtons?: boolean;
+  /** Uses short key glyphs (`⌃↵` / `⌃⇧↵`) when the pane is narrow. */
+  compactShortcut?: boolean;
+  /** Extra badges rendered at the right end of the collapsed one-line trigger. */
+  idleHint?: ReactNode;
+  /** Context bar shown directly above the textarea when expanded. */
+  headerContent?: ReactNode;
   /** Typing `/` offers the texts saved in Settings, which are for pull requests. */
   templates?: boolean;
 }) {
   const [draft] = useState(() => (draftKey ? loadCommentDraft(draftKey) : null));
   const [text, setText] = useState(draft?.text ?? initialValue);
-  // A prefilled draft (e.g. "Use as reply") opens straight away instead of hiding behind the fold.
-  const [expanded, setExpanded] = useState(!collapsible || (draft?.text ?? initialValue).trim().length > 0);
+  // A prefilled draft or explicit autoFocus opens straight away instead of hiding behind the fold.
+  const [expanded, setExpanded] = useState(!collapsible || autoFocus || (draft?.text ?? initialValue).trim().length > 0);
   // A stored draft shows by itself (e.g. on moving to its PR), so it must not take the focus.
-  const [focusOnExpand, setFocusOnExpand] = useState(!draft);
+  const [focusOnExpand, setFocusOnExpand] = useState(autoFocus || !draft);
   const rootRef = useRef<HTMLDivElement | null>(null);
   const [submitting, setSubmitting] = useState(false);
   // PR comment boxes stay one line, draft included, until focused (like the work item composer).
@@ -282,6 +296,7 @@ export function CommentComposer({
     } else if (event.key === "Escape" && onEscape) {
       event.preventDefault();
       event.stopPropagation();
+      if (collapsible && !text.trim()) setExpanded(false);
       onEscape();
     } else if (event.key === "Escape" && collapsible) {
       event.stopPropagation();
@@ -317,6 +332,7 @@ export function CommentComposer({
     return (
       <button
         type="button"
+        data-composer-trigger="true"
         onClick={() => {
           setFocusOnExpand(true);
           setExpanded(true);
@@ -324,11 +340,12 @@ export function CommentComposer({
         title={placeholder}
         aria-label={placeholder}
         aria-describedby={destination ? destinationId : undefined}
-        className="flex h-7 w-full min-w-0 items-center rounded border border-input bg-field px-2 text-left text-xs text-muted-foreground hover:border-ring focus:outline-none focus:ring-2 focus:ring-ring"
+        className="flex h-7 w-full min-w-0 items-center gap-1.5 rounded border border-input bg-field px-2 text-left text-xs text-muted-foreground hover:border-ring focus:outline-none focus:ring-2 focus:ring-ring"
       >
         {label}
-        <span className="min-w-0 truncate pl-1.5">{placeholder}</span>
-        {shortcut && <kbd aria-hidden="true" className="ml-auto pl-2 font-mono text-2xs">{shortcut}</kbd>}
+        <span className="min-w-0 truncate">{placeholder}</span>
+        {idleHint ? <span className="ml-auto flex shrink-0 items-center gap-1">{idleHint}</span> : null}
+        {shortcut && <kbd aria-hidden="true" className={`${idleHint ? "" : "ml-auto "}rounded border border-border bg-muted px-1 font-mono text-2xs`}>{shortcut}</kbd>}
       </button>
     );
   }
@@ -360,6 +377,7 @@ export function CommentComposer({
       }}
     >
       {label && <div className={compact ? "shrink-0" : "mb-1"}>{label}</div>}
+      {headerContent && !compact ? <div className="mb-1">{headerContent}</div> : null}
       <div className="min-w-0 flex-1">
       <CommentField
         textareaRef={textareaRef}
@@ -385,12 +403,12 @@ export function CommentComposer({
         }}
         onSelect={(event) => template.refresh(event.currentTarget)}
         onKeyDown={handleKeyDown}
-        rows={compact ? 1 : shortcutButtons ? 2 : 4}
-        className={compact ? "!h-7 !min-h-0 !resize-none" : shortcutButtons ? "min-h-[3.25rem]" : "min-h-24"}
+        rows={compact ? 1 : shortcutButtons ? 3 : 4}
+        className={compact ? "!h-7 !min-h-0 !resize-none" : shortcutButtons ? "min-h-[4rem]" : "min-h-24"}
         placeholder={placeholder}
         aria-describedby={destination ? destinationId : undefined}
         aria-label={placeholder}
-        hint={shortcutButtons ? "Esc to return to list" : `Ctrl+Enter to ${submitLabel === "Save" ? "save" : "post"}${altSubmitHint && !altSubmitLabel ? ` · ${altSubmitHint}` : ""} · Esc to ${escapeToGrid || onEscape ? "return to list" : "cancel"}`}
+        hint={shortcutButtons ? (compactShortcut ? "Esc 戻る" : "Esc to return to list") : `Ctrl+Enter to ${submitLabel === "Save" ? "save" : "post"}${altSubmitHint && !altSubmitLabel ? ` · ${altSubmitHint}` : ""} · Esc to ${escapeToGrid || onEscape ? "return to list" : "cancel"}`}
         overlay={
           showMentions ? (
             <MentionPickerDropdown
@@ -403,24 +421,39 @@ export function CommentComposer({
           ) : template.overlay
         }
         submitLabel={submitLabel}
-        submitShortcut={shortcutButtons ? "Ctrl+Enter" : undefined}
+        submitShortcut={shortcutButtons ? (compactShortcut ? "⌃↵" : "Ctrl+Enter") : undefined}
         submitDisabled={!text.trim()}
         pending={submitting || busy}
         onSubmit={() => void submit()}
         extraActions={
-          altSubmitLabel && onAltSubmit ? (
-            <button
-              type="button"
-              disabled={!text.trim() || submitting || busy}
-              onClick={() => void submit(onAltSubmit)}
-              title={altSubmitHint}
-              className={shortcutButtons
-                ? "inline-flex shrink-0 items-center gap-1 rounded border border-border bg-card px-2 py-1 text-xs font-medium hover:bg-secondary disabled:cursor-not-allowed disabled:opacity-50"
-                : commentSecondaryButtonClass}
-            >
-              {altSubmitLabel}
-              {shortcutButtons ? <kbd aria-hidden="true" className="rounded border border-border bg-muted px-1 font-mono text-2xs">Ctrl+Shift+Enter</kbd> : null}
-            </button>
+          (altSubmitLabel && onAltSubmit) || (secondarySubmitLabel && onSecondarySubmit) ? (
+            <>
+              {altSubmitLabel && onAltSubmit ? (
+                <button
+                  type="button"
+                  disabled={!text.trim() || submitting || busy}
+                  onClick={() => void submit(onAltSubmit)}
+                  title={altSubmitHint}
+                  className={shortcutButtons
+                    ? "inline-flex shrink-0 items-center gap-1 rounded border border-border bg-card px-2 py-1 text-xs font-medium hover:bg-secondary disabled:cursor-not-allowed disabled:opacity-50"
+                    : commentSecondaryButtonClass}
+                >
+                  {altSubmitLabel}
+                  {shortcutButtons ? <kbd aria-hidden="true" className="rounded border border-border bg-muted px-1 font-mono text-2xs">{compactShortcut ? "⌃⇧↵" : "Ctrl+Shift+Enter"}</kbd> : null}
+                </button>
+              ) : null}
+              {secondarySubmitLabel && onSecondarySubmit ? (
+                <button
+                  type="button"
+                  disabled={!text.trim() || submitting || busy}
+                  onClick={() => void submit(onSecondarySubmit)}
+                  title="Post without marking Done"
+                  className="inline-flex shrink-0 items-center rounded px-1.5 py-1 text-xs text-muted-foreground hover:bg-secondary hover:text-foreground disabled:cursor-not-allowed disabled:opacity-50"
+                >
+                  {secondarySubmitLabel}
+                </button>
+              ) : null}
+            </>
           ) : undefined
         }
         onCancel={onCancel}

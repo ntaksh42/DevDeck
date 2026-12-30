@@ -6,10 +6,10 @@ test("replies and resolves PR threads in Inbox using the keyboard", async ({ pag
   const list = page.getByRole("listbox", { name: "Inbox items" });
   const row = list.getByRole("option").filter({ hasText: "!42 Add pull request search dashboard" });
   await row.focus();
-  const reply = page.getByPlaceholder(/^Reply to /);
-  await expect(reply).toBeVisible();
+  await expect(page.getByRole("button", { name: /^Reply to / })).toBeVisible();
   await list.focus();
   await page.keyboard.press("m");
+  const reply = page.getByPlaceholder(/^Reply to /);
   await expect(reply).toBeFocused();
   await reply.fill("Confirmed the null handling in Inbox.");
   await page.keyboard.press("Control+Enter");
@@ -43,6 +43,7 @@ test("Ctrl+Enter opens the browser from Inbox preview but submits in the reply e
   await page.keyboard.press("Control+Enter");
   const urls = () => page.evaluate(() => (window as Window & { openedUrls: string[] }).openedUrls);
   await expect.poll(urls).toEqual(["https://dev.azure.com/contoso/Platform/_git/azdo-dashboard/pullrequest/42"]);
+  await page.getByRole("button", { name: /^Reply to / }).click();
   const reply = page.getByPlaceholder(/^Reply to /);
   await reply.fill("Reply instead of opening a browser.");
   await page.keyboard.press("Control+Enter");
@@ -96,6 +97,7 @@ test("pastes a clipboard image and posts a PR reply with the keyboard", async ({
   await page.getByRole("complementary").first().getByRole("button", { name: /^Inbox/ }).click();
   const row = page.getByRole("option").filter({ hasText: "!42 Add pull request search dashboard" });
   await row.focus();
+  await page.getByRole("button", { name: /^Reply to / }).click();
   const reply = page.getByPlaceholder(/^Reply to /);
   await reply.fill("Screenshot:");
   await page.evaluate(async () => {

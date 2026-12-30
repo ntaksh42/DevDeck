@@ -8,6 +8,7 @@ import { openList, renderView, rowFor, storedRows } from "./inboxViewTestUtils";
 vi.mock("@/lib/openExternal", () => ({ openExternalUrl: vi.fn() }));
 
 beforeEach(() => {
+  localStorage.clear();
   resetDemoInbox();
 });
 
@@ -71,7 +72,9 @@ describe("InboxView keyboard flow", () => {
   it("focuses the reply box with M once the item has loaded", async () => {
     renderView();
     const list = await openList();
-    fireEvent.click(rowFor(list, "!103"));
+    fireEvent.click(rowFor(list, "!42"));
+    fireEvent.keyDown(list, { key: "j" });
+    await waitFor(() => expect(rowFor(list, "#123").getAttribute("aria-selected")).toBe("true"));
     fireEvent.keyDown(list, { key: "j" });
     await waitFor(() => expect(rowFor(list, "!189").getAttribute("aria-selected")).toBe("true"));
     fireEvent.keyDown(list, { key: "m" });
@@ -85,6 +88,7 @@ describe("InboxView keyboard flow", () => {
     renderView();
     const list = await openList();
     fireEvent.click(rowFor(list, "!42"));
+    fireEvent.click(await screen.findByRole("button", { name: /^Reply to / }));
     fireEvent.keyDown(await screen.findByPlaceholderText(/^Reply to /), { key: "e" });
     expect(storedRows(list)).toHaveLength(7);
     fireEvent.keyDown(screen.getByRole("region", { name: "Selected item" }), { key: "e" });
