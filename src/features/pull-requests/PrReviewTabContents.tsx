@@ -1,7 +1,7 @@
 import { useCallback, useMemo } from "react";
 import { createPrMentionSearch } from "./prMentionSearch";
 import { useQuery } from "@tanstack/react-query";
-import { Check, Loader2, Pencil, X } from "lucide-react";
+import { Check, Pencil, X } from "lucide-react";
 import {
   getAppSettings,
   prLocator,
@@ -20,27 +20,16 @@ import { PrMergeRequirements } from "./PrMergeRequirements";
 import { PrLinkedWorkItems } from "./PrLinkedWorkItems";
 import { PrCommentsFold } from "./PrCommentsFold";
 import { PrCommentsSection } from "./PrCommentsSection";
-import { PrOverflowMenu } from "./PrOverflowMenu";
+import { PrActionBar } from "./PrActionBar";
+import { formatPrNumber } from "@/lib/prNumber";
 import { PREVIEW_TEXT_INSET } from "@/components/PreviewBand";
-import { VOTE_BADGE_CLASSES, voteTone } from "./voteVisual";
 import { reviewTriageKey } from "./myReviewsHelpers";
 import { usePrReviewActions } from "./usePrReviewActions";
-import { NativeSelect } from "@/components/SearchBar";
 import { ConfirmDialog } from "@/components/ConfirmDialog";
 
 function usePrMentionSearch(organizationId: string, participants?: PullRequestReview["participants"]) {
   return useMemo(() => createPrMentionSearch(organizationId, participants), [organizationId, participants]);
 }
-
-type VoteValue = -10 | -5 | 0 | 5 | 10;
-
-const VOTE_OPTIONS: { vote: VoteValue; label: string }[] = [
-  { vote: 10, label: "Approve" },
-  { vote: 5, label: "Suggestions" },
-  { vote: -5, label: "Wait" },
-  { vote: -10, label: "Reject" },
-  { vote: 0, label: "No vote" },
-];
 
 // ── Review tab ───────────────────────────────────────────────────────────────
 
@@ -131,7 +120,7 @@ export function ReviewTab({
   }
 
   const myVote = review.reviewers.find((reviewer) => reviewer.isMe)?.vote ?? pr.myVote;
-  const isReviewer = review.reviewers.some((reviewer) => reviewer.isMe);
+  const targetBranch = (review.targetRefName ?? pr.targetRefName).replace(/^refs\/heads\//, "");
   const isClosed = pr.status === "completed" || pr.status === "abandoned";
   const userThreads = review.threads.filter((thread) =>
     thread.comments.some((comment) => !comment.isSystem),
@@ -140,94 +129,27 @@ export function ReviewTab({
   return (
     <div className="flex min-h-0 flex-1 flex-col" data-pane-editable={readOnly ? undefined : "true"}>
       {confirmDialogProps ? <ConfirmDialog {...confirmDialogProps} /> : null}
-      {/* Vote on the left; merge controls + overflow menu on the right. */}
-      <div className="flex shrink-0 flex-wrap items-center justify-between gap-x-2 gap-y-1 border-b border-border px-2 py-1 text-xs">
-        <div className="flex items-center gap-1.5">
-          {isReviewer ? (
-            <label htmlFor="pr-vote-select" className="sr-only sm:not-sr-only font-medium text-muted-foreground">
-              Vote
-            </label>
-          ) : null}
-          <select
-            id="pr-vote-select"
-            value={myVote}
-            disabled={readOnly || isClosed || voteMutation.isPending}
-            title={
-              readOnly
-                ? "Read-only validation mode is enabled"
-                : isClosed
-                  ? `Pull request is ${pr.status}`
-                  : "Your vote"
-            }
-            onChange={(event) =>
-              voteMutation.mutate({
-                ...prLocator(pr),
-                vote: Number(event.target.value) as VoteValue,
-              })
-            }
-            aria-label="Your vote"
-            className={`h-7 rounded-md border px-2 font-medium outline-none focus:ring-2 focus:ring-ring disabled:opacity-50 ${VOTE_BADGE_CLASSES[voteTone(myVote)]}`}
-          >
-            {VOTE_OPTIONS.map((option) => (
-              <option key={option.vote} value={option.vote}>
-                {option.label}
-              </option>
-            ))}
-          </select>
-          {voteMutation.isPending ? (
-            <Loader2 className="h-3.5 w-3.5 animate-spin text-muted-foreground" aria-hidden="true" />
-          ) : null}
-        </div>
-
-        <div className="flex flex-wrap items-center gap-1.5">
-          <NativeSelect
-            compact
-            aria-label="Merge strategy"
-            value={mergeStrategy}
-            disabled={readOnly || isClosed || updateMutation.isPending}
-            onChange={(event) => setMergeStrategy(event.target.value)}
-          >
-            <option value="squash">Squash</option>
-            <option value="noFastForward">Merge</option>
-            <option value="rebase">Rebase</option>
-            <option value="rebaseMerge">Rebase + merge</option>
-          </NativeSelect>
-          <button
-            type="button"
-            disabled={readOnly || isClosed || updateMutation.isPending}
-            title={
-              readOnly
-                ? "Read-only validation mode is enabled"
-                : isClosed
-                  ? `Pull request is ${pr.status}`
-                  : undefined
-            }
-            onClick={() =>
-              runPrAction("complete", `Complete (merge) this pull request using ${mergeStrategy}?`)
-            }
-            className="h-7 rounded border border-success/30 bg-success/10 px-2 font-medium text-success hover:bg-success/20 disabled:cursor-not-allowed disabled:opacity-50"
-          >
-            Complete
-          </button>
-          {updateMutation.isPending ? (
-            <Loader2 className="h-3.5 w-3.5 animate-spin text-muted-foreground" aria-hidden="true" />
-          ) : null}
-          <PrOverflowMenu
-            isDraft={review.isDraft}
-            supportsAzureActions={!pr.organizationId.startsWith("github:")}
-            isAbandoned={pr.status === "abandoned"}
-            autoComplete={review.autoComplete}
-            readOnly={readOnly}
-            pending={updateMutation.isPending}
-            mergeStrategy={mergeStrategy}
-            deleteSourceBranch={deleteSourceBranch}
-            transitionWorkItems={transitionWorkItems}
-            onToggleDeleteSourceBranch={() => setDeleteSourceBranch((value) => !value)}
-            onToggleTransitionWorkItems={() => setTransitionWorkItems((value) => !value)}
-            onAction={runPrAction}
-          />
-        </div>
-      </div>
+      <PrActionBar
+        myVote={myVote}
+        voting={voteMutation.isPending}
+        closedAs={isClosed ? pr.status : undefined}
+        readOnly={readOnly}
+        updating={updateMutation.isPending}
+        onVote={(vote) => voteMutation.mutate({ ...prLocator(pr), vote })}
+        onComplete={() => runPrAction("complete", `Complete (merge) ${formatPrNumber(pr.pullRequestId)} into ${targetBranch} using ${mergeStrategy}?`)}
+        menu={{
+          isDraft: review.isDraft,
+          supportsAzureActions: !pr.organizationId.startsWith("github:"),
+          autoComplete: review.autoComplete,
+          mergeStrategy,
+          onSelectMergeStrategy: setMergeStrategy,
+          deleteSourceBranch,
+          transitionWorkItems,
+          onToggleDeleteSourceBranch: () => setDeleteSourceBranch((value) => !value),
+          onToggleTransitionWorkItems: () => setTransitionWorkItems((value) => !value),
+          onAction: runPrAction,
+        }}
+      />
 
       {actionError ? (
         <div className="m-2 shrink-0 rounded-md border border-destructive/30 bg-destructive/10 px-2 py-1 text-xs text-destructive">

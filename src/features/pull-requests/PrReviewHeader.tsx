@@ -21,10 +21,6 @@ import { PrLabelsRow } from "./PrLabelsRow";
 const BADGE_BASE =
   "inline-flex h-5 shrink-0 items-center gap-1 rounded border px-1.5 text-2xs font-medium leading-4";
 
-function shortRef(refName: string): string {
-  return refName.replace(/^refs\/heads\//, "");
-}
-
 function StateBadge({ isDraft, status }: { isDraft: boolean; status?: string }) {
   const normalized = status?.toLowerCase();
   if (normalized === "completed") {
@@ -198,7 +194,7 @@ function commentsBadge(review: PullRequestReview | null, open: boolean, onToggle
 
 // Persistent PR header shown above every tab. Pulls live fields from `review`
 // when available and falls back to the cached summary `selectedPr` otherwise,
-// so the title/branch/state stay populated while the review query loads.
+// so the title/author/state stay populated while the review query loads.
 export function PrReviewHeader({
   selectedPr,
   review,
@@ -245,13 +241,6 @@ export function PrReviewHeader({
   const isDraft = review?.isDraft ?? selectedPr.isDraft;
   const createdBy = review?.createdBy ?? selectedPr.createdBy;
   const creationDate = review?.creationDate ?? selectedPr.creationDate;
-  const sourceRef = review?.sourceRefName ?? null;
-  const targetRef = review?.targetRefName ?? selectedPr.targetRefName;
-  const branchLabel = sourceRef
-    ? `${shortRef(sourceRef)} → ${shortRef(targetRef)}`
-    : `→ ${shortRef(targetRef)}`;
-  const branchTitle = sourceRef ? branchLabel : `into ${shortRef(targetRef)}`;
-
   // Only state and problems (CI, conflicts, open threads) sit in the colored
   // badge row; approvals live with the reviewers they summarize.
   const statusBadges = [
@@ -263,7 +252,7 @@ export function PrReviewHeader({
   ].filter(Boolean);
   const reviewers = review?.reviewers ?? [];
 
-  // Keep title/state together, then metadata and aligned reviewer/label rows.
+  // State, origin and labels share rows as the width allows; reviewers follow.
   return (
     <div className="flex shrink-0 flex-col gap-1 border-b border-border px-2 py-1">
       <h2
@@ -277,8 +266,8 @@ export function PrReviewHeader({
         aria-label="Pull request metadata"
         className="flex min-w-0 flex-col gap-1"
       >
-        <div className="flex min-w-0 flex-wrap items-center gap-1">{statusBadges}</div>
-        <div className="flex min-w-0 flex-wrap items-baseline gap-x-4 gap-y-0.5">
+        <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1">
+          <div className="flex min-w-0 flex-wrap items-center gap-1">{statusBadges}</div>
           <p className="min-w-0 break-words text-xs text-muted-foreground">
             <span className="font-mono font-semibold text-foreground">
               {formatPrNumber(selectedPr.pullRequestId)}
@@ -287,15 +276,19 @@ export function PrReviewHeader({
             {createdBy ?? "Unknown"}
             {creationDate ? ` · opened ${formatRelativeDate(creationDate)}` : ""}
           </p>
-          <p className="min-w-0 break-all font-mono text-xs text-foreground" title={branchTitle}>
-            {sourceRef ? `${shortRef(sourceRef)} ` : ""}
-            <span className="font-semibold text-link">→ {shortRef(targetRef)}</span>
-          </p>
+          {onAddLabel && onRemoveLabel ? (
+            <PrLabelsRow
+              labels={review?.labels ?? []}
+              busy={reviewerActionsBusy}
+              onAdd={onAddLabel}
+              onRemove={onRemoveLabel}
+            />
+          ) : null}
         </div>
         {reviewers.length > 0 || onAddReviewer ? (
-          <div className="grid min-w-0 grid-cols-[4rem_minmax(0,1fr)] items-baseline gap-1">
-            <span className="text-xs text-muted-foreground">Reviewers</span>
-            <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-0.5">
+          <div className="flex min-w-0 items-baseline gap-2">
+            <span className="shrink-0 text-xs text-muted-foreground">Reviewers</span>
+            <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-3 gap-y-0.5">
               {approvedBadge(review)}
               {reviewers.map((reviewer) => {
                 const tone = voteTone(reviewer.vote);
@@ -303,7 +296,7 @@ export function PrReviewHeader({
                 return (
                 <span
                   key={reviewer.id ?? `${reviewer.displayName}-${reviewer.isMe}`}
-                  className="group/rev inline-flex max-w-full flex-wrap items-center gap-1 text-xs text-foreground [overflow-wrap:anywhere]"
+                  className="group/rev relative inline-flex max-w-full flex-wrap items-center gap-1 text-xs text-foreground [overflow-wrap:anywhere]"
                   title={`${reviewer.voteLabel}${reviewer.isRequired ? " (Required)" : ""}`}
                 >
                   <VoteIcon
@@ -315,18 +308,18 @@ export function PrReviewHeader({
                   {reviewer.displayName}
                   {reviewer.isMe ? " (you)" : ""}
                   {reviewer.id && (onToggleReviewerRequired || onRemoveReviewer) ? (
-                    <>
+                    // Hidden actions lie over the end of the name, so they leave no gap in the row.
+                    <span className={reviewer.isRequired
+                      ? "inline-flex items-center gap-1"
+                      : "absolute right-0 top-1/2 inline-flex -translate-y-1/2 items-center gap-1 rounded bg-card opacity-0 group-hover/rev:opacity-100 group-focus-within/rev:opacity-100"}
+                    >
                       {onToggleReviewerRequired && !selectedPr.organizationId.startsWith("github:") ? <button
                         type="button"
                         disabled={reviewerActionsBusy}
                         onClick={() => onToggleReviewerRequired(reviewer)}
                         title={reviewer.isRequired ? "Make optional" : "Make required"}
                         aria-label={`${reviewer.isRequired ? "Make optional" : "Make required"}: ${reviewer.displayName}`}
-                        className={`rounded px-0.5 text-2xs text-muted-foreground transition-opacity hover:bg-background hover:text-foreground disabled:opacity-50 ${
-                          reviewer.isRequired
-                            ? ""
-                            : "opacity-0 group-hover/rev:opacity-100 group-focus-within/rev:opacity-100"
-                        }`}
+                        className="rounded px-0.5 text-2xs text-muted-foreground hover:bg-background hover:text-foreground disabled:opacity-50"
                       >
                         {reviewer.isRequired ? "Required" : "Optional"}
                       </button> : null}
@@ -340,7 +333,7 @@ export function PrReviewHeader({
                       >
                         <X className="h-3 w-3" aria-hidden="true" />
                       </button> : null}
-                    </>
+                    </span>
                   ) : null}
                 </span>
                 );
@@ -358,14 +351,6 @@ export function PrReviewHeader({
               ) : null}
             </div>
           </div>
-        ) : null}
-        {onAddLabel && onRemoveLabel ? (
-          <PrLabelsRow
-            labels={review?.labels ?? []}
-            busy={reviewerActionsBusy}
-            onAdd={onAddLabel}
-            onRemove={onRemoveLabel}
-          />
         ) : null}
       </div>
     </div>

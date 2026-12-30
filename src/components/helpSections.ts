@@ -48,7 +48,8 @@ export function buildHelpGroups(keys: KeybindingMap, crossOrgSummaryEnabled: boo
       title: "My Reviews / My Pull Requests",
       items: [
         ["Focus search · open preview · open in browser", "/ · Enter / → · O / Ctrl+Enter"],
-        ["Vote: Approve / Suggestions / Wait / Reject / None", "A / S / W / X / 0"],
+        ["Vote: Approve / Suggestions / Wait / Reject / Reset", "A / S / W / X / 0"],
+        ["Complete (asks first)", "Shift+C"],
         ["Review files (diff, Viewed, line comments)", "V"],
         ["Add a reviewer", "+"],
         ["Request agent review (selected rows)", "I"],

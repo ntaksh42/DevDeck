@@ -19,8 +19,8 @@ test.describe("browser preview", () => {
     await expect(main.getByRole("tab", { name: "Rejected" })).toHaveCount(0);
 
     // The PR review panel shows the selected PR with vote actions and comments.
-    // Voting is a "Your vote" combobox (Approve/Suggestions/Wait/Reject/No vote).
-    await expect(main.getByRole("combobox", { name: "Your vote" })).toBeVisible();
+    // Voting is a "Your vote" group of buttons.
+    await expect(main.getByRole("group", { name: "Your vote" })).toBeVisible();
     await main.locator("[data-pr-comments-toggle]").click();
     await expect(main.getByText("Could you add a test for the empty case?")).toBeVisible();
 

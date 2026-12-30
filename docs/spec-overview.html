@@ -136,9 +136,9 @@ crates/azdo-client/                            — Tauri 非依存の独立 ADO 
 </details>
 <details class="topic"><summary><h4 id="プレビューのヘッダー">プレビューのヘッダー</h4><span>題名、問題点、レビュアーの 3 段と、投票・Complete の操作を並べる。</span></summary>
 <ul>
-  <li>プレビューヘッダー (<code>PrReviewHeader</code>) は上から「PR タイトル → 状態 (Active/Draft/Completed/Abandoned) と問題点・Auto-complete のバッジを並べた行 (CI〔失敗時はチェック名併記〕・Conflicts は該当時のみ、コメントは常に表示) + <code>#ID · 作成者 · 経過</code> + <code>source → target</code> → Reviewers (2人以上時は承認数 + レビュアー) と Labels をまとめた 1 行のチップ列」の 3 段にコンパクトに並べる。</li>
+  <li>プレビューヘッダー (<code>PrReviewHeader</code>) は上から「PR タイトル → 状態 (Active/Draft/Completed/Abandoned) と問題点・Auto-complete のバッジ (CI〔失敗時はチェック名併記〕・Conflicts は該当時のみ、コメントは常に表示)、<code>!ID · 作成者 · 経過</code>、ラベル (<code>+ Label</code> で追加) を幅に応じて折り返す行 → Reviewers (承認数 + レビュアー + <code>+ Add</code>) の行」の順に並べる。任意レビュアーの操作 (必須への切り替えと削除) は、ポインターを載せるかフォーカスしたときだけ名前の末尾に重ねて出す。ブランチ名は出さず、マージ先は一覧の Target 列と Complete の確認文に出す。</li>
   <li>完了・破棄済み PR では投票・マージ・Complete を無効化する。</li>
-  <li>その直下のアクションバーは左に投票セレクト、右に <code>Complete</code> と <code>⋯</code> メニュー (マージ戦略ラジオ・Publish/Draft・Auto-complete・ブランチ削除・作業項目遷移・Abandon/Reactivate) を置く。</li>
+  <li>その直下のアクションバーは、左にキー付きの投票ボタン (Approve <code>A</code> / Suggest <code>S</code> / Wait <code>W</code> / Reject <code>X</code>)、右に <code>Complete</code> (<code>Shift+C</code>、確認あり) と <code>⋯</code> メニュー (マージ戦略ラジオ・Publish/Draft・Auto-complete・ブランチ削除・作業項目遷移・Abandon/Reactivate) を置く。投票済みなら Reset (<code>0</code>) も出し、押すと No vote に戻す。これらのキーは一覧とプレビューのどちらにフォーカスがあっても使える。</li>
   <li>GitHub 接続では <code>⋯</code> に Abandon/Reactivate を表示し、Required/Optional の切り替えは Azure DevOps 接続で提供する。</li>
   <li>ヘッダーのコメントバッジは「N unresolved」(すべて解決済みなら「N resolved」、コメントが無ければ「No comments」) と表示するボタンで、説明の下のコメントを開閉する。</li>
 </ul>

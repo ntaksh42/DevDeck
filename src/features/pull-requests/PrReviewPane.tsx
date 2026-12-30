@@ -1,4 +1,4 @@
-import { useCallback, useRef, useState, type ReactNode } from "react";
+import { useCallback, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { commandErrorMessage, type ReviewPullRequestSummary } from "@/lib/azdoCommands";
 import { focusPrimaryGrid, isEditableTarget } from "@/lib/utils";
 import { handlePreviewZoomKey, type usePreviewZoom } from "@/lib/usePreviewZoom";
@@ -8,6 +8,7 @@ import { ConfirmDialog } from "@/components/ConfirmDialog";
 import { PrReviewHeader } from "./PrReviewHeader";
 import { ReviewTab } from "./PrReviewTabContents";
 import { reviewTriageKey } from "./myReviewsHelpers";
+import { handlePrActionKey } from "./PrActionBar";
 import { openReviewerAdder } from "./PrReviewerAdder";
 import { usePrReviewerActions } from "./usePrReviewerActions";
 import { usePrReviewQuery } from "./usePrReviewQuery";
@@ -51,18 +52,26 @@ export function PrReviewPane({
     });
   }
   useScrollToStart(bodyRef, selectedKey);
+  // Voting can move the selection on, and loading the next pull request removes
+  // what had the focus: keep it here, so the keys work on that one too.
+  const hasFocus = useRef(false);
+  useLayoutEffect(() => {
+    if (!hasFocus.current || document.activeElement !== document.body) return;
+    bodyRef.current?.querySelector<HTMLElement>("[data-primary-preview]")?.focus({ preventScroll: true });
+  }, [selectedKey, reviewQuery.isPending]);
   // A failed refresh keeps what is on screen, with whatever is being written in it.
   const paneError = reviewers.error
     ?? (reviewQuery.isRefetchError ? `Could not refresh: ${commandErrorMessage(reviewQuery.error)}` : null);
 
   // Esc / ← step back to the grid from anywhere in the preview that is not a
   // text field (composer Esc is handled locally and stops propagation first).
-  function handlePreviewKeyDown(event: React.KeyboardEvent) {
+  function handlePreviewKeyDown(event: React.KeyboardEvent<HTMLElement>) {
     // Ctrl/Cmd +, -, 0 zoom the preview, matching the buttons' tooltips.
     // Checked before the editable-target bailout below so it also works while
     // a comment editor has focus, same as a browser's own zoom keys.
     if (handlePreviewZoomKey(event, { zoomIn, zoomOut, resetZoom })) return;
     if (isEditableTarget(event.target) || event.ctrlKey || event.metaKey || event.altKey) return;
+    if (handlePrActionKey(event)) return;
     if (event.key === "+") {
       event.preventDefault();
       openReviewerAdder();
@@ -76,6 +85,11 @@ export function PrReviewPane({
     <aside
       data-review-preview="true"
       onKeyDown={handlePreviewKeyDown}
+      onFocus={() => { hasFocus.current = true; }}
+      onBlur={(event) => {
+        // Not when the focused element is being removed.
+        if (event.target.isConnected && !event.currentTarget.contains(event.relatedTarget)) hasFocus.current = false;
+      }}
       className="flex h-full min-h-0 min-w-0 flex-col overflow-hidden bg-card"
     >
       <PrReviewHeader

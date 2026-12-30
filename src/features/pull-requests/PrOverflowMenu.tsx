@@ -9,7 +9,10 @@ type OverflowProps = {
   autoComplete: boolean;
   readOnly: boolean;
   pending: boolean;
+  /** Shows the merge strategies; false once the pull request is closed. */
+  canComplete: boolean;
   mergeStrategy: string;
+  onSelectMergeStrategy: (strategy: string) => void;
   deleteSourceBranch: boolean;
   transitionWorkItems: boolean;
   onToggleDeleteSourceBranch: () => void;
@@ -17,10 +20,16 @@ type OverflowProps = {
   onAction: (action: PullRequestAction, confirmMessage: string) => void;
 };
 
-// Secondary PR actions (publish, auto-complete, branch/work-item toggles,
+const MERGE_STRATEGIES = [
+  ["squash", "Squash"],
+  ["noFastForward", "Merge"],
+  ["rebase", "Rebase"],
+  ["rebaseMerge", "Rebase + merge"],
+];
+
+// Secondary PR actions (merge strategy, publish, auto-complete, branch/work-item toggles,
 // abandon) collapsed behind a "⋯" trigger so the action row only shows the
-// primary vote / merge-strategy / complete controls, matching the reference
-// layout. Keyboard-operable end to end: opens focused on the first item, arrows
+// primary vote and complete controls. Keyboard-operable end to end: opens focused on the first item, arrows
 // move between items, Enter/Space activate, Esc closes, and focus returns to the
 // trigger on close.
 export function PrOverflowMenu(props: OverflowProps) {
@@ -67,7 +76,9 @@ function OverflowMenuPopup({
   autoComplete,
   readOnly,
   pending,
+  canComplete,
   mergeStrategy,
+  onSelectMergeStrategy,
   deleteSourceBranch,
   transitionWorkItems,
   onToggleDeleteSourceBranch,
@@ -159,7 +170,7 @@ function OverflowMenuPopup({
     "flex w-full items-center gap-2 rounded px-2 py-1 text-left text-xs hover:bg-secondary focus:outline-none focus:ring-1 focus:ring-ring focus:bg-secondary disabled:cursor-not-allowed disabled:opacity-50";
   const bottom = anchorRect ? anchorRect.bottom + 2 : 40;
   const right = anchorRect ? anchorRect.right : 240;
-  const top = Math.min(bottom, window.innerHeight - 220);
+  const top = Math.min(bottom, window.innerHeight - (canComplete ? 330 : 220));
   const left = Math.max(8, Math.min(right - 224, window.innerWidth - 232));
 
   return (
@@ -171,6 +182,30 @@ function OverflowMenuPopup({
       className="fixed z-50 w-56 rounded-md border border-border bg-popover p-1 shadow-lg"
       style={{ top, left }}
     >
+      {canComplete ? (
+        <>
+          <div role="group" aria-label="Merge strategy">
+            {MERGE_STRATEGIES.map(([value, label]) => (
+              <button
+                key={value}
+                type="button"
+                role="menuitemradio"
+                aria-checked={mergeStrategy === value}
+                data-menu-item="true"
+                disabled={readOnly || pending}
+                onClick={() => onSelectMergeStrategy(value)}
+                className={itemClass}
+              >
+                <span className="flex h-3.5 w-3.5 items-center justify-center" aria-hidden="true">
+                  {mergeStrategy === value ? <Check className="h-3.5 w-3.5" /> : null}
+                </span>
+                {label}
+              </button>
+            ))}
+          </div>
+          <div className="my-1 border-t border-border" />
+        </>
+      ) : null}
       {supportsAzureActions ? (
         <>
           {isDraft ? (
