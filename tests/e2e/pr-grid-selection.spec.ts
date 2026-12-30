@@ -22,7 +22,11 @@ for (const name of ['My review pull requests', 'My pull requests']) {
     await page.keyboard.press('ArrowUp');
     await expect(rows.nth(1)).toBeFocused();
     const preview = page.locator('[data-linked-work-items] [data-primary-preview="true"]').first();
-    await preview.focus();
+    // The preview is replaced while its item loads, and focusing a replaced element does nothing.
+    await expect(async () => {
+      await preview.focus();
+      await expect(preview).toBeFocused({ timeout: 500 });
+    }).toPass();
     await page.keyboard.press('ArrowUp');
     await expect(rows.nth(1)).toBeFocused();
     await page.keyboard.press('ArrowUp');
