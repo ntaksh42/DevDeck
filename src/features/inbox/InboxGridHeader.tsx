@@ -1,7 +1,7 @@
 import { useState, type KeyboardEvent } from "react";
 import { ChevronDown, ChevronUp, Filter } from "lucide-react";
 import { nextSegmentIndex } from "@/components/segmentedFilter";
-import { INBOX_COLUMNS, type InboxLayout } from "./inboxColumns";
+import { inboxColumns, type InboxLayout } from "./inboxColumns";
 import { INBOX_FILTER_LABELS, type InboxFilterColumn } from "./inboxColumnFilters";
 import type { InboxSort, InboxSortKey } from "./inboxSort";
 
@@ -13,8 +13,10 @@ export type InboxGridHeaderProps = {
 };
 
 /** The list's column names: press one to sort, its funnel to filter by value. */
-export function InboxGridHeader({ layout, width, sort, onSort, columnFilters, onOpenFilter }: InboxGridHeaderProps & {
+export function InboxGridHeader({ layout, showNotes, width, sort, onSort, columnFilters, onOpenFilter }: InboxGridHeaderProps & {
   layout: InboxLayout;
+  /** Whether Claude's verdict has a column. */
+  showNotes: boolean;
   /** Width of the rows, without the scrollbar beside them, so the columns line up. */
   width: number;
 }) {
@@ -71,13 +73,13 @@ export function InboxGridHeader({ layout, width, sort, onSort, columnFilters, on
         aria-label="Inbox columns"
         onKeyDown={handleKeyDown}
         style={{ width: width || undefined }}
-        className={`${INBOX_COLUMNS[layout]} h-8 text-2xs font-semibold text-muted-foreground`}
+        className={`${inboxColumns(layout, showNotes)} h-8 text-2xs font-semibold text-muted-foreground`}
       >
         {column("Type", { sortKey: "type", filter: "type" })}
         {column("Author", { sortKey: "author", filter: "author" })}
         {column("Comment")}
         {column("Item", { filter: "repo" })}
-        {layout === "narrow" ? null : column("Claude")}
+        {showNotes && layout !== "narrow" ? column("Claude") : null}
         {column("When", { sortKey: "when", end: true })}
       </div>
     </div>

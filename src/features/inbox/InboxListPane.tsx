@@ -12,6 +12,7 @@ import { InboxRows } from "./InboxRows";
 import { InboxGridHeader, type InboxGridHeaderProps } from "./InboxGridHeader";
 import { inboxLayout } from "./inboxColumns";
 import { useInboxScanLimit } from "./useInboxScanLimit";
+import { rowIdOf, type InboxListRow } from "./inboxGroups";
 import type { InboxEntry, InboxGroup, InboxTab } from "./inboxPresentation";
 import type { InboxUndo } from "./useInboxStateChanges";
 
@@ -39,6 +40,8 @@ export function InboxListPane({
   scroller,
   onScroller,
   entries,
+  rows,
+  showNotes,
   selectedIndex,
   checkedIds,
   isLoading,
@@ -63,6 +66,10 @@ export function InboxListPane({
   scroller: HTMLDivElement | null;
   onScroller: (element: HTMLDivElement | null) => void;
   entries: InboxEntry[];
+  /** `entries` with their headings. */
+  rows: InboxListRow[];
+  /** Whether Claude's verdict has a column. */
+  showNotes: boolean;
   selectedIndex: number;
   checkedIds: ReadonlySet<number>;
   isLoading: boolean;
@@ -108,13 +115,13 @@ export function InboxListPane({
         <ErrorState message={error} onRetry={onRetry} />
       ) : (
         <>
-          <InboxGridHeader layout={layout} width={width} {...header} />
+          <InboxGridHeader layout={layout} showNotes={showNotes} width={width} {...header} />
           <div
             ref={listRef}
             role="listbox"
             aria-label="Inbox items"
             aria-busy={isLoading}
-            aria-activedescendant={selected ? `inbox-row-${selected.id}` : undefined}
+            aria-activedescendant={selected ? `inbox-row-${rowIdOf(selected)}` : undefined}
             data-primary-grid="true"
             tabIndex={entries.length > 0 ? -1 : 0}
             onKeyDown={onKeyDown}
@@ -135,11 +142,12 @@ export function InboxListPane({
               <div ref={onScroller} className="min-h-0 flex-1 overflow-y-auto [overflow-anchor:none]">
                 <InboxRows
                   scroller={scroller}
-                  entries={entries}
+                  rows={rows}
                   tab={tab}
                   list={`inbox:${tab}:${group}`}
                   viewKey={`${tab}:${header.sort.key}:${header.sort.direction}`}
                   layout={layout}
+                  showNotes={showNotes}
                   selectedIndex={selectedIndex}
                   checkedIds={checkedIds}
                   minuteTick={minuteTick}

@@ -211,9 +211,9 @@ fn list_inbox_items(
     // A snoozed item whose deadline passed counts as open again; no background
     // job is needed to wake it.
     let state_clause = match state {
-        InboxListState::Open => "(state = 'open' OR (state = 'snoozed' AND snoozed_until <= ?1))",
-        InboxListState::Snoozed => "(state = 'snoozed' AND snoozed_until > ?1)",
-        InboxListState::Done => "(state = 'done' AND ?1 IS NOT NULL)",
+        InboxListState::Open => open_clause("action_inbox_items"),
+        InboxListState::Snoozed => "(state = 'snoozed' AND snoozed_until > ?1)".to_string(),
+        InboxListState::Done => "(state = 'done' AND ?1 IS NOT NULL)".to_string(),
     };
     let mut sql = format!(
         "SELECT id, org_id, kind, subject_id, project_id, project_name, repository_id, \
@@ -238,6 +238,16 @@ fn list_inbox_items(
     Ok(rows.collect::<rusqlite::Result<Vec<_>>>()?)
 }
 
+/// Open, or snoozed until a time that has passed (`?1` is now).
+fn open_clause(alias: &str) -> String {
+    format!(
+        "({alias}.state = 'open' OR ({alias}.state = 'snoozed' AND {alias}.snoozed_until <= ?1))"
+    )
+}
+
+/// `open` counts rows as the Inbox lists them: a review request or an
+/// assignment takes in the open comments on the same pull request / work item
+/// (`foldInboxItems` in the frontend).
 fn inbox_counts(
     conn: &Connection,
     organization_id: Option<&str>,
@@ -252,10 +262,18 @@ fn inbox_counts(
     }
     let sql = format!(
         "SELECT \
-            COALESCE(SUM(CASE WHEN state = 'open' OR (state = 'snoozed' AND snoozed_until <= ?1) THEN 1 ELSE 0 END), 0), \
+            COALESCE(SUM(CASE WHEN {open} AND NOT EXISTS ( \
+                SELECT 1 FROM action_inbox_items a \
+                WHERE {assignment_open} AND a.kind != i.kind AND a.org_id = i.org_id \
+                  AND a.repository_id = i.repository_id AND a.subject_id = i.subject_id \
+                  AND a.kind = CASE substr(i.kind, 1, 3) \
+                      WHEN 'pr_' THEN 'pr_review_request' WHEN 'wi_' THEN 'wi_assigned' END \
+            ) THEN 1 ELSE 0 END), 0), \
             COALESCE(SUM(CASE WHEN state = 'snoozed' AND snoozed_until > ?1 THEN 1 ELSE 0 END), 0), \
             COALESCE(SUM(CASE WHEN state = 'done' THEN 1 ELSE 0 END), 0) \
-         FROM action_inbox_items WHERE 1 = 1{org_clause}"
+         FROM action_inbox_items i WHERE 1 = 1{org_clause}",
+        open = open_clause("i"),
+        assignment_open = open_clause("a"),
     );
     Ok(conn.query_row(&sql, params_from_iter(bind.iter()), |row| {
         Ok(InboxCounts {

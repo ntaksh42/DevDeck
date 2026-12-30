@@ -23,8 +23,8 @@ test("Inbox comment groups can be switched and processed entirely by keyboard", 
   await backToGroups();
   await expect(page.getByRole("radio", { name: "All", exact: true })).toBeFocused();
   await page.keyboard.press("ArrowRight");
-  await expect(page.getByRole("radio", { name: "Mentions", exact: true })).toBeFocused();
-  await expect(rows).toHaveCount(3);
+  await expect(page.getByRole("radio", { name: "Mention", exact: true })).toBeFocused();
+  await expect(rows).toHaveCount(4);
   await page.keyboard.press("Enter");
   await expect(rows.first()).toBeFocused();
   await page.keyboard.press("j");
@@ -46,7 +46,7 @@ test("Inbox comment groups can be switched and processed entirely by keyboard", 
   await page.keyboard.press("e");
   await expect(rows).toHaveCount(0);
   await backToGroups();
-  await expect(page.getByRole("radio", { name: "Replies", exact: true })).toBeFocused();
+  await expect(page.getByRole("radio", { name: "Assign", exact: true })).toBeFocused();
   await page.keyboard.press("Home");
   await expect(rows).toHaveCount(6);
 });

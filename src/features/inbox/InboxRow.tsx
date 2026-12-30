@@ -3,7 +3,8 @@ import { Check, GitPullRequest, ListChecks, Workflow } from "lucide-react";
 import { formatDate, formatRelativeDate } from "@/lib/utils";
 import { gridRowStateClass } from "@/lib/gridRowState";
 import { InboxSnippet } from "./InboxSnippet";
-import { INBOX_COLUMNS, type InboxLayout } from "./inboxColumns";
+import { inboxColumns, type InboxLayout } from "./inboxColumns";
+import { entryItems } from "./inboxGroups";
 import { VERDICTS } from "./InboxInsightPanel";
 import {
   formatSnoozeUntil,
@@ -21,6 +22,8 @@ export const INBOX_ROW_HEIGHT = 28;
 
 /** Kinds the comment itself does not make clear keep a visible label. */
 const PLAIN_KINDS = ["pr_mention", "pr_reply", "wi_mention", "wi_reply"];
+/** Kinds the open list names in a heading. */
+const HEADED_KINDS = ["wi_assigned", "pr_review_request", "pipeline_failed"];
 
 export type InboxRowHandlers = {
   rowRefs: RefObject<(HTMLDivElement | null)[]>;
@@ -49,11 +52,12 @@ function InsightStatus({ item }: { item: InboxEntry }) {
  * the handlers must be stable.
  */
 export const InboxRow = memo(function InboxRow({
-  item, tab, layout, rowIndex, rowRefs, selected, checked, domId, onSelect, onOpen,
+  item, tab, layout, showNotes, rowIndex, rowRefs, selected, checked, domId, onSelect, onOpen,
 }: InboxRowHandlers & {
   item: InboxEntry;
   tab: InboxTab;
   layout: InboxLayout;
+  showNotes: boolean;
   rowIndex: number;
   selected: boolean;
   /** Marked with X / Shift+↑↓ for a bulk Done / Snooze. */
@@ -69,7 +73,13 @@ export const InboxRow = memo(function InboxRow({
     [rowRefs, rowIndex],
   );
   const time = tab === "snoozed" ? item.snoozedUntil : tab === "done" ? item.doneAt : null;
-  const timeLabel = tab === "snoozed" ? formatSnoozeUntil(item.snoozedUntil) : formatRelativeDate(time ?? item.detectedAt).replace(/ ago$/, "");
+  const newest = entryItems(item).reduce((latest, part) => (part.detectedAt > latest ? part.detectedAt : latest), item.detectedAt);
+  const timeLabel = tab === "snoozed" ? formatSnoozeUntil(item.snoozedUntil) : formatRelativeDate(time ?? newest).replace(/ ago$|^just /, "");
+
+  // An assignment folded into the row is not a comment.
+  const waiting = item.also
+    ? entryItems(item).filter((part) => !isAssignmentItem(part)).reduce((sum, part) => sum + part.hitCount, 0)
+    : item.hitCount;
 
   const place = item.repositoryName || item.projectName;
   const isWorkItem = isWorkItemItem(item);
@@ -87,7 +97,7 @@ export const InboxRow = memo(function InboxRow({
       onClick={() => onSelect(rowIndex)}
       onDoubleClick={() => onOpen(item)}
       style={{ height: INBOX_ROW_HEIGHT }}
-      className={`${INBOX_COLUMNS[layout]} cursor-pointer select-none border-b border-border text-xs outline-none focus:ring-2 focus:ring-inset focus:ring-ring ${gridRowStateClass({ selected, inMultiSelection: checked })}`}
+      className={`${inboxColumns(layout, showNotes)} cursor-pointer select-none border-b border-border text-xs outline-none focus:ring-2 focus:ring-inset focus:ring-ring ${gridRowStateClass({ selected, inMultiSelection: checked })}`}
     >
       <span className="flex min-w-0 items-center gap-1.5 text-muted-foreground">
         {checked ? (
@@ -103,17 +113,17 @@ export const InboxRow = memo(function InboxRow({
       <span className="truncate font-medium text-foreground" title={item.author ?? undefined}>{item.author ?? (isAssignmentItem(item) ? "—" : "Unknown")}</span>
       <span className="flex min-w-0 items-center gap-2">
         <span className={`truncate text-foreground ${selected ? "font-semibold" : ""}`} title={comment}>
-          <span className={PLAIN_KINDS.includes(item.kind) ? "sr-only" : `mr-1.5 text-2xs font-semibold ${inboxKindClass(item.kind)}`}>
+          <span className={PLAIN_KINDS.includes(item.kind) || (tab === "open" && HEADED_KINDS.includes(item.kind)) ? "sr-only" : `mr-1.5 text-2xs font-semibold ${inboxKindClass(item.kind)}`}>
             {inboxKindLabel(item.kind)}{" "}
           </span>
           <InboxSnippet text={comment} />
         </span>
-        {item.hitCount > 1 ? (
+        {waiting > 1 ? (
           <span
             className="shrink-0 text-2xs tabular-nums text-muted-foreground"
-            title={isPipeline ? `${item.hitCount} failed runs waiting` : `${item.hitCount} comments waiting in this conversation`}
+            title={isPipeline ? `${waiting} failed runs waiting` : `${waiting} comments waiting ${item.also ? "here" : "in this conversation"}`}
           >
-            {item.hitCount}{tab === "open" ? " new" : ""}
+            {waiting}{tab === "open" ? " new" : ""}
           </span>
         ) : null}
       </span>
@@ -125,8 +135,8 @@ export const InboxRow = memo(function InboxRow({
           </>
         )}
       </span>
-      {layout === "narrow" ? null : <span className="flex min-w-0"><InsightStatus item={item} /></span>}
-      <span className="truncate text-right tabular-nums text-muted-foreground" title={formatDate(time ?? item.detectedAt)}>
+      {showNotes && layout !== "narrow" ? <span className="flex min-w-0"><InsightStatus item={item} /></span> : null}
+      <span className="truncate text-right tabular-nums text-muted-foreground" title={formatDate(time ?? newest)}>
         {timeLabel}
       </span>
     </div>

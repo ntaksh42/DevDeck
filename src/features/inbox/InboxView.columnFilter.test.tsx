@@ -43,9 +43,9 @@ describe("Inbox column filters", () => {
     const ids = () => storedRows(list).map((row) => row.textContent?.match(/[!#]\d+(?!\d*\.)/)?.[0] ?? "CI");
     expect(ids()).toEqual(["!42", "#123", "!103", "!189", "#118", "!101", "CI"]);
     fireEvent.click(screen.getByRole("button", { name: "Sort by Type" }));
-    expect(ids()).toEqual(["CI", "!42", "!103", "!189", "!101", "#123", "#118"]);
+    expect(ids()).toEqual(["!42", "!103", "!189", "#123", "#118", "!101", "CI"]);
     fireEvent.click(screen.getByRole("button", { name: "Sort by Type" }));
-    expect(ids()).toEqual(["#123", "#118", "!42", "!103", "!189", "!101", "CI"]);
+    expect(ids()).toEqual(["#123", "!42", "!103", "!189", "#118", "!101", "CI"]);
     cleanup();
     renderView();
     const again = await openList();

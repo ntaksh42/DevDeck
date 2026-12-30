@@ -5,6 +5,13 @@ import { agentRequestOf, isThreadItem, isWorkItemItem, type InboxEntry, type Inb
 import type { useInboxChecked } from "./useInboxChecked";
 import type { useInboxStateChanges } from "./useInboxStateChanges";
 import type { useInboxDetail } from "./useInboxDetail";
+import type { InboxItemActions } from "./useInboxItemActions";
+import { VOTES, type VoteValue } from "@/features/pull-requests/PrVoteButtons";
+
+/** The vote a key casts, the same keys as in My Reviews. */
+function voteOfKey(key: string): VoteValue | undefined {
+  return key === "0" ? 0 : VOTES.find((option) => option.key.toLowerCase() === key)?.vote;
+}
 
 /** The reply box; for a work item, a reply to the comment that mentions you when it is shown. */
 export function focusInboxReply(preview: HTMLElement | null) {
@@ -14,8 +21,8 @@ export function focusInboxReply(preview: HTMLElement | null) {
 }
 
 export function inboxListKeyHandler({
-  selected, entries, index, tab, checked, stateChanges, detail, readOnly,
-  filterBar, moveSelectionTo, openInBrowser, openInApp, toggleThreadStatus,
+  selected, entries, index, tab, checked, stateChanges, detail, actions, readOnly,
+  filterBar, moveSelectionTo, openInBrowser, openInApp,
   changeMarkedOrSelected, setContextExpanded, scrollPreview, openSnoozeMenu, openReminderMenu,
   canGenerateInsight, generateInsight, applyReplyDraft, openLink,
   focusPreview, requestInPane,
@@ -27,12 +34,12 @@ export function inboxListKeyHandler({
   checked: ReturnType<typeof useInboxChecked>;
   stateChanges: ReturnType<typeof useInboxStateChanges>;
   detail: ReturnType<typeof useInboxDetail>;
+  actions: InboxItemActions;
   readOnly: boolean;
   filterBar: { onOpen: () => void };
   moveSelectionTo: (index: number) => void;
   openInBrowser: (entry: InboxEntry) => void;
   openInApp: (entry: InboxEntry) => void;
-  toggleThreadStatus: () => Promise<void>;
   changeMarkedOrSelected: (entry: InboxEntry, state: InboxTab) => void;
   setContextExpanded: (update: (value: boolean) => boolean) => void;
   /** Reads on in the conversation without moving focus off the list. */
@@ -111,6 +118,15 @@ export function inboxListKeyHandler({
       focusPreview();
     } else if (!selected) {
       return;
+    } else if (actions.voting && !event.shiftKey && voteOfKey(lower) !== undefined && !(lower === "x" && checked.ids.size > 0)) {
+      // While rows are marked, X goes on marking: a slip must not reject a pull request.
+      event.preventDefault();
+      if (!event.repeat) actions.voting.vote(voteOfKey(lower)!);
+    } else if (lower === "s" && !event.shiftKey) {
+      if (actions.start && !event.repeat) {
+        event.preventDefault();
+        actions.start.run();
+      }
     } else if (lower === "o") {
       event.preventDefault();
       openInBrowser(selected);
@@ -118,7 +134,7 @@ export function inboxListKeyHandler({
       // Resolve + Done, the same as the preview's button.
       if (tab === "open" && isThreadItem(selected) && detail.thread && !detail.thread.isResolved && !readOnly) {
         event.preventDefault();
-        void toggleThreadStatus();
+        void actions.toggleThreadStatus();
       }
     } else if (lower === "x") {
       event.preventDefault();

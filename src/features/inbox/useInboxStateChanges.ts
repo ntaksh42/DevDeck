@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { commandErrorMessage, setActionInboxItemState } from "@/lib/azdoCommands";
 import { pushToast } from "@/lib/toast";
+import { entryItems, joinInboxItems, orderInboxEntries } from "./inboxGroups";
 import type { InboxEntry, InboxTab } from "./inboxPresentation";
 
 /** How long the last state change can be undone with `U`. */
@@ -25,7 +26,7 @@ function changeLabel(state: InboxTab, resolved: boolean, count: number): string 
 }
 
 /**
- * Local Done / Snooze / Reopen for stored Inbox items.
+ * The rows in display order, with local Done / Snooze / Reopen for stored Inbox items.
  *
  * A changed item leaves the visible list at once (instead of after the refetch),
  * so the row under it takes the selection and the user can keep going. The last
@@ -95,7 +96,7 @@ export function useInboxStateChanges({
     changeStates([entry], state, snoozedUntil, options);
   }
 
-  /** Moves several items to `state` in one request; undo restores them together. */
+  /** Moves several rows, with all they stand for, to `state` in one request; undo restores them together. */
   function changeStates(
     targets: InboxEntry[],
     state: InboxTab,
@@ -103,9 +104,10 @@ export function useInboxStateChanges({
     options: { resolved?: boolean } = {},
   ) {
     if (targets.length === 0) return;
-    const ids = targets.map((entry) => entry.id);
+    const items = targets.flatMap(entryItems);
+    const ids = items.map((item) => item.id);
     const record: InboxUndo = {
-      items: targets.map((entry) => ({ id: entry.id, previousSnoozedUntil: entry.snoozedUntil })),
+      items: items.map((item) => ({ id: item.id, previousSnoozedUntil: item.snoozedUntil })),
       previous: tab,
       label: changeLabel(state, options.resolved ?? false, targets.length),
     };
@@ -143,13 +145,21 @@ export function useInboxStateChanges({
   }
 
   const visibleEntries = useMemo(
-    () => (hiddenIds.size === 0 ? entries : entries.filter((entry) => !hiddenIds.has(entry.id))),
-    [entries, hiddenIds],
+    () => {
+      if (hiddenIds.size === 0) return orderInboxEntries(entries, tab);
+      const left = entries.flatMap((entry) => {
+        const items = entryItems(entry).filter((item) => !hiddenIds.has(item.id));
+        // A row stays for what is left of it: the review, once its comment is answered.
+        return items.length > 0 ? [joinInboxItems(items)] : [];
+      });
+      return orderInboxEntries(left, tab);
+    },
+    [entries, hiddenIds, tab],
   );
 
   useEffect(() => {
     if (reselectId === null) return;
-    const target = visibleEntries.findIndex((entry) => entry.id === reselectId);
+    const target = visibleEntries.findIndex((entry) => entryItems(entry).some((item) => item.id === reselectId));
     if (target < 0) return;
     setReselectId(null);
     onReselect(target);

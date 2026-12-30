@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState, type KeyboardEvent, type RefObject } from "react";
 import type { MentionSearch } from "@/features/pull-requests/prMentionSearch";
+import { PrVoteButtons } from "@/features/pull-requests/PrVoteButtons";
 import { useScrollToStart } from "@/lib/useScrollToStart";
 import { useElementWidth } from "@/lib/useElementWidth";
 import { focusInboxReply } from "./inboxListKeyHandler";
@@ -10,12 +11,14 @@ import { InboxInsightPanel } from "./InboxInsightPanel";
 import {
   ACTION_BUTTON,
   Kbd,
+  PRIMARY_ACTION_BUTTON,
   ReviewRequestPanel,
   StoredPanel,
   ThreadPanel,
   WorkItemPanel,
   type ReplySeed,
 } from "./InboxPreviewPanels";
+import { conversationKeyOf } from "./inboxGroups";
 import {
   isPipelineItem,
   isPullRequestItem,
@@ -28,6 +31,7 @@ import {
 } from "./inboxPresentation";
 import { InboxReferenceCards } from "./InboxReferenceCards";
 import { InboxRelatedLinks } from "./InboxRelatedLinks";
+import type { InboxItemActions } from "./useInboxItemActions";
 import type { InboxDetail } from "./useInboxDetail";
 
 /** Preview width that leaves the conversation a readable line beside the column of facts. */
@@ -49,10 +53,7 @@ export function InboxPreview({
   resolveImageSource,
   onKeyDown,
   onLeave,
-  onReply,
-  onReplyAndResolve,
-  onToggleStatus,
-  onComment,
+  actions,
   onDone,
   onReopen,
   onSnooze,
@@ -77,11 +78,8 @@ export function InboxPreview({
   onKeyDown: (event: KeyboardEvent<HTMLDivElement>) => void;
   /** Back to the list, from the reply box. */
   onLeave: () => void;
-  onReply: (content: string) => Promise<void>;
-  onReplyAndResolve: (content: string) => Promise<void>;
-  /** Resolves the thread (which finishes the item) or reactivates it. */
-  onToggleStatus: () => void;
-  onComment: (markdown: string) => Promise<void>;
+  /** Reply, resolve, vote and start, each of which finishes the item. */
+  actions: InboxItemActions;
   onDone: () => void;
   onReopen: () => void;
   onSnooze: (anchor: DOMRect) => void;
@@ -104,7 +102,7 @@ export function InboxPreview({
     setScroller(element);
   }, [previewRef]);
   const [assigneePicker, setAssigneePicker] = useState<AssigneePickerState | null>(null);
-  const itemId = item?.id;
+  const itemId = item ? conversationKeyOf(item) : undefined;
   useScrollToStart(previewRef, String(itemId));
   useEffect(() => setAssigneePicker(null), [itemId]);
   const wide = useElementWidth(scroller) >= SIDE_COLUMN_FROM * zoom;
@@ -130,10 +128,10 @@ export function InboxPreview({
   const contextProps = { item, review, thread, workItem, run };
   const assignee = workItem && !readOnly ? (
     <InboxAssignee
-      key={item.id}
-      itemId={item.id}
+      key={itemId}
+      itemId={conversationKeyOf(item)}
       workItem={workItem}
-      picker={assigneePicker?.itemId === item.id ? assigneePicker : null}
+      picker={assigneePicker?.itemId === itemId ? assigneePicker : null}
       onPickerChange={setAssigneePicker}
       detail={detail}
       stacked={wide}
@@ -188,8 +186,19 @@ export function InboxPreview({
         </h2>
         <div className="flex shrink-0 items-center gap-1.5">
           {isPullRequestItem(item) ? (
-            <button type="button" className={ACTION_BUTTON} onClick={onOpenDiff} title="Open diff (Shift+Enter)">
+            <button type="button" className={actions.voting ? PRIMARY_ACTION_BUTTON : ACTION_BUTTON} onClick={onOpenDiff} title="Open diff (Shift+Enter)">
               Open diff {wide ? <Kbd>Shift+Enter</Kbd> : null}
+            </button>
+          ) : null}
+          {actions.start ? (
+            <button
+              type="button"
+              className={PRIMARY_ACTION_BUTTON}
+              aria-busy={actions.start.busy}
+              onClick={actions.start.run}
+              title={`Set the state to ${actions.start.state} and mark Done (S)`}
+            >
+              Start <Kbd>S</Kbd>
             </button>
           ) : null}
           {tab === "open" ? (
@@ -205,7 +214,7 @@ export function InboxPreview({
                 Snooze <Kbd>Z</Kbd>
               </button>
               {canChangeThread && !thread.isResolved ? (
-                <button type="button" className={ACTION_BUTTON} disabled={detail.busy} onClick={onToggleStatus}>
+                <button type="button" className={ACTION_BUTTON} disabled={detail.busy} onClick={() => void actions.toggleThreadStatus()}>
                   Resolve + Done <Kbd>Shift+E</Kbd>
                 </button>
               ) : null}
@@ -216,12 +225,23 @@ export function InboxPreview({
             </button>
           )}
           {canChangeThread && thread.isResolved ? (
-            <button type="button" className={ACTION_BUTTON} disabled={detail.busy} onClick={onToggleStatus}>
+            <button type="button" className={ACTION_BUTTON} disabled={detail.busy} onClick={() => void actions.toggleThreadStatus()}>
               Reactivate thread
             </button>
           ) : null}
         </div>
       </div>
+      {actions.voting ? (
+        <div className="shrink-0 border-b border-border px-2 py-1 text-xs [container-type:inline-size]">
+          <PrVoteButtons
+            myVote={actions.voting.myVote}
+            voting={actions.voting.saving}
+            blocked={actions.voting.blocked}
+            canReset={actions.voting.myVote !== 0}
+            onVote={actions.voting.vote}
+          />
+        </div>
+      ) : null}
       <div
         ref={attachScroller}
         role="region"
@@ -238,9 +258,9 @@ export function InboxPreview({
             <div className="divide-y divide-border rounded border border-border">
               <InboxContextCode item={item} thread={thread} />
               {isThreadItem(item) ? (
-                <ThreadPanel key={item.id} {...conversation} thread={thread} onReply={onReply} onReplyAndResolve={onReplyAndResolve} />
+                <ThreadPanel key={item.id} {...conversation} thread={thread} onReply={actions.reply} onReplyAndResolve={actions.replyAndResolve} />
               ) : isWorkItemItem(item) ? (
-                <WorkItemPanel key={item.id} {...conversation} workItem={workItem} onComment={onComment} />
+                <WorkItemPanel key={conversationKeyOf(item)} {...conversation} workItem={workItem} onComment={actions.comment} />
               ) : isPipelineItem(item) ? (
                 <InboxPipelinePanel key={`${item.id}:${item.commentId}`} item={item} run={run} loading={detail.isLoading} error={conversation.error} onOpen={onOpenDiff} />
               ) : item.kind === "pr_review_request" ? (

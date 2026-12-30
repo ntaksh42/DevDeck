@@ -22,6 +22,8 @@ export type NavigatePullRequestDetail = {
   pullRequestId: number;
   /** The comment to show in the diff, by its line should the thread not be on it any more. */
   thread?: { id: number; filePath: string; line: number | null };
+  /** Opens the diff over the current view, which is there again when it closes, instead of going to My Reviews. */
+  stayInView?: boolean;
 };
 
 export type NavigatePipelineRunDetail = {

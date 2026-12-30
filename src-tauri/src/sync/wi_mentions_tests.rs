@@ -4,6 +4,7 @@ use std::collections::HashMap;
 
 use azdo_client::WorkItemComment;
 
+use super::wi_comment_text::strip_markup;
 use super::wi_mentions::*;
 use crate::db::StateInboxRef;
 
@@ -62,7 +63,7 @@ fn new_mentions_by_others_are_reported_oldest_first() {
     let ids: Vec<i64> = hits.iter().map(|h| h.comment_id).collect();
     assert_eq!(ids, vec![8, 9]);
     assert_eq!(hits[0].snippet, "@you second");
-    assert_eq!(hits[1].snippet, "@Me please check");
+    assert_eq!(hits[1].snippet, "@you please check");
     assert_eq!(hits[1].author.as_deref(), Some("tanaka-name"));
 }
 
