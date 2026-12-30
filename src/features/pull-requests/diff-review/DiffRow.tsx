@@ -196,7 +196,7 @@ export const DiffRow = memo(function DiffRow({ item, shared, cursor, leftMark, r
     return (
       <>
         {threads?.map((thread) => (
-          <div key={thread.id} className="my-0.5 max-w-3xl pr-3">
+          <div key={thread.id} data-diff-thread={index} className="my-0.5 max-w-3xl pr-3">
             {renderThread(thread)}
           </div>
         ))}

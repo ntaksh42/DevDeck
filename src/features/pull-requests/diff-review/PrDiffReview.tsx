@@ -181,7 +181,7 @@ export function PrDiffReview({ pr, initialPath, initialThread, linked, nextPr, o
     const listed = (list = allFiles) => list.some((file) => file.path === jump.path);
     if (changes && !listed() && !listed(data.whole?.files)) return void pushToast("This file is not in the changes of the pull request.", undefined, NOTICE_TOAST_MS);
     if (changes && !listed()) setRange({ kind: "all" });
-    setPendingJump(jump);
+    setPendingJump(!onePage && jump.path !== selectedFile?.path && jump.align?.startsWith("keep") ? { ...jump, align: "center" } : jump); // Another file replaces the lines in view: no place to keep.
     openPath(jump.path);
   };
   const canFinish = (range.kind === "all" || range.kind === "since") && allFiles.every((file) => file.path === selectedFile?.path || checkViewed(file));
@@ -221,7 +221,7 @@ export function PrDiffReview({ pr, initialPath, initialThread, linked, nextPr, o
   const { moveChange, moveThread, nextActiveComment } = buildDiffSteppers({
     files, allFiles, selectedFile, starts, cursor, lines, side: prefs.split ? side : null, threadsByLine: placed.byLine, threads,
     shownThread: (thread) => isThreadShown(thread, fileFilter.comments),
-    onJumpInFile: (index) => moveCursor(index, { align: "center" }),
+    onJumpInFile: (index, align) => moveCursor(index, { align }),
     onJumpOtherFile: jumpTo,
   });
   const codeSearch = useCodeSearch({ panel, setPanel, files, allFiles, corpus, onJump: jumpTo });
@@ -375,7 +375,7 @@ export function PrDiffReview({ pr, initialPath, initialThread, linked, nextPr, o
         <PrDiffFileSidebar
           hidden={prefs.fileListHidden && !general.open} width={listWidth} maxWidth={listMax}
           onResize={(width) => setPref("fileListWidth", width)}
-          fileFilter={fileFilter} onFilterChange={setFileFilter}
+          fileFilter={fileFilter} onFilterChange={(filter) => { holdOpenFile(); setFileFilter(filter); }}
           filterInputRef={filterInputRef}
           listedCount={files.length} totalCount={allFiles.length}
           onFilterSubmit={(path) => { selectFile(files.find((file) => file.path === path)); backToReview(); }}
@@ -478,7 +478,7 @@ export function PrDiffReview({ pr, initialPath, initialThread, linked, nextPr, o
       />}
       {quickOpen != null ? (
         <ReviewQuickOpen
-          initialQuery={quickOpen}
+          initialQuery={quickOpen} organizationId={pr.organizationId}
           files={allFiles} threads={threads} lines={lines} recent={recent}
           facts={(file) => ({ viewed: checkViewed(file), comments: activeComments(file), stats: corpus.stats.get(file.path) })}
           selectFile={selectFile} jumpTo={jumpTo} showLine={(index) => moveCursor(index, { align: "center" })} searchCode={codeSearch.open}

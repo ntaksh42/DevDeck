@@ -44,6 +44,29 @@ it("centers vertically without changing horizontal position", () => {
   expect(fileSection(el, "missing")).toBeNull();
 });
 
+it("leaves the page in place while the target is in view and centers it otherwise", () => {
+  const { el, row } = pane();
+  Object.defineProperty(el, "clientHeight", { value: 200 });
+  const thread = document.createElement("div");
+  thread.dataset.diffThread = "1";
+  row.after(thread);
+  const jump = (top: number, align: "keep" | "keepThread", threadHeight = 0) => {
+    el.scrollTop = 1000;
+    row.getBoundingClientRect = () => new DOMRect(0, top, 10, 20);
+    thread.getBoundingClientRect = () => new DOMRect(0, top + 20, 10, threadHeight);
+    scrollDiffLineIntoView(el, 1, align);
+    return el.scrollTop - 1000;
+  };
+  expect(jump(150, "keep")).toBe(0);
+  expect(jump(190, "keep")).toBe(100);
+  // Under the bar that names the scope.
+  expect(jump(10, "keep")).toBe(-80);
+  // Comments that go on below the view count for a jump to them only.
+  expect(jump(150, "keep", 100)).toBe(0);
+  expect(jump(150, "keepThread", 100)).toBe(60);
+  expect(jump(60, "keepThread", 100)).toBe(0);
+});
+
 it("moves only on explicit jumps inside the live section", () => {
   const { ref, row } = pane();
   const { result, rerender } = renderHook(({ path, key }: { path: string; key: string | null }) =>
@@ -118,7 +141,7 @@ it("steps locally, crosses files and wraps only through active review threads", 
   local.moveChange(1);
   local.moveThread(1);
   local.nextActiveComment();
-  expect(input.onJumpInFile.mock.calls).toEqual([[1], [1], [1]]);
+  expect(input.onJumpInFile.mock.calls).toEqual([[1, "keep"], [1, "keepThread"], [1, "keepThread"]]);
   const end = buildDiffSteppers({ ...input, cursor: 2 });
   end.moveChange(1);
   end.moveThread(1);
@@ -173,8 +196,8 @@ it("N and P stay on the half of the split view the cursor is on", () => {
   const uneven = buildDiffLines("a\nfoo(x)\nb", "a\n// note\nfoo(x, y)\nb");
   const input = { files, allFiles: files, selectedFile: files[0], starts: [1], lines: uneven, side: "right" as const, threadsByLine: new Map(), threads: [], shownThread: () => true, onJumpInFile: vi.fn(), onJumpOtherFile: vi.fn() };
   buildDiffSteppers({ ...input, cursor: 0 }).moveChange(1);
-  expect(input.onJumpInFile.mock.calls).toEqual([[2]]);
+  expect(input.onJumpInFile.mock.calls).toEqual([[2, "keep"]]);
   buildDiffSteppers({ ...input, cursor: 2 }).moveChange(-1);
   expect(input.onJumpInFile).toHaveBeenCalledTimes(1);
-  expect(step(5, 1)).toEqual({ kind: "change", path: files[1].path, edge: "first", side: "right" });
+  expect(step(5, 1)).toEqual({ kind: "change", path: files[1].path, edge: "first", align: "keep", side: "right" });
 });
