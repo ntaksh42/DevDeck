@@ -30,6 +30,9 @@ tests, and wording.
 - A change to a view, command, setting, shortcut, or schema version also updates
   `docs/spec-overview.html`. Missing updates are a Nit.
 
+- A new Playwright test needs a real browser. One that Vitest could cover, or
+  that repeats a test per setting without a past failure, is a Nit.
+
 ## Do not report
 
 - Anything CI enforces: formatting, clippy, type errors, failing tests, and the
