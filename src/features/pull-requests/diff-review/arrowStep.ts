@@ -36,7 +36,8 @@ export function lineFromView(pane: HTMLElement, path: string | undefined, direct
   if (view.height === 0) return null;
   const top = viewTop(pane);
   const cursors = [...(fileSection(pane, path) ?? pane).querySelectorAll("[data-diff-cursor]")].map((row) => row.getBoundingClientRect());
-  if (cursors.some((row) => row.bottom > top && row.top < view.bottom)) return null;
+  // Under the bar at the top still counts as in view: up would go from there to the last line in view.
+  if (cursors.some((row) => row.bottom > view.top && row.top < view.bottom)) return null;
   // In the split view the sideways scroll bar lies over the last lines; the rows keep clear of it when they scroll into view.
   const coveredBelow = (row: HTMLElement, bottom: number) =>
     bottom < view.bottom - 100 ? 0 : (parseFloat(getComputedStyle(row).scrollMarginBottom) || 0) * zoomOf(pane);

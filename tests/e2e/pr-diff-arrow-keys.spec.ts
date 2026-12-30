@@ -55,3 +55,25 @@ test("after scrolling into another file up and down start from the lines in view
   await expect(cursorIn(pane, 1)).toBeInViewport({ ratio: 0.98 });
   expect(await place(pane)).toBe(before);
 });
+
+for (const prefs of [{ split: true, fullFile: true }, { split: false, allFiles: true }]) {
+  test(`up goes line by line past the top edge, clear of the bar there (${JSON.stringify(prefs)})`, async ({ page }) => {
+    const { pane } = await openBigDiff(page, { files: [900], longEvery: 9, prefs: { ...prefs, wrapLines: true } });
+    const cursor = pane.locator("[data-diff-cursor]").last();
+    for (let change = 0; change < 3; change += 1) await page.keyboard.press("n");
+    const lineNumber = async () => Number(/0:(\d+)/.exec(await cursor.innerText())?.[1]);
+    let last = await lineNumber();
+    expect(last).toBeGreaterThan(100);
+    for (let press = 0; press < 30; press += 1) {
+      await page.keyboard.press("ArrowUp");
+      const now = await lineNumber();
+      // The old and the new text of a changed line have the same number.
+      expect([last, last - 1]).toContain(now);
+      last = now;
+    }
+    const [box, view] = [(await cursor.boundingBox())!, (await pane.boundingBox())!];
+    // The bar is 2rem high, and a rem is 15px.
+    expect(box.y - view.y).toBeGreaterThanOrEqual(29);
+    expect(box.y - view.y).toBeLessThan(60);
+  });
+}
