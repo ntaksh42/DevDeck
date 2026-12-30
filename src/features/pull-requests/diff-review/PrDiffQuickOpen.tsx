@@ -52,7 +52,12 @@ export function PrDiffQuickOpen({
   // Ctrl+Enter does not move the rows under the reader.
   // Opening a file with Ctrl+Enter makes it the most recent; the rows stay put until the text changes.
   const order = useMemo(() => recent, [query]); // eslint-disable-line react-hooks/exhaustive-deps
-  const texts = useMemo(() => threads.flatMap((thread) => thread.comments.map((comment) => comment.content)), [threads]);
+  // Names are looked up only for the comment list.
+  const inComments = query.startsWith(">");
+  const texts = useMemo(
+    () => (inComments ? threads.flatMap((thread) => thread.comments.filter((comment) => !comment.isSystem).map((comment) => comment.content)) : []),
+    [threads, inComments],
+  );
   const mentionNames = useMentionIdentityNames(organizationId, texts);
   const { items, total } = useMemo(
     () => quickOpenItems({ query, files, threads, mentionNames, lines, recent: order, isViewed: (file) => facts(file).viewed }),
@@ -60,6 +65,13 @@ export function PrDiffQuickOpen({
   );
   const codeQuery = query.startsWith("#") ? query.slice(1).trim() : items.length === 0 && !/^[>@]/.test(query) ? query.trim() : "";
 
+  // Names that arrive late can add rows above; the selected comment stays selected.
+  const activeKey = useRef<string>(undefined);
+  useEffect(() => {
+    const at = items.findIndex((item) => item.key === activeKey.current);
+    if (at >= 0) setActive(at);
+  }, [mentionNames]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { activeKey.current = items[active]?.key; }, [items, active]);
   useEffect(() => setActive(0), [query]);
   useEffect(() => {
     listRef.current?.querySelector<HTMLElement>(`[data-index="${active}"]`)?.scrollIntoView?.({ block: "nearest" });
