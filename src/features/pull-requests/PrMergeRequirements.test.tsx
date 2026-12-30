@@ -36,8 +36,11 @@ describe("PrMergeRequirements", () => {
   it("lists the unmet policies and tells optional ones apart", async () => {
     mount();
     expect(await screen.findByText("Merge requirements (2 not met)")).toBeTruthy();
-    expect(screen.getByText("1 of 2 approvals")).toBeTruthy();
-    expect(screen.getByText("(optional)")).toBeTruthy();
+    expect(screen.getByText("1 of 2 approvals").className).toContain("text-destructive");
+    const optionalName = screen.getByText(/\(optional\)/);
+    expect(optionalName.className).toContain("text-muted-foreground");
+    expect(optionalName.nextElementSibling?.className).toContain("text-muted-foreground");
+    expect(optionalName.nextElementSibling?.className).not.toContain("text-destructive");
     expect(screen.queryByText("PR build")).toBeNull();
   });
 

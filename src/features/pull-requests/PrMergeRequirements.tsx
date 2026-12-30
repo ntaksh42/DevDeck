@@ -69,11 +69,20 @@ export function PrMergeRequirements({
       <ul className={`grid grid-cols-[fit-content(60%)_minmax(0,1fr)] gap-x-4 gap-y-0.5 pb-2 text-xs ${PREVIEW_TEXT_INSET}`}>
         {unmet.map((policy, index) => (
           <li key={`${policy.name}:${index}`} className="contents">
-            <span className="min-w-0 truncate" title={policy.name}>
+            <span
+              className={`min-w-0 truncate ${policy.isBlocking ? "" : "text-muted-foreground"}`}
+              title={policy.name}
+            >
               {policy.name}
-              {policy.isBlocking ? null : <span className="text-muted-foreground"> (optional)</span>}
+              {policy.isBlocking ? null : " (optional)"}
             </span>
-            <span className={`min-w-0 font-semibold ${STATUS[policy.status]?.className ?? "text-muted-foreground"}`}>
+            <span
+              className={`min-w-0 ${
+                policy.isBlocking
+                  ? `font-semibold ${STATUS[policy.status]?.className ?? "text-muted-foreground"}`
+                  : "font-medium text-muted-foreground"
+              }`}
+            >
               {policyDetail(policy, reviewers)}
             </span>
           </li>

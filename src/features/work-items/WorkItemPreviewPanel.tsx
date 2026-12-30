@@ -1,7 +1,7 @@
 import { useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { commandErrorMessage, type WorkItemPreview, type WorkItemSummary } from '@/lib/azdoCommands';
 import { fetchWorkItemImageCached } from '@/lib/workItemImageCache';
-import { PreviewEmptyState, SELECT_EMPTY_HINT } from '@/components/StateDisplay';
+import { LoadingState, PreviewEmptyState, SELECT_EMPTY_HINT } from '@/components/StateDisplay';
 import {
   loadPreviewFieldKeys,
   storePreviewFieldKeys,
@@ -486,7 +486,7 @@ export function WorkItemPreviewPanel({
               />
             </>
           ) : previewLoading ? (
-            <PreviewEmptyState message={`Loading work item #${selectedItem.id}.`} />
+            <LoadingState message={`Loading work item #${selectedItem.id}…`} />
           ) : (
             <PreviewEmptyState message={`Work item #${selectedItem.id} is not available.`} />
           )}

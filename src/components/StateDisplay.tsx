@@ -14,16 +14,16 @@ export function PreviewEmptyState({ message, hint }: { message: ReactNode; hint?
   return (
     <div className="flex flex-1 flex-col items-center gap-1 px-4 pb-4 pt-[12vh] text-center text-sm text-muted-foreground">
       <span>{message}</span>
-      {hint ? <span className="text-xs text-muted-foreground/80">{hint}</span> : null}
+      {hint ? <span className="text-xs text-muted-foreground">{hint}</span> : null}
     </div>
   );
 }
 
-export function LoadingState() {
+export function LoadingState({ message = "Loading" }: { message?: string }) {
   return (
     <div className="flex min-h-64 items-center justify-center text-muted-foreground">
       <Loader2 className="mr-2 h-5 w-5 animate-spin" aria-hidden="true" />
-      Loading
+      {message}
     </div>
   );
 }

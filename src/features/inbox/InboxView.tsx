@@ -345,7 +345,7 @@ export function InboxView() {
       id: "list",
       title: "Items",
       minWidth: 340,
-      listShare: 0.42,
+      listShare: 0.52,
       headerActions: (
         <InboxListHeader
           group={group}

@@ -141,7 +141,7 @@ export function ReviewTab({
     <div className="flex min-h-0 flex-1 flex-col" data-pane-editable={readOnly ? undefined : "true"}>
       {confirmDialogProps ? <ConfirmDialog {...confirmDialogProps} /> : null}
       {/* Vote on the left; merge controls + overflow menu on the right. */}
-      <div className="flex shrink-0 flex-wrap items-center gap-x-1.5 gap-y-1 border-b border-border px-2 py-1 text-xs">
+      <div className="flex shrink-0 flex-wrap items-center justify-between gap-x-2 gap-y-1 border-b border-border px-2 py-1 text-xs">
         <div className="flex items-center gap-1.5">
           {isReviewer ? (
             <label htmlFor="pr-vote-select" className="sr-only sm:not-sr-only font-medium text-muted-foreground">
@@ -179,7 +179,7 @@ export function ReviewTab({
           ) : null}
         </div>
 
-        <div className="ml-auto flex items-center gap-1.5">
+        <div className="flex flex-wrap items-center gap-1.5">
           <NativeSelect
             compact
             aria-label="Merge strategy"

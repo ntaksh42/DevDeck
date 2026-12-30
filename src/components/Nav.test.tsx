@@ -36,4 +36,12 @@ describe("NavSubItem badge", () => {
     expect(pill.dataset.badgeTone).toBe("alert");
     expect(pill.className).toContain("text-destructive");
   });
+
+  it("renders info badges in a subtle pill", () => {
+    render(<NavSubItem active={false} label="My Reviews" badge={2} badgeTone="info" onClick={() => {}} />);
+    const pill = screen.getByText("2");
+    expect(pill.dataset.badgeTone).toBe("info");
+    expect(pill.className).toContain("bg-info/15");
+    expect(pill.className).toContain("text-info");
+  });
 });

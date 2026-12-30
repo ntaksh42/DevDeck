@@ -1,6 +1,6 @@
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { ErrorState } from "./StateDisplay";
+import { ErrorState, LoadingState } from "./StateDisplay";
 
 describe("ErrorState actions", () => {
   afterEach(cleanup);
@@ -29,5 +29,10 @@ describe("ErrorState actions", () => {
   it("renders message only when no handlers are provided", () => {
     render(<ErrorState message="something broke" />);
     expect(screen.queryByRole("button")).toBeNull();
+  });
+
+  it("renders LoadingState with a custom message", () => {
+    render(<LoadingState message="Loading work item #42…" />);
+    expect(screen.getByText("Loading work item #42…")).toBeTruthy();
   });
 });
