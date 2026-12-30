@@ -23,7 +23,7 @@ All notable changes to DevDeck (formerly AzDoDeck) are documented here.
 
 ### Changed
 - Selecting a pull request in a list no longer counts as reading its changes. "Since your last review" and `New` compare with the version whose files you last opened or voted on.
-- In a pull request's files, going to the next or previous change (`N` / `P`) or comment (`Alt+N` / `Alt+P`) moves only the cursor while the target is in view, and scrolls it to the middle otherwise. It always scrolled before.
+- In a pull request's files, going to the next or previous change (`N` / `P`) or comment (`Alt+N` / `Alt+P`) moves only the cursor while the target is in view, and otherwise scrolls it to a third of the way down, so that more of what follows is in view. It always scrolled to the middle before. Search hits, the overview and other jumps to a line use the same place.
 - **Command palette (`Ctrl+K`).** Synced work items and pull requests appear as you type, found by any words in the title, assignee, author, repository, tags or branch. They share one list in aligned columns: recently opened items first, then your own. Azure DevOps results are added below. A number also finds closed pull requests, and the last row runs the same search in the Search view. Saved Work Item Views can be opened by name, `>` lists commands only, and `?` on an empty box shows search tips.
 - **Diff colors.** Code in a pull request's files uses the colors of Visual Studio: `if` and `return` are purple, types teal. On changed lines the colors stay vivid instead of being mixed with black or white.
 - **Pull request preview header.** Votes are buttons with their keys (`A` / `S` / `W` / `X`), with Reset (`0`) once you have voted, and the keys now also work in the preview. `Shift+C` asks to complete the pull request; the merge strategy moved to the `⋯` menu. Branch names are gone from the header: the confirmations name the target branch.
@@ -57,6 +57,7 @@ All notable changes to DevDeck (formerly AzDoDeck) are documented here.
 - A work item preview opens without waiting for the titles of its related items; they appear a moment later.
 
 ### Fixed
+- In a pull request's files, `Alt+N` / `Alt+P` no longer stop at a resolved comment when they go to another file, and pressing `N` / `P` or `Alt+N` / `Alt+P` again while that file loads no longer passes over it.
 - In a pull request's files, `↑` at the top of the view goes to the line above. It went to the last line in view, and the current line could be hidden under the bar with the function or file name.
 - The comment list of a file review (`Ctrl+M`) shows and finds mentions by name instead of `@<id>`.
 - Images with a display size (`=500x300`) load in comments and descriptions. Images also load in rendered Markdown files, My comments and pending comments of a file review.

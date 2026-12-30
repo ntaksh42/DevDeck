@@ -3,6 +3,16 @@ import { expect, it, vi } from "vitest";
 import { demoReviewPullRequests } from "@/lib/demo/prData";
 import { openReview } from "./reviewTestHarness";
 
+/** Set by a test: the lines of dashboard.ts do not arrive before this is settled. */
+const loading = vi.hoisted(() => ({ dashboard: null as Promise<void> | null }));
+vi.mock("@/lib/azdoCommands", async (importOriginal) => {
+  const original = await importOriginal<typeof import("@/lib/azdoCommands")>();
+  return { ...original, getPullRequestFileDiff: async (input: Parameters<typeof original.getPullRequestFileDiff>[0]) => {
+    if (input.filePath.endsWith("dashboard.ts")) await loading.dashboard;
+    return original.getPullRequestFileDiff(input);
+  } };
+});
+
 const cart = "/mobile/checkout/cart.ts";
 const showcase = () => demoReviewPullRequests().find(pr => pr.pullRequestId === 98)!;
 
@@ -43,6 +53,20 @@ it("steps to a comment in another file and restores the hidden filter", async ()
   press("b", { ctrlKey: true });
   press("/");
   await waitFor(() => expect(document.activeElement?.getAttribute("aria-label")).toBe("Filter files by path"));
+});
+
+it("does not pass over a file that is still loading when N is pressed again", async () => {
+  let arrive = () => {};
+  loading.dashboard = new Promise((resolve) => { arrive = resolve; });
+  const { press, dialog } = await openReview();
+  const open = () => dialog.querySelector("[data-diff-file][aria-current=true]")?.getAttribute("data-diff-file");
+  for (let step = 0; step < 20 && !open()?.endsWith("dashboard.ts"); step += 1) press("n");
+  press("n");
+  expect(open()).toBe("/src/app/dashboard.ts");
+  arrive();
+  loading.dashboard = null;
+  await waitFor(() => expect(dialog.querySelector("[data-diff-cursor]")).toBeTruthy());
+  expect(open()).toBe("/src/app/dashboard.ts");
 });
 
 it("restores hidden comments when jumping from the active comment count", async () => {

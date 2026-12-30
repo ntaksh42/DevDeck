@@ -113,11 +113,11 @@ it("waits for comment lines of another version before jumping to one", () => {
       starts: [0], threadsByLine: settled ? new Map([[1, []]]) : new Map(), setCursor, setExpandedGaps: vi.fn(), onArrive: vi.fn() });
     return null;
   }
-  const jump = { kind: "thread" as const, path: "a", edge: "first" as const };
+  const jump = { kind: "find" as const, path: "a", find: (_lines: unknown, placed: ReadonlyMap<number, unknown>) => [...placed.keys()][0] ?? null };
   const { rerender } = render(<Jump jump={jump} settled={false} />);
   expect(setCursor).not.toHaveBeenCalled();
   rerender(<Jump jump={jump} settled />);
-  expect(setCursor).toHaveBeenCalledWith(1, "center");
+  expect(setCursor).toHaveBeenCalledWith(1, "upper");
 });
 
 const showcase = () => demoReviewPullRequests().find((pr) => pr.pullRequestId === 98)!;

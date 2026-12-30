@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test';
 import { openBigDiff } from './diffScroll';
 
-test('centers the target change vertically when jumping with N and P', async ({ page }) => {
+test('places the target change a third of the way down when jumping with N and P', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 280 });
   await page.goto('/');
   await page.getByRole('grid', { name: 'My review pull requests' }).getByRole('row', { selected: true }).focus();
@@ -21,7 +21,7 @@ test('centers the target change vertically when jumping with N and P', async ({ 
   await expect(badge).toHaveAttribute('data-change-label', /^2 \/ 2/);
 
   // Scroll to the bottom, then press P: with block="nearest" change 1 stuck to the top edge;
-  // with centering it lands at the vertical midpoint of the diff pane.
+  // now it lands a third of the way down the diff pane.
   await pane.evaluate((el) => { el.scrollTop = el.scrollHeight; });
   await page.keyboard.press('p');
   await expect(badge).toHaveAttribute('data-change-label', /^1 \/ 2/);
@@ -31,7 +31,7 @@ test('centers the target change vertically when jumping with N and P', async ({ 
     const paneRect = el.getBoundingClientRect();
     const rowRect = activeRow.getBoundingClientRect();
     return {
-      diff: Math.abs((rowRect.top + rowRect.height / 2) - (paneRect.top + el.clientHeight / 2)),
+      diff: Math.abs(rowRect.top - (paneRect.top + el.clientHeight / 3)),
       scrollTop: el.scrollTop,
     };
   });
@@ -44,13 +44,13 @@ test('N and P leave the page in place while the next change is in view', async (
   const { pane } = await openBigDiff(page, { files: [400], viewport: { width: 1440, height: 600 }, prefs: { split: true, allFiles: true } });
   const cursor = pane.locator('[data-diff-cursor="true"]').last();
   const scrollTop = () => pane.evaluate((el) => el.scrollTop);
-  const offCenter = () => cursor.evaluate((row) => {
+  const offPlace = () => cursor.evaluate((row) => {
     const view = row.closest('[data-diff-scroll]')!;
     const box = row.getBoundingClientRect();
-    return Math.abs(box.top + box.height / 2 - view.getBoundingClientRect().top - view.clientHeight / 2);
+    return Math.abs(box.top - view.getBoundingClientRect().top - view.clientHeight / 3);
   });
   let kept = 0;
-  let centered = 0;
+  let scrolled = 0;
   for (let line = 60; line <= 300; line += 40) {
     const before = await scrollTop();
     await page.keyboard.press('n');
@@ -58,11 +58,11 @@ test('N and P leave the page in place while the next change is in view', async (
     await expect(cursor).toBeInViewport({ ratio: 0.98 });
     if (await scrollTop() === before) kept += 1;
     else {
-      centered += 1;
-      expect(await offCenter()).toBeLessThanOrEqual(3);
+      scrolled += 1;
+      expect(await offPlace()).toBeLessThanOrEqual(3);
     }
   }
-  expect(centered).toBeGreaterThan(0);
+  expect(scrolled).toBeGreaterThan(0);
   expect(kept).toBeGreaterThan(0);
 });
 

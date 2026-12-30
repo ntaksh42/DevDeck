@@ -20,7 +20,7 @@ function pane() {
 it("restores both offsets even if navigation beats the browser scroll event", () => {
   const { el, ref } = pane();
   const { result, rerender } = renderHook((key: string | null) => useDiffPosition(key, 0, ref), { initialProps: "a" });
-  act(() => result.current.setCursor(1, "center"));
+  act(() => result.current.setCursor(1, "upper"));
   el.scrollTop = 45;
   el.scrollLeft = 23;
   result.current.rememberScroll();
@@ -31,12 +31,12 @@ it("restores both offsets even if navigation beats the browser scroll event", ()
   expect(result.current.cursor).toBe(1);
 });
 
-it("centers vertically without changing horizontal position", () => {
+it("places the line a third of the way down without changing horizontal position", () => {
   const { el, row } = pane();
-  Object.defineProperty(el, "clientHeight", { value: 100 });
-  row.getBoundingClientRect = () => new DOMRect(0, 150, 10, 20);
+  Object.defineProperty(el, "clientHeight", { value: 90 });
+  row.getBoundingClientRect = () => new DOMRect(0, 140, 10, 20);
   el.scrollLeft = 19;
-  scrollDiffLineIntoView(el, 1, "center");
+  scrollDiffLineIntoView(el, 1, "upper");
   expect([el.scrollTop, el.scrollLeft]).toEqual([110, 19]);
   scrollDiffLineIntoView(el, 1);
   expect(row.scrollIntoView).toHaveBeenCalledWith({ block: "nearest" });
@@ -44,9 +44,9 @@ it("centers vertically without changing horizontal position", () => {
   expect(fileSection(el, "missing")).toBeNull();
 });
 
-it("leaves the page in place while the target is in view and centers it otherwise", () => {
+it("leaves the page in place while the target is in view and places it a third of the way down otherwise", () => {
   const { el, row } = pane();
-  Object.defineProperty(el, "clientHeight", { value: 200 });
+  Object.defineProperty(el, "clientHeight", { value: 210 });
   const thread = document.createElement("div");
   thread.dataset.diffThread = "1";
   row.after(thread);
@@ -58,12 +58,12 @@ it("leaves the page in place while the target is in view and centers it otherwis
     return el.scrollTop - 1000;
   };
   expect(jump(150, "keep")).toBe(0);
-  expect(jump(190, "keep")).toBe(100);
+  expect(jump(200, "keep")).toBe(130);
   // Under the bar that names the scope.
-  expect(jump(10, "keep")).toBe(-80);
+  expect(jump(10, "keep")).toBe(-60);
   // Comments that go on below the view count for a jump to them only.
   expect(jump(150, "keep", 100)).toBe(0);
-  expect(jump(150, "keepThread", 100)).toBe(60);
+  expect(jump(150, "keepThread", 100)).toBe(80);
   expect(jump(60, "keepThread", 100)).toBe(0);
 });
 
@@ -115,14 +115,12 @@ it("waits for the requested path before unfolding a destination", () => {
   run({ kind: "line", path: "a", line: 1 }, false);
   expect(input.setCursor).not.toHaveBeenCalled();
   run({ kind: "line", path: "a", line: 1 });
-  expect(input.setCursor).toHaveBeenLastCalledWith(1, "center");
+  expect(input.setCursor).toHaveBeenLastCalledWith(1, "upper");
   expect(input.setExpandedGaps.mock.calls[0][0](new Set())).toEqual(new Set([1, 2]));
   run({ kind: "line", path: "a", line: 0, align: "nearest" });
   expect(input.setCursor).toHaveBeenLastCalledWith(0, "nearest");
-  run({ kind: "thread", path: "a", edge: "first" });
-  expect(input.setCursor).toHaveBeenLastCalledWith(1, "center");
   run({ kind: "change", path: "a", edge: "last" });
-  expect(input.setCursor).toHaveBeenLastCalledWith(2, "center");
+  expect(input.setCursor).toHaveBeenLastCalledWith(2, "upper");
   const missing = { kind: "find" as const, path: "a", find: () => null };
   run(missing);
   expect(input.setCursor).toHaveBeenLastCalledWith(0, "nearest");
@@ -142,11 +140,23 @@ it("steps locally, crosses files and wraps only through active review threads", 
   local.moveThread(1);
   local.nextActiveComment();
   expect(input.onJumpInFile.mock.calls).toEqual([[1, "keep"], [1, "keepThread"], [1, "keepThread"]]);
+  const waiting = buildDiffSteppers({ ...input, cursor: 2, waiting: true });
+  waiting.moveChange(1);
+  waiting.moveThread(1);
+  expect(input.onJumpOtherFile).not.toHaveBeenCalled();
   const end = buildDiffSteppers({ ...input, cursor: 2 });
   end.moveChange(1);
   end.moveThread(1);
   end.nextActiveComment();
-  expect(input.onJumpOtherFile.mock.calls.map(([jump]) => jump.kind)).toEqual(["change", "thread", "find"]);
+  expect(input.onJumpOtherFile.mock.calls.map(([jump]) => jump.kind)).toEqual(["change", "find", "find"]);
+  // The file moved to can start or end with a resolved comment, which the way there did not count.
+  const across = (direction: 1 | -1) => {
+    const onJumpOtherFile = vi.fn();
+    buildDiffSteppers({ ...input, cursor: direction === 1 ? 2 : 0, onJumpOtherFile }).moveThread(direction);
+    const resolved = { ...active, id: 3, isResolved: true };
+    return onJumpOtherFile.mock.calls[0][0].find(lines, new Map([[4, [resolved]], [3, [active]], [2, [active]], [0, [resolved]]]));
+  };
+  expect([across(1), across(-1)]).toEqual([2, 3]);
   const find = input.onJumpOtherFile.mock.calls[2][0].find;
   expect(find(lines, placed)).toBe(1);
   expect(find(lines, new Map([[0, [{ ...active, id: -1 }]]]))).toBeNull();
