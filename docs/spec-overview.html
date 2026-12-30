@@ -107,7 +107,7 @@ crates/azdo-client/                            — Tauri 非依存の独立 ADO 
 <figure class="mock" aria-label="My Reviews の配置">
   <div><a class="w5" href="#フィルタとドラフト表示"><i>1</i>絞り込み・グループ</a><a class="w4" href="#タブ帯とツールバー"><i>2</i>タブと操作</a></div>
   <div><a class="w5" href="#一覧と行の強調"><i>3</i>PR の一覧<small>投票・CI・競合・経過日数</small></a><a class="w4" href="#プレビューのヘッダー"><i>4</i>題名・レビュアー・投票</a></div>
-  <div><a class="w5" href="#work-items-ドックペイン"><i>5</i>Work Items<small>ふだんは畳む</small></a><a class="w4" href="#conversation-タブの構成"><i>6</i>Conversation / Result<small>マージ条件・状況の 1 行</small></a></div>
+  <div><a class="w5" href="#work-items-ドックペイン"><i>5</i>Work Items<small>ふだんは畳む</small></a><a class="w4" href="#conversation-タブの構成"><i>6</i>Conversation / Result<small>マージ条件・説明</small></a></div>
 </figure>
 <details class="topic"><summary><h4 id="一覧と行の強調">一覧と行の強調</h4><span>投票・CI・競合・経過日数を行に出し、投票がリセットされた PR を目立たせる。</span></summary>
 <ul>
@@ -136,11 +136,11 @@ crates/azdo-client/                            — Tauri 非依存の独立 ADO 
 </details>
 <details class="topic"><summary><h4 id="プレビューのヘッダー">プレビューのヘッダー</h4><span>題名、問題点、レビュアーの 3 段と、投票・Complete の操作を並べる。</span></summary>
 <ul>
-  <li>プレビューヘッダー (<code>PrReviewHeader</code>) は上から「PR タイトル → 状態 (Active/Draft/Completed/Abandoned) と問題点・Auto-complete のバッジを並べた行 (CI〔失敗時はチェック名併記〕・Conflicts・未解決コメント、該当時のみ) + <code>#ID · 作成者 · 経過</code> + <code>source → target</code> → Reviewers (2人以上時は承認数 + レビュアー) と Labels をまとめた 1 行のチップ列」の 3 段にコンパクトに並べる。</li>
+  <li>プレビューヘッダー (<code>PrReviewHeader</code>) は上から「PR タイトル → 状態 (Active/Draft/Completed/Abandoned) と問題点・Auto-complete のバッジを並べた行 (CI〔失敗時はチェック名併記〕・Conflicts は該当時のみ、コメントは常に表示) + <code>#ID · 作成者 · 経過</code> + <code>source → target</code> → Reviewers (2人以上時は承認数 + レビュアー) と Labels をまとめた 1 行のチップ列」の 3 段にコンパクトに並べる。</li>
   <li>完了・破棄済み PR では投票・マージ・Complete を無効化する。</li>
   <li>その直下のアクションバーは左に投票セレクト、右に <code>Complete</code> と <code>⋯</code> メニュー (マージ戦略ラジオ・Publish/Draft・Auto-complete・ブランチ削除・作業項目遷移・Abandon/Reactivate) を置く。</li>
   <li>GitHub 接続では <code>⋯</code> に Abandon/Reactivate を表示し、Required/Optional の切り替えは Azure DevOps 接続で提供する。</li>
-  <li>ヘッダーのコメントバッジは未解決スレッドが 1 件以上あるときだけクリック可能な「N unresolved」ボタンとして表示し、クリックで Diff 画面を開く (未解決の PR 全体コメントがあれば <code>PR comments</code> サイドパネルも同時に開く)。</li>
+  <li>ヘッダーのコメントバッジは「N unresolved」(すべて解決済みなら「N resolved」、コメントが無ければ「No comments」) と表示するボタンで、説明の下のコメントを開閉する。</li>
 </ul>
 </details>
 <details class="topic"><summary><h4 id="タブ帯とツールバー">タブ帯とツールバー</h4><span>再読込・最大化・<code>⋯</code> をタブ帯の右端に置く。Result に未読と結果の有無を出す。</span></summary>
@@ -150,7 +150,7 @@ crates/azdo-client/                            — Tauri 非依存の独立 ADO 
   <li>View options メニューは開くと先頭項目にフォーカスし、↑↓ で移動、Enter/Space で実行、Escape で閉じてトリガーへフォーカスを返す (ズーム項目は実行後も開いたまま)。</li>
 </ul>
 </details>
-<details class="topic"><summary><h4 id="conversation-タブの構成">Conversation タブの構成</h4><span>未達のマージ条件、説明、Work Items と状況の 1 行を 1 列で見せる。コメントは必要なときに開く。</span></summary>
+<details class="topic"><summary><h4 id="conversation-タブの構成">Conversation タブの構成</h4><span>未達のマージ条件、説明、Work Items を 1 列で見せる。コメントは必要なときに開く。</span></summary>
 <ul>
   <li>PR / Work Item プレビューのセクション見出し (Description・Comments など) は白地（ダークモードではカード色）に青い左線と下線を付ける。</li>
   <li>先頭には、未達の必須ブランチポリシーがあるときだけ <code>Merge requirements (N not met)</code> を出し、ポリシー名と状態 (<code>1 of 2 approvals</code>・<code>Running</code> など) を並べる (<code>list_pull_request_policies</code>。PR を開いたときに取得し、失敗はその場に 1 行で示す。Azure DevOps のみ)。</li>
@@ -158,8 +158,8 @@ crates/azdo-client/                            — Tauri 非依存の独立 ADO 
   <li>Result タブでは結果を広く見せるため、<code>#ID タイトル</code> だけの 1 行に縮める。</li>
   <li>Inbox、ノート、コマンドパレット、作業項目の関連 PR からのジャンプでは Diff を自動表示する。番号だけの場合は <code>search_all</code> の <code>linkedPullRequest</code> で組織内の番号を指定し、完了・破棄済みも取得する。</li>
   <li>Diff ヘッダーの PR 番号と作業項目の関連 PR 右端のボタンで、PR 全体をブラウザで開ける。</li>
-  <li>変更ファイル一覧は Preview に置かず、状況の 1 行に件数と「Review files」ボタンを出す。</li>
-  <li>同じ行の <code>N unresolved / M comments</code> ボタンで、コメント一覧と入力欄を開閉する。<kbd>M</kbd>・<kbd>Shift+M</kbd>・<kbd>F</kbd> は閉じていれば開く (閉じるのはボタン)。</li>
+  <li>変更ファイルの一覧と件数は Preview に置かない。差分は一覧の <kbd>V</kbd> で開き、選択中の PR のファイル数は一覧下のステータスバーに出す。</li>
+  <li>コメント一覧と入力欄は、ヘッダーのコメントバッジで開閉する。<kbd>M</kbd>・<kbd>Shift+M</kbd>・<kbd>F</kbd> は閉じていれば開く (閉じるのはバッジ)。別の PR に移ると閉じた状態に戻る。</li>
   <li>PR 全体コメント (<code>filePath == null</code>) の閲覧・返信・投稿・絞り込みは、Diff 画面の <code>PR comments</code> サイドパネル (<code>PrCommentsPanel</code>) に集約する。GitHub の会話コメントにはスレッドがないので、返信欄の代わりに返信できないことを表示し、<kbd>Shift+M</kbd> の移動先からも外す。説明とリンクされた Work Item も同じパネルに並べる。</li>
   <li><code>PR comments</code> サイドパネルは、Diff 内の <code>Tools</code> メニュー / <kbd>Alt+M</kbd> で開閉する。ほかの道具のサイドパネルとは同時に開かない。</li>
   <li>システムスレッド (投票・push などの自動イベント) は表示しない。</li>
@@ -708,7 +708,7 @@ crates/azdo-client/                            — Tauri 非依存の独立 ADO 
 <ul>
   <li>My Reviews は、開いた時点の PR 状態の指紋 (タイトル・ドラフト・マージ状態・CI・ターゲット) とソースブランチ先端のコミットを <code>azdodeck:lastSeen:v1</code> に保存し、同期後に指紋かコミットが変わった行 (追加 push を含む) へ「Updated」バッジを出す (最大 2000 件)。
     <ul>
-      <li>push があった PR を開くと、プレビューに状況の 1 行に「N changed since your last view」を出し、「Review files」で差分を開く (<code>list_pull_request_changes_since</code>。PR の変更ファイルに含まれるものだけ)。</li>
+      <li>push があった PR の差分を開くと、前に見た後で変わったファイルに「New」を付ける (<code>list_pull_request_changes_since</code>。PR の変更ファイルに含まれるものだけ)。</li>
       <li>push が無ければ取得しない。</li>
     </ul>
   </li>
@@ -732,8 +732,8 @@ crates/azdo-client/                            — Tauri 非依存の独立 ADO 
   <a class="tools" href="#道具のパネル"><i>6</i>道具<small>必要なときだけ</small></a>
   <a class="keys" href="#ファイルレビュー画面のキー"><i>7</i>キー案内・未解決コメント数</a>
 </figure>
-<details class="topic"><summary><h5 id="開き方と実装場所">開き方</h5><span>PR へのジャンプで Diff を自動表示し、<kbd>V</kbd>、Review files、ファイル名からも開ける。</span></summary>
-<p>My Reviews の <kbd>V</kbd>、またはプレビューの   状況の 1 行の「Review files」ボタンで、選択中の PR の変更ファイルをウィンドウ全体で開く   (アプリのルートに 1 つだけ置いた <code>PrDiffReviewHost</code> が <code>openPrDiffReview()</code> のイベントを受けて表示)。</p>
+<details class="topic"><summary><h5 id="開き方と実装場所">開き方</h5><span>PR へのジャンプで Diff を自動表示し、<kbd>V</kbd> でも開ける。</span></summary>
+<p>My Reviews / My Pull Requests の <kbd>V</kbd> で、選択中の PR の変更ファイルをウィンドウ全体で開く   (アプリのルートに 1 つだけ置いた <code>PrDiffReviewHost</code> が <code>openPrDiffReview()</code> のイベントを受けて表示)。</p>
 </details>
 <h5 id="レビュー-画面とファイル一覧">画面とファイル一覧</h5>
 <div class="chips" role="group" aria-label="ファイル一覧の 1 行の見方">

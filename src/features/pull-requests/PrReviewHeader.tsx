@@ -158,35 +158,41 @@ function approvedBadge(review: PullRequestReview | null) {
 // Comment activity badge. Counts only threads that carry a human comment
 // (mirrors the user-thread filter in usePrReviewPanels) so auto-generated system
 // threads such as votes and ref updates do not inflate the number. Highlights
-// when any thread is still unresolved; renders nothing when there are no
-// comment threads so an empty PR does not show a "0".
-function commentsBadge(review: PullRequestReview | null) {
+// when any thread is still unresolved. Opens and closes the comments below the
+// description, so it is there for a PR without comments too.
+function commentsBadge(review: PullRequestReview | null, open: boolean, onToggle?: () => void) {
   if (!review) return null;
   const commentThreads = review.threads.filter((thread) =>
     thread.comments.some((comment) => !comment.isSystem),
   );
-  if (commentThreads.length === 0) return null;
   const unresolved = commentThreads.filter(
     (thread) => !thread.isResolved,
   ).length;
   const hasUnresolved = unresolved > 0;
   return (
-    <span
+    <button
       key="comments"
-      className={`${BADGE_BASE} ${
+      type="button"
+      aria-expanded={open}
+      data-pr-comments-toggle="true"
+      onClick={onToggle}
+      onKeyDown={(event) => {
+        if (event.key === "Enter" || event.key === " ") event.stopPropagation();
+      }}
+      className={`${BADGE_BASE} focus:outline-none focus:ring-2 focus:ring-ring ${
         hasUnresolved
-          ? "border-warning/30 bg-warning/10 text-warning"
-          : "border-border bg-muted text-muted-foreground"
+          ? "border-warning/30 bg-warning/10 text-warning hover:bg-warning/20"
+          : "border-border bg-muted text-muted-foreground hover:text-foreground"
       }`}
       title={`${commentThreads.length} comment thread${
         commentThreads.length === 1 ? "" : "s"
-      }, ${unresolved} unresolved`}
+      }, ${unresolved} unresolved. Show or hide the comments (M opens them)`}
     >
       <MessageSquare className="h-3 w-3" aria-hidden="true" />
       {hasUnresolved
         ? `${unresolved} unresolved`
-        : `${commentThreads.length} resolved`}
-    </span>
+        : commentThreads.length > 0 ? `${commentThreads.length} resolved` : "No comments"}
+    </button>
   );
 }
 
@@ -202,6 +208,8 @@ export function PrReviewHeader({
   onAddReviewer,
   onAddLabel,
   onRemoveLabel,
+  commentsOpen = false,
+  onToggleComments,
   compact = false,
 }: {
   selectedPr: ReviewPullRequestSummary | null;
@@ -212,6 +220,8 @@ export function PrReviewHeader({
   onAddReviewer?: (request: AddReviewerRequest) => void;
   onAddLabel?: (name: string) => void;
   onRemoveLabel?: (label: PrLabel) => void;
+  commentsOpen?: boolean;
+  onToggleComments?: () => void;
   /** One line (id + title) instead of the full metadata block. */
   compact?: boolean;
 }) {
@@ -248,7 +258,7 @@ export function PrReviewHeader({
     <StateBadge key="state" isDraft={isDraft} status={selectedPr.status} />,
     ciBadge(selectedPr),
     conflictsBadge(selectedPr),
-    commentsBadge(review),
+    commentsBadge(review, commentsOpen, onToggleComments),
     autoCompleteBadge(review),
   ].filter(Boolean);
   const reviewers = review?.reviewers ?? [];
