@@ -18,7 +18,7 @@ import { PrThreadCard } from "./PrThreadCard";
 import { PrPreviewSection } from "./PrPreviewSection";
 import { PrMergeRequirements } from "./PrMergeRequirements";
 import { PrLinkedWorkItems } from "./PrLinkedWorkItems";
-import { PrStatusLine } from "./PrStatusLine";
+import { PrCommentsFold } from "./PrCommentsFold";
 import { PrCommentsSection } from "./PrCommentsSection";
 import { PrOverflowMenu } from "./PrOverflowMenu";
 import { PREVIEW_TEXT_INSET } from "@/components/PreviewBand";
@@ -49,11 +49,15 @@ export function ReviewTab({
   review,
   loading,
   error,
+  commentsOpen,
+  onOpenComments,
 }: {
   pr: ReviewPullRequestSummary;
   review: PullRequestReview | null;
   loading: boolean;
   error: string | null;
+  commentsOpen: boolean;
+  onOpenComments: () => void;
 }) {
   const {
     actionError,
@@ -345,10 +349,10 @@ export function ReviewTab({
           </PrPreviewSection>
 
           <PrLinkedWorkItems pr={pr} />
-          <PrStatusLine
+          <PrCommentsFold
             key={`${pr.organizationId}/${pr.repositoryId}/${pr.pullRequestId}`}
-            pr={pr}
-            threads={userThreads}
+            open={commentsOpen}
+            onOpen={onOpenComments}
           >
           <PrCommentsSection
             threads={userThreads}
@@ -424,7 +428,7 @@ export function ReviewTab({
             />
             )}
           />
-          </PrStatusLine>
+          </PrCommentsFold>
         </div>
       </div>
 

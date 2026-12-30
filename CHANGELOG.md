@@ -21,6 +21,7 @@ All notable changes to DevDeck (formerly AzDoDeck) are documented here.
 
 ### Changed
 - Polished UI consistency across views: separated preview zoom controls from tab-strip actions, muted optional unmet merge requirements, widened the default Inbox list share and left-aligned wrapped PR action controls on narrow viewports, unified preview loading spinners, aligned sidebar active styling and Search results surface with theme tokens, sharpened the split-diff divider and viewed progress bar track, and removed `backdrop-blur-sm` from sticky preview headers.
+- **Simpler pull request preview.** The row under the description with the file count, `Review files` and the comment counts is gone. The comment badge at the top (`3 unresolved`) opens and closes the comments; `M`, `Shift+M` and `F` still open them, and `V` opens the files.
 - Pull request file reviews load the current and next files first. Background line counts start after the current file is ready, and starting a PR-wide search brings its reads forward.
 - **Submit review.** `A` / `S` / `W` / `X` / `0` now choose the vote instead of sending it at once. `Enter` sends the comments and the vote and opens the next pull request; `Shift+Enter` only sends.
 - In a pull request's files, `↑` / `↓` go on into the next file in All files, and after scrolling away they start from the lines in view instead of going back to the cursor.

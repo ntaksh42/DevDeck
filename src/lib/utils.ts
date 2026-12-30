@@ -155,11 +155,14 @@ export function focusWorkItemCommentInput(root?: ParentNode): boolean {
   return true;
 }
 
+/** Sent to the closed comments of a PR preview to open them. */
+export const OPEN_PR_COMMENTS_EVENT = "devdeck:open-pr-comments";
+
 /** Opens the PR preview's comments, then runs `focus` once they are on screen. */
 export function openPrComments(focus: () => void): boolean {
-  const toggle = document.querySelector<HTMLButtonElement>('[data-pr-comments-toggle][aria-expanded="false"]');
-  if (!toggle) return false;
-  toggle.click();
+  const closed = document.querySelector<HTMLElement>("[data-pr-comments][hidden]");
+  if (!closed) return false;
+  closed.dispatchEvent(new Event(OPEN_PR_COMMENTS_EVENT));
   requestAnimationFrame(() => focus());
   return true;
 }

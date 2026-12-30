@@ -43,7 +43,7 @@ test("both comment destinations remain visible while typing", async ({ page }) =
   await page.setViewportSize({ width: 1650, height: 1000 });
   await page.goto("/?scenario=rich-text");
   const review = page.locator('[data-focus-pane="review"]:visible').first();
-  await review.getByRole("button", { name: /comments/ }).click();
+  await review.locator("[data-pr-comments-toggle]").click();
   const general = review.getByRole("button", { name: "Add a comment…" });
   await expect(general).toHaveAccessibleDescription(/Comment on PR.*!101/);
   await review.getByRole("button", { name: "Reply", exact: true }).first().press("Enter");
@@ -71,7 +71,7 @@ test("both comment destinations remain visible while typing", async ({ page }) =
 test("M focuses the PR comment box and Shift+M the thread reply box", async ({ page }) => {
   await page.goto("/?scenario=rich-text");
   const review = page.locator('[data-focus-pane="review"]:visible').first();
-  await review.getByRole("button", { name: /comments/ }).click();
+  await review.locator("[data-pr-comments-toggle]").click();
   await review.getByRole("button", { name: "Add a comment…" }).waitFor();
   const reply = review.locator('[data-thread-reply="true"]').first();
   await reply.waitFor();
@@ -96,7 +96,7 @@ test("M focuses the PR comment box and Shift+M the thread reply box", async ({ p
 test("clicking the disabled Comment button keeps an empty box open", async ({ page }) => {
   await page.goto("/?scenario=rich-text");
   const review = page.locator('[data-focus-pane="review"]:visible').first();
-  await review.getByRole("button", { name: /comments/ }).click();
+  await review.locator("[data-pr-comments-toggle]").click();
   await review.getByRole("button", { name: "Add a comment…" }).click();
   const box = review.getByRole("textbox", { name: "Add a comment…" });
   await expect(box).toBeFocused();
@@ -108,7 +108,7 @@ test("clicking the disabled Comment button keeps an empty box open", async ({ pa
 test("F reaches the comment filter and status narrows the threads", async ({ page }) => {
   await page.goto("/?scenario=rich-text");
   const review = page.locator('[data-focus-pane="review"]:visible').first();
-  await review.getByRole("button", { name: /comments/ }).click();
+  await review.locator("[data-pr-comments-toggle]").click();
   await review.getByRole("button", { name: "Add a comment…" }).waitFor();
   const heading = review.getByRole("heading", { name: /^Comments \(/ });
   await expect(heading).toHaveText("Comments (2)");
