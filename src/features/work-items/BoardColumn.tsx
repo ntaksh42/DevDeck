@@ -10,7 +10,8 @@ import { useHoldRows } from '@/lib/useHoldRows';
 import { type WorkItemSummary } from '@/lib/azdoCommands';
 import { openExternalUrl } from '@/lib/openExternal';
 import { splitWorkItemTags } from './workItemsGridHelpers';
-import { workItemPriorityDotClass, workItemTypeColor } from './WorkItemBadges';
+import { workItemTypeColor } from '@/lib/workItemColors';
+import { workItemPriorityDotClass } from './WorkItemBadges';
 import { LinkedPullRequestBadge } from './LinkedPullRequestBadge';
 
 const PRIORITY_REFERENCE_NAME = 'Microsoft.VSTS.Common.Priority';

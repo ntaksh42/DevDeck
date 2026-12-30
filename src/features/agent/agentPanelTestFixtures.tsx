@@ -3,9 +3,9 @@ import { act, cleanup, render, screen, within } from "@testing-library/react";
 import { vi } from "vitest";
 import { AgentPanelHost } from "./AgentPanelHost";
 import { buildContextDocument } from "./contextDocument";
-import { publishAgentListScope } from "./agentListScope";
-import { resetAgentPanelState } from "./agentPanelStore";
-import { publishAgentSubject, toggleAgentPanel, type AgentSubject } from "./agentSubject";
+import { publishAgentListScope } from "@/components/agent/agentListScope";
+import { resetAgentPanelState } from "@/components/agent/agentPanelStore";
+import { publishAgentSubject, toggleAgentPanel, type AgentSubject } from "@/components/agent/agentSubject";
 import { asks, createAgentNote, deleteAgentNote, prNotes, replyAgentNote, runAgent, state } from "./agentPanelTestMocks";
 
 export * from "./agentPanelTestMocks";

@@ -13,7 +13,7 @@ vi.mock("@/lib/softwareUpdate", () => ({
   installUpdateAndRelaunch: vi.fn(),
   isUpdaterConfigured: () => true,
 }));
-vi.mock("./useExperimentalFlags", () => ({ useExperimentalFlag: () => flag.auto }));
+vi.mock("@/lib/useExperimentalFlags", () => ({ useExperimentalFlag: () => flag.auto }));
 
 afterEach(() => {
   cleanup();

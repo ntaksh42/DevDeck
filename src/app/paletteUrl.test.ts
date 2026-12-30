@@ -3,7 +3,8 @@ import { describe, expect, it, vi } from "vitest";
 const openExternalUrl = vi.fn();
 vi.mock("@/lib/openExternal", () => ({ openExternalUrl: (url: string) => openExternalUrl(url) }));
 
-import { paletteUrlItems, parsePaletteUrl } from "./paletteUrl";
+import { parsePaletteUrl } from "@/lib/paletteUrl";
+import { paletteUrlItems } from "./paletteUrl";
 
 const orgs = [
   { id: "org-1", baseUrl: "https://dev.azure.com/contoso" },

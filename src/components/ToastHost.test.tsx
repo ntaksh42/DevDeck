@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { clearToasts, pushToast, pushNotice, NOTICE_TOAST_MS } from "@/lib/toast";
 
 const retryToastsFlag = vi.fn();
-vi.mock("@/features/settings/useExperimentalFlags", () => ({
+vi.mock("@/lib/useExperimentalFlags", () => ({
   useExperimentalFlag: () => retryToastsFlag(),
 }));
 

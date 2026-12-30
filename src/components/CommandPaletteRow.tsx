@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { workItemTypeColor } from "@/features/work-items/WorkItemBadges";
+import { workItemTypeColor } from "@/lib/workItemColors";
 import type { CommandPaletteItem } from "./CommandPalette";
 
 function escapeRegExp(text: string): string {

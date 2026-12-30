@@ -21,7 +21,7 @@ import { AgentCommandSettings } from './AgentCommandSettings';
 import { ReviewStaleThresholdSettings, WorkItemStaleThresholdSettings } from './StaleThresholdSettings';
 import { ShowWindowHotkeySettings } from './ShowWindowHotkeySettings';
 import { KeyboardShortcutSettings } from './KeyboardShortcutSettings';
-import type { ExperimentalFlagName } from './useExperimentalFlags';
+import type { ExperimentalFlagName } from '@/lib/useExperimentalFlags';
 
 export type SettingsEntry = {
   id: string;

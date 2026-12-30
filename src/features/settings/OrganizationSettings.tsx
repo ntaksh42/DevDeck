@@ -2,7 +2,7 @@ import { type KeyboardEvent, useEffect, useMemo, useRef, useState } from 'react'
 import { Search, X } from 'lucide-react';
 import type { Organization } from '@/lib/azdoCommands';
 import { resolveKeybindings } from '@/lib/keybindings';
-import { useExperimentalFlags } from './useExperimentalFlags';
+import { useExperimentalFlags } from '@/lib/useExperimentalFlags';
 import { filterSettingsGroups, SETTINGS_GROUPS } from './settingsSections';
 import { isImeComposing } from "@/lib/utils";
 

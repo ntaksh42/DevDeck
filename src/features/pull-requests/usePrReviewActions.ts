@@ -17,7 +17,7 @@ import {
 } from "@/lib/azdoCommands";
 import { useConfirm } from "@/components/ConfirmDialog";
 import { recordUsage } from "@/lib/usageStats";
-import { useExperimentalFlags } from "@/features/settings/useExperimentalFlags";
+import { useExperimentalFlags } from "@/lib/useExperimentalFlags";
 import { reviewTriageKey } from "./myReviewsHelpers";
 import { recordOwnVote } from "./reviewReturnTracking";
 import { markRead } from "@/lib/readCommits";

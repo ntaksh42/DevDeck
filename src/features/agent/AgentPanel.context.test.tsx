@@ -1,9 +1,9 @@
 import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { buildContextDocument } from "./contextDocument";
-import { publishAgentListScope, type AgentListScope } from "./agentListScope";
-import { resetAgentPanelState } from "./agentPanelStore";
-import { publishAgentSubject, toggleAgentPanel } from "./agentSubject";
+import { publishAgentListScope, type AgentListScope } from "@/components/agent/agentListScope";
+import { resetAgentPanelState } from "@/components/agent/agentPanelStore";
+import { publishAgentSubject, toggleAgentPanel } from "@/components/agent/agentSubject";
 import { createAgentNote, openPanel, pr, renderHost, resetFixtures } from "./agentPanelTestFixtures";
 
 vi.mock("@/lib/azdoCommands", async (importOriginal) => {

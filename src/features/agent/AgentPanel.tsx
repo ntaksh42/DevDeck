@@ -9,7 +9,7 @@ import { AgentConversationList } from "./AgentConversationList";
 import { AgentContextChips } from "./AgentContextChips";
 import { AgentPicker } from "./AgentPicker";
 import { AgentProposalTray } from "./AgentProposalTray";
-import { useAgentListScope } from "./agentListScope";
+import { useAgentListScope } from "@/components/agent/agentListScope";
 import { handlePaneFocusKey } from "@/lib/paneFocus";
 import { focusPrimaryGrid } from "@/lib/utils";
 import {
@@ -20,8 +20,8 @@ import {
   subjectLabel,
   useAgentSubject,
   type AgentQuote,
-} from "./agentSubject";
-import { consumeAgentFocusRequest, focusAgentComposer, type SubjectOverride } from "./agentPanelStore";
+} from "@/components/agent/agentSubject";
+import { consumeAgentFocusRequest, focusAgentComposer, type SubjectOverride } from "@/components/agent/agentPanelStore";
 import { useAgentPanelData, type AgentChoice, type Conversation } from "./useAgentPanelData";
 import { pendingProposals } from "./agentProposals";
 import { proposalCodeContext, useAgentProposals } from "./useAgentProposals";

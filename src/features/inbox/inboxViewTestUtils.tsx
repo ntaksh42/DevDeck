@@ -1,6 +1,8 @@
 import { render, screen, waitFor, within } from "@testing-library/react";
 import { expect } from "vitest";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { AgentDockContent } from "@/components/agent/agentDockContent";
+import { AgentPanelContent } from "@/features/agent/AgentPanelHost";
 import { InboxView } from "./InboxView";
 
 // Shared by the InboxView test files. The view reads the browser demo's seeded
@@ -10,7 +12,9 @@ export function renderView() {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   render(
     <QueryClientProvider client={client}>
-      <InboxView />
+      <AgentDockContent.Provider value={<AgentPanelContent docked />}>
+        <InboxView />
+      </AgentDockContent.Provider>
     </QueryClientProvider>,
   );
 }

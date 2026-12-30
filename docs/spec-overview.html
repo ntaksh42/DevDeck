@@ -692,7 +692,7 @@ crates/azdo-client/                            — Tauri 非依存の独立 ADO 
 </details>
 <details class="topic"><summary><h5 id="azure-devops-の-url-の貼り付け">Azure DevOps の URL の貼り付け</h5><span>URL を貼ると、合う組織で PR や WI を開く。</span></summary>
 <ul>
-  <li>Azure DevOps の URL (<code>dev.azure.com/{org}/…</code> / <code>{org}.visualstudio.com/…</code>) を貼ると、テキスト検索の代わりに「Link」の 1 行を出す (<code>src/app/paletteUrl.ts</code>)。</li>
+  <li>Azure DevOps の URL (<code>dev.azure.com/{org}/…</code> / <code>{org}.visualstudio.com/…</code>) を貼ると、テキスト検索の代わりに「Link」の 1 行を出す (<code>src/lib/paletteUrl.ts</code>)。</li>
   <li>PR (<code>/_git/{repo}/pullrequest/{id}</code>) は diff レビュー、WI (<code>/_workitems/edit/{id}</code>、ボード等の <code>?workitem={id}</code>) は Work Item ダイアログを、URL の組織名に一致する接続でその ID により開く (アクティブ接続は切り替えない)。</li>
   <li>リンクの PR は ID でライブ取得し、Active の場合だけアプリ内で開く (完了済み / 破棄済みの PR はブラウザで開ける)。</li>
   <li>パイプライン実行 (<code>/_build/results?buildId={id}</code>) は特定の実行をアプリ内で選ぶ手段が無いためブラウザで開く行だけを出す。</li>
@@ -1231,7 +1231,7 @@ crates/azdo-client/                            — Tauri 非依存の独立 ADO 
   <div><a class="w9" href="#入力欄-1-つ"><i>5</i>入力欄</a></div>
 </figure>
 <details class="topic"><summary><b>開閉と置き場所</b><span><kbd>Ctrl+J</kbd> で開閉する。ドックのある画面では自由に動かせる。</span></summary>
-<p><kbd>Ctrl+J</kbd> (キー割り当て <code>toggleAgent</code>) で開閉する (<code>src/components/agent/</code>、開閉状態は <code>agentPanelStore</code>)。</p>
+<p><kbd>Ctrl+J</kbd> (キー割り当て <code>toggleAgent</code>) で開閉する (パネル本体は <code>src/features/agent/</code>、開閉状態とドックは <code>src/components/agent/</code> の <code>agentPanelStore</code> / <code>useAgentDock</code>)。</p>
 <ul>
   <li><code>DockableWorkspace</code> を持つ View (Inbox / My Reviews / My Pull Requests / Work Items / Pipelines) ではドックのパネル (id <code>agent</code>、<code>useAgentDock</code>) として加わり、タブのドラッグで左右上下の分割・タブ化・リサイズが自由にできる。</li>
   <li>閉じたときの位置 (隣のパネルと方向、幅 / 高さ) を <code>{レイアウトのキー}:agent-dock</code> に保存し、次に開くとそこへ戻す (初回は一番右のパネルの右、幅 360px)。</li>

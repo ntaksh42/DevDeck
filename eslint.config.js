@@ -49,7 +49,7 @@ export default tseslint.config({
   // other apps and the user-selectable frame color.
   files: [
     "src/features/pull-requests/diff-review/codeColors.ts",
-    "src/features/work-items/WorkItemBadges.tsx",
+    "src/lib/workItemColors.ts",
     "src/features/work-items/workItemHtml.ts",
     "src/lib/clipboardTable.ts",
     "src/lib/demo/settings.ts",
