@@ -1,5 +1,6 @@
 import { cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { NAVIGATE_PIPELINE_RUN_EVENT } from "@/lib/crossLinks";
 import { organization, renderApp } from "./test/appTestHelpers";
 
 // The PR preview header repeats the selected PR's title, so title lookups are
@@ -69,6 +70,20 @@ describe("App — Reviews", () => {
   afterEach(() => {
     delete (window as Window & { __TAURI_INTERNALS__?: unknown }).__TAURI_INTERNALS__;
     cleanup();
+  });
+
+  it("opens the failed run of the selected pull request with Shift+Enter on its row", async () => {
+    delete (window as Window & { __TAURI_INTERNALS__?: unknown }).__TAURI_INTERNALS__;
+    const opened = vi.fn();
+    window.addEventListener(NAVIGATE_PIPELINE_RUN_EVENT, opened);
+    renderApp();
+    const row = (await (await reviewGrid()).findByText("Add rate limiting middleware to all endpoints")).closest<HTMLElement>("[role=row]")!;
+    fireEvent.click(row);
+    await screen.findByRole("button", { name: /Open the failed run/ });
+    fireEvent.keyDown(row, { key: "Enter", shiftKey: true });
+    await waitFor(() => expect(opened).toHaveBeenCalledOnce());
+    window.removeEventListener(NAVIGATE_PIPELINE_RUN_EVENT, opened);
+    expect((opened.mock.calls[0][0] as CustomEvent).detail).toMatchObject({ definitionId: 1, buildId: 1002 });
   });
 
   it("focuses the collapsed PR comment with M and Ctrl+M without interrupting typing", async () => {

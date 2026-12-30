@@ -23,6 +23,10 @@ const WIDE_ONLY = "hidden [@container(min-width:40rem)]:inline-flex";
 const notify = (message: string) => void pushToast(message, undefined, NOTICE_TOAST_MS);
 const NOT_READY = "Open the Conversation tab and wait for the pull request to load.";
 
+const NO_FAILED_RUN = "No failed build is listed under Merge requirements.";
+/** Before the pull request is loaded nothing can be said about its builds. */
+const noRunIn = (panes: ParentNode[]) => notify(panes.some((pane) => pane.querySelector('[data-pr-action="complete"]')) ? NO_FAILED_RUN : NOT_READY);
+
 function clickAction(root: ParentNode, key: string): boolean {
   const button = root.querySelector<HTMLButtonElement>(`[data-pr-action="${key}"]`);
   if (!button) return false;
@@ -35,6 +39,13 @@ function clickAction(root: ParentNode, key: string): boolean {
 export function handlePrActionKey(event: React.KeyboardEvent<HTMLElement>): boolean {
   // Menus, the status list of a comment and the confirmation bubble their keys through the preview.
   if (event.defaultPrevented || (event.target as Element).closest('[role="menu"], [role="listbox"], [role="dialog"], [role="alertdialog"]')) return false;
+  if (event.key === "Enter" && event.shiftKey) {
+    // A focused button or link keeps its own Enter.
+    if ((event.target as Element).closest("button, a")) return false;
+    event.preventDefault();
+    if (!event.repeat && !clickAction(event.currentTarget, "open-run")) noRunIn([event.currentTarget]);
+    return true;
+  }
   const key = event.key.toUpperCase();
   const isVote = !event.shiftKey && (key === "0" || VOTES.some((option) => option.key === key));
   if (!isVote && !(event.shiftKey && key === "C")) return false;
@@ -50,6 +61,16 @@ export function handlePrActionKey(event: React.KeyboardEvent<HTMLElement>): bool
 /** Shift+C in a pull request list: asks to complete the pull request in its preview. */
 export function requestCompleteInPreview(): void {
   const open = () => [...document.querySelectorAll("[data-review-preview]")].some((pane) => clickAction(pane, "complete")) || notify(NOT_READY);
+  if (!revealCommentPanel("review", open)) open();
+}
+
+/** Shift+Enter in a pull request list: opens the failed run its preview lists. */
+export function requestFailedRunInPreview(): void {
+  const open = () => {
+    const panes = [...document.querySelectorAll("[data-review-preview]")];
+    if (!panes.some((pane) => clickAction(pane, "open-run"))) noRunIn(panes);
+    return true;
+  };
   if (!revealCommentPanel("review", open)) open();
 }
 

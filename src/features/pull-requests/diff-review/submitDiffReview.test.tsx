@@ -314,3 +314,17 @@ it("names the files not viewed without stopping the vote", async () => {
   rerender(at([]));
   expect(screen.queryByText(/not viewed/)).toBeNull();
 });
+
+it("tells about a newer push and shows it with U, but not from a held key", () => {
+  const onShow = vi.fn();
+  function Review() {
+    return <SubmitReviewDialog pr={pr} pending={[]} currentVote="No vote" actions={usePrReviewActions(pr)}
+      newPush={{ files: 2, onShow }} onPosted={vi.fn()} onRemove={vi.fn()} onClose={vi.fn()} />;
+  }
+  render(<QueryClientProvider client={new QueryClient()}><Review /></QueryClientProvider>);
+  expect(screen.getByRole("status").textContent).toContain("2 files changed since the version you read.");
+  fireEvent.keyDown(screen.getByRole("dialog"), { key: "u", repeat: true });
+  expect(onShow).not.toHaveBeenCalled();
+  fireEvent.keyDown(screen.getByRole("dialog"), { key: "u" });
+  expect(onShow).toHaveBeenCalledOnce();
+});

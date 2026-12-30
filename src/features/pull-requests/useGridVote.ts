@@ -9,6 +9,7 @@ import {
 import { pushToast } from '@/lib/toast';
 import { recordUsage } from '@/lib/usageStats';
 import { useExperimentalFlags } from '@/features/settings/useExperimentalFlags';
+import { markRead } from '@/lib/readCommits';
 import { recordOwnVote } from './reviewReturnTracking';
 import { reviewTriageKey } from './myReviewsHelpers';
 
@@ -54,7 +55,10 @@ export function useGridVote({
     // latest call: votes on several PRs can be in flight at once.
     voteMutation.mutateAsync({ ...prLocator(pr), vote }).then(
       () => {
-        if (!authored) recordOwnVote(key, vote);
+        if (!authored) {
+          recordOwnVote(key, vote);
+          if (vote !== 0) markRead(key, pr.sourceCommitId);
+        }
         recordUsage('votes', experimental.usageStats);
         showToast(`Voted: ${label}`, 1500);
       },

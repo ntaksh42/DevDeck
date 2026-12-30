@@ -345,8 +345,11 @@ it("keeps changes in place until the new version is requested", async () => {
   const before = client.getQueryData<object>(key);
   act(() => { client.setQueryData(key, { ...before, targetCommitId: "new-push", iterationId: 22 }); });
   const update = await screen.findByText(/Show new changes/);
-  fireEvent.click(update);
+  // Submit review offers the same; taking it goes back to the files.
+  fireEvent.keyDown(dialog, { key: "s", altKey: true });
+  fireEvent.keyDown(await screen.findByRole("dialog", { name: "Submit review" }), { key: "u" });
   await waitFor(() => expect(update.isConnected).toBe(false));
+  expect(screen.queryByRole("dialog", { name: "Submit review" })).toBeNull();
   fireEvent.click(screen.getByText("Back"));
   expect(dialog.isConnected).toBe(false);
 });

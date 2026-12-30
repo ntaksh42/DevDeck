@@ -13,9 +13,10 @@ import {
   type PullRequestChanges,
   type ReviewPullRequestSummary,
 } from "@/lib/azdoCommands";
-import { commitSeenBefore } from "@/lib/lastSeen";
+import { commitReadBefore, markRead } from "@/lib/readCommits";
 import { isPassing, SETTLE_MS } from "@/lib/settledFetch";
 import { reviewTriageKey } from "../myReviewsHelpers";
+import { isAuthoredRow } from "../toReviewSummary";
 import { sameVersion } from "./commentVersions";
 import { fileDiffQuery } from "./fileDiffQuery";
 import { orderedFiles } from "./fileTree";
@@ -37,6 +38,16 @@ export function useHeldChanges(latest: PullRequestChanges | undefined) {
     newPush: !!held && !!latest && !sameVersion(held, latest),
     update: () => setHeld(latest),
   };
+}
+
+/** How many files of the pull request differ between two of its versions. */
+export function changedFileCount(shown: PullRequestChanges | undefined, latest: PullRequestChanges | undefined): number {
+  if (!shown || !latest || sameVersion(shown, latest)) return 0;
+  const before = new Map(shown.files.map((file) => [file.path, file.contentId]));
+  const now = new Set(latest.files.map((file) => file.path));
+  // Without a content id a file in both versions cannot be compared, so it is left out.
+  return latest.files.filter((file) => !before.has(file.path) || (before.get(file.path) ?? null) !== (file.contentId ?? null)).length
+    + shown.files.filter((file) => !now.has(file.path)).length;
 }
 
 export function pullRequestChangesQuery(pr: ReviewPullRequestSummary) {
@@ -88,7 +99,15 @@ export function usePrDiffData(pr: ReviewPullRequestSummary, range: DiffRange) {
     retry: false,
   });
 
-  const previousCommit = commitSeenBefore(reviewTriageKey(pr), pr.sourceCommitId);
+  // Kept while the files are open, as showing them marks them as read below. The
+  // version shown can be newer than the one in the list, so it is looked up again.
+  const shownCommit = held.shown?.targetCommitId;
+  const [compared, setCompared] = useState(() => ({ to: pr.sourceCommitId, from: commitReadBefore(reviewTriageKey(pr), pr.sourceCommitId) }));
+  if (shownCommit && shownCommit !== compared.to) {
+    const kept = compared.from !== shownCommit ? compared.from : null;
+    setCompared({ to: shownCommit, from: kept ?? commitReadBefore(reviewTriageKey(pr), shownCommit) });
+  }
+  const previousCommit = compared.from;
   const sinceQuery = useQuery({
     queryKey: ["pullRequestChangesSince", ...key, previousCommit, held.shown?.targetCommitId ?? pr.sourceCommitId],
     queryFn: () => listPullRequestChangesSince({ ...prLocator(pr), previousCommitId: previousCommit ?? "" }),
@@ -112,6 +131,13 @@ export function usePrDiffData(pr: ReviewPullRequestSummary, range: DiffRange) {
   const isNew = useCallback((file: PrChangedFile) => sincePaths.has(file.path), [sincePaths]);
 
   const changes = range.kind === "all" ? held.shown : range.kind === "since" ? since : rangeQuery.data;
+  // One commit or an older update is only a part of what there is to read.
+  const readCommit = changes && (range.kind === "all" || range.kind === "since") ? shownCommit : null;
+  // A cached version can be older than the list; one fetched just now cannot.
+  const behind = latestQuery.isFetchedAfterMount && !latestQuery.isError && !held.newPush ? pr.sourceCommitId : null;
+  useEffect(() => {
+    if (!isAuthoredRow(pr)) markRead(reviewTriageKey(pr), readCommit, behind);
+  }, [pr, readCommit, behind]);
   const source = range.kind === "all" ? latestQuery : range.kind === "since" ? sinceQuery : rangeQuery;
   return {
     changes,
@@ -121,6 +147,7 @@ export function usePrDiffData(pr: ReviewPullRequestSummary, range: DiffRange) {
     whole: held.shown,
     newPush: held.newPush,
     showNewPush: held.update,
+    newPushFiles: useMemo(() => changedFileCount(held.shown, latest), [held.shown, latest]),
     iterations: iterationsQuery.data ?? [],
     commits: commitsQuery.data ?? [],
     reviewQuery,
@@ -136,7 +163,7 @@ export function usePrDiffData(pr: ReviewPullRequestSummary, range: DiffRange) {
     isNew,
     previousCommit,
     /** There is nothing to show for the changes since the last review. */
-    sinceIsEmpty: sinceQuery.isError || latestQuery.isError || since?.files.length === 0,
+    sinceIsEmpty: (!!held.shown && !previousCommit) || sinceQuery.isError || latestQuery.isError || since?.files.length === 0,
   };
 }
 

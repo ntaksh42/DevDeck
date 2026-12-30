@@ -33,6 +33,7 @@ export function SubmitReviewDialog({
   nextPr,
   unviewed = [],
   fileCount = 0,
+  newPush = null,
   onPosted,
   onRemove,
   onSubmitAndNext,
@@ -48,6 +49,8 @@ export function SubmitReviewDialog({
   /** The files not marked Viewed, of the `fileCount` shown. They are only mentioned. */
   unviewed?: string[];
   fileCount?: number;
+  /** A push newer than the version read; `files` is 0 when the changed ones are not known. */
+  newPush?: { files: number; onShow: () => void } | null;
   onPosted: (note: PendingComment) => void;
   onRemove: (note: PendingComment) => void;
   onSubmitAndNext?: () => void;
@@ -129,6 +132,9 @@ export function SubmitReviewDialog({
             event.preventDefault();
             // An Enter still held down from before must not send.
             if (!event.repeat) void submit(vote, !modified);
+          } else if (newPush && event.key.toLowerCase() === "u" && !event.ctrlKey && !event.metaKey && !event.altKey) {
+            event.preventDefault();
+            if (!sending && !event.repeat) newPush.onShow();
           } else if (!event.ctrlKey && !event.metaKey && !event.altKey) {
             const inVotes = (event.target as HTMLElement).matches("[role=radio],[role=dialog]");
             const step = !inVotes ? 0 : event.key === "ArrowDown" ? 1 : event.key === "ArrowUp" ? -1 : 0;
@@ -169,6 +175,19 @@ export function SubmitReviewDialog({
             {unviewed.slice(0, UNVIEWED_NAMES).map((path) => path.split("/").pop()).join(", ")}
             {unviewed.length > UNVIEWED_NAMES ? ` and ${unviewed.length - UNVIEWED_NAMES} more` : ""}
           </p>
+        ) : null}
+        {newPush ? (
+          <div role="status" className="flex items-center gap-3 border-t border-warning/30 bg-warning/10 px-4 py-2 text-xs">
+            <span className="min-w-0 flex-1">
+              <span className="font-semibold text-warning">New changes were pushed.</span>{" "}
+              {newPush.files > 0
+                ? `${newPush.files} ${newPush.files === 1 ? "file" : "files"} changed since the version you read.`
+                : "You read the earlier version."}
+            </span>
+            <button type="button" disabled={sending} aria-keyshortcuts="U" onClick={newPush.onShow} className="flex h-6 shrink-0 items-center gap-1.5 rounded border border-input bg-field px-2 font-medium hover:bg-accent disabled:opacity-50">
+              Show new changes <Kbd>U</Kbd>
+            </button>
+          </div>
         ) : null}
         {error ? <p role="alert" className="border-t border-border px-4 py-2 text-destructive">{error}</p> : null}
         <div role="radiogroup" aria-label="Vote" className="border-t border-border p-1.5">

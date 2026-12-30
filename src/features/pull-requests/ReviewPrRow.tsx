@@ -48,7 +48,8 @@ export const ReviewPrRow = forwardRef<HTMLDivElement, ReviewPrRowProps>(
           if ((e.target as HTMLElement).closest('button')) {
             return;
           }
-          if (e.key === 'Enter') {
+          // Shift+Enter is the list's: it opens the failed run.
+          if (e.key === 'Enter' && !e.shiftKey) {
             e.stopPropagation();
             if (e.ctrlKey && pr.webUrl) openExternalUrl(pr.webUrl);
             else focusPrimaryPreview();

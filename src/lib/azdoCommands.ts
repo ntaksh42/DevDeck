@@ -1,6 +1,7 @@
 export * from "./commands/runtime";
 export * from "./commands/orgs";
 export * from "./commands/prs";
+export * from "./commands/prPolicies";
 export * from "./commands/prReview";
 export * from "./commands/viewedFiles";
 export * from "./commands/diffCache";
