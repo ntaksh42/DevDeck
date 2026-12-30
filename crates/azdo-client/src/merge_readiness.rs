@@ -10,6 +10,9 @@ const BUILD_POLICY_TYPE: &str = "0609b952-1397-4640-95ec-e00a01b2c241";
 struct Evaluation {
     status: String,
     configuration: Configuration,
+    /// Depends on the policy type; a build policy names its run here.
+    #[serde(default)]
+    context: serde_json::Value,
 }
 
 #[derive(Debug, Deserialize)]
@@ -42,6 +45,9 @@ pub struct PullRequestPolicy {
     pub status: String,
     pub is_blocking: bool,
     pub minimum_approver_count: Option<i64>,
+    /// The run of a build validation policy; `None` until one was queued.
+    pub build_id: Option<i64>,
+    pub build_definition_id: Option<i64>,
 }
 
 fn applicable_policies(policies: Vec<Evaluation>) -> Vec<PullRequestPolicy> {
@@ -75,6 +81,14 @@ fn applicable_policies(policies: Vec<Evaluation>) -> Vec<PullRequestPolicy> {
                     .get("minimumApproverCount")
                     .and_then(|value| value.as_i64()),
                 is_blocking: p.configuration.is_blocking,
+                build_id: p
+                    .context
+                    .get("buildId")
+                    .and_then(|value| value.as_i64())
+                    .filter(|id| *id > 0),
+                build_definition_id: settings
+                    .get("buildDefinitionId")
+                    .and_then(|value| value.as_i64()),
                 status: p.status,
             }
         })
@@ -359,6 +373,21 @@ mod tests {
         assert_eq!(policies[0].minimum_approver_count, Some(2));
         assert_eq!(policies[1].name, "PR build");
         assert_eq!(policies[1].status, "running");
+    }
+
+    #[test]
+    fn a_build_policy_names_its_run() {
+        let build = |context: Value| {
+            let mut value = policy("rejected", true);
+            value["configuration"]["settings"] = json!({"buildDefinitionId": 7});
+            value["context"] = context;
+            let policies = vec![serde_json::from_value(value).unwrap()];
+            let policy = applicable_policies(policies).remove(0);
+            (policy.build_id, policy.build_definition_id)
+        };
+        assert_eq!(build(json!({"buildId": 123})), (Some(123), Some(7)));
+        assert_eq!(build(json!({"buildId": 0})), (None, Some(7)));
+        assert_eq!(build(Value::Null), (None, Some(7)));
     }
 
     #[tokio::test]

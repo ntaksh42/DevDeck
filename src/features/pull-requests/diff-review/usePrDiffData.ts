@@ -13,9 +13,10 @@ import {
   type PullRequestChanges,
   type ReviewPullRequestSummary,
 } from "@/lib/azdoCommands";
-import { commitSeenBefore } from "@/lib/lastSeen";
+import { commitReadBefore, markRead } from "@/lib/readCommits";
 import { isPassing, SETTLE_MS } from "@/lib/settledFetch";
 import { reviewTriageKey } from "../myReviewsHelpers";
+import { isAuthoredRow } from "../toReviewSummary";
 import { sameVersion } from "./commentVersions";
 import { fileDiffQuery } from "./fileDiffQuery";
 import { orderedFiles } from "./fileTree";
@@ -37,6 +38,16 @@ export function useHeldChanges(latest: PullRequestChanges | undefined) {
     newPush: !!held && !!latest && !sameVersion(held, latest),
     update: () => setHeld(latest),
   };
+}
+
+/** How many files of the pull request differ between two of its versions. */
+export function changedFileCount(shown: PullRequestChanges | undefined, latest: PullRequestChanges | undefined): number {
+  if (!shown || !latest || sameVersion(shown, latest)) return 0;
+  const before = new Map(shown.files.map((file) => [file.path, file.contentId]));
+  const now = new Set(latest.files.map((file) => file.path));
+  // Without a content id a file in both versions cannot be compared, so it is left out.
+  return latest.files.filter((file) => !before.has(file.path) || (before.get(file.path) ?? null) !== (file.contentId ?? null)).length
+    + shown.files.filter((file) => !now.has(file.path)).length;
 }
 
 export function pullRequestChangesQuery(pr: ReviewPullRequestSummary) {
@@ -88,7 +99,12 @@ export function usePrDiffData(pr: ReviewPullRequestSummary, range: DiffRange) {
     retry: false,
   });
 
-  const previousCommit = commitSeenBefore(reviewTriageKey(pr), pr.sourceCommitId);
+  // Kept from opening on: showing the files marks them as read below.
+  const [previousCommit] = useState(() => commitReadBefore(reviewTriageKey(pr), pr.sourceCommitId));
+  const shownCommit = held.shown?.targetCommitId;
+  useEffect(() => {
+    if (!isAuthoredRow(pr)) markRead(reviewTriageKey(pr), shownCommit);
+  }, [pr, shownCommit]);
   const sinceQuery = useQuery({
     queryKey: ["pullRequestChangesSince", ...key, previousCommit, held.shown?.targetCommitId ?? pr.sourceCommitId],
     queryFn: () => listPullRequestChangesSince({ ...prLocator(pr), previousCommitId: previousCommit ?? "" }),
@@ -121,6 +137,7 @@ export function usePrDiffData(pr: ReviewPullRequestSummary, range: DiffRange) {
     whole: held.shown,
     newPush: held.newPush,
     showNewPush: held.update,
+    newPushFiles: useMemo(() => changedFileCount(held.shown, latest), [held.shown, latest]),
     iterations: iterationsQuery.data ?? [],
     commits: commitsQuery.data ?? [],
     reviewQuery,

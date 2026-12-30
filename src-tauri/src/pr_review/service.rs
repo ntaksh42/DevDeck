@@ -188,6 +188,8 @@ impl PrReviewService {
                 status: policy.status,
                 is_blocking: policy.is_blocking,
                 minimum_approver_count: policy.minimum_approver_count,
+                build_id: policy.build_id,
+                build_definition_id: policy.build_definition_id,
             })
             .collect();
         policies.sort_by_key(|policy| (policy.status == "approved", !policy.is_blocking));

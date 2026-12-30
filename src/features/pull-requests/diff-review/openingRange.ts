@@ -1,6 +1,6 @@
 import { useEffect, useRef } from "react";
 import type { PullRequestChanges, ReviewPullRequestSummary } from "@/lib/azdoCommands";
-import { commitSeenBefore } from "@/lib/lastSeen";
+import { commitReadBefore } from "@/lib/readCommits";
 import { reviewTriageKey } from "../myReviewsHelpers";
 import type { DiffRange } from "./PrDiffRangeSelect";
 import { loadViewedMarks } from "./viewedStore";
@@ -11,7 +11,7 @@ import { loadViewedMarks } from "./viewedStore";
  */
 export function openingRange(pr: ReviewPullRequestSummary, linked: boolean): DiffRange {
   const begun = !!pr.myVote || Object.keys(loadViewedMarks(pr)).length > 0;
-  const commitId = linked || !begun ? null : commitSeenBefore(reviewTriageKey(pr), pr.sourceCommitId);
+  const commitId = linked || !begun ? null : commitReadBefore(reviewTriageKey(pr), pr.sourceCommitId);
   return commitId ? { kind: "since", commitId } : { kind: "all" };
 }
 

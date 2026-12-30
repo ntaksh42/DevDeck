@@ -340,21 +340,6 @@ export async function togglePullRequestCommentLike(
   return prThreadSchema.parse(result);
 }
 
-const prPolicySchema = z.object({
-  name: z.string(),
-  /** approved | rejected | running | queued | broken */
-  status: z.string(),
-  isBlocking: z.boolean(),
-  minimumApproverCount: z.number().nullable(),
-});
-export type PrPolicy = z.infer<typeof prPolicySchema>;
-
-/** Branch policies evaluated for the pull request, unmet ones first. */
-export async function listPullRequestPolicies(input: PrLocatorInput): Promise<PrPolicy[]> {
-  const result = await invokeCommand("list_pull_request_policies", { input });
-  return z.array(prPolicySchema).parse(result);
-}
-
 export async function listPullRequestCommits(
   input: ListPullRequestCommitsInput,
 ): Promise<PrCommit[]> {

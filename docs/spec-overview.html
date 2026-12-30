@@ -153,7 +153,8 @@ crates/azdo-client/                            — Tauri 非依存の独立 ADO 
 <details class="topic"><summary><h4 id="conversation-タブの構成">Conversation タブの構成</h4><span>未達のマージ条件、説明、Work Items を 1 列で見せる。コメントは必要なときに開く。</span></summary>
 <ul>
   <li>PR / Work Item プレビューのセクション見出し (Description・Comments など) は白地（ダークモードではカード色）に青い左線と下線を付ける。</li>
-  <li>先頭には、未達の必須ブランチポリシーがあるときだけ <code>Merge requirements (N not met)</code> を出し、ポリシー名と状態 (<code>1 of 2 approvals</code>・<code>Running</code> など) を並べる (<code>list_pull_request_policies</code>。PR を開いたときに取得し、失敗はその場に 1 行で示す。Azure DevOps のみ)。</li>
+  <li>先頭には、未達の必須ブランチポリシーがあるときだけ <code>Merge requirements (N not met)</code> を出し、ポリシー名と状態 (<code>1 of 2 approvals</code>・<code>Running</code> など) を並べる (<code>list_pull_request_policies</code>。PR を開いたときに取得し、失敗はその場に 1 行で示す。Azure DevOps のみ)。
+    <ul><li>失敗したビルドのポリシーには <code>Open run</code> を付け、その実行を Pipelines で開く。一覧とプレビューのどちらでも <kbd>Shift+Enter</kbd> で、最初の失敗を開ける。実行の ID は、ポリシーの評価 (<code>context.buildId</code>) から取る。</li></ul></li>
   <li><code>Work Items (N)</code> は 1 件 1 行で種別・番号・タイトル・状態を出す (<code>get_work_item_summaries</code>)。</li>
   <li>Result タブでは結果を広く見せるため、<code>#ID タイトル</code> だけの 1 行に縮める。</li>
   <li>Inbox、ノート、コマンドパレット、作業項目の関連 PR からのジャンプでは Diff を自動表示する。番号だけの場合は <code>search_all</code> の <code>linkedPullRequest</code> で組織内の番号を指定し、完了・破棄済みも取得する。</li>
@@ -776,7 +777,8 @@ crates/azdo-client/                            — Tauri 非依存の独立 ADO 
 <ul>
   <li>ツールバーで比較範囲 (All changes / 各 Update〔iteration〕/ 任意の Update 間 / 単一コミット / 前回レビュー以降) を切り替えられる (<code>list_pull_request_iterations</code>、<code>list_pull_request_changes_for_range</code>、<code>list_pull_request_changes_since</code>)。</li>
   <li><kbd>,</kbd> / <kbd>.</kbd> で前後のコミットへ移る。</li>
-  <li>前回レビューのコミットがある PR では「Since your last review」で、前回見たコミットから最新までの差分に切り替えられる。</li>
+  <li>前回レビューのコミットがある PR では「Since your last review」で、前回読んだコミットから最新までの差分に切り替えられる。</li>
+  <li>読んだコミットは、差分を開いて変更を表示したときと、投票したとき (取り消しを除く) に進める。一覧で PR を選んだだけでは進めない (<code>src/lib/readCommits.ts</code>)。</li>
   <li>投票するか、どれかのファイルを Viewed にした PR に新しい push があるときは、最初から「Since your last review」で開く。変わったファイルがないとき、またはファイルやコメントへのリンクから開くときは All changes にする (<code>openingRange.ts</code>)。</li>
 </ul>
 </details>
@@ -972,6 +974,7 @@ crates/azdo-client/                            — Tauri 非依存の独立 ADO 
   <li>Submit review の画面で <kbd>A</kbd> (Approve) / <kbd>S</kbd> (Approve with suggestions) / <kbd>W</kbd> (Wait for author) / <kbd>X</kbd> (Reject) / <kbd>0</kbd> (No vote) か <kbd>↑</kbd> / <kbd>↓</kbd> で投票を選ぶ。選んだだけでは送らない。文字は PR 一覧の投票と同じで、<kbd>Shift</kbd> を押したままでも選べる。</li>
   <li><kbd>Enter</kbd> で、ためたコメントと選んだ投票を送り、次の未投票の PR を開く。<kbd>Shift+Enter</kbd> は送るだけで今の PR に残る。次の PR がなければ <kbd>Enter</kbd> も送るだけになる。</li>
   <li>最初は <code>Keep as is</code> (投票を変えない) を選んでおり、そのまま送るとコメントだけを送る。</li>
+  <li>表示中のバージョンより新しい push があると、Submit review の画面に変わったファイルの件数を出す。<kbd>U</kbd> か「Show new changes」で画面を閉じ、新しい変更に切り替える。送信は止めない。</li>
   <li>Viewed にしていないファイルがあると、Submit review の画面に件数とファイル名 (3 件まで) を出す。送信は止めない。対象は表示中の範囲のファイルで、上端の Viewed の件数と同じ。</li>
   <li>PR 一覧から差分を開いたとき、ほかに未投票の PR があれば Submit review の画面に次の PR の番号・タイトルと <code>Submit &amp; next</code> ボタンを出し、送信成功後に差分画面のまま開く。失敗時は今の PR に残る。</li>
   <li>My Reviews の一覧から開き、一覧のすべての PR に投票し終えたときは、<kbd>Enter</kbd> で送った後に「All reviewed」を出す。Back to list で一覧へ戻り、<kbd>Esc</kbd> で差分に残る。作成者待ちと、送っていないコメントが残る PR の件数も示す。</li>

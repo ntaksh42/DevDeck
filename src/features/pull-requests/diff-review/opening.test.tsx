@@ -9,7 +9,7 @@ import { useAutoUnified } from "./useAutoUnified";
 import { saveViewedMarks } from "./viewedStore";
 
 const seen = vi.hoisted(() => ({ commit: null as string | null }));
-vi.mock("@/lib/lastSeen", async (original) => ({ ...await original<typeof import("@/lib/lastSeen")>(), commitSeenBefore: () => seen.commit }));
+vi.mock("@/lib/readCommits", async (original) => ({ ...await original<typeof import("@/lib/readCommits")>(), commitReadBefore: () => seen.commit }));
 beforeEach(() => { seen.commit = null; });
 
 const pr = { ...demoReviewPullRequests()[0], myVote: 0 };

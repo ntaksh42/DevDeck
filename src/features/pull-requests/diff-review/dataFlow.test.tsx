@@ -14,7 +14,7 @@ const api = vi.hoisted(() => ({
   getPullRequestFileDiff: vi.fn(),
 }));
 vi.mock("@/lib/azdoCommands", async original => ({ ...await original<typeof import("@/lib/azdoCommands")>(), ...api }));
-vi.mock("@/lib/lastSeen", async original => ({ ...await original<typeof import("@/lib/lastSeen")>(), commitSeenBefore: () => "prior" }));
+vi.mock("@/lib/readCommits", async original => ({ ...await original<typeof import("@/lib/readCommits")>(), commitReadBefore: () => "prior" }));
 const pr = demoReviewPullRequests()[0];
 const files = ["/one", "/two"].map(path => ({ path, originalPath: null, changeType: "edit", contentId: null, changeTrackingId: null }));
 const shown = { baseCommitId: "base", targetCommitId: "first", iterationId: 1, compareTo: 0, files };

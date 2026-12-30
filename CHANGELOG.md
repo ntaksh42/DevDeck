@@ -5,6 +5,8 @@ All notable changes to DevDeck (formerly AzDoDeck) are documented here.
 ## [Unreleased]
 
 ### Added
+- A failed build under Merge requirements has `Open run` (`Shift+Enter`), which shows the run and its log in Pipelines.
+- Submit review tells when new changes were pushed since the version you are reading; `U` shows them.
 - **Comment templates.** Typing `/` in a pull request comment offers saved texts such as `/test`. Edit them in Settings > Comment templates.
 - The keys at the bottom of a pull request's files follow what you are doing (writing a comment, filtering files, finding text). View > Key hints hides them.
 - Submit review names the files you have not marked Viewed.
@@ -20,6 +22,7 @@ All notable changes to DevDeck (formerly AzDoDeck) are documented here.
 - Inbox shows every related link above the conversation — linked work items / pull requests with titles and states, plus links from the description, all comments and attachments — so a reply needs no trip to the browser.
 
 ### Changed
+- Selecting a pull request in a list no longer counts as reading its changes. "Since your last review" and `New` compare with the version whose files you last opened or voted on.
 - In a pull request's files, going to the next or previous change (`N` / `P`) or comment (`Alt+N` / `Alt+P`) moves only the cursor while the target is in view, and scrolls it to the middle otherwise. It always scrolled before.
 - **Command palette (`Ctrl+K`).** Synced work items and pull requests appear as you type, found by any words in the title, assignee, author, repository, tags or branch. They share one list in aligned columns: recently opened items first, then your own. Azure DevOps results are added below. A number also finds closed pull requests, and the last row runs the same search in the Search view. Saved Work Item Views can be opened by name, `>` lists commands only, and `?` on an empty box shows search tips.
 - **Diff colors.** Code in a pull request's files uses the colors of Visual Studio: `if` and `return` are purple, types teal. On changed lines the colors stay vivid instead of being mixed with black or white.

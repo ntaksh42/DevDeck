@@ -1,5 +1,6 @@
 import type { ReviewPullRequestSummary } from '@/lib/azdoCommands';
 import { adoptCommits, changedSince, fingerprintOf } from '@/lib/lastSeen';
+import { prepareReadCommits } from '@/lib/readCommits';
 import { reviewTriageKey } from './myReviewsHelpers';
 
 /**
@@ -24,6 +25,7 @@ export function reviewSeenState(pr: ReviewPullRequestSummary) {
  */
 export function updatedReviewKeys(prs: readonly ReviewPullRequestSummary[]): Set<string> {
   const items = prs.map(reviewSeenState);
+  prepareReadCommits();
   adoptCommits(items);
   return changedSince(items);
 }

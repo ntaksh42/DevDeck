@@ -63,6 +63,13 @@ describe("PrActionBar", () => {
     expect(vi.mocked(pushToast)).toHaveBeenLastCalledWith("The last change is still being saved.", undefined, 5000);
   });
 
+  it("says so when Shift+Enter finds no failed run, and leaves a focused button alone", () => {
+    const { pane } = renderBar();
+    fireEvent.keyDown(pane, { key: "Enter", shiftKey: true });
+    expect(vi.mocked(pushToast)).toHaveBeenLastCalledWith("No failed run is listed under Merge requirements.", undefined, 5000);
+    expect(fireEvent.keyDown(screen.getByRole("button", { name: "Approve" }), { key: "Enter", shiftKey: true })).toBe(true);
+  });
+
   it("votes and completes by key", () => {
     const { onVote, onComplete, pane } = renderBar();
     for (const key of ["a", "s", "w", "x"]) fireEvent.keyDown(pane, { key });

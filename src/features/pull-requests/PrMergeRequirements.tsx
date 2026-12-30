@@ -7,6 +7,8 @@ import {
   type PrReviewer,
   type ReviewPullRequestSummary,
 } from "@/lib/azdoCommands";
+import { ShortcutHint } from "@/components/ShortcutHint";
+import { navigateToPipelineRun } from "@/lib/crossLinks";
 import { PREVIEW_TEXT_INSET } from "@/components/PreviewBand";
 import { PrPreviewSection } from "./PrPreviewSection";
 
@@ -25,6 +27,14 @@ export function policyDetail(policy: PrPolicy, reviewers: Pick<PrReviewer, "vote
   // Enough approvals but still unmet: the rule also looks at who or when.
   if (approvals >= policy.minimumApproverCount) return label;
   return `${approvals} of ${policy.minimumApproverCount} approvals`;
+}
+
+/** The run to open for a build that failed; null for any other policy. */
+export function failedRun(policy: PrPolicy): { buildId: number; definitionId: number } | null {
+  const failed = policy.status === "rejected" || policy.status === "broken";
+  return failed && policy.buildId != null && policy.buildDefinitionId != null
+    ? { buildId: policy.buildId, definitionId: policy.buildDefinitionId }
+    : null;
 }
 
 /**
@@ -59,6 +69,8 @@ export function PrMergeRequirements({
   const unmet = (query.data ?? []).filter((policy) => policy.status !== "approved");
   const blocking = unmet.filter((policy) => policy.isBlocking).length;
   if (blocking === 0) return null;
+  // The key opens the first one; the others have only their button.
+  const firstFailed = unmet.find(failedRun);
 
   return (
     <PrPreviewSection
@@ -66,7 +78,7 @@ export function PrMergeRequirements({
       collapseId="mergeRequirements"
       className="px-2"
     >
-      <ul className={`grid grid-cols-[fit-content(60%)_minmax(0,1fr)] gap-x-4 gap-y-0.5 pb-2 text-xs ${PREVIEW_TEXT_INSET}`}>
+      <ul className={`grid grid-cols-[fit-content(60%)_minmax(0,1fr)] items-baseline gap-x-4 gap-y-0.5 pb-2 text-xs ${PREVIEW_TEXT_INSET}`}>
         {unmet.map((policy, index) => (
           <li key={`${policy.name}:${index}`} className="contents">
             <span
@@ -84,10 +96,28 @@ export function PrMergeRequirements({
               }`}
             >
               {policyDetail(policy, reviewers)}
+              <OpenRunButton pr={pr} policy={policy} primary={policy === firstFailed} />
             </span>
           </li>
         ))}
       </ul>
     </PrPreviewSection>
+  );
+}
+
+function OpenRunButton({ pr, policy, primary }: { pr: ReviewPullRequestSummary; policy: PrPolicy; primary: boolean }) {
+  const run = failedRun(policy);
+  if (!run) return null;
+  return (
+    <button
+      type="button"
+      data-pr-action={primary ? "open-run" : undefined}
+      aria-label={`Open the failed run of ${policy.name}`}
+      aria-keyshortcuts={primary ? "Shift+Enter" : undefined}
+      onClick={() => navigateToPipelineRun({ organizationId: pr.organizationId, projectId: pr.projectId, ...run })}
+      className="ml-2 inline-flex h-5 items-center gap-1 rounded border border-border bg-card px-1.5 font-medium text-link hover:bg-secondary focus:outline-none focus:ring-2 focus:ring-ring"
+    >
+      Open run {primary ? <ShortcutHint>Shift+Enter</ShortcutHint> : null}
+    </button>
   );
 }

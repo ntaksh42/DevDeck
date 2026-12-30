@@ -76,7 +76,7 @@ export function PrDiffReview({ pr, initialPath, initialThread, linked, nextPr, o
   const [quickOpen, setQuickOpen] = useState<string | null>(null); // The text it opens with.
   const [pendingJump, setPendingJump] = useState<PendingDiffJump | null>(initialThread ? linkedThreadJump(initialThread) : back?.jump ?? null);
   const openedClosed = useState<ReadonlySet<number>>(() => new Set(initialThread && [initialThread.id]));
-  const actions = usePrReviewActions(pr);
+  const actions = usePrReviewActions(pr, true);
   const data = usePrDiffData(pr, range);
   const { changes, latest, reviewQuery, sincePaths, previousCommit, iterations, commits } = data;
   const threads = useMemo(() => reviewQuery.data?.threads ?? [], [reviewQuery.data]);
@@ -489,7 +489,7 @@ export function PrDiffReview({ pr, initialPath, initialThread, linked, nextPr, o
       {submitting ? (
         <SubmitReviewDialog
           pr={pr} pending={pending} currentVote={myVoteLabel(pr, reviewQuery.data)} actions={actions} nextPr={nextPr} onSubmitAndNext={onOpenNext} onSent={onSent}
-          unviewed={settling ? undefined : allFiles.filter((file) => !checkViewed(file)).map((file) => file.path)} fileCount={allFiles.length}
+          unviewed={settling ? undefined : allFiles.filter((file) => !checkViewed(file)).map((file) => file.path)} fileCount={allFiles.length} newPush={data.newPush ? { files: data.newPushFiles, onShow: () => { setSubmitting(false); showNewPush(); backToReview(); } } : null}
           onPosted={(note) => comments.notes.removePending(note.id)}
           onRemove={(note) => comments.notes.removePending(note.id)}
           onClose={() => { setSubmitting(false); backToReview(); }}

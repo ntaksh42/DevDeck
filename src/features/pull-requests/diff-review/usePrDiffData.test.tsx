@@ -3,10 +3,11 @@ import { renderHook, waitFor } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { expect, it, vi } from "vitest";
 import type { ReviewPullRequestSummary } from "@/lib/azdoCommands";
-import { usePrDiffData } from "./usePrDiffData";
+import { changedFileCount, usePrDiffData } from "./usePrDiffData";
 
 const seen = vi.hoisted(() => ({ commit: null as string | null }));
-vi.mock("@/lib/lastSeen", () => ({ commitSeenBefore: () => seen.commit }));
+const markRead = vi.hoisted(() => vi.fn());
+vi.mock("@/lib/readCommits", () => ({ commitReadBefore: () => seen.commit, markRead }));
 vi.mock("@/lib/azdoCommands", async (original) => ({
   ...(await original<typeof import("@/lib/azdoCommands")>()),
   listPullRequestChanges: () => Promise.resolve({ targetCommitId: "t", sourceCommitId: "s", files: [] }),
@@ -33,4 +34,23 @@ it("does not apply New without an earlier reviewed version", () => {
   const { result } = render();
   expect(result.current.comparedPaths).toBeUndefined();
   expect(result.current.newUnavailable).toContain("no push since");
+});
+
+it("records the version on screen as read and keeps comparing with the one before", async () => {
+  seen.commit = "before";
+  const { result, rerender } = render();
+  await waitFor(() => expect(markRead).toHaveBeenCalledWith(expect.any(String), "t"));
+  seen.commit = null;
+  rerender();
+  expect(result.current.previousCommit).toBe("before");
+});
+
+it("counts the files a push added, changed or removed", () => {
+  const version = (commit: string, files: Record<string, string>) => ({
+    baseCommitId: "b", targetCommitId: commit,
+    files: Object.entries(files).map(([path, contentId]) => ({ path, contentId, changeType: "edit", originalPath: null })),
+  });
+  const shown = version("1", { "/same": "a", "/changed": "a", "/gone": "a" });
+  expect(changedFileCount(shown, version("2", { "/same": "a", "/changed": "b", "/new": "a" }))).toBe(3);
+  expect(changedFileCount(shown, shown)).toBe(0);
 });

@@ -30,6 +30,8 @@ pub struct PrPolicy {
     pub status: String,
     pub is_blocking: bool,
     pub minimum_approver_count: Option<i64>,
+    pub build_id: Option<i64>,
+    pub build_definition_id: Option<i64>,
 }
 
 #[derive(Debug, Deserialize)]
