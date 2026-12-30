@@ -5,7 +5,7 @@ import { demoReviewPullRequests } from "@/lib/demo/prData";
 import { buildDiffLines } from "./diffModel";
 import { ReviewAgentPanel, askAgentAbout } from "./ReviewAgentPanel";
 import { useDiffWindow } from "./useDiffWindow";
-import { computeRowWindow, ESTIMATED_ROW_HEIGHT as ROW, OVERSCAN_ROWS, RowHeights } from "./diffWindow";
+import { computeRowWindow, ESTIMATED_ROW_HEIGHT as ROW, holdsRow, MAX_OVERSCAN_ROWS, OVERSCAN_ROWS, overscanRows, REFILL_ROWS, refillRows, RowHeights, URGENT_ROWS } from "./diffWindow";
 
 const later = vi.hoisted(() => ({ hold: false, run: [] as (() => void)[] }));
 vi.mock("react", async (original) => {
@@ -120,6 +120,78 @@ it("keeps the drawn rows while a held arrow key moves the cursor within them", (
   }
 });
 
+it("draws few new rows, and keeps those drawn already while they are not far away", () => {
+  let top = 0;
+  vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(function(this: HTMLElement) {
+    return new DOMRect(0, this.dataset.testid === "rows" ? -top : 0, 100, ROW);
+  });
+  const lines = {};
+  const view = render(<Rows lines={lines} />);
+  const pane = screen.getByTestId("pane");
+  const rows = screen.getByTestId("rows");
+  Object.defineProperties(pane, { clientHeight: { value: 20 * ROW }, scrollHeight: { value: 1000 * ROW } });
+  const scroll = (row: number) => { pane.scrollTop = top = row * ROW; fireEvent.scroll(pane); };
+  const drawn = () => [Number(rows.dataset.start), Number(rows.dataset.end)];
+  scroll(400);
+  const [first] = drawn();
+  expect(first).toBe(400 - OVERSCAN_ROWS);
+  // A selection, the focus or an opened comment in row 400 is still there after a long way.
+  for (const row of [430, 460, 490]) {
+    scroll(row);
+    expect(drawn()[0]).toBe(Math.max(first, row - MAX_OVERSCAN_ROWS));
+    expect(drawn()[1]).toBeLessThanOrEqual(row + 21 + OVERSCAN_ROWS);
+  }
+  scroll(540);
+  expect(drawn()[0]).toBe(540 - MAX_OVERSCAN_ROWS);
+  // The rows of another place or file are not kept.
+  scroll(800);
+  expect(drawn()[0]).toBe(800 - OVERSCAN_ROWS);
+  view.rerender(<Rows lines={{}} cursor={-1} jump="other" />);
+  expect(drawn()[1] - drawn()[0]).toBeLessThanOrEqual(21 + 2 * OVERSCAN_ROWS);
+});
+
+it("keeps the rows in view when the file is laid out anew, or when its last comment box closes", () => {
+  let top = 0;
+  vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(function(this: HTMLElement) {
+    return new DOMRect(0, this.dataset.testid === "rows" ? -top : 0, 100, ROW);
+  });
+  const lines = {};
+  const view = render(<Rows lines={lines} cursor={-1} />);
+  const pane = screen.getByTestId("pane");
+  const rows = screen.getByTestId("rows");
+  Object.defineProperties(pane, { clientHeight: { value: 40 * ROW }, scrollHeight: { value: 1000 * ROW } });
+  const scroll = (row: number) => { pane.scrollTop = top = row * ROW; fireEvent.scroll(pane); };
+  const inView = (row: number) => Number(rows.dataset.start) <= row && Number(rows.dataset.end) >= row + 40;
+  for (const row of [420, 450, 480, 500]) scroll(row);
+  scroll(436); // Within the rows kept, so the view is not read again.
+  const seen: boolean[] = [];
+  const watch = new MutationObserver(() => {});
+  watch.observe(rows, { attributes: true, attributeOldValue: true });
+  view.rerender(<Rows lines={lines} cursor={-1} layout="unified" />);
+  for (const { attributeName, oldValue } of watch.takeRecords()) if (attributeName === "data-start") seen.push(Number(oldValue) <= 436);
+  expect(seen).not.toContain(false);
+  expect(inView(436)).toBe(true);
+
+  const short = {};
+  scroll(0);
+  view.rerender(<Rows lines={short} count={350} cursor={-1} comments />);
+  scroll(200);
+  expect(rows.dataset.end).toBe("350");
+  view.rerender(<Rows lines={short} count={350} cursor={-1} />);
+  expect(inView(200)).toBe(true);
+});
+
+it.each([20, 44, 78, 119])("fills the rows up between frames in a pane of %i rows, before the cursor needs them", (inView) => {
+  const height = inView * ROW;
+  const win = computeRowWindow(5000, 1000 * ROW, height, null);
+  const overscan = overscanRows(height);
+  expect(win.start).toBe(1000 - overscan);
+  // The cursor on the last line in view when the refill is due.
+  const last = win.end - refillRows(height);
+  expect(holdsRow(win, last, 5000, height)).toBe(true);
+  expect(overscan).toBeLessThanOrEqual(MAX_OVERSCAN_ROWS);
+});
+
 it("draws the line jumped to in a file that was not the live one before", () => {
   // The review scrolls to the line once it is drawn.
   vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(function(this: HTMLElement) {
@@ -220,6 +292,13 @@ it("keeps a row somebody is writing in while it is outside the window", () => {
   expect(rows.dataset.kept).toBe("");
 });
 
+it("keeps the rows in view drawn when the cursor jumps to a place close by", () => {
+  const before = computeRowWindow(5000, 500 * ROW, 40 * ROW, null);
+  const after = computeRowWindow(5000, 500 * ROW, 40 * ROW, 590, undefined, ROW, before);
+  expect(after.start).toBeLessThanOrEqual(505);
+  expect(holdsRow(after, 590, 5000, 40 * ROW)).toBe(true);
+});
+
 it("keeps a visible cursor in place and pins one above the viewport", () => {
   expect(computeRowWindow(1000, 500 * ROW, 20 * ROW, 500).start).toBe(500 - OVERSCAN_ROWS);
   expect(computeRowWindow(1000, 500 * ROW, 20 * ROW, 10).start).toBe(0);
@@ -268,19 +347,20 @@ it("makes up only for this file's rows when the page moved while rows were being
   later.hold = true;
   try {
     // Near the edge of the drawn rows, but not so near that they are drawn at once.
-    scroll(560);
+    const step = OVERSCAN_ROWS - (REFILL_ROWS + URGENT_ROWS) / 2;
+    scroll(500 + step);
     expect(later.run).toHaveLength(1);
     // A file above grew by 100 and the page was scrolled along with it.
     pane.scrollTop += 100;
     act(() => later.run.splice(0).forEach((draw) => draw()));
-    expect(pane.scrollTop).toBe(560 * ROW + 100);
+    expect(pane.scrollTop).toBe((500 + step) * ROW + 100);
 
     // The rows drawn above the line are 30 taller than estimated.
-    scroll(620);
+    scroll(500 + 2 * step);
     expect(later.run).toHaveLength(1);
     shift = 30;
     act(() => later.run.splice(0).forEach((draw) => draw()));
-    expect(pane.scrollTop).toBe(620 * ROW + 30);
+    expect(pane.scrollTop).toBe((500 + 2 * step) * ROW + 30);
   } finally {
     later.hold = false;
     later.run.length = 0;

@@ -1,6 +1,15 @@
 import { expect, it } from "vitest";
 import { computeRowWindow, ESTIMATED_ROW_HEIGHT, RowHeights } from "./diffWindow";
 
+it("draws the opening viewport and a small buffer in a 20,000-row diff", () => {
+  const rows = new RowHeights(20_000);
+  const viewportHeight = 640;
+  const win = computeRowWindow(20_000, 0, viewportHeight, null, rows);
+  expect(win.start).toBe(0);
+  expect(rows.top(win.end)).toBeGreaterThan(viewportHeight);
+  expect(win.end).toBeLessThan(100);
+});
+
 it("keeps fractional wrapped heights and replaces the height when a thread closes", () => {
   const rows = new RowHeights(1000);
   rows.measure(10, [15.5, 240.25, 31.5]);
