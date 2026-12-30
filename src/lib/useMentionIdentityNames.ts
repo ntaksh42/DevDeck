@@ -4,6 +4,9 @@ import { resolveMentionIdentities } from "@/lib/azdoCommands";
 const MENTION_GUID =
   /@(?:<|&lt;)([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})(?:>|&gt;)/gi;
 
+/** The desktop service answers for this many ids per call and drops the rest. */
+const IDS_PER_REQUEST = 50;
+
 // Resolved names live for the whole session: an identity's display name rarely
 // changes, and the cache is shared by every comment view.
 const resolvedNames = new Map<string, string>();
@@ -31,6 +34,14 @@ export function extractMentionIds(texts: ReadonlyArray<string | null | undefined
   return [...ids].sort();
 }
 
+/** One-line text for lists that do not render Markdown: `@<guid>` becomes `@Name` once the name is known. */
+export function withMentionNames(text: string, names: ReadonlyMap<string, string>): string {
+  return text.replace(MENTION_GUID, (token, id: string) => {
+    const name = names.get(id.toLowerCase());
+    return name ? `@${name}` : token;
+  });
+}
+
 /**
  * Display names for `@<guid>` mentions found in `texts`. Names in `known` are
  * used as-is; the remaining ids are resolved through Azure DevOps once and
@@ -52,18 +63,21 @@ export function useMentionIdentityNames(
       .filter((id) => !known?.has(id) && !requestedKeys.has(cacheKey(organizationId, id)));
     if (missing.length === 0) return;
     for (const id of missing) requestedKeys.add(cacheKey(organizationId, id));
-    resolveMentionIdentities({ organizationId, ids: missing })
-      .then((candidates) => {
-        for (const candidate of candidates) {
-          resolvedNames.set(cacheKey(organizationId, candidate.id.toLowerCase()), candidate.displayName);
-        }
-        resolvedVersion += 1;
-        for (const listener of [...listeners]) listener();
-      })
-      .catch(() => {
-        // Allow a retry the next time the comments are shown.
-        for (const id of missing) requestedKeys.delete(cacheKey(organizationId, id));
-      });
+    for (let start = 0; start < missing.length; start += IDS_PER_REQUEST) {
+      const ids = missing.slice(start, start + IDS_PER_REQUEST);
+      resolveMentionIdentities({ organizationId, ids })
+        .then((candidates) => {
+          for (const candidate of candidates) {
+            resolvedNames.set(cacheKey(organizationId, candidate.id.toLowerCase()), candidate.displayName);
+          }
+          resolvedVersion += 1;
+          for (const listener of [...listeners]) listener();
+        })
+        .catch(() => {
+          // Allow a retry the next time the comments are shown.
+          for (const id of ids) requestedKeys.delete(cacheKey(organizationId, id));
+        });
+    }
   }, [organizationId, idsKey, known]);
 
   return useMemo(() => {

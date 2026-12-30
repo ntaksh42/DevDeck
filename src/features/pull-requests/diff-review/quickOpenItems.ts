@@ -1,4 +1,5 @@
 import type { PrChangedFile, PrThread } from "@/lib/azdoCommands";
+import { withMentionNames } from "@/lib/useMentionIdentityNames";
 import type { DiffLine, DiffStats } from "./diffModel";
 import { rankFiles } from "./fileFilter";
 import { matchFile, parseSearch } from "./searchQuery";
@@ -22,6 +23,7 @@ export function quickOpenItems(input: {
   query: string;
   files: PrChangedFile[];
   threads: PrThread[];
+  mentionNames: ReadonlyMap<string, string>;
   lines: DiffLine[];
   recent: string[];
   isViewed: (file: PrChangedFile) => boolean;
@@ -31,7 +33,8 @@ export function quickOpenItems(input: {
   let all: QuickOpenItem[] = [];
   if (query.startsWith(">")) {
     all = input.threads.flatMap((thread) => {
-      const text = thread.comments.filter((comment) => !comment.isSystem).map((comment) => comment.content).join(" ");
+      const written = thread.comments.filter((comment) => !comment.isSystem).map((comment) => comment.content).join(" ");
+      const text = withMentionNames(written, input.mentionNames);
       if (!thread.filePath || !text || !`${thread.filePath} ${text}`.toLowerCase().includes(rest)) return [];
       return [{ kind: "comment" as const, key: `t${thread.id}`, thread, text }];
     });
