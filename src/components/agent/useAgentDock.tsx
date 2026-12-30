@@ -1,7 +1,7 @@
-import { useEffect, useId, useRef, useState, type RefObject } from "react";
+import { useContext, useEffect, useId, useRef, useState, type RefObject } from "react";
 import type { DockviewApi, IDockviewPanel } from "dockview-react";
 import { readStoredJson, writeStoredJson } from "@/lib/storage";
-import { AgentPanelContent } from "./AgentPanelHost";
+import { AgentDockContent } from "./agentDockContent";
 import { isAgentPanelShown, registerDockHost, useAgentPanelState } from "./agentPanelStore";
 
 export const AGENT_DOCK_PANEL_ID = "agent";
@@ -87,6 +87,7 @@ export function useAgentDock(
   onDocked?: (api: DockviewApi) => void,
 ): number {
   const hostId = useId();
+  const content = useContext(AgentDockContent);
   const state = useAgentPanelState();
   const { dockHosts } = state;
   const open = isAgentPanelShown(state);
@@ -121,7 +122,7 @@ export function useAgentDock(
         id: AGENT_DOCK_PANEL_ID,
         component: "content",
         title: "Agent",
-        params: { content: <AgentPanelContent docked /> },
+        params: { content },
         minimumWidth: MIN_WIDTH,
         ...(reference
           ? {
@@ -150,6 +151,6 @@ export function useAgentDock(
       api.removePanel(existing);
       setTabbedMode(false);
     }
-  }, [apiRef, ready, open, isHost, storageKey]);
+  }, [apiRef, content, ready, open, isHost, storageKey]);
   return open && isHost && !tabbedMode ? MIN_WIDTH : 0;
 }

@@ -8,7 +8,7 @@ import {
 } from '@/lib/azdoCommands';
 import { pushToast } from '@/lib/toast';
 import { recordUsage } from '@/lib/usageStats';
-import { useExperimentalFlags } from '@/features/settings/useExperimentalFlags';
+import { useExperimentalFlags } from '@/lib/useExperimentalFlags';
 import { markRead } from '@/lib/readCommits';
 import { recordOwnVote } from './reviewReturnTracking';
 import { reviewTriageKey } from './myReviewsHelpers';

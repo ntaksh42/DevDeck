@@ -28,7 +28,8 @@ import {
   stopPreviewNavigationKeyDown,
 } from "./workItemPreviewHelpers";
 
-export { workItemStateDotClass, workItemTypeColor } from "./WorkItemBadges";
+export { workItemStateDotClass } from "./WorkItemBadges";
+export { workItemTypeColor } from "@/lib/workItemColors";
 
 /** Panel width (CSS px, before zoom) at which comments go beside the details by default. */
 const SIDE_BY_SIDE_MIN_WIDTH = 720;

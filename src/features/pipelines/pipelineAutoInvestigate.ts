@@ -1,4 +1,4 @@
-import { buildContextDocument } from "@/components/agent/contextDocument";
+import { buildContextDocument } from "@/features/agent/contextDocument";
 import { contextLine } from "@/components/agent/agentSubject";
 import {
   listFlakyTests,

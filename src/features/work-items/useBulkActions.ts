@@ -16,7 +16,7 @@ import {
 } from '@/lib/azdoCommands';
 import { useDebouncedValue } from '@/lib/useDebouncedValue';
 import { recordUsage } from '@/lib/usageStats';
-import { useExperimentalFlags } from '@/features/settings/useExperimentalFlags';
+import { useExperimentalFlags } from '@/lib/useExperimentalFlags';
 import { invalidateWorkItemMutationCaches, workItemQueryKeys } from './queryKeys';
 import { workItemSummaryKey, setPriorityExtraField } from './workItemsGridHelpers';
 import { summarizeBy } from './BulkActionBar';

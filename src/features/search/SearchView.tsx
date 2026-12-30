@@ -4,7 +4,7 @@ import type { Organization } from "@/lib/azdoCommands";
 import { navigateToWorkItem, type NavigateSearchDetail } from "@/lib/crossLinks";
 import { openLinkedDiff } from "@/features/pull-requests/diff-review/openPrDiffReview";
 import { openWikiPagePreview } from "@/features/wiki/wikiPreviewEvents";
-import { parsePaletteUrl } from "@/app/paletteUrl";
+import { parsePaletteUrl } from "@/lib/paletteUrl";
 import { openExternalUrl } from "@/lib/openExternal";
 import { useActiveOrganizationId } from "@/lib/useActiveConnection";
 import { pushToast } from "@/lib/toast";

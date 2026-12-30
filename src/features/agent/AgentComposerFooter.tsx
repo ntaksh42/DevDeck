@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import { X } from "lucide-react";
 import { CommentComposer } from "@/features/pull-requests/CommentComposer";
-import type { AgentQuote } from "./agentSubject";
+import type { AgentQuote } from "@/components/agent/agentSubject";
 
 /**
  * The panel's single input and what sits on it: the drafts banner, the quoted

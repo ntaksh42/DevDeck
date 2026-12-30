@@ -16,6 +16,7 @@ mod inbox_insight;
 mod ipc_contract;
 mod orgs;
 mod pipelines;
+mod pr_file;
 mod pr_review;
 mod project_info;
 mod projects;

@@ -6,7 +6,7 @@ import {
   setAgentListAttached,
   setAgentSubjectOverride,
   useAgentPanelState,
-} from "./agentPanelStore";
+} from "@/components/agent/agentPanelStore";
 
 /** The Agent panel wired to the app-wide store, for a dock panel or the drawer. */
 export function AgentPanelContent({ docked = false }: { docked?: boolean }) {

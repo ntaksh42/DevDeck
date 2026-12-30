@@ -8,7 +8,7 @@ import {
   type DiagnosticsExport,
 } from '@/lib/azdoCommands';
 import { isTauriRuntime } from '@/lib/runtime';
-import { useExperimentalFlag } from './useExperimentalFlags';
+import { useExperimentalFlag } from '@/lib/useExperimentalFlags';
 import { SettingsRow } from './SettingsRow';
 
 export function ExperimentalDiagnostics() {

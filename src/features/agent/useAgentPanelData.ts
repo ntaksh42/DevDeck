@@ -17,8 +17,8 @@ import {
   type AgentNoteItem,
 } from "@/lib/azdoCommands";
 import { agentNoteSummariesKey } from "@/components/agent-notes/useAgentNoteSummaries";
-import type { AgentListScope } from "./agentListScope";
-import { contextIsAbout, contextLine, noteItemOf, subjectKey, type AgentQuote, type AgentSubject } from "./agentSubject";
+import type { AgentListScope } from "@/components/agent/agentListScope";
+import { contextIsAbout, contextLine, noteItemOf, subjectKey, type AgentQuote, type AgentSubject } from "@/components/agent/agentSubject";
 import { buildContextDocument } from "./contextDocument";
 import { modelChoices, settingsModel } from "./agentModels";
 

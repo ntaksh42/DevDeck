@@ -14,7 +14,7 @@ vi.mock("react", async (original) => {
 });
 const agent = vi.hoisted(() => ({ shown: false, open: vi.fn(), release: vi.fn() }));
 vi.mock("@/components/agent/agentSubject", () => ({ openAgentPanel: agent.open }));
-vi.mock("@/components/agent/AgentPanelHost", () => ({ AgentPanelContent: () => <input /> }));
+vi.mock("@/features/agent/AgentPanelHost", () => ({ AgentPanelContent: () => <input /> }));
 vi.mock("@/components/agent/agentPanelStore", () => ({
   isAgentPanelShown: () => agent.shown,
   registerDockHost: () => agent.release,

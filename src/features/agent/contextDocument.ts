@@ -7,8 +7,8 @@ import {
   getWorkItemPreview,
   listPullRequestChanges,
 } from "@/lib/azdoCommands";
-import type { AgentListScope } from "./agentListScope";
-import type { AgentSubject } from "./agentSubject";
+import type { AgentListScope } from "@/components/agent/agentListScope";
+import type { AgentSubject } from "@/components/agent/agentSubject";
 
 // The agent runs without Azure DevOps access, so DevDeck gathers what it may
 // need about the subject and hands it over as one Markdown document saved

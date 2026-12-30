@@ -5,7 +5,7 @@ import {
   subscribe,
   type Toast,
 } from "@/lib/toast";
-import { useExperimentalFlag } from "@/features/settings/useExperimentalFlags";
+import { useExperimentalFlag } from "@/lib/useExperimentalFlags";
 import { isImeComposing } from "@/lib/utils";
 
 function ToastRow({ toast }: { toast: Toast }) {

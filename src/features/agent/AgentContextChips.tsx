@@ -1,7 +1,7 @@
 import { useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from "react";
 import { Pin, X } from "lucide-react";
-import type { AgentListScope } from "./agentListScope";
-import { subjectLabel, type AgentSubject } from "./agentSubject";
+import type { AgentListScope } from "@/components/agent/agentListScope";
+import { subjectLabel, type AgentSubject } from "@/components/agent/agentSubject";
 
 type Chip = {
   key: "subject" | "list";

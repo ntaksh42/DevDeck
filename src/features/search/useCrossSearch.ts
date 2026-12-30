@@ -9,7 +9,7 @@ import {
   searchWiki,
   type Organization,
 } from "@/lib/azdoCommands";
-import { parsePaletteUrl } from "@/app/paletteUrl";
+import { parsePaletteUrl } from "@/lib/paletteUrl";
 import { formatPrNumber } from "@/lib/prNumber";
 import {
   canRunSearch,

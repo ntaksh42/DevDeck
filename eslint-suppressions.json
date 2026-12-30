@@ -24,7 +24,7 @@
       "count": 1
     }
   },
-  "src/components/agent/AgentPanel.tsx": {
+  "src/features/agent/AgentPanel.tsx": {
     "react-hooks/exhaustive-deps": {
       "count": 1
     }

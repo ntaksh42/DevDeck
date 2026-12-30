@@ -8,7 +8,7 @@ use std::io::{Read, Write};
 use std::time::Duration;
 
 use super::{AppDatabase, Organization};
-use crate::pr_review::{GetPullRequestFileDiffInput, PrFileDiff};
+use crate::pr_file::{GetPullRequestFileDiffInput, PrFileDiff};
 use flate2::{read::ZlibDecoder, write::ZlibEncoder, Compression};
 use rusqlite::{params, Connection, TransactionBehavior};
 use serde::Serialize;

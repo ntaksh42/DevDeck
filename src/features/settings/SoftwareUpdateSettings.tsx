@@ -8,7 +8,7 @@ import {
   type AvailableUpdate,
 } from "@/lib/softwareUpdate";
 import { readStoredString, writeStoredString } from "@/lib/storage";
-import { useExperimentalFlag } from "./useExperimentalFlags";
+import { useExperimentalFlag } from "@/lib/useExperimentalFlags";
 import { SettingsRow } from './SettingsRow';
 
 const LAST_CHECK_KEY = "azdodeck:softwareUpdate:lastCheckAt";

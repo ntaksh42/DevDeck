@@ -24,7 +24,8 @@ import type { CommandPaletteSearchItem } from "@/components/CommandPalette";
 import { parsePaletteSearch } from "./appHelpers";
 import { usePaletteItems } from "./usePaletteItems";
 import type { PaletteItem } from "./paletteItems";
-import { paletteUrlItems, parsePaletteUrl } from "./paletteUrl";
+import { parsePaletteUrl } from "@/lib/paletteUrl";
+import { paletteUrlItems } from "./paletteUrl";
 
 
 export interface UsePaletteSearchResult {

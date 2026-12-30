@@ -1,7 +1,7 @@
 use super::super::test_support::make_org_draft;
 use super::super::CachedReviewPr;
 use super::*;
-use crate::pr_review::PrLocator;
+use crate::pr_file::PrLocator;
 
 fn db() -> (AppDatabase, Organization, tempfile::TempDir) {
     let dir = tempfile::tempdir().unwrap();

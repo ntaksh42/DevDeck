@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { buildContextDocument } from "./contextDocument";
-import { LIST_ROW_CAP, listMarkdown, markdownTable } from "./agentListScope";
-import type { AgentSubject } from "./agentSubject";
+import { LIST_ROW_CAP, listMarkdown, markdownTable } from "@/components/agent/agentListScope";
+import type { AgentSubject } from "@/components/agent/agentSubject";
 
 function thread(id: number, content: string) {
   return {

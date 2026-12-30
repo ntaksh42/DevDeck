@@ -5,7 +5,7 @@ import { agentNoteSummariesKey } from "@/components/agent-notes/useAgentNoteSumm
 import { workItemQueryKeys } from "@/features/work-items/queryKeys";
 import type { Conversation } from "./useAgentPanelData";
 import { needsApproval, pendingProposals } from "./agentProposals";
-import type { AgentSubject } from "./agentSubject";
+import type { AgentSubject } from "@/components/agent/agentSubject";
 import type { ProposalCodeContext } from "./AgentProposal";
 
 /**

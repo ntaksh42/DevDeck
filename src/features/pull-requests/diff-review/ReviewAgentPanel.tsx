@@ -1,6 +1,6 @@
 import { useEffect } from "react";
 import type { ReviewPullRequestSummary } from "@/lib/azdoCommands";
-import { AgentPanelContent } from "@/components/agent/AgentPanelHost";
+import { AgentPanelContent } from "@/features/agent/AgentPanelHost";
 import { isAgentPanelShown, registerDockHost, useAgentPanelState } from "@/components/agent/agentPanelStore";
 import { openAgentPanel } from "@/components/agent/agentSubject";
 import type { DiffLine } from "./diffModel";

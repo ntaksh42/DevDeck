@@ -1,16 +1,8 @@
 use serde::{Deserialize, Serialize};
 
 use crate::db::AppDatabase;
+pub use crate::pr_file::{GetPullRequestFileDiffInput, PrFileDiff, PrLocator};
 use crate::secrets::SecretStore;
-
-#[derive(Debug, Clone, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub struct PrLocator {
-    pub organization_id: Option<String>,
-    pub project_id: String,
-    pub repository_id: String,
-    pub pull_request_id: i64,
-}
 
 #[derive(Debug, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -32,18 +24,6 @@ pub struct PrPolicy {
     pub minimum_approver_count: Option<i64>,
     pub build_id: Option<i64>,
     pub build_definition_id: Option<i64>,
-}
-
-#[derive(Debug, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub struct GetPullRequestFileDiffInput {
-    #[serde(flatten)]
-    pub pr: PrLocator,
-    pub file_path: String,
-    pub original_path: Option<String>,
-    pub change_type: String,
-    pub base_commit_id: Option<String>,
-    pub target_commit_id: Option<String>,
 }
 
 #[derive(Debug, Deserialize)]
@@ -395,16 +375,6 @@ pub struct PrChangedFile {
     /// Blob id of the content shown: unchanged content keeps its id across pushes.
     pub content_id: Option<String>,
     pub change_tracking_id: Option<i64>,
-}
-
-#[derive(Debug, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub struct PrFileDiff {
-    pub file_path: String,
-    pub base_content: Option<String>,
-    pub target_content: Option<String>,
-    pub base_unavailable_reason: Option<String>,
-    pub target_unavailable_reason: Option<String>,
 }
 
 #[derive(Debug, Clone)]

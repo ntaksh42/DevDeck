@@ -31,7 +31,7 @@ import { WorkItemDialogHost } from "@/features/work-items/WorkItemDialogHost";
 import { WikiPreviewHost } from "@/features/wiki/WikiPreviewHost";
 import { CommandPalette } from "@/components/CommandPalette";
 import { ToastHost } from "@/components/ToastHost";
-import { useExperimentalFlag } from "@/features/settings/useExperimentalFlags";
+import { useExperimentalFlag } from "@/lib/useExperimentalFlags";
 import {
   loadWorkItemQueryViews, saveWorkItemQueryViews,
   type WorkItemQueryView,
@@ -64,7 +64,8 @@ import { useSyncManager } from "./app/useSyncManager";
 import { useKeyboardShortcuts } from "./app/useKeyboardShortcuts";
 import { useSidebarBadges } from "./app/useSidebarBadges";
 import { useNarrowSidebar } from "./app/useNarrowSidebar";
-import { AgentPanelHost } from "@/components/agent/AgentPanelHost";
+import { AgentDockContent } from "@/components/agent/agentDockContent";
+import { AgentPanelContent, AgentPanelHost } from "@/features/agent/AgentPanelHost";
 import { openLinkedDiff } from "@/features/pull-requests/diff-review/openPrDiffReview";
 import { PrDiffReviewHost } from "@/features/pull-requests/diff-review/PrDiffReviewHost";
 import {
@@ -73,6 +74,8 @@ import {
   SIDEBAR_COLLAPSED_STORAGE_KEY,
 } from "./app/types";
 import type { View } from "./app/types";
+
+const DOCKED_AGENT = <AgentPanelContent docked />;
 
 function AppShell() {
   const [view, setView] = useState<View>("myReviews");
@@ -398,6 +401,7 @@ function AppShell() {
         <div className="flex min-h-0 flex-1">
         {/* Settings scrolls the view pane itself, so the focus frame is painted here. */}
         <div data-focus-frame className="flex min-h-0 min-w-0 flex-1 flex-col">
+        <AgentDockContent.Provider value={DOCKED_AGENT}>
         <AppContent
           activeView={activeView}
           organizations={organizations}
@@ -414,6 +418,7 @@ function AppShell() {
           onOpenSettings={onOpenSettings}
           onOpenView={setView}
         />
+        </AgentDockContent.Provider>
         </div>
         <AgentPanelHost />
         </div>

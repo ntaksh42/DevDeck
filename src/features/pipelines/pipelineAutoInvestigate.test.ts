@@ -10,7 +10,7 @@ vi.mock("@/lib/azdoCommands", async (importOriginal) => ({
   listPipelineTestResults: (...args: unknown[]) => listPipelineTestResults(...args),
   listFlakyTests: (...args: unknown[]) => listFlakyTests(...args),
 }));
-vi.mock("@/components/agent/contextDocument", () => ({
+vi.mock("@/features/agent/contextDocument", () => ({
   buildContextDocument: async () => "# Pipeline run material",
 }));
 

@@ -6,7 +6,7 @@ import {
   USAGE_STATS_CHANGED_EVENT,
   type UsageStats,
 } from '@/lib/usageStats';
-import { useExperimentalFlag } from './useExperimentalFlags';
+import { useExperimentalFlag } from '@/lib/useExperimentalFlags';
 import { SettingsRow } from './SettingsRow';
 
 const FIELDS: { key: keyof UsageStats; label: string }[] = [
