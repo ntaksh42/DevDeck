@@ -149,7 +149,7 @@ it("shows matches, folders and review facts in Go to file", async () => {
   expect(option.textContent).toContain("src/app");
   expect(option.textContent).not.toContain("/src/app/dashboard.ts");
   expect(within(option).getByTitle("1 active comment")).toBeTruthy();
-  expect(option.textContent).toContain("+3");
+  await waitFor(() => expect(options()[0].textContent).toContain("+3"));
   expect(option.textContent).toContain("Not viewed");
 });
 

@@ -1168,10 +1168,11 @@ crates/azdo-client/                            — Tauri 非依存の独立 ADO 
   <li>All files では、表示範囲から差分の表示領域の高さの 5 倍以上離れたファイルの行を外して高さだけを残し、2 倍まで近づいたら描き直す。コメント、フォーカス、選択中のコードがあるファイルは外さない。</li>
 </ul>
 </details>
-<details class="topic"><summary><h6 id="内容の取得と-viewed-の保存">内容の取得と Viewed の保存</h6><span>Viewed は Azure DevOps の Web 画面と同期し、中身が変わったファイルだけ未 Viewed に戻す。</span></summary>
+<details class="topic"><summary><h6 id="内容の取得と-viewed-の保存">内容の取得と Viewed の保存</h6><span>表示中と次のファイルを先に読み、Viewed を Azure DevOps の Web 画面と同期する。</span></summary>
 <ul>
   <li>ファイル内容は <code>get_pull_request_file_diff</code> で選択時に取得し (コミット ID がキーなので staleTime 無期限。端末に保存済みなら API を呼ばない)、次のファイルを先読みする。</li>
-  <li>バックグラウンドで同時に最大3件ずつ取得し（自動で150ファイルまで、検索パネルから追加可能）、ファイル一覧の変更行数順の並べ替え、「Go to file」の +/- 件数、PR 内検索、Repeated changes に使う。</li>
+  <li>表示中と次のファイルの取得を先に始める。通常は表示中のファイルの準備後750 ms待ち、検索・集計用のファイルを1件ずつ取得する。ファイルを切り替える間は、新しい取得を待つ。</li>
+  <li>PR 内検索、Repeated changes、変更行数順の並べ替え、「Go to file」で件数が必要なときは、待ち時間なしで同時に最大3件を取得する。自動取得は150ファイルまでで、残りは検索パネルから追加する。</li>
   <li>バックグラウンドで集計した件数や検索用のデータは、スクロールなどの操作を優先してから画面に反映する。</li>
   <li>変更ファイル一覧・PR 詳細のクエリはプレビューとキーを共有する。</li>
   <li>Viewed は localStorage (<code>prDiffViewed:{org}:{repo}:{pr}</code>、パス → 見た内容の blob ID、最大 200 PR) に保存し、push で中身が変わったファイルだけが未 Viewed に戻る (ID が無い場合は target コミットで判定する)。</li>
