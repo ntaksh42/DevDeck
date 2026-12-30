@@ -1,6 +1,6 @@
 import { useMemo } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { searchLocalIndex, type SearchLocalResult } from "@/lib/azdoCommands";
+import { commandErrorMessage, searchLocalIndex, type SearchLocalResult } from "@/lib/azdoCommands";
 import { loadRecentPaletteEntries } from "@/lib/recentItems";
 import { useActiveOrganization } from "@/lib/useActiveConnection";
 import {
@@ -19,7 +19,7 @@ import { usePaletteItemSearch } from "./usePaletteItemSearch";
 type ItemKind = "workItems" | "pullRequests";
 
 /** Enough to rank the user's own items before the list is cut. */
-const LOCAL_LIMIT_PER_KIND = 50;
+const LOCAL_LIMIT_PER_KIND = 100;
 
 function itemsOf(result: Pick<SearchLocalResult, "workItems" | "pullRequests"> | undefined, user: PaletteUser) {
   return {
@@ -134,7 +134,12 @@ export function usePaletteItems({ open, kind, query, liveQuery, searchable }: {
     recentItems,
     searching,
     pending: searching && (!localSettled || liveQuery !== query || live.isFetching),
-    warnings: live.data?.warnings ?? [],
+    warnings: [
+      ...(searching && local.error ? [`Synced items: ${commandErrorMessage(local.error)}`] : []),
+      ...(live.data?.warnings ?? []),
+    ],
+    /** The Search view can look for the same items; GitHub connections have no search. */
+    canSearchView: organization?.providerKind !== "github",
     error: live.error,
   };
 }

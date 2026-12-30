@@ -619,7 +619,7 @@ crates/azdo-client/                            — Tauri 非依存の独立 ADO 
   <li>数字 (先頭の <code>#</code> は省略可能) は ID の完全一致で探す。</li>
   <li>同期済みの項目 (<code>search_local_index</code>) は、文字は 2 文字、数字は 1 桁から入力と同時に探す。空白で区切った語がすべて、タイトル・担当者・作成者・リポジトリ・プロジェクト・タグ・ブランチのどれかに含まれる項目を出す。2 文字以下の語はブランチとプロジェクトを対象にしない。</li>
   <li>Azure DevOps (<code>search_all</code>) は 300ms 待って、入力全体をタイトルの部分一致で探す。</li>
-  <li><code>wi:</code> / <code>pr:</code> を付けた場合は、その種別だけを探す。</li>
+  <li><code>wi:</code> / <code>pr:</code> を付けた場合は、その種別だけを探し、コマンドは出さない。</li>
   <li>検索入力は最大 200 文字、数字 ID は正の 32bit 整数。</li>
 </ul>
 </details>
@@ -642,10 +642,10 @@ crates/azdo-client/                            — Tauri 非依存の独立 ADO 
 <details class="topic"><summary><h5 id="結果の表示">結果の表示</h5><span>作業項目と PR を混ぜて最大 10 件。自分に近い項目ほど上に出す。</span></summary>
 <ul>
   <li>同期済みの項目は、ID の一致、最近開いた項目、自分の担当・作成、その他の順に並べる。同じ順位の中は新しい順にする。</li>
-  <li>Azure DevOps の結果は、すでに出ている行の下に足し、上には入れない (Enter で開く行がずれるため)。同じ項目は 1 行にまとめる。</li>
+  <li>Azure DevOps の結果は、すでに出ている行の下に足し、上には入れない (Enter で開く行がずれるため)。同じ項目は 1 行にまとめ、位置は変えずに Azure DevOps のタイトルと状態で上書きする。</li>
   <li>作業項目と PR は別々に <code>search_all</code> へ問い合わせ、作業項目は PR の取得を待たずに表示する。数字の検索は両方を待ち、ID が一致した種別を先に出す。</li>
   <li>行は、種別の印 (四角は作業項目、丸は PR)・番号・タイトル・プロジェクトかリポジトリと人・状態の列をそろえ、一致した語に色を付ける。幅が狭い画面では人の列を隠す。</li>
-  <li>コマンドと移動先は項目の下に出す。最後の行「Search everywhere for …」は、同じ語を Search 画面で、完了済みと破棄済みの PR も含めて探す。</li>
+  <li>コマンドと移動先は項目の下に出す。最後の行「Search everywhere for …」は、同じ語を Search 画面で、完了済みと破棄済みの PR も含めて探す。GitHub 接続のときと、ダイアログや diff レビューの上で開いたときは出さない。後者では保存済みの View も出さない。</li>
 </ul>
 </details>
 <details class="topic"><summary><h5 id="最近開いた項目と画面の移動">最近開いた項目と画面の移動</h5><span>入力が空なら、最近開いた項目と移動先だけを出す。</span></summary>

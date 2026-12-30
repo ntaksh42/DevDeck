@@ -87,6 +87,7 @@ function AppShell() {
   // Section a view asked Help to open at (its status bar's `?` button).
   const [helpSection, setHelpSection] = useState<HelpSection | undefined>();
   const [commandPaletteOpen, setCommandPaletteOpen] = useState(false);
+  const [paletteOverDialog, setPaletteOverDialog] = useState(false);
   // Element focused when an overlay opened; restored on close so keyboard nav
   // resumes instead of stranding focus on <body>.
   const paletteReturnRef = useRef<HTMLElement | null>(null);
@@ -169,7 +170,7 @@ function AppShell() {
     paletteSearchItems,
     paletteRecentItems,
     searchAllQueryIsFetching, paletteSearchStatus, paletteSearchError, paletteFallback,
-  } = usePaletteSearch(commandPaletteOpen, organizations);
+  } = usePaletteSearch(commandPaletteOpen, organizations, paletteOverDialog);
 
   // Keep the palette's pipeline actions in sync with edits made in Settings.
   useEffect(() => {
@@ -271,6 +272,8 @@ function AppShell() {
   }
 
   function openCommandPalette(): void {
+    // The ref tells a second Ctrl+K apart; the key listener may hold an older render's state.
+    if (!paletteReturnRef.current) setPaletteOverDialog(!!document.querySelector("[aria-modal='true']"));
     paletteReturnRef.current ??= document.activeElement as HTMLElement | null;
     setCommandPaletteOpen(true);
   }
@@ -319,7 +322,7 @@ function AppShell() {
     syncAll: () => syncMutation.mutate({ scope: "all", force: true }),
     refreshCurrentView,
     runQuickPipeline: (p) => { void runQuickPipeline(p); },
-    workItemViews: workItemNavViews,
+    workItemViews: paletteOverDialog ? [] : workItemNavViews,
     openWorkItemView: (id) => {
       setActiveWorkItemViewId(id);
       setSelectedWorkItemViewRequestId(id);

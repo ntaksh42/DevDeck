@@ -62,7 +62,6 @@ export function useCommandActions({
       // Pinned views are the ones in daily use; the rest come up by name.
       typedOnly: !view.pinned,
       id: `view.${view.id}`,
-      keywords: ["saved", "query", "go to"],
       label: view.name,
       detail: "Work Item View",
       run: () => openWorkItemView(view.id),

@@ -131,15 +131,14 @@ export function rankItems(items: PaletteItem[], query: string, recentKeys: strin
 /**
  * Joins batches in the order they arrive. A later batch never goes above an
  * earlier one, since Enter would then open another item than the reader saw;
- * it only fills in what the earlier copy of the same item did not know.
+ * for an item already listed it brings the newer title and state.
  */
 export function joinBatches(batches: PaletteItem[][], limit = PALETTE_ITEM_LIMIT): PaletteItem[] {
   const joined = new Map<string, PaletteItem>();
   for (const batch of batches) {
     for (const item of batch) {
-      const known = joined.get(item.key);
-      if (!known) joined.set(item.key, item);
-      else if (!known.workItem && !known.pullRequest) joined.set(item.key, item);
+      // A Map keeps the place of a key that is set again.
+      joined.set(item.key, item);
     }
   }
   return [...joined.values()].slice(0, limit);

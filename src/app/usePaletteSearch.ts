@@ -43,6 +43,8 @@ export interface UsePaletteSearchResult {
 export function usePaletteSearch(
   commandPaletteOpen: boolean,
   organizations: Organization[],
+  /** The palette lies over a dialog, which would stay in front of another view. */
+  overDialog = false,
 ): UsePaletteSearchResult {
   const queryClient = useQueryClient();
   const [paletteSearchText, setPaletteSearchText] = useState("");
@@ -294,7 +296,7 @@ export function usePaletteSearch(
   const otherItems = paletteSearchText === debouncedPaletteSearchText ? paletteSearchItems : [];
   const settled = !itemSearch.pending || itemRows.length > 0;
   const paletteFallback: CommandPaletteSearchItem | undefined =
-    itemSearch.searching && settled && !/^\d+$/.test(typed.query)
+    itemSearch.searching && itemSearch.canSearchView && !overDialog && settled && !/^\d+$/.test(typed.query)
       ? {
           id: "search-view",
           group: "",

@@ -208,6 +208,12 @@ describe("CommandPalette item list", () => {
     expect(labels()).toEqual(["Sync now"]);
   });
 
+  it.each(["pr: sync", "wi:sync", "pr:"])("offers no command for %s", (value) => {
+    render(<CommandPalette actions={commands} onClose={vi.fn()} search={search} />);
+    fireEvent.change(screen.getByRole("combobox"), { target: { value } });
+    expect(labels()).toEqual([]);
+  });
+
   it("marks the searched words and names the row in full", () => {
     render(<CommandPalette actions={[]} onClose={vi.fn()} search={{ ...search, items: [{
       id: "wi:1", group: "Items", label: "#1 Fix login", detail: "Web · Sato", run: vi.fn(),

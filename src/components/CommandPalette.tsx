@@ -110,7 +110,11 @@ export function CommandPalette({
     [query],
   );
 
+  // `wi:` and `pr:` ask for items only: Enter must not run a command instead.
+  const itemsOnly = /^\s*(?:wi|pr):/i.test(query);
+
   const filteredActions = useMemo(() => {
+    if (itemsOnly) return [];
     const matched = actions.filter((action) => {
       if (action.disabled) return false;
       // Before anything is typed, a palette with items lists only where to go.
@@ -118,7 +122,6 @@ export function CommandPalette({
       const haystack = [
         action.group,
         action.label,
-        action.detail,
         action.shortcut,
         ...(action.keywords ?? []),
       ]
@@ -144,7 +147,7 @@ export function CommandPalette({
         return left.index - right.index;
       })
       .map((entry) => entry.action);
-  }, [actions, terms, commandsOnly, !search, usage]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [actions, terms, itemsOnly, commandsOnly, !search, usage]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const rows = useMemo<PaletteRow[]>(() => {
     const actionRows: PaletteRow[] = filteredActions.map((action) => ({

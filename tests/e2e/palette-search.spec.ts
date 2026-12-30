@@ -88,4 +88,10 @@ test("a closed pull request opens by its number", async ({ page }) => {
   await expect(palette.getByRole("option", { name: /!99 Add OpenTelemetry tracing support .*Completed/ })).toBeVisible();
   await page.keyboard.press("Enter");
   await expect(page.getByRole("dialog", { name: "Review files of pull request 99" })).toBeVisible();
+
+  // Another view would open behind the diff, so the palette does not offer one here.
+  await page.keyboard.press("Control+k");
+  await palette.getByRole("combobox").fill("auth");
+  await expect(palette.getByRole("option", { name: /#175 Add biometric auth/ })).toBeVisible();
+  await expect(palette.getByRole("option", { name: /Search everywhere/ })).toHaveCount(0);
 });

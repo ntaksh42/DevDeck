@@ -40,7 +40,9 @@ function wrapper({ children }: { children: ReactNode }) {
 }
 
 const nothingLocal = { workItems: [], pullRequests: [], elapsedMs: 0 };
-beforeEach(() => searchLocalIndex.mockReset().mockResolvedValue(nothingLocal));
+beforeEach(() => {
+  searchLocalIndex.mockReset().mockResolvedValue(nothingLocal);
+});
 
 describe("usePaletteSearch wiki search", () => {
   const hit = {
@@ -215,6 +217,35 @@ describe("usePaletteSearch opening results", () => {
     await waitFor(() => expect(result.current.paletteRecentItems).toHaveLength(1));
     act(() => result.current.setPaletteSearchText("sato pay"));
     await waitFor(() => expect(result.current.paletteSearchItems.map((item) => item.label)).toEqual(["#1 Pay old", "#2 Pay mine", "#3 Pay newest"]));
+  });
+
+  it("shows the newer state of a synced pull request and stops offering a vote on it", async () => {
+    const pr = { pullRequestId: 43, organizationId: "org-1", repositoryId: "repo", title: "Target PR", status: "active" };
+    searchLocalIndex.mockResolvedValue({ ...nothingLocal, pullRequests: [pr] });
+    searchAll.mockResolvedValue({ workItems: [], pullRequests: [{ ...pr, status: "completed" }], totals: { workItems: 0, pullRequests: 1 }, warnings: [] });
+    const { result } = renderHook(() => usePaletteSearch(true, organizations), { wrapper });
+    act(() => result.current.setPaletteSearchText("pr:43"));
+    await waitFor(() => expect(result.current.paletteSearchItems).toHaveLength(3));
+    await waitFor(() => expect(result.current.paletteSearchItems).toHaveLength(1));
+    expect(result.current.paletteSearchItems[0].item?.state).toBe("Completed");
+  });
+
+  it("reports a failed search of the synced items", async () => {
+    searchLocalIndex.mockRejectedValue(new Error("database is locked"));
+    const { result } = renderHook(() => usePaletteSearch(true, organizations), { wrapper });
+    act(() => result.current.setPaletteSearchText("target"));
+    await waitFor(() => expect(result.current.paletteSearchStatus).toContain("Synced items: database is locked"));
+  });
+
+  it.each([
+    ["on a GitHub connection", { providerKind: "github" }, false],
+    ["over a dialog", {}, true],
+  ])("does not offer the Search view %s", async (_name, provider, overDialog) => {
+    getActiveOrganization.mockResolvedValue({ ...organizations[0], ...provider });
+    const { result } = renderHook(() => usePaletteSearch(true, organizations, overDialog), { wrapper });
+    act(() => result.current.setPaletteSearchText("target"));
+    await waitFor(() => expect(result.current.paletteSearchItems).toHaveLength(2));
+    expect(result.current.paletteFallback).toBeUndefined();
   });
 
   it("asks for closed pull requests only by number", async () => {
