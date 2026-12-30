@@ -6,11 +6,16 @@ import { zoomOf } from "./diffWindow";
 import { resetPane, settlePane } from "./paneSlack";
 import { isThreadShown } from "./fileFilter";
 import { fileIndex } from "./fileTree";
+import { viewTop } from "./pageDiff";
 import type { DiffSide, LineThreads } from "./threadPlacement";
 import { firstOnSide, halfOf } from "./splitPairs";
 import { nextChangeTarget, nextThreadTarget } from "./usePrDiffKeyboard";
 
-export type DiffScrollAlign = "nearest" | "center";
+/**
+ * `"keep"` leaves the page where it is while the line is wholly in view, and centers the line otherwise;
+ * `"keepThread"` asks the same of the comments under it.
+ */
+export type DiffScrollAlign = "nearest" | "center" | "keep" | "keepThread";
 
 type Position = {
   /** Not set until the reader moves it: the file's first change. */
@@ -33,11 +38,20 @@ export const DIFF_JUMPED = "diff-jumped";
  */
 export const DIFF_ROWS_HELD = "diff-rows-held";
 
+/** Whether all of `row` and `threads` can be seen: not under the bar at the top or the sideways scroll bar. */
+function isShown(pane: HTMLElement, row: HTMLElement, threads: HTMLElement[]): boolean {
+  const zoom = zoomOf(pane);
+  const covered = parseFloat(getComputedStyle(row).scrollMarginBottom) || 0;
+  const bottom = pane.getBoundingClientRect().top + (pane.clientHeight - covered) * zoom;
+  const end = Math.max(...[row, ...threads].map((el) => el.getBoundingClientRect().bottom));
+  return row.getBoundingClientRect().top >= viewTop(pane) - 1 && end <= bottom + 1;
+}
+
 /**
  * Scrolls `container` vertically so `[data-diff-line="${line}"]` is brought
  * into view. `"center"` places the row in the vertical middle of the pane
  * without touching horizontal scroll (`scrollLeft`); `"nearest"` keeps an
- * already-visible row where it is.
+ * already-visible row where it is. See `DiffScrollAlign` for the others.
  */
 export function scrollDiffLineIntoView(
   container: HTMLElement,
@@ -49,12 +63,16 @@ export function scrollDiffLineIntoView(
   const row = rows.querySelector<HTMLElement>(`[data-diff-line="${line}"]`);
   if (!row) return;
   settlePane(container);
-  if (align === "center" && container.clientHeight > 0) {
+  const threads = align === "keepThread" ? [...rows.querySelectorAll<HTMLElement>(`[data-diff-thread="${line}"]`)] : [];
+  const stays = align.startsWith("keep") && container.clientHeight > 0 && isShown(container, row, threads);
+  if (stays) {
+    // The cursor moves alone.
+  } else if (align !== "nearest" && container.clientHeight > 0) {
     const paneRect = container.getBoundingClientRect();
     const rowRect = row.getBoundingClientRect();
     const delta = (rowRect.top + rowRect.height / 2 - paneRect.top) / zoomOf(container) - container.clientHeight / 2;
     container.scrollTop += delta;
-  } else row.scrollIntoView?.({ block: align });
+  } else row.scrollIntoView?.({ block: align === "nearest" ? "nearest" : "center" });
   container.dispatchEvent(new CustomEvent(DIFF_JUMPED, { detail: row }));
 }
 
@@ -151,7 +169,7 @@ export function useDiffPosition(
 export type CommentStart = { startIndex: number; trigger: HTMLButtonElement };
 
 export type PendingDiffJump =
-  | { kind: "thread" | "change"; path: string; edge: "first" | "last"; side?: DiffSide }
+  | { kind: "thread" | "change"; path: string; edge: "first" | "last"; align?: DiffScrollAlign; side?: DiffSide }
   | { kind: "line"; path: string; line: number; align?: DiffScrollAlign; side?: DiffSide; comment?: boolean; from?: CommentStart }
   /** A place known by what is on it, looked up once the file's lines are there. */
   | { kind: "find"; path: string; find: (lines: DiffLine[], threads: LineThreads) => number | null; align?: DiffScrollAlign; side?: DiffSide; keepSelection?: boolean };
@@ -161,6 +179,7 @@ export function threadJump(thread: PrThread): PendingDiffJump {
   return {
     kind: "find",
     path: thread.filePath ?? "",
+    align: "keepThread",
     find: (_lines, byLine) => [...byLine].find(([, list]) => list.some((candidate) => candidate.id === thread.id))?.[0] ?? null,
   };
 }
@@ -212,12 +231,11 @@ export function usePendingDiffJump({
     if (!pendingJump || pendingJump.path !== selectedPath || !ready) return;
     if (!threadsReady && (pendingJump.kind === "thread" || pendingJump.kind === "find")) return;
     let line: number | null | undefined;
-    let align: DiffScrollAlign = "center";
+    const align = pendingJump.align ?? "center";
     if (pendingJump.kind === "line" || pendingJump.kind === "find") {
       if (pendingJump.kind === "line") {
         line = pendingJump.line;
       } else line = pendingJump.find(lines, threadsByLine);
-      align = pendingJump.align ?? "center";
       const gap = segments.find((segment) => segment.kind === "gap" && segment.rows.includes(lines[line!]));
       if (gap?.kind === "gap") setExpandedGaps((prev) => stepGapExpansion(prev, gap.id, gap.rows.length, "all"));
     } else {
@@ -274,7 +292,7 @@ export function buildDiffSteppers({
   threadsByLine: LineThreads;
   threads: PrThread[];
   shownThread: (thread: PrThread) => boolean;
-  onJumpInFile: (lineIndex: number) => void;
+  onJumpInFile: (lineIndex: number, align: DiffScrollAlign) => void;
   onJumpOtherFile: (jump: PendingDiffJump) => void;
 }) {
   const index = fileIndex(files, selectedFile);
@@ -290,8 +308,8 @@ export function buildDiffSteppers({
       const from = start != null && land(start) === cursor ? start : cursor;
       const target = nextChangeTarget(starts, from, direction, files, index);
       if (!target) return;
-      if ("line" in target) onJumpInFile(land(target.line));
-      else onJumpOtherFile({ kind: "change", path: target.file.path, edge: target.edge, ...(half ? { side: half } : {}) });
+      if ("line" in target) onJumpInFile(land(target.line), "keep");
+      else onJumpOtherFile({ kind: "change", path: target.file.path, edge: target.edge, align: "keep", ...(half ? { side: half } : {}) });
     },
     moveThread: (direction: 1 | -1) => {
       const target = nextThreadTarget([...threadsByLine].filter(([, on]) => on.some(stopsAt)).map(([line]) => line), cursor, direction, files, index, (file) =>
@@ -300,8 +318,8 @@ export function buildDiffSteppers({
         ),
       );
       if (!target) return;
-      if ("line" in target) onJumpInFile(target.line);
-      else onJumpOtherFile({ kind: "thread", path: target.file.path, edge: target.edge });
+      if ("line" in target) onJumpInFile(target.line, "keepThread");
+      else onJumpOtherFile({ kind: "thread", path: target.file.path, edge: target.edge, align: "keepThread" });
     },
     /** The next active comment, from the first one again after the last. */
     nextActiveComment: () => {
@@ -311,12 +329,12 @@ export function buildDiffSteppers({
       const at = allFiles.findIndex((file) => file.path === selectedFile?.path);
       // The filter hides the comments of this file until the caller changes it: they come before the next file's.
       const hiddenHere = threads.some((thread) => thread.filePath === selectedFile?.path && isActiveComment(thread) && !shownThread(thread));
-      if (selectedFile && hiddenHere) return onJumpOtherFile({ kind: "find", path: selectedFile.path, find });
+      if (selectedFile && hiddenHere) return onJumpOtherFile({ kind: "find", path: selectedFile.path, align: "keepThread", find });
       const has = (file: PrChangedFile) => threads.some((thread) => thread.filePath === file.path && isActiveComment(thread));
       const target = nextThreadTarget(here, cursor, 1, allFiles, at, has);
-      if (target && "line" in target) onJumpInFile(target.line);
-      else if (target) onJumpOtherFile({ kind: "find", path: target.file.path, find });
-      else if (selectedFile && has(selectedFile)) onJumpOtherFile({ kind: "find", path: selectedFile.path, find });
+      if (target && "line" in target) onJumpInFile(target.line, "keepThread");
+      else if (target) onJumpOtherFile({ kind: "find", path: target.file.path, align: "keepThread", find });
+      else if (selectedFile && has(selectedFile)) onJumpOtherFile({ kind: "find", path: selectedFile.path, align: "keepThread", find });
     },
   };
 }

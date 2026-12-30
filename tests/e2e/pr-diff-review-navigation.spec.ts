@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { openBigDiff } from './diffScroll';
 
 test('centers the target change vertically when jumping with N and P', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 280 });
@@ -37,6 +38,35 @@ test('centers the target change vertically when jumping with N and P', async ({ 
   expect(metricsOnP.scrollTop).toBeGreaterThan(20);
   expect(metricsOnP.diff).toBeLessThanOrEqual(3);
 });
+
+for (const allFiles of [false, true]) {
+  test(`N and P leave the page in place while the next change is in view, ${allFiles ? 'all files' : 'one file'}`, async ({ page }) => {
+    // The changed lines are 0:20, 0:60, 0:100 and so on; All files folds what is between them, so a lower view does.
+    const { pane } = await openBigDiff(page, { files: [400], viewport: { width: 1440, height: allFiles ? 600 : 1500 }, prefs: { split: true, allFiles, fullFile: true } });
+    const cursor = pane.locator('[data-diff-cursor="true"]').last();
+    const scrollTop = () => pane.evaluate((el) => el.scrollTop);
+    const offCenter = () => cursor.evaluate((row) => {
+      const view = row.closest('[data-diff-scroll]')!;
+      const box = row.getBoundingClientRect();
+      return Math.abs(box.top + box.height / 2 - view.getBoundingClientRect().top - view.clientHeight / 2);
+    });
+    let kept = 0;
+    let centered = 0;
+    for (let line = 60; line <= 300; line += 40) {
+      const before = await scrollTop();
+      await page.keyboard.press('n');
+      await expect(cursor).toContainText(`0:${line}`);
+      await expect(cursor).toBeInViewport({ ratio: 0.98 });
+      if (await scrollTop() === before) kept += 1;
+      else {
+        centered += 1;
+        expect(await offCenter()).toBeLessThanOrEqual(3);
+      }
+    }
+    expect(centered).toBeGreaterThan(0);
+    expect(kept).toBeGreaterThan(0);
+  });
+}
 
 test('supports folder auto-expand, Alt+v, R/Alt+r thread keys, E/Alt+e gap fold, sticky scope, and Ctrl+Shift+F PR search', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 320 });
