@@ -9,13 +9,13 @@ test("Enter on the palette close button returns to the current view without runn
   const palette = page.getByRole("dialog", { name: "Command palette" });
   const selected = palette.locator('button[aria-current="true"]');
   await selected.focus();
-  const firstLabel = await selected.innerText();
+  const firstRow = (await selected.getAttribute("id"))!;
   await page.keyboard.press("ArrowDown");
   await expect(selected).toBeFocused();
-  await expect(selected).not.toHaveText(firstLabel);
+  await expect(selected).not.toHaveId(firstRow);
   await page.keyboard.press("ArrowUp");
   await expect(selected).toBeFocused();
-  await expect(selected).toHaveText(firstLabel);
+  await expect(selected).toHaveId(firstRow);
   await palette.getByRole("button", { name: "Close command palette" }).focus();
   await page.keyboard.press("Enter");
   await expect(palette).toBeHidden();

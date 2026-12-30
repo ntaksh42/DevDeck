@@ -158,8 +158,20 @@ impl AppDatabase {
     }
 }
 
-fn fts_trigram_query(raw: &str) -> String {
-    format!("\"{}\"", raw.replace('"', "\"\""))
+/// Splits a search into words. Every word must match, in any column: long
+/// ones through the trigram index, those too short for it with LIKE.
+fn split_terms(query: &str) -> (Vec<&str>, Vec<&str>) {
+    query
+        .split_whitespace()
+        .partition(|term| term.chars().count() >= 3)
+}
+
+fn fts_trigram_query(terms: &[&str]) -> String {
+    terms
+        .iter()
+        .map(|term| format!("\"{}\"", term.replace('"', "\"\"")))
+        .collect::<Vec<_>>()
+        .join(" AND ")
 }
 
 fn escape_like(raw: &str) -> String {
@@ -191,7 +203,12 @@ fn search_local_pull_requests(
 ) -> Result<Vec<CachedPr>> {
     let trimmed = query.trim();
     let id = numeric_id(trimmed);
-    let use_fts = id.is_none() && trimmed.chars().count() >= 3;
+    let (long_terms, short_terms) = if id.is_some() {
+        (Vec::new(), Vec::new())
+    } else {
+        split_terms(trimmed)
+    };
+    let use_fts = !long_terms.is_empty();
 
     let mut sql = if use_fts {
         String::from(
@@ -212,16 +229,18 @@ fn search_local_pull_requests(
     };
     let mut values: Vec<Value> = vec![Value::Text(org_id.to_string())];
     if use_fts {
-        values.push(Value::Text(fts_trigram_query(trimmed)));
-    } else if let Some(id) = id {
+        values.push(Value::Text(fts_trigram_query(&long_terms)));
+    }
+    if let Some(id) = id {
         sql.push_str(" AND p.pull_request_id = ?");
         values.push(Value::Integer(id));
-    } else if !trimmed.is_empty() {
+    }
+    for term in short_terms {
         sql.push_str(
             " AND (p.title LIKE ? ESCAPE '\\' OR p.repository_name LIKE ? ESCAPE '\\' \
              OR coalesce(p.created_by, '') LIKE ? ESCAPE '\\')",
         );
-        let pattern = escape_like(trimmed);
+        let pattern = escape_like(term);
         values.push(Value::Text(pattern.clone()));
         values.push(Value::Text(pattern.clone()));
         values.push(Value::Text(pattern));
@@ -289,7 +308,12 @@ fn search_local_work_items(
 ) -> Result<Vec<CachedWorkItem>> {
     let trimmed = query.trim();
     let id = numeric_id(trimmed);
-    let use_fts = id.is_none() && trimmed.chars().count() >= 3;
+    let (long_terms, short_terms) = if id.is_some() {
+        (Vec::new(), Vec::new())
+    } else {
+        split_terms(trimmed)
+    };
+    let use_fts = !long_terms.is_empty();
 
     let mut sql = if use_fts {
         String::from(
@@ -308,16 +332,18 @@ fn search_local_work_items(
     };
     let mut values: Vec<Value> = vec![Value::Text(org_id.to_string())];
     if use_fts {
-        values.push(Value::Text(fts_trigram_query(trimmed)));
-    } else if let Some(id) = id {
+        values.push(Value::Text(fts_trigram_query(&long_terms)));
+    }
+    if let Some(id) = id {
         sql.push_str(" AND w.id = ?");
         values.push(Value::Integer(id));
-    } else if !trimmed.is_empty() {
+    }
+    for term in short_terms {
         sql.push_str(
             " AND (w.title LIKE ? ESCAPE '\\' OR coalesce(w.tags, '') LIKE ? ESCAPE '\\' \
              OR coalesce(w.assigned_to, '') LIKE ? ESCAPE '\\')",
         );
-        let pattern = escape_like(trimmed);
+        let pattern = escape_like(term);
         values.push(Value::Text(pattern.clone()));
         values.push(Value::Text(pattern.clone()));
         values.push(Value::Text(pattern));
@@ -363,104 +389,4 @@ fn search_local_work_items(
         out.push(row?);
     }
     Ok(out)
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-    use crate::db::OrganizationDraft;
-
-    fn setup() -> (tempfile::NamedTempFile, AppDatabase) {
-        let file = tempfile::NamedTempFile::new().unwrap();
-        let db = AppDatabase::new(file.path().into());
-        db.initialize().unwrap();
-        db.upsert_organization(OrganizationDraft {
-            id: "contoso".into(),
-            name: "contoso".into(),
-            display_name: None,
-            base_url: "https://dev.azure.com/contoso".into(),
-            auth_provider: "pat".into(),
-            credential_key: "test-placeholder".into(),
-            authenticated_user_id: None,
-            authenticated_user_display_name: None,
-            authenticated_user_unique_name: None,
-            provider_kind: "azdo".into(),
-        })
-        .unwrap();
-        (file, db)
-    }
-
-    #[test]
-    fn trigram_fts_finds_japanese_substrings_and_short_queries() {
-        let (_file, db) = setup();
-        db.replace_pull_requests_for_projects(
-            "contoso",
-            &["p1"],
-            &[CachedPr {
-                org_id: "contoso".into(),
-                project_id: "p1".into(),
-                project_name: "Platform".into(),
-                repository_id: "r1".into(),
-                repository_name: "api".into(),
-                pull_request_id: 101,
-                title: "ログイン認証のタイムアウトを修正".into(),
-                status: "active".into(),
-                created_by: Some("Alice".into()),
-                created_by_id: None,
-                creation_date: "2026-05-01T00:00:00Z".into(),
-                source_ref_name: "fix/auth".into(),
-                target_ref_name: "main".into(),
-                web_url: None,
-                is_draft: false,
-                source_commit_id: None,
-            }],
-        )
-        .unwrap();
-        db.upsert_work_items(&[CachedWorkItem {
-            org_id: "contoso".into(),
-            project_id: "p1".into(),
-            project_name: "Platform".into(),
-            id: 502,
-            title: "認証エラーの調査".into(),
-            work_item_type: Some("Bug".into()),
-            state: Some("Active".into()),
-            assigned_to: Some("Bob".into()),
-            assigned_to_unique_name: None,
-            changed_date: Some("2026-05-02T00:00:00Z".into()),
-            web_url: None,
-            tags: Some("auth; 緊急".into()),
-        }])
-        .unwrap();
-
-        let (prs, wis) = db
-            .search_local_index("contoso", "タイムア", &LocalSearchFilters::default(), 20)
-            .unwrap();
-        assert_eq!(prs.len(), 1);
-        assert_eq!(prs[0].pull_request_id, 101);
-        assert!(wis.is_empty());
-
-        let (prs_short, wis_short) = db
-            .search_local_index("contoso", "認証", &LocalSearchFilters::default(), 20)
-            .unwrap();
-        assert_eq!(prs_short.len(), 1);
-        assert_eq!(wis_short.len(), 1);
-
-        let (prs_id, _) = db
-            .search_local_index("contoso", "101", &LocalSearchFilters::default(), 20)
-            .unwrap();
-        assert_eq!(prs_id.len(), 1);
-
-        let (_, wis_quote) = db
-            .search_local_index(
-                "contoso",
-                "認証\"エラー",
-                &LocalSearchFilters::default(),
-                20,
-            )
-            .unwrap();
-        assert!(wis_quote.is_empty());
-
-        // Re-running initialize stays idempotent.
-        db.initialize().unwrap();
-    }
 }

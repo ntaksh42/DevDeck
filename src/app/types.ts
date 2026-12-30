@@ -13,7 +13,7 @@ export type View =
 
 export type NavSectionId = "pullRequests" | "workItems";
 
-export type PaletteSearchKind = "workItems" | "pullRequests" | "wiki" | "inbox";
+export type PaletteSearchKind = "workItems" | "pullRequests" | "wiki" | "inbox" | "commands";
 
 
 export const DEFAULT_SIDEBAR_WIDTH = 232;

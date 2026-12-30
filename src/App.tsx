@@ -168,7 +168,7 @@ function AppShell() {
     setPaletteSearchText,
     paletteSearchItems,
     paletteRecentItems,
-    searchAllQueryIsFetching, paletteSearchStatus, paletteSearchError,
+    searchAllQueryIsFetching, paletteSearchStatus, paletteSearchError, paletteFallback,
   } = usePaletteSearch(commandPaletteOpen, organizations);
 
   // Keep the palette's pipeline actions in sync with edits made in Settings.
@@ -319,6 +319,12 @@ function AppShell() {
     syncAll: () => syncMutation.mutate({ scope: "all", force: true }),
     refreshCurrentView,
     runQuickPipeline: (p) => { void runQuickPipeline(p); },
+    workItemViews: workItemNavViews,
+    openWorkItemView: (id) => {
+      setActiveWorkItemViewId(id);
+      setSelectedWorkItemViewRequestId(id);
+      navigateFromPalette("workItemViews");
+    },
     openHelp,
   });
 
@@ -426,6 +432,7 @@ function AppShell() {
                   pending: searchAllQueryIsFetching,
                   onQueryChange: setPaletteSearchText,
                   status: paletteSearchStatus, error: paletteSearchError,
+                  fallback: paletteFallback,
                 }
               : undefined
           }

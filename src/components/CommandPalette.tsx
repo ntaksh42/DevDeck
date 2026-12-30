@@ -7,9 +7,11 @@ import {
   useRef,
   useState,
 } from "react";
+import { PaletteFooter, PaletteItemColumns, PaletteSearchTips } from "./CommandPaletteRow";
 import { readStoredJson, writeStoredJson } from "@/lib/storage";
 
 export type CommandPaletteAction = {
+  detail?: string;
   disabled?: boolean;
   group: string;
   id: string;
@@ -17,12 +19,24 @@ export type CommandPaletteAction = {
   label: string;
   run: () => void;
   shortcut?: string;
+  /** Left out of the list shown before anything is typed. */
+  typedOnly?: boolean;
+};
+
+/** The parts of a work item or pull request row, shown in columns. */
+export type CommandPaletteItem = {
+  kind: "workItems" | "pullRequests";
+  number: string;
+  title: string;
+  state: string;
+  workItemType: string;
 };
 
 export type CommandPaletteSearchItem = {
   detail?: string;
   group: string;
   id: string;
+  item?: CommandPaletteItem;
   label: string;
   run: () => void;
   runAlt?: () => void;
@@ -34,17 +48,23 @@ export type CommandPaletteSearch = {
   pending: boolean;
   status?: string;
   error?: string;
+  /** Always the last row. */
+  fallback?: CommandPaletteSearchItem;
 };
 
 type PaletteRow = {
   detail?: string;
   group: string;
   id: string;
+  item?: CommandPaletteItem;
   label: string;
   onRun: () => void;
   onRunAlt?: () => void;
   shortcut?: string;
 };
+
+/** Items come first and need no heading. */
+const UNTITLED_GROUP = "Items";
 
 const COMMAND_USAGE_STORAGE_KEY = "azdodeck:commandPalette:usage";
 
@@ -83,14 +103,22 @@ export function CommandPalette({
   const inputRef = useRef<HTMLInputElement | null>(null);
   const rowRefs = useRef<(HTMLButtonElement | null)[]>([]);
 
+  const [tipsOpen, setTipsOpen] = useState(false);
+  const commandsOnly = query.trimStart().startsWith(">");
+  const terms = useMemo(
+    () => query.trim().replace(/^>|^(?:wi|pr):/i, "").toLowerCase().split(/\s+/).filter(Boolean),
+    [query],
+  );
+
   const filteredActions = useMemo(() => {
-    const terms = query.trim().toLowerCase().split(/\s+/).filter(Boolean);
     const matched = actions.filter((action) => {
       if (action.disabled) return false;
-      if (terms.length === 0) return true;
+      // Before anything is typed, a palette with items lists only where to go.
+      if (terms.length === 0) return commandsOnly || !search || !action.typedOnly;
       const haystack = [
         action.group,
         action.label,
+        action.detail,
         action.shortcut,
         ...(action.keywords ?? []),
       ]
@@ -116,10 +144,11 @@ export function CommandPalette({
         return left.index - right.index;
       })
       .map((entry) => entry.action);
-  }, [actions, query, usage]);
+  }, [actions, terms, commandsOnly, !search, usage]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const rows = useMemo<PaletteRow[]>(() => {
     const actionRows: PaletteRow[] = filteredActions.map((action) => ({
+      detail: action.detail,
       group: action.group,
       id: `action:${action.id}`,
       label: action.label,
@@ -131,12 +160,13 @@ export function CommandPalette({
         window.setTimeout(action.run, 0);
       },
     }));
-    const searchRows: PaletteRow[] = (search?.items ?? []).map((item) => {
+    const toRow = (item: CommandPaletteSearchItem): PaletteRow => {
       const runAlt = item.runAlt;
       return {
         detail: item.detail,
         group: item.group,
         id: `search:${item.id}`,
+        item: item.item,
         label: item.label,
         onRun: () => {
           onClose();
@@ -149,9 +179,14 @@ export function CommandPalette({
             }
           : undefined,
       };
-    });
-    return [...searchRows, ...actionRows];
-  }, [filteredActions, onClose, search?.items]);
+    };
+    return [
+      ...(search?.items ?? []).map(toRow),
+      ...actionRows,
+      ...(search?.fallback ? [toRow(search.fallback)] : []),
+    ];
+  }, [filteredActions, onClose, search?.items, search?.fallback]);
+  const onlyFallback = rows.length === (search?.fallback ? 1 : 0);
 
   useEffect(() => {
     inputRef.current?.focus();
@@ -204,7 +239,13 @@ export function CommandPalette({
     if (event.nativeEvent.isComposing) return;
     if (event.key === "Escape") {
       event.preventDefault();
-      onClose();
+      if (tipsOpen) setTipsOpen(false);
+      else onClose();
+      return;
+    }
+    if (event.key === "?" && query === "" && search && event.target === inputRef.current) {
+      event.preventDefault();
+      setTipsOpen((open) => !open);
       return;
     }
     if (event.key === "ArrowDown") {
@@ -236,7 +277,7 @@ export function CommandPalette({
         role="dialog"
         aria-modal="true"
         aria-label="Command palette"
-        className="w-full max-w-xl overflow-hidden rounded-lg border border-border bg-popover shadow-xl"
+        className="w-full max-w-[48rem] overflow-hidden rounded-lg border border-border bg-popover shadow-xl"
         onClick={(event) => event.stopPropagation()}
         onKeyDown={handleDialogKeyDown}
       >
@@ -254,7 +295,7 @@ export function CommandPalette({
               setQuery(event.target.value);
               search?.onQueryChange(event.target.value);
             }}
-            placeholder={search ? "Type a command or search…" : "Type a command…"}
+            placeholder={search ? "Search work items, PRs, views…" : "Type a command…"}
             className="h-8 min-w-0 flex-1 bg-transparent text-sm outline-none"
           />
           {search?.pending ? (
@@ -273,18 +314,19 @@ export function CommandPalette({
         {search?.status && <p role="status" className="border-b border-border px-3 py-2 text-xs text-muted-foreground">{search.status}</p>}
         {search?.error && <p role="alert" className="border-b border-border px-3 py-2 text-xs text-destructive">{search.error}</p>}
         <div id="command-palette-listbox" role="listbox" aria-label="Command palette results" className="max-h-[50vh] overflow-auto p-1">
-          {rows.length === 0 ? (
+          {onlyFallback ? (
             <div className="px-3 py-8 text-center text-sm text-muted-foreground">
-              {search?.pending ? "Searching…" : "No matching items or commands. Try an exact ID or title (2+ characters)."}
+              {search?.pending ? "Searching…" : "No matching items or commands."}
             </div>
-          ) : (
-            rows.map((row, index) => {
+          ) : null}
+            {rows.map((row, index) => {
               const previous = rows[index - 1];
               const showGroup = !previous || previous.group !== row.group;
               return (
                 <div key={row.id}>
-                  {showGroup ? (
-                    <div className="px-2 pb-1 pt-2 text-2xs font-semibold uppercase text-muted-foreground">
+                  {showGroup && previous && !row.group ? <div className="my-1 border-t border-border" /> : null}
+                  {showGroup && row.group && row.group !== UNTITLED_GROUP ? (
+                    <div className="px-2 pb-1 pt-2 text-2xs font-semibold text-muted-foreground">
                       {row.group}
                     </div>
                   ) : null}
@@ -292,6 +334,9 @@ export function CommandPalette({
                     id={`command-palette-opt-${index}`}
                     type="button"
                     role="option"
+                    aria-label={row.item
+                      ? [row.label, row.item.workItemType, row.detail, row.item.state].filter(Boolean).join(" ")
+                      : undefined}
                     aria-selected={index === activeIndex}
                     ref={(element) => {
                       rowRefs.current[index] = element;
@@ -315,12 +360,16 @@ export function CommandPalette({
                         aria-hidden="true"
                       />
                     ) : null}
-                    <span className="min-w-0 truncate">
-                      {row.label}
-                      {row.detail ? (
-                        <span className="ml-2 text-xs text-muted-foreground">{row.detail}</span>
-                      ) : null}
-                    </span>
+                    {row.item ? (
+                      <PaletteItemColumns item={row.item} detail={row.detail} terms={terms} />
+                    ) : (
+                      <span className="min-w-0 truncate">
+                        {row.label}
+                        {row.detail ? (
+                          <span className="ml-2 text-xs text-muted-foreground">{row.detail}</span>
+                        ) : null}
+                      </span>
+                    )}
                     {row.shortcut ? (
                       <kbd className="shrink-0 rounded bg-muted px-1.5 py-0.5 font-mono text-2xs text-muted-foreground">
                         {row.shortcut}
@@ -329,19 +378,11 @@ export function CommandPalette({
                   </button>
                 </div>
               );
-            })
-          )}
+            })}
         </div>
+        {search && tipsOpen ? <PaletteSearchTips /> : null}
         {search ? (
-          <div className="border-t border-border px-3 py-1.5 text-2xs text-muted-foreground">
-            Search exact IDs or title text. Filter with{" "}
-            <kbd className="rounded bg-muted px-1 font-mono">wi:</kbd>{" "}
-            <kbd className="rounded bg-muted px-1 font-mono">pr:</kbd>{" "}
-            <kbd className="rounded bg-muted px-1 font-mono">wiki:</kbd>{" "}
-            <kbd className="rounded bg-muted px-1 font-mono">inbox:</kbd> · paste an Azure DevOps
-            link to open it · open in browser with{" "}
-            <kbd className="rounded bg-muted px-1 font-mono">Ctrl+Enter</kbd>
-          </div>
+          <PaletteFooter tipsOpen={tipsOpen} onToggleTips={() => setTipsOpen((open) => !open)} />
         ) : null}
       </div>
     </div>

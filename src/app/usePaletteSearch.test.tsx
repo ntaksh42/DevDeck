@@ -6,6 +6,7 @@ import type { Organization } from "@/lib/azdoCommands";
 
 const searchWiki = vi.fn();
 const searchAll = vi.fn();
+const searchLocalIndex = vi.fn();
 const getActiveOrganization = vi.fn();
 const listActionInboxItems = vi.fn();
 const setActionInboxItemState = vi.fn();
@@ -14,13 +15,14 @@ vi.mock("@/lib/azdoCommands", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/lib/azdoCommands")>()),
   searchWiki: (...args: unknown[]) => searchWiki(...args),
   searchAll: (...args: unknown[]) => searchAll(...args),
+  searchLocalIndex: (...args: unknown[]) => searchLocalIndex(...args),
   getActiveOrganization: () => getActiveOrganization(),
   listActionInboxItems: (...args: unknown[]) => listActionInboxItems(...args),
   setActionInboxItemState: (...args: unknown[]) => setActionInboxItemState(...args),
 }));
 
 import { usePaletteSearch } from "./usePaletteSearch";
-import { NAVIGATE_WORK_ITEM_EVENT } from "@/lib/crossLinks";
+import { NAVIGATE_SEARCH_EVENT, NAVIGATE_WORK_ITEM_EVENT } from "@/lib/crossLinks";
 import { OPEN_LINKED_DIFF } from "@/features/pull-requests/diff-review/openPrDiffReview";
 
 const organizations = [
@@ -36,6 +38,9 @@ function wrapper({ children }: { children: ReactNode }) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return <QueryClientProvider client={client}>{children}</QueryClientProvider>;
 }
+
+const nothingLocal = { workItems: [], pullRequests: [], elapsedMs: 0 };
+beforeEach(() => searchLocalIndex.mockReset().mockResolvedValue(nothingLocal));
 
 describe("usePaletteSearch wiki search", () => {
   const hit = {
@@ -179,6 +184,68 @@ describe("usePaletteSearch opening results", () => {
     expect(searchAll).toHaveBeenCalledTimes(2);
   });
 
+  const local = (id: number, title: string, more = {}) => ({ id, organizationId: "org-1", title, changedDate: "2026-01-01", ...more });
+
+  it("shows synced items before Azure DevOps is asked, and adds its answers below without repeats", async () => {
+    searchLocalIndex.mockResolvedValue({ ...nothingLocal, workItems: [local(7, "Old target")] });
+    searchAll.mockImplementation(async ({ kind }: { kind: string }) => ({
+      workItems: kind === "workItems" ? [local(8, "Newer target", { changedDate: "2026-02-01" }), local(7, "Old target")] : [],
+      pullRequests: [], totals: { workItems: 0, pullRequests: 0 }, warnings: [],
+    }));
+    const { result } = renderHook(() => usePaletteSearch(true, organizations), { wrapper });
+    await waitFor(() => expect(getActiveOrganization).toHaveBeenCalled());
+    act(() => result.current.setPaletteSearchText("target"));
+    await waitFor(() => expect(result.current.paletteSearchItems.map((item) => item.label)).toEqual(["#7 Old target"]));
+    expect(searchAll).not.toHaveBeenCalled();
+    await waitFor(() => expect(result.current.paletteSearchItems.map((item) => item.label)).toEqual(["#7 Old target", "#8 Newer target"]));
+  });
+
+  it("puts recently opened items first, then the user's own, and finds them by any word", async () => {
+    getActiveOrganization.mockResolvedValue({ ...organizations[0], authenticatedUserDisplayName: "Sato" });
+    window.localStorage.setItem("azdodeck:workItems:recent", JSON.stringify([{
+      key: "org-1:p:1", id: 1, organizationId: "org-1", projectId: "p", projectName: "P", title: "Pay old", viewedAt: "2026-01-01", webUrl: null,
+    }]));
+    searchLocalIndex.mockResolvedValue({ ...nothingLocal, workItems: [
+      local(3, "Pay newest", { assignedTo: "Kim", tags: "x sato", changedDate: "2026-03-01" }),
+      local(2, "Pay mine", { assignedTo: "Sato" }),
+      local(1, "Pay old", { assignedTo: "Sato" }),
+      local(4, "Pay nobody"),
+    ] });
+    const { result } = renderHook(() => usePaletteSearch(true, organizations), { wrapper });
+    await waitFor(() => expect(result.current.paletteRecentItems).toHaveLength(1));
+    act(() => result.current.setPaletteSearchText("sato pay"));
+    await waitFor(() => expect(result.current.paletteSearchItems.map((item) => item.label)).toEqual(["#1 Pay old", "#2 Pay mine", "#3 Pay newest"]));
+  });
+
+  it("asks for closed pull requests only by number", async () => {
+    const { result } = renderHook(() => usePaletteSearch(true, organizations), { wrapper });
+    act(() => result.current.setPaletteSearchText("43"));
+    await waitFor(() => expect(searchAll).toHaveBeenCalledWith({
+      organizationId: "org-1", query: "43", kind: "pullRequests", prStatuses: ["active", "completed", "abandoned"],
+    }));
+  });
+
+  it("hands the same words to the Search view", async () => {
+    const searched = vi.fn();
+    const listener = (event: Event) => searched((event as CustomEvent).detail);
+    window.addEventListener(NAVIGATE_SEARCH_EVENT, listener);
+    const { result } = renderHook(() => usePaletteSearch(true, organizations), { wrapper });
+    act(() => result.current.setPaletteSearchText("pr: target"));
+    await waitFor(() => expect(result.current.paletteFallback).toBeDefined());
+    act(() => result.current.paletteFallback?.run());
+    window.removeEventListener(NAVIGATE_SEARCH_EVENT, listener);
+    expect(searched).toHaveBeenCalledWith({ query: "target", scope: "pullRequests" });
+  });
+
+  it("searches for nothing behind >", async () => {
+    const { result } = renderHook(() => usePaletteSearch(true, organizations), { wrapper });
+    act(() => result.current.setPaletteSearchText("> sync"));
+    await new Promise((resolve) => setTimeout(resolve, 350));
+    expect(searchAll).not.toHaveBeenCalled();
+    expect(searchLocalIndex).not.toHaveBeenCalled();
+    expect(result.current.paletteSearchItems).toEqual([]);
+  });
+
   it("clears previous results when the active organization changes", async () => {
     const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
     client.setQueryData(["activeOrganization"], organizations[0]);
@@ -258,14 +325,13 @@ describe("usePaletteSearch opening results", () => {
     expect(result.current.paletteSearchItems[0].label).toBe("!42 Target PR");
   });
 
-  it("shows partial-search warnings and an honest limit notice", async () => {
+  it("shows partial-search warnings", async () => {
     searchAll.mockResolvedValue({ workItems: [{ id: 42, title: "Target", organizationId: "org-1" }], pullRequests: [],
       totals: { workItems: 6, pullRequests: 0 }, warnings: ["PR search failed: 401"] });
     const { result } = renderHook(() => usePaletteSearch(true, organizations), { wrapper });
     act(() => result.current.setPaletteSearchText("target"));
     await waitFor(() => expect(result.current.paletteSearchItems).toHaveLength(1));
     expect(result.current.paletteSearchStatus).toContain("PR search failed: 401");
-    expect(result.current.paletteSearchStatus).toContain("Refine your search");
     expect(result.current.paletteSearchStatus).toContain("Demo data only");
     act(() => result.current.setPaletteSearchText("another"));
     expect(result.current.paletteSearchItems).toEqual([]);

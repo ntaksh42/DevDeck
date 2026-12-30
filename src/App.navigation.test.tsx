@@ -99,7 +99,7 @@ describe("App — Navigation", () => {
       const origin = screen.getByRole("button", { name: "Settings" });
       origin.focus();
       fireEvent.keyDown(window, { key: "k", ctrlKey: true });
-      const input = await screen.findByPlaceholderText("Type a command or search…");
+      const input = await screen.findByPlaceholderText("Search work items, PRs, views…");
       fireEvent.change(input, { target: { value: command } });
       fireEvent.keyDown(input, { key: "Enter" });
       await waitFor(() => {
@@ -132,13 +132,13 @@ describe("App — Navigation", () => {
     expect(document.activeElement).toBe(origin);
 
     fireEvent.keyDown(window, { key: "k", ctrlKey: true });
-    const paletteInput = await screen.findByPlaceholderText("Type a command or search…");
+    const paletteInput = await screen.findByPlaceholderText("Search work items, PRs, views…");
     expect(document.activeElement).toBe(paletteInput);
     fireEvent.keyDown(window, { key: "k", ctrlKey: true });
     fireEvent.keyDown(paletteInput, { key: "Escape" });
 
     await waitFor(() => {
-      expect(screen.queryByPlaceholderText("Type a command or search…")).toBeNull();
+      expect(screen.queryByPlaceholderText("Search work items, PRs, views…")).toBeNull();
     });
     await waitFor(() => {
       expect(document.activeElement).toBe(origin);

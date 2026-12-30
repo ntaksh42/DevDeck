@@ -4,11 +4,6 @@
       "count": 1
     }
   },
-  "src/app/usePaletteSearch.ts": {
-    "react-hooks/exhaustive-deps": {
-      "count": 1
-    }
-  },
   "src/app/useSidebarBadges.ts": {
     "react-hooks/exhaustive-deps": {
       "count": 1
