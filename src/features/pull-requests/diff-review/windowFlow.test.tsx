@@ -150,6 +150,37 @@ it("draws few new rows, and keeps those drawn already while they are not far awa
   expect(drawn()[1] - drawn()[0]).toBeLessThanOrEqual(21 + 2 * OVERSCAN_ROWS);
 });
 
+it("keeps the rows in view when the file is laid out anew, or when its last comment box closes", () => {
+  let top = 0;
+  vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(function(this: HTMLElement) {
+    return new DOMRect(0, this.dataset.testid === "rows" ? -top : 0, 100, ROW);
+  });
+  const lines = {};
+  const view = render(<Rows lines={lines} cursor={-1} />);
+  const pane = screen.getByTestId("pane");
+  const rows = screen.getByTestId("rows");
+  Object.defineProperties(pane, { clientHeight: { value: 40 * ROW }, scrollHeight: { value: 1000 * ROW } });
+  const scroll = (row: number) => { pane.scrollTop = top = row * ROW; fireEvent.scroll(pane); };
+  const inView = (row: number) => Number(rows.dataset.start) <= row && Number(rows.dataset.end) >= row + 40;
+  for (const row of [420, 450, 480, 500]) scroll(row);
+  scroll(436); // Within the rows kept, so the view is not read again.
+  const seen: boolean[] = [];
+  const watch = new MutationObserver(() => {});
+  watch.observe(rows, { attributes: true, attributeOldValue: true });
+  view.rerender(<Rows lines={lines} cursor={-1} layout="unified" />);
+  for (const { attributeName, oldValue } of watch.takeRecords()) if (attributeName === "data-start") seen.push(Number(oldValue) <= 436);
+  expect(seen).not.toContain(false);
+  expect(inView(436)).toBe(true);
+
+  const short = {};
+  scroll(0);
+  view.rerender(<Rows lines={short} count={350} cursor={-1} comments />);
+  scroll(200);
+  expect(rows.dataset.end).toBe("350");
+  view.rerender(<Rows lines={short} count={350} cursor={-1} />);
+  expect(inView(200)).toBe(true);
+});
+
 it.each([20, 44, 78, 119])("fills the rows up between frames in a pane of %i rows, before the cursor needs them", (inView) => {
   const height = inView * ROW;
   const win = computeRowWindow(5000, 1000 * ROW, height, null);

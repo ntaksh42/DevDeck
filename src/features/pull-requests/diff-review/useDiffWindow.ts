@@ -38,7 +38,7 @@ function measureRow(heights: RowHeights, row: HTMLElement, height = row.getBound
 }
 
 /** Where the view was last read, and the rows of that file which were drawn then. */
-type Viewport = { top: number; height: number; jumpKey: string; drawn?: { heights: RowHeights; start: number; end: number } };
+type Viewport = { top: number; height: number; jumpKey: string; drawn?: { lines: object; heights: RowHeights; start: number; end: number } };
 
 export function useDiffWindow(
   container: RefObject<HTMLDivElement | null> | undefined,
@@ -71,7 +71,9 @@ export function useDiffWindow(
   const scrolledHere = viewport.jumpKey === "passive" && entered.current === jumpKey;
   const pinned = heights && jumpKey !== "passive" && viewport.jumpKey !== jumpKey && !scrolledHere ? locateCursor() : null;
   const keepAll = !!heights && count <= KEEP_ALL_MAX && (hasComments || (!!rootRef.current && hasSelection(rootRef.current)));
-  const drawn = viewport.drawn?.heights === heights ? viewport.drawn : undefined;
+  // The file laid out anew: `viewport` can be as far behind the view as rows were kept, so as many are drawn around it.
+  const drawn = useMemo(() => viewport.drawn?.heights === heights ? viewport.drawn
+    : viewport.drawn?.lines === lines ? { start: 0, end: count } : undefined, [viewport, heights, lines, count]);
   const scrolled = useMemo(() => computeRowWindow(count, viewport.top, viewport.height, null, heights, rowHeight, drawn), [count, viewport, heights, rowHeight, drawn]);
   const slice = useMemo(() => {
     if (keepAll) return { start: 0, end: count, topPadding: 0, bottomPadding: 0 };
@@ -200,7 +202,7 @@ export function useDiffWindow(
       anchor.current = null;
       atEnd.current = !force && pane.scrollTop + height >= pane.scrollHeight - 1;
       reopened.current = left ?? null;
-      const next = { top: left ? heights.top(left.row) + left.within : top, height, jumpKey, drawn: left ? undefined : { heights, start: current.current.start, end: current.current.end } };
+      const next = { top: left ? heights.top(left.row) + left.within : top, height, jumpKey, drawn: left ? undefined : { lines, heights, start: current.current.start, end: current.current.end } };
       const rows = force ? [] : root.querySelectorAll<HTMLElement>(":scope > [data-window-row]");
       const row = rows[indexBelow(rows, view.top)];
       const rowTop = row?.getBoundingClientRect().top ?? Infinity;
@@ -251,7 +253,7 @@ export function useDiffWindow(
       pane.removeEventListener("scroll", scroll);
       observer?.disconnect();
     };
-  }, [container, heights, count, jumpKey, rowHeight]);
+  }, [container, heights, lines, count, jumpKey, rowHeight, keepAll]); // While all rows are drawn, scrolling does not read the view.
 
   return { rootRef, slice, kept, space, virtual: !!heights };
 }
