@@ -8,10 +8,11 @@ const drawn = vi.hoisted(() => ({ lines: [] as unknown[], lists: 0, corpusDone: 
 vi.mock("./LineEndMarks", () => ({ LineEndMarks: ({ line }: { line: unknown }) => { drawn.lines.push(line); return null; } }));
 vi.mock("./PrDiffFileList", () => ({ PrDiffFileList: () => { drawn.lists += 1; return null; } }));
 vi.mock("./useDiffCorpus", async (original) => {
-  const { useDiffCorpus } = await original<typeof import("./useDiffCorpus")>();
+  const modules = await original<typeof import("./useDiffCorpus")>();
   return {
-    useDiffCorpus(...args: Parameters<typeof useDiffCorpus>) {
-      const corpus = useDiffCorpus(...args);
+    ...modules,
+    useDiffCorpus(...args: Parameters<typeof modules.useDiffCorpus>) {
+      const corpus = modules.useDiffCorpus(...args);
       useEffect(() => {
         drawn.corpusDone = corpus.done;
       }, [corpus.done]);
