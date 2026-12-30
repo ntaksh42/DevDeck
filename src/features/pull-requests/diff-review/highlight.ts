@@ -1,6 +1,6 @@
 import { createHighlighterCore } from "shiki/core";
 import { createOnigurumaEngine } from "shiki/engine/oniguruma";
-import { READABLE_COLORS } from "./codeColors";
+import { CODE_COLORS } from "./codeColors";
 import { MAX_HIGHLIGHT_CHARS, type Token } from "./syntax";
 
 /**
@@ -90,7 +90,7 @@ export async function highlightLines(content: string | null, language: string | 
     const { tokens } = highlighter.codeToTokens(content.replace(/\r\n?/g, "\n"), {
       lang: language,
       themes: { light: "light-plus", dark: "dark-plus" },
-      colorReplacements: READABLE_COLORS,
+      colorReplacements: CODE_COLORS,
       tokenizeMaxLineLength: MAX_COLORED_LINE,
     });
     return tokens.map(line => line.map(({ content: text, htmlStyle }) => ({
