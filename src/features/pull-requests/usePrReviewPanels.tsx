@@ -8,7 +8,7 @@ import { PrReviewToolbar } from "./PrReviewToolbar";
 import { ResultTab } from "./PrSecondaryTabs";
 import { LINKED_WORK_ITEMS_PANEL_ID, LinkedWorkItemsPanel } from "./LinkedWorkItemsPanel";
 import { useHasResult } from "@/components/agent-notes/useResultPresence";
-import { useAgentNoteSummary } from "@/components/agent-notes/useAgentNoteSummaries";
+import { useWaitingNotesTitle } from "@/components/agent-notes/useAgentNoteSummaries";
 
 export { columnFilterNotes, prAgentList } from "./prAgentList";
 
@@ -68,13 +68,8 @@ export function usePrReviewPanels({
   );
 
   const hasResult = useHasResult("pull-request", selectedPr?.pullRequestId);
-  const noteSummary = useAgentNoteSummary("pull-request", selectedPr?.pullRequestId ?? -1);
-  const resultTabTitle =
-    noteSummary && noteSummary.needsYou > 0
-      ? `Result (${noteSummary.needsYou}!)`
-      : hasResult
-        ? "Result •"
-        : "Result";
+  const waitingTitle = useWaitingNotesTitle("pull-request", selectedPr?.pullRequestId);
+  const resultTabTitle = waitingTitle ?? (hasResult ? "Result •" : "Result");
 
   // Shared by every review tab: shown in the tab strip for whichever is active.
   const toolbar = (

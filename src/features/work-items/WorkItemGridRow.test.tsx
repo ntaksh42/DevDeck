@@ -32,7 +32,7 @@ function renderRow(
   columns: WiSortKey[] = ["title"],
   followed: string[] = [],
 ) {
-  // The row shows an agent-notes badge backed by a query.
+  // The row shows a pull request mark backed by a query.
   return render(
     <QueryClientProvider client={new QueryClient()}>
     <FollowedWorkItemsProvider value={new Set(followed)}>
@@ -55,6 +55,17 @@ function renderRow(
 }
 
 describe("WorkItemGridRow", () => {
+  it("tells a stale item by its age, not by an icon in the title", () => {
+    const daysAgo = (days: number) => new Date(Date.now() - days * 86_400_000).toISOString();
+    const { unmount } = renderRow({ changedDate: daysAgo(20) }, ["title", "changedDate"]);
+    expect(screen.getByTitle(/Not updated for 20 days/).className).toContain("text-orange-700");
+    expect(screen.queryByRole("img")).toBeNull();
+    unmount();
+
+    renderRow({ changedDate: daysAgo(2) }, ["title", "changedDate"]);
+    expect(screen.queryByTitle(/Not updated for/)).toBeNull();
+  });
+
   it("labels draft pull requests separately from active pull requests", () => {
     renderRow({ hasActivePullRequest: true, hasDraftPullRequest: true });
 
