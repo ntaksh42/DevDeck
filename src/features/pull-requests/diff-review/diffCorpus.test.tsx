@@ -3,7 +3,7 @@ import { act, renderHook, waitFor } from "@testing-library/react";
 import { beforeEach, expect, it, vi } from "vitest";
 import { demoReviewPullRequests } from "@/lib/demo/prData";
 import type { PullRequestChanges } from "@/lib/azdoCommands";
-import { useDiffCorpus } from "./useDiffCorpus";
+import { useDiffCorpus, useDiffCorpusPriority } from "./useDiffCorpus";
 
 const fetchFile = vi.hoisted(() => vi.fn());
 vi.mock("@/lib/azdoCommands", async original => ({
@@ -18,12 +18,43 @@ const changes = (...paths: string[]): PullRequestChanges => ({
 const content = { baseContent: "a", targetContent: "b" };
 beforeEach(() => { fetchFile.mockReset().mockResolvedValue(content); });
 
-function open(initialProps?: PullRequestChanges) {
+function open(initialProps?: PullRequestChanges, needsIndex = true) {
   const client = new QueryClient();
-  return renderHook((value: PullRequestChanges | undefined) => useDiffCorpus(pr, value, false), {
+  return renderHook((value: PullRequestChanges | undefined) => {
+    const corpus = useDiffCorpus(pr, value, false);
+    useDiffCorpusPriority(corpus.setReadPriority, "selected", true, needsIndex);
+    return corpus;
+  }, {
     initialProps, wrapper: ({ children }) => <QueryClientProvider client={client}>{children}</QueryClientProvider>,
   });
 }
+
+it("leaves the queue paused for the open file and resumes immediately on search", async () => {
+  let finishFirst!: () => void;
+  fetchFile.mockReturnValueOnce(new Promise(resolve => { finishFirst = () => resolve(content); }));
+  const { result } = open(changes("one", "two", "three", "four"), false);
+  expect(fetchFile).not.toHaveBeenCalled();
+  const priority = result.current.setReadPriority;
+  try {
+    vi.useFakeTimers();
+    act(() => priority("background"));
+    await act(() => vi.advanceTimersByTimeAsync(749));
+    expect(fetchFile).not.toHaveBeenCalled();
+    await act(() => vi.advanceTimersByTimeAsync(1));
+    expect(fetchFile).toHaveBeenCalledOnce();
+    act(() => priority("paused"));
+    await act(async () => { finishFirst(); await vi.advanceTimersByTimeAsync(750); });
+    expect(fetchFile).toHaveBeenCalledOnce();
+    act(() => priority("interactive"));
+    expect(fetchFile).toHaveBeenCalledTimes(4);
+    await act(() => vi.advanceTimersByTimeAsync(151));
+    expect(result.current.done).toBe(true);
+    expect(result.current.lines.size).toBe(4);
+    expect(fetchFile).toHaveBeenCalledTimes(4);
+  } finally {
+    vi.useRealTimers();
+  }
+});
 
 it("recognizes a corrected file list of the same length without refetching unchanged files", async () => {
   const { result, rerender } = open(changes("a", "b"));

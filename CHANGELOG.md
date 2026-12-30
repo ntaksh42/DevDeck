@@ -21,6 +21,7 @@ All notable changes to DevDeck (formerly AzDoDeck) are documented here.
 
 ### Changed
 - **Simpler pull request preview.** The row under the description with the file count, `Review files` and the comment counts is gone. The comment badge at the top (`3 unresolved`) opens and closes the comments; `M`, `Shift+M` and `F` still open them, and `V` opens the files.
+- Pull request file reviews load the current and next files first. Background line counts start after the current file is ready, and starting a PR-wide search brings its reads forward.
 - **Submit review.** `A` / `S` / `W` / `X` / `0` now choose the vote instead of sending it at once. `Enter` sends the comments and the vote and opens the next pull request; `Shift+Enter` only sends.
 - In a pull request's files, `↑` / `↓` go on into the next file in All files, and after scrolling away they start from the lines in view instead of going back to the cursor.
 - **Large pull requests.** Opening the files of a pull request with hundreds of changed files no longer leaves the window unresponsive. Files and finished comparisons of active pull requests are kept on disk (Windows only; encrypted for your Windows account, up to 1 GB and 7 days), so opening a review again after a restart does not download them. They are removed when the pull request is completed or abandoned.

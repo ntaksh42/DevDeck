@@ -55,9 +55,12 @@ export function prepareInWorker(
   if (ready) return Promise.resolve(ready);
   const runs = running.get(source) ?? new Map<string, Promise<PreparedDiff>>();
   running.set(source, runs);
+  const key = String(mode);
+  const pending = runs.get(key);
+  if (pending && !background && !signal?.aborted) promoteQueuedFile(source, mode);
   const start = background ? startSharedWorker : startWorker;
-  const run = runs.get(String(mode)) ?? start(source, mode).finally(() => runs.delete(String(mode)));
-  runs.set(String(mode), run);
+  const run = pending ?? start(source, mode).finally(() => runs.delete(key));
+  runs.set(key, run);
   return new Promise((resolve, reject) => {
     const stop = () => reject(new DOMException("Aborted", "AbortError"));
     if (signal?.aborted) return stop();
@@ -101,6 +104,14 @@ type WorkerJob = {
 let sharedWorker: Worker | null = null;
 let activeJob: WorkerJob | null = null;
 const pendingJobs: WorkerJob[] = [];
+
+/** A file opened by the reader can leave the background queue without being compared twice. */
+function promoteQueuedFile(source: DiffSource, mode: WhitespaceMode) {
+  const index = pendingJobs.findIndex((job) => job.source === source && job.mode === mode);
+  if (index < 0) return;
+  const [job] = pendingJobs.splice(index, 1);
+  void startWorker(source, mode).then(job.resolve);
+}
 
 function runNextShared(): void {
   if (activeJob) return;

@@ -59,3 +59,23 @@ it("reuses one shared worker for background comparisons and recovers from crashe
   expect(await p4).toBe(preparedFourth);
   expect(jobs[2].terminate).not.toHaveBeenCalled();
 });
+
+it("compares a queued file in the foreground as soon as it is opened", async () => {
+  vi.resetModules();
+  const { prepareInWorker: start } = await import("./prepareDiff");
+  const busy = large();
+  const selected = large();
+  const earlier = start(busy, false, undefined, true);
+  const indexed = start(selected, false, undefined, true);
+  const opened = start(selected, false);
+
+  expect(jobs).toHaveLength(2);
+  const result = prepareDiff(selected, false);
+  jobs[1].send(result);
+  expect(await opened).toBe(result);
+  expect(await indexed).toBe(result);
+
+  jobs[0].send(prepareDiff(busy, false));
+  await earlier;
+  expect(jobs[0].postMessage).toHaveBeenCalledOnce();
+});
