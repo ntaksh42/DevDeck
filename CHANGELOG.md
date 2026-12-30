@@ -54,6 +54,7 @@ All notable changes to DevDeck (formerly AzDoDeck) are documented here.
 - A work item preview opens without waiting for the titles of its related items; they appear a moment later.
 
 ### Fixed
+- In a pull request's files, `↑` at the top of the view goes to the line above. It went to the last line in view, and the current line could be hidden under the bar with the function or file name.
 - The comment list of a file review (`Ctrl+M`) shows and finds mentions by name instead of `@<id>`.
 - Images with a display size (`=500x300`) load in comments and descriptions. Images also load in rendered Markdown files, My comments and pending comments of a file review.
 - Opening a long file changed in thousands of places no longer stops the window for seconds, and a long file whose repeated lines were reordered opens; it kept loading without end.

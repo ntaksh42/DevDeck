@@ -56,3 +56,9 @@
 [data-diff-scroll][data-diff-still] {
   overflow-anchor: none !important;
 }
+
+/* The scope bar or a file's heading lies over the top lines (TOP_BAR in pageDiff.ts): the cursor stops below it.
+   Not while the mouse is down, or a clicked line would move away under the pointer. */
+[data-diff-scroll]:not(:active) :is([data-diff-line], [data-diff-line-mirror]) {
+  scroll-margin-top: max(2rem, 32px);
+}

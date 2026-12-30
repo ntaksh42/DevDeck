@@ -206,7 +206,7 @@ export function PrDiffReview({ pr, initialPath, initialThread, linked, nextPr, o
     setTextSelection(null);
     if (place) caret.place(place.col, place.anchor, place.goal); else if (options?.keepCol) caret.keepForLine(index, options.nextSide); else caret.reset();
     revealSelected();
-    if (!sameLine || gap || (diffScrollRef.current && lineFromView(diffScrollRef.current, selectedFile?.path, 1, null))) setCursor(index, options?.align ?? "nearest");
+    if (!sameLine || gap || (diffScrollRef.current && lineFromView(diffScrollRef.current, selectedFile?.path, 1, null, true))) setCursor(index, options?.align ?? "nearest");
   }
   const openScope = () => (onePage ? fileSection(diffScrollRef.current, selectedFile?.path) : diffScrollRef.current);
   const caretMoves = useCaretMoves({ lines, cursor, split, side, setSide, caret, textSelection, selectedRows: selectionAnchor,

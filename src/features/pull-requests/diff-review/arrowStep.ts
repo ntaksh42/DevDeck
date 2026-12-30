@@ -29,14 +29,15 @@ export function edgeLine(lines: DiffLine[], segments: DiffSegment[], revealed: R
 /**
  * Where an arrow key goes when the cursor has been scrolled out of view: down to the first line
  * in view, up to the last one, or the nearest line that way when only comments are in view.
- * Null while the cursor is in view.
+ * Null while the cursor is in view, also under the bar at the top: up would go from there to
+ * the last line in view, and down would pass over a line. With `clear` it has to be below the bar.
  */
-export function lineFromView(pane: HTMLElement, path: string | undefined, direction: 1 | -1, side: DiffSide | null): { path: string | null; line: number } | null {
+export function lineFromView(pane: HTMLElement, path: string | undefined, direction: 1 | -1, side: DiffSide | null, clear = false): { path: string | null; line: number } | null {
   const view = pane.getBoundingClientRect();
   if (view.height === 0) return null;
   const top = viewTop(pane);
   const cursors = [...(fileSection(pane, path) ?? pane).querySelectorAll("[data-diff-cursor]")].map((row) => row.getBoundingClientRect());
-  if (cursors.some((row) => row.bottom > top && row.top < view.bottom)) return null;
+  if (cursors.some((row) => row.bottom > (clear ? top : view.top) && row.top < view.bottom)) return null;
   // In the split view the sideways scroll bar lies over the last lines; the rows keep clear of it when they scroll into view.
   const coveredBelow = (row: HTMLElement, bottom: number) =>
     bottom < view.bottom - 100 ? 0 : (parseFloat(getComputedStyle(row).scrollMarginBottom) || 0) * zoomOf(pane);
