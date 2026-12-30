@@ -3,7 +3,7 @@ import { fireEvent, render, screen } from "@testing-library/react";
 import { expect, it, vi } from "vitest";
 import { demoReviewPullRequests } from "@/lib/demo/prData";
 import { demoThreadsFor } from "@/lib/demo/prReview";
-import { PrDiffReviewLoader } from "./PrDiffReviewLoader";
+import { PrDiffReview } from "./PrDiffReview";
 
 const mockGetChanges = vi.hoisted(() => vi.fn());
 const mockGetDiff = vi.hoisted(() => vi.fn());
@@ -52,7 +52,7 @@ it("ignores C while an SVG is shown in Image mode and allows commenting in Sourc
   const onClose = vi.fn();
   render(
     <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
-      <PrDiffReviewLoader pr={pr} initialPath="/icon.svg" onClose={onClose} />
+      <PrDiffReview pr={pr} initialPath="/icon.svg" onClose={onClose} />
     </QueryClientProvider>,
   );
 

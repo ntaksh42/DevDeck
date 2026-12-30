@@ -1,8 +1,9 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { render, screen, waitFor } from "@testing-library/react";
+import { act, render, screen, waitFor } from "@testing-library/react";
 import { expect, it, vi } from "vitest";
 import { demoReviewPullRequests } from "@/lib/demo/prData";
-import { PrDiffReviewLoader } from "./PrDiffReviewLoader";
+import { openPrDiffReview } from "./openPrDiffReview";
+import { PrDiffReviewHost } from "./PrDiffReviewHost";
 
 const { releaseView, viewReady, getFileDiff, getChanges } = vi.hoisted(() => {
   let releaseView!: () => void;
@@ -38,15 +39,17 @@ it("fetches the selected file while the review screen is loading and reuses it a
   });
   render(
     <QueryClientProvider client={new QueryClient()}>
-      <PrDiffReviewLoader pr={pr} initialPath={path} fallback={<p>Loading diff</p>} onClose={() => {}} />
+      <PrDiffReviewHost />
     </QueryClientProvider>,
   );
+
+  act(() => openPrDiffReview(pr, path));
 
   try {
     await waitFor(() => expect(getFileDiff).toHaveBeenCalledExactlyOnceWith(
       expect.objectContaining({ filePath: path, baseCommitId: "base", targetCommitId: "head" }),
     ));
-    expect(screen.getByText("Loading diff")).toBeTruthy();
+    expect(screen.getByRole("dialog", { name: "Opening pull request diff" })).toBeTruthy();
   } finally {
     releaseView();
   }

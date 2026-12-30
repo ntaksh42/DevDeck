@@ -1,19 +1,21 @@
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useFocusTrap } from "@/lib/useFocusTrap";
 import { commandErrorMessage } from "@/lib/azdoCommands";
 import { resolveLinkedPr } from "./resolveLinkedPr";
-import { useEffect, useRef, useState, type KeyboardEvent } from "react";
+import { lazy, Suspense, useEffect, useRef, useState, type KeyboardEvent } from "react";
 import type { ReviewPullRequestSummary } from "@/lib/azdoCommands";
 import { NOTICE_TOAST_MS, pushToast } from "@/lib/toast";
 import { focusPrimaryGrid, isEditableTarget } from "@/lib/utils";
 import { isAuthoredRow } from "../toReviewSummary";
+import { prefetchOpeningDiff } from "./prefetchOpeningDiff";
 import { AllReviewedDialog } from "./AllReviewedDialog";
 import { neighbourPr, nextUnvotedPr, samePr, OPEN_LINKED_DIFF, type LinkedDiff, OPEN_PR_DIFF_REVIEW_EVENT, type OpenPrDiffReviewDetail } from "./openPrDiffReview";
 
-import { PrDiffReviewLoader } from "./PrDiffReviewLoader";
+const PrDiffReview = lazy(() => import("./PrDiffReview").then((module) => ({ default: module.PrDiffReview })));
 
 /** Mounted once at the app root; shows the file review when asked to. */
 export function PrDiffReviewHost() {
+  const client = useQueryClient();
   const [open, setOpen] = useState<OpenPrDiffReviewDetail | { target: LinkedDiff; returnFocus: HTMLElement | null } | null>(null);
   const moved = useRef(false);
   // Sent on without a vote: Submit & next does not come back to these.
@@ -32,6 +34,7 @@ export function PrDiffReviewHost() {
     function onOpen(event: Event) {
       const detail = (event as CustomEvent<OpenPrDiffReviewDetail>).detail;
       if (detail?.pr) {
+        void prefetchOpeningDiff(client, detail.pr, detail.filePath);
         moved.current = false;
         passed.current = [];
         setFinished(false);
@@ -50,7 +53,11 @@ export function PrDiffReviewHost() {
       window.removeEventListener(OPEN_LINKED_DIFF, onLinked);
       window.removeEventListener(OPEN_PR_DIFF_REVIEW_EVENT, onOpen);
     };
-  }, []);
+  }, [client]);
+
+  useEffect(() => {
+    if (target && linked.data) void prefetchOpeningDiff(client, linked.data, target.thread?.filePath, true);
+  }, [client, target, linked.data]);
 
   if (!open) return null;
 
@@ -107,8 +114,8 @@ export function PrDiffReviewHost() {
 
   return (
     <div className="contents" onKeyDownCapture={onKeyDownCapture}>
-      <PrDiffReviewLoader
-        fallback={pending}
+    <Suspense fallback={pending}>
+      <PrDiffReview
         key={`${pr.organizationId}:${pr.repositoryId}:${pr.pullRequestId}`}
         pr={pr}
         initialPath={"filePath" in open ? open.filePath : target?.thread?.filePath}
@@ -119,6 +126,7 @@ export function PrDiffReviewHost() {
         onSent={onSent}
         onClose={close}
       />
+    </Suspense>
     {finished && queue ? <AllReviewedDialog queue={queue} onBack={close} onStay={() => { setFinished(false); window.setTimeout(() => document.querySelector<HTMLElement>("[data-diff-review]")?.focus(), 0); }} /> : null}
     </div>
   );

@@ -1173,7 +1173,7 @@ crates/azdo-client/                            — Tauri 非依存の独立 ADO 
 </details>
 <details class="topic"><summary><h6 id="内容の取得と-viewed-の保存">内容の取得と Viewed の保存</h6><span>表示中と次のファイルを先に読み、Viewed を Azure DevOps の Web 画面と同期する。</span></summary>
 <ul>
-  <li>Diff を開くと、変更一覧から表示対象が決まり次第、画面の表示を待たずに本文の取得を始める。</li>
+  <li>最新の変更を単一ファイル表示で開くと、表示対象を決められる場合は、画面の表示前に本文の取得を始める。</li>
   <li>ファイル内容は <code>get_pull_request_file_diff</code> で選択時に取得し (コミット ID がキーなので staleTime 無期限。端末に保存済みなら API を呼ばない)、次のファイルを先読みする。</li>
   <li>表示中と次のファイルの取得を先に始める。通常は表示中のファイルの準備後750 ms待ち、検索・集計用のファイルを1件ずつ取得する。ファイルを切り替える間は、新しい取得を待つ。</li>
   <li>PR 内検索、Repeated changes、変更行数順の並べ替え、「Go to file」で件数が必要なときは、待ち時間なしで同時に最大3件を取得する。自動取得は150ファイルまでで、残りは検索パネルから追加する。</li>

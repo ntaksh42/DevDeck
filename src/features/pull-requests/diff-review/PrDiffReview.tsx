@@ -1,6 +1,6 @@
 import { GeneralComments, useGeneralComments } from "./GeneralComments";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react"; import { flushSync } from "react-dom";
-import { type PrChangedFile, type PrThread } from "@/lib/azdoCommands";
+import { type PrChangedFile, type PrThread, type ReviewPullRequestSummary } from "@/lib/azdoCommands";
 import { useFocusTrap } from "@/lib/useFocusTrap"; import { openExternalUrl } from "@/lib/openExternal";
 import { NOTICE_TOAST_MS, pushToast } from "@/lib/toast";
 import { usePrReviewActions } from "../usePrReviewActions";
@@ -8,16 +8,17 @@ import { buildSegments, changeStarts } from "./diffModel";
 import { useCrossFile } from "./useCrossFile";
 import { symbols } from "./callers";
 import { symbolsToLookUp } from "./symbolAtCaret";
-import { fileWebUrl } from "./openPrDiffReview"; import { useRememberPlace } from "./reviewPlace";
-import type { PrDiffReviewData, PrDiffReviewProps } from "./PrDiffReviewLoader";
+import { fileWebUrl, type LinkedDiff } from "./openPrDiffReview"; import { placeToReturn, useRememberPlace } from "./reviewPlace";
 import { jumpBack, MOVES_LINES, useFileReturn } from "./keepPlace"; import { pageDiff } from "./pageDiff";
 import { useCopyDiffLink } from "./useCopyDiffLink";
 import { useLayeredEscape, useRevealComposer } from "./useLayeredEscape";
 import { PrDiffOverview } from "./PrDiffOverview";
 import { useDiffModel } from "./useDiffModel";
-import { useDiffCorpusPriority } from "./useDiffCorpus";
+import { useDiffCorpus, useDiffCorpusPriority } from "./useDiffCorpus";
 import { buildDiffSteppers, fileSection, linkedThreadJump, showFileTop, useDiffPosition, usePendingDiffJump, type DiffScrollAlign, type PendingDiffJump } from "./useDiffPosition";
 import { changeLetter, useCollapsedFolders } from "./fileTree";
+import { useViewedMarks } from "./viewedStore";
+import { useOpenFileDiff, usePrDiffData, useSelectedFiles } from "./usePrDiffData";
 import { useFileThreads } from "./useFileThreads";
 import { useReviewComments } from "./useReviewComments";
 import { testCounterpart } from "./testCounterpart";
@@ -29,12 +30,12 @@ import { pickLineThread, usePrDiffThreadRenderer } from "./PrDiffThread";
 import { nextUnviewedFile, usePrDiffKeyboard } from "./usePrDiffKeyboard"; import { splitLineStep } from "./splitCursor";
 import { activeCommentCounter, filterConditions, isFileFilterActive, isThreadShown } from "./fileFilter";
 import { useCodeSearch } from "./useCodeSearch";
-import { useRecentFiles } from "./useFileSearch";
+import { useFileListFilter, useRecentFiles } from "./useFileSearch";
 import { ReviewQuickOpen } from "./ReviewQuickOpen";
 import { myVoteLabel, PrDiffHeader } from "./PrDiffChrome"; import { PrDiffShortcutBar } from "./PrDiffShortcutBar";
 import { PrDiffToolbar } from "./PrDiffToolbar"; import { PrDiffVotes } from "./PrDiffVotes";
 import { PrDiffFileHeader } from "./PrDiffFileHeader";
-import { clampFileListWidth, maxFileListWidth, useWindowWidth } from "./reviewPrefs"; import { useDiffZoom } from "./useDiffZoom"; import { useAutoUnified } from "./useAutoUnified"; import { lineOnSide } from "./splitPairs";
+import { clampFileListWidth, maxFileListWidth, useReviewPrefs, useWindowWidth } from "./reviewPrefs"; import { useDiffZoom } from "./useDiffZoom"; import { useAutoUnified } from "./useAutoUnified"; import { openingRange, useOpeningFallback } from "./openingRange"; import { lineOnSide } from "./splitPairs";
 import { PrDiffRangeSelect, diffRangeKey, sinceToggle, stepCommit } from "./PrDiffRangeSelect";
 import { PrDiffSearchBar, usePrDiffSearch, useRevealHit } from "./PrDiffSearchBar";
 import { cursorAfterGapAction, nearestExpandedGapToFold, nearestGapToExpand, stepGapExpansion, type GapAction } from "./PrDiffGapBar";
@@ -49,14 +50,16 @@ import { askAgentAbout, ReviewAgentPanel } from "./ReviewAgentPanel";
 import { SubmitReviewDialog } from "./SubmitReviewDialog";
 import { reviewTools, toolForKey } from "./reviewTools";
 import { keepSelectionOnSide, readCodeSelection, trimDoubleClickSpace, type CodeTextSelection } from "./diffTextSelection"; import { activeLineText, readSelectionText, useDiffCaret } from "./diffCaret"; import { arrowStep, lineFromView } from "./arrowStep"; import { withoutEmptyEnd } from "./caretMoves"; import { useCaretMoves, type CaretPlace } from "./useCaretMoves";
-export function PrDiffReview({ pr, initialThread, nextPr, onOpenNext, onSent, onClose, model }: PrDiffReviewProps & { model: PrDiffReviewData }) {
+export function PrDiffReview({ pr, initialPath, initialThread, linked, nextPr, onOpenNext, onSent, onClose }: { pr: ReviewPullRequestSummary; initialPath?: string; initialThread?: LinkedDiff["thread"]; linked?: boolean; nextPr?: ReviewPullRequestSummary | null; onOpenNext?: () => void; onSent?: (vote: number | null, moveOn: boolean) => void; onClose: () => void }) {
   const rootRef = useRef<HTMLDivElement>(null);
   const diffScrollRef = useRef<HTMLDivElement>(null);
   const markdownTrigger = useRef<HTMLButtonElement>(null);
   const filterInputRef = useRef<HTMLInputElement>(null);
   const backToReview = useCallback(() => void window.setTimeout(() => rootRef.current?.focus(), 0), []);
-  const { back, selectedPath, setSelectedPath, range, setRange, savedPrefs, saveToDisk, fileFilter, setFileFilter } = model;
-  const [svgMode, setSvgMode] = useState<"image" | "source">("image");
+  const [back] = useState(() => (linked || initialPath || initialThread ? null : placeToReturn(pr)));
+  const [selectedPath, setSelectedPath] = useState<string | null>(initialPath ?? back?.path ?? null); const [svgMode, setSvgMode] = useState<"image" | "source">("image");
+  const [range, setRange] = useState(() => back?.range ?? openingRange(pr, !!(initialPath || initialThread)));
+  const [savedPrefs, saveToDisk] = useReviewPrefs();
   const { prefs, savePref, asUnified } = useAutoUnified(diffScrollRef, savedPrefs, saveToDisk, () => keepPlace()); const diffZoom = useDiffZoom(diffScrollRef, prefs.zoom, savePref);
   const setPref: typeof savePref = (key, value) => { if (MOVES_LINES.has(key)) keepPlace(); savePref(key, value); };
   const { ignoreWhitespace, allFiles: onePage } = prefs;
@@ -67,21 +70,24 @@ export function PrDiffReview({ pr, initialThread, nextPr, onOpenNext, onSent, on
   const [textSelection, setTextSelection] = useState<CodeTextSelection | null>(null);
   const [composerTarget, setComposerTarget] = useState<ComposerTarget | null>(null);
   const openTarget = useRef(composerTarget); openTarget.current = composerTarget; const composerPath = useRef<string | undefined>(undefined);
+  const [fileFilter, setFileFilter] = useFileListFilter(pr, prefs.comments, (value) => setPref("comments", value));
   const [panel, setPanel] = useState<ReviewPanel | null>(null);
   const [submitting, setSubmitting] = useState(false); const [votesOpen, setVotesOpen] = useState(false);
   const [quickOpen, setQuickOpen] = useState<string | null>(null); // The text it opens with.
   const [pendingJump, setPendingJump] = useState<PendingDiffJump | null>(initialThread ? linkedThreadJump(initialThread) : back?.jump ?? null);
   const openedClosed = useState<ReadonlySet<number>>(() => new Set(initialThread && [initialThread.id]));
   const actions = usePrReviewActions(pr);
-  const { data, threads, viewed, corpus, selectedFiles, fileQuery } = model;
+  const data = usePrDiffData(pr, range);
   const { changes, latest, reviewQuery, sincePaths, previousCommit, iterations, commits } = data;
+  const threads = useMemo(() => reviewQuery.data?.threads ?? [], [reviewQuery.data]);
   const targetCommit = changes?.targetCommitId ?? null;
-  const { checkViewed, viewedCount, setViewed, toggleViewed, settling } = viewed;
-  const { allFiles, tree, files, selected: selectedFile } = selectedFiles;
-  const { data: diff, error: diffError } = fileQuery;
+  const { checkViewed, viewedCount, setViewed, toggleViewed, settling } = useViewedMarks(pr, changes?.files ?? [], targetCommit, data.whole);
+  const corpus = useDiffCorpus(pr, changes, ignoreWhitespace);
+  const { allFiles, tree, files, selected: selectedFile, next } = useSelectedFiles(changes, threads, selectedPath, fileFilter, checkViewed, data.comparedPaths, corpus.stats);
   const { collapsedFolders, toggleFolder } = useCollapsedFolders(selectedFile?.path,
     isFileFilterActive(fileFilter) ? filterConditions(fileFilter).join() : "");
   const recent = useRecentFiles(selectedFile?.path);
+  const { data: diff, error: diffError } = useOpenFileDiff(pr, changes, selectedFile, next);
   const { lines, coloring, language, stats, computing } = useDiffModel(diff, ignoreWhitespace);
   const { repeated, dimRepeats, setDimRepeats, lineMarks } = useCrossFile(corpus, panel?.kind === "repeated");
   const waitingForFile = !diffError && (!diff || computing);
@@ -95,8 +101,7 @@ export function PrDiffReview({ pr, initialThread, nextPr, onOpenNext, onSent, on
   const { placed, highlights, noteById, closed, settled } = useFileThreads({
     pr, file: selectedFile, diff, lines, shown: changes, latest, threads, notes: comments.visible, filter: fileFilter.comments, openedClosed,
   });
-  const { renderThread: renderReviewThread } = comments;
-  const renderThread = useCallback((thread: PrThread) => renderReviewThread(thread, lines, noteById), [renderReviewThread, lines, noteById]);
+  const renderThread = useCallback((thread: PrThread) => comments.renderThread(thread, lines, noteById), [comments.renderThread, lines, noteById]);
   const composerLine = composerTarget?.kind === "lines" ? Math.max(composerTarget.startIndex, composerTarget.endIndex) : null;
   const fullFile = prefs.fullFile && !onePage;
   const segments = useMemo(() => {
@@ -149,9 +154,10 @@ export function PrDiffReview({ pr, initialThread, nextPr, onOpenNext, onSent, on
     },
   });
   useEffect(() => rootRef.current?.focus(), []); useFocusTrap(rootRef);
+  useOpeningFallback(range, changes, data.sinceIsEmpty, setRange);
   useEffect(() => {
     if (selectedFile && (selectedPath ? range.kind === "all" && !allFiles.some(file => file.path === selectedPath) : !settling)) setSelectedPath(selectedFile.path);
-  }, [selectedFile, selectedPath, allFiles, range.kind, settling, setSelectedPath]);
+  }, [selectedFile, selectedPath, allFiles, range.kind, settling]);
   const holdOpenFile = () => { if (!selectedPath && selectedFile) setSelectedPath(selectedFile.path); }; // The first key or click ends the wait for the marks.
   const revealFile = useRef<((path: string, leave?: boolean) => void) | null>(null);
   const revealSelected = () => { if (selectedFile) revealFile.current?.(selectedFile.path); };
