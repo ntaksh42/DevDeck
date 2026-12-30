@@ -31,6 +31,14 @@ export function extractMentionIds(texts: ReadonlyArray<string | null | undefined
   return [...ids].sort();
 }
 
+/** One-line text for lists that do not render Markdown: `@<guid>` becomes `@Name` once the name is known. */
+export function withMentionNames(text: string, names: ReadonlyMap<string, string>): string {
+  return text.replace(MENTION_GUID, (token, id: string) => {
+    const name = names.get(id.toLowerCase());
+    return name ? `@${name}` : token;
+  });
+}
+
 /**
  * Display names for `@<guid>` mentions found in `texts`. Names in `known` are
  * used as-is; the remaining ids are resolved through Azure DevOps once and

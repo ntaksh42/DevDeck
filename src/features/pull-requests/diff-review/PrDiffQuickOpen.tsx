@@ -2,6 +2,7 @@ import { isImeComposing } from "@/lib/utils";
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
 import { MessageSquare } from "lucide-react";
 import type { PrChangedFile, PrThread } from "@/lib/azdoCommands";
+import { useMentionIdentityNames } from "@/lib/useMentionIdentityNames";
 import type { DiffLine } from "./diffModel";
 import { changeLetter, folderOf } from "./fileTree";
 import { Highlighted } from "./Highlighted";
@@ -18,6 +19,7 @@ const PAGE = 10;
  */
 export function PrDiffQuickOpen({
   initialQuery = "",
+  organizationId,
   files,
   threads,
   lines,
@@ -31,6 +33,7 @@ export function PrDiffQuickOpen({
 }: {
   /** `>` to start in the comments (Ctrl+M). */
   initialQuery?: string;
+  organizationId: string;
   files: PrChangedFile[];
   threads: PrThread[];
   lines: DiffLine[];
@@ -49,9 +52,11 @@ export function PrDiffQuickOpen({
   // Ctrl+Enter does not move the rows under the reader.
   // Opening a file with Ctrl+Enter makes it the most recent; the rows stay put until the text changes.
   const order = useMemo(() => recent, [query]); // eslint-disable-line react-hooks/exhaustive-deps
+  const texts = useMemo(() => threads.flatMap((thread) => thread.comments.map((comment) => comment.content)), [threads]);
+  const mentionNames = useMentionIdentityNames(organizationId, texts);
   const { items, total } = useMemo(
-    () => quickOpenItems({ query, files, threads, lines, recent: order, isViewed: (file) => facts(file).viewed }),
-    [query, files, threads, lines, order], // eslint-disable-line react-hooks/exhaustive-deps
+    () => quickOpenItems({ query, files, threads, mentionNames, lines, recent: order, isViewed: (file) => facts(file).viewed }),
+    [query, files, threads, mentionNames, lines, order], // eslint-disable-line react-hooks/exhaustive-deps
   );
   const codeQuery = query.startsWith("#") ? query.slice(1).trim() : items.length === 0 && !/^[>@]/.test(query) ? query.trim() : "";
 

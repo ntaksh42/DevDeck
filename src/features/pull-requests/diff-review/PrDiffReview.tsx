@@ -478,7 +478,7 @@ export function PrDiffReview({ pr, initialPath, initialThread, linked, nextPr, o
       />}
       {quickOpen != null ? (
         <ReviewQuickOpen
-          initialQuery={quickOpen}
+          initialQuery={quickOpen} organizationId={pr.organizationId}
           files={allFiles} threads={threads} lines={lines} recent={recent}
           facts={(file) => ({ viewed: checkViewed(file), comments: activeComments(file), stats: corpus.stats.get(file.path) })}
           selectFile={selectFile} jumpTo={jumpTo} showLine={(index) => moveCursor(index, { align: "center" })} searchCode={codeSearch.open}
