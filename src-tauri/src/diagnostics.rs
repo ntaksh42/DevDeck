@@ -278,8 +278,7 @@ mod tests {
         );
     }
 
-    /// The acceptance criterion from docs/spec-reliability-foundation.html F-40:
-    /// a report must never carry a credential. `ConnectionFacts` has no field
+    /// A report must never carry a credential. `ConnectionFacts` has no field
     /// to put one in, so this guards against the type gaining one later.
     #[test]
     fn report_contains_no_secrets() {
