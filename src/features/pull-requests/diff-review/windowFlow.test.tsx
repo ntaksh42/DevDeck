@@ -5,7 +5,7 @@ import { demoReviewPullRequests } from "@/lib/demo/prData";
 import { buildDiffLines } from "./diffModel";
 import { ReviewAgentPanel, askAgentAbout } from "./ReviewAgentPanel";
 import { useDiffWindow } from "./useDiffWindow";
-import { computeRowWindow, ESTIMATED_ROW_HEIGHT as ROW, OVERSCAN_ROWS, RowHeights } from "./diffWindow";
+import { computeRowWindow, ESTIMATED_ROW_HEIGHT as ROW, OVERSCAN_ROWS, REFILL_ROWS, RowHeights, URGENT_ROWS } from "./diffWindow";
 
 const later = vi.hoisted(() => ({ hold: false, run: [] as (() => void)[] }));
 vi.mock("react", async (original) => {
@@ -268,19 +268,20 @@ it("makes up only for this file's rows when the page moved while rows were being
   later.hold = true;
   try {
     // Near the edge of the drawn rows, but not so near that they are drawn at once.
-    scroll(560);
+    const step = OVERSCAN_ROWS - (REFILL_ROWS + URGENT_ROWS) / 2;
+    scroll(500 + step);
     expect(later.run).toHaveLength(1);
     // A file above grew by 100 and the page was scrolled along with it.
     pane.scrollTop += 100;
     act(() => later.run.splice(0).forEach((draw) => draw()));
-    expect(pane.scrollTop).toBe(560 * ROW + 100);
+    expect(pane.scrollTop).toBe((500 + step) * ROW + 100);
 
     // The rows drawn above the line are 30 taller than estimated.
-    scroll(620);
+    scroll(500 + 2 * step);
     expect(later.run).toHaveLength(1);
     shift = 30;
     act(() => later.run.splice(0).forEach((draw) => draw()));
-    expect(pane.scrollTop).toBe(620 * ROW + 30);
+    expect(pane.scrollTop).toBe((500 + 2 * step) * ROW + 30);
   } finally {
     later.hold = false;
     later.run.length = 0;

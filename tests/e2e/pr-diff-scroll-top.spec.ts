@@ -23,7 +23,7 @@ for (const allFiles of [false, true]) {
       // One long gesture: nothing says that the scrolling is over until the first line is reached.
       const hold = (event: Event) => event.stopImmediatePropagation();
       window.addEventListener("scrollend", hold, true);
-      for (let i = 0; i < 400 && (rows[rows.length - 1] > 0 || top() > 0); i += 1) {
+      for (let i = 0; i < 800 && (rows[rows.length - 1] > 0 || top() > 0); i += 1) {
         own.set!.call(el, top() - 160);
         await new Promise(requestAnimationFrame);
         rows.push(row());
@@ -52,7 +52,7 @@ for (const allFiles of [false, true]) {
       const first = el.querySelector<HTMLElement>('[data-window-row="3"]')!;
       first.style.paddingBottom = "600px";
       await frame();
-      el.scrollTop = 1500;
+      el.scrollTop = 1200; // Near enough for the row above to stay drawn.
       await new Promise((done) => setTimeout(done, 600));
       const slack = () => parseFloat(el.querySelector<HTMLElement>("[data-diff-slack]")!.style.marginTop || "0");
       const hold = (event: Event) => event.stopImmediatePropagation();

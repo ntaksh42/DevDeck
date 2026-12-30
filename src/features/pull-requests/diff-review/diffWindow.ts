@@ -8,11 +8,11 @@ export const VIRTUALIZE_THRESHOLD = 200;
 export const KEEP_ALL_MAX = 400;
 export const ESTIMATED_ROW_HEIGHT = 16;
 /** Rows kept drawn beyond each edge. */
-export const OVERSCAN_ROWS = 100;
+export const OVERSCAN_ROWS = 48;
 /** With fewer rows than this left beyond an edge it is filled up again: few rows at a time, so no frame waits for many. */
-export const REFILL_ROWS = 80;
+export const REFILL_ROWS = 32;
 /** With fewer rows than this left beyond an edge, new ones are drawn at once instead of when there is time. */
-export const URGENT_ROWS = 24;
+export const URGENT_ROWS = 16;
 
 /**
  * How much larger `getBoundingClientRect` reports `el` than `scrollTop` and
