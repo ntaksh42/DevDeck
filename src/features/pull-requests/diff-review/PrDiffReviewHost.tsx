@@ -2,7 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useFocusTrap } from "@/lib/useFocusTrap";
 import { commandErrorMessage } from "@/lib/azdoCommands";
 import { resolveLinkedPr } from "./resolveLinkedPr";
-import { lazy, Suspense, useEffect, useRef, useState, type KeyboardEvent } from "react";
+import { useEffect, useRef, useState, type KeyboardEvent } from "react";
 import type { ReviewPullRequestSummary } from "@/lib/azdoCommands";
 import { NOTICE_TOAST_MS, pushToast } from "@/lib/toast";
 import { focusPrimaryGrid, isEditableTarget } from "@/lib/utils";
@@ -10,7 +10,7 @@ import { isAuthoredRow } from "../toReviewSummary";
 import { AllReviewedDialog } from "./AllReviewedDialog";
 import { neighbourPr, nextUnvotedPr, samePr, OPEN_LINKED_DIFF, type LinkedDiff, OPEN_PR_DIFF_REVIEW_EVENT, type OpenPrDiffReviewDetail } from "./openPrDiffReview";
 
-const PrDiffReview = lazy(() => import("./PrDiffReview").then((module) => ({ default: module.PrDiffReview })));
+import { PrDiffReviewLoader } from "./PrDiffReviewLoader";
 
 /** Mounted once at the app root; shows the file review when asked to. */
 export function PrDiffReviewHost() {
@@ -107,8 +107,8 @@ export function PrDiffReviewHost() {
 
   return (
     <div className="contents" onKeyDownCapture={onKeyDownCapture}>
-    <Suspense fallback={pending}>
-      <PrDiffReview
+      <PrDiffReviewLoader
+        fallback={pending}
         key={`${pr.organizationId}:${pr.repositoryId}:${pr.pullRequestId}`}
         pr={pr}
         initialPath={"filePath" in open ? open.filePath : target?.thread?.filePath}
@@ -119,7 +119,6 @@ export function PrDiffReviewHost() {
         onSent={onSent}
         onClose={close}
       />
-    </Suspense>
     {finished && queue ? <AllReviewedDialog queue={queue} onBack={close} onStay={() => { setFinished(false); window.setTimeout(() => document.querySelector<HTMLElement>("[data-diff-review]")?.focus(), 0); }} /> : null}
     </div>
   );
