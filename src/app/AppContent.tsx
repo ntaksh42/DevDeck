@@ -3,7 +3,12 @@ import type { UseQueryResult } from "@tanstack/react-query";
 import { commandErrorMessage, type Organization } from "@/lib/azdoCommands";
 import { AppErrorBoundary } from "@/components/AppErrorBoundary";
 import { LoadingState, ErrorState } from "@/components/StateDisplay";
-import { NAVIGATE_PIPELINE_RUN_EVENT, type NavigatePipelineRunDetail } from "@/lib/crossLinks";
+import {
+  NAVIGATE_PIPELINE_RUN_EVENT,
+  NAVIGATE_SEARCH_EVENT,
+  type NavigatePipelineRunDetail,
+  type NavigateSearchDetail,
+} from "@/lib/crossLinks";
 import { handlePaneFocusKey } from "@/lib/paneFocus";
 import { MyReviewsGrid } from "@/features/pull-requests/MyReviewsGrid";
 import type { MyReviewsSelectRequest } from "@/features/pull-requests/MyReviewsGrid";
@@ -31,7 +36,7 @@ export interface AppContentProps extends Pick<UseQueryResult, "isLoading" | "isE
   onSelectedViewRequestHandled: () => void;
   workItemNavViews: WorkItemQueryView[];
   setWorkItemNavViews: Dispatch<SetStateAction<WorkItemQueryView[]>>;
-  onOpenView: (view: "pipelines" | "settings" | "myReviews" | "myWorkItems") => void;
+  onOpenView: (view: "search" | "pipelines" | "settings" | "myReviews" | "myWorkItems") => void;
   onOpenSettings: () => void;
 }
 
@@ -59,6 +64,17 @@ export const AppContent = memo(function AppContent({
     };
     window.addEventListener(NAVIGATE_PIPELINE_RUN_EVENT, onNavigate);
     return () => window.removeEventListener(NAVIGATE_PIPELINE_RUN_EVENT, onNavigate);
+  }, [onOpenView]);
+  // A search handed over by the command palette; the Search view runs it once mounted.
+  const [searchRequest, setSearchRequest] = useState<NavigateSearchDetail | null>(null);
+  const clearSearchRequest = useCallback(() => setSearchRequest(null), []);
+  useEffect(() => {
+    const onNavigate = (event: Event) => {
+      setSearchRequest((event as CustomEvent<NavigateSearchDetail>).detail);
+      onOpenView("search");
+    };
+    window.addEventListener(NAVIGATE_SEARCH_EVENT, onNavigate);
+    return () => window.removeEventListener(NAVIGATE_SEARCH_EVENT, onNavigate);
   }, [onOpenView]);
   return (
     <section
@@ -103,7 +119,7 @@ export const AppContent = memo(function AppContent({
         ) : activeView === "inbox" ? (
           <InboxView />
         ) : activeView === "search" ? (
-          <SearchView organizations={organizations} />
+          <SearchView organizations={organizations} request={searchRequest} onRequestHandled={clearSearchRequest} />
         ) : activeView === "crossOrgSummary" ? (
           <CrossOrgSummaryView onOpenView={onOpenView} />
         ) : organizations.length === 0 ? (

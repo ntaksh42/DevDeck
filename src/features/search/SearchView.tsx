@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Clock, Search, X } from "lucide-react";
 import type { Organization } from "@/lib/azdoCommands";
-import { navigateToWorkItem } from "@/lib/crossLinks";
+import { navigateToWorkItem, type NavigateSearchDetail } from "@/lib/crossLinks";
 import { openLinkedDiff } from "@/features/pull-requests/diff-review/openPrDiffReview";
 import { openWikiPagePreview } from "@/features/wiki/wikiPreviewEvents";
 import { parsePaletteUrl } from "@/app/paletteUrl";
@@ -19,13 +19,23 @@ import {
 import {
   canRunSearch,
   DEFAULT_SEARCH_FILTERS,
+  PR_STATUS_OPTIONS,
   type SearchFilters,
   type SearchResultItem,
   type SearchScope,
 } from "./searchTypes";
 import { useCrossSearch } from "./useCrossSearch";
 
-export function SearchView({ organizations }: { organizations: Organization[] }) {
+/** `request`: a search to run, handed over by the command palette. */
+export function SearchView({
+  organizations,
+  request = null,
+  onRequestHandled,
+}: {
+  organizations: Organization[];
+  request?: NavigateSearchDetail | null;
+  onRequestHandled?: () => void;
+}) {
   const activeOrganizationId = useActiveOrganizationId();
   const [selectedOrgId, setSelectedOrgId] = useState("");
   const organizationId = organizations.some((org) => org.id === selectedOrgId)
@@ -164,6 +174,23 @@ export function SearchView({ organizations }: { organizations: Organization[] })
       .then(() => pushToast("Link copied", undefined, 2500))
       .catch(() => pushToast("Could not copy link"));
   }, []);
+
+  useEffect(() => {
+    if (!request || !activeOrganizationId) return;
+    // The palette searches the active connection, whichever one was picked here.
+    setSelectedOrgId(activeOrganizationId);
+    setDraftQuery(request.query);
+    setSelectedKey(null);
+    setScope(request.scope);
+    const nextFilters: SearchFilters = {
+      ...DEFAULT_SEARCH_FILTERS,
+      prStatuses: PR_STATUS_OPTIONS.map((option) => option.id),
+    };
+    setFilters(nextFilters);
+    submitSearch(request.query, request.scope, nextFilters, activeOrganizationId);
+    closeHistoryAndFocusInput();
+    onRequestHandled?.();
+  }, [request, activeOrganizationId]); // eslint-disable-line react-hooks/exhaustive-deps
 
   function applyHistory(entry: SearchHistoryEntry) {
     setDraftQuery(entry.query);

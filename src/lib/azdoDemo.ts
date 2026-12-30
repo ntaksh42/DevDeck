@@ -305,7 +305,7 @@ export async function demoInvoke(command: string, args?: unknown): Promise<unkno
     case "search_all":
       return demoPaletteSearch((args as { input?: SearchAllInput } | undefined)?.input);
     case "search_local_index": {
-      const result = demoPaletteSearch((args as { input?: SearchAllInput } | undefined)?.input);
+      const result = demoPaletteSearch((args as { input?: SearchAllInput } | undefined)?.input, true);
       return {
         pullRequests: result.pullRequests,
         workItems: result.workItems,

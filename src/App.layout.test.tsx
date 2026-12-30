@@ -282,20 +282,23 @@ describe("App — Layout", () => {
     await screen.findByText("No pull requests assigned to you.");
 
     fireEvent.keyDown(window, { key: "k", ctrlKey: true });
-    const paletteInput = await screen.findByPlaceholderText("Type a command or search…");
+    const paletteInput = await screen.findByPlaceholderText("Search work items, PRs, views…");
     fireEvent.change(paletteInput, { target: { value: "123" } });
 
     await waitFor(() => {
       for (const kind of ["workItems", "pullRequests"]) {
         expect(invokeMock).toHaveBeenCalledWith("search_all", {
-          input: { organizationId: "contoso", query: "123", kind },
+          input: {
+            organizationId: "contoso", query: "123", kind,
+            ...(kind === "pullRequests" ? { prStatuses: ["active", "completed", "abandoned"] } : {}),
+          },
         });
       }
     });
-    expect(await screen.findByText("#123 Fix save workflow")).toBeTruthy();
-    expect(screen.getByText("!1230 Add retry backoff")).toBeTruthy();
+    expect(await screen.findByRole("option", { name: /#123 Fix save workflow/ })).toBeTruthy();
+    expect(screen.getByRole("option", { name: /!1230 Add retry backoff/ })).toBeTruthy();
 
-    fireEvent.click(screen.getByText("#123 Fix save workflow"));
+    fireEvent.click(screen.getByRole("option", { name: /#123 Fix save workflow/ }));
 
     await waitFor(() => expect(screen.queryByRole("dialog", { name: "Command palette" })).toBeNull());
     expect(invokeMock.mock.calls.some(([command]) => command === "search_work_items")).toBe(false);
@@ -307,7 +310,7 @@ describe("App — Layout", () => {
     // Re-opening the palette with an empty query lists the item under Recent.
     fireEvent.keyDown(window, { key: "k", ctrlKey: true });
     expect(await screen.findByText("Recent")).toBeTruthy();
-    fireEvent.click(screen.getByText("#123 Fix save workflow"));
+    fireEvent.click(screen.getByRole("option", { name: /#123 Fix save workflow/ }));
     await waitFor(() => {
       const searchCalls = invokeMock.mock.calls.filter(
         ([command]) => command === "search_all",
