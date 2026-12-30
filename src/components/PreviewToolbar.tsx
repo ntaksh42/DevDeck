@@ -41,7 +41,7 @@ export function PreviewToolbar({
     : (maximize?.label ?? "Maximize preview");
 
   return (
-    <div className="relative flex shrink-0 items-center gap-0.5">
+    <div className="relative flex shrink-0 items-center gap-1">
       {leading}
       <PreviewZoomControls
         canZoomIn={zoom.canZoomIn}
@@ -51,6 +51,7 @@ export function PreviewToolbar({
         onZoomOut={zoom.onZoomOut}
         onReset={zoom.onResetZoom}
       />
+      <span aria-hidden="true" className="mx-0.5 h-3.5 w-px shrink-0 bg-border" />
       {maximize ? (
         <button
           type="button"

@@ -64,7 +64,7 @@ export function PrDiffToolbar({
           aria-valuenow={viewedCount}
           aria-valuemin={0}
           aria-valuemax={fileCount}
-          className="h-1.5 w-10 shrink-0 max-xl:hidden overflow-hidden rounded-full bg-input/40"
+          className="h-1.5 w-10 shrink-0 max-xl:hidden overflow-hidden rounded-full bg-input/70"
         >
           <span className="block h-full bg-success transition-[width]" style={{ width: `${percent}%` }} />
         </span>

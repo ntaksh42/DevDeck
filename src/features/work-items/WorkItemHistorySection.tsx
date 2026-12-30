@@ -31,7 +31,7 @@ export function WorkItemHistorySection({ preview }: { preview: WorkItemPreview }
 
   return (
     <section className="min-w-0 pt-1">
-      <div data-section-header className="sticky top-0 z-10 mb-0.5 bg-card/95 pt-0.5 backdrop-blur-sm">
+      <div data-section-header className="sticky top-0 z-10 mb-0.5 bg-card pt-0.5">
       <button
         type="button"
         aria-expanded={open}

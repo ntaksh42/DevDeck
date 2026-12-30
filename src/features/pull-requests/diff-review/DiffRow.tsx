@@ -111,7 +111,7 @@ export const DiffRow = memo(function DiffRow({ item, shared, cursor, leftMark, r
             tabIndex={-1}
             aria-label={`Comment on line ${line.targetLine ?? line.baseLine}`}
             title="Comment on this line (C)"
-            className="absolute left-0.5 top-1/2 z-10 hidden h-3.5 w-3.5 -translate-y-1/2 items-center justify-center rounded-sm bg-primary/90 text-[10px] leading-none text-primary-foreground shadow-sm group-hover/cell:flex group-focus-within/cell:flex"
+            className="absolute left-0.5 top-1/2 z-10 hidden h-3.5 w-3.5 -translate-y-1/2 items-center justify-center rounded-sm bg-primary/90 text-3xs leading-none text-primary-foreground shadow-sm group-hover/cell:flex group-focus-within/cell:flex"
             onMouseDown={(event) => {
               event.stopPropagation();
               // Keep the click from taking focus away from the comment box it opens.
@@ -275,7 +275,7 @@ export const DiffRow = memo(function DiffRow({ item, shared, cursor, leftMark, r
     const rightFill = (unchanged ? occupied(leftIndex, "right") : occupied(rightIndex)) ? "" : EMPTY_CELL;
     return (
       <>
-        <div className="flex divide-x divide-border">
+        <div className="flex divide-x divide-input/60">
           {half(left, "left")}
           {left && left === right ? (
             <div

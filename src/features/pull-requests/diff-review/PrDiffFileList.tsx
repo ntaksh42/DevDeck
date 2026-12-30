@@ -203,7 +203,7 @@ const FileRow = memo(function FileRow({ file, name, depth, selected, candidate, 
         onClick={() => onSelect(file)}
       >
         {/* As wide as the folder icon, so names line up one step inside their folder. */}
-        <File className="h-3.5 w-3.5 shrink-0 text-muted-foreground/70" aria-hidden="true" />
+        <File className="h-3.5 w-3.5 shrink-0 text-muted-foreground" aria-hidden="true" />
         <span className={`min-w-0 truncate text-[0.85rem] ${viewed ? "text-muted-foreground" : "text-foreground"}`}>
           <Highlighted text={name} ranges={match?.ranges ?? []} offset={file.path.length - name.length} />
           {match?.viaOriginal ? <span className="block truncate text-2xs text-muted-foreground">old: {file.originalPath}</span> : null}

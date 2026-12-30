@@ -128,8 +128,7 @@ export function SearchResultsList({
     <div
       ref={scrollRef}
       data-primary-grid="true"
-      className="flex min-h-0 flex-1 flex-col overflow-y-auto border-r border-border bg-background"
-      style={{ "--surface": "var(--background)" } as React.CSSProperties}
+      className="flex min-h-0 flex-1 flex-col overflow-y-auto border-r border-border bg-card"
       aria-label="Search results"
     >
       {warnings.length > 0 ? (

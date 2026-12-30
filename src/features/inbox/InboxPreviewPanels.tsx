@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
-import { Check } from "lucide-react";
+import { Check, Loader2 } from "lucide-react";
 import type { PrThread, PullRequestReview, WorkItemComment, WorkItemPreview } from "@/lib/azdoCommands";
 import type { MentionSearch } from "@/features/pull-requests/prMentionSearch";
 import type { SelectedMention } from "@/features/work-items/workItemMentions";
@@ -93,7 +93,12 @@ export function ReviewRequestPanel({ review, loading, error }: Pick<Conversation
     <>
       <div className="flex items-center gap-2 px-3 py-2 text-sm">
         <span className="min-w-0 flex-1">
-          {loading ? "Loading the pull request…" : request}
+          {loading ? (
+            <span className="inline-flex items-center gap-1.5 text-muted-foreground">
+              <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
+              Loading the pull request…
+            </span>
+          ) : request}
           {review && !review.description ? <span className="text-muted-foreground"> The pull request has no description.</span> : null}
         </span>
       </div>
@@ -117,7 +122,12 @@ export function ThreadPanel({
   const mentionDisplayNames = useMentionIdentityNames(item.organizationId, comments.map((comment) => comment.content));
   if (!thread) {
     const note = loading
-      ? "Loading the conversation…"
+      ? (
+        <span className="inline-flex items-center gap-1.5">
+          <Loader2 className="h-3 w-3 animate-spin" aria-hidden="true" />
+          Loading the conversation…
+        </span>
+      )
       : error ? undefined : "This thread is no longer on the pull request (it may have been deleted). Mark the item Done to clear it.";
     return <StoredPanel item={item} tab={tab} note={note} error={error} notes={notes} />;
   }

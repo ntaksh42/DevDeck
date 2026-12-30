@@ -3,7 +3,7 @@ import { ChevronDown, ChevronRight } from "lucide-react";
 
 export type NavBadgeTone = "neutral" | "info" | "alert";
 
-const ACTIVE_NAV = "bg-blue-100 font-medium text-blue-800 shadow-[inset_3px_0_0_hsl(var(--primary))] dark:bg-blue-950 dark:text-blue-200";
+const ACTIVE_NAV = "bg-card font-medium text-link shadow-[inset_3px_0_0_hsl(var(--primary)),0_0_0_1px_hsl(var(--border)/0.7)]";
 
 export function NavButton({
   active,
@@ -94,7 +94,7 @@ export function NavSection({
 // carry a subtle destructive pill so urgent counts stand out from routine totals.
 const BADGE_TONE_CLASS: Record<NavBadgeTone, string> = {
   neutral: "font-medium text-muted-foreground",
-  info: "font-semibold text-foreground/80",
+  info: "rounded-full bg-info/15 font-semibold text-info",
   alert: "rounded-full bg-destructive/15 font-bold text-destructive",
 };
 
