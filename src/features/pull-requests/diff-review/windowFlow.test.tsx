@@ -120,25 +120,34 @@ it("keeps the drawn rows while a held arrow key moves the cursor within them", (
   }
 });
 
-it("keeps the row a selection starts in drawn while it is dragged on", () => {
+it("draws few new rows, and keeps those drawn already while they are not far away", () => {
   let top = 0;
   vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(function(this: HTMLElement) {
     return new DOMRect(0, this.dataset.testid === "rows" ? -top : 0, 100, ROW);
   });
-  render(<Rows lines={{}} />);
+  const lines = {};
+  const view = render(<Rows lines={lines} />);
   const pane = screen.getByTestId("pane");
   const rows = screen.getByTestId("rows");
   Object.defineProperties(pane, { clientHeight: { value: 20 * ROW }, scrollHeight: { value: 1000 * ROW } });
   const scroll = (row: number) => { pane.scrollTop = top = row * ROW; fireEvent.scroll(pane); };
-  scroll(500);
-  const selecting = vi.spyOn(window, "getSelection").mockReturnValue({ isCollapsed: false, containsNode: () => true } as unknown as Selection);
-  scroll(590);
-  expect(rows.dataset.start).toBe(String(590 - MAX_OVERSCAN_ROWS));
-  // Letting go of it must not take away rows in view.
-  selecting.mockRestore();
-  scroll(591);
-  expect(Number(rows.dataset.start)).toBeLessThanOrEqual(591);
-  expect(Number(rows.dataset.end)).toBeGreaterThanOrEqual(611);
+  const drawn = () => [Number(rows.dataset.start), Number(rows.dataset.end)];
+  scroll(400);
+  const [first] = drawn();
+  expect(first).toBe(400 - OVERSCAN_ROWS);
+  // A selection, the focus or an opened comment in row 400 is still there after a long way.
+  for (const row of [430, 460, 490]) {
+    scroll(row);
+    expect(drawn()[0]).toBe(Math.max(first, row - MAX_OVERSCAN_ROWS));
+    expect(drawn()[1]).toBeLessThanOrEqual(row + 21 + OVERSCAN_ROWS);
+  }
+  scroll(540);
+  expect(drawn()[0]).toBe(540 - MAX_OVERSCAN_ROWS);
+  // The rows of another place or file are not kept.
+  scroll(800);
+  expect(drawn()[0]).toBe(800 - OVERSCAN_ROWS);
+  view.rerender(<Rows lines={{}} cursor={-1} jump="other" />);
+  expect(drawn()[1] - drawn()[0]).toBeLessThanOrEqual(21 + 2 * OVERSCAN_ROWS);
 });
 
 it.each([20, 44, 78, 119])("fills the rows up between frames in a pane of %i rows, before the cursor needs them", (inView) => {
@@ -250,6 +259,13 @@ it("keeps a row somebody is writing in while it is outside the window", () => {
   view.rerender(<Rows lines={a} />);
   view.rerender(<Rows lines={a} jump="b" />);
   expect(rows.dataset.kept).toBe("");
+});
+
+it("keeps the rows in view drawn when the cursor jumps to a place close by", () => {
+  const before = computeRowWindow(5000, 500 * ROW, 40 * ROW, null);
+  const after = computeRowWindow(5000, 500 * ROW, 40 * ROW, 590, undefined, ROW, before);
+  expect(after.start).toBeLessThanOrEqual(505);
+  expect(holdsRow(after, 590, 5000, 40 * ROW)).toBe(true);
 });
 
 it("keeps a visible cursor in place and pins one above the viewport", () => {

@@ -7,9 +7,9 @@ export const VIRTUALIZE_THRESHOLD = 200;
 /** Up to this many rows all stay drawn while a comment, a comment box or selected code would be lost with them. */
 export const KEEP_ALL_MAX = 400;
 export const ESTIMATED_ROW_HEIGHT = 16;
-/** Rows kept drawn beyond each edge: at least this many, and more in a tall pane. Each one costs time to lay out and measure. */
+/** Rows drawn beyond each edge: at least this many, and more in a tall pane. Each new one costs time to lay out and measure. */
 export const OVERSCAN_ROWS = 48;
-/** The most of them. Also kept while code is selected: a selection is cut short once the row it starts in is no longer drawn. */
+/** Rows drawn already stay this far beyond an edge, which costs little: a selection, the focus or an opened comment is lost with its row. */
 export const MAX_OVERSCAN_ROWS = 100;
 /** With fewer rows than this left beyond an edge it is filled up again: few rows at a time, so no frame waits for many. */
 export const REFILL_ROWS = 32;
@@ -76,22 +76,33 @@ export function computeRowWindow(
   pinnedIndex: number | null,
   heights?: RowHeights,
   rowHeight = heights?.estimatedRowHeight ?? ESTIMATED_ROW_HEIGHT,
-  overscan = overscanRows(viewportHeight, rowHeight),
+  /** The rows drawn now. */
+  drawn?: { start: number; end: number },
 ): RowWindow {
   if (totalRows <= VIRTUALIZE_THRESHOLD) {
     return { start: 0, end: totalRows, topPadding: 0, bottomPadding: 0 };
   }
   const visibleStart = heights?.rowAt(scrollTop) ?? Math.min(totalRows - 1, Math.floor(scrollTop / rowHeight));
   const visibleCount = rowsInView(viewportHeight, rowHeight);
-  let start = Math.max(0, visibleStart - overscan);
+  const overscan = overscanRows(viewportHeight, rowHeight);
+  let from = visibleStart;
   const last = heights?.rowAt(scrollTop + viewportHeight) ?? visibleStart;
-  let end = Math.min(totalRows, Math.max(last + 1, visibleStart + visibleCount) + overscan);
+  let to = Math.max(last + 1, visibleStart + visibleCount);
+  let start = Math.max(0, from - overscan);
+  let end = Math.min(totalRows, to + overscan);
   if (pinnedIndex != null && pinnedIndex >= 0 && pinnedIndex < totalRows) {
     const half = Math.floor(visibleCount / 2);
     if (!holdsRow({ start, end }, pinnedIndex, totalRows, viewportHeight, rowHeight)) {
-      start = Math.max(0, pinnedIndex - half - overscan);
-      end = Math.min(totalRows, pinnedIndex + (visibleCount - half) + overscan);
+      from = pinnedIndex - half;
+      to = pinnedIndex + (visibleCount - half);
+      start = Math.max(0, from - overscan);
+      end = Math.min(totalRows, to + overscan);
     }
+  }
+  // Only rows that follow on from the new ones: there is one stretch of them.
+  if (drawn && drawn.start <= end && drawn.end >= start) {
+    start = Math.min(start, Math.max(drawn.start, from - MAX_OVERSCAN_ROWS));
+    end = Math.max(end, Math.min(drawn.end, to + MAX_OVERSCAN_ROWS, totalRows));
   }
   return {
     start,
