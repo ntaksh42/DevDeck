@@ -198,7 +198,7 @@ crates/azdo-client/                            — Tauri 非依存の独立 ADO 
 <p>自分が作成した active PR を一覧 (行は共有 <code>useGridVirtualizer</code> で仮想化し、<code>MemoReviewPrRow</code> で描く。<code>list_my_created_pull_requests</code>、同期済みの active PR キャッシュ (<code>pull_requests</code>) から作成者の ID (<code>created_by_id</code>、大文字小文字を無視) で絞り込み、<code>mergeStatus</code> / <code>ciStatus</code> / <code>ciContext</code> / <code>ciCheckCount</code> を併せて返す。Approvals は PR 同期が保存する <code>pr_reviewer_counts</code> の集計 (vote==10 の人数/レビュアー総数)。プロジェクトの active PR が同期上限の 500 件に達すると、作成者を指定して自分の active PR を全ページ取得する。追加取得に失敗した場合は既存のキャッシュを保持し、Sync health に警告を出す)。</p>
 </details>
 <details class="topic"><summary><h4 id="グリッド">グリッド</h4><span>My Reviews と同じ作り。並べ替え、列幅、表示列を変えられる。</span></summary>
-<p>グリッドは My Reviews と同じ CSS グリッド構成・行スタイル・ステータスバーで、列 (PR# / Repository / Title〔Draft / CI / Conflicts / メモ印込み〕/ Created / Target / Approvals〔vote==10 の人数/レビュアー総数〕) はヘッダクリックでソート可能、ドラッグで列幅リサイズ (localStorage 永続化)、Columns メニューで表示列を切替 (PR#/Title は必須)。</p>
+<p>グリッドは My Reviews と同じ CSS グリッド構成・行スタイル・ステータスバーで、列 (PR# / Repository / Title〔Draft / CI / Conflicts 込み〕/ Created / Target / Approvals〔vote==10 の人数/レビュアー総数。数字だけで、全員が承認すると緑〕) はヘッダクリックでソート可能、ドラッグで列幅リサイズ (localStorage 永続化)、Columns メニューで表示列を切替 (PR#/Title は必須)。</p>
 </details>
 <details class="topic"><summary><h4 id="フィルタとドラフト表示-1">フィルタとドラフト表示</h4><span>操作は My Reviews と同じ。ドラフトは既定で表示する。</span></summary>
 <ul>
@@ -405,7 +405,7 @@ crates/azdo-client/                            — Tauri 非依存の独立 ADO 
 </details>
 <details class="topic"><summary><h4 id="判定ブランチ">判定ブランチ</h4><span>行の状態を、選んだブランチの最新の実行で決める。</span></summary>
 <ul>
-  <li>Watch ごとに任意でブランチを 1 つ指定する (<kbd>B</kbd>、または行のブランチのアイコン)。未指定なら全ブランチの最新の実行で決める。</li>
+  <li>Watch ごとに任意でブランチを 1 つ指定する (<kbd>B</kbd>、または行のブランチのアイコン)。ブランチと ✕ のアイコンは、キー操作の対象の行とポインターを載せた行だけに出す。未指定なら全ブランチの最新の実行で決める。</li>
   <li>指定した行にはブランチ名の札を出す。状態、ミニ履歴、下端の件数、プレビューに最初に出す実行が、そのブランチのものになる。</li>
   <li>Inbox に出す失敗と、失敗時の自動調査も同じブランチで判定する。ブランチを変えると、前のブランチの失敗は Inbox で Done になる。</li>
   <li>行を展開した実行履歴には、全ブランチの実行を出す。</li>
@@ -1680,8 +1680,8 @@ crates/azdo-client/                            — Tauri 非依存の独立 ADO 
   <li>結果 HTML 内の <code>http(s)</code> リンクは既定のブラウザで開く。</li>
 </ul>
 </details>
-<details class="topic"><summary><h5 id="grid-notes">グリッドのメモ</h5><span>行に未対応メモの数を出す。</span></summary>
-<p>My Reviews / My Work Items の行のタイトル横に open メモ数のバッジ (Needs you があれば赤、未読のエージェント返信があれば太字)。</p>
+<details class="topic"><summary><h5 id="grid-notes">グリッドのメモ</h5><span>一覧の行にメモの印は出さない。</span></summary>
+<p>一覧の行にはメモの印を出さない。メモは Agent パネルで見る。PR は、返事待ちの件数が Result タブの見出しにも出る。</p>
 <ul>
   <li>App 直下の <code>useAgentNoteWatcher</code> が <code>summarize_agent_notes</code> を 5 秒ごとに取得し、変化した項目のメモ一覧を即時再取得する。</li>
   <li><code>summarize_agent_notes</code> は項目フォルダのファイル名・サイズ・更新日時が前回と同じなら、メモを読まずに前回の集計を返す。</li>
@@ -1901,10 +1901,9 @@ crates/azdo-client/                            — Tauri 非依存の独立 ADO 
   <li>Work Item Views と My Items の一覧は、タイトルの前に状態を 1 つ出す。
     <ul>
       <li>CI failed / Conflicts / Changes requested は短い文字 (<code>CI ✕</code> / <code>Conflict</code> / <code>Waiting</code>) を添え、In review / Draft / Approved / Merged はアイコンと色だけで表す (全文は hover と読み上げ)。</li>
-      <li>開いている PR に未解決コメントがあれば、吹き出しと件数の合計 (対象は同じ新しい 3 件。件数を取れない PR があるときは出さない) を続けて出す。</li>
-      <li>状態ごとのマークとコメント件数は、Columns メニューの「Pull request marks」で個別に非表示にできる (localStorage <code>azdodeck:hiddenPrMarks</code>)。</li>
+      <li>未解決コメント数は一覧に出さず、プレビューで見る。一覧のためにコメントスレッドは取得しない。</li>
+      <li>状態ごとのマークは、Columns メニューの「Pull request marks」で個別に非表示にできる (localStorage <code>azdodeck:hiddenPrMarks</code>)。</li>
       <li>表示すべき状態が非表示のときは、次の状態に置き換えず何も出さない。</li>
-      <li>コメント件数を非表示にするとコメントスレッドは取得しない。</li>
       <li>複数の PR があるときは新しい 3 件のうち、 CI failed → Conflicts → Changes requested → In review → Draft → Approved → Merged の順で先に当てはまるもの。</li>
       <li>画面に 250ms 以上表示された行だけを取得し、5 分ごとに取り直す。</li>
       <li>取得前と失敗時は、同期キャッシュによる Active / Draft のアイコンを出す (複数のうち 1 件でも読めないときも同じ)。</li>

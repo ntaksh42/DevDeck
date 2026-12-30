@@ -21,7 +21,6 @@ import { focusPrimaryGrid, isEditableTarget } from "@/lib/utils";
 import { LoadingState, PreviewEmptyState } from "@/components/StateDisplay";
 import { ResultFrame } from "./ResultFrame";
 import type { CommentPoster } from "./resultComment";
-import { lastAgentReplyAt, markItemSeen } from "./noteSeen";
 import { buildTextIndex, hashResult, listBlocks, locateQuote } from "./resultAnchoring";
 import { useAgentNoteActions } from "./useAgentNoteActions";
 import type { CommentRequest, FrameState, NoteAnchor } from "./types";
@@ -151,12 +150,6 @@ export function AgentResultPanel({
     });
     return new Set(done.filter((n) => marked.has(n.id)).map((n) => n.id));
   }, [frame, done]);
-
-  // Opening the notes counts as having seen the agent's replies on the grid badge.
-  useEffect(() => {
-    const latest = notes.map(lastAgentReplyAt).filter((v): v is string => !!v).sort().pop() ?? null;
-    markItemSeen({ target, itemId }, latest);
-  }, [notes, target, itemId]);
 
   function handleFrameLoad() {
     const doc = frameRef.current?.contentDocument;

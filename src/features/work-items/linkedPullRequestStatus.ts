@@ -68,13 +68,6 @@ export function prDetailParts(pr: LinkedPullRequestStatus): { text: string; urge
   return parts;
 }
 
-/** Unresolved comment threads over the open pull requests; none if one could not be counted. */
-export function rowOpenComments(prs: LinkedPullRequestStatus[]): number {
-  const counts = prs.filter(isActive).map((pr) => pr.openCommentCount);
-  if (counts.includes(null)) return 0;
-  return counts.reduce<number>((sum, count) => sum + (count ?? 0), 0);
-}
-
 /** The signed-in user's vote. Not having voted only matters while the PR is open. */
 export function ownVoteBadge(voteLabel: string | null, open: boolean): PrBadge | null {
   switch (voteLabel) {

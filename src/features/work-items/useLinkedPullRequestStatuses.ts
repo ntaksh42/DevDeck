@@ -31,7 +31,7 @@ export function useLinkedPullRequestStatuses(
     data && data.status !== "active" ? false : preview ? PREVIEW_REFRESH_MS : ROW_REFRESH_MS;
   return useQueries({
     queries: pullRequestIds.map((pullRequestId) => ({
-      // Rows and the preview share an entry, so one pull request is read once.
+      // Rows skip the comment threads, so they do not share an entry with the preview.
       queryKey: workItemQueryKeys.linkedPullRequest(organizationId, pullRequestId, includeComments),
       queryFn: () =>
         getLinkedPullRequestStatus({ organizationId, pullRequestId, includeComments }),

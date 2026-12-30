@@ -47,19 +47,18 @@ beforeEach(() => {
 });
 
 describe("LinkedPullRequestBadge", () => {
-  it("looks up the linked pull request and names its state", async () => {
+  it("looks up the linked pull request without its comments and names its state", async () => {
     lookup.mockResolvedValue(merged);
     renderWithQueries(<LinkedPullRequestBadge item={item({ pullRequestIds: [9001] })} />);
     expect(await screen.findByText("Merged")).toBeTruthy();
-    expect(lookup).toHaveBeenCalledWith({ organizationId: "org", pullRequestId: 9001, includeComments: true });
+    expect(lookup).toHaveBeenCalledWith({ organizationId: "org", pullRequestId: 9001, includeComments: false });
   });
 
-  it("spells out a state that waits for the owner and counts open comments", async () => {
-    lookup.mockResolvedValue({ ...merged, status: "active", changesRequested: true, approved: false, openCommentCount: 2 });
+  it("spells out a state that waits for the owner", async () => {
+    lookup.mockResolvedValue({ ...merged, status: "active", changesRequested: true, approved: false });
     renderWithQueries(<LinkedPullRequestBadge item={item({ pullRequestIds: [9001] })} />);
     expect(await screen.findByText("Waiting")).toBeTruthy();
     expect(screen.getByText("Changes requested").className).toBe("sr-only");
-    expect(screen.getByText("2 open comments")).toBeTruthy();
   });
 
   it("never looks up a row that was scrolled past", async () => {
@@ -80,13 +79,11 @@ describe("LinkedPullRequestBadge", () => {
 });
 
 describe("LinkedPullRequestBadge with marks turned off", () => {
-  it("hides the chosen marks and skips the comment threads", async () => {
-    localStorage.setItem("azdodeck:hiddenPrMarks", "Merged,Open comments");
+  it("hides the chosen marks", async () => {
+    localStorage.setItem("azdodeck:hiddenPrMarks", "Merged");
     lookup.mockResolvedValue(merged);
     renderWithQueries(<LinkedPullRequestBadge item={item({ pullRequestIds: [9001] })} />);
-    await waitFor(() =>
-      expect(lookup).toHaveBeenCalledWith({ organizationId: "org", pullRequestId: 9001, includeComments: false }),
-    );
+    await waitFor(() => expect(lookup).toHaveBeenCalled());
     await new Promise((resolve) => setTimeout(resolve, 50));
     expect(screen.queryByText("Merged")).toBeNull();
   });

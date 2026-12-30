@@ -1,16 +1,15 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   summarizeAgentNotes,
   type AgentNoteSummary,
   type AgentNoteTarget,
 } from "@/lib/azdoCommands";
-import { SEEN_CHANGED_EVENT } from "./noteSeen";
 
 // Per-item note counts for one result folder. The files change outside
 // DevDeck (the agent edits them), so the summary is polled; it is a cheap
-// local directory scan. One shared query per target backs the grid badges and
-// the open panel's refresh.
+// local directory scan. One shared query per target backs the Result tab
+// and the open panel's refresh.
 
 const POLL_MS = 5_000;
 
@@ -21,7 +20,7 @@ export function useSummaries(target: AgentNoteTarget) {
     queryKey: agentNoteSummariesKey(target),
     queryFn: () => summarizeAgentNotes({ target }),
     refetchInterval: POLL_MS,
-    // Folder not set or missing: no badges and no noise.
+    // Folder not set or missing: no counts and no noise.
     retry: false,
   });
 }
@@ -32,21 +31,6 @@ export function useAgentNoteSummary(
 ): AgentNoteSummary | null {
   const { data } = useSummaries(target);
   return data?.find((summary) => summary.itemId === itemId) ?? null;
-}
-
-/** Re-renders when the user marks agent replies as seen. */
-export function useSeenVersion(): number {
-  const [version, setVersion] = useState(0);
-  useEffect(() => {
-    const bump = () => setVersion((v) => v + 1);
-    window.addEventListener(SEEN_CHANGED_EVENT, bump);
-    window.addEventListener("storage", bump);
-    return () => {
-      window.removeEventListener(SEEN_CHANGED_EVENT, bump);
-      window.removeEventListener("storage", bump);
-    };
-  }, []);
-  return version;
 }
 
 /**

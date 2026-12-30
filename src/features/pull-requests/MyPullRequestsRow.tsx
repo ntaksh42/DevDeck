@@ -1,7 +1,6 @@
 import { type ReactNode, Fragment, forwardRef } from "react";
 import { CheckCircle2, ChevronDown, ChevronUp, CircleDashed, Loader, XCircle } from "lucide-react";
 import { type MyCreatedPullRequestSummary } from "@/lib/azdoCommands";
-import { AgentNotesBadge } from "@/components/agent-notes/AgentNotesBadge";
 import { UnsentCommentsBadge } from "./UnsentCommentsBadge";
 import type { ColumnDragProps } from "@/lib/columnDrag";
 import { formatDate, formatRelativeDate } from "@/lib/utils";
@@ -71,7 +70,6 @@ export function renderCell(key: SortKey, pr: MyCreatedPullRequestSummary): React
               </span>
             ) : null}
             <UnsentCommentsBadge pr={pr} />
-            <AgentNotesBadge target="pull-request" itemId={pr.pullRequestId} />
           </span>
         </div>
       );
@@ -91,13 +89,9 @@ export function renderCell(key: SortKey, pr: MyCreatedPullRequestSummary): React
       const complete = pr.reviewerCount > 0 && pr.approvals >= pr.reviewerCount;
       return (
         <span
-          className="inline-flex items-center gap-1 text-xs tabular-nums text-muted-foreground"
+          className={`text-xs tabular-nums ${complete ? "text-success" : "text-muted-foreground"}`}
           title={`${pr.approvals} of ${pr.reviewerCount} reviewers approved`}
         >
-          <CheckCircle2
-            className={`h-3.5 w-3.5 ${complete ? "text-success" : "text-muted-foreground"}`}
-            aria-hidden="true"
-          />
           {pr.approvals}/{pr.reviewerCount}
         </span>
       );
