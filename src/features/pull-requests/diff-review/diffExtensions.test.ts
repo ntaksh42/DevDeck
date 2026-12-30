@@ -129,26 +129,26 @@ describe("computeRowWindow", () => {
 });
 
 describe("scrollDiffLineIntoView", () => {
-  it("centers the target line vertically without altering horizontal scroll", () => {
+  it("places the target line a third of the way down without altering horizontal scroll", () => {
     const container = document.createElement("div");
     const row = document.createElement("div");
     row.setAttribute("data-diff-line", "12");
     container.appendChild(row);
 
-    Object.defineProperty(container, "clientHeight", { value: 400 });
+    Object.defineProperty(container, "clientHeight", { value: 390 });
     container.scrollTop = 100;
     container.scrollLeft = 75;
-    container.getBoundingClientRect = () => ({ top: 50, height: 400 } as DOMRect);
+    container.getBoundingClientRect = () => ({ top: 50, height: 390 } as DOMRect);
     row.getBoundingClientRect = () => ({ top: 410, height: 20 } as DOMRect);
 
-    scrollDiffLineIntoView(container, 12, "center");
+    scrollDiffLineIntoView(container, 12, "upper");
 
-    // Pane center = 50 + 200 = 250; row center = 410 + 10 = 420 -> +170 scrollTop
-    expect(container.scrollTop).toBe(270);
+    // A third down the pane = 50 + 130 = 180; row top = 410 -> +230 scrollTop
+    expect(container.scrollTop).toBe(330);
     expect(container.scrollLeft).toBe(75);
   });
 
-  it("uses block: nearest for non-centered line steps", () => {
+  it("uses block: nearest for line steps", () => {
     const container = document.createElement("div");
     const row = document.createElement("div");
     row.setAttribute("data-diff-line", "4");

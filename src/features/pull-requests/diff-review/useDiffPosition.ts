@@ -12,10 +12,10 @@ import { firstOnSide, halfOf } from "./splitPairs";
 import { nextChangeTarget, nextThreadTarget } from "./usePrDiffKeyboard";
 
 /**
- * `"keep"` leaves the page where it is while the line is wholly in view, and centers the line otherwise;
+ * `"keep"` leaves the page where it is while the line is wholly in view, and acts as `"upper"` otherwise;
  * `"keepThread"` asks the same of the comments under it.
  */
-export type DiffScrollAlign = "nearest" | "center" | "keep" | "keepThread";
+export type DiffScrollAlign = "nearest" | "upper" | "keep" | "keepThread";
 
 type Position = {
   /** Not set until the reader moves it: the file's first change. */
@@ -49,8 +49,8 @@ function isShown(pane: HTMLElement, row: HTMLElement, threads: HTMLElement[]): b
 
 /**
  * Scrolls `container` vertically so `[data-diff-line="${line}"]` is brought
- * into view. `"center"` places the row in the vertical middle of the pane
- * without touching horizontal scroll (`scrollLeft`); `"nearest"` keeps an
+ * into view. `"upper"` places the top of the row a third of the way down the
+ * pane, which leaves more room for what follows it, without touching horizontal scroll (`scrollLeft`); `"nearest"` keeps an
  * already-visible row where it is. See `DiffScrollAlign` for the others.
  */
 export function scrollDiffLineIntoView(
@@ -70,7 +70,7 @@ export function scrollDiffLineIntoView(
   } else if (align !== "nearest" && container.clientHeight > 0) {
     const paneRect = container.getBoundingClientRect();
     const rowRect = row.getBoundingClientRect();
-    const delta = (rowRect.top + rowRect.height / 2 - paneRect.top) / zoomOf(container) - container.clientHeight / 2;
+    const delta = (rowRect.top - paneRect.top) / zoomOf(container) - container.clientHeight / 3;
     container.scrollTop += delta;
   } else row.scrollIntoView?.({ block: align === "nearest" ? "nearest" : "center" });
   container.dispatchEvent(new CustomEvent(DIFF_JUMPED, { detail: row }));
@@ -169,7 +169,7 @@ export function useDiffPosition(
 export type CommentStart = { startIndex: number; trigger: HTMLButtonElement };
 
 export type PendingDiffJump =
-  | { kind: "thread" | "change"; path: string; edge: "first" | "last"; align?: DiffScrollAlign; side?: DiffSide }
+  | { kind: "change"; path: string; edge: "first" | "last"; align?: DiffScrollAlign; side?: DiffSide }
   | { kind: "line"; path: string; line: number; align?: DiffScrollAlign; side?: DiffSide; comment?: boolean; from?: CommentStart }
   /** A place known by what is on it, looked up once the file's lines are there. */
   | { kind: "find"; path: string; find: (lines: DiffLine[], threads: LineThreads) => number | null; align?: DiffScrollAlign; side?: DiffSide; keepSelection?: boolean };
@@ -229,9 +229,9 @@ export function usePendingDiffJump({
   // Before the paint, or the file shows at another place for a frame first.
   useLayoutEffect(() => {
     if (!pendingJump || pendingJump.path !== selectedPath || !ready) return;
-    if (!threadsReady && (pendingJump.kind === "thread" || pendingJump.kind === "find")) return;
+    if (!threadsReady && pendingJump.kind === "find") return;
     let line: number | null | undefined;
-    const align = pendingJump.align ?? "center";
+    const align = pendingJump.align ?? "upper";
     if (pendingJump.kind === "line" || pendingJump.kind === "find") {
       if (pendingJump.kind === "line") {
         line = pendingJump.line;
@@ -239,8 +239,7 @@ export function usePendingDiffJump({
       const gap = segments.find((segment) => segment.kind === "gap" && segment.rows.includes(lines[line!]));
       if (gap?.kind === "gap") setExpandedGaps((prev) => stepGapExpansion(prev, gap.id, gap.rows.length, "all"));
     } else {
-      const list = pendingJump.kind === "thread" ? [...threadsByLine.keys()].sort((a, b) => a - b) : starts;
-      line = pendingJump.edge === "first" ? list[0] : list[list.length - 1];
+      line = pendingJump.edge === "first" ? starts[0] : starts[starts.length - 1];
       if (line != null && pendingJump.side) line = firstOnSide(lines, line, pendingJump.side);
     }
     setCursor(line ?? (lines.length > 0 ? 0 : null), line != null ? align : "nearest");
@@ -277,6 +276,7 @@ export function buildDiffSteppers({
   threadsByLine,
   threads,
   shownThread,
+  waiting = false,
   onJumpInFile,
   onJumpOtherFile,
 }: {
@@ -292,6 +292,8 @@ export function buildDiffSteppers({
   threadsByLine: LineThreads;
   threads: PrThread[];
   shownThread: (thread: PrThread) => boolean;
+  /** The file gone to is still loading: another press would pass over what is in it. */
+  waiting?: boolean;
   onJumpInFile: (lineIndex: number, align: DiffScrollAlign) => void;
   onJumpOtherFile: (jump: PendingDiffJump) => void;
 }) {
@@ -299,8 +301,10 @@ export function buildDiffSteppers({
   // Alt+N / Alt+P stop at the active comments only, unless the filter shows just the closed ones.
   const onlyClosed = !threads.some((thread) => isActiveComment(thread) && shownThread(thread));
   const stopsAt = (thread: PrThread) => shownThread(thread) && (onlyClosed || isActiveComment(thread));
+  const stopsIn = (placed: LineThreads) => [...placed].filter(([, on]) => on.some(stopsAt)).map(([line]) => line);
   return {
     moveChange: (direction: 1 | -1) => {
+      if (waiting) return;
       const half = side && halfOf(lines[cursor ?? -1], side);
       const land = (line: number) => (half ? firstOnSide(lines, line, half) : line);
       // On the right half the first line of a change comes after its start: P must not stop at the same change again.
@@ -312,17 +316,22 @@ export function buildDiffSteppers({
       else onJumpOtherFile({ kind: "change", path: target.file.path, edge: target.edge, align: "keep", ...(half ? { side: half } : {}) });
     },
     moveThread: (direction: 1 | -1) => {
-      const target = nextThreadTarget([...threadsByLine].filter(([, on]) => on.some(stopsAt)).map(([line]) => line), cursor, direction, files, index, (file) =>
+      if (waiting) return;
+      const target = nextThreadTarget(stopsIn(threadsByLine), cursor, direction, files, index, (file) =>
         threads.some(
           (t) => t.filePath === file.path && (t.rightLine != null || t.leftLine != null) && stopsAt(t),
         ),
       );
       if (!target) return;
       if ("line" in target) onJumpInFile(target.line, "keepThread");
-      else onJumpOtherFile({ kind: "thread", path: target.file.path, edge: target.edge, align: "keepThread" });
+      else onJumpOtherFile({
+        kind: "find", path: target.file.path, align: "keepThread",
+        find: (_lines, placed) => stopsIn(placed).sort((a, b) => (a - b) * direction)[0] ?? null,
+      });
     },
     /** The next active comment, from the first one again after the last. */
     nextActiveComment: () => {
+      if (waiting) return;
       const find = (_lines: DiffLine[], placed: LineThreads) =>
         [...placed].filter(([, on]) => on.some(isActiveComment)).map(([line]) => line).sort((a, b) => a - b)[0] ?? null;
       const here = [...threadsByLine].filter(([, on]) => on.some(isActiveComment)).map(([line]) => line);

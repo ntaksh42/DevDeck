@@ -181,7 +181,7 @@ export function PrDiffReview({ pr, initialPath, initialThread, linked, nextPr, o
     const listed = (list = allFiles) => list.some((file) => file.path === jump.path);
     if (changes && !listed() && !listed(data.whole?.files)) return void pushToast("This file is not in the changes of the pull request.", undefined, NOTICE_TOAST_MS);
     if (changes && !listed()) setRange({ kind: "all" });
-    setPendingJump(!onePage && jump.path !== selectedFile?.path && jump.align?.startsWith("keep") ? { ...jump, align: "center" } : jump); // Another file replaces the lines in view: no place to keep.
+    setPendingJump(!onePage && jump.path !== selectedFile?.path && jump.align?.startsWith("keep") ? { ...jump, align: "upper" } : jump); // Another file replaces the lines in view: no place to keep.
     openPath(jump.path);
   };
   const canFinish = (range.kind === "all" || range.kind === "since") && allFiles.every((file) => file.path === selectedFile?.path || checkViewed(file));
@@ -216,11 +216,11 @@ export function PrDiffReview({ pr, initialPath, initialThread, linked, nextPr, o
     const trigger = markdownTrigger.current; markdownTrigger.current = null;
     if (trigger?.isConnected) trigger.focus(); else backToReview();
   };
-  const search = usePrDiffSearch(lines, selectedFile?.path ?? null, (index) => moveCursor(index, { align: "center" }), backToReview);
+  const search = usePrDiffSearch(lines, selectedFile?.path ?? null, (index) => moveCursor(index, { align: "upper" }), backToReview);
   useRevealHit(diffScrollRef, search.activeHit, cursor);
   const { moveChange, moveThread, nextActiveComment } = buildDiffSteppers({
     files, allFiles, selectedFile, starts, cursor, lines, side: prefs.split ? side : null, threadsByLine: placed.byLine, threads,
-    shownThread: (thread) => isThreadShown(thread, fileFilter.comments),
+    shownThread: (thread) => isThreadShown(thread, fileFilter.comments), waiting: !!selectedFile && !diffError && (waitingForFile || pendingJump?.path === selectedFile.path),
     onJumpInFile: (index, align) => moveCursor(index, { align }),
     onJumpOtherFile: jumpTo,
   });
@@ -439,7 +439,7 @@ export function PrDiffReview({ pr, initialPath, initialThread, linked, nextPr, o
           <div className="flex min-h-0 flex-1">
             <div className="relative flex min-h-0 min-w-0 flex-1">
               {showsCode ? (
-                <PrDiffStickyScope lines={lines} language={language} scrollContainerRef={diffScrollRef} onJump={(index) => moveCursor(index, { align: "center" })} />
+                <PrDiffStickyScope lines={lines} language={language} scrollContainerRef={diffScrollRef} onJump={(index) => moveCursor(index, { align: "upper" })} />
               ) : null}
               <div ref={diffScrollRef} data-diff-scroll style={prefs.zoom === 1 ? undefined : { zoom: prefs.zoom }} onMouseDownCapture={keepSelectionOnSide} onMouseDown={(event) => caretMoves.beforeShiftClick(event, openScope())} onMouseUp={(event) => { trimDoubleClickSpace(event.detail); const scope = openScope(); const sel = readCodeSelection(scope); setTextSelection(sel); if (sel) setSelectionAnchor(null); caret.syncFromClick(scope, sel != null, cursor); }} className="min-h-0 min-w-0 flex-1 overflow-auto [container-type:inline-size]">
                 <div data-diff-slack aria-hidden="true" />{onePage && changes && files.length > 0 ? (
@@ -460,7 +460,7 @@ export function PrDiffReview({ pr, initialPath, initialThread, linked, nextPr, o
               </div>
             </div>
             {showsCode ? (
-              <PrDiffOverview lines={lines} split={split} scrollRef={diffScrollRef} threadLines={[...placed.byLine.keys()]} cursor={cursor} onJump={(index) => moveCursor(index, { align: "center" })} />
+              <PrDiffOverview lines={lines} split={split} scrollRef={diffScrollRef} threadLines={[...placed.byLine.keys()]} cursor={cursor} onJump={(index) => moveCursor(index, { align: "upper" })} />
             ) : null}
           </div>
         </section></div>
@@ -481,7 +481,7 @@ export function PrDiffReview({ pr, initialPath, initialThread, linked, nextPr, o
           initialQuery={quickOpen} organizationId={pr.organizationId}
           files={allFiles} threads={threads} lines={lines} recent={recent}
           facts={(file) => ({ viewed: checkViewed(file), comments: activeComments(file), stats: corpus.stats.get(file.path) })}
-          selectFile={selectFile} jumpTo={jumpTo} showLine={(index) => moveCursor(index, { align: "center" })} searchCode={codeSearch.open}
+          selectFile={selectFile} jumpTo={jumpTo} showLine={(index) => moveCursor(index, { align: "upper" })} searchCode={codeSearch.open}
           showThread={(thread) => { if (!isThreadShown(thread, fileFilter.comments)) setPref("comments", "all"); }}
           onClose={() => { setQuickOpen(null); backToReview(); }} onDismiss={() => setQuickOpen(null)}
         />
