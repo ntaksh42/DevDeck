@@ -77,12 +77,12 @@ export function usePrReviewActions(pr: ReviewPullRequestSummary, readCommit = pr
   const voteMutation = useMutation({
     mutationFn: submitPullRequestVote,
     // Another pull request can be selected by the time the vote is saved.
-    onMutate: () => ({ votedCommit: readCommit, listedCommit: pr.sourceCommitId }),
-    onSuccess: (_data, variables, { votedCommit, listedCommit }) => {
+    onMutate: () => ({ votedCommit: readCommit }),
+    onSuccess: (_data, variables, { votedCommit }) => {
       if (variables.organizationId) {
         const targetKey = reviewTriageKey({ ...variables, organizationId: variables.organizationId });
         recordOwnVote(targetKey, variables.vote);
-        if (variables.vote !== 0) markRead(targetKey, votedCommit, listedCommit);
+        if (variables.vote !== 0) markRead(targetKey, votedCommit);
         if (targetKey === currentKey.current) setActionError(null);
       }
       invalidateReview(variables);

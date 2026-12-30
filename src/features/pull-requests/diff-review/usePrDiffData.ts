@@ -133,9 +133,11 @@ export function usePrDiffData(pr: ReviewPullRequestSummary, range: DiffRange) {
   const changes = range.kind === "all" ? held.shown : range.kind === "since" ? since : rangeQuery.data;
   // One commit or an older update is only a part of what there is to read.
   const readCommit = changes && (range.kind === "all" || range.kind === "since") ? shownCommit : null;
+  // A cached version can be older than the list; one fetched just now cannot.
+  const behind = latestQuery.isFetchedAfterMount && !latestQuery.isError && !held.newPush ? pr.sourceCommitId : null;
   useEffect(() => {
-    if (!isAuthoredRow(pr)) markRead(reviewTriageKey(pr), readCommit, pr.sourceCommitId);
-  }, [pr, readCommit]);
+    if (!isAuthoredRow(pr)) markRead(reviewTriageKey(pr), readCommit, behind);
+  }, [pr, readCommit, behind]);
   const source = range.kind === "all" ? latestQuery : range.kind === "since" ? sinceQuery : rangeQuery;
   return {
     changes,

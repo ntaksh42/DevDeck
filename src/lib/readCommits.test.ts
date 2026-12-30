@@ -47,3 +47,12 @@ it("is not taken back by a vote from a list that is behind", () => {
   markRead("behind", "c1");
   expect(commitReadBefore("behind", "c3")).toBe("c2");
 });
+
+it("learns that the list is behind when the same version is read again", () => {
+  markRead("again", "c0");
+  markRead("again", "c2");
+  markRead("again", "c2", "c1");
+  expect(commitReadBefore("again", "c2")).toBe("c0");
+  markRead("again", "c1");
+  expect(commitReadBefore("again", "c3")).toBe("c2");
+});

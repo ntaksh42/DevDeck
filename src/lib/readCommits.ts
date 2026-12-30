@@ -59,13 +59,14 @@ export function commitReadBefore(key: string, commit: string | null | undefined)
 }
 
 /**
- * Records that the changes up to `commit` were read. `listed` is the commit the
- * list shows, which a sync can still have to catch up. Keeps only the newest entries.
+ * Records that the changes up to `commit` were read. `behind` is an older commit
+ * the list still shows; leave it out unless it is known to be older. Keeps only
+ * the newest entries.
  */
 export function markRead(
   key: string,
   commit: string | null | undefined,
-  listed: string | null | undefined = commit,
+  behind?: string | null,
   now: Date = new Date(),
 ): void {
   if (!commit) return;
@@ -73,9 +74,14 @@ export function markRead(
   const entry = store[key];
   const previous = entry?.commit;
   // A vote from a list that is behind must not take back what the files showed.
-  if (previous === commit || (entry?.behind && entry.behind === commit)) return;
+  if (entry?.behind && entry.behind === commit) return;
+  const older = behind && behind !== commit ? { behind } : {};
+  if (previous === commit) {
+    if (older.behind && older.behind !== entry.behind) writeStoredJson(READ_COMMITS_STORAGE_KEY, { ...store, [key]: { ...entry, ...older } });
+    return;
+  }
   if (previous) replacedCommits.set(key, { from: previous, to: commit });
-  store[key] = { commit, readAt: now.toISOString(), ...(listed && listed !== commit ? { behind: listed } : {}) };
+  store[key] = { commit, readAt: now.toISOString(), ...older };
   const keys = Object.keys(store);
   if (keys.length > READ_COMMITS_LIMIT) {
     keys

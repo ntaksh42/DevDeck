@@ -1,7 +1,7 @@
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { pushToast } from "@/lib/toast";
-import { handlePrActionKey, PrActionBar } from "./PrActionBar";
+import { handlePrActionKey, PrActionBar, requestFailedRunInPreview } from "./PrActionBar";
 
 vi.mock("@/lib/toast", () => ({ NOTICE_TOAST_MS: 5000, pushToast: vi.fn() }));
 
@@ -66,8 +66,15 @@ describe("PrActionBar", () => {
   it("says so when Shift+Enter finds no failed run, and leaves a focused button alone", () => {
     const { pane } = renderBar();
     fireEvent.keyDown(pane, { key: "Enter", shiftKey: true });
-    expect(vi.mocked(pushToast)).toHaveBeenLastCalledWith("This pull request has no failed build to open.", undefined, 5000);
+    expect(vi.mocked(pushToast)).toHaveBeenLastCalledWith("No failed build is listed under Merge requirements.", undefined, 5000);
     expect(fireEvent.keyDown(screen.getByRole("button", { name: "Approve" }), { key: "Enter", shiftKey: true })).toBe(true);
+  });
+
+  it("looks for the failed run in every open preview", async () => {
+    vi.mocked(pushToast).mockClear();
+    render(<><div data-review-preview /><div data-review-preview><button type="button" data-pr-action="complete" /></div></>);
+    requestFailedRunInPreview();
+    await waitFor(() => expect(vi.mocked(pushToast)).toHaveBeenLastCalledWith("No failed build is listed under Merge requirements.", undefined, 5000));
   });
 
   it("votes and completes by key", () => {

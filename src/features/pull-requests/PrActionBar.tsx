@@ -23,9 +23,9 @@ const WIDE_ONLY = "hidden [@container(min-width:40rem)]:inline-flex";
 const notify = (message: string) => void pushToast(message, undefined, NOTICE_TOAST_MS);
 const NOT_READY = "Open the Conversation tab and wait for the pull request to load.";
 
-const NO_FAILED_RUN = "This pull request has no failed build to open.";
+const NO_FAILED_RUN = "No failed build is listed under Merge requirements.";
 /** Before the pull request is loaded nothing can be said about its builds. */
-const noRunIn = (pane: ParentNode | null) => notify(pane?.querySelector('[data-pr-action="complete"]') ? NO_FAILED_RUN : NOT_READY);
+const noRunIn = (panes: ParentNode[]) => notify(panes.some((pane) => pane.querySelector('[data-pr-action="complete"]')) ? NO_FAILED_RUN : NOT_READY);
 
 function clickAction(root: ParentNode, key: string): boolean {
   const button = root.querySelector<HTMLButtonElement>(`[data-pr-action="${key}"]`);
@@ -43,7 +43,7 @@ export function handlePrActionKey(event: React.KeyboardEvent<HTMLElement>): bool
     // A focused button or link keeps its own Enter.
     if ((event.target as Element).closest("button, a")) return false;
     event.preventDefault();
-    if (!event.repeat && !clickAction(event.currentTarget, "open-run")) noRunIn(event.currentTarget);
+    if (!event.repeat && !clickAction(event.currentTarget, "open-run")) noRunIn([event.currentTarget]);
     return true;
   }
   const key = event.key.toUpperCase();
@@ -68,7 +68,7 @@ export function requestCompleteInPreview(): void {
 export function requestFailedRunInPreview(): void {
   const open = () => {
     const panes = [...document.querySelectorAll("[data-review-preview]")];
-    if (!panes.some((pane) => clickAction(pane, "open-run"))) noRunIn(panes[0] ?? null);
+    if (!panes.some((pane) => clickAction(pane, "open-run"))) noRunIn(panes);
     return true;
   };
   if (!revealCommentPanel("review", open)) open();
