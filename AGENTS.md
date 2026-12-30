@@ -43,9 +43,9 @@ interpretation; the sections below hold the concrete rules.
   browser (layout, scrolling, focus across panes); test logic and combinations
   of settings in Vitest. Extend an existing spec before adding one, and repeat a
   test per screen size or setting only for combinations that broke before.
-- When a Playwright job takes more than 5 minutes, trim or merge specs before
-  adding more. When a test passes only on a retry, find the cause: do not
-  lengthen timeouts or add fixed waits.
+- CI should finish within 3 minutes. When a Playwright job takes more than 2.5,
+  trim or merge specs before adding more. When a test passes only on a retry,
+  find the cause: do not lengthen timeouts or add fixed waits.
 
 ## Folder Guides
 
