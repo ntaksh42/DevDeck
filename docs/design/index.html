@@ -115,28 +115,10 @@
 </div>
 
 <h2 id="図の見方">図の見方</h2>
-<p>この資料の図は <strong>2つの形式</strong> で用意しています。目的に応じて使い分けてください。</p>
-
-<h3 id="1-mermaid-図各-html-に直接埋め込み">1. Mermaid 図（各 HTML に直接埋め込み）</h3>
-<p>各ページの本文中に「コードで書かれた図」が埋め込まれています。 ページを<strong>ブラウザ</strong>で開くと、そのまま図として表示されます。</p>
+<p>各ページの本文中に「コードで書かれた図」（Mermaid 図）が埋め込まれています。 ページを<strong>ブラウザ</strong>で開くと、そのまま図として表示されます。</p>
 <ul>
   <li>図の描画ライブラリ（Mermaid）は CDN から読み込みます。オフラインのときは図がコードのまま表示されます。</li>
 </ul>
-
-<h3 id="2-drawio-図diagrams-フォルダの-drawio-ファイル">2. drawio 図（<code>diagrams/</code> フォルダの <code>.drawio</code> ファイル）</h3>
-<p>主要な図は、自由に編集できる <strong>drawio 形式</strong> でも置いています。レイアウトを変えたい・図を追加したい時はこちらを編集します。</p>
-<ul>
-  <li><code>diagrams/architecture.drawio</code> … 全体アーキテクチャの図</li>
-  <li><code>diagrams/data-flow.drawio</code> … データの流れ（PR検索を例にした処理の道のり）</li>
-</ul>
-<p><strong>drawio の開き方（どちらか）:</strong></p>
-<ul>
-  <li><strong>ブラウザ</strong>: <a href="https://app.diagrams.net/">https://app.diagrams.net/</a> を開き、<code>Open Existing Diagram</code> から <code>.drawio</code> ファイルを選ぶ。</li>
-  <li><strong>VS Code</strong>: 拡張機能「<strong>Draw.io Integration</strong>（<code>hediet.vscode-drawio</code>）」をインストールすると、 <code>.drawio</code> ファイルをクリックするだけで編集画面が開きます（おすすめ）。</li>
-</ul>
-<blockquote>
-  <p>Mermaid と drawio は <strong>同じ内容を別の形式で</strong> 表したものです。「読むだけ」なら Mermaid、「図を直したい」なら drawio、と覚えてください。</p>
-</blockquote>
 
 <h2 id="このアプリの全体像1枚">このアプリの全体像（1枚）</h2>
 <p>細かい説明の前に、まず1枚で。各部品の詳細は <a href="02-architecture.html">02-architecture.html</a> で解説します。</p>
@@ -171,7 +153,6 @@
 <ul>
   <li>文章を直す → 対応する <code>.html</code> を編集。</li>
   <li>Mermaid 図を直す → <code>.html</code> 内の <code>&lt;pre class="mermaid"&gt;</code> を編集。</li>
-  <li>drawio 図を直す → <code>diagrams/*.drawio</code> を drawio で開いて編集。</li>
   <li><strong>コードの事実と図がずれていないか</strong> を確認してください。図はあくまで現状コードの説明です。</li>
 </ul>
 </main>
