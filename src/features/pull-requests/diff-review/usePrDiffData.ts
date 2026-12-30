@@ -39,6 +39,15 @@ export function useHeldChanges(latest: PullRequestChanges | undefined) {
   };
 }
 
+export function pullRequestChangesQuery(pr: ReviewPullRequestSummary) {
+  return {
+    queryKey: ["pullRequestChanges", pr.organizationId, pr.repositoryId, pr.pullRequestId] as const,
+    queryFn: () => listPullRequestChanges(prLocator(pr)),
+    staleTime: 5 * 60_000,
+    retry: false as const,
+  };
+}
+
 /**
  * Everything the file review reads about the pull request. The changed-file
  * and review queries share their keys with the PR preview, so opening the
@@ -49,12 +58,7 @@ export function useHeldChanges(latest: PullRequestChanges | undefined) {
  */
 export function usePrDiffData(pr: ReviewPullRequestSummary, range: DiffRange) {
   const key = [pr.organizationId, pr.repositoryId, pr.pullRequestId] as const;
-  const latestQuery = useQuery({
-    queryKey: ["pullRequestChanges", ...key],
-    queryFn: () => listPullRequestChanges(prLocator(pr)),
-    staleTime: 5 * 60_000,
-    retry: false,
-  });
+  const latestQuery = useQuery(pullRequestChangesQuery(pr));
   const latest = latestQuery.data;
   const held = useHeldChanges(latest);
 

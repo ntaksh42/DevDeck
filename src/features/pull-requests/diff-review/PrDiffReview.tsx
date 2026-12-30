@@ -375,7 +375,7 @@ export function PrDiffReview({ pr, initialPath, initialThread, linked, nextPr, o
         <PrDiffFileSidebar
           hidden={prefs.fileListHidden && !general.open} width={listWidth} maxWidth={listMax}
           onResize={(width) => setPref("fileListWidth", width)}
-          fileFilter={fileFilter} onFilterChange={setFileFilter}
+          fileFilter={fileFilter} onFilterChange={(filter) => { holdOpenFile(); setFileFilter(filter); }}
           filterInputRef={filterInputRef}
           listedCount={files.length} totalCount={allFiles.length}
           onFilterSubmit={(path) => { selectFile(files.find((file) => file.path === path)); backToReview(); }}

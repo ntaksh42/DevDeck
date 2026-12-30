@@ -4,9 +4,9 @@ import { EMPTY_FILE_FILTER, type CommentFilter, type FileFilter } from "./fileFi
 
 const keyOf = (pr: ReviewPullRequestSummary) => `prDiffFileFilter:${pr.organizationId}/${pr.repositoryId}/${pr.pullRequestId}`;
 
-function load(key: string): FileFilter {
+export function loadFileListFilter(pr: ReviewPullRequestSummary): FileFilter {
   try {
-    const stored = JSON.parse(window.localStorage.getItem(key) ?? "null") as (Omit<FileFilter, "kinds"> & { kinds: string[] }) | null;
+    const stored = JSON.parse(window.localStorage.getItem(keyOf(pr)) ?? "null") as (Omit<FileFilter, "kinds"> & { kinds: string[] }) | null;
     return stored ? { ...EMPTY_FILE_FILTER, ...stored, kinds: new Set(stored.kinds) } : EMPTY_FILE_FILTER;
   } catch {
     return EMPTY_FILE_FILTER;
@@ -16,7 +16,7 @@ function load(key: string): FileFilter {
 /** The file list filter of one pull request, kept for the next time it is reviewed. */
 export function useFileListFilter(pr: ReviewPullRequestSummary, comments: CommentFilter, onComments: (value: CommentFilter) => void) {
   const key = keyOf(pr);
-  const [stored, setStored] = useState(() => load(key));
+  const [stored, setStored] = useState(() => loadFileListFilter(pr));
   useEffect(() => {
     try {
       window.localStorage.setItem(key, JSON.stringify({ ...stored, kinds: [...stored.kinds] }));
