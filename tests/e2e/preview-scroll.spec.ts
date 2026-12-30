@@ -68,7 +68,7 @@ async function openReviews(page: Page) {
 for (const key of ["m", "Shift+M"]) {
   test(`scrolling away from the comment box opened with ${key} is not undone by content that arrives later`, async ({ page }) => {
     const grid = await openReviews(page);
-    await page.getByRole("button", { name: /comments/ }).first().waitFor();
+    await page.locator("[data-pr-comments-toggle]").first().waitFor();
     await grid.locator('[role="row"][aria-selected]').first().click();
     await page.keyboard.press(key);
     // Until the reader scrolls, the box is followed.

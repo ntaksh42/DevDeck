@@ -1,4 +1,4 @@
-import { useRef, type ReactNode } from "react";
+import { useCallback, useRef, useState, type ReactNode } from "react";
 import { commandErrorMessage, type ReviewPullRequestSummary } from "@/lib/azdoCommands";
 import { focusPrimaryGrid, isEditableTarget } from "@/lib/utils";
 import { handlePreviewZoomKey, type usePreviewZoom } from "@/lib/usePreviewZoom";
@@ -38,6 +38,18 @@ export function PrReviewPane({
   const reviewers = usePrReviewerActions(selectedPr);
   const selectedKey = selectedPr ? reviewTriageKey(selectedPr) : null;
   const bodyRef = useRef<HTMLDivElement>(null);
+  // Comments start closed on every pull request.
+  const [comments, setComments] = useState({ key: selectedKey, open: false });
+  if (comments.key !== selectedKey) setComments({ key: selectedKey, open: false });
+  const openComments = useCallback(() => setComments((current) => ({ ...current, open: true })), []);
+  function toggleComments() {
+    setComments((current) => ({ ...current, open: !current.open }));
+    if (comments.open) return;
+    // They open below the description, which can be longer than the pane.
+    requestAnimationFrame(() => {
+      bodyRef.current?.querySelector("[data-pr-comments]")?.scrollIntoView?.({ block: "start" });
+    });
+  }
   useScrollToStart(bodyRef, selectedKey);
   // A failed refresh keeps what is on screen, with whatever is being written in it.
   const paneError = reviewers.error
@@ -75,6 +87,8 @@ export function PrReviewPane({
         onAddLabel={reviewers.addLabel}
         onRemoveLabel={reviewers.removeLabel}
         onRemoveReviewer={reviewers.removeReviewer}
+        commentsOpen={comments.open}
+        onToggleComments={toggleComments}
         compact={compactHeader}
       />
       {paneError ? (
@@ -88,6 +102,8 @@ export function PrReviewPane({
               pr={selectedPr}
               review={review}
               loading={reviewQuery.isPending}
+              commentsOpen={comments.open}
+              onOpenComments={openComments}
               error={reviewQuery.isLoadingError ? commandErrorMessage(reviewQuery.error) : null}
             />
           )}
