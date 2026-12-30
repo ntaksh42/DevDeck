@@ -14,11 +14,15 @@ import type { InboxEntry, InboxTab } from "./inboxPresentation";
 /** Text to start the reply box with; a new `key` remounts the composer with it. */
 export type ReplySeed = { text: string; key: number };
 
-export const ACTION_BUTTON =
-  "inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded border border-border bg-card px-1.5 py-0.5 text-xs font-medium hover:bg-secondary focus:outline-none focus:ring-2 focus:ring-ring disabled:cursor-not-allowed disabled:opacity-50";
+const BUTTON =
+  "inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded border px-1.5 py-0.5 text-xs font-medium focus:outline-none focus:ring-2 focus:ring-ring disabled:cursor-not-allowed disabled:opacity-50";
+
+export const ACTION_BUTTON = `${BUTTON} border-border bg-card hover:bg-secondary`;
+/** The one action the item is mostly about. */
+export const PRIMARY_ACTION_BUTTON = `${BUTTON} border-primary bg-primary text-primary-foreground hover:bg-primary/90`;
 
 export function Kbd({ children }: { children: string }) {
-  return <kbd className="rounded border border-border bg-muted px-1 text-2xs font-mono">{children}</kbd>;
+  return <kbd className="rounded border border-border bg-muted px-1 font-mono text-2xs text-foreground">{children}</kbd>;
 }
 
 export type ConversationProps = {

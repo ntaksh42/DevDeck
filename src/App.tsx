@@ -210,6 +210,7 @@ function AppShell() {
       const detail = (event as CustomEvent<NavigatePullRequestDetail>).detail;
       if (!detail) return;
       openLinkedDiff({ ...detail, organizationId: detail.organizationId ?? badgeOrganizationId });
+      if (detail.stayInView) return;
       setMyReviewsSelectRequest({
         pullRequestId: detail.pullRequestId,
         repositoryId: detail.repositoryId ?? null,

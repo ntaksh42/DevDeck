@@ -112,6 +112,39 @@ fn open_list_is_newest_first_and_scoped_by_organization() {
 }
 
 #[test]
+fn comments_on_a_requested_review_count_as_one_open_item() {
+    let (_tf, db) = setup();
+    let request = NewInboxItem {
+        kind: "pr_review_request".to_string(),
+        thread_id: 0,
+        comment_id: 0,
+        ..item("org1", 1, 0)
+    };
+    db.insert_inbox_items(&[
+        request,
+        item("org1", 1, 100),
+        item("org1", 1, 101),
+        item("org1", 2, 200),
+        item("org2", 1, 300),
+    ])
+    .unwrap();
+    assert_eq!(db.inbox_counts(Some("org1")).unwrap().open, 2);
+    assert_eq!(db.inbox_counts(None).unwrap().open, 3);
+
+    // Once the request is over, each conversation counts again.
+    let request_id = db
+        .list_inbox_items(Some("org1"), InboxListState::Open, 50)
+        .unwrap()
+        .iter()
+        .find(|row| row.kind == "pr_review_request")
+        .unwrap()
+        .id;
+    db.set_inbox_item_state(&[request_id], "done", None)
+        .unwrap();
+    assert_eq!(db.inbox_counts(Some("org1")).unwrap().open, 3);
+}
+
+#[test]
 fn snoozed_items_leave_the_open_list_and_count() {
     let (_tf, db) = setup();
     db.insert_inbox_items(&[item("org1", 1, 100), item("org1", 2, 200)])

@@ -113,6 +113,40 @@ fn on_my_own_pr_a_thread_without_me_counts_only_its_first_comment() {
 }
 
 #[test]
+fn the_first_scan_of_my_own_pr_keeps_comments_i_have_not_answered() {
+    let mut resolved = thread(3, vec![comment(30, "tanaka", "settled")]);
+    resolved.status = Some("fixed".into());
+    let threads = [
+        thread(
+            1,
+            vec![
+                comment(10, "tanaka", "why this default?"),
+                comment(11, "suzuki", "same question"),
+            ],
+        ),
+        thread(
+            2,
+            vec![
+                comment(20, "tanaka", "question"),
+                comment(21, ME, "answer"),
+                comment(22, "tanaka", "one more thing"),
+            ],
+        ),
+        resolved,
+        thread(
+            4,
+            vec![comment(40, "tanaka", "typo"), comment(41, ME, "fixed")],
+        ),
+    ];
+    assert_eq!(
+        kinds(&threads, None, true),
+        vec![(10, "pr_reply"), (22, "pr_reply")]
+    );
+    // Conversations on somebody else's PR stay out, as before.
+    assert_eq!(kinds(&threads, None, false), Vec::new());
+}
+
+#[test]
 fn the_scan_cap_warning_names_what_was_left_out() {
     assert_eq!(scan_limit_warning(0, 0), None);
     let warning = scan_limit_warning(3, 2).unwrap();

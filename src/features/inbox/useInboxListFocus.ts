@@ -1,6 +1,7 @@
 import { useEffect, type RefObject } from "react";
 import { useGridFocusRestoration } from "@/lib/useGridFocusRestoration";
 import { useLatestRef } from "@/lib/useLatestRef";
+import { rowIdOf } from "./inboxGroups";
 import type { InboxEntry } from "./inboxPresentation";
 
 export function useInboxListFocus({
@@ -27,7 +28,7 @@ export function useInboxListFocus({
   }
   const restoration = useGridFocusRestoration({
     containerRef: listRef,
-    restoreSignature: entries.map((entry) => entry.id).join(","),
+    restoreSignature: entries.map(rowIdOf).join(","),
     restoreFocus: () => focusRow(currentIndex.current),
   });
   // A selected row outside the virtual window mounts after scrolling, and the

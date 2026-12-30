@@ -5,10 +5,11 @@
 //! - Otherwise a comment in a thread the user took part in is a `pr_reply`.
 //! - On the user's own PR, a thread the user is not in counts only with its
 //!   first comment, so a discussion between other people shows up once.
-//! - The first time a PR is seen, only mentions still waiting for the user are
-//!   taken (the thread is active and the user has not answered after them), so
-//!   a PR that appears in the middle of a discussion keeps its open requests
-//!   without flooding the Inbox with history.
+//! - The first time a PR is seen, only what still waits for the user is taken
+//!   (the thread is active and the user has not answered after the comment):
+//!   mentions, and on the user's own PR the comments above. A PR that appears
+//!   in the middle of a discussion keeps its open requests without flooding
+//!   the Inbox with history.
 
 use std::collections::HashSet;
 
@@ -89,18 +90,20 @@ pub(crate) fn inbox_comment_hits(
             }
             let content = comment.content.as_deref().unwrap_or("");
             let mention = mention_kind(content, me, groups);
+            let opens_thread_on_my_pr = authored && first_id == Some(comment.id);
             let kind = match threshold {
                 None => {
                     let answered = texts
                         .iter()
                         .any(|c| c.id > comment.id && author_id(c) == Some(me));
-                    mention.filter(|_| waiting && !answered)
+                    let reply = authored && (i_am_in_thread || opens_thread_on_my_pr);
+                    mention
+                        .or(reply.then_some(KIND_PR_REPLY))
+                        .filter(|_| waiting && !answered)
                 }
                 Some(threshold) if comment.id <= threshold => None,
-                Some(_) => mention.or_else(|| {
-                    (i_am_in_thread || (authored && first_id == Some(comment.id)))
-                        .then_some(KIND_PR_REPLY)
-                }),
+                Some(_) => mention
+                    .or_else(|| (i_am_in_thread || opens_thread_on_my_pr).then_some(KIND_PR_REPLY)),
             };
             if let Some(kind) = kind {
                 hits.push(InboxHit {

@@ -5,28 +5,13 @@ export type InboxTab = "open" | "snoozed" | "done";
 /** What a key asked to open in the conversation, and what had focus then. */
 export type InboxPaneRequest = { target: "reply" | "assignee"; from: Element | null };
 /** The list's quick filter. */
-export type InboxGroup = "all" | "mentions" | "replies" | "assigned" | "waiting";
-
-const KIND_GROUPS: Record<string, InboxGroup> = {
-  pr_mention: "mentions",
-  pr_group_mention: "mentions",
-  wi_mention: "mentions",
-  pr_reply: "replies",
-  wi_reply: "replies",
-  pr_review_request: "assigned",
-  wi_assigned: "assigned",
-  // A reminder the user set: nobody has answered yet.
-  pr_waiting: "waiting",
-  wi_waiting: "waiting",
-};
-
-/** Failed pipelines, and kinds no longer created (still in the Done list), only show under All. */
-export function matchesInboxGroup(item: Pick<InboxItem, "kind">, group: InboxGroup): boolean {
-  return group === "all" || KIND_GROUPS[item.kind] === group;
-}
+export type InboxGroup = "all" | "mention" | "assign" | "review";
 
 /** A row of the Inbox: a comment addressed to the user, a new assignment or a failed run of a watched pipeline. */
-export type InboxEntry = InboxItem;
+export type InboxEntry = InboxItem & {
+  /** Other items on the same pull request or work item, handled in this row too (see `foldInboxItems`). */
+  also?: InboxItem[];
+};
 
 /** How Q opens the Agent panel for an entry: on its pull request (with the thread) or work item. */
 export function agentRequestOf(entry: InboxEntry): OpenAgentPanelDetail {
@@ -111,7 +96,7 @@ export function isThreadItem(item: Pick<InboxItem, "kind">): boolean {
 
 /** A work item newly assigned to the user, or a pull request that asks for their review. */
 export function isAssignmentItem(item: Pick<InboxItem, "kind">): boolean {
-  return KIND_GROUPS[item.kind] === "assigned";
+  return item.kind === "wi_assigned" || item.kind === "pr_review_request";
 }
 
 /** Whether there are comments someone could answer: a review request is about the whole pull request. */

@@ -4,10 +4,9 @@ import type { InboxGroup } from "./inboxPresentation";
 
 const OPTIONS = [
   { value: "all", label: "All" },
-  { value: "mentions", label: "Mentions" },
-  { value: "replies", label: "Replies" },
-  { value: "assigned", label: "Assigned" },
-  { value: "waiting", label: "Waiting" },
+  { value: "mention", label: "Mention" },
+  { value: "assign", label: "Assign" },
+  { value: "review", label: "Review" },
 ] as const;
 
 /** What kind of item to list, with counts, in the pane's dock tab strip. */
@@ -18,12 +17,10 @@ export function InboxGroupFilter({ value, counts, onChange, onFocusList }: {
   onFocusList: () => void;
 }) {
   const buttons = useRef<(HTMLButtonElement | null)[]>([]);
-  // Reminders are rare: their button takes the narrow strip's room only when there is one to show.
-  const options = OPTIONS.filter((option) => option.value !== "waiting" || counts.waiting > 0 || value === "waiting");
 
   return (
-    <div role="radiogroup" aria-label="Inbox comments" className={SEGMENT_GROUP}>
-      {options.map((option, index) => (
+    <div role="radiogroup" aria-label="Inbox groups" className={SEGMENT_GROUP}>
+      {OPTIONS.map((option, index) => (
         <button
           key={option.value}
           ref={(element) => { buttons.current[index] = element; }}
@@ -41,11 +38,11 @@ export function InboxGroupFilter({ value, counts, onChange, onFocusList }: {
               onFocusList();
               return;
             }
-            const next = nextSegmentIndex(event.key, index, options.length);
+            const next = nextSegmentIndex(event.key, index, OPTIONS.length);
             if (next === null) return;
             event.preventDefault();
             event.stopPropagation();
-            onChange(options[next].value);
+            onChange(OPTIONS[next].value);
             buttons.current[next]?.focus();
           }}
           className={segmentClass(value === option.value)}

@@ -13,6 +13,7 @@ export function renderView() {
       <InboxView />
     </QueryClientProvider>,
   );
+  return client;
 }
 
 /** The list's rows. */

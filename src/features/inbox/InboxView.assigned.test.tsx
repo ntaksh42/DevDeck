@@ -13,14 +13,15 @@ afterEach(() => { cleanup(); resetAgentPanelState(); });
 const preview = () => within(screen.getByRole("region", { name: "Selected item" }));
 
 describe("Inbox assignments", () => {
-  it("lists assigned work items and requested reviews under Assigned", async () => {
+  it("lists assigned work items under Assign and requested reviews under Review", async () => {
     renderView();
     const list = await openList();
-    fireEvent.click(screen.getByRole("radio", { name: "Assigned" }));
-    expect(storedRows(list)).toHaveLength(2);
-    expect(rowFor(list, "#118").textContent).toContain("Assigned");
+    fireEvent.click(screen.getByRole("radio", { name: "Assign" }));
+    expect(storedRows(list)).toHaveLength(1);
     expect(rowFor(list, "#118").textContent).toContain("Dave Kim");
-    expect(rowFor(list, "!101").textContent).toContain("Review");
+    fireEvent.click(screen.getByRole("radio", { name: "Review" }));
+    expect(storedRows(list)).toHaveLength(1);
+    expect(rowFor(list, "!101").textContent).toContain("Alice Johnson");
   });
 
   it("opens an assigned work item with its description and a comment box", async () => {
@@ -48,6 +49,8 @@ describe("Inbox assignments", () => {
     expect(preview().queryByText(/no longer on the pull request/)).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: /^Open diff/ }));
     expect(opened).toHaveBeenCalledTimes(1);
+    // The Inbox is there again when the diff closes.
+    expect((opened.mock.calls[0][0] as CustomEvent).detail).toMatchObject({ pullRequestId: 101, stayInView: true });
     window.removeEventListener(NAVIGATE_PULL_REQUEST_EVENT, opened);
   });
 

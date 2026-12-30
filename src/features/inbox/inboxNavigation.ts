@@ -9,6 +9,7 @@ export function openInboxEntryInApp(entry: InboxEntry) {
       organizationId: entry.organizationId,
       repositoryId: entry.repositoryId,
       pullRequestId: entry.subjectId,
+      stayInView: true,
       ...(isThreadItem(entry) && entry.filePath
         ? { thread: { id: entry.threadId, filePath: entry.filePath, line: entry.line } }
         : {}),
@@ -34,7 +35,7 @@ export function openInboxLink(link: InboxLink, organizationId: string) {
   if (link.kind === "workItem") {
     navigateToWorkItem({ workItemId: link.id, organizationId });
   } else if (link.kind === "pullRequest") {
-    navigateToPullRequest({ organizationId, repositoryId: link.repositoryId, pullRequestId: link.id });
+    navigateToPullRequest({ organizationId, repositoryId: link.repositoryId, pullRequestId: link.id, stayInView: true });
   } else {
     void openExternalUrl(link.url);
   }

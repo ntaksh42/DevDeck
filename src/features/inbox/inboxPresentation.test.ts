@@ -7,7 +7,6 @@ import {
   inboxRowSubject,
   isThreadItem,
   matchesInboxFilter,
-  matchesInboxGroup,
   shortRefName,
 } from "./inboxPresentation";
 
@@ -145,10 +144,7 @@ describe("inbox presentation helpers", () => {
 });
 
 describe("team mentions and work item replies", () => {
-  it("files them with other mentions and replies and keeps team mentions answerable in their thread", () => {
-    expect(matchesInboxGroup({ kind: "pr_group_mention" }, "mentions")).toBe(true);
-    expect(matchesInboxGroup({ kind: "wi_reply" }, "replies")).toBe(true);
-    expect(matchesInboxGroup({ kind: "wi_reply" }, "mentions")).toBe(false);
+  it("keeps team mentions answerable in their thread", () => {
     expect(inboxKindLabel("pr_group_mention")).toBe("Team");
     expect(inboxKindLabel("wi_reply")).toBe("WI reply");
     expect(isThreadItem({ kind: "pr_group_mention" })).toBe(true);
@@ -156,19 +152,10 @@ describe("team mentions and work item replies", () => {
 });
 
 describe("Waiting rows (an overdue reply reminder)", () => {
-  it("are labelled Waiting, have their own group and keep their PR thread", () => {
+  it("are labelled Waiting and keep their PR thread", () => {
     expect(inboxKindLabel("pr_waiting")).toBe("Waiting");
     expect(inboxKindLabel("wi_waiting")).toBe("Waiting");
-    expect(matchesInboxGroup(item({ kind: "pr_waiting" }), "waiting")).toBe(true);
-    expect(matchesInboxGroup(item({ kind: "wi_waiting" }), "mentions")).toBe(false);
     expect(isThreadItem({ kind: "pr_waiting" })).toBe(true);
     expect(isThreadItem({ kind: "wi_waiting" })).toBe(false);
   });
-});
-
-it("lists kinds of older versions under All only", () => {
-  expect(matchesInboxGroup({ kind: "pr_returned" }, "all")).toBe(true);
-  for (const group of ["mentions", "replies", "waiting"] as const) {
-    expect(matchesInboxGroup({ kind: "pr_returned" }, group)).toBe(false);
-  }
 });

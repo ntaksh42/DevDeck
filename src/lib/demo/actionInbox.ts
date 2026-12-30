@@ -234,9 +234,15 @@ export function demoListInboxItems(input?: ListInboxItemsInput): InboxItem[] {
 export function demoInboxCounts(organizationId?: string): InboxCounts {
   const now = Date.now();
   const counts: InboxCounts = { open: 0, snoozed: 0, done: 0 };
-  for (const item of all()) {
-    if (organizationId && item.organizationId !== organizationId) continue;
-    counts[effectiveState(item, now)] += 1;
+  const inScope = all().filter((item) => !organizationId || item.organizationId === organizationId);
+  const subject = (item: InboxItem) => `${item.organizationId}:${item.kind.slice(0, 3)}:${item.repositoryId}:${item.subjectId}`;
+  const isAssignment = (item: InboxItem) => item.kind === "pr_review_request" || item.kind === "wi_assigned";
+  const assigned = new Set(inScope.filter((item) => effectiveState(item, now) === "open" && isAssignment(item)).map(subject));
+  for (const item of inScope) {
+    const state = effectiveState(item, now);
+    // Listed in the row of the review request or the assignment, as in the backend.
+    if (state === "open" && !isAssignment(item) && assigned.has(subject(item))) continue;
+    counts[state] += 1;
   }
   return counts;
 }

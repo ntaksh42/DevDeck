@@ -4,7 +4,8 @@ import { getActionInboxCounts, listActionInboxItems } from "@/lib/azdoCommands";
 import { applyColumnFilters, columnFilterUniqueValues } from "@/lib/columnFilters";
 import { INBOX_FILTERABLE_COLUMNS, type InboxFilterColumn } from "./inboxColumnFilters";
 import { sortInboxEntries, type InboxSort } from "./inboxSort";
-import { matchesInboxFilter, matchesInboxGroup, type InboxEntry, type InboxGroup, type InboxTab } from "./inboxPresentation";
+import { entryItems, foldInboxItems, matchesInboxGroup } from "./inboxGroups";
+import { matchesInboxFilter, type InboxEntry, type InboxGroup, type InboxTab } from "./inboxPresentation";
 
 /** Sidebar badge: the number of open Inbox items, the same count the Inbox lists. */
 export function useInboxBadge(): number | null {
@@ -41,10 +42,14 @@ export function useInboxEntries({
 
   const searchMatches = useMemo<InboxEntry[]>(
     () => {
-      const rows = listQuery.data ?? [];
-      return filterText.trim() ? rows.filter((entry) => matchesInboxFilter(entry, filterText)) : rows;
+      const items = listQuery.data ?? [];
+      // Finished and snoozed items are brought back one by one.
+      const rows = tab === "open" ? foldInboxItems(items) : items;
+      return filterText.trim()
+        ? rows.filter((entry) => entryItems(entry).some((item) => matchesInboxFilter(item, filterText)))
+        : rows;
     },
-    [listQuery.data, filterText],
+    [listQuery.data, tab, filterText],
   );
   /** Values each column filter offers: those present once the text filter has applied. */
   const columnUniqueValues = useMemo(
@@ -64,10 +69,9 @@ export function useInboxEntries({
     const count = (value: InboxGroup) => textMatches.filter((entry) => matchesInboxGroup(entry, value)).length;
     return {
       all: textMatches.length,
-      mentions: count("mentions"),
-      replies: count("replies"),
-      assigned: count("assigned"),
-      waiting: count("waiting"),
+      mention: count("mention"),
+      assign: count("assign"),
+      review: count("review"),
     };
   }, [textMatches]);
 

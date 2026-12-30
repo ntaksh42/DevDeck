@@ -13,6 +13,7 @@ export function InboxPreviewToolbar({
   canCopyLink,
   canAskAgent,
   canRemind,
+  remindKey,
   onOpenInApp,
   onOpenInBrowser,
   onCopyLink,
@@ -26,6 +27,8 @@ export function InboxPreviewToolbar({
   canCopyLink: boolean;
   canAskAgent: boolean;
   canRemind: boolean;
+  /** False on a review request, where W votes. */
+  remindKey: boolean;
   onOpenInApp: () => void;
   onOpenInBrowser: () => void;
   onCopyLink: () => void;
@@ -65,7 +68,7 @@ export function InboxPreviewToolbar({
         ...(onOpenThread ? [{ label: "Open thread in Azure DevOps", onSelect: onOpenThread }] : []),
         { label: "Copy URL", hint: "C", onSelect: onCopyLink, disabled: !canCopyLink },
         { label: "Ask the agent", hint: "Q", onSelect: onAskAgent, disabled: !canAskAgent },
-        { label: "Remind if no reply…", hint: "W", onSelect: onRemind, disabled: !canRemind },
+        { label: "Remind if no reply…", hint: remindKey ? "W" : undefined, onSelect: onRemind, disabled: !canRemind },
       ]}
     />
   );

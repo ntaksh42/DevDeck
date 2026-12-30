@@ -123,14 +123,15 @@ export function buildHelpGroups(keys: KeybindingMap, crossOrgSummaryEnabled: boo
       items: [
         ["Move row · open in app / web", "J/K ↑ ↓ · Shift+Enter · O"],
         ["Go into the conversation · back to the row", "Enter / → · Esc / ←"],
-        ["All / Mentions / Replies / Assigned / Waiting · sort or filter a column", "Shift+Tab, then ← → or Enter"],
+        ["All / Mention / Assign / Review · sort or filter a column", "Shift+Tab, then ← → or Enter"],
         ["Done / reopen · resolve + done · snooze · remind", "E · Shift+E · Z · W"],
         ["Mark row / range · undo last bulk change", "X / Shift+↑↓ · U"],
         ["Open diff at the comment", "Shift+Enter"],
         ["Scroll conversation · full description · related link", "Space · D · 1–9"],
         ["Reply · reply with Claude draft · ask agent", `${combo("focusComment")} / M · Shift+R · Q`],
         ["Post reply · post & resolve", "Ctrl+Enter · Ctrl+Shift+Enter"],
-        ["Change work item assignee", "A"],
+        ["Review: Approve / Suggestions / Wait / Reject / Reset", "A / S / W / X / 0"],
+        ["Assigned work item: change assignee · start", "A · S"],
       ],
     },
     {

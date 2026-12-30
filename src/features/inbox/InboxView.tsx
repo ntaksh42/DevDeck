@@ -39,6 +39,8 @@ import {
   type InboxEntry, type InboxGroup, type InboxLink, type InboxPaneRequest, type InboxTab,
 } from "./inboxPresentation";
 import { openInboxEntryInApp as openInApp, openInboxEntryInBrowser as openInBrowser, openInboxLink } from "./inboxNavigation";
+import { buildInboxRows, conversationKeyOf, rowIdOf } from "./inboxGroups";
+import { useInboxItemActions } from "./useInboxItemActions";
 import { useInboxDetail } from "./useInboxDetail";
 import { useInboxEntries } from "./useInboxEntries";
 import { useInboxListFocus } from "./useInboxListFocus";
@@ -95,15 +97,18 @@ export function InboxView() {
     onReselect: (target) => moveSelectionTo(target),
   });
   const entries = stateChanges.visibleEntries;
+  const { rows, rowOf } = useMemo(() => buildInboxRows(entries, tab === "open" && group === "all"), [entries, tab, group]);
   const checked = useInboxChecked(entries);
 
   // A sync can add rows above the selected one; the same conversation stays
   // selected. moveSelectionTo records its target in selectedIdRef too, so an
   // explicit pick in the same update (undo's reselect) is the one followed.
-  const { selectedIndex: index, setSelectedIndex, selectedIdRef } = useFollowedSelection(`inbox:${tab}:${group}`, entries);
+  const followed = useMemo(() => entries.map((entry) => ({ id: rowIdOf(entry) })), [entries]);
+  const { selectedIndex: index, setSelectedIndex, selectedIdRef } = useFollowedSelection(`inbox:${tab}:${group}`, followed);
   const selected: InboxEntry | null = entries[index] ?? null;
 
   const detail = useInboxDetail(selected);
+  const actions = useInboxItemActions({ selected, tab, readOnly, detail, finish: finishPart });
   const reminder = useInboxReminder(selected);
   // The Agent panel follows the selected entry's pull request / work item.
   usePublishAgentSubject(selected ? inboxAgentSubject(selected) : null);
@@ -120,7 +125,7 @@ export function InboxView() {
     setDraft(undefined);
     setTimeMenu(null);
     setPaneRequest(null);
-  }, [selected?.id]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [selected && conversationKeyOf(selected)]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const mentionSearch = useMemo(
     () => createPrMentionSearch(selected?.organizationId),
@@ -133,7 +138,10 @@ export function InboxView() {
   );
 
   const scrollRowIntoView = (target: number) => {
-    if (scroller) scrollGridRowIntoView(scroller, target, INBOX_ROW_HEIGHT, entries.length);
+    if (!scroller) return;
+    const row = rowOf[target] ?? 0;
+    if (rows[row - 1]?.kind === "heading") scrollGridRowIntoView(scroller, row - 1, INBOX_ROW_HEIGHT, rows.length);
+    scrollGridRowIntoView(scroller, row, INBOX_ROW_HEIGHT, rows.length);
   };
   const listFocus = useInboxListFocus({ listRef, rowRefs, index, entries, scrollRowIntoView });
   const { focusList, focusRow } = listFocus;
@@ -141,7 +149,7 @@ export function InboxView() {
   const parkingFocusRef = useRef(false);
   function moveSelectionTo(next: number) {
     const target = clamp(next, 0, entries.length - 1);
-    selectedIdRef.current = entries[target]?.id ?? null;
+    selectedIdRef.current = followed[target]?.id ?? null;
     // Parking focus on the list must not bounce it straight back to the old row.
     parkingFocusRef.current = true;
     parkGridFocus(rowRefs.current[target]);
@@ -161,9 +169,20 @@ export function InboxView() {
    * keeps focus. A reply can finish posting after the user moved on; focus then
    * stays where they are working.
    */
-  function changeState(entry: InboxEntry, state: InboxTab, snoozedUntil?: string, resolved = false) {
-    const stillSelected = selectedIdRef.current === entry.id;
-    stateChanges.changeState(entry, state, snoozedUntil, { resolved });
+  function changeState(entry: InboxEntry, state: InboxTab, snoozedUntil?: string) {
+    const stillSelected = selectedIdRef.current === rowIdOf(entry);
+    stateChanges.changeState(entry, state, snoozedUntil);
+    if (stillSelected) focusList();
+  }
+
+  /** One item of a row is handled. A vote ends the review, so the next row is selected even if a comment of this one is left. */
+  function finishPart(entry: InboxEntry, part: InboxEntry, resolved = false) {
+    const stillSelected = selectedIdRef.current === rowIdOf(entry);
+    if (stillSelected && part.kind === "pr_review_request" && entry.also) {
+      const at = followed.findIndex((row) => row.id === rowIdOf(entry));
+      selectedIdRef.current = (followed[at + 1] ?? followed[at - 1])?.id ?? null;
+    }
+    stateChanges.changeState(part, "done", undefined, { resolved });
     if (stillSelected) focusList();
   }
 
@@ -212,44 +231,6 @@ export function InboxView() {
   }
   const openLink = (link: InboxLink) => selected && openInboxLink(link, selected.organizationId);
 
-  async function replyAndFinish(content: string) {
-    if (!selected) return;
-    const entry = selected;
-    await detail.reply(content);
-    changeState(entry, "done");
-  }
-
-  /** Ctrl+Shift+Enter in the reply box: one step for "answered, and the thread is settled". */
-  async function replyResolveAndFinish(content: string) {
-    if (!selected) return;
-    const entry = selected;
-    await detail.reply(content);
-    try {
-      await detail.setResolved(true);
-    } catch {
-      // The reply is posted, so the draft must clear; the item stays open and
-      // the details show why the thread could not be resolved.
-      return;
-    }
-    changeState(entry, "done", undefined, true);
-  }
-
-  async function toggleThreadStatus() {
-    if (!selected || !detail.thread) return;
-    const entry = selected;
-    const resolving = !detail.thread.isResolved;
-    if (!(await detail.setResolved(resolving).then(() => true, () => false))) return; // the details show why
-    // Resolving handles the item; reactivating a thread leaves it where it is.
-    if (resolving) changeState(entry, "done", undefined, true);
-  }
-
-  async function commentAndFinish(markdown: string) {
-    if (!selected) return;
-    const entry = selected;
-    await detail.commentOnWorkItem(markdown);
-    changeState(entry, "done");
-  }
-
   /** Where the Z / W menus open: under the selected row (or the list when it is not drawn). */
   function selectedRowRect(): DOMRect | null {
     const row = rowRefs.current[index];
@@ -292,8 +273,8 @@ export function InboxView() {
   }
 
   const handleListKeyDown = inboxListKeyHandler({
-    selected, entries, index, tab, checked, stateChanges, detail, readOnly,
-    filterBar, moveSelectionTo, openInBrowser, openInApp, toggleThreadStatus,
+    selected, entries, index, tab, checked, stateChanges, detail, actions, readOnly,
+    filterBar, moveSelectionTo, openInBrowser, openInApp,
     changeMarkedOrSelected, setContextExpanded, scrollPreview, openSnoozeMenu, openReminderMenu,
     canGenerateInsight, generateInsight, applyReplyDraft, openLink,
     requestInPane,
@@ -331,6 +312,7 @@ export function InboxView() {
       canCopyLink={!!selected?.webUrl}
       canAskAgent={!!selected}
       canRemind={!!selected && hasConversation(selected)}
+      remindKey={!actions.voting}
       onOpenInApp={() => selected && openInApp(selected)}
       onOpenInBrowser={() => selected && openInBrowser(selected)}
       onCopyLink={() => selected?.webUrl && void navigator.clipboard?.writeText(selected.webUrl)}
@@ -393,13 +375,15 @@ export function InboxView() {
           scroller={scroller}
           onScroller={setScroller}
           entries={entries}
+          rows={rows}
+          showNotes={insightEnabled || entries.some((entry) => entry.insight !== null)}
           selectedIndex={index}
           checkedIds={checked.ids}
           isLoading={isLoading}
           error={error ? commandErrorMessage(error) : null}
           onRetry={refetch}
           onSelect={(target) => {
-            selectedIdRef.current = entries[target]?.id ?? null;
+            selectedIdRef.current = followed[target]?.id ?? null;
             setSelectedIndex(target);
             focusRow(target);
           }}
@@ -432,10 +416,7 @@ export function InboxView() {
           resolveImageSource={resolveImageSource}
           onKeyDown={handleDetailKeyDown}
           onLeave={focusList}
-          onReply={replyAndFinish}
-          onReplyAndResolve={replyResolveAndFinish}
-          onToggleStatus={() => void toggleThreadStatus()}
-          onComment={commentAndFinish}
+          actions={actions}
           onDone={() => selected && changeState(selected, "done")}
           onReopen={() => selected && changeState(selected, "open")}
           onSnooze={(rect) => selected && setTimeMenu({ kind: "snooze", entryId: selected.id, rect, itemOnly: true })}

@@ -77,7 +77,8 @@ test("Inbox sorts and filters by type from the column header with the keyboard",
   const rows = list.getByRole("option");
   await expect(rows).toHaveCount(7);
   await page.getByRole("button", { name: "Sort by Type" }).press("Enter");
-  await expect(rows.last()).toContainText("#118");
+  // Sorted inside each heading.
+  await expect(rows.nth(3)).toContainText("#123");
   await page.keyboard.press("ArrowRight");
   const filter = page.getByRole("button", { name: "Filter by Type" });
   await expect(filter).toBeFocused();

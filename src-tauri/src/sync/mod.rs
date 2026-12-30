@@ -12,6 +12,7 @@ mod org;
 mod reply_reminders;
 mod runner;
 mod wi_candidates;
+mod wi_comment_text;
 mod wi_mentions;
 
 #[cfg(test)]

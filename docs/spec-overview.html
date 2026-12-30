@@ -2992,7 +2992,7 @@ crates/azdo-client/                            — Tauri 非依存の独立 ADO 
   <li>検索欄は残り幅に合わせて縮む。</li>
   <li>検証エラー・「Press Enter to search」以外の一時的な通知 (Queue run の受付など) はドックの上に 1 行で出す。</li>
   <li>パンくずの最後の区切り (長いビュー名) は 16rem で切り詰める。</li>
-  <li>一覧を絞り込む件数付きの切り替え (Inbox の All / Mentions / Replies / Assigned / Waiting) は、どの View でも一覧のタブ帯に、つながった区切りボタン (<code>segmentedFilter.ts</code>) で置く。</li>
+  <li>一覧を絞り込む件数付きの切り替え (Inbox の All / Mention / Assign / Review) は、どの View でも一覧のタブ帯に、つながった区切りボタン (<code>segmentedFilter.ts</code>) で置く。</li>
   <li>Pipelines の承認待ちの琥珀色の帯はヘッダー行の右端に 1 行で置き、開くと下に重ねて表示する。</li>
   <li>プレビューが空のときは、選択を促す中央の文言 (<code>PreviewEmptyState</code>) だけを出し、「No PR selected」のような見出し行は出さない。</li>
   <li>Work Item Views の空グリッドの案内文は、列グリッドの幅ではなくペインの可視幅の中央に置き、狭いペインでは折り返す。</li>
@@ -3026,7 +3026,7 @@ crates/azdo-client/                            — Tauri 非依存の独立 ADO 
 </details>
 <details class="topic"><summary><b>Inbox</b><span>件数付きの切り替えと、Claude の判定を出す。</span></summary>
 <ul>
-  <li>Inbox: All / Mentions / Replies / Assigned / Waiting は件数付きで一覧のタブ帯に置き、一覧から <kbd>Shift+Tab</kbd> で届く。説明文は <kbd>?</kbd> のキー一覧に移した。Claude の判断メモがある項目は、行の Claude 列に判定 (Fix first / Reply / No action) を出す (表示のみ)。</li>
+  <li>Inbox: All / Mention / Assign / Review は件数付きで一覧のタブ帯に置き、一覧から <kbd>Shift+Tab</kbd> で届く。説明文は <kbd>?</kbd> のキー一覧に移した。Claude の判断メモがある項目は、行の Claude 列に判定 (Fix first / Reply / No action) を出す (表示のみ)。</li>
 </ul>
 </details>
 <details class="topic"><summary><b>Settings</b><span>名前と操作を 2 列に並べる。</span></summary>
