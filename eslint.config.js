@@ -3,6 +3,32 @@
 import reactHooks from "eslint-plugin-react-hooks";
 import tseslint from "typescript-eslint";
 
+const tauriCore = {
+  name: "@tauri-apps/api/core",
+  message: "Call commands through src/lib/azdoCommands.ts so the browser demo keeps working.",
+};
+
+// app -> features -> components -> lib: a folder imports only from those after it.
+// The rule replaces the one below instead of adding to it, so it repeats tauriCore.
+const layer = (folder, upper) => ({
+  files: [`src/${folder}/**/*.{ts,tsx}`],
+  ignores: ["src/**/*.test.{ts,tsx}"],
+  rules: {
+    "no-restricted-imports": [
+      "error",
+      {
+        paths: [tauriCore],
+        patterns: [
+          {
+            regex: `^(@|\\.\\.?(/\\.\\.)*)/(${upper.join("|")})(/|$)`,
+            message: `src/${folder} must not import from an upper layer (${upper.join(", ")}).`,
+          },
+        ],
+      },
+    ],
+  },
+});
+
 export default tseslint.config({
   files: ["src/**/*.{ts,tsx}"],
   ignores: ["src/**/*.test.{ts,tsx}"],
@@ -16,12 +42,7 @@ export default tseslint.config({
     "no-restricted-imports": [
       "error",
       {
-        paths: [
-          {
-            name: "@tauri-apps/api/core",
-            message: "Call commands through src/lib/azdoCommands.ts so the browser demo keeps working.",
-          },
-        ],
+        paths: [tauriCore],
       },
     ],
     "no-restricted-globals": ["error", { name: "confirm", message: "Use ConfirmDialog." }],
@@ -41,7 +62,11 @@ export default tseslint.config({
       },
     ],
   },
-}, {
+},
+layer("lib", ["components", "features", "app"]),
+layer("components", ["features", "app"]),
+layer("features", ["app"]),
+{
   files: ["src/lib/commands/runtime.ts"],
   rules: { "no-restricted-imports": "off" },
 }, {
