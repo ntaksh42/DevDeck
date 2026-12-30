@@ -19,7 +19,7 @@ export function failureLines(lines: string[]): { lines: string[]; errors: boolea
   return { lines: (errors.length > 0 ? errors : lines).slice(-MAX_LINES).map(readable), errors: errors.length > 0 };
 }
 
-/** A failed run: the step that failed first and what its log says, then on to the run itself. */
+/** A failed run: timeline summary, all failed steps, the first failure's log, then on to the run itself. */
 export function InboxPipelinePanel({ item, run, loading, error, onOpen }: {
   item: InboxEntry;
   run: PipelineRunDetail | null;
@@ -27,6 +27,23 @@ export function InboxPipelinePanel({ item, run, loading, error, onOpen }: {
   error: ReactNode;
   onOpen: () => void;
 }) {
+  const summary = useMemo(() => {
+    const timeline = run?.timeline ?? [];
+    if (timeline.length === 0) return null;
+    const leaves = timeline.filter((node) => node.nodeType === "Task");
+    const records = leaves.length > 0 ? leaves : timeline;
+    const failed = records.filter((node) => node.result?.toLowerCase() === "failed");
+    const succeeded = records.filter((node) => node.result?.toLowerCase() === "succeeded").length;
+    const skipped = records.filter((node) => node.result?.toLowerCase() === "skipped").length;
+    return {
+      total: records.length,
+      succeeded,
+      failedCount: failed.length,
+      skipped,
+      failedNames: failed.map((node) => node.name).slice(0, 6),
+    };
+  }, [run]);
+
   const step = useMemo(() => {
     const tree = buildTimelineTree(run?.timeline ?? []);
     const failure = findFirstFailure(tree);
@@ -58,6 +75,22 @@ export function InboxPipelinePanel({ item, run, loading, error, onOpen }: {
           Open run <Kbd>Shift+Enter</Kbd>
         </button>
       </div>
+      {summary ? (
+        <div aria-label="Pipeline step summary" className="flex flex-wrap items-center gap-2 border-t border-border bg-muted/30 px-3 py-1.5 text-2xs">
+          <span className="font-semibold text-success">{summary.succeeded} succeeded</span>
+          {summary.failedCount > 0 ? (
+            <span className="font-semibold text-destructive">{summary.failedCount} failed</span>
+          ) : null}
+          {summary.skipped > 0 ? (
+            <span className="text-muted-foreground">{summary.skipped} skipped</span>
+          ) : null}
+          {summary.failedNames.length > 1 ? (
+            <span className="min-w-0 truncate text-muted-foreground" title={summary.failedNames.join(", ")}>
+              Failed: {summary.failedNames.join(" · ")}
+            </span>
+          ) : null}
+        </div>
+      ) : null}
       {step ? (
         <section aria-label="Failed step log">
           <p className="bg-muted/40 px-3 py-1 text-2xs text-muted-foreground">

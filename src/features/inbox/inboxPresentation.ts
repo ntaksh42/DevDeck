@@ -91,12 +91,30 @@ const KIND_CLASSES: Record<string, string> = {
   pipeline_failed: "text-destructive",
 };
 
+const KIND_BADGE_CLASSES: Record<string, string> = {
+  pr_mention: "bg-amber-100 text-amber-900 dark:bg-amber-950 dark:text-amber-200",
+  pr_group_mention: "bg-orange-100 text-orange-900 dark:bg-orange-950 dark:text-orange-200",
+  pr_reply: "bg-sky-100 text-sky-900 dark:bg-sky-950 dark:text-sky-200",
+  pr_review_request: "bg-blue-100 text-blue-900 dark:bg-blue-950 dark:text-blue-200",
+  pr_returned: "bg-violet-100 text-violet-900 dark:bg-violet-950 dark:text-violet-200",
+  wi_mention: "bg-emerald-100 text-emerald-900 dark:bg-emerald-950 dark:text-emerald-200",
+  wi_reply: "bg-teal-100 text-teal-900 dark:bg-teal-950 dark:text-teal-200",
+  pr_waiting: "bg-rose-100 text-rose-900 dark:bg-rose-950 dark:text-rose-200",
+  wi_waiting: "bg-rose-100 text-rose-900 dark:bg-rose-950 dark:text-rose-200",
+  wi_assigned: "bg-emerald-100 text-emerald-900 dark:bg-emerald-950 dark:text-emerald-200",
+  pipeline_failed: "bg-red-100 text-red-900 dark:bg-red-950 dark:text-red-200",
+};
+
 export function inboxKindLabel(kind: string): string {
   return KIND_LABELS[kind] ?? kind;
 }
 
 export function inboxKindClass(kind: string): string {
   return KIND_CLASSES[kind] ?? "text-muted-foreground";
+}
+
+export function inboxKindBadgeClass(kind: string): string {
+  return KIND_BADGE_CLASSES[kind] ?? "bg-muted text-muted-foreground";
 }
 
 /** Whether the item belongs to a pull request (so PR commands apply). */

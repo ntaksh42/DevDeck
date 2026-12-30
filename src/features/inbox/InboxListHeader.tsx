@@ -3,6 +3,7 @@ import { DockFilterBar, DockFilterInput, type useDockFilter } from "@/components
 import { ListStateChip } from "@/components/ListStatusBar";
 import type { Organization } from "@/lib/azdoCommands";
 import { InboxGroupFilter } from "./InboxGroupFilter";
+import type { InboxGroupBy } from "./inboxGrouping";
 import type { InboxGroup, InboxTab } from "./inboxPresentation";
 
 /** The Inbox list's controls in the dock tab strip: comment groups, then the filters. */
@@ -20,6 +21,8 @@ export function InboxListHeader({
   onFilterTextChange,
   filterBar,
   filterInputRef,
+  groupBy,
+  onGroupByChange,
   onClearColumnFilters,
 }: {
   group: InboxGroup;
@@ -36,6 +39,8 @@ export function InboxListHeader({
   onFilterTextChange: (value: string) => void;
   filterBar: ReturnType<typeof useDockFilter>;
   filterInputRef: RefObject<HTMLInputElement | null>;
+  groupBy: InboxGroupBy;
+  onGroupByChange: (groupBy: InboxGroupBy) => void;
   /** Set while a column filter hides rows. */
   onClearColumnFilters?: () => void;
 }) {
@@ -83,6 +88,18 @@ export function InboxListHeader({
           ariaLabel="Filter inbox items"
         />
       </DockFilterBar>
+      <label title="Group rows by (B)" className="flex shrink-0 items-center gap-1 pr-0.5 text-2xs text-muted-foreground">
+        Group
+        <select
+          aria-label="Group inbox items by"
+          value={groupBy}
+          onChange={(event) => onGroupByChange(event.target.value as InboxGroupBy)}
+          className="h-5 rounded border border-input bg-field px-1 text-2xs text-foreground outline-none focus:ring-2 focus:ring-ring"
+        >
+          <option value="kind">Kind</option>
+          <option value="none">None</option>
+        </select>
+      </label>
     </div>
   );
 }

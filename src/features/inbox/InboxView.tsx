@@ -1,14 +1,10 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useInboxMeta } from "./useInboxMeta";
-import {
-  commandErrorMessage,
-  generateActionInboxInsight,
-} from "@/lib/azdoCommands";
+import { commandErrorMessage } from "@/lib/azdoCommands";
 import { threadWebUrl } from "@/features/pull-requests/PrThreadCard";
 import { openExternalUrl } from "@/lib/openExternal";
 import { createPrMentionSearch } from "@/features/pull-requests/prMentionSearch";
 import { fetchWorkItemImageCached } from "@/lib/workItemImageCache";
-import { pushToast } from "@/lib/toast";
 import { clamp, isEditableTarget } from "@/lib/utils";
 import { scrollGridRowIntoView } from "@/lib/useGridVirtualizer";
 import { useFollowedSelection } from "@/lib/useFollowedSelection";
@@ -30,6 +26,8 @@ import { INBOX_ROW_HEIGHT } from "./InboxRow";
 import { InboxPreview } from "./InboxPreview";
 import { InboxPreviewToolbar } from "./InboxPreviewToolbar";
 import type { ReplySeed } from "./InboxPreviewPanels";
+import { buildInboxDisplayRows, useInboxGrouping } from "./inboxGrouping";
+import { useInboxActions } from "./useInboxActions";
 import {
   agentRequestOf,
   hasConversation,
@@ -46,8 +44,6 @@ import { useInboxChecked } from "./useInboxChecked";
 import { useInboxStateChanges } from "./useInboxStateChanges";
 import { useInboxReminder } from "./useInboxReminder";
 
-/** Comment kinds Claude can write notes for (matches the backend). */
-const INSIGHT_KINDS: string[] = ["pr_mention", "pr_group_mention", "pr_reply", "wi_mention", "wi_reply"];
 /** Keys that scroll the details or press the focused control there. */
 const LOCAL_DETAIL_KEYS = new Set(["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "Home", "End", "PageUp", "PageDown", " ", "Enter"]);
 const LAYOUT_STORAGE_KEY = "azdodeck:layout:inbox:dockview:v3";
@@ -81,6 +77,7 @@ export function InboxView() {
   const { organizations, readOnly, insightEnabled, tabCounts } = useInboxMeta(organizationId);
 
   const { sort, sortBy } = useInboxSort();
+  const grouping = useInboxGrouping(tab);
   const { entries: fetchedEntries, groupCounts, columnUniqueValues, isLoading, error, refetch } = useInboxEntries({
     tab,
     group,
@@ -94,7 +91,11 @@ export function InboxView() {
     tab,
     onReselect: (target) => moveSelectionTo(target),
   });
-  const entries = stateChanges.visibleEntries;
+  const showSections = grouping.groupBy === "kind" && group === "all";
+  const { displayRows, orderedEntries: entries, entryDisplayIndex } = useMemo(
+    () => buildInboxDisplayRows(stateChanges.visibleEntries, showSections, grouping.collapsed),
+    [stateChanges.visibleEntries, showSections, grouping.collapsed],
+  );
   const checked = useInboxChecked(entries);
 
   // A sync can add rows above the selected one; the same conversation stays
@@ -133,7 +134,8 @@ export function InboxView() {
   );
 
   const scrollRowIntoView = (target: number) => {
-    if (scroller) scrollGridRowIntoView(scroller, target, INBOX_ROW_HEIGHT, entries.length);
+    const displayIndex = entryDisplayIndex[target] ?? target;
+    if (scroller) scrollGridRowIntoView(scroller, displayIndex, INBOX_ROW_HEIGHT, displayRows.length);
   };
   const listFocus = useInboxListFocus({ listRef, rowRefs, index, entries, scrollRowIntoView });
   const { focusList, focusRow } = listFocus;
@@ -187,68 +189,17 @@ export function InboxView() {
   }
   const clearPaneRequest = useCallback(() => setPaneRequest(null), []);
 
-  // Notes can be asked for on any open comment item (beyond the few each sync
-  // writes, or again after a failure) while summaries are on and none is running.
-  function canGenerateInsight(entry: InboxEntry | null): entry is InboxEntry {
-    return (
-      insightEnabled &&
-      tab === "open" &&
-      entry !== null &&
-      INSIGHT_KINDS.includes(entry.kind) &&
-      entry.insight?.status !== "pending"
-    );
-  }
-
-  function generateInsight(entry: InboxEntry) {
-    generateActionInboxInsight(entry.id).catch((error: unknown) => {
-      pushToast(`Could not start the notes: ${commandErrorMessage(error)}`);
-    });
-  }
-
-  function applyReplyDraft(text: string) {
-    if (readOnly || !text) return;
-    showConversation();
-    setDraft((current) => ({ text, key: (current?.key ?? 0) + 1 }));
-  }
   const openLink = (link: InboxLink) => selected && openInboxLink(link, selected.organizationId);
-
-  async function replyAndFinish(content: string) {
-    if (!selected) return;
-    const entry = selected;
-    await detail.reply(content);
-    changeState(entry, "done");
-  }
-
-  /** Ctrl+Shift+Enter in the reply box: one step for "answered, and the thread is settled". */
-  async function replyResolveAndFinish(content: string) {
-    if (!selected) return;
-    const entry = selected;
-    await detail.reply(content);
-    try {
-      await detail.setResolved(true);
-    } catch {
-      // The reply is posted, so the draft must clear; the item stays open and
-      // the details show why the thread could not be resolved.
-      return;
-    }
-    changeState(entry, "done", undefined, true);
-  }
-
-  async function toggleThreadStatus() {
-    if (!selected || !detail.thread) return;
-    const entry = selected;
-    const resolving = !detail.thread.isResolved;
-    if (!(await detail.setResolved(resolving).then(() => true, () => false))) return; // the details show why
-    // Resolving handles the item; reactivating a thread leaves it where it is.
-    if (resolving) changeState(entry, "done", undefined, true);
-  }
-
-  async function commentAndFinish(markdown: string) {
-    if (!selected) return;
-    const entry = selected;
-    await detail.commentOnWorkItem(markdown);
-    changeState(entry, "done");
-  }
+  const actions = useInboxActions({
+    selected,
+    detail,
+    tab,
+    readOnly,
+    insightEnabled,
+    changeState,
+    showConversation,
+    setDraft,
+  });
 
   /** Where the Z / W menus open: under the selected row (or the list when it is not drawn). */
   function selectedRowRect(): DOMRect | null {
@@ -293,10 +244,15 @@ export function InboxView() {
 
   const handleListKeyDown = inboxListKeyHandler({
     selected, entries, index, tab, checked, stateChanges, detail, readOnly,
-    filterBar, moveSelectionTo, openInBrowser, openInApp, toggleThreadStatus,
+    filterBar, moveSelectionTo, openInBrowser, openInApp,
+    toggleThreadStatus: actions.toggleThreadStatus,
     changeMarkedOrSelected, setContextExpanded, scrollPreview, openSnoozeMenu, openReminderMenu,
-    canGenerateInsight, generateInsight, applyReplyDraft, openLink,
+    canGenerateInsight: actions.canGenerateInsight,
+    generateInsight: actions.generateInsight,
+    applyReplyDraft: actions.applyReplyDraft,
+    openLink,
     requestInPane,
+    toggleGroupBy: grouping.toggleGroupBy,
     focusPreview: () => {
       showConversation();
       // Bringing the panel to the front mounts it, or moves focus, first.
@@ -373,6 +329,11 @@ export function InboxView() {
           }}
           filterBar={filterBar}
           filterInputRef={filterInputRef}
+          groupBy={grouping.groupBy}
+          onGroupByChange={(value) => {
+            grouping.setGroupBy(value);
+            setSelectedIndex(0);
+          }}
           onClearColumnFilters={activeColumnFilterCount(columnFilters) > 0 ? () => updateColumnFilters(() => ({})) : undefined}
         />
       ),
@@ -393,6 +354,10 @@ export function InboxView() {
           scroller={scroller}
           onScroller={setScroller}
           entries={entries}
+          displayRows={displayRows}
+          groupBy={grouping.groupBy}
+          collapsed={grouping.collapsed}
+          onToggleSection={grouping.toggleSection}
           selectedIndex={index}
           checkedIds={checked.ids}
           isLoading={isLoading}
@@ -432,10 +397,12 @@ export function InboxView() {
           resolveImageSource={resolveImageSource}
           onKeyDown={handleDetailKeyDown}
           onLeave={focusList}
-          onReply={replyAndFinish}
-          onReplyAndResolve={replyResolveAndFinish}
-          onToggleStatus={() => void toggleThreadStatus()}
-          onComment={commentAndFinish}
+          onReply={actions.replyAndFinish}
+          onReplyOnly={actions.replyOnly}
+          onReplyAndResolve={actions.replyResolveAndFinish}
+          onToggleStatus={() => void actions.toggleThreadStatus()}
+          onComment={actions.commentAndFinish}
+          onCommentOnly={actions.commentOnly}
           onDone={() => selected && changeState(selected, "done")}
           onReopen={() => selected && changeState(selected, "open")}
           onSnooze={(rect) => selected && setTimeMenu({ kind: "snooze", entryId: selected.id, rect, itemOnly: true })}
@@ -444,8 +411,8 @@ export function InboxView() {
           contextExpanded={contextExpanded}
           onToggleContext={() => setContextExpanded((value) => !value)}
           draft={draft}
-          onUseDraft={applyReplyDraft}
-          onGenerateInsight={canGenerateInsight(selected) ? () => generateInsight(selected) : undefined}
+          onUseDraft={actions.applyReplyDraft}
+          onGenerateInsight={actions.canGenerateInsight(selected) ? () => actions.generateInsight(selected) : undefined}
           paneRequest={paneRequest}
           onPaneRequestHandled={clearPaneRequest}
         />

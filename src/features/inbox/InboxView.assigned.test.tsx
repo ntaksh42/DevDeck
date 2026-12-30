@@ -7,7 +7,10 @@ import { openList, renderView, rowFor, storedRows } from "./inboxViewTestUtils";
 
 vi.mock("@/lib/openExternal", () => ({ openExternalUrl: vi.fn() }));
 
-beforeEach(() => resetDemoInbox());
+beforeEach(() => {
+  localStorage.clear();
+  resetDemoInbox();
+});
 afterEach(() => { cleanup(); resetAgentPanelState(); });
 
 const preview = () => within(screen.getByRole("region", { name: "Selected item" }));
@@ -28,7 +31,7 @@ describe("Inbox assignments", () => {
     const list = await openList();
     fireEvent.click(rowFor(list, "#118"));
     expect(await preview().findByRole("region", { name: "Description" })).toBeTruthy();
-    expect(preview().getByPlaceholderText("Comment…")).toBeTruthy();
+    expect(preview().getByRole("button", { name: "Comment…" })).toBeTruthy();
     expect(await preview().findByTitle("Description")).toBeTruthy();
     // A comment is read from its conversation, so there only the first lines are shown.
     fireEvent.click(rowFor(list, "#123"));

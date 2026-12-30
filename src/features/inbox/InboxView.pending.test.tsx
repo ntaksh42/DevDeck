@@ -18,6 +18,7 @@ vi.mock("@/lib/azdoCommands", async (original) => ({
 }));
 
 beforeEach(() => {
+  localStorage.clear();
   resetDemoInbox();
   vi.mocked(pushToast).mockClear();
   vi.mocked(postPullRequestComment).mockReset();
@@ -33,6 +34,8 @@ function renderWithClient() {
 async function openReply(list: HTMLElement, row: string, text: string) {
   fireEvent.click(rowFor(list, row));
   await screen.findByRole("heading", { name: new RegExp(row) });
+  const trigger = await screen.findByRole("button", { name: /^Reply to / });
+  fireEvent.click(trigger);
   const input = await screen.findByPlaceholderText(/^Reply to /);
   fireEvent.change(input, { target: { value: text } });
   return input;

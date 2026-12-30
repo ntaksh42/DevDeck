@@ -4,9 +4,21 @@ import { useScrollToStart } from "@/lib/useScrollToStart";
 import { useElementWidth } from "@/lib/useElementWidth";
 import { focusInboxReply } from "./inboxListKeyHandler";
 import { InboxAssignee, type AssigneePickerState } from "./InboxAssignee";
-import { InboxContextCode, InboxContextFacts, InboxDescription, InboxDescriptionToggle } from "./InboxContext";
+import { InboxContextCode, InboxContextFacts, InboxDescription } from "./InboxContext";
 import { InboxPipelinePanel } from "./InboxPipelinePanel";
 import { InboxInsightPanel } from "./InboxInsightPanel";
+import {
+  InboxPrChangedFiles,
+  InboxPrCommits,
+  InboxPrOpenThreads,
+  InboxPrOverview,
+  InboxPrReviewers,
+} from "./InboxPrDetails";
+import {
+  InboxWorkItemExtraFields,
+  InboxWorkItemPullRequests,
+  InboxWorkItemRelations,
+} from "./InboxWorkItemDetails";
 import {
   ACTION_BUTTON,
   Kbd,
@@ -50,9 +62,11 @@ export function InboxPreview({
   onKeyDown,
   onLeave,
   onReply,
+  onReplyOnly,
   onReplyAndResolve,
   onToggleStatus,
   onComment,
+  onCommentOnly,
   onDone,
   onReopen,
   onSnooze,
@@ -78,10 +92,12 @@ export function InboxPreview({
   /** Back to the list, from the reply box. */
   onLeave: () => void;
   onReply: (content: string) => Promise<void>;
+  onReplyOnly: (content: string) => Promise<void>;
   onReplyAndResolve: (content: string) => Promise<void>;
   /** Resolves the thread (which finishes the item) or reactivates it. */
   onToggleStatus: () => void;
   onComment: (markdown: string) => Promise<void>;
+  onCommentOnly: (markdown: string) => Promise<void>;
   onDone: () => void;
   onReopen: () => void;
   onSnooze: (anchor: DOMRect) => void;
@@ -145,17 +161,16 @@ export function InboxPreview({
   const about = (
     <>
       <InboxContextFacts {...contextProps} assignee={assignee} stacked={wide} />
+      {wide && review ? <InboxPrReviewers review={review} /> : null}
       {!detail.isLoading ? (
-        <>
-          <InboxRelatedLinks itemId={item.id} links={detail.links} stacked={wide} onOpen={onOpenLink} />
-          <InboxDescriptionToggle review={review} expanded={contextExpanded} onToggle={onToggleContext} />
-        </>
+        <InboxRelatedLinks itemId={item.id} links={detail.links} stacked={wide} onOpen={onOpenLink} />
       ) : null}
     </>
   );
   const conversation = {
     item,
     tab,
+    wide,
     loading: detail.isLoading,
     busy: detail.busy,
     readOnly,
@@ -175,7 +190,7 @@ export function InboxPreview({
   return (
     <div onKeyDown={onKeyDown} className="flex h-full min-h-0 flex-col bg-card">
       {/* As tall as the list's column header, so one line runs across both panes. */}
-      <div className="flex min-h-8 shrink-0 items-center gap-3 border-b border-border px-3">
+      <div className="flex min-h-8 shrink-0 items-center gap-2 border-b border-border px-3">
         <h2 className="min-w-0 flex-1 truncate text-sm font-semibold" title={currentTitle || item.title}>
           {isPipelineItem(item) ? (
             <>{item.title} <span className="font-normal tabular-nums text-muted-foreground">{item.snippet}</span></>
@@ -186,33 +201,34 @@ export function InboxPreview({
             </>
           )}
         </h2>
-        <div className="flex shrink-0 items-center gap-1.5">
+        <div className="flex shrink-0 items-center gap-1">
           {isPullRequestItem(item) ? (
-            <button type="button" className={ACTION_BUTTON} onClick={onOpenDiff} title="Open diff (Shift+Enter)">
-              Open diff {wide ? <Kbd>Shift+Enter</Kbd> : null}
+            <button type="button" className={ACTION_BUTTON} onClick={onOpenDiff} title="Open diff (Shift+Enter)" aria-label="Open diff">
+              {wide ? <>Open diff <Kbd>Shift+Enter</Kbd></> : "Diff"}
             </button>
           ) : null}
           {tab === "open" ? (
             <>
-              <button type="button" className={ACTION_BUTTON} onClick={onDone}>
-                Done <Kbd>E</Kbd>
+              <button type="button" className={ACTION_BUTTON} onClick={onDone} title="Done (E)">
+                Done {wide ? <Kbd>E</Kbd> : null}
               </button>
               <button
                 type="button"
                 className={ACTION_BUTTON}
                 onClick={(event) => onSnooze(event.currentTarget.getBoundingClientRect())}
+                title="Snooze (Z)"
               >
-                Snooze <Kbd>Z</Kbd>
+                Snooze {wide ? <Kbd>Z</Kbd> : null}
               </button>
               {canChangeThread && !thread.isResolved ? (
-                <button type="button" className={ACTION_BUTTON} disabled={detail.busy} onClick={onToggleStatus}>
-                  Resolve + Done <Kbd>Shift+E</Kbd>
+                <button type="button" className={ACTION_BUTTON} disabled={detail.busy} onClick={onToggleStatus} title="Resolve + Done (Shift+E)" aria-label="Resolve + Done">
+                  {wide ? <>Resolve + Done <Kbd>Shift+E</Kbd></> : "Resolve"}
                 </button>
               ) : null}
             </>
           ) : (
-            <button type="button" className={ACTION_BUTTON} onClick={onReopen}>
-              {tab === "snoozed" ? <>Unsnooze <Kbd>Z</Kbd></> : <>Reopen <Kbd>E</Kbd></>}
+            <button type="button" className={ACTION_BUTTON} onClick={onReopen} title={tab === "snoozed" ? "Unsnooze (Z)" : "Reopen (E)"}>
+              {tab === "snoozed" ? <>Unsnooze {wide ? <Kbd>Z</Kbd> : null}</> : <>Reopen {wide ? <Kbd>E</Kbd> : null}</>}
             </button>
           )}
           {canChangeThread && thread.isResolved ? (
@@ -231,16 +247,21 @@ export function InboxPreview({
         tabIndex={-1}
         className="min-h-0 flex-1 overflow-y-auto outline-none focus:ring-2 focus:ring-inset focus:ring-ring"
       >
-        <div style={{ zoom }} className={wide ? "grid grid-cols-[minmax(0,1fr)_11rem] gap-4 p-3" : "flex flex-col gap-2 p-3"}>
+        <div style={{ zoom }} className={wide ? "grid grid-cols-[minmax(0,1fr)_12.5rem] gap-4 p-3" : "flex flex-col gap-2 p-3"}>
           {wide ? null : <div className="relative flex flex-wrap items-baseline gap-x-4 gap-y-1 text-xs text-muted-foreground">{about}</div>}
           <div className="flex min-w-0 flex-col gap-2">
+            {review ? <InboxPrOverview item={item} review={review} /> : null}
             <InboxDescription {...contextProps} expanded={contextExpanded} onToggle={onToggleContext} resolveImageSource={resolveImageSource} />
+            {workItem ? (
+              <InboxWorkItemExtraFields workItem={workItem} expanded={contextExpanded} resolveImageSource={resolveImageSource} />
+            ) : null}
+            {workItem ? <InboxWorkItemPullRequests item={item} workItem={workItem} /> : null}
             <div className="divide-y divide-border rounded border border-border">
               <InboxContextCode item={item} thread={thread} />
               {isThreadItem(item) ? (
-                <ThreadPanel key={item.id} {...conversation} thread={thread} onReply={onReply} onReplyAndResolve={onReplyAndResolve} />
+                <ThreadPanel key={item.id} {...conversation} thread={thread} onReply={onReply} onReplyOnly={onReplyOnly} onReplyAndResolve={onReplyAndResolve} />
               ) : isWorkItemItem(item) ? (
-                <WorkItemPanel key={item.id} {...conversation} workItem={workItem} onComment={onComment} />
+                <WorkItemPanel key={item.id} {...conversation} workItem={workItem} onComment={onComment} onCommentOnly={onCommentOnly} />
               ) : isPipelineItem(item) ? (
                 <InboxPipelinePanel key={`${item.id}:${item.commentId}`} item={item} run={run} loading={detail.isLoading} error={conversation.error} onOpen={onOpenDiff} />
               ) : item.kind === "pr_review_request" ? (
@@ -249,6 +270,10 @@ export function InboxPreview({
                 <StoredPanel key={item.id} item={item} tab={tab} error={conversation.error} notes={conversation.notes} />
               )}
             </div>
+            {review ? <InboxPrOpenThreads item={item} review={review} currentThread={thread} /> : null}
+            {review ? <InboxPrChangedFiles item={item} /> : null}
+            {review ? <InboxPrCommits item={item} /> : null}
+            {workItem ? <InboxWorkItemRelations item={item} workItem={workItem} /> : null}
           </div>
           {wide ? <aside aria-label="Details" className="space-y-2.5">{about}</aside> : null}
         </div>

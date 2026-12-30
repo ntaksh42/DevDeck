@@ -6,7 +6,10 @@ import { openList, renderView, rowFor, storedRows } from "./inboxViewTestUtils";
 
 vi.mock("@/lib/openExternal", () => ({ openExternalUrl: vi.fn() }));
 
-beforeEach(() => resetDemoInbox());
+beforeEach(() => {
+  localStorage.clear();
+  resetDemoInbox();
+});
 afterEach(() => { cleanup(); resetAgentPanelState(); });
 
 describe("Inbox column filters", () => {
@@ -40,6 +43,8 @@ describe("Inbox column filters", () => {
     localStorage.clear();
     renderView();
     const list = await openList();
+    // Switch to flat list to verify global type sorting order across all kinds.
+    fireEvent.change(screen.getByLabelText("Group inbox items by"), { target: { value: "none" } });
     const ids = () => storedRows(list).map((row) => row.textContent?.match(/[!#]\d+(?!\d*\.)/)?.[0] ?? "CI");
     expect(ids()).toEqual(["!42", "#123", "!103", "!189", "#118", "!101", "CI"]);
     fireEvent.click(screen.getByRole("button", { name: "Sort by Type" }));

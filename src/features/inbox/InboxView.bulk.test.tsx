@@ -7,6 +7,7 @@ import { openList, renderView, rowFor, storedRows } from "./inboxViewTestUtils";
 vi.mock("@/lib/openExternal", () => ({ openExternalUrl: vi.fn() }));
 
 beforeEach(() => {
+  localStorage.clear();
   resetDemoInbox();
 });
 
@@ -53,7 +54,7 @@ describe("InboxView bulk actions", () => {
     fireEvent.click(rowFor(list, "!103"));
     fireEvent.keyDown(list, { key: "x" });
     fireEvent.click(rowFor(list, "!42"));
-    fireEvent.click(await screen.findByRole("button", { name: /^Snooze Z/ }));
+    fireEvent.click(await screen.findByRole("button", { name: "Snooze" }));
     fireEvent.click(await screen.findByRole("menuitem", { name: /In 3 days/ }));
     await waitFor(() => expect(storedRows(list)).toHaveLength(6));
     expect(rowFor(list, "!103")).toBeTruthy();

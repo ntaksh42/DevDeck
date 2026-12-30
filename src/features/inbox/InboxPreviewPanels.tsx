@@ -4,6 +4,7 @@ import type { PrThread, PullRequestReview, WorkItemComment, WorkItemPreview } fr
 import type { MentionSearch } from "@/features/pull-requests/prMentionSearch";
 import type { SelectedMention } from "@/features/work-items/workItemMentions";
 import { CommentComposer } from "@/features/pull-requests/CommentComposer";
+import { loadCommentDraft } from "@/features/pull-requests/commentDrafts";
 import { RichHtmlFrame } from "@/features/work-items/RichHtmlFrame";
 import { commentRichHtml } from "@/features/work-items/workItemHtml";
 import { MarkdownView } from "@/lib/markdown";
@@ -21,9 +22,14 @@ export function Kbd({ children }: { children: string }) {
   return <kbd className="rounded border border-border bg-muted px-1 text-2xs font-mono">{children}</kbd>;
 }
 
+export function inboxDraftKey(item: Pick<InboxEntry, "id" | "kind">): string {
+  return item.kind.startsWith("wi_") ? `inbox:wi:${item.id}` : `inbox:pr:${item.id}`;
+}
+
 export type ConversationProps = {
   item: InboxEntry;
   tab: InboxTab;
+  wide: boolean;
   loading: boolean;
   busy: boolean;
   readOnly: boolean;
@@ -39,6 +45,18 @@ export type ConversationProps = {
   /** Claude's notes, between the comments and the reply box. */
   notes: ReactNode;
 };
+
+const CAP_CLASS = "rounded border border-border bg-muted/60 px-1 text-2xs leading-4 text-muted-foreground";
+
+function ComposerCapabilities({ templates }: { templates: boolean }) {
+  return (
+    <span className="inline-flex shrink-0 items-center gap-1">
+      <span className={CAP_CLASS} title="Type @ to mention someone">@</span>
+      {templates ? <span className={CAP_CLASS} title="Type / for comment templates">/</span> : null}
+      <span className={CAP_CLASS} title="Ctrl+V to paste an image">⌃V</span>
+    </span>
+  );
+}
 
 /** The reply box, kept at the bottom of the view while the conversation is on screen. */
 export function ReplyArea({ error, children }: { error: ReactNode; children?: ReactNode }) {
@@ -110,11 +128,13 @@ export function ReviewRequestPanel({ review, loading, error }: Pick<Conversation
 const READ_ONLY = <p className="text-2xs text-muted-foreground">Read-only validation mode: replies and status changes are disabled.</p>;
 
 export function ThreadPanel({
-  item, tab, thread, loading, busy, readOnly, mentionSearch, resolveImageSource, onReply, onReplyAndResolve,
+  item, tab, wide, thread, loading, busy, readOnly, mentionSearch, resolveImageSource, onReply, onReplyOnly, onReplyAndResolve,
   referencesOf, onLeave, draft, error, notes,
 }: ConversationProps & {
   thread: PrThread | null;
   onReply: (content: string) => Promise<void>;
+  /** Posts the reply while leaving the Inbox item open. */
+  onReplyOnly: (content: string) => Promise<void>;
   /** Ctrl+Shift+Enter in the reply box: reply, then resolve the thread. */
   onReplyAndResolve: (content: string) => Promise<void>;
 }) {
@@ -148,6 +168,13 @@ export function ThreadPanel({
       />
     ),
   }));
+  const draftKey = inboxDraftKey(item);
+  const hasStoredDraft = !!loadCommentDraft(draftKey);
+  const line = thread.rightLine ?? thread.leftLine;
+  const location = thread.filePath
+    ? `!${item.subjectId} · ${thread.filePath.replace(/^\//, "")}${line != null ? `:${line}` : ""}`
+    : `!${item.subjectId}`;
+
   return (
     <>
       <InboxMessages
@@ -161,10 +188,31 @@ export function ThreadPanel({
           <div data-inbox-composer="true">
             <CommentComposer
               key={draft?.key ?? 0}
+              draftKey={draftKey}
               initialValue={draft?.text ?? ""}
               autoFocus={!!draft}
+              collapsible
+              shortcut="M"
+              idleHint={
+                <>
+                  {hasStoredDraft ? (
+                    <span className="rounded bg-amber-100 px-1 text-2xs font-semibold leading-4 text-amber-900 dark:bg-amber-950 dark:text-amber-200">
+                      Draft kept
+                    </span>
+                  ) : null}
+                  <ComposerCapabilities templates />
+                </>
+              }
+              headerContent={
+                <div className="flex min-w-0 items-center gap-1.5 text-2xs text-muted-foreground">
+                  <span className="shrink-0 rounded bg-info/10 px-1.5 py-px font-semibold text-info">Reply to thread</span>
+                  <span className="min-w-0 truncate">{location}</span>
+                  <span className="ml-auto"><ComposerCapabilities templates /></span>
+                </div>
+              }
               placeholder={item.author ? `Reply to ${item.author}…` : "Reply…"}
               shortcutButtons
+              compactShortcut={!wide}
               submitLabel="Reply + Done"
               busy={busy}
               mentionSearch={mentionSearch}
@@ -174,6 +222,8 @@ export function ThreadPanel({
                 pr: { repositoryId: item.repositoryId, pullRequestId: item.subjectId },
               } : undefined}
               onSubmit={onReply}
+              onSecondarySubmit={onReplyOnly}
+              secondarySubmitLabel="Reply only"
               onAltSubmit={thread.isResolved ? undefined : onReplyAndResolve}
               altSubmitLabel={thread.isResolved ? undefined : "Reply + Resolve"}
               altSubmitHint={thread.isResolved ? undefined : "Ctrl+Shift+Enter to post & resolve"}
@@ -189,10 +239,12 @@ export function ThreadPanel({
 /**
  * Work item comments have no reply threads, so a reply is a new comment that
  * quotes the comment and @mentions its author (a real, notifying mention when
- * the author's id is known).
+ * the author's id is known). The quote is shown in a separate bar above the
+ * textarea and prepended on submit so the input stays spacious.
  */
 export function workItemReplyDraft(comment: WorkItemComment): {
   text: string;
+  quote: string;
   mentions: SelectedMention[];
 } {
   const plain =
@@ -201,7 +253,8 @@ export function workItemReplyDraft(comment: WorkItemComment): {
   const quote = line.length > 120 ? `${line.slice(0, 119)}…` : line;
   const name = comment.createdBy;
   return {
-    text: `${quote ? `> ${quote}\n\n` : ""}${name ? `@${name} ` : ""}`,
+    text: name ? `@${name} ` : "",
+    quote,
     mentions:
       name && comment.createdById
         ? [{ id: comment.createdById, displayName: name, uniqueName: comment.createdByUniqueName ?? null }]
@@ -211,10 +264,12 @@ export function workItemReplyDraft(comment: WorkItemComment): {
 
 /** A work item's discussion, oldest comment first as in a pull request thread. */
 export function WorkItemPanel({
-  item, tab, workItem, loading, busy, readOnly, mentionSearch, resolveImageSource, referencesOf, onComment, onLeave, draft, error, notes,
+  item, tab, wide, workItem, loading, busy, readOnly, mentionSearch, resolveImageSource, referencesOf, onComment, onCommentOnly, onLeave, draft, error, notes,
 }: ConversationProps & {
   workItem: WorkItemPreview | null;
   onComment: (markdown: string) => Promise<void>;
+  /** Posts the comment while leaving the Inbox item open. */
+  onCommentOnly: (markdown: string) => Promise<void>;
 }) {
   // The comment being answered; `key` remounts the composer with its draft.
   const [replyTo, setReplyTo] = useState<{ comment: WorkItemComment; key: number } | null>(null);
@@ -241,6 +296,12 @@ export function WorkItemPanel({
   // The service lists the newest first.
   const comments = [...workItem.comments].reverse();
   const fresh = newCommentIds(comments, item, tab);
+  const replyDraft = replyTo ? workItemReplyDraft(replyTo.comment) : null;
+  const draftKey = replyTo ? undefined : inboxDraftKey(item);
+  const hasStoredDraft = draftKey ? !!loadCommentDraft(draftKey) : false;
+  const withQuote = (markdown: string) =>
+    replyDraft?.quote ? `> ${replyDraft.quote}\n\n${markdown}` : markdown;
+
   const messages = comments.map((comment): InboxMessage => ({
     id: comment.id,
     author: comment.createdBy,
@@ -278,31 +339,63 @@ export function WorkItemPanel({
       <ReplyArea error={error}>
         {readOnly ? READ_ONLY : (
           <div ref={composerRef} data-inbox-composer="true">
-            {replyTo ? (
-              <div className="mb-0.5 flex items-center gap-1.5 text-2xs text-muted-foreground">
-                <span>Replying to {replyTo.comment.createdBy ?? "Unknown"}</span>
-                <button
-                  type="button"
-                  onClick={() => setReplyTo(null)}
-                  className="rounded px-1 hover:text-foreground hover:underline focus:outline-none focus:ring-2 focus:ring-ring"
-                >
-                  Cancel
-                </button>
-              </div>
-            ) : null}
             <CommentComposer
               key={`${replyTo?.key ?? 0}:${draft?.key ?? 0}`}
-              autoFocus={!replyTo && !!draft}
+              draftKey={draftKey}
+              autoFocus={!!replyTo || !!draft}
+              collapsible={!replyTo}
+              shortcut="M"
+              idleHint={
+                <>
+                  {hasStoredDraft ? (
+                    <span className="rounded bg-amber-100 px-1 text-2xs font-semibold leading-4 text-amber-900 dark:bg-amber-950 dark:text-amber-200">
+                      Draft kept
+                    </span>
+                  ) : null}
+                  <ComposerCapabilities templates={false} />
+                </>
+              }
+              headerContent={
+                replyTo && replyDraft ? (
+                  <div className="flex min-w-0 items-center gap-1.5 rounded border-l-2 border-l-primary bg-muted/50 px-2 py-1 text-2xs">
+                    <span className="shrink-0 font-semibold text-info">
+                      Replying to {replyTo.comment.createdBy ?? "Unknown"}
+                    </span>
+                    {replyDraft.quote ? (
+                      <span className="min-w-0 flex-1 truncate text-muted-foreground" title={replyDraft.quote}>
+                        “{replyDraft.quote}”
+                      </span>
+                    ) : null}
+                    <button
+                      type="button"
+                      onClick={() => setReplyTo(null)}
+                      className="ml-auto shrink-0 rounded px-1 text-muted-foreground hover:bg-secondary hover:text-foreground focus:outline-none focus:ring-2 focus:ring-ring"
+                    >
+                      Cancel
+                    </button>
+                  </div>
+                ) : (
+                  <div className="flex min-w-0 items-center gap-1.5 text-2xs text-muted-foreground">
+                    <span className="shrink-0 rounded bg-primary/10 px-1.5 py-px font-semibold text-link">
+                      Comment on #{item.subjectId}
+                    </span>
+                    <span className="ml-auto"><ComposerCapabilities templates={false} /></span>
+                  </div>
+                )
+              }
               shortcutButtons
+              compactShortcut={!wide}
               placeholder={replyTo ? "Reply…" : "Comment…"}
               submitLabel={replyTo ? "Reply + Done" : "Comment + Done"}
-              initialValue={replyTo ? workItemReplyDraft(replyTo.comment).text : (draft?.text ?? "")}
-              initialMentions={replyTo ? workItemReplyDraft(replyTo.comment).mentions : undefined}
+              initialValue={replyDraft ? replyDraft.text : (draft?.text ?? "")}
+              initialMentions={replyDraft ? replyDraft.mentions : undefined}
               busy={busy}
               mentionSearch={mentionSearch}
               imageTarget={{ organizationId: item.organizationId, projectId: item.projectId }}
               templates={false}
-              onSubmit={onComment}
+              onSubmit={(markdown) => onComment(withQuote(markdown))}
+              onSecondarySubmit={(markdown) => onCommentOnly(withQuote(markdown))}
+              secondarySubmitLabel={replyTo ? "Reply only" : "Post only"}
               onSubmitted={() => setReplyTo(null)}
               onEscape={onLeave}
             />
