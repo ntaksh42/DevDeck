@@ -33,6 +33,12 @@ export function useAgentNoteSummary(
   return data?.find((summary) => summary.itemId === itemId) ?? null;
 }
 
+/** `Result (2!)` while notes on the item wait for the user; null when none do. */
+export function useWaitingNotesTitle(target: AgentNoteTarget, itemId: number | undefined): string | null {
+  const waiting = useAgentNoteSummary(target, itemId ?? -1)?.needsYou ?? 0;
+  return waiting > 0 ? `Result (${waiting}!)` : null;
+}
+
 /**
  * App-wide: refreshes an item's note list as soon as its files change.
  * The first poll only sets the baseline.

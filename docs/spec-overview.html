@@ -1681,7 +1681,7 @@ crates/azdo-client/                            — Tauri 非依存の独立 ADO 
 </ul>
 </details>
 <details class="topic"><summary><h5 id="grid-notes">グリッドのメモ</h5><span>一覧の行にメモの印は出さない。</span></summary>
-<p>一覧の行にはメモの印を出さない。メモは Agent パネルで見る。PR は、返事待ちの件数が Result タブの見出しにも出る。</p>
+<p>一覧の行にはメモの印を出さない。メモは Agent パネルで見る。選んだ項目に返事待ちがあれば、Result タブの見出しに件数を出す (<code>Result (N!)</code>、PR と Work Item で共通)。</p>
 <ul>
   <li>App 直下の <code>useAgentNoteWatcher</code> が <code>summarize_agent_notes</code> を 5 秒ごとに取得し、変化した項目のメモ一覧を即時再取得する。</li>
   <li><code>summarize_agent_notes</code> は項目フォルダのファイル名・サイズ・更新日時が前回と同じなら、メモを読まずに前回の集計を返す。</li>

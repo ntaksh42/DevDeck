@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { useQueries } from "@tanstack/react-query";
+import { useQueries, useQueryClient } from "@tanstack/react-query";
 import { getLinkedPullRequestStatus, type LinkedPullRequestStatus } from "@/lib/azdoCommands";
 import { workItemQueryKeys } from "./queryKeys";
 
@@ -20,6 +20,7 @@ export function useLinkedPullRequestStatuses(
   includeComments = true,
 ) {
   const preview = scope === "preview";
+  const queryClient = useQueryClient();
   const [settled, setSettled] = useState(preview);
   useEffect(() => {
     if (settled) return;
@@ -31,10 +32,19 @@ export function useLinkedPullRequestStatuses(
     data && data.status !== "active" ? false : preview ? PREVIEW_REFRESH_MS : ROW_REFRESH_MS;
   return useQueries({
     queries: pullRequestIds.map((pullRequestId) => ({
-      // Rows skip the comment threads, so they do not share an entry with the preview.
+      // Rows skip the comment threads, so they have their own entry. The preview
+      // refreshes more often and updates it too, so the two never disagree.
       queryKey: workItemQueryKeys.linkedPullRequest(organizationId, pullRequestId, includeComments),
-      queryFn: () =>
-        getLinkedPullRequestStatus({ organizationId, pullRequestId, includeComments }),
+      queryFn: async () => {
+        const status = await getLinkedPullRequestStatus({ organizationId, pullRequestId, includeComments });
+        if (includeComments) {
+          queryClient.setQueryData(
+            workItemQueryKeys.linkedPullRequest(organizationId, pullRequestId, false),
+            status,
+          );
+        }
+        return status;
+      },
       enabled: settled,
       staleTime: preview ? PREVIEW_REFRESH_MS / 2 : ROW_REFRESH_MS,
       refetchInterval: (query: { state: { data?: LinkedPullRequestStatus | null } }) =>

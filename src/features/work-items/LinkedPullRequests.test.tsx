@@ -105,6 +105,24 @@ describe("LinkedPullRequestBadge with several pull requests", () => {
 });
 
 describe("WorkItemPullRequestsSection", () => {
+  it("updates the mark of the row with what it read", async () => {
+    const active = { ...merged, status: "active", approved: false };
+    lookup.mockImplementation(({ includeComments }) =>
+      Promise.resolve(includeComments ? { ...active, ciStatus: "failed" } : active),
+    );
+    const client = new QueryClient();
+    const ui = (open: boolean) => (
+      <QueryClientProvider client={client}>
+        <LinkedPullRequestBadge item={item({ pullRequestIds: [9001] })} />
+        {open ? <WorkItemPullRequestsSection preview={preview} /> : null}
+      </QueryClientProvider>
+    );
+    const { rerender } = render(ui(false));
+    expect(await screen.findByText("In review")).toBeTruthy();
+    rerender(ui(true));
+    expect(await screen.findByText("CI ✕")).toBeTruthy();
+  });
+
   const preview = {
     organizationId: "org",
     pullRequests: [
