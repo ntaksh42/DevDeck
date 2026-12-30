@@ -1,5 +1,5 @@
 import { forwardRef, useEffect, useState } from 'react';
-import { AlertTriangle, Star } from 'lucide-react';
+import { Star } from 'lucide-react';
 import { useIsFollowedWorkItem } from './FollowedWorkItemsContext';
 import { LinkedPullRequestBadge } from './LinkedPullRequestBadge';
 import type { WorkItemSummary } from '@/lib/azdoCommands';
@@ -18,7 +18,6 @@ import {
   type WiSortColumn,
 } from './workItemsGridHelpers';
 import { gridRowStateClass } from '@/lib/gridRowState';
-import { AgentNotesBadge } from '@/components/agent-notes/AgentNotesBadge';
 
 // Reactively reads the row color rules and refreshes when they change in
 // Settings or another tab (mirrors useKeybindings in App.tsx).
@@ -127,7 +126,7 @@ export const WorkItemGridRow = forwardRef<
               {workItemCellValue(item, column)}
             </span>
           ) : (
-            <div className="truncate">{workItemCellValue(item, column)}</div>
+            <div className="truncate">{workItemCellValue(item, column, isStale ? staleDays : null)}</div>
           )}
           {isTitle ? (
             <span className="ml-auto flex shrink-0 items-center gap-1.5">
@@ -140,17 +139,7 @@ export const WorkItemGridRow = forwardRef<
                   <title>Following</title>
                 </Star>
               ) : null}
-              {isStale ? (
-                <AlertTriangle
-                  role="img"
-                  className="h-3.5 w-3.5 shrink-0 text-orange-600 dark:text-orange-400"
-                  aria-label={`Not updated for ${staleDays} days`}
-                >
-                  <title>Not updated for {staleDays} days</title>
-                </AlertTriangle>
-              ) : null}
               <LinkedPullRequestBadge item={item} />
-              <AgentNotesBadge target="work-item" itemId={item.id} />
             </span>
           ) : null}
         </div>

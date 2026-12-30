@@ -9,7 +9,6 @@ export const PR_MARKS = [
   "Draft",
   "Approved",
   "Merged",
-  "Open comments",
 ] as const;
 
 export type PrMark = (typeof PR_MARKS)[number];

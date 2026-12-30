@@ -7,6 +7,7 @@ import {
 import { readStoredJson, writeStoredJson, storageKey } from '@/lib/storage';
 import type { WorkItemSummary } from '@/lib/azdoCommands';
 import { openExternalUrl } from '@/lib/openExternal';
+import { STALE_TEXT_CLASS } from '@/lib/gridRowState';
 import { isValidFieldReferenceName } from './previewFieldsStorage';
 import { WorkItemStatePill } from './WorkItemBadges';
 
@@ -211,7 +212,12 @@ export function activeColumnFilterCount(
 
 // ─── Cell rendering ───────────────────────────────────────────────────────────
 
-export function workItemCellValue(item: WorkItemSummary, column: WiSortKey): ReactNode {
+/** `staleDays` is set only for a stale item, and colors its age. */
+export function workItemCellValue(
+  item: WorkItemSummary,
+  column: WiSortKey,
+  staleDays: number | null = null,
+): ReactNode {
   switch (column) {
     case "id":
       return (
@@ -294,8 +300,12 @@ export function workItemCellValue(item: WorkItemSummary, column: WiSortKey): Rea
     case "changedDate":
       return (
         <span
-          className="text-xs text-muted-foreground"
-          title={item.changedDate ? formatDate(item.changedDate) : undefined}
+          className={`text-xs ${staleDays === null ? "text-muted-foreground" : STALE_TEXT_CLASS}`}
+          title={
+            item.changedDate
+              ? `${formatDate(item.changedDate)}${staleDays === null ? "" : ` · Not updated for ${staleDays} days`}`
+              : undefined
+          }
         >
           {item.changedDate ? formatRelativeDate(item.changedDate) : "—"}
         </span>

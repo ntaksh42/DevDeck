@@ -3,10 +3,9 @@ import {
   GitMerge,
   GitPullRequest,
   GitPullRequestDraft,
-  MessageSquare,
 } from "lucide-react";
 import type { LinkedPullRequestStatus, WorkItemSummary } from "@/lib/azdoCommands";
-import { rowOpenComments, rowPrBadge } from "./linkedPullRequestStatus";
+import { rowPrBadge } from "./linkedPullRequestStatus";
 import { PR_MARKS, useShownPrMarks } from "./prMarkSettings";
 import { useLinkedPullRequestStatuses } from "./useLinkedPullRequestStatuses";
 
@@ -29,12 +28,12 @@ export function LinkedPullRequestBadge({ item }: { item: WorkItemSummary }) {
 function LiveBadge({ item, pullRequestIds }: { item: WorkItemSummary; pullRequestIds: number[] }) {
   const newest = [...pullRequestIds].sort((a, b) => b - a).slice(0, MAX_LOOKUPS);
   const shown = useShownPrMarks();
-  // Nothing to show needs no lookup, and a hidden comment count no thread request.
+  // Nothing to show needs no lookup, and a row shows no comments to request.
   const results = useLinkedPullRequestStatuses(
     item.organizationId,
     PR_MARKS.some(shown) ? newest : [],
     "row",
-    shown("Open comments"),
+    false,
   );
   // Wait for all of them, so the marker does not flip while they arrive.
   if (results.some((result) => result.isPending)) return <SyncedBadge item={item} />;
@@ -45,34 +44,18 @@ function LiveBadge({ item, pullRequestIds }: { item: WorkItemSummary; pullReques
     .filter((status): status is LinkedPullRequestStatus => !!status);
   if (statuses.length === 0) return <SyncedBadge item={item} />;
   const badge = rowPrBadge(statuses);
-  if (!badge) return null;
+  if (!badge || !shown(badge.label)) return null;
   const Icon = ICONS[badge.icon];
-  const comments = shown("Open comments") ? rowOpenComments(statuses) : 0;
-  const commentsLabel = `${comments} open comment${comments === 1 ? "" : "s"}`;
   return (
-    <>
-      {shown(badge.label) ? (
-        <span
-          className={`inline-flex shrink-0 items-center gap-0.5 text-xs font-semibold ${badge.className}`}
-          title={`${badge.label} · !${badge.pr.pullRequestId} ${badge.pr.title}`}
-        >
-          <Icon className="h-3.5 w-3.5" aria-hidden="true" />
-          <span className="sr-only">Pull request: </span>
-          <span className="sr-only">{badge.label}</span>
-          {badge.short ? <span aria-hidden="true">{badge.short}</span> : null}
-        </span>
-      ) : null}
-      {comments > 0 ? (
-        <span
-          className="inline-flex shrink-0 items-center gap-0.5 text-xs font-semibold text-warning"
-          title={commentsLabel}
-        >
-          <MessageSquare className="h-3.5 w-3.5" aria-hidden="true" />
-          <span aria-hidden="true">{comments}</span>
-          <span className="sr-only">{commentsLabel}</span>
-        </span>
-      ) : null}
-    </>
+    <span
+      className={`inline-flex shrink-0 items-center gap-0.5 text-xs font-semibold ${badge.className}`}
+      title={`${badge.label} · !${badge.pr.pullRequestId} ${badge.pr.title}`}
+    >
+      <Icon className="h-3.5 w-3.5" aria-hidden="true" />
+      <span className="sr-only">Pull request: </span>
+      <span className="sr-only">{badge.label}</span>
+      {badge.short ? <span aria-hidden="true">{badge.short}</span> : null}
+    </span>
   );
 }
 

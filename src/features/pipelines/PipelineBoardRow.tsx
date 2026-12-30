@@ -66,6 +66,10 @@ export function PipelineBoardRow({
   branchEditor: ReactNode;
 }) {
   const { sub, key, runs, latest, visual, isRunning, isTemp, history } = row;
+  // Shown for the row the keys act on and the row under the pointer; the space stays, so nothing moves.
+  const actionClass = `shrink-0 rounded p-0.5 text-muted-foreground hover:bg-accent hover:text-foreground ${
+    isRoving ? "" : "opacity-0 group-hover/row:opacity-100"
+  }`;
   return (
     <div
       className={`border-b border-border last:border-b-0 ${isTemp ? "bg-muted/40 p-1" : ""}`}
@@ -74,7 +78,7 @@ export function PipelineBoardRow({
     >
       <div
         {...drag?.cell}
-        className={`flex items-center gap-2 border-l-2 px-2 py-1.5 hover:bg-muted/40 data-[drop-target=true]:ring-1 data-[drop-target=true]:ring-inset data-[drop-target=true]:ring-primary ${
+        className={`group/row flex items-center gap-2 border-l-2 px-2 py-1.5 hover:bg-muted/40 data-[drop-target=true]:ring-1 data-[drop-target=true]:ring-inset data-[drop-target=true]:ring-primary ${
           isTemp
             ? "rounded-md border border-dashed border-muted-foreground/60"
             : isRunning
@@ -193,7 +197,7 @@ export function PipelineBoardRow({
             tabIndex={-1}
             title="Choose the branch that decides the state (B)"
             aria-label={`Branch for ${sub.definitionName}`}
-            className="shrink-0 rounded p-0.5 text-muted-foreground hover:bg-accent hover:text-foreground"
+            className={actionClass}
           >
             <GitBranch className="h-4 w-4" aria-hidden="true" />
           </button>
@@ -204,7 +208,7 @@ export function PipelineBoardRow({
           tabIndex={-1}
           title={isTemp ? "Dismiss (Delete)" : "Remove from watched pipelines (Delete)"}
           aria-label={isTemp ? `Dismiss ${sub.definitionName}` : `Remove ${sub.definitionName} from watched pipelines`}
-          className="shrink-0 rounded p-0.5 text-muted-foreground hover:bg-accent hover:text-foreground"
+          className={actionClass}
         >
           <X className="h-4 w-4" aria-hidden="true" />
         </button>

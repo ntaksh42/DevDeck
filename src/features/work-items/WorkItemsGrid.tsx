@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
-import { commandErrorMessage } from '@/lib/azdoCommands';
+import { commandErrorMessage, type WorkItemSummary } from '@/lib/azdoCommands';
 import { focusPrimaryGrid, isEditableTarget } from '@/lib/utils';
 import { ListStateChip } from '@/components/ListStatusBar';
 import { CreateWorkItemDialog, type CreateWorkItemDraft } from './CreateWorkItemDialog';
@@ -35,7 +35,7 @@ import { WiColumnFilterDropdown } from './WiColumnFilterDropdown';
 import { WiColumnMenuSections } from './WiColumnMenuSections';
 import { useWiGridState } from './useWiGridState';
 import { useWiGridLogic } from './useWiGridLogic';
-import type { WorkItemSummary } from '@/lib/azdoCommands';
+import { useWaitingNotesTitle } from '@/components/agent-notes/useAgentNoteSummaries';
 import { usePublishAgentListScope } from '@/components/agent/agentListScope';
 import { usePublishAgentSubject } from '@/components/agent/agentSubject';
 import { wiAgentList, wiFilterNotes, type WiAgentListInfo } from './wiAgentList';
@@ -62,8 +62,7 @@ export function WorkItemsGrid({
   onClearExternalFilters,
   onSortChange,
   previewVisible = true,
-  storageKeyScope,
-  triageScope,
+  storageKeyScope, triageScope,
   snoozeOrganizationId,
   filterBar, agentList, filterResetKey, investigateAllAction,
 }: {
@@ -126,6 +125,7 @@ export function WorkItemsGrid({
     <InvestigateSplitButton {...investigation} title="Investigate selected work items (I)" secondaryAction={investigateAllAction} />
   );
   const selectedForAgent = g.selectedItem;
+  const waitingTitle = useWaitingNotesTitle('work-item', g.selectedItem?.id);
   usePublishAgentSubject(
     selectedForAgent
       ? {
@@ -416,7 +416,7 @@ export function WorkItemsGrid({
               // split or floating window, not something that should crowd
               // the main preview open by default.
               id: 'result',
-              title: 'Result', fold: { label: 'Result', showKey: 'r' },
+              title: waitingTitle ?? 'Result', fold: { label: 'Result', showKey: 'r' },
               content: resultPane,
               position: { relativeTo: 'preview', direction: 'within' },
               minWidth: 320,
