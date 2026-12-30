@@ -4,6 +4,10 @@ The UI uses React, TanStack Query, Tailwind, and hand-rolled shared components
 under `src/components/`. Prefer the existing feature structure under
 `src/features` for new work.
 
+Imports go one way: `app` -> `features` -> `components` -> `lib`. Move what a
+lower folder needs down, or pass it in from above. `pnpm lint` checks this,
+except in tests.
+
 ## Data And Commands
 
 Keep command calls behind `src/lib/azdoCommands.ts`; components should not call

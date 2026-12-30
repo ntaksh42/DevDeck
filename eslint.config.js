@@ -10,14 +10,14 @@ const tauriCore = {
 
 // app -> features -> components -> lib: a folder imports only from those after it.
 // The rule replaces the one below instead of adding to it, so it repeats tauriCore.
-const layer = (folder, upper) => ({
+const layer = (folder, upper, paths = [tauriCore]) => ({
   files: [`src/${folder}/**/*.{ts,tsx}`],
   ignores: ["src/**/*.test.{ts,tsx}"],
   rules: {
     "no-restricted-imports": [
       "error",
       {
-        paths: [tauriCore],
+        paths,
         patterns: [
           {
             regex: `^(@|\\.\\.?(/\\.\\.)*)/(${upper.join("|")})(/|$)`,
@@ -67,8 +67,8 @@ layer("lib", ["components", "features", "app"]),
 layer("components", ["features", "app"]),
 layer("features", ["app"]),
 {
+  ...layer("lib", ["components", "features", "app"], []),
   files: ["src/lib/commands/runtime.ts"],
-  rules: { "no-restricted-imports": "off" },
 }, {
   // These hold colors as data: editor theme, work item type palette, HTML for
   // other apps and the user-selectable frame color.
