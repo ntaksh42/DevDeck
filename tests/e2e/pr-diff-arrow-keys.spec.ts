@@ -72,8 +72,7 @@ for (const prefs of [{ split: true, fullFile: true }, { split: false, allFiles: 
       last = now;
     }
     const [box, view] = [(await cursor.boundingBox())!, (await pane.boundingBox())!];
-    // The bar is 2rem high, and a rem is 15px.
-    expect(box.y - view.y).toBeGreaterThanOrEqual(29);
+    expect(box.y - view.y).toBeGreaterThanOrEqual(31);
     expect(box.y - view.y).toBeLessThan(60);
   });
 }
