@@ -41,7 +41,7 @@ type ContextProps = {
 /** `label` names the value in the side column; the one-line form shows it only when `inline` asks for it. */
 type Fact = { label: string; value: ReactNode; title?: string; inline?: "value" | "labelled" | "hidden" };
 
-function pullRequestFacts(review: PullRequestReview, thread: PrThread | null): Fact[] {
+function pullRequestFacts(review: PullRequestReview, thread: PrThread | null, stacked: boolean): Fact[] {
   const me = review.reviewers.find((reviewer) => reviewer.isMe);
   const requiredWaiting = review.reviewers.filter((reviewer) => reviewer.isRequired && reviewer.vote === 0).length;
   const counts = openThreadCounts(review, thread);
@@ -52,7 +52,8 @@ function pullRequestFacts(review: PullRequestReview, thread: PrThread | null): F
   if (review.createdBy) facts.push({ label: "Author", value: review.createdBy, inline: "hidden" });
   if (status) facts.push({ label: "Status", value: status });
   if (me) facts.push({ label: "Your vote", value: me.vote === 0 ? "None" : me.voteLabel, inline: "labelled" });
-  if (requiredWaiting > 0) facts.push({ label: "Reviewers", value: `${requiredWaiting} required not voted` });
+  // When stacked in the side column, the full reviewer vote list is shown right below.
+  if (!stacked && requiredWaiting > 0) facts.push({ label: "Reviewers", value: `${requiredWaiting} required not voted` });
   if (counts.others > 0) {
     facts.push({
       label: "In this PR",
@@ -162,7 +163,7 @@ export function InboxContextFacts({ item, review, thread, workItem, run, assigne
     item.repositoryName
       ? { label: "Repository", value: stacked ? `${item.projectName} / ${item.repositoryName}` : item.repositoryName, title: item.projectName }
       : { label: "Project", value: item.projectName },
-    ...(review ? pullRequestFacts(review, thread) : workItem ? workItemFacts(item, workItem, assignee) : run ? pipelineFacts(run) : []),
+    ...(review ? pullRequestFacts(review, thread, stacked) : workItem ? workItemFacts(item, workItem, assignee) : run ? pipelineFacts(run) : []),
   ];
   if (stacked) {
     return (
