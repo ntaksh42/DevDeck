@@ -1,6 +1,6 @@
 import { startTransition, useEffect, useLayoutEffect, useMemo, useRef, useState, type RefObject } from "react";
 import { flushSync } from "react-dom";
-import { computeRowWindow, hasSelection, holdsRow, indexBelow, KEEP_ALL_MAX, REFILL_ROWS, RowHeights, URGENT_ROWS, VIRTUALIZE_THRESHOLD, zoomOf } from "./diffWindow";
+import { computeRowWindow, hasSelection, holdsRow, indexBelow, KEEP_ALL_MAX, MAX_OVERSCAN_ROWS, refillRows, RowHeights, URGENT_ROWS, VIRTUALIZE_THRESHOLD, zoomOf } from "./diffWindow";
 import { holdPane, watchPane } from "./paneSlack";
 import { DIFF_ROWS_HELD } from "./useDiffPosition";
 
@@ -60,7 +60,7 @@ export function useDiffWindow(
   useLayoutEffect(() => {
     if (heights) cache.set(lines, { layout, heights });
   }, [lines, heights, layout]);
-  const [viewport, setViewport] = useState({ top: 0, height: 800, jumpKey: "" });
+  const [viewport, setViewport] = useState<{ top: number; height: number; jumpKey: string; overscan?: number }>({ top: 0, height: 800, jumpKey: "" });
   /** The key the file became the live one with: until it changes, the reader only scrolled here. */
   const entered = useRef<string | null>(null);
   entered.current = jumpKey === "passive" ? null : entered.current ?? jumpKey;
@@ -68,12 +68,12 @@ export function useDiffWindow(
   const scrolledHere = viewport.jumpKey === "passive" && entered.current === jumpKey;
   const pinned = heights && jumpKey !== "passive" && viewport.jumpKey !== jumpKey && !scrolledHere ? locateCursor() : null;
   const keepAll = !!heights && count <= KEEP_ALL_MAX && (hasComments || (!!rootRef.current && hasSelection(rootRef.current)));
-  const scrolled = useMemo(() => computeRowWindow(count, viewport.top, viewport.height, null, heights, rowHeight), [count, viewport, heights, rowHeight]);
+  const scrolled = useMemo(() => computeRowWindow(count, viewport.top, viewport.height, null, heights, rowHeight, viewport.overscan), [count, viewport, heights, rowHeight]);
   const slice = useMemo(() => {
     if (keepAll) return { start: 0, end: count, topPadding: 0, bottomPadding: 0 };
     // Checked against the rows drawn now: heights measured since would move the window.
     if (pinned == null || pinned < 0 || holdsRow(scrolled, pinned, count, viewport.height, rowHeight)) return scrolled;
-    return computeRowWindow(count, viewport.top, viewport.height, pinned, heights, rowHeight);
+    return computeRowWindow(count, viewport.top, viewport.height, pinned, heights, rowHeight, viewport.overscan);
   }, [keepAll, count, viewport, pinned, heights, scrolled, rowHeight]);
   /** The view is read anew after a move to rows that were not drawn, when the file becomes the live one or stops being it, and while all rows are drawn. */
   const follow = useRef(false);
@@ -191,12 +191,12 @@ export function useDiffWindow(
       const pending = drawing.current;
       const urgent = !buffered(current.current, URGENT_ROWS) || (!!pending && !buffered(pending, URGENT_ROWS));
       // Keep the existing DOM while both edges still have a buffer.
-      if (!force && !urgent && (pending || buffered(current.current, REFILL_ROWS))) return;
+      if (!force && !urgent && (pending || buffered(current.current, refillRows(height, rowHeight)))) return;
       // What was noted for rows still being drawn is out of date after a jump.
       anchor.current = null;
       atEnd.current = !force && pane.scrollTop + height >= pane.scrollHeight - 1;
       reopened.current = left ?? null;
-      const next = { top: left ? heights.top(left.row) + left.within : top, height, jumpKey };
+      const next = { top: left ? heights.top(left.row) + left.within : top, height, jumpKey, overscan: hasSelection(root) ? MAX_OVERSCAN_ROWS : undefined };
       const rows = force ? [] : root.querySelectorAll<HTMLElement>(":scope > [data-window-row]");
       const row = rows[indexBelow(rows, view.top)];
       const rowTop = row?.getBoundingClientRect().top ?? Infinity;
@@ -211,7 +211,7 @@ export function useDiffWindow(
       // Rows about to be needed are drawn before the next scroll step. Others are
       // drawn in small parts, so the frames in between are not held up.
       if (urgent) return scrolling ? flushSync(() => setViewport(next)) : setViewport(next);
-      drawing.current = computeRowWindow(count, top, height, null, heights, rowHeight);
+      drawing.current = computeRowWindow(count, top, height, null, heights, rowHeight, next.overscan);
       startTransition(() => setViewport(next));
     };
     // Parent layout effects have now scrolled to the requested line. A held arrow

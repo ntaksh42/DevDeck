@@ -7,8 +7,10 @@ export const VIRTUALIZE_THRESHOLD = 200;
 /** Up to this many rows all stay drawn while a comment, a comment box or selected code would be lost with them. */
 export const KEEP_ALL_MAX = 400;
 export const ESTIMATED_ROW_HEIGHT = 16;
-/** Rows kept drawn beyond each edge. */
+/** Rows kept drawn beyond each edge: at least this many, and more in a tall pane. Each one costs time to lay out and measure. */
 export const OVERSCAN_ROWS = 48;
+/** The most of them. Also kept while code is selected: a selection is cut short once the row it starts in is no longer drawn. */
+export const MAX_OVERSCAN_ROWS = 100;
 /** With fewer rows than this left beyond an edge it is filled up again: few rows at a time, so no frame waits for many. */
 export const REFILL_ROWS = 32;
 /** With fewer rows than this left beyond an edge, new ones are drawn at once instead of when there is time. */
@@ -53,9 +55,17 @@ export type RowWindow = {
 const rowsInView = (viewportHeight: number, rowHeight = ESTIMATED_ROW_HEIGHT) =>
   Math.max(20, Math.ceil(viewportHeight / rowHeight));
 
+/** Ahead of `holdsRow`, which moves the whole window when the cursor gets within half a view of its edge. */
+export const refillRows = (viewportHeight: number, rowHeight?: number) =>
+  Math.min(MAX_OVERSCAN_ROWS - URGENT_ROWS, Math.max(REFILL_ROWS, Math.floor(rowsInView(viewportHeight, rowHeight) / 2) + 10));
+
+/** Few rows at a time are quicker to draw than one view: more of them made fast scrolling stop for longer. */
+export const overscanRows = (viewportHeight: number, rowHeight?: number) =>
+  Math.max(OVERSCAN_ROWS, refillRows(viewportHeight, rowHeight) + URGENT_ROWS);
+
 /** Whether a row is drawn with others around it: one near the edge would be scrolled to with nothing drawn above or below it yet. */
 export function holdsRow({ start, end }: { start: number; end: number }, row: number, totalRows: number, viewportHeight: number, rowHeight = ESTIMATED_ROW_HEIGHT): boolean {
-  const buffer = Math.min(Math.floor(rowsInView(viewportHeight, rowHeight) / 2), OVERSCAN_ROWS);
+  const buffer = Math.min(Math.floor(rowsInView(viewportHeight, rowHeight) / 2), overscanRows(viewportHeight, rowHeight) - URGENT_ROWS);
   return (start === 0 || row >= start + buffer) && (end >= totalRows || row < end - buffer);
 }
 
@@ -66,20 +76,21 @@ export function computeRowWindow(
   pinnedIndex: number | null,
   heights?: RowHeights,
   rowHeight = heights?.estimatedRowHeight ?? ESTIMATED_ROW_HEIGHT,
+  overscan = overscanRows(viewportHeight, rowHeight),
 ): RowWindow {
   if (totalRows <= VIRTUALIZE_THRESHOLD) {
     return { start: 0, end: totalRows, topPadding: 0, bottomPadding: 0 };
   }
   const visibleStart = heights?.rowAt(scrollTop) ?? Math.min(totalRows - 1, Math.floor(scrollTop / rowHeight));
   const visibleCount = rowsInView(viewportHeight, rowHeight);
-  let start = Math.max(0, visibleStart - OVERSCAN_ROWS);
+  let start = Math.max(0, visibleStart - overscan);
   const last = heights?.rowAt(scrollTop + viewportHeight) ?? visibleStart;
-  let end = Math.min(totalRows, Math.max(last + 1, visibleStart + visibleCount) + OVERSCAN_ROWS);
+  let end = Math.min(totalRows, Math.max(last + 1, visibleStart + visibleCount) + overscan);
   if (pinnedIndex != null && pinnedIndex >= 0 && pinnedIndex < totalRows) {
     const half = Math.floor(visibleCount / 2);
     if (!holdsRow({ start, end }, pinnedIndex, totalRows, viewportHeight, rowHeight)) {
-      start = Math.max(0, pinnedIndex - half - OVERSCAN_ROWS);
-      end = Math.min(totalRows, pinnedIndex + (visibleCount - half) + OVERSCAN_ROWS);
+      start = Math.max(0, pinnedIndex - half - overscan);
+      end = Math.min(totalRows, pinnedIndex + (visibleCount - half) + overscan);
     }
   }
   return {

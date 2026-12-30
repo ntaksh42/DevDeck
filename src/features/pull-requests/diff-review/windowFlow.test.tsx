@@ -5,7 +5,7 @@ import { demoReviewPullRequests } from "@/lib/demo/prData";
 import { buildDiffLines } from "./diffModel";
 import { ReviewAgentPanel, askAgentAbout } from "./ReviewAgentPanel";
 import { useDiffWindow } from "./useDiffWindow";
-import { computeRowWindow, ESTIMATED_ROW_HEIGHT as ROW, OVERSCAN_ROWS, REFILL_ROWS, RowHeights, URGENT_ROWS } from "./diffWindow";
+import { computeRowWindow, ESTIMATED_ROW_HEIGHT as ROW, holdsRow, MAX_OVERSCAN_ROWS, OVERSCAN_ROWS, overscanRows, REFILL_ROWS, refillRows, RowHeights, URGENT_ROWS } from "./diffWindow";
 
 const later = vi.hoisted(() => ({ hold: false, run: [] as (() => void)[] }));
 vi.mock("react", async (original) => {
@@ -118,6 +118,38 @@ it("keeps the drawn rows while a held arrow key moves the cursor within them", (
     view.rerender(<Rows lines={lines} jump={`800:${step}`} />);
     expect([rows.dataset.start, rows.dataset.end]).toEqual(drawn);
   }
+});
+
+it("keeps the row a selection starts in drawn while it is dragged on", () => {
+  let top = 0;
+  vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(function(this: HTMLElement) {
+    return new DOMRect(0, this.dataset.testid === "rows" ? -top : 0, 100, ROW);
+  });
+  render(<Rows lines={{}} />);
+  const pane = screen.getByTestId("pane");
+  const rows = screen.getByTestId("rows");
+  Object.defineProperties(pane, { clientHeight: { value: 20 * ROW }, scrollHeight: { value: 1000 * ROW } });
+  const scroll = (row: number) => { pane.scrollTop = top = row * ROW; fireEvent.scroll(pane); };
+  scroll(500);
+  const selecting = vi.spyOn(window, "getSelection").mockReturnValue({ isCollapsed: false, containsNode: () => true } as unknown as Selection);
+  scroll(590);
+  expect(rows.dataset.start).toBe(String(590 - MAX_OVERSCAN_ROWS));
+  // Letting go of it must not take away rows in view.
+  selecting.mockRestore();
+  scroll(591);
+  expect(Number(rows.dataset.start)).toBeLessThanOrEqual(591);
+  expect(Number(rows.dataset.end)).toBeGreaterThanOrEqual(611);
+});
+
+it.each([20, 44, 78, 119])("fills the rows up between frames in a pane of %i rows, before the cursor needs them", (inView) => {
+  const height = inView * ROW;
+  const win = computeRowWindow(5000, 1000 * ROW, height, null);
+  const overscan = overscanRows(height);
+  expect(win.start).toBe(1000 - overscan);
+  // The cursor on the last line in view when the refill is due.
+  const last = win.end - refillRows(height);
+  expect(holdsRow(win, last, 5000, height)).toBe(true);
+  expect(overscan).toBeLessThanOrEqual(MAX_OVERSCAN_ROWS);
 });
 
 it("draws the line jumped to in a file that was not the live one before", () => {
