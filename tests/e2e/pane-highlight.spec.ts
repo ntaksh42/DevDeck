@@ -12,6 +12,8 @@ test("pane highlight follows comment input and Agent focus but skips grid panes"
   );
   await page.keyboard.press("Control+j");
   await expect(page.getByRole("complementary", { name: "Agent", exact: true })).toBeVisible();
+  // Opening the panel moves the focus to its input, a moment after it shows.
+  await expect(page.locator("[data-agent-composer] textarea")).toBeFocused();
   await grid.focus();
   await expect(grid).toBeFocused();
   await expect.poll(highlighted).toEqual([]);

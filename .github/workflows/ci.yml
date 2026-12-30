@@ -92,11 +92,12 @@ jobs:
       - run: pnpm test --run --shard=${{ matrix.shard }}/2
 
   e2e:
-    name: Playwright (${{ matrix.shard }}/3)
+    name: Playwright (${{ matrix.shard }}/6)
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3]
+        # Six keep two CI runs within the 20 jobs GitHub Free runs at once.
+        shard: [1, 2, 3, 4, 5, 6]
     # Pinned: Playwright 1.60 cannot install Chromium on ubuntu-latest (26.04).
     runs-on: ubuntu-24.04
     steps:
@@ -109,8 +110,17 @@ jobs:
           node-version: 22
           cache: pnpm
       - run: pnpm install --frozen-lockfile
-      - run: pnpm exec playwright install --with-deps chromium
-      - run: pnpm test:e2e --shard=${{ matrix.shard }}/3
+      - id: playwright
+        run: echo "version=$(pnpm exec playwright --version | cut -d' ' -f2)" >> "$GITHUB_OUTPUT"
+      - id: browsers
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-chromium-${{ runner.os }}-${{ steps.playwright.outputs.version }}
+      # The runner image has the system libraries Chromium needs, so no --with-deps.
+      - if: steps.browsers.outputs.cache-hit != 'true'
+        run: pnpm exec playwright install chromium
+      - run: pnpm test:e2e --shard=${{ matrix.shard }}/6
       - if: failure()
         uses: actions/upload-artifact@v4
         with:

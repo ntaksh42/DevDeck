@@ -137,7 +137,7 @@ export const DiffCodeText = memo(function DiffCodeText({
     if (ranges.length === 0) return;
     shown = markRanges(shown, ranges).map((piece) => ({ ...piece, cls: piece.changed ? `${piece.cls} ${cls}` : piece.cls }));
   };
-  decorate(commentRanges, "rounded-xs bg-primary/10 underline decoration-primary/70 decoration-2 underline-offset-2");
+  decorate(commentRanges, "diff-commented rounded-xs bg-primary/10 underline decoration-primary/70 decoration-2 underline-offset-2");
   if (rangeSelected?.length) decorate(rangeSelected, "diff-range-selected");
   decorate(selected, "diff-selected");
 

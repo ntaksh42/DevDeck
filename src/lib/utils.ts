@@ -125,10 +125,38 @@ export function hasTextSelectionWithin(target: EventTarget | null): boolean {
   return !!selection.anchorNode && target.contains(selection.anchorNode);
 }
 
-// Dockview mounts an inactive tab's content after activation.
-export function revealCommentPanel(id: "review" | "preview", focus: () => void): boolean {
+/** Set while a key waits for its target; a later request replaces it. */
+let stopWaiting: (() => void) | null = null;
+
+/**
+ * Runs `action` on the next frame, and again on later ones while it returns
+ * false: a panel just opened can take several frames to mount or to load.
+ * Ends when the user presses something else, so the focus is never taken back.
+ */
+function runWhenMounted(action: () => unknown): void {
+  stopWaiting?.();
+  const deadline = performance.now() + 3000;
+  const stop = () => {
+    cancelAnimationFrame(frame);
+    window.removeEventListener("keydown", stop, true);
+    window.removeEventListener("pointerdown", stop, true);
+    if (stopWaiting === stop) stopWaiting = null;
+  };
+  const attempt = () => {
+    // The action can start a wait of its own, which replaces this one.
+    if (action() !== false || performance.now() > deadline) stop();
+    else if (stopWaiting === stop) frame = requestAnimationFrame(attempt);
+  };
+  let frame = requestAnimationFrame(attempt);
+  stopWaiting = stop;
+  window.addEventListener("keydown", stop, true);
+  window.addEventListener("pointerdown", stop, true);
+}
+
+/** Shows the panel, then runs `focus`, again while it returns false. Dockview mounts an inactive tab's content after activation. */
+export function revealCommentPanel(id: "review" | "preview", focus: () => unknown): boolean {
   if (!revealPane(id)) return false;
-  requestAnimationFrame(() => focus());
+  runWhenMounted(focus);
   return true;
 }
 
@@ -159,11 +187,11 @@ export function focusWorkItemCommentInput(root?: ParentNode): boolean {
 export const OPEN_PR_COMMENTS_EVENT = "devdeck:open-pr-comments";
 
 /** Opens the PR preview's comments, then runs `focus` once they are on screen. */
-export function openPrComments(focus: () => void): boolean {
+export function openPrComments(focus: () => unknown): boolean {
   const closed = document.querySelector<HTMLElement>("[data-pr-comments][hidden]");
   if (!closed) return false;
   closed.dispatchEvent(new Event(OPEN_PR_COMMENTS_EVENT));
-  requestAnimationFrame(() => focus());
+  runWhenMounted(focus);
   return true;
 }
 
