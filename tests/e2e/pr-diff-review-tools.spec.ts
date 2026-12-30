@@ -377,7 +377,9 @@ test('lines the overview up with a diff that fits on screen', async ({ page }) =
   await goTo(page, 'receipt.ts');
   const row = review.locator('[data-diff-side="left"]').nth(1);
   const mark = review.locator('[data-diff-overview] [data-lane="del"] > span').first();
-  await expect.poll(async () => Math.abs((await mark.boundingBox())!.y - (await row.boundingBox())!.y)).toBeLessThan(2);
+  // Either has no box while the rows are drawn anew.
+  const top = async (of: typeof row) => (await of.boundingBox())?.y ?? NaN;
+  await expect.poll(async () => Math.abs((await top(mark)) - (await top(row)))).toBeLessThan(2);
 });
 
 test('keeps the comment count and whole key hints in view, and ? lists all keys', async ({ page }) => {
@@ -473,8 +475,9 @@ test('keeps wrapped rows in place when the syntax colors arrive', async ({ page 
   await goTo(page, 'receipt.ts');
   const rows = review.locator('[data-diff-side="right"]');
   const heights = () => rows.evaluateAll((all) => all.map((row) => Math.round(row.getBoundingClientRect().height)));
+  // Once the rows are drawn, some of them wrapped.
+  await expect.poll(async () => new Set(await heights()).size).toBeGreaterThan(1);
   const before = await heights();
-  expect(Math.max(...before)).toBeGreaterThan(Math.min(...before));
   release();
   await expect(review.locator('.shiki-token').first()).toBeAttached();
   expect(await heights()).toEqual(before);
