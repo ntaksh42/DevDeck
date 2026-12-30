@@ -51,9 +51,42 @@ export function PrLabelsRow({
     }
   }
 
-  if (labels.length === 0 && !adding) {
-    return (
-      <div className="flex items-center">
+  return (
+    <div role="group" aria-label="Labels" className="flex min-w-0 flex-wrap items-center gap-1">
+      {labels.map((label) => (
+        <span
+          key={label.id}
+          className="inline-flex max-w-full items-center gap-0.5 rounded border border-transparent bg-violet-100 px-1.5 py-0.5 text-2xs text-violet-800 dark:bg-violet-950 dark:text-violet-200 [overflow-wrap:anywhere]"
+        >
+          {label.name}
+          <button
+            type="button"
+            disabled={busy}
+            onClick={() => onRemove(label)}
+            aria-label={`Remove label ${label.name}`}
+            title="Remove label"
+            className="rounded p-0.5 text-muted-foreground hover:bg-background hover:text-destructive disabled:opacity-50"
+          >
+            <X className="h-3 w-3" aria-hidden="true" />
+          </button>
+        </span>
+      ))}
+      {adding ? (
+        <input
+          ref={inputRef}
+          type="text"
+          value={draft}
+          onChange={(event) => setDraft(event.target.value)}
+          onKeyDown={onKeyDown}
+          onBlur={() => {
+            setAdding(false);
+            setDraft("");
+          }}
+          aria-label="New label name"
+          placeholder="Label, Enter to add"
+          className="w-36 rounded border border-input bg-field px-1.5 py-0.5 text-2xs focus:outline-none focus:ring-2 focus:ring-ring"
+        />
+      ) : (
         <button
           ref={addButtonRef}
           type="button"
@@ -64,60 +97,7 @@ export function PrLabelsRow({
         >
           <Plus className="h-3 w-3" aria-hidden="true" /> Label
         </button>
-      </div>
-    );
-  }
-
-  return (
-    <div className="grid min-w-0 grid-cols-[4rem_minmax(0,1fr)] items-baseline gap-1">
-      <span className="text-xs text-muted-foreground">Labels</span>
-      <div className="flex min-w-0 flex-wrap items-center gap-1">
-        {labels.map((label) => (
-          <span
-            key={label.id}
-            className="inline-flex max-w-full items-center gap-0.5 rounded border border-transparent bg-violet-100 px-1.5 py-0.5 text-2xs text-violet-800 dark:bg-violet-950 dark:text-violet-200 [overflow-wrap:anywhere]"
-          >
-            {label.name}
-            <button
-              type="button"
-              disabled={busy}
-              onClick={() => onRemove(label)}
-              aria-label={`Remove label ${label.name}`}
-              title="Remove label"
-              className="rounded p-0.5 text-muted-foreground hover:bg-background hover:text-destructive disabled:opacity-50"
-            >
-              <X className="h-3 w-3" aria-hidden="true" />
-            </button>
-          </span>
-        ))}
-        {adding ? (
-          <input
-            ref={inputRef}
-            type="text"
-            value={draft}
-            onChange={(event) => setDraft(event.target.value)}
-            onKeyDown={onKeyDown}
-            onBlur={() => {
-              setAdding(false);
-              setDraft("");
-            }}
-            aria-label="New label name"
-            placeholder="Label, Enter to add"
-            className="w-36 rounded border border-input bg-field px-1.5 py-0.5 text-2xs focus:outline-none focus:ring-2 focus:ring-ring"
-          />
-        ) : (
-          <button
-            ref={addButtonRef}
-            type="button"
-            disabled={busy}
-            onClick={() => setAdding(true)}
-            title="Add a label"
-            className={CHIP_BUTTON}
-          >
-            <Plus className="h-3 w-3" aria-hidden="true" /> Label
-          </button>
-        )}
-      </div>
+      )}
     </div>
   );
 }

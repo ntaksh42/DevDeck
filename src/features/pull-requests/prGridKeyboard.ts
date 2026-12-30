@@ -6,6 +6,7 @@ import { toggleTriageArchived } from '@/lib/triage';
 import { isFromSidePanel, reviewTriageKey, reviewTriageSnapshot } from './myReviewsHelpers';
 import { copyPrMarkdownLink } from './copyPrMarkdownLink';
 import { openPrDiffReview } from './diff-review/openPrDiffReview';
+import { requestCompleteInPreview } from './PrActionBar';
 import { openReviewerAdder } from './PrReviewerAdder';
 import type { useMyReviewsGrid } from './useMyReviewsGrid';
 import { isAuthoredRow } from './toReviewSummary';
@@ -136,6 +137,7 @@ export function prGridKeyboard(
       }
       return;
     }
+    if (e.shiftKey && e.key.toUpperCase() === 'C') { e.preventDefault(); if (!e.repeat) requestCompleteInPreview(); return; }
     if (e.key === 'c' || e.key === 'C') {
       e.preventDefault();
       const pr = g.sortedPrs[g.selectedIndex];

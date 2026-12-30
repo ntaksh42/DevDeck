@@ -29,9 +29,12 @@ test("My Reviews distinguishes the target, reviewer votes and commented line", a
   await page.goto("/?scenario=rich-text");
   await page.locator("[data-pr-comments-toggle]").click();
   const review = page.locator('[data-focus-pane="review"]:visible').first();
-  const target = review.getByText("→ main", { exact: true }).first();
-  await expect(target).toBeVisible();
-  await expect(review.getByTitle(/→ main$/).first()).toBeVisible();
+  // The header has no branches; completing names the target before it merges.
+  await review.locator('[data-primary-preview="true"]').focus();
+  await page.keyboard.press("Shift+C");
+  await expect(page.getByText(/Complete \(merge\) !\d+ into main using squash\?/)).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(page.getByText(/Complete \(merge\)/)).toHaveCount(0);
   const reviewer = review.getByTitle("Approved", { exact: true }).filter({ hasText: "Riley Reviewer" });
   await expect(reviewer.getByRole("img", { name: "Approved", exact: true })).toBeVisible();
   const line = review.locator('[data-commented-line="true"]').first();
