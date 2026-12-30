@@ -9,8 +9,16 @@ import type { useInboxDetail } from "./useInboxDetail";
 /** The reply box; for a work item, a reply to the comment that mentions you when it is shown. */
 export function focusInboxReply(preview: HTMLElement | null) {
   const reply = preview?.querySelector<HTMLElement>('[data-inbox-mention-reply="true"]');
-  if (reply) reply.click();
-  else preview?.querySelector<HTMLElement>('[data-inbox-composer="true"] textarea')?.focus({ preventScroll: true });
+  if (reply) {
+    reply.click();
+    return;
+  }
+  const textarea = preview?.querySelector<HTMLElement>('[data-inbox-composer="true"] textarea');
+  if (textarea) {
+    textarea.focus({ preventScroll: true });
+    return;
+  }
+  preview?.querySelector<HTMLElement>('[data-inbox-composer="true"] [data-composer-trigger="true"]')?.click();
 }
 
 export function inboxListKeyHandler({
@@ -18,7 +26,7 @@ export function inboxListKeyHandler({
   filterBar, moveSelectionTo, openInBrowser, openInApp, toggleThreadStatus,
   changeMarkedOrSelected, setContextExpanded, scrollPreview, openSnoozeMenu, openReminderMenu,
   canGenerateInsight, generateInsight, applyReplyDraft, openLink,
-  focusPreview, requestInPane,
+  focusPreview, requestInPane, toggleGroupBy,
 }: {
   selected: InboxEntry | null;
   entries: InboxEntry[];
@@ -45,6 +53,7 @@ export function inboxListKeyHandler({
   openLink: (link: InboxLink) => void;
   focusPreview: () => void;
   requestInPane: (target: InboxPaneRequest["target"]) => void;
+  toggleGroupBy: () => void;
 }) {
   return function handleListKeyDown(event: KeyboardEvent) {
     if (isEditableTarget(event.target)) return;
@@ -68,6 +77,11 @@ export function inboxListKeyHandler({
     if (key === "Escape" && checked.ids.size > 0) {
       event.preventDefault();
       checked.clear();
+      return;
+    }
+    if (key.toLowerCase() === "b" && !event.shiftKey) {
+      event.preventDefault();
+      toggleGroupBy();
       return;
     }
     if (key.toLowerCase() === "u" && !event.shiftKey) {

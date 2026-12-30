@@ -11,6 +11,7 @@ import type { InboxRowHandlers } from "./InboxRow";
 import { InboxRows } from "./InboxRows";
 import { InboxGridHeader, type InboxGridHeaderProps } from "./InboxGridHeader";
 import { inboxLayout } from "./inboxColumns";
+import type { InboxDisplayRow, InboxGroupBy, InboxSectionKey } from "./inboxGrouping";
 import { useInboxScanLimit } from "./useInboxScanLimit";
 import type { InboxEntry, InboxGroup, InboxTab } from "./inboxPresentation";
 import type { InboxUndo } from "./useInboxStateChanges";
@@ -39,6 +40,10 @@ export function InboxListPane({
   scroller,
   onScroller,
   entries,
+  displayRows,
+  groupBy,
+  collapsed,
+  onToggleSection,
   selectedIndex,
   checkedIds,
   isLoading,
@@ -63,6 +68,10 @@ export function InboxListPane({
   scroller: HTMLDivElement | null;
   onScroller: (element: HTMLDivElement | null) => void;
   entries: InboxEntry[];
+  displayRows: InboxDisplayRow[];
+  groupBy: InboxGroupBy;
+  collapsed: ReadonlySet<InboxSectionKey>;
+  onToggleSection: (key: InboxSectionKey) => void;
   selectedIndex: number;
   checkedIds: ReadonlySet<number>;
   isLoading: boolean;
@@ -127,7 +136,7 @@ export function InboxListPane({
           >
             {isLoading ? (
               <LoadingState />
-            ) : entries.length === 0 ? (
+            ) : displayRows.length === 0 ? (
               <div className="px-3 py-6 text-center text-sm text-muted-foreground">
                 {filterText.trim() || group !== "all" || activeColumnFilterCount(header.columnFilters) > 0 ? "No items match the filter." : EMPTY_MESSAGE[tab]}
               </div>
@@ -135,10 +144,12 @@ export function InboxListPane({
               <div ref={onScroller} className="min-h-0 flex-1 overflow-y-auto [overflow-anchor:none]">
                 <InboxRows
                   scroller={scroller}
-                  entries={entries}
+                  displayRows={displayRows}
+                  collapsed={collapsed}
+                  onToggleSection={onToggleSection}
                   tab={tab}
                   list={`inbox:${tab}:${group}`}
-                  viewKey={`${tab}:${header.sort.key}:${header.sort.direction}`}
+                  viewKey={`${tab}:${groupBy}:${header.sort.key}:${header.sort.direction}`}
                   layout={layout}
                   selectedIndex={selectedIndex}
                   checkedIds={checkedIds}

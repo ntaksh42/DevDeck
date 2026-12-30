@@ -9,6 +9,7 @@ import { openList, renderView, rowFor } from "./inboxViewTestUtils";
 vi.mock("@/lib/openExternal", () => ({ openExternalUrl: vi.fn() }));
 
 beforeEach(() => {
+  localStorage.clear();
   resetDemoInbox();
 });
 
@@ -43,7 +44,7 @@ describe("InboxView context", () => {
     expect(within(context).getByTitle("/src/app/dashboard.ts:7").textContent).toBe("src/app/dashboard.ts:7");
     // The diff is opened from the row above, which stays in view.
     expect(within(context).queryByRole("button")).toBeNull();
-    expect(screen.getByRole("button", { name: /^Open diff/ })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Open diff" })).toBeTruthy();
     expect(screen.getByTitle("Reviewers").textContent).toContain("required not voted");
   });
 
@@ -51,7 +52,7 @@ describe("InboxView context", () => {
     renderView();
     const list = await openList();
     fireEvent.click(rowFor(list, "#123"));
-    expect(await screen.findByRole("button", { name: "#90" })).toBeTruthy();
+    expect(await screen.findByRole("button", { name: /#90/ })).toBeTruthy();
     const description = await screen.findByRole("region", { name: "Description" });
     const toggle = within(description).getByRole("button", { name: /^Show full description/ });
     expect(toggle.getAttribute("aria-expanded")).toBe("false");
@@ -113,7 +114,7 @@ describe("InboxView context", () => {
     const list = await openList();
     fireEvent.click(rowFor(list, "!42"));
     const context = await screen.findByRole("region", { name: "Context" });
-    const reply = await screen.findByPlaceholderText(/^Reply to /);
+    const reply = await screen.findByRole("button", { name: /^Reply to / });
     const first = screen.getByRole("article", { name: "Comment by Riley Reviewer" });
     const latest = screen.getByRole("article", { name: "Comment by Frank Lee" });
     // Code, then the comments oldest first, then the reply box.
@@ -122,7 +123,8 @@ describe("InboxView context", () => {
     }
     expect(within(latest).getByText("New")).toBeTruthy();
     expect(within(first).queryByText("New")).toBeNull();
-    expect(screen.queryByRole("region", { name: "Description" })).toBeNull();
+    const folded = await screen.findByRole("region", { name: "Description" });
+    expect(within(folded).getByRole("button", { name: /^Show full description/ }).getAttribute("aria-expanded")).toBe("false");
     fireEvent.keyDown(list, { key: "d" });
     const description = await screen.findByRole("region", { name: "Description" });
     expect(await within(description).findByRole("heading", { name: "Summary" })).toBeTruthy();

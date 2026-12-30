@@ -41,7 +41,7 @@ type ContextProps = {
 /** `label` names the value in the side column; the one-line form shows it only when `inline` asks for it. */
 type Fact = { label: string; value: ReactNode; title?: string; inline?: "value" | "labelled" | "hidden" };
 
-function pullRequestFacts(review: PullRequestReview, thread: PrThread | null): Fact[] {
+function pullRequestFacts(review: PullRequestReview, thread: PrThread | null, stacked: boolean): Fact[] {
   const me = review.reviewers.find((reviewer) => reviewer.isMe);
   const requiredWaiting = review.reviewers.filter((reviewer) => reviewer.isRequired && reviewer.vote === 0).length;
   const counts = openThreadCounts(review, thread);
@@ -52,7 +52,8 @@ function pullRequestFacts(review: PullRequestReview, thread: PrThread | null): F
   if (review.createdBy) facts.push({ label: "Author", value: review.createdBy, inline: "hidden" });
   if (status) facts.push({ label: "Status", value: status });
   if (me) facts.push({ label: "Your vote", value: me.vote === 0 ? "None" : me.voteLabel, inline: "labelled" });
-  if (requiredWaiting > 0) facts.push({ label: "Reviewers", value: `${requiredWaiting} required not voted` });
+  // When stacked in the side column, the full reviewer vote list is shown right below.
+  if (!stacked && requiredWaiting > 0) facts.push({ label: "Reviewers", value: `${requiredWaiting} required not voted` });
   if (counts.others > 0) {
     facts.push({
       label: "In this PR",
@@ -78,6 +79,55 @@ function workItemFacts(item: InboxEntry, workItem: WorkItemPreview, assignee: Re
     { label: "Assigned to", value: assignee ?? workItem.assignedTo ?? "Unassigned" },
   ];
   if (workItem.priority) facts.push({ label: "Priority", value: `P${workItem.priority}` });
+  if (workItem.severity) facts.push({ label: "Severity", value: workItem.severity, inline: "hidden" });
+  const estimate = [
+    workItem.storyPoints ? `${workItem.storyPoints} pt` : null,
+    workItem.remainingWork ? `${workItem.remainingWork} h left` : null,
+  ].filter(Boolean).join(" · ");
+  if (estimate) facts.push({ label: "Estimate", value: estimate, inline: "hidden" });
+  if (workItem.iterationPath) {
+    const sprint = workItem.iterationPath.split("\\").pop() ?? workItem.iterationPath;
+    facts.push({ label: "Iteration", value: sprint, title: workItem.iterationPath, inline: "hidden" });
+  }
+  if (workItem.areaPath) {
+    facts.push({ label: "Area", value: workItem.areaPath, inline: "hidden" });
+  }
+  if (workItem.createdBy) {
+    facts.push({
+      label: "Created by",
+      value: workItem.createdDate
+        ? `${workItem.createdBy} (${formatRelativeDate(workItem.createdDate).replace(/ ago$/, "")})`
+        : workItem.createdBy,
+      title: workItem.createdDate ? formatDate(workItem.createdDate) : undefined,
+      inline: "hidden",
+    });
+  }
+  if (workItem.changedDate) {
+    facts.push({
+      label: "Updated",
+      value: formatRelativeDate(workItem.changedDate),
+      title: formatDate(workItem.changedDate),
+      inline: "hidden",
+    });
+  }
+  if (workItem.tags) {
+    const tags = workItem.tags.split(";").map((tag) => tag.trim()).filter(Boolean);
+    if (tags.length > 0) {
+      facts.push({
+        label: "Tags",
+        inline: "hidden",
+        value: (
+          <span className="flex flex-wrap gap-1 pt-0.5">
+            {tags.map((tag) => (
+              <span key={tag} className="rounded-full border border-border bg-muted px-1.5 text-3xs text-muted-foreground">
+                {tag}
+              </span>
+            ))}
+          </span>
+        ),
+      });
+    }
+  }
   if (parent) {
     facts.push({
       label: "Parent",
@@ -89,7 +139,7 @@ function workItemFacts(item: InboxEntry, workItem: WorkItemPreview, assignee: Re
           className="rounded text-left text-link hover:underline focus:outline-none focus:ring-1 focus:ring-ring"
           title={`Open parent #${parent.id} in DevDeck: ${parent.title ?? ""}`}
         >
-          #{parent.id}
+          #{parent.id}{parent.title ? ` ${parent.title}` : ""}
         </button>
       ),
     });
@@ -113,7 +163,7 @@ export function InboxContextFacts({ item, review, thread, workItem, run, assigne
     item.repositoryName
       ? { label: "Repository", value: stacked ? `${item.projectName} / ${item.repositoryName}` : item.repositoryName, title: item.projectName }
       : { label: "Project", value: item.projectName },
-    ...(review ? pullRequestFacts(review, thread) : workItem ? workItemFacts(item, workItem, assignee) : run ? pipelineFacts(run) : []),
+    ...(review ? pullRequestFacts(review, thread, stacked) : workItem ? workItemFacts(item, workItem, assignee) : run ? pipelineFacts(run) : []),
   ];
   if (stacked) {
     return (
@@ -161,28 +211,10 @@ function writtenHtml(value: string | null | undefined): string | null {
   return html && (richText(html) || /<img\b/i.test(html)) ? html : null;
 }
 
-/** Folds the PR description; absent when there is none. A work item's has its button with its first lines. */
-export function InboxDescriptionToggle({ review, expanded, onToggle }: Pick<ContextProps, "review"> & {
-  expanded: boolean;
-  onToggle: () => void;
-}) {
-  if (!review?.description) return null;
-  return (
-    <button
-      type="button"
-      onClick={onToggle}
-      aria-expanded={expanded}
-      className="inline-flex items-center gap-1 rounded text-xs text-link hover:underline focus:outline-none focus:ring-1 focus:ring-ring"
-    >
-      Description <Kbd>D</Kbd>
-    </button>
-  );
-}
-
 /**
  * The description, above the conversation, where it has the width to be read.
- * Folded, a work item keeps its first lines: a mention rarely says what it is
- * about. A pull request has its code for that.
+ * Folded, both pull requests and work items keep their first lines so the
+ * reader can judge the context without pressing D.
  */
 export function InboxDescription({ item, review, workItem, expanded, onToggle, resolveImageSource }: Omit<ContextProps, "thread"> & {
   expanded: boolean;
@@ -196,10 +228,14 @@ export function InboxDescription({ item, review, workItem, expanded, onToggle, r
   );
   const mentionDisplayNames = useMentionIdentityNames(item.organizationId, [markdown]);
   const start = useMemo(() => (expanded ? "" : richText(html)), [expanded, html]);
-  if (!html && !(markdown && expanded)) return null;
+  const markdownPreview = useMemo(
+    () => (markdown && !expanded ? markdown.replace(/\r?\n+/g, " ").replace(/[#*_`>]+/g, "").trim() : ""),
+    [markdown, expanded],
+  );
+  if (!html && !markdown) return null;
   return (
     <section aria-label="Description" data-inbox-description="true" className="rounded border border-border px-3 py-2 text-xs">
-      {markdown ? (
+      {markdown && expanded ? (
         <MarkdownView
           text={markdown}
           className="break-words"
@@ -207,6 +243,8 @@ export function InboxDescription({ item, review, workItem, expanded, onToggle, r
           resolveImageSource={resolveImageSource}
           mentionDisplayNames={mentionDisplayNames}
         />
+      ) : markdown ? (
+        <p className="line-clamp-3 break-words text-foreground">{markdownPreview}</p>
       ) : html && workItem && !expanded ? (
         start ? <p className="line-clamp-4 whitespace-pre-line break-words text-foreground">{start}</p> : null
       ) : html && workItem ? (
@@ -218,16 +256,14 @@ export function InboxDescription({ item, review, workItem, expanded, onToggle, r
           title="Description"
         />
       ) : null}
-      {html ? (
-        <button
-          type="button"
-          onClick={onToggle}
-          aria-expanded={expanded}
-          className="mt-0.5 inline-flex items-center gap-1 rounded text-xs text-link hover:underline focus:outline-none focus:ring-1 focus:ring-ring"
-        >
-          {expanded ? "Show less" : "Show full description"} <Kbd>D</Kbd>
-        </button>
-      ) : null}
+      <button
+        type="button"
+        onClick={onToggle}
+        aria-expanded={expanded}
+        className="mt-0.5 inline-flex items-center gap-1 rounded text-xs text-link hover:underline focus:outline-none focus:ring-1 focus:ring-ring"
+      >
+        {expanded ? "Show less" : "Show full description"} <Kbd>D</Kbd>
+      </button>
     </section>
   );
 }

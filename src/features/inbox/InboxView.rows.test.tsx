@@ -11,6 +11,7 @@ vi.mock("./inboxPresentation", async (original) => {
 });
 
 beforeEach(() => {
+  localStorage.clear();
   resetDemoInbox();
 });
 
@@ -24,7 +25,7 @@ it("renders only the two rows a selection move touches", async () => {
   fireEvent.keyDown(list, { key: "j" });
   await screen.findByRole("heading", { name: /#123/ });
   await waitFor(() => expect(rowFor(list, "#123").getAttribute("aria-selected")).toBe("true"));
-  await screen.findByPlaceholderText("Comment…");
+  await screen.findByRole("button", { name: "Comment…" });
 
   expect(vi.mocked(presentation.inboxTypeLabel)).toHaveBeenCalledTimes(2);
 });

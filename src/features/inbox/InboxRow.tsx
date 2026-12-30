@@ -7,8 +7,8 @@ import { INBOX_COLUMNS, type InboxLayout } from "./inboxColumns";
 import { VERDICTS } from "./InboxInsightPanel";
 import {
   formatSnoozeUntil,
+  inboxKindBadgeClass,
   inboxKindLabel,
-  inboxKindClass,
   inboxTypeLabel,
   isAssignmentItem,
   isPipelineItem,
@@ -18,9 +18,6 @@ import {
 } from "./inboxPresentation";
 
 export const INBOX_ROW_HEIGHT = 28;
-
-/** Kinds the comment itself does not make clear keep a visible label. */
-const PLAIN_KINDS = ["pr_mention", "pr_reply", "wi_mention", "wi_reply"];
 
 export type InboxRowHandlers = {
   rowRefs: RefObject<(HTMLDivElement | null)[]>;
@@ -101,11 +98,11 @@ export const InboxRow = memo(function InboxRow({
         {inboxTypeLabel(item)}
       </span>
       <span className="truncate font-medium text-foreground" title={item.author ?? undefined}>{item.author ?? (isAssignmentItem(item) ? "—" : "Unknown")}</span>
-      <span className="flex min-w-0 items-center gap-2">
+      <span className="flex min-w-0 items-center gap-1.5">
         <span className={`truncate text-foreground ${selected ? "font-semibold" : ""}`} title={comment}>
-          <span className={PLAIN_KINDS.includes(item.kind) ? "sr-only" : `mr-1.5 text-2xs font-semibold ${inboxKindClass(item.kind)}`}>
-            {inboxKindLabel(item.kind)}{" "}
-          </span>
+          <span className={`mr-1 inline-block rounded px-1 align-baseline text-2xs font-semibold leading-4 ${inboxKindBadgeClass(item.kind)}`}>
+            {inboxKindLabel(item.kind)}
+          </span>{" "}
           <InboxSnippet text={comment} />
         </span>
         {item.hitCount > 1 ? (
@@ -121,7 +118,7 @@ export const InboxRow = memo(function InboxRow({
         {isPipeline ? place : (
           <>
             <span className="tabular-nums">{isWorkItem ? "#" : "!"}{item.subjectId}</span>{" "}
-            <span className={layout === "wide" ? "" : "sr-only"}>{item.title}</span>
+            <span className={layout === "narrow" ? "sr-only" : ""}>{item.title}</span>
           </>
         )}
       </span>

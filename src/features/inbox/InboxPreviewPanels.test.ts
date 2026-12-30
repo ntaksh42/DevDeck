@@ -17,17 +17,19 @@ function comment(overrides: Partial<WorkItemComment> = {}): WorkItemComment {
 }
 
 describe("workItemReplyDraft", () => {
-  it("quotes the comment as one plain line and mentions its author for real", () => {
+  it("separates the one-line quote from the reply text and mentions its author for real", () => {
     const draft = workItemReplyDraft(comment());
-    expect(draft.text).toBe("> Could you check the impact on onboarding?\n\n@Frank Lee ");
+    expect(draft.quote).toBe("Could you check the impact on onboarding?");
+    expect(draft.text).toBe("@Frank Lee ");
     expect(renderAzureMentionMarkdown(`${draft.text}Done.`, draft.mentions)).toBe(
-      "> Could you check the impact on onboarding?\n\n@<1b2c3d4e-0000-4000-8000-000000000001> Done.",
+      "@<1b2c3d4e-0000-4000-8000-000000000001> Done.",
     );
   });
 
   it("shortens a long quote and leaves an unknown author unmentioned", () => {
     const draft = workItemReplyDraft(comment({ text: "x".repeat(200), createdBy: null, createdById: null }));
-    expect(draft.text).toBe(`> ${"x".repeat(119)}…\n\n`);
+    expect(draft.quote).toBe(`${"x".repeat(119)}…`);
+    expect(draft.text).toBe("");
     expect(draft.mentions).toEqual([]);
   });
 });

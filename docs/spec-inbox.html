@@ -124,7 +124,7 @@
 
 <h3 id="会話の上の行">会話の上の行</h3>
 <ul>
-  <li>左に <code>!42</code> / <code>#123</code> と現在の題名、右に Done / Snooze / Resolve + Done を置く (Done の一覧では Reopen、Snoozed の一覧では Unsnooze)。会話をスクロールしても動かない。</li>
+  <li>左に <code>!42</code> / <code>#123</code> と現在の題名、右に Done / Snooze / Resolve + Done を置く (Done の一覧では Reopen、Snoozed の一覧では Unsnooze)。会話をスクロールしても動かない。狭い幅 (620px 未満) ではキー表記を隠し、<code>Open diff</code> → <code>Diff</code>、<code>Resolve + Done</code> → <code>Resolve</code> に短縮して題名の幅を確保する。</li>
   <li>PR の項目ではその並びの先頭に Open diff (<kbd>Shift+Enter</kbd>) を置く。コードへのコメントなら Diff をそのファイルのコメントの行で開き、PR 全体へのコメントとレビュー依頼なら PR の Diff を開く。</li>
   <li>スレッドが解決済みなら Resolve + Done の代わりに Reactivate thread を出す。</li>
 </ul>
@@ -150,15 +150,15 @@
   <li>スレッドの読み込みは My Reviews と同じ <code>prReview</code> クエリキャッシュを共有する。</li>
   <li>レビュー依頼にはコメントが無いので、枠には依頼の状態 (必須かどうか、投票済みならその投票) だけを出す。</li>
   <li>アサインされた WI は、ほかの WI と同じくコメントとコメント欄を出す。</li>
-  <li>失敗したパイプラインは、最初に失敗したステップの位置 (<code>Build › Publish › Push to registry</code>) と、そのログのエラー行 (無ければ末尾) を 20 行まで出す。Open run (<kbd>Shift+Enter</kbd>) でその実行を Pipelines で開く。</li>
+  <li>失敗したパイプラインは、タスク (無ければタイムライン項目) の成功・失敗・スキップ件数のサマリ、複数失敗時の失敗ステップ名一覧、最初に失敗したステップの位置 (<code>Build › Publish › Push to registry</code>) と、そのログのエラー行 (無ければ末尾) を 20 行まで出す。Open run (<kbd>Shift+Enter</kbd>) でその実行を Pipelines で開く。</li>
   <li>コメントの下に Claude の判断メモ (設定でオンのときだけ)、その下に返信欄を置く。</li>
 </ul>
 
 <h3 id="項目の情報">項目の情報</h3>
 <ul>
   <li>会話のパネルの幅が 620px 以上なら枠の右の列に、狭ければ枠の上に 1 行で出す。</li>
-  <li>PR 項目は、リポジトリ、ブランチ、作成者 (右の列だけ)、Draft / Auto-complete、自分の投票、未投票の必須レビュアー数、ほかに未解決のスレッドがあればその件数。</li>
-  <li>WI 項目は、プロジェクト、種類、状態、担当者、優先度と、親 WI (クリックで DevDeck 内で開く)。Reason と最終更新は状態のツールチップに出す。
+  <li>PR 項目は、状態帯にブランチポリシー / CI 結果 (<code>prReview ... policies</code> キャッシュ共有)、Draft / Auto-complete、ラベル、作成日時を出す。右の列に全レビュアーの投票一覧 (必須印付き) を出す。会話の下に、他の未解決スレッド要約 (クリックで Diff の該当箇所へ)、変更ファイル一覧 (<code>pullRequestChanges</code> キャッシュ共有、クリックで Diff へ)、直近コミット一覧 (<code>prCommits</code> キャッシュ共有) を出す。</li>
+  <li>WI 項目は、プロジェクト、種類、状態、担当者、優先度、重要度、見積 (Story Points / 残工数)、Iteration、Area、作成者、最終更新、Tags と、親 WI (クリックで DevDeck 内で開く) を出す。本文の直後に Acceptance Criteria、Repro Steps (Description と両方あるとき)、System Info と、関連 PR カード (状態と自分の投票付き、クリックで Diff へ) を出し、会話の下に親以外の関連 WI (Child / Related 等) を出す。
     <ul>
       <li>担当者は名前のボタンか <kbd>A</kbd> で変更できる (WI 項目だけ。読み取り専用モードでは名前だけを出す)。My Items のプレビューと同じ選択欄で、名前の一部で検索し、<kbd>↓</kbd> <kbd>↑</kbd> と <kbd>Enter</kbd> で選ぶ。</li>
       <li>選ぶと確認や Apply なしですぐ Azure DevOps に保存する。失敗したら会話のパネルに理由を出し、別の項目へ移った後ならトーストで知らせる。</li>
@@ -167,8 +167,8 @@
     </ul>
   </li>
   <li>パイプライン項目は、プロジェクト、ブランチ、結果、終了時刻、所要時間、依頼した人 (右の列だけ)。</li>
-  <li>その後に関連リンク (後述) と、PR では説明の開閉ボタンを置く。</li>
-  <li>PR の説明は畳んでおき、<kbd>D</kbd> か <code>Description</code> で会話の枠の上に展開する (Markdown を整形)。</li>
+  <li>その後に関連リンク (後述) を置く。</li>
+  <li>PR の説明は会話の枠の上に冒頭 3 行を常に出し、<kbd>D</kbd> か <code>Show full description</code> で全文 (Markdown を整形) にする。</li>
   <li>WI の説明は会話の枠の上に冒頭 4 行を文字だけで常に出し、<kbd>D</kbd> か <code>Show full description</code> で全文 (サニタイズ済み HTML) にする。説明が空なら出さない。</li>
   <li>新しい割り当ては、説明を最初から開いておく。</li>
 </ul>
@@ -181,13 +181,15 @@
 
 <h3 id="返信欄">返信欄</h3>
 <ul>
-  <li>返信欄 (PR スレッドの返信欄と WI のコメント欄) は会話の直後に開いた状態で置く。会話が画面に収まらない間はパネルの下端に固定し、スクロールせずに書ける。</li>
+  <li>返信欄 (PR スレッドの返信欄と WI のコメント欄) は会話の直後に置く。会話が画面に収まらない間はパネルの下端に固定し、スクロールせずに開ける。</li>
   <li>初期は 2 行分の高さで、下端のドラッグで変えられる (PR 画面の返信欄とは別に保存する)。</li>
   <li>ボタンは左に並べ、使うキーをボタンに書く。</li>
-  <li>別の項目を開くと下書きをクリアする。</li>
-  <li><kbd>Esc</kbd> で書きかけを残したまま行へ戻る。</li>
+  <li>別の項目を開いても下書きを項目ごとに保持する (<code>inbox:pr:{id}</code> / <code>inbox:wi:{id}</code>)。未フォーカスかつ空のときは 1 行の入力トリガーに畳み、クリックか <kbd>M</kbd> / <kbd>Shift+R</kbd> で展開する (使える機能 <code>@</code> / <code>/</code> / <code>⌃V</code> と、下書きがあるときは <code>Draft kept</code> を表示する)。</li>
+  <li>返信欄の既定送信は Reply + Done (PR は Reply + Resolve も可)。Open のまま返信だけ送る <code>Reply only</code> (WI の通常コメントは <code>Post only</code>) も持つ。</li>
+  <li>狭い幅 (620px 未満) では返信欄のキー表記を <code>⌃↵</code> / <code>⌃⇧↵</code> の短縮表示にする。</li>
+  <li><kbd>Esc</kbd> で書きかけを残したまま行へ戻る (空なら 1 行に畳み直す)。</li>
   <li>PR の返信欄では <kbd>Ctrl+Enter</kbd> で返信 + Done、<kbd>Ctrl+Shift+Enter</kbd> で返信 + Resolve + Done (未解決スレッドのみ。それぞれ Reply + Done / Reply + Resolve のボタンもある。返信の後で Resolve に失敗した場合は返信は投稿済みなので下書きを消し、項目は Open のまま理由を返信欄の下に出す)。</li>
-  <li>WI のコメントには 1 件ごとに Reply を付け、押すとそのコメントの 1 行引用と投稿者への @メンション (<code>createdById</code> があれば通知される <code>@&lt;id&gt;</code> に変換) を入れた返信欄にフォーカスする (WI コメントには返信スレッドが無いため新規コメントとして投稿する)。</li>
+  <li>WI のコメントには 1 件ごとに Reply を付け、押すと引用文を入力欄の上のバーに分離して出し、入力欄には投稿者への @メンション (<code>createdById</code> があれば通知される <code>@&lt;id&gt;</code> に変換) だけを入れてフォーカスする。送信時に <code>&gt; 引用</code> を先頭に付けて新規コメントとして投稿する (WI コメントには返信スレッドが無いため)。</li>
   <li>メンション元のコメントは古くても常に表示する。</li>
   <li>返信の送信、WI へのコメント、スレッドの Resolve は成功後に項目を Done にする (Reactivate は状態を変えない)。</li>
   <li>送信の完了前に別の項目へ移っていた場合、成功してもフォーカスは移さず、失敗したときはトーストで知らせて Retry で同じ内容を送り直せる。</li>
@@ -226,12 +228,14 @@
   <li>同期・返信 / Resolve・フィルタ等で行が入れ替わっても一覧が持っていたフォーカスを復帰し、入力中のフォーカスは奪わない。</li>
   <li>サイドバーのバッジと Inbox の Open 件数 (一覧が Open のときのステータスバー <code>N items</code>) はどちらも保存済みの Open 件数で、組織セレクトが未指定のときは一致する。</li>
   <li>行は 1 行 28px で、種別 (Type)、書いた人、コメント本文、PR / WI の番号 (Item)、Claude の判定、時刻 (<code>12m</code> のように短く) の列を並べる。</li>
+  <li>既定では Open の一覧を種類別 (<code>Waiting</code> → <code>Mentions</code> → <code>Failed pipelines</code> → <code>Replies</code> → <code>Assigned</code> → <code>Other</code>、該当 0 件は見出しを出さない) にまとめ、My Reviews と同じ 28px の見出しで畳める (畳んだ間は先頭の題名を要約表示し、中の行は <kbd>j</kbd>/<kbd>k</kbd> の移動や一括操作から外れる)。Done / Snoozed の既定はフラット (<code>None</code>)。タブ帯の <code>Group</code> セレクトまたは <kbd>B</kbd> で切り替え、タブごとの設定は <code>azdodeck:inbox:groupBy:v1</code>、折りたたみ状態は <code>azdodeck:inbox:collapsed:v1</code> に保存する。上の種類フィルタで <code>All</code> 以外を選んでいる間は見出しを出さない。</li>
+  <li>見出しはクリックか、フォーカスして <kbd>Enter</kbd>/<kbd>Space</kbd>/<kbd>←</kbd>/<kbd>→</kbd> で開閉する。</li>
   <li>Type は <code>PR</code> / <code>WIT</code> / <code>Pipeline</code> で、アイコンの色も分ける。印を付けた行はアイコンの代わりに ✓ を出す。</li>
   <li>パイプラインの行は、<code>Failed</code> の後にパイプライン名、ブランチ、実行番号を出し、Item にはプロジェクトを出す。</li>
-  <li>一覧の幅が 500px 未満なら判定の列を省き、760px 以上なら番号の後ろに題名も出す。</li>
+  <li>一覧の幅が 500px 未満なら判定の列と番号の後ろの題名を省き、500px 以上なら番号の後ろに題名も出す。</li>
   <li>本文の先頭の <code>@you</code> はリンク色の太字にする。</li>
   <li>待っているコメントが 2 件以上なら本文の後ろに <code>2 new</code> と出す (Done / Snoozed では件数だけ)。</li>
-  <li>メンションと返信の別は読み上げだけにし、Team・Assigned・Review・Failed・Waiting・旧種別は本文の前に文字で出す。</li>
+  <li>本文の前に、種類を示す色付きバッジ (Mention / Team / Reply / WI mention / WI reply / Assigned / Review / Failed / Waiting / 旧種別) を出す。</li>
   <li>割り当ての行は、コメントの代わりに題名を出す。</li>
   <li>題名とリポジトリ / プロジェクトの名前は Item のツールチップに <code>repo · タイトル</code> で出す。</li>
   <li>ダブルクリックは対象を DevDeck 内で開く。</li>
@@ -239,7 +243,7 @@
 </ul>
 
 <h2 id="キー操作">キー操作</h2>
-<p>キーボード (My Reviews の割当に揃える): <kbd>↑↓</kbd>/<code>J K</code>/<kbd>Home</kbd>/<kbd>End</kbd>/<kbd>PageUp</kbd>/<kbd>PageDown</kbd> で行移動、<kbd>Enter</kbd>/<kbd>→</kbd> で会話へ (<kbd>Esc</kbd>/<kbd>←</kbd> で行へ戻る。会話にフォーカスがある間も <kbd>E</kbd> や <kbd>Z</kbd> などの項目のキーは使え、入力中は使えない)、<kbd>Shift+Enter</kbd> で DevDeck 内の対象 PR の Diff を My Reviews 上で開く (コードへのコメントならその行)、<kbd>O</kbd> / <kbd>Ctrl+Enter</kbd> でブラウザ (<kbd>Ctrl+Enter</kbd> は会話からも有効、返信入力中は送信)、<kbd>E</kbd> で Done (Done の一覧では Reopen)、<kbd>Shift+E</kbd> で Resolve + Done (未解決スレッドの項目のみ。会話の上のボタンと同じ)、<kbd>Z</kbd> で Snooze (Snoozed の一覧では解除。開いたメニューでは <kbd>1</kbd>-<kbd>5</kbd> でプリセットを選べる。カスタム日時の入力中は数字を奪わない。この数字キーは共通の <code>SnoozeMenu</code> なので My Reviews / Work Items でも同じ)、<kbd>X</kbd> で選択行に印を付け外し、<kbd>Shift+↓</kbd> / <kbd>Shift+↑</kbd> で印の範囲を広げる (印は行に ✓ とステータスバーの <code>N marked (Esc clears)</code> で示し、印のある間の <kbd>E</kbd> / <kbd>Z</kbd> は印の付いた全項目に 1 リクエストで適用し (会話の上の Done / Snooze ボタンは選んだ項目だけ)、<kbd>Esc</kbd> で印を消す。印は一覧から消えた項目の分が自動で外れる。Shift+E の Resolve + Done は選択行だけ)、<kbd>U</kbd> で直前の Done / Snooze / Reopen / Resolve + Done を元に戻す (10 秒間・直近 1 回の操作。一括操作は全項目をまとめて戻す。状態変更の保存完了前に取り消した場合は、その保存完了を待ってから元の状態を書き戻す。ローカルの Inbox 状態だけを戻し、Azure DevOps で Resolve したスレッドはそのまま。一覧を切り替えると取り消せなくなる。ステータスバー左に「Marked done」等と Undo ボタンを出す)、<kbd>Space</kbd> / <kbd>Shift+Space</kbd> で一覧にフォーカスしたまま会話を約 1 画面ずつスクロールする、<kbd>D</kbd> で説明 (PR の説明 / WI の Description の全文) を展開・折りたたみ (項目を切り替えると初めの状態に戻す)、<kbd>Esc</kbd> で Done / Snoozed の一覧から Open へ戻る、<kbd>M</kbd> / <kbd>Ctrl+M</kbd> (設定の Focus comment、My Reviews / Work Items と同じ) で返信欄へ (読み込み中なら終わりしだい。WI メンションはメンション元コメントへの Reply、無ければコメント欄)、<kbd>A</kbd> で WI の担当者の選択欄を開く (My Items と同じキー)、<kbd>Shift+R</kbd> で Claude の返信案を返信欄に入れる、<kbd>Q</kbd> で Agent パネルをその項目の PR / WI を対象に開く (PR のメンション / 返信は対象スレッドも渡す)、<kbd>C</kbd> で URL コピー、<kbd>/</kbd> でフィルタ。</p>
+<p>キーボード (My Reviews の割当に揃える): <kbd>↑↓</kbd>/<code>J K</code>/<kbd>Home</kbd>/<kbd>End</kbd>/<kbd>PageUp</kbd>/<kbd>PageDown</kbd> で行移動、<kbd>Enter</kbd>/<kbd>→</kbd> で会話へ (<kbd>Esc</kbd>/<kbd>←</kbd> で行へ戻る。会話にフォーカスがある間も <kbd>E</kbd> や <kbd>Z</kbd> などの項目のキーは使え、入力中は使えない)、<kbd>Shift+Enter</kbd> で DevDeck 内の対象 PR の Diff を My Reviews 上で開く (コードへのコメントならその行)、<kbd>O</kbd> / <kbd>Ctrl+Enter</kbd> でブラウザ (<kbd>Ctrl+Enter</kbd> は会話からも有効、返信入力中は送信)、<kbd>E</kbd> で Done (Done の一覧では Reopen)、<kbd>Shift+E</kbd> で Resolve + Done (未解決スレッドの項目のみ。会話の上のボタンと同じ)、<kbd>Z</kbd> で Snooze (Snoozed の一覧では解除。開いたメニューでは <kbd>1</kbd>-<kbd>5</kbd> でプリセットを選べる。カスタム日時の入力中は数字を奪わない。この数字キーは共通の <code>SnoozeMenu</code> なので My Reviews / Work Items でも同じ)、<kbd>X</kbd> で選択行に印を付け外し、<kbd>Shift+↓</kbd> / <kbd>Shift+↑</kbd> で印の範囲を広げる (印は行に ✓ とステータスバーの <code>N marked (Esc clears)</code> で示し、印のある間の <kbd>E</kbd> / <kbd>Z</kbd> は印の付いた全項目に 1 リクエストで適用し (会話の上の Done / Snooze ボタンは選んだ項目だけ)、<kbd>Esc</kbd> で印を消す。印は一覧から消えた項目の分が自動で外れる。Shift+E の Resolve + Done は選択行だけ)、<kbd>U</kbd> で直前の Done / Snooze / Reopen / Resolve + Done を元に戻す (10 秒間・直近 1 回の操作。一括操作は全項目をまとめて戻す。状態変更の保存完了前に取り消した場合は、その保存完了を待ってから元の状態を書き戻す。ローカルの Inbox 状態だけを戻し、Azure DevOps で Resolve したスレッドはそのまま。一覧を切り替えると取り消せなくなる。ステータスバー左に「Marked done」等と Undo ボタンを出す)、<kbd>Space</kbd> / <kbd>Shift+Space</kbd> で一覧にフォーカスしたまま会話を約 1 画面ずつスクロールする、<kbd>D</kbd> で説明 (PR の説明 / WI の Description の全文) を展開・折りたたみ (項目を切り替えると初めの状態に戻す)、<kbd>Esc</kbd> で Done / Snoozed の一覧から Open へ戻る、<kbd>M</kbd> / <kbd>Ctrl+M</kbd> (設定の Focus comment、My Reviews / Work Items と同じ) で返信欄へ (読み込み中なら終わりしだい。WI メンションはメンション元コメントへの Reply、無ければコメント欄)、<kbd>A</kbd> で WI の担当者の選択欄を開く (My Items と同じキー)、<kbd>Shift+R</kbd> で Claude の返信案を返信欄に入れる、<kbd>Q</kbd> で Agent パネルをその項目の PR / WI を対象に開く (PR のメンション / 返信は対象スレッドも渡す)、<kbd>C</kbd> で URL コピー、<kbd>/</kbd> でフィルタ、<kbd>B</kbd> で種類別分類とフラット表示の切替。</p>
 
 <h2 id="agent-パネルとの連携">Agent パネルとの連携</h2>
 <ul>

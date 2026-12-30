@@ -126,6 +126,7 @@ export function buildHelpGroups(keys: KeybindingMap, crossOrgSummaryEnabled: boo
         ["Move row · open in app / web", "J/K ↑ ↓ · Shift+Enter · O"],
         ["Go into the conversation · back to the row", "Enter / → · Esc / ←"],
         ["All / Mentions / Replies / Assigned / Waiting · sort or filter a column", "Shift+Tab, then ← → or Enter"],
+        ["Group by kind / flat list", "B"],
         ["Done / reopen · resolve + done · snooze · remind", "E · Shift+E · Z · W"],
         ["Mark row / range · undo last bulk change", "X / Shift+↑↓ · U"],
         ["Open diff at the comment", "Shift+Enter"],
