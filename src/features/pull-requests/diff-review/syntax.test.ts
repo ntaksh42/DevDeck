@@ -18,20 +18,21 @@ describe("syntax", () => {
   it("preserves multiline comments, source text and both palettes across cuts", async () => {
     const lines = (await highlightLines("/* a\r\nb */ x < y", "typescript"))!;
     expect(lines[1].map(t => t.text).join("")).toBe("b */ x < y");
-    expect(lines[0][0].style).toEqual({ "--diff-light": "#008000", "--diff-dark": "#6A9955" });
+    expect(lines[0][0].style).toEqual({ "--diff-light": "#008000", "--diff-dark": "#57a64a" });
     expect(markRanges(lines[1], [[1, 2]])[1].style).toEqual(lines[0][0].style);
   });
 
-  it("colors code as VS Code does", async () => {
+  it("colors code as Visual Studio does", async () => {
     const colorOf = async (code: string, language: string, word: string, side: "light" | "dark" = "light") =>
       (await highlightLines(code, language))![0].find((token) => token.text.includes(word))?.style?.[`--diff-${side}`].toLowerCase();
-    expect(await colorOf("a.value.trim()", "typescript", "trim")).toBe("#795e26");
-    expect(await colorOf("a.value.trim()", "typescript", "value")).toBe("#001080");
-    expect(await colorOf("const a: Foo = 1;", "typescript", "Foo")).toBe("#267f99");
-    expect(await colorOf("if (x) return 1;", "typescript", "return")).toBe("#af00db");
-    expect(await colorOf("public class Foo : Bar { }", "csharp", "Foo")).toBe("#267f99");
+    expect(await colorOf("a.value.trim()", "typescript", "trim")).toBe("#74531f");
+    expect(await colorOf("a.value.trim()", "typescript", "value")).toBe("#1f377f");
+    expect(await colorOf("const a: Foo = 1;", "typescript", "Foo")).toBe("#2b91af");
+    expect(await colorOf("if (x) return 1;", "typescript", "return")).toBe("#8f08c4");
+    expect(await colorOf("if (x) return 1;", "csharp", "if", "dark")).toBe("#d8a0df");
+    expect(await colorOf("public class Foo : Bar { }", "csharp", "Foo")).toBe("#2b91af");
     expect(await colorOf("public class Foo { }", "csharp", "class")).toBe("#0000ff");
-    expect(await colorOf("void Draw(const Scene& s);", "cpp", "Scene")).toBe("#267f99");
+    expect(await colorOf("void Draw(const Scene& s);", "cpp", "Scene")).toBe("#2b91af");
     expect(await colorOf("a.value.trim()", "typescript", "trim", "dark")).toBe("#dcdcaa");
   });
 

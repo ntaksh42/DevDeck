@@ -16,14 +16,14 @@ const NO_RANGES: [number, number][] = [];
 
 const ROW_BG: Record<DiffLine["kind"], string> = {
   context: "",
-  add: "diff-tinted bg-diff-add-line",
-  del: "diff-tinted bg-diff-del-line",
+  add: "bg-diff-add-line",
+  del: "bg-diff-del-line",
 };
 /** A change on one side only: the whole line is what changed. */
 const ONE_SIDED_BG: Record<DiffLine["kind"], string> = {
   context: "",
-  add: "diff-one-sided bg-diff-add-word",
-  del: "diff-one-sided bg-diff-del-word",
+  add: "bg-diff-add-word",
+  del: "bg-diff-del-word",
 };
 // The side with no line: hatched, so it never reads as an empty line of code.
 const EMPTY_CELL = "bg-[length:8px_8px] bg-[linear-gradient(-45deg,hsl(var(--foreground)/0.2)_12.5%,transparent_12.5%_50%,hsl(var(--foreground)/0.2)_50%_62.5%,transparent_62.5%)]";

@@ -1,19 +1,22 @@
-.diff-code .shiki-token {
-  color: var(--diff-light);
-}
+/* A syntax color keeps its hue and strength. Only its lightness is limited, by
+   the background it is on, so that each stays 4.5:1 or more. */
+.diff-code .shiki-token { color: oklch(from var(--diff-light) min(l, calc(var(--code-lightness, 0.56) - var(--code-tint, 0))) c h); }
+.bg-diff-add-line { --code-lightness: 0.515; }
+.bg-diff-add-word { --code-lightness: 0.485; }
+.bg-diff-del-line { --code-lightness: 0.46; }
+.bg-diff-del-word { --code-lightness: 0.365; }
+/* A comment or a selection tints the background once more. */
+.diff-commented { --code-tint: 0.045; }
+.diff-selected { --code-tint: 0.065; }
+.diff-range-selected { --code-tint: 0.095; }
 
-.dark .diff-code .shiki-token {
-  color: var(--diff-dark);
-}
-
-/* Changed lines and words keep their syntax colors, pulled towards the text
-   color so that each stays 4.5:1 or more on the red and green. */
-.diff-tinted .shiki-token { color: color-mix(in srgb, var(--diff-light), black 25%); }
-.diff-one-sided .shiki-token,
-.diff-code .shiki-token.diff-changed { color: color-mix(in srgb, var(--diff-light), black 40%); }
-.dark .diff-tinted .shiki-token { color: color-mix(in srgb, var(--diff-dark), white 15%); }
-.dark .diff-one-sided .shiki-token,
-.dark .diff-code .shiki-token.diff-changed { color: color-mix(in srgb, var(--diff-dark), white 47%); }
+.dark .diff-code .shiki-token { color: oklch(from var(--diff-dark) max(l, calc(var(--code-lightness, 0.6) + var(--code-tint, 0))) c h); }
+.dark :is(.bg-diff-add-line, .bg-diff-del-line) { --code-lightness: 0.66; }
+.dark .bg-diff-add-word { --code-lightness: 0.84; }
+.dark .bg-diff-del-word { --code-lightness: 0.875; }
+.dark .diff-commented { --code-tint: 0.08; }
+.dark .diff-range-selected { --code-tint: 0.24; }
+.dark .diff-selected { --code-tint: 0.4; }
 
 .diff-code mark {
   color: #241900;
