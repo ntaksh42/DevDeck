@@ -311,7 +311,7 @@ export function PrReviewHeader({
                     // Hidden actions lie over the end of the name, so they leave no gap in the row.
                     <span className={reviewer.isRequired
                       ? "inline-flex items-center gap-1"
-                      : "absolute right-0 top-1/2 inline-flex -translate-y-1/2 items-center gap-1 rounded bg-card opacity-0 group-hover/rev:opacity-100 group-focus-within/rev:opacity-100"}
+                      : "absolute right-0 top-1/2 inline-flex -translate-y-1/2 items-center gap-1 rounded bg-card pointer-events-none opacity-0 group-hover/rev:pointer-events-auto group-hover/rev:opacity-100 group-focus-within/rev:pointer-events-auto group-focus-within/rev:opacity-100"}
                     >
                       {onToggleReviewerRequired && !selectedPr.organizationId.startsWith("github:") ? <button
                         type="button"

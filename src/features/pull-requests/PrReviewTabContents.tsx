@@ -131,7 +131,7 @@ export function ReviewTab({
       {confirmDialogProps ? <ConfirmDialog {...confirmDialogProps} /> : null}
       <PrActionBar
         myVote={myVote}
-        voting={voteMutation.isPending}
+        voting={voteMutation.isPending && voteMutation.variables.pullRequestId === pr.pullRequestId && voteMutation.variables.repositoryId === pr.repositoryId}
         closedAs={isClosed ? pr.status : undefined}
         readOnly={readOnly}
         updating={updateMutation.isPending}
@@ -141,6 +141,7 @@ export function ReviewTab({
           isDraft: review.isDraft,
           supportsAzureActions: !pr.organizationId.startsWith("github:"),
           autoComplete: review.autoComplete,
+          targetBranch,
           mergeStrategy,
           onSelectMergeStrategy: setMergeStrategy,
           deleteSourceBranch,

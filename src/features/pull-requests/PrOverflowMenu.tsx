@@ -11,6 +11,7 @@ type OverflowProps = {
   pending: boolean;
   /** Shows the merge strategies; false once the pull request is closed. */
   canComplete: boolean;
+  targetBranch: string;
   mergeStrategy: string;
   onSelectMergeStrategy: (strategy: string) => void;
   deleteSourceBranch: boolean;
@@ -77,6 +78,7 @@ function OverflowMenuPopup({
   readOnly,
   pending,
   canComplete,
+  targetBranch,
   mergeStrategy,
   onSelectMergeStrategy,
   deleteSourceBranch,
@@ -258,7 +260,7 @@ function OverflowMenuPopup({
               onClick={() =>
                 runAndClose(
                   "enableAutoComplete",
-                  `Enable auto-complete (merge with ${mergeStrategy} once policies pass)?`,
+                  `Enable auto-complete (merge into ${targetBranch} with ${mergeStrategy} once policies pass)?`,
                 )
               }
               className={itemClass}

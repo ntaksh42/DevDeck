@@ -1,6 +1,9 @@
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { pushToast } from "@/lib/toast";
 import { handlePrActionKey, PrActionBar } from "./PrActionBar";
+
+vi.mock("@/lib/toast", () => ({ NOTICE_TOAST_MS: 5000, pushToast: vi.fn() }));
 
 function renderBar(overrides: Partial<Parameters<typeof PrActionBar>[0]> = {}) {
   const onVote = vi.fn();
@@ -18,6 +21,7 @@ function renderBar(overrides: Partial<Parameters<typeof PrActionBar>[0]> = {}) {
         menu={{
           isDraft: false,
           autoComplete: false,
+          targetBranch: "main",
           mergeStrategy: "squash",
           onSelectMergeStrategy,
           deleteSourceBranch: false,
@@ -49,6 +53,14 @@ describe("PrActionBar", () => {
     expect(screen.queryByRole("button", { name: "Reset vote" })).toBeNull();
     fireEvent.keyDown(pane, { key: "0" });
     expect(onVote).not.toHaveBeenCalled();
+    expect(vi.mocked(pushToast)).toHaveBeenLastCalledWith("There is no vote to reset.", undefined, 5000);
+  });
+
+  it("tells why Shift+C waits while a change is saved", () => {
+    const { onComplete, pane } = renderBar({ updating: true });
+    fireEvent.keyDown(pane, { key: "C", shiftKey: true });
+    expect(onComplete).not.toHaveBeenCalled();
+    expect(vi.mocked(pushToast)).toHaveBeenLastCalledWith("The last change is still being saved.", undefined, 5000);
   });
 
   it("votes and completes by key", () => {
@@ -71,6 +83,22 @@ describe("PrActionBar", () => {
     const saving = renderBar({ voting: true });
     fireEvent.keyDown(saving.pane, { key: "a" });
     expect(saving.onVote).not.toHaveBeenCalled();
+    expect(vi.mocked(pushToast)).toHaveBeenLastCalledWith(expect.stringContaining("still being saved"), undefined, 5000);
+  });
+
+  it("leaves the keys of an open status list alone", () => {
+    const { onVote, pane } = renderBar();
+    const list = document.createElement("div");
+    list.setAttribute("role", "listbox");
+    pane.append(list);
+    fireEvent.keyDown(list, { key: "w" });
+    expect(onVote).not.toHaveBeenCalled();
+  });
+
+  it("says so when the buttons are not there yet", () => {
+    render(<div data-testid="empty" onKeyDown={(event) => handlePrActionKey(event)} />);
+    fireEvent.keyDown(screen.getByTestId("empty"), { key: "a" });
+    expect(vi.mocked(pushToast)).toHaveBeenLastCalledWith(expect.stringContaining("Conversation"), undefined, 5000);
   });
 
   it("picks the merge strategy in the menu, where the vote keys do not act", () => {
