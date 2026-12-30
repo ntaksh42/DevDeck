@@ -16,10 +16,18 @@ export function usePaletteItemSearch({ organizationId, kind, query, enabled }: {
   query: string;
   enabled: boolean;
 }): { data: SearchAllResult | undefined; isFetching: boolean; error: string | undefined } {
+  // A number can be the ID of either, and the exact match goes first.
+  const isId = /^\d+$/.test(query);
   const useKind = (which: ItemKind) =>
     useQuery({
       queryKey: ["searchAll", organizationId, which, query],
-      queryFn: () => searchAll({ organizationId, query, kind: which }),
+      queryFn: () => searchAll({
+        organizationId,
+        query,
+        kind: which,
+        // One lookup answers for an ID, so a closed pull request costs nothing extra.
+        ...(which === "pullRequests" && isId ? { prStatuses: ["active", "completed", "abandoned"] } : {}),
+      }),
       enabled: enabled && (kind === null || kind === which),
       staleTime: 15_000,
       retry: false,
@@ -31,8 +39,6 @@ export function usePaletteItemSearch({ organizationId, kind, query, enabled }: {
   const wantsPullRequests = enabled && kind !== "workItems";
   const workItemsPending = wantsWorkItems && workItems.isPending;
   const pullRequestsPending = wantsPullRequests && pullRequests.isPending;
-  // A number can be the ID of either, and the exact match goes first.
-  const isId = /^\d+$/.test(query);
   // Rows never come in above others that are already shown: Enter would run
   // another one than the reader saw. Pull requests are listed below.
   const waiting = workItemsPending || (isId && pullRequestsPending);

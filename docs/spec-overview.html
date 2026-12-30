@@ -602,21 +602,24 @@ crates/azdo-client/                            — Tauri 非依存の独立 ADO 
 
 <h3 id="横断機能">横断機能</h3>
 <h4 id="コマンドパレット-ctrlk">コマンドパレット (Ctrl+K)</h4>
-<p>コマンド実行 + 現在の Azure DevOps 組織の作業項目/Active PR のライブ横断検索。</p>
-<p>同期対象の設定やローカルキャッシュの有無に依存せず、アクセスできる全プロジェクトを対象にする。</p>
+<p>現在の組織の作業項目と PR を開く。画面、保存済みの Work Item View への移動と、コマンドの実行もできる。</p>
+<p>同期済みの項目は入力と同時に出し、Azure DevOps の検索結果はその下に足す。Azure DevOps の検索は、同期の設定によらずアクセスできる全プロジェクトを対象にする。</p>
 <div class="key-cards">
-  <dl><dt>そのまま入力</dt><dd>コマンド・作業項目・PR</dd></dl>
+  <dl><dt>そのまま入力</dt><dd>作業項目・PR・コマンド</dd></dl>
+  <dl><dt><code>&gt;</code></dt><dd>コマンドと移動先だけ</dd></dl>
+  <dl><dt><code>?</code></dt><dd>空欄で押すと検索の説明</dd></dl>
   <dl><dt>数字</dt><dd>ID で開く</dd></dl>
   <dl><dt><code>wi:</code> / <code>pr:</code></dt><dd>種別を絞る</dd></dl>
   <dl><dt><code>inbox:</code></dt><dd>Done・Snooze</dd></dl>
   <dl><dt><code>wiki:</code></dt><dd>Wiki を読む</dd></dl>
   <dl><dt>URL を貼る</dt><dd>対象を直接開く</dd></dl>
 </div>
-<details class="topic"><summary><h5 id="検索の条件">検索の条件</h5><span>数字は ID、それ以外はタイトルで探す。300ms 待って検索する。</span></summary>
+<details class="topic"><summary><h5 id="検索の条件">検索の条件</h5><span>手元は入力と同時に、Azure DevOps は 300ms 待って探す。</span></summary>
 <ul>
-  <li>数字 (先頭の <code>#</code> は省略可能) は ID 完全一致、その他はタイトルの部分一致。</li>
-  <li>本文・コメント・担当者・リポジトリ名は通常検索の対象外。</li>
-  <li>文字は 2 文字、数字は 1 桁から 300ms 待って検索し、<code>wi:</code> / <code>pr:</code> を付けた場合はその種別の API だけ呼ぶ。</li>
+  <li>数字 (先頭の <code>#</code> は省略可能) は ID の完全一致で探す。</li>
+  <li>同期済みの項目 (<code>search_local_index</code>) は、文字は 2 文字、数字は 1 桁から入力と同時に探す。空白で区切った語がすべて、タイトル・担当者・作成者・リポジトリ・プロジェクト・タグ・ブランチのどれかに含まれる項目を出す。2 文字以下の語はブランチとプロジェクトを対象にしない。</li>
+  <li>Azure DevOps (<code>search_all</code>) は 300ms 待って、入力全体をタイトルの部分一致で探す。</li>
+  <li><code>wi:</code> / <code>pr:</code> を付けた場合は、その種別だけを探し、コマンドは出さない。</li>
   <li>検索入力は最大 200 文字、数字 ID は正の 32bit 整数。</li>
 </ul>
 </details>
@@ -627,33 +630,33 @@ crates/azdo-client/                            — Tauri 非依存の独立 ADO 
   <li>WIQL の文字列中の <code>'</code> は <code>''</code> にエスケープする。</li>
 </ul>
 </details>
-<details class="topic"><summary><h5 id="pr-の検索">PR の検索</h5><span>全プロジェクトの Active PR を調べ、一覧を 30 秒だけ使い回す。</span></summary>
+<details class="topic"><summary><h5 id="pr-の検索">PR の検索</h5><span>タイトルは Active PR だけ、番号は完了済みと破棄済みも探す。</span></summary>
 <ul>
-  <li>PR の数字検索は組織レベル ID 取得後に Active のみ返す。</li>
+  <li>PR の数字検索は組織レベルの ID 取得を使い、完了済みと破棄済みの PR も返す。</li>
   <li>タイトル検索は全プロジェクトの Active PR を <code>$skip</code> / <code>$top</code> で空ページまで取得し、タイトルを大文字小文字を区別せず照合する (7.1 安定版 API にタイトル条件がないため)。</li>
   <li>プロジェクト取得は最大 4 並列、完全に取得できた一覧だけ組織単位で 30 秒間メモリに保持し、入力ごとの全件取得を避ける。</li>
   <li>一部失敗した一覧は再利用しない。</li>
   <li>プロジェクト一覧は組織ごとに 5 分間使い回す。</li>
 </ul>
 </details>
-<details class="topic"><summary><h5 id="結果の表示">結果の表示</h5><span>種別ごとに最大 5 件。ID が一致した種別を先に出す。</span></summary>
+<details class="topic"><summary><h5 id="結果の表示">結果の表示</h5><span>作業項目と PR を混ぜて最大 10 件。自分に近い項目ほど上に出す。</span></summary>
 <ul>
-  <li>結果は種別ごとに最大 5 件、ID 一致を含む種別を先に表示し、残りは作業項目の更新日時 / PR の作成日時の新しい順。</li>
-  <li>作業項目と PR は別々に <code>search_all</code> へ問い合わせ、作業項目は PR の取得を待たずに表示する。</li>
-  <li>表示済みの行の上に後から行を足さないため、PR は作業項目の応答後に出す。数字の検索は両方の応答を待つ。</li>
-  <li>検索結果はコマンド候補より先に表示する。</li>
-  <li>取得件数は下限の場合があるため「全 N 件」のような総数は表示せず、表示上限を超えると入力の絞り込みを案内する。</li>
+  <li>同期済みの項目は、ID の一致、最近開いた項目、自分の担当・作成、その他の順に並べる。同じ順位の中は新しい順にする。</li>
+  <li>Azure DevOps の結果は、すでに出ている行の下に足し、上には入れない (Enter で開く行がずれるため)。同じ項目は 1 行にまとめ、位置は変えずに Azure DevOps のタイトルと状態で上書きする。</li>
+  <li>作業項目と PR は別々に <code>search_all</code> へ問い合わせ、作業項目は PR の取得を待たずに表示する。数字の検索は両方を待ち、ID が一致した種別を先に出す。</li>
+  <li>行は、種別の印 (四角は作業項目、丸は PR)・番号・タイトル・プロジェクトかリポジトリと人・状態の列をそろえ、一致した語に色を付ける。幅が狭い画面では人の列を隠す。</li>
+  <li>コマンドと移動先は項目の下に出す。最後の行「Search everywhere for …」は、同じ語を Search 画面で、完了済みと破棄済みの PR も含めて探す。GitHub 接続のときと、ダイアログや diff レビューの上で開いたときは出さない。後者では保存済みの View も出さない。</li>
 </ul>
 </details>
-<details class="topic"><summary><h5 id="最近開いた項目と画面の移動">最近開いた項目と画面の移動</h5><span>入力が空なら最近開いた項目を出し、選ぶと取得し直す。</span></summary>
+<details class="topic"><summary><h5 id="最近開いた項目と画面の移動">最近開いた項目と画面の移動</h5><span>入力が空なら、最近開いた項目と移動先だけを出す。</span></summary>
 <ul>
-  <li>入力が空または短い間は現在の組織で最近開いた項目を新しい順に表示し、選択時は ID でライブ取得し直す。</li>
+  <li>入力が空または短い間は、現在の組織で最近開いた項目を新しい順に最大 8 件表示し、選択時は ID でライブ取得し直す。状態は同期済みのデータから読み、同期の対象外なら空欄にする。</li>
+  <li>入力が空のときの移動先は、画面とピン留めした Work Item View。ほかの View とコマンドは、入力するか <code>&gt;</code> を付けると出る。</li>
   <li>ライブ検索で選んだ項目は取得済み summary を移動先の一覧へ直接渡し、ローカル検索に戻って未同期の項目を見失わないようにする。</li>
 </ul>
 </details>
-<details class="topic"><summary><h5 id="対象範囲の表示">対象範囲の表示</h5><span>通常検索は現在の組織だけ。範囲を画面に明示する。</span></summary>
+<details class="topic"><summary><h5 id="対象範囲の表示">対象範囲の表示</h5><span>通常検索は現在の組織だけ。警告と失敗があるときだけ知らせる。</span></summary>
 <ul>
-  <li>画面に組織・全アクセス可能プロジェクト・Active PR の範囲を明示する。</li>
   <li>ブラウザ版は固定デモデータのみであり、その旨を常時表示する。</li>
   <li>GitHub 接続のパレット検索は未対応と明示する。</li>
   <li>パレットの通常検索・最近開いた項目は現在の組織に限定し、組織の読み込み中は通常検索しない。</li>

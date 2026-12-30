@@ -290,10 +290,10 @@ describe("App — Work Items", () => {
 
     // Ctrl+K opens the palette even while the grid handles single-key moves.
     fireEvent.keyDown(document.activeElement ?? workItemsGrid, { key: "k", ctrlKey: true });
-    const paletteInput = await screen.findByPlaceholderText("Type a command or search…");
+    const paletteInput = await screen.findByPlaceholderText("Search work items, PRs, views…");
     fireEvent.keyDown(paletteInput, { key: "Escape" });
     await waitFor(() => {
-      expect(screen.queryByPlaceholderText("Type a command or search…")).toBeNull();
+      expect(screen.queryByPlaceholderText("Search work items, PRs, views…")).toBeNull();
     });
     fireEvent.keyDown(window, { key: "g", ctrlKey: true });
     expect(document.activeElement?.getAttribute("role")).toBe("row");

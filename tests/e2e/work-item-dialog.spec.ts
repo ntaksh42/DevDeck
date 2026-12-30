@@ -9,8 +9,8 @@ test("opens a work item from the palette in a dialog and returns focus on Esc", 
   await row.focus();
 
   await page.keyboard.press("Control+k");
-  await page.getByPlaceholder("Type a command or search…").fill("wi:123");
-  await page.getByText("#123 Validate onboarding with PAT credentials").waitFor();
+  await page.getByPlaceholder("Search work items, PRs, views…").fill("wi:123");
+  await page.getByRole("option", { name: /#123 Validate onboarding with PAT credentials/ }).waitFor();
   await page.keyboard.press("Enter");
 
   const dialog = page.getByRole("dialog", { name: "Work item #123" });
@@ -31,8 +31,8 @@ test("Tab moves through a dialog opened on top of the work item dialog", async (
   await page.goto("/");
   await page.getByRole("grid", { name: "My review pull requests" }).waitFor();
   await page.keyboard.press("Control+k");
-  await page.getByPlaceholder("Type a command or search…").fill("wi:123");
-  await page.getByText("#123 Validate onboarding with PAT credentials").waitFor();
+  await page.getByPlaceholder("Search work items, PRs, views…").fill("wi:123");
+  await page.getByRole("option", { name: /#123 Validate onboarding with PAT credentials/ }).waitFor();
   await page.keyboard.press("Enter");
   await expect(page.getByRole("dialog", { name: "Work item #123" }).locator("[data-primary-preview='true']")).toBeFocused();
   await page.keyboard.press("d");
@@ -53,8 +53,8 @@ test("asks before closing a dialog with an unsent comment", async ({ page }) => 
   await page.goto("/");
   await page.getByRole("grid", { name: "My review pull requests" }).waitFor();
   await page.keyboard.press("Control+k");
-  await page.getByPlaceholder("Type a command or search…").fill("wi:123");
-  await page.getByText("#123 Validate onboarding with PAT credentials").waitFor();
+  await page.getByPlaceholder("Search work items, PRs, views…").fill("wi:123");
+  await page.getByRole("option", { name: /#123 Validate onboarding with PAT credentials/ }).waitFor();
   await page.keyboard.press("Enter");
   const dialog = page.getByRole("dialog", { name: "Work item #123" });
   await expect(dialog.locator("[data-primary-preview='true']")).toBeFocused();

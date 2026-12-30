@@ -3,7 +3,8 @@ import { demoPullRequests, demoReviewPullRequests, demoPrReviewDetail } from "./
 import { demoLinkedPullRequestStatus } from "./linkedPullRequests";
 import { demoWorkItems } from "./workItems";
 
-export function demoPaletteSearch(input?: SearchAllInput): SearchAllResult {
+/** `everyField`: as the desktop's local index does, find each word in any field instead of the title. */
+export function demoPaletteSearch(input?: SearchAllInput, everyField = false): SearchAllResult {
   const query = input?.query.trim().toLowerCase() ?? "";
   const limit = Math.max(1, Math.min(input?.limitPerKind ?? 5, 50));
   const projectFilter = input?.projectName?.trim().toLowerCase() || "";
@@ -17,10 +18,12 @@ export function demoPaletteSearch(input?: SearchAllInput): SearchAllResult {
   if (!query && !hasFilters && allowedPrStatuses.length === 1 && allowedPrStatuses[0] === "active") {
     return { workItems: [], pullRequests: [], totals: { workItems: 0, pullRequests: 0 }, warnings: [] };
   }
-  const matches = (org: string, id: number, title: string, projectName: string) =>
+  const matches = (org: string, id: number, title: string, projectName: string, ...fields: (string | null | undefined)[]) =>
     (!input?.organizationId || org === input.organizationId) &&
     (!projectFilter || projectName.toLowerCase() === projectFilter) &&
-    (!query || (/^\d+$/.test(query) ? Number(query) === id : title.toLowerCase().includes(query)));
+    (!query || (/^\d+$/.test(query) ? Number(query) === id : everyField
+      ? query.split(/\s+/).every((term) => [title, projectName, ...fields].join("\n").toLowerCase().includes(term))
+      : title.toLowerCase().includes(query)));
   const matchesDay = (iso: string | null | undefined) => {
     const day = iso?.slice(0, 10) ?? "";
     if (fromDate && (!day || day < fromDate)) return false;
@@ -30,7 +33,7 @@ export function demoPaletteSearch(input?: SearchAllInput): SearchAllResult {
   const linked = input?.kind === "linkedPullRequest";
   const workItems = (linked || input?.kind === "pullRequests" ? [] : demoWorkItems()).filter(
     (wi) =>
-      matches(wi.organizationId, wi.id, wi.title, wi.projectName) &&
+      matches(wi.organizationId, wi.id, wi.title, wi.projectName, wi.workItemType, wi.state, wi.assignedTo, wi.tags) &&
       (!wiStateFilter || (wi.state ?? "").toLowerCase() === wiStateFilter) &&
       matchesDay(wi.changedDate),
   );
@@ -59,7 +62,7 @@ export function demoPaletteSearch(input?: SearchAllInput): SearchAllResult {
   }
   const matchedPrs = (input?.kind === "workItems" ? [] : pullRequests).filter(
     (pr) =>
-      matches(pr.organizationId, pr.pullRequestId, pr.title, pr.projectName) &&
+      matches(pr.organizationId, pr.pullRequestId, pr.title, pr.projectName, pr.repositoryName, pr.createdBy, pr.sourceRefName) &&
       (!authorFilter || (pr.createdBy ?? "").toLowerCase().includes(authorFilter)) &&
       matchesDay(pr.creationDate),
   );

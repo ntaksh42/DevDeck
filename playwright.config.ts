@@ -6,6 +6,8 @@ export default defineConfig({
   fullyParallel: true,
   forbidOnly: !!process.env.CI,
   retries: process.env.CI ? 2 : 0,
+  // One for each core of the CI machine.
+  workers: process.env.CI ? 4 : undefined,
   // Parallel workers share one dev server and the machine; 5 s was too tight
   // for steps that re-render a whole view while other apps load the CPU.
   expect: { timeout: 10_000 },
@@ -15,7 +17,7 @@ export default defineConfig({
     baseURL: "http://127.0.0.1:1420",
     trace: "on-first-retry",
     screenshot: "only-on-failure",
-    video: "retain-on-failure",
+    // No video: it is recorded for every test, also those that pass, which made CI about 30% slower.
   },
   webServer: {
     command: "pnpm dev --host 127.0.0.1",

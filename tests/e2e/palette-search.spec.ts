@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test, type Page } from "@playwright/test";
 
 test("palette opens exact work item and active PR IDs with the keyboard", async ({ page }) => {
   await page.goto("/");
@@ -48,7 +48,50 @@ test("palette does not use numeric prefixes and contains Tab navigation", async 
   await expect(palette.getByText(/No matching items or commands/)).toBeVisible();
   await expect(palette.getByRole("option", { name: /#123/ })).toHaveCount(0);
   await page.keyboard.press("Shift+Tab");
-  await expect(palette.getByRole("button", { name: "Close command palette" })).toBeFocused();
+  await expect(palette.getByRole("button", { name: "Search tips" })).toBeFocused();
   await page.keyboard.press("Tab");
   await expect(input).toBeFocused();
+});
+
+async function openPalette(page: Page) {
+  await page.goto("/");
+  const grid = page.getByRole("grid", { name: "My review pull requests" });
+  await grid.waitFor();
+  await grid.focus();
+  await page.keyboard.press("Control+k");
+  return page.getByRole("dialog", { name: "Command palette" });
+}
+
+test("words from several fields find an item, and the last row searches everywhere", async ({ page }) => {
+  const palette = await openPalette(page);
+  await page.keyboard.type("carol biometric");
+  await expect(palette.getByRole("option", { name: /#175 Add biometric auth/ })).toBeVisible();
+  await expect(palette.getByRole("option", { name: /!180 Add biometric auth/ })).toBeVisible();
+
+  await palette.getByRole("combobox").fill("auth");
+  const everywhere = palette.getByRole("option", { name: /Search everywhere for “auth”/ });
+  await expect(everywhere).toBeVisible();
+  for (let step = 0; step < 20 && (await everywhere.getAttribute("aria-selected")) !== "true"; step += 1) {
+    await page.keyboard.press("ArrowDown");
+  }
+  await page.keyboard.press("Enter");
+  await expect(palette).toBeHidden();
+  const search = page.getByRole("searchbox", { name: /Search across Pull Requests/i });
+  await expect(search).toHaveValue("auth");
+  await expect(search).toBeFocused();
+  await expect(page.getByRole("listbox", { name: "Search result rows" }).getByRole("option").first()).toBeVisible();
+});
+
+test("a closed pull request opens by its number", async ({ page }) => {
+  const palette = await openPalette(page);
+  await page.keyboard.type("99");
+  await expect(palette.getByRole("option", { name: /!99 Add OpenTelemetry tracing support .*Completed/ })).toBeVisible();
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("dialog", { name: "Review files of pull request 99" })).toBeVisible();
+
+  // Another view would open behind the diff, so the palette does not offer one here.
+  await page.keyboard.press("Control+k");
+  await palette.getByRole("combobox").fill("auth");
+  await expect(palette.getByRole("option", { name: /#175 Add biometric auth/ })).toBeVisible();
+  await expect(palette.getByRole("option", { name: /Search everywhere/ })).toHaveCount(0);
 });

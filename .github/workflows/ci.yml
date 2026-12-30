@@ -36,7 +36,11 @@ jobs:
           fi
 
   rust:
-    name: Rust (windows)
+    name: Rust ${{ matrix.task }} (windows)
+    strategy:
+      fail-fast: false
+      matrix:
+        task: [lint, test]
     needs: changes
     if: needs.changes.outputs.rust == 'true'
     runs-on: windows-latest
@@ -49,9 +53,16 @@ jobs:
         with:
           components: clippy, rustfmt
       - uses: Swatinem/rust-cache@v2
-      - run: cargo fmt --all --check
-      - run: cargo clippy --workspace --all-targets -- -D warnings
-      - run: cargo test --workspace
+        with:
+          key: ${{ matrix.task }}
+      - if: matrix.task == 'lint'
+        run: cargo fmt --all --check
+      - if: matrix.task == 'lint'
+        run: cargo clippy --workspace --all-targets -- -D warnings
+      # Most tests create a database in the temp folder, and drive C: is slow to write to.
+      - if: matrix.task == 'test'
+        shell: bash
+        run: TMP="$RUNNER_TEMP" TEMP="$RUNNER_TEMP" cargo test --workspace
 
   ts:
     name: TypeScript
@@ -73,11 +84,11 @@ jobs:
       - run: pnpm build
 
   unit:
-    name: Vitest (${{ matrix.shard }}/2)
+    name: Vitest (${{ matrix.shard }}/3)
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2]
+        shard: [1, 2, 3]
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -89,14 +100,14 @@ jobs:
           node-version: 22
           cache: pnpm
       - run: pnpm install --frozen-lockfile
-      - run: pnpm test --run --shard=${{ matrix.shard }}/2
+      - run: pnpm test --run --shard=${{ matrix.shard }}/3
 
   e2e:
     name: Playwright (${{ matrix.shard }}/6)
     strategy:
       fail-fast: false
       matrix:
-        # Six keep two CI runs within the 20 jobs GitHub Free runs at once.
+        # GitHub Free runs 20 jobs at once, for all CI runs together.
         shard: [1, 2, 3, 4, 5, 6]
     # Pinned: Playwright 1.60 cannot install Chromium on ubuntu-latest (26.04).
     runs-on: ubuntu-24.04
@@ -120,7 +131,13 @@ jobs:
       # The runner image has the system libraries Chromium needs, so no --with-deps.
       - if: steps.browsers.outputs.cache-hit != 'true'
         run: pnpm exec playwright install chromium
+      # Shards take the specs in alphabetical order. The weights are tests per shard, so that each
+      # takes as long, one for each shard: the pr-diff specs in 2 to 5 are the slowest. Set them again from the
+      # times in the log when one shard falls behind. Playwright does not document this variable;
+      # without it the shards are only less even.
       - run: pnpm test:e2e --shard=${{ matrix.shard }}/6
+        env:
+          PWTEST_SHARD_WEIGHTS: "86:52:53:46:49:79"
       - if: failure()
         uses: actions/upload-artifact@v4
         with:
@@ -129,7 +146,7 @@ jobs:
             playwright-report/
             test-results/
           retention-days: 7
-      # Tests that only passed on a retry: the first attempt's video and the retry's trace.
+      # Tests that only passed on a retry: the first attempt's screenshot and the retry's trace.
       - if: success() && hashFiles('test-results/*-retry*/**') != ''
         uses: actions/upload-artifact@v4
         with:

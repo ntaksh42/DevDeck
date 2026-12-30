@@ -9,6 +9,14 @@ export const NAVIGATE_PULL_REQUEST_EVENT = "azdodeck:navigate:pull-request";
 
 export const NAVIGATE_PIPELINE_RUN_EVENT = "azdodeck:navigate:pipeline-run";
 
+export const NAVIGATE_SEARCH_EVENT = "azdodeck:navigate:search";
+
+/** A search to run in the Search view, closed pull requests included. */
+export type NavigateSearchDetail = {
+  query: string;
+  scope: "all" | "pullRequests" | "workItems";
+};
+
 export type NavigateWorkItemDetail = {
   /** Spares the lookup by id when the caller already has the item. */
   item?: WorkItemSummary;
@@ -57,4 +65,8 @@ export function navigateToPullRequest(detail: NavigatePullRequestDetail): void {
 
 export function navigateToPipelineRun(detail: NavigatePipelineRunDetail): void {
   window.dispatchEvent(new CustomEvent(NAVIGATE_PIPELINE_RUN_EVENT, { detail }));
+}
+
+export function navigateToSearch(detail: NavigateSearchDetail): void {
+  window.dispatchEvent(new CustomEvent(NAVIGATE_SEARCH_EVENT, { detail }));
 }

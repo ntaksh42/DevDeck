@@ -45,6 +45,7 @@ export type RecentPaletteEntry = {
   kind: "workItems" | "pullRequests";
   key: string;
   label: string;
+  title: string;
   detail?: string;
   /** Query string used to re-open the item in its feature view. */
   query: string;
@@ -157,6 +158,7 @@ export function loadRecentPaletteEntries(showOrg: boolean): RecentPaletteEntry[]
     kind: "workItems",
     key: `wi:${item.key}`,
     label: `#${item.id} ${item.title}`,
+    title: item.title,
     detail:
       [showOrg ? item.organizationId : null, item.projectName].filter(Boolean).join(" · ") ||
       undefined,
@@ -170,6 +172,7 @@ export function loadRecentPaletteEntries(showOrg: boolean): RecentPaletteEntry[]
     kind: "pullRequests",
     key: `pr:${pr.key}`,
     label: `${formatPrNumber(pr.pullRequestId)} ${pr.title}`,
+    title: pr.title,
     detail:
       [showOrg ? pr.organizationId : null, pr.repositoryName].filter(Boolean).join(" · ") ||
       undefined,

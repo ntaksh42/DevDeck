@@ -7,6 +7,7 @@ import {
   focusPrimaryPreview,
   revealCommentPanel,
 } from "@/lib/utils";
+import type { WorkItemQueryView } from "@/features/work-items/workItemViewsStorage";
 import { resetLayoutWidths } from "@/lib/layoutReset";
 import { resolveKeybindings } from "@/lib/keybindings";
 import { dispatchWorkItemCommand } from "./appHelpers";
@@ -28,6 +29,8 @@ export interface UseCommandActionsParams {
   syncAll: () => void;
   refreshCurrentView: () => void;
   runQuickPipeline: (pipeline: QuickPipeline) => void;
+  workItemViews: WorkItemQueryView[];
+  openWorkItemView: (id: string) => void;
   openHelp: () => void;
 }
 
@@ -41,6 +44,8 @@ export function useCommandActions({
   syncAll,
   refreshCurrentView,
   runQuickPipeline,
+  workItemViews,
+  openWorkItemView,
   openHelp,
 }: UseCommandActionsParams): CommandPaletteAction[] {
   const isWorkItemView =
@@ -51,9 +56,19 @@ export function useCommandActions({
     keys[id] ? `${keys.gotoLeader} ${keys[id]}` : undefined;
 
   return [
+    ...workItemViews.map<CommandPaletteAction>((view) => ({
+      disabled: organizationsLength === 0,
+      group: "Go to",
+      // Pinned views are the ones in daily use; the rest come up by name.
+      typedOnly: !view.pinned,
+      id: `view.${view.id}`,
+      label: view.name,
+      detail: "Work Item View",
+      run: () => openWorkItemView(view.id),
+    })),
     {
       disabled: organizationsLength === 0,
-      group: "Navigation",
+      group: "Go to",
       id: "nav.inbox",
       keywords: ["mention", "reply", "action", "todo"],
       label: "Go to Inbox",
@@ -62,7 +77,7 @@ export function useCommandActions({
     },
     {
       disabled: organizationsLength === 0,
-      group: "Navigation",
+      group: "Go to",
       id: "nav.search",
       keywords: ["find", "search", "pull request", "work item", "wiki", "code"],
       label: "Go to Search",
@@ -71,7 +86,7 @@ export function useCommandActions({
     },
     {
       disabled: organizationsLength === 0,
-      group: "Navigation",
+      group: "Go to",
       id: "nav.myReviews",
       keywords: ["pull request", "review"],
       label: "Go to My Reviews",
@@ -80,7 +95,7 @@ export function useCommandActions({
     },
     {
       disabled: organizationsLength === 0,
-      group: "Navigation",
+      group: "Go to",
       id: "nav.myPullRequests",
       keywords: ["pull request", "authored", "mine"],
       label: "Go to My Pull Requests",
@@ -89,7 +104,7 @@ export function useCommandActions({
     },
     {
       disabled: organizationsLength === 0,
-      group: "Navigation",
+      group: "Go to",
       id: "nav.myWorkItems",
       keywords: ["work item", "assigned"],
       label: "Go to My Work Items",
@@ -98,7 +113,7 @@ export function useCommandActions({
     },
     {
       disabled: organizationsLength === 0,
-      group: "Navigation",
+      group: "Go to",
       id: "nav.workItemViews",
       keywords: ["wiql", "query", "saved"],
       label: "Go to Work Item Views",
@@ -107,7 +122,7 @@ export function useCommandActions({
     },
     {
       disabled: organizationsLength === 0,
-      group: "Navigation",
+      group: "Go to",
       id: "nav.pipelines",
       keywords: ["build", "ci", "pipeline"],
       label: "Go to Pipelines",
@@ -115,7 +130,7 @@ export function useCommandActions({
       shortcut: gotoHint("gotoPipelines"),
     },
     {
-      group: "Navigation",
+      group: "Go to",
       id: "nav.settings",
       keywords: ["option", "preferences"],
       label: "Go to Settings",
@@ -124,6 +139,7 @@ export function useCommandActions({
     },
     {
       group: "Focus",
+      typedOnly: true,
       id: "focus.filter",
       keywords: ["search", "find"],
       label: "Focus filter",
@@ -134,6 +150,7 @@ export function useCommandActions({
     },
     {
       group: "Focus",
+      typedOnly: true,
       id: "focus.grid",
       keywords: ["list", "table", "rows"],
       label: "Focus grid",
@@ -142,6 +159,7 @@ export function useCommandActions({
     },
     {
       group: "Focus",
+      typedOnly: true,
       id: "focus.preview",
       keywords: ["details", "pane"],
       label: "Focus preview",
@@ -150,6 +168,7 @@ export function useCommandActions({
     },
     {
       group: "Focus",
+      typedOnly: true,
       id: "focus.comment",
       keywords: ["work item", "discussion"],
       label: "Focus work item comment",
@@ -161,6 +180,7 @@ export function useCommandActions({
     {
       disabled: !isWorkItemView,
       group: "Work Items",
+      typedOnly: true,
       id: "wi.state",
       keywords: ["status", "transition"],
       label: "Change selected work item state",
@@ -170,6 +190,7 @@ export function useCommandActions({
     {
       disabled: !isWorkItemView,
       group: "Work Items",
+      typedOnly: true,
       id: "wi.assignee",
       keywords: ["assign", "owner"],
       label: "Change selected work item assignee",
@@ -179,6 +200,7 @@ export function useCommandActions({
     {
       disabled: !isWorkItemView,
       group: "Work Items",
+      typedOnly: true,
       id: "wi.priority",
       keywords: ["prio"],
       label: "Change selected work item priority",
@@ -188,6 +210,7 @@ export function useCommandActions({
     {
       disabled: !isWorkItemView,
       group: "Work Items",
+      typedOnly: true,
       id: "wi.customField",
       keywords: ["custom", "field", "edit"],
       label: "Change selected work item custom field",
@@ -197,6 +220,7 @@ export function useCommandActions({
     {
       disabled: !isWorkItemView,
       group: "Work Items",
+      typedOnly: true,
       id: "wi.postComment",
       keywords: ["submit", "discussion"],
       label: "Post work item comment",
@@ -206,6 +230,7 @@ export function useCommandActions({
     {
       disabled: !isWorkItemView,
       group: "Work Items",
+      typedOnly: true,
       id: "wi.applyStaged",
       keywords: ["save", "pending", "apply"],
       label: "Apply pending work item changes",
@@ -215,6 +240,7 @@ export function useCommandActions({
     {
       disabled: organizationsLength === 0 || syncPending,
       group: "General",
+      typedOnly: true,
       id: "general.sync",
       keywords: ["refresh"],
       label: "Sync now",
@@ -224,6 +250,7 @@ export function useCommandActions({
     {
       disabled: organizationsLength === 0 || syncPending,
       group: "General",
+      typedOnly: true,
       id: "general.refreshCurrentView",
       keywords: ["refresh", "current", "sync"],
       label: "Refresh current view",
@@ -232,6 +259,7 @@ export function useCommandActions({
     },
     {
       group: "General",
+      typedOnly: true,
       id: "general.shortcuts",
       keywords: ["keyboard", "help"],
       label: "Show keyboard shortcuts",
@@ -240,6 +268,7 @@ export function useCommandActions({
     },
     {
       group: "General",
+      typedOnly: true,
       id: "general.resetLayoutWidths",
       keywords: ["layout", "width", "sidebar", "preview", "column", "reset", "default", "dock", "panel", "tab"],
       label: "Reset layout widths",
@@ -248,6 +277,7 @@ export function useCommandActions({
     ...quickPipelines.map<CommandPaletteAction>((pipeline) => ({
       disabled: readOnlyMode,
       group: "Pipelines",
+      typedOnly: true,
       id: `pipeline.run.${pipeline.id}`,
       keywords: ["pipeline", "build", "run", "trigger", pipeline.definitionName],
       label: readOnlyMode
