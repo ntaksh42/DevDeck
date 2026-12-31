@@ -29,6 +29,8 @@ export interface UseCommandActionsParams {
   syncAll: () => void;
   refreshCurrentView: () => void;
   runQuickPipeline: (pipeline: QuickPipeline) => void;
+  /** False when the connection has no saved queries (GitHub). */
+  workItemViewsEnabled: boolean;
   workItemViews: WorkItemQueryView[];
   openWorkItemView: (id: string) => void;
   openHelp: () => void;
@@ -44,6 +46,7 @@ export function useCommandActions({
   syncAll,
   refreshCurrentView,
   runQuickPipeline,
+  workItemViewsEnabled,
   workItemViews,
   openWorkItemView,
   openHelp,
@@ -56,7 +59,7 @@ export function useCommandActions({
     keys[id] ? `${keys.gotoLeader} ${keys[id]}` : undefined;
 
   return [
-    ...workItemViews.map<CommandPaletteAction>((view) => ({
+    ...(workItemViewsEnabled ? workItemViews : []).map<CommandPaletteAction>((view) => ({
       disabled: organizationsLength === 0,
       group: "Go to",
       // Pinned views are the ones in daily use; the rest come up by name.
@@ -111,7 +114,7 @@ export function useCommandActions({
       run: () => setView("myWorkItems"),
       shortcut: gotoHint("gotoMyWorkItems"),
     },
-    {
+    ...(workItemViewsEnabled ? [{
       disabled: organizationsLength === 0,
       group: "Go to",
       id: "nav.workItemViews",
@@ -119,7 +122,7 @@ export function useCommandActions({
       label: "Go to Work Item Views",
       run: () => setView("workItemViews"),
       shortcut: gotoHint("gotoWorkItemViews"),
-    },
+    }] : []),
     {
       disabled: organizationsLength === 0,
       group: "Go to",

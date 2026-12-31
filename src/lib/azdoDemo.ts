@@ -137,6 +137,7 @@ export async function demoInvoke(command: string, args?: unknown): Promise<unkno
           pullRequests: true,
           pullRequestReview: true,
           workItems: true,
+          workItemQueries: true,
           pipelines: true,
           workItemPriority: true,
           resolveReviewThreads: true,

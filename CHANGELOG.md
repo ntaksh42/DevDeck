@@ -104,6 +104,7 @@ All notable changes to DevDeck (formerly AzDoDeck) are documented here.
 - Go to definition (`F12`) in the pull request diff looks up the name you clicked or selected instead of the first one on the line, and finds properties, fields, constants, enum members, expression-bodied and interface methods. On the default branch it reads the files Code Search knows to declare the name first.
 - The selected result stays in view when going up through Search in PR, typing in Go to file after scrolling, and switching tabs in Search (#1159, #1160, #1161).
 - In a long WIQL query, the caret and the selection line up with the text again (#1162).
+- Work Item Views no longer appear in the sidebar, the command palette or under `G` `V` on a GitHub connection, which cannot run them. Saved views are kept.
 
 ## [0.2.30] — 2026-10-17
 

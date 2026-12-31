@@ -156,9 +156,14 @@ function AppShell() {
   // Falling back here (rather than only hiding the nav entry) keeps the app out
   // of a blank view if the flag is turned off while the summary is open.
   const crossOrgSummaryEnabled = useExperimentalFlag("crossOrgSummary");
-  const requestedView =
-    view === "crossOrgSummary" && !crossOrgSummaryEnabled ? "myReviews" : view;
-  const activeView = organizations.length === 0 ? "settings" : requestedView;
+  // Likewise for Work Item Views, which GitHub connections do not have: the view
+  // may be open, or come back with Alt+Left, when the connection changes.
+  const workItemViewsEnabled = capabilities?.workItemQueries !== false;
+  const resolveView = useCallback((requested: View): View =>
+    requested === "crossOrgSummary" && !crossOrgSummaryEnabled ? "myReviews"
+    : requested === "workItemViews" && !workItemViewsEnabled ? "myWorkItems"
+    : requested, [crossOrgSummaryEnabled, workItemViewsEnabled]);
+  const activeView = organizations.length === 0 ? "settings" : resolveView(view);
 
   const { syncMutation, refreshCurrentView } = useSyncManager(
     organizations.length,
@@ -196,16 +201,17 @@ function AppShell() {
   }, [activeView, organizationsQuery.isLoading]);
 
   const navigateHistory = useCallback((direction: "back" | "forward") => {
-    const result =
-      direction === "back"
-        ? historyGoBack(viewHistoryRef.current)
-        : historyGoForward(viewHistoryRef.current);
+    const step = direction === "back" ? historyGoBack : historyGoForward;
+    let result = step(viewHistoryRef.current);
+    // A view that is off now shows another one in its place; pass over it when
+    // that is the view already on screen.
+    while (result && resolveView(result.view) === activeView) result = step(result.history);
     if (!result) return;
     navigatingHistoryRef.current = true;
     viewHistoryRef.current = result.history;
     setViewHistory(result.history);
     setView(result.view);
-  }, []);
+  }, [activeView, resolveView]);
 
   // Cross-links from the preview panels: jump between a work item and its
   // linked pull requests by switching tabs and targeting the requested item.
@@ -325,6 +331,7 @@ function AppShell() {
     syncAll: () => syncMutation.mutate({ scope: "all", force: true }),
     refreshCurrentView,
     runQuickPipeline: (p) => { void runQuickPipeline(p); },
+    workItemViewsEnabled,
     workItemViews: paletteOverDialog ? [] : workItemNavViews,
     openWorkItemView: (id) => {
       setActiveWorkItemViewId(id);
@@ -341,6 +348,7 @@ function AppShell() {
     syncAll: () => syncMutation.mutate({ scope: "all", force: true }),
     keybindings,
     crossOrgSummaryEnabled,
+    workItemViewsEnabled,
     navigateHistory,
     openCommandPalette,
     openHelp,
@@ -428,7 +436,7 @@ function AppShell() {
       <WikiPreviewHost />
       <PrDiffReviewHost />
       <WorkItemDialogHost />
-      {helpOpen && <HelpDialog crossOrgSummaryEnabled={crossOrgSummaryEnabled} section={helpSection} onClose={() => closeHelp()} />}
+      {helpOpen && <HelpDialog crossOrgSummaryEnabled={crossOrgSummaryEnabled} workItemViewsEnabled={workItemViewsEnabled} section={helpSection} onClose={() => closeHelp()} />}
       {commandPaletteOpen && (
         <CommandPalette
           actions={commandActions}

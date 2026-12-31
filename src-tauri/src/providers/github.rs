@@ -66,6 +66,7 @@ impl Provider for GithubProvider {
             pull_requests: true,
             pull_request_review: true,
             work_items: true,
+            work_item_queries: false,
             pipelines: false,
             work_item_priority: false,
             resolve_review_threads: true,

@@ -117,6 +117,7 @@ const providerCapabilitiesSchema = z.object({
   pullRequests: z.boolean(),
   pullRequestReview: z.boolean(),
   workItems: z.boolean(),
+  workItemQueries: z.boolean(),
   pipelines: z.boolean(),
   workItemPriority: z.boolean(),
   resolveReviewThreads: z.boolean(),
