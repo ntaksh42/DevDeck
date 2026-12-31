@@ -1,5 +1,6 @@
 import { type KeyboardEvent as ReactKeyboardEvent, useEffect, useRef, useState } from "react";
 import { Plus, X } from "lucide-react";
+import { LabelChip } from "@/components/LabelChip";
 import type { PrLabel } from "@/lib/azdoCommands";
 
 const CHIP_BUTTON =
@@ -54,11 +55,7 @@ export function PrLabelsRow({
   return (
     <div role="group" aria-label="Labels" className="flex min-w-0 flex-wrap items-center gap-1">
       {labels.map((label) => (
-        <span
-          key={label.id}
-          className="inline-flex max-w-full items-center gap-0.5 rounded border border-transparent bg-violet-100 px-1.5 py-0.5 text-2xs text-violet-800 dark:bg-violet-950 dark:text-violet-200 [overflow-wrap:anywhere]"
-        >
-          {label.name}
+        <LabelChip key={label.id} name={label.name}>
           <button
             type="button"
             disabled={busy}
@@ -69,7 +66,7 @@ export function PrLabelsRow({
           >
             <X className="h-3 w-3" aria-hidden="true" />
           </button>
-        </span>
+        </LabelChip>
       ))}
       {adding ? (
         <input

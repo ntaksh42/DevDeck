@@ -26,6 +26,7 @@ import {
   type ViewCountQueryResult,
 } from './ViewsListItems';
 import { ShortcutHint } from '@/components/ShortcutHint';
+import { SEGMENT_GROUP, segmentClass } from "@/components/segmentedFilter";
 import { useColumnDrag } from '@/lib/columnDrag';
 import { WorkItemViewsOverflowMenu } from './WorkItemViewsOverflowMenu';
 
@@ -212,16 +213,14 @@ export function ViewsListPanel({
         <div
           role="group"
           aria-label="View list density"
-          className="inline-flex items-center rounded-md border border-border p-0.5"
+          className={SEGMENT_GROUP}
         >
           <button
             type="button"
             aria-pressed={cardMode === "card"}
             onClick={() => onCardModeChange("card")}
             title="Card view list"
-            className={`inline-flex h-7 w-7 items-center justify-center rounded disabled:cursor-not-allowed disabled:opacity-50 ${
-              cardMode === "card" ? "bg-secondary text-foreground" : "hover:bg-secondary/60"
-            }`}
+            className={segmentClass(cardMode === "card", "md")}
           >
             <LayoutGrid className="h-3.5 w-3.5" aria-hidden="true" />
           </button>
@@ -230,9 +229,7 @@ export function ViewsListPanel({
             aria-pressed={cardMode === "compact"}
             onClick={() => onCardModeChange("compact")}
             title="Compact view list"
-            className={`inline-flex h-7 w-7 items-center justify-center rounded disabled:cursor-not-allowed disabled:opacity-50 ${
-              cardMode === "compact" ? "bg-secondary text-foreground" : "hover:bg-secondary/60"
-            }`}
+            className={segmentClass(cardMode === "compact", "md")}
           >
             <Rows3 className="h-3.5 w-3.5" aria-hidden="true" />
           </button>
@@ -242,7 +239,7 @@ export function ViewsListPanel({
         <div
           role="group"
           aria-label="Result layout"
-          className="inline-flex h-7 items-center rounded-md border border-border p-0.5"
+          className={SEGMENT_GROUP}
         >
           <button
             type="button"
@@ -250,9 +247,7 @@ export function ViewsListPanel({
             aria-pressed={layout === "list"}
             onClick={() => onLayoutChange("list")}
             title="List layout"
-            className={`inline-flex h-6 items-center gap-1 rounded px-1.5 text-xs font-medium disabled:cursor-not-allowed disabled:opacity-50 ${
-              layout === "list" ? "bg-secondary text-foreground" : "hover:bg-secondary/60"
-            }`}
+            className={segmentClass(layout === "list", "md")}
           >
             <List className="h-3.5 w-3.5" aria-hidden="true" />
             <span className={chips ? "sr-only xl:not-sr-only" : undefined}>List</span>
@@ -263,9 +258,7 @@ export function ViewsListPanel({
             aria-pressed={layout === "board"}
             onClick={() => onLayoutChange("board")}
             title="Board layout"
-            className={`inline-flex h-6 items-center gap-1 rounded px-1.5 text-xs font-medium disabled:cursor-not-allowed disabled:opacity-50 ${
-              layout === "board" ? "bg-secondary text-foreground" : "hover:bg-secondary/60"
-            }`}
+            className={segmentClass(layout === "board", "md")}
           >
             <Columns3 className="h-3.5 w-3.5" aria-hidden="true" />
             <span className={chips ? "sr-only xl:not-sr-only" : undefined}>Board</span>
@@ -276,9 +269,7 @@ export function ViewsListPanel({
             aria-pressed={layout === "insights"}
             onClick={() => onLayoutChange("insights")}
             title="Insights: distribution by assignee and any field"
-            className={`inline-flex h-6 items-center gap-1 rounded px-1.5 text-xs font-medium disabled:cursor-not-allowed disabled:opacity-50 ${
-              layout === "insights" ? "bg-secondary text-foreground" : "hover:bg-secondary/60"
-            }`}
+            className={segmentClass(layout === "insights", "md")}
           >
             <BarChart3 className="h-3.5 w-3.5" aria-hidden="true" />
             <span className={chips ? "sr-only xl:not-sr-only" : undefined}>Insights</span>

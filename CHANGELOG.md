@@ -22,6 +22,8 @@ All notable changes to DevDeck (formerly AzDoDeck) are documented here.
 - Inbox shows every related link above the conversation — linked work items / pull requests with titles and states, plus links from the description, all comments and attachments — so a reply needs no trip to the browser.
 
 ### Changed
+- **Same look for the same controls.** Switches such as List / Board / Insights, the Search scopes and the agent choice fill the chosen one in blue, as the Inbox filter does. Pull request labels look the same in Inbox and in the preview.
+- Board and Insights in Work Item Views start higher: their filter, column buttons, `Hide empty` and `Fields` moved to the header row. The name of an empty Board column is no longer cut.
 - Selecting a pull request in a list no longer counts as reading its changes. "Since your last review" and `New` compare with the version whose files you last opened or voted on.
 - In a pull request's files, going to the next or previous change (`N` / `P`) or comment (`Alt+N` / `Alt+P`) moves only the cursor while the target is in view, and otherwise scrolls it to a third of the way down, so that more of what follows is in view. It always scrolled to the middle before. Search hits, the overview and other jumps to a line use the same place.
 - **Command palette (`Ctrl+K`).** Synced work items and pull requests appear as you type, found by any words in the title, assignee, author, repository, tags or branch. They share one list in aligned columns: recently opened items first, then your own. Azure DevOps results are added below. A number also finds closed pull requests, and the last row runs the same search in the Search view. Saved Work Item Views can be opened by name, `>` lists commands only, and `?` on an empty box shows search tips.
@@ -57,6 +59,9 @@ All notable changes to DevDeck (formerly AzDoDeck) are documented here.
 - A work item preview opens without waiting for the titles of its related items; they appear a moment later.
 
 ### Fixed
+- Cards on the Work Item Views board show the color of their work item type again.
+- The focus frame of the Work Item Views board stays around the board when its columns scroll sideways.
+- `Open run` under Merge requirements no longer sticks out of a narrow preview.
 - In a pull request's files, `Alt+N` / `Alt+P` no longer stop at a resolved comment when they go to another file, and pressing `N` / `P` or `Alt+N` / `Alt+P` again while that file loads no longer passes over it.
 - In a pull request's files, `↑` at the top of the view goes to the line above. It went to the last line in view, and the current line could be hidden under the bar with the function or file name.
 - The comment list of a file review (`Ctrl+M`) shows and finds mentions by name instead of `@<id>`.

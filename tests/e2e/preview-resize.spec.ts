@@ -52,3 +52,16 @@ for (const [name, key] of [["Work Items", "v"], ["Pipelines", "p"]]) {
     await expect.poll(ratio).toBeCloseTo(0.36, 2);
   });
 }
+
+test("Open run stays inside a narrow preview", async ({ page }) => {
+  await page.setViewportSize({ width: 1024, height: 768 });
+  await page.goto("/?scenario=rich-text");
+  const button = page.getByRole("button", { name: /^Open the failed run of/ }).first();
+  await expect(button).toBeVisible();
+  const { right, folded } = await button.evaluate((el) => ({
+    right: el.getBoundingClientRect().right,
+    folded: el.scrollHeight > el.clientHeight + 1,
+  }));
+  expect(right).toBeLessThanOrEqual(1024);
+  expect(folded).toBe(false);
+});

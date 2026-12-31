@@ -1,11 +1,23 @@
 /**
- * Joined, counted filter buttons in a list pane's tab band.
+ * Joined buttons of which one is chosen, filled in the primary color: the one look for
+ * switching a filter, a layout or a setting.
  */
 export const SEGMENT_GROUP = "flex shrink-0 items-center overflow-hidden rounded border border-border";
 
-export function segmentClass(active: boolean): string {
-  return `whitespace-nowrap border-l border-border px-2 text-2xs leading-4 first:border-l-0 focus:outline-none focus:ring-1 focus:ring-inset focus:ring-ring ${
-    active ? "bg-primary font-semibold text-primary-foreground" : "bg-card text-muted-foreground hover:bg-secondary"
+const SIZE = {
+  /** A pane's tab band. */
+  sm: "px-2 text-2xs leading-4",
+  /** A toolbar row, as tall as its h-7 buttons with the group's border. */
+  md: "inline-flex h-[calc(1.75rem-2px)] items-center gap-1 px-2 text-xs",
+  /** Settings. */
+  lg: "inline-flex h-8 items-center gap-1.5 px-3 text-sm",
+};
+
+export function segmentClass(active: boolean, size: keyof typeof SIZE = "sm"): string {
+  return `whitespace-nowrap border-l border-border first:border-l-0 focus:outline-none focus-visible:ring-inset disabled:cursor-not-allowed disabled:opacity-50 ${SIZE[size]} ${
+    active
+      ? "bg-primary font-semibold text-primary-foreground focus-visible:ring-2 focus-visible:ring-primary-foreground"
+      : "bg-card text-muted-foreground hover:bg-secondary focus-visible:ring-1 focus-visible:ring-ring"
   }`;
 }
 

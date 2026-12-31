@@ -1,3 +1,4 @@
+import { LabelChip } from "@/components/LabelChip";
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { CheckCircle2, Clock, FileDiff, GitCommit, Loader2, MessageSquare, XCircle } from "lucide-react";
@@ -129,12 +130,7 @@ export function InboxPrOverview({ item, review }: { item: InboxEntry; review: Pu
         <span className="rounded border border-warning/30 bg-warning/10 px-1.5 py-px font-medium text-warning">Auto-complete</span>
       ) : null}
       {review.labels.map((label) => (
-        <span
-          key={label.id}
-          className="rounded border border-border bg-muted/60 px-1.5 py-px text-muted-foreground"
-        >
-          {label.name}
-        </span>
+        <LabelChip key={label.id} name={label.name} />
       ))}
       {review.creationDate ? (
         <span className="ml-auto shrink-0 text-muted-foreground" title={formatDate(review.creationDate)}>

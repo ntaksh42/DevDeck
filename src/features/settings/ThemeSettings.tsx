@@ -20,6 +20,7 @@ import {
   type FrameColor,
 } from "@/lib/frameColor";
 import { loadUiFont, setUiFont, UI_FONTS, type UiFont } from "@/lib/uiFont";
+import { SEGMENT_GROUP, segmentClass } from "@/components/segmentedFilter";
 import { SettingsRow } from './SettingsRow';
 
 const THEME_OPTIONS: { value: ThemePreference; label: string; icon: typeof Sun }[] = [
@@ -77,7 +78,7 @@ export function ThemeSettings() {
         <div
           role="radiogroup"
           aria-label="Theme"
-          className="flex w-fit gap-1 rounded-md border border-border bg-muted p-0.5"
+          className={`${SEGMENT_GROUP} w-fit`}
         >
           {THEME_OPTIONS.map(({ value, label, icon: Icon }) => {
             const selected = preference === value;
@@ -88,11 +89,7 @@ export function ThemeSettings() {
                 role="radio"
                 aria-checked={selected}
                 onClick={() => selectTheme(value)}
-                className={`inline-flex h-8 items-center gap-1.5 rounded px-3 text-sm font-medium ${
-                  selected
-                    ? "bg-primary text-primary-foreground"
-                    : "text-muted-foreground hover:text-foreground"
-                }`}
+                className={segmentClass(selected, "lg")}
               >
                 <Icon className="h-4 w-4" aria-hidden="true" />
                 {label}
@@ -104,7 +101,7 @@ export function ThemeSettings() {
         <div
           role="radiogroup"
           aria-label="Navigation color"
-          className="mt-3 flex w-fit gap-1 rounded-md border border-border bg-muted p-0.5"
+          className={`${SEGMENT_GROUP} mt-3 w-fit`}
         >
           {FRAME_COLORS.map(({ value, label, swatch }) => (
             <button
@@ -113,11 +110,7 @@ export function ThemeSettings() {
               role="radio"
               aria-checked={frame === value}
               onClick={() => selectFrame(value)}
-              className={`inline-flex h-8 items-center gap-1.5 rounded px-3 text-sm font-medium ${
-                frame === value
-                  ? "bg-primary text-primary-foreground"
-                  : "text-muted-foreground hover:text-foreground"
-              }`}
+              className={segmentClass(frame === value, "lg")}
             >
               <span
                 aria-hidden="true"
@@ -137,7 +130,7 @@ export function ThemeSettings() {
         <div
           role="radiogroup"
           aria-label="Font"
-          className="mt-3 flex w-fit flex-wrap gap-1 rounded-md border border-border bg-muted p-0.5"
+          className={`${SEGMENT_GROUP} mt-3 w-fit max-w-full flex-wrap`}
         >
           {UI_FONTS.map(({ value, label, family }) => (
             <button
@@ -147,11 +140,7 @@ export function ThemeSettings() {
               aria-checked={font === value}
               onClick={() => selectFont(value)}
               style={{ fontFamily: `${family}, system-ui, sans-serif` }}
-              className={`inline-flex h-8 items-center rounded px-3 text-sm font-medium ${
-                font === value
-                  ? "bg-primary text-primary-foreground"
-                  : "text-muted-foreground hover:text-foreground"
-              }`}
+              className={segmentClass(font === value, "lg")}
             >
               {label}
             </button>
@@ -164,7 +153,7 @@ export function ThemeSettings() {
         <div
           role="radiogroup"
           aria-label="UI scale"
-          className="mt-3 flex w-fit gap-1 rounded-md border border-border bg-muted p-0.5"
+          className={`${SEGMENT_GROUP} mt-3 w-fit`}
         >
           {UI_SCALE_LEVELS.map((level) => (
             <button
@@ -173,11 +162,7 @@ export function ThemeSettings() {
               role="radio"
               aria-checked={scale === level}
               onClick={() => setUiScale(level)}
-              className={`inline-flex h-8 items-center rounded px-3 text-sm font-medium ${
-                scale === level
-                  ? "bg-primary text-primary-foreground"
-                  : "text-muted-foreground hover:text-foreground"
-              }`}
+              className={segmentClass(scale === level, "lg")}
             >
               {level}%
             </button>
