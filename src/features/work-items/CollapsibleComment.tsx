@@ -6,8 +6,8 @@ import {
   usePersistedTextareaHeight,
   WORK_ITEM_COMMENT_HEIGHT_STORAGE_KEY,
 } from "@/lib/usePersistedTextareaHeight";
-import { commentAuthorInitials } from "./workItemHtml";
-import { RichHtmlFrame } from "./RichHtmlFrame";
+import { commentAuthorInitials } from "@/lib/workItemHtml";
+import { RichHtmlFrame } from "@/components/RichHtmlFrame";
 import { markdownWithHardLineBreaks, renderAzureMentionMarkdown } from "./workItemMentions";
 import { editableCommentDraft, mentionNamesFromHtml } from "./mentionEditDraft";
 import {
@@ -15,7 +15,7 @@ import {
   type WorkItemMentionScope,
 } from "./useWorkItemMentionPicker";
 import { useCloseOnOutsidePointer } from "./PreviewEditors";
-import { MentionPickerDropdown } from "./MentionPickerDropdown";
+import { MentionPickerDropdown } from "@/components/MentionPickerDropdown";
 import { CommentField } from "@/components/CommentField";
 
 // Azure DevOps comment reaction types, in display order, with their emoji.

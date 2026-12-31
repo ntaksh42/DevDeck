@@ -18,7 +18,7 @@ import {
   PULL_REQUEST_COMMENT_HEIGHT_STORAGE_KEY,
   usePersistedTextareaHeight,
 } from "@/lib/usePersistedTextareaHeight";
-import { MentionPickerDropdown } from "@/features/work-items/MentionPickerDropdown";
+import { MentionPickerDropdown } from "@/components/MentionPickerDropdown";
 import { loadCommentDraft, saveCommentDraft } from "./commentDrafts";
 import { mergeMentionCandidates, type MentionSearch } from "./prMentionSearch";
 import { useCommentTemplates } from "./useCommentTemplates";

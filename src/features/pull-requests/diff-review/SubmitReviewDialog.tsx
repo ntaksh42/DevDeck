@@ -1,7 +1,8 @@
 import { isImeComposing } from "@/lib/utils";
 import { useRef, useState } from "react";
+import { ModalDialog } from "@/components/ModalDialog";
+import { Kbd } from "@/components/ShortcutHint";
 import { commandErrorMessage, prLocator, type ReviewPullRequestSummary, type SubmitPullRequestVoteInput } from "@/lib/azdoCommands";
-import { useFocusTrap } from "@/lib/useFocusTrap";
 import type { usePrReviewActions } from "../usePrReviewActions";
 import { VOTES } from "./PrDiffChrome";
 import { PlaceLabel } from "./ReviewSidePanel";
@@ -16,10 +17,6 @@ const CHOICES = [
   { value: KEEP, key: "", label: "Keep as is" },
   ...VOTE_KEYS.map(([key, vote]) => ({ value: String(vote), key, label: VOTES.find((option) => option.vote === vote)!.label })),
 ];
-
-function Kbd({ children }: { children: string }) {
-  return <kbd aria-hidden="true" className="rounded-sm border border-border bg-muted px-1 font-mono text-2xs font-normal text-foreground">{children}</kbd>;
-}
 
 /**
  * Sends the pending comments one by one, then the vote. Each comment leaves
@@ -63,7 +60,6 @@ export function SubmitReviewDialog({
   const submitting = useRef(false);
   const [sending, setSending] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  useFocusTrap(dialogRef);
   const canAdvance = Boolean(nextPr && onSubmitAndNext);
   const nothing = pending.length === 0 && vote === KEEP;
 
@@ -112,14 +108,13 @@ export function SubmitReviewDialog({
   }
 
   return (
-    <div className="fixed inset-0 z-50 flex items-start justify-center bg-black/30 pt-[12vh]">
-      <div
-        ref={dialogRef}
-        role="dialog"
-        aria-modal="true"
-        aria-label="Submit review"
-        tabIndex={-1}
-        onKeyDown={(event) => {
+    <ModalDialog
+      dialogRef={dialogRef}
+      ariaLabel="Submit review"
+      tabIndex={-1}
+      closeOnBackdrop={false}
+      backdropClassName="fixed inset-0 z-50 flex items-start justify-center bg-black/30 pt-[12vh]"
+      onKeyDown={(event) => {
           event.stopPropagation();
           if (isImeComposing(event)) return;
           if (event.key === "Escape" && !sending) {
@@ -234,7 +229,6 @@ export function SubmitReviewDialog({
             </button>
           ) : null}
         </div>
-      </div>
-    </div>
+    </ModalDialog>
   );
 }

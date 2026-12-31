@@ -27,7 +27,7 @@ import {
   renderAzureMentionMarkdown,
 } from "./workItemMentions";
 import { useWorkItemMentionPicker } from "./useWorkItemMentionPicker";
-import { MentionPickerDropdown } from "./MentionPickerDropdown";
+import { MentionPickerDropdown } from "@/components/MentionPickerDropdown";
 import { isImeComposing, revealExpandedComment } from "@/lib/utils";
 import { useLatestRef } from "@/lib/useLatestRef";
 

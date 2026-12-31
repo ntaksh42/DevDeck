@@ -1,4 +1,5 @@
-import { Fragment, useEffect, useState, type ReactNode } from "react";
+import { Fragment, useEffect, useState } from "react";
+import { Kbd } from "@/components/ShortcutHint";
 import { requestHelp } from "@/lib/helpEvents";
 import { isEditableTarget } from "@/lib/utils";
 
@@ -51,10 +52,6 @@ function useKeyHints(): Hint[] {
     };
   }, []);
   return hints;
-}
-
-function Kbd({ children }: { children: ReactNode }) {
-  return <kbd className="rounded-sm border border-border bg-muted px-1 font-mono text-2xs text-foreground">{children}</kbd>;
 }
 
 function KeyHints() {

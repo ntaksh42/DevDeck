@@ -1,7 +1,7 @@
 import { useEffect, useId, useRef, useState, type FormEvent, type KeyboardEvent } from "react";
-import { createPortal } from "react-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Loader2, X } from "lucide-react";
+import { ModalDialog } from "@/components/ModalDialog";
 import {
   commandErrorMessage,
   createWorkItemBranch,
@@ -10,7 +10,6 @@ import {
   type WorkItemPreview,
 } from "@/lib/azdoCommands";
 import { NOTICE_TOAST_MS, pushToast } from "@/lib/toast";
-import { useFocusTrap } from "@/lib/useFocusTrap";
 import { isImeComposing } from "@/lib/utils";
 import { defaultBranchName } from "./branchName";
 import { workItemQueryKeys } from "./queryKeys";
@@ -36,7 +35,6 @@ export function CreateBranchDialog({
   const baseListId = useId();
   const dialogRef = useRef<HTMLDivElement>(null);
   const firstRef = useRef<HTMLSelectElement>(null);
-  useFocusTrap(dialogRef);
   const [pickedRepository, setPickedRepository] = useState(
     () => window.localStorage.getItem(lastRepositoryKey(projectId)) ?? "",
   );
@@ -124,21 +122,16 @@ export function CreateBranchDialog({
 
   const locked = unlinked !== null;
   const loadError = repositoriesQuery.error ?? branchesQuery.error;
-  return createPortal(
-    <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/40"
-      onMouseDown={(event) => {
-        if (event.target === event.currentTarget) close();
-      }}
-      onKeyDown={handleKeyDown}
+  return (
+    <ModalDialog
+      dialogRef={dialogRef}
+      portal
+      ariaLabel={`Create branch for #${preview.id}`}
+      backdropClassName="fixed inset-0 z-50 flex items-center justify-center bg-black/40"
+      onClose={close}
+      onBackdropKeyDown={handleKeyDown}
+      className="w-full max-w-md rounded-lg border border-border bg-popover shadow-xl"
     >
-      <div
-        ref={dialogRef}
-        role="dialog"
-        aria-modal="true"
-        aria-label={`Create branch for #${preview.id}`}
-        className="w-full max-w-md rounded-lg border border-border bg-popover shadow-xl"
-      >
         <div className="flex items-center justify-between gap-2 border-b border-border px-4 py-3">
           <h2 className="min-w-0 truncate text-sm font-semibold" title={preview.title}>
             Create branch for #{preview.id} {preview.title}
@@ -229,8 +222,6 @@ export function CreateBranchDialog({
             </button>
           </div>
         </form>
-      </div>
-    </div>,
-    document.body,
+    </ModalDialog>
   );
 }

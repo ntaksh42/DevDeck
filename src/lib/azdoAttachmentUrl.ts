@@ -5,7 +5,7 @@
  * descriptions, and PR threads all require the organization's PAT/bearer token.
  * A plain <img> fetch from the webview omits that auth, so the image 401s and
  * the browser falls back to rendering the alt text ("Image"). Both preview
- * renderers — the work item iframe in `features/work-items/workItemHtml.ts` and
+ * renderers — the rich HTML iframe in `lib/workItemHtml.ts` and
  * the markdown view in `lib/markdown.tsx` — must therefore recognize the same
  * set of URLs and hydrate them through the backend. Keeping the predicate here
  * stops the two paths from drifting apart, which is exactly what left work item

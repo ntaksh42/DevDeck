@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from "react";
-import { CommentAvatar } from "@/features/pull-requests/PrThreadCard";
+import { UserAvatar } from "@/components/UserAvatar";
 import { formatDate, formatRelativeDate } from "@/lib/utils";
 import { InboxSnippet } from "./InboxSnippet";
 import type { InboxEntry, InboxTab } from "./inboxPresentation";
@@ -88,7 +88,7 @@ function Message({ message }: { message: InboxMessage }) {
   return (
     <article aria-label={`Comment by ${message.author ?? "Unknown"}`} className={`px-3 py-2 ${message.isNew ? "bg-info/[0.06]" : ""}`}>
       <div className="flex items-center gap-2 text-xs">
-        <CommentAvatar name={message.author} />
+        <UserAvatar name={message.author} />
         <span className="truncate font-semibold text-foreground">{message.author ?? "Unknown"}</span>
         {message.date ? (
           <span className="shrink-0 text-muted-foreground" title={formatDate(message.date)}>{formatRelativeDate(message.date)}</span>

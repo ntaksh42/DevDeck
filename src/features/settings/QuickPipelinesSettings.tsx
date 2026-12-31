@@ -7,7 +7,7 @@ import {
   listPipelineProjects,
   type Organization,
 } from '@/lib/azdoCommands';
-import { FilterableSelect, type SelectOption } from "@/features/pipelines/FilterableSelect";
+import { FilterableSelect, type SelectOption } from "@/components/FilterableSelect";
 import {
   DEFAULT_QUICK_PIPELINE_BRANCH,
   addQuickPipeline,

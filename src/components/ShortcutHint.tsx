@@ -7,3 +7,15 @@ export function ShortcutHint({ children }: { children: ReactNode }) {
     </kbd>
   );
 }
+
+/** Compact inline keycap used inside shortcut bars, toolbars, and dialogs. */
+export function Kbd({ children, className = "" }: { children: ReactNode; className?: string }) {
+  return (
+    <kbd
+      aria-hidden="true"
+      className={`rounded-sm border border-border bg-muted px-1 font-mono text-2xs font-normal text-foreground ${className}`}
+    >
+      {children}
+    </kbd>
+  );
+}

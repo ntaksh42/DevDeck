@@ -75,7 +75,7 @@ layer("features", ["app"]),
   files: [
     "src/features/pull-requests/diff-review/codeColors.ts",
     "src/lib/workItemColors.ts",
-    "src/features/work-items/workItemHtml.ts",
+    "src/lib/workItemHtml.ts",
     "src/lib/clipboardTable.ts",
     "src/lib/demo/settings.ts",
     "src/lib/frameColor.ts",

@@ -12,7 +12,7 @@ import { DockableWorkspace, type DockablePanelSpec } from "@/components/Dockable
 import { usePublishAgentListScope } from "@/components/agent/agentListScope";
 import { approvalsAgentList } from "./pipelineAgent";
 import { PreviewToolbarSlotProvider, usePreviewToolbarSlot } from "@/components/PreviewToolbarSlot";
-import { FilterableSelect } from "./FilterableSelect";
+import { FilterableSelect } from "@/components/FilterableSelect";
 import { focusPipelineBoard, NO_RUN_FILTERS, type PipelineRunFilters } from "./pipelineBoard";
 import { PipelineApprovalsPanel } from "./PipelineApprovalsPanel";
 import { PipelineDefinitionPanel } from "./PipelineDefinitionPanel";

@@ -5,9 +5,9 @@ import {
   useRef,
   useState,
 } from "react";
-import { createPortal } from "react-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Loader2, Plus, X } from "lucide-react";
+import { ModalDialog } from "@/components/ModalDialog";
 import {
   commandErrorMessage,
   createWorkItem,
@@ -17,7 +17,6 @@ import {
   type WorkItemSummary,
 } from "@/lib/azdoCommands";
 import { useActiveOrganizationId } from "@/lib/useActiveConnection";
-import { useFocusTrap } from "@/lib/useFocusTrap";
 import { invalidateWorkItemMutationCaches, workItemQueryKeys } from "./queryKeys";
 import { isImeComposing } from "@/lib/utils";
 
@@ -82,7 +81,6 @@ export function CreateWorkItemDialog({
   const titleInputRef = useRef<HTMLInputElement | null>(null);
   const formRef = useRef<HTMLFormElement | null>(null);
   const dialogRef = useRef<HTMLDivElement | null>(null);
-  useFocusTrap(dialogRef);
   // Focus returns to whatever opened the dialog (button, preview pane, grid).
   const restoreFocusRef = useRef<HTMLElement | null>(
     document.activeElement instanceof HTMLElement ? document.activeElement : null,
@@ -190,22 +188,17 @@ export function CreateWorkItemDialog({
   }
 
   // A portal: the preview opens this from its tab strip, whose clicks drag the dock.
-  return createPortal(
-    <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/40"
-      onMouseDown={(event) => {
-        if (event.target === event.currentTarget) close();
-      }}
-      onKeyDown={handleKeyDown}
+  return (
+    <ModalDialog
+      dialogRef={dialogRef}
+      portal
+      ariaLabelledBy="wi-create-dialog-title"
+      backdropClassName="fixed inset-0 z-50 flex items-center justify-center bg-black/40"
+      onClose={close}
+      onBackdropKeyDown={handleKeyDown}
+      onClick={(event) => event.stopPropagation()}
+      className="relative flex max-h-[90vh] w-full max-w-lg flex-col overflow-hidden rounded-lg border border-border bg-popover shadow-xl"
     >
-      <div
-        ref={dialogRef}
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="wi-create-dialog-title"
-        className="relative flex max-h-[90vh] w-full max-w-lg flex-col overflow-hidden rounded-lg border border-border bg-popover shadow-xl"
-        onClick={(event) => event.stopPropagation()}
-      >
         <div className="flex items-center justify-between border-b border-border px-4 py-3">
           <h2 id="wi-create-dialog-title" className="min-w-0 truncate text-sm font-semibold">
             {parent ? `New child of #${parent.id} ${parent.title}` : "New Work Item"}
@@ -407,8 +400,6 @@ export function CreateWorkItemDialog({
             </button>
           </div>
         </form>
-      </div>
-    </div>,
-    document.body,
+    </ModalDialog>
   );
 }

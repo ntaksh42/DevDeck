@@ -6,8 +6,8 @@ import { ExistingQueryTab } from './ExistingQueryTab';
 import { ViewAdvancedSettings } from './ViewAdvancedSettings';
 import { CONDITION_GRID_FOCUS_ID, ViewConditionGrid } from './ViewConditionGrid';
 import { WiqlEditor } from './WiqlEditor';
+import { ModalDialog } from '@/components/ModalDialog';
 import { isImeComposing } from '@/lib/utils';
-import { useFocusTrap } from '@/lib/useFocusTrap';
 
 type SourceTab = "url" | "query" | "conditions";
 const SOURCE_TABS: { id: SourceTab; label: string }[] = [
@@ -65,7 +65,6 @@ export function ViewEditorDialog({
   const onTestRun = () => void draft.runTestQuery();
   const viewFormRef = useRef<HTMLFormElement | null>(null);
   const dialogRef = useRef<HTMLDivElement | null>(null);
-  useFocusTrap(dialogRef);
   const saveButtonRef = useRef<HTMLButtonElement | null>(null);
   const [sourceTab, setSourceTab] = useState<SourceTab>("url");
   // A new view usually comes from a URL or an existing query, so its WIQL stays folded.
@@ -123,32 +122,26 @@ export function ViewEditorDialog({
   }
 
   return (
-    <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/40"
-      onMouseDown={(event) => {
-        if (event.target === event.currentTarget) close();
+    <ModalDialog
+      dialogRef={dialogRef}
+      ariaLabelledBy="view-dialog-title"
+      backdropClassName="fixed inset-0 z-50 flex items-center justify-center bg-black/40"
+      onClose={close}
+      className={`relative w-full overflow-y-auto rounded-lg border border-border bg-popover shadow-xl ${
+        wiqlExpanded ? "max-w-4xl" : "max-w-2xl"
+      }`}
+      style={{ maxHeight: "90vh" }}
+      onClick={(e) => e.stopPropagation()}
+      onKeyDown={(event) => {
+        // On the outer dialog rather than the form so Escape also works from
+        // the header close button, and never reaches the grid behind it.
+        if (isImeComposing(event)) return;
+        if (event.key === "Escape") {
+          event.stopPropagation();
+          close();
+        }
       }}
     >
-      <div
-        ref={dialogRef}
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="view-dialog-title"
-        className={`relative w-full overflow-y-auto rounded-lg border border-border bg-popover shadow-xl ${
-          wiqlExpanded ? "max-w-4xl" : "max-w-2xl"
-        }`}
-        style={{ maxHeight: "90vh" }}
-        onClick={(e) => e.stopPropagation()}
-        onKeyDown={(event) => {
-          // On the outer dialog rather than the form so Escape also works from
-          // the header close button, and never reaches the grid behind it.
-          if (isImeComposing(event)) return;
-          if (event.key === "Escape") {
-            event.stopPropagation();
-            close();
-          }
-        }}
-      >
         <div className="flex items-center justify-between border-b border-border px-4 py-3">
           <h2 id="view-dialog-title" className="text-sm font-semibold">
             {editingViewId ? "Edit View" : "Add View"}
@@ -406,7 +399,6 @@ export function ViewEditorDialog({
             </div>
           </div>
         </form>
-      </div>
-    </div>
+    </ModalDialog>
   );
 }

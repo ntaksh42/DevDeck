@@ -1,6 +1,6 @@
 import { type KeyboardEvent, useEffect, useRef, useState } from "react";
 import { isImeComposing } from "@/lib/utils";
-import { FilterableSelect } from "./FilterableSelect";
+import { FilterableSelect } from "@/components/FilterableSelect";
 import type { PipelineSubscription } from "./pipelineSubscriptionsStorage";
 import { usePipelineBranches } from "./usePipelineBranches";
 

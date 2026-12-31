@@ -1,37 +1,10 @@
-import { Fragment, useEffect, useRef, useState } from "react";
-import { commentAuthorInitials } from "./workItemHtml";
+import { useEffect, useRef, useState } from "react";
+import { useCloseOnOutsidePointer } from "@/components/useCloseOnOutsidePointer";
 import { isImeComposing } from "@/lib/utils";
-import { isInFloatingOverlayOf } from "@/components/FloatingOverlay";
 
-export function useCloseOnOutsidePointer<T extends HTMLElement>(
-  open: boolean,
-  onClose: () => void,
-) {
-  const ref = useRef<T | null>(null);
-
-  useEffect(() => {
-    if (!open) return;
-
-    function handlePointerDown(event: PointerEvent) {
-      const target = event.target;
-      if (
-        !(target instanceof Node) ||
-        ref.current?.contains(target) ||
-        isInFloatingOverlayOf(ref.current, target)
-      ) {
-        return;
-      }
-      onClose();
-    }
-
-    document.addEventListener("pointerdown", handlePointerDown, true);
-    return () => {
-      document.removeEventListener("pointerdown", handlePointerDown, true);
-    };
-  }, [onClose, open]);
-
-  return ref;
-}
+export { useCloseOnOutsidePointer } from "@/components/useCloseOnOutsidePointer";
+export { splitMatchSegments, HighlightedText } from "@/components/HighlightedText";
+export { UserAvatar as CandidateAvatar } from "@/components/UserAvatar";
 
 // Inline editor for the work item title shown in the preview header. Click (or
 // keyboard-activate) the title to swap it for a single-line input; Enter saves,
@@ -211,63 +184,5 @@ export function ReasonEditor({
         </div>
       ) : null}
     </div>
-  );
-}
-
-// Marks the first case-insensitive occurrence of `query` in `text` so the
-// candidate lists can show why an entry matched.
-export function splitMatchSegments(
-  text: string,
-  query: string,
-): { text: string; match: boolean }[] {
-  const trimmed = query.trim();
-  if (!trimmed) return [{ text, match: false }];
-  const index = text.toLowerCase().indexOf(trimmed.toLowerCase());
-  if (index < 0) return [{ text, match: false }];
-  const segments: { text: string; match: boolean }[] = [];
-  if (index > 0) segments.push({ text: text.slice(0, index), match: false });
-  segments.push({ text: text.slice(index, index + trimmed.length), match: true });
-  if (index + trimmed.length < text.length) {
-    segments.push({ text: text.slice(index + trimmed.length), match: false });
-  }
-  return segments;
-}
-
-export function HighlightedText({ text, query }: { text: string; query: string }) {
-  return (
-    <>
-      {splitMatchSegments(text, query).map((segment, index) =>
-        segment.match ? (
-          <b key={index} className="font-bold">
-            {segment.text}
-          </b>
-        ) : (
-          <Fragment key={index}>{segment.text}</Fragment>
-        ),
-      )}
-    </>
-  );
-}
-
-const CANDIDATE_AVATAR_CLASSES = [
-  "bg-info/10 text-info",
-  "bg-success/10 text-success",
-  "bg-warning/10 text-warning",
-  "bg-violet-100 text-violet-700",
-  "bg-rose-100 text-rose-700",
-  "bg-teal-100 text-teal-700",
-];
-
-export function CandidateAvatar({ displayName }: { displayName: string }) {
-  let hash = 0;
-  for (const char of displayName) hash = (hash * 31 + (char.codePointAt(0) ?? 0)) >>> 0;
-  const colorClass = CANDIDATE_AVATAR_CLASSES[hash % CANDIDATE_AVATAR_CLASSES.length];
-  return (
-    <span
-      aria-hidden="true"
-      className={`inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-full text-2xs font-semibold ${colorClass}`}
-    >
-      {commentAuthorInitials(displayName)}
-    </span>
   );
 }

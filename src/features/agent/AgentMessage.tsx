@@ -1,5 +1,5 @@
 import { NoteMarkdown } from "@/components/agent-notes/NoteMarkdown";
-import { CommentAvatar } from "@/features/pull-requests/PrThreadCard";
+import { UserAvatar } from "@/components/UserAvatar";
 import { formatRelativeDate } from "@/lib/utils";
 
 /**
@@ -38,7 +38,7 @@ export function AgentMessage({
   return (
     <div className="text-xs" data-agent-message="agent">
       <div className="flex min-w-0 items-center gap-1.5">
-        <CommentAvatar name={author} />
+        <UserAvatar name={author} />
         <span className="truncate font-medium text-violet-700 dark:text-violet-300">{author}</span>
         <span className="shrink-0 text-2xs text-muted-foreground">{formatRelativeDate(when)}</span>
       </div>

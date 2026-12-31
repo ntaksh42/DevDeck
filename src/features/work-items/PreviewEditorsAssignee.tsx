@@ -2,9 +2,9 @@ import { useEffect, useRef } from "react";
 import type { WorkItemAssigneeCandidate } from "@/lib/azdoCommands";
 import {
   useCloseOnOutsidePointer,
-  CandidateAvatar,
   HighlightedText,
 } from "./PreviewEditorsBase";
+import { UserAvatar } from "@/components/UserAvatar";
 import { isImeComposing } from "@/lib/utils";
 
 export function AssigneePicker({
@@ -114,7 +114,7 @@ export function AssigneePicker({
                   }}
                   className="flex w-full min-w-0 items-center gap-2 rounded px-2 py-1 text-left text-xs hover:bg-secondary focus-visible:outline-offset-[-2px]"
                 >
-                  <CandidateAvatar displayName={candidate.displayName} />
+                  <UserAvatar name={candidate.displayName} />
                   <span className="flex min-w-0 flex-col">
                     <span className="truncate font-medium">
                       <HighlightedText text={candidate.displayName} query={query} />

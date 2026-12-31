@@ -5,8 +5,8 @@ import { formatDuration, pipelineRunVisual } from "@/features/pipelines/pipeline
 import { formatDate, formatRelativeDate } from "@/lib/utils";
 import { MarkdownView } from "@/lib/markdown";
 import { useMentionIdentityNames } from "@/lib/useMentionIdentityNames";
-import { RichHtmlFrame } from "@/features/work-items/RichHtmlFrame";
-import { richFieldHtml } from "@/features/work-items/workItemHtml";
+import { RichHtmlFrame } from "@/components/RichHtmlFrame";
+import { richFieldHtml } from "@/lib/workItemHtml";
 import { richText } from "./inboxLinks";
 import { InboxCodeSnippet } from "./InboxCodeSnippet";
 import { Kbd } from "./InboxPreviewPanels";

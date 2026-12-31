@@ -1,7 +1,7 @@
 import { Check, Loader2, Send } from "lucide-react";
 import type { NoteReply } from "@/lib/azdoCommands";
 import { NoteMarkdown } from "@/components/agent-notes/NoteMarkdown";
-import { CommentAvatar } from "@/features/pull-requests/PrThreadCard";
+import { UserAvatar } from "@/components/UserAvatar";
 import { PrCodeSnippet } from "@/features/pull-requests/PrCodeSnippet";
 import { formatRelativeDate } from "@/lib/utils";
 import { approvalReason, isLineProposal } from "./agentProposals";
@@ -42,7 +42,7 @@ export function AgentProposal({
   return (
     <div className="text-xs" data-agent-proposal={posted ? "posted" : "pending"}>
       <div className="flex min-w-0 items-center gap-1.5">
-        <CommentAvatar name={reply.author} />
+        <UserAvatar name={reply.author} />
         <span className="truncate font-medium text-violet-700 dark:text-violet-300">@{reply.author}</span>
         <span className="shrink-0 text-2xs text-muted-foreground">{formatRelativeDate(reply.createdAt)}</span>
         <span

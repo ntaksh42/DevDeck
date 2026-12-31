@@ -2,7 +2,7 @@ import { useMemo } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { getWorkItemSummaries, type PrThread, type WorkItemPreview, type WorkItemSummary } from "@/lib/azdoCommands";
 import { whenSettled } from "@/lib/settledFetch";
-import { richFieldHtml } from "@/features/work-items/workItemHtml";
+import { richFieldHtml } from "@/lib/workItemHtml";
 import { workItemQueryKeys } from "@/features/work-items/queryKeys";
 import { richText } from "./inboxLinks";
 import { commentReferences } from "./inboxReferences";
