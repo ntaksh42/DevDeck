@@ -22,6 +22,7 @@ All notable changes to DevDeck (formerly AzDoDeck) are documented here.
 - Inbox shows every related link above the conversation — linked work items / pull requests with titles and states, plus links from the description, all comments and attachments — so a reply needs no trip to the browser.
 
 ### Changed
+- The pull request number in the header of a pull request's files is plain text, no longer a browser link. `O` still opens the shown file in Azure DevOps, or the pull request when there is no file to show.
 - Selecting a pull request in a list no longer counts as reading its changes. "Since your last review" and `New` compare with the version whose files you last opened or voted on.
 - In a pull request's files, going to the next or previous change (`N` / `P`) or comment (`Alt+N` / `Alt+P`) moves only the cursor while the target is in view, and otherwise scrolls it to a third of the way down, so that more of what follows is in view. It always scrolled to the middle before. Search hits, the overview and other jumps to a line use the same place.
 - **Command palette (`Ctrl+K`).** Synced work items and pull requests appear as you type, found by any words in the title, assignee, author, repository, tags or branch. They share one list in aligned columns: recently opened items first, then your own. Azure DevOps results are added below. A number also finds closed pull requests, and the last row runs the same search in the Search view. Saved Work Item Views can be opened by name, `>` lists commands only, and `?` on an empty box shows search tips.
