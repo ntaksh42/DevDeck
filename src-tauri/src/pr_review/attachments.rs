@@ -9,7 +9,7 @@ use super::PrReviewService;
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub(crate) struct CommentImageInput {
-    organization_id: String,
+    pub(crate) organization_id: String,
     project_id: String,
     pr: Option<CommentImagePr>,
     name: String,
@@ -51,11 +51,6 @@ impl PrReviewService {
             return Err(invalid());
         }
         let organization = self.db.resolve_organization(Some(&input.organization_id))?;
-        if organization.provider_kind != "azdo" {
-            return Err(AppError::InvalidInput(
-                "Image paste requires Azure DevOps".into(),
-            ));
-        }
         let client = client_for_organization(&organization, &self.secrets)?;
         let pr = input
             .pr

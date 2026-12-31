@@ -64,11 +64,6 @@ impl PrReviewService {
         let organization = self
             .db
             .resolve_organization(pr.organization_id.as_deref())?;
-        if organization.provider_kind != "azdo" {
-            return Err(AppError::NotSupported(
-                "Viewed marks are only shared with Azure DevOps".into(),
-            ));
-        }
         client_for_organization(&organization, &self.secrets)
     }
 }

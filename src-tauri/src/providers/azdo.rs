@@ -55,8 +55,8 @@ use super::{Provider, ProviderCapabilities};
 
 pub(crate) struct AzdoProvider {
     pull_requests: PullRequestService,
-    pr_review: PrReviewService,
-    work_items: WorkItemService,
+    pub(super) pr_review: PrReviewService,
+    pub(super) work_items: WorkItemService,
     repos: RepoService,
     wiki: WikiService,
     project_info: ProjectInfoService,

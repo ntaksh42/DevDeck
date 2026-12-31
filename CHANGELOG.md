@@ -60,6 +60,7 @@ All notable changes to DevDeck (formerly AzDoDeck) are documented here.
 - A work item preview opens without waiting for the titles of its related items; they appear a moment later.
 
 ### Fixed
+- GitHub connections say that a work item feature is only available for Azure DevOps, instead of showing `unsupported auth provider: github_pat`.
 - Cards on the Work Item Views board show the color of their work item type again.
 - The focus frame of the Work Item Views board stays around the board when its columns scroll sideways.
 - `Open run` under Merge requirements no longer sticks out of a narrow preview.
