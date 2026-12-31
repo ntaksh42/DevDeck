@@ -1,4 +1,4 @@
-import { PreviewEmptyState, SELECT_EMPTY_HINT } from "@/components/StateDisplay";
+import { PreviewEmptyState } from "@/components/StateDisplay";
 import { useRef } from "react";
 import { Copy, ExternalLink, Maximize2 } from "lucide-react";
 import { useScrollToStart } from "@/lib/useScrollToStart";
@@ -27,7 +27,7 @@ export function SearchPreviewPane({
       aria-label="Search result preview"
     >
       {!item ? (
-        <PreviewEmptyState message="Select a result." hint={SELECT_EMPTY_HINT} />
+        <PreviewEmptyState message="Select a result." hint="Move with ↑ ↓ in the list · Enter opens the item." />
       ) : (
         <div className="space-y-4">
           <div className="space-y-1 border-b border-border pb-3">

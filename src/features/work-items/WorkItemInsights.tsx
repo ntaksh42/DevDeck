@@ -257,8 +257,8 @@ export function WorkItemInsights({
       ) : null}
       <HeaderToolbarPortal>
         {hasPath ? (
-          <label className="flex shrink-0 items-center gap-1 text-xs text-muted-foreground">
-            Path depth
+          <label title="Path depth" className="flex shrink-0 items-center gap-1 text-xs text-muted-foreground">
+            <span className="sr-only xl:not-sr-only">Path depth</span>
             <select
               className={selectClass}
               value={pathDepth}
@@ -290,7 +290,7 @@ export function WorkItemInsights({
           </summary>
           <div
             data-view-switch-overlay={fieldsOpen ? "true" : undefined}
-            className="absolute left-0 z-20 mt-1 w-72 rounded-md border border-border bg-popover p-1 shadow-md"
+            className="absolute right-0 z-20 mt-1 max-h-[calc(100vh-4rem)] w-72 overflow-y-auto rounded-md border border-border bg-popover p-1 shadow-md"
           >
             <p className="px-2 py-1 text-3xs text-muted-foreground">
               Add any field (for example your bug rank) to use it as an axis. It is also added as a grid column.

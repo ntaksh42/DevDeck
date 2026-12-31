@@ -6,7 +6,7 @@ export type DockFilterChip = { label: string; content?: ReactNode; onClear: () =
 
 function FilterChip({ label, content, onEdit, onClear }: DockFilterChip) {
   return (
-    <span className="inline-flex h-4 min-w-0 max-w-[12rem] items-center rounded-full bg-primary/10 text-2xs text-link">
+    <span className="frame-surface inline-flex h-4 min-w-0 max-w-[12rem] items-center rounded-full bg-primary/10 text-2xs text-link [.app-frame_&]:bg-card">
       <button type="button" onClick={onEdit} aria-label={content ? label : undefined} title={content ? label : undefined} disabled={!onEdit} className="truncate pl-2 pr-1 disabled:cursor-default">
         {content ?? label}
       </button>

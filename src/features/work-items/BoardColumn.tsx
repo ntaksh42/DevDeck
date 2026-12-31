@@ -2,6 +2,7 @@ import { Eye, EyeOff } from 'lucide-react';
 import {
   type DragEvent,
   memo,
+  useEffect,
   useLayoutEffect,
   useState,
   useRef,
@@ -203,6 +204,12 @@ export function BoardJumpBar({
   onJump: (columnIndex: number) => void;
   onToggleHideEmpty: () => void;
 }) {
+  const currentRef = useRef<HTMLButtonElement | null>(null);
+  // In a narrow window the buttons scroll sideways; keep the current column's in view.
+  useEffect(() => {
+    currentRef.current?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
+  }, [selectedColumn]);
+
   return (
     <>
       <div className="min-w-16 shrink-[999] overflow-x-auto" style={{ scrollbarWidth: "none" }}>
@@ -210,6 +217,7 @@ export function BoardJumpBar({
           {populatedColumns.map(({ col, idx }) => (
             <button
               key={col.state}
+              ref={idx === selectedColumn ? currentRef : undefined}
               type="button"
               aria-current={idx === selectedColumn ? 'true' : undefined}
               title={`Go to ${col.state}`}
