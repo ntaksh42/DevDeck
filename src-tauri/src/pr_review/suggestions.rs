@@ -76,11 +76,6 @@ impl PrReviewService {
         let organization = self
             .db
             .resolve_organization(pr.organization_id.as_deref())?;
-        if organization.provider_kind != "azdo" {
-            return Err(AppError::NotSupported(
-                "applying a suggestion is only available for Azure DevOps".into(),
-            ));
-        }
         let client = client_for_organization(&organization, &self.secrets)?;
         let (detail, branches) = tokio::try_join!(
             client.get_pull_request_detail(&pr.project_id, &pr.repository_id, pr.pull_request_id),

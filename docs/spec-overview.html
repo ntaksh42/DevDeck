@@ -38,6 +38,7 @@
 <pre><code class="language-text">React + Vite + TypeScript (src/)
     ↓  Tauri IPC invoke()  /  ブラウザ時は demoInvoke()
 Rust バックエンド (src-tauri/src/)
+    ├── providers/                              — 接続先 (Azure DevOps / GitHub) ごとの操作。片方に無い操作は NotSupported を返す
     ├── prs.rs / work_items/ / repos/ / search.rs / pipelines.rs / pr_review.rs
     │                                          — ドメインサービス
     ├── sync.rs                                — バックグラウンド同期ループ + sync:updated イベント

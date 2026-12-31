@@ -16,9 +16,6 @@ impl PrReviewService {
         let org = self
             .db
             .resolve_organization(pr.organization_id.as_deref())?;
-        if org.provider_kind != "azdo" {
-            return Err(AppError::NotSupported("Requires Azure Repos".into()));
-        }
         let client = client_for_organization(&org, &self.secrets)?;
         let mut paths = client
             .list_commit_files(&pr.project_id, &pr.repository_id, &commit)

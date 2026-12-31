@@ -16,43 +16,16 @@ use crate::sync::{SyncScope, SyncUpdatedEvent};
 use crate::work_items::MentionCandidate;
 
 #[tauri::command]
-pub(crate) async fn list_pr_dependency_paths(
-    input: PrLocator,
-    commit: String,
-    state: State<'_, AppState>,
-) -> Result<Vec<String>> {
-    state.pr_review.dependency_paths(input, commit).await
-}
-
-#[tauri::command]
-pub(crate) async fn search_pr_caller_files(
-    input: PrLocator,
-    symbol: String,
-    definition: bool,
-    state: State<'_, AppState>,
-) -> Result<crate::pr_review::callers::CallerFiles> {
-    state
-        .pr_review
-        .caller_files(input, symbol, definition)
-        .await
-}
-
-#[tauri::command]
-#[tracing::instrument(skip(state))]
-pub(crate) async fn list_file_commits(
-    input: crate::pr_review::ListFileCommitsInput,
-    state: State<'_, AppState>,
-) -> Result<Vec<crate::pr_review::FileCommit>> {
-    state.pr_review.list_file_commits(input).await
-}
-
-#[tauri::command]
 #[tracing::instrument(skip(state))]
 pub(crate) async fn list_pull_request_viewed_files(
     input: PrLocator,
     state: State<'_, AppState>,
 ) -> Result<Vec<crate::pr_review::PrViewedFile>> {
-    state.pr_review.list_viewed_files(input).await
+    state
+        .provider_for_organization(input.organization_id.as_deref())
+        .await?
+        .list_pull_request_viewed_files(input)
+        .await
 }
 
 #[tauri::command]
@@ -62,7 +35,11 @@ pub(crate) async fn set_pull_request_files_viewed(
     state: State<'_, AppState>,
 ) -> Result<()> {
     ensure_write_enabled(&state).await?;
-    state.pr_review.set_files_viewed(input).await
+    state
+        .provider_for_organization(input.pr.organization_id.as_deref())
+        .await?
+        .set_pull_request_files_viewed(input)
+        .await
 }
 
 /// Commits a comment's suggestion to the source branch; returns the commit id.
@@ -72,7 +49,11 @@ pub(crate) async fn apply_pull_request_suggestion(
     state: State<'_, AppState>,
 ) -> Result<String> {
     ensure_write_enabled(&state).await?;
-    state.pr_review.apply_suggestion(input).await
+    state
+        .provider_for_organization(input.pr.organization_id.as_deref())
+        .await?
+        .apply_pull_request_suggestion(input)
+        .await
 }
 
 #[tauri::command]
@@ -81,7 +62,11 @@ pub(crate) async fn upload_comment_image(
     state: State<'_, AppState>,
 ) -> Result<String> {
     ensure_write_enabled(&state).await?;
-    state.pr_review.upload_comment_image(input).await
+    state
+        .provider_for_organization(Some(&input.organization_id))
+        .await?
+        .upload_comment_image(input)
+        .await
 }
 
 #[tauri::command]

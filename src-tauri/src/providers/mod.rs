@@ -10,9 +10,15 @@
 
 mod azdo;
 mod github;
+mod pull_request_code;
+#[cfg(test)]
+mod tests;
+mod work_items;
 
 pub(crate) use azdo::AzdoProvider;
 pub(crate) use github::GithubProvider;
+pub(crate) use pull_request_code::PullRequestCodeProvider;
+pub(crate) use work_items::WorkItemProvider;
 
 use async_trait::async_trait;
 use serde::Serialize;
@@ -84,11 +90,18 @@ pub struct ProviderInfo {
     pub capabilities: ProviderCapabilities,
 }
 
+/// The answer of an operation the active platform does not have.
+fn azure_devops_only<T>(feature: &str) -> Result<T> {
+    Err(AppError::NotSupported(format!(
+        "{feature} only available for Azure DevOps connections"
+    )))
+}
+
 /// Domain operations the command layer invokes, independent of platform.
 // async_trait adds #[must_use] to methods already returning a must-use Future.
 #[allow(clippy::double_must_use)]
 #[async_trait]
-pub(crate) trait Provider: Send + Sync {
+pub(crate) trait Provider: WorkItemProvider + PullRequestCodeProvider {
     fn capabilities(&self) -> ProviderCapabilities;
 
     async fn list_my_created_pull_requests(
