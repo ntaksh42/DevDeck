@@ -4,6 +4,7 @@ pub mod auto_queue;
 pub mod diff_cache;
 pub mod orgs;
 pub mod pipelines;
+pub mod pr_code;
 pub mod pr_review;
 pub mod project_info;
 pub mod prs;
@@ -13,6 +14,7 @@ pub mod settings;
 pub mod snooze;
 pub mod sync;
 pub mod wiki;
+pub mod work_item_metadata;
 pub mod work_items;
 
 mod query_deadline;

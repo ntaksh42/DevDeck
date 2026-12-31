@@ -4,7 +4,7 @@ use azdo_client::CommitSearchCriteria;
 
 use super::{FileCommit, ListFileCommitsInput, PrReviewService};
 use crate::auth::client_for_organization;
-use crate::error::{AppError, Result};
+use crate::error::Result;
 use crate::repos::encode_path_segment;
 
 /// Commits read per request; a line is traced through these only.
@@ -18,11 +18,6 @@ impl PrReviewService {
         let organization = self
             .db
             .resolve_organization(pr.organization_id.as_deref())?;
-        if organization.provider_kind != "azdo" {
-            return Err(AppError::NotSupported(
-                "line history is only available for Azure DevOps".into(),
-            ));
-        }
         let client = client_for_organization(&organization, &self.secrets)?;
         let criteria = CommitSearchCriteria {
             commit: Some(input.commit_id.clone()),
