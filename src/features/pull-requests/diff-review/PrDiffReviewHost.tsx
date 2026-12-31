@@ -16,15 +16,16 @@ const PrDiffReview = lazy(() => import("./PrDiffReview").then((module) => ({ def
 /** Mounted once at the app root; shows the file review when asked to. */
 export function PrDiffReviewHost() {
   const client = useQueryClient();
-  const [open, setOpen] = useState<OpenPrDiffReviewDetail | { target: LinkedDiff; returnFocus: HTMLElement | null } | null>(null);
+  const [open, setOpen] = useState<OpenPrDiffReviewDetail | { target: LinkedDiff; resumeId: number; returnFocus: HTMLElement | null } | null>(null);
   const moved = useRef(false);
+  const resumeId = useRef(0);
   // Sent on without a vote: Submit & next does not come back to these.
   const passed = useRef<ReviewPullRequestSummary[]>([]);
   const [finished, setFinished] = useState(false);
   const target = open && "target" in open ? open.target : null;
   const linked = useQuery({
-    queryKey: ["linkedDiff", target?.organizationId, target?.repositoryId, target?.pullRequestId],
-    queryFn: () => resolveLinkedPr(target!),
+    queryKey: ["linkedDiff", target?.organizationId, target?.repositoryId, target?.pullRequestId, target?.github],
+    queryFn: () => resolveLinkedPr(target!, client),
     enabled: !!target,
     retry: false,
     staleTime: 30_000,
@@ -45,7 +46,7 @@ export function PrDiffReviewHost() {
       const target = (event as CustomEvent<LinkedDiff>).detail;
       moved.current = false;
       setFinished(false);
-      setOpen({ target, returnFocus: document.activeElement instanceof HTMLElement ? document.activeElement : null });
+      setOpen({ target, resumeId: target.resumeReview ? ++resumeId.current : 0, returnFocus: document.activeElement instanceof HTMLElement ? document.activeElement : null });
     }
     window.addEventListener(OPEN_LINKED_DIFF, onLinked);
     window.addEventListener(OPEN_PR_DIFF_REVIEW_EVENT, onOpen);
@@ -116,11 +117,12 @@ export function PrDiffReviewHost() {
     <div className="contents" onKeyDownCapture={onKeyDownCapture}>
     <Suspense fallback={pending}>
       <PrDiffReview
-        key={`${pr.organizationId}:${pr.repositoryId}:${pr.pullRequestId}`}
+        key={`${pr.organizationId}:${pr.repositoryId}:${pr.pullRequestId}:${"resumeId" in open ? open.resumeId : 0}`}
         pr={pr}
         initialPath={"filePath" in open ? open.filePath : target?.thread?.filePath}
         initialThread={target?.thread}
         linked={!!target}
+        resumeReview={target?.resumeReview}
         nextPr={nextPr}
         onOpenNext={nextPr ? () => show(nextPr) : undefined}
         onSent={onSent}

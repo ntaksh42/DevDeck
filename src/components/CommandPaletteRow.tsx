@@ -53,6 +53,7 @@ export function PaletteSearchTips() {
     [<Key key="k">123</Key>, "The work item or pull request with this ID, closed ones included"],
     [<><Key>wi:</Key> <Key>pr:</Key></>, "Only work items, or only pull requests with Approve and Reject"],
     [<Key key="k">inbox:</Key>, "Mark Inbox items done, or snooze them"],
+    [<Key key="k">unsent:</Key>, "Resume a review with unsent comments"],
     [<Key key="k">wiki:</Key>, "Wiki pages"],
     [<Key key="k">&gt;</Key>, "Commands and destinations only"],
     ["Azure DevOps link", "Paste it to open the item"],

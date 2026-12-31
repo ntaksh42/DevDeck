@@ -61,6 +61,8 @@ export function invalidationScopesForSyncScope(scope: SyncScope = "all"): SyncSc
 export function parsePaletteSearch(text: string): { kind: PaletteSearchKind | null; query: string } {
   // ">" lists commands and destinations only, which the palette filters itself.
   if (text.trimStart().startsWith(">")) return { kind: "commands", query: "" };
+  const unsent = /^unsent:\s*(.*)$/i.exec(text.trim());
+  if (unsent) return { kind: "unsent", query: unsent[1] };
   // `wiki` must precede `wi` in the alternation so the longer prefix wins.
   const match = /^(wiki|wi|pr|inbox):\s*(.*)$/i.exec(text.trim());
   if (match) {

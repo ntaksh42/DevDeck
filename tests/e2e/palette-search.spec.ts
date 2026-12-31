@@ -94,3 +94,32 @@ test("a closed pull request opens by its number", async ({ page }) => {
   await expect(palette.getByRole("option", { name: /#175 Add biometric auth/ })).toBeVisible();
   await expect(palette.getByRole("option", { name: /Search everywhere/ })).toHaveCount(0);
 });
+
+test("the palette resumes a locally staged review at confirmation", async ({ page }) => {
+  await page.addInitScript(() => {
+    const notes = {
+      pending: [{ id: "draft", kind: "pending", filePath: "/README.md", anchor: null, comment: { content: "Check this edge case." } }],
+      later: [],
+    };
+    localStorage.setItem("prDiffNotes:contoso:azdo-dashboard:42", JSON.stringify(notes));
+    localStorage.setItem("prDiffNotes:other:azdo-dashboard:42", JSON.stringify({ ...notes, title: "Other connection" }));
+  });
+  const palette = await openPalette(page);
+  await expect(palette.getByRole("option", { name: /!42.*1 unsent/ })).toHaveCount(1);
+  await palette.getByRole("combobox").fill("unsent: !42");
+  await expect(palette.getByRole("option")).toHaveCount(1);
+  await expect(palette.getByRole("option", { name: /!42.*1 unsent/ })).toBeVisible();
+  await page.keyboard.press("Enter");
+  const confirmation = page.getByRole("dialog", { name: "Submit review", exact: true });
+  await expect(confirmation.getByText("Check this edge case.")).toBeVisible();
+  await expect(confirmation.getByRole("radio", { name: /Keep as is/i })).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(confirmation).toBeHidden();
+  const diff = page.getByRole("dialog", { name: "Review files of pull request 42" });
+  await expect(diff).toBeFocused();
+  await page.keyboard.press("Escape");
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("grid", { name: "My review pull requests" })).toBeFocused();
+  await page.keyboard.press("Control+k");
+  await expect(palette.getByRole("option", { name: /!42.*1 unsent/ })).toBeVisible();
+});
