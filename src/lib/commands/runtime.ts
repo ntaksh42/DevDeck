@@ -1,7 +1,6 @@
 import { invoke } from "@tauri-apps/api/core";
 import { z } from "zod";
 import { isTauriRuntime } from "@/lib/runtime";
-import { demoInvoke } from "@/lib/azdoDemo";
 
 export async function invokeCommand(command: string, args?: unknown): Promise<unknown> {
   if (isTauriRuntime()) {
@@ -26,6 +25,8 @@ export async function invokeCommand(command: string, args?: unknown): Promise<un
     }
   }
 
+  // Loaded only in the browser preview, so the desktop app does not parse the demo data.
+  const { demoInvoke } = await import("@/lib/azdoDemo");
   return demoInvoke(command, args);
 }
 

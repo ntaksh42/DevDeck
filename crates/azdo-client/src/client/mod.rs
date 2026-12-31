@@ -1,3 +1,4 @@
+use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, OnceLock};
 use std::time::Duration;
 
@@ -17,6 +18,8 @@ mod tests;
 mod tests_auth_refresh;
 #[cfg(test)]
 mod tests_read_post;
+#[cfg(test)]
+mod tests_request_count;
 
 #[derive(Debug, Clone, Copy)]
 pub struct RetryPolicy {
@@ -71,6 +74,7 @@ pub struct AdoClient {
     pub(crate) base_url: Url,
     pub(crate) auth: Arc<dyn AdoCredentialProvider>,
     pub(crate) retry_policy: RetryPolicy,
+    sent: Arc<AtomicUsize>,
 }
 
 #[derive(Debug, Clone)]
@@ -114,7 +118,23 @@ impl AdoClient {
             base_url,
             auth,
             retry_policy: RetryPolicy::default(),
+            sent: Arc::default(),
         })
+    }
+
+    /// HTTP requests sent so far, retries included. Clones share the count.
+    pub fn request_count(&self) -> usize {
+        self.sent.load(Ordering::Relaxed)
+    }
+
+    /// Sends one attempt with its `Authorization` header, and counts it.
+    pub(crate) async fn send_once(
+        &self,
+        request: reqwest::RequestBuilder,
+        auth: &str,
+    ) -> reqwest::Result<reqwest::Response> {
+        self.sent.fetch_add(1, Ordering::Relaxed);
+        request.header("Authorization", auth).send().await
     }
 
     pub fn with_base_url(mut self, url: Url) -> Self {

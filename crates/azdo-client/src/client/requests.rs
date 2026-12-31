@@ -184,7 +184,7 @@ impl AdoClient {
             // Credentials can wait on the CLI. Check the cooldown after they arrive.
             let auth = self.auth.auth_header_value().await?;
             let permit = gate.acquire().await;
-            let response = build_request().header("Authorization", &auth).send().await;
+            let response = self.send_once(build_request(), &auth).await;
 
             match response {
                 Ok(resp) => {
