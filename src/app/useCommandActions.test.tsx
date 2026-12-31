@@ -13,7 +13,7 @@ it("shows the shortcuts the user bound, not the defaults", () => {
       activeView: "myReviews", organizationsLength: 1, syncPending: false, readOnlyMode: false,
       quickPipelines: [], setView: noop, syncAll: noop, refreshCurrentView: noop,
       runQuickPipeline: noop, openHelp: noop,
-      workItemViews: [], openWorkItemView: noop,
+      workItemViewsEnabled: true, workItemViews: [], openWorkItemView: noop,
     }),
   );
   const shortcut = (id: string) => result.current.find((action) => action.id === id)?.shortcut;
@@ -32,6 +32,7 @@ it("offers saved Work Item Views, the unpinned ones only once something is typed
       activeView: "myReviews", organizationsLength: 1, syncPending: false, readOnlyMode: false,
       quickPipelines: [], setView: noop, syncAll: noop, refreshCurrentView: noop,
       runQuickPipeline: noop, openHelp: noop, openWorkItemView,
+      workItemViewsEnabled: true,
       workItemViews: [{ ...view, id: "a", name: "Assigned", pinned: true }, { ...view, id: "b", name: "Bugs" }],
     }),
   );

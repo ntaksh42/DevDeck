@@ -90,6 +90,59 @@ describe("App — Navigation", () => {
     expect(await main.findByRole("heading", { name: "Connections" })).toBeTruthy();
   });
 
+  it("takes Work Item Views away once the connection turns out to be GitHub", async () => {
+    let connect!: (info: unknown) => void;
+    const provider = new Promise((resolve) => { connect = resolve; });
+    invokeMock.mockImplementation((command: string) => {
+      if (command === "list_organizations") return Promise.resolve([organization]);
+      if (command === "get_active_organization") return Promise.resolve(organization);
+      if (command === "get_provider_capabilities") return provider;
+      if (command === "list_my_review_pull_requests" || command === "list_my_work_items") return Promise.resolve([]);
+      return Promise.reject(new Error(`Unhandled command: ${command}`));
+    });
+    renderApp();
+    const main = within(await screen.findByRole("main"));
+    const nav = within(screen.getByRole("navigation", { name: "Primary navigation" }));
+    await main.findByRole("heading", { name: "Pull Requests My Reviews" });
+    fireEvent.click(nav.getByRole("button", { name: "Views" }));
+    await main.findByRole("heading", { name: "Work Items Views Assigned to me" });
+
+    connect({
+      kind: "github",
+      capabilities: {
+        pullRequests: true, pullRequestReview: true, workItems: true, workItemQueries: false,
+        pipelines: false, workItemPriority: false, resolveReviewThreads: true,
+      },
+    });
+    await main.findByRole("heading", { name: /^Work Items My/ });
+    expect(nav.queryByRole("button", { name: "Views" })).toBeNull();
+    expect(nav.getByRole("button", { name: "My Items" })).toBeTruthy();
+
+    fireEvent.keyDown(document.body, { key: "g" });
+    fireEvent.keyDown(document.body, { key: "r" });
+    await main.findByRole("heading", { name: "Pull Requests My Reviews" });
+    fireEvent.keyDown(document.body, { key: "g" });
+    fireEvent.keyDown(document.body, { key: "v" });
+    expect(main.getByRole("heading", { name: "Pull Requests My Reviews" })).toBeTruthy();
+
+    fireEvent.keyDown(window, { key: "k", ctrlKey: true });
+    const palette = within(await screen.findByRole("dialog", { name: "Command palette" }));
+    expect(palette.getByText("Go to My Work Items")).toBeTruthy();
+    expect(palette.queryByText("Go to Work Item Views")).toBeNull();
+    fireEvent.keyDown(document.activeElement!, { key: "Escape" });
+
+    // History: My Reviews, Views, My Items, My Reviews. Views shows My Items now, so it is passed over.
+    fireEvent.keyDown(document.body, { key: "ArrowLeft", altKey: true });
+    await main.findByRole("heading", { name: /^Work Items My/ });
+    fireEvent.keyDown(document.body, { key: "ArrowLeft", altKey: true });
+    await main.findByRole("heading", { name: "Pull Requests My Reviews" });
+
+    fireEvent.keyDown(document.body, { key: "F1" });
+    const help = within(await screen.findByRole("dialog", { name: "Keyboard Shortcuts" }));
+    expect(help.getByText("My Items")).toBeTruthy();
+    expect(help.queryByText("My Items · Work Item Views")).toBeNull();
+  });
+
   it.each(["Go to My Reviews", "Go to My Work Items", "Go to My Pull Requests"])(
     "focuses the list when the palette executes %s",
     async (command) => {

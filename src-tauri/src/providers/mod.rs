@@ -67,6 +67,8 @@ pub struct ProviderCapabilities {
     pub pull_requests: bool,
     pub pull_request_review: bool,
     pub work_items: bool,
+    /// Saved WIQL queries, shown as Work Item Views (Azure DevOps only).
+    pub work_item_queries: bool,
     pub pipelines: bool,
     /// Work-item priority field (Azure DevOps only).
     pub work_item_priority: bool,

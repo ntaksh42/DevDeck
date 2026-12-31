@@ -190,6 +190,14 @@ mod tests {
             state.provider().await.unwrap().capabilities().kind,
             "github"
         );
+        assert!(
+            !state
+                .provider()
+                .await
+                .unwrap()
+                .capabilities()
+                .work_item_queries
+        );
         let target = state
             .provider_for_organization(Some("contoso"))
             .await

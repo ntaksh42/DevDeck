@@ -25,6 +25,7 @@ export interface UseKeyboardShortcutsParams {
   activeView: View;
   organizationsLength: number;
   crossOrgSummaryEnabled?: boolean;
+  workItemViewsEnabled?: boolean;
   syncPending: boolean;
   syncAll: () => void;
   keybindings: KeybindingMap;
@@ -43,6 +44,7 @@ export function useKeyboardShortcuts({
   activeView,
   organizationsLength,
   crossOrgSummaryEnabled = false,
+  workItemViewsEnabled = true,
   syncPending,
   syncAll,
   keybindings,
@@ -110,6 +112,7 @@ export function useKeyboardShortcuts({
         const view = gotoViewKeys[normalizeKey(event.key)];
         disarm();
         if (view === "crossOrgSummary" && !crossOrgSummaryEnabled) return;
+        if (view === "workItemViews" && !workItemViewsEnabled) return;
         if (view && (view === "settings" || organizationsLength > 0)) {
           event.preventDefault();
           event.stopPropagation();
@@ -128,7 +131,7 @@ export function useKeyboardShortcuts({
       window.removeEventListener("keydown", onKeyDownCapture, true);
       disarm();
     };
-  }, [organizationsLength, keybindings, setView, crossOrgSummaryEnabled]);
+  }, [organizationsLength, keybindings, setView, crossOrgSummaryEnabled, workItemViewsEnabled]);
 
   useEffect(() => {
     const isWorkItemView =

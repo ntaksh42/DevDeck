@@ -258,6 +258,7 @@ crates/azdo-client/                            — Tauri 非依存の独立 ADO 
 </div>
 <details class="topic"><summary><h4 id="ビューと追加列">ビューと追加列</h4><span>任意の Azure DevOps フィールドを最大 20 列まで足せる。取得件数は既定で無制限。</span></summary>
 <ul>
+  <li>GitHub 接続では使えないため、サイドバー、パレット、<kbd>G</kbd> <kbd>V</kbd> から外す (capability <code>workItemQueries</code>)。保存済みのビューは残り、Azure DevOps 接続に戻すとまた表示する。</li>
   <li>件数表示、ナビへのピン留め、並べ替え、ビュー別ソート/列。</li>
   <li>グリッドの Columns メニューの「Field columns」から、組織全体の Azure DevOps フィールドを検索 (名前/参照名/型の部分一致、<kbd>Enter</kbd> で先頭候補を追加) して追加列にでき、チェックを外すと削除する。</li>
   <li>プロジェクト未指定でも候補を取得し、未検索時も <code>Custom.</code> 以外の名前空間を含める (表示は最大20候補、検索で絞り込み)。</li>
@@ -2688,12 +2689,12 @@ crates/azdo-client/                            — Tauri 非依存の独立 ADO 
 <h3 id="go-to-チェーン-g-リーダー-第-2-キー">Go-To チェーン (<kbd>G</kbd> リーダー + 第 2 キー)</h3>
 <div class="key-cards">
   <dl><dt>PR</dt><dd><kbd>R</kbd> My Reviews</dd><dd><kbd>M</kbd> My Pull Requests</dd></dl>
-  <dl><dt>作業項目</dt><dd><kbd>W</kbd> My Work Items</dd><dd><kbd>V</kbd> Work Item Views</dd></dl>
+  <dl><dt>作業項目</dt><dd><kbd>W</kbd> My Work Items</dd><dd><kbd>V</kbd> Work Item Views（Azure DevOps 接続のみ）</dd></dl>
   <dl><dt>自分宛て</dt><dd><kbd>I</kbd> Inbox</dd></dl>
   <dl><dt>その他</dt><dd><kbd>P</kbd> Pipelines</dd><dd><kbd>O</kbd> Cross-org summary（有効時のみ）</dd><dd><kbd>S</kbd> Settings</dd></dl>
 </div>
-<details class="topic"><summary><b>詳細</b><span><kbd>G</kbd> のあとにもう 1 つ押す。移動先の一覧にフォーカスする。組織横断サマリーが無効なら、ヘルプに移動キーを表示しない。</span></summary>
-<p><kbd>R</kbd> My Reviews / <kbd>M</kbd> My Pull Requests / <kbd>W</kbd> My Work Items / <kbd>V</kbd> Work Item Views / <kbd>P</kbd> Pipelines / <kbd>I</kbd> Inbox / <kbd>O</kbd> Cross-org summary（実験機能が無効のときは現在の画面に留まる） / <kbd>S</kbd> Settings。</p>
+<details class="topic"><summary><b>詳細</b><span><kbd>G</kbd> のあとにもう 1 つ押す。移動先の一覧にフォーカスする。組織横断サマリーが無効なとき、または GitHub 接続で Work Item Views が使えないときは、ヘルプにその移動キーを表示しない。</span></summary>
+<p><kbd>R</kbd> My Reviews / <kbd>M</kbd> My Pull Requests / <kbd>W</kbd> My Work Items / <kbd>V</kbd> Work Item Views（GitHub 接続のときは現在の画面に留まる） / <kbd>P</kbd> Pipelines / <kbd>I</kbd> Inbox / <kbd>O</kbd> Cross-org summary（実験機能が無効のときは現在の画面に留まる） / <kbd>S</kbd> Settings。</p>
 <ul>
   <li>移動後はコマンドパレットと同じく、遅延読み込みの完了を待って移動先の一覧 (選択行、無ければ一覧領域。 Pipelines は Watched pipelines の見出し) にフォーカスする。</li>
   <li>Settings で上書き済みのキー割当はそのまま残る (移動キーに <kbd>M</kbd> を割り当て済みなら、My Pull Requests は未割り当てになる)。</li>

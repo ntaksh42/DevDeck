@@ -274,7 +274,8 @@ export const AppSidebar = forwardRef<AppSidebarHandle, AppSidebarProps>(function
     }
   }
 
-  const pinnedWorkItemViews = workItemNavViews.filter((item) => item.pinned);
+  const workItemViewsEnabled = capabilities?.workItemQueries !== false;
+  const pinnedWorkItemViews = workItemViewsEnabled ? workItemNavViews.filter((item) => item.pinned) : [];
   const pinnedProjects = useQuery({
     queryKey: workItemQueryKeys.projects(organizationId),
     queryFn: () => listWorkItemProjects({ organizationId }),
@@ -337,7 +338,7 @@ export const AppSidebar = forwardRef<AppSidebarHandle, AppSidebarProps>(function
           badge={badges.myWorkItemsBadge}
           onClick={() => onNavigate("myWorkItems")}
         />
-        <NavSubGroup
+        {workItemViewsEnabled && <NavSubGroup
           id="workItemViews"
           active={activeView === "workItemViews" && !activePinnedWorkItemView}
           disabled={organizationsLength === 0}
@@ -363,7 +364,7 @@ export const AppSidebar = forwardRef<AppSidebarHandle, AppSidebarProps>(function
               onNavigate("workItemViews");
             }}
           />
-        </NavSubGroup>
+        </NavSubGroup>}
       </NavSection>
     ),
     pipelines: (

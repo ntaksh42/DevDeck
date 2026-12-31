@@ -97,6 +97,7 @@ impl Provider for AzdoProvider {
             pull_requests: true,
             pull_request_review: true,
             work_items: true,
+            work_item_queries: true,
             pipelines: true,
             work_item_priority: true,
             resolve_review_threads: true,

@@ -7,7 +7,7 @@ export interface HelpShortcutGroup {
   items: ReadonlyArray<readonly [label: string, keys: string]>;
 }
 
-export function buildHelpGroups(keys: KeybindingMap, crossOrgSummaryEnabled: boolean): HelpShortcutGroup[] {
+export function buildHelpGroups(keys: KeybindingMap, crossOrgSummaryEnabled: boolean, workItemViewsEnabled: boolean): HelpShortcutGroup[] {
   const combo = (id: KeybindingId) => keys[id] || "—";
   const gotoLeader = combo("gotoLeader");
   return [
@@ -39,7 +39,9 @@ export function buildHelpGroups(keys: KeybindingMap, crossOrgSummaryEnabled: boo
           ? ["Inbox · Search · Cross-org summary", `${combo("gotoInbox")} · ${combo("gotoSearch")} · ${combo("gotoCrossOrgSummary")}`]
           : ["Inbox · Search", `${combo("gotoInbox")} · ${combo("gotoSearch")}`],
         ["My Reviews · My PRs", `${combo("gotoMyReviews")} · ${combo("gotoMyPullRequests")}`],
-        ["My Items · Work Item Views", `${combo("gotoMyWorkItems")} · ${combo("gotoWorkItemViews")}`],
+        workItemViewsEnabled
+          ? ["My Items · Work Item Views", `${combo("gotoMyWorkItems")} · ${combo("gotoWorkItemViews")}`]
+          : ["My Items", combo("gotoMyWorkItems")],
         ["Pipelines · Settings", `${combo("gotoPipelines")} · ${combo("gotoSettings")}`],
       ],
     },
