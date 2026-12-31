@@ -4,7 +4,7 @@ import type { NavigatePullRequestDetail } from "@/lib/crossLinks";
 export const OPEN_PR_DIFF_REVIEW_EVENT = "devdeck:open-pr-diff-review";
 
 export const OPEN_LINKED_DIFF = "devdeck:open-linked-diff";
-export type LinkedDiff = { organizationId: string; repositoryId?: string | null; pullRequestId: number; thread?: NavigatePullRequestDetail["thread"] };
+export type LinkedDiff = { organizationId: string; repositoryId?: string | null; pullRequestId: number; thread?: NavigatePullRequestDetail["thread"]; resumeReview?: boolean; github?: boolean };
 
 export function openLinkedDiff(target: LinkedDiff) {
   window.dispatchEvent(new CustomEvent(OPEN_LINKED_DIFF, { detail: target }));

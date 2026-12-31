@@ -23,7 +23,7 @@ export type PendingComment = {
 export type LaterMark = { kind: "later"; id: string; filePath: string; anchor: NoteAnchor; note: string };
 export type ReviewNote = PendingComment | LaterMark;
 
-type Stored = { pending: PendingComment[]; later: LaterMark[] };
+type Stored = { title?: string; pending: PendingComment[]; later: LaterMark[] };
 const EMPTY: Stored = { pending: [], later: [] };
 const PREFIX = "prDiffNotes:";
 const NOTES_SAVED = "devdeck:review-notes-saved";
@@ -32,7 +32,7 @@ function load(prKey: string): Stored {
   try {
     const raw = JSON.parse(window.localStorage.getItem(PREFIX + prKey) ?? "null") as Partial<Stored> | null;
     const list = <T,>(value: T[] | undefined): T[] => (Array.isArray(value) ? value : []);
-    return raw ? { pending: list(raw.pending), later: list(raw.later) } : EMPTY;
+    return raw ? { title: typeof raw.title === "string" ? raw.title : undefined, pending: list(raw.pending), later: list(raw.later) } : EMPTY;
   } catch {
     return EMPTY;
   }
@@ -82,17 +82,34 @@ export function usePendingCommentCount(prKey: string): number {
   return useSyncExternalStore(onNotesSaved, () => pendingCommentCount(prKey));
 }
 
+/** Finds staged comments saved on this device, including entries written before titles were stored. */
+export function listUnsentReviews(organizationId: string) {
+  const prefix = PREFIX + organizationId + ":";
+  try {
+    return Object.keys(window.localStorage).flatMap((key) => {
+      if (!key.startsWith(prefix)) return [];
+      const match = /^([^:]+):(\d+)$/.exec(key.slice(prefix.length));
+      if (!match) return [];
+      const notes = load(key.slice(PREFIX.length));
+      if (!notes.pending.length) return [];
+      return [{ organizationId, repositoryId: match[1], pullRequestId: Number(match[2]), count: notes.pending.length, title: notes.title }];
+    });
+  } catch {
+    return [];
+  }
+}
+
 const newId = () => `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
 
 /** This pull request's private notes, saved as they change. */
-export function useReviewNotes(prKey: string) {
+export function useReviewNotes(prKey: string, title?: string) {
   const [notes, setNotes] = useState(() => load(prKey));
   const unsaved = useRef<Stored | null>(null);
   // Read back first: a comment sent after the review was closed is already gone from storage.
   const change = (edit: (current: Stored) => Stored) => {
     // A failed write leaves storage behind the draft still visible in this review.
     const next = edit(unsaved.current ?? load(prKey));
-    unsaved.current = save(prKey, next) ? null : next;
+    unsaved.current = save(prKey, { ...next, title: title ?? next.title }) ? null : next;
     setNotes(next);
   };
   return {

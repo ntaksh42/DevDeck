@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { keepPreviousData, useQuery, useQueryClient } from "@tanstack/react-query";
 import { navigateToSearch, navigateToWorkItem } from "@/lib/crossLinks";
+import { listUnsentReviews } from "@/features/pull-requests/diff-review/reviewNotes";
 import { openLinkedDiff } from "@/features/pull-requests/diff-review/openPrDiffReview";
 import {
   listActionInboxItems,
@@ -17,7 +18,7 @@ import { pushToast } from "@/lib/toast";
 import { isTauriRuntime } from "@/lib/runtime";
 import { openExternalUrl } from "@/lib/openExternal";
 import { useActiveOrganizationId } from "@/lib/useActiveConnection";
-import { recordRecentPullRequest } from "@/lib/recentItems";
+import { loadRecentPullRequests, recordRecentPullRequest } from "@/lib/recentItems";
 import { formatPrNumber } from "@/lib/prNumber";
 import { SNOOZE_PRESETS, presetToIso } from "@/lib/snoozePresets";
 import type { CommandPaletteSearchItem } from "@/components/CommandPalette";
@@ -294,6 +295,28 @@ export function usePaletteSearch(
     [itemSearch.recentItems, toRow],
   );
 
+  const unsentMode = typed.kind === "unsent";
+  const unsentRows: CommandPaletteSearchItem[] = [];
+  if (commandPaletteOpen && activeOrganizationId && (unsentMode || !paletteSearchText.trim())) {
+    const recent = loadRecentPullRequests();
+    const github = organizations.find((org) => org.id === activeOrganizationId)?.providerKind === "github";
+    const needle = typed.query.toLowerCase().replace(/^[!#](?=\d)/, "");
+    for (const { count, title: savedTitle, ...target } of listUnsentReviews(activeOrganizationId)) {
+      const title = savedTitle ?? recent.find((item) =>
+        item.organizationId === target.organizationId && item.repositoryId === target.repositoryId &&
+        item.pullRequestId === target.pullRequestId,
+      )?.title ?? "";
+      const number = formatPrNumber(target.pullRequestId);
+      if (!String(target.pullRequestId).includes(needle) && !title.toLowerCase().includes(needle)) continue;
+      unsentRows.push({
+        id: `unsent:${target.repositoryId}:${target.pullRequestId}`,
+        group: "Unsent reviews",
+        label: [number, title].filter(Boolean).join(" "),
+        detail: `${count} unsent`,
+        run: () => openLinkedDiff({ ...target, resumeReview: true, github }),
+      });
+    }
+  }
   const otherItems = paletteSearchText === debouncedPaletteSearchText ? paletteSearchItems : [];
   const settled = !itemSearch.pending || itemRows.length > 0;
   const paletteFallback: CommandPaletteSearchItem | undefined =
@@ -310,11 +333,11 @@ export function usePaletteSearch(
   return {
     paletteSearchText,
     setPaletteSearchText,
-    paletteSearchItems: itemsSearchable ? itemRows : otherItems,
-    paletteRecentItems,
+    paletteSearchItems: unsentMode ? unsentRows : itemsSearchable ? itemRows : otherItems,
+    paletteRecentItems: [...paletteRecentItems, ...(!unsentMode ? unsentRows : [])],
     paletteSearchEnabled: itemSearch.searching,
     searchAllQueryIsFetching: itemSearch.pending || paletteWikiQuery.isFetching ||
-      (!itemsSearchable && typed.kind !== "commands" && paletteSearchText !== debouncedPaletteSearchText),
+      (!itemsSearchable && typed.kind !== "commands" && !unsentMode && paletteSearchText !== debouncedPaletteSearchText),
     paletteFallback,
     paletteSearchError: itemSearch.error,
     paletteSearchStatus: [

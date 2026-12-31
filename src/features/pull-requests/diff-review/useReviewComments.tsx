@@ -40,7 +40,7 @@ export function useReviewComments(input: {
 }) {
   const { pr, range, shown, latest, actions, mentionSearch, drawThread, backToReview, folded } = input;
   const client = useQueryClient();
-  const notes = useReviewNotes(reviewTriageKey(pr));
+  const notes = useReviewNotes(reviewTriageKey(pr), pr.title);
   const [newMark, setNewMark] = useState<string | null>(null);
 
   const onLatest = !!shown && shown.targetCommitId === latest?.targetCommitId;

@@ -1,3 +1,4 @@
+import { useFocusTrap } from "@/lib/useFocusTrap";
 import { useEffect, useState, type KeyboardEvent, type RefObject } from "react";
 
 /** How long the second Esc counts as "twice in a row". */
@@ -48,4 +49,19 @@ export function useRevealComposer(scrollRef: RefObject<HTMLDivElement | null>, t
     );
     return () => cancelAnimationFrame(frame);
   }, [scrollRef, target]);
+}
+
+export function useReviewDialogFocus(
+  rootRef: RefObject<HTMLDivElement | null>,
+  resumeReview: boolean | undefined,
+  setSubmitting: (open: boolean) => void,
+) {
+  useFocusTrap(rootRef);
+  useEffect(() => {
+    rootRef.current?.focus();
+    if (!resumeReview) return;
+    // Mount the confirmation after the diff registers its focus trap.
+    const frame = window.requestAnimationFrame(() => setSubmitting(true));
+    return () => window.cancelAnimationFrame(frame);
+  }, [rootRef, resumeReview, setSubmitting]);
 }

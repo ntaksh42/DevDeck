@@ -652,8 +652,10 @@ crates/azdo-client/                            — Tauri 非依存の独立 ADO 
   <li>コマンドと移動先は項目の下に出す。最後の行「Search everywhere for …」は、同じ語を Search 画面で、完了済みと破棄済みの PR も含めて探す。GitHub 接続のときと、ダイアログや diff レビューの上で開いたときは出さない。後者では保存済みの View も出さない。</li>
 </ul>
 </details>
-<details class="topic"><summary><h5 id="最近開いた項目と画面の移動">最近開いた項目と画面の移動</h5><span>入力が空なら、最近開いた項目と移動先だけを出す。</span></summary>
+<details class="topic"><summary><h5 id="最近開いた項目と画面の移動">最近開いた項目と画面の移動</h5><span>入力が空なら、最近開いた項目・未送信レビュー・移動先を出す。</span></summary>
 <ul>
+  <li>入力が空か <code>unsent:</code> のときは、現在の接続でこの端末に保存された未送信レビューとコメント数を表示する。</li>
+  <li><code>unsent:</code> に続けて PR 番号やタイトルで絞り、<kbd>Enter</kbd> で差分の <code>Submit review</code> 確認画面を開く。</li>
   <li>入力が空または短い間は、現在の組織で最近開いた項目を新しい順に最大 8 件表示し、選択時は ID でライブ取得し直す。状態は同期済みのデータから読み、同期の対象外なら空欄にする。</li>
   <li>入力が空のときの移動先は、画面とピン留めした Work Item View。ほかの View とコマンドは、入力するか <code>&gt;</code> を付けると出る。</li>
   <li>ライブ検索で選んだ項目は取得済み summary を移動先の一覧へ直接渡し、ローカル検索に戻って未同期の項目を見失わないようにする。</li>

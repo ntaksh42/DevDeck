@@ -110,8 +110,8 @@ export function CommandPalette({
     [query],
   );
 
-  // `wi:` and `pr:` ask for items only: Enter must not run a command instead.
-  const itemsOnly = /^\s*(?:wi|pr):/i.test(query);
+  // With an item-only prefix, Enter must not run a command instead.
+  const itemsOnly = /^\s*(?:wi|pr|unsent):/i.test(query);
 
   const filteredActions = useMemo(() => {
     if (itemsOnly) return [];

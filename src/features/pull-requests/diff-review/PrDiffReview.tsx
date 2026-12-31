@@ -1,7 +1,7 @@
 import { GeneralComments, useGeneralComments } from "./GeneralComments";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react"; import { flushSync } from "react-dom";
 import { type PrChangedFile, type PrThread, type ReviewPullRequestSummary } from "@/lib/azdoCommands";
-import { useFocusTrap } from "@/lib/useFocusTrap"; import { openExternalUrl } from "@/lib/openExternal";
+import { openExternalUrl } from "@/lib/openExternal";
 import { NOTICE_TOAST_MS, pushToast } from "@/lib/toast";
 import { usePrReviewActions } from "../usePrReviewActions";
 import { buildSegments, changeStarts } from "./diffModel";
@@ -11,7 +11,7 @@ import { symbolsToLookUp } from "./symbolAtCaret";
 import { fileWebUrl, type LinkedDiff } from "./openPrDiffReview"; import { placeToReturn, useRememberPlace } from "./reviewPlace";
 import { jumpBack, MOVES_LINES, useFileReturn } from "./keepPlace"; import { pageDiff } from "./pageDiff";
 import { useCopyDiffLink } from "./useCopyDiffLink";
-import { useLayeredEscape, useRevealComposer } from "./useLayeredEscape";
+import { useLayeredEscape, useRevealComposer, useReviewDialogFocus } from "./useLayeredEscape";
 import { PrDiffOverview } from "./PrDiffOverview";
 import { useDiffModel } from "./useDiffModel";
 import { useDiffCorpus, useDiffCorpusPriority } from "./useDiffCorpus";
@@ -50,7 +50,7 @@ import { askAgentAbout, ReviewAgentPanel } from "./ReviewAgentPanel";
 import { SubmitReviewDialog } from "./SubmitReviewDialog";
 import { reviewTools, toolForKey } from "./reviewTools";
 import { keepSelectionOnSide, readCodeSelection, trimDoubleClickSpace, type CodeTextSelection } from "./diffTextSelection"; import { activeLineText, readSelectionText, useDiffCaret } from "./diffCaret"; import { arrowStep, lineFromView } from "./arrowStep"; import { withoutEmptyEnd } from "./caretMoves"; import { useCaretMoves, type CaretPlace } from "./useCaretMoves";
-export function PrDiffReview({ pr, initialPath, initialThread, linked, nextPr, onOpenNext, onSent, onClose }: { pr: ReviewPullRequestSummary; initialPath?: string; initialThread?: LinkedDiff["thread"]; linked?: boolean; nextPr?: ReviewPullRequestSummary | null; onOpenNext?: () => void; onSent?: (vote: number | null, moveOn: boolean) => void; onClose: () => void }) {
+export function PrDiffReview({ pr, initialPath, initialThread, linked, resumeReview, nextPr, onOpenNext, onSent, onClose }: { pr: ReviewPullRequestSummary; initialPath?: string; initialThread?: LinkedDiff["thread"]; linked?: boolean; resumeReview?: boolean; nextPr?: ReviewPullRequestSummary | null; onOpenNext?: () => void; onSent?: (vote: number | null, moveOn: boolean) => void; onClose: () => void }) {
   const rootRef = useRef<HTMLDivElement>(null);
   const diffScrollRef = useRef<HTMLDivElement>(null);
   const markdownTrigger = useRef<HTMLButtonElement>(null);
@@ -153,7 +153,7 @@ export function PrDiffReview({ pr, initialPath, initialThread, linked, nextPr, o
       if (jump.comment) { markdownTrigger.current = jump.from?.trigger ?? null; setComposerTarget({ kind: "lines", startIndex: jump.from?.startIndex ?? line, endIndex: line, side: jump.side }); }
     },
   });
-  useEffect(() => rootRef.current?.focus(), []); useFocusTrap(rootRef);
+  useReviewDialogFocus(rootRef, resumeReview, setSubmitting);
   useOpeningFallback(range, changes, data.sinceIsEmpty, setRange);
   useEffect(() => {
     if (selectedFile && (selectedPath ? range.kind === "all" && !allFiles.some(file => file.path === selectedPath) : !settling)) setSelectedPath(selectedFile.path);
