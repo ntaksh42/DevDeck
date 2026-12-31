@@ -48,12 +48,19 @@ pub(super) async fn sync_org(
             return outcome;
         }
     };
+    let started = std::time::Instant::now();
     // One project listing feeds PRs and work items, instead of each
     // sync kind issuing its own identical request.
     let projects = match client.list_projects().await {
         Ok(projects) => projects,
         Err(e) => {
-            tracing::error!(org = %org.name, error = ?e, "sync: failed to list projects");
+            tracing::error!(
+                org = %org.name,
+                error = ?e,
+                requests = client.request_count(),
+                elapsed_ms = started.elapsed().as_millis(),
+                "sync: failed to list projects"
+            );
             outcome.record_failure();
             return outcome;
         }
@@ -94,6 +101,13 @@ pub(super) async fn sync_org(
     outcome.merge(pr_outcome);
     outcome.merge(wi_outcome);
     pr_assignments.extend(wi_assignments);
+    tracing::info!(
+        org = %org.name,
+        ?scope,
+        requests = client.request_count(),
+        elapsed_ms = started.elapsed().as_millis(),
+        "sync: pass finished"
+    );
     crate::auto_agent::start(&db, &settings, &org, pr_assignments);
     outcome
 }
