@@ -78,15 +78,14 @@ function WorkItemDialog({ target, onClose }: { target: Target; onClose: () => vo
   const [covered, setCovered] = useState(false);
   useFocusTrap(dialogRef);
   useEffect(() => {
-    // Over a diff there is nothing to stay open for: the requested one is below.
-    const onDiff = () => (target.overDiff ? onClose() : setCovered(true));
+    const onDiff = () => setCovered(true);
     window.addEventListener(OPEN_LINKED_DIFF, onDiff);
     window.addEventListener(OPEN_PR_DIFF_REVIEW_EVENT, onDiff);
     return () => {
       window.removeEventListener(OPEN_LINKED_DIFF, onDiff);
       window.removeEventListener(OPEN_PR_DIFF_REVIEW_EVENT, onDiff);
     };
-  }, [target.overDiff, onClose]);
+  }, []);
   useEffect(() => dialogRef.current?.focus(), []);
 
   const summaryQuery = useQuery({
