@@ -180,26 +180,77 @@ silently during setup.
 
 ## Architecture
 
-```
-React + Vite + TypeScript (src/)
-    ↓  Tauri IPC invoke()
-Rust backend (src-tauri/src/)
-    ├── commands/                                — #[tauri::command] handlers (registered in lib.rs)
-    ├── prs/ work_items/ pipelines/ pr_review/   — domain services
-    ├── repos/ search/ settings/ snooze/         — repos, palette search, settings, snooze
-    ├── agent_notes/ auto_agent/                 — notes, automated runs
-    ├── inbox_insight/ providers/ github/        — Inbox summaries and provider adapters
-    ├── sync/                                    — background sync loop + sync:updated events
-    ├── orgs.rs / projects.rs / auth.rs          — organizations, projects, auth providers
-    ├── db/ shared_cache/                        — SQLite cache (schema v39) & shared cache mirror
-    └── secrets.rs                               — keyring (Windows Credential Manager)
-         ↓
-crates/azdo-client/ & crates/github-client/      — independent REST clients
+```mermaid
+flowchart TB
+    subgraph FE ["Frontend — src/ (React + Vite + TypeScript)"]
+        direction TB
+        APP["app/<br/>Shell, nav, shortcuts, command palette, sync events"]
+        FEAT["features/<br/>Inbox, PRs, work items, pipelines, search, wiki, settings"]
+        COMP["components/<br/>Shared UI (DockableWorkspace, CommandPalette, dialogs)"]
+        LIB["lib/<br/>azdoCommands.ts → commands/*.ts (Zod) → runtime.ts<br/>tauriEvents.ts"]
+        APP --> FEAT --> COMP --> LIB
+    end
+
+    DEMO["Browser Demo — src/lib/demo/<br/>demoInvoke() (pnpm dev)"]
+
+    subgraph BE ["Tauri Backend — src-tauri/src/ (Rust)"]
+        direction TB
+        CMD["commands/ + lib.rs<br/>#[tauri::command] handlers & AppError"]
+        PROV["providers/<br/>Provider trait + capabilities()<br/>AzdoProvider / GithubProvider"]
+        SVC["Domain Services<br/>prs/ work_items/ pipelines/ pr_review/ repos/<br/>search/ wiki/ github/ agent_notes/ auto_agent/<br/>inbox_insight/ settings/ snooze/ orgs.rs auth.rs"]
+        SYNC["sync/<br/>Tokio SyncRunner (background refresh)"]
+        DB[("db/<br/>SQLite cache<br/>azdodeck.sqlite3 (v43)")]
+        SEC[("secrets.rs<br/>keyring")]
+        CMD --> PROV --> SVC
+        CMD -.->|"local ops"| SVC
+        SYNC --> SVC
+        SVC <--> DB
+        SVC --> SEC
+    end
+
+    subgraph CRATES ["REST Client Crates — crates/ (Tauri-free)"]
+        direction LR
+        AZDO["azdo-client<br/>AdoClient (retry, 401/429/5xx)"]
+        GH["github-client<br/>GitHubClient"]
+    end
+
+    subgraph EXT ["External Services & OS"]
+        direction LR
+        ADO_API["Azure DevOps<br/>REST API 7.1"]
+        GH_API["GitHub API"]
+        CRED[("Windows Credential<br/>Manager")]
+        SHARED[("Shared SQLite Cache<br/>AzDoSharedCache/cache.db<br/>(shared with waypoint)")]
+    end
+
+    LIB -->|"Tauri IPC: invoke()"| CMD
+    LIB -.->|"No Tauri runtime"| DEMO
+    SYNC -.->|"sync:updated /<br/>action-inbox:updated"| LIB
+
+    SVC --> AZDO -->|"HTTPS"| ADO_API
+    SVC --> GH -->|"HTTPS"| GH_API
+    SEC --> CRED
+    SVC <-->|"shared_cache/"| SHARED
+
+    classDef feNode fill:#dbeafe,stroke:#2563eb,color:#1e3a8a
+    classDef demoNode fill:#f3e8ff,stroke:#7c3aed,color:#4c1d95
+    classDef beNode fill:#dcfce7,stroke:#16a34a,color:#14532d
+    classDef crateNode fill:#d1fae5,stroke:#059669,color:#064e3b
+    classDef storeNode fill:#fef9c3,stroke:#ca8a04,color:#713f12
+    classDef extNode fill:#fee2e2,stroke:#dc2626,color:#7f1d1d
+
+    class APP,FEAT,COMP,LIB feNode
+    class DEMO demoNode
+    class CMD,PROV,SVC,SYNC beNode
+    class AZDO,GH crateNode
+    class DB,SEC,CRED,SHARED storeNode
+    class ADO_API,GH_API extNode
 ```
 
-The `azdo-client` crate is independent of Tauri, making it easy to test with `wiremock`.
-
-Credentials are stored exclusively in **Windows Credential Manager** via the `keyring` crate. They are never written to SQLite or config files.
+- **One-way frontend layers**: ESLint enforces `app` → `features` → `components` → `lib`. Only `src/lib/commands/runtime.ts` imports `@tauri-apps/api/core`, and Tauri events go through `src/lib/tauriEvents.ts`.
+- **Dual runtime boundary**: On desktop, `invokeCommand()` calls Rust via Tauri `invoke()`. In plain browser preview (`pnpm dev`), it routes to `demoInvoke()` backed by fixtures in `src/lib/demo/`.
+- **Provider abstraction**: Platform-specific commands go through the `Provider` trait (`src-tauri/src/providers/`), which exposes `capabilities()` so the UI only offers actions the active Azure DevOps or GitHub connection supports. Local-only commands (such as `settings` and `snooze`) call their services directly.
+- **Independent REST clients**: `crates/azdo-client/` and `crates/github-client/` have no Tauri dependency, making them easy to test with `wiremock`.
+- **Local persistence & secrets**: DevDeck keeps its private cache in `azdodeck.sqlite3` (schema v43) and mirrors raw Azure DevOps facts to `%APPDATA%\AzDoSharedCache\cache.db` via `shared_cache/` for sharing with waypoint. Credentials are stored exclusively in **Windows Credential Manager** via the `keyring` crate—never written to SQLite or config files.
 
 ---
 
