@@ -158,7 +158,7 @@ crates/azdo-client/                            — Tauri 非依存の独立 ADO 
   <li><code>Work Items (N)</code> は 1 件 1 行で種別・番号・タイトル・状態を出す (<code>get_work_item_summaries</code>)。</li>
   <li>Result タブでは結果を広く見せるため、<code>#ID タイトル</code> だけの 1 行に縮める。</li>
   <li>Inbox、ノート、コマンドパレット、作業項目の関連 PR からのジャンプでは Diff を自動表示する。番号だけの場合は <code>search_all</code> の <code>linkedPullRequest</code> で組織内の番号を指定し、完了・破棄済みも取得する。</li>
-  <li>Diff ヘッダーの PR 番号と作業項目の関連 PR 右端のボタンで、PR 全体をブラウザで開ける。</li>
+  <li>作業項目の関連 PR 右端のボタンで、PR 全体をブラウザで開ける。Diff ヘッダーの PR 番号はリンクではなく、ブラウザで開くのは表示中のファイル (<kbd>O</kbd>・ファイルヘッダーのボタン)。表示するファイルが無いときは、<kbd>O</kbd> で PR を開く。</li>
   <li>変更ファイルの一覧と件数は Preview に置かない。差分は一覧の <kbd>V</kbd> で開き、選択中の PR のファイル数は一覧下のステータスバーに出す。</li>
   <li>コメント一覧と入力欄は、ヘッダーのコメントバッジで開閉する。<kbd>M</kbd>・<kbd>Shift+M</kbd>・<kbd>F</kbd> は閉じていれば開く (閉じるのはバッジ)。別の PR に移ると閉じた状態に戻る。</li>
   <li>PR 全体コメント (<code>filePath == null</code>) の閲覧・返信・投稿・絞り込みは、Diff 画面の <code>PR comments</code> サイドパネル (<code>PrCommentsPanel</code>) に集約する。GitHub の会話コメントにはスレッドがないので、返信欄の代わりに返信できないことを表示し、<kbd>Shift+M</kbd> の移動先からも外す。説明とリンクされた Work Item も同じパネルに並べる。</li>

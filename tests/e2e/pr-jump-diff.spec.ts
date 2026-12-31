@@ -11,15 +11,13 @@ test.beforeEach(async ({ page }) => {
   await page.getByRole("grid", { name: "My review pull requests" }).waitFor();
 });
 
-test("Inbox jumps directly into the diff and keeps a PR browser action", async ({ page }) => {
+test("Inbox jumps directly into the diff", async ({ page }) => {
   await page.getByRole("complementary").first().getByRole("button", { name: /^Inbox/ }).click();
   const list = page.getByRole("listbox", { name: "Inbox items" });
   await list.getByRole("option").filter({ hasText: "!42 Add pull request search dashboard" }).click();
   await list.press("Shift+Enter");
   const diff = page.getByRole("dialog", { name: "Review files of pull request 42" });
   await expect(diff).toBeVisible();
-  await diff.getByRole("button", { name: "Open PR !42 in browser" }).press("Enter");
-  await expect(page.locator("body")).toHaveAttribute("data-opened", /\/pullrequest\/42$/);
   await page.keyboard.press("Escape");
   await page.keyboard.press("Escape");
   await expect(diff).toBeHidden();

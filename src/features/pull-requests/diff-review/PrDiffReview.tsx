@@ -284,7 +284,7 @@ export function PrDiffReview({ pr, initialPath, initialThread, linked, nextPr, o
     openSearch: () => search.openBar(window.getSelection()?.toString().trim() || (caret.selection ? readSelectionText(lines, caret.selection, split) : "")),
     openGlobalSearch: () => codeSearch.open(), stepCodeHit: codeSearch.step,
     toggleUnviewed: () => setFileFilter({ ...fileFilter, status: fileFilter.status === "Unviewed" ? "All" : "Unviewed" }), toggleNew: () => setFileFilter({ ...fileFilter, newOnly: !fileFilter.newOnly }),
-    openInBrowser: () => { if (fileUrl) void openExternalUrl(fileUrl); },
+    openInBrowser: () => { const url = fileUrl ?? pr.webUrl; if (url) void openExternalUrl(url); },
     toggleWhitespace: () => setPref("ignoreWhitespace", (value) => (value === false ? true : value === true ? "all" : false)),
     toggleFullFile: () => setPref("fullFile", (value) => !value), toggleSplit: () => setPref("split", (value) => !value),
     setSide: split ? (to) => { setSide(to); const at = lineOnSide(lines, cursor ?? -1, to); if (at !== cursor && selectionAnchor == null && !activeSelection) moveCursor(at, { keepCol: true, nextSide: to }); else if (cursor != null) caret.keepForLine(cursor, to, selectionAnchor != null || activeSelection != null); } : undefined,

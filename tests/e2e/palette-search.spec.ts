@@ -32,7 +32,6 @@ test("palette opens exact work item and active PR IDs with the keyboard", async 
   await expect(palette).toBeHidden();
   const diff = page.getByRole("dialog", { name: "Review files of pull request 42" });
   await expect(diff).toBeVisible();
-  await expect(diff.getByRole("button", { name: "Open PR !42 in browser" })).toBeVisible();
   await diff.getByRole("button", { name: "Back", exact: true }).press("Enter");
   await expect(diff).toBeHidden();
   await expect(initialGrid).toBeVisible();
