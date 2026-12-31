@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { useFocusTrap } from '@/lib/useFocusTrap';
+import { ModalDialog } from '@/components/ModalDialog';
 import { isImeComposing } from '@/lib/utils';
 
 /**
@@ -19,7 +19,6 @@ export function BulkReviewDialog({
   const [focus, setFocus] = useState('');
   const dialogRef = useRef<HTMLDivElement>(null);
   const noteRef = useRef<HTMLTextAreaElement>(null);
-  useFocusTrap(dialogRef, { restoreFocus: true });
   useEffect(() => noteRef.current?.focus(), []);
 
   useEffect(() => {
@@ -51,24 +50,15 @@ export function BulkReviewDialog({
 
   const heading = `Request a review of ${titles.length} PR${titles.length === 1 ? '' : 's'}?`;
   return (
-    <div
-      className="fixed inset-0 z-[100] flex items-center justify-center bg-black/40 p-4"
-      // A click on the backdrop does nothing, and must not pull focus off the field.
-      onMouseDown={(event) => {
-        if (event.target === event.currentTarget) event.preventDefault();
-      }}
+    <ModalDialog
+      dialogRef={dialogRef}
+      ariaLabel={heading}
+      backdropClassName="fixed inset-0 z-[100] flex items-center justify-center bg-black/40 p-4"
+      preventBackdropMouseDown
+      restoreFocus
+      onKeyDown={(event) => event.stopPropagation()}
+      className="w-full max-w-md rounded-md border border-border bg-card p-4 shadow-lg"
     >
-      <div
-        ref={dialogRef}
-        role="dialog"
-        aria-modal="true"
-        aria-label={heading}
-        // The dialog is rendered inside the grid's React tree: without this the
-        // grid's own shortcuts (vote, snooze, ...) and the app's global ones
-        // would react to keys typed here.
-        onKeyDown={(event) => event.stopPropagation()}
-        className="w-full max-w-md rounded-md border border-border bg-card p-4 shadow-lg"
-      >
         <h2 className="text-base font-semibold text-foreground">{heading}</h2>
         <p className="mt-2 text-sm text-muted-foreground">
           The agent reviews them one at a time and uses its model for each. A PR with no new push since its last review is skipped.
@@ -109,7 +99,6 @@ export function BulkReviewDialog({
             Request review
           </button>
         </div>
-      </div>
-    </div>
+    </ModalDialog>
   );
 }

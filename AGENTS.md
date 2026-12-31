@@ -20,7 +20,10 @@ interpretation; the sections below hold the concrete rules.
   draw only visible rows, and avoid requests that push organizations toward
   Azure DevOps rate limits.
 - **Consistent look and behavior.** Reuse shared components and design tokens so
-  the same thing looks and works the same on every screen.
+  the same thing looks and works the same on every screen. Put UI primitives,
+  dialogs, menus, filters, avatars, keycaps, and hooks used by more than one
+  feature in `src/components/` or `src/lib/` instead of copying them or
+  importing them across features.
 - **Familiar to Azure DevOps users.** Display mentions, comments, images, and
   links as the web UI does, as much as practical.
 - **Honest and safe.** Do not offer options the backend cannot fulfil, and

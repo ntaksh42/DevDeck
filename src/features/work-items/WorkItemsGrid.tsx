@@ -31,7 +31,7 @@ import { WiGridHeader } from './WiGridHeader';
 import { useExtraColumnLabel } from './useWorkItemFields';
 import { WiGridBody } from './WiGridBody';
 import { WiGridStatusBar } from './WiGridStatusBar';
-import { WiColumnFilterDropdown } from './WiColumnFilterDropdown';
+import { ColumnFilterDropdown } from '@/components/ColumnFilterDropdown';
 import { WiColumnMenuSections } from './WiColumnMenuSections';
 import { useWiGridState } from './useWiGridState';
 import { useWiGridLogic } from './useWiGridLogic';
@@ -435,7 +435,7 @@ export function WorkItemsGrid({
         </>
       )}
       {state.openFilterCol && state.filterAnchorRect ? (
-        <WiColumnFilterDropdown
+        <ColumnFilterDropdown
           anchorRect={state.filterAnchorRect}
           allValues={g.columnUniqueValues[state.openFilterCol] ?? []}
           activeValues={state.columnFilters[state.openFilterCol]}

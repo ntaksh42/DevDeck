@@ -1,3 +1,4 @@
+import { buildEmailLink } from "@/lib/emailLink";
 import type { WorkItemPreview } from "@/lib/azdoCommands";
 import type { WorkItemFieldPresetField } from "./fieldPresetsStorage";
 
@@ -262,9 +263,7 @@ export function buildDuplicateDraft(preview: WorkItemPreview): WorkItemDuplicate
 // DevOps Web's own share action (subject + body pre-filled with the title and
 // URL, no recipient).
 export function buildWorkItemEmailLink(preview: WorkItemPreview): string {
-  const subject = `#${preview.id} ${preview.title}`;
-  const body = preview.webUrl ? `${preview.title}\n${preview.webUrl}` : preview.title;
-  return `mailto:?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
+  return buildEmailLink({ prefix: "#", id: preview.id, title: preview.title, webUrl: preview.webUrl });
 }
 
 // Computes the from/to rows shown in the staged-changes summary.

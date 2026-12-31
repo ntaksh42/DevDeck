@@ -5,8 +5,9 @@ import type { MentionSearch } from "@/features/pull-requests/prMentionSearch";
 import type { SelectedMention } from "@/features/work-items/workItemMentions";
 import { CommentComposer } from "@/features/pull-requests/CommentComposer";
 import { loadCommentDraft } from "@/features/pull-requests/commentDrafts";
-import { RichHtmlFrame } from "@/features/work-items/RichHtmlFrame";
-import { commentRichHtml } from "@/features/work-items/workItemHtml";
+import { RichHtmlFrame } from "@/components/RichHtmlFrame";
+import { commentRichHtml } from "@/lib/workItemHtml";
+export { Kbd } from "@/components/ShortcutHint";
 import { MarkdownView } from "@/lib/markdown";
 import { useMentionIdentityNames } from "@/lib/useMentionIdentityNames";
 import { InboxMessages, newCommentIds, storedMessage, type InboxMessage } from "./InboxMessages";
@@ -17,10 +18,6 @@ export type ReplySeed = { text: string; key: number };
 
 export const ACTION_BUTTON =
   "inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded border border-border bg-card px-1.5 py-0.5 text-xs font-medium hover:bg-secondary focus:outline-none focus:ring-2 focus:ring-ring disabled:cursor-not-allowed disabled:opacity-50";
-
-export function Kbd({ children }: { children: string }) {
-  return <kbd className="rounded border border-border bg-muted px-1 text-2xs font-mono">{children}</kbd>;
-}
 
 export function inboxDraftKey(item: Pick<InboxEntry, "id" | "kind">): string {
   return item.kind.startsWith("wi_") ? `inbox:wi:${item.id}` : `inbox:pr:${item.id}`;

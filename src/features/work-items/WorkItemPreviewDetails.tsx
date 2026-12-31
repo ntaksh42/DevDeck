@@ -5,7 +5,7 @@ import type {
   Organization,
   WorkItemPreview,
 } from "@/lib/azdoCommands";
-import { richFieldHtml } from "./workItemHtml";
+import { richFieldHtml } from "@/lib/workItemHtml";
 import { PreviewInDialogContext } from "./previewInDialog";
 import { focusPrimaryGrid, formatRelativeDate, isEditableTarget } from "@/lib/utils";
 import { readStoredJson, writeStoredJson } from "@/lib/storage";
@@ -16,7 +16,7 @@ import { WorkItemAttachmentsSection, WorkItemPullRequestsSection } from "./WorkI
 import { usePreviewSectionMover } from "./PreviewSectionMover";
 import { type PreviewSectionId, sectionColumn } from "./previewSectionLayout";
 import { PreviewControl, PreviewField, PreviewSection, PreviewTagsField } from "./PreviewSection";
-import { RichHtmlFrame } from "./RichHtmlFrame";
+import { RichHtmlFrame } from "@/components/RichHtmlFrame";
 import { PreviewToolbarPortal } from "@/components/PreviewToolbarSlot";
 import { WorkItemCommentsSection } from "./WorkItemCommentsSection";
 import { WorkItemHistorySection } from "./WorkItemHistorySection";

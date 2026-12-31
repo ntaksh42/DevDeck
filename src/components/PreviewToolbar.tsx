@@ -3,8 +3,8 @@ import { Maximize2, Minimize2 } from "lucide-react";
 import { PreviewZoomControls } from "./PreviewZoomControls";
 import { ViewOptionsMenu, type ViewOptionsItem } from "./ViewOptionsMenu";
 
-const ICON_BUTTON_CLASS =
-  "shrink-0 rounded p-0.5 text-muted-foreground hover:bg-secondary hover:text-foreground focus:outline-none focus:ring-2 focus:ring-ring";
+export const PREVIEW_TOOLBAR_ICON_BUTTON_CLASS =
+  "shrink-0 rounded p-0.5 text-muted-foreground hover:bg-secondary hover:text-foreground focus:outline-none focus:ring-2 focus:ring-ring disabled:cursor-default disabled:opacity-40 disabled:hover:bg-transparent";
 
 export type PreviewToolbarZoom = {
   zoom: number;
@@ -59,7 +59,7 @@ export function PreviewToolbar({
           aria-label={maximizeText}
           aria-pressed={maximize.maximized}
           title={`${maximizeText} (\\)`}
-          className={ICON_BUTTON_CLASS}
+          className={PREVIEW_TOOLBAR_ICON_BUTTON_CLASS}
         >
           {maximize.maximized ? (
             <Minimize2 className="h-3.5 w-3.5" aria-hidden="true" />

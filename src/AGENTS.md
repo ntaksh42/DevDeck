@@ -8,6 +8,19 @@ Imports go one way: `app` -> `features` -> `components` -> `lib`. Move what a
 lower folder needs down, or pass it in from above. `pnpm lint` checks this,
 except in tests.
 
+Do not create sideways imports between features for reusable UI or helpers.
+When a second feature needs a component, dialog shell, picker, filter, avatar,
+keycap, rich-text frame, or hook, promote it to `src/components/` (UI and hooks
+that touch UI helpers) or `src/lib/` (pure logic and framework-free hooks)
+instead of duplicating it. Check `src/components/` before building a new modal,
+dropdown, filter, or badge:
+
+- Dialogs: `ModalDialog` (`role="dialog"`), `ConfirmDialog` (`role="alertdialog"`).
+- Pickers and filters: `FilterableSelect`, `ColumnFilterDropdown`,
+  `MentionPickerDropdown`, `FloatingOverlay`, `useCloseOnOutsidePointer`.
+- Display primitives: `UserAvatar`, `HighlightedText`, `ShortcutHint` / `Kbd`,
+  `RichHtmlFrame`, `LabelChip`, `PreviewToolbar`, `PreviewBand`.
+
 ## Data And Commands
 
 Keep command calls behind `src/lib/azdoCommands.ts`; components should not call

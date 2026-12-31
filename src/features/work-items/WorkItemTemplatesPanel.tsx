@@ -6,7 +6,7 @@ import {
   useState,
 } from "react";
 import { FileText, Pencil, Plus, Star, Trash2, X } from "lucide-react";
-import { useFocusTrap } from "@/lib/useFocusTrap";
+import { ModalDialog } from "@/components/ModalDialog";
 import {
   MAX_TEMPLATE_PRIORITY,
   MIN_TEMPLATE_PRIORITY,
@@ -52,7 +52,6 @@ export function WorkItemTemplatesPanel({ onApplyTemplate }: WorkItemTemplatesPan
   const nameInputRef = useRef<HTMLInputElement | null>(null);
   const formRef = useRef<HTMLFormElement | null>(null);
   const dialogRef = useRef<HTMLDivElement | null>(null);
-  useFocusTrap(dialogRef);
   const restoreFocusRef = useRef<HTMLElement | null>(null);
 
   useEffect(() => {
@@ -260,27 +259,21 @@ export function WorkItemTemplatesPanel({ onApplyTemplate }: WorkItemTemplatesPan
       ) : null}
 
       {managerOpen ? (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/40"
-          onMouseDown={(event) => {
-            if (event.target === event.currentTarget) closeManager();
+        <ModalDialog
+          dialogRef={dialogRef}
+          ariaLabelledBy="wi-template-dialog-title"
+          backdropClassName="fixed inset-0 z-50 flex items-center justify-center bg-black/40"
+          onClose={closeManager}
+          className="relative flex max-h-[90vh] w-full max-w-lg flex-col overflow-hidden rounded-lg border border-border bg-popover shadow-xl"
+          onClick={(event) => event.stopPropagation()}
+          onKeyDown={(event) => {
+            if (isImeComposing(event)) return;
+            if (event.key === "Escape") {
+              event.stopPropagation();
+              closeManager();
+            }
           }}
         >
-          <div
-            ref={dialogRef}
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="wi-template-dialog-title"
-            className="relative flex max-h-[90vh] w-full max-w-lg flex-col overflow-hidden rounded-lg border border-border bg-popover shadow-xl"
-            onClick={(event) => event.stopPropagation()}
-            onKeyDown={(event) => {
-              if (isImeComposing(event)) return;
-              if (event.key === "Escape") {
-                event.stopPropagation();
-                closeManager();
-              }
-            }}
-          >
             <div className="flex items-center justify-between border-b border-border px-4 py-3">
               <h2 id="wi-template-dialog-title" className="text-sm font-semibold">
                 Work Item Templates
@@ -469,8 +462,7 @@ export function WorkItemTemplatesPanel({ onApplyTemplate }: WorkItemTemplatesPan
                 </div>
               </form>
             </div>
-          </div>
-        </div>
+        </ModalDialog>
       ) : null}
     </div>
   );

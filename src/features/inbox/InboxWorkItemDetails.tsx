@@ -2,8 +2,8 @@ import { useMemo, useState } from "react";
 import { GitPullRequest, Link2 } from "lucide-react";
 import type { WorkItemPreview } from "@/lib/azdoCommands";
 import { navigateToPullRequest, navigateToWorkItem } from "@/lib/crossLinks";
-import { RichHtmlFrame } from "@/features/work-items/RichHtmlFrame";
-import { richFieldHtml } from "@/features/work-items/workItemHtml";
+import { RichHtmlFrame } from "@/components/RichHtmlFrame";
+import { richFieldHtml } from "@/lib/workItemHtml";
 import { richText } from "./inboxLinks";
 import type { InboxEntry } from "./inboxPresentation";
 

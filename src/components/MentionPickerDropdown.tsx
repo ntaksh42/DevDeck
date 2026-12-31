@@ -1,11 +1,16 @@
 import type { MentionCandidate } from "@/lib/azdoCommands";
-import { FloatingOverlay } from "@/components/FloatingOverlay";
-import { CandidateAvatar, HighlightedText } from "./PreviewEditors";
-import { scrollMentionOptionIntoView } from "./workItemMentions";
+import { FloatingOverlay } from "./FloatingOverlay";
+import { HighlightedText } from "./HighlightedText";
+import { UserAvatar } from "./UserAvatar";
 
-// Presentational @mention option list, floated above (or below, when there is
-// no room) the textarea it is nested in, outside any clipping preview pane.
-// Shared by the new-comment composer and the inline edit textarea; all state lives in useWorkItemMentionPicker.
+function scrollOptionIntoView(element: HTMLButtonElement | null) {
+  element?.scrollIntoView?.({ block: "nearest" });
+}
+
+/**
+ * Presentational @mention option list floated above (or below, when room is
+ * short) the textarea it is nested in, outside clipping preview panes.
+ */
 export function MentionPickerDropdown({
   options,
   activeIndex,
@@ -26,14 +31,14 @@ export function MentionPickerDropdown({
           <button
             key={candidate.id}
             type="button"
-            ref={index === activeIndex ? scrollMentionOptionIntoView : undefined}
+            ref={index === activeIndex ? scrollOptionIntoView : undefined}
             onMouseDown={(event) => event.preventDefault()}
             onClick={() => onSelect(candidate)}
             className={`flex w-full min-w-0 items-center gap-2 px-3 py-1.5 text-left text-sm ${
               index === activeIndex ? "bg-secondary" : "hover:bg-muted"
             }`}
           >
-            <CandidateAvatar displayName={candidate.displayName} />
+            <UserAvatar name={candidate.displayName} />
             <span className="flex min-w-0 flex-col">
               <span className="truncate font-medium">
                 <HighlightedText text={candidate.displayName} query={query} />

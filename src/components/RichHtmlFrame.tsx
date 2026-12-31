@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { buildRichHtmlDocument, hydrateAuthenticatedImages } from "./workItemHtml";
+import { buildRichHtmlDocument, hydrateAuthenticatedImages } from "@/lib/workItemHtml";
 import { useIsDarkMode } from "@/lib/useIsDarkMode";
 import { bindFramePaneFocus } from "@/lib/paneFocus";
 

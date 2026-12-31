@@ -3,7 +3,7 @@ import { createPortal } from "react-dom";
 import { ConfirmDialog, useConfirm } from "@/components/ConfirmDialog";
 import type { MentionCandidate, Organization, WorkItemPreview } from "@/lib/azdoCommands";
 import { focusPrimaryPreview } from "@/lib/utils";
-import { commentRichHtml } from "./workItemHtml";
+import { commentRichHtml } from "@/lib/workItemHtml";
 import { PreviewSection } from "./PreviewSection";
 import { CollapsibleComment } from "./CollapsibleComment";
 import { VISIBLE_COMMENT_LIMIT } from "./workItemPreviewHelpers";

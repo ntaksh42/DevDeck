@@ -1,6 +1,6 @@
 import { Play } from "lucide-react";
 import { type KeyboardEvent as ReactKeyboardEvent, useEffect, useRef } from "react";
-import { FilterableSelect } from "./FilterableSelect";
+import { FilterableSelect } from "@/components/FilterableSelect";
 import type { useQueueRunForm } from "./useQueueRunForm";
 import { isImeComposing } from "@/lib/utils";
 
