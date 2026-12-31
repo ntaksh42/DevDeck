@@ -91,6 +91,7 @@ export function PrMergeRequirements({
       collapseId="mergeRequirements"
       className="px-2"
     >
+      <div className="[container-type:inline-size]">
       <ul className={`grid grid-cols-[fit-content(60%)_minmax(0,1fr)] items-baseline gap-x-4 gap-y-0.5 pb-2 text-xs ${PREVIEW_TEXT_INSET}`}>
         {unmet.map((policy, index) => (
           <li key={`${policy.name}:${index}`} className="contents">
@@ -114,6 +115,7 @@ export function PrMergeRequirements({
           </li>
         ))}
       </ul>
+      </div>
     </PrPreviewSection>
     </>
   );
@@ -130,10 +132,11 @@ function OpenRunButton({ name, primary, onOpen }: { name: string; primary: boole
       type="button"
       aria-label={`Open the failed run of ${name}`}
       aria-keyshortcuts={primary ? "Shift+Enter" : undefined}
+      title={primary ? "Open run (Shift+Enter)" : undefined}
       onClick={onOpen}
-      className="ml-2 inline-flex h-5 items-center gap-1 rounded border border-border bg-card px-1.5 font-medium text-link hover:bg-secondary focus:outline-none focus:ring-2 focus:ring-ring"
+      className="ml-2 inline-flex h-5 whitespace-nowrap items-center gap-1 rounded border border-border bg-card px-1.5 font-medium text-link hover:bg-secondary focus:outline-none focus:ring-2 focus:ring-ring"
     >
-      Open run {primary ? <ShortcutHint>Shift+Enter</ShortcutHint> : null}
+      Open run {primary ? <span className="hidden [@container(min-width:26rem)]:inline-flex"><ShortcutHint>Shift+Enter</ShortcutHint></span> : null}
     </button>
   );
 }

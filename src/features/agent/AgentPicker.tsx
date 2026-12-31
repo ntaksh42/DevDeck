@@ -1,4 +1,5 @@
 import { useRef, type KeyboardEvent as ReactKeyboardEvent } from "react";
+import { SEGMENT_GROUP, segmentClass } from "@/components/segmentedFilter";
 import type { AgentKind } from "@/lib/azdoCommands";
 
 const AGENTS: { kind: AgentKind; label: string }[] = [
@@ -53,7 +54,7 @@ export function AgentPicker({
       }}
     >
       <span className="text-muted-foreground">To</span>
-      <div role="radiogroup" aria-label="Agent" className="flex items-center gap-1" onKeyDown={onAgentKeyDown}>
+      <div role="radiogroup" aria-label="Agent" className={SEGMENT_GROUP} onKeyDown={onAgentKeyDown}>
         {AGENTS.map(({ kind, label }) => (
           <button
             key={kind}
@@ -67,11 +68,7 @@ export function AgentPicker({
             tabIndex={value === kind ? 0 : -1}
             onClick={() => onChange(kind)}
             title={`${label}${kind === defaultAgent ? " (default, Settings)" : ""} · ←→ to switch`}
-            className={`rounded-full border px-1.5 py-px focus:outline-none focus:ring-1 focus:ring-ring ${
-              value === kind
-                ? "border-primary bg-primary/10 font-medium text-primary"
-                : "border-border text-muted-foreground hover:bg-accent"
-            }`}
+            className={segmentClass(value === kind)}
           >
             {label}
           </button>

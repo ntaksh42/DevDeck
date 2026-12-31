@@ -15,6 +15,7 @@ import {
 import { useActiveOrganizationId } from '@/lib/useActiveConnection';
 import { clamp, isEditableTarget } from '@/lib/utils';
 import { matchesWorkItemQuery, parseSearchQuery } from '@/lib/searchQuery';
+import { HeaderToolbarPortal } from "@/components/HeaderToolbarSlot";
 import { ConfirmDialog, useConfirm } from '@/components/ConfirmDialog';
 import { ErrorState } from '@/components/StateDisplay';
 import { itemCount, ListStatusBar } from '@/components/ListStatusBar';
@@ -415,12 +416,12 @@ export function WorkItemViewsPanel({
           ) : null}
 
           {layout === "board" || layout === "insights" ? (
-            <div className="flex h-8 shrink-0 items-center justify-between gap-2 rounded-md border border-border bg-card px-2">
-              <span className="text-xs font-medium text-muted-foreground">
-                {layout === "board" ? "Board" : "Insights"}
-              </span>
-              <WorkItemFilterBar value={filter} onChange={setFilter} />
-            </div>
+            <HeaderToolbarPortal>
+              {/* Gives up width before the controls after it reach the sync status. */}
+              <div data-strip-shrinks className="flex min-w-[4.25rem] items-center">
+                <WorkItemFilterBar value={filter} onChange={setFilter} />
+              </div>
+            </HeaderToolbarPortal>
           ) : null}
 
           {layout === "insights" ? (

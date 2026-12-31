@@ -3,7 +3,8 @@ import { ToggleButton } from "./PrDiffChrome";
 import { PrDiffViewMenu } from "./PrDiffViewMenu";
 import type { ReviewPrefs } from "./reviewPrefs";
 
-/** View settings stay neutral: the filled Submit review is the header's one main action. */
+/** View settings stay neutral: the filled Submit review is the header's one main action,
+ * so this does not use the filled `segmentClass`. */
 const segment = (on: boolean) =>
   `inline-flex h-6 items-center rounded px-2.5 text-sm ${
     on ? "bg-card font-semibold text-foreground shadow-sm ring-1 ring-muted-foreground/70" : "text-muted-foreground hover:text-foreground"

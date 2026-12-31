@@ -29,3 +29,25 @@ test("pane highlight follows comment input and Agent focus but skips grid panes"
   await page.locator("body").click({ position: { x: 1, y: 1 } });
   await expect.poll(highlighted).toEqual([]);
 });
+
+test("the board's frame does not scroll away with its columns", async ({ page }) => {
+  await page.addInitScript(() => {
+    localStorage.setItem("azdodeck:workItemViewLayout:frame-test", "board");
+    localStorage.setItem("azdodeck:workItemQueryViews", JSON.stringify([
+      { id: "frame-test", name: "Frame test", projectId: "platform", pinned: true, wiql: "SELECT [System.Id] FROM WorkItems", extraColumns: [] },
+    ]));
+  });
+  await page.setViewportSize({ width: 1024, height: 768 });
+  await page.goto("/");
+  await expect(page.getByRole("grid", { name: "My review pull requests" })).toBeVisible();
+  await page.keyboard.press("g");
+  await page.keyboard.press("v");
+  const board = page.locator("[data-focus-pane='board']");
+  await expect(board.getByRole("option").first()).toBeVisible();
+  await board.getByRole("option").first().focus();
+  // Room to scroll is what carried the frame away.
+  expect(await board.evaluate((el) => el.scrollWidth > el.clientWidth)).toBe(true);
+  const shadow = (selector: string) => page.locator(selector).evaluate((el) => getComputedStyle(el, "::after").boxShadow);
+  await expect.poll(() => shadow("[data-focus-frame]:has(> [data-focus-pane='board'])")).not.toBe("none");
+  expect(await shadow("[data-focus-pane='board']")).toBe("none");
+});

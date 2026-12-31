@@ -8,6 +8,7 @@ import {
   commandErrorMessage,
 } from '@/lib/azdoCommands';
 import { isImeComposing } from '@/lib/utils';
+import { SEGMENT_GROUP, segmentClass } from "@/components/segmentedFilter";
 import { SettingsRow } from './SettingsRow';
 
 type ProviderKind = "azdo" | "github";
@@ -145,7 +146,7 @@ export function SetupPanel({
         <div
           role="radiogroup"
           aria-label="Platform"
-          className="inline-flex w-fit rounded-md border border-input p-0.5"
+          className={`${SEGMENT_GROUP} w-fit`}
           onKeyDown={(event) => {
             if (event.key === "ArrowLeft" || event.key === "ArrowRight" || event.key === "Home" || event.key === "End") {
               event.preventDefault();
@@ -163,9 +164,7 @@ export function SetupPanel({
             aria-checked={!isGithub}
             tabIndex={!isGithub ? 0 : -1}
             onClick={() => selectProvider("azdo")}
-            className={`inline-flex h-8 items-center gap-2 rounded px-3 text-sm font-medium ${
-              !isGithub ? "bg-primary text-primary-foreground" : "text-foreground hover:bg-secondary"
-            }`}
+            className={segmentClass(!isGithub, "lg")}
           >
             <Building2 className="h-4 w-4" aria-hidden="true" />
             Azure DevOps
@@ -176,9 +175,7 @@ export function SetupPanel({
             aria-checked={isGithub}
             tabIndex={isGithub ? 0 : -1}
             onClick={() => selectProvider("github")}
-            className={`inline-flex h-8 items-center gap-2 rounded px-3 text-sm font-medium ${
-              isGithub ? "bg-primary text-primary-foreground" : "text-foreground hover:bg-secondary"
-            }`}
+            className={segmentClass(isGithub, "lg")}
           >
             <GitBranch className="h-4 w-4" aria-hidden="true" />
             GitHub

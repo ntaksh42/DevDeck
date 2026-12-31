@@ -1,5 +1,6 @@
 import { SlidersHorizontal, X } from "lucide-react";
 import type { Organization, WorkItemProjectOption } from "@/lib/azdoCommands";
+import { SEGMENT_GROUP, segmentClass } from "@/components/segmentedFilter";
 import {
   activeFilterCount,
   PR_STATUS_OPTIONS,
@@ -76,7 +77,7 @@ export function SearchFiltersBar({
   return (
     <div className="space-y-2 border-b border-border bg-card px-4 py-2">
       <div className="flex flex-wrap items-center gap-2">
-        <div role="tablist" aria-label="Search scope" className="flex flex-wrap items-center gap-1">
+        <div role="tablist" aria-label="Search scope" className={SEGMENT_GROUP}>
           {SEARCH_SCOPES.map((item, index) => {
             const active = scope === item.id;
             return (
@@ -88,11 +89,7 @@ export function SearchFiltersBar({
                 tabIndex={active ? 0 : -1}
                 onClick={() => onScopeChange(item.id)}
                 onKeyDown={(event) => onScopeKeyDown(event, index)}
-                className={`inline-flex h-7 items-center gap-1.5 rounded-md border px-2.5 text-xs font-medium outline-none focus:ring-2 focus:ring-ring ${
-                  active
-                    ? "border-primary bg-primary/10 text-foreground"
-                    : "border-border bg-background text-muted-foreground hover:bg-secondary hover:text-foreground"
-                }`}
+                className={segmentClass(active, "md")}
               >
                 <span>{item.label}</span>
                 {counts[item.id] > 0 ? (

@@ -1,6 +1,8 @@
+import { Eye, EyeOff } from 'lucide-react';
 import {
   type DragEvent,
   memo,
+  useEffect,
   useLayoutEffect,
   useState,
   useRef,
@@ -12,6 +14,7 @@ import { openExternalUrl } from '@/lib/openExternal';
 import { splitWorkItemTags } from './workItemsGridHelpers';
 import { workItemTypeColor } from '@/lib/workItemColors';
 import { workItemPriorityDotClass } from './WorkItemBadges';
+import { SEGMENT_GROUP, segmentClass } from '@/components/segmentedFilter';
 import { LinkedPullRequestBadge } from './LinkedPullRequestBadge';
 
 const PRIORITY_REFERENCE_NAME = 'Microsoft.VSTS.Common.Priority';
@@ -140,7 +143,7 @@ const BoardCard = memo(function BoardCard({
       <div className="flex items-center gap-1.5 text-3xs text-muted-foreground">
         {item.workItemType ? (
           <span className="inline-flex min-w-0 items-center gap-1 truncate font-medium">
-            <span className={`h-2 w-2 shrink-0 rounded-sm ${typeColor}`} aria-hidden="true" />
+            <span className="h-2 w-2 shrink-0 rounded-[2px]" style={{ backgroundColor: typeColor }} aria-hidden="true" />
             <span className="truncate">{item.workItemType}</span>
           </span>
         ) : null}
@@ -185,8 +188,8 @@ const BoardCard = memo(function BoardCard({
   );
 });
 
+/** Goes in the app header, so that the columns start right under the views row. */
 export function BoardJumpBar({
-  totalCount,
   populatedColumns,
   selectedColumn,
   emptyColumnCount,
@@ -194,7 +197,6 @@ export function BoardJumpBar({
   onJump,
   onToggleHideEmpty,
 }: {
-  totalCount: number;
   populatedColumns: { col: BoardColumn; idx: number }[];
   selectedColumn: number;
   emptyColumnCount: number;
@@ -202,40 +204,44 @@ export function BoardJumpBar({
   onJump: (columnIndex: number) => void;
   onToggleHideEmpty: () => void;
 }) {
+  const currentRef = useRef<HTMLButtonElement | null>(null);
+  // In a narrow window the buttons scroll sideways; keep the current column's in view.
+  useEffect(() => {
+    currentRef.current?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
+  }, [selectedColumn]);
+
   return (
-    <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-border px-2 py-1.5 text-2xs text-muted-foreground">
-      <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="Populated board columns">
-        <span>{totalCount} items:</span>
-        {populatedColumns.map(({ col, idx }) => (
-          <button
-            key={col.state}
-            type="button"
-            onClick={() => onJump(idx)}
-            className={`rounded border px-1.5 py-0.5 text-2xs font-medium ${
-              idx === selectedColumn
-                ? 'border-primary bg-primary/10 text-primary'
-                : 'border-border bg-card text-foreground hover:bg-secondary'
-            }`}
-          >
-            {col.state} <span className="tabular-nums">{col.items.length}</span>
-          </button>
-        ))}
+    <>
+      <div className="min-w-16 shrink-[999] overflow-x-auto" style={{ scrollbarWidth: "none" }}>
+        <div className={`${SEGMENT_GROUP} w-fit`} role="group" aria-label="Populated board columns">
+          {populatedColumns.map(({ col, idx }) => (
+            <button
+              key={col.state}
+              ref={idx === selectedColumn ? currentRef : undefined}
+              type="button"
+              aria-current={idx === selectedColumn ? 'true' : undefined}
+              title={`Go to ${col.state}`}
+              onClick={() => onJump(idx)}
+              className={segmentClass(idx === selectedColumn, 'md')}
+            >
+              {col.state} <span className="tabular-nums">{col.items.length}</span>
+            </button>
+          ))}
+        </div>
       </div>
       {emptyColumnCount > 0 ? (
         <button
           type="button"
           aria-pressed={hideEmpty}
           onClick={onToggleHideEmpty}
-          className={`rounded border px-2 py-0.5 text-2xs ${
-            hideEmpty
-              ? 'border-primary bg-primary/10 text-primary'
-              : 'border-border bg-card text-muted-foreground hover:bg-secondary hover:text-foreground'
-          }`}
+          title={`${hideEmpty ? 'Show' : 'Hide'} empty columns`}
+          className="inline-flex h-7 shrink-0 items-center gap-1 whitespace-nowrap rounded-md border border-border bg-card px-2 text-xs text-muted-foreground hover:bg-secondary"
         >
-          {hideEmpty ? `Show empty (${emptyColumnCount})` : `Hide empty (${emptyColumnCount})`}
+          {hideEmpty ? <Eye className="h-3.5 w-3.5" aria-hidden="true" /> : <EyeOff className="h-3.5 w-3.5" aria-hidden="true" />}
+          <span className="sr-only xl:not-sr-only">{hideEmpty ? 'Show empty' : 'Hide empty'}</span> ({emptyColumnCount})
         </button>
       ) : null}
-    </div>
+    </>
   );
 }
 
@@ -288,7 +294,7 @@ export function BoardColumnView({
     // An empty state stays visible as a drop target but gives its room to the others.
     <div
       data-board-column={column.state}
-      className={`flex min-h-0 shrink-0 flex-col rounded-md border border-border [--surface:color-mix(in_srgb,hsl(var(--muted))_30%,hsl(var(--card)))] bg-[color:var(--surface)] ${column.items.length === 0 ? 'w-20' : 'w-60'}`}
+      className={`flex min-h-0 shrink-0 flex-col rounded-md border border-border [--surface:color-mix(in_srgb,hsl(var(--muted))_30%,hsl(var(--card)))] bg-[color:var(--surface)] ${column.items.length === 0 ? 'w-fit min-w-20 max-w-40' : 'w-60'}`}
     >
       <div className="flex items-center justify-between gap-1 border-b border-border px-1.5 py-2">
         <span className="truncate text-xs font-semibold" title={column.state}>

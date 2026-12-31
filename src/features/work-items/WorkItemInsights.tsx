@@ -1,5 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from "react";
 import type { WorkItemSummary } from "@/lib/azdoCommands";
+import { HeaderToolbarPortal } from "@/components/HeaderToolbarSlot";
+import { PreviewEmptyState } from "@/components/StateDisplay";
 import { openExternalUrl } from "@/lib/openExternal";
 import { useExtraColumnLabel } from "./useWorkItemFields";
 import {
@@ -236,13 +238,8 @@ export function WorkItemInsights({
   }
   if (results.length === 0) {
     return (
-      <div
-        ref={rootRef}
-        tabIndex={-1}
-        aria-label="Work item insights"
-        className="flex min-h-0 flex-1 items-center justify-center text-sm text-muted-foreground outline-none"
-      >
-        No work items in this view to aggregate.
+      <div ref={rootRef} tabIndex={-1} aria-label="Work item insights" className="flex min-h-0 flex-1 flex-col outline-none">
+        <PreviewEmptyState message="No work items in this view to aggregate." />
       </div>
     );
   }
@@ -255,14 +252,13 @@ export function WorkItemInsights({
       aria-label="Work item insights"
       className="flex min-h-0 flex-1 flex-col gap-3 overflow-auto p-2 outline-none"
     >
-      <div className="flex flex-wrap items-center gap-3 text-xs text-muted-foreground">
-        <span className="text-sm font-semibold text-foreground">{results.length} items</span>
-        {[groupAxis, colorAxis, heatRowAxis, heatColAxis].some((a) => a.kind === "builtin" && a.id === "tags") ? (
-          <span>An item with several tags is counted under each tag.</span>
-        ) : null}
+      {[groupAxis, colorAxis, heatRowAxis, heatColAxis].some((a) => a.kind === "builtin" && a.id === "tags") ? (
+        <p className="text-xs text-muted-foreground">An item with several tags is counted under each tag.</p>
+      ) : null}
+      <HeaderToolbarPortal>
         {hasPath ? (
-          <label className="flex items-center gap-1">
-            Path depth
+          <label title="Path depth" className="flex shrink-0 items-center gap-1 text-xs text-muted-foreground">
+            <span className="sr-only xl:not-sr-only">Path depth</span>
             <select
               className={selectClass}
               value={pathDepth}
@@ -287,14 +283,14 @@ export function WorkItemInsights({
             setFieldsOpen(false);
             fieldsRef.current?.querySelector("summary")?.focus();
           }}
-          className="relative ml-auto"
+          className="relative shrink-0 text-xs text-muted-foreground"
         >
-          <summary className="cursor-pointer select-none rounded border border-border bg-background px-2 py-1 hover:bg-secondary">
+          <summary className="cursor-pointer select-none rounded-md border border-border bg-card px-2 py-1 hover:bg-secondary">
             Fields ({extraColumns.length})
           </summary>
           <div
             data-view-switch-overlay={fieldsOpen ? "true" : undefined}
-            className="absolute right-0 z-20 mt-1 w-72 rounded-md border border-border bg-popover p-1 shadow-md"
+            className="absolute right-0 z-20 mt-1 max-h-[calc(100vh-4rem)] w-72 overflow-y-auto rounded-md border border-border bg-popover p-1 shadow-md"
           >
             <p className="px-2 py-1 text-3xs text-muted-foreground">
               Add any field (for example your bug rank) to use it as an axis. It is also added as a grid column.
@@ -306,7 +302,7 @@ export function WorkItemInsights({
             />
           </div>
         </details>
-      </div>
+      </HeaderToolbarPortal>
 
       {highlights.length > 0 ? (
         <ul aria-label="Highlights" className="grid gap-2 sm:grid-cols-2 xl:grid-cols-3">

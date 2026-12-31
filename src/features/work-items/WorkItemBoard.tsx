@@ -18,7 +18,9 @@ import {
 import { focusPrimaryPreview, isEditableTarget } from '@/lib/utils';
 import { openExternalUrl } from '@/lib/openExternal';
 import { whenSettled } from '@/lib/settledFetch';
+import { HeaderToolbarPortal } from '@/components/HeaderToolbarSlot';
 import { itemCount, ListStatusBar } from '@/components/ListStatusBar';
+import { PreviewEmptyState } from '@/components/StateDisplay';
 import { useActiveWorkItemSnoozes } from './useActiveWorkItemSnoozes';
 import { WorkItemPreviewPanel } from './WorkItemPreviewPanel';
 import {
@@ -349,11 +351,7 @@ export function WorkItemBoard({
   }
 
   if (columns.length === 0) {
-    return (
-      <div className="flex flex-1 items-center justify-center text-sm text-muted-foreground">
-        No work items to display on the board.
-      </div>
-    );
+    return <PreviewEmptyState message="No work items to display on the board." />;
   }
 
   function jumpToColumn(columnIndex: number) {
@@ -368,50 +366,54 @@ export function WorkItemBoard({
 
   return (
     <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden rounded-md border border-border bg-card">
-      <BoardJumpBar
-        totalCount={effectiveResults.length}
-        populatedColumns={populatedColumns}
-        selectedColumn={selected.column}
-        emptyColumnCount={emptyColumnCount}
-        hideEmpty={hideEmpty}
-        onJump={jumpToColumn}
-        onToggleHideEmpty={() => setHideEmpty((current) => !current)}
-      />
+      <HeaderToolbarPortal>
+        <BoardJumpBar
+          populatedColumns={populatedColumns}
+          selectedColumn={selected.column}
+          emptyColumnCount={emptyColumnCount}
+          hideEmpty={hideEmpty}
+          onJump={jumpToColumn}
+          onToggleHideEmpty={() => setHideEmpty((current) => !current)}
+        />
+      </HeaderToolbarPortal>
       <div className="flex min-h-0 min-w-0 flex-1 gap-2 p-2">
-        <div
-          ref={containerRef}
-          data-focus-pane="board"
-          data-pane-focus-target="true"
-          data-pane-arrow-keys="local"
-          tabIndex={-1}
-          role="group"
-          aria-label="Work item board. Use arrow keys to move between cards, Shift+Arrow to change a card's state, Enter to open the preview."
-          onKeyDown={handleKeyDown}
-          className="flex min-h-0 min-w-0 flex-1 gap-2 overflow-x-auto pb-1 outline-none"
-        >
-          {toast ? (
-            <div role="alert" aria-live="assertive" className="fixed bottom-4 left-1/2 z-50 -translate-x-1/2 rounded-md bg-foreground px-3 py-1 text-xs text-background shadow-lg">
-              {toast}
-            </div>
-          ) : null}
-          {columns.map((column, columnIndex) => (
-            <BoardColumnView
-              key={column.state}
-              list={`${list}:${column.state}`}
-              column={column}
-              columnIndex={columnIndex}
-              selectedKey={columnIndex === selected.column ? selected.key : null}
-              draggingKey={draggingKey}
-              dropActive={dropColumn === columnIndex}
-              registerCard={registerCard}
-              onSelectCard={select}
-              onDragStartCard={setDraggingKey}
-              onDragEndCard={endDrag}
-              onDragOverColumn={handleDragOverColumn}
-              onDragLeaveColumn={() => setDropColumn(null)}
-              onDropColumn={handleDropColumn}
-            />
-          ))}
+        {/* The columns scroll sideways, so the focus frame is drawn by a box that does not. */}
+        <div data-focus-frame className="flex min-h-0 min-w-0 flex-1">
+          <div
+            ref={containerRef}
+            data-focus-pane="board"
+            data-pane-focus-target="true"
+            data-pane-arrow-keys="local"
+            tabIndex={-1}
+            role="group"
+            aria-label="Work item board. Use arrow keys to move between cards, Shift+Arrow to change a card's state, Enter to open the preview."
+            onKeyDown={handleKeyDown}
+            className="flex min-h-0 min-w-0 flex-1 gap-2 overflow-x-auto pb-1 outline-none"
+          >
+            {toast ? (
+              <div role="alert" aria-live="assertive" className="fixed bottom-4 left-1/2 z-50 -translate-x-1/2 rounded-md bg-foreground px-3 py-1 text-xs text-background shadow-lg">
+                {toast}
+              </div>
+            ) : null}
+            {columns.map((column, columnIndex) => (
+              <BoardColumnView
+                key={column.state}
+                list={`${list}:${column.state}`}
+                column={column}
+                columnIndex={columnIndex}
+                selectedKey={columnIndex === selected.column ? selected.key : null}
+                draggingKey={draggingKey}
+                dropActive={dropColumn === columnIndex}
+                registerCard={registerCard}
+                onSelectCard={select}
+                onDragStartCard={setDraggingKey}
+                onDragEndCard={endDrag}
+                onDragOverColumn={handleDragOverColumn}
+                onDragLeaveColumn={() => setDropColumn(null)}
+                onDropColumn={handleDropColumn}
+              />
+            ))}
+          </div>
         </div>
         <div className="hidden w-[320px] shrink-0 lg:flex lg:flex-col" data-focus-pane="board-preview" tabIndex={-1}>
           <WorkItemPreviewPanel

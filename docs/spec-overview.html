@@ -271,7 +271,7 @@ crates/azdo-client/                            — Tauri 非依存の独立 ADO 
 <details class="topic"><summary><h4 id="フィルタと-board">フィルタと Board</h4><span>一覧と Board の両方に同じ絞り込みが効く。</span></summary>
 <ul>
   <li>テキストフィルタ (<kbd>Ctrl+F</kbd>/<kbd>/</kbd> でフォーカス、<code>parseSearchQuery</code>/<code>matchesWorkItemQuery</code> によるスマート検索、list/board 両レイアウトに適用)。</li>
-  <li>Board では 0 件の状態の列を狭く表示し、上部に件数のある列へのジャンプボタンと「Hide empty」トグルを置く (ドラッグ中は空列を自動表示する)。初期表示時は最初の件数あり列を自動選択する。</li>
+  <li>Board では 0 件の状態の列を狭く表示し、アプリのヘッダー行に絞り込みの Ctrl+F ボタン、件数のある列へのジャンプボタン、「Hide empty」トグルを置く (<code>HeaderToolbarPortal</code>)。0 件の列は見出しの長さに合わせた幅にする (ドラッグ中は空列を自動表示する)。初期表示時は最初の件数あり列を自動選択する。</li>
   <li>カードはその列にもドロップできる。</li>
 </ul>
 </details>
@@ -307,6 +307,7 @@ crates/azdo-client/                            — Tauri 非依存の独立 ADO 
   <li>表示名が同じでアカウントが違う担当者は、<code>表示名 (アカウント)</code> に分けて集計する。</li>
   <li>日付列を追加すると追加列の上限 20 を超える場合は追加せず、外す列数を表示する。</li>
   <li>新しい API・DB は使わない。</li>
+  <li>絞り込みの Ctrl+F ボタン、Path depth、<code>Fields</code> メニューはアプリのヘッダー行に置く。</li>
   <li>軸は Assignee / State / Type / Project / Tags と、ビューの Extra columns に追加済みの任意フィールド (利用者独自の「不具合ランク」などのカスタムフィールドを含む。<code>Fields</code> メニューから追加でき、追加するとグリッドの列にもなる)。</li>
   <li>値が空の項目は「(empty)」に集計し、Assignee では「Unassigned / empty」を赤で示す。</li>
   <li>パネルは (1) Distribution (Group by × Color by の積み上げ棒、行の長さは件数比、件数と全体に占める割合を併記) と (2) Heatmap (Rows × Columns の件数表、色の濃さは最大セル比)。</li>
@@ -3005,10 +3006,11 @@ crates/azdo-client/                            — Tauri 非依存の独立 ADO 
   <li>検証エラー・「Press Enter to search」以外の一時的な通知 (Queue run の受付など) はドックの上に 1 行で出す。</li>
   <li>パンくずの最後の区切り (長いビュー名) は 16rem で切り詰める。</li>
   <li>一覧を絞り込む件数付きの切り替え (Inbox の All / Mentions / Replies / Assigned / Waiting) は、どの View でも一覧のタブ帯に、つながった区切りボタン (<code>segmentedFilter.ts</code>) で置く。</li>
+  <li>1 つを選ぶ切り替え (Inbox の絞り込み、List / Board / Insights、Search の対象、Agent の選択、Settings の外観) は同じ <code>segmentedFilter.ts</code> を使い、選択中を primary で塗る。PR の Diff 画面の切り替えは、主操作の Submit review を目立たせるため塗らない。</li>
   <li>Pipelines の承認待ちの琥珀色の帯はヘッダー行の右端に 1 行で置き、開くと下に重ねて表示する。</li>
   <li>プレビューが空のときは、選択を促す中央の文言 (<code>PreviewEmptyState</code>) だけを出し、「No PR selected」のような見出し行は出さない。</li>
   <li>Work Item Views の空グリッドの案内文は、列グリッドの幅ではなくペインの可視幅の中央に置き、狭いペインでは折り返す。</li>
-  <li>ウィンドウ幅が xl (1280px) 未満では、Investigate / Templates / Watch / Queue run / List / Board をアイコンだけにして (名前は <code>aria-label</code> と <code>title</code> に残す)、右端の同期表示に重ならないようにする。</li>
+  <li>ウィンドウ幅が xl (1280px) 未満では、Investigate / Templates / Watch / Queue run / List / Board / Hide empty をアイコンだけに、Path depth を選択欄だけにして (名前は <code>aria-label</code> と <code>title</code> に残す)、右端の同期表示に重ならないようにする。</li>
 </ul>
 </details>
 <h4 id="空き領域の表示">空き領域の表示</h4>
@@ -3275,6 +3277,7 @@ crates/azdo-client/                            — Tauri 非依存の独立 ADO 
       <li>ドラッグかダブルクリックで手動モードになり (<code>&lt;storageKey&gt;:mode</code> に保存)、手動モード中だけステータスバーに <code>Fit</code> ボタン (Columns の左) を出し、押すと自動モードに戻って全列を再計測する。</li>
           <li>ネイティブ <code>&lt;select&gt;</code> は <code>NativeSelect</code> でカスタムドロップダウンと同じ枠・矢印に揃える。</li>
       <li>空のグリッド/プレビューは <code>PreviewEmptyState</code> (高さの 1/3 付近に 1 行 + キーボードのヒント) で統一する。</li>
+      <li>PR のラベルは、PR のプレビューと Inbox のどちらも <code>LabelChip</code> で表示する。</li>
       <li>dockview のパネルタブは、非表示タブを muted 色、表示中タブを太字 + primary の下線で示す。</li>
       <li>ドック (<code>DockableWorkspace</code>) は横並びパネルの最小幅合計 (<code>minRowWidth</code>) を下回る幅では右ペインを切らず、横スクロールにする。</li>
     </ul>
