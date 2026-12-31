@@ -73,3 +73,29 @@ test("asks before closing a dialog with an unsent comment", async ({ page }) => 
   await confirm.getByRole("button", { name: "Discard" }).press("Enter");
   await expect(dialog).toBeHidden();
 });
+
+test("keeps the work item draft while opening a linked PR over another diff", async ({ page }) => {
+  await page.goto("/");
+  await page.getByRole("grid", { name: "My review pull requests" }).waitFor();
+  await page.keyboard.press("Control+k");
+  const palette = page.getByRole("dialog", { name: "Command palette" });
+  await palette.getByRole("combobox").fill("pr: 42");
+  await palette.getByRole("option", { name: /^!42 Add pull request search dashboard/ }).press("Enter");
+  await expect(page.getByRole("dialog", { name: "Review files of pull request 42" })).toBeVisible();
+
+  await page.keyboard.press("Control+k");
+  await palette.getByRole("combobox").fill("#123");
+  await palette.getByRole("option", { name: /#123 Validate onboarding/ }).press("Enter");
+  const item = page.getByRole("dialog", { name: "Work item #123" });
+  await expect(item.locator("[data-primary-preview='true']")).toBeFocused();
+  await page.keyboard.press("m");
+  const comment = item.getByRole("textbox", { name: "Comment", exact: true });
+  await comment.fill("Keep this draft");
+  const link = item.getByRole("button", { name: /^!101 Add rate limiter/ });
+  await link.press("Enter");
+
+  const linkedDiff = page.getByRole("dialog", { name: "Review files of pull request 101" });
+  await linkedDiff.getByRole("button", { name: "Back", exact: true }).press("Enter");
+  await expect(link).toBeFocused();
+  await expect(comment).toHaveValue("Keep this draft");
+});
