@@ -112,7 +112,12 @@ export function useKeyboardShortcuts({
         const view = gotoViewKeys[normalizeKey(event.key)];
         disarm();
         if (view === "crossOrgSummary" && !crossOrgSummaryEnabled) return;
-        if (view === "workItemViews" && !workItemViewsEnabled) return;
+        if (view === "workItemViews" && !workItemViewsEnabled) {
+          // Without this, the list would take the second key and open a review.
+          event.preventDefault();
+          event.stopPropagation();
+          return;
+        }
         if (view && (view === "settings" || organizationsLength > 0)) {
           event.preventDefault();
           event.stopPropagation();

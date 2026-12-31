@@ -122,7 +122,8 @@ describe("App — Navigation", () => {
     fireEvent.keyDown(document.body, { key: "r" });
     await main.findByRole("heading", { name: "Pull Requests My Reviews" });
     fireEvent.keyDown(document.body, { key: "g" });
-    fireEvent.keyDown(document.body, { key: "v" });
+    // Handled, so the list below does not take V as "open review".
+    expect(fireEvent.keyDown(document.body, { key: "v" })).toBe(false);
     expect(main.getByRole("heading", { name: "Pull Requests My Reviews" })).toBeTruthy();
 
     fireEvent.keyDown(window, { key: "k", ctrlKey: true });
