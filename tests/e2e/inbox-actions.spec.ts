@@ -143,3 +143,19 @@ test("changes the assignee of a work item from the row, inside the pane at both 
     await expect(row).toBeFocused();
   }
 });
+
+test("keeps the typed reply when the same Inbox Reply button is used again", async ({ page }) => {
+  await page.goto("/");
+  await page.getByRole("complementary").first().getByRole("button", { name: /^Inbox/ }).click();
+  const list = page.getByRole("listbox", { name: "Inbox items" });
+  await list.getByRole("option", { name: /#123 Validate onboarding/ }).click();
+  const replyButton = page.locator('[data-inbox-mention-reply="true"]');
+  await replyButton.press("Enter");
+  const reply = page.getByPlaceholder("Reply…", { exact: true });
+  await expect(reply).toBeFocused();
+  const text = (await reply.inputValue()) + "Keep these details in the reply.";
+  await reply.fill(text);
+  await replyButton.press("Enter");
+  await expect(reply).toBeFocused();
+  await expect(reply).toHaveValue(text);
+});

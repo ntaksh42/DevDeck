@@ -309,7 +309,10 @@ export function WorkItemPanel({
       <button
         type="button"
         data-inbox-mention-reply={comment.id === item.commentId ? "true" : undefined}
-        onClick={() => setReplyTo((current) => ({ comment, key: (current?.key ?? 0) + 1 }))}
+        onClick={() => setReplyTo((current) => ({
+          comment,
+          key: current?.comment.id === comment.id ? current.key : (current?.key ?? 0) + 1,
+        }))}
         className="rounded px-1 text-xs font-medium text-link hover:underline focus:outline-none focus:ring-2 focus:ring-ring"
       >
         Reply
