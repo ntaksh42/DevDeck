@@ -7,6 +7,26 @@ import { commandErrorMessage, getWikiPage, type WikiSearchHit } from "@/lib/azdo
 import { MarkdownView } from "@/lib/markdown";
 import { openExternalUrl } from "@/lib/openExternal";
 
+function resolveWikiLink(href: string, webUrl: string, pagePath: string): string | null {
+  try {
+    const wikiUrl = new URL(webUrl);
+    const current = new URL(wikiUrl.origin);
+    current.pathname = pagePath.split("/").map((segment) =>
+      encodeURIComponent(segment).replace(/-/g, "%2D"),
+    ).join("/");
+    const target = new URL(href, current);
+    if (target.origin !== wikiUrl.origin) return null;
+
+    // Azure DevOps uses hyphens in wiki file names and spaces in the page path.
+    const path = decodeURIComponent(target.pathname.replace(/\.md$/i, "").replace(/-/g, " "));
+    wikiUrl.searchParams.set("pagePath", path);
+    wikiUrl.hash = target.hash;
+    return wikiUrl.href;
+  } catch {
+    return null;
+  }
+}
+
 /**
  * Read-only preview of a wiki page found through palette search. Editing is a
  * non-goal: "Open in Azure DevOps" jumps to the browser. role="dialog" with
@@ -131,7 +151,10 @@ export function WikiPageDialog({
               </button>
             </div>
           ) : (
-            <MarkdownView text={page.data.content} />
+            <MarkdownView
+              text={page.data.content}
+              resolveRelativeLink={(href) => resolveWikiLink(href, page.data.webUrl, page.data.pagePath)}
+            />
           )}
         </div>
     </ModalDialog>
