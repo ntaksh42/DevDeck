@@ -270,7 +270,7 @@ export function CommandPalette({
   return (
     <div
       aria-hidden="false"
-      className="fixed inset-0 z-[110] flex items-start justify-center bg-black/35 px-3 pt-[12vh]"
+      className="fixed inset-0 z-[110] flex items-start justify-center bg-black/35 px-3 pb-4 pt-[min(12vh,4rem)]"
       onMouseDown={(event) => {
         if (event.target === event.currentTarget) onClose();
       }}
@@ -280,11 +280,11 @@ export function CommandPalette({
         role="dialog"
         aria-modal="true"
         aria-label="Command palette"
-        className="w-full max-w-[48rem] overflow-hidden rounded-lg border border-border bg-popover shadow-xl"
+        className="flex max-h-full w-full max-w-[48rem] flex-col overflow-hidden rounded-lg border border-border bg-popover shadow-xl"
         onClick={(event) => event.stopPropagation()}
         onKeyDown={handleDialogKeyDown}
       >
-        <div className="flex items-center gap-2 border-b border-border px-3 py-2">
+        <div className="flex shrink-0 items-center gap-2 border-b border-border px-3 py-2">
           <Search className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden="true" />
           <input
             ref={inputRef}
@@ -314,9 +314,9 @@ export function CommandPalette({
             <X className="h-4 w-4" aria-hidden="true" />
           </button>
         </div>
-        {search?.status && <p role="status" className="border-b border-border px-3 py-2 text-xs text-muted-foreground">{search.status}</p>}
-        {search?.error && <p role="alert" className="border-b border-border px-3 py-2 text-xs text-destructive">{search.error}</p>}
-        <div id="command-palette-listbox" role="listbox" aria-label="Command palette results" className="max-h-[50vh] overflow-auto p-1">
+        {search?.status && <p role="status" className="shrink-0 border-b border-border px-3 py-2 text-xs text-muted-foreground">{search.status}</p>}
+        {search?.error && <p role="alert" className="shrink-0 border-b border-border px-3 py-2 text-xs text-destructive">{search.error}</p>}
+        <div id="command-palette-listbox" role="listbox" aria-label="Command palette results" className="min-h-0 max-h-[50vh] shrink overflow-auto p-1">
           {onlyFallback ? (
             <div className="px-3 py-8 text-center text-sm text-muted-foreground">
               {search?.pending ? "Searching…" : "No matching items or commands."}

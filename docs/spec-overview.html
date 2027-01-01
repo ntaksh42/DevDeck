@@ -625,7 +625,7 @@ crates/azdo-client/                            — Tauri 非依存の独立 ADO 
   <li>同期済みの項目 (<code>search_local_index</code>) は、文字は 2 文字、数字は 1 桁から入力と同時に探す。空白で区切った語がすべて、タイトル・担当者・作成者・リポジトリ・プロジェクト・タグ・ブランチのどれかに含まれる項目を出す。2 文字以下の語はブランチとプロジェクトを対象にしない。</li>
   <li>Azure DevOps (<code>search_all</code>) は 300ms 待って、入力全体をタイトルの部分一致で探す。</li>
   <li><code>wi:</code> / <code>pr:</code> を付けた場合は、その種別だけを探し、コマンドは出さない。</li>
-  <li>検索入力は最大 200 文字、数字 ID は正の 32bit 整数。</li>
+  <li>検索入力は最大 200 文字、数字 ID は正の 32bit 整数。高さの低いウィンドウでは結果一覧と検索のコツが縮んでスクロールし、下部の <code>Search tips</code> 操作欄を画面内に残す。</li>
 </ul>
 </details>
 <details class="topic"><summary><h5 id="作業項目の検索">作業項目の検索</h5><span>組織全体を、状態で限定せず新しい順に探す。</span></summary>

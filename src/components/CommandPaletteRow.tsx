@@ -59,7 +59,7 @@ export function PaletteSearchTips() {
     ["Azure DevOps link", "Paste it to open the item"],
   ];
   return (
-    <dl id="command-palette-tips" className="grid grid-cols-[9rem_minmax(0,1fr)] gap-x-3 gap-y-1 border-t border-border px-3 py-2 text-xs">
+    <dl id="command-palette-tips" className="grid max-h-[45vh] min-h-0 shrink grid-cols-[9rem_minmax(0,1fr)] gap-x-3 gap-y-1 overflow-y-auto border-t border-border px-3 py-2 text-xs">
       {tips.map(([key, text]) => (
         <div key={text} className="contents">
           <dt>{key}</dt>
@@ -72,7 +72,7 @@ export function PaletteSearchTips() {
 
 export function PaletteFooter({ tipsOpen, onToggleTips }: { tipsOpen: boolean; onToggleTips: () => void }) {
   return (
-    <div className="flex flex-wrap items-center gap-x-4 gap-y-1 border-t border-border px-3 py-1.5 text-2xs text-muted-foreground">
+    <div className="flex shrink-0 flex-wrap items-center gap-x-4 gap-y-1 border-t border-border px-3 py-1.5 text-2xs text-muted-foreground">
       <span><Key>Enter</Key> Open</span>
       <span><Key>Ctrl+Enter</Key> Browser</span>
       <span><Key>&gt;</Key> Commands</span>

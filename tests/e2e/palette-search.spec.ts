@@ -150,3 +150,19 @@ test("a relative Wiki preview link opens the matching Wiki page in the browser",
     url.searchParams.get("pagePath") === "/Runbook",
   );
 });
+
+test("palette search tips and close toggle stay reachable in a short window", async ({ page }) => {
+  await page.setViewportSize({ width: 1200, height: 540 });
+  const palette = await openPalette(page);
+  const tipsButton = palette.getByRole("button", { name: "Search tips" });
+  await tipsButton.click();
+
+  const lastTip = palette.getByText("Paste it to open the item");
+  await lastTip.scrollIntoViewIfNeeded();
+  const buttonBox = await tipsButton.boundingBox();
+  const tipBox = await lastTip.boundingBox();
+  expect(buttonBox).not.toBeNull();
+  expect(tipBox).not.toBeNull();
+  expect(buttonBox!.y + buttonBox!.height).toBeLessThanOrEqual(540);
+  expect(tipBox!.y + tipBox!.height).toBeLessThanOrEqual(540);
+});
