@@ -429,7 +429,7 @@ export function ViewsListPanel({
                   maxHeight: "min(24vh, 200px)",
                 }
               : {
-                  gridTemplateColumns: "repeat(auto-fill, minmax(180px, 240px))",
+                  gridTemplateColumns: "repeat(auto-fill, minmax(160px, 200px))",
                   maxHeight: "min(30vh, 200px)",
                 }
           }

@@ -106,7 +106,7 @@ export function ViewCard({
       title={cardTitle}
       onClick={onSelect}
       onDoubleClick={onEdit}
-      className={`group rounded-md border px-2.5 py-1.5 text-left outline-none transition-colors focus:ring-2 focus:ring-inset focus:ring-ring ${drag ? REORDER_CLASSES : ""} ${selectionClasses(
+      className={`group rounded-md border px-2 py-1 text-left outline-none transition-colors focus:ring-2 focus:ring-inset focus:ring-ring ${drag ? REORDER_CLASSES : ""} ${selectionClasses(
         selected,
         stats.alerting,
       )}`}
@@ -125,9 +125,9 @@ export function ViewCard({
           ) : null}
         </span>
       </div>
-      <div className="mt-1 flex items-end gap-1.5">
+      <div className="flex items-end gap-1.5">
         <span
-          className={`text-2xl font-semibold leading-none tabular-nums ${stats.alerting ? "text-destructive" : ""}`}
+          className={`text-xl font-semibold leading-none tabular-nums ${stats.alerting ? "text-destructive" : ""}`}
         >
           {query?.isError ? "!" : stats.displayCount}
         </span>
@@ -144,14 +144,9 @@ export function ViewCard({
             <ViewCountSparkline points={stats.history} viewName={view.name} />
           </span>
         )}
-        {shortcutNum ? (
-          <span aria-hidden="true" title={`Ctrl+${shortcutNum}`} className="shrink-0">
-            <ShortcutHint>Ctrl+{shortcutNum}</ShortcutHint>
-          </span>
-        ) : null}
       </div>
       {/* One meta line: limit, sort and the per-view options. */}
-      <p className="mt-1 flex items-center justify-between gap-2 truncate text-2xs text-muted-foreground">
+      <p className="flex items-center justify-between gap-2 truncate text-2xs text-muted-foreground">
         <span className="truncate">
         {query?.isError
           ? commandErrorMessage(query.error)
