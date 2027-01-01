@@ -30,7 +30,7 @@ export function AgentMessage({
               {quote}
             </p>
           ) : null}
-          <NoteMarkdown text={text} className="text-[13px] leading-5 text-foreground" />
+          <NoteMarkdown text={text} className="text-sm leading-5 text-foreground" />
         </div>
       </div>
     );
@@ -42,7 +42,7 @@ export function AgentMessage({
         <span className="truncate font-medium text-violet-700 dark:text-violet-300">{author}</span>
         <span className="shrink-0 text-2xs text-muted-foreground">{formatRelativeDate(when)}</span>
       </div>
-      <NoteMarkdown text={text} className="pt-0.5 text-[13px] leading-5 text-foreground" />
+      <NoteMarkdown text={text} className="pt-0.5 text-sm leading-5 text-foreground" />
     </div>
   );
 }

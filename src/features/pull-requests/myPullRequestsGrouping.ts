@@ -15,31 +15,31 @@ export const CREATED_GROUPS: {
     id: "fix",
     label: "Needs your fix",
     reason: "Merge conflicts or a failed CI check",
-    className: "border-l-red-500 text-red-700 dark:text-red-300",
+    className: "border-l-destructive text-destructive",
   },
   {
     id: "merge",
     label: "Ready to merge",
     reason: "Every required reviewer and branch policy is satisfied",
-    className: "border-l-green-500 text-green-700 dark:text-green-300",
+    className: "border-l-success text-success",
   },
   {
     id: "ci",
     label: "CI running",
     reason: "No conflicts or failures so far; a check is still running",
-    className: "border-l-sky-500 text-sky-700 dark:text-sky-300",
+    className: "border-l-info text-info",
   },
   {
     id: "review",
     label: "In review",
     reason: "No known conflict or CI failure, and not ready to merge yet",
-    className: "border-l-amber-500 text-amber-700 dark:text-amber-300",
+    className: "border-l-warning text-warning",
   },
   {
     id: "draft",
     label: "Drafts",
     reason: "Not published for review",
-    className: "border-l-slate-400 text-muted-foreground",
+    className: "border-l-muted-foreground/40 text-muted-foreground",
   },
 ];
 

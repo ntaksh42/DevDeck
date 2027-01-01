@@ -42,7 +42,7 @@ export function OrganizationSettings({
         aria-label={group.label}
         data-settings-group={group.id}
         tabIndex={-1}
-        className="scroll-mt-1 space-y-2 outline-none"
+        className="scroll-mt-3 space-y-2 outline-none"
       >
         <p
           aria-hidden="true"
@@ -52,7 +52,7 @@ export function OrganizationSettings({
         </p>
         <div className="divide-y divide-border rounded-md border border-border bg-card px-4">
         {group.entries.map((entry) => (
-          <div key={entry.id} data-settings-entry={entry.id} className="scroll-mt-1">
+          <div key={entry.id} data-settings-entry={entry.id} className="scroll-mt-3">
             {entry.render(organizations)}
           </div>
         ))}

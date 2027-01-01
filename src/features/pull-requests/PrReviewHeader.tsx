@@ -254,9 +254,9 @@ export function PrReviewHeader({
 
   // State, origin and labels share rows as the width allows; reviewers follow.
   return (
-    <div className="flex shrink-0 flex-col gap-1 border-b border-border px-2 py-1">
+    <div className="flex shrink-0 flex-col gap-1.5 border-b border-border px-3 py-2">
       <h2
-        className="min-w-0 break-words text-[18px] font-bold leading-snug tracking-tight text-blue-950 dark:text-blue-100"
+        className="min-w-0 break-words text-base font-semibold leading-snug tracking-tight text-foreground"
         title={title}
       >
         {title}

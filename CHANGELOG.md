@@ -22,6 +22,7 @@ All notable changes to DevDeck (formerly AzDoDeck) are documented here.
 - Inbox shows every related link above the conversation — linked work items / pull requests with titles and states, plus links from the description, all comments and attachments — so a reply needs no trip to the browser.
 
 ### Changed
+- Polished layout and visual consistency across screens: hid duplicate native clear buttons in search inputs, removed the outer pane focus ring and added jump scroll margin in Settings, styled Search as floating cards with `bg-field` controls and capitalized PR status badges, added outer and inter-pane card margins to dock workspaces, gave the Work Item Board preview a framed header strip, added a separator and uniform control heights to header toolbars, and aligned PR preview heading spacing and status badges with theme tokens.
 - Saved Work Item View cards are smaller and hide the Ctrl+number badges. The shortcuts still switch views.
 - **Same look for the same controls.** Switches such as List / Board / Insights, the Search scopes and the agent choice fill the chosen one in blue, as the Inbox filter does. Pull request labels look the same in Inbox and in the preview.
 - Board and Insights in Work Item Views start higher: their filter, column buttons, `Hide empty` and `Fields` moved to the header row. An empty Board column is wide enough for a name such as In Progress.

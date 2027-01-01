@@ -358,7 +358,7 @@ export function WorkItemViewsPanel({
 
   return (
     <div
-      className="flex min-h-0 flex-1 flex-col gap-3"
+      className="flex min-h-0 flex-1 flex-col"
       onKeyDown={(event) => {
         // Ctrl+B works from the grid too, so a collapsed list can always be
         // brought back without reaching for the mouse.
@@ -407,7 +407,7 @@ export function WorkItemViewsPanel({
       />
 
       {selectedView && !draft.dialogOpen ? (
-        <div className="flex min-h-0 flex-1 flex-col gap-3">
+        <div className={`flex min-h-0 flex-1 flex-col ${layout === "list" && selectedView.previewVisible !== false ? "" : "gap-1.5 p-1.5"}`}>
           {failedQuery.isError ? (
             <ErrorState
               message={commandErrorMessage(failedQuery.error)}
@@ -425,7 +425,7 @@ export function WorkItemViewsPanel({
           ) : null}
 
           {layout === "insights" ? (
-            <div className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-md border border-border bg-card">
+            <div className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-lg border border-border bg-card shadow-[0_1px_3px_hsl(220_30%_20%/0.10),0_4px_12px_hsl(220_30%_20%/0.06)]">
               <WorkItemInsights key={`insights-${selectedView.id}`} results={filteredResults} loading={selectedQueryInitialLoading} viewId={selectedView.id} organizationId={selectedOrganizationId} extraColumns={selectedViewExtraColumns} onExtraColumnsChange={(extraColumns) => updateSelectedView({ extraColumns })} autoFocus={focusResultOnMount} />
               <ListStatusBar
                 summary={[

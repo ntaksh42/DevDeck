@@ -356,7 +356,7 @@ export function SearchView({
         }}
       />
 
-      <div className="flex min-h-0 flex-1 overflow-hidden">
+      <div className="flex min-h-0 flex-1 gap-1.5 overflow-hidden p-1.5">
         <SearchResultsList
           items={visibleItems}
           searchKey={JSON.stringify([organizationId, scope, debouncedDraft || submittedQuery, submittedFilters])}

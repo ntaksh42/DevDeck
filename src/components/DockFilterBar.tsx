@@ -6,7 +6,7 @@ export type DockFilterChip = { label: string; content?: ReactNode; onClear: () =
 
 function FilterChip({ label, content, onEdit, onClear }: DockFilterChip) {
   return (
-    <span className="frame-surface inline-flex h-4 min-w-0 max-w-[12rem] items-center rounded-full bg-primary/10 text-2xs text-link [.app-frame_&]:bg-card">
+    <span className="frame-surface inline-flex h-5 min-w-0 max-w-[12rem] items-center rounded-full bg-primary/10 text-2xs text-link [.app-frame_&]:h-6 [.app-frame_&]:bg-card">
       <button type="button" onClick={onEdit} aria-label={content ? label : undefined} title={content ? label : undefined} disabled={!onEdit} className="truncate pl-2 pr-1 disabled:cursor-default">
         {content ?? label}
       </button>
@@ -111,7 +111,7 @@ export function DockFilterBar({
           data-filter-reveal="true"
           aria-label={label}
           title={`${label} (Ctrl+F or /)`}
-          className="flex h-4 shrink-0 items-center gap-1 rounded border border-border bg-card px-1.5 text-2xs text-muted-foreground hover:text-foreground focus:outline-none focus:ring-1 focus:ring-ring"
+          className="flex h-5 shrink-0 items-center gap-1 rounded border border-border bg-card px-1.5 text-2xs text-muted-foreground hover:text-foreground focus:outline-none focus:ring-1 focus:ring-ring [.app-frame_&]:h-7 [.app-frame_&]:rounded-md [.app-frame_&]:border-input [.app-frame_&]:bg-field [.app-frame_&]:px-2 [.app-frame_&]:text-xs"
         >
           <Search className="h-3 w-3" aria-hidden="true" />
           Ctrl+F
@@ -177,7 +177,7 @@ export function DockFilterInput({
   title?: string;
 }) {
   return (
-    <div className="flex h-[18px] w-64 items-center rounded-md border border-input bg-field px-1.5 focus-within:ring-2 focus-within:ring-ring">
+    <div className="flex h-[22px] w-64 items-center rounded-md border border-input bg-field px-1.5 focus-within:ring-2 focus-within:ring-ring [.app-frame_&]:h-7">
       <Search className="mr-1 h-3 w-3 shrink-0 text-muted-foreground" aria-hidden="true" />
       <input
         ref={inputRef}

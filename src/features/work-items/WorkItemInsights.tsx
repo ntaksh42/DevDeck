@@ -286,7 +286,7 @@ export function WorkItemInsights({
           }}
           className="relative shrink-0 text-xs text-muted-foreground"
         >
-          <summary className="cursor-pointer select-none rounded-md border border-border bg-card px-2 py-1 hover:bg-secondary">
+          <summary className="inline-flex h-7 cursor-pointer select-none items-center rounded-md border border-input bg-field px-2.5 text-foreground hover:bg-secondary">
             Fields ({extraColumns.length})
           </summary>
           <div
