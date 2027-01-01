@@ -120,4 +120,29 @@ describe("WikiPageDialog", () => {
     expect(onClose).toHaveBeenCalled();
     expect(opened[0]?.subject).toMatchObject({ kind: "wiki-page", wikiId: "w-1", pagePath: "/Deploy Guide" });
   });
+
+  it("lets Escape close a foreground dialog before closing the wiki preview", async () => {
+    const onClose = renderDialog();
+    await screen.findByRole("heading", { name: "Deploy Guide", level: 1 });
+
+    const onPaletteClose = vi.fn();
+    render(
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-label="Command palette"
+        onKeyDown={(event) => {
+          if (event.key === "Escape") onPaletteClose();
+        }}
+      >
+        <input aria-label="Palette search" />
+      </div>,
+    );
+    const input = screen.getByLabelText("Palette search");
+    input.focus();
+    fireEvent.keyDown(input, { key: "Escape" });
+
+    expect(onPaletteClose).toHaveBeenCalledTimes(1);
+    expect(onClose).not.toHaveBeenCalled();
+  });
 });

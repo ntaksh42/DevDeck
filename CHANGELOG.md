@@ -60,6 +60,7 @@ All notable changes to DevDeck (formerly AzDoDeck) are documented here.
 - A work item preview opens without waiting for the titles of its related items; they appear a moment later.
 
 ### Fixed
+- Pressing Ctrl+K while a Wiki preview is open shows the command palette in front and closes it before the Wiki preview on Escape.
 - Work Item Views no longer steal keyboard focus from an open dialog or command palette when loading finishes.
 - Work Item Views Board disables dragging and Shift+Arrow column moves while Read-only validation mode is enabled.
 - The command palette hides PR Approve and Reject actions while Read-only validation mode is enabled.
