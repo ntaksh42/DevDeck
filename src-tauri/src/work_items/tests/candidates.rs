@@ -305,6 +305,23 @@ fn summarize_mention_candidate_skips_azure_devops_service_identity() {
     assert!(candidate.is_none());
 }
 
+#[test]
+fn a_mentioned_build_service_keeps_its_name() {
+    let identity: Identity = serde_json::from_value(json!({
+        "id": "c35b24ff-cf98-4d54-921a-e8b948ec0d5c",
+        "providerDisplayName": "Fabrikam Build Service (contoso)",
+        "properties": {
+            "SchemaClassName": { "$value": "User" },
+            "Domain": { "$value": "Build" }
+        }
+    }))
+    .unwrap();
+
+    let candidate = mention_name_candidate(identity).unwrap();
+
+    assert_eq!(candidate.display_name, "Fabrikam Build Service (contoso)");
+}
+
 // ---- push_unique_mention_candidate dedup tests ----
 
 fn mc(id: &str, display_name: &str, unique_name: Option<&str>) -> MentionCandidate {

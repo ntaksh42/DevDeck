@@ -8,10 +8,17 @@ use super::identity::{
     is_user_like_identity, same_optional_mention_value,
 };
 
+/// An identity to offer as a mention: people only.
 pub(crate) fn summarize_mention_candidate(identity: Identity) -> Option<MentionCandidate> {
     if !is_user_like_identity(&identity) {
         return None;
     }
+    mention_name_candidate(identity)
+}
+
+/// Names an identity a comment already mentions, so service accounts, groups and
+/// former users keep their name too.
+pub(crate) fn mention_name_candidate(identity: Identity) -> Option<MentionCandidate> {
     let id = identity
         .id
         .clone()

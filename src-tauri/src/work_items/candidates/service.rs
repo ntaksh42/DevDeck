@@ -16,7 +16,7 @@ use super::{
     assignee_candidate_from_mention, assignee_candidate_matches_query,
     assignee_candidates_from_updates, is_authenticated_user, is_mention_resolvable_id,
     mention_candidate_from_assignee, mention_candidate_from_identity_picker,
-    mention_candidate_matches_query, mention_candidates_from_history,
+    mention_candidate_matches_query, mention_candidates_from_history, mention_name_candidate,
     push_unique_assignee_candidate, push_unique_mention_candidate,
     search_identity_picker_with_fallback, summarize_mention_candidate, MENTION_HISTORY_SCAN_LIMIT,
 };
@@ -52,8 +52,8 @@ impl WorkItemService {
         Ok(candidates)
     }
 
-    /// Resolves `@<guid>` mention ids to display names. Ids that cannot be
-    /// resolved (deleted users, groups) are left out of the result.
+    /// Resolves `@<guid>` mention ids to display names. Ids Azure DevOps does
+    /// not know are left out of the result.
     pub async fn resolve_mention_identities(
         &self,
         input: ResolveMentionIdentitiesInput,
@@ -69,7 +69,7 @@ impl WorkItemService {
         let identities = client.get_identities_by_ids(&ids).await?;
         Ok(identities
             .into_iter()
-            .filter_map(summarize_mention_candidate)
+            .filter_map(mention_name_candidate)
             .collect())
     }
 
