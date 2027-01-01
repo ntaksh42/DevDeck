@@ -123,3 +123,30 @@ test("the palette resumes a locally staged review at confirmation", async ({ pag
   await page.keyboard.press("Control+k");
   await expect(palette.getByRole("option", { name: /!42.*1 unsent/ })).toBeVisible();
 });
+
+test("a relative Wiki preview link opens the matching Wiki page in the browser", async ({ page, context }) => {
+  const wikiPath = "/contoso/Demo%20Project/_wiki/wikis/Demo-Project.wiki";
+  await context.route("https://dev.azure.com/**", (route) => route.fulfill({
+    contentType: "text/html",
+    body: "<h1>Runbook</h1>",
+  }));
+  await page.goto("/");
+  await page.getByRole("grid", { name: "My review pull requests" }).focus();
+  await page.keyboard.press("Control+k");
+  const palette = page.getByRole("dialog", { name: "Command palette" });
+  await palette.getByRole("combobox").fill("wiki: deploy");
+  await palette.getByRole("option", { name: /Deploy Guide/ }).click();
+
+  const preview = page.getByRole("dialog", { name: "Wiki page /Deploy Guide" });
+  const opened = context.waitForEvent("page");
+  const link = preview.getByRole("link", { name: "Runbook" });
+  await link.focus();
+  await link.press("Enter");
+
+  const browserTab = await opened;
+  await expect(browserTab).toHaveURL((url) =>
+    url.origin === "https://dev.azure.com" &&
+    url.pathname === wikiPath &&
+    url.searchParams.get("pagePath") === "/Runbook",
+  );
+});

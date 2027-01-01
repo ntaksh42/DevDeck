@@ -71,6 +71,24 @@ describe("WikiPageDialog", () => {
     expect(onClose).toHaveBeenCalledTimes(1);
   });
 
+  it.each([
+    ["/Deploy Guide", "/Runbook", "/Runbook", ""],
+    ["/Operations/Guide", "./Runbook#rollback", "/Operations/Runbook", "#rollback"],
+    ["/Operations/Guide", "../Release-Notes", "/Release Notes", ""],
+    ["/Operations/Guide", "#rollback", "/Operations/Guide", "#rollback"],
+  ])("opens a wiki link from %s to %s in the browser", async (pagePath, href, targetPath, hash) => {
+    const webUrl = new URL(hit.webUrl);
+    webUrl.searchParams.set("pagePath", pagePath);
+    getWikiPage.mockResolvedValue({ pagePath, webUrl: webUrl.href, content: "[Runbook](" + href + ")" });
+    renderDialog();
+
+    fireEvent.click(await screen.findByRole("link", { name: "Runbook" }));
+
+    webUrl.searchParams.set("pagePath", targetPath);
+    webUrl.hash = hash;
+    expect(openExternalUrl).toHaveBeenCalledWith(webUrl.href);
+  });
+
   it("wraps Tab and Shift+Tab at the dialog edges", async () => {
     renderDialog();
     await screen.findByRole("heading", { name: "Deploy Guide", level: 1 });
