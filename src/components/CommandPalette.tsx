@@ -270,7 +270,7 @@ export function CommandPalette({
   return (
     <div
       aria-hidden="false"
-      className="fixed inset-0 z-50 flex items-start justify-center bg-black/35 px-3 pt-[12vh]"
+      className="fixed inset-0 z-[110] flex items-start justify-center bg-black/35 px-3 pt-[12vh]"
       onMouseDown={(event) => {
         if (event.target === event.currentTarget) onClose();
       }}

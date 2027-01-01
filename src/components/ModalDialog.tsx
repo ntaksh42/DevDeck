@@ -62,13 +62,21 @@ export function ModalDialog({
     if (!captureEscape || !onClose) return;
     function handleDocumentKeyDown(event: KeyboardEvent) {
       if (isImeComposing(event) || event.key !== "Escape") return;
+      // Let a foreground dialog (such as the command palette) handle Escape first.
+      if (
+        event.target instanceof Element &&
+        event.target.closest('[role="dialog"], [role="alertdialog"]') &&
+        !dialogRef.current?.contains(event.target)
+      ) {
+        return;
+      }
       event.preventDefault();
       event.stopPropagation();
       onClose?.();
     }
     document.addEventListener("keydown", handleDocumentKeyDown, true);
     return () => document.removeEventListener("keydown", handleDocumentKeyDown, true);
-  }, [captureEscape, onClose]);
+  }, [captureEscape, dialogRef, onClose]);
 
   const content = (
     <div
