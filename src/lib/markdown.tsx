@@ -202,6 +202,7 @@ export function MarkdownView({
   className,
   resolveImageSource,
   resolveFileImage,
+  resolveRelativeLink,
   baseUrl,
   mentionDisplayNames,
 }: {
@@ -210,6 +211,7 @@ export function MarkdownView({
   resolveImageSource?: (url: string) => Promise<string | null>;
   /** Images the text names by their place in the repository, such as `./images/a.png`. */
   resolveFileImage?: (src: string) => Promise<string | null> | null;
+  resolveRelativeLink?: (href: string) => string | null;
   baseUrl?: string | null;
   /** Names for `@<guid>` mentions, keyed by lower-case id. */
   mentionDisplayNames?: ReadonlyMap<string, string>;
@@ -279,7 +281,14 @@ export function MarkdownView({
         if (!anchor) return;
         event.preventDefault();
         const href = anchor.getAttribute("href");
-        if (href && /^https?:\/\//i.test(href)) openExternalUrl(href);
+        if (!href) return;
+        if (/^https?:\/\//i.test(href)) {
+          void openExternalUrl(href);
+          return;
+        }
+        if (EXPLICIT_SCHEME.test(href) || href.startsWith("//")) return;
+        const url = resolveRelativeLink?.(href);
+        if (url) void openExternalUrl(url);
       }}
       // The HTML below is sanitized by DOMPurify in renderMarkdownHtml.
       dangerouslySetInnerHTML={content}
