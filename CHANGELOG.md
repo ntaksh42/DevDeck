@@ -60,6 +60,7 @@ All notable changes to DevDeck (formerly AzDoDeck) are documented here.
 - A work item preview opens without waiting for the titles of its related items; they appear a moment later.
 
 ### Fixed
+- The command palette hides PR Approve and Reject actions while Read-only validation mode is enabled.
 - Relative links in Wiki previews open the linked page in the same Azure DevOps Wiki.
 - Wiki URLs with a `workitem` parameter no longer open unrelated work items from the palette or Search.
 - Work item titles keep the edited text for retry when saving fails.
