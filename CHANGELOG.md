@@ -60,6 +60,7 @@ All notable changes to DevDeck (formerly AzDoDeck) are documented here.
 - A work item preview opens without waiting for the titles of its related items; they appear a moment later.
 
 ### Fixed
+- Command palette search tips and footer stay inside short windows and scroll when needed.
 - The command palette hides PR Approve and Reject actions while Read-only validation mode is enabled.
 - Search disables PR and Work Item filters on Wiki and Code tabs and omits Wiki and Code results with a notice when Created by or date filters are active.
 - Relative links in Wiki previews open the linked page in the same Azure DevOps Wiki.
