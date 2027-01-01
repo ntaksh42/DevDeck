@@ -148,4 +148,121 @@ describe("SearchView organization and project filters", () => {
     expect(fabrikamPrCall?.[1]?.input?.projectName).toBeUndefined();
     expect((projectSelect as HTMLSelectElement).value).toBe("");
   });
+
+  it("disables PR/WI-only filter inputs on Wiki and Code tabs", async () => {
+    mockInvoke.mockImplementation(async (command: string) => {
+      if (command === "list_work_item_projects") return [{ projectId: "p1", projectName: "Platform" }];
+      return null;
+    });
+
+    const client = new QueryClient({
+      defaultOptions: { queries: { retry: false } },
+    });
+    render(
+      <QueryClientProvider client={client}>
+        <SearchView organizations={ORGANIZATIONS} />
+      </QueryClientProvider>,
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: /Filters/ }));
+
+    for (const tabName of ["Wiki", "Code"]) {
+      fireEvent.click(screen.getByRole("tab", { name: new RegExp(tabName) }));
+      expect((screen.getByLabelText("Created by") as HTMLInputElement).disabled).toBe(true);
+      expect((screen.getByLabelText("WI state") as HTMLInputElement).disabled).toBe(true);
+      expect((screen.getByLabelText("Created from") as HTMLInputElement).disabled).toBe(true);
+      expect((screen.getByLabelText("Created to") as HTMLInputElement).disabled).toBe(true);
+      expect((screen.getByLabelText("Active") as HTMLInputElement).disabled).toBe(true);
+      expect(screen.getByText(new RegExp(`Only Project applies to ${tabName} search`))).toBeTruthy();
+    }
+
+    fireEvent.click(screen.getByRole("tab", { name: "All" }));
+    expect((screen.getByLabelText("Created by") as HTMLInputElement).disabled).toBe(false);
+  });
+
+  it("skips and hides Wiki and Code results when Created by is active", async () => {
+    mockInvoke.mockImplementation(async (command: string) => {
+      if (command === "list_work_item_projects") return [];
+      if (command === "search_local_index") return { pullRequests: [], workItems: [], elapsedMs: 0 };
+      if (command === "search_all") {
+        return { workItems: [], pullRequests: [], totals: { workItems: 0, pullRequests: 0 }, warnings: [] };
+      }
+      if (command === "search_wiki") {
+        return {
+          count: 1,
+          results: [
+            {
+              fileName: "Deploy-Guide.md",
+              projectId: "p1",
+              projectName: "Platform",
+              wikiId: "w1",
+              wikiName: "Main",
+              pagePath: "/Deploy Guide",
+              webUrl: "https://dev.azure.com/contoso/Platform/_wiki/wikis/Main?pagePath=%2FDeploy%20Guide",
+            },
+          ],
+          notice: null,
+        };
+      }
+      if (command === "search_code") {
+        return {
+          count: 1,
+          results: [
+            {
+              fileName: "auth.ts",
+              path: "/src/auth.ts",
+              projectName: "Platform",
+              repositoryName: "api",
+              branchName: "main",
+              webUrl: "https://dev.azure.com/contoso/Platform/_git/api?path=%2Fsrc%2Fauth.ts",
+            },
+          ],
+          notice: null,
+        };
+      }
+      return null;
+    });
+
+    const client = new QueryClient({
+      defaultOptions: { queries: { retry: false } },
+    });
+    render(
+      <QueryClientProvider client={client}>
+        <SearchView organizations={ORGANIZATIONS} />
+      </QueryClientProvider>,
+    );
+
+    fireEvent.change(screen.getByRole("searchbox"), { target: { value: "auth" } });
+    fireEvent.click(screen.getByRole("button", { name: "Search" }));
+
+    const listbox = await screen.findByRole("listbox", { name: "Search result rows" });
+    expect(await within(listbox).findByText("/Deploy Guide")).toBeTruthy();
+    expect(await within(listbox).findByText("auth.ts")).toBeTruthy();
+    mockInvoke.mockClear();
+
+    fireEvent.click(screen.getByRole("button", { name: /Filters/ }));
+    fireEvent.change(screen.getByLabelText("Created by"), { target: { value: "NameThatDoesNotExist9810" } });
+    fireEvent.keyDown(screen.getByLabelText("Created by"), { key: "Enter" });
+
+    await waitFor(() => {
+      expect(screen.getByRole("status").textContent).toContain(
+        "Wiki and Code search do not support Created by or date filters.",
+      );
+    });
+    expect(screen.queryByText("/Deploy Guide")).toBeNull();
+    expect(screen.queryByText("auth.ts")).toBeNull();
+    expect(mockInvoke.mock.calls.some(([cmd]) => cmd === "search_wiki" || cmd === "search_code")).toBe(false);
+
+    fireEvent.click(screen.getByRole("tab", { name: "Wiki" }));
+    expect(screen.getByRole("status").textContent).toContain(
+      "Wiki search does not support Created by or date filters.",
+    );
+    expect(screen.queryByText("/Deploy Guide")).toBeNull();
+
+    fireEvent.click(screen.getByRole("tab", { name: "Code" }));
+    expect(screen.getByRole("status").textContent).toContain(
+      "Code search does not support Created by or date filters.",
+    );
+    expect(screen.queryByText("auth.ts")).toBeNull();
+  });
 });

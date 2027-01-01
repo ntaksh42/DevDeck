@@ -13,6 +13,7 @@ import { parsePaletteUrl } from "@/lib/paletteUrl";
 import { formatPrNumber } from "@/lib/prNumber";
 import {
   canRunSearch,
+  hasAuthorOrDateFilter,
   type SearchFilters,
   type SearchResultItem,
   type SearchScope,
@@ -56,10 +57,15 @@ export function useCrossSearch({
     !parsePaletteUrl(localQueryText, organizations) &&
     canRunSearch(localQueryText, submittedFilters) &&
     (scope === "all" || scope === "pullRequests" || scope === "workItems");
+  const authorOrDateFiltered = hasAuthorOrDateFilter(submittedFilters);
+  const wikiInScope = queryReady && cleanQuery.length >= 2 && (scope === "all" || scope === "wiki");
+  const codeInScope = queryReady && cleanQuery.length >= 2 && (scope === "all" || scope === "code");
+  const wikiSkippedForFilters = wikiInScope && authorOrDateFiltered;
+  const codeSkippedForFilters = codeInScope && authorOrDateFiltered;
   const prEnabled = queryReady && (scope === "all" || scope === "pullRequests");
   const wiEnabled = queryReady && (scope === "all" || scope === "workItems");
-  const wikiEnabled = queryReady && cleanQuery.length >= 2 && (scope === "all" || scope === "wiki");
-  const codeEnabled = queryReady && cleanQuery.length >= 2 && (scope === "all" || scope === "code");
+  const wikiEnabled = wikiInScope && !authorOrDateFiltered;
+  const codeEnabled = codeInScope && !authorOrDateFiltered;
   const projectFilter = submittedFilters.projectName.trim() || undefined;
   const projectArray = projectFilter ? [projectFilter] : undefined;
 
@@ -208,7 +214,7 @@ export function useCrossSearch({
 
   const wikiItems = useMemo<SearchResultItem[]>(
     () =>
-      remoteMatchesCurrent
+      remoteMatchesCurrent && !authorOrDateFiltered
         ? (wikiQuery.data?.results ?? []).map((hit) => ({
             kind: "wiki",
             key: `wiki:${hit.projectId}:${hit.wikiId}:${hit.pagePath}`,
@@ -220,12 +226,12 @@ export function useCrossSearch({
             data: hit,
           }))
         : [],
-    [remoteMatchesCurrent, wikiQuery.data],
+    [authorOrDateFiltered, remoteMatchesCurrent, wikiQuery.data],
   );
 
   const codeItems = useMemo<SearchResultItem[]>(
     () =>
-      remoteMatchesCurrent
+      remoteMatchesCurrent && !authorOrDateFiltered
         ? (codeQuery.data?.results ?? []).map((hit) => ({
             kind: "code",
             key: `code:${hit.projectName}:${hit.repositoryName}:${hit.path}`,
@@ -237,7 +243,7 @@ export function useCrossSearch({
             data: hit,
           }))
         : [],
-    [codeQuery.data, remoteMatchesCurrent],
+    [authorOrDateFiltered, codeQuery.data, remoteMatchesCurrent],
   );
 
   const counts: Record<SearchScope, number> = {
@@ -261,15 +267,35 @@ export function useCrossSearch({
     const list: string[] = [];
     if (scope === "all" || scope === "pullRequests") list.push(...(prQuery.data?.warnings ?? []));
     if (scope === "all" || scope === "workItems") list.push(...(wiQuery.data?.warnings ?? []));
-    if ((scope === "all" || scope === "wiki") && wikiQuery.data?.notice) list.push(wikiQuery.data.notice);
-    if ((scope === "all" || scope === "code") && codeQuery.data?.notice) list.push(codeQuery.data.notice);
+    if (wikiSkippedForFilters && codeSkippedForFilters) {
+      list.push("Wiki and Code search do not support Created by or date filters.");
+    } else if (wikiSkippedForFilters) {
+      list.push("Wiki search does not support Created by or date filters.");
+    } else if (codeSkippedForFilters) {
+      list.push("Code search does not support Created by or date filters.");
+    }
+    if (wikiEnabled && wikiQuery.data?.notice) list.push(wikiQuery.data.notice);
+    if (codeEnabled && codeQuery.data?.notice) list.push(codeQuery.data.notice);
     if (scope === "all" && localReady && localQuery.isError) list.push(`Local: ${commandErrorMessage(localQuery.error)}`);
-    if (scope === "all" && wikiQuery.isError) list.push(`Wiki: ${commandErrorMessage(wikiQuery.error)}`);
-    if (scope === "all" && codeQuery.isError) list.push(`Code: ${commandErrorMessage(codeQuery.error)}`);
+    if (scope === "all" && wikiEnabled && wikiQuery.isError) list.push(`Wiki: ${commandErrorMessage(wikiQuery.error)}`);
+    if (scope === "all" && codeEnabled && codeQuery.isError) list.push(`Code: ${commandErrorMessage(codeQuery.error)}`);
     if (scope === "all" && prQuery.isError) list.push(`Pull Requests: ${commandErrorMessage(prQuery.error)}`);
     if (scope === "all" && wiQuery.isError) list.push(`Work Items: ${commandErrorMessage(wiQuery.error)}`);
     return [...new Set(list)];
-  }, [codeQuery, localQuery, localReady, prQuery, remoteMatchesCurrent, scope, wiQuery, wikiQuery]);
+  }, [
+    codeEnabled,
+    codeQuery,
+    codeSkippedForFilters,
+    localQuery,
+    localReady,
+    prQuery,
+    remoteMatchesCurrent,
+    scope,
+    wiQuery,
+    wikiEnabled,
+    wikiQuery,
+    wikiSkippedForFilters,
+  ]);
 
   const activeQueries = [
     ...(localReady ? [localQuery] : []),
@@ -290,9 +316,9 @@ export function useCrossSearch({
         ? commandErrorMessage(prQuery.error)
         : scope === "workItems" && wiQuery.isError
           ? commandErrorMessage(wiQuery.error)
-          : scope === "wiki" && wikiQuery.isError
+          : scope === "wiki" && wikiEnabled && wikiQuery.isError
             ? commandErrorMessage(wikiQuery.error)
-            : scope === "code" && codeQuery.isError
+            : scope === "code" && codeEnabled && codeQuery.isError
               ? commandErrorMessage(codeQuery.error)
               : null;
 

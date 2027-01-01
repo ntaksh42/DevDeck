@@ -508,7 +508,7 @@ crates/azdo-client/                            — Tauri 非依存の独立 ADO 
 <ul>
   <li>ローカルキャッシュは SQLite FTS5 (<code>tokenize='trigram'</code>、スキーマ v42: <code>pull_requests_search_fts</code> / <code>work_items_search_fts</code>) を使い、<code>search_local_index</code> で入力中に即座に候補を出してリモート結果と重複排除して統合する (3 文字以上は FTS5、1〜2 文字・数字は LIKE / ID 検索)。</li>
   <li>対象は Pull Requests (既定 Active、Completed / Abandoned も任意選択)、Work Items (全状態)、Wiki (<code>search_wiki</code>)、Code (<code>search_code</code>)。</li>
-  <li>絞り込みは組織、プロジェクト、PR 状態、WI 状態、作成者、作成日 (From / To) を持つ。</li>
+  <li>絞り込みは組織、プロジェクト、PR 状態、WI 状態、作成者、作成日 (From / To) を持つ。Wiki と Code タブではプロジェクト以外を無効にし、作成者または作成日を指定して検索したときは Wiki と Code の結果を除外して通知を出す。</li>
   <li>PR は <code>openLinkedDiff</code>、WI は <code>WorkItemDialogHost</code>、Wiki は <code>WikiPageDialog</code>、Code はブラウザで開く。</li>
   <li>入力欄が Azure DevOps の URL なら直接その対象を開く。</li>
   <li>検索履歴は最大 20 件を localStorage (<code>azdodeck:search:history:v1</code>) に保存する。</li>
