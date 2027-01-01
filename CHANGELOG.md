@@ -60,6 +60,7 @@ All notable changes to DevDeck (formerly AzDoDeck) are documented here.
 - A work item preview opens without waiting for the titles of its related items; they appear a moment later.
 
 ### Fixed
+- Work item titles keep the edited text for retry when saving fails.
 - Selecting the same Reply in Inbox keeps the work item reply you have typed.
 - Work item dialogs keep unsent changes when opening a linked PR from another diff.
 - GitHub connections say that a work item feature is only available for Azure DevOps, instead of showing `unsupported auth provider: github_pat`.

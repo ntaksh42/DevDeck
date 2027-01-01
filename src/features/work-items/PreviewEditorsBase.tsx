@@ -15,7 +15,7 @@ export function TitleEditor({
   pending,
 }: {
   current: string;
-  onSubmit: (title: string) => void;
+  onSubmit: (title: string) => Promise<boolean>;
   pending: boolean;
 }) {
   const [editing, setEditing] = useState(false);
@@ -23,9 +23,10 @@ export function TitleEditor({
   const inputRef = useRef<HTMLInputElement>(null);
   const buttonRef = useRef<HTMLButtonElement>(null);
   const restoreFocus = useRef(false);
+  const retryDraft = useRef<string | null>(null);
 
   function open() {
-    setDraft(current);
+    setDraft(retryDraft.current ?? current);
     setEditing(true);
   }
 
@@ -35,8 +36,15 @@ export function TitleEditor({
   }
 
   function save() {
+    if (pending) return;
     const title = draft.trim();
-    if (title && title !== current.trim() && !pending) onSubmit(title);
+    retryDraft.current = null;
+    if (title && title !== current.trim()) {
+      retryDraft.current = draft;
+      void onSubmit(title).then((saved) => {
+        if (saved) retryDraft.current = null;
+      });
+    }
     close();
   }
 
@@ -67,6 +75,7 @@ export function TitleEditor({
             save();
           } else if (event.key === "Escape") {
             event.preventDefault();
+            retryDraft.current = null;
             close();
           }
         }}

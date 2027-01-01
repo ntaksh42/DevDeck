@@ -5,7 +5,7 @@ import { TitleEditor } from "./PreviewEditorsBase";
 afterEach(cleanup);
 
 function openEditor() {
-  const onSubmit = vi.fn();
+  const onSubmit = vi.fn(async () => true);
   render(<TitleEditor current="Original title" onSubmit={onSubmit} pending={false} />);
   const trigger = screen.getByRole("button", { name: "Edit title" });
   trigger.focus();

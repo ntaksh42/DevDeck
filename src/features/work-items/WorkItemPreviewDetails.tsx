@@ -107,7 +107,7 @@ export function WorkItemPreviewDetails({
   fieldEditorOpen?: boolean;
   tagsPending: boolean;
   onTagsChange: (tags: string[]) => void;
-  onTitleChange: (title: string) => void;
+  onTitleChange: (title: string) => Promise<boolean>;
   titlePending: boolean;
   zoom: number;
   /** Tab-strip controls; gets the comments layout state that lives here. */
