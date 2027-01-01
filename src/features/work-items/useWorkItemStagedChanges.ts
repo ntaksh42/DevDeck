@@ -293,25 +293,24 @@ export function useWorkItemStagedChanges({
     });
   }
 
-  function applyTitle(title: string) {
-    if (!selectedItem) return;
+  async function applyTitle(title: string): Promise<boolean> {
+    if (!selectedItem) return false;
     const epoch = selectionEpochRef.current;
     const id = selectedItem.id;
-    updateFieldsMutation.mutate(
-      {
+    try {
+      await updateFieldsMutation.mutateAsync({
         organizationId: selectedItem.organizationId,
         projectId: selectedItem.projectId,
         workItemId: id,
         fields: [{ referenceName: "System.Title", value: title }],
-      },
-      {
-        onError: (error) => {
-          const msg = `Failed to update #${id}: ${commandErrorMessage(error)}`;
-          if (selectionEpochRef.current === epoch) setApplyError(msg);
-          else pushToast(msg);
-        },
-      },
-    );
+      });
+      return true;
+    } catch (error) {
+      const msg = `Failed to update #${id}: ${commandErrorMessage(error)}`;
+      if (selectionEpochRef.current === epoch) setApplyError(msg);
+      else pushToast(msg);
+      return false;
+    }
   }
 
   function applyClassification(referenceName: string, path: string) {

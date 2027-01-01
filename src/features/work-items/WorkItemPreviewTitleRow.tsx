@@ -13,7 +13,7 @@ export function WorkItemPreviewTitleRow({
   preview: WorkItemPreview;
   /** Off when the State field below already shows it. */
   showState: boolean;
-  onTitleChange: (title: string) => void;
+  onTitleChange: (title: string) => Promise<boolean>;
   titlePending: boolean;
 }) {
   const parent = preview.relations.find((relation) => relation.relationType === "Parent");

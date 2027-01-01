@@ -171,3 +171,20 @@ it("closes the reaction picker on a click elsewhere", async () => {
   fireEvent.pointerDown(screen.getByLabelText("Work item preview"));
   expect(screen.queryByRole("menu", { name: "Reactions" })).toBeNull();
 });
+
+it("keeps a rejected title for retry and lets Escape discard it", async () => {
+  await renderPreview();
+  backend.updateWorkItemFields = async () => { throw new Error("title update failed"); };
+  fireEvent.click(screen.getByRole("button", { name: "Edit title" }));
+  const input = screen.getByRole("textbox", { name: "Edit title" });
+  fireEvent.change(input, { target: { value: "Title to retry" } });
+  fireEvent.keyDown(input, { key: "Enter" });
+
+  await screen.findByText(/title update failed/);
+  fireEvent.click(screen.getByRole("button", { name: "Edit title" }));
+  const reopened = screen.getByRole<HTMLInputElement>("textbox", { name: "Edit title" });
+  expect(reopened.value).toBe("Title to retry");
+  fireEvent.keyDown(reopened, { key: "Escape" });
+  fireEvent.click(screen.getByRole("button", { name: "Edit title" }));
+  expect(screen.getByRole<HTMLInputElement>("textbox", { name: "Edit title" }).value).not.toBe("Title to retry");
+});
