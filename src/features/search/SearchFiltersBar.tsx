@@ -42,6 +42,8 @@ export function SearchFiltersBar({
   onResetFilters: () => void;
 }) {
   const filterCount = activeFilterCount(filters);
+  const isWikiOrCode = scope === "wiki" || scope === "code";
+  const unsupportedFilterInputClass = "disabled:cursor-not-allowed disabled:opacity-50";
 
   function onScopeKeyDown(event: React.KeyboardEvent, index: number) {
     if (event.key === "ArrowRight" || event.key === "ArrowLeft") {
@@ -177,17 +179,18 @@ export function SearchFiltersBar({
           aria-label="Search filters"
           className="flex flex-wrap items-end gap-3 rounded-md border border-border bg-background px-3 py-2 text-xs"
         >
-          <fieldset className="flex items-center gap-2">
+          <fieldset disabled={isWikiOrCode} className={`flex items-center gap-2 ${isWikiOrCode ? "opacity-50" : ""}`}>
             <legend className="mb-1 text-3xs font-medium uppercase tracking-wide text-muted-foreground">
               PR status
             </legend>
             {PR_STATUS_OPTIONS.map((option) => (
-              <label key={option.id} className="flex items-center gap-1 text-xs">
+              <label key={option.id} className={`flex items-center gap-1 text-xs ${isWikiOrCode ? "cursor-not-allowed" : ""}`}>
                 <input
                   type="checkbox"
+                  disabled={isWikiOrCode}
                   checked={filters.prStatuses.includes(option.id)}
                   onChange={() => togglePrStatus(option.id)}
-                  className="rounded border-input"
+                  className="rounded border-input disabled:cursor-not-allowed"
                 />
                 <span>{option.label}</span>
               </label>
@@ -201,6 +204,7 @@ export function SearchFiltersBar({
             <input
               type="text"
               list="search-wi-states"
+              disabled={isWikiOrCode}
               value={filters.wiState}
               placeholder="Any state"
               onChange={(event) => onFiltersChange({ ...filters, wiState: event.target.value })}
@@ -210,7 +214,7 @@ export function SearchFiltersBar({
                   onApplyFilters();
                 }
               }}
-              className="h-7 w-28 rounded-md border border-input bg-field px-2 text-xs outline-none focus:ring-2 focus:ring-ring"
+              className={`h-7 w-28 rounded-md border border-input bg-field px-2 text-xs outline-none focus:ring-2 focus:ring-ring ${unsupportedFilterInputClass}`}
             />
             <datalist id="search-wi-states">
               {WI_STATE_SUGGESTIONS.map((state) => (
@@ -225,6 +229,7 @@ export function SearchFiltersBar({
             </span>
             <input
               type="text"
+              disabled={isWikiOrCode}
               value={filters.createdBy}
               placeholder="Name contains…"
               onChange={(event) => onFiltersChange({ ...filters, createdBy: event.target.value })}
@@ -234,7 +239,7 @@ export function SearchFiltersBar({
                   onApplyFilters();
                 }
               }}
-              className="h-7 w-36 rounded-md border border-input bg-field px-2 text-xs outline-none focus:ring-2 focus:ring-ring"
+              className={`h-7 w-36 rounded-md border border-input bg-field px-2 text-xs outline-none focus:ring-2 focus:ring-ring ${unsupportedFilterInputClass}`}
             />
           </label>
 
@@ -244,9 +249,10 @@ export function SearchFiltersBar({
             </span>
             <input
               type="date"
+              disabled={isWikiOrCode}
               value={filters.fromDate}
               onChange={(event) => onFiltersChange({ ...filters, fromDate: event.target.value })}
-              className="h-7 rounded-md border border-input bg-field px-2 text-xs outline-none focus:ring-2 focus:ring-ring"
+              className={`h-7 rounded-md border border-input bg-field px-2 text-xs outline-none focus:ring-2 focus:ring-ring ${unsupportedFilterInputClass}`}
             />
           </label>
 
@@ -256,9 +262,10 @@ export function SearchFiltersBar({
             </span>
             <input
               type="date"
+              disabled={isWikiOrCode}
               value={filters.toDate}
               onChange={(event) => onFiltersChange({ ...filters, toDate: event.target.value })}
-              className="h-7 rounded-md border border-input bg-field px-2 text-xs outline-none focus:ring-2 focus:ring-ring"
+              className={`h-7 rounded-md border border-input bg-field px-2 text-xs outline-none focus:ring-2 focus:ring-ring ${unsupportedFilterInputClass}`}
             />
           </label>
 
@@ -270,6 +277,12 @@ export function SearchFiltersBar({
             >
               Clear filters
             </button>
+          ) : null}
+
+          {isWikiOrCode ? (
+            <p className="w-full text-2xs text-muted-foreground">
+              Only Project applies to {scope === "wiki" ? "Wiki" : "Code"} search.
+            </p>
           ) : null}
         </div>
       ) : null}
