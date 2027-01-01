@@ -60,6 +60,7 @@ All notable changes to DevDeck (formerly AzDoDeck) are documented here.
 - A work item preview opens without waiting for the titles of its related items; they appear a moment later.
 
 ### Fixed
+- Wiki URLs with a `workitem` parameter no longer open unrelated work items from the palette or Search.
 - Work item titles keep the edited text for retry when saving fails.
 - Selecting the same Reply in Inbox keeps the work item reply you have typed.
 - Work item dialogs keep unsent changes when opening a linked PR from another diff.

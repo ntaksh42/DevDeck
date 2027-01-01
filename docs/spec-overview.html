@@ -702,7 +702,7 @@ crates/azdo-client/                            — Tauri 非依存の独立 ADO 
   <li>リンクの PR は ID でライブ取得し、Active の場合だけアプリ内で開く (完了済み / 破棄済みの PR はブラウザで開ける)。</li>
   <li>パイプライン実行 (<code>/_build/results?buildId={id}</code>) は特定の実行をアプリ内で選ぶ手段が無いためブラウザで開く行だけを出す。</li>
   <li>URL の組織が未登録なら「not registered」と示し、ブラウザで開く行だけを出す。</li>
-  <li>解釈できない URL は通常のテキスト入力として扱う。</li>
+  <li>Wiki の URL は <code>?workitem={id}</code> が付いていても作業項目リンクにせず、通常のテキスト入力として扱う。解釈できない URL も同様に扱う。</li>
   <li><kbd>Ctrl+Enter</kbd> はどの行でも URL をブラウザで開く。</li>
 </ul>
 </details>

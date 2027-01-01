@@ -38,6 +38,8 @@ describe("parsePaletteUrl", () => {
     "https://dev.azure.com/contoso/Web/_git/site",
     "https://dev.azure.com/contoso/Web/_git/site/pullrequest/abc",
     "https://dev.azure.com/contoso/Web/_build?definitionId=4",
+    "https://dev.azure.com/contoso/Demo/_wiki/wikis/Demo.wiki/1/Guide?workitem=123",
+    "https://fabrikam.visualstudio.com/Ops/_WIKI/wikis/Ops.wiki?workitem=42",
     "https://dev.azure.com/contoso/%E0%A4%A/_workitems/edit/1",
   ])("ignores %s", (text) => {
     expect(parsePaletteUrl(text, orgs)).toBeNull();

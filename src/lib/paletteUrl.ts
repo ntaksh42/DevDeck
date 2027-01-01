@@ -36,6 +36,7 @@ function positiveInt(value: string | null | undefined): number | null {
 
 function findTarget(rest: string[], params: URLSearchParams): Pick<PaletteUrlTarget, "kind" | "id"> | null {
   const lower = rest.map((segment) => segment.toLowerCase());
+  if (lower.includes("_wiki")) return null;
   const pr = lower.indexOf("pullrequest");
   if (pr > 0 && lower.includes("_git")) {
     const id = positiveInt(rest[pr + 1]);
