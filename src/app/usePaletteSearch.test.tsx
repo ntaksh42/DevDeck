@@ -230,6 +230,16 @@ describe("usePaletteSearch opening results", () => {
     expect(result.current.paletteSearchItems[0].item?.state).toBe("Completed");
   });
 
+  it("hides PR approve and reject actions in read-only mode", async () => {
+    const pr = { pullRequestId: 43, organizationId: "org-1", repositoryId: "repo", title: "Target PR", status: "active" };
+    searchLocalIndex.mockResolvedValue({ ...nothingLocal, pullRequests: [pr] });
+    searchAll.mockResolvedValue({ workItems: [], pullRequests: [pr], totals: { workItems: 0, pullRequests: 1 }, warnings: [] });
+    const { result } = renderHook(() => usePaletteSearch(true, organizations, false, true), { wrapper });
+    act(() => result.current.setPaletteSearchText("pr:43"));
+    await waitFor(() => expect(result.current.paletteSearchItems.map((item) => item.label)).toEqual(["!43 Target PR"]));
+    expect(result.current.paletteSearchItems.some((item) => /^(Approve|Reject) PR/.test(item.label))).toBe(false);
+  });
+
   it("reports a failed search of the synced items", async () => {
     searchLocalIndex.mockRejectedValue(new Error("database is locked"));
     const { result } = renderHook(() => usePaletteSearch(true, organizations), { wrapper });

@@ -47,6 +47,8 @@ export function usePaletteSearch(
   organizations: Organization[],
   /** The palette lies over a dialog, which would stay in front of another view. */
   overDialog = false,
+  /** Read-only validation mode hides actions that write to the server. */
+  readOnly = false,
 ): UsePaletteSearchResult {
   const queryClient = useQueryClient();
   const [paletteSearchText, setPaletteSearchText] = useState("");
@@ -274,7 +276,7 @@ export function usePaletteSearch(
     const rows = itemSearch.items.map((item) => toRow(item, "Items"));
     // When the user explicitly filters to PRs, offer direct approve/reject
     // actions per result (E-36) so a review vote can be cast from the palette.
-    if (itemKind !== "pullRequests") return rows;
+    if (itemKind !== "pullRequests" || readOnly) return rows;
     for (const { pullRequest: pr, state } of itemSearch.items) {
       if (!pr || (state !== "Active" && state !== "Draft")) continue;
       for (const [verb, vote] of [["Approve", 10], ["Reject", -10]] as const) {
@@ -288,7 +290,7 @@ export function usePaletteSearch(
       }
     }
     return rows;
-  }, [itemSearch.items, itemKind, toRow, votePullRequest]);
+  }, [itemSearch.items, itemKind, readOnly, toRow, votePullRequest]);
 
   const paletteRecentItems = useMemo(
     () => itemSearch.recentItems.map((item) => toRow(item, "Recent")),
