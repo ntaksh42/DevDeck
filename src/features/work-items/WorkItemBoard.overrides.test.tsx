@@ -1,11 +1,12 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import type { WorkItemSummary } from "@/lib/azdoCommands";
+import { getAppSettings, setWorkItemsState, type WorkItemSummary } from "@/lib/azdoCommands";
 import { WorkItemBoard } from "./WorkItemBoard";
 
 vi.mock("@/lib/azdoCommands", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/lib/azdoCommands")>()),
+  getAppSettings: vi.fn(async () => ({ readOnlyValidationModeEnabled: false })),
   listWorkItemTypeStates: vi.fn(async () => ["New", "Active", "Resolved"]),
   setWorkItemsState: vi.fn(async () => [{ id: 1, error: null }]),
 }));
@@ -99,5 +100,29 @@ describe("WorkItemBoard", () => {
     card.dispatchEvent(cardEnter);
     expect(cardEnter.defaultPrevented).toBe(true);
     expect(focusPrimaryPreview).toHaveBeenCalledTimes(1);
+  });
+
+  it("disables dragging and Shift+Arrow column moves in read-only mode", async () => {
+    vi.mocked(getAppSettings).mockResolvedValueOnce({ readOnlyValidationModeEnabled: true } as Awaited<ReturnType<typeof getAppSettings>>);
+    vi.mocked(setWorkItemsState).mockClear();
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(
+      <QueryClientProvider client={client}>
+        <WorkItemBoard list="list" organizationId="org" projectId="proj" results={[item("New")]} />
+      </QueryClientProvider>,
+    );
+
+    const card = await screen.findByRole("option", { name: /Item 1/ });
+    await waitFor(() => expect(card.getAttribute("draggable")).toBe("false"));
+    const group = screen.getByRole("group", { name: /Read-only mode/ });
+
+    fireEvent.keyDown(group, { key: "ArrowRight", shiftKey: true });
+    expect(screen.getByRole("listbox", { name: "New (1)" })).toBeTruthy();
+    expect(setWorkItemsState).not.toHaveBeenCalled();
+
+    const activeColumn = screen.getByRole("listbox", { name: "Active (0)" });
+    fireEvent.drop(activeColumn, { dataTransfer: { getData: () => "org:proj:1" } });
+    expect(screen.getByRole("listbox", { name: "New (1)" })).toBeTruthy();
+    expect(setWorkItemsState).not.toHaveBeenCalled();
   });
 });
