@@ -11,6 +11,12 @@ vi.mock("@/lib/azdoCommands", async (importOriginal) => ({
   setWorkItemsState: vi.fn(async () => [{ id: 1, error: null }]),
 }));
 
+const focusPrimaryPreview = vi.fn();
+vi.mock("@/lib/utils", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/lib/utils")>()),
+  focusPrimaryPreview: () => focusPrimaryPreview(),
+}));
+
 afterEach(cleanup);
 
 function item(state: string): WorkItemSummary {
@@ -66,6 +72,34 @@ describe("WorkItemBoard", () => {
     fireEvent.click(toggle);
     expect(screen.queryByRole("listbox", { name: "New (0)" })).toBeNull();
     expect(screen.getByRole("listbox", { name: "Resolved (1)" })).toBeTruthy();
+  });
+
+  it("does not intercept Enter on a card's work item ID button", async () => {
+    focusPrimaryPreview.mockClear();
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(
+      <QueryClientProvider client={client}>
+        <WorkItemBoard
+          list="list"
+          organizationId="org"
+          projectId="proj"
+          results={[{ ...item("New"), webUrl: "https://dev.azure.com/org/proj/_workitems/edit/1" }]}
+        />
+      </QueryClientProvider>,
+    );
+
+    const idButton = await screen.findByRole("button", { name: "#1" });
+    const event = new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true });
+    idButton.dispatchEvent(event);
+
+    expect(event.defaultPrevented).toBe(false);
+    expect(focusPrimaryPreview).not.toHaveBeenCalled();
+
+    const card = screen.getByRole("option", { name: /Item 1/ });
+    const cardEnter = new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true });
+    card.dispatchEvent(cardEnter);
+    expect(cardEnter.defaultPrevented).toBe(true);
+    expect(focusPrimaryPreview).toHaveBeenCalledTimes(1);
   });
 
   it("disables dragging and Shift+Arrow column moves in read-only mode", async () => {

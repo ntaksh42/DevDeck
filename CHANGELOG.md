@@ -60,6 +60,7 @@ All notable changes to DevDeck (formerly AzDoDeck) are documented here.
 - A work item preview opens without waiting for the titles of its related items; they appear a moment later.
 
 ### Fixed
+- Pressing Enter on a work item ID button inside a Board card opens its link instead of moving focus to the preview.
 - Command palette search tips and footer stay inside short windows and scroll when needed.
 - Pressing Ctrl+K while a Wiki preview is open shows the command palette in front and closes it before the Wiki preview on Escape.
 - Work Item Views no longer steal keyboard focus from an open dialog or command palette when loading finishes.

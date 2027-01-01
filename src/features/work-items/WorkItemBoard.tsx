@@ -351,6 +351,8 @@ export function WorkItemBoard({
       event.preventDefault();
       if (selectedItem?.webUrl) openExternalUrl(selectedItem.webUrl);
     } else if (event.key === 'Enter') {
+      // Let focused buttons/links inside a card (such as #ID) handle Enter natively.
+      if (event.target instanceof Element && event.target.closest('button, a')) return;
       // Move focus into the side preview so its fields/comment are editable from
       // the keyboard, matching the list view (#450).
       event.preventDefault();
