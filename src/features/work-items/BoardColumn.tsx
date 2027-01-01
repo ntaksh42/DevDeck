@@ -95,6 +95,7 @@ const BoardCard = memo(function BoardCard({
   cardIndex,
   selected,
   dragging,
+  readOnly = false,
   registerCard,
   onSelectCard,
   onDragStartCard,
@@ -105,6 +106,7 @@ const BoardCard = memo(function BoardCard({
   cardIndex: number;
   selected: boolean;
   dragging: boolean;
+  readOnly?: boolean;
   registerCard: (key: string, element: HTMLDivElement | null) => void;
   onSelectCard: (columnIndex: number, cardIndex: number, key: string) => void;
   onDragStartCard: (key: string) => void;
@@ -126,10 +128,14 @@ const BoardCard = memo(function BoardCard({
       role="option"
       aria-selected={selected}
       tabIndex={selected ? 0 : -1}
-      draggable
+      draggable={!readOnly}
       onClick={onSelect}
       onFocus={onSelect}
       onDragStart={(event) => {
+        if (readOnly) {
+          event.preventDefault();
+          return;
+        }
         event.dataTransfer.effectAllowed = 'move';
         event.dataTransfer.setData('text/plain', key);
         onDragStartCard(key);
@@ -138,7 +144,7 @@ const BoardCard = memo(function BoardCard({
       className={`flex flex-col gap-1 rounded-md border bg-card p-2 text-left outline-none transition-colors focus:ring-2 focus:ring-inset focus:ring-ring ${
         dragging ? 'opacity-40' : ''
       } ${selected ? 'border-primary bg-secondary' : 'border-border hover:bg-muted/60'}`}
-      style={{ height: BOARD_CARD_HEIGHT, cursor: 'grab' }}
+      style={{ height: BOARD_CARD_HEIGHT, cursor: readOnly ? 'default' : 'grab' }}
     >
       <div className="flex items-center gap-1.5 text-3xs text-muted-foreground">
         {item.workItemType ? (
@@ -252,6 +258,7 @@ export function BoardColumnView({
   selectedKey,
   draggingKey,
   dropActive,
+  readOnly = false,
   registerCard,
   onSelectCard,
   onDragStartCard,
@@ -267,6 +274,7 @@ export function BoardColumnView({
   selectedKey: string | null;
   draggingKey: string | null;
   dropActive: boolean;
+  readOnly?: boolean;
   registerCard: (key: string, element: HTMLDivElement | null) => void;
   onSelectCard: (columnIndex: number, cardIndex: number, key: string) => void;
   onDragStartCard: (key: string) => void;
@@ -328,6 +336,7 @@ export function BoardColumnView({
                     cardIndex={firstRow + index}
                     selected={selectedKey === key}
                     dragging={draggingKey === key}
+                    readOnly={readOnly}
                     registerCard={registerCard}
                     onSelectCard={onSelectCard}
                     onDragStartCard={onDragStartCard}

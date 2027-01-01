@@ -10,6 +10,7 @@ import {
 import { useQueries, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Loader2 } from 'lucide-react';
 import {
+  getAppSettings,
   listWorkItemTypeStates,
   commandErrorMessage,
   type WorkItemPreview,
@@ -65,6 +66,12 @@ export function WorkItemBoard({
   autoFocus?: boolean;
 }) {
   const queryClient = useQueryClient();
+  const settingsQuery = useQuery({
+    queryKey: ['appSettings'],
+    queryFn: getAppSettings,
+    staleTime: 60_000,
+  });
+  const readOnly = settingsQuery.data?.readOnlyValidationModeEnabled ?? false;
   const containerRef = useRef<HTMLDivElement | null>(null);
   const cardRefs = useRef<Map<string, HTMLDivElement>>(new Map());
   const [draggingKey, setDraggingKey] = useState<string | null>(null);
@@ -256,13 +263,18 @@ export function WorkItemBoard({
     else select(column, card, focusKeyRef.current);
   }
 
+  const handleDragStartCard = useCallback((key: string) => {
+    if (readOnly) return;
+    setDraggingKey(key);
+  }, [readOnly]);
+
   const endDrag = useCallback(() => {
     setDraggingKey(null);
     setDropColumn(null);
   }, []);
 
   function handleDragOverColumn(columnIndex: number, event: DragEvent<HTMLDivElement>) {
-    if (!draggingKey) return;
+    if (readOnly || !draggingKey) return;
     event.preventDefault();
     event.dataTransfer.dropEffect = 'move';
     setDropColumn(columnIndex);
@@ -271,6 +283,10 @@ export function WorkItemBoard({
   function handleDropColumn(columnIndex: number, event: DragEvent<HTMLDivElement>) {
     event.preventDefault();
     setDropColumn(null);
+    if (readOnly) {
+      setDraggingKey(null);
+      return;
+    }
     const key = event.dataTransfer.getData('text/plain') || draggingKey;
     setDraggingKey(null);
     if (!key) return;
@@ -281,7 +297,7 @@ export function WorkItemBoard({
   }
 
   function moveSelectedCardToColumn(delta: number) {
-    if (!selectedItem) return;
+    if (readOnly || !selectedItem) return;
     const targetIndex = selected.column + delta;
     const target = columns[targetIndex];
     if (!target) return;
@@ -387,7 +403,11 @@ export function WorkItemBoard({
             data-pane-arrow-keys="local"
             tabIndex={-1}
             role="group"
-            aria-label="Work item board. Use arrow keys to move between cards, Shift+Arrow to change a card's state, Enter to open the preview."
+            aria-label={
+              readOnly
+                ? "Work item board. Read-only mode: cards cannot be moved. Use arrow keys to move between cards, Enter to open the preview."
+                : "Work item board. Use arrow keys to move between cards, Shift+Arrow to change a card's state, Enter to open the preview."
+            }
             onKeyDown={handleKeyDown}
             className="flex min-h-0 min-w-0 flex-1 gap-2 overflow-x-auto pb-1 outline-none"
           >
@@ -405,9 +425,10 @@ export function WorkItemBoard({
                 selectedKey={columnIndex === selected.column ? selected.key : null}
                 draggingKey={draggingKey}
                 dropActive={dropColumn === columnIndex}
+                readOnly={readOnly}
                 registerCard={registerCard}
                 onSelectCard={select}
-                onDragStartCard={setDraggingKey}
+                onDragStartCard={handleDragStartCard}
                 onDragEndCard={endDrag}
                 onDragOverColumn={handleDragOverColumn}
                 onDragLeaveColumn={() => setDropColumn(null)}
@@ -435,7 +456,9 @@ export function WorkItemBoard({
         summary={[
           itemCount(effectiveResults.length),
           snoozed.size > 0 && `${snoozed.size} snoozed`,
-          "Arrows move · Shift+Arrow changes state · Enter preview",
+          readOnly
+            ? "Read-only · Arrows move · Enter preview"
+            : "Arrows move · Shift+Arrow changes state · Enter preview",
         ]}
         helpSection="work-items"
       />
