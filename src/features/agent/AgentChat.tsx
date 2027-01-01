@@ -54,7 +54,7 @@ export const AgentChat = forwardRef<
           >
             <ArrowLeft className="h-3.5 w-3.5" />
           </button>
-          <span className="min-w-0 flex-1 truncate text-[13px] font-semibold" title={note.body}>
+          <span className="min-w-0 flex-1 truncate text-sm font-semibold" title={note.body}>
             {note.body.split("\n")[0]}
           </span>
           <AgentStatus note={note} />

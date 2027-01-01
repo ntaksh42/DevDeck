@@ -193,7 +193,7 @@ export function ThreadPanel({
               idleHint={
                 <>
                   {hasStoredDraft ? (
-                    <span className="rounded bg-amber-100 px-1 text-2xs font-semibold leading-4 text-amber-900 dark:bg-amber-950 dark:text-amber-200">
+                    <span className="rounded bg-warning/15 px-1 text-2xs font-semibold leading-4 text-warning">
                       Draft kept
                     </span>
                   ) : null}
@@ -348,7 +348,7 @@ export function WorkItemPanel({
               idleHint={
                 <>
                   {hasStoredDraft ? (
-                    <span className="rounded bg-amber-100 px-1 text-2xs font-semibold leading-4 text-amber-900 dark:bg-amber-950 dark:text-amber-200">
+                    <span className="rounded bg-warning/15 px-1 text-2xs font-semibold leading-4 text-warning">
                       Draft kept
                     </span>
                   ) : null}

@@ -28,6 +28,21 @@ test("pane highlight follows comment input and Agent focus but skips grid panes"
   await expect.poll(highlighted).toEqual([]);
   await page.locator("body").click({ position: { x: 1, y: 1 } });
   await expect.poll(highlighted).toEqual([]);
+
+  // Single-pane Settings skips the outer focus frame until Agent splits the window.
+  await page.keyboard.press("Control+j");
+  await expect(page.getByRole("complementary", { name: "Agent", exact: true })).toHaveCount(0);
+  await page.keyboard.press("Control+,");
+  const filterSettings = page.getByRole("searchbox", { name: "Filter settings" });
+  await filterSettings.focus();
+  const viewFrameShadow = () =>
+    page.locator("[data-focus-frame]:has(> [data-focus-pane='view'])")
+      .evaluate((el) => getComputedStyle(el, "::after").boxShadow);
+  await expect.poll(viewFrameShadow).toBe("none");
+  await page.keyboard.press("Control+j");
+  await expect(page.getByRole("complementary", { name: "Agent", exact: true })).toBeVisible();
+  await filterSettings.focus();
+  await expect.poll(viewFrameShadow).not.toBe("none");
 });
 
 test("the board's frame does not scroll away with its columns", async ({ page }) => {

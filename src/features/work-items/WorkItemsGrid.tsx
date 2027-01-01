@@ -393,7 +393,7 @@ export function WorkItemsGrid({
         <DockableWorkspace
           storageKey={`${previewStorageKey}:dockview:v1`}
           panels={[
-            { id: 'grid', title: 'Work items', content: gridPane, minWidth: 480, headerActions: (
+            { id: 'grid', title: 'Work items', content: gridPane, minWidth: 480, listShare: triageScope ? undefined : 0.51, headerActions: (
               <div className="flex h-full min-w-0 items-center gap-1">
                 {stateView ? <ListStateChip label={stateView} onClear={leaveStateView} /> : null}
                 {filterBar}

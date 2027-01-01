@@ -22,7 +22,12 @@ export function HeaderToolbarSlotProvider({ children }: { children: ReactNode })
  * below a control in the toolbar stay visible over the panes. */
 export function HeaderToolbarTarget() {
   const { setElement } = useContext(HeaderToolbarSlotContext);
-  return <div ref={setElement} className="flex min-w-0 flex-1 items-center gap-2" />;
+  return (
+    <div
+      ref={setElement}
+      className="ml-1 flex min-w-0 flex-1 items-center gap-2 empty:hidden before:mr-1 before:h-4 before:w-px before:shrink-0 before:bg-border"
+    />
+  );
 }
 
 /** Renders `children` into the header when it is mounted, inline otherwise. */

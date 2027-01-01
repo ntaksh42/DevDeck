@@ -128,7 +128,7 @@ export function SearchResultsList({
     <div
       ref={scrollRef}
       data-primary-grid="true"
-      className="flex min-h-0 flex-1 flex-col overflow-y-auto border-r border-border bg-card"
+      className="flex min-h-0 flex-1 flex-col overflow-y-auto rounded-lg border border-border bg-card shadow-[0_1px_3px_hsl(220_30%_20%/0.10),0_4px_12px_hsl(220_30%_20%/0.06)]"
       aria-label="Search results"
     >
       {warnings.length > 0 ? (

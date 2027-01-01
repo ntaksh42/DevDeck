@@ -169,7 +169,7 @@ export function useCrossSearch({
         key,
         title: `${formatPrNumber(pr.pullRequestId)} ${pr.title}`,
         subtitle: `${pr.projectName} / ${pr.repositoryName} · ${pr.createdBy ?? "Unknown"}`,
-        badge: pr.isDraft ? "Draft" : pr.status,
+        badge: pr.isDraft ? "Draft" : pr.status ? pr.status.charAt(0).toUpperCase() + pr.status.slice(1) : "Active",
         date: pr.creationDate,
         webUrl: pr.webUrl ?? null,
         cached,

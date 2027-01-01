@@ -149,7 +149,7 @@ export function SearchFiltersBar({
             className={`inline-flex h-7 items-center gap-1.5 rounded-md border px-2.5 text-xs font-medium outline-none focus:ring-2 focus:ring-ring ${
               filtersOpen || filterCount > 0
                 ? "border-primary/60 bg-primary/10 text-foreground"
-                : "border-border bg-background text-muted-foreground hover:bg-secondary hover:text-foreground"
+                : "border-input bg-field text-foreground hover:bg-secondary"
             }`}
           >
             <SlidersHorizontal className="h-3.5 w-3.5" aria-hidden="true" />
@@ -177,7 +177,7 @@ export function SearchFiltersBar({
       {filtersOpen ? (
         <div
           aria-label="Search filters"
-          className="flex flex-wrap items-end gap-3 rounded-md border border-border bg-background px-3 py-2 text-xs"
+          className="flex flex-wrap items-end gap-3 rounded-md border border-border bg-muted/40 px-3 py-2 text-xs"
         >
           <fieldset disabled={isWikiOrCode} className={`flex items-center gap-2 ${isWikiOrCode ? "opacity-50" : ""}`}>
             <legend className="mb-1 text-3xs font-medium uppercase tracking-wide text-muted-foreground">

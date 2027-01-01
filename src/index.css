@@ -148,6 +148,14 @@
     @apply border-border;
   }
 
+  /* Custom clear buttons handle clearing; hide Chromium's native blue × so
+     search inputs never render two clear buttons side by side. */
+  input[type="search"]::-webkit-search-cancel-button {
+    -webkit-appearance: none;
+    appearance: none;
+    display: none;
+  }
+
   /* Fallback keyboard focus ring in the theme color. Controls that style their
      own focus (focus:outline-none + ring-*) override it, since :where() adds no
      specificity; it only replaces the browser's default ring, which is
@@ -350,13 +358,27 @@ select:not([multiple]):not([size]) {
   --dv-separator-border: transparent;
 }
 
-/* Pane boundaries: every group draws its own border, so adjacent panes read
-   as separate cards (a border, not a dockview gap, so sizes stay exact). */
+/* Pane boundaries: every group draws its own border and sits inside a padded
+   .dv-view slot so adjacent panes read as floating cards like PrDiffReview
+   while dockview's split widths stay exact. */
 .dv-dockview .dv-groupview {
   border: 1px solid hsl(var(--border));
-  border-radius: 10px;
+  border-radius: var(--radius);
   overflow: hidden;
   box-shadow: 0 1px 3px hsl(220 30% 20% / 0.10), 0 4px 12px hsl(220 30% 20% / 0.06);
+}
+
+.dv-dockview .dv-split-view-container.dv-horizontal > .dv-view-container > .dv-view:not(:last-child) {
+  padding-right: 3px;
+}
+.dv-dockview .dv-split-view-container.dv-horizontal > .dv-view-container > .dv-view:not(:first-child) {
+  padding-left: 3px;
+}
+.dv-dockview .dv-split-view-container.dv-vertical > .dv-view-container > .dv-view:not(:last-child):not(:has(> .dv-groupview[data-group-collapsed])) {
+  padding-bottom: 6px;
+}
+.dv-dockview .dv-split-view-container.dv-vertical > .dv-view-container > .dv-view:has(> .dv-groupview[data-group-collapsed]) + .dv-view {
+  padding-top: 6px;
 }
 
 /* Paint above opaque pane contents; nested panes highlight only the focus owner. */
@@ -368,9 +390,12 @@ select:not([multiple]):not([size]) {
 /* A pane that scrolls itself would carry an absolutely positioned frame away
    with its content, so it sits directly inside a non-scrolling
    [data-focus-frame] wrapper that paints the frame instead. Grids show focus
-   on the row itself, so a pane holding a grid skips the frame. */
-[data-focus-pane]:focus-within:not(:has([data-focus-pane]:focus-within)):not(:has([data-primary-grid])):not([data-focus-frame] > *)::after,
-[data-focus-frame]:has(> [data-focus-pane]:focus-within):not(:has(> [data-focus-pane] [data-focus-pane]:focus-within)):not(:has(> [data-focus-pane] [data-primary-grid]))::after {
+   on the row itself, so a pane holding a grid skips the frame. Single-pane
+   views (Settings, Setup) sit alone in [data-focus-pane="view"] unless the
+   Agent panel is open beside them, so skip the frame while there is only one
+   pane on screen. */
+[data-focus-pane]:not([data-focus-pane="view"]):focus-within:not(:has([data-focus-pane]:focus-within)):not(:has([data-primary-grid])):not([data-focus-frame] > *)::after,
+[data-focus-frame]:not(:only-child:has(> [data-focus-pane="view"])):has(> [data-focus-pane]:focus-within):not(:has(> [data-focus-pane] [data-focus-pane]:focus-within)):not(:has(> [data-focus-pane] [data-primary-grid]))::after {
   content: "";
   position: absolute;
   inset: 0;

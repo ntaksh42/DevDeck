@@ -78,31 +78,31 @@ const KIND_LABELS: Record<string, string> = {
 };
 
 const KIND_CLASSES: Record<string, string> = {
-  pr_mention: "text-amber-800 dark:text-amber-300",
-  pr_group_mention: "text-orange-700 dark:text-orange-300",
-  pr_reply: "text-sky-700 dark:text-sky-300",
-  pr_review_request: "text-blue-700 dark:text-blue-300",
+  pr_mention: "text-warning",
+  pr_group_mention: "text-warning",
+  pr_reply: "text-info",
+  pr_review_request: "text-link",
   pr_returned: "text-violet-700 dark:text-violet-300",
-  wi_mention: "text-emerald-700 dark:text-emerald-300",
+  wi_mention: "text-success",
   wi_reply: "text-teal-700 dark:text-teal-300",
   pr_waiting: "text-rose-700 dark:text-rose-300",
   wi_waiting: "text-rose-700 dark:text-rose-300",
-  wi_assigned: "text-emerald-700 dark:text-emerald-300",
+  wi_assigned: "text-success",
   pipeline_failed: "text-destructive",
 };
 
 const KIND_BADGE_CLASSES: Record<string, string> = {
-  pr_mention: "bg-amber-100 text-amber-900 dark:bg-amber-950 dark:text-amber-200",
-  pr_group_mention: "bg-orange-100 text-orange-900 dark:bg-orange-950 dark:text-orange-200",
-  pr_reply: "bg-sky-100 text-sky-900 dark:bg-sky-950 dark:text-sky-200",
-  pr_review_request: "bg-blue-100 text-blue-900 dark:bg-blue-950 dark:text-blue-200",
+  pr_mention: "bg-warning/15 text-warning",
+  pr_group_mention: "bg-warning/15 text-warning",
+  pr_reply: "bg-info/15 text-info",
+  pr_review_request: "bg-primary/15 text-link",
   pr_returned: "bg-violet-100 text-violet-900 dark:bg-violet-950 dark:text-violet-200",
-  wi_mention: "bg-emerald-100 text-emerald-900 dark:bg-emerald-950 dark:text-emerald-200",
+  wi_mention: "bg-success/15 text-success",
   wi_reply: "bg-teal-100 text-teal-900 dark:bg-teal-950 dark:text-teal-200",
   pr_waiting: "bg-rose-100 text-rose-900 dark:bg-rose-950 dark:text-rose-200",
   wi_waiting: "bg-rose-100 text-rose-900 dark:bg-rose-950 dark:text-rose-200",
-  wi_assigned: "bg-emerald-100 text-emerald-900 dark:bg-emerald-950 dark:text-emerald-200",
-  pipeline_failed: "bg-red-100 text-red-900 dark:bg-red-950 dark:text-red-200",
+  wi_assigned: "bg-success/15 text-success",
+  pipeline_failed: "bg-destructive/15 text-destructive",
 };
 
 export function inboxKindLabel(kind: string): string {

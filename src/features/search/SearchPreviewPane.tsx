@@ -22,8 +22,8 @@ export function SearchPreviewPane({
     <div
       ref={scrollRef}
       data-primary-preview="true"
-      className="hidden min-h-0 flex-1 flex-col overflow-y-auto bg-card p-4 md:flex"
-      style={{ "--surface": "var(--card)" } as React.CSSProperties}
+      className="hidden min-h-0 flex-1 flex-col overflow-y-auto rounded-lg border border-border bg-card p-4 shadow-[0_1px_3px_hsl(220_30%_20%/0.10),0_4px_12px_hsl(220_30%_20%/0.06)] md:flex"
+      style={{ "--surface": "hsl(var(--card))" } as React.CSSProperties}
       aria-label="Search result preview"
     >
       {!item ? (
@@ -54,7 +54,7 @@ export function SearchPreviewPane({
               <button
                 type="button"
                 onClick={() => onOpenExternal(item)}
-                className="inline-flex h-8 items-center gap-1.5 rounded-md border border-border bg-background px-3 text-xs font-medium outline-none hover:bg-secondary focus:ring-2 focus:ring-ring"
+                className="inline-flex h-8 items-center gap-1.5 rounded-md border border-input bg-field px-3 text-xs font-medium outline-none hover:bg-secondary focus:ring-2 focus:ring-ring"
               >
                 <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
                 Browser
@@ -64,7 +64,7 @@ export function SearchPreviewPane({
               <button
                 type="button"
                 onClick={() => onCopyUrl(item)}
-                className="inline-flex h-8 items-center gap-1.5 rounded-md border border-border bg-background px-3 text-xs font-medium outline-none hover:bg-secondary focus:ring-2 focus:ring-ring"
+                className="inline-flex h-8 items-center gap-1.5 rounded-md border border-input bg-field px-3 text-xs font-medium outline-none hover:bg-secondary focus:ring-2 focus:ring-ring"
               >
                 <Copy className="h-3.5 w-3.5" aria-hidden="true" />
                 Copy link
@@ -72,7 +72,7 @@ export function SearchPreviewPane({
             ) : null}
           </div>
 
-          <dl className="grid grid-cols-[120px_1fr] gap-y-2 rounded-md border border-border bg-background p-3 text-xs">
+          <dl className="grid grid-cols-[120px_1fr] gap-y-2 rounded-md border border-border bg-muted/40 p-3 text-xs">
             {item.kind === "pullRequests" ? (
               <>
                 <dt className="text-muted-foreground">Project</dt>
@@ -84,7 +84,7 @@ export function SearchPreviewPane({
                 <dt className="text-muted-foreground">Author</dt>
                 <dd>{item.data.createdBy ?? "—"}</dd>
                 <dt className="text-muted-foreground">Status</dt>
-                <dd>{item.data.isDraft ? `${item.data.status} (draft)` : item.data.status}</dd>
+                <dd className="capitalize">{item.data.isDraft ? `${item.data.status} (draft)` : item.data.status}</dd>
               </>
             ) : item.kind === "workItems" ? (
               <>

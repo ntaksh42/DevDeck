@@ -115,6 +115,7 @@ export function useCollapsedGroups({
     for (const spec of panels.current) {
       const group = api.getPanel(spec.id)?.api.group;
       if (!group) continue;
+      group.element.toggleAttribute("data-group-collapsed", collapsed.has(spec.id));
       if (candidates.includes(spec.id)) {
         // Folded, its controls must not stay in the tab order.
         group.element.querySelector(".dv-content-container")?.toggleAttribute("inert", collapsed.has(spec.id));

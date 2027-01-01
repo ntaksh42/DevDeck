@@ -288,7 +288,7 @@ export function WorkItemPreviewDetails({
   }
 
   const header = (
-    <div className="bg-card py-1.5 text-[13px]">
+    <div className="bg-card py-1.5 text-sm">
       <WorkItemPreviewTitleRow
         preview={preview}
         showState={!selectedFieldKeys.includes("state")}
@@ -388,7 +388,7 @@ export function WorkItemPreviewDetails({
       ref={rootRef}
       aria-keyshortcuts="Control+P"
       aria-label="Work item preview"
-      className={`min-h-0 flex-1 overflow-auto px-2.5 pb-2 bg-card text-[13px] outline-none focus:bg-[color-mix(in_srgb,hsl(var(--primary))_2%,hsl(var(--card)))] ${
+      className={`min-h-0 flex-1 overflow-auto px-2.5 pb-2 bg-card text-sm outline-none focus:bg-[color-mix(in_srgb,hsl(var(--primary))_2%,hsl(var(--card)))] ${
         sections.dragging ? "[&_iframe]:pointer-events-none" : ""
       }`}
       data-primary-preview="true"
@@ -460,7 +460,7 @@ export function WorkItemPreviewDetails({
               {commentsInSide ? null : composer}
             </div>
             {columns.divider}
-            <div className="flex min-h-0 flex-col bg-card text-[13px]">
+            <div className="flex min-h-0 flex-col bg-card text-sm">
               <div data-focus-frame className="flex min-h-0 flex-1 flex-col">
                 <div
                   data-focus-pane="work-item-side"

@@ -66,7 +66,7 @@ export function AgentProposal({
           )
         ) : null}
         <div className="rounded border border-dashed border-border px-1.5 py-1">
-          <NoteMarkdown text={reply.body} className="text-[13px] leading-5 text-foreground" />
+          <NoteMarkdown text={reply.body} className="text-sm leading-5 text-foreground" />
         </div>
         {posted ? (
           <p className="flex items-center gap-1 text-2xs text-muted-foreground">

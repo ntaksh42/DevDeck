@@ -20,6 +20,7 @@ import { focusPrimaryPreview, isEditableTarget } from '@/lib/utils';
 import { openExternalUrl } from '@/lib/openExternal';
 import { whenSettled } from '@/lib/settledFetch';
 import { HeaderToolbarPortal } from '@/components/HeaderToolbarSlot';
+import { PreviewToolbarSlotProvider, usePreviewToolbarSlot } from '@/components/PreviewToolbarSlot';
 import { itemCount, ListStatusBar } from '@/components/ListStatusBar';
 import { PreviewEmptyState } from '@/components/StateDisplay';
 import { useActiveWorkItemSnoozes } from './useActiveWorkItemSnoozes';
@@ -182,6 +183,7 @@ export function WorkItemBoard({
   const [customPreviewFields, setCustomPreviewFields] = useState<CustomPreviewField[]>(
     () => loadCustomPreviewFields(),
   );
+  const previewToolbar = usePreviewToolbarSlot();
   const customPreviewFieldRefs = useMemo(
     () => customPreviewFields.map((field) => field.referenceName),
     [customPreviewFields],
@@ -384,7 +386,7 @@ export function WorkItemBoard({
   }
 
   return (
-    <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden rounded-md border border-border bg-card">
+    <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden rounded-lg border border-border bg-card shadow-[0_1px_3px_hsl(220_30%_20%/0.10),0_4px_12px_hsl(220_30%_20%/0.06)]">
       <HeaderToolbarPortal>
         <BoardJumpBar
           populatedColumns={populatedColumns}
@@ -439,19 +441,25 @@ export function WorkItemBoard({
             ))}
           </div>
         </div>
-        <div className="hidden w-[320px] shrink-0 lg:flex lg:flex-col" data-focus-pane="board-preview" tabIndex={-1}>
-          <WorkItemPreviewPanel
-            customPreviewFields={customPreviewFields}
-            onCustomPreviewFieldsChange={(fields) => {
-              storeCustomPreviewFields(fields);
-              setCustomPreviewFields(fields);
-            }}
-            preview={previewQuery.data ?? null}
-            previewError={previewQuery.isError ? commandErrorMessage(previewQuery.error) : null}
-            previewLoading={previewQuery.isFetching}
-            selectedItem={selectedItem}
-            onPreviewUpdated={handlePreviewUpdated}
-          />
+        <div className="hidden w-[340px] shrink-0 overflow-hidden rounded-md border border-border bg-card lg:flex lg:flex-col xl:w-[380px]" data-focus-pane="board-preview" tabIndex={-1}>
+          <div className="flex h-7 shrink-0 items-center justify-between border-b border-border bg-muted px-2.5 text-xs">
+            <span className="font-semibold text-foreground">Preview</span>
+            {previewToolbar.slot}
+          </div>
+          <PreviewToolbarSlotProvider value={previewToolbar.element}>
+            <WorkItemPreviewPanel
+              customPreviewFields={customPreviewFields}
+              onCustomPreviewFieldsChange={(fields) => {
+                storeCustomPreviewFields(fields);
+                setCustomPreviewFields(fields);
+              }}
+              preview={previewQuery.data ?? null}
+              previewError={previewQuery.isError ? commandErrorMessage(previewQuery.error) : null}
+              previewLoading={previewQuery.isFetching}
+              selectedItem={selectedItem}
+              onPreviewUpdated={handlePreviewUpdated}
+            />
+          </PreviewToolbarSlotProvider>
         </div>
       </div>
       <ListStatusBar
