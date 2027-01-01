@@ -377,7 +377,7 @@ select:not([multiple]):not([size]) {
 .dv-dockview .dv-split-view-container.dv-vertical > .dv-view-container > .dv-view:not(:last-child):not(:has(> .dv-groupview[data-group-collapsed])) {
   padding-bottom: 6px;
 }
-.dv-dockview .dv-split-view-container.dv-vertical > .dv-view-container > .dv-view:has(> .dv-groupview[data-group-collapsed]) + .dv-view {
+.dv-dockview .dv-split-view-container.dv-vertical > .dv-view-container > .dv-view:has(> .dv-groupview[data-group-collapsed]) + .dv-view:not(:has(> .dv-groupview[data-group-collapsed])) {
   padding-top: 6px;
 }
 

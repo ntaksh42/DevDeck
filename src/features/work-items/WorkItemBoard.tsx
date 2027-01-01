@@ -441,7 +441,7 @@ export function WorkItemBoard({
             ))}
           </div>
         </div>
-        <div className="hidden w-[340px] shrink-0 overflow-hidden rounded-md border border-border bg-card lg:flex lg:flex-col xl:w-[380px]" data-focus-pane="board-preview" tabIndex={-1}>
+        <div className="hidden w-[340px] shrink-0 overflow-hidden rounded-md border border-border bg-card lg:flex lg:flex-col xl:w-[380px] [&>aside]:rounded-none [&>aside]:border-0 [&>aside]:shadow-none" data-focus-pane="board-preview" tabIndex={-1}>
           <div className="flex h-7 shrink-0 items-center justify-between border-b border-border bg-muted px-2.5 text-xs">
             <span className="font-semibold text-foreground">Preview</span>
             {previewToolbar.slot}

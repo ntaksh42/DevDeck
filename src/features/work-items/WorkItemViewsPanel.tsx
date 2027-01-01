@@ -407,7 +407,7 @@ export function WorkItemViewsPanel({
       />
 
       {selectedView && !draft.dialogOpen ? (
-        <div className={`flex min-h-0 flex-1 flex-col ${layout === "list" ? "" : "gap-1.5 p-1.5"}`}>
+        <div className={`flex min-h-0 flex-1 flex-col ${layout === "list" && selectedView.previewVisible !== false ? "" : "gap-1.5 p-1.5"}`}>
           {failedQuery.isError ? (
             <ErrorState
               message={commandErrorMessage(failedQuery.error)}
