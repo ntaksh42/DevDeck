@@ -50,7 +50,7 @@ async fn update_candidates_are_cached_per_work_item() {
 }
 
 #[test]
-fn summarize_mention_candidate_prefers_provider_display_name() {
+fn summarize_mention_candidate_prefers_provider_over_plain_display_name() {
     let mut properties = HashMap::new();
     properties.insert(
         "Mail".to_string(),
@@ -309,8 +309,10 @@ fn summarize_mention_candidate_skips_azure_devops_service_identity() {
 fn a_mentioned_build_service_keeps_its_name() {
     let identity: Identity = serde_json::from_value(json!({
         "id": "c35b24ff-cf98-4d54-921a-e8b948ec0d5c",
-        "providerDisplayName": "Fabrikam Build Service (contoso)",
+        "providerDisplayName": "213eaeea-21eb-4c9c-8e08-c72fc6157f71",
+        "customDisplayName": "Fabrikam Build Service (contoso)",
         "properties": {
+            "Account": { "$value": "213eaeea-21eb-4c9c-8e08-c72fc6157f71" },
             "SchemaClassName": { "$value": "User" },
             "Domain": { "$value": "Build" }
         }
@@ -320,6 +322,20 @@ fn a_mentioned_build_service_keeps_its_name() {
     let candidate = mention_name_candidate(identity).unwrap();
 
     assert_eq!(candidate.display_name, "Fabrikam Build Service (contoso)");
+}
+
+#[test]
+fn a_blank_custom_display_name_is_ignored() {
+    let identity: Identity = serde_json::from_value(json!({
+        "id": "user-1",
+        "providerDisplayName": "Alice Johnson",
+        "customDisplayName": " "
+    }))
+    .unwrap();
+
+    let candidate = mention_name_candidate(identity).unwrap();
+
+    assert_eq!(candidate.display_name, "Alice Johnson");
 }
 
 // ---- push_unique_mention_candidate dedup tests ----

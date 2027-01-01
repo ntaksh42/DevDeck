@@ -29,9 +29,11 @@ pub(crate) fn mention_name_candidate(identity: Identity) -> Option<MentionCandid
         .clone()
         .or_else(|| identity.property_value("Mail").map(ToString::to_string))
         .or_else(|| identity.property_value("Account").map(ToString::to_string));
+    // A custom name replaces the provider's, which for a build service is a bare GUID.
     let display_name = identity
-        .provider_display_name
-        .or(identity.custom_display_name)
+        .custom_display_name
+        .filter(|name| !name.trim().is_empty())
+        .or(identity.provider_display_name)
         .or(identity.display_name)
         .or_else(|| unique_name.clone())?;
     Some(MentionCandidate {
