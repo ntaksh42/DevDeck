@@ -50,7 +50,7 @@ async fn update_candidates_are_cached_per_work_item() {
 }
 
 #[test]
-fn summarize_mention_candidate_prefers_provider_display_name() {
+fn summarize_mention_candidate_prefers_provider_over_plain_display_name() {
     let mut properties = HashMap::new();
     properties.insert(
         "Mail".to_string(),
@@ -322,6 +322,20 @@ fn a_mentioned_build_service_keeps_its_name() {
     let candidate = mention_name_candidate(identity).unwrap();
 
     assert_eq!(candidate.display_name, "Fabrikam Build Service (contoso)");
+}
+
+#[test]
+fn a_blank_custom_display_name_is_ignored() {
+    let identity: Identity = serde_json::from_value(json!({
+        "id": "user-1",
+        "providerDisplayName": "Alice Johnson",
+        "customDisplayName": " "
+    }))
+    .unwrap();
+
+    let candidate = mention_name_candidate(identity).unwrap();
+
+    assert_eq!(candidate.display_name, "Alice Johnson");
 }
 
 // ---- push_unique_mention_candidate dedup tests ----
