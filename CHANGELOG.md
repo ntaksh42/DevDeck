@@ -60,6 +60,7 @@ All notable changes to DevDeck (formerly AzDoDeck) are documented here.
 - A work item preview opens without waiting for the titles of its related items; they appear a moment later.
 
 ### Fixed
+- Search disables PR and Work Item filters on Wiki and Code tabs and omits Wiki and Code results with a notice when Created by or date filters are active.
 - Wiki URLs with a `workitem` parameter no longer open unrelated work items from the palette or Search.
 - Work item titles keep the edited text for retry when saving fails.
 - Selecting the same Reply in Inbox keeps the work item reply you have typed.

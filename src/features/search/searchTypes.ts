@@ -84,6 +84,10 @@ export type SearchResultItem =
       data: CodeSearchHit;
     };
 
+export function hasAuthorOrDateFilter(filters: SearchFilters): boolean {
+  return Boolean(filters.createdBy.trim() || filters.fromDate || filters.toDate);
+}
+
 export function hasActiveFilters(filters: SearchFilters): boolean {
   const nonDefaultPr =
     filters.prStatuses.length !== 1 || filters.prStatuses[0] !== "active";
