@@ -106,3 +106,20 @@ it("does not mark the user's own edit as unread once a refresh brings it back", 
 
   await waitFor(() => expect(within(grid).queryByLabelText("Unread activity")).toBeNull());
 });
+
+it("does not steal focus from an open dialog on mount when autoFocus is true", () => {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  render(
+    <QueryClientProvider client={client}>
+      <div role="dialog" aria-modal="true" aria-label="Command palette">
+        <input aria-label="Palette input" autoFocus />
+      </div>
+    </QueryClientProvider>,
+  );
+  const paletteInput = screen.getByLabelText("Palette input");
+  paletteInput.focus();
+  expect(document.activeElement).toBe(paletteInput);
+
+  renderGrid([item(1)], { autoFocus: true });
+  expect(document.activeElement).toBe(paletteInput);
+});

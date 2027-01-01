@@ -40,6 +40,7 @@ import {
 } from './BoardColumn';
 import { useBoardMoves } from './useBoardMoves';
 import { useBoardSelection } from './useBoardSelection';
+import { hasBlockingViewSwitchOverlay } from './workItemViewsShortcuts';
 import { useLatestRef } from '@/lib/useLatestRef';
 
 const NO_COLUMNS: BoardColumn[] = [];
@@ -166,7 +167,7 @@ export function WorkItemBoard({
     }
     if (didAutoFocusRef.current || !containerRef.current) return;
     didAutoFocusRef.current = true;
-    containerRef.current.focus();
+    if (!hasBlockingViewSwitchOverlay()) containerRef.current.focus();
   }, [autoFocus, showsBoard]);
 
   // Side preview so the board reaches feature parity with the list view
