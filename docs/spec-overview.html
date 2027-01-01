@@ -273,7 +273,7 @@ crates/azdo-client/                            — Tauri 非依存の独立 ADO 
 <details class="topic"><summary><h4 id="フィルタと-board">フィルタと Board</h4><span>一覧と Board の両方に同じ絞り込みが効く。</span></summary>
 <ul>
   <li>テキストフィルタ (<kbd>Ctrl+F</kbd>/<kbd>/</kbd> でフォーカス、<code>parseSearchQuery</code>/<code>matchesWorkItemQuery</code> によるスマート検索、list/board 両レイアウトに適用)。</li>
-  <li>Board では 0 件の状態の列を狭く表示し、アプリのヘッダー行に絞り込みの Ctrl+F ボタン、件数のある列へのジャンプボタン、「Hide empty」トグルを置く (<code>HeaderToolbarPortal</code>)。0 件の列は見出しの長さに合わせた幅にする (ドラッグ中は空列を自動表示する)。初期表示時は最初の件数あり列を自動選択する。</li>
+  <li>Board では 0 件の状態の列を狭く表示し、アプリのヘッダー行に絞り込みの Ctrl+F ボタン、件数のある列へのジャンプボタン、「Hide empty」トグルを置く (<code>HeaderToolbarPortal</code>)。0 件の列は見出しの長さに合わせた幅にする (ドラッグ中は空列を自動表示する)。初期表示時は最初の件数あり列を自動選択する。読み取り専用モードではカードのドラッグと <kbd>Shift</kbd>+矢印による列移動を無効にする。</li>
   <li>カードはその列にもドロップできる。</li>
 </ul>
 </details>
