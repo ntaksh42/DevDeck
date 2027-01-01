@@ -23,6 +23,12 @@ test('reorders saved view cards and compact rows and remembers their order', asy
   const alpha = options.filter({ hasText: 'Alpha' });
   const bravo = options.filter({ hasText: 'Bravo' });
   const charlie = options.filter({ hasText: 'Charlie' });
+  await expect(alpha.getByText('Ctrl+1', { exact: true })).toHaveCount(0);
+  await page.keyboard.press('Control+2');
+  await expect(bravo).toHaveAttribute('aria-selected', 'true');
+  await page.keyboard.press('Control+1');
+  await expect(alpha).toHaveAttribute('aria-selected', 'true');
+
   await charlie.dragTo(alpha);
   await expect.poll(order).toEqual(['Charlie', 'Alpha', 'Bravo']);
   await expect(alpha).toHaveAttribute('aria-selected', 'true');
