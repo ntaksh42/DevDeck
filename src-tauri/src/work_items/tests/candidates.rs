@@ -309,8 +309,10 @@ fn summarize_mention_candidate_skips_azure_devops_service_identity() {
 fn a_mentioned_build_service_keeps_its_name() {
     let identity: Identity = serde_json::from_value(json!({
         "id": "c35b24ff-cf98-4d54-921a-e8b948ec0d5c",
-        "providerDisplayName": "Fabrikam Build Service (contoso)",
+        "providerDisplayName": "213eaeea-21eb-4c9c-8e08-c72fc6157f71",
+        "customDisplayName": "Fabrikam Build Service (contoso)",
         "properties": {
+            "Account": { "$value": "213eaeea-21eb-4c9c-8e08-c72fc6157f71" },
             "SchemaClassName": { "$value": "User" },
             "Domain": { "$value": "Build" }
         }
