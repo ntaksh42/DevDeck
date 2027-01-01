@@ -273,7 +273,8 @@ crates/azdo-client/                            — Tauri 非依存の独立 ADO 
 <details class="topic"><summary><h4 id="フィルタと-board">フィルタと Board</h4><span>一覧と Board の両方に同じ絞り込みが効く。</span></summary>
 <ul>
   <li>テキストフィルタ (<kbd>Ctrl+F</kbd>/<kbd>/</kbd> でフォーカス、<code>parseSearchQuery</code>/<code>matchesWorkItemQuery</code> によるスマート検索、list/board 両レイアウトに適用)。</li>
-  <li>Board では 0 件の状態の列を狭く表示し、アプリのヘッダー行に絞り込みの Ctrl+F ボタン、件数のある列へのジャンプボタン、「Hide empty」トグルを置く (<code>HeaderToolbarPortal</code>)。0 件の列は見出しの長さに合わせた幅にする (ドラッグ中は空列を自動表示する)。初期表示時は最初の件数あり列を自動選択する。</li>
+  <li>List / Board / Insights の読み込み完了時の自動フォーカスは、コマンドパレットやダイアログなどのオーバーレイが開いている間は行わない。</li>
+  <li>Board では 0 件の状態の列を狭く表示し、アプリのヘッダー行に絞り込みの Ctrl+F ボタン、件数のある列へのジャンプボタン、「Hide empty」トグルを置く (<code>HeaderToolbarPortal</code>)。0 件の列は見出しの長さに合わせた幅にする (ドラッグ中は空列を自動表示する)。初期表示時は最初の件数あり列を自動選択する。読み取り専用モードではカードのドラッグと <kbd>Shift</kbd>+矢印による列移動を無効にする。</li>
   <li>カードはその列にもドロップできる。</li>
 </ul>
 </details>
@@ -690,7 +691,7 @@ crates/azdo-client/                            — Tauri 非依存の独立 ADO 
   <li>接頭辞 <code>wi:</code> / <code>pr:</code> で種別を限定。</li>
   <li><code>pr:</code> 検索時は各 PR に「Approve / Reject」アクション行を追加し、パレットから直接レビュー投票 (<code>submit_pull_request_vote</code>) できる。読み取り専用モードではこれらを出さない。</li>
   <li>接頭辞 <code>inbox:</code> は Inbox の Open 項目を一覧し (入力はタイトル/リポジトリ/作成者/本文の絞り込み、2 文字未満でも可)、各項目に「Done」「Snooze until tomorrow」の行を出して <code>set_action_inbox_item_state</code> で状態を変える。</li>
-  <li><code>wiki:</code> はアクティブな接続の Wiki ページ検索 (<code>search_wiki</code>、Search 拡張が必要) を実行し (失敗時は「Wiki Search is unavailable」の 1 行)、ヒットを <kbd>Enter</kbd> でアプリ内プレビューダイアログ (<code>get_wiki_page</code>、本文を Markdown としてサニタイズ表示。Esc で閉じ、フォーカスは元に戻る) に開き、<kbd>Ctrl+Enter</kbd> でブラウザに開く。</li>
+  <li><code>wiki:</code> はアクティブな接続の Wiki ページ検索 (<code>search_wiki</code>、Search 拡張が必要) を実行し (失敗時は「Wiki Search is unavailable」の 1 行)、ヒットを <kbd>Enter</kbd> でアプリ内プレビューダイアログ (<code>get_wiki_page</code>、本文を Markdown としてサニタイズ表示。Esc で閉じ、フォーカスは元に戻る) に開き、<kbd>Ctrl+Enter</kbd> でブラウザに開く。プレビュー表示中に <kbd>Ctrl+K</kbd> を押すとパレットが手前に開き、<kbd>Esc</kbd> ではパレットを先に閉じる。</li>
   <li>Wiki プレビュー本文の相対リンクは、同じ Wiki 内のページへの URL に解決し、ブラウザで開く。</li>
   <li>Wiki の編集はブラウザへジャンプする方針で、アプリ内編集はしない。</li>
   <li>GitHub 接続では未対応 (<code>NotSupported</code>)。</li>
