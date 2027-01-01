@@ -4,6 +4,7 @@ import { HeaderToolbarPortal } from "@/components/HeaderToolbarSlot";
 import { PreviewEmptyState } from "@/components/StateDisplay";
 import { openExternalUrl } from "@/lib/openExternal";
 import { useExtraColumnLabel } from "./useWorkItemFields";
+import { hasBlockingViewSwitchOverlay } from "./workItemViewsShortcuts";
 import {
   loadInsightsPrefs,
   saveInsightsPrefs,
@@ -191,7 +192,7 @@ export function WorkItemInsights({
     }
     if (didAutoFocusRef.current || !rootRef.current) return;
     didAutoFocusRef.current = true;
-    rootRef.current.focus();
+    if (!hasBlockingViewSwitchOverlay()) rootRef.current.focus();
   }, [autoFocus, loading, results.length]);
 
   useEffect(() => {

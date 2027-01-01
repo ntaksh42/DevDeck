@@ -14,6 +14,7 @@ import { isTauriRuntime } from '@/lib/runtime';
 import { whenSettled } from '@/lib/settledFetch';
 import { useKeyedGridSelection } from '@/lib/useKeyedGridSelection';
 import { useGridFocusRestoration } from '@/lib/useGridFocusRestoration';
+import { hasBlockingViewSwitchOverlay } from './workItemViewsShortcuts';
 import { markWorkItemRead, reconcileUnread, seedDemoUnread, workItemUnreadKey } from './workItemUnreadTracking';
 import { activeArchivedKeys } from '@/lib/triage';
 import { isWorkItemStale } from './workItemStale';
@@ -269,7 +270,7 @@ export function useWiGridLogic(
   }, [customPreviewFieldRefs, customPreviewFieldSignature, displayed, queryClient, selectedIndex]);
 
   useEffect(() => {
-    if (autoFocus) containerRef.current?.focus();
+    if (autoFocus && !hasBlockingViewSwitchOverlay()) containerRef.current?.focus();
   }, [autoFocus, containerRef]);
 
   useEffect(() => {
