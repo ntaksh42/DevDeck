@@ -178,7 +178,7 @@ function AppShell() {
     paletteSearchItems,
     paletteRecentItems,
     searchAllQueryIsFetching, paletteSearchStatus, paletteSearchError, paletteFallback,
-  } = usePaletteSearch(commandPaletteOpen, organizations, paletteOverDialog);
+  } = usePaletteSearch(commandPaletteOpen, organizations, paletteOverDialog, readOnlyMode);
 
   // Keep the palette's pipeline actions in sync with edits made in Settings.
   useEffect(() => {
