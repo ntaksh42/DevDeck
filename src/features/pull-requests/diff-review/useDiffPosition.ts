@@ -273,6 +273,7 @@ export function buildDiffSteppers({
   lines,
   side,
   allFiles,
+  allRangeFiles,
   threadsByLine,
   threads,
   shownThread,
@@ -289,6 +290,8 @@ export function buildDiffSteppers({
   side: DiffSide | null;
   /** Also the files the list filter hides. */
   allFiles: PrChangedFile[];
+  /** Files across the full pull request when viewing a narrower range. */
+  allRangeFiles?: PrChangedFile[];
   threadsByLine: LineThreads;
   threads: PrThread[];
   shownThread: (thread: PrThread) => boolean;
@@ -334,12 +337,13 @@ export function buildDiffSteppers({
       const find = (_lines: DiffLine[], placed: LineThreads) =>
         [...placed].filter(([, on]) => on.some(isActiveComment)).map(([line]) => line).sort((a, b) => a - b)[0] ?? null;
       const here = [...threadsByLine].filter(([, on]) => on.some(isActiveComment)).map(([line]) => line);
-      const at = allFiles.findIndex((file) => file.path === selectedFile?.path);
+      const pool = allRangeFiles?.length ? allRangeFiles : allFiles;
+      const at = pool.findIndex((file) => file.path === selectedFile?.path);
       // The filter hides the comments of this file until the caller changes it: they come before the next file's.
       const hiddenHere = threads.some((thread) => thread.filePath === selectedFile?.path && isActiveComment(thread) && !shownThread(thread));
       if (selectedFile && hiddenHere) return onJumpOtherFile({ kind: "find", path: selectedFile.path, align: "keepThread", find });
       const has = (file: PrChangedFile) => threads.some((thread) => thread.filePath === file.path && isActiveComment(thread));
-      const target = nextThreadTarget(here, cursor, 1, allFiles, at, has);
+      const target = nextThreadTarget(here, cursor, 1, pool, at, has);
       if (target && "line" in target) onJumpInFile(target.line, "keepThread");
       else if (target) onJumpOtherFile({ kind: "find", path: target.file.path, align: "keepThread", find });
       else if (selectedFile && has(selectedFile)) onJumpOtherFile({ kind: "find", path: selectedFile.path, align: "keepThread", find });

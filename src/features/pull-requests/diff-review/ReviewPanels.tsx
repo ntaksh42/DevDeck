@@ -75,7 +75,7 @@ export function ReviewPanels({
   onSetStatus?: (thread: PrThread, status: "active" | "fixed") => Promise<unknown>;
   /** Makes sure the comment filter does not hide the thread. */
   onReveal: (thread: PrThread) => void;
-  prComments?: { review?: PullRequestReview; actions: ReturnType<typeof usePrReviewActions>; mentionSearch?: MentionSearch; imageTarget?: CommentImageTarget; renderThread: (thread: PrThread) => ReactNode };
+  prComments?: { review?: PullRequestReview; actions: ReturnType<typeof usePrReviewActions>; mentionSearch?: MentionSearch; imageTarget?: CommentImageTarget; renderThread: (thread: PrThread, onReturnFocus?: () => void) => ReactNode };
 }) {
   if (!panel) return null;
   const toLine = (path: string, line: number) => onJump({ kind: "line", path, line });

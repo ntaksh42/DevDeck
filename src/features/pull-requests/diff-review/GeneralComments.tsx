@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useState, type KeyboardEvent, type ReactNode } from "react";
+import { useCallback, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { isEditableTarget, isImeComposing } from "@/lib/utils";
 import { History, Users } from "lucide-react";
 import type { PrThread, PullRequestReview, ReviewPullRequestSummary } from "@/lib/azdoCommands";
@@ -69,13 +69,15 @@ export function GeneralComments({ pr, review, items, render, pending, failed }: 
   pr: ReviewPullRequestSummary;
   review?: PullRequestReview;
   items: PrThread[];
-  render: (thread: PrThread) => ReactNode;
+  render: (thread: PrThread, onReturnFocus?: () => void) => ReactNode;
   pending: boolean;
   failed: boolean;
 }) {
   const names = useMentionIdentityNames(pr.organizationId, [review?.description]);
   const resolveImage = useCallback((url: string) => fetchWorkItemImageCached({ organizationId: pr.organizationId, url }), [pr.organizationId]);
-  const focus = useCallback((node: HTMLElement | null) => node?.focus(), []);
+  const sectionRef = useRef<HTMLElement | null>(null);
+  const focus = useCallback((node: HTMLElement | null) => { sectionRef.current = node; node?.focus(); }, []);
+  const backHere = useCallback(() => void window.setTimeout(() => sectionRef.current?.focus(), 0), []);
   return (
     <section aria-label="Overview" tabIndex={0} ref={focus}
       className="absolute inset-0 [container-type:inline-size] overflow-auto rounded-lg border border-border bg-card shadow-pane outline-none focus-visible:ring-1 focus-visible:ring-ring">
@@ -96,7 +98,7 @@ export function GeneralComments({ pr, review, items, render, pending, failed }: 
                 {thread.filePath && <div className="break-all border-b border-border bg-muted px-3 py-1 font-mono text-xs">
                   {thread.filePath}{(thread.rightLine ?? thread.leftLine) != null && ":" + (thread.rightLine ?? thread.leftLine)}
                 </div>}
-                {render(thread)}
+                {render(thread, backHere)}
               </div>}/>
             </section>;
           })}

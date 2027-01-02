@@ -33,7 +33,7 @@ export function PrCommentsPanel({
   actions: ReturnType<typeof usePrReviewActions>;
   mentionSearch?: MentionSearch;
   imageTarget?: CommentImageTarget;
-  renderThread: (thread: PrThread) => ReactNode;
+  renderThread: (thread: PrThread, onReturnFocus?: () => void) => ReactNode;
   onClose: () => void;
 }) {
   const panelRef = useRef<HTMLElement>(null);
@@ -195,7 +195,7 @@ export function PrCommentsPanel({
             <div className="space-y-2">
               {filtered.map((thread) => (
                 <div key={thread.id} className="rounded-md border border-border">
-                  {renderThread(thread)}
+                  {renderThread(thread, () => void window.setTimeout(() => panelRef.current?.focus(), 0))}
                 </div>
               ))}
             </div>

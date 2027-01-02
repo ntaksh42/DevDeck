@@ -447,6 +447,7 @@ export function PrThreadCard({
                       setReplying(false);
                       if (!movedOn) onReturnFocus();
                     }}
+                    onDraftSubmitted={() => setReplying(false)}
                   />
                 ) : (
                   <div className="flex items-center gap-1.5">
