@@ -35,21 +35,26 @@ function wordRuns(text: string): WordRun[] {
 
 /**
  * Where Ctrl+→ (the end of a word) or Ctrl+← (the start of one) goes within a line, as in VS Code:
- * a single separator counts as part of the word after it, so `a.b` takes two steps.
+ * going right skips a single remaining separator touching the word after it (`WordEnd`);
+ * going left skips a single remaining separator touching the word before it (`WordStartFast`).
  */
 export function wordOffset(text: string, offset: number, direction: 1 | -1): number {
   const runs = wordRuns(text);
-  const joinsNext = (at: number) => runs[at].separator && runs[at].end - runs[at].start === 1 &&
-    runs[at + 1]?.start === runs[at].end && !runs[at + 1].separator;
   if (direction === 1) {
     const at = runs.findIndex((run) => run.end > offset);
     if (at < 0) return text.length;
-    return runs[joinsNext(at) ? at + 1 : at].end;
+    const run = runs[at];
+    const skip = run.separator && run.end - Math.max(run.start, offset) === 1 &&
+      runs[at + 1]?.start === run.end && !runs[at + 1].separator;
+    return runs[skip ? at + 1 : at].end;
   }
   let at = runs.length - 1;
   while (at >= 0 && runs[at].start >= offset) at -= 1;
-  if (at >= 0 && joinsNext(at)) at -= 1;
-  return at < 0 ? 0 : runs[at].start;
+  if (at < 0) return 0;
+  const run = runs[at];
+  const skip = run.separator && Math.min(run.end, offset) - run.start === 1 &&
+    runs[at - 1]?.end === run.start && !runs[at - 1].separator;
+  return skip ? runs[at - 1].start : run.start;
 }
 
 /** Home: the first character that is not a space, or the start of the line when already there. */
