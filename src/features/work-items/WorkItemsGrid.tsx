@@ -430,7 +430,7 @@ export function WorkItemsGrid({
         />
       ) : (
         <>
-          <div className="flex shrink-0 justify-end">{filterBar}{!g.checkedItems.length && g.selectedItem ? investigateButton : null}</div>
+          <div className="flex shrink-0 items-center justify-end gap-1">{stateView ? <ListStateChip label={stateView} onClear={leaveStateView} /> : null}{filterBar}{!g.checkedItems.length && g.selectedItem ? investigateButton : null}</div>
           {gridPane}
         </>
       )}

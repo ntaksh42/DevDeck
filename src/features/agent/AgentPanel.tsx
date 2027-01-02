@@ -389,7 +389,7 @@ export function AgentPanel({
       ) : null}
 
       <AgentComposerFooter
-        composerKey={open?.key ?? "new"}
+        composerKey={open?.key ?? `new:${subject ? subjectKey(subject) : "none"}`}
         placeholder={open ? "Reply… (R)" : subject ? `Ask about ${subjectLabel(subject)}… (M)` : "Ask the agent… (M)"}
         submitLabel={open ? "Reply" : "Ask"}
         busy={data.send.isPending}

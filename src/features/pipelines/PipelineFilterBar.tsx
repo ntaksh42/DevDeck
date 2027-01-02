@@ -57,12 +57,13 @@ export function PipelineFilterBar({
         onChange={(value) => onChange({ ...filters, branch: value })}
         placeholder="Branch…"
         ariaLabel="Filter runs by branch"
+        widthClass="w-28 min-w-[5rem]"
       />
       <select
         value={filters.result}
         onChange={(event) => onChange({ ...filters, result: event.target.value })}
         aria-label="Filter runs by result"
-        className="h-5 rounded-md border border-input bg-field px-1 text-2xs outline-none focus:ring-2 focus:ring-ring"
+        className="h-5 shrink-0 rounded-md border border-input bg-field px-1 text-2xs outline-none focus:ring-2 focus:ring-ring"
       >
         {RESULT_OPTIONS.map((option) => (
           <option key={option.value} value={option.value}>
@@ -70,7 +71,7 @@ export function PipelineFilterBar({
           </option>
         ))}
       </select>
-      <label className="flex items-center gap-1 text-xs text-muted-foreground">
+      <label className="flex shrink-0 items-center gap-1 whitespace-nowrap text-xs text-muted-foreground">
         <input
           type="checkbox"
           checked={filters.requestedForMe}

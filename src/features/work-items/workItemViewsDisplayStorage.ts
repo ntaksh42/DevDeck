@@ -38,13 +38,20 @@ export function saveWorkItemViewsCardMode(mode: WorkItemViewsCardMode): void {
   window.localStorage.setItem(WI_VIEWS_CARD_MODE_STORAGE_KEY, mode);
 }
 
+let cachedHistoryRaw: string | null = null;
+let cachedHistories: Record<string, number[]> = {};
+
 function loadStoredHistories(): Record<string, number[]> {
   if (typeof window === "undefined") return {};
   try {
-    const parsed = JSON.parse(
-      window.localStorage.getItem(WI_VIEW_COUNT_HISTORY_STORAGE_KEY) ?? "{}",
-    );
-    if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) return {};
+    const raw = window.localStorage.getItem(WI_VIEW_COUNT_HISTORY_STORAGE_KEY) ?? "{}";
+    if (raw === cachedHistoryRaw) return cachedHistories;
+    const parsed = JSON.parse(raw);
+    if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
+      cachedHistoryRaw = raw;
+      cachedHistories = {};
+      return cachedHistories;
+    }
     const histories: Record<string, number[]> = {};
     for (const [id, points] of Object.entries(parsed)) {
       if (!Array.isArray(points)) continue;
@@ -53,7 +60,9 @@ function loadStoredHistories(): Record<string, number[]> {
       );
       if (numbers.length > 0) histories[id] = numbers.slice(-VIEW_COUNT_HISTORY_LIMIT);
     }
-    return histories;
+    cachedHistoryRaw = raw;
+    cachedHistories = histories;
+    return cachedHistories;
   } catch {
     return {};
   }
@@ -83,7 +92,10 @@ export function recordViewCountHistory(
   const points = next[viewId] ?? [];
   if (points[points.length - 1] === count) return;
   next[viewId] = [...points, count].slice(-VIEW_COUNT_HISTORY_LIMIT);
-  window.localStorage.setItem(WI_VIEW_COUNT_HISTORY_STORAGE_KEY, JSON.stringify(next));
+  const serialized = JSON.stringify(next);
+  window.localStorage.setItem(WI_VIEW_COUNT_HISTORY_STORAGE_KEY, serialized);
+  cachedHistoryRaw = serialized;
+  cachedHistories = next;
 }
 
 export type SparklineGeometry = {

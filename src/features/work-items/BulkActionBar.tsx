@@ -62,7 +62,7 @@ export function BulkFailurePanel({
   onDismiss: () => void;
 }) {
   return (
-    <div className="mb-2 rounded-md border border-destructive/30 bg-destructive/10 px-3 py-2 text-xs text-destructive">
+    <div className="mx-1.5 mt-1.5 rounded-md border border-destructive/30 bg-destructive/10 px-3 py-2 text-xs text-destructive">
       <div className="flex items-center justify-between gap-2">
         <span className="font-medium">
           {failures.length} bulk update failure{failures.length === 1 ? "" : "s"}
@@ -208,7 +208,7 @@ export function BulkActionBar({
   }
 
   return (
-    <div ref={barRef} className="relative z-40 mb-2 flex flex-wrap items-center gap-2 rounded-md border border-primary/30 bg-primary/5 px-3 py-1.5">
+    <div ref={barRef} className="relative z-40 mx-1.5 mt-1.5 flex flex-wrap items-center gap-2 rounded-md border border-primary/30 bg-primary/5 px-3 py-1.5">
       <span className="text-xs font-medium text-foreground">
         {count} item{count === 1 ? "" : "s"} selected
       </span>

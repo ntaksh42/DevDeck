@@ -303,7 +303,7 @@ export function viewCardColumnCount(container: HTMLElement): number {
   }
 
   const columnGap = Number.parseFloat(styles.columnGap) || 0;
-  const minCardWidth = 180;
+  const minCardWidth = 160;
   const width = container.clientWidth;
   if (width > 0) {
     return Math.max(1, Math.floor((width + columnGap) / (minCardWidth + columnGap)));

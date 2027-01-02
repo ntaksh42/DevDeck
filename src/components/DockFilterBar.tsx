@@ -168,6 +168,7 @@ export function DockFilterInput({
   placeholder,
   ariaLabel,
   title,
+  widthClass = "w-64",
 }: {
   inputRef: RefObject<HTMLInputElement | null>;
   value: string;
@@ -175,9 +176,10 @@ export function DockFilterInput({
   placeholder: string;
   ariaLabel: string;
   title?: string;
+  widthClass?: string;
 }) {
   return (
-    <div className="flex h-[22px] w-64 items-center rounded-md border border-input bg-field px-1.5 focus-within:ring-2 focus-within:ring-ring [.app-frame_&]:h-7">
+    <div className={`flex h-[22px] ${widthClass} items-center rounded-md border border-input bg-field px-1.5 focus-within:ring-2 focus-within:ring-ring [.app-frame_&]:h-7`}>
       <Search className="mr-1 h-3 w-3 shrink-0 text-muted-foreground" aria-hidden="true" />
       <input
         ref={inputRef}

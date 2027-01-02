@@ -5,6 +5,7 @@ import {
   commandErrorMessage,
   getAppSettings,
 } from '@/lib/azdoCommands';
+import { isImeComposing } from '@/lib/utils';
 import { useSaveAppSettings } from './useSaveAppSettings';
 import { SettingsRow } from './SettingsRow';
 
@@ -28,17 +29,9 @@ export function ShowWindowHotkeySettings() {
   }
 
   function handleHotkeyKeyDown(event: ReactKeyboardEvent<HTMLInputElement>) {
-    if (
-      !event.ctrlKey &&
-      !event.altKey &&
-      !event.shiftKey &&
-      !event.metaKey &&
-      (event.key === "Backspace" || event.key === "Delete" || event.key === "Escape")
-    ) {
-      event.preventDefault();
-      setHotkey("");
-      return;
-    }
+    if (isImeComposing(event)) return;
+    // Always let Tab / Shift+Tab move focus normally instead of recording it.
+    if (event.key === "Tab") return;
 
     const nextHotkey = hotkeyFromKeyboardEvent(event);
     if (!nextHotkey) return;

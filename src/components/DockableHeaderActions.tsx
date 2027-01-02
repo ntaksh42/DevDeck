@@ -12,6 +12,7 @@ import {
 } from "lucide-react";
 import type { DockviewApi, IDockviewHeaderActionsProps, IDockviewPanel } from "dockview-react";
 import { ResizeHandle } from "@/components/ResizeHandle";
+import { scaledFixedMetrics } from "@/lib/uiScale";
 import type { HeaderSlotStore } from "./dockableWorkspaceSlots";
 import { resizeAdjacentBoundary } from "./dockableWorkspaceResize";
 import { applyGroupConstraints } from "./dockableGroupConstraints";
@@ -51,13 +52,50 @@ function PanelMoveMenu({
   onMoved: (id: string) => void;
 }) {
   const [open, setOpen] = useState(false);
+  const [menuStyle, setMenuStyle] = useState<{ left: number; top?: number; bottom?: number; maxHeight: number } | null>(null);
   const buttonRef = useRef<HTMLButtonElement>(null);
   const menuRef = useRef<HTMLDivElement>(null);
+  const focusedMenuRef = useRef(false);
 
   useEffect(() => {
-    if (!open) return;
-    menuRef.current?.querySelector<HTMLElement>('[role="menuitem"]')?.focus();
+    if (!open) {
+      setMenuStyle(null);
+      focusedMenuRef.current = false;
+      return;
+    }
+    const updatePosition = () => {
+      const btn = buttonRef.current;
+      if (!btn) return;
+      const m = scaledFixedMetrics(btn.getBoundingClientRect());
+      const menuWidth = 256;
+      const margin = 8;
+      const gap = 4;
+      const spaceBelow = m.viewportHeight - m.bottom - gap - margin;
+      const spaceAbove = m.top - gap - margin;
+      const openAbove = spaceBelow < 180 && spaceAbove > spaceBelow;
+      const left = Math.max(margin, Math.min(m.right - menuWidth, m.viewportWidth - menuWidth - margin));
+      setMenuStyle({
+        left,
+        maxHeight: Math.max(80, Math.min(320, openAbove ? spaceAbove : spaceBelow)),
+        ...(openAbove
+          ? { bottom: m.viewportHeight - m.top + gap }
+          : { top: m.bottom + gap }),
+      });
+    };
+    updatePosition();
+    window.addEventListener("resize", updatePosition);
+    window.addEventListener("scroll", updatePosition, true);
+    return () => {
+      window.removeEventListener("resize", updatePosition);
+      window.removeEventListener("scroll", updatePosition, true);
+    };
   }, [open]);
+
+  useEffect(() => {
+    if (!open || !menuStyle || focusedMenuRef.current) return;
+    focusedMenuRef.current = true;
+    menuRef.current?.querySelector<HTMLElement>('[role="menuitem"]')?.focus();
+  }, [open, menuStyle]);
 
   useEffect(() => {
     if (!open) return;
@@ -138,39 +176,48 @@ function PanelMoveMenu({
       >
         <Move className="h-3.5 w-3.5" aria-hidden="true" />
       </button>
-      {open ? (
-        <div
-          ref={menuRef}
-          role="menu"
-          aria-label={`Move ${panel.title ?? panel.id}`}
-          onKeyDown={handleMenuKeyDown}
-          className="absolute right-0 top-full z-50 mt-1 max-h-80 w-64 overflow-y-auto rounded-md border border-border bg-popover p-1 text-xs shadow-lg"
-        >
-          {targets.map((target) => {
-            const title = panelsRef.current.find((entry) => entry.id === target.id)?.title ?? target.id;
-            return (
-              <div key={target.id} className="mb-1 border-b border-border pb-1 last:mb-0 last:border-0">
-                <div className="truncate px-2 py-0.5 font-semibold text-muted-foreground">{title}</div>
-                <div className="grid grid-cols-5 gap-0.5 px-1">
-                  {MOVE_DIRECTIONS.map(({ direction, label, Icon }) => (
-                    <button
-                      key={direction}
-                      role="menuitem"
-                      type="button"
-                      aria-label={`${label} ${title}`}
-                      title={`${label} ${title}`}
-                      onClick={() => move(target.id, direction)}
-                      className="flex items-center justify-center rounded p-1 hover:bg-secondary focus:outline-none focus-visible:ring-1 focus-visible:ring-ring"
-                    >
-                      <Icon className="h-3 w-3" aria-hidden="true" />
-                    </button>
-                  ))}
-                </div>
-              </div>
-            );
-          })}
-        </div>
-      ) : null}
+      {open && menuStyle
+        ? createPortal(
+            <div
+              ref={menuRef}
+              role="menu"
+              aria-label={`Move ${panel.title ?? panel.id}`}
+              onKeyDown={handleMenuKeyDown}
+              style={{
+                left: menuStyle.left,
+                top: menuStyle.top,
+                bottom: menuStyle.bottom,
+                maxHeight: menuStyle.maxHeight,
+              }}
+              className="fixed z-50 w-64 overflow-y-auto rounded-md border border-border bg-popover p-1 text-xs shadow-lg"
+            >
+              {targets.map((target) => {
+                const title = panelsRef.current.find((entry) => entry.id === target.id)?.title ?? target.id;
+                return (
+                  <div key={target.id} className="mb-1 border-b border-border pb-1 last:mb-0 last:border-0">
+                    <div className="truncate px-2 py-0.5 font-semibold text-muted-foreground">{title}</div>
+                    <div className="grid grid-cols-5 gap-0.5 px-1">
+                      {MOVE_DIRECTIONS.map(({ direction, label, Icon }) => (
+                        <button
+                          key={direction}
+                          role="menuitem"
+                          type="button"
+                          aria-label={`${label} ${title}`}
+                          title={`${label} ${title}`}
+                          onClick={() => move(target.id, direction)}
+                          className="flex items-center justify-center rounded p-1 hover:bg-secondary focus:outline-none focus-visible:ring-1 focus-visible:ring-ring"
+                        >
+                          <Icon className="h-3 w-3" aria-hidden="true" />
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>,
+            document.body,
+          )
+        : null}
     </div>
   );
 }

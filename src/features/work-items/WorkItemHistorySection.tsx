@@ -99,7 +99,7 @@ export function WorkItemHistorySection({ preview }: { preview: WorkItemPreview }
                           <span aria-hidden="true" className="text-muted-foreground">→</span>
                         </>
                       ) : null}
-                      <span title={change.newValue ?? undefined} className="col-start-4 truncate font-medium">{change.newValue ?? "(cleared)"}</span>
+                      <span title={change.newValue ?? undefined} className={`${change.oldValue ? "col-start-4" : "col-start-2 col-span-3"} truncate font-medium`}>{change.newValue ?? "(cleared)"}</span>
                     </li>
                   ))}
                 </ul>

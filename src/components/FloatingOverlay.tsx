@@ -1,5 +1,6 @@
 import { type ReactNode, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
+import { scaledFixedMetrics } from "@/lib/uiScale";
 
 const GAP = 4;
 const VIEWPORT_MARGIN = 8;
@@ -63,28 +64,27 @@ export function FloatingOverlay({
 
     function update() {
       if (!anchor) return;
-      const rect = anchor.getBoundingClientRect();
-      const viewportWidth = window.innerWidth;
-      const viewportHeight = window.innerHeight;
-      const spaceAbove = rect.top - GAP - VIEWPORT_MARGIN;
-      const spaceBelow = viewportHeight - rect.bottom - GAP - VIEWPORT_MARGIN;
+      const metrics = scaledFixedMetrics(anchor.getBoundingClientRect());
+      const { viewportWidth, viewportHeight } = metrics;
+      const spaceAbove = metrics.top - GAP - VIEWPORT_MARGIN;
+      const spaceBelow = viewportHeight - metrics.bottom - GAP - VIEWPORT_MARGIN;
       const wanted = maxHeight;
       const above =
         preferred === "above"
           ? spaceAbove >= wanted || spaceAbove >= spaceBelow
           : !(spaceBelow >= wanted || spaceBelow >= spaceAbove);
-      const listWidth = Math.max(0, width ?? rect.width - inset);
+      const listWidth = Math.max(0, width ?? metrics.width - inset);
       const left = Math.max(
         VIEWPORT_MARGIN,
-        Math.min(rect.left + inset, viewportWidth - listWidth - VIEWPORT_MARGIN),
+        Math.min(metrics.left + inset, viewportWidth - listWidth - VIEWPORT_MARGIN),
       );
       setPlacement({
         left,
         width: listWidth,
         maxHeight: Math.max(64, Math.min(wanted, above ? spaceAbove : spaceBelow)),
         ...(above
-          ? { bottom: viewportHeight - rect.top + GAP }
-          : { top: rect.bottom + GAP }),
+          ? { bottom: viewportHeight - metrics.top + GAP }
+          : { top: metrics.bottom + GAP }),
       });
     }
 

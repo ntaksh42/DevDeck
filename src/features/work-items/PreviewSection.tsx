@@ -10,18 +10,36 @@ import { SectionGrip, usePreviewSectionHeaderMoveProps } from "./PreviewSectionM
 const WI_PREVIEW_COLLAPSED_SECTIONS_STORAGE_KEY =
   "azdodeck:view:wiPreviewCollapsedSections:v1";
 
+let cachedCollapsed: Set<string> | null = null;
+let collapsedClearQueued = false;
+
+function scheduleCollapsedClear() {
+  if (collapsedClearQueued) return;
+  collapsedClearQueued = true;
+  queueMicrotask(() => {
+    collapsedClearQueued = false;
+    cachedCollapsed = null;
+  });
+}
+
 function loadCollapsedPreviewSections(): Set<string> {
-  return readStoredJson(
+  if (cachedCollapsed) return new Set(cachedCollapsed);
+  const loaded = readStoredJson<Set<string>>(
     WI_PREVIEW_COLLAPSED_SECTIONS_STORAGE_KEY,
     (raw) =>
       Array.isArray(raw)
         ? new Set(raw.filter((value): value is string => typeof value === "string"))
         : undefined,
-    new Set(),
+    new Set<string>(),
   );
+  cachedCollapsed = loaded;
+  scheduleCollapsedClear();
+  return new Set(loaded);
 }
 
 function storeCollapsedPreviewSections(collapsed: Set<string>) {
+  cachedCollapsed = new Set(collapsed);
+  scheduleCollapsedClear();
   writeStoredJson(WI_PREVIEW_COLLAPSED_SECTIONS_STORAGE_KEY, [...collapsed]);
 }
 

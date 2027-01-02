@@ -60,10 +60,10 @@ export function AgentCommandSettings() {
   const [autoPost, setAutoPost] = useState(false);
   const [insightEnabled, setInsightEnabled] = useState(false);
   const [insightModel, setInsightModel] = useState("");
-  const [insightMax, setInsightMax] = useState(3);
+  const [insightMax, setInsightMax] = useState("3");
   const [autoAgent, setAutoAgent] = useState(false);
-  const [autoAgentMax, setAutoAgentMax] = useState(DEFAULT_AUTO_AGENT_MAX_PER_SYNC);
-  const [autoAgentInterval, setAutoAgentInterval] = useState(15);
+  const [autoAgentMax, setAutoAgentMax] = useState(String(DEFAULT_AUTO_AGENT_MAX_PER_SYNC));
+  const [autoAgentInterval, setAutoAgentInterval] = useState("15");
   const [autoPipelines, setAutoPipelines] = useState(false);
   const [models, setModels] = useState<Record<ModelKey, string>>({
     claudeModel: "",
@@ -90,7 +90,7 @@ export function AgentCommandSettings() {
   useEffect(() => {
     setInsightEnabled(settingsQuery.data?.inboxInsightEnabled ?? false);
     setInsightModel(settingsQuery.data?.inboxInsightModel ?? "");
-    setInsightMax(settingsQuery.data?.inboxInsightMaxPerSync ?? 3);
+    setInsightMax(String(settingsQuery.data?.inboxInsightMaxPerSync ?? 3));
   }, [
     settingsQuery.data?.inboxInsightEnabled,
     settingsQuery.data?.inboxInsightModel,
@@ -98,8 +98,8 @@ export function AgentCommandSettings() {
   ]);
   useEffect(() => {
     setAutoAgent(settingsQuery.data?.autoAgentEnabled ?? false);
-    setAutoAgentMax(settingsQuery.data?.autoAgentMaxPerSync ?? DEFAULT_AUTO_AGENT_MAX_PER_SYNC);
-    setAutoAgentInterval(settingsQuery.data?.autoAgentIntervalMinutes ?? 15);
+    setAutoAgentMax(String(settingsQuery.data?.autoAgentMaxPerSync ?? DEFAULT_AUTO_AGENT_MAX_PER_SYNC));
+    setAutoAgentInterval(String(settingsQuery.data?.autoAgentIntervalMinutes ?? 15));
   }, [
     settingsQuery.data?.autoAgentEnabled,
     settingsQuery.data?.autoAgentMaxPerSync,
@@ -125,8 +125,25 @@ export function AgentCommandSettings() {
 
   const mutation = useSaveAppSettings();
 
+  const parseBoundedInt = (raw: string, fallback: number, min: number, max: number) => {
+    const parsed = Number.parseInt(raw, 10);
+    if (!Number.isFinite(parsed)) return fallback;
+    return Math.min(max, Math.max(min, parsed));
+  };
+
   function onSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    const resolvedInsightMax = parseBoundedInt(insightMax, 3, 1, 10);
+    const resolvedAutoAgentMax = parseBoundedInt(
+      autoAgentMax,
+      DEFAULT_AUTO_AGENT_MAX_PER_SYNC,
+      AUTO_AGENT_MAX_PER_SYNC_MIN,
+      AUTO_AGENT_MAX_PER_SYNC_MAX,
+    );
+    const resolvedAutoAgentInterval = parseBoundedInt(autoAgentInterval, 15, 1, 1440);
+    setInsightMax(String(resolvedInsightMax));
+    setAutoAgentMax(String(resolvedAutoAgentMax));
+    setAutoAgentInterval(String(resolvedAutoAgentInterval));
     mutation.mutate({
       agentCommand: command,
       codexCommand,
@@ -135,10 +152,10 @@ export function AgentCommandSettings() {
       agentWorkspacePath: workspace,
       inboxInsightEnabled: insightEnabled,
       inboxInsightModel: insightModel,
-      inboxInsightMaxPerSync: insightMax,
+      inboxInsightMaxPerSync: resolvedInsightMax,
       autoAgentEnabled: autoAgent,
-      autoAgentMaxPerSync: autoAgentMax,
-      autoAgentIntervalMinutes: autoAgentInterval,
+      autoAgentMaxPerSync: resolvedAutoAgentMax,
+      autoAgentIntervalMinutes: resolvedAutoAgentInterval,
       autoAgentPipelinesEnabled: autoPipelines,
       ...models,
     });
@@ -274,12 +291,13 @@ export function AgentCommandSettings() {
               min={1}
               max={10}
               value={insightMax}
-              onChange={(event) => setInsightMax(Number(event.target.value) || 3)}
+              onChange={(event) => setInsightMax(event.target.value)}
+              onBlur={() => setInsightMax(String(parseBoundedInt(insightMax, 3, 1, 10)))}
               className={`${INPUT_CLASS} w-24`}
             />
           </label>
           <Help summary="After each sync, a verdict and a reply draft appear at the top of the Inbox preview. Nothing is replied or resolved for you.">
-            <code>claude -p</code> reads up to {insightMax} new mentions / replies and writes a verdict (reply /
+            <code>claude -p</code> reads up to {parseBoundedInt(insightMax, 3, 1, 10)} new mentions / replies and writes a verdict (reply /
             fix first / no action) with its reason, the evidence, and a reply draft (Shift+R puts it in the
             reply box). With a clone of the PR's repository in the workspace folder, it checks the code
             read-only and cites file:line. The comment thread is sent to the model.
@@ -309,7 +327,19 @@ export function AgentCommandSettings() {
               min={AUTO_AGENT_MAX_PER_SYNC_MIN}
               max={AUTO_AGENT_MAX_PER_SYNC_MAX}
               value={autoAgentMax}
-              onChange={(event) => setAutoAgentMax(Number(event.target.value) || DEFAULT_AUTO_AGENT_MAX_PER_SYNC)}
+              onChange={(event) => setAutoAgentMax(event.target.value)}
+              onBlur={() =>
+                setAutoAgentMax(
+                  String(
+                    parseBoundedInt(
+                      autoAgentMax,
+                      DEFAULT_AUTO_AGENT_MAX_PER_SYNC,
+                      AUTO_AGENT_MAX_PER_SYNC_MIN,
+                      AUTO_AGENT_MAX_PER_SYNC_MAX,
+                    ),
+                  ),
+                )
+              }
               className={`${INPUT_CLASS} w-24`}
             />
           </label>
@@ -320,11 +350,12 @@ export function AgentCommandSettings() {
               min={1}
               max={1440}
               value={autoAgentInterval}
-              onChange={(event) => setAutoAgentInterval(Number(event.target.value) || 15)}
+              onChange={(event) => setAutoAgentInterval(event.target.value)}
+              onBlur={() => setAutoAgentInterval(String(parseBoundedInt(autoAgentInterval, 15, 1, 1440)))}
               className={`${INPUT_CLASS} w-24`}
             />
           </label>
-          <Help summary={<>New assignments are queued on sync. Regular checks run every {autoAgentInterval} minutes, with up to {autoAgentMax} items per check, one at a time.</>}>
+          <Help summary={<>New assignments are queued on sync. Regular checks run every {parseBoundedInt(autoAgentInterval, 15, 1, 1440)} minutes, with up to {parseBoundedInt(autoAgentMax, DEFAULT_AUTO_AGENT_MAX_PER_SYNC, AUTO_AGENT_MAX_PER_SYNC_MIN, AUTO_AGENT_MAX_PER_SYNC_MAX)} items per check, one at a time.</>}>
             Regular checks run on the next sync after the interval. Each type requires a result folder.
             The agent leaves code and comments untouched. First reviews cover the full PR, skipping
             drafts, voted PRs and PRs over 30 days old. Tracked PRs continue reviewing later pushes, except

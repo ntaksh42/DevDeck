@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type RefObject } from "react";
 import { Check, MoreHorizontal } from "lucide-react";
+import { scaledFixedMetrics } from "@/lib/uiScale";
 
 export type ViewOptionsItem = {
   label: string;
@@ -69,8 +70,9 @@ export function ViewOptionsMenu({
   }
 
   const rect = open ? triggerRef.current?.getBoundingClientRect() : null;
-  const top = rect ? rect.bottom + 2 : 40;
-  const left = rect ? Math.max(8, Math.min(rect.right - 224, window.innerWidth - 232)) : 8;
+  const m = rect ? scaledFixedMetrics(rect) : null;
+  const top = m ? Math.max(8, Math.min(m.bottom + 2, m.viewportHeight - 160)) : 40;
+  const left = m ? Math.max(8, Math.min(m.right - 224, m.viewportWidth - 232)) : 8;
 
   return (
     <>

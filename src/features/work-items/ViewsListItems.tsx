@@ -144,10 +144,17 @@ export function ViewCard({
             <ViewCountSparkline points={stats.history} viewName={view.name} />
           </span>
         )}
+        {drag ? (
+          <span
+            className="hidden shrink-0 text-2xs leading-none text-muted-foreground group-focus:inline"
+            aria-hidden="true"
+          >
+            Shift+←/→/↑/↓
+          </span>
+        ) : null}
       </div>
       {/* One meta line: limit, sort and the per-view options. */}
-      <p className="flex items-center justify-between gap-2 truncate text-2xs text-muted-foreground">
-        <span className="truncate">
+      <p className="truncate text-2xs text-muted-foreground">
         {query?.isError
           ? commandErrorMessage(query.error)
           : view.limit !== undefined
@@ -158,8 +165,6 @@ export function ViewCard({
         {view.previewVisible === false ? " · preview off" : ""}
         {view.refreshIntervalSec ? ` · auto ${view.refreshIntervalSec}s` : ""}
         {view.alertThreshold !== undefined ? ` · alert ≥${view.alertThreshold}` : ""}
-        </span>
-        {drag ? <span className="hidden shrink-0 group-focus:inline" aria-hidden="true">Shift+←/→/↑/↓</span> : null}
       </p>
     </button>
   );
