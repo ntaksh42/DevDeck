@@ -36,7 +36,7 @@ test("retired views are gone from the sidebar, the G chain and the palette", asy
   await page.keyboard.press("i");
   await expect(page.getByRole("heading", { name: "Inbox", exact: true })).toBeVisible();
   await page.keyboard.press("Control+k");
-  const input = page.getByPlaceholder("Type a command…");
+  const input = page.getByRole("dialog", { name: "Command palette" }).getByRole("combobox");
   for (const name of ["Go to Home", "Go to Agent Work", "Go to Analyze"]) {
     await input.fill(name);
     await expect(page.getByRole("option", { name: new RegExp(name) })).toHaveCount(0);
