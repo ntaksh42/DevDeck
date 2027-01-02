@@ -144,6 +144,14 @@ export function ViewCard({
             <ViewCountSparkline points={stats.history} viewName={view.name} />
           </span>
         )}
+        {drag ? (
+          <span
+            className="hidden shrink-0 text-2xs leading-none text-muted-foreground group-focus:inline"
+            aria-hidden="true"
+          >
+            Shift+←/→/↑/↓
+          </span>
+        ) : null}
       </div>
       {/* One meta line: limit, sort and the per-view options. */}
       <p className="truncate text-2xs text-muted-foreground">
@@ -158,9 +166,6 @@ export function ViewCard({
         {view.refreshIntervalSec ? ` · auto ${view.refreshIntervalSec}s` : ""}
         {view.alertThreshold !== undefined ? ` · alert ≥${view.alertThreshold}` : ""}
       </p>
-      {drag ? (
-        <span className="sr-only">Shift+Arrow keys to reorder</span>
-      ) : null}
     </button>
   );
 }

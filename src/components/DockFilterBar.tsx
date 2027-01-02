@@ -128,14 +128,10 @@ export function DockFilterBar({
       onClick={(event) => {
         if (event.target === event.currentTarget) inputRef.current?.focus();
       }}
-      // Capture phase so Escape closes the bar even when a child listens for it;
-      // let an open autocomplete combobox dismiss its suggestion list first.
+      // Capture phase: a child's own Escape handling (e.g. an open autocomplete
+      // dropdown) must not swallow the press that folds the bar.
       onKeyDownCapture={(event) => {
         if (event.key === 'Escape' && !isImeComposing(event)) {
-          const target = event.target as HTMLElement | null;
-          if (target?.getAttribute?.('role') === 'combobox' && target.getAttribute('aria-expanded') === 'true') {
-            return;
-          }
           event.preventDefault();
           event.stopPropagation();
           onClose(true);
