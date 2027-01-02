@@ -42,9 +42,9 @@ async function openBoard() {
       <PipelinesView />
     </QueryClientProvider>,
   );
-  return screen.findByRole("button", { name: /^CI/, expanded: false }, { timeout: 8000 });
+  return screen.findByRole("button", { name: /^CI/, expanded: true }, { timeout: 8000 });
 }
-const row = () => document.querySelector("[data-board-row]")?.textContent;
+const row = () => document.querySelector("[data-board-summary]")?.textContent;
 
 describe("the branch that decides a pipeline's state", () => {
   it("is chosen with B, kept with the watch, and every branch comes back with All branches", async () => {
@@ -84,7 +84,8 @@ describe("the branch that decides a pipeline's state", () => {
     fireEvent.change(input, { target: { value: "feature/x" } });
     fireEvent.keyDown(input, { key: "Enter", ctrlKey: true });
     await waitFor(() => expect(names()).toEqual(["Nightly", "CI"]));
-    await screen.findByText("Succeeded");
+    const ciSummary = () => document.querySelector('[data-board-row$=" 1"] [data-board-summary]')?.textContent;
+    await waitFor(() => expect(ciSummary()).toContain("Succeeded"));
     expect((document.activeElement as HTMLElement).dataset.boardHeader).toBe("contoso demo-project 1");
   }, 15000);
 
@@ -102,8 +103,10 @@ describe("the branch that decides a pipeline's state", () => {
 
   it("still lists the runs of every branch under the pipeline", async () => {
     savePipelineSubscriptions([{ ...ci, branch: "main" }]);
-    fireEvent.click(await openBoard());
+    await openBoard();
     const grid = await screen.findByRole("grid", { name: "CI runs" });
+    await waitFor(() => expect(within(grid).getAllByRole("row")).toHaveLength(1));
+    fireEvent.click(screen.getByRole("button", { name: "Show all branches" }));
     await waitFor(() => expect(within(grid).getAllByRole("row")).toHaveLength(2));
     expect(row()).toContain("Failed");
   }, 15000);

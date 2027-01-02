@@ -8,7 +8,6 @@ async function openPreview(page: Page, key: string, name: string) {
     await page.keyboard.press(key);
   }
   if (key === "p") {
-    await page.locator("[data-board-header]").filter({ hasText: "CI" }).press("Enter");
     await page.getByRole("row", { name: /Failed 20260613\.4/ }).click();
     await page.keyboard.press("Enter");
   }

@@ -43,7 +43,6 @@ test("Inbox moves the facts beside or above the conversation and preserves the r
 
 test("Pipelines shows the selected log beside the timeline and respects manual wrapping", async ({ page }) => {
   await openView(page, "p");
-  await page.locator("[data-board-header]").filter({ hasText: "CI" }).press("Enter");
   await page.getByRole("row", { name: /Failed 20260613\.4/ }).click();
   await page.keyboard.press("Enter");
   const timeline = page.getByRole("heading", { name: "Timeline", exact: true });

@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { HeaderToolbarPortal } from "@/components/HeaderToolbarSlot";
 import { useQuery } from "@tanstack/react-query";
-import { Check, Play, Plus } from "lucide-react";
+import { Play } from "lucide-react";
 import {
   commandErrorMessage,
   listPipelineDefinitions,
@@ -12,8 +12,8 @@ import { DockableWorkspace, type DockablePanelSpec } from "@/components/Dockable
 import { usePublishAgentListScope } from "@/components/agent/agentListScope";
 import { approvalsAgentList } from "./pipelineAgent";
 import { PreviewToolbarSlotProvider, usePreviewToolbarSlot } from "@/components/PreviewToolbarSlot";
-import { FilterableSelect } from "@/components/FilterableSelect";
 import { focusPipelineBoard, NO_RUN_FILTERS, type PipelineRunFilters } from "./pipelineBoard";
+import { PipelineAddPopover } from "./PipelineAddPopover";
 import { PipelineApprovalsPanel } from "./PipelineApprovalsPanel";
 import { PipelineDefinitionPanel } from "./PipelineDefinitionPanel";
 import { PipelineFilterBar } from "./PipelineFilterBar";
@@ -54,10 +54,8 @@ export function PipelinesView({ runRequest = null, onRunRequestHandled }: { runR
   // (possibly in another project). Focusing a pipeline clears it so the
   // preview follows that pipeline's latest run again.
   const [detailTarget, setDetailTarget] = useState<RunSelection | null>(null);
-  // The pipeline Queue run / Watch / Definition act on: the one focused on the board.
+  // The pipeline Queue run / Definition act on: the one focused on the board.
   const [target, setTarget] = useState<BoardTarget | null>(null);
-  // A pipeline picked in the header that is not watched, shown first on the board.
-  const [tempSub, setTempSub] = useState<PipelineSubscription | null>(null);
   const [focusRequest, setFocusRequest] = useState<{ key: string; nonce: number } | null>(null);
   const [previewTab, setPreviewTab] = useState<PipelinePreviewTab>("run");
   const [subscriptions, setSubscriptions] = useState<PipelineSubscription[]>(() =>
@@ -122,14 +120,16 @@ export function PipelinesView({ runRequest = null, onRunRequestHandled }: { runR
   );
   const definitionSelectOptions = useMemo(
     () =>
-      definitionOptions.map((definition) => ({ value: String(definition.id), label: definition.name })),
-    [definitionOptions],
+      definitionOptions.map((definition) => ({
+        value: String(definition.id),
+        label: isSubscribed(subscriptions, selectedOrganizationId, projectId, definition.id)
+          ? `${definition.name} · watched`
+          : definition.name,
+      })),
+    [definitionOptions, subscriptions, selectedOrganizationId, projectId],
   );
 
   const targetSub = target?.sub ?? null;
-  const targetIsWatched =
-    !!targetSub &&
-    isSubscribed(subscriptions, targetSub.organizationId, targetSub.projectId, targetSub.definitionId);
   const focusedLatest = target?.latest;
   const previewTarget: RunSelection | null =
     detailTarget ??
@@ -150,16 +150,19 @@ export function PipelinesView({ runRequest = null, onRunRequestHandled }: { runR
   // Adds pipelines in order; a full watch list stops the batch with a toast.
   function addWatches(candidates: PipelineSubscription[]) {
     let next = subscriptions;
+    let added = true;
     for (const candidate of candidates) {
       const result = addSubscription(next, candidate);
       if (result.status === "limit") {
         setWatchToast(`Watch limit reached (${MAX_SUBSCRIPTIONS}). Remove one to add another.`);
         window.setTimeout(() => setWatchToast(null), 3000);
+        added = false;
         break;
       }
       next = result.subscriptions;
     }
     if (next !== subscriptions) persistSubscriptions(next);
+    return added;
   }
 
   function projectSubscription(definition: { id: number; name: string }): PipelineSubscription | null {
@@ -173,34 +176,19 @@ export function PipelinesView({ runRequest = null, onRunRequestHandled }: { runR
     };
   }
 
-  function removePipeline(sub: PipelineSubscription, isTemp: boolean) {
-    if (isTemp) {
-      setTempSub(null);
-    } else {
-      persistSubscriptions(removeSubscription(subscriptions, sub.organizationId, sub.projectId, sub.definitionId));
-    }
+  function removePipeline(sub: PipelineSubscription) {
+    persistSubscriptions(removeSubscription(subscriptions, sub.organizationId, sub.projectId, sub.definitionId));
     // Clear the detail panel only if it shows a run of the exact pipeline removed.
     if (detailTarget?.projectId === sub.projectId && detailTarget?.definitionId === sub.definitionId) {
       setDetailTarget(null);
     }
   }
 
-  function handleToggleWatch() {
-    if (!targetSub) return;
-    if (targetIsWatched) {
-      removePipeline(targetSub, false);
-      return;
-    }
-    addWatches([targetSub]);
-    setTempSub(null);
-  }
-
-  // Picking a pipeline in the header focuses its row; an unwatched one appears first as a temporary row.
-  function pickPipeline(value: string) {
+  // "Add pipeline": watches the picked pipeline and focuses its row.
+  function addPipeline(value: string) {
     const definition = definitionOptions.find((option) => String(option.id) === value);
     const sub = definition ? projectSubscription(definition) : null;
-    if (!sub) return;
-    if (!isSubscribed(subscriptions, sub.organizationId, sub.projectId, sub.definitionId)) setTempSub(sub);
+    if (!sub || !addWatches([sub])) return;
     setFocusRequest((current) => ({
       key: subscriptionKey(sub.organizationId, sub.projectId, sub.definitionId),
       nonce: (current?.nonce ?? 0) + 1,
@@ -212,7 +200,6 @@ export function PipelinesView({ runRequest = null, onRunRequestHandled }: { runR
 
   useEffect(() => {
     setDetailTarget(null);
-    setTempSub(null);
     setQueueNotice(null);
   }, [selectedOrganizationId]); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -224,85 +211,42 @@ export function PipelinesView({ runRequest = null, onRunRequestHandled }: { runR
   const targetLabel = targetSub?.definitionName ?? "";
   return (
     <div className="flex min-h-0 flex-1 flex-col gap-2">
-      {/* The project / pipeline pickers live in the header next to the
+      {/* Adding a pipeline and Queue run live in the header next to the
           breadcrumb, so the list starts at the same height as other views. */}
       <HeaderToolbarPortal>
       <div className="relative flex min-w-0 flex-1 items-center">
         <div className="flex min-w-0 flex-1 items-center gap-2">
-          <div className="w-44 shrink xl:w-52">
-            <FilterableSelect
-              ariaLabel="Project"
-              value={projectId}
-              options={projectSelectOptions}
-              disabled={projectsQuery.isLoading || projectOptions.length === 0}
-              placeholder={projectOptions.length === 0 ? "No projects" : "Select a project"}
-              onChange={(next) => setProjectId(next)}
-            />
-          </div>
-
-          <div className="w-44 shrink xl:w-52">
-            <FilterableSelect
-              ariaLabel="Pipeline"
-              value={targetSub && targetSub.projectId === projectId ? String(targetSub.definitionId) : ""}
-              options={definitionSelectOptions}
-              disabled={definitionsQuery.isLoading || definitionOptions.length === 0}
-              placeholder="Find a pipeline"
-              onChange={pickPipeline}
-            />
-          </div>
-
-          <div className="flex shrink-0 items-center gap-2">
-            <button
-              type="button"
-              onClick={handleToggleWatch}
-              disabled={!targetSub}
-              title={
-                !targetSub
-                  ? "Focus or pick a pipeline to watch it"
-                  : targetIsWatched
-                    ? `Stop watching ${targetLabel} (W)`
-                    : `Watch ${targetLabel} (W)`
-              }
-              aria-pressed={targetIsWatched}
-              aria-label={targetIsWatched ? "Watching" : "Watch"}
-              aria-description={targetLabel || undefined}
-              aria-keyshortcuts="W"
-              className={`flex h-7 items-center gap-1.5 rounded-md border px-2 text-xs font-medium disabled:cursor-not-allowed disabled:opacity-50 ${
-                targetIsWatched
-                  ? "border-success/40 bg-card text-success"
-                  : "border-border bg-card text-muted-foreground hover:bg-secondary hover:text-foreground"
-              }`}
-            >
-              {targetIsWatched ? (
-                <Check className="h-3.5 w-3.5" aria-hidden="true" />
-              ) : (
-                <Plus className="h-3.5 w-3.5" aria-hidden="true" />
-              )}
-              <span className="hidden xl:inline">{targetIsWatched ? "Watching" : "Watch"}</span>
-            </button>
-            <button
-              ref={queue.buttonRef}
-              type="button"
-              data-queue-trigger="true"
-              onClick={() => (queue.isOpen ? queue.close() : queue.open())}
-              disabled={!targetSub}
-              aria-expanded={queue.isOpen}
-              aria-haspopup="dialog"
-              aria-label="Queue run"
-              aria-description={targetLabel || undefined}
-              aria-keyshortcuts="Q"
-              title={targetSub ? `Queue a new run of ${targetLabel} (Q)` : "Focus or pick a pipeline to queue a run"}
-              className="flex h-7 min-w-0 items-center gap-1.5 rounded-md border border-border bg-card px-2 text-xs font-medium text-muted-foreground hover:bg-secondary hover:text-foreground disabled:cursor-not-allowed disabled:opacity-50"
-            >
-              <Play className="h-3.5 w-3.5" aria-hidden="true" />
-              <span className="hidden xl:inline">Queue run</span>
-              {targetLabel ? (
-                <span aria-hidden="true" className="hidden max-w-[7rem] truncate font-semibold text-foreground xl:inline 2xl:max-w-[10rem]">
-                  {targetLabel}
-                </span>
-              ) : null}
-            </button>
-          </div>
+          <PipelineAddPopover
+            projectId={projectId}
+            projectOptions={projectSelectOptions}
+            projectsLoading={projectsQuery.isLoading}
+            onProjectChange={setProjectId}
+            pipelineOptions={definitionSelectOptions}
+            pipelinesLoading={definitionsQuery.isLoading}
+            onPick={addPipeline}
+          />
+          <button
+            ref={queue.buttonRef}
+            type="button"
+            data-queue-trigger="true"
+            onClick={() => (queue.isOpen ? queue.close() : queue.open())}
+            disabled={!targetSub}
+            aria-expanded={queue.isOpen}
+            aria-haspopup="dialog"
+            aria-label="Queue run"
+            aria-description={targetLabel || undefined}
+            aria-keyshortcuts="Q"
+            title={targetSub ? `Queue a new run of ${targetLabel} (Q)` : "Focus a pipeline to queue a run"}
+            className="flex h-7 min-w-0 items-center gap-1.5 rounded-md border border-border bg-card px-2 text-xs font-medium text-muted-foreground hover:bg-secondary hover:text-foreground disabled:cursor-not-allowed disabled:opacity-50"
+          >
+            <Play className="h-3.5 w-3.5" aria-hidden="true" />
+            <span className="hidden xl:inline">Queue run</span>
+            {targetLabel ? (
+              <span aria-hidden="true" className="hidden max-w-[7rem] truncate font-semibold text-foreground xl:inline 2xl:max-w-[10rem]">
+                {targetLabel}
+              </span>
+            ) : null}
+          </button>
         </div>
 
         {queue.isOpen ? (
@@ -349,16 +293,12 @@ export function PipelinesView({ runRequest = null, onRunRequestHandled }: { runR
               <PipelineSubscriptionsBoard
                 organizationId={selectedOrganizationId}
                 subscriptions={subscriptions}
-                tempSubscription={tempSub}
                 focusRequest={focusRequest}
                 shownKey={detailTarget && subscriptionKey(detailTarget.organizationId, detailTarget.projectId, detailTarget.definitionId)}
                 selectedBuildId={detailTarget?.buildId ?? null}
                 filters={filters}
-                approvalCount={approvalCount}
-                approvalsOpen={approvalsOpen}
                 toolbarSlot={boardToolbar.element}
                 holdTarget={queue.isOpen || previewTab === "definition"}
-                onToggleApprovals={() => setApprovalsOpen((open) => !open)}
                 emptyContent={
                   <PipelineWatchSuggestions
                     projectName={selectedProject?.name ?? null}
@@ -381,7 +321,6 @@ export function PipelinesView({ runRequest = null, onRunRequestHandled }: { runR
                 onFocusPipeline={() => setDetailTarget(null)}
                 onRemove={removePipeline}
                 onQueue={queue.open}
-                onToggleWatch={handleToggleWatch}
                 onSetBranch={(sub, branch) => persistSubscriptions(setSubscriptionBranch(subscriptions, sub, branch))}
                 onShowDefinition={() => {
                   const opened = revealPane("preview");

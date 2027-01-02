@@ -20,10 +20,11 @@ function renderView() {
 }
 
 async function header(name: RegExp) {
-  return screen.findByRole("button", { name, expanded: false }, { timeout: 8000 });
+  return screen.findByRole("button", { name, expanded: true }, { timeout: 8000 });
 }
 
-async function pickPipeline(name: string) {
+async function pickPipeline(name: RegExp) {
+  fireEvent.click(await screen.findByRole("button", { name: "Add pipeline" }));
   const combo = await screen.findByRole("combobox", { name: "Pipeline" });
   await waitFor(() => expect((combo as HTMLInputElement).disabled).toBe(false), { timeout: 8000 });
   fireEvent.mouseDown(combo);
@@ -50,24 +51,40 @@ describe("PipelinesView focused pipeline", () => {
   );
 
   it(
-    "shows a picked unwatched pipeline as a temporary row and watches it with W",
+    "watches a pipeline picked in Add pipeline, focuses its row, and unwatches it with W",
     async () => {
       renderView();
       await header(/Nightly/);
       fireEvent.click(screen.getByRole("button", { name: /Remove Nightly from watched pipelines/ }));
-      await waitFor(() => expect(screen.queryByRole("button", { name: /Nightly/, expanded: false })).toBeNull());
+      await waitFor(() => expect(screen.queryByRole("button", { name: /Nightly/, expanded: true })).toBeNull());
 
-      await pickPipeline("Nightly");
-      const temp = await header(/Nightly/);
-      expect(temp.closest("[data-temp-row]")).not.toBeNull();
-      await waitFor(() => expect(document.activeElement).toBe(temp));
-      expect(screen.getByRole("button", { name: "Watch" }).getAttribute("aria-description")).toBe("Nightly");
+      await pickPipeline(/^Nightly$/);
+      const added = await header(/Nightly/);
+      await waitFor(() => expect(document.activeElement).toBe(added));
+      expect(screen.queryByRole("dialog", { name: "Add pipeline" })).toBeNull();
 
-      fireEvent.keyDown(temp, { key: "w" });
+      fireEvent.keyDown(added, { key: "w" });
 
-      await waitFor(() => expect(screen.getByRole("button", { name: "Watching" })).toBeTruthy());
-      const watched = await header(/Nightly/);
-      expect(watched.closest("[data-temp-row]")).toBeNull();
+      await waitFor(() => expect(screen.queryByRole("button", { name: /Nightly/, expanded: true })).toBeNull());
+    },
+    15000,
+  );
+
+  it(
+    "closes Add pipeline with Escape and returns focus to its button",
+    async () => {
+      renderView();
+      await header(/Nightly/);
+      const add = screen.getByRole("button", { name: "Add pipeline" });
+      fireEvent.click(add);
+      const dialog = screen.getByRole("dialog", { name: "Add pipeline" });
+      const combo = within(dialog).getByRole("combobox", { name: "Pipeline" });
+      await waitFor(() => expect(document.activeElement).toBe(combo), { timeout: 8000 });
+
+      fireEvent.keyDown(combo, { key: "Escape" });
+
+      await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+      expect(document.activeElement).toBe(add);
     },
     15000,
   );
@@ -80,7 +97,7 @@ describe("PipelinesView focused pipeline", () => {
       expect(sort.value).toBe("status");
       await header(/^CI/);
       await header(/Nightly/);
-      const shown = () => screen.getAllByRole("button", { expanded: false }).filter((el) => el.dataset.boardHeader);
+      const shown = () => screen.getAllByRole("button", { expanded: true }).filter((el) => el.dataset.boardHeader);
       // Status sort moves the failed Nightly to the top once the runs load. Wait
       // for that, or the focused row can change position under the key press.
       await waitFor(() => expect(shown()[0].textContent).toMatch(/^Nightly/), { timeout: 8000 });
@@ -122,11 +139,10 @@ describe("PipelinesView focused pipeline", () => {
     "opens Queue run for the previewed run's pipeline and branch from the Re-run confirmation",
     async () => {
       renderView();
-      const ci = await header(/^CI/);
-      fireEvent.click(ci);
+      await header(/^CI/);
       const failed = await screen.findByRole("row", { name: /feature\/login/ });
       // The board stays on Nightly: the form must follow the run, not the focused row.
-      act(() => screen.getByRole("button", { name: /Nightly/, expanded: false }).focus());
+      act(() => screen.getByRole("button", { name: /Nightly/, expanded: true }).focus());
       fireEvent.click(failed);
       const options = await screen.findByRole("button", { name: "View options" }, { timeout: 8000 });
       await screen.findByText(/feature\/login/, { selector: "p span" }, { timeout: 8000 });

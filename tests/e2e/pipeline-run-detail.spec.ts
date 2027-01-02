@@ -11,9 +11,7 @@ async function openPipelines(page: Page) {
 /** Opens the failed CI run in the preview with the keyboard alone. */
 async function openFailedCiRun(page: Page) {
   const ci = page.locator("[data-board-header]").filter({ hasText: "CI" });
-  await ci.focus();
-  await expect(ci).toHaveAttribute("aria-expanded", "false");
-  await page.keyboard.press("Enter");
+  // Each pipeline lists its newest runs without being opened.
   await expect(ci).toHaveAttribute("aria-expanded", "true");
   const grid = page.getByRole("grid", { name: "CI runs" });
   const failed = grid.getByRole("row", { name: /Failed 20260613\.4/ });
@@ -155,19 +153,18 @@ test("Delete on a pipeline header stops watching it", async ({ page }) => {
 
 test("queues a run from the keyboard: pick a pipeline, Esc cancels, Ctrl+Enter queues", async ({ page }) => {
   await openPipelines(page);
+  const add = page.getByRole("button", { name: "Add pipeline" });
   const picker = page.getByRole("combobox", { name: "Pipeline", exact: true });
   const queueRun = page.getByRole("button", { name: "Queue run" });
 
-  // The picker stays disabled while the pipeline definitions load; focusing a
-  // disabled input is a silent no-op, so wait for it or typing goes nowhere.
-  await expect(picker).toBeEnabled();
-  await picker.focus();
+  await add.press("Enter");
+  // The search takes the focus once the pipeline definitions have loaded.
   await expect(picker).toBeFocused();
   await page.keyboard.press("ArrowDown");
   await expect(page.getByRole("listbox", { name: "Pipeline" })).toBeVisible();
   await page.keyboard.type("Nightly");
   await page.keyboard.press("Enter");
-  await expect(picker).toHaveValue("Nightly");
+  await expect(page.getByRole("dialog", { name: "Add pipeline" })).toBeHidden();
   // Picking a pipeline focuses its row, which Queue run then targets.
   await expect(page.locator("[data-board-header]").filter({ hasText: "Nightly" })).toBeFocused();
   await expect(queueRun).toHaveAttribute("aria-description", "Nightly");
@@ -213,12 +210,13 @@ test("keeps Branch focused and queues typed text with Azure Repos suggestions", 
     await route.fulfill({ response, body });
   });
   await openPipelines(page);
+  await page.getByRole("button", { name: "Add pipeline" }).press("Enter");
   const pipeline = page.getByRole("combobox", { name: "Pipeline", exact: true });
-  await expect(pipeline).toBeEnabled();
+  await expect(pipeline).toBeFocused();
   await pipeline.press("ArrowDown");
   await pipeline.pressSequentially("CI");
   await pipeline.press("Enter");
-  await expect(pipeline).toHaveValue("CI");
+  await expect(page.locator("[data-board-header]").filter({ hasText: "CI" })).toBeFocused();
   await page.getByRole("button", { name: "Queue run" }).press("Enter");
   const dialog = page.getByRole("dialog", { name: "Queue CI" });
   await expect(dialog.getByRole("textbox", { name: "Branch" })).toBeFocused();

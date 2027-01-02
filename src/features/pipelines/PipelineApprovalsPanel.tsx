@@ -22,7 +22,7 @@ export function PipelineApprovalsPanel({
   onDecide: (decision: ApprovalDecision, onDecided: () => void) => void;
   /** Approvals of any other project are shown with its name. */
   selectedProjectId?: string;
-  /** Controlled open state (the board's approvals pill toggles it); uncontrolled when omitted. */
+  /** Controlled open state (the view closes it after the last decision); uncontrolled when omitted. */
   expanded?: boolean;
   onExpandedChange?: (expanded: boolean) => void;
 }) {
@@ -137,7 +137,7 @@ export function PipelineApprovalsPanel({
           <span className="shrink-0 tabular-nums">({approvals.length})</span>
         </span>
         {!expanded && approvals.length > 0 ? (
-          <span className="hidden min-w-0 flex-1 basis-0 truncate text-2xs text-muted-foreground 2xl:inline">
+          <span className="min-w-0 flex-1 basis-0 truncate text-2xs text-muted-foreground">
             {first}
             {approvals.length > 1 ? ` · +${approvals.length - 1} more` : ""}
           </span>

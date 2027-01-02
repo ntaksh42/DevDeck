@@ -4,6 +4,12 @@ All notable changes to DevDeck (formerly AzDoDeck) are documented here.
 
 ## [Unreleased]
 
+### Changed
+- **Pipelines board.** Watched pipelines line up in columns (Pipeline, Branch, Stage, Runs, Last, State) and each one lists its three newest runs; `Show N more` lists the rest. The header's Project and Pipeline pickers and `Watch` are replaced by `Add pipeline`; `W`, `Delete` or ✕ on a row stops watching. Pending approvals are shown only in the banner, which names the first one at any width.
+
+### Fixed
+- The Queue run form on Pipelines is no longer covered by the preview's tabs, and narrow windows keep pipeline names readable.
+
 ### Added
 - A failed build under Merge requirements has `Open run` (`Shift+Enter`), which shows the run and its log in Pipelines.
 - Submit review tells when new changes were pushed since the version you are reading; `U` shows them.

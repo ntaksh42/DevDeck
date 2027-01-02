@@ -58,16 +58,13 @@ export function PipelineBoardToolbar({
   );
 }
 
-/** Key hint line and the shared status bar (counts, running / failed / approvals pills, ?). */
+/** Key hint line and the shared status bar (counts, running / failed pills, ?). */
 export function PipelineBoardStatus({
   count,
   runningCount,
   failedCount,
   statusFilter,
   onToggleStatusFilter,
-  approvalCount,
-  approvalsOpen,
-  onToggleApprovals,
   runSelected,
 }: {
   count: number;
@@ -75,9 +72,6 @@ export function PipelineBoardStatus({
   failedCount: number;
   statusFilter: BoardStatusFilter;
   onToggleStatusFilter: (filter: Exclude<BoardStatusFilter, null>) => void;
-  approvalCount: number;
-  approvalsOpen: boolean;
-  onToggleApprovals?: () => void;
   runSelected: boolean;
 }) {
   return (
@@ -93,7 +87,7 @@ export function PipelineBoardStatus({
           </>
         ) : (
           <>
-            On a pipeline: <kbd className="font-mono">Q</kbd> queue run · <kbd className="font-mono">W</kbd> watch ·{" "}
+            On a pipeline: <kbd className="font-mono">Q</kbd> queue run · <kbd className="font-mono">W</kbd> unwatch ·{" "}
             <kbd className="font-mono">D</kbd> definition · <kbd className="font-mono">B</kbd> branch ·{" "}
             <kbd className="font-mono">Alt+↑↓</kbd> reorder
           </>
@@ -128,18 +122,6 @@ export function PipelineBoardStatus({
             >
               <X className="h-3 w-3" aria-hidden="true" />
               {failedCount} failed
-            </button>
-          ) : null,
-          approvalCount > 0 && onToggleApprovals ? (
-            <button
-              key="approvals"
-              type="button"
-              aria-pressed={approvalsOpen}
-              onClick={onToggleApprovals}
-              title="Pending approvals assigned to you in the watched and selected projects — click to show or hide them"
-              className={`${PILL_BASE} bg-warning/10 text-warning ${approvalsOpen ? "ring-2 ring-amber-500" : ""}`}
-            >
-              {approvalCount} {approvalCount === 1 ? "approval" : "approvals"}
             </button>
           ) : null,
         ]}

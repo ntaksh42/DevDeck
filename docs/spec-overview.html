@@ -353,7 +353,7 @@ crates/azdo-client/                            — Tauri 非依存の独立 ADO 
 <h3 id="pipelines">Pipelines</h3>
 <p>ビルド実行をプロジェクト/定義/ブランチ/結果/状態で一覧。</p>
 <figure class="mock" aria-label="Pipelines の配置">
-  <div><a class="w9" href="#ツールバーと対象の選択"><i>1</i>Project / Pipeline・Watch・Queue run・承認待ち</a></div>
+  <div><a class="w9" href="#ツールバーと対象の選択"><i>1</i>Add pipeline・Queue run・承認待ち</a></div>
   <div><a class="w5" href="#watched-pipelines-ボード"><i>2</i>Watched pipelines<small>実行中を先頭に固定</small></a><a class="w2" href="#timeline"><i>3</i>Timeline<small>失敗した枝を開く</small></a><a class="w2" href="#ログ"><i>4</i>ログ・テスト・成果物</a></div>
 </figure>
 <details class="topic"><summary><h4 id="実行の詳細と成果物">実行の詳細と成果物</h4><span>タイムライン、ログ、成果物を見て、再実行やキャンセルができる。</span></summary>
@@ -392,17 +392,15 @@ crates/azdo-client/                            — Tauri 非依存の独立 ADO 
 <details class="topic"><summary><h4 id="承認">承認</h4><span>自分宛ての保留中の承認を、確認を挟んで承認・却下する。</span></summary>
 <ul>
   <li>自分に割り当てられた保留中の承認 (manual approval) をアプリ内で承認/却下 (<code>list_pipeline_approvals</code> / <code>update_pipeline_approval</code>)。</li>
-  <li>対象は Watch 中の全プロジェクトと選択中プロジェクトで、選択中でないプロジェクトの承認待ちが含まれるときは各依頼の見出しにプロジェクト名を付ける。</li>
+  <li>対象は Watch 中の全プロジェクトと、Add pipeline で選択中のプロジェクトで、選択中でないプロジェクトの承認待ちが含まれるときは各依頼の見出しにプロジェクト名を付ける。</li>
   <li>Approve / Reject を押すと、その依頼の下に確認と任意のコメント欄を出す。初期フォーカスは Cancel で、<kbd>Esc</kbd> で元のボタンへ戻る。コメント欄の <kbd>Enter</kbd> でも確定する。送信に失敗したときは確認とコメントを残す。</li>
-  <li>承認待ちはヘッダーではなくボード直上の1行の帯に件数と先頭の依頼を畳んで表示し、帯のボタン (Enter/Space) で一覧を開閉する。</li>
+  <li>承認待ちはヘッダーではなくボード直上の1行の帯に件数と先頭の依頼を畳んで表示し (先頭の依頼はウィンドウ幅によらず出す)、帯のボタン (Enter/Space) で一覧を開閉する。承認待ちの件数はステータスバーには出さない。</li>
 </ul>
 </details>
 <details class="topic"><summary><h4 id="ツールバーと対象の選択">ツールバーと対象の選択</h4><span>操作の対象は、ボードでフォーカスしている行になる。</span></summary>
 <ul>
-  <li>Project / Pipeline の選択と Watch / Queue run は1行のツールバーにまとめる。</li>
-  <li>Watch / Queue run と プレビューの対象は、Watched pipelines ボードでフォーカスしている行 (まだフォーカスしていなければ実行中の行、無ければ実行のある先頭行) で、ボタンには対象の名前を添える。</li>
-  <li>ツールバーの Pipeline 欄は一覧の絞り込みではなく、選んだパイプラインの行へフォーカスを移す。</li>
-  <li>Watch していないパイプラインを選ぶと、ボードの先頭に点線の一時行 (「Not watched · W to watch」) として出し、<kbd>W</kbd> で Watch に固定、<kbd>Delete</kbd> / ✕ で一時行を閉じる。</li>
+  <li>ヘッダーには <code>Add pipeline</code> と Queue run を置く。<code>Add pipeline</code> は Project と Pipeline を選ぶポップオーバーで、選ぶと Watch して閉じ、その行へフォーカスを移す。Watch 済みのパイプライン (候補に <code>· watched</code> と付く) を選ぶと行へフォーカスするだけになる。<kbd>Esc</kbd> で閉じてボタンへ戻る。</li>
+  <li>Queue run とプレビューの対象は、Watched pipelines ボードでフォーカスしている行か、その行の実行 (まだフォーカスしていなければ実行中の行、無ければ実行のある先頭行) で、ボタンには対象の名前を添える。</li>
 </ul>
 </details>
 <details class="topic"><summary><h4 id="watch">Watch</h4><span>最大 100 件のパイプラインをボードに表示する。</span></summary>
@@ -413,28 +411,30 @@ crates/azdo-client/                            — Tauri 非依存の独立 ADO 
   <li>Watch ごとに任意でブランチを 1 つ指定する (<kbd>B</kbd>、または行のブランチのアイコン)。ブランチと ✕ のアイコンは、キー操作の対象の行とポインターを載せた行だけに出す。未指定なら全ブランチの最新の実行で決める。</li>
   <li>指定した行にはブランチ名の札を出す。状態、ミニ履歴、下端の件数、プレビューに最初に出す実行が、そのブランチのものになる。</li>
   <li>Inbox に出す失敗と、失敗時の自動調査も同じブランチで判定する。ブランチを変えると、前のブランチの失敗は Inbox で Done になる。</li>
-  <li>行を展開した実行履歴には、全ブランチの実行を出す。</li>
+  <li>行の下に最初に出す実行はそのブランチのもので、<code>Show all branches</code> を選ぶと全ブランチの実行を出す。</li>
   <li>入力欄は Azure Repos のブランチを候補に出し、候補にない名前も入力できる。<kbd>Ctrl+Enter</kbd> で保存、<kbd>Esc</kbd> で取り消し、閉じると行へフォーカスを戻す。</li>
   <li>Watch と同じ localStorage の項目に <code>branch</code> として保存する。</li>
 </ul>
 </details>
 <details class="topic"><summary><h4 id="watched-pipelines-ボード">Watched pipelines ボード</h4><span>実行中を先頭に固定し、件数を下端に出す。</span></summary>
 <ul>
-  <li>Watched pipelines ボードにペイン内の見出し行は無い。</li>
+  <li>一覧は列の見出し (Pipeline / Branch / Stage / Runs / Last / State) を持つ表で、全行の列をそろえる。幅が狭いときは Runs (ミニ履歴)、Branch の順に列を隠し、パイプライン名の幅を残す。</li>
+  <li>各パイプラインの下には直近 3 件の実行を最初から出し (取得済みの一覧を使う)、<code>Show N more</code> で残りと列見出しを出す。選択中の実行は 3 件より古くても出し続ける。行を畳んで開き直すと 3 件に戻る。</li>
   <li>ペインのタブ名は「Watched pipelines」で、Sort セレクトと更新時刻つきの更新ボタンはドックのタブ帯の右側 (フィルタの右) に置く (ボードが <code>toolbarSlot</code> へ portal で描画する)。</li>
-  <li>件数は下端の共通ステータスバーに <code>N items · ● N running · N failed · N approvals</code> (既存のピルの色とフィルタ/トグル動作はそのまま) として出し、右端の <kbd>?</kbd> が Help の Pipelines の節を開く (ステータスバーの上には常にキー操作のヒント行を出す。run を選択中は実行の操作、それ以外は <kbd>Q</kbd> / <kbd>W</kbd> / <kbd>D</kbd> / <kbd>B</kbd> / <kbd>Alt+↑↓</kbd>)。</li>
+  <li>件数は下端の共通ステータスバーに <code>N items · ● N running · N failed</code> (既存のピルの色とフィルタ/トグル動作はそのまま) として出し、右端の <kbd>?</kbd> が Help の Pipelines の節を開く (ステータスバーの上には常にキー操作のヒント行を出す。run を選択中は実行の操作、それ以外は <kbd>Q</kbd> / <kbd>W</kbd> / <kbd>D</kbd> / <kbd>B</kbd> / <kbd>Alt+↑↓</kbd>)。</li>
   <li>実行中の行には、今のステージ名と何番目かを <code>Deploy 2/3</code> と出す (<code>get_pipeline_run_progress</code>。Timeline だけを取得する)。次のステージの開始待ちなら <code>Waiting: Deploy</code> と出し、ステージを定義していないパイプラインでは出さない。</li>
-  <li>実行の一覧とステージの更新間隔は、実行中の行が 30 秒 (展開中の一覧は 15 秒)、それ以外は 60 秒とする。</li>
+  <li>実行の一覧とステージの更新間隔は、実行中の行が 30 秒 (すべての実行を出している行は 15 秒)、それ以外は 60 秒とする。絞り込み中の実行一覧は、すべて出している行と実行中の行を除き 5 分ごとに取得する。</li>
   <li>実行中 (最新実行が active) のパイプライン数は「N running」ピル (パルスドット) で示し、該当行を青の左アクセント + パルスドットで強調して、いま実行中のパイプラインが一目で分かる。</li>
   <li>実行中の購読は表示順のみ一覧の先頭に固定表示 (安定ソート。実行中同士・非実行中同士は元の購読順を維持し、localStorage の購読順自体は変更しない)。</li>
   <li>行の見出しボタンにフォーカスすると、選んでいた実行を解除し、その pipeline の最新実行をプレビューに出して Agent パネルの対象にする (実行グリッドで実行を選ぶとその実行が優先)。</li>
   <li>承認待ちがあるときは、Agent パネルの <code>+ Pending approvals (N)</code> で承認待ちの表を足せる (承認は実行 ID を持たないため、実行の対象にはならない)。</li>
 </ul>
 </details>
-<details class="topic"><summary><h4 id="ボードのキー操作">ボードのキー操作</h4><span><kbd>Enter</kbd> 履歴、<kbd>Q</kbd> 実行、<kbd>W</kbd> Watch、<kbd>D</kbd> Run / Definition、<kbd>B</kbd> 判定ブランチ。</span></summary>
+<details class="topic"><summary><h4 id="ボードのキー操作">ボードのキー操作</h4><span><kbd>Enter</kbd> 履歴、<kbd>Q</kbd> 実行、<kbd>W</kbd> 解除、<kbd>D</kbd> Run / Definition、<kbd>B</kbd> 判定ブランチ。</span></summary>
 <ul>
-  <li>見出しボタンは 1 つの Tab 停止 (roving) で、<kbd>↑↓</kbd>/<code>J K</code>/<kbd>Home</kbd>/<kbd>End</kbd> で見出し間を移動、<kbd>Enter</kbd>/<kbd>Space</kbd> で実行履歴を開閉、<kbd>Delete</kbd> で Watch を外す (行の ✕ は Tab 順から外す)、<kbd>Q</kbd> でその pipeline の Queue run を開く (閉じると行へフォーカスを戻す)、<kbd>W</kbd> で Watch / 解除、<kbd>D</kbd> でプレビューの Run / Definition タブを切り替える、<kbd>B</kbd> で判定ブランチの入力欄を行の下に開く。</li>
-  <li>Watch の解除や一時行を閉じた後は、隣の行へフォーカスを移す。</li>
+  <li>見出しボタンは 1 つの Tab 停止 (roving) で、<kbd>↑↓</kbd>/<code>J K</code>/<kbd>Home</kbd>/<kbd>End</kbd> で見出し間を移動、<kbd>Enter</kbd>/<kbd>Space</kbd> で実行一覧を開閉、<kbd>Delete</kbd> で Watch を外す (行の ✕ は Tab 順から外す)、<kbd>Q</kbd> でその pipeline の Queue run を開く (閉じると行へフォーカスを戻す)、<kbd>W</kbd> でも Watch を外す、<kbd>D</kbd> でプレビューの Run / Definition タブを切り替える、<kbd>B</kbd> で判定ブランチの入力欄を行の下に開く。</li>
+  <li>実行の一覧と <code>Show N more</code> が Tab 順に入るのは、対象のパイプラインのものだけにする (見出しから <kbd>Tab</kbd> でその実行へ入る)。</li>
+  <li>Watch を外した後は、隣の行へフォーカスを移す。</li>
 </ul>
 </details>
 <details class="topic"><summary><h4 id="queue-run">Queue run</h4><span>ブランチとパラメータを選んで新しい実行を投入する。</span></summary>
@@ -2909,23 +2909,22 @@ crates/azdo-client/                            — Tauri 非依存の独立 ADO 
 <h4 id="pipelines-1">Pipelines</h4>
 <p>Pipelines の見た目と操作 (<code>src/features/pipelines/</code>):</p>
 <details class="topic"><summary><h5 id="ボード見出し">ボード見出し</h5><span>実行中・失敗の件数を押して絞り込む。並び順も選べる。</span></summary>
-<p>「N running」(青)・「N failed」(赤、最新実行が失敗のパイプライン数)・「N approvals」 (琥珀、Watch 中の全プロジェクトと選択中プロジェクトの保留承認数) のピルを置く。</p>
+<p>「N running」(青)・「N failed」(赤、最新実行が失敗のパイプライン数) のピルを置く。保留中の承認はボード直上の帯に出す。</p>
 <ul>
-  <li>いずれもボタンで、running / failed は押すとそのパイプラインだけに絞り込み (再押下で解除)、approvals は承認バナーを開閉する。</li>
+  <li>いずれもボタンで、押すとそのパイプラインだけに絞り込む (再押下で解除)。</li>
   <li>並び順は既定「Status」(実行中 → 失敗 → その他、同順位は購読順)、<code>Name</code> / <code>Last run</code> / <code>Manual</code> に切り替えられる。</li>
   <li>どの並び順でも、見出しをドラッグするか、フォーカスして Alt+↑ / Alt+↓ で並べ替えられる。</li>
   <li>Manual 以外で並べ替えると、そのときの表示順を起点に動かし、並び順を Manual に切り替える (ソート欄のツールチップに表示)。</li>
-  <li>一時行は並べ替えの対象外で、常に先頭に置く。</li>
   <li>表示順と並び順モードはローカルへ保存する。</li>
   <li>更新ボタンは全パイプラインを再取得し、最終更新時刻を表示する (F5 は Webview 再読込と衝突するため割り当てない)。</li>
 </ul>
 </details>
 <details class="topic"><summary><h5 id="ミニ履歴">ミニ履歴</h5><span>直近 8 件の実行を色のセルで並べる。</span></summary>
 <div class="chips" role="group" aria-label="直近 8 件の実行の例 (古い順)"><span class="add">✓</span><span class="add">✓</span><span class="del">✕</span><span class="add">✓</span><span class="add">✓</span><span class="del">✕</span><span class="add">✓</span><span class="move">●</span></div>
-<p>各パイプライン行に直近 8 件の実行を色セル (古い順 → 新しい順) で表示する。幅 560px 未満では非表示。セルのクリックでその実行を選択する (キーボードでは展開した実行グリッドから同じ実行を選べる)。</p>
+<p>各パイプライン行に直近 8 件の実行を色セル (古い順 → 新しい順) で表示する。幅 620px 未満では非表示。セルのクリックでその実行を選択する (キーボードでは展開した実行グリッドから同じ実行を選べる)。</p>
 </details>
 <details class="topic"><summary><h5 id="実行行">実行行</h5><span>状態をアイコンと文字で示し、行を移るとプレビューも変わる。</span></summary>
-<p>実行一覧の上端に列見出しを置き、状態バッジはアイコン (✓ / ✕ / ⚠ / 禁止 / ?、実行中はパルスドット) + ラベル、実行中の所要時間は 1 秒ごとに更新する。</p>
+<p>すべての実行を出している一覧は上端に列見出しを置き、状態バッジはアイコン (✓ / ✕ / ⚠ / 禁止 / ?、実行中はパルスドット) + ラベル、実行中の所要時間は 1 秒ごとに更新する。</p>
 <ul>
   <li><kbd>↑↓</kbd> / <kbd>J</kbd> <kbd>K</kbd> の行移動でプレビューも即時更新する。</li>
   <li>ボード幅が 900px 以上のときだけ「Requested for」「Reason」の列を追加する (それ未満は従来の 6 列)。</li>

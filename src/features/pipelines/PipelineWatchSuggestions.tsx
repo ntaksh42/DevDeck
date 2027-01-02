@@ -57,8 +57,7 @@ export function PipelineWatchSuggestions({
         </>
       ) : (
         <p className="mt-1 text-sm text-muted-foreground">
-          Pick a project and pipeline above, then press <span className="font-medium">Watch</span> to track its run
-          history here.
+          Use <span className="font-medium">Add pipeline</span> above to track a pipeline's run history here.
         </p>
       )}
     </div>

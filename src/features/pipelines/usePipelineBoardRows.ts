@@ -19,9 +19,9 @@ import {
 
 const ACTIVE_REFRESH_INTERVAL_MS = 15_000;
 const IDLE_REFRESH_INTERVAL_MS = 60_000;
-/** A folded pipeline with a live run, whose stage is on its row. */
+/** A pipeline with a live run, whose stage is on its row. */
 const RUNNING_REFRESH_INTERVAL_MS = 30_000;
-/** A folded pipeline only shows how many runs match the filter. */
+/** Filtered runs nobody is following. */
 const FOLDED_FILTER_REFRESH_INTERVAL_MS = 5 * 60_000;
 
 function combineRunQueries(results: UseQueryResult<PipelineRunSummary[]>[]) {
@@ -43,14 +43,16 @@ const historyKey = (sub: PipelineSubscription) =>
 export function usePipelineBoardRows({
   organizationId,
   subs,
-  temp,
-  expanded,
+  open,
+  showAll,
   filters,
 }: {
   organizationId: string;
   subs: PipelineSubscription[];
-  temp: PipelineSubscription | null;
-  expanded: ReadonlySet<string>;
+  /** Pipelines listing their newest runs (all but the folded ones). */
+  open: (key: string) => boolean;
+  /** Open pipelines listing every run. */
+  showAll: ReadonlySet<string>;
   filters: PipelineRunFilters;
 }) {
   const rawBranch = filters.branch.trim();
@@ -68,16 +70,23 @@ export function usePipelineBoardRows({
   const requestedForMe = filters.requestedForMe;
   const filtering = !!branch || !!result || requestedForMe;
 
-  // Collapsed pipelines keep polling so the header stays current, at the idle
-  // interval or, with a live run, often enough to follow its stage; the fast
-  // active interval is reserved for expanded (visible) pipelines, so watching
-  // many pipelines does not flood the API with short-interval polls.
+  // Every pipeline polls so its row stays current, at the idle interval or, with
+  // a live run, often enough to follow its stage; the fast active interval is
+  // reserved for pipelines listing all their runs, so watching many pipelines
+  // does not flood the API with short-interval polls.
   const intervalFor = (sub: PipelineSubscription) => (query: { state: { data?: PipelineRunSummary[] } }) =>
     !query.state.data?.some((run) => isInProgressStatus(run.status))
       ? IDLE_REFRESH_INTERVAL_MS
-      : expanded.has(keyOf(sub))
+      : showAll.has(keyOf(sub))
         ? ACTIVE_REFRESH_INTERVAL_MS
         : RUNNING_REFRESH_INTERVAL_MS;
+  // Filtered runs are a second query per pipeline: rare unless they are being
+  // followed (all listed, or one of them live).
+  const historyIntervalFor = (sub: PipelineSubscription) => (query: { state: { data?: PipelineRunSummary[] } }) =>
+    showAll.has(keyOf(sub)) ||
+    (open(keyOf(sub)) && query.state.data?.some((run) => isInProgressStatus(run.status)))
+      ? intervalFor(sub)(query)
+      : FOLDED_FILTER_REFRESH_INTERVAL_MS;
 
   const latestQueries = useQueries({
     combine: combineRunQueries,
@@ -105,8 +114,9 @@ export function usePipelineBoardRows({
   });
 
   // The runs listed under a pipeline are its own query when they are not the
-  // ones that decide its state: filtered, or watched on one branch and open.
-  const historySubs = subs.filter((sub) => filtering || (sub.branch && expanded.has(keyOf(sub))));
+  // ones that decide its state: filtered, or watched on one branch and asked for
+  // every run.
+  const historySubs = subs.filter((sub) => filtering || (sub.branch && showAll.has(keyOf(sub))));
   const historyQueries = useQueries({
     combine: combineRunQueries,
     queries: historySubs.map((sub) => ({
@@ -123,7 +133,7 @@ export function usePipelineBoardRows({
           requestedForMe: requestedForMe || undefined,
         }),
       enabled: !!organizationId,
-      refetchInterval: expanded.has(keyOf(sub)) ? intervalFor(sub) : FOLDED_FILTER_REFRESH_INTERVAL_MS,
+      refetchInterval: historyIntervalFor(sub),
     })),
   });
 
@@ -136,12 +146,13 @@ export function usePipelineBoardRows({
         const own = historySubs.indexOf(sub);
         const history = own >= 0 ? historyQueries[own] : query;
         const runs = query?.data ?? [];
+        // The runs already on screen stay while a branch's full history loads.
+        const standIn = !filtering && own >= 0 && !history.data && !history.isError;
         const latest = runs[0];
         const visual = pipelineRunVisual(latest?.status, latest?.result);
         return {
           sub,
           key: keyOf(sub),
-          isTemp: sub === temp,
           runs,
           latest,
           visual,
@@ -151,16 +162,16 @@ export function usePipelineBoardRows({
           isFetching: !!query?.isFetching || !!history?.isFetching,
           errorMessage: query?.isError ? commandErrorMessage(query.error) : null,
           history: {
-            runs: history?.data ?? [],
+            runs: standIn ? runs : (history?.data ?? []),
             isFiltered: filtering,
-            isLoading: !!history?.isLoading,
+            isLoading: standIn ? !!query?.isLoading : !!history?.isLoading,
             errorMessage: history?.isError ? commandErrorMessage(history.error) : null,
           },
         };
       }),
     // `historySubs` and `running` follow from these.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [subs, latestQueries, historyQueries, progress, filtering, expanded, temp],
+    [subs, latestQueries, historyQueries, progress, filtering, showAll],
   );
 
   const all = [...latestQueries, ...historyQueries];

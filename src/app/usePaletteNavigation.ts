@@ -18,15 +18,15 @@ export function usePaletteNavigation(setView: (view: View) => void, currentView?
     function stop() {
       window.clearTimeout(timer);
       observer.disconnect();
-      window.removeEventListener("keydown", stop);
-      window.removeEventListener("pointerdown", stop);
+      window.removeEventListener("keydown", stop, true);
+      window.removeEventListener("pointerdown", stop, true);
     }
     function schedule() {
       window.clearTimeout(timer);
-      // A collapsed board has no runs grid coming. Finish before the next
+      // A board has no runs grid to wait for. Finish before the next
       // interaction instead of refocusing its header on every DOM mutation.
       const header = fresh(document.querySelector<HTMLElement>(
-        "[data-board-header][data-grid-focus-fallback='true'][aria-expanded='false']",
+        "[data-board-header][data-grid-focus-fallback='true']",
       ));
       if (header && !document.querySelector("[data-primary-grid='true']")) {
         header.focus();
@@ -50,8 +50,9 @@ export function usePaletteNavigation(setView: (view: View) => void, currentView?
       }, 0);
     }
     observer.observe(document.body, { childList: true, subtree: true });
-    window.addEventListener("keydown", stop);
-    window.addEventListener("pointerdown", stop);
+    // Capture: a control may keep its key from bubbling to the window.
+    window.addEventListener("keydown", stop, true);
+    window.addEventListener("pointerdown", stop, true);
     schedule();
     return stop;
   }, [request]);

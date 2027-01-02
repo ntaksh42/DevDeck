@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, render, screen, waitFor } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { demoPipelineRuns } from "@/lib/demo/pipelines";
 import { PipelineSubscriptionsBoard } from "./PipelineSubscriptionsBoard";
@@ -59,12 +59,10 @@ describe("run filters on the board", () => {
   it("choose the runs listed under a pipeline", async () => {
     renderBoard();
     await screen.findByText("1 match");
-    fireEvent.click(screen.getByRole("button", { name: /^CI/, expanded: false }));
     const grid = await screen.findByRole("grid", { name: "CI runs" });
     await waitFor(() => expect(grid.querySelectorAll("[role='row']")).toHaveLength(1));
     expect(grid.textContent).toContain(failed.buildNumber);
 
-    fireEvent.click(screen.getByRole("button", { name: /^Nightly/, expanded: false }));
     expect(await screen.findByText("No runs match the filter.")).toBeTruthy();
   });
 });
