@@ -55,10 +55,12 @@ function PanelMoveMenu({
   const [menuStyle, setMenuStyle] = useState<{ left: number; top?: number; bottom?: number; maxHeight: number } | null>(null);
   const buttonRef = useRef<HTMLButtonElement>(null);
   const menuRef = useRef<HTMLDivElement>(null);
+  const focusedMenuRef = useRef(false);
 
   useEffect(() => {
     if (!open) {
       setMenuStyle(null);
+      focusedMenuRef.current = false;
       return;
     }
     const updatePosition = () => {
@@ -90,7 +92,8 @@ function PanelMoveMenu({
   }, [open]);
 
   useEffect(() => {
-    if (!open || !menuStyle) return;
+    if (!open || !menuStyle || focusedMenuRef.current) return;
+    focusedMenuRef.current = true;
     menuRef.current?.querySelector<HTMLElement>('[role="menuitem"]')?.focus();
   }, [open, menuStyle]);
 
