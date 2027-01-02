@@ -23,6 +23,14 @@ it("moves by word as VS Code does: to the ends going right, to the starts going 
   ]);
   expect(wordOffset("foo   ", 3, 1)).toBe(6);
   expect(wordOffset("", 0, 1)).toBe(0);
+  // VS Code WordStartFast skips a single separator touching the word before it, not the one after it.
+  expect(wordOffset("if (foo)", 4, -1)).toBe(3);
+  expect(wordOffset("foo( bar)", 4, -1)).toBe(0);
+  // Starting inside a multi-char separator skips the single remaining separator touching the next/prev word.
+  expect(wordOffset("foo..bar", 4, 1)).toBe(8);
+  expect(wordOffset("foo..bar", 4, -1)).toBe(0);
+  expect(wordOffset("foo...bar", 4, 1)).toBe(6);
+  expect(wordOffset("foo...bar", 4, -1)).toBe(0);
 });
 
 it("stops between the words of Japanese text", () => {
