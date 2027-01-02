@@ -158,7 +158,7 @@ crates/azdo-client/                            — Tauri 非依存の独立 ADO 
     <ul><li>失敗したビルドのポリシーには <code>Open run</code> を付け、その実行を Pipelines で開く。一覧とプレビューのどちらでも <kbd>Shift+Enter</kbd> で、最初の失敗を開ける。実行の ID は、ポリシーの評価 (<code>context.buildId</code>) から取る。</li></ul></li>
   <li><code>Work Items (N)</code> は 1 件 1 行で種別・番号・タイトル・状態を出す (<code>get_work_item_summaries</code>)。</li>
   <li>Result タブでは結果を広く見せるため、<code>#ID タイトル</code> だけの 1 行に縮める。</li>
-  <li>Inbox、ノート、コマンドパレット、作業項目の関連 PR からのジャンプでは Diff を自動表示する。番号だけの場合は <code>search_all</code> の <code>linkedPullRequest</code> で組織内の番号を指定し、完了・破棄済みも取得する。</li>
+  <li>Inbox、ノート、作業項目の関連 PR からのジャンプでは Diff を自動表示する。番号だけの場合は <code>search_all</code> の <code>linkedPullRequest</code> で組織内の番号を指定し、完了・破棄済みも取得する。</li>
   <li>作業項目の関連 PR 右端のボタンで、PR 全体をブラウザで開ける。Diff ヘッダーの PR 番号はリンクではなく、ブラウザで開くのは表示中のファイル (<kbd>O</kbd>・ファイルヘッダーのボタン)。表示するファイルが無いときは、<kbd>O</kbd> で PR を開く。</li>
   <li>変更ファイルの一覧と件数は Preview に置かない。差分は一覧の <kbd>V</kbd> で開き、選択中の PR のファイル数は一覧下のステータスバーに出す。</li>
   <li>コメント一覧と入力欄は、ヘッダーのコメントバッジで開閉する。<kbd>M</kbd>・<kbd>Shift+M</kbd>・<kbd>F</kbd> は閉じていれば開く (閉じるのはバッジ)。別の PR に移ると閉じた状態に戻る。</li>
@@ -259,7 +259,7 @@ crates/azdo-client/                            — Tauri 非依存の独立 ADO 
 </div>
 <details class="topic"><summary><h4 id="ビューと追加列">ビューと追加列</h4><span>任意の Azure DevOps フィールドを最大 20 列まで足せる。取得件数は既定で無制限。</span></summary>
 <ul>
-  <li>GitHub 接続では使えないため、サイドバー、パレット、<kbd>G</kbd> <kbd>V</kbd> から外す (capability <code>workItemQueries</code>)。保存済みのビューは残り、Azure DevOps 接続に戻すとまた表示する。</li>
+  <li>GitHub 接続では使えないため、サイドバーと <kbd>G</kbd> <kbd>V</kbd> から外す (capability <code>workItemQueries</code>)。保存済みのビューは残り、Azure DevOps 接続に戻すとまた表示する。</li>
   <li>件数表示、ナビへのピン留め、並べ替え、ビュー別ソート/列。</li>
   <li>グリッドの Columns メニューの「Field columns」から、組織全体の Azure DevOps フィールドを検索 (名前/参照名/型の部分一致、<kbd>Enter</kbd> で先頭候補を追加) して追加列にでき、チェックを外すと削除する。</li>
   <li>プロジェクト未指定でも候補を取得し、未検索時も <code>Custom.</code> 以外の名前空間を含める (表示は最大20候補、検索で絞り込み)。</li>
@@ -340,7 +340,7 @@ crates/azdo-client/                            — Tauri 非依存の独立 ADO 
 </details>
 
 <h3 id="work-item-dialog">Work Item ダイアログ</h3>
-<p>パレットの検索結果・<code>#ID</code>・貼り付けた URL と、PR / Inbox / Notifications / エージェントのリンクから作業項目を開くと、今の View に重ねて表示する (<code>WorkItemDialogHost</code>)。</p>
+<p>PR / Inbox / Notifications / エージェントのリンクから作業項目を開くと、今の View に重ねて表示する (<code>WorkItemDialogHost</code>)。</p>
 <ul>
   <li>中身は作業項目グリッドと同じプレビューで、編集・コメント・複製ができる。</li>
   <li><kbd>Tab</kbd> はダイアログ内を巡回し、<kbd>Esc</kbd> または ✕ で閉じて開いた要素へフォーカスを戻す。</li>
@@ -421,7 +421,7 @@ crates/azdo-client/                            — Tauri 非依存の独立 ADO 
   <li>一覧は列の見出し (Pipeline / Branch / Stage / Runs / Last / State) を持つ表で、全行の列をそろえる。幅が狭いときは Runs (ミニ履歴)、Branch の順に列を隠し、パイプライン名の幅を残す。</li>
   <li>各パイプラインの下には直近 3 件の実行を最初から出し (取得済みの一覧を使う)、<code>Show N more</code> で残りと列見出しを出す。判定ブランチを指定した行は <code>Show all branches</code> になる。選択中の実行は 3 件より古くても出し続ける。行を畳んで開き直すと 3 件に戻る。</li>
   <li>ペインのタブ名は「Watched pipelines」で、Sort セレクトと更新時刻つきの更新ボタンはドックのタブ帯の右側 (フィルタの右) に置く (ボードが <code>toolbarSlot</code> へ portal で描画する)。</li>
-  <li>件数は下端の共通ステータスバーに <code>N items · ● N running · N failed</code> (既存のピルの色とフィルタ/トグル動作はそのまま) として出し、右端の <kbd>?</kbd> が Help の Pipelines の節を開く (ステータスバーの上には常にキー操作のヒント行を出す。run を選択中は実行の操作、それ以外は <kbd>Q</kbd> / <kbd>W</kbd> / <kbd>D</kbd> / <kbd>B</kbd> / <kbd>Alt+↑↓</kbd>)。</li>
+  <li>件数は下端の共通ステータスバーに <code>N items · ● N running · N failed</code> (既存のピルの色とフィルタ/トグル動作はそのまま) として出し、右端の <kbd>?</kbd> はキー案内の表示を切り替える (ステータスバーの上には常にキー操作のヒント行を出す。run を選択中は実行の操作、それ以外は <kbd>Q</kbd> / <kbd>W</kbd> / <kbd>D</kbd> / <kbd>B</kbd> / <kbd>Alt+↑↓</kbd>)。</li>
   <li>実行中の行には、今のステージ名と何番目かを <code>Deploy 2/3</code> と出す (<code>get_pipeline_run_progress</code>。Timeline だけを取得する)。次のステージの開始待ちなら <code>Waiting: Deploy</code> と出し、ステージを定義していないパイプラインでは出さない。</li>
   <li>実行の一覧とステージの更新間隔は、実行中の行が 30 秒 (すべての実行を出している行は 15 秒)、それ以外は 60 秒とする。絞り込み中の実行一覧は、すべて出している行と実行中の行を除き 5 分ごとに取得する。</li>
   <li>実行中 (最新実行が active) のパイプライン数は「N running」ピル (パルスドット) で示し、該当行を青の左アクセント + パルスドットで強調して、いま実行中のパイプラインが一目で分かる。</li>
@@ -607,107 +607,39 @@ crates/azdo-client/                            — Tauri 非依存の独立 ADO 
 
 <h3 id="横断機能">横断機能</h3>
 <h4 id="コマンドパレット-ctrlk">コマンドパレット (Ctrl+K)</h4>
-<p>現在の組織の作業項目と PR を開く。画面、保存済みの Work Item View への移動と、コマンドの実行もできる。</p>
-<p>同期済みの項目は入力と同時に出し、Azure DevOps の検索結果はその下に足す。Azure DevOps の検索は、同期の設定によらずアクセスできる全プロジェクトを対象にする。</p>
+<p>いま操作できるコマンドだけを並べる。開いた直後に全部が出て、入力で絞り込む。画面の移動 (<kbd>G</kbd> チェーン)、フォーカス移動、項目の検索 (Search 画面) は扱わない。</p>
 <div class="key-cards">
-  <dl><dt>そのまま入力</dt><dd>作業項目・PR・コマンド</dd></dl>
-  <dl><dt><code>&gt;</code></dt><dd>コマンドと移動先だけ</dd></dl>
-  <dl><dt><code>?</code></dt><dd>空欄で押すと検索の説明</dd></dl>
-  <dl><dt>数字</dt><dd>ID で開く</dd></dl>
-  <dl><dt><code>wi:</code> / <code>pr:</code></dt><dd>種別を絞る</dd></dl>
-  <dl><dt><code>inbox:</code></dt><dd>Done・Snooze</dd></dl>
-  <dl><dt><code>wiki:</code></dt><dd>Wiki を読む</dd></dl>
-  <dl><dt>URL を貼る</dt><dd>対象を直接開く</dd></dl>
+  <dl><dt>上の群</dt><dd>現在の画面と選択行の操作</dd></dl>
+  <dl><dt>General</dt><dd>同期・更新・ヘルプ・キー案内・レイアウト初期化</dd></dl>
+  <dl><dt>Quick Pipelines</dt><dd>登録した実行</dd></dl>
 </div>
-<details class="topic"><summary><h5 id="検索の条件">検索の条件</h5><span>手元は入力と同時に、Azure DevOps は 300ms 待って探す。</span></summary>
+<details class="topic"><summary><h5 id="画面の操作">画面の操作</h5><span>選んだコマンドのキーを、対象の行やパネルに送る。</span></summary>
 <ul>
-  <li>数字 (先頭の <code>#</code> は省略可能) は ID の完全一致で探す。</li>
-  <li>同期済みの項目 (<code>search_local_index</code>) は、文字は 2 文字、数字は 1 桁から入力と同時に探す。空白で区切った語がすべて、タイトル・担当者・作成者・リポジトリ・プロジェクト・タグ・ブランチのどれかに含まれる項目を出す。2 文字以下の語はブランチとプロジェクトを対象にしない。</li>
-  <li>Azure DevOps (<code>search_all</code>) は 300ms 待って、入力全体をタイトルの部分一致で探す。</li>
-  <li><code>wi:</code> / <code>pr:</code> を付けた場合は、その種別だけを探し、コマンドは出さない。</li>
-  <li>検索入力は最大 200 文字、数字 ID は正の 32bit 整数。高さの低いウィンドウでは結果一覧と検索のコツが縮んでスクロールし、下部の <code>Search tips</code> 操作欄を画面内に残す。</li>
+  <li>画面ごとの一覧は <code>src/app/screenKeys.ts</code> に持つ。対象は My Reviews / My Pull Requests、作業項目、Inbox、Pipelines、Search、PR の差分レビュー、作業項目ダイアログ。</li>
+  <li>実行するとキーを対象の要素へ送るので、キーボードで押したときと同じ処理になる (<code>src/app/screenCommands.ts</code>)。</li>
+  <li>対象の行・実行・失敗ステージが無いコマンドは出さない。保留中の変更が無いときの適用と、読み取り専用モードの変更操作も出さない。</li>
+  <li>差分レビューの上で開くとレビューの操作を出す。ほかのダイアログの上では General と Quick Pipelines だけを出す。</li>
 </ul>
 </details>
-<details class="topic"><summary><h5 id="作業項目の検索">作業項目の検索</h5><span>組織全体を、状態で限定せず新しい順に探す。</span></summary>
+<details class="topic"><summary><h5 id="キーボードとフォーカス">キーボードとフォーカス</h5><span>閉じると元の要素へ戻る。</span></summary>
 <ul>
-  <li>作業項目は組織レベル WIQL (<code>System.Title CONTAINS</code>、更新日時の新しい順) とバッチ取得で検索し、数字なら組織レベルの ID 取得を使う。</li>
-  <li>状態は限定しない。</li>
-  <li>WIQL の文字列中の <code>'</code> は <code>''</code> にエスケープする。</li>
-</ul>
-</details>
-<details class="topic"><summary><h5 id="pr-の検索">PR の検索</h5><span>タイトルは Active PR だけ、番号は完了済みと破棄済みも探す。</span></summary>
-<ul>
-  <li>PR の数字検索は組織レベルの ID 取得を使い、完了済みと破棄済みの PR も返す。</li>
-  <li>タイトル検索は全プロジェクトの Active PR を <code>$skip</code> / <code>$top</code> で空ページまで取得し、タイトルを大文字小文字を区別せず照合する (7.1 安定版 API にタイトル条件がないため)。</li>
-  <li>プロジェクト取得は最大 4 並列、完全に取得できた一覧だけ組織単位で 30 秒間メモリに保持し、入力ごとの全件取得を避ける。</li>
-  <li>一部失敗した一覧は再利用しない。</li>
-  <li>プロジェクト一覧は組織ごとに 5 分間使い回す。</li>
-</ul>
-</details>
-<details class="topic"><summary><h5 id="結果の表示">結果の表示</h5><span>作業項目と PR を混ぜて最大 10 件。自分に近い項目ほど上に出す。</span></summary>
-<ul>
-  <li>同期済みの項目は、ID の一致、最近開いた項目、自分の担当・作成、その他の順に並べる。同じ順位の中は新しい順にする。</li>
-  <li>Azure DevOps の結果は、すでに出ている行の下に足し、上には入れない (Enter で開く行がずれるため)。同じ項目は 1 行にまとめ、位置は変えずに Azure DevOps のタイトルと状態で上書きする。</li>
-  <li>作業項目と PR は別々に <code>search_all</code> へ問い合わせ、作業項目は PR の取得を待たずに表示する。数字の検索は両方を待ち、ID が一致した種別を先に出す。</li>
-  <li>行は、種別の印 (四角は作業項目、丸は PR)・番号・タイトル・プロジェクトかリポジトリと人・状態の列をそろえ、一致した語に色を付ける。幅が狭い画面では人の列を隠す。</li>
-  <li>コマンドと移動先は項目の下に出す。最後の行「Search everywhere for …」は、同じ語を Search 画面で、完了済みと破棄済みの PR も含めて探す。GitHub 接続のときと、ダイアログや diff レビューの上で開いたときは出さない。後者では保存済みの View も出さない。</li>
-</ul>
-</details>
-<details class="topic"><summary><h5 id="最近開いた項目と画面の移動">最近開いた項目と画面の移動</h5><span>入力が空なら、最近開いた項目・未送信レビュー・移動先を出す。</span></summary>
-<ul>
-  <li>入力が空か <code>unsent:</code> のときは、現在の接続でこの端末に保存された未送信レビューとコメント数を表示する。</li>
-  <li><code>unsent:</code> に続けて PR 番号やタイトルで絞り、<kbd>Enter</kbd> で差分の <code>Submit review</code> 確認画面を開く。</li>
-  <li>入力が空または短い間は、現在の組織で最近開いた項目を新しい順に最大 8 件表示し、選択時は ID でライブ取得し直す。状態は同期済みのデータから読み、同期の対象外なら空欄にする。</li>
-  <li>入力が空のときの移動先は、画面とピン留めした Work Item View。ほかの View とコマンドは、入力するか <code>&gt;</code> を付けると出る。</li>
-  <li>ライブ検索で選んだ項目は取得済み summary を移動先の一覧へ直接渡し、ローカル検索に戻って未同期の項目を見失わないようにする。</li>
-</ul>
-</details>
-<details class="topic"><summary><h5 id="対象範囲の表示">対象範囲の表示</h5><span>通常検索は現在の組織だけ。警告と失敗があるときだけ知らせる。</span></summary>
-<ul>
-  <li>ブラウザ版は固定デモデータのみであり、その旨を常時表示する。</li>
-  <li>GitHub 接続のパレット検索は未対応と明示する。</li>
-  <li>パレットの通常検索・最近開いた項目は現在の組織に限定し、組織の読み込み中は通常検索しない。</li>
-  <li>組織の切り替え時に以前の組織の検索結果を表示しない。</li>
-  <li>URL 貼り付けによる別組織への直接移動は引き続き利用でき、接続の切り替えに失敗した場合は移動しない。</li>
-</ul>
-</details>
-<details class="topic"><summary><h5 id="失敗時と再利用">失敗時と再利用</h5><span>失敗と 0 件を区別する。同じ入力の結果は 15 秒使い回す。</span></summary>
-<ul>
-  <li>API 失敗や 20 秒のタイムアウトを 0 件と同じ表示にしない。</li>
-  <li>一方の種別・プロジェクトだけ失敗したときは成功した結果と警告を返し、すべて失敗したときはエラーを表示する。</li>
-  <li>入力や組織が変わった後は以前の結果を選択できないようにし、自動リトライはしない。</li>
-  <li>同じ入力の結果は 15 秒間再利用する。</li>
-</ul>
-</details>
-<details class="topic"><summary><h5 id="キーボードとフォーカス">キーボードとフォーカス</h5><span><kbd>Enter</kbd> はアプリ内、<kbd>Ctrl+Enter</kbd> はブラウザで開く。</span></summary>
-<ul>
-  <li>候補へ直接フォーカスしている間は、候補の並び替え後もその行を選択・実行対象に保ち、上下キーではフォーカスも移動する。</li>
+  <li><kbd>↑</kbd> <kbd>↓</kbd> で選び、<kbd>Enter</kbd> で実行、<kbd>Esc</kbd> で閉じる。</li>
   <li>閉じるボタンの Enter はパレットを閉じ、候補を実行しない。</li>
-  <li><kbd>Enter</kbd> でアプリ内、<kbd>Ctrl+Enter</kbd> でブラウザ。</li>
+  <li>群の中は最近使った順に並べる。</li>
 </ul>
 </details>
-<details class="topic"><summary><h5 id="接頭辞">接頭辞</h5><span>種別を絞るほか、投票、Inbox の処理、Wiki の閲覧もできる。</span></summary>
+<h4 id="下端のキー案内">下端のキー案内</h4>
+<p>アプリの下端に、フォーカス先で使えるキーを 1 行で出す (<code>src/app/AppShortcutBar.tsx</code>)。</p>
 <ul>
-  <li>接頭辞 <code>wi:</code> / <code>pr:</code> で種別を限定。</li>
-  <li><code>pr:</code> 検索時は各 PR に「Approve / Reject」アクション行を追加し、パレットから直接レビュー投票 (<code>submit_pull_request_vote</code>) できる。読み取り専用モードではこれらを出さない。</li>
-  <li>接頭辞 <code>inbox:</code> は Inbox の Open 項目を一覧し (入力はタイトル/リポジトリ/作成者/本文の絞り込み、2 文字未満でも可)、各項目に「Done」「Snooze until tomorrow」の行を出して <code>set_action_inbox_item_state</code> で状態を変える。</li>
-  <li><code>wiki:</code> はアクティブな接続の Wiki ページ検索 (<code>search_wiki</code>、Search 拡張が必要) を実行し (失敗時は「Wiki Search is unavailable」の 1 行)、ヒットを <kbd>Enter</kbd> でアプリ内プレビューダイアログ (<code>get_wiki_page</code>、本文を Markdown としてサニタイズ表示。Esc で閉じ、フォーカスは元に戻る) に開き、<kbd>Ctrl+Enter</kbd> でブラウザに開く。プレビュー表示中に <kbd>Ctrl+K</kbd> を押すとパレットが手前に開き、<kbd>Esc</kbd> ではパレットを先に閉じる。</li>
-  <li>Wiki プレビュー本文の相対リンクは、同じ Wiki 内のページへの URL に解決し、ブラウザで開く。</li>
-  <li>Wiki の編集はブラウザへジャンプする方針で、アプリ内編集はしない。</li>
-  <li>GitHub 接続では未対応 (<code>NotSupported</code>)。</li>
+  <li>一覧、プレビュー、入力欄で内容が変わる。ダイアログを開いている間は、下の画面の内容を保つ。</li>
+  <li><kbd>?</kbd> で表示と非表示を切り替え、隠すと行ごと畳む。状態は localStorage <code>azdodeck:keyHints</code> に保存し、差分レビューと共通にする。</li>
+  <li>右端に <code>? Hide</code> と <code>F1 All keys</code> を置く。収まらないヒントは行の外へ折り返して隠す。</li>
 </ul>
-</details>
-<details class="topic"><summary><h5 id="azure-devops-の-url-の貼り付け">Azure DevOps の URL の貼り付け</h5><span>URL を貼ると、合う組織で PR や WI を開く。</span></summary>
+<h4 id="wiki-の閲覧">Wiki の閲覧</h4>
 <ul>
-  <li>Azure DevOps の URL (<code>dev.azure.com/{org}/…</code> / <code>{org}.visualstudio.com/…</code>) を貼ると、テキスト検索の代わりに「Link」の 1 行を出す (<code>src/lib/paletteUrl.ts</code>)。</li>
-  <li>PR (<code>/_git/{repo}/pullrequest/{id}</code>) は diff レビュー、WI (<code>/_workitems/edit/{id}</code>、ボード等の <code>?workitem={id}</code>) は Work Item ダイアログを、URL の組織名に一致する接続でその ID により開く (アクティブ接続は切り替えない)。</li>
-  <li>リンクの PR は ID でライブ取得し、Active の場合だけアプリ内で開く (完了済み / 破棄済みの PR はブラウザで開ける)。</li>
-  <li>パイプライン実行 (<code>/_build/results?buildId={id}</code>) は特定の実行をアプリ内で選ぶ手段が無いためブラウザで開く行だけを出す。</li>
-  <li>URL の組織が未登録なら「not registered」と示し、ブラウザで開く行だけを出す。</li>
-  <li>Wiki の URL は <code>?workitem={id}</code> が付いていても作業項目リンクにせず、通常のテキスト入力として扱う。解釈できない URL も同様に扱う。</li>
-  <li><kbd>Ctrl+Enter</kbd> はどの行でも URL をブラウザで開く。</li>
+  <li>Wiki は Search 画面で探し、ヒットをアプリ内プレビューダイアログ (<code>get_wiki_page</code>、本文を Markdown としてサニタイズ表示) に開く。</li>
+  <li>本文の相対リンクは同じ Wiki 内のページの URL に解決し、ブラウザで開く。編集はブラウザで行う。</li>
 </ul>
-</details>
 <h4 id="次アクション-前回閲覧以降の更新-設定の移行">次アクション / 前回閲覧以降の更新 / 設定の移行</h4>
 <p class="meta">詳細: <a href="spec-daily-flow.html"><code>docs/spec-daily-flow.html</code></a></p>
 <details class="topic"><summary><b>次の対応へ移る</b><span><kbd>N</kbd> / <kbd>Shift+N</kbd> で、自分の対応が要る PR だけをたどる。</span></summary>
@@ -785,7 +717,7 @@ crates/azdo-client/                            — Tauri 非依存の独立 ADO 
   <li>ツールバーで比較範囲 (All changes / 各 Update〔iteration〕/ 任意の Update 間 / 単一コミット / 前回レビュー以降) を切り替えられる (<code>list_pull_request_iterations</code>、<code>list_pull_request_changes_for_range</code>、<code>list_pull_request_changes_since</code>)。</li>
   <li><kbd>,</kbd> / <kbd>.</kbd> で前後のコミットへ移る。</li>
   <li>前回レビューのコミットがある PR では「Since your last review」で、前回読んだコミットから最新までの差分に切り替えられる。</li>
-  <li>読んだコミットは、差分を開いて変更を表示したときと、投票したとき (取り消しと、コマンドパレットからの投票を除く) に進める。単一コミットや過去の Update の表示では進めない。一覧で PR を選んだだけでは進めない (<code>src/lib/readCommits.ts</code>)。</li>
+  <li>読んだコミットは、差分を開いて変更を表示したときと、投票したとき (取り消しを除く) に進める。単一コミットや過去の Update の表示では進めない。一覧で PR を選んだだけでは進めない (<code>src/lib/readCommits.ts</code>)。</li>
   <li>投票するか、どれかのファイルを Viewed にした PR に新しい push があるときは、最初から「Since your last review」で開く。変わったファイルがないとき、またはファイルやコメントへのリンクから開くときは All changes にする (<code>openingRange.ts</code>)。</li>
 </ul>
 </details>
@@ -828,12 +760,12 @@ crates/azdo-client/                            — Tauri 非依存の独立 ADO 
   <li>長いパスは先頭側を省略してファイル名を残す。</li>
   <li><code>All files</code> / <code>Full file</code> / <code>Wrap lines</code> / <code>Fold comments</code> / <code>Whitespace</code> / <code>Zoom</code> / <code>Code size</code> / <code>Line height</code> はツールバーの <code>View</code> メニューにまとめ、既定と異なる項目があれば件数バッジを出す。</li>
   <li>差分領域は <kbd>Ctrl</kbd>+ホイール (タッチパッドのピンチを含む) および <kbd>Ctrl</kbd>+<kbd>=</kbd> / <kbd>-</kbd> / <kbd>0</kbd> (コメント入力欄のフォーカス中も有効。アプリ全体の UI scale には伝播させない) または <code>View</code> メニューから 50%〜200% (10% 刻み) に拡大縮小・リセットできる。</li>
-  <li>表示設定 (一覧の幅・表示、Split、Full file、Wrap、空白無視、コメントフィルタ、ズーム倍率、コードの文字サイズ・行間、キー案内の表示) は   localStorage <code>prDiffReviewPrefs</code> に保存して次回も引き継ぐ。</li>
+  <li>表示設定 (一覧の幅・表示、Split、Full file、Wrap、空白無視、コメントフィルタ、ズーム倍率、コードの文字サイズ・行間) は   localStorage <code>prDiffReviewPrefs</code> に保存して次回も引き継ぐ。</li>
   <li>上端は、PR 名・表示設定・Viewed の進み・Submit review を 1 段にまとめ、入りきらない幅では折り返す。</li>
   <li>上端で塗りつぶすボタンは Submit review だけにし、表示設定 (Unified / Split、View、Tools) は控えめな見た目にする。</li>
   <li>下端のキー案内は 1 行で、よく使う順に収まる分だけ出す。コメントの入力中、ファイルの絞り込み中、ファイル内検索中は、その入力欄で使えるキーに変わる。</li>
-  <li>View メニューの「Key hints」でキー案内だけを隠せる (既定は表示、次回も引き継ぐ)。隠しても行の高さは変えない。</li>
-  <li>下端の右端に「All keys」(<kbd>?</kbd>、ヘルプの「PR file review」を開く) と未解決コメント数を常に出す。</li>
+  <li><kbd>?</kbd> か View メニューの「Key hints」でキー案内だけを隠せる (アプリの下端のキー案内と共通。既定は表示)。隠しても行の高さは変えない。</li>
+  <li>下端の右端に「Hide hints」(<kbd>?</kbd>)、「All keys」(<kbd>F1</kbd>、ヘルプの「PR file review」を開く)、未解決コメント数を常に出す。</li>
   <li>未解決コメント数はボタンで、押すと次の未解決コメントへ移る。最後まで進むと最初へ戻る。</li>
   <li>開いているファイルの未解決コメントがフィルターで隠れているときは、次のファイルより先にそのコメントへ移る。</li>
   <li>ファイル一覧の <code>Filters</code> で確認状態 (All / Unviewed / Viewed)、変更種別、コメント有無を組み合わせる。<kbd>Esc</kbd> で閉じる。</li>
@@ -2601,10 +2533,10 @@ crates/azdo-client/                            — Tauri 非依存の独立 ADO 
 
 <h3 id="グローバル">グローバル</h3>
 <div class="key-cards">
-  <dl><dt>探す・移る</dt><dd><kbd>Ctrl+K</kbd> パレット</dd><dd><kbd>G</kbd> → キー 画面</dd><dd><kbd>Ctrl+F</kbd> 絞り込み</dd></dl>
+  <dl><dt>探す・移る</dt><dd><kbd>Ctrl+K</kbd> コマンド</dd><dd><kbd>G</kbd> → キー 画面</dd><dd><kbd>Ctrl+F</kbd> 絞り込み</dd></dl>
   <dl><dt>ペイン</dt><dd><kbd>Ctrl+Tab</kbd> 次のペイン</dd><dd><kbd>←</kbd> <kbd>→</kbd> 左右</dd><dd><kbd>Ctrl+G</kbd> 一覧へ</dd></dl>
   <dl><dt>パネル</dt><dd><kbd>Ctrl+J</kbd> Agent</dd><dd><kbd>Ctrl+\</kbd> ナビ</dd></dl>
-  <dl><dt>表示・ヘルプ</dt><dd><kbd>Ctrl+=</kbd> <kbd>Ctrl+-</kbd> 倍率</dd><dd><kbd>?</kbd> ヘルプ</dd></dl>
+  <dl><dt>表示・ヘルプ</dt><dd><kbd>Ctrl+=</kbd> <kbd>Ctrl+-</kbd> 倍率</dd><dd><kbd>?</kbd> キー案内 <kbd>F1</kbd> ヘルプ</dd></dl>
 </div>
 <details class="topic"><summary><b>詳細</b><span>全キーの動作と例外。フォーカスの動きと変更できるキーも載せる。</span></summary>
 <div class="table-wrap">
@@ -2642,15 +2574,19 @@ crates/azdo-client/                            — Tauri 非依存の独立 ADO 
       </tr>
       <tr>
         <td><kbd>Ctrl+K</kbd></td>
-        <td>コマンドパレット。画面移動後は移動先の Grid (空の場合は一覧領域) に初期フォーカス。同じ画面への移動も対象。キャンセル時は元の要素へ戻る</td>
+        <td>コマンドパレット (現在の画面の操作)。閉じると元の要素へ戻る</td>
       </tr>
       <tr>
         <td>ペインのフォーカス表示</td>
         <td>Grid / プレビュー / Agent など、フォーカスを含むペインを青い枠でハイライト。コメント欄やボタンへのフォーカスも対象。入れ子の場合は最も内側のペインだけを表示。Grid を含むペインは行のフォーカス表示があるため枠を出さない</td>
       </tr>
       <tr>
-        <td><kbd>?</kbd> / <kbd>F1</kbd></td>
-        <td>ヘルプ (全ショートカット一覧)</td>
+        <td><kbd>F1</kbd></td>
+        <td>ヘルプ (全ショートカット一覧)。表示中の画面の節へスクロールする</td>
+      </tr>
+      <tr>
+        <td><kbd>?</kbd></td>
+        <td>下端のキー案内の表示 / 非表示 (入力欄の外)</td>
       </tr>
       <tr>
         <td><kbd>G</kbd> → 第 2 キー</td>
@@ -2701,7 +2637,7 @@ crates/azdo-client/                            — Tauri 非依存の独立 ADO 
 <details class="topic"><summary><b>詳細</b><span><kbd>G</kbd> のあとにもう 1 つ押す。移動先の一覧にフォーカスする。組織横断サマリーが無効なとき、または GitHub 接続で Work Item Views が使えないときは、ヘルプにその移動キーを表示しない。</span></summary>
 <p><kbd>R</kbd> My Reviews / <kbd>M</kbd> My Pull Requests / <kbd>W</kbd> My Work Items / <kbd>V</kbd> Work Item Views（GitHub 接続のときは現在の画面に留まる） / <kbd>P</kbd> Pipelines / <kbd>I</kbd> Inbox / <kbd>O</kbd> Cross-org summary（実験機能が無効のときは現在の画面に留まる） / <kbd>S</kbd> Settings。</p>
 <ul>
-  <li>移動後はコマンドパレットと同じく、遅延読み込みの完了を待って移動先の一覧 (選択行、無ければ一覧領域。 Pipelines は Watched pipelines の見出し) にフォーカスする。</li>
+  <li>移動後は、遅延読み込みの完了を待って移動先の一覧 (選択行、無ければ一覧領域。 Pipelines は Watched pipelines の見出し) にフォーカスする。</li>
   <li>Settings で上書き済みのキー割当はそのまま残る (移動キーに <kbd>M</kbd> を割り当て済みなら、My Pull Requests は未割り当てになる)。</li>
 </ul>
 </details>
@@ -2737,12 +2673,6 @@ crates/azdo-client/                            — Tauri 非依存の独立 ADO 
   <li>Pipelines の実行行で <kbd>Enter</kbd> は実行を選んでプレビューへフォーカスする (<kbd>→</kbd> は読み取り専用プレビューを飛ばす規則どおり)。</li>
 </ul>
 </details>
-<details class="topic"><summary><b>コマンドパレット</b><span>すべての画面への移動を並べる。</span></summary>
-<ul>
-  <li>コマンドパレットには全 View への移動 (Inbox / My Pull Requests を含む) を並べる。</li>
-</ul>
-</details>
-
 <h3 id="一覧ペインのステータスバー">一覧ペインのステータスバー</h3>
 <div class="bar" role="group" aria-label="ステータスバーの並び"><span>6 items · 2 not voted</span><span>Clear filters</span><span>Done N</span><span>Snoozed N</span><span>Stale N</span><span>Fit</span><span>Columns</span><span>?</span></div>
 <details class="topic"><summary><b>詳細</b><span>左に件数、右に状態の切り替え。並び順はどの画面も同じ。</span></summary>
@@ -2752,7 +2682,7 @@ crates/azdo-client/                            — Tauri 非依存の独立 ADO 
   <li>右 (この順で固定、持たない View は出さない): 有効フィルタ数と Clear filters → <code>Done N</code> → <code>Snoozed N</code> → <code>Stale N</code> → <code>Fit</code> (列幅を手で変えた後だけ) → <code>Columns</code> → <kbd>?</kbd>。</li>
   <li><code>Done N</code> / <code>Snoozed N</code> / <code>Stale N</code> は件数が 0 で押されていない間、枠を消した薄い文字にする (押せる操作は変わらない)。</li>
   <li><code>Done N</code> / <code>Snoozed N</code> は一覧をその状態に切り替えるトグル (<code>aria-pressed</code>)。有効な間はタブ帯に解除チップを出し、チップの ✕ か一覧上の <kbd>Esc</kbd> で Open の一覧へ戻る (フォーカスはグリッドへ戻す)。件数は Done がローカルのトリアージ件数、Snoozed が有効なスヌーズ件数 (<code>useSnoozedCount</code>)。</li>
-  <li><kbd>?</kbd> (aria-label「Show keyboard shortcuts for this view」) は window イベント <code>azdodeck:help:open</code> (<code>src/lib/helpEvents.ts</code>) で App に Help を開かせ、その View のキー一覧の節 (reviews / work-items / pipelines / inbox) へスクロールして見出しを強調する。押す前にグリッドへフォーカスを移すので、Help を閉じるとグリッドに戻る。</li>
+  <li><kbd>?</kbd> (aria-label「Key hints」、<code>aria-pressed</code>) は下端のキー案内の表示を切り替える。押す前にグリッドへフォーカスを移す。</li>
 </ul>
 </details>
 
@@ -3356,7 +3286,7 @@ crates/azdo-client/                            — Tauri 非依存の独立 ADO 
   <li><strong>対象外として確定した領域 (issues #538, #540)</strong>: Test Plans (テストケース管理・実行)、Artifacts (パッケージフィード)、Wiki の編集、Azure DevOps 標準の通知購読 (個人/チーム) の閲覧・編集連携は実装しない。
     <ul>
       <li>DevDeck は PR / Work Item / Commit / Pipeline / Code を横断する個人ダッシュボードで、これらは別プロダクト相当の大型機能になるため。</li>
-      <li>Wiki は検索 + 読み取りプレビュー (<code>wiki:</code> パレット検索) まで。</li>
+      <li>Wiki は検索 + 読み取りプレビュー (Search 画面) まで。</li>
     </ul>
   </li>
 </ul>

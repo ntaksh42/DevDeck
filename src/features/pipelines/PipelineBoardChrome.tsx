@@ -125,7 +125,6 @@ export function PipelineBoardStatus({
             </button>
           ) : null,
         ]}
-        helpSection="pipelines"
       />
     </>
   );

@@ -1,10 +1,6 @@
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it } from "vitest";
 
-const openExternalUrl = vi.fn();
-vi.mock("@/lib/openExternal", () => ({ openExternalUrl: (url: string) => openExternalUrl(url) }));
-
-import { parsePaletteUrl } from "@/lib/paletteUrl";
-import { paletteUrlItems } from "./paletteUrl";
+import { parsePaletteUrl } from "./paletteUrl";
 
 const orgs = [
   { id: "org-1", baseUrl: "https://dev.azure.com/contoso" },
@@ -43,39 +39,5 @@ describe("parsePaletteUrl", () => {
     "https://dev.azure.com/contoso/%E0%A4%A/_workitems/edit/1",
   ])("ignores %s", (text) => {
     expect(parsePaletteUrl(text, orgs)).toBeNull();
-  });
-});
-
-describe("paletteUrlItems", () => {
-  it("opens a pull request in DevDeck and in the browser with Ctrl+Enter", () => {
-    const target = parsePaletteUrl("https://dev.azure.com/contoso/Web/_git/site/pullrequest/12", orgs)!;
-    const openInApp = vi.fn();
-    const [item] = paletteUrlItems(target, openInApp);
-    expect(item.label).toBe("Open pull request !12");
-    item.run();
-    expect(openInApp).toHaveBeenCalledWith("pullRequests", "12", "org-1");
-    item.runAlt?.();
-    expect(openExternalUrl).toHaveBeenCalledWith(target.url);
-  });
-
-  it("opens a work item through openInApp", () => {
-    const target = parsePaletteUrl("https://dev.azure.com/contoso/Web/_workitems/edit/8", orgs)!;
-    const openInApp = vi.fn();
-    paletteUrlItems(target, openInApp)[0].run();
-    expect(openInApp).toHaveBeenCalledWith("workItems", "8", "org-1");
-  });
-
-  it("only offers the browser for unregistered organizations and pipeline runs", () => {
-    const openInApp = vi.fn();
-    for (const text of [
-      "https://dev.azure.com/other/Web/_workitems/edit/1",
-      "https://dev.azure.com/contoso/Web/_build/results?buildId=3",
-    ]) {
-      const items = paletteUrlItems(parsePaletteUrl(text, orgs)!, openInApp);
-      expect(items).toHaveLength(1);
-      items[0].run();
-      expect(openExternalUrl).toHaveBeenLastCalledWith(text);
-    }
-    expect(openInApp).not.toHaveBeenCalled();
   });
 });

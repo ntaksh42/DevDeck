@@ -429,7 +429,6 @@ export function WorkItemViewsPanel({
                   itemCount(filteredResults.length),
                   "Arrows move heatmap · Enter lists items · Esc closes list",
                 ]}
-                helpSection="work-items"
               />
             </div>
           ) : layout === "board" ? (

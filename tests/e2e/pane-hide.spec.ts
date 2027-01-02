@@ -89,7 +89,7 @@ test("moving focus to a hidden preview opens it", async ({ page }) => {
   await page.getByRole("button", { name: "Hide Preview pane" }).click();
   await expect.poll(() => paneHeight(page, "Preview")).toBeLessThan(40);
   await page.keyboard.press("Control+k");
-  await page.keyboard.type("Change selected work item state");
+  await page.keyboard.type("Change state");
   await page.keyboard.press("Enter");
   await expect.poll(() => paneHeight(page, "Preview")).toBeGreaterThan(100);
 });

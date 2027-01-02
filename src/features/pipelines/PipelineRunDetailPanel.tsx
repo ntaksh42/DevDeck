@@ -279,6 +279,10 @@ function PipelineRunDetail({
       <div
         className="min-h-0 flex-1 overflow-y-auto outline-none"
         data-primary-preview="true"
+        data-run-loaded={run ? true : undefined}
+        data-can-rerun={canRerun || undefined}
+        data-can-cancel={canCancel || undefined}
+        data-has-failure={firstFailure?.logId != null || undefined}
         aria-keyshortcuts="Control+P"
         tabIndex={-1}
       >

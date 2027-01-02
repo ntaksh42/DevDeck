@@ -15,10 +15,10 @@ A Windows desktop dashboard for Azure DevOps (with initial GitHub support). Mana
 | **Work Item editing** | Stage state / assignee / priority / field changes and apply them in one request; comments with @mentions; field presets |
 | **Inbox** | Action inbox for PR mentions/replies/reviews, snooze, and reminders |
 | **Pipelines** | Browse runs, inspect logs/approvals, and manage watched pipelines |
-| **Command palette** | `Ctrl+K` runs commands and searches work items, active PRs, inbox items, and wiki pages across organizations |
+| **Command palette** | `Ctrl+K` runs the commands available on the current screen and selection |
 | **Background sync** | Active PRs and work items are cached locally and refreshed in the background |
 | **Authentication** | Personal Access Token (PAT) or Azure CLI — credentials stored in Windows Credential Manager |
-| **Keyboard shortcuts** | `G` then a letter to switch views; `↑↓ J/K Home End PageUp/Down` in grids; `C` to copy URL; `?` for the full list |
+| **Keyboard shortcuts** | `G` then a letter to switch views; `↑↓ J/K Home End PageUp/Down` in grids; `C` to copy URL; `?` shows or hides the key hint bar, `F1` opens the full list |
 
 ---
 
@@ -55,7 +55,7 @@ Your PAT is stored in **Windows Credential Manager** — never written to disk i
 
 ## Using the app
 
-Switch views with a `G` key chain: press `G`, then `I` (Inbox), `R` (My Reviews), `W` (My Work Items), `V` (Work Item Views), `P` (Pipelines), `O` (Cross-org summary), or `S` (Settings). Press `?` or `F1` for the full in-app shortcut list.
+Switch views with a `G` key chain: press `G`, then `I` (Inbox), `R` (My Reviews), `W` (My Work Items), `V` (Work Item Views), `P` (Pipelines), `O` (Cross-org summary), or `S` (Settings). The bar at the bottom shows the keys for the current focus (`?` shows or hides it). Press `F1` for the full in-app shortcut list.
 
 ### My Reviews (`G` `R`)
 
@@ -82,7 +82,7 @@ In any work item grid you can stage changes (`S` state, `A` assignee, `P` priori
 
 ### Command palette (`Ctrl+K`)
 
-Type to run commands or search work items, active pull requests, inbox items, and wiki pages across every configured organization. Prefix with `wi:`, `pr:`, `inbox:`, or `wiki:` to limit the result kind; `Enter` opens a pull request in the diff review and a work item in a dialog, `Ctrl+Enter` opens it in Azure DevOps.
+Lists what can be done right now: actions for the current screen and selection first, then general commands and Quick Pipelines. Type to filter and press `Enter` to run. To find work items, pull requests, or wiki pages, use Search (`Ctrl+Shift+F`).
 
 ---
 

@@ -1,4 +1,5 @@
 import { handlePreviewZoomKey } from "@/lib/usePreviewZoom";
+import { toggleKeyHints, useKeyHintsEnabled } from "@/lib/keyHints";
 import { useEffect, useRef, useState, type KeyboardEvent } from "react";
 import { Check, ChevronDown, SlidersHorizontal, ZoomIn, ZoomOut } from "lucide-react";
 import type { WhitespaceMode } from "./diffModel";
@@ -54,6 +55,7 @@ export function PrDiffViewMenu({
   closedCount?: number;
   setPref: <K extends keyof ReviewPrefs>(key: K, value: ReviewPrefs[K]) => void;
 }) {
+  const keyHints = useKeyHintsEnabled();
   const [open, setOpen] = useState(false);
   const rootRef = useRef<HTMLDivElement>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
@@ -209,14 +211,15 @@ export function PrDiffViewMenu({
           <button
             type="button"
             role="menuitemcheckbox"
-            aria-checked={prefs.keyHints}
+            aria-checked={keyHints}
             tabIndex={-1}
-            title="Show the most used keys at the bottom"
-            onClick={() => setPref("keyHints", !prefs.keyHints)}
+            title="Show the most used keys at the bottom (?)"
+            onClick={toggleKeyHints}
             className={rowClass}
           >
-            <CheckMark checked={prefs.keyHints} />
+            <CheckMark checked={keyHints} />
             <span>Key hints</span>
+            <kbd className={kbd}>?</kbd>
           </button>
           <div className="my-1 border-t border-border" />
           <div className="flex items-center px-2 pb-1 text-2xs font-semibold uppercase tracking-wide text-muted-foreground" title="Show or hide closed comments (Q)">

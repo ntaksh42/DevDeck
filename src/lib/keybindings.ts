@@ -18,6 +18,7 @@ export type KeybindingId =
   | "refreshCurrentView"
   | "applyStaged"
   | "help"
+  | "toggleKeyHints"
   | "focusNavigation"
   | "focusGrid"
   | "focusPreview"
@@ -66,7 +67,8 @@ export type Keybinding = {
 export const KEYBINDINGS: readonly Keybinding[] = [
   { id: "commandPalette", label: "Command palette", group: "General", defaultCombo: "Ctrl+K", scope: "global" },
   { id: "openSearch", label: "Open Search view", group: "General", defaultCombo: "Ctrl+Shift+F", scope: "global" },
-  { id: "help", label: "Show keyboard shortcuts", group: "General", defaultCombo: "?", scope: "global" },
+  { id: "help", label: "Show keyboard shortcuts", group: "General", defaultCombo: "F1", scope: "global" },
+  { id: "toggleKeyHints", label: "Show / hide key hints", group: "General", defaultCombo: "?", scope: "global" },
   { id: "syncNow", label: "Sync now", group: "General", defaultCombo: "Ctrl+E", scope: "global" },
   { id: "refreshCurrentView", label: "Refresh current view", group: "General", defaultCombo: "Ctrl+R", scope: "global" },
   { id: "applyStaged", label: "Apply pending work item changes", group: "General", defaultCombo: "Ctrl+S", scope: "global" },

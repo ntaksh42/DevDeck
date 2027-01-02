@@ -11,7 +11,6 @@ import {
 import { NAVIGATE_WORK_ITEM_EVENT, type NavigateWorkItemDetail } from "@/lib/crossLinks";
 import { useFocusTrap } from "@/lib/useFocusTrap";
 import { useActiveOrganizationId } from "@/lib/useActiveConnection";
-import { recordRecentWorkItem } from "@/lib/recentItems";
 import { focusPrimaryGrid } from "@/lib/utils";
 import { OPEN_LINKED_DIFF, OPEN_PR_DIFF_REVIEW_EVENT } from "@/features/pull-requests/diff-review/openPrDiffReview";
 import { PreviewToolbarSlotProvider, usePreviewToolbarSlot } from "@/components/PreviewToolbarSlot";
@@ -123,7 +122,6 @@ function WorkItemDialog({ target, onClose }: { target: Target; onClose: () => vo
 
   useEffect(() => {
     if (!item) return;
-    recordRecentWorkItem(item);
     markWorkItemRead(workItemUnreadKey(item.organizationId, item.id), item.changedDate);
   }, [item]);
 

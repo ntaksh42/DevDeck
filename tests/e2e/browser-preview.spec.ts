@@ -224,7 +224,7 @@ test("asks the agent about selected result text with R then C", async ({ page })
   await expect(frame).toBeFocused();
 
   // The help shortcut still reaches the app while the result has focus.
-  await page.keyboard.press("?");
+  await page.keyboard.press("F1");
   const closeHelp = page.getByRole("button", { name: "Close keyboard shortcuts" });
   await expect(closeHelp).toBeVisible();
   await closeHelp.click();

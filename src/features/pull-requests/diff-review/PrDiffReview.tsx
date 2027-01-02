@@ -473,7 +473,7 @@ export function PrDiffReview({ pr, initialPath, initialThread, linked, resumeRev
         <ReviewAgentPanel />
       </div>
       {escape.hint}
-      {general.open ? <footer className="px-3 py-1 text-xs text-muted-foreground">Alt+O / Esc · Back to diff</footer> : <PrDiffShortcutBar showHints={prefs.keyHints} unresolved={unresolvedCount}
+      {general.open ? <footer className="px-3 py-1 text-xs text-muted-foreground">Alt+O / Esc · Back to diff</footer> : <PrDiffShortcutBar unresolved={unresolvedCount}
         onNextUnresolved={() => { if (!["all", "active"].includes(prefs.comments)) setPref("comments", "all"); nextActiveComment(); backToReview(); }}
       />}
       {quickOpen != null ? (

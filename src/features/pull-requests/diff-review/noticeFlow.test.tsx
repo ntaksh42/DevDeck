@@ -114,7 +114,7 @@ it("shows pending count, vote fallback, overlay guidance and shortcut actions", 
   const header = (count: number) => <>
     <PrDiffHeader pr={pr} review={undefined} onClose={action} hasOverlay={count > 0}
       pendingCount={count || undefined} onSubmitReview={count === 2 ? undefined : action} />
-    <PrDiffShortcutBar showHints unresolved={count} onNextUnresolved={action} />
+    <PrDiffShortcutBar unresolved={count} onNextUnresolved={action} />
     <ToggleButton pressed={!!count} onClick={action}>toggle</ToggleButton>
   </>;
   const view = render(header(1));

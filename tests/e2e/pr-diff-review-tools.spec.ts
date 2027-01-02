@@ -382,14 +382,14 @@ test('lines the overview up with a diff that fits on screen', async ({ page }) =
   await expect.poll(async () => Math.abs((await top(mark)) - (await top(row)))).toBeLessThan(2);
 });
 
-test('keeps the comment count and whole key hints in view, and ? lists all keys', async ({ page }) => {
+test('keeps the comment count and whole key hints in view, and F1 lists all keys', async ({ page }) => {
   const review = await openReview(page);
   for (const width of [1000, 1600, 1920]) {
     await page.setViewportSize({ width, height: 900 });
     await expect(review.getByText(/\d+ active comments?/)).toBeInViewport({ ratio: 1 });
   }
   await review.focus();
-  await page.keyboard.press('?');
+  await page.keyboard.press('F1');
   const help = page.getByText('PR file review', { exact: true });
   await expect(help).toBeInViewport();
   await page.keyboard.press('Escape');

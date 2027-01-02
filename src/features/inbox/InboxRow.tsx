@@ -12,6 +12,7 @@ import {
   inboxTypeLabel,
   isAssignmentItem,
   isPipelineItem,
+  isThreadItem,
   isWorkItemItem,
   type InboxEntry,
   type InboxTab,
@@ -81,6 +82,8 @@ export const InboxRow = memo(function InboxRow({
       role="option"
       tabIndex={selected ? 0 : -1}
       aria-selected={selected}
+      data-thread={isThreadItem(item) || undefined}
+      data-work-item={isWorkItem || undefined}
       onClick={() => onSelect(rowIndex)}
       onDoubleClick={() => onOpen(item)}
       style={{ height: INBOX_ROW_HEIGHT }}

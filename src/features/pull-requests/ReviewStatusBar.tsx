@@ -104,7 +104,6 @@ export function ReviewStatusBar({
       snoozed={{ count: snoozedCount, active: showSnoozed, onToggle: onToggleShowSnoozed }}
       fitWidths={fitWidths}
       onColumns={onOpenColumnMenu}
-      helpSection="reviews"
     >
       {!showSnoozed && isMultiSelect ? (
         <>

@@ -1,6 +1,13 @@
-import { expect, test } from "@playwright/test";
+import { expect, type Page, test } from "@playwright/test";
 
-test("opens a work item from the palette in a dialog and returns focus on Esc", async ({ page }) => {
+/** Opens a work item dialog the way a link to the work item does. */
+async function openWorkItem(page: Page, workItemId: number) {
+  await page.evaluate((id) => window.dispatchEvent(
+    new CustomEvent("azdodeck:navigate:work-item", { detail: { workItemId: id } }),
+  ), workItemId);
+}
+
+test("opens a work item in a dialog and returns focus on Esc", async ({ page }) => {
   await page.setViewportSize({ width: 1600, height: 900 });
   await page.goto("/");
   const grid = page.getByRole("grid", { name: "My review pull requests" });
@@ -8,10 +15,7 @@ test("opens a work item from the palette in a dialog and returns focus on Esc", 
   await row.waitFor();
   await row.focus();
 
-  await page.keyboard.press("Control+k");
-  await page.getByPlaceholder("Search work items, PRs, views…").fill("wi:123");
-  await page.getByRole("option", { name: /#123 Validate onboarding with PAT credentials/ }).waitFor();
-  await page.keyboard.press("Enter");
+  await openWorkItem(page, 123);
 
   const dialog = page.getByRole("dialog", { name: "Work item #123" });
   await expect(dialog.getByRole("button", { name: "Edit title" })).toContainText("Validate onboarding");
@@ -30,10 +34,7 @@ test("opens a work item from the palette in a dialog and returns focus on Esc", 
 test("Tab moves through a dialog opened on top of the work item dialog", async ({ page }) => {
   await page.goto("/");
   await page.getByRole("grid", { name: "My review pull requests" }).waitFor();
-  await page.keyboard.press("Control+k");
-  await page.getByPlaceholder("Search work items, PRs, views…").fill("wi:123");
-  await page.getByRole("option", { name: /#123 Validate onboarding with PAT credentials/ }).waitFor();
-  await page.keyboard.press("Enter");
+  await openWorkItem(page, 123);
   await expect(page.getByRole("dialog", { name: "Work item #123" }).locator("[data-primary-preview='true']")).toBeFocused();
   await page.keyboard.press("d");
   const create = page.getByRole("dialog").last();
@@ -52,10 +53,7 @@ test("Tab moves through a dialog opened on top of the work item dialog", async (
 test("asks before closing a dialog with an unsent comment", async ({ page }) => {
   await page.goto("/");
   await page.getByRole("grid", { name: "My review pull requests" }).waitFor();
-  await page.keyboard.press("Control+k");
-  await page.getByPlaceholder("Search work items, PRs, views…").fill("wi:123");
-  await page.getByRole("option", { name: /#123 Validate onboarding with PAT credentials/ }).waitFor();
-  await page.keyboard.press("Enter");
+  await openWorkItem(page, 123);
   const dialog = page.getByRole("dialog", { name: "Work item #123" });
   await expect(dialog.locator("[data-primary-preview='true']")).toBeFocused();
   await page.keyboard.press("m");
@@ -77,15 +75,12 @@ test("asks before closing a dialog with an unsent comment", async ({ page }) => 
 test("keeps the work item draft while opening a linked PR over another diff", async ({ page }) => {
   await page.goto("/");
   await page.getByRole("grid", { name: "My review pull requests" }).waitFor();
-  await page.keyboard.press("Control+k");
-  const palette = page.getByRole("dialog", { name: "Command palette" });
-  await palette.getByRole("combobox").fill("pr: 42");
-  await palette.getByRole("option", { name: /^!42 Add pull request search dashboard/ }).press("Enter");
+  await page.evaluate(() => window.dispatchEvent(
+    new CustomEvent("azdodeck:navigate:pull-request", { detail: { pullRequestId: 42 } }),
+  ));
   await expect(page.getByRole("dialog", { name: "Review files of pull request 42" })).toBeVisible();
 
-  await page.keyboard.press("Control+k");
-  await palette.getByRole("combobox").fill("#123");
-  await palette.getByRole("option", { name: /#123 Validate onboarding/ }).press("Enter");
+  await openWorkItem(page, 123);
   const item = page.getByRole("dialog", { name: "Work item #123" });
   await expect(item.locator("[data-primary-preview='true']")).toBeFocused();
   await page.keyboard.press("m");

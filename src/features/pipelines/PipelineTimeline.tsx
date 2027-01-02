@@ -129,6 +129,7 @@ export function PipelineTimeline({
             aria-expanded={hasChildren ? isOpen : undefined}
             aria-selected={isSelected}
             aria-keyshortcuts={canRetry ? "T" : undefined}
+            data-retryable-stage={canRetry && !retry?.disabled ? true : undefined}
             tabIndex={node.id === tabbableId ? 0 : -1}
             onFocus={() => setFocusedId(node.id)}
             onClick={() => {

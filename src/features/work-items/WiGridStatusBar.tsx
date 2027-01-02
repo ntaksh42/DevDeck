@@ -93,7 +93,6 @@ export function WiGridStatusBar({
       }
       fitWidths={fitWidths}
       onColumns={(rect) => setColumnMenuRect(rect)}
-      helpSection="work-items"
     />
   );
 }

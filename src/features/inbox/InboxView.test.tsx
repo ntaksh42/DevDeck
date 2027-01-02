@@ -108,7 +108,7 @@ describe("InboxView", () => {
     // The old Inbox / Snoozed / Done tabs and the key-hint footer are gone.
     expect(screen.queryByRole("tab", { name: /Done/ })).toBeNull();
     expect(screen.queryByText(/E done · Z snooze/)).toBeNull();
-    expect(screen.getByRole("button", { name: "Show keyboard shortcuts for this view" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Key hints" })).toBeTruthy();
   });
 
   it("returns from the Done list with the chip and with Escape", async () => {

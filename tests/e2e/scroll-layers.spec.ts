@@ -19,7 +19,7 @@ const VIEWS: Record<string, { keys: string[]; layout?: string }> = {
   Pipelines: { keys: ["g", "p"] },
   Settings: { keys: ["Control+,"] },
   Agent: { keys: ["Control+j"] },
-  Help: { keys: ["?"] },
+  Help: { keys: ["F1"] },
   "Command palette": { keys: ["Control+k"] },
 };
 

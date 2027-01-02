@@ -5,6 +5,8 @@ All notable changes to DevDeck (formerly AzDoDeck) are documented here.
 ## [Unreleased]
 
 ### Changed
+- **Ctrl+K runs commands only.** It lists what can be done on the current screen and selection, then general commands and Quick Pipelines. Searching items, opening by number or URL, `wi:` / `pr:` / `wiki:` / `inbox:` / `unsent:`, Recent items, Go to and Focus entries are gone: use Search (`Ctrl+Shift+F`) and the `G` chain.
+- **Key hint bar.** A line at the bottom of the app shows the keys for the focused list, preview or text box. `?` shows and hides it, also in a pull request's files; all keys are now on `F1`.
 - **Pipelines board.** Watched pipelines line up in columns (Pipeline, Branch, Stage, Runs, Last, State) and each one lists its three newest runs; `Show N more` lists the rest. The header's Project and Pipeline pickers and `Watch` are replaced by `Add pipeline`; `W`, `Delete` or ✕ on a row stops watching. Pending approvals are shown only in the banner, which names the first one at any width.
 
 ### Fixed

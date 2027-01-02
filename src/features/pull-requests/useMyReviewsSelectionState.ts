@@ -2,7 +2,6 @@ import { isAuthoredRow } from './toReviewSummary';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useQueries } from '@tanstack/react-query';
 import { listPullRequestChanges, prLocator, type ReviewPullRequestSummary } from '@/lib/azdoCommands';
-import { recordRecentPullRequest } from '@/lib/recentItems';
 import { useGridFocusRestoration } from '@/lib/useGridFocusRestoration';
 import { useKeyedGridSelection } from '@/lib/useKeyedGridSelection';
 import { useLatestRef } from '@/lib/useLatestRef';
@@ -188,11 +187,10 @@ export function useMyReviewsSelectionState({
   const returnedKeysRef = useRef(returnedKeys);
   returnedKeysRef.current = returnedKeys;
 
-  // Record recent PR immediately, but dwell briefly before clearing Returned /
+  // Dwell briefly before clearing Returned /
   // Updated badges so rapid arrow navigation does not wipe unseen rows.
   useEffect(() => {
     if (!selectedPr) return;
-    recordRecentPullRequest(selectedPr);
     if (isAuthoredRow(selectedPr)) return;
     const seen = reviewSeenState(selectedPr);
     const { key } = seen;
