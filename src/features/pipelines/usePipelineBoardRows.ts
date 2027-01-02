@@ -1,4 +1,4 @@
-import { useMemo } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useQueries, type UseQueryResult } from "@tanstack/react-query";
 import {
   commandErrorMessage,
@@ -53,7 +53,17 @@ export function usePipelineBoardRows({
   expanded: ReadonlySet<string>;
   filters: PipelineRunFilters;
 }) {
-  const branch = filters.branch.trim() || undefined;
+  const rawBranch = filters.branch.trim();
+  const [debouncedBranch, setDebouncedBranch] = useState(rawBranch);
+  useEffect(() => {
+    if (rawBranch === "") {
+      setDebouncedBranch("");
+      return;
+    }
+    const timer = window.setTimeout(() => setDebouncedBranch(rawBranch), 300);
+    return () => window.clearTimeout(timer);
+  }, [rawBranch]);
+  const branch = debouncedBranch || undefined;
   const result = filters.result || undefined;
   const requestedForMe = filters.requestedForMe;
   const filtering = !!branch || !!result || requestedForMe;

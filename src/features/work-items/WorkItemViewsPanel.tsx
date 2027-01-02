@@ -360,13 +360,8 @@ export function WorkItemViewsPanel({
     <div
       className="flex min-h-0 flex-1 flex-col"
       onKeyDown={(event) => {
-        // Ctrl+B works from the grid too, so a collapsed list can always be
-        // brought back without reaching for the mouse.
-        if (
-          (event.ctrlKey || event.metaKey) &&
-          !event.altKey &&
-          (event.key === "b" || event.key === "B")
-        ) {
+        if (event.defaultPrevented || draft.dialogOpen || isEditableTarget(event.target) || document.querySelector('[role="dialog"][aria-modal="true"]')) return;
+        if ((event.ctrlKey || event.metaKey) && !event.altKey && !event.shiftKey && (event.key === "b" || event.key === "B")) {
           event.preventDefault();
           toggleListCollapsed();
         }
@@ -409,10 +404,12 @@ export function WorkItemViewsPanel({
       {selectedView && !draft.dialogOpen ? (
         <div className={`flex min-h-0 flex-1 flex-col ${layout === "list" && selectedView.previewVisible !== false ? "" : "gap-1.5 p-1.5"}`}>
           {failedQuery.isError ? (
-            <ErrorState
-              message={commandErrorMessage(failedQuery.error)}
-              onRetry={() => void failedQuery.refetch()}
-            />
+            <div className={layout === "list" && selectedView.previewVisible !== false ? "mx-1.5 mt-1.5" : ""}>
+              <ErrorState
+                message={commandErrorMessage(failedQuery.error)}
+                onRetry={() => void failedQuery.refetch()}
+              />
+            </div>
           ) : null}
 
           {layout === "board" || layout === "insights" ? (

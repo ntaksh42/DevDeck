@@ -17,6 +17,7 @@ import {
   type WorkItemSummary,
 } from '@/lib/azdoCommands';
 import { focusPrimaryPreview, isEditableTarget } from '@/lib/utils';
+import { NAVIGATE_WORK_ITEM_EVENT } from '@/lib/crossLinks';
 import { openExternalUrl } from '@/lib/openExternal';
 import { whenSettled } from '@/lib/settledFetch';
 import { HeaderToolbarPortal } from '@/components/HeaderToolbarSlot';
@@ -355,10 +356,22 @@ export function WorkItemBoard({
     } else if (event.key === 'Enter') {
       // Let focused buttons/links inside a card (such as #ID) handle Enter natively.
       if (event.target instanceof Element && event.target.closest('button, a')) return;
-      // Move focus into the side preview so its fields/comment are editable from
-      // the keyboard, matching the list view (#450).
       event.preventDefault();
-      focusPrimaryPreview();
+      // Below `lg` the side preview column is CSS-hidden, so open the dialog instead.
+      const previewPane = document.querySelector<HTMLElement>('[data-focus-pane="board-preview"]');
+      if (previewPane && window.getComputedStyle(previewPane).display !== 'none') {
+        focusPrimaryPreview();
+      } else if (selectedItem) {
+        window.dispatchEvent(
+          new CustomEvent(NAVIGATE_WORK_ITEM_EVENT, {
+            detail: {
+              item: selectedItem,
+              organizationId: selectedItem.organizationId,
+              workItemId: selectedItem.id,
+            },
+          }),
+        );
+      }
     }
   }
 

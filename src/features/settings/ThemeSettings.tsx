@@ -69,6 +69,27 @@ export function ThemeSettings() {
     setThemePreference(next);
   }
 
+  function handleRadioKeyDown<T>(
+    event: React.KeyboardEvent<HTMLDivElement>,
+    values: readonly T[],
+    current: T,
+    onSelect: (next: T) => void,
+  ) {
+    const delta =
+      event.key === "ArrowRight" || event.key === "ArrowDown"
+        ? 1
+        : event.key === "ArrowLeft" || event.key === "ArrowUp"
+          ? -1
+          : 0;
+    if (!delta) return;
+    event.preventDefault();
+    const index = values.indexOf(current);
+    const nextIndex = (index + delta + values.length) % values.length;
+    onSelect(values[nextIndex]);
+    const buttons = event.currentTarget.querySelectorAll<HTMLButtonElement>('[role="radio"]');
+    buttons[nextIndex]?.focus();
+  }
+
   return (
     <SettingsRow
       title="Appearance"
@@ -78,6 +99,7 @@ export function ThemeSettings() {
         <div
           role="radiogroup"
           aria-label="Theme"
+          onKeyDown={(e) => handleRadioKeyDown(e, THEME_OPTIONS.map((o) => o.value), preference, selectTheme)}
           className={`${SEGMENT_GROUP} w-fit`}
         >
           {THEME_OPTIONS.map(({ value, label, icon: Icon }) => {
@@ -88,6 +110,7 @@ export function ThemeSettings() {
                 type="button"
                 role="radio"
                 aria-checked={selected}
+                tabIndex={selected ? 0 : -1}
                 onClick={() => selectTheme(value)}
                 className={segmentClass(selected, "lg")}
               >
@@ -101,6 +124,7 @@ export function ThemeSettings() {
         <div
           role="radiogroup"
           aria-label="Navigation color"
+          onKeyDown={(e) => handleRadioKeyDown(e, FRAME_COLORS.map((o) => o.value), frame, selectFrame)}
           className={`${SEGMENT_GROUP} mt-3 w-fit`}
         >
           {FRAME_COLORS.map(({ value, label, swatch }) => (
@@ -109,6 +133,7 @@ export function ThemeSettings() {
               type="button"
               role="radio"
               aria-checked={frame === value}
+              tabIndex={frame === value ? 0 : -1}
               onClick={() => selectFrame(value)}
               className={segmentClass(frame === value, "lg")}
             >
@@ -130,6 +155,7 @@ export function ThemeSettings() {
         <div
           role="radiogroup"
           aria-label="Font"
+          onKeyDown={(e) => handleRadioKeyDown(e, UI_FONTS.map((o) => o.value), font, selectFont)}
           className={`${SEGMENT_GROUP} mt-3 w-fit max-w-full flex-wrap`}
         >
           {UI_FONTS.map(({ value, label, family }) => (
@@ -138,6 +164,7 @@ export function ThemeSettings() {
               type="button"
               role="radio"
               aria-checked={font === value}
+              tabIndex={font === value ? 0 : -1}
               onClick={() => selectFont(value)}
               style={{ fontFamily: `${family}, system-ui, sans-serif` }}
               className={segmentClass(font === value, "lg")}
@@ -153,6 +180,7 @@ export function ThemeSettings() {
         <div
           role="radiogroup"
           aria-label="UI scale"
+          onKeyDown={(e) => handleRadioKeyDown(e, UI_SCALE_LEVELS, scale, setUiScale)}
           className={`${SEGMENT_GROUP} mt-3 w-fit`}
         >
           {UI_SCALE_LEVELS.map((level) => (
@@ -161,6 +189,7 @@ export function ThemeSettings() {
               type="button"
               role="radio"
               aria-checked={scale === level}
+              tabIndex={scale === level ? 0 : -1}
               onClick={() => setUiScale(level)}
               className={segmentClass(scale === level, "lg")}
             >

@@ -1,5 +1,6 @@
 import { useEffect, useId, useRef, useState } from "react";
 import { useFocusTrap } from "@/lib/useFocusTrap";
+import { scaledFixedMetrics } from "@/lib/uiScale";
 import {
   SNOOZE_PRESETS,
   localInputToIso,
@@ -142,8 +143,9 @@ export function SnoozeMenu({
     }
   }
 
-  const top = Math.max(8, Math.min(anchorRect.bottom + 2, window.innerHeight - (note || extraAction ? 360 : 280)));
-  const left = Math.max(8, Math.min(anchorRect.left, window.innerWidth - 240));
+  const m = scaledFixedMetrics(anchorRect);
+  const top = Math.max(8, Math.min(m.bottom + 2, m.viewportHeight - (note || extraAction ? 360 : 280)));
+  const left = Math.max(8, Math.min(m.left, m.viewportWidth - 240 - 8));
 
   return (
     <div

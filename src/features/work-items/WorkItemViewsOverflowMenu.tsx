@@ -1,4 +1,5 @@
 import { type ChangeEvent, useEffect, useRef, useState } from "react";
+import { scaledFixedMetrics } from "@/lib/uiScale";
 import {
   ArrowLeft,
   ArrowRight,
@@ -210,10 +211,13 @@ function OverflowMenuPopup({
 
   const itemClass =
     "flex w-full items-center gap-2 rounded px-2 py-1 text-left text-xs hover:bg-secondary focus:outline-none focus:ring-1 focus:ring-ring focus:bg-secondary disabled:cursor-not-allowed disabled:opacity-50";
-  const bottom = anchorRect ? anchorRect.bottom + 2 : 40;
-  const right = anchorRect ? anchorRect.right : 240;
-  const top = Math.min(bottom, window.innerHeight - (viewActions ? 380 : 180));
-  const left = Math.max(8, Math.min(right - 224, window.innerWidth - 232));
+  const m = anchorRect ? scaledFixedMetrics(anchorRect) : null;
+  const bottom = m ? m.bottom + 2 : 40;
+  const right = m ? m.right : 240;
+  const viewportHeight = m ? m.viewportHeight : window.innerHeight;
+  const viewportWidth = m ? m.viewportWidth : window.innerWidth;
+  const top = Math.max(8, Math.min(bottom, viewportHeight - (viewActions ? 380 : 180)));
+  const left = Math.max(8, Math.min(right - 224, viewportWidth - 232));
 
   return (
     <div
@@ -221,8 +225,8 @@ function OverflowMenuPopup({
       role="menu"
       aria-label="More view actions"
       onKeyDown={handleMenuKeyDown}
-      className="fixed z-50 w-56 rounded-md border border-border bg-popover p-1 shadow-lg"
-      style={{ top, left }}
+      className="fixed z-50 w-56 overflow-y-auto rounded-md border border-border bg-popover p-1 shadow-lg"
+      style={{ top, left, maxHeight: Math.max(80, viewportHeight - top - 8) }}
     >
       {viewActions ? (
         <>

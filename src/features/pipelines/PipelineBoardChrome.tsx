@@ -52,7 +52,7 @@ export function PipelineBoardToolbar({
       >
         <RefreshCw className={`h-3 w-3 ${refreshing ? "animate-spin" : ""}`} aria-hidden="true" />
         {/* Clarify this refreshes pipeline runs (distinct from global Synced indicator). */}
-        {lastUpdated ? <span className="hidden tabular-nums xl:inline">Runs {formatClock(lastUpdated)}</span> : null}
+        {lastUpdated ? <span className="hidden tabular-nums 2xl:inline">Runs {formatClock(lastUpdated)}</span> : null}
       </button>
     </>
   );

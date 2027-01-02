@@ -239,10 +239,12 @@ export function SearchView({
               setHistoryOpen(history.length > 0 && draftQuery.trim() === "");
             }}
             onChange={(event) => {
-              setDraftQuery(event.target.value);
+              const next = event.target.value;
+              setDraftQuery(next);
+              if (next.trim() === "") setSubmittedQuery("");
               // Other text is another search: start on its first result.
               setSelectedKey(null);
-              if (event.target.value.trim() !== "") setHistoryOpen(false);
+              if (next.trim() !== "") setHistoryOpen(false);
             }}
             onKeyDown={(event) => {
               if (event.key === "ArrowDown" && historyOpen) {

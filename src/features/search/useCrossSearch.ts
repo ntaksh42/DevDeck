@@ -50,7 +50,7 @@ export function useCrossSearch({
     [cleanQuery, organizations],
   );
   const queryReady = !!organizationId && !pastedUrl && canRunSearch(cleanQuery, submittedFilters);
-  const localQueryText = (debouncedDraft || submittedQuery).trim().replace(/^#(?=\d+$)/, "");
+  const localQueryText = debouncedDraft.trim().replace(/^#(?=\d+$)/, "");
   const remoteMatchesCurrent = localQueryText === cleanQuery;
   const localReady =
     !!organizationId &&

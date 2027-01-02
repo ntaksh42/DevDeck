@@ -1,4 +1,5 @@
 import { useEffect, useRef, type ReactNode } from "react";
+import { scaledFixedMetrics } from "@/lib/uiScale";
 
 /**
  * Popover for toggling which grid columns are visible. Required columns are
@@ -135,8 +136,9 @@ export function ColumnVisibilityMenu<K extends string>({
     }
   }
 
-  const top = Math.min(anchorRect.bottom + 2, window.innerHeight - 300);
-  const left = Math.min(anchorRect.left, window.innerWidth - 224);
+  const m = scaledFixedMetrics(anchorRect);
+  const top = Math.max(8, Math.min(m.bottom + 2, m.viewportHeight - 300));
+  const left = Math.max(8, Math.min(m.left, m.viewportWidth - 224 - 8));
 
   return (
     <div
@@ -145,7 +147,7 @@ export function ColumnVisibilityMenu<K extends string>({
       aria-label="Visible columns"
       onKeyDown={handleMenuKeyDown}
       className="fixed z-50 w-56 overflow-y-auto rounded-md border border-border bg-popover p-1 shadow-lg"
-      style={{ top, left, maxHeight: window.innerHeight - top - 8 }}
+      style={{ top, left, maxHeight: Math.max(80, m.viewportHeight - top - 8) }}
     >
       <div className="border-b border-border px-2 py-1.5 text-xs font-semibold text-foreground">
         Visible columns

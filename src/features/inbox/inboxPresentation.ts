@@ -92,8 +92,8 @@ const KIND_CLASSES: Record<string, string> = {
 };
 
 const KIND_BADGE_CLASSES: Record<string, string> = {
-  pr_mention: "bg-warning/15 text-warning",
-  pr_group_mention: "bg-warning/15 text-warning",
+  pr_mention: "bg-amber-50 text-warning dark:bg-warning/15",
+  pr_group_mention: "bg-amber-50 text-warning dark:bg-warning/15",
   pr_reply: "bg-info/15 text-info",
   pr_review_request: "bg-primary/15 text-link",
   pr_returned: "bg-violet-100 text-violet-900 dark:bg-violet-950 dark:text-violet-200",
