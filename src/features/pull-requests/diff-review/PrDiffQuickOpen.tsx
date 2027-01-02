@@ -120,7 +120,10 @@ export function PrDiffQuickOpen({
         role="dialog"
         aria-label="Go to file"
         onKeyDown={onKeyDown}
-        onMouseDown={(event) => event.stopPropagation()}
+        onMouseDown={(event) => {
+          event.stopPropagation();
+          if (!(event.target instanceof HTMLInputElement)) event.preventDefault();
+        }}
         className="flex h-fit max-h-[60vh] w-[44rem] flex-col overflow-hidden rounded-lg border border-border bg-card shadow-pane"
       >
         <input

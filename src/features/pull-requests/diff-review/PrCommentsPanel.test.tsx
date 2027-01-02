@@ -106,3 +106,32 @@ it("closes on Alt+M instead of focusing the comment composer, and ignores Shift+
   expect(onClose).toHaveBeenCalledOnce();
   expect(screen.queryByRole("textbox")).toBeNull();
 });
+
+it("passes a return-focus callback to renderThread that focuses the panel again", async () => {
+  const review = { description: "PR summary body", reviewers: [], threads: [] } as unknown as PullRequestReview;
+  const actions = { commentMutation: { mutateAsync: vi.fn() } } as unknown as ReturnType<typeof usePrReviewActions>;
+  let returnFocus: (() => void) | undefined;
+
+  render(
+    <QueryClientProvider client={new QueryClient()}>
+      <PrCommentsPanel
+        pr={pr}
+        review={review}
+        threads={[generalActive]}
+        actions={actions}
+        renderThread={(thread, onReturn) => {
+          returnFocus = onReturn;
+          return <button type="button">{thread.comments[0]?.content}</button>;
+        }}
+        onClose={vi.fn()}
+      />
+    </QueryClientProvider>,
+  );
+
+  const panel = screen.getByRole("complementary", { name: "PR comments" });
+  const btn = screen.getByRole("button", { name: "General active note" });
+  btn.focus();
+  returnFocus?.();
+  await new Promise((resolve) => window.setTimeout(resolve, 10));
+  expect(document.activeElement).toBe(panel);
+});

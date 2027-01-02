@@ -219,7 +219,7 @@ export function PrDiffReview({ pr, initialPath, initialThread, linked, resumeRev
   const search = usePrDiffSearch(lines, selectedFile?.path ?? null, (index) => moveCursor(index, { align: "upper" }), backToReview);
   useRevealHit(diffScrollRef, search.activeHit, cursor);
   const { moveChange, moveThread, nextActiveComment } = buildDiffSteppers({
-    files, allFiles, selectedFile, starts, cursor, lines, side: prefs.split ? side : null, threadsByLine: placed.byLine, threads,
+    files, allFiles, allRangeFiles: data.whole?.files, selectedFile, starts, cursor, lines, side: prefs.split ? side : null, threadsByLine: placed.byLine, threads,
     shownThread: (thread) => isThreadShown(thread, fileFilter.comments), waiting: !!selectedFile && !diffError && (waitingForFile || pendingJump?.path === selectedFile.path),
     onJumpInFile: (index, align) => moveCursor(index, { align }),
     onJumpOtherFile: jumpTo,
@@ -394,7 +394,7 @@ export function PrDiffReview({ pr, initialPath, initialThread, linked, resumeRev
           onToggleViewed={toggleViewed}
           onSetViewed={setViewed}
         />
-        <div className="relative flex min-w-0 flex-1">{general.open ? <GeneralComments pr={pr} review={reviewQuery.data} items={general.items} render={drawThread} pending={reviewQuery.isPending} failed={reviewQuery.isError} /> : null}
+        <div className="relative flex min-w-0 flex-1">{general.open ? <GeneralComments pr={pr} review={reviewQuery.data} items={general.items} render={(thread, back) => drawThread(thread, undefined, back)} pending={reviewQuery.isPending} failed={reviewQuery.isError} /> : null}
         <section aria-label="Diff" className={`${general.open ? "invisible" : ""} flex min-w-0 flex-1 flex-col overflow-hidden rounded-lg border border-border bg-card shadow-pane`}>
           {selectedFile ? (
             <PrDiffFileHeader
@@ -467,7 +467,7 @@ export function PrDiffReview({ pr, initialPath, initialThread, linked, resumeRev
         <ReviewPanels origin={selectedFile ? { path: selectedFile.path, index: cursor ?? 0 } : undefined} focusReview={backToReview}
           panel={panel} setPanel={setPanel} onClose={closePanel} pr={pr} files={files} allFiles={allFiles} codeSearch={codeSearch} corpus={corpus} threads={threads} iterations={iterations}
           changes={changes} latest={latest} notes={comments.notes} repeated={repeated} dimmed={dimRepeats} onDimmed={setDimRepeats}
-          onJump={jumpTo} onToggleResolved={toggleThreadStatus} onSetStatus={setThreadStatus} prComments={{ review: reviewQuery.data, actions, mentionSearch, imageTarget, renderThread: drawThread }}
+          onJump={jumpTo} onToggleResolved={toggleThreadStatus} onSetStatus={setThreadStatus} prComments={{ review: reviewQuery.data, actions, mentionSearch, imageTarget, renderThread: (thread, back) => drawThread(thread, undefined, back) }}
           onReveal={(thread) => { if (!isThreadShown(thread, fileFilter.comments)) setPref("comments", "all"); }}
         />
         <ReviewAgentPanel />

@@ -220,6 +220,16 @@ it("keeps focus in the PR search it opens from Go to file and from Find in file"
   expect(document.activeElement).toBe(searchBox());
 });
 
+it("keeps focus on the Go to file input when clicking non-input areas inside the dialog", async () => {
+  const view = await openReview();
+  const { dialog, input } = await goTo(view, "");
+  expect(document.activeElement).toBe(input);
+  const footer = within(dialog).getByText(/found|shown/);
+  expect(fireEvent.mouseDown(footer)).toBe(false);
+  expect(document.activeElement).toBe(input);
+  expect(fireEvent.mouseDown(input)).toBe(true);
+});
+
 it("shows a hit outside the file filter on the all-files page", async () => {
   const view = await openReview();
   view.press("a");

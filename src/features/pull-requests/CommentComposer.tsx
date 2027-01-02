@@ -19,7 +19,7 @@ import {
   usePersistedTextareaHeight,
 } from "@/lib/usePersistedTextareaHeight";
 import { MentionPickerDropdown } from "@/components/MentionPickerDropdown";
-import { loadCommentDraft, saveCommentDraft } from "./commentDrafts";
+import { loadCommentDraft, saveCommentDraft, subscribeCommentDraft } from "./commentDrafts";
 import { mergeMentionCandidates, type MentionSearch } from "./prMentionSearch";
 import { useCommentTemplates } from "./useCommentTemplates";
 
@@ -48,6 +48,7 @@ export function CommentComposer({
   onEscape,
   escapeToGrid,
   onSubmitted,
+  onDraftSubmitted,
   mentionSearch,
   collapsible = false,
   onCollapse,
@@ -84,6 +85,8 @@ export function CommentComposer({
   onEscape?: () => void;
   escapeToGrid?: boolean;
   onSubmitted?: (movedOn?: boolean) => void;
+  /** Another composer sharing `draftKey` posted the comment (do not steal focus here). */
+  onDraftSubmitted?: () => void;
   mentionSearch?: MentionSearch;
   /** Folds to a one-line button while empty and unfocused; Esc folds it back. */
   collapsible?: boolean;
@@ -113,6 +116,11 @@ export function CommentComposer({
   // A stored draft shows by itself (e.g. on moving to its PR), so it must not take the focus.
   const [focusOnExpand, setFocusOnExpand] = useState(autoFocus || !draft);
   const rootRef = useRef<HTMLDivElement | null>(null);
+  const instanceRef = useRef({});
+  const lastSyncedRef = useRef<{ text: string; mentions: SelectedMention[] } | null>(null);
+  const submittingRef = useRef(false);
+  const onDraftSubmittedRef = useRef(onDraftSubmitted);
+  onDraftSubmittedRef.current = onDraftSubmitted;
   const [submitting, setSubmitting] = useState(false);
   // PR comment boxes stay one line, draft included, until focused (like the work item composer).
   const [focused, setFocused] = useState(false);
@@ -129,8 +137,26 @@ export function CommentComposer({
   // real (notifying) mention instead of leaving inert text.
   const [selectedMentions, setSelectedMentions] = useState<SelectedMention[]>(draft?.mentions ?? initialMentions);
   useEffect(() => {
-    if (draftKey) saveCommentDraft(draftKey, { text, mentions: selectedMentions });
+    if (!draftKey) return;
+    if (lastSyncedRef.current && lastSyncedRef.current.text === text && lastSyncedRef.current.mentions === selectedMentions) {
+      lastSyncedRef.current = null;
+      return;
+    }
+    lastSyncedRef.current = null;
+    saveCommentDraft(draftKey, { text, mentions: selectedMentions }, instanceRef.current);
   }, [draftKey, text, selectedMentions]);
+  useEffect(() => {
+    if (!draftKey) return;
+    return subscribeCommentDraft(draftKey, (next, source, submitted) => {
+      if (source === instanceRef.current) return;
+      const synced = { text: next?.text ?? "", mentions: next?.mentions ?? NO_MENTIONS };
+      lastSyncedRef.current = synced;
+      setText(synced.text);
+      setSelectedMentions(synced.mentions);
+      if (!next) setMention(null);
+      if (submitted) onDraftSubmittedRef.current?.();
+    });
+  }, [draftKey]);
 
   const appended = useRef(append?.seq ?? 0);
   useEffect(() => {
@@ -142,8 +168,9 @@ export function CommentComposer({
 
   async function submit(handler = onSubmit) {
     const trimmed = text.trim();
-    if (!trimmed || submitting) return;
+    if (!trimmed || submitting || busy || submittingRef.current) return;
     const content = renderAzureMentionMarkdown(trimmed, selectedMentions);
+    submittingRef.current = true;
     setSubmitting(true);
     try {
       await handler(content);
@@ -155,7 +182,7 @@ export function CommentComposer({
       template.close();
       setSelectedMentions([]);
       // The box may unmount before the effect above sees the empty text.
-      if (draftKey) saveCommentDraft(draftKey, null);
+      if (draftKey) saveCommentDraft(draftKey, null, instanceRef.current, true);
       if (collapsible) setExpanded(false);
       // Posting can take a while: whoever moved on (another row, another field) keeps their place.
       const active = document.activeElement;
@@ -165,6 +192,7 @@ export function CommentComposer({
     } catch {
       // Keep the draft; the caller surfaces the error.
     } finally {
+      submittingRef.current = false;
       setSubmitting(false);
     }
   }

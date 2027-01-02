@@ -263,4 +263,43 @@ describe("CommentComposer after posting", () => {
     await new Promise((resolve) => window.setTimeout(resolve, 10));
     expect(document.activeElement).toBe(row);
   });
+
+  it("blocks Ctrl+Enter while busy or while a previous keyboard submit is still pending", async () => {
+    const busySubmit = vi.fn().mockResolvedValue(undefined);
+    const { rerender } = render(<CommentComposer placeholder="Reply…" busy onSubmit={busySubmit} />);
+    const textarea = screen.getByRole("textbox");
+    fireEvent.change(textarea, { target: { value: "hello" } });
+    fireEvent.keyDown(textarea, { key: "Enter", ctrlKey: true });
+    expect(busySubmit).not.toHaveBeenCalled();
+
+    let finish!: () => void;
+    const slowSubmit = vi.fn(() => new Promise<void>((resolve) => { finish = resolve; }));
+    rerender(<CommentComposer placeholder="Reply…" onSubmit={slowSubmit} />);
+    fireEvent.keyDown(textarea, { key: "Enter", ctrlKey: true });
+    fireEvent.keyDown(textarea, { key: "Enter", ctrlKey: true });
+    expect(slowSubmit).toHaveBeenCalledTimes(1);
+    finish();
+    await waitFor(() => expect((textarea as HTMLTextAreaElement).value).toBe(""));
+  });
+
+  it("syncs edits and clears stale composers sharing the same draftKey when one posts", async () => {
+    const onDraftSubmitted = vi.fn();
+    render(
+      <>
+        <CommentComposer placeholder="Diff reply" draftKey="shared-reply-key" onSubmit={vi.fn()} onDraftSubmitted={onDraftSubmitted} />
+        <CommentComposer placeholder="Overview reply" draftKey="shared-reply-key" onSubmit={vi.fn().mockResolvedValue(undefined)} />
+      </>,
+    );
+    const diffBox = screen.getByPlaceholderText("Diff reply") as HTMLTextAreaElement;
+    const overviewBox = screen.getByPlaceholderText("Overview reply") as HTMLTextAreaElement;
+    fireEvent.change(diffBox, { target: { value: "first draft" } });
+    await waitFor(() => expect(overviewBox.value).toBe("first draft"));
+
+    fireEvent.change(overviewBox, { target: { value: "updated draft" } });
+    await waitFor(() => expect(diffBox.value).toBe("updated draft"));
+
+    fireEvent.keyDown(overviewBox, { key: "Enter", ctrlKey: true });
+    await waitFor(() => expect(diffBox.value).toBe(""));
+    expect(onDraftSubmitted).toHaveBeenCalledTimes(1);
+  });
 });

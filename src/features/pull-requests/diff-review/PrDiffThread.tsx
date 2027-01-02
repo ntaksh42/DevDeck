@@ -61,11 +61,11 @@ export function usePrDiffThreadRenderer(
     setReplySignal((prev) => ({ threadId: thread.id, seq: (prev?.seq ?? 0) + 1, handled: false }));
 
   // Changes only with what a card shows: a new one redraws every line of the files on screen.
-  const renderThread = useCallback((thread: PrThread, renderSuggestion?: (code: string | null) => ReactNode) => {
+  const renderThread = useCallback((thread: PrThread, renderSuggestion?: (code: string | null) => ReactNode, returnFocusOverride?: () => void) => {
     const { commentMutation, statusMutation, likeMutation, editMutation, deleteMutation } = latest.current;
     const returnFocus = () => {
-      const { onReturnFocus } = latest.current;
-      if (onReturnFocus) onReturnFocus();
+      const target = returnFocusOverride ?? latest.current.onReturnFocus;
+      if (target) target();
       else document.querySelector<HTMLElement>("[data-diff-review]")?.focus();
     };
     return (

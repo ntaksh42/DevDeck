@@ -173,6 +173,29 @@ it("steps locally, crosses files and wraps only through active review threads", 
   none.moveThread(1);
   none.nextActiveComment();
   expect(input.onJumpOtherFile).toHaveBeenCalledTimes(4);
+
+  const onOutside = vi.fn();
+  buildDiffSteppers({
+    ...input,
+    cursor: 2,
+    allFiles: [files[0]],
+    allRangeFiles: files,
+    threadsByLine: placed,
+    threads: [active, other],
+    onJumpOtherFile: onOutside,
+  }).nextActiveComment();
+  expect(onOutside).toHaveBeenCalledWith(expect.objectContaining({ path: "b", kind: "find" }));
+
+  const onOutsideOnly = vi.fn();
+  buildDiffSteppers({
+    ...input,
+    allFiles: [files[0]],
+    allRangeFiles: files,
+    threadsByLine: new Map(),
+    threads: [other],
+    onJumpOtherFile: onOutsideOnly,
+  }).nextActiveComment();
+  expect(onOutsideOnly).toHaveBeenCalledWith(expect.objectContaining({ path: "b", kind: "find" }));
 });
 
 it("does not overwrite individual offsets when browsing all files or loading", () => {
