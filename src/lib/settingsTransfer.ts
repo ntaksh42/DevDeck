@@ -28,6 +28,7 @@ const ALLOWED_PREFIXES = [
   "azdodeck:frameColor",
   "azdodeck:uiFont",
   "azdodeck:uiScale",
+  "azdodeck:keyHints",
   "prDiffReviewPrefs",
 ];
 
@@ -72,7 +73,8 @@ export function settingsCategory(key: string): SettingsCategory {
     key.startsWith("azdodeck:theme") ||
     key.startsWith("azdodeck:frameColor") ||
     key.startsWith("azdodeck:uiFont") ||
-    key.startsWith("azdodeck:uiScale")
+    key.startsWith("azdodeck:uiScale") ||
+    key === "azdodeck:keyHints"
   ) {
     return "appearance";
   }
@@ -87,6 +89,9 @@ export function isValidTransferValue(key: string, value: string): boolean {
   if (key.endsWith(":mode")) return value === "auto" || value === "manual";
   if (key === "azdodeck:theme") {
     return value === "light" || value === "dark" || value === "system";
+  }
+  if (key === "azdodeck:keyHints") {
+    return value === "true" || value === "false";
   }
   if (key === "azdodeck:uiScale") {
     const num = Number(value);

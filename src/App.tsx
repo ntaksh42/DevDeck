@@ -57,7 +57,9 @@ import { AppHeader } from "./app/AppHeader";
 import { HeaderToolbarSlotProvider } from "./components/HeaderToolbarSlot";
 import { AppContent } from "./app/AppContent";
 import { useKeybindings } from "./app/useKeybindings";
-import { usePaletteSearch } from "./app/usePaletteSearch";
+import { screenCommands } from "./app/screenCommands";
+import { SCREENS } from "./app/screenKeys";
+import { AppShortcutBar } from "./app/AppShortcutBar";
 import { usePaletteNavigation } from "./app/usePaletteNavigation";
 import { useCommandActions } from "./app/useCommandActions";
 import { useSyncManager } from "./app/useSyncManager";
@@ -90,7 +92,8 @@ function AppShell() {
   // Section a view asked Help to open at (its status bar's `?` button).
   const [helpSection, setHelpSection] = useState<HelpSection | undefined>();
   const [commandPaletteOpen, setCommandPaletteOpen] = useState(false);
-  const [paletteOverDialog, setPaletteOverDialog] = useState(false);
+  // What the screen offers, read when the palette opens.
+  const [screenPalette, setScreenPalette] = useState<ReturnType<typeof screenCommands>>({ actions: [] });
   // Element focused when an overlay opened; restored on close so keyboard nav
   // resumes instead of stranding focus on <body>.
   const paletteReturnRef = useRef<HTMLElement | null>(null);
@@ -172,13 +175,6 @@ function AppShell() {
 
 
   const navigateFromPalette = usePaletteNavigation(setView, activeView);
-
-  const {
-    setPaletteSearchText,
-    paletteSearchItems,
-    paletteRecentItems,
-    searchAllQueryIsFetching, paletteSearchStatus, paletteSearchError, paletteFallback,
-  } = usePaletteSearch(commandPaletteOpen, organizations, paletteOverDialog, readOnlyMode);
 
   // Keep the palette's pipeline actions in sync with edits made in Settings.
   useEffect(() => {
@@ -282,20 +278,22 @@ function AppShell() {
 
   function openCommandPalette(): void {
     // The ref tells a second Ctrl+K apart; the key listener may hold an older render's state.
-    if (!paletteReturnRef.current) setPaletteOverDialog(!!document.querySelector("[aria-modal='true']"));
-    paletteReturnRef.current ??= document.activeElement as HTMLElement | null;
+    if (!paletteReturnRef.current) {
+      paletteReturnRef.current = document.activeElement as HTMLElement | null;
+      setScreenPalette(screenCommands(activeView, paletteReturnRef.current, readOnlyMode));
+    }
     setCommandPaletteOpen(true);
   }
 
   function closeCommandPalette(): void {
     setCommandPaletteOpen(false);
-    setPaletteSearchText("");
     restoreOverlayFocus(paletteReturnRef.current);
     paletteReturnRef.current = null;
   }
 
   function openHelp(): void {
     helpReturnRef.current ??= document.activeElement as HTMLElement | null;
+    setHelpSection(SCREENS[activeView]?.helpSection);
     setHelpOpen(true);
   }
 
@@ -322,22 +320,13 @@ function AppShell() {
   }
 
   const commandActions = useCommandActions({
-    activeView,
     organizationsLength: organizations.length,
     syncPending: syncMutation.isPending,
     readOnlyMode,
     quickPipelines,
-    setView: navigateFromPalette,
     syncAll: () => syncMutation.mutate({ scope: "all", force: true }),
     refreshCurrentView,
     runQuickPipeline: (p) => { void runQuickPipeline(p); },
-    workItemViewsEnabled,
-    workItemViews: paletteOverDialog ? [] : workItemNavViews,
-    openWorkItemView: (id) => {
-      setActiveWorkItemViewId(id);
-      setSelectedWorkItemViewRequestId(id);
-      navigateFromPalette("workItemViews");
-    },
     openHelp,
   });
 
@@ -430,6 +419,7 @@ function AppShell() {
         </div>
         <AgentPanelHost />
         </div>
+        <AppShortcutBar activeView={activeView} />
         </HeaderToolbarSlotProvider>
       </main>
       <ToastHost />
@@ -439,19 +429,9 @@ function AppShell() {
       {helpOpen && <HelpDialog crossOrgSummaryEnabled={crossOrgSummaryEnabled} workItemViewsEnabled={workItemViewsEnabled} section={helpSection} onClose={() => closeHelp()} />}
       {commandPaletteOpen && (
         <CommandPalette
-          actions={commandActions}
+          actions={[...screenPalette.actions, ...commandActions]}
+          scope={screenPalette.title}
           onClose={closeCommandPalette}
-          search={
-            organizations.length > 0
-              ? {
-                  items: [...paletteSearchItems, ...paletteRecentItems],
-                  pending: searchAllQueryIsFetching,
-                  onQueryChange: setPaletteSearchText,
-                  status: paletteSearchStatus, error: paletteSearchError,
-                  fallback: paletteFallback,
-                }
-              : undefined
-          }
         />
       )}
     </div>

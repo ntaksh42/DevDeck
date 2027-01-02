@@ -1,12 +1,11 @@
-import { Fragment, useEffect, useState } from "react";
+import { composerKeyHints, type KeyHint, KeyHintItems, useFocusedElement } from "@/components/KeyHintList";
 import { Kbd } from "@/components/ShortcutHint";
 import { requestHelp } from "@/lib/helpEvents";
+import { toggleKeyHints, useKeyHintsEnabled } from "@/lib/keyHints";
 import { isEditableTarget } from "@/lib/utils";
 
-type Hint = { keys: string[]; label: string };
-
-/** Core daily shortcuts only (all others live in Help via ?). */
-const SHORTCUTS: Hint[] = [
+/** Core daily shortcuts only (all others live in Help via F1). */
+const SHORTCUTS: KeyHint[] = [
   { keys: ["J", "K"], label: "File" },
   { keys: ["N", "P"], label: "Change" },
   { keys: ["V", "Alt+V"], label: "Viewed" },
@@ -20,72 +19,42 @@ const SHORTCUTS: Hint[] = [
 ];
 
 /** The boxes with keys of their own, by their `data-key-hints`. */
-const BOX_HINTS: Record<string, Hint[]> = {
+const BOX_HINTS: Record<string, KeyHint[]> = {
   filter: [{ keys: ["↑", "↓"], label: "Pick a file" }, { keys: ["Enter"], label: "Open" }, { keys: ["Esc"], label: "Clear, then back to the diff" }],
   find: [{ keys: ["Enter"], label: "Next" }, { keys: ["Shift+Enter"], label: "Previous" }, { keys: ["Esc"], label: "Close" }],
 };
 
 /** What the keys do where the focus is: in a text box, the letters type. */
-function hintsFor(focused: Element | null): Hint[] {
+function hintsFor(focused: Element | null): KeyHint[] {
   if (!isEditableTarget(focused) || focused?.matches("select, [type=checkbox], [type=radio]")) return SHORTCUTS;
   const box = focused as HTMLElement;
-  // A comment box says what its keys do (CommentComposer).
-  const own = box.closest<HTMLElement>("[data-composer-keys]")?.dataset.composerKeys;
-  if (own) return JSON.parse(own) as Hint[];
-  return BOX_HINTS[box.dataset.keyHints ?? ""] ?? [{ keys: ["Esc"], label: "Close" }];
-}
-
-function useKeyHints(): Hint[] {
-  const [hints, setHints] = useState(SHORTCUTS);
-  useEffect(() => {
-    const refresh = () => setHints(hintsFor(document.activeElement));
-    refresh();
-    // On focusout the focus has not arrived anywhere yet, and it may arrive nowhere.
-    let timer = 0;
-    const onLeave = () => { window.clearTimeout(timer); timer = window.setTimeout(refresh, 0); };
-    document.addEventListener("focusin", refresh);
-    document.addEventListener("focusout", onLeave);
-    return () => {
-      window.clearTimeout(timer);
-      document.removeEventListener("focusin", refresh);
-      document.removeEventListener("focusout", onLeave);
-    };
-  }, []);
-  return hints;
+  return composerKeyHints(box) ?? BOX_HINTS[box.dataset.keyHints ?? ""] ?? [{ keys: ["Esc"], label: "Close" }];
 }
 
 function KeyHints() {
-  return useKeyHints().map((hint) => (
-    <span key={hint.label} className="h-5">
-      {hint.keys.map((key) => (
-        <Fragment key={key}>
-          <Kbd>{key}</Kbd>{" "}
-        </Fragment>
-      ))}
-      {hint.label}
-    </span>
-  ));
+  return <KeyHintItems hints={hintsFor(useFocusedElement())} />;
 }
 
+const BUTTON = "shrink-0 rounded px-1 hover:bg-accent hover:text-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring";
+
 /** One line of key hints, as many as fit whole (all are in the app's Help), and the open comment count. */
-export function PrDiffShortcutBar({ showHints, unresolved, onNextUnresolved }: {
-  /** The View menu's Key hints; the row stays, so that the diff does not move. */
-  showHints: boolean;
+export function PrDiffShortcutBar({ unresolved, onNextUnresolved }: {
   unresolved: number;
   onNextUnresolved: () => void;
 }) {
+  // The row stays without the hints, so that the diff does not move.
+  const showHints = useKeyHintsEnabled();
   return (
     <footer className="flex h-8 shrink-0 items-center gap-x-3.5 whitespace-nowrap border-t border-border bg-card px-3 text-xs text-muted-foreground">
       {/* One row high: hints that do not fit wrap out of sight instead of being cut. */}
       <div data-key-hint-row className="flex h-5 min-w-0 flex-1 flex-wrap items-center gap-x-3.5 overflow-hidden leading-5">
         {showHints ? <KeyHints /> : null}
       </div>
-      <button
-        type="button"
-        onClick={() => requestHelp("file-review")}
-        className="shrink-0 rounded px-1 hover:bg-accent hover:text-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring"
-      >
-        <Kbd>?</Kbd> All keys
+      <button type="button" onClick={toggleKeyHints} className={BUTTON}>
+        <Kbd>?</Kbd> {showHints ? "Hide hints" : "Show hints"}
+      </button>
+      <button type="button" onClick={() => requestHelp("file-review")} className={BUTTON}>
+        <Kbd>F1</Kbd> All keys
       </button>
       <button
         type="button"

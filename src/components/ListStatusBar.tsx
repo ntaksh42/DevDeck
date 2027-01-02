@@ -1,6 +1,6 @@
 import { Fragment, type ReactNode } from "react";
 import { AlertTriangle, X } from "lucide-react";
-import { requestHelp, type HelpSection } from "@/lib/helpEvents";
+import { toggleKeyHints, useKeyHintsEnabled } from "@/lib/keyHints";
 import { focusPrimaryGrid } from "@/lib/utils";
 
 const BUTTON = "rounded border px-2 py-0.5 text-xs";
@@ -24,8 +24,8 @@ type StateToggle = { count: number; active: boolean; onToggle: () => void };
  * The status bar under a docked list pane. Left: `N items` plus view-specific
  * extras joined with " · ". Right, always in this order and omitted when a view
  * has none of it: filters, Done, Snoozed, Stale, Fit (only after a manual
- * column resize), Columns, then `?` (opens Help
- * at the view's section).
+ * column resize), Columns, then `?` (shows or
+ * hides the key hint bar).
  */
 export function ListStatusBar({
   summary,
@@ -36,7 +36,6 @@ export function ListStatusBar({
   stale,
   fitWidths,
   onColumns,
-  helpSection,
 }: {
   /** Parts of the left summary; falsy entries are skipped. */
   summary: ReactNode[];
@@ -49,8 +48,8 @@ export function ListStatusBar({
   /** Returns column widths to content-fit; shown only while `auto` is false (resized by hand). */
   fitWidths?: { auto: boolean; onFit: () => void };
   onColumns?: (rect: DOMRect) => void;
-  helpSection?: HelpSection;
 }) {
+  const keyHints = useKeyHintsEnabled();
   const parts = summary.filter((part) => part !== null && part !== undefined && part !== false && part !== "");
   return (
     <div className="mt-auto flex shrink-0 items-center justify-between gap-2 border-t border-border px-2 py-1 text-xs text-muted-foreground">
@@ -126,15 +125,15 @@ export function ListStatusBar({
         ) : null}
         <button
           type="button"
-          aria-label="Show keyboard shortcuts for this view"
-          title="Keyboard shortcuts (F1)"
+          aria-label="Key hints"
+          aria-pressed={keyHints}
+          title="Show / hide key hints (?)"
           onClick={() => {
-            // Help returns focus to whatever opened it; hand it the grid so
-            // keyboard navigation resumes there instead of on this button.
+            // Keyboard navigation resumes on the grid instead of on this button.
             focusPrimaryGrid();
-            requestHelp(helpSection);
+            toggleKeyHints();
           }}
-          className={`${BUTTON} font-medium ${IDLE}`}
+          className={`${BUTTON} font-medium ${keyHints ? PRESSED : IDLE}`}
         >
           ?
         </button>

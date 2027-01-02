@@ -1,7 +1,10 @@
 import { act, fireEvent, screen, waitFor } from "@testing-library/react";
-import { expect, it } from "vitest";
+import { afterEach, expect, it, vi } from "vitest";
+import { OPEN_HELP_EVENT } from "@/lib/helpEvents";
+import { loadKeyHintsEnabled } from "@/lib/keyHints";
 import { openReview } from "./reviewTestHarness";
-import { loadReviewPrefs } from "./reviewPrefs";
+
+afterEach(() => localStorage.clear());
 
 const hints = () => document.querySelector("[data-key-hint-row]")!.textContent;
 
@@ -27,9 +30,22 @@ it("shows the keys of the box being typed in, and the usual ones again after it"
 it("hides only the hints from the View menu, and remembers it", async () => {
   const { review } = await openReview();
   fireEvent.click(review.getByRole("button", { name: /^View/ }));
-  fireEvent.click(screen.getByRole("menuitemcheckbox", { name: "Key hints" }));
+  fireEvent.click(screen.getByRole("menuitemcheckbox", { name: /Key hints/ }));
   expect(hints()).toBe("");
   expect(review.getByText("All keys")).toBeTruthy();
   expect(review.getByText(/active comment/)).toBeTruthy();
-  expect(loadReviewPrefs().keyHints).toBe(false);
+  expect(loadKeyHintsEnabled()).toBe(false);
+});
+
+it("shows and hides the hints with ?, and opens the keys with F1", async () => {
+  const { press } = await openReview();
+  const requested = vi.fn();
+  window.addEventListener(OPEN_HELP_EVENT, requested);
+  press("?");
+  expect(hints()).toBe("");
+  press("?");
+  expect(hints()).toContain("J K File");
+  press("F1");
+  expect((requested.mock.calls[0][0] as CustomEvent).detail).toEqual({ section: "file-review" });
+  window.removeEventListener(OPEN_HELP_EVENT, requested);
 });

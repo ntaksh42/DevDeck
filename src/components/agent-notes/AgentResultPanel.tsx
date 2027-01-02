@@ -262,7 +262,8 @@ export function AgentResultPanel({
   function handleKeyDown(event: ReactKeyboardEvent<HTMLDivElement>) {
     const editable = isEditableTarget(event.target);
     if (event.ctrlKey || event.metaKey || event.altKey || event.key === "Tab") return;
-    if (event.key === "F1" || matchesCombo(resolveKeybindings().help, event)) return;
+    const keys = resolveKeybindings();
+    if (event.key === "F1" || matchesCombo(keys.help, event) || matchesCombo(keys.toggleKeyHints, event)) return;
     event.stopPropagation();
     if (event.key === "Escape" && event.target === event.currentTarget) {
       event.preventDefault();

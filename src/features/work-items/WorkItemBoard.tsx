@@ -483,7 +483,6 @@ export function WorkItemBoard({
             ? "Read-only · Arrows move · Enter preview"
             : "Arrows move · Shift+Arrow changes state · Enter preview",
         ]}
-        helpSection="work-items"
       />
     </div>
   );

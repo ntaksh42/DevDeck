@@ -31,7 +31,7 @@ it("routes commands within the review and preserves native activation of control
   const help = vi.fn();
   window.addEventListener(OPEN_HELP_EVENT, help, { once: true });
   const a = setup();
-  for (const key of ["j", "J", "k", "K", "v", "V", "c", "C", "d", "D", "o", "O", "w", "W", "f", "F", "/", "?", "Escape"]) {
+  for (const key of ["j", "J", "k", "K", "v", "V", "c", "C", "d", "D", "o", "O", "w", "W", "f", "F", "/", "F1", "Escape"]) {
     expect(a.key(key, {})).toBe(false);
   }
   expect(a.selectFile.mock.calls.flat()).toEqual([files[2], files[2], files[0], files[0]]);

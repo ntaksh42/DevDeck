@@ -126,12 +126,6 @@ describe("App — Navigation", () => {
     expect(fireEvent.keyDown(document.body, { key: "v" })).toBe(false);
     expect(main.getByRole("heading", { name: "Pull Requests My Reviews" })).toBeTruthy();
 
-    fireEvent.keyDown(window, { key: "k", ctrlKey: true });
-    const palette = within(await screen.findByRole("dialog", { name: "Command palette" }));
-    expect(palette.getByText("Go to My Work Items")).toBeTruthy();
-    expect(palette.queryByText("Go to Work Item Views")).toBeNull();
-    fireEvent.keyDown(document.activeElement!, { key: "Escape" });
-
     // History: My Reviews, Views, My Items, My Reviews. Views shows My Items now, so it is passed over.
     fireEvent.keyDown(document.body, { key: "ArrowLeft", altKey: true });
     await main.findByRole("heading", { name: /^Work Items My/ });
@@ -144,24 +138,17 @@ describe("App — Navigation", () => {
     expect(help.queryByText("My Items · Work Item Views")).toBeNull();
   });
 
-  it.each(["Go to My Reviews", "Go to My Work Items", "Go to My Pull Requests"])(
-    "focuses the list when the palette executes %s",
-    async (command) => {
-      delete (window as Window & { __TAURI_INTERNALS__?: unknown }).__TAURI_INTERNALS__;
-      renderApp();
-      await screen.findByRole("heading", { name: "Pull Requests My Reviews" });
-      const origin = screen.getByRole("button", { name: "Settings" });
-      origin.focus();
-      fireEvent.keyDown(window, { key: "k", ctrlKey: true });
-      const input = await screen.findByPlaceholderText("Search work items, PRs, views…");
-      fireEvent.change(input, { target: { value: command } });
-      fireEvent.keyDown(input, { key: "Enter" });
-      await waitFor(() => {
-        const target = document.activeElement as HTMLElement;
-        expect(target.closest("[data-primary-grid='true'], [data-grid-focus-fallback='true'], [data-focus-pane='grid']")).toBeTruthy();
-      });
-    },
-  );
+  it("lists the commands of the screen, with no navigation or focus moves", async () => {
+    delete (window as Window & { __TAURI_INTERNALS__?: unknown }).__TAURI_INTERNALS__;
+    renderApp();
+    await screen.findByRole("heading", { name: "Pull Requests My Reviews" });
+    await waitFor(() => expect(document.querySelector("[data-primary-grid='true'] [aria-selected='true']")).toBeTruthy());
+    fireEvent.keyDown(window, { key: "k", ctrlKey: true });
+    const palette = within(await screen.findByRole("dialog", { name: "Command palette" }));
+    expect(palette.getByRole("option", { name: /^Review files/ })).toBeTruthy();
+    expect(palette.getByRole("option", { name: /^Sync now/ })).toBeTruthy();
+    expect(palette.queryByRole("option", { name: /Go to|^Focus/ })).toBeNull();
+  });
 
   it("returns focus to the original element after Ctrl+K is pressed twice", async () => {
     invokeMock.mockImplementation((command: string) => {
@@ -186,13 +173,13 @@ describe("App — Navigation", () => {
     expect(document.activeElement).toBe(origin);
 
     fireEvent.keyDown(window, { key: "k", ctrlKey: true });
-    const paletteInput = await screen.findByPlaceholderText("Search work items, PRs, views…");
+    const paletteInput = await screen.findByPlaceholderText("Type a command…");
     expect(document.activeElement).toBe(paletteInput);
     fireEvent.keyDown(window, { key: "k", ctrlKey: true });
     fireEvent.keyDown(paletteInput, { key: "Escape" });
 
     await waitFor(() => {
-      expect(screen.queryByPlaceholderText("Search work items, PRs, views…")).toBeNull();
+      expect(screen.queryByPlaceholderText("Type a command…")).toBeNull();
     });
     await waitFor(() => {
       expect(document.activeElement).toBe(origin);

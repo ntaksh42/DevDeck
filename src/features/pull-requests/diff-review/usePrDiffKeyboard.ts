@@ -4,6 +4,8 @@ import { fileIndex, stepIndex } from "./fileTree";
 import { diffPageMove, type DiffPageMove } from "./pageDiff";
 import type { CaretUnit } from "./caretMoves";
 import { requestHelp } from "@/lib/helpEvents";
+import { matchesCombo, resolveKeybindings } from "@/lib/keybindings";
+import { toggleKeyHints } from "@/lib/keyHints";
 import { isEditableTarget, isImeComposing } from "@/lib/utils";
 
 export type PrDiffKeyboardOptions = {
@@ -182,6 +184,16 @@ export function usePrDiffKeyboard(options: PrDiffKeyboardOptions) {
       options.moveCaret(event.key === "ArrowLeft" ? -1 : 1, event.shiftKey, "word");
       return;
     }
+    const keys = resolveKeybindings();
+    const help = event.key === "F1" || matchesCombo(keys.help, event);
+    // Before the Ctrl / Alt and letter branches, as either key may be rebound.
+    if ((help || matchesCombo(keys.toggleKeyHints, event)) && !isEditableTarget(event.target)) {
+      event.preventDefault();
+      event.stopPropagation();
+      if (help) requestHelp("file-review");
+      else toggleKeyHints();
+      return;
+    }
     const { files, selectedFile, cursor } = options;
     if (event.altKey && !event.ctrlKey && !event.metaKey && !event.shiftKey && !isEditableTarget(event.target)) {
       // Alt + a letter is the wider form of the plain key: across files, or for the whole file.
@@ -259,9 +271,6 @@ export function usePrDiffKeyboard(options: PrDiffKeyboardOptions) {
         // A focused button or link keeps its own Enter.
         if (event.target === event.currentTarget) options.toggleClosedAtCursor?.();
         else handled = false;
-        break;
-      case "?":
-        requestHelp("file-review");
         break;
       case "/":
         options.focusFilter();

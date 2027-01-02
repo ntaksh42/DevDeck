@@ -25,7 +25,8 @@ export function buildHelpGroups(keys: KeybindingMap, crossOrgSummaryEnabled: boo
         ["Expand / collapse section · open item · typeahead", "← → · Enter · A–Z"],
         ["Back / forward through views", "Alt+← / Alt+→"],
         ["Sync now · refresh current view", `${combo("syncNow")} · ${combo("refreshCurrentView")}`],
-        ["Command palette", combo("commandPalette")],
+        ["Command palette (commands of this screen)", combo("commandPalette")],
+        ["Show / hide key hints", combo("toggleKeyHints")],
         ["Open Search view", combo("openSearch")],
         ["Focus grid · focus preview · views panel", `${combo("focusGrid")} · ${combo("focusPreview")} · ${combo("focusViewsPanel")}`],
         ["Next / previous visible pane (wraps around)", "Ctrl+Tab / Ctrl+Shift+Tab"],
@@ -143,7 +144,7 @@ export function buildHelpGroups(keys: KeybindingMap, crossOrgSummaryEnabled: boo
       items: [
         ["Apply pending work item changes", combo("applyStaged")],
         ["Back from Done / Snoozed list to open list", "Esc"],
-        ["Show this help · close dialog", `F1 / ${combo("help")} · Esc`],
+        ["Show this help · close dialog", `${keys.help === "F1" || !keys.help ? "F1" : `F1 / ${keys.help}`} · Esc`],
       ],
     },
   ];

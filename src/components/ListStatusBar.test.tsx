@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
-import { OPEN_HELP_EVENT } from "@/lib/helpEvents";
+import { loadKeyHintsEnabled } from "@/lib/keyHints";
 import { HelpDialog } from "./HelpDialog";
 import { itemCount, ListStatusBar } from "./ListStatusBar";
 
@@ -43,16 +43,15 @@ describe("ListStatusBar", () => {
     expect(onFit).toHaveBeenCalledTimes(1);
   });
 
-  it("asks the app to open Help at the view's section from the ? button", () => {
-    const listener = vi.fn();
-    window.addEventListener(OPEN_HELP_EVENT, listener);
-    render(<ListStatusBar summary={["1 item"]} helpSection="inbox" />);
-
-    fireEvent.click(screen.getByRole("button", { name: "Show keyboard shortcuts for this view" }));
-
-    expect(listener).toHaveBeenCalledTimes(1);
-    expect((listener.mock.calls[0][0] as CustomEvent).detail).toEqual({ section: "inbox" });
-    window.removeEventListener(OPEN_HELP_EVENT, listener);
+  it("shows and hides the key hints from the ? button", () => {
+    localStorage.clear();
+    render(<ListStatusBar summary={["1 item"]} />);
+    const button = screen.getByRole("button", { name: "Key hints" });
+    expect(button.getAttribute("aria-pressed")).toBe("true");
+    fireEvent.click(button);
+    expect(button.getAttribute("aria-pressed")).toBe("false");
+    expect(loadKeyHintsEnabled()).toBe(false);
+    localStorage.clear();
   });
 });
 

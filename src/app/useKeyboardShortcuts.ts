@@ -17,6 +17,7 @@ import { GOTO_CHAIN_TIMEOUT_MS } from "./types";
 import { toggleAgentPanel } from "@/components/agent/agentSubject";
 import { focusPrCommentFilter } from "@/features/pull-requests/PrCommentFilter";
 import { resetUiScale, stepUiScale } from "@/lib/uiScale";
+import { toggleKeyHints } from "@/lib/keyHints";
 import { isZoomInKey } from "@/lib/usePreviewZoom";
 import { bindFramePaneFocus, handlePaneCycleKey } from "@/lib/paneFocus";
 import type { View } from "./types";
@@ -209,13 +210,17 @@ export function useKeyboardShortcuts({
         return;
       }
 
-      // Escape and F1 keep their fixed behavior regardless of overrides.
-      if (
-        (event.key === "F1" || matchesCombo(keybindings.help, event)) &&
-        !isEditableTarget(event.target)
-      ) {
+      // Escape and F1 keep their fixed behavior regardless of overrides. F1
+      // types nothing, so it also works from a text box.
+      if (event.key === "F1" || (matchesCombo(keybindings.help, event) && !isEditableTarget(event.target))) {
         event.preventDefault();
         openHelp();
+        return;
+      }
+
+      if (matchesCombo(keybindings.toggleKeyHints, event) && !isEditableTarget(event.target)) {
+        event.preventDefault();
+        if (!behindModal) toggleKeyHints();
         return;
       }
 

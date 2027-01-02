@@ -9,7 +9,6 @@ import {
   type WorkItemPreview,
   type WorkItemSummary,
 } from '@/lib/azdoCommands';
-import { recordRecentWorkItem } from '@/lib/recentItems';
 import { isTauriRuntime } from '@/lib/runtime';
 import { whenSettled } from '@/lib/settledFetch';
 import { useKeyedGridSelection } from '@/lib/useKeyedGridSelection';
@@ -231,7 +230,6 @@ export function useWiGridLogic(
 
   useEffect(() => {
     if (!selectedItem) return;
-    recordRecentWorkItem(selectedItem);
     const key = workItemUnreadKey(selectedItem.organizationId, selectedItem.id);
     if (unreadKeys.has(key)) {
       markWorkItemRead(key, selectedItem.changedDate);

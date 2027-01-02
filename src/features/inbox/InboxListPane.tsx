@@ -178,7 +178,6 @@ export function InboxListPane({
           active: tab === "snoozed",
           onToggle: () => onTabChange(tab === "snoozed" ? "open" : "snoozed"),
         }}
-        helpSection="inbox"
       >
         {undo ? (
           <span role="status" className="flex shrink-0 items-center gap-1.5">
