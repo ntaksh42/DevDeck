@@ -253,19 +253,15 @@ export function PipelineSubscriptionsBoard({
     action();
   }
 
-  // focusPrimaryGrid() targets a single [data-primary-grid] element, so the
-  // marker sits on the grid holding the selected run; otherwise returning from
-  // the detail panel strands focus on a different pipeline. With no selection
-  // there is none, and the focus goes to the pipeline's header.
-  const primaryGridKey = useMemo(
-    () =>
-      selectedBuildId == null
-        ? null
-        : (boardRows.find(
-            ({ key, history }) => !folded.has(key) && history.runs.some((run) => run.buildId === selectedBuildId),
-          )?.key ?? null),
-    [boardRows, folded, selectedBuildId],
-  );
+  // focusPrimaryGrid() and the pane keys target a single [data-primary-grid]
+  // element: the grid holding the selected run, so returning from the detail
+  // panel does not strand focus on a different pipeline, else the runs of the
+  // pipeline the actions are about.
+  const primaryGridKey = useMemo(() => {
+    const openRows = boardRows.filter(({ key }) => !folded.has(key));
+    const withSelection = openRows.find(({ history }) => history.runs.some((run) => run.buildId === selectedBuildId));
+    return (withSelection ?? openRows.find(({ key }) => key === rovingKey))?.key ?? null;
+  }, [boardRows, folded, selectedBuildId, rovingKey]);
 
   // The Agent panel follows the focused pipeline (its latest run) until a run's
   // details are opened, which publish their own run.

@@ -170,11 +170,10 @@ describe("PipelineSubscriptionsBoard primary grid marker", () => {
     }
   });
 
-  it("marks no grid when the selection is elsewhere, so focus returns to the pipeline", async () => {
+  it("marks the focused pipeline's runs when the selection is elsewhere, so the pane keys have a target", async () => {
     renderBoard(999);
-    await waitFor(() => expect(gridByLabel("CI runs").querySelectorAll("[role='row']")).toHaveLength(1));
-    expect(document.querySelector("[data-primary-grid]")).toBeNull();
-    expect(document.querySelector("[data-grid-focus-fallback]")).not.toBeNull();
+    await waitFor(() => expect(gridByLabel("CI runs").getAttribute("data-primary-grid")).toBe("true"));
+    expect(gridByLabel("Nightly runs").getAttribute("data-primary-grid")).toBeNull();
   });
 
   it("surfaces a running summary when a watched pipeline's latest run is in progress", async () => {

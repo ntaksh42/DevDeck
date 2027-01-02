@@ -22,7 +22,8 @@ export function PipelineAddPopover({
   onProjectChange: (projectId: string) => void;
   pipelineOptions: SelectOption[];
   pipelinesLoading: boolean;
-  onPick: (definitionId: string) => void;
+  /** False when it could not be watched. */
+  onPick: (definitionId: string) => boolean;
 }) {
   const [open, setOpen] = useState(false);
   const rootRef = useRef<HTMLDivElement>(null);
@@ -65,7 +66,14 @@ export function PipelineAddPopover({
   }
 
   return (
-    <div ref={rootRef} className="shrink-0">
+    <div
+      ref={rootRef}
+      className="shrink-0"
+      onBlur={(event) => {
+        const next = event.relatedTarget as Node | null;
+        if (next && !event.currentTarget.contains(next)) close(false);
+      }}
+    >
       <button
         ref={buttonRef}
         type="button"
@@ -108,7 +116,8 @@ export function PipelineAddPopover({
               onChange={(value) => {
                 if (!value) return;
                 close(false);
-                onPick(value);
+                // No row to move to: back to the button.
+                if (!onPick(value)) buttonRef.current?.focus();
               }}
             />
           </div>

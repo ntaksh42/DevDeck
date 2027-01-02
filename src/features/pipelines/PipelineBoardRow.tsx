@@ -83,9 +83,9 @@ export function PipelineBoardRow({
     : history.runs.filter((run, index) => index < PEEK_RUN_COUNT || run.buildId === selectedBuildId);
   const hiddenCount = history.runs.length - listedRuns.length;
   // A pipeline watched on one branch lists that branch until asked for the rest.
-  const showMoreLabel = hiddenCount > 0
-    ? `Show ${hiddenCount} more`
-    : sub.branch && !showAll && !history.isFiltered ? "Show all branches" : null;
+  // Its full list is another query, so no listed run is sure to stay.
+  const showsAllBranches = !!sub.branch && !showAll && !history.isFiltered;
+  const showMoreLabel = showsAllBranches ? "Show all branches" : hiddenCount > 0 ? `Show ${hiddenCount} more` : null;
   return (
     <div className="border-b border-border last:border-b-0" data-board-row={key}>
       <div
@@ -131,6 +131,7 @@ export function PipelineBoardRow({
               {sub.projectName}
             </span>
           </button>
+          {!columns.showBranch && sub.branch ? <BranchMark branch={sub.branch} /> : null}
           {history.isFiltered && !history.isLoading && !history.errorMessage ? (
             <span className="shrink-0 text-xs tabular-nums text-muted-foreground" title="Runs that match the filter">
               {history.runs.length}{history.runs.length >= RUN_LIST_LIMIT ? "+" : ""} {history.runs.length === 1 ? "match" : "matches"}
@@ -143,13 +144,7 @@ export function PipelineBoardRow({
         {columns.showBranch ? (
           <span className="flex min-w-0">
             {sub.branch ? (
-              <span
-                className="inline-flex min-w-0 items-center gap-1 rounded border border-border bg-card px-1 font-mono text-2xs text-foreground"
-                title={`State of ${sub.branch} only (B to change)`}
-              >
-                <GitBranch className="h-3 w-3 shrink-0" aria-hidden="true" />
-                <span className="truncate">{sub.branch}</span>
-              </span>
+              <BranchMark branch={sub.branch} />
             ) : latest?.sourceBranch ? (
               <span
                 className="truncate font-mono text-2xs text-muted-foreground"
@@ -253,9 +248,11 @@ export function PipelineBoardRow({
                 type="button"
                 tabIndex={isRoving ? 0 : -1}
                 onClick={(event) => {
-                  // The button goes away: leave the focus on the last listed run.
+                  // The button goes away: leave the focus on the last listed
+                  // run, or on the pipeline when the list is replaced.
                   const rows = event.currentTarget.parentElement?.querySelectorAll<HTMLElement>('[role="row"]');
-                  (rows?.[rows.length - 1] ?? event.currentTarget.closest("[data-board-row]")?.querySelector<HTMLElement>("[data-board-header]"))?.focus();
+                  const kept = showsAllBranches ? undefined : rows?.[rows.length - 1];
+                  (kept ?? event.currentTarget.closest("[data-board-row]")?.querySelector<HTMLElement>("[data-board-header]"))?.focus();
                   onShowAll();
                 }}
                 className="w-full bg-muted/20 py-0.5 pl-8 text-left text-xs text-link hover:underline focus:outline-none focus:ring-2 focus:ring-inset focus:ring-ring"
@@ -267,6 +264,19 @@ export function PipelineBoardRow({
         )
       ) : null}
     </div>
+  );
+}
+
+/** The one branch whose runs decide the row's state. */
+function BranchMark({ branch }: { branch: string }) {
+  return (
+    <span
+      className="inline-flex min-w-0 max-w-[6rem] items-center gap-1 rounded border border-border bg-card px-1 font-mono text-2xs text-foreground"
+      title={`State of ${branch} only (B to change)`}
+    >
+      <GitBranch className="h-3 w-3 shrink-0" aria-hidden="true" />
+      <span className="truncate">{branch}</span>
+    </span>
   );
 }
 

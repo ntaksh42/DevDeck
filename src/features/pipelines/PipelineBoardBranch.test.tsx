@@ -106,7 +106,10 @@ describe("the branch that decides a pipeline's state", () => {
     await openBoard();
     const grid = await screen.findByRole("grid", { name: "CI runs" });
     await waitFor(() => expect(within(grid).getAllByRole("row")).toHaveLength(1));
-    fireEvent.click(screen.getByRole("button", { name: "Show all branches" }));
+    const showAll = screen.getByRole("button", { name: "Show all branches" });
+    act(() => showAll.focus());
+    fireEvent.click(showAll);
+    expect((document.activeElement as HTMLElement).dataset.boardHeader).toBe("contoso demo-project 1");
     await waitFor(() => expect(within(grid).getAllByRole("row")).toHaveLength(2));
     expect(row()).toContain("Failed");
   }, 15000);

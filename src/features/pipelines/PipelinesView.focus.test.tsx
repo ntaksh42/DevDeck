@@ -90,6 +90,26 @@ describe("PipelinesView focused pipeline", () => {
   );
 
   it(
+    "picks the pipeline typed in full, watched or not, and closes Add pipeline when focus leaves",
+    async () => {
+      renderView();
+      await header(/Nightly/);
+      const add = screen.getByRole("button", { name: "Add pipeline" });
+      fireEvent.click(add);
+      const combo = screen.getByRole<HTMLInputElement>("combobox", { name: "Pipeline" });
+      await waitFor(() => expect(document.activeElement).toBe(combo), { timeout: 8000 });
+      fireEvent.change(combo, { target: { value: "ci" } });
+      const active = () => document.getElementById(combo.getAttribute("aria-activedescendant") ?? "")?.textContent;
+      await waitFor(() => expect(active()).toBe("CIwatched"));
+
+      act(() => screen.getByRole("combobox", { name: "Sort pipelines" }).focus());
+
+      expect(screen.queryByRole("dialog")).toBeNull();
+    },
+    15000,
+  );
+
+  it(
     "reorders with Alt+Down in any sort and switches the sort to Manual",
     async () => {
       renderView();

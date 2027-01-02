@@ -23,12 +23,12 @@ export function usePaletteNavigation(setView: (view: View) => void, currentView?
     }
     function schedule() {
       window.clearTimeout(timer);
-      // A board has no runs grid to wait for. Finish before the next
+      // A board is entered at its header, unless a run is selected. Finish before the next
       // interaction instead of refocusing its header on every DOM mutation.
       const header = fresh(document.querySelector<HTMLElement>(
         "[data-board-header][data-grid-focus-fallback='true']",
       ));
-      if (header && !document.querySelector("[data-primary-grid='true']")) {
+      if (header && !document.querySelector("[data-primary-grid='true'] [aria-selected='true']")) {
         header.focus();
         if (document.activeElement === header) {
           stop();

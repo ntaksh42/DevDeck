@@ -122,9 +122,8 @@ export function PipelinesView({ runRequest = null, onRunRequestHandled }: { runR
     () =>
       definitionOptions.map((definition) => ({
         value: String(definition.id),
-        label: isSubscribed(subscriptions, selectedOrganizationId, projectId, definition.id)
-          ? `${definition.name} · watched`
-          : definition.name,
+        label: definition.name,
+        hint: isSubscribed(subscriptions, selectedOrganizationId, projectId, definition.id) ? "watched" : undefined,
       })),
     [definitionOptions, subscriptions, selectedOrganizationId, projectId],
   );
@@ -188,11 +187,12 @@ export function PipelinesView({ runRequest = null, onRunRequestHandled }: { runR
   function addPipeline(value: string) {
     const definition = definitionOptions.find((option) => String(option.id) === value);
     const sub = definition ? projectSubscription(definition) : null;
-    if (!sub || !addWatches([sub])) return;
+    if (!sub || !addWatches([sub])) return false;
     setFocusRequest((current) => ({
       key: subscriptionKey(sub.organizationId, sub.projectId, sub.definitionId),
       nonce: (current?.nonce ?? 0) + 1,
     }));
+    return true;
   }
 
   const queue = usePipelineQueue(selectedOrganizationId, targetSub);
