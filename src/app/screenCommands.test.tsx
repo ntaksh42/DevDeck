@@ -66,3 +66,31 @@ it("offers nothing behind a dialog, or on a screen without commands", () => {
   cleanup();
   expect(labels("settings", null, false)).toEqual([]);
 });
+
+it("acts on the cursor row, not on a checked row above it", () => {
+  render(
+    <div data-primary-grid="true">
+      <div role="row" tabIndex={-1} aria-selected>#1</div>
+      <div role="row" tabIndex={0} aria-selected>#5</div>
+    </div>,
+  );
+  screenCommands("myWorkItems", null, false).actions.find((action) => action.label === "Open in Azure DevOps")!.run();
+  expect(document.activeElement?.textContent).toBe("#5");
+});
+
+it("types the rebound key for applying pending changes", () => {
+  window.localStorage.setItem("azdodeck:keybindings:v1", JSON.stringify({ applyStaged: "Ctrl+Shift+S" }));
+  const onKey = vi.fn();
+  render(<><Grid onKey={onKey} /><span data-staged-changes /></>);
+  screenCommands("myWorkItems", null, false).actions.find((action) => action.label === "Apply pending work item changes")!.run();
+  expect(onKey).toHaveBeenCalledWith("S", true);
+  window.localStorage.clear();
+});
+
+it("clears the search with its button, and offers it only when there is one", () => {
+  const onClear = vi.fn();
+  expect(labels("search", null, false)).not.toContain("Clear search");
+  render(<button type="button" aria-label="Clear search query" onClick={onClear}>x</button>);
+  screenCommands("search", null, false).actions.find((action) => action.label === "Clear search")!.run();
+  expect(onClear).toHaveBeenCalled();
+});

@@ -6,6 +6,7 @@ import { toggleKeyHints, useKeyHintsEnabled } from "@/lib/keyHints";
 import { isEditableTarget } from "@/lib/utils";
 import { SCREENS, type Screen } from "./screenKeys";
 import type { View } from "./types";
+import { useKeybindings } from "./useKeybindings";
 
 const PREVIEW = "[data-review-preview], [data-primary-preview='true'], [data-focus-pane='preview'], " +
   "[data-focus-pane='review'], [data-focus-pane='conversation']";
@@ -33,18 +34,21 @@ export function AppShortcutBar({ activeView }: { activeView: View }) {
 function Bar({ activeView }: { activeView: View }) {
   const screen = SCREENS[activeView];
   const focused = useFocusedElement();
+  const keys = useKeybindings();
   // A dialog over the view has its own keys: the bar keeps telling what the view under it does.
   const inView = useRef(focused);
   if (!focused?.closest("[aria-modal='true']")) inView.current = focused;
-  const hints = hintsFor(screen, inView.current);
+  // The screen tables name the default key; show the one that works now.
+  const hints = hintsFor(screen, inView.current).map((hint) =>
+    hint.label === "Apply pending" ? { ...hint, keys: [keys.applyStaged] } : hint);
   return (
     <footer aria-label="Key hints" className="flex h-7 shrink-0 items-center gap-x-3.5 whitespace-nowrap border-t border-border bg-card px-3 text-xs text-muted-foreground">
       {/* One row high: hints that do not fit wrap out of sight instead of being cut. */}
       <div data-app-key-hints className="flex h-5 min-w-0 flex-1 flex-wrap items-center gap-x-3.5 overflow-hidden leading-5">
-        <KeyHintItems hints={[...hints, { keys: ["Ctrl+K"], label: "Commands" }]} />
+        <KeyHintItems hints={[...hints, { keys: [keys.commandPalette], label: "Commands" }]} />
       </div>
       <button type="button" className={BUTTON} onClick={toggleKeyHints}>
-        <Kbd>?</Kbd> Hide
+        <Kbd>{keys.toggleKeyHints}</Kbd> Hide
       </button>
       <button type="button" className={BUTTON} onClick={() => requestHelp(screen?.helpSection)}>
         <Kbd>F1</Kbd> All keys

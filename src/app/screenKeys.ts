@@ -3,11 +3,14 @@ import type { HelpSection } from "@/lib/helpEvents";
 import type { View } from "./types";
 
 /** Where a command's key is typed: the element that handles it for the keyboard. */
-export type CommandTarget = "row" | "board" | "run" | "stage" | "diff" | "dialog" | "searchInput";
+export type CommandTarget = "row" | "board" | "run" | "stage" | "diff" | "dialog" | "searchClear" | "window";
 
 export type ScreenCommand = {
   label: string;
+  /** Empty for a button that has no key: it is clicked instead. */
   keys: string;
+  /** The rebindable key to type instead of `keys`. */
+  binding?: "applyStaged";
   /** Defaults to the selected row of the list. */
   on?: CommandTarget;
   /** Changes data, so read-only mode leaves it out. */
@@ -31,6 +34,9 @@ const view = (label: string, keys: string, on?: CommandTarget): ScreenCommand =>
 
 const MOVE = hint("Move", "J", "K");
 const BACK = hint("Back to list", "←", "Esc");
+
+const CURSOR = "[data-primary-grid='true'] [aria-selected='true'][tabindex='0']";
+const THREAD_OR_WORK_ITEM = `${CURSOR}[data-thread], ${CURSOR}[data-work-item]`;
 
 const REVIEWS: Omit<Screen, "title"> = {
   helpSection: "reviews",
@@ -84,7 +90,7 @@ const WORK_ITEMS: Omit<Screen, "title"> = {
     edit("Change priority…", "P"),
     edit("Change custom field…", "F"),
     edit("Write a comment", "M"),
-    { ...edit("Apply pending work item changes", "Ctrl+S"), needs: "[data-staged-changes]" },
+    { ...edit("Apply pending work item changes", "Ctrl+S"), binding: "applyStaged", needs: "[data-staged-changes]" },
     edit("Undo last applied change", "U"),
     view("Investigate with agent", "I"),
     view("Comment on the result", "R"),
@@ -107,7 +113,7 @@ export const SCREENS: Partial<Record<View, Screen>> = {
   workItemViews: {
     title: "Work Item Views",
     ...WORK_ITEMS,
-    commands: [...WORK_ITEMS.commands, view("Previous saved view", "["), view("Next saved view", "]")],
+    commands: [...WORK_ITEMS.commands, view("Previous saved view", "[", "window"), view("Next saved view", "]", "window")],
   },
   inbox: {
     title: "Inbox",
@@ -122,12 +128,12 @@ export const SCREENS: Partial<Record<View, Screen>> = {
     ],
     commands: [
       view("Open in the app", "Shift+Enter"),
-      edit("Reply", "M"),
+      { ...edit("Reply", "M"), needs: THREAD_OR_WORK_ITEM },
       view("Mark done / reopen", "E"),
-      edit("Resolve thread and mark done", "Shift+E"),
+      { ...edit("Resolve thread and mark done", "Shift+E"), needs: "button[aria-label='Resolve + Done']" },
       view("Snooze…", "Z"),
       view("Remind me…", "W"),
-      edit("Change assignee…", "A"),
+      { ...edit("Change assignee…", "A"), needs: `${CURSOR}[data-work-item]` },
       view("Ask agent about this item", "Q"),
       view("Mark / unmark row", "X"),
       view("Undo last state change", "U"),
@@ -146,9 +152,9 @@ export const SCREENS: Partial<Record<View, Screen>> = {
     ],
     preview: [BACK, hint("First failure", "F"), hint("Re-run", "R"), hint("Cancel run", "X"), hint("Retry stage", "T")],
     commands: [
-      view("Jump to first failure", "F", "run"),
-      edit("Re-run…", "R", "run"),
-      edit("Cancel run…", "X", "run"),
+      { ...view("Jump to first failure", "F", "run"), needs: "[data-run-loaded][data-has-failure]" },
+      { ...edit("Re-run…", "R", "run"), needs: "[data-run-loaded][data-can-rerun]" },
+      { ...edit("Cancel run…", "X", "run"), needs: "[data-run-loaded][data-can-cancel]" },
       edit("Retry failed stage…", "T", "stage"),
       edit("Queue new run…", "Q", "board"),
       view("Edit pipeline definition", "D", "board"),
@@ -165,7 +171,7 @@ export const SCREENS: Partial<Record<View, Screen>> = {
       view("Open result", "Enter"),
       view("Open in browser", "O"),
       view("Copy URL", "C"),
-      view("Clear search", "Escape", "searchInput"),
+      view("Clear search", "", "searchClear"),
     ],
   },
 };

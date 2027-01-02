@@ -80,6 +80,9 @@ export function useKeyboardShortcuts({
   // (it's a new lambda every render). The ref is always current.
   const syncAllRef = useRef(syncAll);
   syncAllRef.current = syncAll;
+  // Reads settings that arrive after the listener was bound (read-only mode).
+  const openCommandPaletteRef = useRef(openCommandPalette);
+  openCommandPaletteRef.current = openCommandPalette;
   // These two switch behavior when the window crosses the narrow breakpoint,
   // which is not a dependency of the listener below either.
   const sidebarActionsRef = useRef({ setSidebarCollapsed, focusNavigation });
@@ -163,7 +166,7 @@ export function useKeyboardShortcuts({
 
       if (!event.defaultPrevented && matchesCombo(keybindings.commandPalette, event)) {
         event.preventDefault();
-        openCommandPalette();
+        openCommandPaletteRef.current();
         return;
       }
 
