@@ -340,7 +340,7 @@ crates/azdo-client/                            — Tauri 非依存の独立 ADO 
 </details>
 
 <h3 id="work-item-dialog">Work Item ダイアログ</h3>
-<p>PR / Inbox / Notifications / エージェントのリンクから作業項目を開くと、今の View に重ねて表示する (<code>WorkItemDialogHost</code>)。</p>
+<p>パレットの検索結果・<code>#ID</code>・貼り付けた URL と、PR / Inbox / Notifications / エージェントのリンクから作業項目を開くと、今の View に重ねて表示する (<code>WorkItemDialogHost</code>)。</p>
 <ul>
   <li>中身は作業項目グリッドと同じプレビューで、編集・コメント・複製ができる。</li>
   <li><kbd>Tab</kbd> はダイアログ内を巡回し、<kbd>Esc</kbd> または ✕ で閉じて開いた要素へフォーカスを戻す。</li>
@@ -607,25 +607,35 @@ crates/azdo-client/                            — Tauri 非依存の独立 ADO 
 
 <h3 id="横断機能">横断機能</h3>
 <h4 id="コマンドパレット-ctrlk">コマンドパレット (Ctrl+K)</h4>
-<p>いま操作できるコマンドだけを並べる。開いた直後に全部が出て、入力で絞り込む。画面の移動 (<kbd>G</kbd> チェーン)、フォーカス移動、項目の検索 (Search 画面) は扱わない。</p>
+<p>PR と作業項目の検索を優先する。入力が空のときは最近開いた項目と未送信レビューを上に出し、その下に現在の画面と選択行の操作・General・Quick Pipelines を並べる。画面の移動 (<kbd>G</kbd> チェーン) とフォーカス移動は扱わない。</p>
 <div class="key-cards">
-  <dl><dt>上の群</dt><dd>現在の画面と選択行の操作</dd></dl>
-  <dl><dt>General</dt><dd>同期・更新・ヘルプ・キー案内・レイアウト初期化</dd></dl>
-  <dl><dt>Quick Pipelines</dt><dd>登録した実行</dd></dl>
+  <dl><dt>そのまま入力</dt><dd>作業項目と PR (同期済み → Azure DevOps)</dd></dl>
+  <dl><dt>接頭辞</dt><dd><code>wi:</code> <code>pr:</code> <code>wiki:</code> <code>inbox:</code> <code>unsent:</code></dd></dl>
+  <dl><dt><code>&gt;</code></dt><dd>コマンドだけ (現在の画面・General・Quick Pipelines)</dd></dl>
 </div>
+<details class="topic"><summary><h5 id="検索の優先と接頭辞">検索の優先と接頭辞</h5><span>PR と作業項目の候補をコマンドの上に出す。</span></summary>
+<ul>
+  <li>数字や <code>#ID</code> は完了済み・破棄済みも含めた ID 一致で開く。Azure DevOps の URL を貼ると、その項目をアプリ内かブラウザで開く。</li>
+  <li><code>wi:</code> / <code>pr:</code> / <code>unsent:</code> のときはコマンドを混ぜない。<code>pr:</code> では Approve / Reject の操作も候補に足す (読み取り専用モードでは隠す)。</li>
+  <li>同期済みの候補を先に出し、Azure DevOps の検索結果は下に足す。矢印キーで別の行を選んでいなければ、上に来た検索候補が選択状態になる。</li>
+  <li>最後の行の「Search everywhere for …」は、同じ語を Search 画面で完了済み・破棄済みの PR も含めて探す (GitHub 接続とモーダル上では出さない)。</li>
+</ul>
+</details>
 <details class="topic"><summary><h5 id="画面の操作">画面の操作</h5><span>選んだコマンドのキーを、対象の行やパネルに送る。</span></summary>
 <ul>
   <li>画面ごとの一覧は <code>src/app/screenKeys.ts</code> に持つ。対象は My Reviews / My Pull Requests、作業項目、Inbox、Pipelines、Search、PR の差分レビュー、作業項目ダイアログ。</li>
   <li>実行するとキーを対象の要素へ送るので、キーボードで押したときと同じ処理になる (<code>src/app/screenCommands.ts</code>)。</li>
   <li>対象の行・実行・失敗ステージが無いコマンドは出さない。保留中の変更が無いときの適用と、読み取り専用モードの変更操作も出さない。</li>
   <li>差分レビューの上で開くとレビューの操作を出す。ほかのダイアログの上では General と Quick Pipelines だけを出す。</li>
+  <li>画面名チップは <code>&gt;</code> 入力中 (または検索が使えないとき) だけ入力欄の左に出し、通常検索の対象が現在の画面だけに見えないようにする。</li>
 </ul>
 </details>
 <details class="topic"><summary><h5 id="キーボードとフォーカス">キーボードとフォーカス</h5><span>閉じると元の要素へ戻る。</span></summary>
 <ul>
-  <li><kbd>↑</kbd> <kbd>↓</kbd> で選び、<kbd>Enter</kbd> で実行、<kbd>Esc</kbd> で閉じる。</li>
+  <li><kbd>↑</kbd> <kbd>↓</kbd> で選び、<kbd>Enter</kbd> で実行またはアプリ内で開く。<kbd>Ctrl+Enter</kbd> はブラウザで開く。<kbd>Esc</kbd> でヒントを閉じるかパレットを閉じる。</li>
+  <li>入力が空のときに <kbd>?</kbd> を押すと検索のヒントを開閉する。</li>
   <li>閉じるボタンの Enter はパレットを閉じ、候補を実行しない。</li>
-  <li>群の中は最近使った順に並べる。</li>
+  <li>コマンド群の中は最近使った順に並べる。</li>
 </ul>
 </details>
 <h4 id="下端のキー案内">下端のキー案内</h4>
@@ -2533,7 +2543,7 @@ crates/azdo-client/                            — Tauri 非依存の独立 ADO 
 
 <h3 id="グローバル">グローバル</h3>
 <div class="key-cards">
-  <dl><dt>探す・移る</dt><dd><kbd>Ctrl+K</kbd> コマンド</dd><dd><kbd>G</kbd> → キー 画面</dd><dd><kbd>Ctrl+F</kbd> 絞り込み</dd></dl>
+  <dl><dt>探す・移る</dt><dd><kbd>Ctrl+K</kbd> 検索・コマンド</dd><dd><kbd>G</kbd> → キー 画面</dd><dd><kbd>Ctrl+F</kbd> 絞り込み</dd></dl>
   <dl><dt>ペイン</dt><dd><kbd>Ctrl+Tab</kbd> 次のペイン</dd><dd><kbd>←</kbd> <kbd>→</kbd> 左右</dd><dd><kbd>Ctrl+G</kbd> 一覧へ</dd></dl>
   <dl><dt>パネル</dt><dd><kbd>Ctrl+J</kbd> Agent</dd><dd><kbd>Ctrl+\</kbd> ナビ</dd></dl>
   <dl><dt>表示・ヘルプ</dt><dd><kbd>Ctrl+=</kbd> <kbd>Ctrl+-</kbd> 倍率</dd><dd><kbd>?</kbd> キー案内 <kbd>F1</kbd> ヘルプ</dd></dl>
@@ -2574,7 +2584,7 @@ crates/azdo-client/                            — Tauri 非依存の独立 ADO 
       </tr>
       <tr>
         <td><kbd>Ctrl+K</kbd></td>
-        <td>コマンドパレット (現在の画面の操作)。閉じると元の要素へ戻る</td>
+        <td>コマンドパレット (PR と作業項目の検索を優先。<code>&gt;</code> でコマンドのみ)。閉じると元の要素へ戻る</td>
       </tr>
       <tr>
         <td>ペインのフォーカス表示</td>

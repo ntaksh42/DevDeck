@@ -45,7 +45,7 @@ function Bar({ activeView }: { activeView: View }) {
     <footer aria-label="Key hints" className="flex h-7 shrink-0 items-center gap-x-3.5 whitespace-nowrap border-t border-border bg-card px-3 text-xs text-muted-foreground">
       {/* One row high: hints that do not fit wrap out of sight instead of being cut. */}
       <div data-app-key-hints className="flex h-5 min-w-0 flex-1 flex-wrap items-center gap-x-3.5 overflow-hidden leading-5">
-        <KeyHintItems hints={[...hints, { keys: [keys.commandPalette], label: "Commands" }]} />
+        <KeyHintItems hints={[...hints, { keys: [keys.commandPalette], label: "Search / Commands" }]} />
       </div>
       <button type="button" className={BUTTON} onClick={toggleKeyHints}>
         <Kbd>{keys.toggleKeyHints}</Kbd> Hide

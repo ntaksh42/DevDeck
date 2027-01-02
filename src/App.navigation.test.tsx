@@ -173,13 +173,13 @@ describe("App — Navigation", () => {
     expect(document.activeElement).toBe(origin);
 
     fireEvent.keyDown(window, { key: "k", ctrlKey: true });
-    const paletteInput = await screen.findByPlaceholderText("Type a command…");
+    const paletteInput = await screen.findByPlaceholderText("Search work items, PRs, or > commands…");
     expect(document.activeElement).toBe(paletteInput);
     fireEvent.keyDown(window, { key: "k", ctrlKey: true });
     fireEvent.keyDown(paletteInput, { key: "Escape" });
 
     await waitFor(() => {
-      expect(screen.queryByPlaceholderText("Type a command…")).toBeNull();
+      expect(screen.queryByPlaceholderText("Search work items, PRs, or > commands…")).toBeNull();
     });
     await waitFor(() => {
       expect(document.activeElement).toBe(origin);

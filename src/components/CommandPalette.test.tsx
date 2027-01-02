@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { CommandPalette, type CommandPaletteAction } from "./CommandPalette";
 
 afterEach(cleanup);
@@ -114,10 +114,19 @@ describe("CommandPalette IME composition", () => {
   });
 });
 
-it("keeps Tab and its own keys inside the palette", () => {
+it("places search results before matching commands and keeps Tab inside the palette", () => {
   const outsideKeyDown = vi.fn();
-  render(<div onKeyDown={outsideKeyDown}><CommandPalette actions={actions} onClose={vi.fn()} /></div>);
+  render(
+    <div onKeyDown={outsideKeyDown}>
+      <CommandPalette
+        actions={actions}
+        onClose={vi.fn()}
+        search={{ items: [{ id: "wi:42", group: "Work Items", label: "#42 Item", run: vi.fn() }], pending: false, onQueryChange: vi.fn() }}
+      />
+    </div>,
+  );
   const input = screen.getByRole("combobox");
+  expect(screen.getByRole("option", { name: "#42 Item" }).getAttribute("aria-current")).toBe("true");
   fireEvent.keyDown(input, { key: "Tab", shiftKey: true });
   const last = document.activeElement;
   expect(last).not.toBe(input);
@@ -127,13 +136,129 @@ it("keeps Tab and its own keys inside the palette", () => {
   expect(outsideKeyDown).not.toHaveBeenCalled();
 });
 
-it("lists every command before anything is typed, then only those that match all words", () => {
-  render(<CommandPalette scope="My Reviews" actions={[...actions, { id: "off", group: "Focus", label: "Off", disabled: true, run: vi.fn() }]} onClose={vi.fn()} />);
-  const labels = () => screen.queryAllByRole("option").map((option) => option.textContent);
+it("runs the browser action with Ctrl+Enter and contains navigation keys", async () => {
+  const run = vi.fn();
+  const runAlt = vi.fn();
+  const outsideKeyDown = vi.fn();
+  render(
+    <div onKeyDown={outsideKeyDown}>
+      <CommandPalette
+        actions={[]}
+        onClose={vi.fn()}
+        search={{ items: [{ id: "wi:42", group: "Work Items", label: "#42 Item", run, runAlt }], pending: false, onQueryChange: vi.fn() }}
+      />
+    </div>,
+  );
+  fireEvent.keyDown(screen.getByRole("combobox"), { key: "ArrowDown" });
+  fireEvent.keyDown(screen.getByRole("combobox"), { key: "Enter", ctrlKey: true });
+  await waitFor(() => expect(runAlt).toHaveBeenCalledTimes(1));
+  expect(run).not.toHaveBeenCalled();
+  expect(outsideKeyDown).not.toHaveBeenCalled();
+});
+
+it("shows search scope and API errors distinctly from empty results", () => {
+  render(
+    <CommandPalette
+      actions={[]}
+      onClose={vi.fn()}
+      search={{ items: [], pending: false, onQueryChange: vi.fn(), status: "Demo data only", error: "Search permission denied" }}
+    />,
+  );
+  expect(screen.getByRole("status").textContent).toContain("Demo data only");
+  expect(screen.getByRole("alert").textContent).toBe("Search permission denied");
+});
+
+it("shows the screen scope chip only without search or behind >", () => {
+  const search = { items: [], pending: false, onQueryChange: vi.fn() };
+  const { rerender } = render(<CommandPalette scope="My Reviews" actions={actions} onClose={vi.fn()} search={search} />);
+  expect(screen.queryByText("My Reviews")).toBeNull();
+  fireEvent.change(screen.getByRole("combobox"), { target: { value: "> focus" } });
   expect(screen.getByText("My Reviews")).toBeTruthy();
-  expect(labels()).toEqual(["Go to A", "Go to B", "Focus A", "Focus B"]);
-  fireEvent.change(screen.getByRole("combobox"), { target: { value: "focus b" } });
-  expect(labels()).toEqual(["Focus B"]);
-  fireEvent.change(screen.getByRole("combobox"), { target: { value: "#123" } });
-  expect(screen.getByText("No matching commands.")).toBeTruthy();
+  rerender(<CommandPalette scope="My Reviews" actions={actions} onClose={vi.fn()} />);
+  expect(screen.getByText("My Reviews")).toBeTruthy();
+});
+
+describe("CommandPalette item list", () => {
+  const search = { items: [], pending: false, onQueryChange: vi.fn() };
+  const commands: CommandPaletteAction[] = [
+    { id: "screen", group: "My Reviews", label: "Review files", run: vi.fn() },
+    { id: "sync", group: "General", label: "Sync now", run: vi.fn() },
+  ];
+  const labels = () => screen.queryAllByRole("option").map((option) => option.textContent);
+
+  it("lists commands below items and filters commands behind >", () => {
+    const items = [{ id: "wi:1", group: "Items", label: "#1 Fix login", run: vi.fn() }];
+    const { rerender } = render(<CommandPalette actions={commands} onClose={vi.fn()} search={{ ...search, items }} />);
+    expect(labels()).toEqual(["#1 Fix login", "Review files", "Sync now"]);
+    fireEvent.change(screen.getByRole("combobox"), { target: { value: ">" } });
+    rerender(<CommandPalette actions={commands} onClose={vi.fn()} search={search} />);
+    expect(labels()).toEqual(["Review files", "Sync now"]);
+    fireEvent.change(screen.getByRole("combobox"), { target: { value: "> sync" } });
+    expect(labels()).toEqual(["Sync now"]);
+  });
+
+  it("keeps the newly arrived top search result selected unless the user picked another row", () => {
+    const { rerender } = render(<CommandPalette actions={commands} onClose={vi.fn()} search={search} />);
+    expect(screen.getByRole("option", { name: "Review files" }).getAttribute("aria-selected")).toBe("true");
+    const items = [{ id: "wi:1", group: "Items", label: "#1 Fix login", run: vi.fn() }];
+    rerender(<CommandPalette actions={commands} onClose={vi.fn()} search={{ ...search, items }} />);
+    expect(screen.getByRole("option", { name: "#1 Fix login" }).getAttribute("aria-selected")).toBe("true");
+
+    rerender(<CommandPalette actions={commands} onClose={vi.fn()} search={search} />);
+    fireEvent.keyDown(screen.getByRole("combobox"), { key: "ArrowDown" });
+    expect(screen.getByRole("option", { name: "Sync now" }).getAttribute("aria-selected")).toBe("true");
+    rerender(<CommandPalette actions={commands} onClose={vi.fn()} search={{ ...search, items }} />);
+    expect(screen.getByRole("option", { name: "Sync now" }).getAttribute("aria-selected")).toBe("true");
+  });
+
+  it.each(["pr: sync", "wi:sync", "pr:"])("offers no command for %s", (value) => {
+    render(<CommandPalette actions={commands} onClose={vi.fn()} search={search} />);
+    fireEvent.change(screen.getByRole("combobox"), { target: { value } });
+    expect(labels()).toEqual([]);
+  });
+
+  it("marks the searched words and names the row in full", () => {
+    render(
+      <CommandPalette
+        actions={[]}
+        onClose={vi.fn()}
+        search={{
+          ...search,
+          items: [{
+            id: "wi:1",
+            group: "Items",
+            label: "#1 Fix login",
+            detail: "Web · Sato",
+            run: vi.fn(),
+            item: { kind: "workItems", number: "#1", title: "Fix login", state: "Active", workItemType: "Bug" },
+          }],
+        }}
+      />,
+    );
+    fireEvent.change(screen.getByRole("combobox"), { target: { value: "wi: sato LOG" } });
+    const row = screen.getByRole("option", { name: "#1 Fix login Bug Web · Sato Active" });
+    expect([...row.querySelectorAll("mark")].map((mark) => mark.textContent)).toEqual(["log", "Sato"]);
+  });
+
+  it("keeps the Search row last and says when nothing else matched", () => {
+    const fallback = { id: "s", group: "", label: "Search everywhere", run: vi.fn() };
+    const { rerender } = render(<CommandPalette actions={commands} onClose={vi.fn()} search={{ ...search, fallback }} />);
+    expect(labels()).toEqual(["Review files", "Sync now", "Search everywhere"]);
+    rerender(<CommandPalette actions={[]} onClose={vi.fn()} search={{ ...search, fallback }} />);
+    expect(screen.getByText("No matching items or commands.")).toBeTruthy();
+  });
+
+  it("opens the search tips with ? on an empty box and closes them with Escape first", () => {
+    const onClose = vi.fn();
+    render(<CommandPalette actions={commands} onClose={onClose} search={search} />);
+    const input = screen.getByRole("combobox");
+    fireEvent.keyDown(input, { key: "?" });
+    expect(screen.getByText("Wiki pages")).toBeTruthy();
+    fireEvent.keyDown(input, { key: "Escape" });
+    expect(screen.queryByText("Wiki pages")).toBeNull();
+    expect(onClose).not.toHaveBeenCalled();
+    fireEvent.change(input, { target: { value: "why" } });
+    fireEvent.keyDown(input, { key: "?" });
+    expect(screen.queryByText("Wiki pages")).toBeNull();
+  });
 });
