@@ -3,7 +3,7 @@ import { type SyncScope } from "@/lib/azdoCommands";
 import { workItemQueryKeys } from "@/features/work-items/queryKeys";
 import { normalizeKey, type KeybindingMap } from "@/lib/keybindings";
 import { GOTO_BINDING_VIEWS } from "./types";
-import type { View } from "./types";
+import type { View, PaletteSearchKind } from "./types";
 
 export function invalidateSyncedDataQueries(
   queryClient: QueryClient,
@@ -56,6 +56,28 @@ export function invalidateSyncedDataQueries(
 /** The caches a sync scope covers. */
 export function invalidationScopesForSyncScope(scope: SyncScope = "all"): SyncScope[] {
   return scope === "hot" || scope === "all" ? ["myReviews", "myWorkItems"] : [scope];
+}
+
+export function parsePaletteSearch(text: string): { kind: PaletteSearchKind | null; query: string } {
+  // ">" lists commands only, which the palette filters itself.
+  if (text.trimStart().startsWith(">")) return { kind: "commands", query: "" };
+  const unsent = /^unsent:\s*(.*)$/i.exec(text.trim());
+  if (unsent) return { kind: "unsent", query: unsent[1] };
+  // `wiki` must precede `wi` in the alternation so the longer prefix wins.
+  const match = /^(wiki|wi|pr|inbox):\s*(.*)$/i.exec(text.trim());
+  if (match) {
+    const prefix = match[1].toLowerCase();
+    const kind: PaletteSearchKind =
+      prefix === "wi"
+        ? "workItems"
+        : prefix === "wiki"
+          ? "wiki"
+          : prefix === "inbox"
+            ? "inbox"
+            : "pullRequests";
+    return { kind, query: match[2].trim().replace(/^#(?=\d+$)/, "") };
+  }
+  return { kind: null, query: text.trim().replace(/^#(?=\d+$)/, "") };
 }
 
 // Resolves the second-key -> view lookup for the goto chain from the current

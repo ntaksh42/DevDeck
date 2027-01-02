@@ -25,7 +25,7 @@ export function buildHelpGroups(keys: KeybindingMap, crossOrgSummaryEnabled: boo
         ["Expand / collapse section · open item · typeahead", "← → · Enter · A–Z"],
         ["Back / forward through views", "Alt+← / Alt+→"],
         ["Sync now · refresh current view", `${combo("syncNow")} · ${combo("refreshCurrentView")}`],
-        ["Command palette (commands of this screen)", combo("commandPalette")],
+        ["Command palette (search PRs, work items & commands)", combo("commandPalette")],
         ["Show / hide key hints", combo("toggleKeyHints")],
         ["Open Search view", combo("openSearch")],
         ["Focus grid · focus preview · views panel", `${combo("focusGrid")} · ${combo("focusPreview")} · ${combo("focusViewsPanel")}`],

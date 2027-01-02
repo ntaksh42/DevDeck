@@ -13,6 +13,8 @@ export type View =
 
 export type NavSectionId = "pullRequests" | "workItems";
 
+export type PaletteSearchKind = "workItems" | "pullRequests" | "wiki" | "inbox" | "unsent" | "commands";
+
 
 export const DEFAULT_SIDEBAR_WIDTH = 232;
 export const SIDEBAR_WIDTH_STORAGE_KEY = "azdodeck:layout:sidebarWidth";

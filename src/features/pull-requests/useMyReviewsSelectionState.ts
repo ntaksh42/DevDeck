@@ -7,6 +7,7 @@ import { useKeyedGridSelection } from '@/lib/useKeyedGridSelection';
 import { useLatestRef } from '@/lib/useLatestRef';
 import { detectFileOverlaps } from '@/lib/prOverlap';
 import { markSeen } from '@/lib/lastSeen';
+import { recordRecentPullRequest } from '@/lib/recentItems';
 import { parkGridFocus } from '@/lib/parkGridFocus';
 import { acknowledgeReturn } from './reviewReturnTracking';
 import { reviewSeenState } from './reviewFingerprint';
@@ -187,10 +188,11 @@ export function useMyReviewsSelectionState({
   const returnedKeysRef = useRef(returnedKeys);
   returnedKeysRef.current = returnedKeys;
 
-  // Dwell briefly before clearing Returned /
+  // Record recent PR immediately, but dwell briefly before clearing Returned /
   // Updated badges so rapid arrow navigation does not wipe unseen rows.
   useEffect(() => {
     if (!selectedPr) return;
+    recordRecentPullRequest(selectedPr);
     if (isAuthoredRow(selectedPr)) return;
     const seen = reviewSeenState(selectedPr);
     const { key } = seen;

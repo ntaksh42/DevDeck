@@ -214,4 +214,109 @@ describe("App — Layout", () => {
     windowOpenSpy.mockRestore();
   });
 
+  it("searches across entities from the command palette and opens a work item in app", async () => {
+    invokeMock.mockImplementation((command: string) => {
+      if (command === "list_organizations") {
+        return Promise.resolve([organization]);
+      }
+      if (command === "get_active_organization") {
+        return Promise.resolve(organization);
+      }
+      if (command === "get_app_settings") {
+        return Promise.resolve({ reviewResultFolderPath: null });
+      }
+      if (command === "list_sync_states") {
+        return Promise.resolve([]);
+      }
+      if (command === "trigger_sync") {
+        return Promise.resolve(undefined);
+      }
+      if (command === "list_my_review_pull_requests") {
+        return Promise.resolve([]);
+      }
+      if (command === "list_work_item_projects") {
+        return Promise.resolve([]);
+      }
+      if (command === "search_all") {
+        return Promise.resolve({
+          workItems: [
+            {
+              organizationId: "contoso",
+              projectId: "project-1",
+              projectName: "Platform",
+              id: 123,
+              title: "Fix save workflow",
+              workItemType: "Bug",
+              state: "Active",
+              assignedTo: "Test User",
+              changedDate: "2026-05-24T00:00:00Z",
+              webUrl: "https://dev.azure.com/contoso/project/_workitems/edit/123",
+            },
+          ],
+          pullRequests: [
+            {
+              organizationId: "contoso",
+              projectId: "project-1",
+              projectName: "Platform",
+              repositoryId: "repo-1",
+              repositoryName: "azdo-dashboard",
+              pullRequestId: 1230,
+              title: "Add retry backoff",
+              status: "active",
+              createdBy: "Alice",
+              creationDate: "2026-05-24T00:00:00Z",
+              closedDate: null,
+              sourceRefName: "feature/retry",
+              targetRefName: "main",
+              webUrl: null,
+              isDraft: false,
+            },
+          ],
+          totals: { workItems: 1, pullRequests: 1 },
+        });
+      }
+      return Promise.reject(new Error(`Unhandled command: ${command}`));
+    });
+
+    renderApp();
+    await screen.findByText("No pull requests assigned to you.");
+
+    fireEvent.keyDown(window, { key: "k", ctrlKey: true });
+    const paletteInput = await screen.findByPlaceholderText("Search work items, PRs, or > commands…");
+    fireEvent.change(paletteInput, { target: { value: "123" } });
+
+    await waitFor(() => {
+      for (const kind of ["workItems", "pullRequests"]) {
+        expect(invokeMock).toHaveBeenCalledWith("search_all", {
+          input: {
+            organizationId: "contoso", query: "123", kind,
+            ...(kind === "pullRequests" ? { prStatuses: ["active", "completed", "abandoned"] } : {}),
+          },
+        });
+      }
+    });
+    expect(await screen.findByRole("option", { name: /#123 Fix save workflow/ })).toBeTruthy();
+    expect(screen.getByRole("option", { name: /!1230 Add retry backoff/ })).toBeTruthy();
+
+    fireEvent.click(screen.getByRole("option", { name: /#123 Fix save workflow/ }));
+
+    await waitFor(() => expect(screen.queryByRole("dialog", { name: "Command palette" })).toBeNull());
+    expect(invokeMock.mock.calls.some(([command]) => command === "search_work_items")).toBe(false);
+    const dialog = within(await screen.findByRole("dialog", { name: "Work item #123" }));
+    expect(dialog.getByRole("button", { name: "Close" })).toBeTruthy();
+    fireEvent.keyDown(dialog.getByRole("button", { name: "Close" }), { key: "Escape" });
+    await waitFor(() => expect(screen.queryByRole("dialog", { name: "Work item #123" })).toBeNull());
+
+    // Re-opening the palette with an empty query lists the item under Recent.
+    fireEvent.keyDown(window, { key: "k", ctrlKey: true });
+    expect(await screen.findByText("Recent")).toBeTruthy();
+    fireEvent.click(screen.getByRole("option", { name: /#123 Fix save workflow/ }));
+    await waitFor(() => {
+      const searchCalls = invokeMock.mock.calls.filter(
+        ([command]) => command === "search_all",
+      );
+      expect(searchCalls.length).toBeGreaterThanOrEqual(2);
+    });
+  });
+
 });
