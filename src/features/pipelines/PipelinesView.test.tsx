@@ -41,19 +41,24 @@ function renderView() {
   );
 }
 
+// Picking a pipeline in Add pipeline focuses its row, which Queue run then targets.
+async function pickPipeline(name: RegExp) {
+  fireEvent.click(await screen.findByRole("button", { name: "Add pipeline" }));
+  const combo = screen.getByRole<HTMLInputElement>("combobox", { name: "Pipeline" });
+  await waitFor(() => expect(combo.disabled).toBe(false), { timeout: 8000 });
+  fireEvent.mouseDown(combo);
+  fireEvent.pointerDown(await screen.findByRole("option", { name }));
+}
+const pickCi = () => pickPipeline(/^CI/);
+
 describe("PipelinesView", () => {
   it(
-    "shows seeded watched pipelines and reveals run history on expand",
+    "shows seeded watched pipelines with their newest runs",
     async () => {
       renderView();
       // The browser demo seeds CI and Nightly as watched pipelines.
       await screen.findByText("Watched pipelines", undefined, { timeout: 8000 });
-      const nightlyRow = await screen.findByRole("button", {
-        name: /Nightly/,
-        expanded: false,
-      });
-      fireEvent.click(nightlyRow);
-      // Expanding loads the pipeline's run history (demo-delayed call).
+      await screen.findByRole("button", { name: /Nightly/, expanded: true });
       await screen.findByText(/20260613\.5/, undefined, { timeout: 8000 });
     },
     15000,
@@ -79,18 +84,13 @@ describe("PipelinesView", () => {
       renderView();
       await screen.findByText("Watched pipelines", undefined, { timeout: 8000 });
 
-      // Open Nightly and select one of its runs into the detail panel.
-      const nightlyRow = await screen.findByRole("button", {
-        name: /Nightly/,
-        expanded: false,
-      });
-      fireEvent.click(nightlyRow);
+      // Select one of Nightly's runs into the detail panel.
       const nightlyGrid = await screen.findByRole(
         "grid",
         { name: /Nightly runs/ },
         { timeout: 8000 },
       );
-      const runRows = within(nightlyGrid).getAllByRole("row");
+      const runRows = await within(nightlyGrid).findAllByRole("row");
       fireEvent.click(runRows[0]);
 
       // The detail panel now shows a run, not the empty placeholder.
@@ -119,12 +119,7 @@ describe("PipelinesView", () => {
       renderView();
       await screen.findByText("Watched pipelines", undefined, { timeout: 8000 });
 
-      const pipelineCombo = await screen.findByRole("combobox", { name: "Pipeline" });
-      await waitFor(() => expect((pipelineCombo as HTMLInputElement).disabled).toBe(false), {
-        timeout: 8000,
-      });
-      fireEvent.mouseDown(pipelineCombo);
-      fireEvent.pointerDown(await screen.findByRole("option", { name: "CI" }));
+      await pickCi();
 
       const queueRunButton = screen.getByRole("button", { name: "Queue run" });
       await waitFor(() => expect((queueRunButton as HTMLButtonElement).disabled).toBe(false));
@@ -157,12 +152,7 @@ describe("PipelinesView", () => {
       renderView();
       await screen.findByText("Watched pipelines", undefined, { timeout: 8000 });
 
-      const pipelineCombo = await screen.findByRole("combobox", { name: "Pipeline" });
-      await waitFor(() => expect((pipelineCombo as HTMLInputElement).disabled).toBe(false), {
-        timeout: 8000,
-      });
-      fireEvent.mouseDown(pipelineCombo);
-      fireEvent.pointerDown(await screen.findByRole("option", { name: "CI" }));
+      await pickCi();
 
       const queueRunButton = screen.getByRole("button", { name: "Queue run" });
       await waitFor(() => expect((queueRunButton as HTMLButtonElement).disabled).toBe(false));
@@ -225,12 +215,7 @@ describe("PipelinesView", () => {
       renderView();
       await screen.findByText("Watched pipelines", undefined, { timeout: 8000 });
 
-      const pipelineCombo = await screen.findByRole("combobox", { name: "Pipeline" });
-      await waitFor(() => expect((pipelineCombo as HTMLInputElement).disabled).toBe(false), {
-        timeout: 8000,
-      });
-      fireEvent.mouseDown(pipelineCombo);
-      fireEvent.pointerDown(await screen.findByRole("option", { name: "CI" }));
+      await pickCi();
 
       const queueRunButton = screen.getByRole("button", { name: "Queue run" });
       await waitFor(() => expect((queueRunButton as HTMLButtonElement).disabled).toBe(false));
@@ -272,12 +257,7 @@ describe("PipelinesView", () => {
       renderView();
       await screen.findByText("Watched pipelines", undefined, { timeout: 8000 });
 
-      const pipelineCombo = await screen.findByRole("combobox", { name: "Pipeline" });
-      await waitFor(() => expect((pipelineCombo as HTMLInputElement).disabled).toBe(false), {
-        timeout: 8000,
-      });
-      fireEvent.mouseDown(pipelineCombo);
-      fireEvent.pointerDown(await screen.findByRole("option", { name: "CI" }));
+      await pickCi();
 
       const queueRunButton = screen.getByRole("button", { name: "Queue run" });
       await waitFor(() => expect((queueRunButton as HTMLButtonElement).disabled).toBe(false));
@@ -326,12 +306,7 @@ describe("PipelinesView queue popover keyboard flow", () => {
   async function openQueuePopover() {
     renderView();
     await screen.findByText("Watched pipelines", undefined, { timeout: 8000 });
-    const pipelineCombo = await screen.findByRole("combobox", { name: "Pipeline" });
-    await waitFor(() => expect((pipelineCombo as HTMLInputElement).disabled).toBe(false), {
-      timeout: 8000,
-    });
-    fireEvent.mouseDown(pipelineCombo);
-    fireEvent.pointerDown(await screen.findByRole("option", { name: "CI" }));
+    await pickCi();
     const queueRunButton = screen.getByRole("button", { name: "Queue run" });
     await waitFor(() => expect((queueRunButton as HTMLButtonElement).disabled).toBe(false));
     // A real click focuses the button; picking the pipeline focused its board row.
@@ -453,9 +428,7 @@ describe("PipelinesView queue popover keyboard flow", () => {
       });
       fireEvent.keyDown(dialog, { key: "Escape" });
 
-      const pipelineCombo = screen.getByRole("combobox", { name: "Pipeline" });
-      fireEvent.mouseDown(pipelineCombo);
-      fireEvent.pointerDown(await screen.findByRole("option", { name: "Nightly" }));
+      await pickPipeline(/^Nightly/);
       fireEvent.click(queueRunButton);
 
       const nightly = await screen.findByRole("dialog", { name: "Queue Nightly" });
@@ -480,9 +453,7 @@ describe("PipelinesView queue popover keyboard flow", () => {
       await waitFor(() => expect(queuePipelineRun).toHaveBeenCalled());
       fireEvent.keyDown(dialog, { key: "Escape" });
 
-      const pipelineCombo = screen.getByRole("combobox", { name: "Pipeline" });
-      fireEvent.mouseDown(pipelineCombo);
-      fireEvent.pointerDown(await screen.findByRole("option", { name: "Nightly" }));
+      await pickPipeline(/^Nightly/);
       fireEvent.click(queueRunButton);
       const nightly = await screen.findByRole("dialog", { name: "Queue Nightly" });
 

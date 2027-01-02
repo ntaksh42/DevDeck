@@ -33,6 +33,7 @@ it("refreshes the project where an approval finished after switching projects", 
     status: "approved",
   }));
 
+  fireEvent.click(screen.getByRole("button", { name: "Add pipeline" }));
   const project = screen.getByRole("combobox", { name: "Project" });
   fireEvent.mouseDown(project);
   fireEvent.pointerDown(screen.getByRole("option", { name: "Tooling" }));

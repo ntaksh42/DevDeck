@@ -139,8 +139,6 @@ test("read-only validation mode turns off pipeline re-run and stage retry", asyn
 
   await page.getByRole("button", { name: /^Pipelines\b/ }).click();
   const ci = page.locator("[data-board-header]").filter({ hasText: "CI" });
-  await ci.focus();
-  await page.keyboard.press("Enter");
   await page.getByRole("grid", { name: "CI runs" }).getByRole("row", { name: /Failed 20260613\.4/ }).click();
   await page.keyboard.press("Enter");
   const preview = page.getByRole("tabpanel", { name: "Preview" });

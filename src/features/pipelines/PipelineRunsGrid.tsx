@@ -17,7 +17,7 @@ export type RunSelection = {
 
 // Narrow keeps the original six columns; wide (enough panel width) adds who
 // queued the run and why.
-const NARROW_COLUMNS = "grid-cols-[104px_96px_minmax(100px,1fr)_88px_72px_28px]";
+const NARROW_COLUMNS = "grid-cols-[100px_92px_minmax(0,1fr)_64px_72px_28px]";
 const WIDE_COLUMNS = "grid-cols-[104px_96px_minmax(100px,1fr)_110px_72px_88px_72px_28px]";
 
 export function PipelineRunsGrid({
@@ -26,6 +26,8 @@ export function PipelineRunsGrid({
   definitionId,
   selectedBuildId,
   isPrimary,
+  inTabOrder = true,
+  showHeader = true,
   wide,
   onSelectRun,
 }: {
@@ -34,6 +36,10 @@ export function PipelineRunsGrid({
   definitionId: number;
   selectedBuildId: number | null;
   isPrimary: boolean;
+  /** Only the focused pipeline's runs are a Tab stop. */
+  inTabOrder?: boolean;
+  /** Column names, left out above the few newest runs. */
+  showHeader?: boolean;
   wide: boolean;
   onSelectRun: (selection: RunSelection) => void;
 }) {
@@ -116,8 +122,8 @@ export function PipelineRunsGrid({
       className="overflow-x-auto bg-muted/20 pl-6 outline-none"
       onKeyDown={handleRunKeyDown}
     >
-      <div className={wide ? "min-w-[860px]" : "min-w-[640px]"}>
-        <div
+      <div className={wide ? "min-w-[860px]" : "min-w-[420px]"}>
+        {showHeader ? <div
           aria-hidden="true"
           className={`grid ${
             wide ? WIDE_COLUMNS : NARROW_COLUMNS
@@ -131,13 +137,14 @@ export function PipelineRunsGrid({
           <span>Queued</span>
           <span>Duration</span>
           <span />
-        </div>
+        </div> : null}
         {runs.map((run, runIndex) => (
           <RunRow
             key={run.buildId}
             run={run}
             selected={run.buildId === selectedBuildId}
-            tabbable={runIndex === tabbableRunIndex}
+            tabbable={inTabOrder && runIndex === tabbableRunIndex}
+            openTabbable={inTabOrder}
             wide={wide}
             minute={minute}
             onSelect={select}
@@ -153,12 +160,14 @@ const RunRow = memo(function RunRow({
   run,
   selected,
   tabbable,
+  openTabbable,
   wide,
   onSelect,
 }: {
   run: PipelineRunSummary;
   selected: boolean;
   tabbable: boolean;
+  openTabbable: boolean;
   wide: boolean;
   /** Changes once a minute so the relative time is rendered again. */
   minute: number;
@@ -216,6 +225,7 @@ const RunRow = memo(function RunRow({
       </span>
       <button
         type="button"
+        tabIndex={openTabbable ? 0 : -1}
         disabled={!run.webUrl}
         onClick={(event) => {
           event.stopPropagation();

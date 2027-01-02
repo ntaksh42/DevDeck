@@ -10,7 +10,8 @@ import {
 import { ChevronDown } from "lucide-react";
 import { isImeComposing } from "@/lib/utils";
 
-export type SelectOption = { value: string; label: string };
+/** `hint` follows the label in the list; typing matches the label alone. */
+export type SelectOption = { value: string; label: string; hint?: string };
 const NO_OPTIONS: SelectOption[] = [];
 
 // A select that also accepts free typing to narrow the option list. Used for
@@ -262,6 +263,7 @@ export function FilterableSelect({
                 } ${option.value === value ? "font-medium" : ""}`}
               >
                 {option.label}
+                {option.hint ? <span className="ml-2 text-xs text-muted-foreground">{option.hint}</span> : null}
               </li>
             ))
           )}

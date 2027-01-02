@@ -131,8 +131,7 @@ test("Pipelines skips the read-only Preview while tree arrows stay local", async
   await start(page, "p");
   await openAgent(page);
   const pane = page.locator("[data-focus-pane='grid']");
-  await pane.getByRole("button", { expanded: false }).filter({ hasText: "CI" }).first().click();
-  const row = pane.getByRole("row").first();
+  const row = pane.getByRole("grid", { name: "CI runs" }).getByRole("row").first();
   await row.click();
   await row.focus();
   await page.keyboard.press("ArrowRight");

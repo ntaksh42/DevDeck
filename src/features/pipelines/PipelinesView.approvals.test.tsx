@@ -50,7 +50,7 @@ async function openApprovals() {
       <PipelinesView />
     </QueryClientProvider>,
   );
-  await screen.findAllByRole("button", { name: /CI|Nightly/, expanded: false }, { timeout: 8000 });
+  await screen.findAllByRole("button", { name: /CI|Nightly/, expanded: true }, { timeout: 8000 });
   fireEvent.click(await screen.findByRole("button", { name: /^Pending approvals/ }));
   return screen.getAllByRole("button", { name: "Approve" });
 }
@@ -86,16 +86,14 @@ describe("pending approvals", () => {
     await openApprovals();
     act(() => client.setQueryData(KEY, []));
     await waitFor(() => expect(screen.queryByRole("button", { name: /^Pending approvals/ })).toBeNull());
-    const search = screen.getByRole<HTMLInputElement>("combobox", { name: "Pipeline" });
-    // Disabled, and so not focusable, until the pipelines have loaded.
-    await waitFor(() => expect(search.disabled).toBe(false));
-    act(() => search.focus());
+    const sort = screen.getByRole("combobox", { name: "Sort pipelines" });
+    act(() => sort.focus());
 
     act(() => client.setQueryData(KEY, [approval("c")]));
 
     await screen.findByRole("button", { name: /^Pending approvals/ });
     expect(screen.queryByRole("button", { name: "Approve" })).toBeNull();
-    expect(document.activeElement).toBe(search);
+    expect(document.activeElement).toBe(sort);
   }, 15000);
 
   it("holds the other decisions until one finishes, so its failure is shown", async () => {

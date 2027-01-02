@@ -102,9 +102,6 @@ describe("PipelineSubscriptionsBoard primary grid marker", () => {
   it("marks the expanded grid containing the selected run, not just the first", async () => {
     renderBoard(202);
 
-    fireEvent.click(await screen.findByRole("button", { name: /CI/, expanded: false }));
-    fireEvent.click(await screen.findByRole("button", { name: /Nightly/, expanded: false }));
-
     let nightlyGrid!: HTMLElement;
     let ciGrid!: HTMLElement;
     await waitFor(() => {
@@ -126,11 +123,11 @@ describe("PipelineSubscriptionsBoard primary grid marker", () => {
     expect(selectedRow).not.toBeNull();
   });
 
-  it("polls a collapsed pipeline with an in-progress run every 30 seconds, not at the fast interval", async () => {
+  it("polls a running pipeline every 30 seconds until all its runs are listed", async () => {
     vi.useFakeTimers();
     try {
-      // CI (def 1) stays collapsed and has a run in progress; only an
-      // expanded pipeline polls on the fast active interval (15s).
+      // CI (def 1) has a run in progress; only a pipeline listing all its runs
+      // polls on the fast active interval (15s).
       listPipelineRuns.mockImplementation(async (input: { definitionId: number }) =>
         input.definitionId === 1
           ? [run({ buildId: 101, definitionId: 1, definitionName: "CI", status: "inProgress" })]
@@ -173,26 +170,10 @@ describe("PipelineSubscriptionsBoard primary grid marker", () => {
     }
   });
 
-  it("falls back to the first expanded grid when the selection is elsewhere", async () => {
+  it("marks the focused pipeline's runs when the selection is elsewhere, so the pane keys have a target", async () => {
     renderBoard(999);
-
-    fireEvent.click(await screen.findByRole("button", { name: /CI/, expanded: false }));
-    fireEvent.click(await screen.findByRole("button", { name: /Nightly/, expanded: false }));
-
-    // Wait for both grids' runs to load before asserting on the marker.
-    let ciGrid!: HTMLElement;
-    let nightlyGrid!: HTMLElement;
-    await waitFor(() => {
-      ciGrid = gridByLabel("CI runs");
-      nightlyGrid = gridByLabel("Nightly runs");
-      expect(ciGrid.querySelectorAll("[role='row']").length).toBeGreaterThan(0);
-      expect(nightlyGrid.querySelectorAll("[role='row']").length).toBeGreaterThan(0);
-    });
-
-    await waitFor(() => {
-      expect(ciGrid.getAttribute("data-primary-grid")).toBe("true");
-      expect(nightlyGrid.getAttribute("data-primary-grid")).toBeNull();
-    });
+    await waitFor(() => expect(gridByLabel("CI runs").getAttribute("data-primary-grid")).toBe("true"));
+    expect(gridByLabel("Nightly runs").getAttribute("data-primary-grid")).toBeNull();
   });
 
   it("surfaces a running summary when a watched pipeline's latest run is in progress", async () => {
@@ -213,7 +194,7 @@ describe("PipelineSubscriptionsBoard primary grid marker", () => {
     renderBoard(null);
 
     // Both defaults are completed, so the "running" pill must not appear.
-    await screen.findByRole("button", { name: /CI/, expanded: false });
+    await screen.findByRole("button", { name: /CI/, expanded: true });
     await waitFor(() => {
       expect(screen.queryByText(/running$/)).toBeNull();
     });
@@ -271,8 +252,6 @@ describe("PipelineSubscriptionsBoard primary grid marker", () => {
   it("opens the focused run in the browser on Ctrl+Enter", async () => {
     renderBoard(null);
 
-    fireEvent.click(await screen.findByRole("button", { name: /CI/, expanded: false }));
-
     let row!: HTMLElement;
     await waitFor(() => {
       const ciGrid = gridByLabel("CI runs");
@@ -307,14 +286,14 @@ describe("PipelineSubscriptionsBoard status pills and sorting", () => {
     fireEvent.click(pill);
 
     await waitFor(() => {
-      expect(screen.queryByRole("button", { name: /Nightly/, expanded: false })).toBeNull();
+      expect(screen.queryByRole("button", { name: /Nightly/, expanded: true })).toBeNull();
     });
-    expect(screen.getByRole("button", { name: /CI/, expanded: false })).toBeTruthy();
+    expect(screen.getByRole("button", { name: /CI/, expanded: true })).toBeTruthy();
     expect(pill.getAttribute("aria-pressed")).toBe("true");
 
     // Pressing again clears the filter.
     fireEvent.click(pill);
-    expect(await screen.findByRole("button", { name: /Nightly/, expanded: false })).toBeTruthy();
+    expect(await screen.findByRole("button", { name: /Nightly/, expanded: true })).toBeTruthy();
   });
 
   it("floats failed pipelines above succeeded ones by default and remembers a chosen sort", async () => {
@@ -359,7 +338,7 @@ describe("PipelineSubscriptionsBoard status pills and sorting", () => {
 
   it("shows the keyboard legend only once a run is selected", async () => {
     renderBoard(null);
-    await screen.findByRole("button", { name: /CI/, expanded: false });
+    await screen.findByRole("button", { name: /CI/, expanded: true });
     expect(screen.queryByText(/first failure/)).toBeNull();
     cleanup();
 
@@ -393,7 +372,7 @@ describe("PipelineSubscriptionsBoard Agent subject", () => {
   it("follows the focused watched pipeline's latest run until a run's details are open", async () => {
     renderWithProbe(null);
     expect(published()).toBe("");
-    const nightly = await screen.findByRole("button", { name: /Nightly/, expanded: false });
+    const nightly = await screen.findByRole("button", { name: /Nightly/, expanded: true });
     // Wait until the pipeline's runs have loaded: its badge shows the latest result.
     await waitFor(() => expect(screen.getAllByText(/Succeeded|Success/i).length).toBeGreaterThan(0));
     act(() => nightly.focus());
@@ -407,13 +386,13 @@ describe("PipelineSubscriptionsBoard Agent subject", () => {
     );
     expect(JSON.parse(published()).title).toContain("Nightly");
 
-    act(() => screen.getByRole("button", { name: /CI/, expanded: false }).focus());
+    act(() => screen.getByRole("button", { name: /CI/, expanded: true }).focus());
     await waitFor(() => expect(JSON.parse(published())).toMatchObject({ id: 101 }));
   });
 
   it("leaves the subject to the run details when a run is selected", async () => {
     renderWithProbe(202);
-    const nightly = await screen.findByRole("button", { name: /Nightly/, expanded: false });
+    const nightly = await screen.findByRole("button", { name: /Nightly/, expanded: true });
     act(() => nightly.focus());
     expect(published()).toBe("");
   });
@@ -442,8 +421,7 @@ describe("PipelineSubscriptionsBoard refresh", () => {
 
   it("keeps the run rows when a poll fails", async () => {
     const { client } = renderWithClient();
-    fireEvent.click(await screen.findByRole("button", { name: /^CI/, expanded: false }));
-    await waitFor(() => gridByLabel("CI runs"));
+    await waitFor(() => gridByLabel("CI runs").querySelector("[role='row']")!.textContent);
     const row = gridByLabel("CI runs").querySelector<HTMLElement>("[role='row']")!;
     act(() => row.focus());
 
@@ -471,7 +449,7 @@ describe("PipelineSubscriptionsBoard refresh", () => {
 
     // Not even when a status filter hides the row.
     fireEvent.click(screen.getByRole("button", { name: /1 running/ }));
-    await waitFor(() => expect(screen.queryByRole("button", { name: /^CI/, expanded: false })).toBeNull());
+    await waitFor(() => expect(screen.queryByRole("button", { name: /^CI/, expanded: true })).toBeNull());
     expect(target()).toBe("CI");
   });
 
@@ -483,7 +461,7 @@ describe("PipelineSubscriptionsBoard refresh", () => {
     const { rerender, board } = renderWithClient({ onTargetChange });
     const target = () => onTargetChange.mock.lastCall?.[0]?.sub.definitionName;
     const failed = await screen.findByRole("button", { name: /1 failed/ });
-    act(() => screen.getByRole("button", { name: /^CI/, expanded: false }).focus());
+    act(() => screen.getByRole("button", { name: /^CI/, expanded: true }).focus());
     expect(target()).toBe("CI");
     fireEvent.click(failed);
     expect(target()).toBe("Nightly");

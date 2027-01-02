@@ -17,5 +17,6 @@ test("a failed pipeline in the Inbox opens its own run in Pipelines with the key
   await expect(page.locator("[data-primary-preview='true']")).toBeFocused();
   await expect(page.getByRole("button", { name: "Queue run" })).toHaveAccessibleDescription("CI");
   await page.keyboard.press("Escape");
-  await expect(page.locator("[data-board-header]").filter({ hasText: "CI" })).toBeFocused();
+  // Back on the board, on the row of the run that was shown.
+  await expect(page.getByRole("grid", { name: "CI runs" }).getByRole("row", { name: /20260613\.4/ })).toBeFocused();
 });

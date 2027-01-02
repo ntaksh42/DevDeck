@@ -74,7 +74,7 @@ export function PipelineQueuePopover({
       role="dialog"
       aria-label={`Queue ${definitionName ?? "run"}`}
       onKeyDown={handleKeyDown}
-      className="absolute right-2 top-full z-30 mt-1 grid w-[360px] max-w-[calc(100%-1rem)] gap-2 rounded-lg border border-border bg-card p-3 shadow-lg"
+      className="absolute right-2 top-full z-40 mt-1 grid w-[360px] max-w-[calc(100%-1rem)] gap-2 rounded-lg border border-border bg-card p-3 shadow-lg"
     >
       <p className="text-sm font-medium">Queue {definitionName}</p>
       <label className="grid gap-1" data-queue-first>
